@@ -88,6 +88,9 @@ public partial class InputProfilerView : VBoxContainer
     {
         SizeFlagsVertical = SizeFlags.ExpandFill;
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        // The editor runs constructors again when it reloads the C# assembly, on nodes that already have
+        // their children (and get their references back): build only once.
+        if (GetChildCount() > 0) return;
         Build();
     }
 

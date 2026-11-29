@@ -76,7 +76,10 @@ public partial class CalibrationWizard : PanelContainer
     private ProgressBar _progress;
     private Button _start, _finish, _cancel;
     private OptionButton _controlPicker;
-    private StickVisualizer _stick;
+    private StickVisualizer _stick, _other, _leftStick, _rightStick;
+    private HBoxContainer _sticks;
+    private CalibrationSession _otherPreview;
+    private Vector2 _otherShown = new(float.NaN, 0f);
     private AxisHistoryPlot _history;
     private CalibrationSession _preview;
     private double _time;
@@ -85,12 +88,18 @@ public partial class CalibrationWizard : PanelContainer
     /// <summary>The stick plot (shown for sticks).</summary>
     public StickVisualizer StickView => _stick;
 
+    /// <summary>The other stick's plot (shown next to the one calibrated, live, for comparison).</summary>
+    public StickVisualizer OtherStickView => _other;
+
     /// <summary>The history graph (shown for triggers, pedals, wheels, axes and gyroscopes).</summary>
     public AxisHistoryPlot HistoryView => _history;
 
     /// <summary>Creates the wizard.</summary>
     public CalibrationWizard()
     {
+        // The editor runs constructors again when it reloads the C# assembly, on nodes that already have
+        // their children (and get their references back): build only once.
+        if (GetChildCount() > 0) return;
         var box = new VBoxContainer();
         AddChild(box);
         var row = new HBoxContainer();
@@ -127,8 +136,17 @@ public partial class CalibrationWizard : PanelContainer
         box.AddChild(_instructions);
         _progress = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.01, CustomMinimumSize = new Vector2(200, 16) };
         box.AddChild(_progress);
-        _stick = new StickVisualizer { Title = "Stick", ShowRate = false, CustomMinimumSize = new Vector2(300, 360), SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-        box.AddChild(_stick);
+        // Both sticks side by side: the one calibrated is ringed brightly, the other follows live for comparison.
+        _sticks = new HBoxContainer();
+        _leftStick = new StickVisualizer { Title = "Left Stick", ShowRate = false, CustomMinimumSize = new Vector2(300, 360), TooltipText = "Click to calibrate this stick" };
+        _rightStick = new StickVisualizer { Title = "Right Stick", ShowRate = false, CustomMinimumSize = new Vector2(300, 360), TrailColor = new Color(0.95f, 0.55f, 0.15f), TooltipText = "Click to calibrate this stick" };
+        _leftStick.GuiInput += OnLeftStickInput;
+        _rightStick.GuiInput += OnRightStickInput;
+        _sticks.AddChild(_leftStick);
+        _sticks.AddChild(_rightStick);
+        box.AddChild(_sticks);
+        _stick = _leftStick;
+        _other = _rightStick;
         _history = new AxisHistoryPlot { CustomMinimumSize = new Vector2(420, 180), SizeFlagsHorizontal = SizeFlags.ExpandFill };
         box.AddChild(_history);
         _result = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -202,14 +220,24 @@ public partial class CalibrationWizard : PanelContainer
     {
         if (_stick == null) return;
         bool stick = _target == CalibrationTarget.Stick;
-        _stick.Visible = stick;
+        _sticks.Visible = _leftStick.Visible = _rightStick.Visible = stick;
         _history.Visible = !stick;
-        _stick.Analyzer.Clear();
-        _stick.Deadzone = 0f;
         _shown = new Vector4(float.NaN, 0f, 0f, 0f);
+        _otherShown = new Vector2(float.NaN, 0f);
         _preview = new CalibrationSession(_target, _device, Axes);
         RebuildControls(_preview.Axes);
-        _stick.Title = _controlPicker.GetItemText(_controlPicker.Selected);
+        bool right = stick && _preview.Axes.Count > 0 && _preview.Axes[0] == (int)JoyAxis.RightX;
+        _stick = right ? _rightStick : _leftStick;
+        _other = right ? _leftStick : _rightStick;
+        _otherPreview = stick ? new CalibrationSession(CalibrationTarget.Stick, _device, right ? new[] { 0, 1 } : new[] { 2, 3 }) : null;
+        foreach (var view in new[] { _leftStick, _rightStick })
+        {
+            view.Analyzer.Clear();
+            view.Deadzone = 0f;
+            bool calibrated = view == _stick;
+            view.CircleColor = calibrated ? new Color(0.85f, 0.85f, 0.3f) : new Color(0.45f, 0.45f, 0.45f);
+            view.QueueRedraw();
+        }
         if (_target == CalibrationTarget.Gyroscope)
         {
             _history.Title = "Gyroscope (rad/s)";
@@ -224,7 +252,19 @@ public partial class CalibrationWizard : PanelContainer
             _history.RangeMax = 1f;
             _history.SetChannels(_target.ToString());
         }
-        _stick.QueueRedraw();
+    }
+
+    private void OnLeftStickInput(InputEvent @event) => OnStickClicked(@event, right: false);
+
+    private void OnRightStickInput(InputEvent @event) => OnStickClicked(@event, right: true);
+
+    /// <summary>Clicking a stick's plot picks it for calibration (not while one is running).</summary>
+    private void OnStickClicked(InputEvent @event, bool right)
+    {
+        if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) return;
+        if (Session != null && Session.Stage is CalibrationStage.Rest or CalibrationStage.Range) return;
+        Axes = right ? new[] { 2, 3 } : new[] { 0, 1 };
+        ConfigureView();
     }
 
     /// <summary>Starts a calibration of <see cref="Target"/> on <see cref="Device"/>.</summary>
@@ -285,11 +325,28 @@ public partial class CalibrationWizard : PanelContainer
         if (!ReadDevice || !IsVisibleInTree()) return;
         bool running = Session != null && Session.Stage is CalibrationStage.Rest or CalibrationStage.Range;
         var reader = running ? Session : _preview;
-        if (reader == null) return;
+        if (reader == null)
+        {
+            // After a reload the preview (plain C# state) is gone: make it again.
+            if (_stick == null) return;
+            ConfigureView();
+            return;
+        }
         // The plot follows the device all the time; the session only while it runs.
         var reading = Player != null ? reader.ReadPlayer(Player) : reader.ReadJoypad();
         if (running) Session.Update(reading, delta);
         Show(reading, delta);
+        if (_otherPreview != null)
+        {
+            var o = Player != null ? _otherPreview.ReadPlayer(Player) : _otherPreview.ReadJoypad();
+            var other = new Vector2(o.X, o.Y);
+            if (other != _otherShown)
+            {
+                _otherShown = other;
+                _other.Analyzer.Add(other, (ulong)(_time * 1_000_000.0));
+                _other.QueueRedraw();
+            }
+        }
         if (running) UpdateView();
         else if (_history.Visible) _history.QueueRedraw();
     }

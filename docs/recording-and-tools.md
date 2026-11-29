@@ -242,7 +242,9 @@ with a null binding and the action, of the action's own modifier).
 
 `CalibrationWizard` is a ready-made screen around a session: pick the target and device, follow the
 instructions, and watch the reading. Pick the **control** too: the left or right stick, the left or right trigger, or any axis by index
-(wheels, pedals and throttles often use axes past the standard six). A stick is shown in a stick plot; triggers, pedals, wheels, axes and
+(wheels, pedals and throttles often use axes past the standard six). Both sticks are shown side by side:
+the one calibrated has the bright ring, the other follows live for comparison, and clicking a stick picks
+it. A stick is shown in a stick plot; triggers, pedals, wheels, axes and
 gyroscopes are shown in a scrolling graph. Both follow the device before you press Start, and mark the
 measured rest point when the calibration ends. `Completed` gives the result, and a `Profile` set on it is filled in. Add
 it to a settings menu (it reads `Player`'s raw input when set, else Godot's `Input`). The dock's

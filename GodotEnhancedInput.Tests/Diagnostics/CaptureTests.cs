@@ -171,6 +171,8 @@ public class CaptureTests
             wizard.Begin();
             wizard.Session.Axes.Should().Equal(2, 3);
             wizard.StickView.Title.Should().Be("Right Stick");
+            wizard.OtherStickView.Title.Should().Be("Left Stick", "the other stick is shown next to it");
+            wizard.OtherStickView.Visible.Should().BeTrue();
         }
         finally { wizard.Free(); }
     }
