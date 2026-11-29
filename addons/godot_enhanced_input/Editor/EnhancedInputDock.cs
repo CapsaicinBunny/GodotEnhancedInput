@@ -17,13 +17,15 @@ namespace GodotEnhancedInput;
 /// (or rows of the Actions tab) dropped on a mapping set its action, on a mapping context add a mapping.</item>
 /// <item><b>Actions</b>: every action file in the project with its value kind and where it is mapped.</item>
 /// <item><b>Problems</b>: what <see cref="BindingValidator"/> finds; double-click jumps to the binding.</item>
-/// <item><b>Calibration</b>: the <see cref="CalibrationWizard"/>; results are written into a <see cref="DeviceProfile"/>.</item>
+/// <item><b>Devices</b>: hardware identification, what the hardware has next to what the driver lets Godot use, a
+/// live drawing of the device (<see cref="DeviceVisualizer"/>), measured drift, circularity and resolution,
+/// output testing, every control of its layout with measurements, and the diagnostics report.</item>
+/// <item><b>Live input</b>: real-time readings of every channel and raw event inspection (<see cref="InputScopeView"/>).</item>
+/// <item><b>Calibration</b>: the guided <see cref="CalibrationWizard"/>; results are written into a <see cref="DeviceProfile"/>.</item>
+/// <item><b>Profiler</b>: the pipeline — raw source, device calibration, each modifier, triggers, context arbitration,
+/// the action — for live input through chosen mapping contexts.</item>
 /// <item><b>Recordings</b>: inspect a captured <see cref="InputRecording"/> and replay it through chosen mapping
 /// contexts step by step, with the pipeline of every tick profiled.</item>
-/// <item><b>Live input</b>: every channel of every device graphed and logged (<see cref="InputScopeView"/>), and under
-/// it the devices — connected pads (and the keyboard and mouse, touch, pen) with family, identity and features,
-/// every control the device offers with its path and measured statistics (drift, noise, range, arrival rate),
-/// output testing (motors, patterns, light) and a shareable diagnostics report.</item>
 /// </list>
 /// </summary>
 [Tool]
@@ -261,15 +263,19 @@ public partial class EnhancedInputDock : VBoxContainer
         _tabs.AddChild(BuildBindingsTab());
         _tabs.AddChild(BuildActionsTab());
         _tabs.AddChild(BuildProblemsTab());
-        _tabs.AddChild(BuildCalibrationTab());
-        _tabs.AddChild(BuildRecordingsTab());
+        _tabs.AddChild(BuildDevicesTab());
         _tabs.AddChild(BuildLiveTab());
+        _tabs.AddChild(BuildCalibrationTab());
+        _tabs.AddChild(BuildProfilerTab());
+        _tabs.AddChild(BuildRecordingsTab());
         _tabs.SetTabIcon(0, Icon("InputEventKey"));
         _tabs.SetTabIcon(1, Icon("InputEventAction"));
         _tabs.SetTabIcon(2, Icon("StatusWarning"));
-        _tabs.SetTabIcon(3, Icon("JoyAxis") ?? Icon("InputEventJoypadMotion"));
-        _tabs.SetTabIcon(4, Icon("Animation"));
-        _tabs.SetTabIcon(5, Icon("Signals") ?? Icon("Signal"));
+        _tabs.SetTabIcon(3, Icon("JoyButton") ?? Icon("InputEventJoypadButton"));
+        _tabs.SetTabIcon(4, Icon("Signals") ?? Icon("Signal"));
+        _tabs.SetTabIcon(5, Icon("JoyAxis") ?? Icon("InputEventJoypadMotion"));
+        _tabs.SetTabIcon(6, Icon("Profiler") ?? Icon("Time"));
+        _tabs.SetTabIcon(7, Icon("Animation"));
     }
 
     private Button ToolButton(string icon, string tooltip, Action pressed, string text = null)
@@ -464,6 +470,7 @@ public partial class EnhancedInputDock : VBoxContainer
         Revalidate();
         RefreshPads();
         RefreshReplayContexts();
+        RefreshLiveContexts();
         SetStatus($"{_contexts.Count} mapping context(s), {AllActions().Count} action(s), {_configs.Count} config(s).");
     }
 
@@ -1335,6 +1342,7 @@ public partial class EnhancedInputDock : VBoxContainer
     public override void _Input(InputEvent @event)
     {
         ObserveForDiagnostics(@event);
+        FeedLiveProfiler(@event);
         bool actuated = @event switch
         {
             InputEventKey { Pressed: true, Echo: false } => true,

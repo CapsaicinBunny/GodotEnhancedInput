@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// Shows what an <see cref="InputProfiler"/> recorded: pick an action, scrub its timeline (raw input,
 /// modified value, phase), and see the pipeline at the chosen moment — each binding's raw value and its
-/// value after every modifier as bars, each trigger's phase, bindings left out and why, the context and its
+/// value after every modifier as numbered stages (<see cref="InputPipelineView"/>) and bars, each trigger's phase, bindings left out and why, the context and its
 /// priority, whether the action consumes its input, and the events raised. Works in a game (add it to a
 /// debug screen and set <see cref="Profiler"/>, or <see cref="Player"/> to profile a player) and in the editor
 /// (the Enhanced Input debugger tab and the Recordings tab use it).
@@ -21,6 +21,7 @@ public partial class InputProfilerView : VBoxContainer
     private CheckBox _follow;
     private Label _header, _footer, _phase;
     private VBoxContainer _bars;
+    private InputPipelineView _pipeline;
     private RichTextLabel _detail;
     private InputProfilerTimeline _timeline;
     private List<ProfilerSample> _samples = new();
@@ -77,6 +78,9 @@ public partial class InputProfilerView : VBoxContainer
         set { if (_follow != null) _follow.ButtonPressed = value; }
     }
 
+    /// <summary>The numbered pipeline stages of the evaluation under the cursor.</summary>
+    public InputPipelineView Pipeline => _pipeline;
+
     /// <summary>The evaluation under the cursor, or null.</summary>
     public ProfiledAction Selected { get; private set; }
 
@@ -118,6 +122,8 @@ public partial class InputProfilerView : VBoxContainer
         head.AddChild(_phase);
         AddChild(head);
 
+        _pipeline = new InputPipelineView();
+        AddChild(_pipeline);
         _bars = new VBoxContainer();
         AddChild(_bars);
 
@@ -217,6 +223,7 @@ public partial class InputProfilerView : VBoxContainer
     {
         Selected = a;
         SelectedFrame = frame;
+        _pipeline?.Show(frame, a);
         // Index loops instead of GetChildren(): no Godot array left for the finalizer (editor reloads).
         for (int i = _bars.GetChildCount() - 1; i >= 0; i--)
         {

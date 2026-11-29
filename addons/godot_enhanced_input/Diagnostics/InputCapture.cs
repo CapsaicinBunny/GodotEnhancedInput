@@ -46,6 +46,38 @@ public readonly struct CapturedSample
     public Vector3 Value { get; }
 }
 
+/// <summary>The gaps between a channel's arrivals (milliseconds), from <see cref="CaptureChannel.Gaps"/>.</summary>
+public readonly struct GapStatistics
+{
+    /// <summary>Creates the statistics.</summary>
+    public GapStatistics(int count, float min, float median, float p95, float p99, float max)
+    {
+        Count = count;
+        Min = min;
+        Median = median;
+        P95 = p95;
+        P99 = p99;
+        Max = max;
+    }
+
+    /// <summary>How many gaps they are computed from (0: none yet).</summary>
+    public int Count { get; }
+    /// <summary>The shortest gap.</summary>
+    public float Min { get; }
+    /// <summary>The median gap.</summary>
+    public float Median { get; }
+    /// <summary>95 % of the gaps are at most this long.</summary>
+    public float P95 { get; }
+    /// <summary>99 % of the gaps are at most this long.</summary>
+    public float P99 { get; }
+    /// <summary>The longest gap.</summary>
+    public float Max { get; }
+
+    /// <inheritdoc/>
+    public override string ToString() => Count == 0 ? "no gaps yet"
+        : string.Create(CultureInfo.InvariantCulture, $"min {Min:0.###} · median {Median:0.###} · P95 {P95:0.###} · P99 {P99:0.###} · max {Max:0.###} ms ({Count} gaps)");
+}
+
 /// <summary>A channel an <see cref="InputCapture"/> has seen, with running statistics.</summary>
 public sealed class CaptureChannel
 {
@@ -101,6 +133,40 @@ public sealed class CaptureChannel
     /// <summary>Whether the channel's values were polled once a frame (sensors) rather than delivered as events.</summary>
     public bool Polled => Kind == CaptureKind.Sensor;
 
+    /// <summary>The root mean square per component (the typical size of the value, around zero rather than the mean).</summary>
+    public Vector3 Rms => Count == 0 ? Vector3.Zero : new Vector3(Mathf.Sqrt((float)(_sumSquares.X / Count)), Mathf.Sqrt((float)(_sumSquares.Y / Count)), Mathf.Sqrt((float)(_sumSquares.Z / Count)));
+
+    /// <summary>How many arrival gaps <see cref="Gaps"/> is computed from (the most recent ones, up to <see cref="GapHistory"/>).</summary>
+    public int GapCount => (int)Math.Min(_gapTotal, GapHistory);
+
+    /// <summary>How many of the latest arrival gaps are kept for <see cref="Gaps"/>.</summary>
+    public const int GapHistory = 2048;
+
+    /// <summary>
+    /// The gaps between arrivals (milliseconds) over the latest <see cref="GapHistory"/>: smallest, median, 95th and
+    /// 99th percentile, largest. Measured when events reached Godot, not the device's polling interval; for polled
+    /// sensors it is the frame interval.
+    /// </summary>
+    public GapStatistics Gaps()
+    {
+        int n = GapCount;
+        if (n == 0) return default;
+        var sorted = new float[n];
+        Array.Copy(_gaps, sorted, n);
+        Array.Sort(sorted);
+        float At(double q) => sorted[Math.Clamp((int)Math.Ceiling(q * n) - 1, 0, n - 1)];
+        return new GapStatistics(n, sorted[0], At(0.5), At(0.95), At(0.99), sorted[n - 1]);
+    }
+
+    private Vector3D _sumSquares;
+    private float[] _gaps;
+    private long _gapTotal;
+
+    private struct Vector3D
+    {
+        public double X, Y, Z;
+    }
+
     internal void Add(Vector3 value, ulong usec)
     {
         if (Count == 0)
@@ -110,9 +176,16 @@ public sealed class CaptureChannel
         }
         else if (usec > LastUsec)
         {
-            MinIntervalUsec = Math.Min(MinIntervalUsec, usec - LastUsec);
+            ulong gap = usec - LastUsec;
+            MinIntervalUsec = Math.Min(MinIntervalUsec, gap);
             Arrivals++;
+            _gaps ??= new float[GapHistory];
+            _gaps[_gapTotal % GapHistory] = gap / 1000f;
+            _gapTotal++;
         }
+        _sumSquares.X += (double)value.X * value.X;
+        _sumSquares.Y += (double)value.Y * value.Y;
+        _sumSquares.Z += (double)value.Z * value.Z;
         LastUsec = Math.Max(LastUsec, usec);
         Count++;
         Last = value;
@@ -132,7 +205,12 @@ public sealed class CaptureChannel
         Max = new Vector3(float.MinValue, float.MinValue, float.MinValue);
         FirstUsec = LastUsec = 0;
         MinIntervalUsec = ulong.MaxValue;
+        _sumSquares = default;
+        _gapTotal = 0;
     }
+
+    /// <summary>Whether a button, key or mouse button channel: an on/off value that can be left held.</summary>
+    public bool IsOnOff => Kind == CaptureKind.Button;
 
     /// <summary>A value as text with this channel's components and unit.</summary>
     public string Format(Vector3 v)
@@ -185,6 +263,25 @@ public sealed class InputCapture
     /// <summary>How many samples the log can hold.</summary>
     public int LogCapacity => _log.Length;
 
+    /// <summary>Samples logged since the last <see cref="Clear"/>, including those the full log has since overwritten.</summary>
+    public long LogTotal { get; private set; }
+
+    /// <summary>Samples the full log overwrote (the oldest go first once it holds <see cref="LogCapacity"/>).</summary>
+    public long Overwritten => Math.Max(0, LogTotal - _count);
+
+    /// <summary>
+    /// Records every held button, key and mouse button as released (call when the window loses focus: their
+    /// releases go elsewhere, and the readings would otherwise stay held). Returns how many were released.
+    /// </summary>
+    public int ReleaseHeld(ulong usec)
+    {
+        var held = new List<CaptureChannel>();
+        foreach (var c in _channels.Values)
+            if (c.IsOnOff && c.Last.X != 0f) held.Add(c);
+        foreach (var c in held) Record(c.Device, c.Control, c.Kind, c.Components, c.Unit, Vector3.Zero, usec);
+        return held.Count;
+    }
+
     /// <summary>When the first sample since the last <see cref="Clear"/> arrived (microseconds; 0 when none).</summary>
     public ulong StartUsec => _startUsec;
 
@@ -211,6 +308,7 @@ public sealed class InputCapture
         _rightSticks.Clear();
         _head = _count = 0;
         _startUsec = 0;
+        LogTotal = 0;
     }
 
     /// <summary>Forgets the samples and statistics but keeps the channels (so views keep their lanes).</summary>
@@ -219,6 +317,7 @@ public sealed class InputCapture
         foreach (var c in _channels.Values) c.Reset();
         _head = _count = 0;
         _startUsec = 0;
+        LogTotal = 0;
     }
 
     /// <summary>Records one sample of a channel (made on first use).</summary>
@@ -234,6 +333,7 @@ public sealed class InputCapture
             _log[_head] = new CapturedSample(usec, channel, value);
             _head = (_head + 1) % _log.Length;
             if (_count < _log.Length) _count++;
+            LogTotal++;
         }
         Sampled?.Invoke(channel, value, usec);
         return channel;

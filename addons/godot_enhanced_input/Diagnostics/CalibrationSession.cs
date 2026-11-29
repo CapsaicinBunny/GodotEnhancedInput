@@ -365,6 +365,29 @@ public sealed class CalibrationResult
 
     private bool OneSided => Target is CalibrationTarget.Trigger or CalibrationTarget.Pedal;
 
+    /// <summary>The share of directions a stick must reach before its range corrections are proposed.</summary>
+    public const float MinimumCoverage = 0.95f;
+
+    /// <summary>A gyroscope whose noise at rest is above this (rad/s) was moving: its bias is not trusted.</summary>
+    public const float GyroStillNoise = 0.03f;
+
+    /// <summary>
+    /// Whether the range was measured well enough to correct it: a stick must have reached its edge in
+    /// <see cref="MinimumCoverage"/> of the directions. When not, only the centre is corrected (the range stays
+    /// nominal, −1…1).
+    /// </summary>
+    public bool RangeMeasured => Target != CalibrationTarget.Stick || Coverage >= MinimumCoverage;
+
+    /// <summary>A gyroscope that moved while its bias was measured: the result is not applied.</summary>
+    public bool Rejected => Target == CalibrationTarget.Gyroscope && MaxNoise > GyroStillNoise;
+
+    /// <summary>What to be careful about with this result, or an empty string.</summary>
+    public string Warning => Rejected
+        ? "The device moved while it should have been still: put it on a flat surface and measure again."
+        : !RangeMeasured
+            ? $"Incomplete: the stick reached its edge in {Coverage:P0} of the directions (needs {MinimumCoverage:P0}); only its centre is corrected."
+            : string.Empty;
+
     /// <summary>For triggers and pedals: pressing moves the reading down from rest (e.g. a pedal resting at 1).</summary>
     public bool Inverted => OneSided && (Rest.X - Min.X) > (Max.X - Rest.X);
 
@@ -388,6 +411,7 @@ public sealed class CalibrationResult
     public Vector3 CalibrationOf(int component)
     {
         float min = Min[component], rest = Rest[component], max = Max[component];
+        if (!RangeMeasured) return new Vector3(-1f, rest, 1f);
         if (!OneSided) return new Vector3(min, rest, max);
         // One-sided controls map rest → 0 and the pressed end → ±1; the other side reads 0.
         return Inverted ? new Vector3(min, rest, rest) : new Vector3(rest, rest, max);
@@ -475,7 +499,7 @@ public sealed class CalibrationResult
     /// <summary>Seeds a gyroscope calibration with the measured bias (the memory from <see cref="InputPlayer.GetModifierMemory"/>).</summary>
     public void ApplyTo(GyroCalibrationModifier modifier, ModifierMemory memory)
     {
-        if (modifier == null || memory == null || Target != CalibrationTarget.Gyroscope) return;
+        if (modifier == null || memory == null || Target != CalibrationTarget.Gyroscope || Rejected) return;
         memory.Previous = GyroBias;
         memory.HasPrevious = true;
         modifier.StillThreshold = Mathf.Max(modifier.StillThreshold, MaxNoise * 4f);
@@ -491,12 +515,13 @@ public sealed class CalibrationResult
         if (Axes.Length > 0) text.Append(", axes ").Append(string.Join("/", Axes));
         text.Append("): ");
         if (Target == CalibrationTarget.Gyroscope)
-            return text.Append($"bias ({F(Rest.X)}, {F(Rest.Y)}, {F(Rest.Z)}) rad/s, noise {F(MaxNoise)}").ToString();
+            return text.Append($"bias ({F(Rest.X)}, {F(Rest.Y)}, {F(Rest.Z)}) rad/s, noise {F(MaxNoise)}{(Rejected ? " — rejected: it moved" : "")}").ToString();
         text.Append($"rest {F(Rest.X)}{(Axes.Length > 1 ? $"/{F(Rest.Y)}" : "")}, range {F(Min.X)}…{F(Max.X)}");
         if (Axes.Length > 1) text.Append($" / {F(Min.Y)}…{F(Max.Y)}");
         text.Append($", noise {F(MaxNoise)}, coverage {Coverage:P0}");
         if (Target is CalibrationTarget.Stick or CalibrationTarget.Wheel or CalibrationTarget.Axis) text.Append($", drift {F(Drift)}, suggested deadzone {F(SuggestedDeadzone)}");
         if (Inverted) text.Append(", reads downwards when pressed");
+        if (!RangeMeasured) text.Append(" — incomplete: centre only");
         return text.ToString();
     }
 }

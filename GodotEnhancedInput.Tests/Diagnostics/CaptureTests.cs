@@ -170,9 +170,8 @@ public class CaptureTests
         {
             wizard.Begin();
             wizard.Session.Axes.Should().Equal(2, 3);
-            wizard.StickView.Title.Should().Be("Right Stick");
-            wizard.OtherStickView.Title.Should().Be("Left Stick", "the other stick is shown next to it");
-            wizard.OtherStickView.Visible.Should().BeTrue();
+            wizard.StickView.Title.Should().Be("Raw input — Right Stick");
+            wizard.CorrectedStickView.Visible.Should().BeTrue("the corrected preview is shown next to the raw input");
         }
         finally { wizard.Free(); }
     }

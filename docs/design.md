@@ -305,6 +305,14 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | TOOL-22 | Captured channels keep mean, standard deviation, range and measured rate; the log keeps the newest samples and exports as CSV and JSON. | `CaptureTests.Capture_Statistics_*` |
 | TOOL-23 | Graphs keep per-channel statistics, can fit their scale to the data, read values back at a time, and pause; the live view opens lanes for sticks, triggers and sensors on its own and lets any channel be graphed. | `CaptureTests.HistoryPlot_*`, `CaptureTests.ScopeView_*` |
 | TOOL-24 | The calibration wizard offers both sticks, both triggers and every axis by index. | `CaptureTests.Wizard_*` |
+| TOOL-25 | Each captured channel keeps its arrival-gap percentiles and RMS; the log counts what it overwrote. | `WorkspaceTests.Channel_KeepsGapPercentiles_Rms_AndTheLogCountsWhatItOverwrote` |
+| TOOL-26 | Held keys and buttons are recorded as released when focus is lost. | `WorkspaceTests.Capture_ReleasesHeldButtons_WhenFocusIsLost` |
+| TOOL-27 | Graphs in a group share their clock, window, cursor and freeze. | `WorkspaceTests.Graphs_InAGroup_ShareClock_Window_Cursor_AndFreeze` |
+| TOOL-28 | The live view's presets choose what is graphed; pinned channels are graphed; a trigger fires on a threshold crossing and marks it. | `WorkspaceTests.ScopeView_Presets_Pins_AndTriggeredCapture` |
+| TOOL-29 | The device drawing measures its joypad's sticks (only that joypad's) and counts the most keys held at once. | `WorkspaceTests.DeviceVisualizer_MeasuresSticks_AndCountsKeyRollover` |
+| TOOL-30 | An incomplete stick calibration corrects only the centre; a gyroscope that moved is rejected; both say why. | `WorkspaceTests.Results_ThatAreNotTrustworthy_SayWhy` |
+| TOOL-31 | The guided wizard previews the correction, validates it, and applies (and reverts) only when asked. | `WorkspaceTests.GuidedWizard_PreviewsTheCorrection_Validates_AndAppliesOnlyWhenAsked` |
+| TOOL-32 | The pipeline view numbers an evaluation's stages; a profiled tick records its processing time. | `WorkspaceTests.PipelineView_NumbersTheStages_AndTheTickIsTimed` |
 | TOOL-17 | From a running system the report lists devices, owners, players and contexts with priorities, and leaves serial numbers out unless asked. | `DiagnosticsToolTests.Report_FromASystem_*` |
 
 ## 4. Architecture

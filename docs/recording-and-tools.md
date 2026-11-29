@@ -190,21 +190,32 @@ GD.Print(capture.Summary());
 capture.Save("user://input_capture.csv");   // one row per sample: time, gap since the channel's previous sample, device, control, x, y, z, unit
 ```
 
-`InputScopeView` shows it live, in a game's debug screen and in the dock's **Live input** tab:
+`InputScopeView` shows it live, in a game's debug screen and in the dock's **Live input** tab, in three
+resizable panels above a collapsible event log:
 
-- a channel list grouped by device with each channel's value, rate and sample count; check a channel to
-  graph it;
-- a lane per graphed channel. Sticks get a stick plot next to their graph; sticks, triggers, wheel and pedal
-  axes and sensors open a lane on their own as they appear. Each graph has a value scale, a time axis, a
-  readout of every channel under the mouse, and per channel its current value, range, mean, σ, sample count
-  and rate. Sensors, the mouse and touch fit their scale to the data;
-- a log of the newest samples (time, gap since the channel's previous sample, channel, value), with a
-  filter.
+- **Channels**: every channel grouped by device, filterable, with its value and arrival rate. Check one to
+  graph it, select one to inspect it, pin the ones to keep at the top (of the list and of the graphs).
+  Readings that have not changed for a few seconds are greyed out, and when the window loses focus held keys
+  and buttons are recorded as released (their releases go to another window).
+- **Graphs**: a lane per checked channel (sticks get a stick plot next to their graph). Every graph shares
+  one clock, window, cursor and view (`PlotGroup`): hovering shows every graph at the same moment, Ctrl +
+  wheel zooms the time, dragging pans back through the last minute (and freezes), double-click returns to
+  live. **Freeze** stops the graphs while capturing goes on. The scale is each control's own range (−1…1
+  sticks, 0…1 triggers and pressure), fitted to the data, or set by hand. **Presets** graph the channels of
+  a controller, the mouse, the keyboard, motion sensors, racing or flight hardware — now and as they appear
+  (XR is not captured yet). A **trigger** freezes the graphs when the selected channel rises above or falls
+  below a threshold, with that moment marked in the middle.
+- **Statistics** of the selected channel, since capture started: value, minimum, maximum, mean, standard
+  deviation, RMS, arrival rate (labelled as events reaching Godot, or as the polling rate for sensors),
+  samples, how long ago the last one came, and the gaps between arrivals: minimum, median, P95, P99 and
+  maximum (`CaptureChannel.Gaps()`).
+- The **event log**: the newest samples (time, gap since the channel's previous sample, channel, value),
+  filterable, following the latest or held still to read.
 
-One toolbar row holds Pause (graphs and log stop; capturing goes on), Clear, the time window, a
-**Capture** menu (listen, motion sensors, keys), an **Export** menu (**Save log…** as CSV or JSON, **Copy
-summary**), toggles that show or hide the **Channels**, **Graphs** and **Log** (`ShowChannels`,
-`ShowGraphs`, `ShowLog`), and the channel and sample counts. Collapsed device groups stay collapsed.
+Summary cards show the devices, channels, samples (with how full the log is and how many samples it
+overwrote — `LogTotal`, `Overwritten`) and capture time. **Capture** sets what is captured (listen, motion
+sensors, keys); **Export** saves the log as CSV or JSON or copies a summary. `ShowChannels`,
+`ShowStatistics` and `ShowLog` show or hide the panels.
 
 ## Calibration
 
@@ -244,20 +255,33 @@ A `CalibrationResult` (rest, noise, min, max, coverage, drift, `SuggestedDeadzon
 `player.GetModifierMemory(binding, modifier)` returns the memory of a modifier on an active binding (or,
 with a null binding and the action, of the action's own modifier).
 
-`CalibrationWizard` is a ready-made screen around a session: pick the target and the device, follow the
-instructions, and watch the reading. The device menu lists the connected controllers by name and this
+`CalibrationWizard` is a guided screen around a session, in five steps — **select** the device, target and
+control; **rest**; **range**; **validate**; **save** — with the step, its instructions, progress and a
+checklist on the left, the raw reading next to the **corrected preview** in the middle, and the results on
+the right: what was measured next to what is proposed (centre offset, range, drift, noise, circularity,
+coverage, estimated resolution, inversion, deadzone), with the inner and outer deadzone to preview.
+Validation passes when the corrected preview rests at the centre and reaches its full range (a stick: its
+edge in 95 % of the directions). **Apply**, **Revert** and **Reset** manage what is applied (`AutoApply`
+applies a finished calibration at once, as games usually want); the dock's **Save to device profile…**
+writes it into a `DeviceProfile` matching the model (its GUID) or every device with its name — profiles
+match models, not single units — replacing the axes' earlier calibration, and warns when a mapping also
+calibrates those axes with a `CalibrationModifier` (it would apply twice).
+
+Results that are not trustworthy say so: a stick that reached its edge in fewer than 95 % of the directions
+is **incomplete** — only its centre is corrected and its circularity is not reported as a measurement
+(`RangeMeasured`, `Warning`); a gyroscope that moved while it should have been still is **rejected**
+(`Rejected`); moving during the rest step restarts it, so deliberate motion never counts as drift; the
+resolution is labelled as an estimate (the driver does not report it). The device menu lists the connected controllers by name and this
 device's own motion sensors (`SourceKey.Handheld`: a phone's or tablet's gyroscope, whose bias can be
 calibrated). The keyboard and mouse, touchscreen and pen are listed but greyed out, and hovering one says
 why: they have nothing to calibrate (keys are on or off, the mouse reports movement rather than a position
 with a resting point, touches are screen positions, and pen pressure is shaped on a binding with a
 `CurveModifier`). Pick the **control** too: the left or right stick, the left or right trigger, or any axis by index
-(wheels, pedals and throttles often use axes past the standard six). Both sticks are shown side by side:
-the one calibrated has the bright ring, the other follows live for comparison, and clicking a stick picks
-it. A stick is shown in a stick plot; triggers, pedals, wheels, axes and
-gyroscopes are shown in a scrolling graph. Both follow the device before you press Start, and mark the
-measured rest point when the calibration ends. `Completed` gives the result, and a `Profile` set on it is filled in. Add
-it to a settings menu (it reads `Player`'s raw input when set, else Godot's `Input`). The dock's
-**Calibration** tab uses it and saves results into a `DeviceProfile` resource.
+(wheels, pedals and throttles often use axes past the standard six). Sticks are shown in stick plots;
+triggers, pedals, wheels, axes and gyroscopes in scrolling graphs. `Completed` gives the result, and a
+`Profile` set on it is filled in when the result is applied. Add it to a settings menu (it reads `Player`'s
+raw input when set — a player's device profile is then already applied, so calibrate raw input to avoid
+correcting twice — else Godot's `Input`).
 
 ## Output testing
 
@@ -294,7 +318,7 @@ GD.Print(report.ToText());
 ```
 
 Serial numbers identify a person's unit and are left out (also from device ids) unless
-`Capture(includeSerials: true)`. The dock's Live input tab exports the same report (**Export report…**,
+`Capture(includeSerials: true)`. The dock's Devices tab exports the same report (**Export report…**,
 **Copy report**), and the Debugger tab asks a running game for one.
 
 ## Editor dock
@@ -322,20 +346,31 @@ With the plugin enabled, the **Enhanced Input** dock in the bottom panel shows:
 Double-clicking an action, mapping context or config in the FileSystem dock (or opening a mapping in
 the Inspector) shows it in the dock. Edits made in the Inspector show up in the dock at once.
 - **Problems** — what `BindingValidator` finds (below). Double-click one to jump to its binding.
-- **Calibration** — the [calibration wizard](#calibration); results are listed and written into a new or
-  existing `DeviceProfile` resource.
-- **Live input** — every channel of every device, graphed and logged
-  ([live input capture](#live-input-capture)): stick plots, graphs of triggers, wheels, pedals and sensors,
-  and the log. The toolbar's **Channels**, **Graphs**, **Log** and **Devices** toggles show only what you
-  need (the log starts hidden), and the dock remembers them per project. **Devices** shows the device
-  inspector under the graphs: pick a device (the joypads connected now, the keyboard and mouse, touch or
-  pen) for a one-line summary (hover it for the family, name, GUID, USB ids and features) and every
-  **control** it offers (`InputDeviceLayout`: path, value kind and nature, range and unit, noisy, tracked,
-  fixed) with what was measured for it while the tab is open (measured arrival rate, rest, noise, range;
-  see [hardware diagnostics](#hardware-diagnostics)) and the findings; **Output testing** (a toggle) for
-  pads: each motor with levels and duration, patterns, stop, the light colour and a colour cycle; the
-  **Report** menu: **Export report…** and **Copy report**. Double-click a control to use its path for the selected binding (or use **Listen** in
-  the toolbar to assign whatever you press next).
+- **Devices** — hardware identification, capabilities and output testing. Pick a device (the joypads
+  connected now by name, the keyboard and mouse, touch or pen) for its name, device index, USB ids and
+  prompt style (hover for the GUID and the role guessed from its name), a **live drawing** of it
+  (`DeviceVisualizer`, drawn from what its layout describes: a controller silhouette whose sticks, triggers
+  and buttons follow the hardware — face buttons in the pad's own style, a touchpad and back buttons only
+  when it has them —, a wheel with its pedals, a flight stick with twist, throttle and hat, every axis and
+  button for anything else; the keys held and the most held at once (a rollover test), the mouse buttons,
+  movement and wheel; touches; a pen's pressure, tilt and eraser), its **capabilities** with what the
+  hardware has next to what the driver lets Godot use here, the **measured** drift and circularity of each
+  stick and the estimated resolution (circularity stays "incomplete" until 95 % of the directions are
+  reached), **output testing** (each motor with its level, duration, patterns, stop, light colours and a
+  colour cycle), the **Report** menu, and — under **Controls** — every control of its layout
+  (`InputDeviceLayout`: path, value kind, range and unit) with what was measured for it (arrival rate, rest,
+  noise, range; see [hardware diagnostics](#hardware-diagnostics)). Double-click a control to use its path
+  for the selected mapping.
+- **Live input** — real-time readings of every channel and raw event inspection
+  ([live input capture](#live-input-capture)). The dock remembers which panels are shown, per project.
+- **Calibration** — the guided [calibration wizard](#calibration).
+- **Profiler** — why the game reacted: switch on **Profile live input**, pick mapping contexts, and use any
+  device. The editor's input runs through those contexts in a player of its own, recorded tick by tick
+  ([input profiler](#input-profiler)): pick an action and a moment to see its pipeline as numbered stages
+  (`InputPipelineView`) — the raw source (after the device profile), each binding modifier with its output,
+  the binding's triggers, context arbitration (context, priority, the bindings left out and why), the
+  action's modifiers and triggers, and the action with its phase, events and end reason — and each tick's
+  processing time, events and input-to-action delay. Off until switched on.
 - **Recordings** — open a recording, pick mapping contexts, and replay it step by step with the profiler
   ([above](#inspecting-and-replaying-captured-sessions)).
 

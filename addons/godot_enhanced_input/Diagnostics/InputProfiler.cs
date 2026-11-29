@@ -152,6 +152,22 @@ public sealed class ProfiledFrame
     public ulong EndUsec { get; set; }
     /// <summary>How many evaluation steps the tick ran (one per input event, plus the frame).</summary>
     public int Steps { get; set; }
+    /// <summary>How long the tick took to process, in microseconds (measured while profiling; 0 when unknown).</summary>
+    public double ProcessUsec { get; set; }
+    internal long BeganTicks;
+
+    /// <summary>
+    /// The longest an input event of this tick waited before its actions were evaluated: from when it reached the
+    /// player to the end of the tick that processed it (microseconds; 0 without events). The time the game then
+    /// takes to show the result is not included.
+    /// </summary>
+    public double InputToActionUsec()
+    {
+        double worst = 0;
+        foreach (var e in Events)
+            if (e.ArrivalUsec > 0 && EndUsec >= e.ArrivalUsec) worst = Math.Max(worst, EndUsec - e.ArrivalUsec + ProcessUsec);
+        return worst;
+    }
     /// <summary>The input events evaluated on their own, in order.</summary>
     public List<ProfiledEventStep> Events { get; } = new();
     /// <summary>Every recorded action evaluation, in evaluation order.</summary>
@@ -384,11 +400,14 @@ public sealed class InputProfiler
     }
 
     internal ProfiledFrame BeginFrame(int player, ulong tick, double delta, double inputTime, ulong start, ulong end)
-        => new() { Player = player, Tick = tick, Delta = delta, InputTime = inputTime, StartUsec = start, EndUsec = end };
+        => new() { Player = player, Tick = tick, Delta = delta, InputTime = inputTime, StartUsec = start, EndUsec = end, BeganTicks = System.Diagnostics.Stopwatch.GetTimestamp() };
 
     internal void EndFrame(ProfiledFrame frame, int steps)
     {
         frame.Steps = steps;
+        // Measured only while profiling: how long the tick took to process (including recording it).
+        if (frame.BeganTicks != 0)
+            frame.ProcessUsec = (System.Diagnostics.Stopwatch.GetTimestamp() - frame.BeganTicks) * 1_000_000.0 / System.Diagnostics.Stopwatch.Frequency;
         AddFrame(frame);
     }
 
@@ -544,7 +563,7 @@ public sealed class InputProfiler
         return new JsonObject
         {
             ["player"] = frame.Player, ["tick"] = frame.Tick, ["dt"] = frame.Delta, ["time"] = frame.InputTime,
-            ["start"] = frame.StartUsec, ["end"] = frame.EndUsec, ["steps"] = frame.Steps, ["events"] = events, ["actions"] = actions,
+            ["start"] = frame.StartUsec, ["end"] = frame.EndUsec, ["steps"] = frame.Steps, ["process_us"] = frame.ProcessUsec, ["events"] = events, ["actions"] = actions,
         };
     }
 
@@ -555,7 +574,7 @@ public sealed class InputProfiler
         {
             Player = (int?)node["player"] ?? 0, Tick = (ulong?)node["tick"] ?? 0, Delta = (double?)node["dt"] ?? 0,
             InputTime = (double?)node["time"] ?? 0, StartUsec = (ulong?)node["start"] ?? 0, EndUsec = (ulong?)node["end"] ?? 0,
-            Steps = (int?)node["steps"] ?? 0,
+            Steps = (int?)node["steps"] ?? 0, ProcessUsec = (double?)node["process_us"] ?? 0,
         };
         if (node["events"] is JsonArray events)
             foreach (var en in events)

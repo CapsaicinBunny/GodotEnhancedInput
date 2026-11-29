@@ -75,7 +75,7 @@ public class VisualizationTests
         var view = new StickVisualizer { Title = "Left Stick" };
         try
         {
-            view.StatLines().Should().Contain(l => l.StartsWith("Circularity: rotate"));
+            view.StatLines().Should().Contain(l => l.StartsWith("Circularity: incomplete"));
             ulong usec = 0;
             Rotate(view.Analyzer, _ => 0.95f, ref usec);
             var lines = view.StatLines();

@@ -42,9 +42,19 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   touchscreen and pen are listed, greyed out, with why they have nothing to calibrate).
 - `DiagnosticsReport`: a shareable text or JSON report of engine, OS, plugin, devices and their controls,
   players and contexts, measurements and calibrations; serial numbers left out unless asked for.
-- Editor dock: the device inspector, under the **Live input** view, inspects every control of a device's
-  layout (also keyboard and mouse, touch and pen) with measurements and findings, tests outputs and
-  exports the report; new **Calibration**, **Recordings** and **Live input** tabs.
+- Editor dock: tabs with one purpose each — **Devices** (identification, hardware vs usable capabilities,
+  a live drawing of the device from its layout, measured drift, circularity and resolution, output testing,
+  every control with measurements, the report), **Live input** (three panels — channels, graphs,
+  statistics — and a collapsible event log; shared graph cursor, zoom, pan and freeze; presets; triggered
+  capture; pinning; gap percentiles and RMS; log usage), **Calibration** (a guided workflow: select, rest,
+  range, validate, save, with the raw reading next to the corrected preview, measured vs proposed values,
+  deadzone preview, apply / revert / reset; incomplete stick and moved gyroscope results are flagged, and
+  saving warns when a mapping would calibrate the same axes twice), **Profiler** (live editor input through
+  chosen mapping contexts, shown as numbered pipeline stages with each tick's processing time, events and
+  input-to-action delay) and **Recordings**.
+- `DeviceVisualizer`, `InputPipelineView`, `PlotGroup`; `CaptureChannel.Gaps()`, `Rms`, `InputCapture.LogTotal`,
+  `Overwritten`, `ReleaseHeld`; `CalibrationResult.RangeMeasured`, `Rejected`, `Warning`;
+  `ProfiledFrame.ProcessUsec`, `InputToActionUsec()`.
 - `RawInputState.StepArrivalUsec`.
 
 ## [0.2.0] — unreleased
