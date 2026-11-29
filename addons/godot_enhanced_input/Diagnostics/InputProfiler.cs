@@ -1,0 +1,649 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>Which evaluation step of a tick a profiled action belongs to (see <see cref="InputPlayer.Tick"/>).</summary>
+public enum ProfiledStepKind
+{
+    /// <summary>Time passing up to an input event, under the input as it was before it.</summary>
+    BeforeEvent,
+    /// <summary>An input event, with its changes applied.</summary>
+    Event,
+    /// <summary>The end of the frame: settled values plus the frame's per-frame amounts.</summary>
+    Frame,
+}
+
+/// <summary>Whether a binding was evaluated, and if not, what kept it out.</summary>
+public enum BindingTraceStatus
+{
+    /// <summary>Read, modified and triggered.</summary>
+    Evaluated,
+    /// <summary>Its context is below a context with <see cref="EnhancedInputMappingContext.BlockLowerPriority"/>.</summary>
+    Blocked,
+    /// <summary>Every channel it reads is consumed by a higher-priority context.</summary>
+    Consumed,
+    /// <summary>Every channel it reads is ignored until released (a context was added while it was held).</summary>
+    IgnoredUntilReleased,
+    /// <summary>The tree is paused and the action does not run while paused.</summary>
+    Paused,
+    /// <summary>The action is disabled (by the active mode, or explicitly).</summary>
+    Disabled,
+}
+
+/// <summary>One modifier's output in a profiled pipeline.</summary>
+public sealed class ProfiledModifierStage
+{
+    /// <summary>The modifier's type ("DeadzoneModifier"), or its resource name when it has one.</summary>
+    public string Modifier { get; set; } = string.Empty;
+    /// <summary>The value after this modifier.</summary>
+    public Vector4 Output { get; set; }
+}
+
+/// <summary>One trigger's phase in a profiled pipeline.</summary>
+public sealed class ProfiledTriggerResult
+{
+    /// <summary>The trigger's type ("HoldTrigger"), or its resource name when it has one.</summary>
+    public string Trigger { get; set; } = string.Empty;
+    /// <summary>What it decided this step.</summary>
+    public TriggerPhase Phase { get; set; }
+}
+
+/// <summary>One binding of a profiled action: where its value came from and what each stage made of it.</summary>
+public sealed class ProfiledBinding
+{
+    /// <summary>The binding's mapping context (resource name or file).</summary>
+    public string Context { get; set; } = string.Empty;
+    /// <summary>The context's priority on the player.</summary>
+    public int ContextPriority { get; set; }
+    /// <summary>The binding's index in its context.</summary>
+    public int Index { get; set; }
+    /// <summary>The source path it reads (see <see cref="InputSourcePath"/>), after rebinding.</summary>
+    public string Source { get; set; } = string.Empty;
+    /// <summary>Whether it was evaluated or what kept it out.</summary>
+    public BindingTraceStatus Status { get; set; }
+    /// <summary>For <see cref="BindingTraceStatus.Blocked"/> and <see cref="BindingTraceStatus.Consumed"/>: the context responsible.</summary>
+    public string SuppressedBy { get; set; } = string.Empty;
+    /// <summary>The value read from the source, before any modifier.</summary>
+    public Vector4 RawValue { get; set; }
+    /// <summary>The value after each modifier, in order.</summary>
+    public List<ProfiledModifierStage> Modifiers { get; } = new();
+    /// <summary>Each trigger's own phase, in order.</summary>
+    public List<ProfiledTriggerResult> Triggers { get; } = new();
+    /// <summary>The binding's value after its modifiers.</summary>
+    public Vector4 Value { get; set; }
+    /// <summary>The phase of its triggers combined (without triggers: triggered while non-zero).</summary>
+    public TriggerPhase Phase { get; set; }
+    /// <summary>Whether it contributed to the action's value.</summary>
+    public bool Fires { get; set; }
+}
+
+/// <summary>One evaluation of one action in one step of a profiled tick.</summary>
+public sealed class ProfiledAction
+{
+    /// <summary>The action's name.</summary>
+    public string Action { get; set; } = string.Empty;
+    /// <summary>The shape of its value.</summary>
+    public ActionValueKind Kind { get; set; }
+    /// <summary>Which step of the tick this evaluation belongs to.</summary>
+    public ProfiledStepKind Step { get; set; }
+    /// <summary>Seconds into the tick at which the step was evaluated (follows the tick's delta).</summary>
+    public double TimeInTick { get; set; }
+    /// <summary>The player's clock at the step, in seconds (event arrival times placed within the frame).</summary>
+    public double Clock { get; set; }
+    /// <summary>Whether the action consumes the channels it reads (see <see cref="EnhancedInputAction.ConsumeInput"/>).</summary>
+    public bool ConsumesInput { get; set; }
+    /// <summary>The bindings, in context order.</summary>
+    public List<ProfiledBinding> Bindings { get; } = new();
+    /// <summary>The value of the firing bindings combined, before the action's own modifiers.</summary>
+    public Vector4 Combined { get; set; }
+    /// <summary>The value after each of the action's own modifiers.</summary>
+    public List<ProfiledModifierStage> Modifiers { get; } = new();
+    /// <summary>Each of the action's own triggers' phases.</summary>
+    public List<ProfiledTriggerResult> Triggers { get; } = new();
+    /// <summary>Whether an injection (<c>InjectInput</c>, <c>InputEventAction</c>) contributed.</summary>
+    public bool Injected { get; set; }
+    /// <summary>The final action value.</summary>
+    public Vector4 Value { get; set; }
+    /// <summary>The value before triggers decided (every evaluated binding, modified).</summary>
+    public Vector4 RawValue { get; set; }
+    /// <summary>The value read from the sources, before any modifier.</summary>
+    public Vector4 InputValue { get; set; }
+    /// <summary>The final phase.</summary>
+    public TriggerPhase Phase { get; set; }
+    /// <summary>The events this step raised.</summary>
+    public ActionEvents Events { get; set; }
+    /// <summary>Why the input ended, when it was cut off rather than released.</summary>
+    public InputEndReason? EndReason { get; set; }
+}
+
+/// <summary>An input event evaluated on its own within a profiled tick.</summary>
+public sealed class ProfiledEventStep
+{
+    /// <summary>When it reached the player, in microseconds on the player's clock (0 when unknown).</summary>
+    public ulong ArrivalUsec { get; set; }
+    /// <summary>Where in the tick it was placed (0 = start, 1 = end).</summary>
+    public double Fraction { get; set; }
+    /// <summary>Seconds into the tick at which it was evaluated.</summary>
+    public double TimeInTick { get; set; }
+    /// <summary>The channels it changed.</summary>
+    public List<string> Channels { get; } = new();
+}
+
+/// <summary>One profiled tick of one player.</summary>
+public sealed class ProfiledFrame
+{
+    /// <summary>The player's index.</summary>
+    public int Player { get; set; }
+    /// <summary>The player's tick number.</summary>
+    public ulong Tick { get; set; }
+    /// <summary>The tick's time step, in seconds.</summary>
+    public double Delta { get; set; }
+    /// <summary>The player's input time at the start of the tick (sum of deltas so far).</summary>
+    public double InputTime { get; set; }
+    /// <summary>Start of the span the tick covers, in microseconds on the player's clock.</summary>
+    public ulong StartUsec { get; set; }
+    /// <summary>End of the span the tick covers, in microseconds on the player's clock.</summary>
+    public ulong EndUsec { get; set; }
+    /// <summary>How many evaluation steps the tick ran (one per input event, plus the frame).</summary>
+    public int Steps { get; set; }
+    /// <summary>The input events evaluated on their own, in order.</summary>
+    public List<ProfiledEventStep> Events { get; } = new();
+    /// <summary>Every recorded action evaluation, in evaluation order.</summary>
+    public List<ProfiledAction> Actions { get; } = new();
+
+    /// <summary>The last evaluation of an action in this tick (its state at the end of the tick), or null.</summary>
+    public ProfiledAction Final(string action)
+    {
+        for (int i = Actions.Count - 1; i >= 0; i--)
+            if (Actions[i].Action == action) return Actions[i];
+        return null;
+    }
+}
+
+/// <summary>A point of an action's timeline (see <see cref="InputProfiler.GetTimeline"/>).</summary>
+public readonly struct ProfilerSample
+{
+    /// <summary>Creates a sample.</summary>
+    public ProfilerSample(double time, Vector4 input, Vector4 value, TriggerPhase phase, ActionEvents events, ulong tick)
+    {
+        Time = time;
+        Input = input;
+        Value = value;
+        Phase = phase;
+        Events = events;
+        Tick = tick;
+    }
+
+    /// <summary>Input time in seconds (the player's <see cref="InputPlayer.InputTime"/> at the step).</summary>
+    public double Time { get; }
+    /// <summary>The value read from the sources, before modifiers.</summary>
+    public Vector4 Input { get; }
+    /// <summary>The final (modified, triggered) value.</summary>
+    public Vector4 Value { get; }
+    /// <summary>The phase.</summary>
+    public TriggerPhase Phase { get; }
+    /// <summary>Events raised at this point.</summary>
+    public ActionEvents Events { get; }
+    /// <summary>The tick the point belongs to.</summary>
+    public ulong Tick { get; }
+}
+
+/// <summary>
+/// How often input events from one device reached a player, measured from their arrival times. This is
+/// the rate Godot delivered events at — not the device's hardware polling rate (Godot sends a joypad axis
+/// only when it changes, and coalesces events per frame unless agile event flushing is on), and not
+/// end-to-end latency (nothing in Godot's event stream tells when the hardware sampled the input).
+/// </summary>
+public sealed class EventArrivalStats
+{
+    private readonly ulong[] _recent = new ulong[256];
+    private int _recentCount, _recentHead;
+
+    /// <summary>Creates stats for one device.</summary>
+    public EventArrivalStats(string device) => Device = device;
+
+    /// <summary>The device ("keyboard", "mouse", "joypad 0", "touch", "pen", "action events").</summary>
+    public string Device { get; }
+    /// <summary>Events counted.</summary>
+    public long Count { get; private set; }
+    /// <summary>Arrival time of the first counted event (microseconds).</summary>
+    public ulong FirstUsec { get; private set; }
+    /// <summary>Arrival time of the last counted event (microseconds).</summary>
+    public ulong LastUsec { get; private set; }
+    /// <summary>The shortest gap seen between two events (microseconds; 0 when two arrived together).</summary>
+    public ulong MinIntervalUsec { get; private set; } = ulong.MaxValue;
+
+    /// <summary>Average events per second over the whole span measured.</summary>
+    public double AverageRate => Count < 2 || LastUsec <= FirstUsec ? 0.0 : (Count - 1) * 1_000_000.0 / (LastUsec - FirstUsec);
+
+    /// <summary>Events per second over the last second before <paramref name="nowUsec"/>.</summary>
+    public double RecentRate(ulong nowUsec)
+    {
+        int n = 0;
+        for (int i = 0; i < _recentCount; i++)
+        {
+            ulong t = _recent[(_recentHead - 1 - i + _recent.Length) % _recent.Length];
+            if (nowUsec >= t && nowUsec - t <= 1_000_000) n++;
+            else break;
+        }
+        return n;
+    }
+
+    /// <summary>Counts one event that arrived at <paramref name="usec"/>.</summary>
+    public void Add(ulong usec)
+    {
+        if (Count == 0) FirstUsec = usec;
+        else if (usec >= LastUsec) MinIntervalUsec = Math.Min(MinIntervalUsec, usec - LastUsec);
+        LastUsec = usec;
+        Count++;
+        _recent[_recentHead] = usec;
+        _recentHead = (_recentHead + 1) % _recent.Length;
+        if (_recentCount < _recent.Length) _recentCount++;
+    }
+
+    /// <inheritdoc/>
+    public override string ToString()
+        => string.Create(CultureInfo.InvariantCulture, $"{Device}: {Count} events, {AverageRate:0.#}/s average (measured arrival)");
+}
+
+/// <summary>
+/// An opt-in recorder of a player's whole input pipeline, tick by tick: the input events evaluated on
+/// their own (with their arrival times), and for each action every binding's raw source value, its value
+/// after each modifier, each trigger's phase, why a binding was left out (blocked, consumed, ignored,
+/// paused), the context and its priority, the action's own modifiers and triggers, its final value, phase
+/// and events. Attach with <see cref="InputPlayer.StartProfiling"/>; while no profiler is attached the
+/// pipeline does no tracing work and allocates nothing for it. Keeps the last <see cref="Capacity"/> ticks.
+/// <para>Times are what the player can know: when events <i>reached</i> it on its clock, and the tick
+/// deltas. Hardware polling rates and end-to-end latency are not visible to Godot's event delivery; see
+/// <see cref="EventArrivalStats"/>.</para>
+/// </summary>
+public sealed class InputProfiler
+{
+    private readonly ProfiledFrame[] _ring;
+    private int _head, _count;
+    private readonly Dictionary<string, EventArrivalStats> _arrivals = new(StringComparer.Ordinal);
+    private readonly Dictionary<ActionBinding, string> _sourceNames = new();
+
+    /// <summary>Creates a profiler keeping the last <paramref name="capacity"/> ticks.</summary>
+    public InputProfiler(int capacity = 600)
+    {
+        Capacity = Math.Max(1, capacity);
+        _ring = new ProfiledFrame[Capacity];
+    }
+
+    /// <summary>How many ticks are kept.</summary>
+    public int Capacity { get; }
+
+    /// <summary>While false, nothing is recorded (what was recorded is kept).</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>
+    /// Record only these actions (by name); null or empty records every action that is not idle, had
+    /// non-zero input or raised an event in the step (see <see cref="IncludeIdle"/>).
+    /// </summary>
+    public HashSet<string> Actions { get; set; }
+
+    /// <summary>Also record actions that were idle, at zero and raised nothing (verbose).</summary>
+    public bool IncludeIdle { get; set; }
+
+    /// <summary>Also record bindings that were left out (blocked, consumed, ignored, paused). On by default.</summary>
+    public bool IncludeSuppressedBindings { get; set; } = true;
+
+    /// <summary>Event arrival counts per device (see <see cref="EventArrivalStats"/>).</summary>
+    public IReadOnlyDictionary<string, EventArrivalStats> Arrivals => _arrivals;
+
+    /// <summary>Raised after each recorded tick.</summary>
+    public event Action<ProfiledFrame> FrameRecorded;
+
+    /// <summary>The recorded ticks, oldest first.</summary>
+    public IReadOnlyList<ProfiledFrame> Frames
+    {
+        get
+        {
+            var list = new List<ProfiledFrame>(_count);
+            for (int i = 0; i < _count; i++) list.Add(_ring[(_head - _count + i + Capacity) % Capacity]);
+            return list;
+        }
+    }
+
+    /// <summary>How many ticks are held now.</summary>
+    public int FrameCount => _count;
+
+    /// <summary>The most recent tick, or null.</summary>
+    public ProfiledFrame Latest => _count == 0 ? null : _ring[(_head - 1 + Capacity) % Capacity];
+
+    /// <summary>Forgets every recorded tick and the arrival counts.</summary>
+    public void Clear()
+    {
+        Array.Clear(_ring);
+        _head = _count = 0;
+        _arrivals.Clear();
+    }
+
+    /// <summary>Adds a frame recorded elsewhere (e.g. received from a running game).</summary>
+    public void AddFrame(ProfiledFrame frame)
+    {
+        if (frame == null) return;
+        _ring[_head] = frame;
+        _head = (_head + 1) % Capacity;
+        if (_count < Capacity) _count++;
+        FrameRecorded?.Invoke(frame);
+    }
+
+    /// <summary>Names of every action seen in the recorded ticks, sorted.</summary>
+    public List<string> ActionNames()
+    {
+        var names = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var frame in Frames)
+            foreach (var a in frame.Actions) names.Add(a.Action);
+        return new List<string>(names);
+    }
+
+    /// <summary>
+    /// An action's evaluations over the recorded ticks, in time order: one sample per step it was
+    /// evaluated in, timed on the player's input time.
+    /// </summary>
+    public List<ProfilerSample> GetTimeline(string action)
+    {
+        var samples = new List<ProfilerSample>();
+        foreach (var frame in Frames)
+            foreach (var a in frame.Actions)
+                if (a.Action == action) samples.Add(new ProfilerSample(frame.InputTime + a.TimeInTick, a.InputValue, a.Value, a.Phase, a.Events, frame.Tick));
+        return samples;
+    }
+
+    // ------------------------------------------------------------------
+    //  Recording (called by InputPlayer while attached)
+    // ------------------------------------------------------------------
+
+    internal void CountArrival(InputEvent @event, ulong usec)
+    {
+        string device = @event switch
+        {
+            InputEventKey => "keyboard",
+            InputEventMouse => "mouse",
+            InputEventJoypadButton or InputEventJoypadMotion => "joypad " + @event.Device.ToString(CultureInfo.InvariantCulture),
+            InputEventScreenTouch or InputEventScreenDrag => "touch",
+            InputEventGesture => "touch gestures",
+            InputEventAction => "action events",
+            _ => @event.GetType().Name,
+        };
+        CountArrival(device, usec);
+    }
+
+    internal void CountArrival(string device, ulong usec)
+    {
+        if (!_arrivals.TryGetValue(device, out var stats)) _arrivals[device] = stats = new EventArrivalStats(device);
+        stats.Add(usec);
+    }
+
+    internal ProfiledFrame BeginFrame(int player, ulong tick, double delta, double inputTime, ulong start, ulong end)
+        => new() { Player = player, Tick = tick, Delta = delta, InputTime = inputTime, StartUsec = start, EndUsec = end };
+
+    internal void EndFrame(ProfiledFrame frame, int steps)
+    {
+        frame.Steps = steps;
+        AddFrame(frame);
+    }
+
+    internal bool Wants(EnhancedInputAction action)
+        => Actions == null || Actions.Count == 0 || Actions.Contains(action.Name ?? string.Empty);
+
+    internal bool Keep(ProfiledAction a)
+    {
+        if (IncludeIdle || (Actions != null && Actions.Count > 0)) return true;
+        if (a.Phase != TriggerPhase.Idle || a.Events != ActionEvents.None || a.Injected) return true;
+        if (a.InputValue != Vector4.Zero || a.Value != Vector4.Zero) return true;
+        foreach (var b in a.Bindings)
+            if (b.RawValue != Vector4.Zero) return true;
+        return false;
+    }
+
+    internal string SourceName(ActionBinding binding, InputSource source)
+    {
+        if (binding == null) return string.Empty;
+        if (_sourceNames.TryGetValue(binding, out var name)) return name;
+        name = source == null ? "(none)" : InputSourcePath.Format(source);
+        if (_sourceNames.Count > 4096) _sourceNames.Clear();
+        _sourceNames[binding] = name;
+        return name;
+    }
+
+    internal static string NameOf(Resource resource)
+        => resource == null ? string.Empty : !string.IsNullOrEmpty(resource.ResourceName) ? resource.ResourceName : resource.GetType().Name;
+
+    internal static string ContextName(EnhancedInputMappingContext context)
+        => context == null ? string.Empty : context.ToString();
+
+    // ------------------------------------------------------------------
+    //  Text and JSON
+    // ------------------------------------------------------------------
+
+    private static string F(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+
+    /// <summary>A value as text, with as many components as its kind has.</summary>
+    public static string FormatValue(ActionValueKind kind, Vector4 v) => kind switch
+    {
+        ActionValueKind.Digital or ActionValueKind.Axis1D => F(v.X),
+        ActionValueKind.Axis2D => $"({F(v.X)}, {F(v.Y)})",
+        ActionValueKind.Axis3D or ActionValueKind.Euler => $"({F(v.X)}, {F(v.Y)}, {F(v.Z)})",
+        _ => $"({F(v.X)}, {F(v.Y)}, {F(v.Z)}, {F(v.W)})",
+    };
+
+    /// <summary>One action evaluation as readable lines: bindings, each stage, triggers, the result.</summary>
+    public static string Describe(ProfiledAction a)
+    {
+        var text = new StringBuilder();
+        text.Append(CultureInfo.InvariantCulture, $"{a.Action} [{a.Step} @ {a.TimeInTick * 1000.0:0.##} ms]  {a.Phase} {FormatValue(a.Kind, a.Value)}");
+        if (a.Events != ActionEvents.None) text.Append(CultureInfo.InvariantCulture, $"  events: {a.Events}");
+        if (a.EndReason.HasValue) text.Append(CultureInfo.InvariantCulture, $"  ended: {a.EndReason}");
+        if (a.ConsumesInput) text.Append("  (consumes input)");
+        text.AppendLine();
+        foreach (var b in a.Bindings)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"  {b.Context} (priority {b.ContextPriority}) #{b.Index} {b.Source}: ");
+            if (b.Status != BindingTraceStatus.Evaluated)
+            {
+                text.Append(b.Status.ToString());
+                if (!string.IsNullOrEmpty(b.SuppressedBy)) text.Append(" by ").Append(b.SuppressedBy);
+                text.AppendLine();
+                continue;
+            }
+            text.Append("raw ").Append(FormatValue(a.Kind, b.RawValue));
+            foreach (var m in b.Modifiers) text.Append(" → ").Append(m.Modifier).Append(' ').Append(FormatValue(a.Kind, m.Output));
+            foreach (var t in b.Triggers) text.Append(" | ").Append(t.Trigger).Append(": ").Append(t.Phase);
+            text.Append(CultureInfo.InvariantCulture, $"  ⇒ {b.Phase}{(b.Fires ? " (fires)" : "")}");
+            text.AppendLine();
+        }
+        if (a.Injected) text.AppendLine("  + injected input");
+        if (a.Modifiers.Count > 0 || a.Triggers.Count > 0)
+        {
+            text.Append("  action: ").Append(FormatValue(a.Kind, a.Combined));
+            foreach (var m in a.Modifiers) text.Append(" → ").Append(m.Modifier).Append(' ').Append(FormatValue(a.Kind, m.Output));
+            foreach (var t in a.Triggers) text.Append(" | ").Append(t.Trigger).Append(": ").Append(t.Phase);
+            text.AppendLine();
+        }
+        return text.ToString();
+    }
+
+    /// <summary>The recorded ticks as readable text (newest last), optionally only one action.</summary>
+    public string ToText(string onlyAction = null)
+    {
+        var text = new StringBuilder();
+        text.AppendLine("Enhanced Input profile — times are arrival times at the player and tick deltas; hardware polling rates and end-to-end latency are not measured.");
+        foreach (var stats in _arrivals.Values) text.AppendLine("  " + stats);
+        foreach (var frame in Frames)
+        {
+            text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"tick {frame.Tick} (player {frame.Player})  dt {frame.Delta * 1000.0:0.###} ms  steps {frame.Steps}"));
+            foreach (var e in frame.Events)
+                text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"  event at {e.Fraction:0.###} of the tick: {string.Join(", ", e.Channels)}"));
+            foreach (var a in frame.Actions)
+                if (onlyAction == null || a.Action == onlyAction) text.Append(Describe(a));
+        }
+        return text.ToString();
+    }
+
+    private static JsonArray V(Vector4 v) => new(v.X, v.Y, v.Z, v.W);
+    private static Vector4 ToV(JsonNode node) => node is JsonArray a && a.Count >= 4 ? new Vector4((float)a[0], (float)a[1], (float)a[2], (float)a[3]) : Vector4.Zero;
+
+    private static JsonArray Stages(List<ProfiledModifierStage> stages)
+    {
+        var array = new JsonArray();
+        foreach (var s in stages) array.Add(new JsonObject { ["m"] = s.Modifier, ["v"] = V(s.Output) });
+        return array;
+    }
+
+    private static JsonArray TriggerList(List<ProfiledTriggerResult> triggers)
+    {
+        var array = new JsonArray();
+        foreach (var t in triggers) array.Add(new JsonObject { ["t"] = t.Trigger, ["p"] = t.Phase.ToString() });
+        return array;
+    }
+
+    private static T Enum<T>(JsonNode node, T fallback) where T : struct
+        => node != null && System.Enum.TryParse<T>((string)node, out var value) ? value : fallback;
+
+    /// <summary>A frame as a JSON object (for sending to the editor or saving).</summary>
+    public static JsonObject FrameToJson(ProfiledFrame frame)
+    {
+        var events = new JsonArray();
+        foreach (var e in frame.Events)
+        {
+            var channels = new JsonArray();
+            foreach (var c in e.Channels) channels.Add(c);
+            events.Add(new JsonObject { ["usec"] = e.ArrivalUsec, ["f"] = e.Fraction, ["t"] = e.TimeInTick, ["ch"] = channels });
+        }
+        var actions = new JsonArray();
+        foreach (var a in frame.Actions)
+        {
+            var bindings = new JsonArray();
+            foreach (var b in a.Bindings)
+                bindings.Add(new JsonObject
+                {
+                    ["ctx"] = b.Context, ["prio"] = b.ContextPriority, ["i"] = b.Index, ["src"] = b.Source,
+                    ["st"] = b.Status.ToString(), ["by"] = b.SuppressedBy, ["raw"] = V(b.RawValue),
+                    ["mods"] = Stages(b.Modifiers), ["trig"] = TriggerList(b.Triggers), ["v"] = V(b.Value),
+                    ["p"] = b.Phase.ToString(), ["fires"] = b.Fires,
+                });
+            var node = new JsonObject
+            {
+                ["a"] = a.Action, ["k"] = a.Kind.ToString(), ["s"] = a.Step.ToString(), ["t"] = a.TimeInTick, ["clock"] = a.Clock,
+                ["consume"] = a.ConsumesInput, ["b"] = bindings, ["comb"] = V(a.Combined), ["mods"] = Stages(a.Modifiers),
+                ["trig"] = TriggerList(a.Triggers), ["inj"] = a.Injected, ["v"] = V(a.Value), ["raw"] = V(a.RawValue),
+                ["in"] = V(a.InputValue), ["p"] = a.Phase.ToString(), ["ev"] = (int)a.Events,
+            };
+            if (a.EndReason.HasValue) node["end"] = a.EndReason.Value.ToString();
+            actions.Add(node);
+        }
+        return new JsonObject
+        {
+            ["player"] = frame.Player, ["tick"] = frame.Tick, ["dt"] = frame.Delta, ["time"] = frame.InputTime,
+            ["start"] = frame.StartUsec, ["end"] = frame.EndUsec, ["steps"] = frame.Steps, ["events"] = events, ["actions"] = actions,
+        };
+    }
+
+    /// <summary>Reads a frame written by <see cref="FrameToJson"/>.</summary>
+    public static ProfiledFrame FrameFromJson(JsonObject node)
+    {
+        var frame = new ProfiledFrame
+        {
+            Player = (int?)node["player"] ?? 0, Tick = (ulong?)node["tick"] ?? 0, Delta = (double?)node["dt"] ?? 0,
+            InputTime = (double?)node["time"] ?? 0, StartUsec = (ulong?)node["start"] ?? 0, EndUsec = (ulong?)node["end"] ?? 0,
+            Steps = (int?)node["steps"] ?? 0,
+        };
+        if (node["events"] is JsonArray events)
+            foreach (var en in events)
+            {
+                if (en is not JsonObject e) continue;
+                var step = new ProfiledEventStep { ArrivalUsec = (ulong?)e["usec"] ?? 0, Fraction = (double?)e["f"] ?? 0, TimeInTick = (double?)e["t"] ?? 0 };
+                if (e["ch"] is JsonArray ch) foreach (var c in ch) step.Channels.Add((string)c);
+                frame.Events.Add(step);
+            }
+        if (node["actions"] is JsonArray actions)
+            foreach (var an in actions)
+            {
+                if (an is not JsonObject a) continue;
+                var action = new ProfiledAction
+                {
+                    Action = (string)a["a"] ?? string.Empty, Kind = Enum(a["k"], ActionValueKind.Digital), Step = Enum(a["s"], ProfiledStepKind.Frame),
+                    TimeInTick = (double?)a["t"] ?? 0, Clock = (double?)a["clock"] ?? 0, ConsumesInput = (bool?)a["consume"] ?? false,
+                    Combined = ToV(a["comb"]), Injected = (bool?)a["inj"] ?? false, Value = ToV(a["v"]), RawValue = ToV(a["raw"]),
+                    InputValue = ToV(a["in"]), Phase = Enum(a["p"], TriggerPhase.Idle), Events = (ActionEvents)((int?)a["ev"] ?? 0),
+                    EndReason = a["end"] != null ? Enum(a["end"], InputEndReason.Released) : null,
+                };
+                ReadStages(a["mods"], action.Modifiers);
+                ReadTriggers(a["trig"], action.Triggers);
+                if (a["b"] is JsonArray bindings)
+                    foreach (var bn in bindings)
+                    {
+                        if (bn is not JsonObject b) continue;
+                        var binding = new ProfiledBinding
+                        {
+                            Context = (string)b["ctx"] ?? string.Empty, ContextPriority = (int?)b["prio"] ?? 0, Index = (int?)b["i"] ?? 0,
+                            Source = (string)b["src"] ?? string.Empty, Status = Enum(b["st"], BindingTraceStatus.Evaluated),
+                            SuppressedBy = (string)b["by"] ?? string.Empty, RawValue = ToV(b["raw"]), Value = ToV(b["v"]),
+                            Phase = Enum(b["p"], TriggerPhase.Idle), Fires = (bool?)b["fires"] ?? false,
+                        };
+                        ReadStages(b["mods"], binding.Modifiers);
+                        ReadTriggers(b["trig"], binding.Triggers);
+                        action.Bindings.Add(binding);
+                    }
+                frame.Actions.Add(action);
+            }
+        return frame;
+    }
+
+    private static void ReadStages(JsonNode node, List<ProfiledModifierStage> into)
+    {
+        if (node is not JsonArray array) return;
+        foreach (var s in array)
+            if (s is JsonObject o) into.Add(new ProfiledModifierStage { Modifier = (string)o["m"] ?? string.Empty, Output = ToV(o["v"]) });
+    }
+
+    private static void ReadTriggers(JsonNode node, List<ProfiledTriggerResult> into)
+    {
+        if (node is not JsonArray array) return;
+        foreach (var t in array)
+            if (t is JsonObject o) into.Add(new ProfiledTriggerResult { Trigger = (string)o["t"] ?? string.Empty, Phase = Enum(o["p"], TriggerPhase.Idle) });
+    }
+
+    /// <summary>Every recorded tick and the arrival counts as JSON (a shareable trace).</summary>
+    public string ToJson()
+    {
+        var frames = new JsonArray();
+        foreach (var frame in Frames) frames.Add(FrameToJson(frame));
+        var arrivals = new JsonArray();
+        foreach (var s in _arrivals.Values)
+            arrivals.Add(new JsonObject { ["device"] = s.Device, ["count"] = s.Count, ["average_per_second"] = Math.Round(s.AverageRate, 2), ["kind"] = "measured_event_arrival" });
+        return new JsonObject
+        {
+            ["format"] = 1,
+            ["note"] = "Arrival times are when events reached the player; hardware polling rate and end-to-end latency are not measured.",
+            ["arrivals"] = arrivals,
+            ["frames"] = frames,
+        }.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+    }
+
+    /// <summary>Reads a trace written by <see cref="ToJson"/> into a new profiler, or returns null.</summary>
+    public static InputProfiler FromJson(string text, int capacity = 0)
+    {
+        try
+        {
+            if (JsonNode.Parse(text) is not JsonObject root || root["frames"] is not JsonArray frames) return null;
+            var profiler = new InputProfiler(capacity > 0 ? capacity : Math.Max(1, frames.Count));
+            foreach (var f in frames)
+                if (f is JsonObject o) profiler.AddFrame(FrameFromJson(o));
+            return profiler;
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
+        {
+            return null;
+        }
+    }
+}

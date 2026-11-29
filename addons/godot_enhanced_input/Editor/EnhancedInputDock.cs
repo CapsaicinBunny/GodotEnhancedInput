@@ -17,8 +17,14 @@ namespace GodotEnhancedInput;
 /// (or rows of the Actions tab) dropped on a mapping set its action, on a mapping context add a mapping.</item>
 /// <item><b>Actions</b>: every action file in the project with its value kind and where it is mapped.</item>
 /// <item><b>Problems</b>: what <see cref="BindingValidator"/> finds; double-click jumps to the binding.</item>
-/// <item><b>Devices</b>: connected pads with family, identity and features, live axes and buttons, a
-/// rumble test and the light colour; an input log that shows each event's path for binding odd hardware.</item>
+/// <item><b>Devices</b>: connected pads (and the keyboard and mouse, touch, pen) with family, identity and
+/// features, live axes and buttons, every control the device offers with measured statistics (drift, noise,
+/// range, arrival rate), output testing (motors, patterns, light), a shareable diagnostics report; an input
+/// log that shows each event's path for binding odd hardware.</item>
+/// <item><b>Calibration</b>: the <see cref="CalibrationWizard"/> for the selected pad; results are written into a
+/// <see cref="DeviceProfile"/>.</item>
+/// <item><b>Recordings</b>: inspect a captured <see cref="InputRecording"/> and replay it through chosen mapping
+/// contexts step by step, with the pipeline of every tick profiled.</item>
 /// </list>
 /// </summary>
 [Tool]
@@ -107,6 +113,7 @@ public partial class EnhancedInputDock : VBoxContainer
         var inspector = EditorInterface.Singleton.GetInspector();
         if (inspector != null) inspector.PropertyEdited -= OnInspectorPropertyEdited;
         if (_plugin != null && IsInstanceValid(_plugin)) _plugin.ResourceSaved -= OnResourceSaved;
+        ExitTools();
     }
 
     private static bool IsOurs(GodotObject o)
@@ -273,10 +280,14 @@ public partial class EnhancedInputDock : VBoxContainer
         _tabs.AddChild(BuildActionsTab());
         _tabs.AddChild(BuildProblemsTab());
         _tabs.AddChild(BuildDevicesTab());
+        _tabs.AddChild(BuildCalibrationTab());
+        _tabs.AddChild(BuildRecordingsTab());
         _tabs.SetTabIcon(0, Icon("InputEventKey"));
         _tabs.SetTabIcon(1, Icon("InputEventAction"));
         _tabs.SetTabIcon(2, Icon("StatusWarning"));
         _tabs.SetTabIcon(3, Icon("JoyButton") ?? Icon("InputEventJoypadButton"));
+        _tabs.SetTabIcon(4, Icon("JoyAxis") ?? Icon("InputEventJoypadMotion"));
+        _tabs.SetTabIcon(5, Icon("Animation"));
     }
 
     private Button ToolButton(string icon, string tooltip, Action pressed, string text = null)
@@ -492,17 +503,11 @@ public partial class EnhancedInputDock : VBoxContainer
         }
         _padDetail.AddChild(buttons);
 
-        var actions = new HBoxContainer();
-        var rumble = new Button { Text = "Test rumble", Icon = Icon("AudioStreamPlayer") };
-        rumble.Pressed += () => { if (_selectedPad >= 0) Input.StartJoyVibration(_selectedPad, 0.5f, 0.8f, 0.4f); };
-        actions.AddChild(rumble);
-        _lightColor = new ColorPickerButton { Color = Colors.Blue, CustomMinimumSize = new Vector2(48, 0), TooltipText = "Light colour (pads with a light)" };
-        _lightColor.ColorChanged += c => { if (_selectedPad >= 0 && Input.HasJoyLight(_selectedPad)) Input.SetJoyLight(_selectedPad, c); };
-        actions.AddChild(new Label { Text = "Light" });
-        actions.AddChild(_lightColor);
-        _padDetail.AddChild(actions);
+        _padDetail.AddChild(BuildDeviceTools());
 
-        split.AddChild(_padDetail);
+        var scroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        scroll.AddChild(_padDetail);
+        split.AddChild(scroll);
         return split;
     }
 
@@ -528,6 +533,7 @@ public partial class EnhancedInputDock : VBoxContainer
         RebuildConfigFilter();
         Revalidate();
         RefreshPads();
+        RefreshReplayContexts();
         SetStatus($"{_contexts.Count} mapping context(s), {AllActions().Count} action(s), {_configs.Count} config(s).");
     }
 
@@ -1398,6 +1404,7 @@ public partial class EnhancedInputDock : VBoxContainer
     /// <inheritdoc/>
     public override void _Input(InputEvent @event)
     {
+        ObserveForDiagnostics(@event);
         bool actuated = @event switch
         {
             InputEventKey { Pressed: true, Echo: false } => true,
@@ -1448,20 +1455,40 @@ public partial class EnhancedInputDock : VBoxContainer
             _padList.SetItemMetadata(i, device);
             if (device == _selectedPad) _padList.Select(i);
         }
-        if (_padList.ItemCount == 0)
+        bool none = _padList.ItemCount == 0;
+        if (none)
         {
             _padList.AddItem("No joypads connected.");
             _padList.SetItemMetadata(0, -1);
             _padList.SetItemDisabled(0, true);
-            SelectPad(-1);
         }
-        else if (_selectedPad < 0) SelectPad(_padList.GetItemMetadata(0).AsInt32());
+        foreach (var (item, name, icon) in new[] { (KeyboardMouseItem, "Keyboard and mouse", "Keyboard"), (TouchItem, "Touchscreen", "InputEventScreenTouch"), (PenItem, "Pen", "Edit") })
+        {
+            int i = _padList.AddItem(name, Icon(icon));
+            _padList.SetItemMetadata(i, item);
+            if (item == T.Inspected) _padList.Select(i);
+        }
+        if (none && T.Inspected >= 0) SelectPad(-1);
+        else if (!none && _selectedPad < 0 && T.Inspected < 0) SelectPad(_padList.GetItemMetadata(0).AsInt32());
     }
 
     private void SelectPad(int device)
     {
-        _selectedPad = device;
-        if (device < 0) { _padInfo.Text = "Select a joypad"; return; }
+        T.Inspected = device;
+        _selectedPad = device >= 0 ? device : -1;
+        if (T.Wizard != null && device >= 0) T.Wizard.Device = device;
+        RefreshInspector();
+        if (device < 0)
+        {
+            _padInfo.Text = device switch
+            {
+                KeyboardMouseItem => "Keyboard and mouse: the keys measured so far and the mouse.",
+                TouchItem => "Touchscreen: fingers and gestures.",
+                PenItem => "Pen or stylus.",
+                _ => "Select a device",
+            };
+            return;
+        }
         var family = ControllerDetection.Detect(device);
         var (vendor, product) = ControllerDetection.ReadIds(device);
         var available = ControllerDetection.AvailableFeatures(device, family);
@@ -1476,6 +1503,7 @@ public partial class EnhancedInputDock : VBoxContainer
     public override void _Process(double delta)
     {
         (_plugin as EnhancedInputPlugin)?.EnsureInspector();
+        ProcessTools(delta);
         if (_selectedPad < 0 || _tabs == null || _tabs.CurrentTab != 3 || !IsVisibleInTree()) return;
         for (int a = 0; a < _axisBars.Count; a++) _axisBars[a].Value = Input.GetJoyAxis(_selectedPad, (JoyAxis)a);
         for (int b = 0; b < _buttonLights.Count; b++)

@@ -478,7 +478,11 @@ public partial class InputPlayer : Node, ISourceReader
         if (@event == null || LiveInputBlocked) return false;
         if (TryCapture(@event, stage)) return true;
         RecordEvent(@event, stage);
-        if (stage != IntakeStage.Unhandled) TrackDevice(@event);
+        if (stage != IntakeStage.Unhandled)
+        {
+            TrackDevice(@event);
+            if (_profiler != null && _profiler.Enabled && !_replayFeeding) _profiler.CountArrival(@event, Raw.Clock());
+        }
 
         if (@event is InputEventAction actionEvent && RouteGameActionEvents)
         {

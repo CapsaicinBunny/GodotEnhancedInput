@@ -68,6 +68,11 @@ tracked values, ownership by device identity). What is tested and what still nee
   recording and deterministic replay of a player's input, a binding validator, and an editor dock
   that edits bindings in place (actions, inputs by typing or listening, groups, modifiers, triggers,
   with undo), shows problems, and inspects connected pads live with an input log.
+- **Calibration and diagnostics.** An opt-in profiler of the whole pipeline (raw values, every
+  modifier and trigger, consumption, context priorities, arrival times) with a timeline view, also
+  live from the editor's Debugger panel; a calibration wizard for sticks, triggers, wheels, pedals and
+  gyroscopes; per-control drift, noise and measured rates; output testing; recording inspection and
+  step-by-step replay; a shareable device report.
 - **Fast.** Bindings are compiled once and reused; steady-state ticks allocate nothing.
 - **Godot-friendly.** Physical key positions by default; InputMap actions as sources;
   `InputEventAction` drives game actions directly (great for tests); never marks events handled
@@ -181,7 +186,7 @@ touch controls (F2 on desktop). Open `demo.tscn` and press F6.
 | [Modes and accessibility](docs/modes-and-accessibility.md) | input modes, player settings, hold-to-toggle, accessibility presets |
 | [Players and touch](docs/players-and-touch.md) | local multiplayer, joypad assignment, joining, touch sources, gestures, on-screen controls, safe area, touch layouts |
 | [Prompts and debugging](docs/prompts-and-debugging.md) | button prompts, joypad styles, icon sets, text dump, F3 overlay |
-| [Recording, tools and performance](docs/recording-and-tools.md) | recording and replay, the editor dock, validation, performance and safety notes |
+| [Recording, tools and performance](docs/recording-and-tools.md) | recording and replay, the profiler, calibration, hardware diagnostics, output testing, the device report, the editor dock, validation, performance and safety notes |
 | [Platforms and hardware](docs/platforms-and-hardware.md) | platform support table and a hardware test checklist |
 | [Godot integration](docs/godot-integration.md) | ticking, event times, stuck input, InputMap and `InputEventAction`, focus loss, physical keys, GUI focus, signals, headless tests |
 | [GDScript](docs/gdscript.md) | `EnhancedInput.was_pressed("jump")` and the rest of the GDScript API |
@@ -192,7 +197,7 @@ touch controls (F2 on desktop). Open `demo.tscn` and press F6.
 
 | Path | What |
 |---|---|
-| `addons/godot_enhanced_input/` | the plugin: `Resources/`, `Runtime/`, `Modifiers/`, `Triggers/`, `Devices/`, `Touch/`, `Prompts/`, `Debug/`, `Editor/` |
+| `addons/godot_enhanced_input/` | the plugin: `Resources/`, `Runtime/`, `Modifiers/`, `Triggers/`, `Devices/`, `Touch/`, `Prompts/`, `Debug/`, `Diagnostics/`, `Editor/` |
 | `addons/godot_enhanced_input_demo/` | the demo scene and its saved actions and contexts |
 | `GodotEnhancedInput.Tests/` | the headless test suite |
 | `docs/` | the guides above |

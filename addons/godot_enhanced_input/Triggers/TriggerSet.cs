@@ -42,6 +42,18 @@ public static class TriggerSet
         double delta,
         InputPlayer player,
         EnhancedInputAction action)
+        => Evaluate(triggers, memories, value, kind, delta, player, action, null);
+
+    /// <summary>As above, also writing each trigger's own phase into <paramref name="phases"/> (for profiling) when given.</summary>
+    internal static TriggerPhase Evaluate(
+        IReadOnlyList<InputTrigger> triggers,
+        IReadOnlyList<TriggerMemory> memories,
+        Vector4 value,
+        ActionValueKind kind,
+        double delta,
+        InputPlayer player,
+        EnhancedInputAction action,
+        TriggerPhase[] phases)
     {
         bool nonZero = !ActionValue.IsZeroOf(kind, value);
         int count = triggers?.Count ?? 0;
@@ -57,6 +69,7 @@ public static class TriggerSet
             any = true;
 
             var phase = trigger.Evaluate(new TriggerContext(value, kind, delta, player, memories[i], action));
+            if (phases != null) phases[i] = phase;
             switch (trigger.Role)
             {
                 case TriggerRole.Explicit:

@@ -1,5 +1,11 @@
 # Recording, tools and performance
 
+Contents: [recording and replay](#recording-and-replay) · [inspecting recordings](#inspecting-and-replaying-captured-sessions) ·
+[profiler](#input-profiler) · [what is measured](#what-is-measured-and-what-is-not) ·
+[hardware diagnostics](#hardware-diagnostics) · [calibration](#calibration) · [output testing](#output-testing) ·
+[diagnostics report](#diagnostics-report) · [editor dock](#editor-dock) · [validation](#validation) ·
+[performance](#performance) · [safety](#safety)
+
 ## Recording and replay
 
 A player can record everything it receives — events, virtual controls, injections — together with
@@ -36,6 +42,193 @@ player.ReplayFinished += () => GD.Print("done");
 
 The file is compact JSON: one entry per tick with its time step and inputs.
 
+## Inspecting and replaying captured sessions
+
+`RecordingInspector` reads a recording without playing it:
+
+```csharp
+RecordingSummary summary = RecordingInspector.Summarize(recording);
+GD.Print(summary);                                  // ticks, duration, inputs, per device, dt range
+GD.Print(RecordingInspector.ToText(recording));     // every tick with input: "key Space down", "joypad 1 LeftX 0.5"…
+var bug = RecordingInspector.Slice(recording, 120, 240);    // ticks 120…240 as a new recording
+var tight = RecordingInspector.Trim(recording, margin: 10); // drop the empty ticks before and after
+```
+
+Cut where nothing is held: input held before the first kept tick is not in a slice.
+
+`RecordingPlayback` replays a recording into a player under control: `Restart`, `Step` (one tick),
+`Play` / `Pause` with `Update(delta)` and a `Speed`, and `Seek(tick)`. Seeking back replays from the start;
+replays are deterministic, so a tick always ends in the same state. Attach a profiler to the player
+(below) to see the pipeline of every replayed tick. The dock's **Recordings** tab does all of this in the
+editor: open a recording, pick the mapping contexts it was recorded with, step, play or seek, and inspect
+each tick in the profiler view.
+
+## Input profiler
+
+The profiler records a player's **whole pipeline**, tick by tick, not just the raw device state:
+
+- every input event the tick evaluated on its own, with the moment it reached the player (its arrival
+  time, and where in the tick it was placed) and the channels it changed;
+- for each action and each step (time passing up to an event, the event, the end of the frame): every
+  binding's raw source value, its value after **each** modifier, **each** trigger's phase and the
+  combined phase, whether it fired, its mapping context and that context's priority;
+- bindings that were left out and why: `Blocked` (and by which context), `Consumed` (and by which
+  context), `IgnoredUntilReleased`, `Paused`, `Disabled`;
+- the action's own modifiers and triggers, whether it consumes its input, injected input, the final value,
+  phase, the events raised, and the end reason of input that was cut off.
+
+```csharp
+InputProfiler profiler = player.StartProfiling(capacity: 600);   // keeps the last 600 ticks
+profiler.Actions = new HashSet<string> { "move", "jump" };        // optional: only these
+// … play …
+ProfiledFrame tick = profiler.Latest;
+ProfiledAction move = tick.Final("move");
+foreach (var binding in move.Bindings)
+    GD.Print(binding.Source, " raw ", binding.RawValue, " → ", string.Join(" → ", binding.Modifiers.Select(m => m.Output)));
+List<ProfilerSample> timeline = profiler.GetTimeline("jump");     // input, value and phase over input time
+GD.Print(profiler.ToText("jump"));                                // readable, one tick after another
+string trace = profiler.ToJson();                                 // a shareable trace (InputProfiler.FromJson reads it)
+player.StopProfiling();
+```
+
+Profiling is **opt-in**. While no profiler is attached (the default) the pipeline does no tracing work and
+allocates nothing for it: the tracing hooks are skipped behind a null check, and the allocation benchmark
+(`StressTests.ManyActionsAndContexts_TickQuickly_WithoutGarbage`, 0 bytes per tick) and `ProfilerTests.Profiling_Disabled_AddsNoAllocationsToATick`
+keep it that way. While attached, the profiler allocates its records, so use it in development builds.
+`profiler.Enabled = false` pauses it and keeps what it holds; `IncludeIdle` records idle actions too;
+`IncludeSuppressedBindings` (on by default) records left-out bindings.
+
+**Seeing it.** `InputProfilerView` is a control for a game's debug screen or a tool: set its `Player` (or
+`Profiler`), pick an action, and scrub its **timeline** (three lanes: *raw input*, *modified* value and
+*triggered* phase, with a mark where events were raised) by clicking or dragging. The moment under the
+cursor shows as bars: each raw component, the value after each modifier and the final value, with the
+context priority, whether the action consumes input, the events and every binding's details. **Copy**
+puts the action's recorded ticks on the clipboard as text.
+
+**From the editor.** With the plugin enabled, the Debugger panel has an **Enhanced Input** tab. Run the
+project, press **Start profiling**, and every player's pipeline in the running game is profiled and sent
+to the editor in batches, shown in the same view. Type action names to profile only those. **Device
+report** asks the game for a diagnostics report (below); **Save trace…** writes the received ticks as JSON.
+Nothing is profiled until you press start; the game only listens for the request when it runs under the
+editor's debugger.
+
+## What is measured (and what is not)
+
+Three things are easily confused; Godot's event delivery can measure only the first:
+
+| | What it is | Measured here? |
+|---|---|---|
+| **Event arrival rate** | How often input events *reached the player* (per device, from their arrival times on the player's clock) | ✅ `InputProfiler.Arrivals` (`EventArrivalStats`), and per control `ControlStatistics.SampleRate` |
+| **Hardware polling rate** | How often the device reports to the computer (125 Hz, 1000 Hz…) | ❌ Not visible: Godot sends a joypad axis only when it changes, coalesces events per frame unless `input_devices/buffering/agile_event_flushing` is on, and does not expose the operating system's report rate. The measured arrival rate is at most a lower bound of it. |
+| **End-to-end latency** | Time from a physical press to a visible reaction | ❌ Not visible: events carry no hardware timestamp. Measure it with external equipment (a high-speed camera or a light sensor). |
+
+Every rate the tools show (the profiler, the hardware monitor, the device report, the Debugger tab) is
+labelled as a measured arrival rate.
+
+## Hardware diagnostics
+
+`InputChannelMonitor` watches every value a player's devices write and keeps statistics per control:
+
+```csharp
+InputChannelMonitor monitor = player.StartHardwareMonitor();
+// … let the player use the pad …
+ControlStatistics x = monitor.Get(SourceKey.ForJoyAxis(JoyAxis.LeftX, 0));
+GD.Print(x.Drift, " ", x.Noise, " ", x.Min.X, "…", x.Max.X, " ", x.SampleRate, "/s measured");
+foreach (var finding in monitor.Findings()) GD.Print(finding);   // "joypad #0 axis LeftX drifts: rests at 0.08…"
+```
+
+- **Range**: the smallest and largest value per component.
+- **Drift**: the average value while at rest (near zero, within `RestRadius`, and still, moving no more
+  than `JitterBand`); **noise**: the standard deviation at rest; **jitter**: the average small change.
+- **Rate**: changed values per second and the fastest gap between two (a measured arrival rate, see
+  above); `Arrivals` counts distinct moments (a stick crossing sides writes zero and the new value in one event).
+- **Findings**: a drifting or noisy control at rest, an axis that never reached its ends.
+
+`player.StopHardwareMonitor()` detaches it. Without a player (an editor tool), feed it events with
+`monitor.Observe(inputEvent, Time.GetTicksUsec())`. Like the profiler it is opt-in:
+`RawInputState.Observer` is null by default and costs one null check per value.
+
+## Calibration
+
+`CalibrationSession` guides one control through two steps. **Rest**: leave it alone; its resting value
+and noise are measured, and touching it starts the step again. **Range**: move it to its ends until the
+range is covered (or `Finish()` accepts what was reached). Targets: `Stick` (the rest point, that is the
+drift, and the edge in every direction), `Trigger`, `Pedal` (resting value, often 1 or −1, and full
+travel), `Wheel` (centre and both locks), `Gyroscope` (the bias while lying still; rest step only) and any
+other `Axis`.
+
+```csharp
+var session = new CalibrationSession(CalibrationTarget.Pedal, device: 0, axes: 2);
+session.Start();
+// every frame:
+session.UpdateFromJoypad(delta);             // or UpdateFromPlayer(player, delta), or Update(reading, delta)
+label.Text = session.Instructions;           // "Take your foot off the pedal." …
+bar.Value = session.Progress;
+if (session.Stage == CalibrationStage.Done)
+{
+    CalibrationResult result = session.Result;
+    result.ApplyTo(deviceProfile);           // per-axis (min, centre, max); pedals that read downwards are inverted
+    ResourceSaver.Save(deviceProfile, "user://input/pedals.tres");
+}
+```
+
+A `CalibrationResult` (rest, noise, min, max, coverage, drift, `SuggestedDeadzone`, `Inverted`,
+`GyroBias`) writes into the existing calibration pieces:
+
+| Into | How |
+|---|---|
+| `DeviceProfile` | `result.ApplyTo(profile)`: per-axis calibration (and inversion), applied to every event from a matching device before anything else sees it |
+| `CalibrationModifier` | `result.ApplyTo(modifier)` or `result.CreateModifiers()` (plus a `NegateModifier` for pedals that read downwards) |
+| `DeadzoneModifier` | `result.ApplyTo(deadzone)`: `Lower` = drift + 4 × noise + a margin |
+| `AdaptiveDeadzoneModifier` | `result.ApplyTo(modifier, player.GetModifierMemory(binding, modifier))`: seeds the learned centre and jitter and sets `FreezeLearning` |
+| `GyroCalibrationModifier` | `result.ApplyTo(modifier, player.GetModifierMemory(binding, modifier))`: seeds the bias, so the first reading is already corrected |
+
+`player.GetModifierMemory(binding, modifier)` returns the memory of a modifier on an active binding (or,
+with a null binding and the action, of the action's own modifier).
+
+`CalibrationWizard` is a ready-made screen around a session: pick the target and device, follow the
+instructions, watch the reading. `Completed` gives the result, and a `Profile` set on it is filled in. Add
+it to a settings menu (it reads `Player`'s raw input when set, else Godot's `Input`). The dock's
+**Calibration** tab uses it for the selected pad and saves results into a `DeviceProfile` resource.
+
+## Output testing
+
+`OutputTester` exercises a device's outputs and logs every command it sends:
+
+```csharp
+var tester = new OutputTester();                         // to Godot's Input (or any IHapticsOutput)
+tester.Rumble(0, weak: 1f, strong: 0f, seconds: 0.5f);  // one motor at a time
+tester.PlayDirect(OutputTester.Pattern("Ramp up"), 0);  // patterns: each motor, both, ramp, pulses, the presets
+tester.CycleLight(0);                                    // the light around the colour wheel
+// every frame: tester.Update(delta);
+tester.SetTriggerResistance(0, TriggerSide.Right, TriggerResistance.Weapon(0.2f, 0.5f, 1f)); // false without adaptive triggers
+tester.Play(player, HapticEffect.Thud());                // through a player: its strength setting and routing apply
+```
+
+Trigger motors and adaptive triggers reach only outputs that implement them (`IHapticsOutput.StartTriggers`,
+`IAdaptiveTriggerOutput`); Godot's own output has neither, and the tester says so in its log. Wheel force
+feedback goes through the player (`player.SetForceFeedback`) to a backend or `IForceFeedbackOutput`.
+
+## Diagnostics report
+
+`DiagnosticsReport` describes the input setup for a bug report: engine, OS and plugin versions; every device
+(name, kind, role, family and prompt style, USB ids, GUID, hardware and usable features, rumble, light,
+motion sensors, owner, profile, and every control of its layout with value kind, nature, range and unit);
+players with their contexts and priorities; and, when attached, hardware statistics and findings,
+calibration results and measured event arrival rates.
+
+```csharp
+var report = DiagnosticsReport.Capture();       // the running EnhancedInput (in the editor: Godot's joypads)
+report.Notes = "Stick drifts after an hour of play";
+report.Hardware = player.HardwareMonitor;
+report.Save("user://input_report.json");        // JSON; any other extension saves text
+GD.Print(report.ToText());
+```
+
+Serial numbers identify a person's unit and are left out (also from device ids) unless
+`Capture(includeSerials: true)`. The dock's Devices tab exports the same report (**Export report…**,
+**Copy report**), and the Debugger tab asks a running game for one.
+
 ## Editor dock
 
 With the plugin enabled, the **Enhanced Input** dock in the bottom panel shows:
@@ -61,10 +254,21 @@ With the plugin enabled, the **Enhanced Input** dock in the bottom panel shows:
 Double-clicking an action, mapping context or config in the FileSystem dock (or opening a mapping in
 the Inspector) shows it in the dock. Edits made in the Inspector show up in the dock at once.
 - **Problems** — what `BindingValidator` finds (below). Double-click one to jump to its binding.
-- **Devices** — the joypads connected now with their family ("DualSense", "Steam Deck"), name, GUID,
-  USB ids and features; live axes and buttons; a rumble test and the light colour. Turn on **Log
-  input** to see each event with its source path — handy for unusual hardware — and double-click a
-  line to use it for the selected binding.
+- **Devices** — the joypads connected now (and the keyboard and mouse, touch and pen) with their family
+  ("DualSense", "Steam Deck"), name, GUID, USB ids and features; live axes and buttons; every **control**
+  the device offers (`InputDeviceLayout`: path, value kind and nature, range and unit, noisy, tracked,
+  fixed) with what was measured for it while the tab is open (measured arrival rate, rest, noise, range;
+  see [hardware diagnostics](#hardware-diagnostics)) and the findings; **output testing** (each motor with
+  levels and duration, patterns, stop, the light colour and a colour cycle); **Export report…** and **Copy
+  report**. Double-click a control to use its path for the selected binding. Turn on **Log input** to see
+  each event with its source path — handy for unusual hardware — and double-click a line to use it for the
+  selected binding.
+- **Calibration** — the [calibration wizard](#calibration) for the selected pad; results are listed and
+  written into a new or existing `DeviceProfile` resource.
+- **Recordings** — open a recording, pick mapping contexts, and replay it step by step with the profiler
+  ([above](#inspecting-and-replaying-captured-sessions)).
+
+The Debugger panel's **Enhanced Input** tab profiles the running game ([input profiler](#input-profiler)).
 
 ## Validation
 
@@ -101,6 +305,9 @@ Assert.DoesNotContain(BindingValidator.Validate(contexts), i => i.Severity == Is
   every frame over the same 1000 bindings — runs at about 2 ms per frame, with intake under 1 µs
   per event (debug build). A tick evaluates at most `MaxStepsPerTick` (128) events one by one; more
   wait for the next tick.
+- **Profiling and diagnostics are opt-in.** Without a profiler or hardware monitor attached the pipeline
+  does no tracing work and allocates nothing for it (checked by the allocation benchmark above and
+  `ProfilerTests.Profiling_Disabled_AddsNoAllocationsToATick`).
 - **Signals.** Each action event is also emitted as a Godot signal. If you only use `Bind` and
   `ActionEventRaised`, set `EmitActionSignals` off to skip that work.
 

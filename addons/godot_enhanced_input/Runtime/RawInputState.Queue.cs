@@ -222,9 +222,13 @@ public sealed partial class RawInputState
             if (q.FirstCancel >= 0) _canceled[q.Key] = (InputEndReason)q.FirstCancel;
         }
         fraction = FractionOf(first);
+        StepArrivalUsec = first.FirstStamp;
         _frameStep = false;
         return true;
     }
+
+    /// <summary>When the input event of the current event step reached this state, in microseconds on <see cref="Clock"/>.</summary>
+    public ulong StepArrivalUsec { get; private set; }
 
     private double FractionOf(ChannelQueue q)
     {

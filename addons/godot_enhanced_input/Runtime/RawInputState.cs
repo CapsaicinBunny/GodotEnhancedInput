@@ -164,6 +164,8 @@ public sealed partial class RawInputState
 
         _current[key] = value;
         _present.Add(key);
+        var observer = Observer;
+        if (observer != null) observer.OnChannelSet(key, value, Clock());
         if (key.Device >= 0 && key.IsPerDevice)
         {
             if (!_devices.TryGetValue(key.Kind, out var set)) _devices[key.Kind] = set = new SortedSet<int>();
@@ -172,6 +174,12 @@ public sealed partial class RawInputState
             if (key.IsTouch) _fingers.Add(key.Device);
         }
     }
+
+    /// <summary>
+    /// Receives every value written to a channel (hardware diagnostics, see <see cref="InputChannelMonitor"/>).
+    /// Null by default: nothing extra is done per value.
+    /// </summary>
+    public IRawInputObserver Observer { get; set; }
 
     /// <summary>Adds every channel whose current value has at least <paramref name="threshold"/> magnitude.</summary>
     public void CollectActiveChannels(List<SourceKey> into, float threshold = 0.0001f)

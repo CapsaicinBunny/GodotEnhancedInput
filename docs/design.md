@@ -278,6 +278,28 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | API-6 | **Lifetimes**: context handles, scopes tied to a node, per-action enable. | `ApiTests.ScopesAndHandles_*`, `ApiTests.ASingleAction_*` |
 | API-7 | **Device layouts**: control descriptors for gamepads (by family), keyboard and mouse, touch, pens and backend devices; every path binds. | `ApiTests.Layouts_*` |
 
+### 3.16 Calibration and diagnostics tooling
+
+| ID | Requirement | Test |
+|---|---|---|
+| TOOL-1 | **Opt-in profiling.** Nothing is traced unless a profiler is attached and enabled; without one the pipeline allocates nothing for tracing. | `ProfilerTests.Profiling_IsOffByDefault_*`, `ProfilerTests.Profiling_Disabled_AddsNoAllocationsToATick`, `StressTests.ManyActionsAndContexts_TickQuickly_WithoutGarbage` |
+| TOOL-2 | The profiler records each binding's raw source value, its value after every modifier, its context and the context's priority, whether it fired, and the action's input, final value, phase and events. | `ProfilerTests.Profiler_RecordsRawValue_*` |
+| TOOL-3 | Each trigger's own phase is recorded, and an action's evaluations form a timeline over input time. | `ProfilerTests.Profiler_RecordsEachTriggersPhase_*` |
+| TOOL-4 | Left-out bindings are recorded with the reason (blocked, consumed, ignored until released, paused, disabled) and the context responsible; the recorded actions can be limited. | `ProfilerTests.Profiler_ShowsConsumedAndBlockedBindings_*` |
+| TOOL-5 | Input events are recorded with their arrival time and place in the tick; arrivals are counted per device as **measured arrival rates**, labelled as neither hardware polling rates nor latency. | `ProfilerTests.Profiler_PlacesEventsAtTheirArrival_*` |
+| TOOL-6 | The profiler keeps the last N ticks, round-trips through JSON, and its view shows the pipeline at a chosen moment. | `ProfilerTests.Profiler_KeepsOnlyTheLastTicks_*`, `ProfilerTests.ProfilerView_*` |
+| TOOL-7 | **Calibration** of a stick measures its rest point (drift), noise and range; moving during the rest step restarts it; results fill a device profile and size a deadzone. | `CalibrationTests.Stick_*`, `CalibrationTests.Moving_*` |
+| TOOL-8 | Triggers, pedals (also those resting at ±1 and reading downwards when pressed) and wheels calibrate to 0…1 or −1…1; a range that is never fully reached can be accepted. | `CalibrationTests.Pedal_*`, `CalibrationTests.Trigger_And_Wheel_*` |
+| TOOL-9 | A gyroscope's bias and a stick's rest point seed the gyro calibration and adaptive deadzone modifiers of an active binding. | `CalibrationTests.Gyroscope_*`, `CalibrationTests.StickResult_*` |
+| TOOL-10 | The calibration wizard runs a session, reports the result and writes the profile. | `CalibrationTests.Wizard_*` |
+| TOOL-11 | **Hardware diagnostics** measure per control the range, drift and noise at rest, jitter and measured sample rate, and report findings; opt-in per player or fed directly. | `DiagnosticsToolTests.HardwareMonitor_*`, `DiagnosticsToolTests.Monitor_*` |
+| TOOL-12 | **Output testing** drives each motor, trigger motors, adaptive triggers (only where supported), lights and handheld vibration, plays patterns over time and logs every command. | `DiagnosticsToolTests.OutputTester_DrivesMotors*`, `DiagnosticsToolTests.OutputTester_PlaysPatterns_*` |
+| TOOL-13 | Output tests can go through a player's haptics. | `DiagnosticsToolTests.OutputTester_ThroughAPlayer_*` |
+| TOOL-14 | **Recording tools** summarize, list, slice and trim captured sessions. | `DiagnosticsToolTests.RecordingInspector_*` |
+| TOOL-15 | Captured sessions replay step by step, seek (deterministically) and play at a speed, with the profiler attached. | `DiagnosticsToolTests.RecordingPlayback_*` |
+| TOOL-16 | A **diagnostics report** describes engine, OS, plugin, devices with their controls, measurements and calibrations, as text and JSON. | `DiagnosticsToolTests.Report_WithoutASystem_*` |
+| TOOL-17 | From a running system the report lists devices, owners, players and contexts with priorities, and leaves serial numbers out unless asked. | `DiagnosticsToolTests.Report_FromASystem_*` |
+
 ## 4. Architecture
 
 ```
@@ -366,4 +388,5 @@ All eight stages are done; the API is frozen for 0.1.0.
 | **5 — Extended** | More sources and composites, text paths, value natures; device registry, profiles, backends, XR, haptics; more triggers and modifiers; input modes, player settings, accessibility; composite-part rebinding, capture options, named profiles; gestures, safe area, touch layouts; recording and replay; compiled bindings and allocation-free ticks; validation and the editor dock; CI on three platforms and a hardware checklist. | SRC-*, DEV-*, TRG-1, MOD-1, MDE-*, MAP-8…10, GST-*, REC-1, PRF-*, EDT-1 tests pass. |
 | **6 — Rotations, devices, correctness** | Four-component, quaternion and Euler values and rotation modifiers; ordered evaluation of every change within a frame; cut-off input with end reasons; stuck-input release; Auto ticking; isolation fixes; haptic effects and force feedback; controller families; device identity, reconnection, switching and fallback; XR hands, face and eyes; desktop eye trackers and dwell; editing in the editor dock. | VAL-*, CUT-*, ISO-1, MDE-3, HAP-1, FFB-1, FAM-1, DEV-5…8, XR-1, EYE-1, EDT-2 tests pass. |
 | **7 — Stabilization** | Event-accurate time and once-per-frame steady events; cut-offs everywhere; recording alignment; tracked values; haptics ownership and trigger kinds; backend device identity; worst-case benchmark. | EVT-*, CUT-3, REC-2, TRK-1, HAP-2, DEV-9, BKD-1, PRF-3 tests pass. |
+| **Tools — calibration and diagnostics** | Opt-in pipeline profiler with timeline view and live profiling from the editor's Debugger panel; calibration sessions and wizard; hardware diagnostics; device inspector; output testing; recording inspection and controlled replay; diagnostics report. | TOOL-* tests pass. |
 | **8 — API and review four** | Analog turning points, queued tracking changes, persistent outputs on transfer, implicit device recipients, backend id uniqueness; shortcuts, stable ids, input configurations, provenance, evaluation policies, scopes, device layouts. | ANA-1, TRK-2, HAP-3, DEV-10, BKD-2, API-* tests pass. |

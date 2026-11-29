@@ -280,11 +280,13 @@ public partial class EnhancedInput : Node
             Input.Singleton.JoyConnectionChanged += OnJoyConnectionChanged;
             _joySignalConnected = true;
         }
+        RegisterDebuggerCapture();
     }
 
     /// <inheritdoc/>
     public override void _ExitTree()
     {
+        UnregisterDebuggerCapture();
         if (_joySignalConnected)
         {
             Input.Singleton.JoyConnectionChanged -= OnJoyConnectionChanged;
@@ -442,6 +444,7 @@ public partial class EnhancedInput : Node
             _tickedThisFrame = false;   // this node processes first; the next frame ticks again
         }
         PublishFrames(InputLoop.Process);
+        StreamProfilerFrames(delta);
     }
 
     /// <inheritdoc/>

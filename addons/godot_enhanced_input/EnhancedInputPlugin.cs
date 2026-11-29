@@ -6,7 +6,8 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// Editor plugin: registers the <c>EnhancedInput</c> autoload while the plugin is enabled and adds the
-/// Enhanced Input dock (contexts, bindings, problems, listen-to-assign, devices) to the bottom panel.
+/// Enhanced Input dock (contexts, bindings, problems, listen-to-assign, devices, calibration, recordings) to the
+/// bottom panel, and the Enhanced Input tab of the Debugger panel (live pipeline profiling of the running game).
 /// Only the three assets — <see cref="EnhancedInputAction"/>, <see cref="EnhancedInputMappingContext"/> and
 /// <see cref="EnhancedInputConfig"/> — are offered in <i>Create New Resource</i>; the inspector plugin
 /// (<see cref="EnhancedInputInspector"/>) creates everything that lives inside them.
@@ -21,6 +22,7 @@ public partial class EnhancedInputPlugin : EditorPlugin
     private EditorDock _dock;
     private EnhancedInputDock _content;
     private EnhancedInputInspector _inspector;
+    private EnhancedInputDebuggerPlugin _debugger;
 
     /// <inheritdoc/>
     public override void _EnterTree()
@@ -30,6 +32,8 @@ public partial class EnhancedInputPlugin : EditorPlugin
         _dock = new EditorDock { Title = "Enhanced Input", DefaultSlot = EditorDock.DockSlot.Bottom };
         _dock.AddChild(_content);
         AddDock(_dock);
+        _debugger = new EnhancedInputDebuggerPlugin();
+        AddDebuggerPlugin(_debugger);
         EnsureInspector();
         EnhancedInputSettings.Register();
     }
@@ -63,6 +67,11 @@ public partial class EnhancedInputPlugin : EditorPlugin
     /// <inheritdoc/>
     public override void _ExitTree()
     {
+        if (_debugger != null)
+        {
+            RemoveDebuggerPlugin(_debugger);
+            _debugger = null;
+        }
         if (_inspector != null)
         {
             RemoveInspectorPlugin(_inspector);

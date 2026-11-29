@@ -3,6 +3,40 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — calibration and diagnostics tooling
+
+### Added
+- Input profiler (opt-in): `InputPlayer.StartProfiling` / `StopProfiling` / `Profiler` record the whole
+  pipeline per tick — each binding's raw value, its value after every modifier, each trigger's phase,
+  consumed / blocked / ignored bindings and who took them, context priorities, injected input, final
+  values, phases and events, and input events with their arrival times — in an `InputProfiler` ring
+  buffer (`Frames`, `Latest`, `GetTimeline`, `ToText`, `ToJson` / `FromJson`). Without a profiler nothing
+  is traced and nothing extra is allocated.
+- `InputProfilerView`: an interactive timeline (raw input, modified, triggered) and the pipeline at the
+  cursor, for debug screens and the editor; the Debugger panel's **Enhanced Input** tab profiles the
+  running game live (`EnhancedInputDebuggerPlugin`, `EnhancedInput.DebuggerCapture`) and asks it for a
+  device report.
+- Measured event arrival rates per device (`InputProfiler.Arrivals`, `EventArrivalStats`), labelled
+  everywhere as arrival rates — not hardware polling rates or end-to-end latency, which Godot's events
+  cannot measure.
+- Calibration: `CalibrationSession` (sticks, triggers, wheels, pedals, gyroscopes, axes: rest, drift,
+  noise, range, bias) and `CalibrationResult` (`ApplyTo` a `DeviceProfile`, `CalibrationModifier`,
+  `DeadzoneModifier`, `AdaptiveDeadzoneModifier` or `GyroCalibrationModifier`; `CreateModifiers`;
+  `SuggestedDeadzone`); `CalibrationWizard` control; `InputPlayer.GetModifierMemory`.
+- Hardware diagnostics: `InputChannelMonitor` / `ControlStatistics` (range, drift, noise, jitter, measured
+  sample rate, findings), `InputPlayer.StartHardwareMonitor` / `StopHardwareMonitor` / `HardwareMonitor`,
+  `RawInputState.Observer` (`IRawInputObserver`).
+- Output testing: `OutputTester` (each motor, patterns, ramps, trigger motors, adaptive triggers, lights,
+  colour cycle, handheld vibration, through a player or straight to an output).
+- Recording tools: `RecordingInspector` (summary, readable listing, slice, trim) and `RecordingPlayback`
+  (restart, step, play, pause, seek, speed).
+- `DiagnosticsReport`: a shareable text or JSON report of engine, OS, plugin, devices and their controls,
+  players and contexts, measurements and calibrations; serial numbers left out unless asked for.
+- Editor dock: the Devices tab inspects every control of a device's layout (also keyboard and mouse,
+  touch and pen) with measurements and findings, tests outputs and exports the report; new
+  **Calibration** and **Recordings** tabs.
+- `RawInputState.StepArrivalUsec`.
+
 ## [0.2.0] — unreleased
 
 ### Added

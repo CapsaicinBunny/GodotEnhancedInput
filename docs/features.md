@@ -102,6 +102,17 @@ requirement IDs link the [design](design.md) to those tests).
 | `ToolInputPlayer` for editor plugins and tool scripts | ✅ / 🔌 | Runs on its own in tests; not yet tried inside an editor plugin |
 | GDScript API | ✅ | Called through Godot in tests |
 | Typed C# generated from a config | ✅ / 🔌 | Generator tested; the demo's class compiles and resolves; the editor buttons not yet tried by hand |
+| Input profiler: the whole pipeline per tick (raw values, every modifier stage, each trigger's phase, consumed and blocked bindings, context priorities, arrival times, final values, events), opt-in and allocation-free when off; JSON traces | ✅ | TOOL-1…6 |
+| Profiler view with an interactive timeline (raw, modified, triggered), in games and in the editor | ✅ / 🔌 | Built and read in tests; drawing and scrubbing not yet checked by hand |
+| Live profiling of the running game from the editor's Debugger panel; device report on request | 🔌 | Editor and debugger session only; not yet checked by hand |
+| Measured event arrival rates per device (labelled; hardware polling rate and end-to-end latency are not measurable from Godot's events) | ✅ | TOOL-5, TOOL-11 |
+| Calibration: sticks, triggers, wheels, pedals, gyroscopes (rest, drift, noise, range, bias) into device profiles, calibration modifiers, deadzones, adaptive deadzones and gyro calibration | ✅ / 🔌 | TOOL-7…10 with fed readings; real worn sticks, wheels and pedals not yet tried |
+| Calibration wizard (game settings screen and the dock's Calibration tab) | ✅ / 🔌 | Session and results tested; the screen not yet checked by hand |
+| Hardware diagnostics: per-control range, drift, noise, jitter, measured sample rate, findings | ✅ / 🔌 | TOOL-11; real hardware not yet tried |
+| Device inspector: every control of a device's layout with measurements, in the dock's Devices tab | 🔌 | Editor only; not yet checked by hand |
+| Output testing: each motor, patterns, ramps, trigger motors, adaptive triggers, lights, handheld vibration | ✅ / 🔌 | TOOL-12…13 with a recording output; real pads not yet tried |
+| Recording tools: summaries, readable listings, slicing, trimming, step / seek / play replays with the profiler | ✅ / 🔌 | TOOL-14…15; the dock's Recordings tab not yet checked by hand |
+| Shareable diagnostics report (text or JSON; serial numbers left out unless asked for) | ✅ | TOOL-16…17 |
 
 ## Platforms
 

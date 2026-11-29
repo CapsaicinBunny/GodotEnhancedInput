@@ -1,0 +1,396 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>One device in a <see cref="DiagnosticsReport"/>.</summary>
+public sealed class DeviceReportEntry
+{
+    /// <summary>The stable device id ("joypad:&lt;guid&gt;…", "keyboard_mouse"…); serial numbers are left out unless asked for.</summary>
+    public string Id { get; set; } = string.Empty;
+    /// <summary>The device's own name.</summary>
+    public string Name { get; set; } = string.Empty;
+    /// <summary>A name for menus.</summary>
+    public string DisplayName { get; set; } = string.Empty;
+    /// <summary>The device family.</summary>
+    public InputDeviceKind Kind { get; set; }
+    /// <summary>What the device is.</summary>
+    public DeviceRole Role { get; set; }
+    /// <summary>The current index (−1 for keyboard, touch, pen).</summary>
+    public int Index { get; set; } = -1;
+    /// <summary>Whether it is connected.</summary>
+    public bool Connected { get; set; } = true;
+    /// <summary>The recognised controller.</summary>
+    public ControllerFamily Family { get; set; }
+    /// <summary>The prompt style.</summary>
+    public JoypadStyle Style { get; set; }
+    /// <summary>USB vendor id (0 when unknown).</summary>
+    public int VendorId { get; set; }
+    /// <summary>USB product id (0 when unknown).</summary>
+    public int ProductId { get; set; }
+    /// <summary>The joypad GUID (identifies the model, not the unit).</summary>
+    public string Guid { get; set; } = string.Empty;
+    /// <summary>The serial number (only with <see cref="DiagnosticsReport.IncludeSerials"/>).</summary>
+    public string Serial { get; set; } = string.Empty;
+    /// <summary>What the controller has in hardware.</summary>
+    public ControllerFeatures HardwareFeatures { get; set; }
+    /// <summary>What can be used through Godot now.</summary>
+    public ControllerFeatures Features { get; set; }
+    /// <summary>Whether it can vibrate.</summary>
+    public bool CanVibrate { get; set; }
+    /// <summary>Whether it has a light.</summary>
+    public bool HasLight { get; set; }
+    /// <summary>Whether it has motion sensors.</summary>
+    public bool HasMotionSensors { get; set; }
+    /// <summary>The owning player's index, or −1.</summary>
+    public int Owner { get; set; } = -1;
+    /// <summary>The matching device profile's name, if any.</summary>
+    public string Profile { get; set; } = string.Empty;
+    /// <summary>The device's controls (see <see cref="InputDeviceInfo.Layout"/>), null when unknown.</summary>
+    public InputDeviceLayout Layout { get; set; }
+}
+
+/// <summary>One player in a <see cref="DiagnosticsReport"/>.</summary>
+public sealed class PlayerReportEntry
+{
+    /// <summary>The player's index.</summary>
+    public int Index { get; set; }
+    /// <summary>Active contexts with their priorities, highest first.</summary>
+    public List<(string Context, int Priority)> Contexts { get; } = new();
+    /// <summary>The active input mode, if any.</summary>
+    public string Mode { get; set; } = string.Empty;
+    /// <summary>The kind of device used last.</summary>
+    public InputDeviceKind LastDeviceKind { get; set; }
+    /// <summary>The joypad indices the player listens to (empty: unowned pads).</summary>
+    public List<int> Joypads { get; } = new();
+    /// <summary>Whether it accepts keyboard and mouse.</summary>
+    public bool KeyboardMouse { get; set; }
+    /// <summary>Whether it accepts touch.</summary>
+    public bool Touch { get; set; }
+}
+
+/// <summary>
+/// A shareable description of the input setup for bug reports: engine, OS and plugin versions, every device
+/// (identity, family, features, controls), players and their contexts, and optionally hardware statistics
+/// (<see cref="InputChannelMonitor"/>), calibration results and measured event arrival rates. Save it as text
+/// or JSON. Serial numbers are left out unless <see cref="IncludeSerials"/> is set. Rates in the report are
+/// measured arrival rates of events at the player; hardware polling rates and end-to-end latency are not
+/// measurable from Godot's events and are not reported.
+/// </summary>
+public sealed class DiagnosticsReport
+{
+    /// <summary>When the report was made (UTC, ISO 8601).</summary>
+    public string Created { get; set; } = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+    /// <summary>The Godot version.</summary>
+    public string Engine { get; set; } = string.Empty;
+    /// <summary>The operating system.</summary>
+    public string OperatingSystem { get; set; } = string.Empty;
+    /// <summary>The plugin version (from plugin.cfg).</summary>
+    public string PluginVersion { get; set; } = string.Empty;
+    /// <summary>Include device serial numbers (off by default: they identify a person's unit).</summary>
+    public bool IncludeSerials { get; set; }
+    /// <summary>Include every control of each device (off: only the count).</summary>
+    public bool IncludeControls { get; set; } = true;
+    /// <summary>Free-form notes (what happened, steps to reproduce).</summary>
+    public string Notes { get; set; } = string.Empty;
+    /// <summary>The devices.</summary>
+    public List<DeviceReportEntry> Devices { get; } = new();
+    /// <summary>The players.</summary>
+    public List<PlayerReportEntry> Players { get; } = new();
+    /// <summary>Hardware statistics to include, if any.</summary>
+    public InputChannelMonitor Hardware { get; set; }
+    /// <summary>Calibration results to include.</summary>
+    public List<CalibrationResult> Calibrations { get; } = new();
+    /// <summary>Event arrival counts to include (from <see cref="InputProfiler.Arrivals"/>).</summary>
+    public List<EventArrivalStats> Arrivals { get; } = new();
+
+    /// <summary>
+    /// Describes the running system: its devices and players (and, when they have one, each player's hardware
+    /// monitor and profiler arrival counts). Without a system (in the editor), describes the joypads Godot
+    /// reports plus the keyboard and mouse.
+    /// </summary>
+    public static DiagnosticsReport Capture(EnhancedInput system = null, bool includeSerials = false)
+    {
+        system ??= EnhancedInput.Instance;
+        var report = new DiagnosticsReport { IncludeSerials = includeSerials };
+        report.FillEnvironment();
+        if (system == null || !GodotObject.IsInstanceValid(system))
+        {
+            report.AddKeyboardMouse();
+            foreach (var device in Input.GetConnectedJoypads()) report.Devices.Add(JoypadEntry(device, includeSerials));
+            return report;
+        }
+
+        foreach (var info in system.Devices) report.Devices.Add(FromInfo(info, includeSerials));
+        foreach (var player in system.Players)
+        {
+            report.Players.Add(FromPlayer(player));
+            if (player.HardwareMonitor is { } monitor && report.Hardware == null) report.Hardware = monitor;
+            if (player.Profiler is { } profiler) report.Arrivals.AddRange(profiler.Arrivals.Values);
+        }
+        return report;
+    }
+
+    /// <summary>Fills in the engine, OS and plugin versions.</summary>
+    public void FillEnvironment()
+    {
+        using var version = Godot.Engine.GetVersionInfo();
+        Engine = version.TryGetValue("string", out var s) ? s.AsString() : string.Empty;
+        OperatingSystem = $"{OS.GetName()} {OS.GetVersion()}".Trim();
+        var config = new ConfigFile();
+        if (config.Load("res://addons/godot_enhanced_input/plugin.cfg") == Error.Ok)
+            PluginVersion = config.GetValue("plugin", "version", "").AsString();
+    }
+
+    /// <summary>Adds the keyboard and mouse.</summary>
+    public void AddKeyboardMouse()
+        => Devices.Add(new DeviceReportEntry { Id = "keyboard_mouse", Name = "Keyboard and mouse", DisplayName = "Keyboard and mouse", Kind = InputDeviceKind.KeyboardMouse, Role = DeviceRole.KeyboardMouse, Layout = InputDeviceLayout.KeyboardMouse });
+
+    /// <summary>An entry for a joypad Godot reports, read straight from <c>Input</c> (no system needed).</summary>
+    public static DeviceReportEntry JoypadEntry(int device, bool includeSerials = false)
+    {
+        var family = ControllerDetection.Detect(device);
+        var (vendor, product) = ControllerDetection.ReadIds(device);
+        var available = ControllerDetection.AvailableFeatures(device, family);
+        string name = Input.GetJoyName(device);
+        string serial = string.Empty;
+        if (includeSerials)
+        {
+            using var info = Input.GetJoyInfo(device);
+            if (info.TryGetValue("serial_number", out var sn)) serial = sn.AsString();
+        }
+        return new DeviceReportEntry
+        {
+            Id = $"joypad:{Input.GetJoyGuid(device)}",
+            Name = name,
+            DisplayName = family is ControllerFamily.Unknown or ControllerFamily.Generic ? name : ControllerDetection.DisplayName(family),
+            Kind = InputDeviceKind.Joypad,
+            Role = InputDeviceInfo.GuessJoypadRole(name),
+            Index = device,
+            Family = family,
+            Style = ControllerDetection.StyleOf(family),
+            VendorId = vendor,
+            ProductId = product,
+            Guid = Input.GetJoyGuid(device),
+            Serial = serial,
+            HardwareFeatures = ControllerDetection.HardwareFeatures(family),
+            Features = available,
+            CanVibrate = (available & ControllerFeatures.Rumble) != 0,
+            HasLight = Input.HasJoyLight(device),
+            HasMotionSensors = Input.HasJoyMotionSensors(device),
+            Layout = InputDeviceLayout.Gamepad(available | ControllerDetection.HardwareFeatures(family), ControllerDetection.StyleOf(family)),
+        };
+    }
+
+    /// <summary>An entry for a device known to the system.</summary>
+    public static DeviceReportEntry FromInfo(InputDeviceInfo info, bool includeSerials = false)
+    {
+        string id = info.Id;
+        if (!includeSerials && !string.IsNullOrEmpty(info.Serial)) id = id.Replace(info.Serial, "<serial>", StringComparison.Ordinal);
+        InputDeviceLayout layout = null;
+        try { layout = info.Layout; }
+        catch (Exception e) { GD.PushWarning($"[GodotEnhancedInput] Describing {info.Id} failed: {e.Message}"); }
+        return new DeviceReportEntry
+        {
+            Id = id, Name = info.Name ?? string.Empty, DisplayName = info.DisplayName ?? string.Empty, Kind = info.Kind, Role = info.Role,
+            Index = info.Index, Connected = info.IsConnected, Family = info.Family, Style = info.Style, VendorId = info.VendorId,
+            ProductId = info.ProductId, Guid = info.Guid ?? string.Empty, Serial = includeSerials ? info.Serial ?? string.Empty : string.Empty,
+            HardwareFeatures = info.HardwareFeatures, Features = info.Features, CanVibrate = info.CanVibrate, HasLight = info.HasLight,
+            HasMotionSensors = info.HasMotionSensors, Owner = info.Owner?.PlayerIndex ?? -1,
+            Profile = info.Profile == null ? string.Empty : !string.IsNullOrEmpty(info.Profile.DisplayName) ? info.Profile.DisplayName : info.Profile.ResourcePath,
+            Layout = layout,
+        };
+    }
+
+    /// <summary>An entry for a player.</summary>
+    public static PlayerReportEntry FromPlayer(InputPlayer player)
+    {
+        var entry = new PlayerReportEntry
+        {
+            Index = player.PlayerIndex,
+            Mode = player.ActiveMode?.ResourceName is { Length: > 0 } n ? n : player.ActiveMode?.ToString() ?? string.Empty,
+            LastDeviceKind = player.LastDeviceKind,
+            KeyboardMouse = player.AcceptKeyboardMouse,
+            Touch = player.AcceptTouch,
+        };
+        foreach (var context in player.GetContexts()) entry.Contexts.Add((context.ToString(), player.GetContextPriority(context) ?? 0));
+        foreach (var pad in player.JoypadDevices) entry.Joypads.Add(pad);
+        return entry;
+    }
+
+    private static string F(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+
+    /// <summary>The report as readable text.</summary>
+    public string ToText()
+    {
+        var text = new StringBuilder();
+        text.AppendLine("Godot Enhanced Input — diagnostics report");
+        text.AppendLine($"Created: {Created}");
+        text.AppendLine($"Engine: {Engine}   OS: {OperatingSystem}   Plugin: {PluginVersion}");
+        if (!string.IsNullOrEmpty(Notes)) text.AppendLine($"Notes: {Notes}");
+        text.AppendLine();
+        text.AppendLine($"Devices ({Devices.Count}):");
+        foreach (var d in Devices)
+        {
+            text.AppendLine($"  {d.DisplayName}  [{d.Kind}, {d.Role}{(d.Connected ? "" : ", disconnected")}]  id {d.Id}");
+            if (d.Kind == InputDeviceKind.Joypad)
+            {
+                text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"    name \"{d.Name}\"  index {d.Index}  family {d.Family} ({d.Style} prompts)  USB {d.VendorId:X4}:{d.ProductId:X4}"));
+                text.AppendLine($"    GUID {d.Guid}{(string.IsNullOrEmpty(d.Serial) ? "" : "  serial " + d.Serial)}");
+                text.AppendLine($"    hardware: {d.HardwareFeatures}   usable: {d.Features}");
+                text.AppendLine($"    rumble {(d.CanVibrate ? "yes" : "no")}  light {(d.HasLight ? "yes" : "no")}  motion sensors {(d.HasMotionSensors ? "yes" : "no")}");
+            }
+            if (d.Owner >= 0) text.AppendLine($"    owner: player {d.Owner}");
+            if (!string.IsNullOrEmpty(d.Profile)) text.AppendLine($"    profile: {d.Profile}");
+            if (d.Layout != null)
+            {
+                text.AppendLine($"    layout: {d.Layout.Name}, {d.Layout.Controls.Count} controls");
+                if (IncludeControls && d.Kind != InputDeviceKind.KeyboardMouse)
+                    foreach (var c in d.Layout.Controls) text.AppendLine($"      {c}");
+            }
+        }
+        if (Players.Count > 0)
+        {
+            text.AppendLine();
+            text.AppendLine($"Players ({Players.Count}):");
+            foreach (var p in Players)
+            {
+                text.AppendLine($"  player {p.Index}: last device {p.LastDeviceKind}, joypads [{string.Join(", ", p.Joypads)}], keyboard/mouse {(p.KeyboardMouse ? "yes" : "no")}, touch {(p.Touch ? "yes" : "no")}{(string.IsNullOrEmpty(p.Mode) ? "" : ", mode " + p.Mode)}");
+                foreach (var (context, priority) in p.Contexts) text.AppendLine($"    context {context} (priority {priority})");
+            }
+        }
+        if (Arrivals.Count > 0)
+        {
+            text.AppendLine();
+            text.AppendLine("Measured event arrival rates (events reaching the player; not hardware polling rates or latency):");
+            foreach (var a in Arrivals) text.AppendLine($"  {a}");
+        }
+        if (Hardware != null)
+        {
+            text.AppendLine();
+            text.Append(Hardware.ToText());
+        }
+        if (Calibrations.Count > 0)
+        {
+            text.AppendLine();
+            text.AppendLine("Calibrations:");
+            foreach (var c in Calibrations) text.AppendLine($"  {c}");
+        }
+        return text.ToString();
+    }
+
+    private static JsonArray V(Vector4 v) => new(v.X, v.Y, v.Z, v.W);
+
+    /// <summary>The report as JSON.</summary>
+    public string ToJson()
+    {
+        var devices = new JsonArray();
+        foreach (var d in Devices)
+        {
+            var node = new JsonObject
+            {
+                ["id"] = d.Id, ["name"] = d.Name, ["display_name"] = d.DisplayName, ["kind"] = d.Kind.ToString(), ["role"] = d.Role.ToString(),
+                ["index"] = d.Index, ["connected"] = d.Connected, ["family"] = d.Family.ToString(), ["style"] = d.Style.ToString(),
+                ["vendor_id"] = d.VendorId, ["product_id"] = d.ProductId, ["guid"] = d.Guid,
+                ["hardware_features"] = d.HardwareFeatures.ToString(), ["features"] = d.Features.ToString(),
+                ["rumble"] = d.CanVibrate, ["light"] = d.HasLight, ["motion_sensors"] = d.HasMotionSensors, ["owner"] = d.Owner, ["profile"] = d.Profile,
+            };
+            if (IncludeSerials && !string.IsNullOrEmpty(d.Serial)) node["serial"] = d.Serial;
+            if (d.Layout != null)
+            {
+                node["layout"] = d.Layout.Name;
+                node["control_count"] = d.Layout.Controls.Count;
+                if (IncludeControls && d.Kind != InputDeviceKind.KeyboardMouse)
+                {
+                    var controls = new JsonArray();
+                    foreach (var c in d.Layout.Controls)
+                        controls.Add(new JsonObject
+                        {
+                            ["path"] = c.Path, ["name"] = c.DisplayName, ["value"] = c.ValueKind.ToString(), ["nature"] = c.Nature.ToString(),
+                            ["min"] = float.IsFinite(c.Minimum) && Math.Abs(c.Minimum) < 1e30f ? c.Minimum : null,
+                            ["max"] = float.IsFinite(c.Maximum) && Math.Abs(c.Maximum) < 1e30f ? c.Maximum : null,
+                            ["unit"] = c.Unit, ["rebindable"] = c.IsRebindable, ["noisy"] = c.IsNoisy, ["tracked"] = c.IsTracked,
+                        });
+                    node["controls"] = controls;
+                }
+            }
+            devices.Add(node);
+        }
+        var players = new JsonArray();
+        foreach (var p in Players)
+        {
+            var contexts = new JsonArray();
+            foreach (var (context, priority) in p.Contexts) contexts.Add(new JsonObject { ["context"] = context, ["priority"] = priority });
+            var pads = new JsonArray();
+            foreach (var pad in p.Joypads) pads.Add(pad);
+            players.Add(new JsonObject
+            {
+                ["index"] = p.Index, ["mode"] = p.Mode, ["last_device"] = p.LastDeviceKind.ToString(), ["joypads"] = pads,
+                ["keyboard_mouse"] = p.KeyboardMouse, ["touch"] = p.Touch, ["contexts"] = contexts,
+            });
+        }
+        var root = new JsonObject
+        {
+            ["format"] = 1, ["created"] = Created, ["engine"] = Engine, ["os"] = OperatingSystem, ["plugin"] = PluginVersion,
+            ["notes"] = Notes, ["devices"] = devices, ["players"] = players,
+        };
+        if (Arrivals.Count > 0)
+        {
+            var arrivals = new JsonArray();
+            foreach (var a in Arrivals)
+                arrivals.Add(new JsonObject { ["device"] = a.Device, ["count"] = a.Count, ["average_per_second"] = Math.Round(a.AverageRate, 2), ["kind"] = "measured_event_arrival" });
+            root["event_arrivals"] = arrivals;
+        }
+        if (Hardware != null)
+        {
+            var controls = new JsonArray();
+            foreach (var s in Hardware.Sorted())
+                controls.Add(new JsonObject
+                {
+                    ["control"] = s.Name, ["analog"] = s.IsAnalog, ["samples"] = s.Samples,
+                    ["measured_sample_rate"] = Math.Round(s.SampleRate, 2), ["peak_rate"] = Math.Round(s.PeakRate, 2),
+                    ["min"] = V(s.Min), ["max"] = V(s.Max), ["rest"] = V(s.RestMean), ["noise"] = V(s.RestNoise),
+                    ["drift"] = s.Drift, ["jitter"] = s.Jitter,
+                });
+            var findings = new JsonArray();
+            foreach (var f in Hardware.Findings()) findings.Add(f);
+            root["hardware"] = new JsonObject { ["controls"] = controls, ["findings"] = findings };
+        }
+        if (Calibrations.Count > 0)
+        {
+            var calibrations = new JsonArray();
+            foreach (var c in Calibrations)
+            {
+                var axes = new JsonArray();
+                foreach (var a in c.Axes) axes.Add(a);
+                calibrations.Add(new JsonObject
+                {
+                    ["target"] = c.Target.ToString(), ["device"] = c.Device, ["axes"] = axes, ["rest"] = V(c.Rest), ["noise"] = V(c.Noise),
+                    ["min"] = V(c.Min), ["max"] = V(c.Max), ["coverage"] = c.Coverage, ["drift"] = c.Drift,
+                    ["suggested_deadzone"] = c.SuggestedDeadzone, ["inverted"] = c.Inverted,
+                });
+            }
+            root["calibrations"] = calibrations;
+        }
+        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    /// <summary>Saves the report: JSON when the path ends in ".json", text otherwise.</summary>
+    public Error Save(string path)
+    {
+        var folder = path.GetBaseDir();
+        if (!string.IsNullOrEmpty(folder)) DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(folder));
+        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
+        if (file == null) return FileAccess.GetOpenError();
+        file.StoreString(path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? ToJson() : ToText());
+        return Error.Ok;
+    }
+
+    /// <inheritdoc/>
+    public override string ToString() => ToText();
+}
