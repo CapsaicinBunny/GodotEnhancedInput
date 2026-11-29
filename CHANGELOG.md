@@ -32,17 +32,19 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   (restart, step, play, pause, seek, speed).
 - Stick and value visualization: `StickAnalyzer` (circularity error, outline per direction, resolution
   estimate, drift, noise, measured rate, trail), `StickVisualizer` and `AxisHistoryPlot`, shown in the
-  dock's Devices tab and the calibration wizard.
+  dock's Live input tab and the calibration wizard.
 - Live input capture: `InputCapture` (every channel of pads, wheels, pedals, sticks, pad and handheld
   motion sensors, mouse, keys, touch and pens, with statistics and a sample log saved as CSV or JSON) and
   `InputScopeView` (channel list, graphed lanes, stick plots, log), the dock's **Live input** tab. Graphs
   (`AxisHistoryPlot`) gained a value scale, time axis, hover readout, per-channel statistics, a fitted
-  scale and pausing; the calibration wizard picks the stick, trigger or axis to calibrate.
+  scale and pausing; the calibration wizard picks the stick, trigger or axis to calibrate, and the device
+  by name — a controller, or this device's own gyroscope on phones and tablets (the keyboard and mouse,
+  touchscreen and pen are listed, greyed out, with why they have nothing to calibrate).
 - `DiagnosticsReport`: a shareable text or JSON report of engine, OS, plugin, devices and their controls,
   players and contexts, measurements and calibrations; serial numbers left out unless asked for.
-- Editor dock: the Devices tab inspects every control of a device's layout (also keyboard and mouse,
-  touch and pen) with measurements and findings, tests outputs and exports the report; new
-  **Calibration** and **Recordings** tabs.
+- Editor dock: the device inspector, under the **Live input** view, inspects every control of a device's
+  layout (also keyboard and mouse, touch and pen) with measurements and findings, tests outputs and
+  exports the report; new **Calibration**, **Recordings** and **Live input** tabs.
 - `RawInputState.StepArrivalUsec`.
 
 ## [0.2.0] — unreleased

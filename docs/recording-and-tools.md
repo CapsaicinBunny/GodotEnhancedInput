@@ -157,9 +157,9 @@ the resting point and a deadzone ring. Under it are the measurements:
 - the measured arrival **rate** of changed readings (see [what is measured](#what-is-measured-and-what-is-not)).
 
 `AxisHistoryPlot` graphs one to four values over time (triggers, pedals, a wheel, a gyroscope's three axes)
-with each channel's current value, range and resting value. The dock's Devices tab shows both sticks and the
-triggers of the selected pad, fed from the pad's own events, and the [calibration wizard](#calibration)
-uses the same views.
+with each channel's current value, range and resting value. The dock's Live input tab shows the sticks and
+triggers of every pad in these views ([live input capture](#live-input-capture)), and the
+[calibration wizard](#calibration) uses them too.
 
 `player.StopHardwareMonitor()` detaches it. Without a player (an editor tool), feed it events with
 `monitor.Observe(inputEvent, Time.GetTicksUsec())`. Like the profiler it is opt-in:
@@ -240,15 +240,20 @@ A `CalibrationResult` (rest, noise, min, max, coverage, drift, `SuggestedDeadzon
 `player.GetModifierMemory(binding, modifier)` returns the memory of a modifier on an active binding (or,
 with a null binding and the action, of the action's own modifier).
 
-`CalibrationWizard` is a ready-made screen around a session: pick the target and the controller (by name), follow the
-instructions, and watch the reading. Pick the **control** too: the left or right stick, the left or right trigger, or any axis by index
+`CalibrationWizard` is a ready-made screen around a session: pick the target and the device, follow the
+instructions, and watch the reading. The device menu lists the connected controllers by name and this
+device's own motion sensors (`SourceKey.Handheld`: a phone's or tablet's gyroscope, whose bias can be
+calibrated). The keyboard and mouse, touchscreen and pen are listed but greyed out, and hovering one says
+why: they have nothing to calibrate (keys are on or off, the mouse reports movement rather than a position
+with a resting point, touches are screen positions, and pen pressure is shaped on a binding with a
+`CurveModifier`). Pick the **control** too: the left or right stick, the left or right trigger, or any axis by index
 (wheels, pedals and throttles often use axes past the standard six). Both sticks are shown side by side:
 the one calibrated has the bright ring, the other follows live for comparison, and clicking a stick picks
 it. A stick is shown in a stick plot; triggers, pedals, wheels, axes and
 gyroscopes are shown in a scrolling graph. Both follow the device before you press Start, and mark the
 measured rest point when the calibration ends. `Completed` gives the result, and a `Profile` set on it is filled in. Add
 it to a settings menu (it reads `Player`'s raw input when set, else Godot's `Input`). The dock's
-**Calibration** tab uses it for the selected pad and saves results into a `DeviceProfile` resource.
+**Calibration** tab uses it and saves results into a `DeviceProfile` resource.
 
 ## Output testing
 
@@ -285,7 +290,7 @@ GD.Print(report.ToText());
 ```
 
 Serial numbers identify a person's unit and are left out (also from device ids) unless
-`Capture(includeSerials: true)`. The dock's Devices tab exports the same report (**Export report…**,
+`Capture(includeSerials: true)`. The dock's Live input tab exports the same report (**Export report…**,
 **Copy report**), and the Debugger tab asks a running game for one.
 
 ## Editor dock
@@ -313,20 +318,18 @@ With the plugin enabled, the **Enhanced Input** dock in the bottom panel shows:
 Double-clicking an action, mapping context or config in the FileSystem dock (or opening a mapping in
 the Inspector) shows it in the dock. Edits made in the Inspector show up in the dock at once.
 - **Problems** — what `BindingValidator` finds (below). Double-click one to jump to its binding.
-- **Devices** — the joypads connected now (and the keyboard and mouse, touch and pen) with their family
-  ("DualSense", "Steam Deck"), name, GUID, USB ids and features; live axes and buttons; every **control**
-  the device offers: **stick plots** for both sticks (trail, outline, circularity error, resolution, drift
-  and measured rate) and a trigger graph, then every control (`InputDeviceLayout`: path, value kind and nature, range and unit, noisy, tracked,
-  fixed) with what was measured for it while the tab is open (measured arrival rate, rest, noise, range;
-  see [hardware diagnostics](#hardware-diagnostics)) and the findings; **output testing** (each motor with
-  levels and duration, patterns, stop, the light colour and a colour cycle); **Export report…** and **Copy
-  report**. Double-click a control to use its path for the selected binding. Turn on **Log input** to see
-  each event with its source path — handy for unusual hardware — and double-click a line to use it for the
-  selected binding.
-- **Calibration** — the [calibration wizard](#calibration) for the selected pad; results are listed and
-  written into a new or existing `DeviceProfile` resource.
+- **Calibration** — the [calibration wizard](#calibration); results are listed and written into a new or
+  existing `DeviceProfile` resource.
 - **Live input** — every channel of every device, graphed and logged
-  ([live input capture](#live-input-capture)).
+  ([live input capture](#live-input-capture)): stick plots, graphs of triggers, wheels, pedals and sensors,
+  and the log. Under it, the **devices**: the joypads connected now (and the keyboard and mouse, touch and
+  pen); pick one for its family ("DualSense", "Steam Deck"), name, GUID, USB ids and features, and every
+  **control** it offers (`InputDeviceLayout`: path, value kind and nature, range and unit, noisy, tracked,
+  fixed) with what was measured for it while the tab is open (measured arrival rate, rest, noise, range;
+  see [hardware diagnostics](#hardware-diagnostics)) and the findings; **output testing** for pads (each
+  motor with levels and duration, patterns, stop, the light colour and a colour cycle); **Export report…**
+  and **Copy report**. Double-click a control to use its path for the selected binding (or use **Listen** in
+  the toolbar to assign whatever you press next).
 - **Recordings** — open a recording, pick mapping contexts, and replay it step by step with the profiler
   ([above](#inspecting-and-replaying-captured-sessions)).
 

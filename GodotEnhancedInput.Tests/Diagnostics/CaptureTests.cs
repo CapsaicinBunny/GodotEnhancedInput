@@ -176,4 +176,27 @@ public class CaptureTests
         }
         finally { wizard.Free(); }
     }
+
+    [Fact]
+    public void Wizard_ListsEveryDevice_GreyingOutThoseWithNothingToCalibrate()
+    {
+        var choices = CalibrationWizard.DeviceChoices();
+        foreach (var name in new[] { "Keyboard and mouse", "Touchscreen", "Pen" })
+            choices.Should().ContainSingle(c => c.Label.StartsWith(name)).Which.Unavailable.Should().NotBeEmpty("{0} has nothing to calibrate, and says why", name);
+        choices.Should().ContainSingle(c => c.Device == SourceKey.Handheld, "this device's own gyroscope is offered on phones and tablets");
+        foreach (int pad in Godot.Input.GetConnectedJoypads())
+            choices.Should().ContainSingle(c => c.Device == pad).Which.Unavailable.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void HandheldGyroscope_IsNamedAsThisDevice()
+    {
+        var session = new CalibrationSession(CalibrationTarget.Gyroscope, SourceKey.Handheld) { RestSeconds = 0.1 };
+        session.Start();
+        session.Instructions.Should().Contain("device down");
+        session.Update(new Vector4(0.01f, -0.02f, 0f, 0f), 0.2);
+        session.Result.Should().NotBeNull();
+        session.Result.ToString().Should().StartWith("Gyroscope (this device)");
+        session.Result.GyroBias.X.Should().BeApproximately(0.01f, 1e-6f);
+    }
 }

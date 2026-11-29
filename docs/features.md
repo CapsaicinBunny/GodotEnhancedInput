@@ -84,7 +84,7 @@ requirement IDs link the [design](design.md) to those tests).
 | Text dump and F3 debug overlay | ✅ | DBG-* |
 | Recording and deterministic replay (events, controls, sensors, cut-offs, arrival moments) | ✅ | REC-1…2 |
 | Binding validator | ✅ | EDT-1 |
-| Editor dock: edit mappings, drag to reorder or move them between mapping contexts, every action file, config filter, double-click to reveal, problems, live device inspector, input log | ✅ | Checked by hand in the Godot 4.8 editor (grouped mappings, dragging, creating actions, a DualShock 4 in the Devices tab) and headless (reveal, moves, undo, file drops) |
+| Editor dock: edit mappings, drag to reorder or move them between mapping contexts, every action file, config filter, double-click to reveal, problems, live device inspector | ✅ | Checked by hand in the Godot 4.8 editor (grouped mappings, dragging, creating actions, a DualShock 4 in the device inspector) and headless (reveal, moves, undo, file drops) |
 | Left / right Shift, Ctrl, Alt and Meta (`key:left_shift`) | ✅ | Tests; listening checked by hand |
 | Three creatable assets (action, mapping context, config); Inspector *Add …* menus and typed input paths for everything inside them | ✅ | The grouped *Create New Resource* entry checked by hand in Godot 4.8; the Inspector menus checked in a headless editor |
 | Installing the addon into another project | ✅ | Checked by hand in the Godot 4.8 editor |
@@ -109,9 +109,9 @@ requirement IDs link the [design](design.md) to those tests).
 | Calibration: sticks, triggers, wheels, pedals, gyroscopes (rest, drift, noise, range, bias) into device profiles, calibration modifiers, deadzones, adaptive deadzones and gyro calibration | ✅ / 🔌 | TOOL-7…10 with fed readings; real worn sticks, wheels and pedals not yet tried |
 | Calibration wizard (game settings screen and the dock's Calibration tab) | ✅ / 🔌 | Session and results tested; the screen not yet checked by hand |
 | Hardware diagnostics: per-control range, drift, noise, jitter, measured sample rate, findings | ✅ / 🔌 | TOOL-11; real hardware not yet tried |
-| Stick plots (trail, outline, circularity error, resolution estimate, drift, measured rate) and value graphs, in the Devices tab and the calibration wizard | ✅ / 🔌 | TOOL-18…20; the Calibration tab checked by hand with a DualShock 4 |
+| Stick plots (trail, outline, circularity error, resolution estimate, drift, measured rate) and value graphs, in the Live input tab and the calibration wizard | ✅ / 🔌 | TOOL-18…20; the Calibration tab checked by hand with a DualShock 4 |
 | Live input capture of every device (pads, wheels, pedals, sticks, sensors of pads and phones, mouse, keys, touch, pens) with statistics, graphs (scales, time axis, hover readout) and a sample log exported as CSV or JSON; the dock's Live input tab | ✅ / 🔌 | TOOL-21…24; the tab not yet checked by hand |
-| Device inspector: every control of a device's layout with measurements, in the dock's Devices tab | 🔌 | Editor only; not yet checked by hand |
+| Device inspector: every control of a device's layout with measurements, under the dock's Live input view | 🔌 | Editor only; not yet checked by hand |
 | Output testing: each motor, patterns, ramps, trigger motors, adaptive triggers, lights, handheld vibration | ✅ / 🔌 | TOOL-12…13 with a recording output; real pads not yet tried |
 | Recording tools: summaries, readable listings, slicing, trimming, step / seek / play replays with the profiler | ✅ / 🔌 | TOOL-14…15; the dock's Recordings tab not yet checked by hand |
 | Shareable diagnostics report (text or JSON; serial numbers left out unless asked for) | ✅ | TOOL-16…17 |

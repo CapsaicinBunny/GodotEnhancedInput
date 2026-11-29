@@ -7,14 +7,16 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// The dock's developer tools: the device inspector (each device's controls, measured per-control statistics,
-/// output testing, a shareable report) on the Devices tab, the Calibration tab, and the Recordings tab
-/// (inspect and replay captured sessions through chosen mapping contexts, with the pipeline profiled).
+/// The dock's developer tools: the Calibration tab, the Recordings tab (inspect and replay captured sessions
+/// through chosen mapping contexts, with the pipeline profiled), and the Live input tab — every channel graphed
+/// and logged, with the device inspector under it (each device's identity and controls, measured per-control
+/// statistics, output testing, a shareable report).
 /// </summary>
 public partial class EnhancedInputDock
 {
     // Pseudo device ids for the device list (joypads use their index).
-    private const int KeyboardMouseItem = -10, TouchItem = -11, PenItem = -12;
+    private const int KeyboardMouseItem = -10, TouchItem = -11, PenItem = -12, NoDeviceItem = int.MinValue;
+    private const string LiveTabName = "Live input";
 
     // The tools keep their state in a plain C# object rather than in fields of the dock: the dock's
     // own fields are what the editor saves when it reloads the C# assembly, and keeping their number as
@@ -45,10 +47,9 @@ public partial class EnhancedInputDock
         public Button PlayPause;
         public InputProfilerView ReplayView;
         public bool Seeking;
-        public StickVisualizer LeftStick, RightStick;
-        public AxisHistoryPlot Triggers;
-        public Vector2 LeftValue, RightValue;
-        public double RedrawTimer;
+        public ItemList DeviceList;
+        public Label DeviceInfo;
+        public Control Output;
     }
 
     private ToolsState _toolsState;
@@ -82,9 +83,9 @@ public partial class EnhancedInputDock
         state.Seek = Named<HSlider>("ToolsSeek");
         state.PlayPause = Named<Button>("ToolsPlayPause");
         state.ReplayView = Named<InputProfilerView>("ToolsReplayView");
-        state.LeftStick = Named<StickVisualizer>("ToolsLeftStick");
-        state.RightStick = Named<StickVisualizer>("ToolsRightStick");
-        state.Triggers = Named<AxisHistoryPlot>("ToolsTriggers");
+        state.DeviceList = Named<ItemList>("ToolsDeviceList");
+        state.DeviceInfo = Named<Label>("ToolsDeviceInfo");
+        state.Output = Named<Control>("ToolsOutput");
         var orphan = Named<InputPlayer>("ToolsReplayPlayer");
         if (orphan != null)
         {
@@ -95,32 +96,35 @@ public partial class EnhancedInputDock
     }
 
     // ------------------------------------------------------------------
-    //  Devices: inspector, diagnostics, output testing, report
+    //  Devices (under the live view): inspector, diagnostics, output testing, report
     // ------------------------------------------------------------------
+
+    /// <summary>The device inspector shown under the live view: the device list on the left, its controls on the right.</summary>
+    private Control BuildDevicePanel()
+    {
+        var split = new HSplitContainer { Name = "Devices", CustomMinimumSize = new Vector2(0, 230), SplitOffsets = new[] { 300 } };
+        var left = new VBoxContainer { CustomMinimumSize = new Vector2(240, 0) };
+        left.AddChild(Heading("Devices"));
+        T.DeviceList = new ItemList { Name = "ToolsDeviceList", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 80) };
+        T.DeviceList.ItemSelected += i => SelectPad(T.DeviceList.GetItemMetadata((int)i).AsInt32());
+        left.AddChild(T.DeviceList);
+        T.DeviceInfo = new Label { Name = "ToolsDeviceInfo", Text = "Select a device", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        left.AddChild(T.DeviceInfo);
+        split.AddChild(left);
+
+        var scroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        scroll.AddChild(BuildDeviceTools());
+        split.AddChild(scroll);
+        return split;
+    }
 
     private Control BuildDeviceTools()
     {
-        var box = new VBoxContainer();
-
-        box.AddChild(Heading("Sticks and triggers"));
-        var sticks = new HBoxContainer();
-        T.LeftStick = new StickVisualizer { Name = "ToolsLeftStick", Title = "Left Stick", CustomMinimumSize = new Vector2(300, 400), TrailColor = new Color(0.2f, 0.6f, 1f) };
-        sticks.AddChild(T.LeftStick);
-        T.RightStick = new StickVisualizer { Name = "ToolsRightStick", Title = "Right Stick", CustomMinimumSize = new Vector2(300, 400), TrailColor = new Color(0.95f, 0.55f, 0.15f) };
-        sticks.AddChild(T.RightStick);
-        T.Triggers = new AxisHistoryPlot { Name = "ToolsTriggers", Title = "Triggers", RangeMin = 0f, RangeMax = 1f, CustomMinimumSize = new Vector2(360, 200), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkBegin };
-        T.Triggers.SetChannels("Left", "Right");
-        sticks.AddChild(T.Triggers);
-        box.AddChild(sticks);
-        box.AddChild(new Label
-        {
-            Text = "Move a stick slowly for its resolution, rotate it around its edge for circularity, let go for drift. Rates are how often changed values reached the editor (measured), not the pad's polling rate.",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        });
+        var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
 
         box.AddChild(Heading("Controls"));
         T.ControlTree = new Tree { Name = "ToolsControlTree", Columns = 6, ColumnTitlesVisible = true, HideRoot = true, CustomMinimumSize = new Vector2(0, 180), SelectMode = Tree.SelectModeEnum.Row };
-        string[] titles = { "Control", "Path", "Value", "Range", "Measured rate", "Rest / noise / reached" };
+        string[] titles = { "Control", "Path", "Kind", "Range", "Measured rate", "Rest / noise / reached" };
         for (int i = 0; i < titles.Length; i++)
         {
             T.ControlTree.SetColumnTitle(i, titles[i]);
@@ -149,7 +153,10 @@ public partial class EnhancedInputDock
         T.Findings.AddThemeColorOverride("font_color", WarningColor);
         box.AddChild(T.Findings);
 
-        box.AddChild(Heading("Output testing"));
+        var output = new VBoxContainer { Name = "ToolsOutput" };
+        T.Output = output;
+        box.AddChild(output);
+        output.AddChild(Heading("Output testing"));
         var motors = new HBoxContainer();
         motors.AddChild(new Label { Text = "Weak" });
         T.Weak = new HSlider { Name = "ToolsWeak", MinValue = 0, MaxValue = 1, Step = 0.05, Value = 0.5, CustomMinimumSize = new Vector2(80, 0) };
@@ -163,7 +170,7 @@ public partial class EnhancedInputDock
         var rumble = new Button { Text = "Rumble", Icon = Icon("AudioStreamPlayer") };
         rumble.Pressed += () => { if (_selectedPad >= 0) { Tester.Rumble(_selectedPad, (float)T.Weak.Value, (float)T.Strong.Value, (float)T.Seconds.Value); ShowOutputLog(); } };
         motors.AddChild(rumble);
-        box.AddChild(motors);
+        output.AddChild(motors);
 
         var effects = new HBoxContainer();
         T.Patterns = new OptionButton { Name = "ToolsPatterns" };
@@ -187,7 +194,7 @@ public partial class EnhancedInputDock
         T.CycleLight = new CheckButton { Name = "ToolsCycleLight", Text = "Cycle" };
         T.CycleLight.Toggled += on => Tester.CycleLight(on && _selectedPad >= 0 && Input.HasJoyLight(_selectedPad) ? _selectedPad : -1);
         effects.AddChild(T.CycleLight);
-        box.AddChild(effects);
+        output.AddChild(effects);
         return box;
     }
 
@@ -196,39 +203,74 @@ public partial class EnhancedInputDock
         if (Tester.Log.Count > 0) SetStatus(Tester.Log[^1]);
     }
 
-    /// <summary>Feeds every event to the hardware monitor while the Devices tab is shown.</summary>
+    /// <summary>Whether the Live input tab (with the device inspector) is the one shown.</summary>
+    private bool LiveShown => _tabs != null && IsVisibleInTree() && _tabs.GetCurrentTabControl()?.Name == LiveTabName;
+
+    /// <summary>Feeds every event to the hardware monitor while the Live input tab is shown.</summary>
     private void ObserveForDiagnostics(InputEvent @event)
     {
-        if (_tabs == null || _tabs.CurrentTab != 3 || !IsVisibleInTree()) return;
-        ulong now = Time.GetTicksUsec();
-        if (@event is InputEventJoypadMotion motion && motion.Device == _selectedPad) ShowMotion(motion, now);
-        if (T.MonitorOn == null || !T.MonitorOn.ButtonPressed) return;
-        T.Monitor.Observe(@event, now);
-    }
-
-    /// <summary>Feeds the stick plots and the trigger graph from the selected pad's own events (real arrival times).</summary>
-    private void ShowMotion(InputEventJoypadMotion motion, ulong usec)
-    {
-        var t = T;
-        if (t.LeftStick == null) return;
-        switch (motion.Axis)
-        {
-            case JoyAxis.LeftX: t.LeftValue.X = motion.AxisValue; t.LeftStick.Analyzer.Add(t.LeftValue, usec); break;
-            case JoyAxis.LeftY: t.LeftValue.Y = motion.AxisValue; t.LeftStick.Analyzer.Add(t.LeftValue, usec); break;
-            case JoyAxis.RightX: t.RightValue.X = motion.AxisValue; t.RightStick.Analyzer.Add(t.RightValue, usec); break;
-            case JoyAxis.RightY: t.RightValue.Y = motion.AxisValue; t.RightStick.Analyzer.Add(t.RightValue, usec); break;
-            case JoyAxis.TriggerLeft: t.Triggers.Add(0, motion.AxisValue, usec / 1_000_000.0); break;
-            case JoyAxis.TriggerRight: t.Triggers.Add(1, motion.AxisValue, usec / 1_000_000.0); break;
-        }
+        if (!LiveShown || T.MonitorOn == null || !T.MonitorOn.ButtonPressed) return;
+        T.Monitor.Observe(@event, Time.GetTicksUsec());
     }
 
     private void ClearMeasurements()
     {
         T.Monitor.Clear();
-        T.LeftStick?.Analyzer.Clear();
-        T.RightStick?.Analyzer.Clear();
-        T.Triggers?.Clear();
         RefreshInspector();
+    }
+
+    /// <summary>Lists the connected pads by name, then the keyboard and mouse, touch and pen.</summary>
+    private void RefreshPads()
+    {
+        var list = T.DeviceList;
+        if (list == null) return;
+        list.Clear();
+        var pads = Input.GetConnectedJoypads();
+        foreach (int device in pads)
+            list.SetItemMetadata(list.AddItem(CalibrationWizard.DeviceLabel(device), Icon("JoyButton") ?? Icon("InputEventJoypadButton")), device);
+        if (pads.Count == 0)
+        {
+            list.AddItem("No controllers connected");
+            list.SetItemMetadata(0, NoDeviceItem);
+            list.SetItemDisabled(0, true);
+        }
+        foreach (var (item, name, icon) in new[] { (KeyboardMouseItem, "Keyboard and mouse", "Keyboard"), (TouchItem, "Touchscreen", "InputEventScreenTouch"), (PenItem, "Pen", "Edit") })
+            list.SetItemMetadata(list.AddItem(name, Icon(icon)), item);
+        // Keep the device inspected; when it is gone (or nothing was picked yet), the first pad, else the keyboard and mouse.
+        int pick = T.Inspected;
+        if (pick >= 0 ? !pads.Contains(pick) : pick == -1) pick = pads.Count > 0 ? pads[0] : KeyboardMouseItem;
+        SelectPad(pick);
+    }
+
+    private void SelectPad(int device)
+    {
+        if (device == NoDeviceItem) return;
+        T.Inspected = device;
+        _selectedPad = device >= 0 ? device : -1;
+        if (T.Wizard != null && device >= 0) T.Wizard.Device = device;
+        var list = T.DeviceList;
+        for (int i = 0; i < (list?.ItemCount ?? 0); i++)
+            if (list.GetItemMetadata(i).AsInt32() == device && !list.IsSelected(i)) list.Select(i);
+        if (T.Output != null) T.Output.Visible = device >= 0;
+        RefreshInspector();
+        if (T.DeviceInfo == null) return;
+        if (device < 0)
+        {
+            T.DeviceInfo.Text = device switch
+            {
+                KeyboardMouseItem => "Keyboard and mouse: the mouse, and the keys measured so far.",
+                TouchItem => "Touchscreen: fingers and gestures.",
+                PenItem => "Pen or stylus: pressure, tilt and eraser.",
+                _ => "Select a device",
+            };
+            return;
+        }
+        var family = ControllerDetection.Detect(device);
+        var (vendor, product) = ControllerDetection.ReadIds(device);
+        T.DeviceInfo.Text = $"{ControllerDetection.DisplayName(family)}   ({family}, prompts: {ControllerDetection.StyleOf(family)})\n"
+            + $"Name: {Input.GetJoyName(device)}\nGUID: {Input.GetJoyGuid(device)}\nUSB: {vendor:X4}:{product:X4}\n"
+            + $"Usable: {ControllerDetection.AvailableFeatures(device, family)}\nHardware: {ControllerDetection.HardwareFeatures(family)}";
+        if (_lightColor != null) _lightColor.Disabled = !Input.HasJoyLight(device);
     }
 
     private InputDeviceLayout InspectedLayout() => T.Inspected switch
@@ -586,14 +628,18 @@ public partial class EnhancedInputDock
     //  Live input
     // ------------------------------------------------------------------
 
+    /// <summary>The live view of every channel, with the device inspector under it.</summary>
     private Control BuildLiveTab()
     {
-        var view = new InputScopeView { Name = "Live input", SaveToUserFolder = false };
+        var split = new VSplitContainer { Name = LiveTabName };
+        var view = new InputScopeView { Name = "LiveScope", SaveToUserFolder = false };
         view.SaveRequested += SaveCapture;
-        return view;
+        split.AddChild(view);
+        split.AddChild(BuildDevicePanel());
+        return split;
     }
 
-    private InputScopeView LiveView => Named<InputScopeView>("Live input");
+    private InputScopeView LiveView => Named<InputScopeView>("LiveScope");
 
     private void SaveCapture()
     {
@@ -624,17 +670,8 @@ public partial class EnhancedInputDock
     private void ProcessTools(double delta)
     {
         T.Tester?.Update(delta);
-        if (_tabs == null || !IsVisibleInTree()) return;
-        if (_tabs.CurrentTab == 3)
+        if (LiveShown)
         {
-            T.RedrawTimer += delta;
-            if (T.RedrawTimer >= 1.0 / 30.0 && T.LeftStick != null)
-            {
-                T.RedrawTimer = 0;
-                T.LeftStick.QueueRedraw();
-                T.RightStick.QueueRedraw();
-                T.Triggers.QueueRedraw();
-            }
             T.SinceInspectorRefresh += delta;
             if (T.SinceInspectorRefresh >= 0.5)
             {

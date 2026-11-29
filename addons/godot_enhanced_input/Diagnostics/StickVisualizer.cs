@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// Draws a <see cref="StickAnalyzer"/>: the unit circle, a fading trail of recent positions, the outline the
 /// stick reached in each direction, the resting point and a deadzone ring, the current position, and the
 /// measurements under it (axes, circularity error, resolution estimate, drift and noise, measured rate).
-/// Used by the editor dock's Devices tab and by <see cref="CalibrationWizard"/>; add it to a settings or
+/// Used by <see cref="InputScopeView"/> (the editor dock's Live input tab) and by <see cref="CalibrationWizard"/>; add it to a settings or
 /// debug screen and feed its <see cref="Analyzer"/>.
 /// </summary>
 [Tool]

@@ -130,7 +130,7 @@ public sealed class CalibrationSession
             CalibrationTarget.Trigger => "Let go of the trigger.",
             CalibrationTarget.Wheel => "Centre the wheel and let go.",
             CalibrationTarget.Pedal => "Take your foot off the pedal.",
-            CalibrationTarget.Gyroscope => "Put the controller down on a flat surface and do not touch it.",
+            CalibrationTarget.Gyroscope => Device == SourceKey.Handheld ? "Put the device down on a flat surface and do not touch it." : "Put the controller down on a flat surface and do not touch it.",
             _ => "Leave the control at rest.",
         },
         CalibrationStage.Range => Target switch
@@ -210,7 +210,7 @@ public sealed class CalibrationSession
         else if (Stage == CalibrationStage.Range) UpdateRange(reading, delta);
     }
 
-    /// <summary>Reads the control from Godot's <c>Input</c> (joypad axes, or the joypad's gyroscope) and feeds it.</summary>
+    /// <summary>Reads the control from Godot's <c>Input</c> (joypad axes, the joypad's gyroscope, or this device's when <see cref="Device"/> is <see cref="SourceKey.Handheld"/>) and feeds it.</summary>
     public void UpdateFromJoypad(double delta) => Update(ReadJoypad(), delta);
 
     /// <summary>Reads the control from a player's raw input (joypad axes, or the motion sensor) and feeds it.</summary>
@@ -234,6 +234,11 @@ public sealed class CalibrationSession
     {
         if (Target == CalibrationTarget.Gyroscope)
         {
+            if (Device == SourceKey.Handheld)
+            {
+                var h = Input.GetGyroscope();
+                return new Vector4(h.X, h.Y, h.Z, 0f);
+            }
             if (!Input.IsJoyMotionSensorsEnabled(Device)) Input.SetJoyMotionSensorsEnabled(Device, true);
             var g = Input.GetJoyGyroscope(Device);
             return new Vector4(g.X, g.Y, g.Z, 0f);
@@ -482,7 +487,7 @@ public sealed class CalibrationResult
     public override string ToString()
     {
         var text = new StringBuilder();
-        text.Append(CultureInfo.InvariantCulture, $"{Target} (device {Device}");
+        text.Append(CultureInfo.InvariantCulture, $"{Target} ({(Device == SourceKey.Handheld ? "this device" : $"device {Device}")}");
         if (Axes.Length > 0) text.Append(", axes ").Append(string.Join("/", Axes));
         text.Append("): ");
         if (Target == CalibrationTarget.Gyroscope)

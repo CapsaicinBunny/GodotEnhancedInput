@@ -7,7 +7,8 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// A ready-made calibration screen around <see cref="CalibrationSession"/>, for a game's settings and for the
-/// editor: pick what to calibrate (stick, trigger, wheel, pedal, gyroscope, axis) and the device, follow the
+/// editor: pick what to calibrate (stick, trigger, wheel, pedal, gyroscope, axis) and the device (a controller, or
+/// this device's own gyroscope on phones and tablets), follow the
 /// instructions (rest, then move to the ends), and get a <see cref="CalibrationResult"/> — shown, raised with
 /// <see cref="Completed"/>, and written into <see cref="Profile"/> when one is set. It reads the device from
 /// <see cref="Player"/>'s raw input when set (so a player's device profile is already applied), else from
@@ -36,7 +37,7 @@ public partial class CalibrationWizard : PanelContainer
     }
     private CalibrationTarget _target = CalibrationTarget.Stick;
 
-    /// <summary>The joypad index.</summary>
+    /// <summary>The joypad index, or <see cref="SourceKey.Handheld"/> for this device's own gyroscope.</summary>
     [Export]
     public int Device
     {
@@ -114,8 +115,8 @@ public partial class CalibrationWizard : PanelContainer
             ConfigureView();
         };
         row.AddChild(_targetPicker);
-        row.AddChild(new Label { Text = "Controller" });
-        _devicePicker = new OptionButton { TooltipText = "The connected controller to calibrate", CustomMinimumSize = new Vector2(220, 0) };
+        row.AddChild(new Label { Text = "Device" });
+        _devicePicker = new OptionButton { TooltipText = "The device to calibrate (devices with nothing to calibrate are greyed out; hover them for why)", CustomMinimumSize = new Vector2(220, 0) };
         _devicePicker.ItemSelected += OnDevicePicked;
         row.AddChild(_devicePicker);
         RefreshDevices();
@@ -163,7 +164,6 @@ public partial class CalibrationWizard : PanelContainer
         ConfigureView();
     }
 
-    /// <summary>Shows the stick plot or the history graph for the current target, cleared.</summary>
     /// <summary>A controller's name for menus: its recognised model and its own name ("DualShock 4 — PS4 Controller (#0)").</summary>
     public static string DeviceLabel(int device)
     {
@@ -174,21 +174,44 @@ public partial class CalibrationWizard : PanelContainer
         return $"{(string.IsNullOrEmpty(label) ? "Controller" : label)} (#{device})";
     }
 
-    /// <summary>Lists the connected controllers by name (call when controllers connect or disconnect).</summary>
+    // Devices listed but with nothing to calibrate (their metadata in the device menu).
+    private const int NoDevice = -100, KeyboardMouseDevice = -10, TouchDevice = -11, PenDevice = -12;
+
+    /// <summary>Whether this device (a phone or tablet) reports motion sensors.</summary>
+    public static bool HasHandheldSensors()
+        => Input.GetAccelerometer() != Vector3.Zero || Input.GetGyroscope() != Vector3.Zero || Input.GetGravity() != Vector3.Zero;
+
+    /// <summary>
+    /// The devices for the device menu: (label, device, why it cannot be calibrated — empty when it can).
+    /// Connected controllers, this device's motion sensors (<see cref="SourceKey.Handheld"/>), and the keyboard and
+    /// mouse, touchscreen and pen, listed with the reason they have nothing to calibrate.
+    /// </summary>
+    public static List<(string Label, int Device, string Unavailable)> DeviceChoices()
+    {
+        var list = new List<(string, int, string)>();
+        foreach (int pad in Input.GetConnectedJoypads()) list.Add((DeviceLabel(pad), pad, string.Empty));
+        if (list.Count == 0) list.Add(("No controller connected", NoDevice, "Connect a controller, wheel or pedals to calibrate it."));
+        list.Add(HasHandheldSensors()
+            ? ("This device — motion sensors", SourceKey.Handheld, string.Empty)
+            : ("This device — no motion sensors", SourceKey.Handheld, "This device reports no gyroscope or accelerometer (phones and tablets do; their sensors are turned on in Project Settings → Input Devices → Sensors)."));
+        list.Add(("Keyboard and mouse — nothing to calibrate", KeyboardMouseDevice, "Keys and mouse buttons are on or off, and the mouse reports movement, not a position with a resting point: there is no drift or range to measure."));
+        list.Add(("Touchscreen — nothing to calibrate", TouchDevice, "Touches report screen positions, which need no calibration."));
+        list.Add(("Pen — nothing to calibrate", PenDevice, "The tablet driver reports pressure as 0…1 and tilt in degrees; shape the pressure on a binding with a CurveModifier instead."));
+        return list;
+    }
+
+    /// <summary>Lists the devices by name (call when controllers connect or disconnect).</summary>
     public void RefreshDevices()
     {
         if (_devicePicker == null) return;
         _devicePicker.Clear();
-        foreach (int pad in Input.GetConnectedJoypads())
+        foreach (var (label, device, unavailable) in DeviceChoices())
         {
-            _devicePicker.AddItem(DeviceLabel(pad));
-            _devicePicker.SetItemMetadata(_devicePicker.ItemCount - 1, pad);
-        }
-        if (_devicePicker.ItemCount == 0)
-        {
-            _devicePicker.AddItem("No controller connected");
-            _devicePicker.SetItemMetadata(0, -1);
-            _devicePicker.SetItemDisabled(0, true);
+            int i = _devicePicker.ItemCount;
+            _devicePicker.AddItem(label);
+            _devicePicker.SetItemMetadata(i, device);
+            _devicePicker.SetItemDisabled(i, unavailable.Length > 0);
+            _devicePicker.SetItemTooltip(i, unavailable.Length > 0 ? unavailable : "Calibrate this device");
         }
         SelectDevice();
     }
@@ -196,26 +219,45 @@ public partial class CalibrationWizard : PanelContainer
     private void SelectDevice()
     {
         if (_devicePicker == null) return;
+        int first = -1;
         for (int i = 0; i < _devicePicker.ItemCount; i++)
-            if (_devicePicker.GetItemMetadata(i).AsInt32() == _device)
-            {
-                _devicePicker.Selected = i;
-                return;
-            }
-        // The chosen controller is not connected: pick the first one that is.
-        int first = _devicePicker.ItemCount > 0 ? _devicePicker.GetItemMetadata(0).AsInt32() : -1;
-        if (first >= 0 && !Input.GetConnectedJoypads().Contains(_device))
         {
-            _devicePicker.Selected = 0;
-            _device = first;
+            if (_devicePicker.IsItemDisabled(i)) continue;
+            if (first < 0) first = i;
+            if (_devicePicker.GetItemMetadata(i).AsInt32() != _device) continue;
+            _devicePicker.Selected = i;
+            UpdateTargets();
+            return;
         }
+        // The chosen device is not there: pick the first one that can be calibrated (or show that none can).
+        if (first >= 0)
+        {
+            _devicePicker.Selected = first;
+            _device = _devicePicker.GetItemMetadata(first).AsInt32();
+        }
+        else if (_devicePicker.ItemCount > 0) _devicePicker.Selected = 0;
+        UpdateTargets();
+    }
+
+    /// <summary>This device's sensors offer only the gyroscope; controllers offer every target.</summary>
+    private void UpdateTargets()
+    {
+        if (_targetPicker == null) return;
+        bool handheld = _device == SourceKey.Handheld;
+        for (int i = 0; i < _targetPicker.ItemCount; i++)
+            _targetPicker.SetItemDisabled(i, handheld && _targetPicker.GetItemId(i) != (int)CalibrationTarget.Gyroscope);
+        if (!handheld || _target == CalibrationTarget.Gyroscope) return;
+        _target = CalibrationTarget.Gyroscope;
+        _targetPicker.Selected = (int)_target;
+        Axes = Array.Empty<int>();
     }
 
     private void OnDevicePicked(long index)
     {
         int device = _devicePicker.GetItemMetadata((int)index).AsInt32();
-        if (device < 0) return;
+        if (_devicePicker.IsItemDisabled((int)index)) return;
         _device = device;
+        UpdateTargets();
         ConfigureView();
     }
 
