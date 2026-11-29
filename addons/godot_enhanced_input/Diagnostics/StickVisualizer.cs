@@ -60,10 +60,10 @@ public partial class StickVisualizer : Control
         float circle = a.CircularityError;
         // A circularity figure from part of the circle is not a measurement: say it is incomplete until 95 %.
         lines.Add(circle < 0f || a.EdgeCoverage < CalibrationResult.MinimumCoverage
-            ? string.Create(CultureInfo.InvariantCulture, $"Circularity: incomplete — rotate around the edge ({a.EdgeCoverage * 100f:0}% of directions)")
-            : string.Create(CultureInfo.InvariantCulture, $"Circularity error {circle * 100f:0.0}%  ({a.EdgeCoverage * 100f:0}% of directions)"));
+            ? string.Create(CultureInfo.InvariantCulture, $"Circularity: incomplete ({a.EdgeCoverage * 100f:0}% of dirs)")
+            : string.Create(CultureInfo.InvariantCulture, $"Circularity error {circle * 100f:0.0}% ({a.EdgeCoverage * 100f:0}% of dirs)"));
         int bits = a.ResolutionBits;
-        lines.Add(bits == 0 ? "Resolution: move slowly to estimate" : $"Resolution ≈ {bits} bits, estimated (smallest step {a.SmallestStep.X.ToString("0.#####", CultureInfo.InvariantCulture)})");
+        lines.Add(bits == 0 ? "Resolution: move slowly" : $"Resolution ≈ {bits} bits (est.)");
         lines.Add(a.RestSamples < 10
             ? "Drift: let go of the stick to measure"
             : string.Create(CultureInfo.InvariantCulture, $"Drift {a.Drift:0.0000}  noise ±{a.Noise:0.0000}"));

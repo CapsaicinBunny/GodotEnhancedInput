@@ -5,6 +5,17 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
+/// <summary>What <see cref="InputScopeView"/> graphs for pad axes and sticks.</summary>
+public enum ScopeValues
+{
+    /// <summary>What the hardware reports.</summary>
+    Raw,
+    /// <summary>After the device's calibration (its <see cref="DeviceProfile"/>).</summary>
+    Calibrated,
+    /// <summary>Both, overlaid.</summary>
+    Both,
+}
+
 /// <summary>
 /// A live view of every input device, for debug screens and the editor, in three resizable panels and a log:
 /// <list type="bullet">
@@ -85,13 +96,14 @@ public partial class InputScopeView : VBoxContainer
         ("Controller", c => c.Device.StartsWith("pad", StringComparison.Ordinal) && (c.Kind == CaptureKind.Stick || c.Control is "TriggerLeft" or "TriggerRight")),
         ("Mouse", c => c.Device == "mouse" && c.Control is "motion" or "velocity" or "wheel"),
         ("Keyboard", c => c.Device == "keyboard"),
-        ("Motion sensors", c => c.Kind == CaptureKind.Sensor),
+        ("Motion sensors", c => c.Kind == CaptureKind.Sensor && !c.Device.StartsWith("xr:", StringComparison.Ordinal)),
         ("Racing", c => c.Device.StartsWith("pad", StringComparison.Ordinal) && c.Kind == CaptureKind.Axis && c.Control is not ("LeftY" or "RightX" or "RightY")),
         ("Flight", c => c.Device.StartsWith("pad", StringComparison.Ordinal) && (c.Kind == CaptureKind.Stick || (c.Kind == CaptureKind.Axis && c.Control is not ("LeftX" or "LeftY" or "RightX" or "RightY")))),
+        ("XR", c => c.Device.StartsWith("xr:", StringComparison.Ordinal) && c.Kind != CaptureKind.Button),
     };
 
     // Capture options (items of the Capture menu).
-    private const int ListenOption = 0, SensorsOption = 1, KeysOption = 2;
+    private const int ListenOption = 0, SensorsOption = 1, KeysOption = 2, XROption = 3;
     // Scale modes.
     private const int NaturalScale = 0, FitScale = 1, ManualScale = 2;
     private const string RatesNote = "Rates are measured arrival rates — how often values reached Godot — not the device's polling rate. Sensors are polled once a frame, so theirs is the frame rate.";
@@ -113,6 +125,8 @@ public partial class InputScopeView : VBoxContainer
         public readonly Dictionary<string, TreeItem> Items = new(StringComparer.Ordinal);
         public readonly HashSet<string> Unplotted = new(StringComparer.Ordinal);
         public readonly HashSet<string> Collapsed = new(StringComparer.Ordinal);
+        public readonly HashSet<string> Wanted = new(StringComparer.Ordinal);
+        public string PendingDevice;
         public readonly List<string> Pinned = new();
         public string TreeShape = string.Empty;
         public string Selected;
@@ -140,7 +154,7 @@ public partial class InputScopeView : VBoxContainer
     private OptionButton ScalePicker => GetNodeOrNull<OptionButton>("Bar/Scale");
     private SpinBox ScaleMin => GetNodeOrNull<SpinBox>("Bar/ScaleMin");
     private SpinBox ScaleMax => GetNodeOrNull<SpinBox>("Bar/ScaleMax");
-    private Label Status => GetNodeOrNull<Label>("Bar/Status");
+    private Label Status => GetNodeOrNull<Label>("Cards/Status");
     private HBoxContainer Cards => GetNodeOrNull<HBoxContainer>("Cards");
     private Control ChannelPanel => GetNodeOrNull<Control>("Main/Panels/ChannelPanel");
     private LineEdit ChannelFilter => GetNodeOrNull<LineEdit>("Main/Panels/ChannelPanel/Filter");
@@ -219,7 +233,7 @@ public partial class InputScopeView : VBoxContainer
         // Toolbar: state, what to show, how to scale, capture tools, export, panel toggles, status.
         var bar = new HBoxContainer { Name = "Bar" };
         bar.AddChild(new Label { Name = "State", Text = "● Recording", TooltipText = "Whether input is being captured, and whether the graphs are frozen", VerticalAlignment = VerticalAlignment.Center });
-        var devices = new OptionButton { Name = "Devices", TooltipText = "Show the channels of one device, or all" };
+        var devices = new OptionButton { Name = "Devices", TooltipText = "Show the channels of one device, or all", FitToLongestItem = false, CustomMinimumSize = new Vector2(170, 0), ClipText = true };
         devices.AddItem("All devices");
         devices.SetItemMetadata(0, string.Empty);
         devices.ItemSelected += _ => { S.TreeShape = string.Empty; Refresh(); ApplyDeviceFilterToLanes(); };
@@ -229,12 +243,18 @@ public partial class InputScopeView : VBoxContainer
         window.Selected = 3;
         window.ItemSelected += OnWindowSelected;
         bar.AddChild(window);
-        var scale = new OptionButton { Name = "Scale", TooltipText = "Value scale: each control's own range (−1…1 sticks, 0…1 triggers), fitted to the data, or set by hand" };
+        var scale = new OptionButton { Name = "Scale", FitToLongestItem = false, CustomMinimumSize = new Vector2(130, 0), TooltipText = "Value scale: each control's own range (−1…1 sticks, 0…1 triggers), fitted to the data, or set by hand" };
         scale.AddItem("Natural range", NaturalScale);
         scale.AddItem("Fit to data", FitScale);
         scale.AddItem("Manual range", ManualScale);
         scale.ItemSelected += _ => ApplyScale();
         bar.AddChild(scale);
+        var values = new OptionButton { Name = "Values", FitToLongestItem = false, CustomMinimumSize = new Vector2(120, 0), TooltipText = "Graph what the hardware reports, the readings after the device's calibration (its DeviceProfile), or both overlaid" };
+        values.AddItem("Raw", (int)ScopeValues.Raw);
+        values.AddItem("Calibrated", (int)ScopeValues.Calibrated);
+        values.AddItem("Raw + calibrated", (int)ScopeValues.Both);
+        values.ItemSelected += i => Values = (ScopeValues)values.GetItemId((int)i);
+        bar.AddChild(values);
         foreach (var (name, value) in new[] { ("ScaleMin", -1.0), ("ScaleMax", 1.0) })
         {
             var spin = new SpinBox { Name = name, MinValue = -100000, MaxValue = 100000, Step = 0.01, Value = value, Visible = false, CustomMinimumSize = new Vector2(80, 0), TooltipText = name == "ScaleMin" ? "Bottom of the scale" : "Top of the scale" };
@@ -243,8 +263,6 @@ public partial class InputScopeView : VBoxContainer
         }
         var presets = new MenuButton { Text = "Presets", Flat = false, TooltipText = "Graph the channels for a kind of hardware (and the ones that appear later)" };
         for (int i = 0; i < Presets.Count; i++) presets.GetPopup().AddItem(Presets[i].Name, i);
-        presets.GetPopup().AddItem("XR (not captured yet)", Presets.Count);
-        presets.GetPopup().SetItemDisabled(Presets.Count, true);
         presets.GetPopup().AddSeparator();
         presets.GetPopup().AddItem("Close every graph", 100);
         presets.GetPopup().IdPressed += id => ApplyPreset(id == 100 ? -2 : (int)id);
@@ -268,6 +286,8 @@ public partial class InputScopeView : VBoxContainer
         options.SetItemTooltip(options.GetItemIndex(SensorsOption), "Poll the gyroscope and accelerometer of pads that have them (turns them on), and the device's own sensors");
         options.AddCheckItem("Keys", KeysOption);
         options.SetItemTooltip(options.GetItemIndex(KeysOption), "Capture keys too (one channel per key)");
+        options.AddCheckItem("XR trackers", XROption);
+        options.SetItemTooltip(options.GetItemIndex(XROption), "Poll XR trackers once a frame: poses, controller inputs, hand tracking (nothing without a running XR interface)");
         for (int i = 0; i < options.ItemCount; i++) options.SetItemChecked(i, true);
         options.IdPressed += OnCaptureOption;
         bar.AddChild(capture);
@@ -280,16 +300,6 @@ public partial class InputScopeView : VBoxContainer
         bar.AddChild(new VSeparator());
         bar.AddChild(ViewToggle("ShowChannelsToggle", "Channels", "Show the channel list", _showChannels, on => ShowChannels = on));
         bar.AddChild(ViewToggle("ShowStatisticsToggle", "Statistics", "Show the statistics of the selected channel", _showStatistics, on => ShowStatistics = on));
-        bar.AddChild(new Label
-        {
-            Name = "Status",
-            Text = "",
-            TooltipText = RatesNote,
-            MouseFilter = MouseFilterEnum.Pass,
-            ClipText = true,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            HorizontalAlignment = HorizontalAlignment.Right,
-        });
         AddChild(bar);
 
         // Summary cards.
@@ -302,6 +312,18 @@ public partial class InputScopeView : VBoxContainer
             ("Time", "Capture", "Time since the first sample"),
         })
             cards.AddChild(Card(name, title, tip));
+        cards.AddChild(new Label
+        {
+            Name = "Status",
+            Text = "",
+            TooltipText = RatesNote,
+            MouseFilter = MouseFilterEnum.Pass,
+            ClipText = true,
+            CustomMinimumSize = new Vector2(120, 0),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            VerticalAlignment = VerticalAlignment.Center,
+            Modulate = new Color(1f, 0.85f, 0.5f),
+        });
         AddChild(cards);
 
         // Main: the three panels above the log.
@@ -411,17 +433,8 @@ public partial class InputScopeView : VBoxContainer
         return button;
     }
 
-    /// <summary>
-    /// Adds a control to the toolbar, before the status text.
-    /// </summary>
-    public void AddToolbarItem(Control control)
-    {
-        var bar = GetNodeOrNull<HBoxContainer>("Bar");
-        if (bar == null) return;
-        bar.AddChild(control);
-        var status = Status;
-        if (status != null) bar.MoveChild(control, status.GetIndex());
-    }
+    /// <summary>Adds a control to the end of the toolbar.</summary>
+    public void AddToolbarItem(Control control) => GetNodeOrNull<HBoxContainer>("Bar")?.AddChild(control);
 
     /// <summary>Shows the parts that are switched on (and keeps the toolbar toggles in step).</summary>
     private void ApplyView()
@@ -582,6 +595,7 @@ public partial class InputScopeView : VBoxContainer
         var s = S;
         foreach (var id in new List<string>(s.Lanes.Keys)) CloseLane(id);
         s.Unplotted.Clear();
+        s.Wanted.Clear();
         s.Preset = index;
         if (index == -2)
         {
@@ -601,6 +615,7 @@ public partial class InputScopeView : VBoxContainer
     {
         var s = S;
         if (s.Unplotted.Contains(c.Id) || !InDeviceFilter(c)) return false;
+        if (s.Wanted.Contains(c.Id)) return true;
         if (s.Preset >= 0) return Presets[s.Preset].Matches(c) && s.Lanes.Count < 12;
         return s.Lanes.Count < AutoPlotLimit && PlotsOnItsOwn(c);
     }
@@ -632,6 +647,181 @@ public partial class InputScopeView : VBoxContainer
             int index = lane.Root.GetIndex();
             if (index + 1 < LaneBox.GetChildCount() && LaneBox.GetChild(index + 1) is HSeparator separator) separator.Visible = show;
         }
+    }
+
+    // ------------------------------------------------------------------
+    //  Raw and calibrated values
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Graph raw readings, readings after the device's calibration (its <see cref="DeviceProfile"/> from
+    /// <see cref="DeviceProfiles"/>: per-axis calibration and inversion, as the runtime applies them), or both
+    /// overlaid. Channels without a profile are shown raw.
+    /// </summary>
+    [Export]
+    public ScopeValues Values
+    {
+        get => _values;
+        set
+        {
+            if (_values == value) return;
+            _values = value;
+            var picker = GetNodeOrNull<OptionButton>("Bar/Values");
+            if (picker != null && picker.GetSelectedId() != (int)value) picker.Select(picker.GetItemIndex((int)value));
+            ReopenLanes();
+        }
+    }
+    private ScopeValues _values = ScopeValues.Raw;
+
+    /// <summary>The device profiles that calibrate pads (the first that matches a pad's name or GUID is used).</summary>
+    public Godot.Collections.Array<DeviceProfile> DeviceProfiles
+    {
+        get => _profiles;
+        set
+        {
+            _profiles = value ?? new Godot.Collections.Array<DeviceProfile>();
+            _profileCache.Clear();
+            ReopenLanes();
+        }
+    }
+    private Godot.Collections.Array<DeviceProfile> _profiles = new();
+    private readonly Dictionary<int, DeviceProfile> _profileCache = new();
+
+    /// <summary>The profile calibrating a pad, or null.</summary>
+    public DeviceProfile ProfileFor(int pad)
+    {
+        if (_profileCache.TryGetValue(pad, out var cached)) return cached;
+        DeviceProfile found = null;
+        if (_profiles.Count > 0 && Input.GetConnectedJoypads().Contains(pad))
+            found = DeviceProfile.Find(_profiles, Input.GetJoyName(pad), Input.GetJoyGuid(pad), DeviceProfile.SerialOf(pad));
+        _profileCache[pad] = found;
+        return found;
+    }
+
+    private static bool TryPad(string device, out int pad)
+    {
+        pad = -1;
+        return device.StartsWith("pad", StringComparison.Ordinal) && int.TryParse(device.AsSpan(3), NumberStyles.Integer, CultureInfo.InvariantCulture, out pad);
+    }
+
+    /// <summary>The joypad axes a channel reads (one per component), or null.</summary>
+    public static int[] AxesOf(CaptureChannel channel)
+    {
+        if (channel.Kind == CaptureKind.Stick)
+            return channel.Control.StartsWith("Right", StringComparison.Ordinal) ? new[] { 2, 3 } : new[] { 0, 1 };
+        if (channel.Kind != CaptureKind.Axis) return null;
+        if (Enum.TryParse<JoyAxis>(channel.Control, out var axis)) return new[] { (int)axis };
+        if (channel.Control.StartsWith("axis ", StringComparison.Ordinal) && int.TryParse(channel.Control.AsSpan(5), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)) return new[] { n };
+        return null;
+    }
+
+    private bool CanCalibrate(CaptureChannel channel) => AxesOf(channel) != null && TryPad(channel.Device, out int pad) && ProfileFor(pad) != null;
+
+    /// <summary>A reading after its pad's device profile (calibration and inversion), or null when no profile calibrates it.</summary>
+    public Vector3? Calibrate(CaptureChannel channel, Vector3 value)
+    {
+        if (_values == ScopeValues.Raw) return null;
+        var axes = AxesOf(channel);
+        if (axes == null || !TryPad(channel.Device, out int pad)) return null;
+        var profile = ProfileFor(pad);
+        if (profile == null) return null;
+        var v = value;
+        for (int i = 0; i < axes.Length; i++) v[i] = profile.AdjustAxis(axes[i], value[i]);
+        return v;
+    }
+
+    /// <summary>Closes and opens every lane again (after the values shown change).</summary>
+    private void ReopenLanes()
+    {
+        if (_s == null) return;
+        var ids = new List<string>(_s.Lanes.Keys);
+        foreach (var id in ids) CloseLane(id);
+        foreach (var id in ids)
+        {
+            var channel = _s.Capture.Get(id);
+            if (channel != null) OpenLane(channel);
+        }
+        foreach (var id in _s.Pinned)
+            if (_s.Lanes.TryGetValue(id, out var lane)) LaneBox.MoveChild(lane.Root, 0);
+    }
+
+    // ------------------------------------------------------------------
+    //  Remembering the view
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// What the view looks like — panel sizes, the channels graphed and pinned, the preset, window, scale,
+    /// values shown, device filter, selected channel and collapsed groups — to keep between sessions
+    /// (<see cref="RestoreState"/>). Channels graphed before open again when they next appear.
+    /// </summary>
+    public Godot.Collections.Dictionary SaveState()
+    {
+        var s = S;
+        var plotted = new Godot.Collections.Array<string>();
+        foreach (var id in s.Lanes.Keys) plotted.Add(id);
+        foreach (var id in s.Wanted) if (!plotted.Contains(id)) plotted.Add(id);
+        var pinned = new Godot.Collections.Array<string>();
+        foreach (var id in s.Pinned) pinned.Add(id);
+        var collapsed = new Godot.Collections.Array<string>();
+        foreach (var id in s.Collapsed) collapsed.Add(id);
+        var picker = DeviceFilter;
+        return new Godot.Collections.Dictionary
+        {
+            ["plotted"] = plotted,
+            ["pinned"] = pinned,
+            ["collapsed"] = collapsed,
+            ["preset"] = s.Preset,
+            ["window"] = Window?.Selected ?? 3,
+            ["scale"] = ScalePicker?.GetSelectedId() ?? NaturalScale,
+            ["values"] = (int)_values,
+            ["device"] = picker != null && picker.Selected > 0 ? picker.GetItemMetadata(picker.Selected).AsString() : string.Empty,
+            ["selected"] = s.Selected ?? string.Empty,
+            ["panels"] = Offset("Main/Panels"),
+            ["right"] = Offset("Main/Panels/Right"),
+            ["main"] = Offset("Main"),
+        };
+    }
+
+    /// <summary>Restores what <see cref="SaveState"/> kept.</summary>
+    public void RestoreState(Godot.Collections.Dictionary state)
+    {
+        if (state == null || state.Count == 0) return;
+        var s = S;
+        Variant v;
+        if (state.TryGetValue("collapsed", out v)) foreach (string id in v.AsStringArray()) s.Collapsed.Add(id);
+        if (state.TryGetValue("pinned", out v)) foreach (string id in v.AsStringArray()) if (!s.Pinned.Contains(id)) s.Pinned.Add(id);
+        if (state.TryGetValue("preset", out v)) s.Preset = Math.Clamp(v.AsInt32(), -1, Presets.Count - 1);
+        if (state.TryGetValue("plotted", out v)) foreach (string id in v.AsStringArray()) s.Wanted.Add(id);
+        foreach (var id in s.Pinned) s.Wanted.Add(id);
+        if (state.TryGetValue("window", out v) && Window != null)
+        {
+            int index = Math.Clamp(v.AsInt32(), 0, Windows.Length - 1);
+            Window.Selected = index;
+            s.Group.WindowSeconds = Windows[index];
+        }
+        if (state.TryGetValue("scale", out v) && ScalePicker != null) ScalePicker.Select(ScalePicker.GetItemIndex(v.AsInt32()));
+        if (state.TryGetValue("values", out v)) Values = (ScopeValues)v.AsInt32();
+        if (state.TryGetValue("device", out v)) s.PendingDevice = v.AsString();
+        if (state.TryGetValue("selected", out v) && v.AsString().Length > 0) s.Selected = v.AsString();
+        if (state.TryGetValue("panels", out v)) SetOffset("Main/Panels", v.AsInt32());
+        if (state.TryGetValue("right", out v)) SetOffset("Main/Panels/Right", v.AsInt32());
+        if (state.TryGetValue("main", out v)) SetOffset("Main", v.AsInt32());
+        ApplyScale();
+        foreach (var c in s.Capture.Channels())
+            if (s.Wanted.Contains(c.Id) && !s.Lanes.ContainsKey(c.Id)) OpenLane(c);
+        s.TreeShape = string.Empty;
+    }
+
+    private int Offset(string path)
+    {
+        var split = GetNodeOrNull<SplitContainer>(path);
+        return split == null || split.SplitOffsets.Length == 0 ? 0 : split.SplitOffsets[0];
+    }
+
+    private void SetOffset(string path, int offset)
+    {
+        var split = GetNodeOrNull<SplitContainer>(path);
+        if (split != null && offset != 0) split.SplitOffsets = new[] { offset };
     }
 
     // ------------------------------------------------------------------
@@ -733,6 +923,7 @@ public partial class InputScopeView : VBoxContainer
         var s = S;
         ulong now = Time.GetTicksUsec();
         if (Option(ListenOption) && Option(SensorsOption)) s.Capture.PollMotionSensors(now);
+        if (Option(ListenOption) && Option(XROption)) s.Capture.PollXR(now);
         s.Group.Clock = now / 1_000_000.0;
         // A fired trigger freezes once half a window has passed after it, so it sits in the middle.
         if (!double.IsNaN(s.TriggerFiredAt) && !s.Group.Frozen && s.Group.Clock >= s.TriggerFiredAt + s.Group.WindowSeconds / 2)
@@ -777,8 +968,12 @@ public partial class InputScopeView : VBoxContainer
             lane = OpenLane(channel);
             if (lane == null) return;
         }
-        lane.Plot.Add(new Vector4(value.X, value.Y, value.Z, 0f), t);
-        lane.Stick?.Analyzer.Add(new Vector2(value.X, value.Y), usec);
+        var calibrated = Calibrate(channel, value);
+        var shown = _values == ScopeValues.Calibrated && calibrated.HasValue ? calibrated.Value : value;
+        if (_values == ScopeValues.Both && calibrated.HasValue && channel.Components <= 2)
+            lane.Plot.Add(channel.Components == 1 ? new Vector4(value.X, calibrated.Value.X, 0f, 0f) : new Vector4(value.X, value.Y, calibrated.Value.X, calibrated.Value.Y), t);
+        else lane.Plot.Add(new Vector4(shown.X, shown.Y, shown.Z, 0f), t);
+        lane.Stick?.Analyzer.Add(new Vector2(shown.X, shown.Y), usec);
     }
 
     private Lane OpenLane(CaptureChannel channel)
@@ -796,12 +991,16 @@ public partial class InputScopeView : VBoxContainer
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             CustomMinimumSize = new Vector2(300, channel.Components >= 3 ? 200 : channel.Components == 2 ? 180 : 150),
         };
+        bool overlay = _values == ScopeValues.Both && CanCalibrate(channel);
         switch (channel.Components)
         {
+            case 1 when overlay: plot.SetChannels(channel.Control, channel.Control + " cal"); break;
             case 1: plot.SetChannels(channel.Control); break;
+            case 2 when overlay: plot.SetChannels("X", "Y", "X cal", "Y cal"); break;
             case 2: plot.SetChannels("X", "Y"); break;
             default: plot.SetChannels("X", "Y", "Z"); break;
         }
+        if (_values == ScopeValues.Calibrated && CanCalibrate(channel)) plot.Title += " · calibrated";
         ScalePlot(plot, channel);
         var lane = new Lane { Plot = plot };
         if (channel.Kind == CaptureKind.Stick)
@@ -845,11 +1044,13 @@ public partial class InputScopeView : VBoxContainer
         if (channel == null) return;
         if (plotted)
         {
+            S.Wanted.Add(id);
             S.Unplotted.Remove(id);
             if (!S.Lanes.ContainsKey(id)) OpenLane(channel);
         }
         else
         {
+            S.Wanted.Remove(id);
             S.Unplotted.Add(id);
             CloseLane(id);
         }
@@ -931,6 +1132,7 @@ public partial class InputScopeView : VBoxContainer
         var tree = ChannelTree;
         if (tree == null) return;
         var channels = s.Capture.Channels();
+        _profileCache.Clear();
         RefreshDeviceFilter(channels);
         string filter = ChannelFilter?.Text?.Trim() ?? string.Empty;
         var shown = new List<CaptureChannel>();
@@ -978,7 +1180,7 @@ public partial class InputScopeView : VBoxContainer
         foreach (var c in channels)
         {
             if (!s.Items.TryGetValue(c.Id, out var item)) continue;
-            item.SetText(1, c.Format(c.Last));
+            item.SetText(1, c.FormatCompact(c.Last));
             double age = clock - c.LastUsec / 1_000_000.0;
             bool stale = age > StaleSeconds && c.Kind != CaptureKind.Sensor;
             item.SetCustomColor(1, stale ? dim : Colors.White);
@@ -986,6 +1188,9 @@ public partial class InputScopeView : VBoxContainer
             item.SetText(2, c.Rate.ToString("0.#", CultureInfo.InvariantCulture));
             item.SetTooltipText(2, c.Polled ? "Polled once a frame (the frame rate, not an event rate)" : "Measured arrival rate of changed values (events reaching Godot)");
         }
+        if (s.Selected == null && s.Lanes.Count > 0)
+            foreach (var c in channels)
+                if (s.Lanes.ContainsKey(c.Id)) { s.Selected = c.Id; break; }
         if (s.Selected != null) ShowStatisticsOf(s.Capture.Get(s.Selected));
         var hint = Hint;
         if (hint != null) hint.Visible = s.Lanes.Count == 0;
@@ -1029,7 +1234,8 @@ public partial class InputScopeView : VBoxContainer
         var devices = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var c in channels) devices.Add(c.Device);
         if (picker.ItemCount == devices.Count + 1) return;
-        string current = picker.Selected > 0 ? picker.GetItemMetadata(picker.Selected).AsString() : string.Empty;
+        string current = picker.Selected > 0 ? picker.GetItemMetadata(picker.Selected).AsString() : S.PendingDevice ?? string.Empty;
+        if (S.PendingDevice != null && devices.Contains(S.PendingDevice)) S.PendingDevice = null;
         picker.Clear();
         picker.AddItem("All devices");
         picker.SetItemMetadata(0, string.Empty);

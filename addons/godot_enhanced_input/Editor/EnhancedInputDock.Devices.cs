@@ -17,7 +17,8 @@ public partial class EnhancedInputDock
 
     private Control BuildDevicesTab()
     {
-        var split = new HSplitContainer { Name = DevicesTabName, SplitOffsets = new[] { 250 } };
+        int width = EditorInterface.Singleton.GetEditorSettings()?.GetProjectMetadata(SettingsSection, "devices_split", 250).AsInt32() ?? 250;
+        var split = new HSplitContainer { Name = DevicesTabName, SplitOffsets = new[] { width } };
         var left = new VBoxContainer { CustomMinimumSize = new Vector2(210, 0) };
         T.DeviceList = new ItemList { Name = "ToolsDeviceList", SizeFlagsVertical = SizeFlags.ExpandFill };
         T.DeviceList.ItemSelected += i => SelectPad(T.DeviceList.GetItemMetadata((int)i).AsInt32());
@@ -38,9 +39,9 @@ public partial class EnhancedInputDock
         T.DeviceInfo = new Label { Name = "ToolsDeviceInfo", ClipText = true, MouseFilter = MouseFilterEnum.Pass, Modulate = new Color(1, 1, 1, 0.7f) };
         titles.AddChild(T.DeviceInfo);
         head.AddChild(titles);
-        T.DeviceChip = new Label { Name = "ToolsDeviceChip", VerticalAlignment = VerticalAlignment.Center };
+        T.DeviceChip = new Label { Name = "ToolsDeviceChip", VerticalAlignment = VerticalAlignment.Center, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         head.AddChild(T.DeviceChip);
-        var report = new MenuButton { Text = "Report", Icon = Icon("Save"), Flat = false, TooltipText = "The diagnostics report: devices, controls, measurements, calibrations" };
+        var report = new MenuButton { Text = "Report", Icon = Icon("Save"), Flat = false, SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "The diagnostics report: devices, controls, measurements, calibrations" };
         report.GetPopup().AddItem("Export report…", 0);
         report.GetPopup().AddItem("Copy report", 1);
         report.GetPopup().IdPressed += OnReportMenu;
@@ -384,14 +385,14 @@ public partial class EnhancedInputDock
         {
             foreach (var (name, stick) in new[] { ("Left stick", v.LeftStick), ("Right stick", v.RightStick) })
             {
-                items.Add(($"{name} drift", stick.RestSamples < 10 ? "let go of it" : Percent(stick.Drift),
+                items.Add(($"{name} drift", stick.RestSamples < 10 ? "let go" : Percent(stick.Drift),
                     "How far the stick rests from the centre, as a share of its full travel (measured while it rests)."));
                 float coverage = stick.EdgeCoverage;
-                items.Add(($"{name} circularity", stick.CircularityError < 0f || coverage < 0.95f ? $"incomplete ({coverage:P0} of directions)" : Percent(stick.CircularityError),
-                    "How far the outline the stick reaches is from a circle. Rotate it around its edge: it is measured once 95 % of the directions are reached."));
+                items.Add(($"{name} circularity", stick.CircularityError < 0f || coverage < 0.95f ? $"— ({coverage:P0} covered)" : Percent(stick.CircularityError),
+                    $"How far the outline the stick reaches is from a circle. Rotate it around its edge: it is measured once 95 % of the directions are reached ({coverage:P0} so far)."));
             }
             int bits = Math.Max(v.LeftStick.ResolutionBits, v.RightStick.ResolutionBits);
-            items.Add(("Estimated resolution", bits == 0 ? "move a stick slowly" : $"≈ {bits} bits",
+            items.Add(("Resolution (est.)", bits == 0 ? "move slowly" : $"≈ {bits} bits",
                 "Estimated effective resolution, from the smallest step a stick reported (a lower bound if it moved coarsely). The driver does not report the hardware's resolution."));
         }
         else if (_selectedPad < 0 && T.Inspected == KeyboardMouseItem && v != null)
@@ -415,6 +416,27 @@ public partial class EnhancedInputDock
             card.TooltipText = items[i].Tip;
         }
         cards.Visible = items.Count > 0;
+
+        if (T.Findings != null)
+        {
+            var findings = InspectedFindings();
+            T.Findings.Text = string.Join("\n", findings);
+            T.Findings.Visible = findings.Count > 0;
+        }
+    }
+
+    /// <summary>The findings about the device inspected (a pad's own controls; the keyboard, mouse, touch or pen's).</summary>
+    private List<string> InspectedFindings()
+    {
+        int inspected = T.Inspected;
+        return T.Monitor.Findings(s => inspected >= 0
+            ? s.Key.IsJoypad && s.Key.Device == inspected
+            : !s.Key.IsJoypad && inspected switch
+            {
+                PenItem => s.Key.Kind is RawKind.PenPressure or RawKind.PenTilt or RawKind.PenEraser,
+                TouchItem => s.Key.Kind.ToString().StartsWith("Touch", StringComparison.Ordinal),
+                _ => s.Key.Kind is not (RawKind.PenPressure or RawKind.PenTilt or RawKind.PenEraser),
+            });
     }
 
     private static PanelContainer MeasuredCard()

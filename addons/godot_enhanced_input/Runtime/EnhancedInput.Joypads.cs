@@ -392,7 +392,7 @@ public partial class EnhancedInput
         device.ModelKey = r.Model;
         device.VendorId = r.Vendor;
         device.ProductId = r.Product;
-        device.Profile = FindProfile(r.Name, r.Guid);
+        device.Profile = FindProfile(r.Name, r.Guid, r.Serial);
         device.Role = device.Profile?.Role ?? InputDeviceInfo.GuessJoypadRole(r.Name);
         if (r.Known)
         {

@@ -212,6 +212,17 @@ public sealed class CaptureChannel
     /// <summary>Whether a button, key or mouse button channel: an on/off value that can be left held.</summary>
     public bool IsOnOff => Kind == CaptureKind.Button;
 
+    /// <summary>A value as short text for narrow columns (fewer decimals for larger numbers, no unit).</summary>
+    public string FormatCompact(Vector3 v)
+    {
+        static string F(float x)
+        {
+            float a = Math.Abs(x);
+            return x.ToString(a >= 1000f ? "0" : a >= 100f ? "0.0" : a >= 10f ? "0.00" : "0.000", CultureInfo.InvariantCulture);
+        }
+        return Components switch { 1 => F(v.X), 2 => $"{F(v.X)}, {F(v.Y)}", _ => $"{F(v.X)}, {F(v.Y)}, {F(v.Z)}" };
+    }
+
     /// <summary>A value as text with this channel's components and unit.</summary>
     public string Format(Vector3 v)
     {
@@ -438,6 +449,79 @@ public sealed class InputCapture
         };
         Record(dev, control, CaptureKind.Sensor, 3, unit, value, usec);
         return true;
+    }
+
+    /// <summary>XR controller inputs read by <see cref="PollXR"/> (the names OpenXR action maps use).</summary>
+    public static readonly string[] XRInputs =
+    {
+        "trigger", "grip", "primary", "secondary", "trigger_click", "grip_click", "primary_click", "secondary_click",
+        "primary_touch", "ax_button", "by_button", "menu_button",
+    };
+
+    /// <summary>XR poses read by <see cref="PollXR"/>.</summary>
+    public static readonly string[] XRPoses = { "default", "aim", "grip" };
+
+    /// <summary>
+    /// Polls XR trackers (once a frame): every pose's position (m) and rotation (rad) while tracked, every controller
+    /// input that reports a value, and whether hands are tracked (with the palm's position). Devices are named
+    /// "xr:&lt;tracker&gt;". Only changed values are recorded. Returns how many trackers were read (0 without XR).
+    /// </summary>
+    public int PollXR(ulong usec)
+    {
+        int count = 0;
+        var trackers = XRServer.GetTrackers((int)XRServer.TrackerType.Any);
+        foreach (var pair in trackers)
+        {
+            if (pair.Value.AsGodotObject() is not XRTracker tracker) continue;
+            count++;
+            string device = "xr:" + tracker.Name;
+            switch (tracker)
+            {
+                case XRHandTracker hand:
+                    RecordChanged(device, "tracked", CaptureKind.Button, 1, "", new Vector3(hand.HasTrackingData ? 1f : 0f, 0f, 0f), usec);
+                    if (hand.HasTrackingData)
+                        RecordChanged(device, "palm position", CaptureKind.Sensor, 3, "m", hand.GetHandJointTransform(XRHandTracker.HandJoint.Palm).Origin, usec);
+                    break;
+                case XRPositionalTracker positional:
+                    foreach (var poseName in XRPoses)
+                    {
+                        if (!positional.HasPose(poseName)) continue;
+                        var pose = positional.GetPose(poseName);
+                        RecordChanged(device, poseName + " tracked", CaptureKind.Button, 1, "", new Vector3(pose != null && pose.HasTrackingData ? 1f : 0f, 0f, 0f), usec);
+                        if (pose == null || !pose.HasTrackingData) continue;
+                        RecordChanged(device, poseName + " position", CaptureKind.Sensor, 3, "m", pose.Transform.Origin, usec);
+                        RecordChanged(device, poseName + " rotation", CaptureKind.Sensor, 3, "rad", pose.Transform.Basis.GetEuler(), usec);
+                    }
+                    if (positional is not XRControllerTracker controller) break;
+                    foreach (var input in XRInputs)
+                    {
+                        // get_input lives on the controller tracker; the C# binding only has the old, obsolete one.
+                        var value = controller.Call("get_input", input);
+                        switch (value.VariantType)
+                        {
+                            case Variant.Type.Float:
+                                RecordChanged(device, input, CaptureKind.Axis, 1, "", new Vector3((float)value.AsDouble(), 0f, 0f), usec);
+                                break;
+                            case Variant.Type.Bool:
+                                RecordChanged(device, input, CaptureKind.Button, 1, "", new Vector3(value.AsBool() ? 1f : 0f, 0f, 0f), usec);
+                                break;
+                            case Variant.Type.Vector2:
+                                var v = value.AsVector2();
+                                RecordChanged(device, input, CaptureKind.Stick, 2, "", new Vector3(v.X, v.Y, 0f), usec);
+                                break;
+                        }
+                    }
+                    break;
+            }
+        }
+        return count;
+    }
+
+    /// <summary>Records a polled value only when it changed (or is the channel's first).</summary>
+    private void RecordChanged(string device, string control, CaptureKind kind, int components, string unit, Vector3 value, ulong usec)
+    {
+        if (_channels.TryGetValue(device + "/" + control, out var channel) && channel.Last == value) return;
+        Record(device, control, kind, components, unit, value, usec);
     }
 
     /// <summary>

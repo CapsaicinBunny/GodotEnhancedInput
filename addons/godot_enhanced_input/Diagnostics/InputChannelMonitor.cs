@@ -215,11 +215,15 @@ public sealed class InputChannelMonitor : IRawInputObserver
     }
 
     /// <summary>What looks wrong: drifting or noisy controls at rest, and axes that did not reach their ends.</summary>
-    public List<string> Findings()
+    public List<string> Findings() => Findings(null);
+
+    /// <summary>The findings about the controls a filter keeps (null: every control).</summary>
+    public List<string> Findings(Func<ControlStatistics, bool> filter)
     {
         var findings = new List<string>();
         foreach (var s in Sorted())
         {
+            if (filter != null && !filter(s)) continue;
             if (!s.IsAnalog || s.Key.Kind == RawKind.Motion) continue;   // sensors are judged by the gyroscope bias step of calibration
             if (s.RestSamples >= 10 && s.Drift > DriftThreshold)
                 findings.Add(string.Create(CultureInfo.InvariantCulture, $"{s.Name} drifts: rests at {s.RestMean.X:0.###}, {s.RestMean.Y:0.###} (offset {s.Drift:0.###}); calibrate it or raise its deadzone."));

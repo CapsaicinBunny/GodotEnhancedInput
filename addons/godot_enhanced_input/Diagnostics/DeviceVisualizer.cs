@@ -163,7 +163,8 @@ public partial class DeviceVisualizer : Control
                 MostKeysHeld = Math.Max(MostKeysHeld, _keys.Count);
                 break;
             case InputEventMouseMotion mm:
-                if (mm.Pressure > 0f || mm.Tilt != Vector2.Zero || mm.PenInverted)
+                // A mouse dragged with a button held reports pressure 1: a pen shows tilt, the eraser or pressure between 0 and 1.
+                if (mm.PenInverted || mm.Tilt != Vector2.Zero || (mm.Pressure > 0f && mm.Pressure < 1f))
                 {
                     _penSeen = true;
                     _pressure = mm.Pressure;
@@ -346,7 +347,7 @@ public partial class DeviceVisualizer : Control
         bool touchpad = Has("pad:touchpad");
         if (touchpad)
         {
-            Box(new Rect2(P(0.37f, y0 + 0.09f), new Vector2(L(0.26f), L(0.17f))), Pressed(JoyButton.Touchpad), InputPrompts.JoyButtonName(JoyButton.Touchpad, style));
+            Box(new Rect2(P(0.37f, y0 + 0.09f), new Vector2(L(0.26f), L(0.17f))), Pressed(JoyButton.Touchpad), "Touchpad");
             Button(P(0.32f, y0 + 0.11f), L(0.018f), Pressed(JoyButton.Back));
             Button(P(0.68f, y0 + 0.11f), L(0.018f), Pressed(JoyButton.Start));
         }
@@ -542,29 +543,30 @@ public partial class DeviceVisualizer : Control
 
     private void DrawKeyboardMouse()
     {
-        Fit(1.0f, 0.6f);
-        Label(P(0.02f, 0.06f), $"Keys held: {_keys.Count}   ·   most at once: {MostKeysHeld}", Text, HorizontalAlignment.Left, L(0.6f));
-        Label(P(0.02f, 0.11f), "Rollover test: hold as many keys as you can; keyboards stop reporting past their limit.", Muted, HorizontalAlignment.Left, L(0.62f));
-        float x = 0.02f, y = 0.15f;
+        Fit(1.0f, 0.45f);
+        Label(P(0.02f, 0.05f), $"Keys held: {_keys.Count}   ·   most at once: {MostKeysHeld}", Text, HorizontalAlignment.Left, L(0.62f));
+        Label(P(0.02f, 0.095f), "Rollover test: hold as many keys as you can.", Muted, HorizontalAlignment.Left, L(0.62f));
+        float x = 0.02f, y = 0.13f;
+        if (_keys.Count == 0) Label(P(0.31f, 0.25f), "No keys held", Muted, HorizontalAlignment.Center, L(0.6f));
         foreach (var key in _keys)
         {
             string name = OS.GetKeycodeString(key);
-            float w = Mathf.Max(0.07f, 0.02f + name.Length * 0.012f);
-            if (x + w > 0.6f) { x = 0.02f; y += 0.08f; }
-            if (y > 0.5f) break;
-            Box(new Rect2(P(x, y), new Vector2(L(w), L(0.065f))), true, name);
+            float w = Mathf.Max(0.06f, 0.025f + name.Length * 0.011f);
+            if (x + w > 0.62f) { x = 0.02f; y += 0.075f; }
+            if (y > 0.38f) break;
+            Box(new Rect2(P(x, y), new Vector2(L(w), L(0.06f))), true, name);
             x += w + 0.01f;
         }
 
         // The mouse: buttons, the latest movement (fading), the wheel.
-        var c = P(0.8f, 0.3f);
-        var body = new Rect2(c - new Vector2(L(0.08f), L(0.13f)), new Vector2(L(0.16f), L(0.26f)));
+        var c = P(0.82f, 0.19f);
+        var body = new Rect2(c - new Vector2(L(0.06f), L(0.1f)), new Vector2(L(0.12f), L(0.2f)));
         DrawRect(body, Body);
         DrawRect(body, Edge, false, 1.5f);
         var mask = Input.GetMouseButtonMask();
         Box(new Rect2(body.Position, new Vector2(body.Size.X / 2f, body.Size.Y * 0.35f)), (mask & MouseButtonMask.Left) != 0, "L");
         Box(new Rect2(body.Position + new Vector2(body.Size.X / 2f, 0), new Vector2(body.Size.X / 2f, body.Size.Y * 0.35f)), (mask & MouseButtonMask.Right) != 0, "R");
-        Box(new Rect2(c + new Vector2(-L(0.012f), -L(0.12f)), new Vector2(L(0.024f), L(0.06f))), (mask & MouseButtonMask.Middle) != 0);
+        Box(new Rect2(c + new Vector2(-L(0.01f), -L(0.09f)), new Vector2(L(0.02f), L(0.045f))), (mask & MouseButtonMask.Middle) != 0);
         Box(new Rect2(body.Position + new Vector2(-L(0.03f), body.Size.Y * 0.45f), new Vector2(L(0.025f), L(0.04f))), (mask & MouseButtonMask.MbXbutton1) != 0);
         Box(new Rect2(body.Position + new Vector2(-L(0.03f), body.Size.Y * 0.62f), new Vector2(L(0.025f), L(0.04f))), (mask & MouseButtonMask.MbXbutton2) != 0);
         float fade = (float)Math.Clamp(1.0 - _mouseMotionAge / 0.5, 0.0, 1.0);
@@ -573,8 +575,8 @@ public partial class DeviceVisualizer : Control
             var arrow = _mouseMotion.Normalized() * Mathf.Min(L(0.15f), 4f + _mouseMotion.Length() * 2f);
             DrawLine(c, c + arrow, new Color(Lit, fade), 3f);
         }
-        Label(P(0.8f, 0.5f), string.Create(CultureInfo.InvariantCulture, $"velocity {_mouseVelocity.Length():0} px/s"), Text, HorizontalAlignment.Center, L(0.36f));
-        Label(P(0.8f, 0.55f), $"wheel {_wheelTicks:+0;-0;0} notches", _wheelAge < 0.4 ? Lit : Muted, HorizontalAlignment.Center, L(0.36f));
+        Label(P(0.82f, 0.36f), string.Create(CultureInfo.InvariantCulture, $"velocity {_mouseVelocity.Length():0} px/s"), Text, HorizontalAlignment.Center, L(0.34f));
+        Label(P(0.82f, 0.41f), $"wheel {_wheelTicks:+0;-0;0} notches", _wheelAge < 0.4 ? Lit : Muted, HorizontalAlignment.Center, L(0.34f));
     }
 
     private void DrawTouch()
@@ -599,7 +601,7 @@ public partial class DeviceVisualizer : Control
         Fit(1.0f, 0.55f);
         if (!_penSeen)
         {
-            Label(P(0.5f, 0.27f), "Touch the tablet with the pen", Muted, HorizontalAlignment.Center, L(1f));
+            Label(P(0.5f, 0.27f), "Touch the tablet with the pen (a mouse is not shown here)", Muted, HorizontalAlignment.Center, L(1f));
             return;
         }
         Bar(new Rect2(P(0.08f, 0.05f), new Vector2(L(0.08f), L(0.4f))), _pressure, Lit, true);
@@ -609,7 +611,7 @@ public partial class DeviceVisualizer : Control
         DrawArc(c, r, 0, Mathf.Tau, 48, Edge, 1.2f, true);
         DrawLine(c, c + _tilt.LimitLength(1f) * r, Lit, 3f);
         Label(c + new Vector2(0, r + _fontSize + 4), $"Tilt {F(_tilt.X)}, {F(_tilt.Y)}", Text, HorizontalAlignment.Center, L(0.4f));
-        string state = _penAge > 1.0 ? "out of range (or not reporting)" : _penTouching ? "touching" : "hovering";
+        string state = _penAge > 1.0 ? "no signal" : _penTouching ? "touching" : "hovering";
         Label(P(0.82f, 0.2f), _eraser ? "Eraser end" : "Tip", _eraser ? Lit : Text, HorizontalAlignment.Center, L(0.3f));
         Label(P(0.82f, 0.28f), state, Muted, HorizontalAlignment.Center, L(0.3f));
     }

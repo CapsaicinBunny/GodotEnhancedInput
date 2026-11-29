@@ -270,7 +270,8 @@ public partial class CalibrationWizard : PanelContainer
         left.AddChild(buttons);
         main.AddChild(left);
 
-        var center = new HSplitContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        // The plots take the room; the results keep a readable width.
+        var center = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _plots = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _stick = new StickVisualizer { Title = "Raw input", ShowRate = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(240, 300) };
         _corrected = new StickVisualizer { Title = "Corrected (preview)", ShowRate = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(240, 300), TrailColor = new Color(0.3f, 0.85f, 0.45f), CircleColor = new Color(0.3f, 0.85f, 0.45f) };
@@ -284,7 +285,7 @@ public partial class CalibrationWizard : PanelContainer
         _plots.AddChild(graphs);
         center.AddChild(_plots);
 
-        var right = new VBoxContainer { CustomMinimumSize = new Vector2(300, 0) };
+        var right = new VBoxContainer { CustomMinimumSize = new Vector2(400, 0) };
         _resultsTitle = new Label { Text = "Results" };
         _resultsTitle.AddThemeFontSizeOverride("font_size", 16);
         right.AddChild(_resultsTitle);
@@ -819,6 +820,8 @@ public partial class CalibrationWizard : PanelContainer
 
     private void UpdateResults(CalibrationResult result)
     {
+        string correctedTitle = result == null ? "Corrected (preview — not calibrated yet)" : "Corrected (preview)";
+        if (_corrected.Title != correctedTitle) { _corrected.Title = correctedTitle; _corrected.QueueRedraw(); }
         string state = result == null ? "" : result.Rejected ? "  (rejected)" : !result.RangeMeasured ? "  (incomplete)" : Saved ? "  (saved)" : Applied == result ? "  (applied)" : Validated ? "  (validated)" : "  (provisional)";
         _resultsTitle.Text = "Results" + state;
         _warning.Text = result?.Warning ?? "";
@@ -828,12 +831,12 @@ public partial class CalibrationWizard : PanelContainer
         var raw = _stick.Analyzer;
         if (result == null)
         {
-            rows.Add(("Rest", "—", "measured in step 2"));
-            rows.Add(("Range", "—", "measured in step 3"));
+            rows.Add(("Rest", "—", "step 2"));
+            rows.Add(("Range", "—", "step 3"));
             if (_target == CalibrationTarget.Stick)
             {
                 rows.Add(("Circularity", raw.EdgeCoverage >= CalibrationResult.MinimumCoverage && raw.CircularityError >= 0f ? Pct(raw.CircularityError) : $"needs coverage ({raw.EdgeCoverage:P0})", "validate after"));
-                rows.Add(("Resolution", raw.ResolutionBits > 0 ? $"≈ {raw.ResolutionBits} bits (estimated)" : "move slowly", "—"));
+                rows.Add(("Resolution", raw.ResolutionBits > 0 ? $"≈ {raw.ResolutionBits} bits" : "move slowly", "estimated"));
             }
         }
         else if (result.Target == CalibrationTarget.Gyroscope)
@@ -851,7 +854,7 @@ public partial class CalibrationWizard : PanelContainer
                 string name = result.Axes.Length > 1 ? axis[i] : "";
                 var c = result.CalibrationOf(i);
                 rows.Add(($"Centre {name}", F(result.Rest[i]), Mathf.Abs(result.Rest[i]) < 1e-4f ? "—" : $"offset {F(-result.Rest[i])}"));
-                rows.Add(($"Range {name}", $"{F(result.Min[i])} … {F(result.Max[i])}", result.RangeMeasured ? $"map {F(c.X)} … {F(c.Z)} to full" : "nominal (incomplete)"));
+                rows.Add(($"Range {name}", $"{F(result.Min[i])} … {F(result.Max[i])}", result.RangeMeasured ? "scale to ±1" : "nominal (incomplete)"));
             }
             if (result.Target is CalibrationTarget.Stick or CalibrationTarget.Wheel or CalibrationTarget.Axis)
                 rows.Add(("Drift", Pct(result.Drift), "centred"));
@@ -861,10 +864,10 @@ public partial class CalibrationWizard : PanelContainer
                 float circ = raw.CircularityError;
                 rows.Add(("Circularity", raw.EdgeCoverage >= CalibrationResult.MinimumCoverage && circ >= 0f ? Pct(circ) : $"incomplete ({raw.EdgeCoverage:P0})", Validated ? "validated" : "validate after"));
                 rows.Add(("Coverage", result.Coverage.ToString("P0", CultureInfo.InvariantCulture), result.RangeMeasured ? "enough" : $"needs {CalibrationResult.MinimumCoverage:P0}"));
-                rows.Add(("Resolution", raw.ResolutionBits > 0 ? $"≈ {raw.ResolutionBits} bits" : "—", "estimated effective"));
+                rows.Add(("Resolution", raw.ResolutionBits > 0 ? $"≈ {raw.ResolutionBits} bits" : "—", "estimated"));
             }
             if (result.Inverted) rows.Add(("Direction", "reads down when pressed", "inverted"));
-            rows.Add(("Deadzone", Pct(result.SuggestedDeadzone) + " suggested", $"{Pct(_inner)} … {Pct(_outer)}"));
+            rows.Add(("Deadzone", Pct(result.SuggestedDeadzone) + " suggested", $"{Pct(_inner)} – {Pct(_outer)}"));
         }
         SetTable(rows);
     }
@@ -872,7 +875,18 @@ public partial class CalibrationWizard : PanelContainer
     private void SetTable(List<(string Metric, string Measured, string Proposed)> rows)
     {
         int needed = (rows.Count + 1) * 3;
-        while (_table.GetChildCount() < needed) _table.AddChild(new Label { ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass });
+        while (_table.GetChildCount() < needed)
+        {
+            bool metric = _table.GetChildCount() % 3 == 0;
+            _table.AddChild(new Label
+            {
+                ClipText = !metric,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                CustomMinimumSize = new Vector2(metric ? 96 : 120, 0),
+                SizeFlagsHorizontal = metric ? SizeFlags.Fill : SizeFlags.ExpandFill,
+                MouseFilter = MouseFilterEnum.Pass,
+            });
+        }
         for (int i = 0; i < _table.GetChildCount(); i++)
         {
             var label = (Label)_table.GetChild(i);

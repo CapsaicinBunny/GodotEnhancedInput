@@ -52,6 +52,10 @@ public partial class EnhancedInputDock
         public Button ControlsToggle;
         public DeviceVisualizer Visualizer;
         public InputPlayer LivePlayer;
+        public double SincePersist;
+        public string LastLiveState = string.Empty;
+        public CalibrationResult LastApplied;
+        public int LastDevicesSplit;
         public InputProfilerView LiveProfilerView;
         public ItemList LiveContexts;
         public Label LiveStats;
@@ -168,7 +172,7 @@ public partial class EnhancedInputDock
             item.SetText(4, string.Create(CultureInfo.InvariantCulture, $"{rate:0.#}/s"));
             item.SetText(5, string.Join("   ", parts));
         }
-        var findings = T.Monitor.Findings();
+        var findings = InspectedFindings();
         T.Findings.Text = findings.Count == 0 ? "" : string.Join("\n", findings);
         T.Findings.Visible = findings.Count > 0;
     }
@@ -287,10 +291,15 @@ public partial class EnhancedInputDock
             CurrentFile = "device_profile.tres",
         };
         dialog.AddFilter("*.tres", "Device profile");
-        // Which devices the profile matches: this model (its GUID) or every device with this name.
-        var scope = new OptionButton { TooltipText = "Device profiles match models, not single units: Godot gives most pads no lasting per-unit id." };
-        scope.AddItem("This model (its GUID)");
-        scope.AddItem("Every device with this name (model-wide default)");
+        // Which devices the profile matches: this unit (its serial number, when it reports one), this model (its
+        // GUID) or every device with this name.
+        string serial = result.Device >= 0 ? DeviceProfile.SerialOf(result.Device) : string.Empty;
+        var scope = new OptionButton { TooltipText = "A unit profile wins over a model profile. Many drivers report no serial number: then only the model or the name can be matched." };
+        scope.AddItem(serial.Length > 0 ? $"This controller only (serial {serial})" : "This controller only (it reports no serial number)", 0);
+        scope.SetItemDisabled(0, serial.Length == 0);
+        scope.AddItem("This model (its GUID)", 1);
+        scope.AddItem("Every device with this name (model-wide default)", 2);
+        scope.Selected = serial.Length > 0 ? 0 : 1;
         dialog.GetVBox().AddChild(new Label { Text = "The profile matches:" });
         dialog.GetVBox().AddChild(scope);
         dialog.FileSelected += path =>
@@ -303,8 +312,15 @@ public partial class EnhancedInputDock
                 if (result.Device >= 0 && Input.GetConnectedJoypads().Contains(result.Device))
                 {
                     profile.DisplayName = Input.GetJoyName(result.Device);
-                    if (scope.Selected == 0) profile.Guids = new[] { Input.GetJoyGuid(result.Device) };
-                    else profile.NameContains = new[] { Input.GetJoyName(result.Device) };
+                    switch (scope.GetSelectedId())
+                    {
+                        case 0:
+                            profile.Serials = new[] { serial };
+                            profile.Guids = new[] { Input.GetJoyGuid(result.Device) };
+                            break;
+                        case 1: profile.Guids = new[] { Input.GetJoyGuid(result.Device) }; break;
+                        default: profile.NameContains = new[] { Input.GetJoyName(result.Device) }; break;
+                    }
                     profile.Role = result.Target switch
                     {
                         CalibrationTarget.Wheel => DeviceRole.Wheel,
@@ -510,9 +526,87 @@ public partial class EnhancedInputDock
         };
         view.SaveRequested += SaveCapture;
         view.ViewChanged += OnLiveViewChanged;
+        view.DeviceProfiles = ProjectDeviceProfiles();
+        view.RestoreState(StateSetting("live_state"));
         var tab = new MarginContainer { Name = LiveTabName };
         tab.AddChild(view);
         return tab;
+    }
+
+    private static Godot.Collections.Dictionary StateSetting(string key)
+    {
+        var value = EditorInterface.Singleton.GetEditorSettings()?.GetProjectMetadata(SettingsSection, key, new Godot.Collections.Dictionary());
+        return value.HasValue && value.Value.VariantType == Variant.Type.Dictionary ? value.Value.AsGodotDictionary() : new Godot.Collections.Dictionary();
+    }
+
+    /// <summary>
+    /// The device profiles the live view calibrates pads with: what the Calibration tab applied (first), then every
+    /// <see cref="DeviceProfile"/> resource in the project.
+    /// </summary>
+    private Godot.Collections.Array<DeviceProfile> ProjectDeviceProfiles()
+    {
+        var list = new Godot.Collections.Array<DeviceProfile>();
+        var applied = T.Wizard?.Applied;
+        if (applied != null && applied.Device >= 0 && Input.GetConnectedJoypads().Contains(applied.Device))
+        {
+            var profile = new DeviceProfile { DisplayName = "Calibration tab (applied)", Guids = new[] { Input.GetJoyGuid(applied.Device) } };
+            applied.ApplyTo(profile);
+            list.Add(profile);
+        }
+        foreach (var path in DeviceProfilePaths("res://"))
+            if (ResourceLoader.Load(path) is DeviceProfile profile) list.Add(profile);
+        return list;
+    }
+
+    private static IEnumerable<string> DeviceProfilePaths(string folder)
+    {
+        using var dir = DirAccess.Open(folder);
+        if (dir == null) yield break;
+        foreach (var name in dir.GetDirectories())
+        {
+            if (name.StartsWith('.')) continue;
+            foreach (var path in DeviceProfilePaths(folder.TrimEnd('/') + "/" + name)) yield return path;
+        }
+        foreach (var name in dir.GetFiles())
+        {
+            if (!name.EndsWith(".tres", StringComparison.Ordinal)) continue;
+            string path = folder.TrimEnd('/') + "/" + name;
+            // Only the header line: cheap, and it names the script class.
+            using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
+            if (file != null && file.GetLine().Contains("script_class=\"DeviceProfile\"", StringComparison.Ordinal)) yield return path;
+        }
+    }
+
+    /// <summary>Keeps the live view's state, the Devices tab's width and the calibration in step with the editor settings.</summary>
+    private void PersistViews(double delta)
+    {
+        T.SincePersist += delta;
+        if (T.SincePersist < 2.0) return;
+        T.SincePersist = 0;
+        var view = LiveView;
+        if (view != null)
+        {
+            var state = view.SaveState();
+            string json = Json.Stringify(state);
+            if (json != T.LastLiveState)
+            {
+                T.LastLiveState = json;
+                EditorInterface.Singleton.GetEditorSettings()?.SetProjectMetadata(SettingsSection, "live_state", state);
+            }
+            // What the Calibration tab applies calibrates the live view too.
+            var applied = T.Wizard?.Applied;
+            if (applied != T.LastApplied)
+            {
+                T.LastApplied = applied;
+                view.DeviceProfiles = ProjectDeviceProfiles();
+            }
+        }
+        var devices = Named<SplitContainer>(DevicesTabName);
+        if (devices != null && devices.SplitOffsets.Length > 0 && devices.SplitOffsets[0] != T.LastDevicesSplit)
+        {
+            T.LastDevicesSplit = devices.SplitOffsets[0];
+            EditorInterface.Singleton.GetEditorSettings()?.SetProjectMetadata(SettingsSection, "devices_split", T.LastDevicesSplit);
+        }
     }
 
     private void OnLiveViewChanged()
@@ -566,6 +660,7 @@ public partial class EnhancedInputDock
             }
         }
         ProcessLiveProfiler(delta);
+        PersistViews(delta);
         if (T.Playback != null && T.Playback.IsPlaying)
         {
             T.Playback.Update(delta);
