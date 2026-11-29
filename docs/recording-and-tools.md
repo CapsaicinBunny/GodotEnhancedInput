@@ -199,8 +199,12 @@ capture.Save("user://input_capture.csv");   // one row per sample: time, gap sin
   readout of every channel under the mouse, and per channel its current value, range, mean, σ, sample count
   and rate. Sensors, the mouse and touch fit their scale to the data;
 - a log of the newest samples (time, gap since the channel's previous sample, channel, value), with a
-  filter, Pause (graphs and log stop; capturing goes on), Clear, a window length, **Save log…** (CSV or
-  JSON) and **Copy summary**.
+  filter.
+
+One toolbar row holds Pause (graphs and log stop; capturing goes on), Clear, the time window, a
+**Capture** menu (listen, motion sensors, keys), an **Export** menu (**Save log…** as CSV or JSON, **Copy
+summary**), toggles that show or hide the **Channels**, **Graphs** and **Log** (`ShowChannels`,
+`ShowGraphs`, `ShowLog`), and the channel and sample counts. Collapsed device groups stay collapsed.
 
 ## Calibration
 
@@ -322,13 +326,15 @@ the Inspector) shows it in the dock. Edits made in the Inspector show up in the 
   existing `DeviceProfile` resource.
 - **Live input** — every channel of every device, graphed and logged
   ([live input capture](#live-input-capture)): stick plots, graphs of triggers, wheels, pedals and sensors,
-  and the log. Under it, the **devices**: the joypads connected now (and the keyboard and mouse, touch and
-  pen); pick one for its family ("DualSense", "Steam Deck"), name, GUID, USB ids and features, and every
+  and the log. The toolbar's **Channels**, **Graphs**, **Log** and **Devices** toggles show only what you
+  need (the log starts hidden), and the dock remembers them per project. **Devices** shows the device
+  inspector under the graphs: pick a device (the joypads connected now, the keyboard and mouse, touch or
+  pen) for a one-line summary (hover it for the family, name, GUID, USB ids and features) and every
   **control** it offers (`InputDeviceLayout`: path, value kind and nature, range and unit, noisy, tracked,
   fixed) with what was measured for it while the tab is open (measured arrival rate, rest, noise, range;
-  see [hardware diagnostics](#hardware-diagnostics)) and the findings; **output testing** for pads (each
-  motor with levels and duration, patterns, stop, the light colour and a colour cycle); **Export report…**
-  and **Copy report**. Double-click a control to use its path for the selected binding (or use **Listen** in
+  see [hardware diagnostics](#hardware-diagnostics)) and the findings; **Output testing** (a toggle) for
+  pads: each motor with levels and duration, patterns, stop, the light colour and a colour cycle; the
+  **Report** menu: **Export report…** and **Copy report**. Double-click a control to use its path for the selected binding (or use **Listen** in
   the toolbar to assign whatever you press next).
 - **Recordings** — open a recording, pick mapping contexts, and replay it step by step with the profiler
   ([above](#inspecting-and-replaying-captured-sessions)).

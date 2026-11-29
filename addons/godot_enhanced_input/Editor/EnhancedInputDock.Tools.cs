@@ -47,9 +47,10 @@ public partial class EnhancedInputDock
         public Button PlayPause;
         public InputProfilerView ReplayView;
         public bool Seeking;
-        public ItemList DeviceList;
+        public OptionButton DevicePicker;
         public Label DeviceInfo;
         public Control Output;
+        public Button OutputToggle;
     }
 
     private ToolsState _toolsState;
@@ -83,7 +84,8 @@ public partial class EnhancedInputDock
         state.Seek = Named<HSlider>("ToolsSeek");
         state.PlayPause = Named<Button>("ToolsPlayPause");
         state.ReplayView = Named<InputProfilerView>("ToolsReplayView");
-        state.DeviceList = Named<ItemList>("ToolsDeviceList");
+        state.DevicePicker = Named<OptionButton>("ToolsDevicePicker");
+        state.OutputToggle = Named<Button>("ToolsOutputToggle");
         state.DeviceInfo = Named<Label>("ToolsDeviceInfo");
         state.Output = Named<Control>("ToolsOutput");
         var orphan = Named<InputPlayer>("ToolsReplayPlayer");
@@ -99,103 +101,133 @@ public partial class EnhancedInputDock
     //  Devices (under the live view): inspector, diagnostics, output testing, report
     // ------------------------------------------------------------------
 
-    /// <summary>The device inspector shown under the live view: the device list on the left, its controls on the right.</summary>
+    private const string SettingsSection = "enhanced_input";
+
+    /// <summary>A view toggle remembered for this project (editor settings, not the project files).</summary>
+    private static bool ViewSetting(string key, bool fallback)
+        => EditorInterface.Singleton.GetEditorSettings()?.GetProjectMetadata(SettingsSection, key, fallback).AsBool() ?? fallback;
+
+    private static void SaveViewSetting(string key, bool on) => EditorInterface.Singleton.GetEditorSettings()?.SetProjectMetadata(SettingsSection, key, on);
+
+    /// <summary>
+    /// The device inspector under the live view: one row with the device, a summary of it, measuring, the report and
+    /// the output testing toggle; the output testing rows when switched on; the findings; the device's controls.
+    /// </summary>
     private Control BuildDevicePanel()
     {
-        var split = new HSplitContainer { Name = "Devices", CustomMinimumSize = new Vector2(0, 230), SplitOffsets = new[] { 300 } };
-        var left = new VBoxContainer { CustomMinimumSize = new Vector2(240, 0) };
-        left.AddChild(Heading("Devices"));
-        T.DeviceList = new ItemList { Name = "ToolsDeviceList", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 80) };
-        T.DeviceList.ItemSelected += i => SelectPad(T.DeviceList.GetItemMetadata((int)i).AsInt32());
-        left.AddChild(T.DeviceList);
-        T.DeviceInfo = new Label { Name = "ToolsDeviceInfo", Text = "Select a device", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        left.AddChild(T.DeviceInfo);
-        split.AddChild(left);
+        var box = new VBoxContainer { Name = "ToolsDevicePanel", CustomMinimumSize = new Vector2(0, 190) };
+        var header = new HBoxContainer();
+        header.AddChild(Heading("Device"));
+        T.DevicePicker = new OptionButton { Name = "ToolsDevicePicker", CustomMinimumSize = new Vector2(260, 0), TooltipText = "The device to inspect" };
+        T.DevicePicker.ItemSelected += i => SelectPad(T.DevicePicker.GetItemMetadata((int)i).AsInt32());
+        header.AddChild(T.DevicePicker);
+        T.DeviceInfo = new Label { Name = "ToolsDeviceInfo", ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass, VerticalAlignment = VerticalAlignment.Center };
+        header.AddChild(T.DeviceInfo);
 
-        var scroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        scroll.AddChild(BuildDeviceTools());
-        split.AddChild(scroll);
-        return split;
-    }
+        T.MonitorOn = new CheckButton { Name = "ToolsMonitorOn", Text = "Measure", ButtonPressed = true, TooltipText = "Measure drift, noise, range and arrival rate of every control while this tab is open" };
+        header.AddChild(T.MonitorOn);
+        header.AddChild(ToolButton("Clear", "Forget what was measured", ClearMeasurements));
+        var report = new MenuButton { Text = "Report", Icon = Icon("Save"), TooltipText = "The diagnostics report: devices, controls, measurements, calibrations" };
+        report.GetPopup().AddItem("Export report…", 0);
+        report.GetPopup().AddItem("Copy report", 1);
+        report.GetPopup().IdPressed += OnReportMenu;
+        header.AddChild(report);
+        T.OutputToggle = new Button { Name = "ToolsOutputToggle", Text = "Output testing", ToggleMode = true, ButtonPressed = ViewSetting("live_outputs", false), Icon = Icon("AudioStreamPlayer"), TooltipText = "Rumble, patterns and light of the selected pad" };
+        T.OutputToggle.Toggled += OnOutputToggled;
+        header.AddChild(T.OutputToggle);
+        box.AddChild(header);
 
-    private Control BuildDeviceTools()
-    {
-        var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        box.AddChild(BuildOutputTesting());
+        T.Findings = new Label { Name = "ToolsFindings", AutowrapMode = TextServer.AutowrapMode.WordSmart, Text = "", Visible = false };
+        T.Findings.AddThemeColorOverride("font_color", WarningColor);
+        box.AddChild(T.Findings);
 
-        box.AddChild(Heading("Controls"));
-        T.ControlTree = new Tree { Name = "ToolsControlTree", Columns = 6, ColumnTitlesVisible = true, HideRoot = true, CustomMinimumSize = new Vector2(0, 180), SelectMode = Tree.SelectModeEnum.Row };
-        string[] titles = { "Control", "Path", "Kind", "Range", "Measured rate", "Rest / noise / reached" };
+        T.ControlTree = new Tree { Name = "ToolsControlTree", Columns = 6, ColumnTitlesVisible = true, HideRoot = true, SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 110), SelectMode = Tree.SelectModeEnum.Row };
+        string[] titles = { "Control", "Path", "Kind", "Range", "Rate", "Rest ± noise  [reached]" };
+        int[] widths = { 140, 150, 72, 80, 70, 200 };
         for (int i = 0; i < titles.Length; i++)
         {
             T.ControlTree.SetColumnTitle(i, titles[i]);
-            T.ControlTree.SetColumnExpand(i, i < 2 || i == 5);
+            T.ControlTree.SetColumnExpand(i, i is 0 or 1 or 5);
+            T.ControlTree.SetColumnCustomMinimumWidth(i, widths[i]);
         }
+        T.ControlTree.SetColumnExpandRatio(5, 2);
         T.ControlTree.ItemActivated += () =>
         {
             var path = T.ControlTree.GetSelected()?.GetText(1);
             if (!string.IsNullOrEmpty(path) && SelectedBinding() != null) { _pathEdit.Text = path; ApplyPath(path); }
         };
-        T.ControlTree.TooltipText = "Each control the device offers (double-click: use its path for the selected mapping). The measured rate is how often changed values arrived — a lower bound, not the hardware polling rate.";
+        T.ControlTree.TooltipText = "Each control the device offers (double-click: use its path for the selected mapping). The rate is how often changed values arrived — a lower bound, not the hardware polling rate.";
         box.AddChild(T.ControlTree);
+        return box;
+    }
 
-        var diag = new HBoxContainer();
-        T.MonitorOn = new CheckButton { Name = "ToolsMonitorOn", Text = "Measure", ButtonPressed = true, TooltipText = "Measure drift, noise, range and arrival rate of every control while this tab is open" };
-        diag.AddChild(T.MonitorOn);
-        diag.AddChild(ToolButton("Clear", "Forget what was measured", ClearMeasurements, "Clear"));
-        diag.AddChild(ToolButton("Save", "Save a diagnostics report (devices, controls, measurements, calibrations) as .json or .txt…", ExportReport, "Export report…"));
-        diag.AddChild(ToolButton("ActionCopy", "Copy the diagnostics report as text", () =>
+    private void OnReportMenu(long id)
+    {
+        if (id == 0)
         {
-            DisplayServer.ClipboardSet(BuildReport().ToText());
-            SetStatus("Report copied.");
-        }, "Copy report"));
-        box.AddChild(diag);
-        T.Findings = new Label { Name = "ToolsFindings", AutowrapMode = TextServer.AutowrapMode.WordSmart, Text = "" };
-        T.Findings.AddThemeColorOverride("font_color", WarningColor);
-        box.AddChild(T.Findings);
+            ExportReport();
+            return;
+        }
+        DisplayServer.ClipboardSet(BuildReport().ToText());
+        SetStatus("Report copied.");
+    }
 
-        var output = new VBoxContainer { Name = "ToolsOutput" };
+    private void OnOutputToggled(bool on)
+    {
+        SaveViewSetting("live_outputs", on);
+        UpdateOutputTesting();
+    }
+
+    /// <summary>Output testing shows for a pad when its toggle is on.</summary>
+    private void UpdateOutputTesting()
+    {
+        if (T.OutputToggle != null) T.OutputToggle.Disabled = _selectedPad < 0;
+        if (T.Output != null) T.Output.Visible = _selectedPad >= 0 && T.OutputToggle != null && T.OutputToggle.ButtonPressed;
+    }
+
+    private Control BuildOutputTesting()
+    {
+        var output = new HFlowContainer { Name = "ToolsOutput" };
         T.Output = output;
-        box.AddChild(output);
-        output.AddChild(Heading("Output testing"));
-        var motors = new HBoxContainer();
-        motors.AddChild(new Label { Text = "Weak" });
-        T.Weak = new HSlider { Name = "ToolsWeak", MinValue = 0, MaxValue = 1, Step = 0.05, Value = 0.5, CustomMinimumSize = new Vector2(80, 0) };
-        motors.AddChild(T.Weak);
-        motors.AddChild(new Label { Text = "Strong" });
-        T.Strong = new HSlider { Name = "ToolsStrong", MinValue = 0, MaxValue = 1, Step = 0.05, Value = 0.8, CustomMinimumSize = new Vector2(80, 0) };
-        motors.AddChild(T.Strong);
-        T.Seconds = new SpinBox { Name = "ToolsSeconds", MinValue = 0.05, MaxValue = 5, Step = 0.05, Value = 0.4, TooltipText = "Seconds" };
-        motors.AddChild(T.Seconds);
-        motors.AddChild(new Label { Text = "s" });
+        output.AddChild(new Label { Text = "Weak" });
+        T.Weak = new HSlider { Name = "ToolsWeak", MinValue = 0, MaxValue = 1, Step = 0.05, Value = 0.5, CustomMinimumSize = new Vector2(80, 0), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        output.AddChild(T.Weak);
+        output.AddChild(new Label { Text = "Strong" });
+        T.Strong = new HSlider { Name = "ToolsStrong", MinValue = 0, MaxValue = 1, Step = 0.05, Value = 0.8, CustomMinimumSize = new Vector2(80, 0), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        output.AddChild(T.Strong);
+        T.Seconds = new SpinBox { Name = "ToolsSeconds", MinValue = 0.05, MaxValue = 5, Step = 0.05, Value = 0.4, TooltipText = "How long to rumble" };
+        output.AddChild(T.Seconds);
+        output.AddChild(new Label { Text = "s" });
         var rumble = new Button { Text = "Rumble", Icon = Icon("AudioStreamPlayer") };
         rumble.Pressed += () => { if (_selectedPad >= 0) { Tester.Rumble(_selectedPad, (float)T.Weak.Value, (float)T.Strong.Value, (float)T.Seconds.Value); ShowOutputLog(); } };
-        motors.AddChild(rumble);
-        output.AddChild(motors);
+        output.AddChild(rumble);
+        output.AddChild(new VSeparator());
 
-        var effects = new HBoxContainer();
         T.Patterns = new OptionButton { Name = "ToolsPatterns" };
         foreach (var (name, _) in OutputTester.Patterns) T.Patterns.AddItem(name);
-        effects.AddChild(T.Patterns);
-        var play = new Button { Text = "Play pattern" };
+        output.AddChild(T.Patterns);
+        var play = new Button { Text = "Play" };
         play.Pressed += () =>
         {
             if (_selectedPad < 0) return;
             Tester.PlayDirect(OutputTester.Patterns[T.Patterns.Selected].Effect, _selectedPad);
             ShowOutputLog();
         };
-        effects.AddChild(play);
+        output.AddChild(play);
         var stop = new Button { Text = "Stop" };
         stop.Pressed += () => { if (_selectedPad >= 0) { Tester.Stop(_selectedPad); T.CycleLight.ButtonPressed = false; ShowOutputLog(); } };
-        effects.AddChild(stop);
-        effects.AddChild(new Label { Text = "Light" });
+        output.AddChild(stop);
+        output.AddChild(new VSeparator());
+
+        output.AddChild(new Label { Text = "Light" });
         _lightColor = new ColorPickerButton { Color = Colors.Blue, CustomMinimumSize = new Vector2(48, 0), TooltipText = "Light colour (pads with a light)" };
         _lightColor.ColorChanged += c => { if (_selectedPad >= 0 && Input.HasJoyLight(_selectedPad)) { Tester.SetLight(_selectedPad, c); ShowOutputLog(); } };
-        effects.AddChild(_lightColor);
+        output.AddChild(_lightColor);
         T.CycleLight = new CheckButton { Name = "ToolsCycleLight", Text = "Cycle" };
         T.CycleLight.Toggled += on => Tester.CycleLight(on && _selectedPad >= 0 && Input.HasJoyLight(_selectedPad) ? _selectedPad : -1);
-        effects.AddChild(T.CycleLight);
-        output.AddChild(effects);
-        return box;
+        output.AddChild(T.CycleLight);
+        return output;
     }
 
     private void ShowOutputLog()
@@ -222,24 +254,30 @@ public partial class EnhancedInputDock
     /// <summary>Lists the connected pads by name, then the keyboard and mouse, touch and pen.</summary>
     private void RefreshPads()
     {
-        var list = T.DeviceList;
-        if (list == null) return;
-        list.Clear();
+        var picker = T.DevicePicker;
+        if (picker == null) return;
+        picker.Clear();
         var pads = Input.GetConnectedJoypads();
-        foreach (int device in pads)
-            list.SetItemMetadata(list.AddItem(CalibrationWizard.DeviceLabel(device), Icon("JoyButton") ?? Icon("InputEventJoypadButton")), device);
+        foreach (int device in pads) AddDevice(picker, Icon("JoyButton") ?? Icon("InputEventJoypadButton"), CalibrationWizard.DeviceLabel(device), device);
         if (pads.Count == 0)
         {
-            list.AddItem("No controllers connected");
-            list.SetItemMetadata(0, NoDeviceItem);
-            list.SetItemDisabled(0, true);
+            AddDevice(picker, null, "No controllers connected", NoDeviceItem);
+            picker.SetItemDisabled(0, true);
         }
         foreach (var (item, name, icon) in new[] { (KeyboardMouseItem, "Keyboard and mouse", "Keyboard"), (TouchItem, "Touchscreen", "InputEventScreenTouch"), (PenItem, "Pen", "Edit") })
-            list.SetItemMetadata(list.AddItem(name, Icon(icon)), item);
+            AddDevice(picker, Icon(icon), name, item);
         // Keep the device inspected; when it is gone (or nothing was picked yet), the first pad, else the keyboard and mouse.
         int pick = T.Inspected;
         if (pick >= 0 ? !pads.Contains(pick) : pick == -1) pick = pads.Count > 0 ? pads[0] : KeyboardMouseItem;
         SelectPad(pick);
+    }
+
+    private static void AddDevice(OptionButton picker, Texture2D icon, string label, int device)
+    {
+        int index = picker.ItemCount;
+        if (icon != null) picker.AddIconItem(icon, label);
+        else picker.AddItem(label);
+        picker.SetItemMetadata(index, device);
     }
 
     private void SelectPad(int device)
@@ -248,26 +286,28 @@ public partial class EnhancedInputDock
         T.Inspected = device;
         _selectedPad = device >= 0 ? device : -1;
         if (T.Wizard != null && device >= 0) T.Wizard.Device = device;
-        var list = T.DeviceList;
-        for (int i = 0; i < (list?.ItemCount ?? 0); i++)
-            if (list.GetItemMetadata(i).AsInt32() == device && !list.IsSelected(i)) list.Select(i);
-        if (T.Output != null) T.Output.Visible = device >= 0;
+        var picker = T.DevicePicker;
+        for (int i = 0; i < (picker?.ItemCount ?? 0); i++)
+            if (picker.GetItemMetadata(i).AsInt32() == device && picker.Selected != i) picker.Selected = i;
+        UpdateOutputTesting();
         RefreshInspector();
         if (T.DeviceInfo == null) return;
         if (device < 0)
         {
             T.DeviceInfo.Text = device switch
             {
-                KeyboardMouseItem => "Keyboard and mouse: the mouse, and the keys measured so far.",
-                TouchItem => "Touchscreen: fingers and gestures.",
-                PenItem => "Pen or stylus: pressure, tilt and eraser.",
-                _ => "Select a device",
+                KeyboardMouseItem => "The mouse, and the keys measured so far",
+                TouchItem => "Fingers and gestures",
+                PenItem => "Pressure, tilt and eraser",
+                _ => "",
             };
+            T.DeviceInfo.TooltipText = T.DeviceInfo.Text;
             return;
         }
         var family = ControllerDetection.Detect(device);
         var (vendor, product) = ControllerDetection.ReadIds(device);
-        T.DeviceInfo.Text = $"{ControllerDetection.DisplayName(family)}   ({family}, prompts: {ControllerDetection.StyleOf(family)})\n"
+        T.DeviceInfo.Text = $"{ControllerDetection.StyleOf(family)} prompts · USB {vendor:X4}:{product:X4} · {ControllerDetection.AvailableFeatures(device, family)}";
+        T.DeviceInfo.TooltipText = $"{ControllerDetection.DisplayName(family)}   ({family}, prompts: {ControllerDetection.StyleOf(family)})\n"
             + $"Name: {Input.GetJoyName(device)}\nGUID: {Input.GetJoyGuid(device)}\nUSB: {vendor:X4}:{product:X4}\n"
             + $"Usable: {ControllerDetection.AvailableFeatures(device, family)}\nHardware: {ControllerDetection.HardwareFeatures(family)}";
         if (_lightColor != null) _lightColor.Disabled = !Input.HasJoyLight(device);
@@ -304,7 +344,8 @@ public partial class EnhancedInputDock
             var item = T.ControlTree.CreateItem(root);
             item.SetText(0, c.DisplayName);
             item.SetText(1, c.Path);
-            item.SetText(2, $"{c.ValueKind}, {c.Nature}{(c.IsNoisy ? ", noisy" : "")}{(c.IsTracked ? ", tracked" : "")}{(c.IsRebindable ? "" : ", fixed")}");
+            item.SetText(2, c.ValueKind.ToString());
+            item.SetTooltipText(2, $"{c.ValueKind}, {c.Nature}{(c.IsNoisy ? ", noisy" : "")}{(c.IsTracked ? ", tracked" : "")}{(c.IsRebindable ? "" : ", fixed")}");
             item.SetText(3, Range(c));
             if (stats.Count == 0) continue;
             double rate = 0;
@@ -321,6 +362,7 @@ public partial class EnhancedInputDock
         }
         var findings = T.Monitor.Findings();
         T.Findings.Text = findings.Count == 0 ? "" : string.Join("\n", findings);
+        T.Findings.Visible = findings.Count > 0;
     }
 
     /// <summary>The measured statistics of the channels a control reads (on the inspected joypad).</summary>
@@ -632,11 +674,40 @@ public partial class EnhancedInputDock
     private Control BuildLiveTab()
     {
         var split = new VSplitContainer { Name = LiveTabName };
-        var view = new InputScopeView { Name = "LiveScope", SaveToUserFolder = false };
+        var view = new InputScopeView
+        {
+            Name = "LiveScope",
+            SaveToUserFolder = false,
+            ShowChannels = ViewSetting("live_channels", true),
+            ShowGraphs = ViewSetting("live_graphs", true),
+            ShowLog = ViewSetting("live_log", false),
+        };
         view.SaveRequested += SaveCapture;
+        view.ViewChanged += OnLiveViewChanged;
         split.AddChild(view);
-        split.AddChild(BuildDevicePanel());
+        var panel = BuildDevicePanel();
+        panel.Visible = ViewSetting("live_devices", true);
+        split.AddChild(panel);
+        var devices = new Button { Name = "ToolsDevicesToggle", Text = "Devices", ToggleMode = true, ButtonPressed = panel.Visible, TooltipText = "Show the device inspector: each device's controls, measurements, output testing and the report" };
+        devices.Toggled += OnDevicesToggled;
+        view.AddToolbarItem(devices);
         return split;
+    }
+
+    private void OnLiveViewChanged()
+    {
+        var view = LiveView;
+        if (view == null) return;
+        SaveViewSetting("live_channels", view.ShowChannels);
+        SaveViewSetting("live_graphs", view.ShowGraphs);
+        SaveViewSetting("live_log", view.ShowLog);
+    }
+
+    private void OnDevicesToggled(bool on)
+    {
+        var panel = Named<Control>("ToolsDevicePanel");
+        if (panel != null) panel.Visible = on;
+        SaveViewSetting("live_devices", on);
     }
 
     private InputScopeView LiveView => Named<InputScopeView>("LiveScope");

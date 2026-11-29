@@ -30,6 +30,39 @@ public partial class InputScopeView : VBoxContainer
     /// <summary>How many of the newest samples the log table shows.</summary>
     [Export(PropertyHint.Range, "50,5000,50")] public int LogRows { get; set; } = 400;
 
+    /// <summary>Emitted when one of the view toggles (channels, graphs, log) changes.</summary>
+    [Signal] public delegate void ViewChangedEventHandler();
+
+    /// <summary>Show the channel list.</summary>
+    [Export]
+    public bool ShowChannels
+    {
+        get => _showChannels;
+        set { _showChannels = value; ApplyView(); }
+    }
+    private bool _showChannels = true;
+
+    /// <summary>Show the graphed lanes.</summary>
+    [Export]
+    public bool ShowGraphs
+    {
+        get => _showGraphs;
+        set { _showGraphs = value; ApplyView(); }
+    }
+    private bool _showGraphs = true;
+
+    /// <summary>Show the sample log (with its filter).</summary>
+    [Export]
+    public bool ShowLog
+    {
+        get => _showLog;
+        set { _showLog = value; ApplyView(); }
+    }
+    private bool _showLog = true;
+
+    // Capture options (items of the Capture menu).
+    private const int ListenOption = 0, SensorsOption = 1, KeysOption = 2;
+
     private sealed class Lane
     {
         public Control Root;
@@ -44,6 +77,7 @@ public partial class InputScopeView : VBoxContainer
         public readonly Dictionary<string, Lane> Lanes = new(StringComparer.Ordinal);
         public readonly Dictionary<string, TreeItem> Items = new(StringComparer.Ordinal);
         public readonly HashSet<string> Unplotted = new(StringComparer.Ordinal);
+        public readonly HashSet<string> Collapsed = new(StringComparer.Ordinal);
         public int KnownChannels = -1;
         public double SinceRefresh, SinceLog;
         public bool Paused;
@@ -53,23 +87,46 @@ public partial class InputScopeView : VBoxContainer
     private ScopeState _s;
     private ScopeState S => _s ??= NewState();
 
-    private CheckButton Listen => GetNodeOrNull<CheckButton>("Bar/Listen");
-    private CheckButton Sensors => GetNodeOrNull<CheckButton>("Bar/Sensors");
-    private CheckButton Keys => GetNodeOrNull<CheckButton>("Bar/Keys");
+    private MenuButton CaptureMenu => GetNodeOrNull<MenuButton>("Bar/Capture");
     private Button PauseButton => GetNodeOrNull<Button>("Bar/Pause");
     private OptionButton Window => GetNodeOrNull<OptionButton>("Bar/Window");
-    private LineEdit Filter => GetNodeOrNull<LineEdit>("Bar/Filter");
-    private Label Status => GetNodeOrNull<Label>("Status");
+    private Label Status => GetNodeOrNull<Label>("Bar/Status");
     private Tree ChannelTree => GetNodeOrNull<Tree>("Split/Channels");
-    private VBoxContainer LaneBox => GetNodeOrNull<VBoxContainer>("Split/Right/Lanes/Box");
-    private Tree LogTree => GetNodeOrNull<Tree>("Split/Right/Log");
+    private Control Right => GetNodeOrNull<Control>("Split/Right");
+    private Control Graphs => GetNodeOrNull<Control>("Split/Right/Graphs");
+    private Label Hint => GetNodeOrNull<Label>("Split/Right/Graphs/Hint");
+    private VBoxContainer LaneBox => GetNodeOrNull<VBoxContainer>("Split/Right/Graphs/Lanes/Box");
+    private Control LogBox => GetNodeOrNull<Control>("Split/Right/LogBox");
+    private LineEdit Filter => GetNodeOrNull<LineEdit>("Split/Right/LogBox/Filter");
+    private Tree LogTree => GetNodeOrNull<Tree>("Split/Right/LogBox/Log");
+
+    /// <summary>Whether a capture option of the Capture menu is on.</summary>
+    private bool Option(int id)
+    {
+        var popup = CaptureMenu?.GetPopup();
+        if (popup == null) return true;
+        int index = popup.GetItemIndex(id);
+        return index < 0 || popup.IsItemChecked(index);
+    }
+
+    /// <summary>
+    /// Adds a control to the toolbar, before the status text (the editor adds its Devices toggle there).
+    /// </summary>
+    public void AddToolbarItem(Control control)
+    {
+        var bar = GetNodeOrNull<HBoxContainer>("Bar");
+        if (bar == null) return;
+        bar.AddChild(control);
+        var status = Status;
+        if (status != null) bar.MoveChild(control, status.GetIndex());
+    }
 
     private static readonly double[] Windows = { 1, 2, 5, 10, 30 };
 
     /// <summary>The capture behind the view.</summary>
     public InputCapture Capture => S.Capture;
 
-    /// <summary>Creates the view.</summary>
+    /// <summary>Creates the view (channel list, graphs and log; each can be hidden from the toolbar).</summary>
     public InputScopeView()
     {
         SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -85,6 +142,7 @@ public partial class InputScopeView : VBoxContainer
         var state = new ScopeState { Capture = new InputCapture() };
         _s = state;
         state.Capture.Sampled += OnSampled;
+        state.Capture.CaptureKeys = Option(KeysOption);
         // Made again after a reload: lanes built before belong to nothing now.
         var box = LaneBox;
         if (box != null)
@@ -98,70 +156,147 @@ public partial class InputScopeView : VBoxContainer
         return state;
     }
 
+    private const string RatesNote = "Event rates are measured arrival rates, not the device's polling rate; sensors are polled once a frame.";
+
     private void Build()
     {
+        // One toolbar row: pause and clear, the time window, capture options and export in menus, what to show, the status.
         var bar = new HBoxContainer { Name = "Bar" };
-        bar.AddChild(new CheckButton { Name = "Listen", Text = "Listen", ButtonPressed = true, TooltipText = "Capture input events while this view is visible" });
-        bar.AddChild(new CheckButton { Name = "Sensors", Text = "Motion sensors", ButtonPressed = true, TooltipText = "Poll the gyroscope and accelerometer of pads that have them (turns them on), and the device's own sensors" });
-        var keys = new CheckButton { Name = "Keys", Text = "Keys", ButtonPressed = true, TooltipText = "Capture keys too (one channel per key)" };
-        keys.Toggled += OnKeysToggled;
-        bar.AddChild(keys);
         var pause = new Button { Name = "Pause", Text = "Pause", TooltipText = "Freeze the graphs and the log (capturing goes on)" };
         pause.Pressed += TogglePause;
         bar.AddChild(pause);
         var clear = new Button { Text = "Clear", TooltipText = "Forget every channel and sample" };
         clear.Pressed += ClearAll;
         bar.AddChild(clear);
-        bar.AddChild(new Label { Text = "Window" });
-        var window = new OptionButton { Name = "Window" };
+        var window = new OptionButton { Name = "Window", TooltipText = "How much time the graphs show" };
         foreach (var w in Windows) window.AddItem(w.ToString(CultureInfo.InvariantCulture) + " s");
         window.Selected = 2;
         window.ItemSelected += OnWindowSelected;
         bar.AddChild(window);
-        bar.AddChild(new LineEdit { Name = "Filter", PlaceholderText = "Filter log (pad0, gyro, mouse…)", CustomMinimumSize = new Vector2(180, 0) });
-        var save = new Button { Text = "Save log…", TooltipText = "Save the log and statistics (CSV or JSON)" };
-        save.Pressed += OnSavePressed;
-        bar.AddChild(save);
-        var copy = new Button { Text = "Copy summary", TooltipText = "Copy every channel's statistics as text" };
-        copy.Pressed += OnCopySummary;
-        bar.AddChild(copy);
-        AddChild(bar);
 
-        AddChild(new Label
+        var capture = new MenuButton { Name = "Capture", Text = "Capture", Flat = false, TooltipText = "What to capture" };
+        var options = capture.GetPopup();
+        options.HideOnCheckableItemSelection = false;
+        options.AddCheckItem("Listen", ListenOption);
+        options.SetItemTooltip(options.GetItemIndex(ListenOption), "Capture input events while this view is visible");
+        options.AddCheckItem("Motion sensors", SensorsOption);
+        options.SetItemTooltip(options.GetItemIndex(SensorsOption), "Poll the gyroscope and accelerometer of pads that have them (turns them on), and the device's own sensors");
+        options.AddCheckItem("Keys", KeysOption);
+        options.SetItemTooltip(options.GetItemIndex(KeysOption), "Capture keys too (one channel per key)");
+        for (int i = 0; i < options.ItemCount; i++) options.SetItemChecked(i, true);
+        options.IdPressed += OnCaptureOption;
+        bar.AddChild(capture);
+
+        var export = new MenuButton { Text = "Export", Flat = false, TooltipText = "Save or copy what was captured" };
+        export.GetPopup().AddItem("Save log…", 0);
+        export.GetPopup().AddItem("Copy summary", 1);
+        export.GetPopup().IdPressed += OnExport;
+        bar.AddChild(export);
+
+        bar.AddChild(new VSeparator());
+        bar.AddChild(ViewToggle("ShowChannelsToggle", "Channels", "Show the channel list", _showChannels, on => ShowChannels = on));
+        bar.AddChild(ViewToggle("ShowGraphsToggle", "Graphs", "Show the graphs of the checked channels", _showGraphs, on => ShowGraphs = on));
+        bar.AddChild(ViewToggle("ShowLogToggle", "Log", "Show the sample log", _showLog, on => ShowLog = on));
+
+        bar.AddChild(new Label
         {
             Name = "Status",
-            Text = "Move any control. Event rates are measured arrival rates (not the device's polling rate); sensors are polled once a frame.",
+            Text = "Move any control.",
+            TooltipText = RatesNote,
+            MouseFilter = MouseFilterEnum.Pass,
             ClipText = true,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            HorizontalAlignment = HorizontalAlignment.Right,
         });
+        AddChild(bar);
 
-        var split = new HSplitContainer { Name = "Split", SizeFlagsVertical = SizeFlags.ExpandFill, SplitOffsets = new[] { 330 } };
-        var channels = new Tree { Name = "Channels", Columns = 4, ColumnTitlesVisible = true, HideRoot = true, CustomMinimumSize = new Vector2(300, 0) };
+        var split = new HSplitContainer { Name = "Split", SizeFlagsVertical = SizeFlags.ExpandFill, SplitOffsets = new[] { 380 } };
+        var channels = new Tree { Name = "Channels", Columns = 4, ColumnTitlesVisible = true, HideRoot = true, CustomMinimumSize = new Vector2(340, 0) };
         string[] titles = { "Channel (check to graph)", "Value", "Rate/s", "Samples" };
+        int[] widths = { 0, 74, 56, 64 };
         for (int i = 0; i < titles.Length; i++)
         {
             channels.SetColumnTitle(i, titles[i]);
-            channels.SetColumnExpand(i, i <= 1);
+            channels.SetColumnExpand(i, i == 0);
+            if (widths[i] > 0) channels.SetColumnCustomMinimumWidth(i, widths[i]);
         }
         channels.ItemEdited += OnChannelEdited;
+        channels.ItemCollapsed += OnGroupCollapsed;
         split.AddChild(channels);
 
         var right = new VSplitContainer { Name = "Right", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var lanes = new ScrollContainer { Name = "Lanes", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 260), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var graphs = new VBoxContainer { Name = "Graphs", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 160) };
+        graphs.AddChild(new Label { Name = "Hint", Text = "Check a channel in the list to graph it (sticks, triggers and sensors open on their own when they first move).", AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        var lanes = new ScrollContainer { Name = "Lanes", SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         lanes.AddChild(new VBoxContainer { Name = "Box", SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        right.AddChild(lanes);
-        var log = new Tree { Name = "Log", Columns = 4, ColumnTitlesVisible = true, HideRoot = true, CustomMinimumSize = new Vector2(0, 140) };
+        graphs.AddChild(lanes);
+        right.AddChild(graphs);
+
+        var logBox = new VBoxContainer { Name = "LogBox", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 120) };
+        logBox.AddChild(new LineEdit { Name = "Filter", PlaceholderText = "Filter the log (pad0, gyro, mouse…)", ClearButtonEnabled = true });
+        var log = new Tree { Name = "Log", Columns = 4, ColumnTitlesVisible = true, HideRoot = true, SizeFlagsVertical = SizeFlags.ExpandFill };
         string[] logTitles = { "Time (s)", "Gap (ms)", "Channel", "Value" };
         for (int i = 0; i < logTitles.Length; i++)
         {
             log.SetColumnTitle(i, logTitles[i]);
             log.SetColumnExpand(i, i >= 2);
         }
-        right.AddChild(log);
+        logBox.AddChild(log);
+        right.AddChild(logBox);
         split.AddChild(right);
         AddChild(split);
+        ApplyView();
     }
 
-    private void OnKeysToggled(bool on) => S.Capture.CaptureKeys = on;
+    private static Button ViewToggle(string name, string text, string tooltip, bool on, Action<bool> toggled)
+    {
+        var button = new Button { Name = name, Text = text, ToggleMode = true, ButtonPressed = on, TooltipText = tooltip };
+        button.Toggled += pressed => toggled(pressed);
+        return button;
+    }
+
+    /// <summary>Shows the parts that are switched on (and keeps the toolbar toggles in step).</summary>
+    private void ApplyView()
+    {
+        var channels = ChannelTree;
+        if (channels == null) return;
+        channels.Visible = _showChannels;
+        Graphs.Visible = _showGraphs;
+        LogBox.Visible = _showLog;
+        Right.Visible = _showGraphs || _showLog;
+        SetToggle("ShowChannelsToggle", _showChannels);
+        SetToggle("ShowGraphsToggle", _showGraphs);
+        SetToggle("ShowLogToggle", _showLog);
+        EmitSignal(SignalName.ViewChanged);
+    }
+
+    private void SetToggle(string name, bool on)
+    {
+        var button = GetNodeOrNull<Button>("Bar/" + name);
+        if (button != null && button.ButtonPressed != on) button.SetPressedNoSignal(on);
+    }
+
+    private void OnCaptureOption(long id)
+    {
+        var popup = CaptureMenu.GetPopup();
+        int index = popup.GetItemIndex((int)id);
+        popup.SetItemChecked(index, !popup.IsItemChecked(index));
+        if (id == KeysOption) S.Capture.CaptureKeys = Option(KeysOption);
+    }
+
+    private void OnExport(long id)
+    {
+        if (id == 0) OnSavePressed();
+        else OnCopySummary();
+    }
+
+    private void OnGroupCollapsed(TreeItem item)
+    {
+        string device = item.GetMetadata(1).AsString();
+        if (string.IsNullOrEmpty(device)) return;
+        if (item.Collapsed) S.Collapsed.Add(device);
+        else S.Collapsed.Remove(device);
+    }
 
     private void OnWindowSelected(long index)
     {
@@ -205,7 +340,7 @@ public partial class InputScopeView : VBoxContainer
     /// <inheritdoc/>
     public override void _Input(InputEvent @event)
     {
-        if (Listen != null && Listen.ButtonPressed && IsVisibleInTree()) S.Capture.Observe(@event, Time.GetTicksUsec());
+        if (IsVisibleInTree() && Option(ListenOption)) S.Capture.Observe(@event, Time.GetTicksUsec());
     }
 
     /// <inheritdoc/>
@@ -213,7 +348,7 @@ public partial class InputScopeView : VBoxContainer
     {
         if (!IsVisibleInTree()) return;
         var s = S;
-        if (Listen != null && Listen.ButtonPressed && Sensors != null && Sensors.ButtonPressed) s.Capture.PollMotionSensors(Time.GetTicksUsec());
+        if (Option(ListenOption) && Option(SensorsOption)) s.Capture.PollMotionSensors(Time.GetTicksUsec());
         s.SinceRefresh += delta;
         if (s.SinceRefresh >= 1.0 / 20.0)
         {
@@ -221,7 +356,7 @@ public partial class InputScopeView : VBoxContainer
             Refresh();
         }
         s.SinceLog += delta;
-        if (s.SinceLog >= 0.25 && !s.Paused)
+        if (s.SinceLog >= 0.25 && !s.Paused && _showLog)
         {
             s.SinceLog = 0;
             RefreshLog();
@@ -382,6 +517,8 @@ public partial class InputScopeView : VBoxContainer
                 {
                     device = c.Device;
                     group = tree.CreateItem(root);
+                    group.SetMetadata(1, device);
+                    group.Collapsed = s.Collapsed.Contains(device);
                     // Name pads after the controller ("pad0 — DualShock 4 — PS4 Controller (#0)").
                     group.SetText(0, device.StartsWith("pad", StringComparison.Ordinal) && int.TryParse(device.AsSpan(3), NumberStyles.Integer, CultureInfo.InvariantCulture, out int pad)
                         && Input.GetConnectedJoypads().Contains(pad) ? $"{device} — {CalibrationWizard.DeviceLabel(pad)}" : device);
@@ -400,7 +537,8 @@ public partial class InputScopeView : VBoxContainer
         {
             if (!s.Items.TryGetValue(c.Id, out var item)) continue;
             item.SetText(1, c.Format(c.Last));
-            item.SetText(2, c.Rate.ToString("0.#", CultureInfo.InvariantCulture) + (c.Polled ? " (polled)" : ""));
+            item.SetText(2, c.Rate.ToString("0.#", CultureInfo.InvariantCulture));
+            item.SetTooltipText(2, c.Polled ? "Polled once a frame (not an event rate)" : "Measured arrival rate of changed values");
             item.SetText(3, c.Count.ToString(CultureInfo.InvariantCulture));
         }
         foreach (var lane in s.Lanes.Values)
@@ -408,9 +546,11 @@ public partial class InputScopeView : VBoxContainer
             lane.Plot.QueueRedraw();
             lane.Stick?.QueueRedraw();
         }
+        var hint = Hint;
+        if (hint != null) hint.Visible = s.Lanes.Count == 0;
         if (Status != null && s.Capture.LogCount > 0)
             Status.Text = string.Create(CultureInfo.InvariantCulture,
-                $"{channels.Count} channels, {s.Capture.LogCount} samples logged{(s.Paused ? " — paused" : "")}. Event rates are measured arrival rates, not polling rates; sensors are polled once a frame.");
+                $"{channels.Count} channels · {s.Capture.LogCount} samples{(s.Paused ? " · paused" : "")}");
     }
 
     /// <summary>Shows the newest samples (filtered) in the log table.</summary>
