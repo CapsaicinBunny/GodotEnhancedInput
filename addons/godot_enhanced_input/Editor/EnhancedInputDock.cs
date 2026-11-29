@@ -282,12 +282,14 @@ public partial class EnhancedInputDock : VBoxContainer
         _tabs.AddChild(BuildDevicesTab());
         _tabs.AddChild(BuildCalibrationTab());
         _tabs.AddChild(BuildRecordingsTab());
+        _tabs.AddChild(BuildLiveTab());
         _tabs.SetTabIcon(0, Icon("InputEventKey"));
         _tabs.SetTabIcon(1, Icon("InputEventAction"));
         _tabs.SetTabIcon(2, Icon("StatusWarning"));
         _tabs.SetTabIcon(3, Icon("JoyButton") ?? Icon("InputEventJoypadButton"));
         _tabs.SetTabIcon(4, Icon("JoyAxis") ?? Icon("InputEventJoypadMotion"));
         _tabs.SetTabIcon(5, Icon("Animation"));
+        _tabs.SetTabIcon(6, Icon("Signals") ?? Icon("Signal"));
     }
 
     private Button ToolButton(string icon, string tooltip, Action pressed, string text = null)

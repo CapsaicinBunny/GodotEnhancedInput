@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Godot;
 
@@ -74,6 +75,7 @@ public partial class CalibrationWizard : PanelContainer
     private Label _instructions, _result;
     private ProgressBar _progress;
     private Button _start, _finish, _cancel;
+    private OptionButton _controlPicker;
     private StickVisualizer _stick;
     private AxisHistoryPlot _history;
     private CalibrationSession _preview;
@@ -99,6 +101,7 @@ public partial class CalibrationWizard : PanelContainer
         _targetPicker.ItemSelected += i =>
         {
             _target = (CalibrationTarget)(int)i;
+            Axes = Array.Empty<int>();   // the target's default control
             ConfigureView();
         };
         row.AddChild(_targetPicker);
@@ -110,6 +113,14 @@ public partial class CalibrationWizard : PanelContainer
             ConfigureView();
         };
         row.AddChild(_devicePicker);
+        row.AddChild(new Label { Text = "Control" });
+        _controlPicker = new OptionButton { TooltipText = "Which stick, trigger or axis (wheels and pedals often use axes past the standard six)" };
+        _controlPicker.ItemSelected += i =>
+        {
+            Axes = ParseAxes(_controlPicker.GetItemMetadata((int)i).AsString());
+            ConfigureView();
+        };
+        row.AddChild(_controlPicker);
         box.AddChild(row);
 
         _instructions = new Label { Text = "Press Start to calibrate.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -138,6 +149,55 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>Shows the stick plot or the history graph for the current target, cleared.</summary>
+    private static int[] ParseAxes(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return Array.Empty<int>();
+        var parts = text.Split(',');
+        var axes = new int[parts.Length];
+        for (int i = 0; i < parts.Length; i++) axes[i] = int.Parse(parts[i], CultureInfo.InvariantCulture);
+        return axes;
+    }
+
+    /// <summary>The controls offered for the current target (label, axes as "0,1").</summary>
+    public static List<(string Label, string Axes)> ControlsFor(CalibrationTarget target)
+    {
+        var list = new List<(string, string)>();
+        switch (target)
+        {
+            case CalibrationTarget.Stick:
+                list.Add(("Left Stick", "0,1"));
+                list.Add(("Right Stick", "2,3"));
+                break;
+            case CalibrationTarget.Trigger:
+                list.Add(("Left Trigger", "4"));
+                list.Add(("Right Trigger", "5"));
+                break;
+            case CalibrationTarget.Gyroscope:
+                list.Add(("Gyroscope", ""));
+                break;
+            default:
+                for (int a = 0; a < 10; a++) list.Add(($"Axis {a}{(a <= 5 ? $" ({(JoyAxis)a})" : "")}", a.ToString(CultureInfo.InvariantCulture)));
+                break;
+        }
+        return list;
+    }
+
+    /// <summary>Fills the control picker for the target and selects the control in use.</summary>
+    private void RebuildControls(IReadOnlyList<int> axes)
+    {
+        _controlPicker.Clear();
+        string current = string.Join(",", axes);
+        int selected = 0;
+        var controls = ControlsFor(_target);
+        for (int i = 0; i < controls.Count; i++)
+        {
+            _controlPicker.AddItem(controls[i].Label);
+            _controlPicker.SetItemMetadata(i, controls[i].Axes);
+            if (controls[i].Axes == current) selected = i;
+        }
+        _controlPicker.Selected = selected;
+    }
+
     private void ConfigureView()
     {
         if (_stick == null) return;
@@ -148,6 +208,8 @@ public partial class CalibrationWizard : PanelContainer
         _stick.Deadzone = 0f;
         _shown = new Vector4(float.NaN, 0f, 0f, 0f);
         _preview = new CalibrationSession(_target, _device, Axes);
+        RebuildControls(_preview.Axes);
+        _stick.Title = _controlPicker.GetItemText(_controlPicker.Selected);
         if (_target == CalibrationTarget.Gyroscope)
         {
             _history.Title = "Gyroscope (rad/s)";

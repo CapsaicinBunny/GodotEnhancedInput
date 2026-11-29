@@ -301,6 +301,10 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | TOOL-18 | **Stick analysis** measures circularity error, the outline reached in each direction, an estimate of axis resolution, drift and noise at rest, and the measured arrival rate, and keeps a trail. | `VisualizationTests.StickAnalyzer_*` |
 | TOOL-19 | The stick plot reports what it measured; the history graph keeps its time window and each channel's range. | `VisualizationTests.StickVisualizer_*`, `VisualizationTests.HistoryPlot_*` |
 | TOOL-20 | The calibration wizard shows a stick plot for sticks and a graph for other targets, traced from the same readings. | `VisualizationTests.Wizard_*` |
+| TOOL-21 | **Input capture** records joypad axes (also past the standard six), both sticks as pairs, buttons, pad and handheld motion sensors (only changed readings), mouse movement, velocity, position, wheel and buttons, keys (without repeats), touch and pens, each with statistics. | `CaptureTests.Capture_RecordsEveryKindOfDevice_*` |
+| TOOL-22 | Captured channels keep mean, standard deviation, range and measured rate; the log keeps the newest samples and exports as CSV and JSON. | `CaptureTests.Capture_Statistics_*` |
+| TOOL-23 | Graphs keep per-channel statistics, can fit their scale to the data, read values back at a time, and pause; the live view opens lanes for sticks, triggers and sensors on its own and lets any channel be graphed. | `CaptureTests.HistoryPlot_*`, `CaptureTests.ScopeView_*` |
+| TOOL-24 | The calibration wizard offers both sticks, both triggers and every axis by index. | `CaptureTests.Wizard_*` |
 | TOOL-17 | From a running system the report lists devices, owners, players and contexts with priorities, and leaves serial numbers out unless asked. | `DiagnosticsToolTests.Report_FromASystem_*` |
 
 ## 4. Architecture

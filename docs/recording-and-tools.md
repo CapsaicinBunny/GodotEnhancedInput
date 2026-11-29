@@ -2,7 +2,7 @@
 
 Contents: [recording and replay](#recording-and-replay) · [inspecting recordings](#inspecting-and-replaying-captured-sessions) ·
 [profiler](#input-profiler) · [what is measured](#what-is-measured-and-what-is-not) ·
-[hardware diagnostics](#hardware-diagnostics) · [calibration](#calibration) · [output testing](#output-testing) ·
+[hardware diagnostics](#hardware-diagnostics) · [live input](#live-input-capture) · [calibration](#calibration) · [output testing](#output-testing) ·
 [diagnostics report](#diagnostics-report) · [editor dock](#editor-dock) · [validation](#validation) ·
 [performance](#performance) · [safety](#safety)
 
@@ -165,6 +165,43 @@ uses the same views.
 `monitor.Observe(inputEvent, Time.GetTicksUsec())`. Like the profiler it is opt-in:
 `RawInputState.Observer` is null by default and costs one null check per value.
 
+## Live input capture
+
+`InputCapture` records raw input from every kind of device into per-channel statistics and a log of samples
+with their arrival times:
+
+| Device | Channels |
+|---|---|
+| Joypads, wheels, pedals, flight sticks | `pad0/LeftX`… and `pad1/axis 7` for axes past the standard six; both sticks as pairs (`pad0/Left Stick`, `pad0/Right Stick`); every button |
+| Motion sensors | `pad0/gyroscope` (rad/s), `pad0/accelerometer` (m/s²) of pads that have them; `device/gyroscope`, `accelerometer`, `gravity`, `magnetometer` of a phone or handheld |
+| Mouse and touchpad | `mouse/motion` and `velocity` (px, px/s), `position`, `wheel`, buttons; touchpad pan and magnify |
+| Keyboard, touch, pen | `keyboard/W`…; `touch/finger 1`, `touch/drag 1`; `pen/pressure`, `pen/tilt` |
+
+Each channel keeps its last value, range, mean, standard deviation, sample count and rate. For event
+channels that rate is the measured arrival rate; sensors are polled once a frame, so theirs is the polling
+rate and is marked "polled".
+
+```csharp
+var capture = new InputCapture();
+public override void _Input(InputEvent e) => capture.Observe(e, Time.GetTicksUsec());
+public override void _Process(double delta) => capture.PollMotionSensors(Time.GetTicksUsec());
+// …
+GD.Print(capture.Summary());
+capture.Save("user://input_capture.csv");   // one row per sample: time, gap since the channel's previous sample, device, control, x, y, z, unit
+```
+
+`InputScopeView` shows it live, in a game's debug screen and in the dock's **Live input** tab:
+
+- a channel list grouped by device with each channel's value, rate and sample count; check a channel to
+  graph it;
+- a lane per graphed channel. Sticks get a stick plot next to their graph; sticks, triggers, wheel and pedal
+  axes and sensors open a lane on their own as they appear. Each graph has a value scale, a time axis, a
+  readout of every channel under the mouse, and per channel its current value, range, mean, σ, sample count
+  and rate. Sensors, the mouse and touch fit their scale to the data;
+- a log of the newest samples (time, gap since the channel's previous sample, channel, value), with a
+  filter, Pause (graphs and log stop; capturing goes on), Clear, a window length, **Save log…** (CSV or
+  JSON) and **Copy summary**.
+
 ## Calibration
 
 `CalibrationSession` guides one control through two steps. **Rest**: leave it alone; its resting value
@@ -204,7 +241,8 @@ A `CalibrationResult` (rest, noise, min, max, coverage, drift, `SuggestedDeadzon
 with a null binding and the action, of the action's own modifier).
 
 `CalibrationWizard` is a ready-made screen around a session: pick the target and device, follow the
-instructions, and watch the reading. A stick is shown in a stick plot; triggers, pedals, wheels, axes and
+instructions, and watch the reading. Pick the **control** too: the left or right stick, the left or right trigger, or any axis by index
+(wheels, pedals and throttles often use axes past the standard six). A stick is shown in a stick plot; triggers, pedals, wheels, axes and
 gyroscopes are shown in a scrolling graph. Both follow the device before you press Start, and mark the
 measured rest point when the calibration ends. `Completed` gives the result, and a `Profile` set on it is filled in. Add
 it to a settings menu (it reads `Player`'s raw input when set, else Godot's `Input`). The dock's
@@ -285,6 +323,8 @@ the Inspector) shows it in the dock. Edits made in the Inspector show up in the 
   selected binding.
 - **Calibration** — the [calibration wizard](#calibration) for the selected pad; results are listed and
   written into a new or existing `DeviceProfile` resource.
+- **Live input** — every channel of every device, graphed and logged
+  ([live input capture](#live-input-capture)).
 - **Recordings** — open a recording, pick mapping contexts, and replay it step by step with the profiler
   ([above](#inspecting-and-replaying-captured-sessions)).
 

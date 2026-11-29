@@ -33,6 +33,11 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - Stick and value visualization: `StickAnalyzer` (circularity error, outline per direction, resolution
   estimate, drift, noise, measured rate, trail), `StickVisualizer` and `AxisHistoryPlot`, shown in the
   dock's Devices tab and the calibration wizard.
+- Live input capture: `InputCapture` (every channel of pads, wheels, pedals, sticks, pad and handheld
+  motion sensors, mouse, keys, touch and pens, with statistics and a sample log saved as CSV or JSON) and
+  `InputScopeView` (channel list, graphed lanes, stick plots, log), the dock's **Live input** tab. Graphs
+  (`AxisHistoryPlot`) gained a value scale, time axis, hover readout, per-channel statistics, a fitted
+  scale and pausing; the calibration wizard picks the stick, trigger or axis to calibrate.
 - `DiagnosticsReport`: a shareable text or JSON report of engine, OS, plugin, devices and their controls,
   players and contexts, measurements and calibrations; serial numbers left out unless asked for.
 - Editor dock: the Devices tab inspects every control of a device's layout (also keyboard and mouse,

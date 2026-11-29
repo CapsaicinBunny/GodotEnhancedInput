@@ -583,6 +583,41 @@ public partial class EnhancedInputDock
     }
 
     // ------------------------------------------------------------------
+    //  Live input
+    // ------------------------------------------------------------------
+
+    private Control BuildLiveTab()
+    {
+        var view = new InputScopeView { Name = "Live input", SaveToUserFolder = false };
+        view.SaveRequested += SaveCapture;
+        return view;
+    }
+
+    private InputScopeView LiveView => Named<InputScopeView>("Live input");
+
+    private void SaveCapture()
+    {
+        var dialog = new EditorFileDialog
+        {
+            FileMode = EditorFileDialog.FileModeEnum.SaveFile,
+            Access = EditorFileDialog.AccessEnum.Filesystem,
+            Title = "Save input capture",
+            CurrentFile = "input_capture.csv",
+        };
+        dialog.AddFilter("*.csv", "CSV (one row per sample)");
+        dialog.AddFilter("*.json", "JSON (statistics and samples)");
+        dialog.FileSelected += path =>
+        {
+            var error = LiveView?.SaveTo(path) ?? Error.Unavailable;
+            SetStatus(error == Error.Ok ? $"Saved {path}." : $"Could not save {path}: {error}.");
+            dialog.QueueFree();
+        };
+        dialog.Canceled += dialog.QueueFree;
+        AddChild(dialog);
+        dialog.PopupCentered(new Vector2I(800, 500));
+    }
+
+    // ------------------------------------------------------------------
     //  Per frame and teardown
     // ------------------------------------------------------------------
 
