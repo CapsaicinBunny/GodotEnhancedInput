@@ -44,7 +44,7 @@ public partial class CalibrationWizard : PanelContainer
         set
         {
             _device = value;
-            if (_devicePicker != null) _devicePicker.Value = value;
+            SelectDevice();
         }
     }
     private int _device;
@@ -71,7 +71,7 @@ public partial class CalibrationWizard : PanelContainer
     public bool ReadDevice { get; set; } = true;
 
     private OptionButton _targetPicker;
-    private SpinBox _devicePicker;
+    private OptionButton _devicePicker;
     private Label _instructions, _result;
     private ProgressBar _progress;
     private Button _start, _finish, _cancel;
@@ -114,14 +114,11 @@ public partial class CalibrationWizard : PanelContainer
             ConfigureView();
         };
         row.AddChild(_targetPicker);
-        row.AddChild(new Label { Text = "Device" });
-        _devicePicker = new SpinBox { MinValue = 0, MaxValue = 15, Value = _device };
-        _devicePicker.ValueChanged += v =>
-        {
-            _device = (int)v;
-            ConfigureView();
-        };
+        row.AddChild(new Label { Text = "Controller" });
+        _devicePicker = new OptionButton { TooltipText = "The connected controller to calibrate", CustomMinimumSize = new Vector2(220, 0) };
+        _devicePicker.ItemSelected += OnDevicePicked;
         row.AddChild(_devicePicker);
+        RefreshDevices();
         row.AddChild(new Label { Text = "Control" });
         _controlPicker = new OptionButton { TooltipText = "Which stick, trigger or axis (wheels and pedals often use axes past the standard six)" };
         _controlPicker.ItemSelected += i =>
@@ -167,6 +164,77 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     /// <summary>Shows the stick plot or the history graph for the current target, cleared.</summary>
+    /// <summary>A controller's name for menus: its recognised model and its own name ("DualShock 4 — PS4 Controller (#0)").</summary>
+    public static string DeviceLabel(int device)
+    {
+        string name = Input.GetJoyName(device);
+        var family = ControllerDetection.Detect(device);
+        string model = family is ControllerFamily.Unknown or ControllerFamily.Generic ? string.Empty : ControllerDetection.DisplayName(family);
+        string label = string.IsNullOrEmpty(model) || model == name ? name : $"{model} — {name}";
+        return $"{(string.IsNullOrEmpty(label) ? "Controller" : label)} (#{device})";
+    }
+
+    /// <summary>Lists the connected controllers by name (call when controllers connect or disconnect).</summary>
+    public void RefreshDevices()
+    {
+        if (_devicePicker == null) return;
+        _devicePicker.Clear();
+        foreach (int pad in Input.GetConnectedJoypads())
+        {
+            _devicePicker.AddItem(DeviceLabel(pad));
+            _devicePicker.SetItemMetadata(_devicePicker.ItemCount - 1, pad);
+        }
+        if (_devicePicker.ItemCount == 0)
+        {
+            _devicePicker.AddItem("No controller connected");
+            _devicePicker.SetItemMetadata(0, -1);
+            _devicePicker.SetItemDisabled(0, true);
+        }
+        SelectDevice();
+    }
+
+    private void SelectDevice()
+    {
+        if (_devicePicker == null) return;
+        for (int i = 0; i < _devicePicker.ItemCount; i++)
+            if (_devicePicker.GetItemMetadata(i).AsInt32() == _device)
+            {
+                _devicePicker.Selected = i;
+                return;
+            }
+        // The chosen controller is not connected: pick the first one that is.
+        int first = _devicePicker.ItemCount > 0 ? _devicePicker.GetItemMetadata(0).AsInt32() : -1;
+        if (first >= 0 && !Input.GetConnectedJoypads().Contains(_device))
+        {
+            _devicePicker.Selected = 0;
+            _device = first;
+        }
+    }
+
+    private void OnDevicePicked(long index)
+    {
+        int device = _devicePicker.GetItemMetadata((int)index).AsInt32();
+        if (device < 0) return;
+        _device = device;
+        ConfigureView();
+    }
+
+    private void OnJoyConnectionChanged(long device, bool connected)
+    {
+        RefreshDevices();
+        ConfigureView();
+    }
+
+    /// <inheritdoc/>
+    public override void _EnterTree()
+    {
+        Input.Singleton.JoyConnectionChanged += OnJoyConnectionChanged;
+        RefreshDevices();
+    }
+
+    /// <inheritdoc/>
+    public override void _ExitTree() => Input.Singleton.JoyConnectionChanged -= OnJoyConnectionChanged;
+
     private static int[] ParseAxes(string text)
     {
         if (string.IsNullOrEmpty(text)) return Array.Empty<int>();

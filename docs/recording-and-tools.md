@@ -240,7 +240,7 @@ A `CalibrationResult` (rest, noise, min, max, coverage, drift, `SuggestedDeadzon
 `player.GetModifierMemory(binding, modifier)` returns the memory of a modifier on an active binding (or,
 with a null binding and the action, of the action's own modifier).
 
-`CalibrationWizard` is a ready-made screen around a session: pick the target and device, follow the
+`CalibrationWizard` is a ready-made screen around a session: pick the target and the controller (by name), follow the
 instructions, and watch the reading. Pick the **control** too: the left or right stick, the left or right trigger, or any axis by index
 (wheels, pedals and throttles often use axes past the standard six). Both sticks are shown side by side:
 the one calibrated has the bright ring, the other follows live for comparison, and clicking a stick picks

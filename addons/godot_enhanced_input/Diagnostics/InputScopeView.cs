@@ -382,7 +382,9 @@ public partial class InputScopeView : VBoxContainer
                 {
                     device = c.Device;
                     group = tree.CreateItem(root);
-                    group.SetText(0, device);
+                    // Name pads after the controller ("pad0 — DualShock 4 — PS4 Controller (#0)").
+                    group.SetText(0, device.StartsWith("pad", StringComparison.Ordinal) && int.TryParse(device.AsSpan(3), NumberStyles.Integer, CultureInfo.InvariantCulture, out int pad)
+                        && Input.GetConnectedJoypads().Contains(pad) ? $"{device} — {CalibrationWizard.DeviceLabel(pad)}" : device);
                 }
                 var item = tree.CreateItem(group);
                 item.SetCellMode(0, TreeItem.TreeCellMode.Check);
