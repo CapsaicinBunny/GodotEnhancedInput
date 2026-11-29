@@ -298,6 +298,9 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | TOOL-14 | **Recording tools** summarize, list, slice and trim captured sessions. | `DiagnosticsToolTests.RecordingInspector_*` |
 | TOOL-15 | Captured sessions replay step by step, seek (deterministically) and play at a speed, with the profiler attached. | `DiagnosticsToolTests.RecordingPlayback_*` |
 | TOOL-16 | A **diagnostics report** describes engine, OS, plugin, devices with their controls, measurements and calibrations, as text and JSON. | `DiagnosticsToolTests.Report_WithoutASystem_*` |
+| TOOL-18 | **Stick analysis** measures circularity error, the outline reached in each direction, an estimate of axis resolution, drift and noise at rest, and the measured arrival rate, and keeps a trail. | `VisualizationTests.StickAnalyzer_*` |
+| TOOL-19 | The stick plot reports what it measured; the history graph keeps its time window and each channel's range. | `VisualizationTests.StickVisualizer_*`, `VisualizationTests.HistoryPlot_*` |
+| TOOL-20 | The calibration wizard shows a stick plot for sticks and a graph for other targets, traced from the same readings. | `VisualizationTests.Wizard_*` |
 | TOOL-17 | From a running system the report lists devices, owners, players and contexts with priorities, and leaves serial numbers out unless asked. | `DiagnosticsToolTests.Report_FromASystem_*` |
 
 ## 4. Architecture

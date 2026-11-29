@@ -216,15 +216,17 @@ public sealed class CalibrationSession
     /// <summary>Reads the control from a player's raw input (joypad axes, or the motion sensor) and feeds it.</summary>
     public void UpdateFromPlayer(InputPlayer player, double delta)
     {
-        if (player == null) return;
-        if (Target == CalibrationTarget.Gyroscope)
-        {
-            Update(player.Raw.GetCurrent(SourceKey.ForMotion(MotionSensor.Gyroscope, Device)), delta);
-            return;
-        }
+        if (player != null) Update(ReadPlayer(player), delta);
+    }
+
+    /// <summary>The control's current reading from a player's raw input (a player's device profile is already applied there).</summary>
+    public Vector4 ReadPlayer(InputPlayer player)
+    {
+        if (player == null) return Vector4.Zero;
+        if (Target == CalibrationTarget.Gyroscope) return player.Raw.GetCurrent(SourceKey.ForMotion(MotionSensor.Gyroscope, Device));
         var v = Vector4.Zero;
         for (int i = 0; i < Components; i++) v[i] = player.Raw.GetCurrent(SourceKey.ForJoyAxis((JoyAxis)_axes[i], Device)).X;
-        Update(v, delta);
+        return v;
     }
 
     /// <summary>The control's current reading from Godot's <c>Input</c>.</summary>

@@ -30,6 +30,9 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   colour cycle, handheld vibration, through a player or straight to an output).
 - Recording tools: `RecordingInspector` (summary, readable listing, slice, trim) and `RecordingPlayback`
   (restart, step, play, pause, seek, speed).
+- Stick and value visualization: `StickAnalyzer` (circularity error, outline per direction, resolution
+  estimate, drift, noise, measured rate, trail), `StickVisualizer` and `AxisHistoryPlot`, shown in the
+  dock's Devices tab and the calibration wizard.
 - `DiagnosticsReport`: a shareable text or JSON report of engine, OS, plugin, devices and their controls,
   players and contexts, measurements and calibrations; serial numbers left out unless asked for.
 - Editor dock: the Devices tab inspects every control of a device's layout (also keyboard and mouse,

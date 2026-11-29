@@ -144,6 +144,23 @@ foreach (var finding in monitor.Findings()) GD.Print(finding);   // "joypad #0 a
   above); `Arrivals` counts distinct moments (a stick crossing sides writes zero and the new value in one event).
 - **Findings**: a drifting or noisy control at rest, an axis that never reached its ends.
 
+**Sticks.** `StickAnalyzer` measures a two-axis stick from its readings, and `StickVisualizer` draws it.
+The plot shows the unit circle, a fading trail of recent positions, the outline reached in each direction,
+the resting point and a deadzone ring. Under it are the measurements:
+
+- the axes' current values;
+- the **circularity error**: how far the outline the stick reaches is from a circle, as the average of
+  |1 − radius| over the directions where it reached its edge (rotate the stick around its edge to measure it);
+- a **resolution** estimate in bits, from the smallest step either axis reported over −1…1 (move the stick
+  slowly to find it; a lower bound when the movement was coarse);
+- **drift** and noise at rest (let go of the stick);
+- the measured arrival **rate** of changed readings (see [what is measured](#what-is-measured-and-what-is-not)).
+
+`AxisHistoryPlot` graphs one to four values over time (triggers, pedals, a wheel, a gyroscope's three axes)
+with each channel's current value, range and resting value. The dock's Devices tab shows both sticks and the
+triggers of the selected pad, fed from the pad's own events, and the [calibration wizard](#calibration)
+uses the same views.
+
 `player.StopHardwareMonitor()` detaches it. Without a player (an editor tool), feed it events with
 `monitor.Observe(inputEvent, Time.GetTicksUsec())`. Like the profiler it is opt-in:
 `RawInputState.Observer` is null by default and costs one null check per value.
@@ -187,7 +204,9 @@ A `CalibrationResult` (rest, noise, min, max, coverage, drift, `SuggestedDeadzon
 with a null binding and the action, of the action's own modifier).
 
 `CalibrationWizard` is a ready-made screen around a session: pick the target and device, follow the
-instructions, watch the reading. `Completed` gives the result, and a `Profile` set on it is filled in. Add
+instructions, and watch the reading. A stick is shown in a stick plot; triggers, pedals, wheels, axes and
+gyroscopes are shown in a scrolling graph. Both follow the device before you press Start, and mark the
+measured rest point when the calibration ends. `Completed` gives the result, and a `Profile` set on it is filled in. Add
 it to a settings menu (it reads `Player`'s raw input when set, else Godot's `Input`). The dock's
 **Calibration** tab uses it for the selected pad and saves results into a `DeviceProfile` resource.
 
@@ -256,7 +275,8 @@ the Inspector) shows it in the dock. Edits made in the Inspector show up in the 
 - **Problems** — what `BindingValidator` finds (below). Double-click one to jump to its binding.
 - **Devices** — the joypads connected now (and the keyboard and mouse, touch and pen) with their family
   ("DualSense", "Steam Deck"), name, GUID, USB ids and features; live axes and buttons; every **control**
-  the device offers (`InputDeviceLayout`: path, value kind and nature, range and unit, noisy, tracked,
+  the device offers: **stick plots** for both sticks (trail, outline, circularity error, resolution, drift
+  and measured rate) and a trigger graph, then every control (`InputDeviceLayout`: path, value kind and nature, range and unit, noisy, tracked,
   fixed) with what was measured for it while the tab is open (measured arrival rate, rest, noise, range;
   see [hardware diagnostics](#hardware-diagnostics)) and the findings; **output testing** (each motor with
   levels and duration, patterns, stop, the light colour and a colour cycle); **Export report…** and **Copy

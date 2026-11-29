@@ -109,6 +109,7 @@ requirement IDs link the [design](design.md) to those tests).
 | Calibration: sticks, triggers, wheels, pedals, gyroscopes (rest, drift, noise, range, bias) into device profiles, calibration modifiers, deadzones, adaptive deadzones and gyro calibration | ✅ / 🔌 | TOOL-7…10 with fed readings; real worn sticks, wheels and pedals not yet tried |
 | Calibration wizard (game settings screen and the dock's Calibration tab) | ✅ / 🔌 | Session and results tested; the screen not yet checked by hand |
 | Hardware diagnostics: per-control range, drift, noise, jitter, measured sample rate, findings | ✅ / 🔌 | TOOL-11; real hardware not yet tried |
+| Stick plots (trail, outline, circularity error, resolution estimate, drift, measured rate) and value graphs, in the Devices tab and the calibration wizard | ✅ / 🔌 | TOOL-18…20; the Calibration tab checked by hand with a DualShock 4 |
 | Device inspector: every control of a device's layout with measurements, in the dock's Devices tab | 🔌 | Editor only; not yet checked by hand |
 | Output testing: each motor, patterns, ramps, trigger motors, adaptive triggers, lights, handheld vibration | ✅ / 🔌 | TOOL-12…13 with a recording output; real pads not yet tried |
 | Recording tools: summaries, readable listings, slicing, trimming, step / seek / play replays with the profiler | ✅ / 🔌 | TOOL-14…15; the dock's Recordings tab not yet checked by hand |

@@ -1474,6 +1474,14 @@ public partial class EnhancedInputDock : VBoxContainer
 
     private void SelectPad(int device)
     {
+        if (device != T.Inspected)
+        {
+            // Another device: its sticks start from scratch.
+            T.LeftStick?.Analyzer.Clear();
+            T.RightStick?.Analyzer.Clear();
+            T.Triggers?.Clear();
+            T.LeftValue = T.RightValue = Vector2.Zero;
+        }
         T.Inspected = device;
         _selectedPad = device >= 0 ? device : -1;
         if (T.Wizard != null && device >= 0) T.Wizard.Device = device;

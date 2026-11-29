@@ -74,7 +74,17 @@ public partial class CalibrationWizard : PanelContainer
     private Label _instructions, _result;
     private ProgressBar _progress;
     private Button _start, _finish, _cancel;
-    private Control _plot;
+    private StickVisualizer _stick;
+    private AxisHistoryPlot _history;
+    private CalibrationSession _preview;
+    private double _time;
+    private Vector4 _shown = new(float.NaN, 0f, 0f, 0f);
+
+    /// <summary>The stick plot (shown for sticks).</summary>
+    public StickVisualizer StickView => _stick;
+
+    /// <summary>The history graph (shown for triggers, pedals, wheels, axes and gyroscopes).</summary>
+    public AxisHistoryPlot HistoryView => _history;
 
     /// <summary>Creates the wizard.</summary>
     public CalibrationWizard()
@@ -86,11 +96,19 @@ public partial class CalibrationWizard : PanelContainer
         _targetPicker = new OptionButton();
         foreach (CalibrationTarget t in Enum.GetValues(typeof(CalibrationTarget))) _targetPicker.AddItem(t.ToString(), (int)t);
         _targetPicker.Selected = (int)_target;
-        _targetPicker.ItemSelected += i => _target = (CalibrationTarget)(int)i;
+        _targetPicker.ItemSelected += i =>
+        {
+            _target = (CalibrationTarget)(int)i;
+            ConfigureView();
+        };
         row.AddChild(_targetPicker);
         row.AddChild(new Label { Text = "Device" });
         _devicePicker = new SpinBox { MinValue = 0, MaxValue = 15, Value = _device };
-        _devicePicker.ValueChanged += v => _device = (int)v;
+        _devicePicker.ValueChanged += v =>
+        {
+            _device = (int)v;
+            ConfigureView();
+        };
         row.AddChild(_devicePicker);
         box.AddChild(row);
 
@@ -98,9 +116,10 @@ public partial class CalibrationWizard : PanelContainer
         box.AddChild(_instructions);
         _progress = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.01, CustomMinimumSize = new Vector2(200, 16) };
         box.AddChild(_progress);
-        _plot = new Control { CustomMinimumSize = new Vector2(160, 110) };
-        _plot.Draw += DrawPlot;
-        box.AddChild(_plot);
+        _stick = new StickVisualizer { Title = "Stick", ShowRate = false, CustomMinimumSize = new Vector2(300, 360), SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        box.AddChild(_stick);
+        _history = new AxisHistoryPlot { CustomMinimumSize = new Vector2(420, 180), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        box.AddChild(_history);
         _result = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         box.AddChild(_result);
 
@@ -115,11 +134,41 @@ public partial class CalibrationWizard : PanelContainer
         _cancel.Pressed += () => Session?.Cancel();
         buttons.AddChild(_cancel);
         box.AddChild(buttons);
+        ConfigureView();
+    }
+
+    /// <summary>Shows the stick plot or the history graph for the current target, cleared.</summary>
+    private void ConfigureView()
+    {
+        if (_stick == null) return;
+        bool stick = _target == CalibrationTarget.Stick;
+        _stick.Visible = stick;
+        _history.Visible = !stick;
+        _stick.Analyzer.Clear();
+        _stick.Deadzone = 0f;
+        _shown = new Vector4(float.NaN, 0f, 0f, 0f);
+        _preview = new CalibrationSession(_target, _device, Axes);
+        if (_target == CalibrationTarget.Gyroscope)
+        {
+            _history.Title = "Gyroscope (rad/s)";
+            _history.RangeMin = -3f;
+            _history.RangeMax = 3f;
+            _history.SetChannels("X", "Y", "Z");
+        }
+        else
+        {
+            _history.Title = $"{_target} (axis {string.Join("/", _preview.Axes)})";
+            _history.RangeMin = -1f;
+            _history.RangeMax = 1f;
+            _history.SetChannels(_target.ToString());
+        }
+        _stick.QueueRedraw();
     }
 
     /// <summary>Starts a calibration of <see cref="Target"/> on <see cref="Device"/>.</summary>
     public void Begin()
     {
+        ConfigureView();
         Session = new CalibrationSession(_target, _device, Axes) { RestSeconds = RestSeconds };
         Session.StageChanged += OnStage;
         Session.Start();
@@ -135,6 +184,8 @@ public partial class CalibrationWizard : PanelContainer
         if (stage != CalibrationStage.Done) return;
         var result = Session.Result;
         _result.Text = result.ToString();
+        if (_target == CalibrationTarget.Stick) _stick.Deadzone = result.SuggestedDeadzone;
+        for (int i = 0; i < _history.ChannelCount; i++) _history.SetRest(i, result.Rest[i]);
         if (Profile != null) result.ApplyTo(Profile);
         Completed?.Invoke(result);
         EmitSignal(SignalName.CalibrationFinished, (int)result.Target, result.Device);
@@ -144,19 +195,41 @@ public partial class CalibrationWizard : PanelContainer
     public void Feed(Vector4 reading, double delta)
     {
         Session?.Update(reading, delta);
+        Show(reading, delta);
         UpdateView();
+    }
+
+    /// <summary>Adds a reading to the plot or graph (only when it changed, so the trail shows real readings).</summary>
+    private void Show(Vector4 reading, double delta)
+    {
+        _time += Math.Max(0.0, delta);
+        if (reading == _shown) return;
+        _shown = reading;
+        if (_target == CalibrationTarget.Stick)
+        {
+            _stick.Analyzer.Add(new Vector2(reading.X, reading.Y), (ulong)(_time * 1_000_000.0));
+            _stick.QueueRedraw();
+        }
+        else
+        {
+            _history.Add(reading, _time);
+            _history.QueueRedraw();
+        }
     }
 
     /// <inheritdoc/>
     public override void _Process(double delta)
     {
-        if (Session == null || Session.Stage is not (CalibrationStage.Rest or CalibrationStage.Range)) return;
-        if (ReadDevice)
-        {
-            if (Player != null) Session.UpdateFromPlayer(Player, delta);
-            else Session.UpdateFromJoypad(delta);
-        }
-        UpdateView();
+        if (!ReadDevice || !IsVisibleInTree()) return;
+        bool running = Session != null && Session.Stage is CalibrationStage.Rest or CalibrationStage.Range;
+        var reader = running ? Session : _preview;
+        if (reader == null) return;
+        // The plot follows the device all the time; the session only while it runs.
+        var reading = Player != null ? reader.ReadPlayer(Player) : reader.ReadJoypad();
+        if (running) Session.Update(reading, delta);
+        Show(reading, delta);
+        if (running) UpdateView();
+        else if (_history.Visible) _history.QueueRedraw();
     }
 
     private void UpdateView()
@@ -165,35 +238,5 @@ public partial class CalibrationWizard : PanelContainer
         _progress.Value = Session.Progress;
         if (Session.Stage is CalibrationStage.Rest or CalibrationStage.Range)
             _instructions.Text = Session.Instructions + (Session.RestRestarts > 0 && Session.Stage == CalibrationStage.Rest ? "  (moved — waiting for it to rest)" : "");
-        _plot.QueueRedraw();
-    }
-
-    private void DrawPlot()
-    {
-        var size = _plot.Size;
-        var dim = new Color(0.5f, 0.5f, 0.5f, 0.6f);
-        var accent = new Color(0.05f, 0.6f, 0.55f);
-        var v = Session?.Reading ?? Vector4.Zero;
-        if (_target == CalibrationTarget.Stick)
-        {
-            float r = Mathf.Min(size.X, size.Y) * 0.45f;
-            var c = new Vector2(r + 4, size.Y / 2f);
-            _plot.DrawArc(c, r, 0, Mathf.Tau, 48, dim, 1.5f);
-            _plot.DrawLine(c - new Vector2(r, 0), c + new Vector2(r, 0), dim);
-            _plot.DrawLine(c - new Vector2(0, r), c + new Vector2(0, r), dim);
-            _plot.DrawCircle(c + new Vector2(Mathf.Clamp(v.X, -1f, 1f), Mathf.Clamp(v.Y, -1f, 1f)) * r, 4f, accent);
-            if (Result != null) _plot.DrawCircle(c + new Vector2(Result.Rest.X, Result.Rest.Y) * r, 2.5f, new Color(0.93f, 0.55f, 0.1f));
-            return;
-        }
-        int lines = _target == CalibrationTarget.Gyroscope ? 3 : 1;
-        for (int i = 0; i < lines; i++)
-        {
-            float y = 14 + i * 22;
-            _plot.DrawLine(new Vector2(4, y), new Vector2(size.X - 4, y), dim, 6f);
-            float value = _target == CalibrationTarget.Gyroscope ? Mathf.Clamp(v[i] / 2f, -1f, 1f) : Mathf.Clamp(v.X, -1f, 1f);
-            float x = 4 + (value + 1f) / 2f * (size.X - 8);
-            _plot.DrawLine(new Vector2(size.X / 2f, y), new Vector2(x, y), accent, 6f);
-            _plot.DrawString(GetThemeDefaultFont(), new Vector2(4, y + 18), (_target == CalibrationTarget.Gyroscope ? v[i] : v.X).ToString("0.000", CultureInfo.InvariantCulture), HorizontalAlignment.Left, -1, 12, dim);
-        }
     }
 }

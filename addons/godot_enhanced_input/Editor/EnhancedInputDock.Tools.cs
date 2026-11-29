@@ -45,6 +45,10 @@ public partial class EnhancedInputDock
         public Button PlayPause;
         public InputProfilerView ReplayView;
         public bool Seeking;
+        public StickVisualizer LeftStick, RightStick;
+        public AxisHistoryPlot Triggers;
+        public Vector2 LeftValue, RightValue;
+        public double RedrawTimer;
     }
 
     private ToolsState _toolsState;
@@ -78,6 +82,9 @@ public partial class EnhancedInputDock
         state.Seek = Named<HSlider>("ToolsSeek");
         state.PlayPause = Named<Button>("ToolsPlayPause");
         state.ReplayView = Named<InputProfilerView>("ToolsReplayView");
+        state.LeftStick = Named<StickVisualizer>("ToolsLeftStick");
+        state.RightStick = Named<StickVisualizer>("ToolsRightStick");
+        state.Triggers = Named<AxisHistoryPlot>("ToolsTriggers");
         var orphan = Named<InputPlayer>("ToolsReplayPlayer");
         if (orphan != null)
         {
@@ -94,6 +101,22 @@ public partial class EnhancedInputDock
     private Control BuildDeviceTools()
     {
         var box = new VBoxContainer();
+
+        box.AddChild(Heading("Sticks and triggers"));
+        var sticks = new HBoxContainer();
+        T.LeftStick = new StickVisualizer { Name = "ToolsLeftStick", Title = "Left Stick", CustomMinimumSize = new Vector2(300, 400), TrailColor = new Color(0.2f, 0.6f, 1f) };
+        sticks.AddChild(T.LeftStick);
+        T.RightStick = new StickVisualizer { Name = "ToolsRightStick", Title = "Right Stick", CustomMinimumSize = new Vector2(300, 400), TrailColor = new Color(0.95f, 0.55f, 0.15f) };
+        sticks.AddChild(T.RightStick);
+        T.Triggers = new AxisHistoryPlot { Name = "ToolsTriggers", Title = "Triggers", RangeMin = 0f, RangeMax = 1f, CustomMinimumSize = new Vector2(360, 200), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        T.Triggers.SetChannels("Left", "Right");
+        sticks.AddChild(T.Triggers);
+        box.AddChild(sticks);
+        box.AddChild(new Label
+        {
+            Text = "Move a stick slowly for its resolution, rotate it around its edge for circularity, let go for drift. Rates are how often changed values reached the editor (measured), not the pad's polling rate.",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        });
 
         box.AddChild(Heading("Controls"));
         T.ControlTree = new Tree { Name = "ToolsControlTree", Columns = 6, ColumnTitlesVisible = true, HideRoot = true, CustomMinimumSize = new Vector2(0, 180), SelectMode = Tree.SelectModeEnum.Row };
@@ -114,7 +137,7 @@ public partial class EnhancedInputDock
         var diag = new HBoxContainer();
         T.MonitorOn = new CheckButton { Name = "ToolsMonitorOn", Text = "Measure", ButtonPressed = true, TooltipText = "Measure drift, noise, range and arrival rate of every control while this tab is open" };
         diag.AddChild(T.MonitorOn);
-        diag.AddChild(ToolButton("Clear", "Forget what was measured", () => { T.Monitor.Clear(); RefreshInspector(); }, "Clear"));
+        diag.AddChild(ToolButton("Clear", "Forget what was measured", ClearMeasurements, "Clear"));
         diag.AddChild(ToolButton("Save", "Save a diagnostics report (devices, controls, measurements, calibrations) as .json or .txt…", ExportReport, "Export report…"));
         diag.AddChild(ToolButton("ActionCopy", "Copy the diagnostics report as text", () =>
         {
@@ -176,8 +199,36 @@ public partial class EnhancedInputDock
     /// <summary>Feeds every event to the hardware monitor while the Devices tab is shown.</summary>
     private void ObserveForDiagnostics(InputEvent @event)
     {
-        if (T.MonitorOn == null || !T.MonitorOn.ButtonPressed || _tabs == null || _tabs.CurrentTab != 3 || !IsVisibleInTree()) return;
-        T.Monitor.Observe(@event, Time.GetTicksUsec());
+        if (_tabs == null || _tabs.CurrentTab != 3 || !IsVisibleInTree()) return;
+        ulong now = Time.GetTicksUsec();
+        if (@event is InputEventJoypadMotion motion && motion.Device == _selectedPad) ShowMotion(motion, now);
+        if (T.MonitorOn == null || !T.MonitorOn.ButtonPressed) return;
+        T.Monitor.Observe(@event, now);
+    }
+
+    /// <summary>Feeds the stick plots and the trigger graph from the selected pad's own events (real arrival times).</summary>
+    private void ShowMotion(InputEventJoypadMotion motion, ulong usec)
+    {
+        var t = T;
+        if (t.LeftStick == null) return;
+        switch (motion.Axis)
+        {
+            case JoyAxis.LeftX: t.LeftValue.X = motion.AxisValue; t.LeftStick.Analyzer.Add(t.LeftValue, usec); break;
+            case JoyAxis.LeftY: t.LeftValue.Y = motion.AxisValue; t.LeftStick.Analyzer.Add(t.LeftValue, usec); break;
+            case JoyAxis.RightX: t.RightValue.X = motion.AxisValue; t.RightStick.Analyzer.Add(t.RightValue, usec); break;
+            case JoyAxis.RightY: t.RightValue.Y = motion.AxisValue; t.RightStick.Analyzer.Add(t.RightValue, usec); break;
+            case JoyAxis.TriggerLeft: t.Triggers.Add(0, motion.AxisValue, usec / 1_000_000.0); break;
+            case JoyAxis.TriggerRight: t.Triggers.Add(1, motion.AxisValue, usec / 1_000_000.0); break;
+        }
+    }
+
+    private void ClearMeasurements()
+    {
+        T.Monitor.Clear();
+        T.LeftStick?.Analyzer.Clear();
+        T.RightStick?.Analyzer.Clear();
+        T.Triggers?.Clear();
+        RefreshInspector();
     }
 
     private InputDeviceLayout InspectedLayout() => T.Inspected switch
@@ -541,6 +592,14 @@ public partial class EnhancedInputDock
         if (_tabs == null || !IsVisibleInTree()) return;
         if (_tabs.CurrentTab == 3)
         {
+            T.RedrawTimer += delta;
+            if (T.RedrawTimer >= 1.0 / 30.0 && T.LeftStick != null)
+            {
+                T.RedrawTimer = 0;
+                T.LeftStick.QueueRedraw();
+                T.RightStick.QueueRedraw();
+                T.Triggers.QueueRedraw();
+            }
             T.SinceInspectorRefresh += delta;
             if (T.SinceInspectorRefresh >= 0.5)
             {
