@@ -224,6 +224,9 @@ public partial class InputPlayer : Node, ISourceReader
         /// <summary>What a structured reading follows (a device, a finger); created on first use.</summary>
         public StructuredReadMemory Structured;
 
+        /// <summary>The tick (plus one) the binding's structured value became actuated, 0 while it is not (<see cref="BindingOwnership.Latest"/>).</summary>
+        public ulong ActuatedSince;
+
         /// <summary>The binding's current structured value, as its triggers see it (created on first use).</summary>
         public SampleBox Box;
 

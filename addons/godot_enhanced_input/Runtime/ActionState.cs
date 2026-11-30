@@ -162,6 +162,12 @@ public sealed class ActionState
     // contact or pose never changes hands half-way and its final Ended or Canceled sample is delivered).
     internal ActionBinding Owner;
 
+    /// <summary>
+    /// The binding set with <see cref="InputPlayer.SetBindingOwner"/>: the owner of an action whose ownership is
+    /// <see cref="BindingOwnership.Explicit"/> (null: none). Kept until changed, across contexts and resets.
+    /// </summary>
+    public ActionBinding ExplicitOwner { get; internal set; }
+
     // Enum actions: the option currently selected or kept (−1: none yet).
     internal int EnumIndex = -1;
 

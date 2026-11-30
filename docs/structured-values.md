@@ -64,14 +64,33 @@ ticks cost about what they did before structured values existed (see Performance
 ## One sample from one place
 
 **Bindings are never mixed.** A structured action's value is one whole sample from one binding, its
-**owner**: the binding that gave the value last time, while its sample is present; else the first actuated
-binding in priority order (for options: the selector pressed last); else the first present one. The owner
-gives both the value and the phase. `Accumulation` does not apply.
+**owner** (`ActionState.SourceBinding`), which gives both the value and the phase. `Accumulation` does not
+apply; the action's **Ownership** decides which binding owns it:
+
+| Ownership | The owner keeps the action… | Then |
+|---|---|---|
+| `WhilePresent` | while its sample is present (a tracked pose, a contact until its final sample, a pen in contact) | the first actuated binding in priority order, else the first present one |
+| `WhileActuated` | while it is actuated | the first actuated binding; while none is, a still-present owner stays |
+| `WhileTriggered` | while its binding's triggers are Ongoing or Triggered (no triggers: while actuated) | as `WhileActuated` |
+| `Strongest` | — chosen every frame: the actuated binding with the greatest `ActionValue.Strength` (pressure; for poses, how many fields are tracked) | ties: priority order; none actuated: a still-present owner stays |
+| `Latest` | — chosen every frame: the binding that became actuated last | none actuated: a still-present owner stays |
+| `Explicit` | — the binding set with `player.SetBindingOwner(action, binding)`, whatever its value | none set: no binding gives a value (injected input still does) |
+
+`Default` follows the kind: `WhilePresent` for poses, contacts, pens, skeletons and custom values, so a
+finger, a stroke or a controller never changes hands half-way and a contact's final Ended or Canceled sample
+is always delivered; `WhileActuated` for rays, so a pointer that stops aiming yields to one that aims. Only
+`WhilePresent` guarantees a contact's final sample reaches the action. The owner set with `SetBindingOwner`
+is not recorded: set it again before a replay. Enum actions pick by their selection instead (for options:
+the selector pressed last wins).
 
 **Poses and rays read every part from one device.** `pose(@xr:aim)` expands to
 `@xr:aim/position`, `/orientation`, `/linear_velocity` and `/angular_velocity`; with two controllers the
-reading picks one (the one it already follows while it is there, else the lowest-numbered one that has the
-pose) and reads all parts from it — never the left controller's rotation with the right one's position.
+reading picks one (the one it already follows while it has a position, else the first one that has one) and
+reads all parts from it — never the left controller's rotation with the right one's position. **Partial
+tracking is a valid reading:** when no device has a position, a rotation-only tracker (a three-degrees-of-freedom
+controller, a phone's orientation, a headset that lost positional tracking) is followed while it is there; its
+pose is valid with `Tracking` = `Rotation`, `State` = `Partial`, and a neutral position (zero) that
+`Tracking` says is not real. A device with a position is still preferred as soon as one appears.
 Parts that name different devices are refused (the reading is present but not valid, the validator says so
 and the profiler gives the reason) unless the source's **Allow Mixed Devices** is on; then each part that names
 a device is read from it, the others from the first part's device, and their samples are not compared.
@@ -81,6 +100,26 @@ a device is read from it, the others from the first part's device, and their sam
 one sequence number. A reading whose parts carry different sequences (say, one pose's position and another
 pose's rotation) is present but not valid. `XRInputBackend` and `EyeTrackerBackend` commit their poses this
 way; the individual channels (`@xr:aim/orientation`…) are still there for numeric actions.
+
+## Reading a value as what it holds
+
+Storage shape, kind, meaning, validity, actuation and ownership are separate. A value is read only as what it
+holds — never by its size: three numbers are not Euler angles, and two are not a position.
+
+| Value | `AsEuler()` / `AsQuaternion()` | `AsPose()` | `AsPose2D()` |
+|---|---|---|---|
+| `Euler` | as it is / converted | rotation-only pose | throws |
+| `Quaternion` | converted / as it is | rotation-only pose | throws |
+| `Pose3D` | its rotation (zero / identity while not tracked) | as it is | projected |
+| `Pose2D` | throws — use `AsPose2D()` | lifted onto XY | as it is |
+| `Ray3D`, `Axis*`, `TouchContact`, `PenSample`, `Skeleton`… | throws | throws | throws |
+
+Each strict accessor throws `InvalidOperationException` for a kind that does not hold it, and has a non-throwing
+partner — `TryAsEuler`, `TryAsQuaternion`, `TryAsPose`, `TryAsPose2D`, `TryAsRay`, `TryAsTouch`, `TryAsPen` —
+that returns false for another kind **or** when there is no reading now (a pose's rotation not tracked, no
+contact, an invalid ray), giving the neutral value. `AsRay`, `AsTouch` and `AsPen` read their own kind only.
+The players' readers (`ReadRotation`, `ReadPose`…) read nothing for no action and throw for an action of
+another kind; the GDScript getters report the error and return the empty value instead of throwing.
 
 ## Touch contacts
 
@@ -96,6 +135,11 @@ way; the individual channels (`@xr:aim/orientation`…) are still there for nume
 - The final sample is always delivered: the action **completes** with the Ended sample (or **cancels**
   with the Canceled one, reason `SystemCanceled`), and that sample stays the reading for the rest of its
   frame. Another finger takes over in the next frame.
+- **Release velocity.** The system clears a lifted finger's velocity; the Ended sample keeps the velocity the
+  finger last moved with, for flicks, throws and momentum scrolling — unless it was held still for longer than
+  the source's `ReleaseVelocityWindow` (0.1 s) before it was lifted, when it ends at rest (zero). A Canceled
+  sample keeps the last known position and reports no movement: zero delta, velocity and pressure, with
+  `TouchContact.VelocityValid` false (the value's `LinearVelocityTracked` flag).
 - Pressure is 0 on screens that do not report it. `touch:count` (fingers down) feeds an `Integer` action.
 
 ## Pens
@@ -117,8 +161,9 @@ the game.
 
 A `Skeleton` value is a whole tracked hand or body: an `InputSkeleton` snapshot of every joint of a
 `SkeletonLayout` — position, rotation, radius, linear and angular velocity and tracking per joint. The root
-joint (a hand's wrist, a body's hips) is the value's own position and rotation, so `AsPose()` and modifiers on
-`Position` see it.
+joint (a hand's wrist, a body's hips) is the value's own position and rotation, so modifiers on `Position` and
+field triggers see it. A skeleton is not read as a pose or a rotation (`AsPose`, `AsEuler` throw): pick the
+joint you mean — `value.AsSkeleton().Root`, or `TryGetJoint("wrist", out var wrist)` and `wrist.Rotation`.
 
 ```csharp
 var hand = EnhancedInputAction.Skeleton("hand");

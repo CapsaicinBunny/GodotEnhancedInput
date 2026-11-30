@@ -6,9 +6,10 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// Evaluating structured actions (poses, rays, touch contacts, pen samples, enum options). Their bindings are
-/// never mixed: the value is one whole sample from one binding — the <b>owner</b>, kept while its sample is
-/// present (so a finger or a controller never changes hands half-way, and a contact's final Ended or Canceled
-/// sample is always delivered), else the first actuated binding in priority order, else the first present one.
+/// never mixed: the value is one whole sample from one binding — the <b>owner</b>, chosen by the action's
+/// <see cref="EnhancedInputAction.EffectiveOwnership"/> (by default kept while its sample is present, so a finger or
+/// a controller never changes hands half-way and a contact's final Ended or Canceled sample is always delivered;
+/// rays: while actuated). Enum actions pick by their selection instead.
 /// The owner gives both the value and the binding phase; the other bindings are still evaluated so their
 /// memories stay current. Flags never reach a modifier: modifiers change one field each, and only the fields
 /// they support (<see cref="InputModifier.SupportedFieldsFor"/>).
@@ -19,16 +20,19 @@ public partial class InputPlayer
         bool wasTracked, bool evaluatedThisFrame, bool passThrough, ProfiledAction trace)
     {
         bool isEnum = kind == ActionValueKind.Enum;
+        var policy = isEnum ? BindingOwnership.WhilePresent : action.EffectiveOwnership;
+        var ownerBinding = policy == BindingOwnership.Explicit ? state.ExplicitOwner : state.Owner;
         bool anyEvaluated = false;
         bool tracked = false;
         InputEndReason? cut = null;
 
-        // Candidates: the current owner, the first actuated and the first present binding.
+        // Candidates: the current owner, the actuated binding the policy prefers and the first present binding.
         CompiledBinding owner = null, actuated = null, present = null;
         ActionValue ownerValue = default, actuatedValue = default, presentValue = default;
         ActionValue ownerInput = default, actuatedInput = default, presentInput = default;
         TriggerPhase ownerPhase = TriggerPhase.Idle, actuatedPhase = TriggerPhase.Idle, presentPhase = TriggerPhase.Idle;
         ulong actuatedOrder = 0;
+        float actuatedStrength = 0f;
 
         if (_bindingsByAction.TryGetValue(action, out var list))
         {
@@ -51,6 +55,7 @@ public partial class InputPlayer
                     memory.Reset();
                     memory.Structured?.Reset();
                     memory.Suppressed = true;
+                    memory.ActuatedSince = 0;
                     if (trace != null && _profiler.IncludeSuppressedBindings) trace.Bindings.Add(SuppressedTrace(compiled, disabled, silenced));
                     continue;
                 }
@@ -95,17 +100,25 @@ public partial class InputPlayer
                 if (isEnum && compiled.HasTriggers && phase != TriggerPhase.Triggered && value.IsActuated)
                     value = ActionValue.Zero(ActionValueKind.Enum);
 
-                if (ReferenceEquals(compiled.Binding, state.Owner) && value.IsPresent && owner == null)
+                if (owner == null && ownerBinding != null && ReferenceEquals(compiled.Binding, ownerBinding))
                 {
                     owner = compiled; ownerValue = value; ownerInput = input; ownerPhase = phase;
                 }
-                if (value.IsActuated)
+                if (!value.IsActuated) memory.ActuatedSince = 0;
+                else
                 {
-                    // Options: the selector pressed last wins (switching while another is held); others: priority order.
-                    ulong order = isEnum ? PressOrderOf(compiled.Keys) : 0;
-                    if (actuated == null || (isEnum && order > actuatedOrder))
+                    if (memory.ActuatedSince == 0) memory.ActuatedSince = _tick + 1;
+                    // Options: the selector pressed last wins (switching while another is held). Others by the policy:
+                    // the strongest, the most recently actuated, else the first in priority order.
+                    ulong order = isEnum ? PressOrderOf(compiled.Keys) : memory.ActuatedSince;
+                    float strength = policy == BindingOwnership.Strongest ? value.Strength : 0f;
+                    bool better = actuated == null
+                        || (isEnum && order > actuatedOrder)
+                        || (policy == BindingOwnership.Latest && order > actuatedOrder)
+                        || (policy == BindingOwnership.Strongest && strength > actuatedStrength);
+                    if (better)
                     {
-                        actuated = compiled; actuatedValue = value; actuatedInput = input; actuatedPhase = phase; actuatedOrder = order;
+                        actuated = compiled; actuatedValue = value; actuatedInput = input; actuatedPhase = phase; actuatedOrder = order; actuatedStrength = strength;
                     }
                 }
                 if (value.IsPresent && present == null)
@@ -121,12 +134,23 @@ public partial class InputPlayer
             }
         }
 
-        // An enum's owner is its latest selector; other kinds keep theirs while its sample lasts.
+        // An enum's owner is its latest selector; other kinds keep theirs as long as their ownership policy says.
+        bool ownerHolds = owner != null && policy switch
+        {
+            BindingOwnership.WhilePresent => ownerValue.IsPresent,
+            BindingOwnership.WhileActuated => ownerValue.IsActuated,
+            BindingOwnership.WhileTriggered => ownerPhase != TriggerPhase.Idle,
+            BindingOwnership.Explicit => true,
+            _ => false,   // Strongest, Latest: chosen afresh every frame
+        };
         CompiledBinding chosen;
         ActionValue chosenValue, chosenInput;
         TriggerPhase bindingPhase;
-        if (!isEnum && owner != null) { chosen = owner; chosenValue = ownerValue; chosenInput = ownerInput; bindingPhase = ownerPhase; }
+        if (!isEnum && ownerHolds) { chosen = owner; chosenValue = ownerValue; chosenInput = ownerInput; bindingPhase = ownerPhase; }
+        else if (policy == BindingOwnership.Explicit) { chosen = null; chosenValue = ActionValue.Zero(kind); chosenInput = chosenValue; bindingPhase = TriggerPhase.Idle; }
         else if (actuated != null) { chosen = actuated; chosenValue = actuatedValue; chosenInput = actuatedInput; bindingPhase = actuatedPhase; }
+        // Nothing actuated: a still-present owner stays rather than handing over to the first present binding.
+        else if (!isEnum && owner != null && ownerValue.IsPresent) { chosen = owner; chosenValue = ownerValue; chosenInput = ownerInput; bindingPhase = ownerPhase; }
         else if (present != null) { chosen = present; chosenValue = presentValue; chosenInput = presentInput; bindingPhase = presentPhase; }
         else { chosen = null; chosenValue = ActionValue.Zero(kind); chosenInput = chosenValue; bindingPhase = TriggerPhase.Idle; }
 

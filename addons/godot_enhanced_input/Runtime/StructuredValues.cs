@@ -151,8 +151,17 @@ public readonly struct TouchContact
     /// <summary>Movement since the previous frame, in pixels.</summary>
     public Vector2 Delta { get; init; }
 
-    /// <summary>Velocity in pixels per second, as Godot reports it.</summary>
+    /// <summary>
+    /// Velocity in pixels per second, as Godot reports it. An Ended sample keeps the finger's last velocity if it moved
+    /// just before it was lifted (see <see cref="InputSource.ReleaseVelocityWindow"/>), else zero; a Canceled one: zero.
+    /// </summary>
     public Vector2 Velocity { get; init; }
+
+    /// <summary>
+    /// <see cref="Velocity"/> is a real reading (<see cref="ActionValueFlags.LinearVelocityTracked"/> on the value):
+    /// false on a Canceled sample, whose velocity is zero because there is none to report.
+    /// </summary>
+    public bool VelocityValid { get; init; }
 
     /// <summary>Pressure 0…1 (0 on screens that do not report it).</summary>
     public float Pressure { get; init; }

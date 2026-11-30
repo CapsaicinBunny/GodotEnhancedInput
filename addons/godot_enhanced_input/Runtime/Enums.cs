@@ -649,6 +649,51 @@ public enum ValueField
     Lane3 = 1 << 13,
 }
 
+/// <summary>
+/// Which binding gives a structured action its value when several have one (<see cref="EnhancedInputAction.Ownership"/>).
+/// The binding chosen is the action's <b>owner</b> (<see cref="ActionState.SourceBinding"/>); its whole sample is the
+/// value, never mixed with another binding's. Enum actions pick by <see cref="EnumSelection"/> instead.
+/// </summary>
+public enum BindingOwnership
+{
+    /// <summary>
+    /// The kind's own default (<see cref="EnhancedInputAction.DefaultOwnershipFor"/>): <see cref="WhilePresent"/> for
+    /// poses, touch contacts, pens, skeletons and custom values; <see cref="WhileActuated"/> for rays.
+    /// </summary>
+    Default,
+    /// <summary>
+    /// The owner keeps the action while its sample is present: a tracked pose, a contact until its final Ended or
+    /// Canceled sample (which is always delivered), a pen in contact. Then the first actuated binding in priority
+    /// order takes over, else the first present one.
+    /// </summary>
+    WhilePresent,
+    /// <summary>
+    /// The owner keeps the action while it is actuated. Once it is not, the first actuated binding takes over; while
+    /// no other is actuated, a still-present owner stays.
+    /// </summary>
+    WhileActuated,
+    /// <summary>
+    /// The owner keeps the action while its binding's triggers are Ongoing or Triggered (a binding without triggers:
+    /// while actuated); then as <see cref="WhileActuated"/>.
+    /// </summary>
+    WhileTriggered,
+    /// <summary>
+    /// Every frame, the actuated binding with the greatest <see cref="ActionValue.Strength"/> (ties: priority order);
+    /// while none is actuated, a still-present owner stays.
+    /// </summary>
+    Strongest,
+    /// <summary>
+    /// Every frame, the binding that became actuated most recently (same frame: priority order); while none is
+    /// actuated, a still-present owner stays.
+    /// </summary>
+    Latest,
+    /// <summary>
+    /// The binding set with <see cref="InputPlayer.SetBindingOwner"/>, whatever its value. With none set, or one
+    /// that is not in an active context, no binding gives the action a value (injected input still does).
+    /// </summary>
+    Explicit,
+}
+
 /// <summary>How an <see cref="ActionValueKind.Enum"/> action picks its option (<see cref="EnhancedInputAction.Selection"/>).</summary>
 public enum EnumSelection
 {
