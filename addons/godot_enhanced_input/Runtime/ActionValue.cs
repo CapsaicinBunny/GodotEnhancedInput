@@ -474,7 +474,11 @@ public readonly struct ActionValue : IEquatable<ActionValue>
             ray = new InputRay();
             return false;
         }
-        ray = new InputRay { Direction = new Vector3(Raw.X, Raw.Y, Raw.Z), Origin = new Vector3(Lane1.X, Lane1.Y, Lane1.Z), IsValid = IsValid };
+        ray = new InputRay
+        {
+            Direction = new Vector3(Raw.X, Raw.Y, Raw.Z), Origin = new Vector3(Lane1.X, Lane1.Y, Lane1.Z), IsValid = IsValid,
+            HasOrigin = Has(ActionValueFlags.PositionTracked), HasDirection = Has(ActionValueFlags.RotationTracked),
+        };
         return ray.IsValid;
     }
 
@@ -590,14 +594,21 @@ public readonly struct ActionValue : IEquatable<ActionValue>
             new Vector4(pose.Velocity.X, pose.Velocity.Y, 0f, 0f), Vector4.Zero, flags, ContactPhase.None, sample);
     }
 
-    /// <summary>A ray value (the direction is normalized; a zero direction is present but not valid).</summary>
-    public static ActionValue FromRay(Vector3 origin, Vector3 direction, InputSampleInfo sample = default, bool coherent = true)
+    /// <summary>
+    /// A ray value (the direction is normalized). Its origin and direction are tracked separately
+    /// (<see cref="ActionValueFlags.PositionTracked"/>, <see cref="ActionValueFlags.RotationTracked"/>): a ray is valid
+    /// and actuated only with both. A ray whose origin is unknown (<paramref name="hasOrigin"/> false: a direction alone)
+    /// or whose direction is zero is present but partial, never a ray from (0, 0, 0).
+    /// </summary>
+    public static ActionValue FromRay(Vector3 origin, Vector3 direction, InputSampleInfo sample = default, bool coherent = true, bool hasOrigin = true)
     {
         bool hasDirection = direction.LengthSquared() > 1e-12f;
-        var flags = ActionValueFlags.Present | ActionValueFlags.PositionTracked;
+        var flags = ActionValueFlags.Present;
         if (coherent) flags |= ActionValueFlags.Coherent;
+        if (hasOrigin) flags |= ActionValueFlags.PositionTracked;
         if (hasDirection) flags |= ActionValueFlags.RotationTracked;
-        if (hasDirection && coherent) flags |= ActionValueFlags.Valid | ActionValueFlags.Actuated;
+        if (hasOrigin && hasDirection && coherent) flags |= ActionValueFlags.Valid | ActionValueFlags.Actuated;
+        if (!hasOrigin) origin = Vector3.Zero;
         return new ActionValue(ActionValueKind.Ray3D, V(hasDirection ? direction.Normalized() : Vector3.Zero), V(origin), Vector4.Zero, Vector4.Zero, flags, ContactPhase.None, sample);
     }
 

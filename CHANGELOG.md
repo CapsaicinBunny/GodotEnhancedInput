@@ -16,7 +16,9 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - Structured actions take one whole sample from one binding, its owner, chosen by the action's `Ownership`
   (`BindingOwnership`: `WhilePresent`, the default for poses, contacts, pens, skeletons and custom values;
   `WhileActuated`, the default for rays; `WhileTriggered`; `Strongest` by `ActionValue.Strength`; `Latest`;
-  `Explicit` with `InputPlayer.SetBindingOwner`).
+  `Explicit` with `InputPlayer.SetBindingOwner` or `SetInjectedInputOwner`). `Latest` follows the order of the
+  frame's input events. Injected input takes part in the policy as one more candidate after the bound ones. Only
+  the owner's cut-offs and tracking end its activation.
   `pose(…)`, `pose2d(…)` and `ray(…)` composites read every part from one device; `InputBackend.SetPose` /
   `ClearPose` commit a whole pose with one sequence (the XR and eye-tracker backends use them); `touch:contact`
   follows a finger (`ContactSelection`) through Began, Moved, Stationary, Ended or Canceled, delivering its final
@@ -50,6 +52,8 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - Poses on sources tied to no device follow a rotation-only (or position-only) tracker when no device has a
   position: a valid, partial pose, never combined across devices.
 - `TryAsEuler`, `TryAsQuaternion`, `TryAsPose`, `TryAsPose2D`, `TryAsRay`, `TryAsTouch`, `TryAsPen`.
+- Rays track their origin and direction separately (`InputRay.HasOrigin`, `HasDirection`): only a ray with both is
+  valid; a direction alone is a partial ray rather than a ray from zero.
 
 ### Changed
 - Typed accessors read a value only as what it holds: `AsEuler`, `AsQuaternion` and `AsBasis` accept `Quaternion`,
@@ -60,6 +64,8 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   as nothing); the GDScript getters report the error and return the empty value.
 
 ### Fixed
+- A record attached to a channel (a skeleton, a custom value) is seen in the same evaluation step as the channel's
+  value, not ahead of it, so a reading never pairs a later record with an earlier value.
 - Reading "any finger" touch channels (and other "any device" reads) no longer allocates every tick.
 - A deleted `EnhancedInput` node detaches its backends, so the XR backend no longer calls into it when trackers
   come and go afterwards.

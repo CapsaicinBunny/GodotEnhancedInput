@@ -72,9 +72,9 @@ apply; the action's **Ownership** decides which binding owns it:
 | `WhilePresent` | while its sample is present (a tracked pose, a contact until its final sample, a pen in contact) | the first actuated binding in priority order, else the first present one |
 | `WhileActuated` | while it is actuated | the first actuated binding; while none is, a still-present owner stays |
 | `WhileTriggered` | while its binding's triggers are Ongoing or Triggered (no triggers: while actuated) | as `WhileActuated` |
-| `Strongest` | — chosen every frame: the actuated binding with the greatest `ActionValue.Strength` (pressure; for poses, how many fields are tracked) | ties: priority order; none actuated: a still-present owner stays |
-| `Latest` | — chosen every frame: the binding that became actuated last | none actuated: a still-present owner stays |
-| `Explicit` | — the binding set with `player.SetBindingOwner(action, binding)`, whatever its value | none set: no binding gives a value (injected input still does) |
+| `Strongest` | — chosen every step: the actuated binding with the greatest `ActionValue.Strength` (pressure; for poses, how many fields are tracked) | ties: priority order; none actuated: a still-present owner stays |
+| `Latest` | — chosen every step: the binding that became actuated last, by the order of the frame's input events | in one event: priority order; none actuated: a still-present owner stays |
+| `Explicit` | — the binding set with `player.SetBindingOwner(action, binding)`, or the injected input (`SetInjectedInputOwner`), whatever its value | none set: nothing gives a value, injected input neither |
 
 `Default` follows the kind: `WhilePresent` for poses, contacts, pens, skeletons and custom values, so a
 finger, a stroke or a controller never changes hands half-way and a contact's final Ended or Canceled sample
@@ -82,6 +82,18 @@ is always delivered; `WhileActuated` for rays, so a pointer that stops aiming yi
 `WhilePresent` guarantees a contact's final sample reaches the action. The owner set with `SetBindingOwner`
 is not recorded: set it again before a replay. Enum actions pick by their selection instead (for options:
 the selector pressed last wins).
+
+**Injected input** (`InjectInput`, `StartInjecting`) is one more candidate under the same policy, after the
+bound ones in priority order: it does not replace a present owner under `WhilePresent` (so it never cuts a
+contact's final sample short), takes over an idle one under `WhileActuated`, is compared by strength under
+`Strongest` and by when it became actuated under `Latest`, and reaches an `Explicit` action only when it is the
+owner set in code. While it gives the value, `SourceBinding` is null.
+
+**The activation follows its owner.** Only the owner's own cut-offs end its activation: another binding's
+controller disconnecting, or its binding being replaced, does not turn the owner's release into a cancel. The
+owner's tracking is the action's (`ActionState.IsTracked`): another binding still tracked does not hide the
+owner losing tracking (`TrackingLost`). When the owner changes hands, the new owner continues the activation;
+when it is gone with nothing to take over, the activation ends with the old owner's reason.
 
 **Poses and rays read every part from one device.** `pose(@xr:aim)` expands to
 `@xr:aim/position`, `/orientation`, `/linear_velocity` and `/angular_velocity`; with two controllers the
@@ -156,6 +168,12 @@ and `ray(touch:position)` project the pointer through the player's view camera *
 projected ray is recorded, so a replay uses the rays that were seen even if the camera has moved since
 (`InputPlayer.PointerRayProjector` replaces the camera for tests and custom views). Hit testing stays in
 the game.
+
+A ray is **valid** (and actuated) only with both an origin and a direction. A direction alone — a
+three-degrees-of-freedom pointer with no position, or a single orientation bound to a ray action — is a partial
+ray: present, with `RotationTracked` but not `PositionTracked`, `InputRay.HasDirection` true and `HasOrigin`
+false, and its origin zero only as a placeholder, never a ray from (0, 0, 0). Bind `ray(origin, direction)` to
+give it an origin of your choosing (the head, say).
 
 ## Skeletons
 

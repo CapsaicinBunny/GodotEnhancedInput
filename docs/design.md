@@ -375,6 +375,10 @@ sequence, source). Numeric actions store only their kind and numbers, so their t
 | STV-30 | **Release velocity.** A contact's Ended sample keeps the finger's last velocity if it moved within `ReleaseVelocityWindow` of lifting, else zero; a Canceled sample has zero delta, velocity and pressure, its velocity marked not valid. | `OwnershipAndConversionTests.TouchRelease_*` |
 | STV-31 | **Partial poses.** A source tied to no device follows a rotation-only (or other partial) tracker when no device has the first part; the pose is valid and `Partial`, unavailable fields neutral; a device with the first part is preferred; parts are never combined across devices. | `OwnershipAndConversionTests.RotationOnlyPose_*` |
 | STV-32 | **Strict conversions.** Typed accessors read only the kinds that hold that meaning (`AsEuler` on a vector, a 2D pose, a ray or a skeleton throws), each with a `TryAs…` partner that returns false for another kind or no reading. | `OwnershipAndConversionTests.Conversions_*`, `SkeletonAndCustomTests.Skeleton_IsOneSnapshot_*` |
+| STV-33 | `Latest` ownership orders bindings by the frame's input events (evaluation steps), not by frame; a payload (a skeleton, a custom record) changes in the same step as its channel's value. | `OwnershipAndConversionTests.Latest_*` |
+| STV-34 | Injected input takes part in the ownership policy as one more candidate after the bound ones; `Explicit` actions take it only when it is the owner set in code (`SetInjectedInputOwner`). | `OwnershipAndConversionTests.InjectedInput_*` |
+| STV-35 | Only the owner's cut-offs and tracking end its activation: another binding's disconnect or replacement is ignored, and another tracked binding does not hide the owner's tracking loss. | `OwnershipAndConversionTests.AnotherBindingsDisconnect_*`, `OwnershipAndConversionTests.TheOwnersTrackingLoss_*` |
+| STV-36 | A ray is valid only with both an origin and a direction; a direction alone is a partial ray (`HasOrigin` false), never a ray from zero. | `OwnershipAndConversionTests.Ray_WithoutAnOrigin_*` |
 
 ## 4. Architecture
 

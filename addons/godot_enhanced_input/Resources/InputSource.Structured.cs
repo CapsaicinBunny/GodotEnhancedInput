@@ -163,8 +163,9 @@ public partial class InputSource
             case ActionValueKind.Ray3D:
             {
                 if (!present) return ActionValue.Zero(kind);
+                // A direction alone: the ray's origin is unknown, so it is partial (bind ray(origin, direction) for a whole one).
                 var direction = IsOrientationSource ? ActionValue.ToQuaternion(value) * Vector3.Forward : new Vector3(value.X, value.Y, value.Z);
-                return ActionValue.FromRay(Vector3.Zero, direction, sample);
+                return ActionValue.FromRay(Vector3.Zero, direction, sample, hasOrigin: false);
             }
             case ActionValueKind.TouchContact:
                 return present
@@ -385,7 +386,7 @@ public partial class InputSource
             : orientation ? ActionValue.ToQuaternion(aim.Value) * Vector3.Forward
             : new Vector3(aim.Value.X, aim.Value.Y, aim.Value.Z);
         var info = new InputSampleInfo(System.Math.Max(origin.Stamp, aim.Stamp), sequence, device < 0 ? 0 : device);
-        return ActionValue.FromRay(new Vector3(origin.Value.X, origin.Value.Y, origin.Value.Z), direction, info, coherent);
+        return ActionValue.FromRay(new Vector3(origin.Value.X, origin.Value.Y, origin.Value.Z), direction, info, coherent, hasOrigin: origin.Present);
     }
 
     /// <summary>The pointer's ray through the view camera, as the player wrote it this tick (mouse: code 0, touch: code 1).</summary>
@@ -400,7 +401,8 @@ public partial class InputSource
         uint sequence = reader.SequenceOf(directionKey);
         bool coherent = sequence == reader.SequenceOf(originKey);
         var info = new InputSampleInfo(reader.StampOf(directionKey), sequence, (int)code);
-        return ActionValue.FromRay(new Vector3(origin.X, origin.Y, origin.Z), new Vector3(direction.X, direction.Y, direction.Z), info, coherent);
+        return ActionValue.FromRay(new Vector3(origin.X, origin.Y, origin.Z), new Vector3(direction.X, direction.Y, direction.Z), info, coherent,
+            hasOrigin: reader.IsPresent(originKey));
     }
 
     // ------------------------------------------------------------------
