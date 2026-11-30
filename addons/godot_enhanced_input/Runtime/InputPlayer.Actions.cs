@@ -104,15 +104,37 @@ public partial class InputPlayer
     /// <summary>
     /// Makes <paramref name="binding"/> the owner of a structured action whose ownership is
     /// <see cref="BindingOwnership.Explicit"/>: its sample is the action's value from the next evaluation on, whatever
-    /// it is, until another is set (null: none, so no binding gives a value). Kept across contexts and resets, but not
-    /// recorded: set it again before replaying a recording. Other policies ignore it (with a warning).
+    /// it is, until another is set (null: none, so no binding gives a value, and injected input neither). Kept across
+    /// contexts and resets, but not recorded: set it again before replaying a recording. Other policies ignore it (with
+    /// a warning).
     /// </summary>
     public void SetBindingOwner(EnhancedInputAction action, ActionBinding binding)
     {
         if (action == null) return;
+        WarnUnlessExplicit(action);
+        var state = GetOrCreateState(action);
+        state.ExplicitOwner = binding;
+        state.ExplicitOwnerIsInjection = false;
+    }
+
+    /// <summary>
+    /// Makes the injected input (<see cref="InjectInput(EnhancedInputAction, ActionValue)"/>, <see cref="StartInjecting"/>)
+    /// the owner of a structured action whose ownership is <see cref="BindingOwnership.Explicit"/>: only injected values
+    /// reach it, until <see cref="SetBindingOwner"/> sets a binding (or none). Like that, not recorded.
+    /// </summary>
+    public void SetInjectedInputOwner(EnhancedInputAction action)
+    {
+        if (action == null) return;
+        WarnUnlessExplicit(action);
+        var state = GetOrCreateState(action);
+        state.ExplicitOwner = null;
+        state.ExplicitOwnerIsInjection = true;
+    }
+
+    private static void WarnUnlessExplicit(EnhancedInputAction action)
+    {
         if (action.EffectiveOwnership != BindingOwnership.Explicit)
             GD.PushWarning($"[GodotEnhancedInput] {action}'s ownership is {action.EffectiveOwnership}, not Explicit: the owner set for it is kept but not used.");
-        GetOrCreateState(action).ExplicitOwner = binding;
     }
 
     /// <summary>The action's value this tick.</summary>

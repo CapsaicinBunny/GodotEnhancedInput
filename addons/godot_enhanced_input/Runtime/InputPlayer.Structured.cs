@@ -22,15 +22,13 @@ public partial class InputPlayer
         bool isEnum = kind == ActionValueKind.Enum;
         var policy = isEnum ? BindingOwnership.WhilePresent : action.EffectiveOwnership;
         var ownerBinding = policy == BindingOwnership.Explicit ? state.ExplicitOwner : state.Owner;
+        bool ownerIsInjection = policy == BindingOwnership.Explicit ? state.ExplicitOwnerIsInjection : state.OwnerIsInjection;
         bool anyEvaluated = false;
-        bool tracked = false;
-        InputEndReason? cut = null;
 
-        // Candidates: the current owner, the actuated binding the policy prefers and the first present binding.
-        CompiledBinding owner = null, actuated = null, present = null;
-        ActionValue ownerValue = default, actuatedValue = default, presentValue = default;
-        ActionValue ownerInput = default, actuatedInput = default, presentInput = default;
-        TriggerPhase ownerPhase = TriggerPhase.Idle, actuatedPhase = TriggerPhase.Idle, presentPhase = TriggerPhase.Idle;
+        // Candidates: the current owner, the actuated one the policy prefers and the first present one. Injected input
+        // is one more candidate, after the bound ones in priority order.
+        OwnerCandidate owner = default, actuated = default, present = default;
+        InputEndReason? ownerCut = null;   // the current owner was cut off (canceled, replaced) in this step
         ulong actuatedOrder = 0;
         float actuatedStrength = 0f;
 
@@ -41,14 +39,17 @@ public partial class InputPlayer
                 var compiled = list[i];
                 var entry = compiled.Entry;
                 var memory = entry.GetMemory(compiled, out bool replaced);
-                if (replaced && state.Phase != TriggerPhase.Idle) cut ??= InputEndReason.BindingChanged;
+                bool isOwner = !ownerIsInjection && ownerBinding != null && ReferenceEquals(compiled.Binding, ownerBinding);
+                InputEndReason? bindingCut = replaced && state.Phase != TriggerPhase.Idle ? InputEndReason.BindingChanged : null;
                 if (Raw.AnyCanceled && AnyCanceled(compiled.Keys, out var reason))
                 {
                     // Cut off, not released: timers and smoothing start over. The reading itself keeps what it
                     // follows, so a canceled contact still gives its final Canceled sample.
                     memory.Reset();
-                    cut ??= reason;
+                    bindingCut ??= reason;
                 }
+                // Only the owner's cut-offs end the action's activation: another binding's disconnect is not its business.
+                if (isOwner) ownerCut ??= bindingCut;
 
                 if (silenced || entry.Rank > _blockRank || IsFullySuppressed(entry, compiled.Source, compiled.Keys))
                 {
@@ -74,8 +75,9 @@ public partial class InputPlayer
                     trace.Bindings.Add(bindingTrace);
                 }
                 if (memory.Suppressed) memory.Resume(held: input.IsActuated);
-                for (int k = 0; k < compiled.Keys.Length && !tracked; k++)
-                    tracked = Raw.IsTracked(compiled.Keys[k]);
+                bool bindingTracked = false;
+                for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
+                    bindingTracked = Raw.IsTracked(compiled.Keys[k]);
 
                 var value = ApplyFieldModifiers(compiled.Modifiers, memory.Modifiers, input, compiled.Source?.Nature ?? ValueNature.State, bindingTrace?.Modifiers);
                 TriggerPhase phase;
@@ -100,31 +102,22 @@ public partial class InputPlayer
                 if (isEnum && compiled.HasTriggers && phase != TriggerPhase.Triggered && value.IsActuated)
                     value = ActionValue.Zero(ActionValueKind.Enum);
 
-                if (owner == null && ownerBinding != null && ReferenceEquals(compiled.Binding, ownerBinding))
-                {
-                    owner = compiled; ownerValue = value; ownerInput = input; ownerPhase = phase;
-                }
+                var candidate = new OwnerCandidate { Compiled = compiled, Value = value, Input = input, Phase = phase, Cut = bindingCut, Tracked = bindingTracked };
+                if (isOwner && !owner.Exists) owner = candidate;
+                // When it became actuated, by evaluation step (the events of one frame are steps in their order).
                 if (!value.IsActuated) memory.ActuatedSince = 0;
-                else
+                else if (memory.ActuatedSince == 0) memory.ActuatedSince = _step + 1;
+                if (value.IsActuated)
                 {
-                    if (memory.ActuatedSince == 0) memory.ActuatedSince = _tick + 1;
-                    // Options: the selector pressed last wins (switching while another is held). Others by the policy:
-                    // the strongest, the most recently actuated, else the first in priority order.
+                    // Options: the selector pressed last wins (switching while another is held).
                     ulong order = isEnum ? PressOrderOf(compiled.Keys) : memory.ActuatedSince;
                     float strength = policy == BindingOwnership.Strongest ? value.Strength : 0f;
-                    bool better = actuated == null
-                        || (isEnum && order > actuatedOrder)
-                        || (policy == BindingOwnership.Latest && order > actuatedOrder)
-                        || (policy == BindingOwnership.Strongest && strength > actuatedStrength);
-                    if (better)
+                    if (Prefer(actuated.Exists, isEnum, policy, order, actuatedOrder, strength, actuatedStrength))
                     {
-                        actuated = compiled; actuatedValue = value; actuatedInput = input; actuatedPhase = phase; actuatedOrder = order; actuatedStrength = strength;
+                        actuated = candidate; actuatedOrder = order; actuatedStrength = strength;
                     }
                 }
-                if (value.IsPresent && present == null)
-                {
-                    present = compiled; presentValue = value; presentInput = input; presentPhase = phase;
-                }
+                if (value.IsPresent && !present.Exists) present = candidate;
                 if (passThrough && state.PassBinding == null && TouchesStep(compiled.Keys))
                 {
                     state.PassBinding = compiled.Binding;
@@ -134,28 +127,11 @@ public partial class InputPlayer
             }
         }
 
-        // An enum's owner is its latest selector; other kinds keep theirs as long as their ownership policy says.
-        bool ownerHolds = owner != null && policy switch
-        {
-            BindingOwnership.WhilePresent => ownerValue.IsPresent,
-            BindingOwnership.WhileActuated => ownerValue.IsActuated,
-            BindingOwnership.WhileTriggered => ownerPhase != TriggerPhase.Idle,
-            BindingOwnership.Explicit => true,
-            _ => false,   // Strongest, Latest: chosen afresh every frame
-        };
-        CompiledBinding chosen;
-        ActionValue chosenValue, chosenInput;
-        TriggerPhase bindingPhase;
-        if (!isEnum && ownerHolds) { chosen = owner; chosenValue = ownerValue; chosenInput = ownerInput; bindingPhase = ownerPhase; }
-        else if (policy == BindingOwnership.Explicit) { chosen = null; chosenValue = ActionValue.Zero(kind); chosenInput = chosenValue; bindingPhase = TriggerPhase.Idle; }
-        else if (actuated != null) { chosen = actuated; chosenValue = actuatedValue; chosenInput = actuatedInput; bindingPhase = actuatedPhase; }
-        // Nothing actuated: a still-present owner stays rather than handing over to the first present binding.
-        else if (!isEnum && owner != null && ownerValue.IsPresent) { chosen = owner; chosenValue = ownerValue; chosenInput = ownerInput; bindingPhase = ownerPhase; }
-        else if (present != null) { chosen = present; chosenValue = presentValue; chosenInput = presentInput; bindingPhase = presentPhase; }
-        else { chosen = null; chosenValue = ActionValue.Zero(kind); chosenInput = chosenValue; bindingPhase = TriggerPhase.Idle; }
-
-        // Injected input counts as one more binding, after the bound ones unless it is actuated and they are not.
-        bool injectionChosen = false;
+        // Injected input: one more candidate under the same policy, after the bound ones in priority order. Its cut-off
+        // (StopInjecting with a reason) ends the activation only when it is the owner.
+        InputEndReason? injectionCut = null;
+        if (_injectionCuts.Count > 0 && _injectionCuts.Remove(action, out var stopped)) injectionCut = stopped;
+        if (ownerIsInjection) ownerCut ??= injectionCut;
         if (!silenced && _injections.TryGetValue(action, out var injection) && injection.TryRead(out var injected))
         {
             anyEvaluated = true;
@@ -165,30 +141,66 @@ public partial class InputPlayer
                 WarnInjectedKind(action, injected.Kind);
                 injected = new ActionValue(kind, ActionValue.Shape(kind, injected.Raw));
             }
-            if (chosen == null || (injected.IsActuated && !chosenValue.IsActuated))
+            var candidate = new OwnerCandidate
             {
-                chosen = null;
-                injectionChosen = true;
-                chosenValue = injected;
-                chosenInput = injected;
-                bindingPhase = injected.IsActuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
+                IsInjection = true, Value = injected, Input = injected,
+                Phase = injected.IsActuated ? TriggerPhase.Triggered : TriggerPhase.Idle,
+                Cut = injectionCut, Tracked = injected.IsPresent,
+            };
+            if (ownerIsInjection) owner = candidate;
+            if (!injected.IsActuated) state.InjectionActuatedSince = 0;
+            else
+            {
+                if (state.InjectionActuatedSince == 0) state.InjectionActuatedSince = _step + 1;
+                float strength = policy == BindingOwnership.Strongest ? injected.Strength : 0f;
+                // An enum's injected option comes after the bound selectors (it has no press order of its own).
+                if (Prefer(actuated.Exists, false, isEnum ? BindingOwnership.WhilePresent : policy, state.InjectionActuatedSince, actuatedOrder, strength, actuatedStrength))
+                    actuated = candidate;
             }
+            if (injected.IsPresent && !present.Exists) present = candidate;
         }
+        else state.InjectionActuatedSince = 0;
+
+        // An enum's owner is its latest selector; other kinds keep theirs as long as their ownership policy says.
+        bool ownerHolds = owner.Exists && policy switch
+        {
+            BindingOwnership.WhilePresent => owner.Value.IsPresent,
+            BindingOwnership.WhileActuated => owner.Value.IsActuated,
+            BindingOwnership.WhileTriggered => owner.Phase != TriggerPhase.Idle,
+            BindingOwnership.Explicit => true,
+            _ => false,   // Strongest, Latest: chosen afresh every step
+        };
+        OwnerCandidate chosen;
+        if (!isEnum && ownerHolds) chosen = owner;
+        else if (policy == BindingOwnership.Explicit) chosen = default;   // nothing but the owner set in code
+        else if (actuated.Exists) chosen = actuated;
+        // Nothing actuated: a still-present owner stays rather than handing over to the first present candidate.
+        else if (!isEnum && owner.Exists && owner.Value.IsPresent) chosen = owner;
+        else if (present.Exists) chosen = present;
+        else chosen = default;
+
+        var chosenValue = chosen.Exists ? chosen.Value : ActionValue.Zero(kind);
+        var chosenInput = chosen.Exists ? chosen.Input : chosenValue;
+        var bindingPhase = chosen.Exists ? chosen.Phase : TriggerPhase.Idle;
+        // The activation follows its owner: the chosen candidate's cut-off, else (the owner changed or is gone) the
+        // previous owner's. Tracking is the chosen candidate's too: another binding still tracked does not hide it.
+        InputEndReason? cut = chosen.Cut ?? ownerCut;
+        bool tracked = chosen.Exists && chosen.Tracked;
 
         // A contact ended as Canceled without the system canceling it was taken over by a newer finger: a cut-off, not
         // a release, so release-type triggers do not fire for it.
         if (chosenValue.Kind == ActionValueKind.TouchContact && chosenValue.Phase == ContactPhase.Canceled && cut == null) cut = InputEndReason.TakenOver;
 
-        state.Owner = chosen != null && chosenValue.IsPresent ? chosen.Binding : null;
-        state.SourceBinding = chosen?.Binding;
-        state.SourceKeys = chosen?.Keys;
-        if (isEnum) chosenValue = SelectOption(action, state, (chosen != null || injectionChosen) && chosenValue.IsActuated ? chosenValue : default);
+        state.Owner = chosen.Compiled != null && chosenValue.IsPresent ? chosen.Compiled.Binding : null;
+        state.OwnerIsInjection = chosen.IsInjection && chosenValue.IsPresent;
+        state.SourceBinding = chosen.Compiled?.Binding;
+        state.SourceKeys = chosen.Compiled?.Keys;
+        if (isEnum) chosenValue = SelectOption(action, state, chosen.Exists && chosenValue.IsActuated ? chosenValue : default);
 
         EnsureArray(ref state.ModifierMemories, action.Modifiers?.Count ?? 0);
         EnsureArray(ref state.TriggerMemories, action.Triggers?.Count ?? 0);
         state.IsTracked = tracked;
         if (wasTracked && !tracked && state.Phase != TriggerPhase.Idle) cut ??= InputEndReason.TrackingLost;
-        if (_injectionCuts.Count > 0 && _injectionCuts.Remove(action, out var injectionCut)) cut ??= injectionCut;
 
         if (!anyEvaluated)
         {
@@ -252,6 +264,26 @@ public partial class InputPlayer
         state.StepId = _step;
         if (trace != null) EndActionTrace(trace, state, cut);
     }
+
+    // One candidate for a structured action's value: a binding, or the injected input.
+    private struct OwnerCandidate
+    {
+        public CompiledBinding Compiled;   // null for the injected input
+        public bool IsInjection;
+        public ActionValue Value, Input;
+        public TriggerPhase Phase;
+        public InputEndReason? Cut;        // cut off (canceled, replaced, injection stopped) in this step
+        public bool Tracked;               // reads a tracked quantity that has a value
+        public readonly bool Exists => Compiled != null || IsInjection;
+    }
+
+    // Whether an actuated candidate beats the best so far: options by press order; Latest by when it became actuated;
+    // Strongest by strength; otherwise the first in priority order. Ties keep the earlier one.
+    private static bool Prefer(bool haveBest, bool isEnum, BindingOwnership policy, ulong order, ulong bestOrder, float strength, float bestStrength)
+        => !haveBest
+           || (isEnum && order > bestOrder)
+           || (!isEnum && policy == BindingOwnership.Latest && order > bestOrder)
+           || (!isEnum && policy == BindingOwnership.Strongest && strength > bestStrength);
 
     private readonly HashSet<EnhancedInputAction> _warnedInjectedKinds = new();
 

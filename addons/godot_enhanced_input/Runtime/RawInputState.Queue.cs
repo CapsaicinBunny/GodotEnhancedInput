@@ -15,6 +15,7 @@ public sealed partial class RawInputState
         public Vector4 Base;          // the value observed before the first queued change
         public bool BasePresent;      // whether the channel had a value before the first queued change
         public bool BaseFresh;        // Base was taken at the start of this run of samples
+        public object BasePayload;    // the record attached before the first queued change (skeletons, custom values)
         public Vector4 Peak;          // the most extreme value of the current run (analog extremes)
         public int Trend;             // +1 moving away from zero, −1 towards it, 0 not yet known
         private Entry[] _entries = new Entry[4];
@@ -31,6 +32,7 @@ public sealed partial class RawInputState
             public double Fraction;   // NaN unless given (replays)
             public int Cancel;        // −1, or the InputEndReason of a cut-off
             public bool Present;      // whether the channel has a value after this change
+            public object Payload;    // the record attached after this change
         }
 
         private ref Entry At(int i) => ref _entries[(_head + i) % _entries.Length];
@@ -42,12 +44,13 @@ public sealed partial class RawInputState
         public double FirstFraction => _entries[_head].Fraction;
         public int FirstCancel => _entries[_head].Cancel;
         public bool FirstPresent => _entries[_head].Present;
+        public object FirstPayload => _entries[_head].Payload;
         public long SeqAt(int i) => At(i).Seq;
         public Vector4 Last => At(Count - 1).Value;
 
         public void ReplaceLast(Vector4 value) => At(Count - 1).Value = value;
 
-        public void Push(Vector4 value, long seq, long group, ulong stamp, double fraction, int cancel, bool present)
+        public void Push(Vector4 value, long seq, long group, ulong stamp, double fraction, int cancel, bool present, object payload)
         {
             if (Count == _entries.Length)
             {
@@ -58,7 +61,7 @@ public sealed partial class RawInputState
             }
             _entries[(_head + Count) % _entries.Length] = new Entry
             {
-                Value = value, Seq = seq, Group = group, Stamp = stamp, Fraction = fraction, Cancel = cancel, Present = present,
+                Value = value, Seq = seq, Group = group, Stamp = stamp, Fraction = fraction, Cancel = cancel, Present = present, Payload = payload,
             };
             Count++;
         }
@@ -67,6 +70,8 @@ public sealed partial class RawInputState
         {
             Base = _entries[_head].Value;
             BasePresent = _entries[_head].Present;
+            BasePayload = _entries[_head].Payload;
+            _entries[_head].Payload = null;
             _head = (_head + 1) % _entries.Length;
             Count--;
         }
@@ -100,13 +105,21 @@ public sealed partial class RawInputState
 
     private void Enqueue(ChannelQueue queue, Vector4 value, Vector4 before, int cancel, bool present, bool presentBefore)
     {
+        // A record attached to the channel changes with its value, in the same step (never ahead of it).
+        object payload = null, payloadBefore = null;
+        if (_payloadOf.Count != 0 || _payloadBefore.Count != 0)
+        {
+            _payloadOf.TryGetValue(queue.Key, out payload);
+            if (!_payloadBefore.Remove(queue.Key, out payloadBefore)) payloadBefore = payload;
+        }
         if (queue.Count == 0)
         {
             if (!queue.BaseFresh) queue.Base = before;
             queue.BasePresent = presentBefore;
+            queue.BasePayload = payloadBefore;
         }
         queue.BaseFresh = false;
-        queue.Push(value, ++_sequence, NextGroup(), Clock(), FractionOverride, cancel, present);
+        queue.Push(value, ++_sequence, NextGroup(), Clock(), FractionOverride, cancel, present, payload);
         if (!queue.Active) { queue.Active = true; _active.Add(queue); }
     }
 
@@ -304,7 +317,11 @@ public sealed partial class RawInputState
         _current[key] = Vector4.Zero;
         if (_sampleSequence != 0) _sequenceOf[key] = _sampleSequence;
         if (IsStamped(key.Kind)) _stampOf[key] = Stamp();
-        if (_payloadOf.Count != 0) _payloadOf.Remove(key);
+        if (_payloadOf.Count != 0)
+        {
+            NotePayloadBefore(key);
+            _payloadOf.Remove(key);
+        }
         // A tracked value at the origin that loses tracking is a change too.
         if (last == Vector4.Zero && !(wasPresent && _absolute.Contains(key))) return;
         var queue = QueueOf(key);

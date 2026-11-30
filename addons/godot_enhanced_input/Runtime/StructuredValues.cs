@@ -129,14 +129,20 @@ public readonly struct InputRay
     /// <summary>Which way it points (unit length when valid).</summary>
     public Vector3 Direction { get; init; }
 
-    /// <summary>True when the ray is a real reading with a direction.</summary>
+    /// <summary>True when the ray is a real, coherent reading with both an origin and a direction.</summary>
     public bool IsValid { get; init; }
+
+    /// <summary>The origin is a real reading (false: unknown, and <see cref="Origin"/> is zero — not a ray from the origin).</summary>
+    public bool HasOrigin { get; init; }
+
+    /// <summary>The direction is a real reading.</summary>
+    public bool HasDirection { get; init; }
 
     /// <summary>The point <paramref name="distance"/> along the ray.</summary>
     public Vector3 PointAt(float distance) => Origin + Direction * distance;
 
     /// <inheritdoc/>
-    public override string ToString() => IsValid ? $"ray {Origin} → {Direction}" : "no ray";
+    public override string ToString() => IsValid ? $"ray {Origin} → {Direction}" : HasDirection ? $"ray from an unknown origin → {Direction}" : "no ray";
 }
 
 /// <summary>One finger on a touchscreen as one coherent sample.</summary>

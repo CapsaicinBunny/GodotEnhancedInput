@@ -139,7 +139,8 @@ public sealed class ActionState
     /// <summary>
     /// True while one of the action's bindings reads a tracked quantity that has a value — an XR pose, a
     /// tracked position, a gaze — even at the origin or the identity rotation. Such an action counts as
-    /// input (triggered, without triggers of its own) for as long as it is tracked.
+    /// input (triggered, without triggers of its own) for as long as it is tracked. For a structured action, only
+    /// its owner counts: another binding still tracked does not hide the owner's tracking loss.
     /// </summary>
     public bool IsTracked { get; internal set; }
 
@@ -167,6 +168,18 @@ public sealed class ActionState
     /// <see cref="BindingOwnership.Explicit"/> (null: none). Kept until changed, across contexts and resets.
     /// </summary>
     public ActionBinding ExplicitOwner { get; internal set; }
+
+    /// <summary>
+    /// The owner set for an <see cref="BindingOwnership.Explicit"/> action is its injected input
+    /// (<see cref="InputPlayer.SetInjectedInputOwner"/>) rather than a binding.
+    /// </summary>
+    public bool ExplicitOwnerIsInjection { get; internal set; }
+
+    // The injected input gave the value last time and owns the action (structured kinds).
+    internal bool OwnerIsInjection;
+
+    // The step (plus one) the injected input became actuated, 0 while it is not (BindingOwnership.Latest).
+    internal ulong InjectionActuatedSince;
 
     // Enum actions: the option currently selected or kept (−1: none yet).
     internal int EnumIndex = -1;

@@ -139,7 +139,9 @@ public sealed partial class RawInputState
         bool presentBefore = _present.Contains(key);
         bool crossing = (before != Vector4.Zero) != (value != Vector4.Zero);
         _pending.TryGetValue(key, out var queue);
-        if (crossing || (!presentBefore && _absolute.Contains(key)))
+        // A new record (a skeleton, a custom value) is a whole sample: always its own change, even when the value is the same.
+        bool newRecord = _payloadBefore.Count != 0 && _payloadBefore.ContainsKey(key);
+        if (crossing || newRecord || (!presentBefore && _absolute.Contains(key)))
         {
             queue ??= QueueOf(key);
             Enqueue(queue, value, before, -1, present: true, presentBefore);
@@ -188,12 +190,29 @@ public sealed partial class RawInputState
     /// </summary>
     public void SetPayload(in SourceKey key, object payload)
     {
+        NotePayloadBefore(key);
         if (payload == null) _payloadOf.Remove(key);
         else _payloadOf[key] = payload;
     }
 
-    /// <summary>The record attached to a channel, or null.</summary>
-    public object PayloadOf(in SourceKey key) => _payloadOf.Count != 0 && _payloadOf.TryGetValue(key, out var payload) ? payload : null;
+    // The record a channel had before its next queued change (kept until that change is queued).
+    private readonly Dictionary<SourceKey, object> _payloadBefore = new();
+
+    private void NotePayloadBefore(in SourceKey key)
+    {
+        if (!_payloadBefore.ContainsKey(key)) _payloadBefore[key] = _payloadOf.TryGetValue(key, out var payload) ? payload : null;
+    }
+
+    /// <summary>
+    /// The record attached to a channel, or null — as the current evaluation step observes it: a record committed with
+    /// a later input event of the frame is not seen before that event's step.
+    /// </summary>
+    public object PayloadOf(in SourceKey key)
+    {
+        if (_payloadOf.Count == 0 && _pending.Count == 0) return null;
+        if (_pending.TryGetValue(key, out var queue) && queue.Count > 0) return queue.FirstSeq < _boundary ? queue.FirstPayload : queue.BasePayload;
+        return _payloadOf.TryGetValue(key, out var payload) ? payload : null;
+    }
     private readonly Dictionary<SourceKey, ulong> _stampOf = new();
 
     // Channels whose write times structured samples report (touch, pens, backend controls, the pointer ray).

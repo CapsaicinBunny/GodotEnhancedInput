@@ -652,7 +652,9 @@ public enum ValueField
 /// <summary>
 /// Which binding gives a structured action its value when several have one (<see cref="EnhancedInputAction.Ownership"/>).
 /// The binding chosen is the action's <b>owner</b> (<see cref="ActionState.SourceBinding"/>); its whole sample is the
-/// value, never mixed with another binding's. Enum actions pick by <see cref="EnumSelection"/> instead.
+/// value, never mixed with another binding's. Injected input is one more candidate under the same policy, after the
+/// bound ones in priority order. Only the owner's cut-offs and tracking end its activation. Enum actions pick by
+/// <see cref="EnumSelection"/> instead.
 /// </summary>
 public enum BindingOwnership
 {
@@ -683,13 +685,14 @@ public enum BindingOwnership
     /// </summary>
     Strongest,
     /// <summary>
-    /// Every frame, the binding that became actuated most recently (same frame: priority order); while none is
-    /// actuated, a still-present owner stays.
+    /// Every evaluation step, the binding that became actuated most recently, by the order of the frame's input events
+    /// (in one event: priority order); while none is actuated, a still-present owner stays.
     /// </summary>
     Latest,
     /// <summary>
-    /// The binding set with <see cref="InputPlayer.SetBindingOwner"/>, whatever its value. With none set, or one
-    /// that is not in an active context, no binding gives the action a value (injected input still does).
+    /// The binding set with <see cref="InputPlayer.SetBindingOwner"/>, whatever its value, or the injected input
+    /// (<see cref="InputPlayer.SetInjectedInputOwner"/>). With none set, or a binding that is not in an active
+    /// context, nothing gives the action a value — injected input neither.
     /// </summary>
     Explicit,
 }
