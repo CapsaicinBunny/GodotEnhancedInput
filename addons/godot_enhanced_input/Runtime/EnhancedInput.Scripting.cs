@@ -64,7 +64,12 @@ public partial class EnhancedInput
     public Vector3 get_vector3(Variant action) => Player(0)?.ReadVector3(Resolve(action, 0)) ?? Vector3.Zero;
 
     /// <summary>The value as a rotation.</summary>
-    public Quaternion get_rotation(Variant action) => Player(0)?.ReadRotation(Resolve(action, 0)) ?? Quaternion.Identity;
+    public Quaternion get_rotation(Variant action)
+    {
+        var value = Value(action, 0, ActionValue.HoldsRotation, "a rotation");
+        value.TryAsQuaternion(out var rotation);
+        return rotation;
+    }
 
     /// <summary>Input buffering: true once per activation within the window (see <see cref="InputPlayer.ConsumeTriggered"/>).</summary>
     public bool consume_triggered(Variant action, double within_seconds) => consume_triggered_for(action, within_seconds, 0);
@@ -141,7 +146,11 @@ public partial class EnhancedInput
     public Transform3D get_pose(Variant action) => get_pose_for(action, 0);
 
     /// <summary><see cref="get_pose"/> for a player.</summary>
-    public Transform3D get_pose_for(Variant action, int player) => Player(player)?.ReadPose(Resolve(action, player)).Transform ?? Transform3D.Identity;
+    public Transform3D get_pose_for(Variant action, int player)
+    {
+        Value(action, player, IsPose3D, "a pose").TryAsPose(out var pose);
+        return pose.Transform;
+    }
 
     /// <summary>A Pose3D action as a dictionary: position, rotation, linear_velocity, angular_velocity, tracking (flags), state, present, valid, timestamp (seconds).</summary>
     public Godot.Collections.Dictionary get_pose_data(Variant action) => get_pose_data_for(action, 0);
@@ -149,8 +158,8 @@ public partial class EnhancedInput
     /// <summary><see cref="get_pose_data"/> for a player.</summary>
     public Godot.Collections.Dictionary get_pose_data_for(Variant action, int player)
     {
-        var value = Value(action, player);
-        var pose = value.AsPose();
+        var value = Value(action, player, IsPose3D, "a pose");
+        value.TryAsPose(out var pose);
         var data = Common(value);
         data["position"] = pose.Position;
         data["rotation"] = pose.Rotation;
@@ -165,7 +174,11 @@ public partial class EnhancedInput
     public Transform2D get_pose2d(Variant action) => get_pose2d_for(action, 0);
 
     /// <summary><see cref="get_pose2d"/> for a player.</summary>
-    public Transform2D get_pose2d_for(Variant action, int player) => Value(action, player).AsPose2D().Transform;
+    public Transform2D get_pose2d_for(Variant action, int player)
+    {
+        Value(action, player, IsPose, "a pose").TryAsPose2D(out var pose);
+        return pose.Transform;
+    }
 
     /// <summary>A Pose2D action as a dictionary: position, heading (radians), velocity, angular_velocity, tracking, present, valid, timestamp.</summary>
     public Godot.Collections.Dictionary get_pose2d_data(Variant action) => get_pose2d_data_for(action, 0);
@@ -173,8 +186,8 @@ public partial class EnhancedInput
     /// <summary><see cref="get_pose2d_data"/> for a player.</summary>
     public Godot.Collections.Dictionary get_pose2d_data_for(Variant action, int player)
     {
-        var value = Value(action, player);
-        var pose = value.AsPose2D();
+        var value = Value(action, player, IsPose, "a pose");
+        value.TryAsPose2D(out var pose);
         var data = Common(value);
         data["position"] = pose.Position;
         data["heading"] = pose.Heading;
@@ -190,8 +203,8 @@ public partial class EnhancedInput
     /// <summary><see cref="get_ray"/> for a player.</summary>
     public Godot.Collections.Dictionary get_ray_for(Variant action, int player)
     {
-        var value = Value(action, player);
-        var ray = value.AsRay();
+        var value = Value(action, player, k => k == ActionValueKind.Ray3D, "a ray");
+        value.TryAsRay(out var ray);
         var data = Common(value);
         data["origin"] = ray.Origin;
         data["direction"] = ray.Direction;
@@ -204,8 +217,8 @@ public partial class EnhancedInput
     /// <summary><see cref="get_touch"/> for a player.</summary>
     public Godot.Collections.Dictionary get_touch_for(Variant action, int player)
     {
-        var value = Value(action, player);
-        var touch = value.AsTouch();
+        var value = Value(action, player, k => k == ActionValueKind.TouchContact, "a touch contact");
+        value.TryAsTouch(out var touch);
         var data = Common(value);
         data["finger"] = touch.FingerId;
         data["position"] = touch.Position;
@@ -222,8 +235,8 @@ public partial class EnhancedInput
     /// <summary><see cref="get_pen"/> for a player.</summary>
     public Godot.Collections.Dictionary get_pen_for(Variant action, int player)
     {
-        var value = Value(action, player);
-        var pen = value.AsPen();
+        var value = Value(action, player, k => k == ActionValueKind.PenSample, "a pen sample");
+        value.TryAsPen(out var pen);
         var data = Common(value);
         data["position"] = pen.Position;
         data["delta"] = pen.Delta;
@@ -310,6 +323,21 @@ public partial class EnhancedInput
         var resolved = Resolve(action, player);
         return Player(player)?.GetValue(resolved) ?? ActionValue.Zero(resolved?.ValueKind ?? ActionValueKind.Digital);
     }
+
+    // A typed getter's value: an action of a kind that does not hold that kind of value is an error (reported, and the
+    // getter returns its empty value) rather than an exception thrown into the script.
+    private ActionValue Value(Variant action, int player, System.Func<ActionValueKind, bool> holds, string what)
+    {
+        var resolved = Resolve(action, player);
+        if (resolved != null && !holds(resolved.ValueKind))
+            GD.PushError($"[GodotEnhancedInput] {resolved} is a {resolved.ValueKind} action, not {what}.");
+        return Value(action, player);
+    }
+
+    // What AsPose reads (a rotation is a rotation-only pose), and what AsPose2D reads.
+    private static bool IsPose3D(ActionValueKind kind) => kind is ActionValueKind.Pose3D or ActionValueKind.Pose2D || ActionValue.HoldsRotation(kind);
+
+    private static bool IsPose(ActionValueKind kind) => kind is ActionValueKind.Pose3D or ActionValueKind.Pose2D;
 
     private static Godot.Collections.Dictionary Common(in ActionValue value) => new()
     {

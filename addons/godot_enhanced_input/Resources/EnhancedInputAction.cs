@@ -94,6 +94,23 @@ public partial class EnhancedInputAction : EnhancedInputResource
     [Export] public ValueAccumulation Accumulation { get; set; } = ValueAccumulation.Strongest;
 
     /// <summary>
+    /// Structured kinds (not enums): which binding gives the value when several have one (<see cref="BindingOwnership"/>).
+    /// <see cref="BindingOwnership.Default"/> follows the kind (<see cref="DefaultOwnershipFor"/>).
+    /// </summary>
+    [Export] public BindingOwnership Ownership { get; set; } = BindingOwnership.Default;
+
+    /// <summary>The ownership the action uses: <see cref="Ownership"/>, or its kind's default.</summary>
+    public BindingOwnership EffectiveOwnership => Ownership != BindingOwnership.Default ? Ownership : DefaultOwnershipFor(ValueKind);
+
+    /// <summary>
+    /// A kind's default ownership: <see cref="BindingOwnership.WhileActuated"/> for rays (a pointer that stops aiming
+    /// yields to one that aims), <see cref="BindingOwnership.WhilePresent"/> for the others, so a contact, a stroke or a
+    /// tracked pose never changes hands half-way.
+    /// </summary>
+    public static BindingOwnership DefaultOwnershipFor(ActionValueKind kind)
+        => kind == ActionValueKind.Ray3D ? BindingOwnership.WhileActuated : BindingOwnership.WhilePresent;
+
+    /// <summary>
     /// When on, the sources bound to this action in a context are hidden from all lower-priority
     /// contexts while that context is active.
     /// </summary>
@@ -208,6 +225,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
             nameof(IntegerRounding) or nameof(ClampInteger) => ValueKind == ActionValueKind.Integer,
             nameof(IntegerMinimum) or nameof(IntegerMaximum) => ValueKind == ActionValueKind.Integer && ClampInteger,
             nameof(Accumulation) => !ValueFields.IsStructured(ValueKind),
+            nameof(Ownership) => ValueFields.IsStructured(ValueKind) && ValueKind != ActionValueKind.Enum,
             _ => true,
         };
         if (!visible) property["usage"] = (int)PropertyUsageFlags.NoEditor;

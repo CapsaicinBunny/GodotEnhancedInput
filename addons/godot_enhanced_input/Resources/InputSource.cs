@@ -738,6 +738,7 @@ public partial class InputSource : Resource
             nameof(CompositeMode) or nameof(Parts) => _kind == SourceKind.Composite,
             nameof(AllowMixedDevices) => IsSampleComposite,
             nameof(ContactSelection) => _kind == SourceKind.Touch && TouchChannel == TouchChannel.Contact && TouchIndex < 0,
+            nameof(ReleaseVelocityWindow) => _kind == SourceKind.Touch && TouchChannel == TouchChannel.Contact,
             nameof(DeviceType) or nameof(ControlName) => _kind == SourceKind.DeviceControl,
             _ => true,
         };

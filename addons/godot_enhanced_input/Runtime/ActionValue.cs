@@ -145,6 +145,35 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     /// </summary>
     public float Magnitude => MagnitudeOf(Kind, Raw);
 
+    /// <summary>
+    /// How strongly the value is actuated, for comparing bindings (<see cref="BindingOwnership.Strongest"/>); 0 when it
+    /// is not actuated. A touch contact or pen: its pressure. A pose or skeleton: how many of position, rotation, linear
+    /// and angular velocity are tracked (0…4). A ray or an option: 1. Numeric kinds and custom values: <see cref="Magnitude"/>.
+    /// </summary>
+    public float Strength
+    {
+        get
+        {
+            if (!IsActuated) return 0f;
+            switch (Kind)
+            {
+                case ActionValueKind.TouchContact or ActionValueKind.PenSample:
+                    return Lane3.X;
+                case ActionValueKind.Pose2D or ActionValueKind.Pose3D or ActionValueKind.Skeleton:
+                    int tracked = 0;
+                    if (Has(ActionValueFlags.PositionTracked)) tracked++;
+                    if (Has(ActionValueFlags.RotationTracked)) tracked++;
+                    if (Has(ActionValueFlags.LinearVelocityTracked)) tracked++;
+                    if (Has(ActionValueFlags.AngularVelocityTracked)) tracked++;
+                    return tracked;
+                case ActionValueKind.Ray3D or ActionValueKind.Enum:
+                    return 1f;
+                default:
+                    return Magnitude;
+            }
+        }
+    }
+
     /// <summary>A reading exists (structured kinds, see <see cref="ActionValueFlags.Present"/>); numeric kinds: <see cref="IsNonZero"/>.</summary>
     public bool IsPresent => ValueFields.IsStructured(Kind) ? (Flags & ActionValueFlags.Present) != 0 : !IsZeroOf(Kind, Raw);
 
@@ -172,22 +201,76 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     /// <summary>All four components, unconverted.</summary>
     public Vector4 AsVector4() => Raw;
 
+    /// <summary>True for the kinds that hold a rotation: <see cref="ActionValueKind.Quaternion"/>, <see cref="ActionValueKind.Euler"/> and <see cref="ActionValueKind.Pose3D"/>.</summary>
+    public static bool HoldsRotation(ActionValueKind kind) => kind is ActionValueKind.Quaternion or ActionValueKind.Euler or ActionValueKind.Pose3D;
+
     /// <summary>
-    /// The value as a rotation: a quaternion value normalized (identity when zero); a 3D pose's rotation; an
-    /// Euler or 3D value read as Euler angles in radians.
+    /// The value as a rotation: a quaternion value normalized (identity when zero), Euler angles converted, a 3D
+    /// pose's rotation (identity while it is not tracked). Other kinds hold no rotation, whatever their size, and
+    /// throw <see cref="InvalidOperationException"/>: a 2D pose has <see cref="AsPose2D"/>, a skeleton its joints
+    /// (<see cref="AsSkeleton"/>). See <see cref="TryAsQuaternion"/>.
     /// </summary>
     public Quaternion AsQuaternion()
     {
-        if (Kind == ActionValueKind.Quaternion) return ToQuaternion(Raw);
-        if (Kind is ActionValueKind.Pose3D or ActionValueKind.Skeleton) return ToQuaternion(Lane1);
-        return Quaternion.FromEuler(AsVector3());
+        if (!HoldsRotation(Kind)) throw NotA("a rotation", "AsQuaternion");
+        TryAsQuaternion(out var rotation);
+        return rotation;
     }
 
-    /// <summary>The value as Euler angles in radians (a quaternion value is converted, YXZ order).</summary>
-    public Vector3 AsEuler() => Kind is ActionValueKind.Quaternion or ActionValueKind.Pose3D ? AsQuaternion().GetEuler() : AsVector3();
+    /// <summary>
+    /// The rotation of a value that holds one (see <see cref="AsQuaternion"/>): false for other kinds and for a 3D pose
+    /// whose rotation is not tracked (the identity then).
+    /// </summary>
+    public bool TryAsQuaternion(out Quaternion rotation)
+    {
+        switch (Kind)
+        {
+            case ActionValueKind.Quaternion:
+                rotation = ToQuaternion(Raw);
+                return true;
+            case ActionValueKind.Euler:
+                rotation = Quaternion.FromEuler(AsVector3());
+                return true;
+            case ActionValueKind.Pose3D:
+                bool tracked = Has(ActionValueFlags.RotationTracked);
+                rotation = tracked ? ToQuaternion(Lane1) : Quaternion.Identity;
+                return tracked;
+            default:
+                rotation = Quaternion.Identity;
+                return false;
+        }
+    }
 
-    /// <summary>The value as a rotation basis.</summary>
+    /// <summary>
+    /// The value as Euler angles in radians (YXZ order): an Euler value as it is, a quaternion or a 3D pose's rotation
+    /// converted (zero while a pose's rotation is not tracked). Other kinds throw <see cref="InvalidOperationException"/>:
+    /// a vector is never read as angles because it has three components. See <see cref="TryAsEuler"/>.
+    /// </summary>
+    public Vector3 AsEuler()
+    {
+        if (!HoldsRotation(Kind)) throw NotA("a rotation", "AsEuler");
+        TryAsEuler(out var angles);
+        return angles;
+    }
+
+    /// <summary>The Euler angles of a value that holds a rotation (see <see cref="AsEuler"/>); false like <see cref="TryAsQuaternion"/>.</summary>
+    public bool TryAsEuler(out Vector3 angles)
+    {
+        if (Kind == ActionValueKind.Euler)
+        {
+            angles = AsVector3();
+            return true;
+        }
+        bool ok = TryAsQuaternion(out var rotation);
+        angles = ok ? rotation.GetEuler() : Vector3.Zero;
+        return ok;
+    }
+
+    /// <summary>The value as a rotation basis (see <see cref="AsQuaternion"/>; other kinds throw).</summary>
     public Basis AsBasis() => new(AsQuaternion());
+
+    private InvalidOperationException NotA(string what, string accessor)
+        => new($"A {Kind} value is not {what}: {accessor} reads only the kinds that hold one (use TryAs… to check, or read the value as its own kind).");
 
     /// <summary>A stored (x, y, z, w) quaternion, normalized; zero reads as the identity.</summary>
     public static Quaternion ToQuaternion(Vector4 raw)
@@ -279,13 +362,27 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     /// <summary>An enum action's option index (0 is a real option; see <see cref="IsPresent"/>).</summary>
     public int AsOptionIndex() => AsInt();
 
-    /// <summary>The value as a 3D pose (a 2D pose, a rotation or a position fills what it has).</summary>
+    /// <summary>
+    /// The value as a 3D pose: a 3D pose as it is, a 2D pose lifted onto the XY plane (its heading a rotation around Z),
+    /// a rotation as a rotation-only pose. Other kinds throw <see cref="InvalidOperationException"/>: a vector is never
+    /// read as a position because of its size, and a skeleton's pose is one of its joints (<see cref="AsSkeleton"/>).
+    /// <see cref="InputPose.Tracking"/> says which fields are real. See <see cref="TryAsPose"/>.
+    /// </summary>
     public InputPose AsPose()
+    {
+        if (Kind is not (ActionValueKind.Pose3D or ActionValueKind.Pose2D or ActionValueKind.Quaternion or ActionValueKind.Euler))
+            throw NotA("a pose", "AsPose");
+        TryAsPose(out var pose);
+        return pose;
+    }
+
+    /// <summary>The value as a 3D pose (see <see cref="AsPose"/>): false for other kinds and while neither position nor rotation is tracked.</summary>
+    public bool TryAsPose(out InputPose pose)
     {
         switch (Kind)
         {
-            case ActionValueKind.Pose3D or ActionValueKind.Skeleton:
-                return new InputPose
+            case ActionValueKind.Pose3D:
+                pose = new InputPose
                 {
                     Position = new Vector3(Raw.X, Raw.Y, Raw.Z),
                     Rotation = ToQuaternion(Lane1),
@@ -293,10 +390,11 @@ public readonly struct ActionValue : IEquatable<ActionValue>
                     AngularVelocity = new Vector3(Lane3.X, Lane3.Y, Lane3.Z),
                     Tracking = TrackingStates.FromValueFlags(Flags),
                 };
+                break;
             case ActionValueKind.Pose2D:
             {
-                var p = AsPose2D();
-                return new InputPose
+                TryAsPose2D(out var p);
+                pose = new InputPose
                 {
                     Position = new Vector3(p.Position.X, p.Position.Y, 0f),
                     Rotation = new Quaternion(Vector3.Back, p.Heading),
@@ -304,19 +402,35 @@ public readonly struct ActionValue : IEquatable<ActionValue>
                     AngularVelocity = new Vector3(0f, 0f, p.AngularVelocity),
                     Tracking = p.Tracking,
                 };
+                break;
             }
             case ActionValueKind.Quaternion or ActionValueKind.Euler:
-                return new InputPose { Rotation = AsQuaternion(), Tracking = IsNonZero ? TrackingFlags.Rotation : TrackingFlags.None };
+                TryAsQuaternion(out var rotation);
+                pose = new InputPose { Rotation = rotation, Tracking = IsNonZero ? TrackingFlags.Rotation : TrackingFlags.None };
+                break;
             default:
-                return new InputPose { Rotation = Quaternion.Identity, Position = AsVector3(), Tracking = IsNonZero ? TrackingFlags.Position : TrackingFlags.None };
+                pose = new InputPose { Rotation = Quaternion.Identity };
+                return false;
         }
+        return pose.State != TrackingState.Unavailable;
     }
 
-    /// <summary>The value as a 2D pose (a 3D pose gives X, Y and its roll as the heading).</summary>
+    /// <summary>
+    /// The value as a 2D pose: a 2D pose as it is, a 3D pose projected (X, Y, and its roll as the heading). Other kinds
+    /// throw <see cref="InvalidOperationException"/>. See <see cref="TryAsPose2D"/>.
+    /// </summary>
     public InputPose2D AsPose2D()
     {
+        if (Kind is not (ActionValueKind.Pose2D or ActionValueKind.Pose3D)) throw NotA("a pose", "AsPose2D");
+        TryAsPose2D(out var pose);
+        return pose;
+    }
+
+    /// <summary>The value as a 2D pose (see <see cref="AsPose2D"/>): false for other kinds and while neither position nor heading is tracked.</summary>
+    public bool TryAsPose2D(out InputPose2D pose)
+    {
         if (Kind == ActionValueKind.Pose2D)
-            return new InputPose2D
+            pose = new InputPose2D
             {
                 Position = new Vector2(Raw.X, Raw.Y),
                 Heading = Lane1.X,
@@ -324,43 +438,93 @@ public readonly struct ActionValue : IEquatable<ActionValue>
                 Velocity = new Vector2(Lane2.X, Lane2.Y),
                 Tracking = TrackingStates.FromValueFlags(Flags),
             };
-        if (Kind == ActionValueKind.Pose3D)
+        else if (Kind == ActionValueKind.Pose3D)
         {
-            var pose = AsPose();
-            return new InputPose2D
+            TryAsPose(out var p3);
+            pose = new InputPose2D
             {
-                Position = new Vector2(pose.Position.X, pose.Position.Y),
-                Heading = pose.Rotation.GetEuler().Z,
-                Velocity = new Vector2(pose.LinearVelocity.X, pose.LinearVelocity.Y),
-                AngularVelocity = pose.AngularVelocity.Z,
-                Tracking = pose.Tracking,
+                Position = new Vector2(p3.Position.X, p3.Position.Y),
+                Heading = p3.Rotation.GetEuler().Z,
+                Velocity = new Vector2(p3.LinearVelocity.X, p3.LinearVelocity.Y),
+                AngularVelocity = p3.AngularVelocity.Z,
+                Tracking = p3.Tracking,
             };
         }
-        return new InputPose2D { Position = AsVector2(), Tracking = IsNonZero ? TrackingFlags.Position : TrackingFlags.None };
+        else
+        {
+            pose = default;
+            return false;
+        }
+        return (pose.Tracking & (TrackingFlags.Position | TrackingFlags.Rotation)) != 0;
     }
 
-    /// <summary>The value as a ray (other kinds: not valid).</summary>
-    public InputRay AsRay() => Kind == ActionValueKind.Ray3D
-        ? new InputRay { Direction = new Vector3(Raw.X, Raw.Y, Raw.Z), Origin = new Vector3(Lane1.X, Lane1.Y, Lane1.Z), IsValid = IsValid }
-        : new InputRay();
+    /// <summary>The value as a ray (<see cref="InputRay.IsValid"/> says whether it is one now); other kinds throw <see cref="InvalidOperationException"/>. See <see cref="TryAsRay"/>.</summary>
+    public InputRay AsRay()
+    {
+        if (Kind != ActionValueKind.Ray3D) throw NotA("a ray", "AsRay");
+        TryAsRay(out var ray);
+        return ray;
+    }
 
-    /// <summary>The value as a touch contact (other kinds: no contact, finger −1).</summary>
-    public TouchContact AsTouch() => Kind == ActionValueKind.TouchContact
-        ? new TouchContact
+    /// <summary>The value as a ray: false for other kinds and while the ray is not valid.</summary>
+    public bool TryAsRay(out InputRay ray)
+    {
+        if (Kind != ActionValueKind.Ray3D)
+        {
+            ray = new InputRay();
+            return false;
+        }
+        ray = new InputRay { Direction = new Vector3(Raw.X, Raw.Y, Raw.Z), Origin = new Vector3(Lane1.X, Lane1.Y, Lane1.Z), IsValid = IsValid };
+        return ray.IsValid;
+    }
+
+    /// <summary>The value as a touch contact (no finger: finger −1, phase None); other kinds throw <see cref="InvalidOperationException"/>. See <see cref="TryAsTouch"/>.</summary>
+    public TouchContact AsTouch()
+    {
+        if (Kind != ActionValueKind.TouchContact) throw NotA("a touch contact", "AsTouch");
+        TryAsTouch(out var contact);
+        return contact;
+    }
+
+    /// <summary>The value as a touch contact: false for other kinds and while there is no contact (finger −1).</summary>
+    public bool TryAsTouch(out TouchContact contact)
+    {
+        if (Kind != ActionValueKind.TouchContact)
+        {
+            contact = new TouchContact { FingerId = -1 };
+            return false;
+        }
+        contact = new TouchContact
         {
             FingerId = IsPresent ? Sample.SourceId : -1,
             Position = new Vector2(Raw.X, Raw.Y),
             Delta = new Vector2(Lane1.X, Lane1.Y),
             Velocity = new Vector2(Lane2.X, Lane2.Y),
+            VelocityValid = Has(ActionValueFlags.LinearVelocityTracked),
             Pressure = Lane3.X,
             Phase = Phase,
             TimestampUsec = Sample.TimestampUsec,
-        }
-        : new TouchContact { FingerId = -1 };
+        };
+        return IsPresent;
+    }
 
-    /// <summary>The value as a pen sample (other kinds: not in contact).</summary>
-    public PenSample AsPen() => Kind == ActionValueKind.PenSample
-        ? new PenSample
+    /// <summary>The value as a pen sample (not in contact when there is none); other kinds throw <see cref="InvalidOperationException"/>. See <see cref="TryAsPen"/>.</summary>
+    public PenSample AsPen()
+    {
+        if (Kind != ActionValueKind.PenSample) throw NotA("a pen sample", "AsPen");
+        TryAsPen(out var pen);
+        return pen;
+    }
+
+    /// <summary>The value as a pen sample: false for other kinds and while the pen neither touches nor hovers.</summary>
+    public bool TryAsPen(out PenSample pen)
+    {
+        if (Kind != ActionValueKind.PenSample)
+        {
+            pen = new PenSample();
+            return false;
+        }
+        pen = new PenSample
         {
             Position = new Vector2(Raw.X, Raw.Y),
             Delta = new Vector2(Lane1.X, Lane1.Y),
@@ -371,8 +535,9 @@ public readonly struct ActionValue : IEquatable<ActionValue>
             InContact = IsActuated,
             Hovering = Has(ActionValueFlags.Hovering),
             TimestampUsec = Sample.TimestampUsec,
-        }
-        : new PenSample();
+        };
+        return pen.InContact || pen.Hovering;
+    }
 
     /// <summary>A skeleton value's snapshot of every joint; null when no skeleton is present (or for other kinds).</summary>
     public InputSkeleton AsSkeleton() => Kind == ActionValueKind.Skeleton && IsPresent ? Payload as InputSkeleton : null;
@@ -442,6 +607,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
         var flags = ActionValueFlags.None;
         if (contact.Phase != ContactPhase.None) flags |= ActionValueFlags.Present | ActionValueFlags.Valid | ActionValueFlags.Coherent | ActionValueFlags.PositionTracked;
         if (contact.IsDown) flags |= ActionValueFlags.Actuated;
+        if (contact.Phase != ContactPhase.None && contact.VelocityValid) flags |= ActionValueFlags.LinearVelocityTracked;
         return new ActionValue(ActionValueKind.TouchContact, new Vector4(contact.Position.X, contact.Position.Y, 0f, 0f), new Vector4(contact.Delta.X, contact.Delta.Y, 0f, 0f),
             new Vector4(contact.Velocity.X, contact.Velocity.Y, 0f, 0f), new Vector4(contact.Pressure, 0f, 0f, 0f), flags, contact.Phase,
             new InputSampleInfo(contact.TimestampUsec, 0, contact.FingerId));

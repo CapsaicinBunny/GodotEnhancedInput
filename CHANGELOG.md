@@ -13,7 +13,10 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   `InputPose2D`, `InputRay`, `TouchContact`, `PenSample`; readers (`ReadInt`, `ReadOption`, `ReadOptionId`,
   `ReadPose`, `ReadPose2D`, `ReadRay`, `ReadTouch`, `ReadPen`) on actions and players; shortcuts (`Integer`,
   `Enum`, `Pose`, `Pose2D`, `Ray`, `Contact`, `Pen`).
-- Structured actions take one whole sample from one binding (its owner, kept while the sample is present).
+- Structured actions take one whole sample from one binding, its owner, chosen by the action's `Ownership`
+  (`BindingOwnership`: `WhilePresent`, the default for poses, contacts, pens, skeletons and custom values;
+  `WhileActuated`, the default for rays; `WhileTriggered`; `Strongest` by `ActionValue.Strength`; `Latest`;
+  `Explicit` with `InputPlayer.SetBindingOwner`).
   `pose(…)`, `pose2d(…)` and `ray(…)` composites read every part from one device; `InputBackend.SetPose` /
   `ClearPose` commit a whole pose with one sequence (the XR and eye-tracker backends use them); `touch:contact`
   follows a finger (`ContactSelection`) through Began, Moved, Stationary, Ended or Canceled, delivering its final
@@ -38,9 +41,23 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   of a `SkeletonLayout` with position, rotation, radius, velocities and tracking; `SkeletonLayout.XRHand`,
   `XRBody`, `Create`; `InputSkeleton.Builder`) or an `ICustomInputPayload` (`CustomPayloads.Register` for
   recordings). `InputBackend.SetSkeleton` / `ClearSkeleton` and `SetCustom` / `ClearCustom` commit them whole;
-  `XRInputBackend` commits `@xr:hand` (26 joints) and `@xr:body` (body trackers, now read by default) when they
-  change. Readers `ReadSkeleton`, `ReadCustom<T>`; shortcuts `Skeleton`, `Custom`; GDScript `get_skeleton`,
+  `XRInputBackend` commits `@xr:hand` (26 joints) and `@xr:body` when they change and its `Skeletons` is on
+  (bodies also need `XRServer.TrackerType.Body` in `TrackerTypes`). Readers `ReadSkeleton`, `ReadCustom<T>`; shortcuts `Skeleton`, `Custom`; GDScript `get_skeleton`,
   `get_joint`, `get_custom`; `skeleton(@xr:hand)` path; `ValueField.Lane1…3`; recording format 3.
+
+- A touch contact's Ended sample keeps the finger's last velocity if it moved within the source's
+  `ReleaseVelocityWindow` (0.1 s) of lifting; a Canceled one reports no movement (`TouchContact.VelocityValid`).
+- Poses on sources tied to no device follow a rotation-only (or position-only) tracker when no device has a
+  position: a valid, partial pose, never combined across devices.
+- `TryAsEuler`, `TryAsQuaternion`, `TryAsPose`, `TryAsPose2D`, `TryAsRay`, `TryAsTouch`, `TryAsPen`.
+
+### Changed
+- Typed accessors read a value only as what it holds: `AsEuler`, `AsQuaternion` and `AsBasis` accept `Quaternion`,
+  `Euler` and `Pose3D` values and throw `InvalidOperationException` for the others — including `Axis3D`, which
+  `AsEuler` used to return as angles because it has three components (store angles in an `Euler` action).
+  `AsPose`, `AsPose2D`, `AsRay`, `AsTouch` and `AsPen` throw for kinds that do not hold them; a skeleton is read
+  through its joints. `ReadRotation` and the other readers on players and actions follow (no action still reads
+  as nothing); the GDScript getters report the error and return the empty value.
 
 ### Fixed
 - Reading "any finger" touch channels (and other "any device" reads) no longer allocates every tick.

@@ -101,6 +101,20 @@ public partial class InputPlayer
     /// <summary>The state of an action for this player (an idle state if it has never been evaluated).</summary>
     public ActionState GetState(EnhancedInputAction action) => action == null ? null : GetOrCreateState(action);
 
+    /// <summary>
+    /// Makes <paramref name="binding"/> the owner of a structured action whose ownership is
+    /// <see cref="BindingOwnership.Explicit"/>: its sample is the action's value from the next evaluation on, whatever
+    /// it is, until another is set (null: none, so no binding gives a value). Kept across contexts and resets, but not
+    /// recorded: set it again before replaying a recording. Other policies ignore it (with a warning).
+    /// </summary>
+    public void SetBindingOwner(EnhancedInputAction action, ActionBinding binding)
+    {
+        if (action == null) return;
+        if (action.EffectiveOwnership != BindingOwnership.Explicit)
+            GD.PushWarning($"[GodotEnhancedInput] {action}'s ownership is {action.EffectiveOwnership}, not Explicit: the owner set for it is kept but not used.");
+        GetOrCreateState(action).ExplicitOwner = binding;
+    }
+
     /// <summary>The action's value this tick.</summary>
     public ActionValue GetValue(EnhancedInputAction action)
         => action != null && _states.TryGetValue(action, out var s) ? s.Value : ActionValue.Zero(action?.ValueKind ?? ActionValueKind.Digital);

@@ -36,6 +36,11 @@ public sealed class StructuredReadMemory
     // ContactSelection.Latest: a newer finger is taking over the followed one, which first gets its final sample.
     internal bool HandOver;
 
+    // The followed finger's last velocity while down, and when it was reported (its last movement): a lifted finger's
+    // Ended sample keeps it if the finger moved within InputSource.ReleaseVelocityWindow of lifting.
+    internal Vector2 LastVelocity;
+    internal ulong LastVelocityStamp;
+
     internal InputSource KeysFor;
     internal SourceKey[] PartKeys;      // one channel per part (or a default key when the part has none or several)
     internal bool[] PartSingle;         // the part reads exactly one channel (so another device can be put in its key)
@@ -51,6 +56,8 @@ public sealed class StructuredReadMemory
         BeganFrame = 0;
         Incoherence = null;
         HandOver = false;
+        LastVelocity = Vector2.Zero;
+        LastVelocityStamp = 0;
     }
 }
 
@@ -61,6 +68,13 @@ public partial class InputSource
     /// first finger down until it is lifted, so a drag never changes hands half-way.
     /// </summary>
     [Export] public ContactSelection ContactSelection { get; set; } = ContactSelection.LockedUntilRelease;
+
+    /// <summary>
+    /// For <see cref="TouchChannel.Contact"/> sources: a lifted finger's Ended sample keeps its last velocity (for flicks,
+    /// throws and momentum) if the finger last moved at most this many seconds before it was lifted; one held still
+    /// longer ends with zero velocity. A Canceled contact always ends with zero velocity and delta.
+    /// </summary>
+    [Export(PropertyHint.Range, "0,1,0.01,suffix:s")] public float ReleaseVelocityWindow { get; set; } = 0.1f;
 
     /// <summary>
     /// For <see cref="CompositeMode.Pose"/>, <see cref="CompositeMode.Pose2D"/> and <see cref="CompositeMode.Ray"/>
@@ -194,8 +208,11 @@ public partial class InputSource
     }
 
     /// <summary>
-    /// The device every part is read from: the one already followed while it is still present, else the
-    /// lowest-numbered device whose first part is present. −2 when the parts name their devices themselves.
+    /// The device every part is read from: the one already followed while its first part (a pose's position) is
+    /// present, else the first device whose first part is present. When no device has the first part, a partial
+    /// tracker (a rotation-only controller, a headset's orientation) is followed while any of its parts is present,
+    /// else the first device with a later part. All parts are then read from that one device, never combined across
+    /// devices. −2 when the parts name their devices themselves.
     /// </summary>
     private int ResolveDevice(ISourceReader reader, StructuredReadMemory memory, out bool mixed)
     {
@@ -214,22 +231,36 @@ public partial class InputSource
         if (primary < 0) return -2;   // nothing per device: read the parts as they are
         if (explicitDevice != int.MinValue) return explicitDevice;
 
-        var key = memory.PartKeys[primary];
-        if (memory.Locked >= 0 && reader.IsPresent(key with { Device = memory.Locked })) return memory.Locked;
-        var devices = reader.DevicesWith(key.Kind);
-        for (int i = 0; i < devices.Count; i++)
+        // A device with the first part (a pose's position) is kept, else the first one that has it.
+        if (memory.Locked >= 0 && reader.IsPresent(memory.PartKeys[primary] with { Device = memory.Locked })) return memory.Locked;
+        int found = FirstDeviceWith(reader, memory.PartKeys[primary]);
+        if (found >= 0) return memory.Locked = found;
+        // No device has it: a partial tracker (rotation only, say) is followed while any of its parts is present.
+        if (memory.Locked >= 0)
+            for (int p = primary + 1; p < memory.PartKeys.Length; p++)
+                if (IsDevicePart(memory, p) && reader.IsPresent(memory.PartKeys[p] with { Device = memory.Locked })) return memory.Locked;
+        for (int p = primary + 1; p < memory.PartKeys.Length; p++)
         {
-            // Backend controls of other types share the kind: the part's own control must be there.
-            int device = devices[i];
-            if (reader.IsPresent(key with { Device = device }))
-            {
-                memory.Locked = device;
-                return device;
-            }
+            if (!IsDevicePart(memory, p)) continue;
+            found = FirstDeviceWith(reader, memory.PartKeys[p]);
+            if (found >= 0) return memory.Locked = found;
         }
         memory.Locked = -1;
         return SourceKey.AnyDevice;
     }
+
+    // The first device the part's own control is present on (backend controls of other types share the kind), or −1.
+    private static int FirstDeviceWith(ISourceReader reader, in SourceKey key)
+    {
+        var devices = reader.DevicesWith(key.Kind);
+        for (int i = 0; i < devices.Count; i++)
+            if (reader.IsPresent(key with { Device = devices[i] })) return devices[i];
+        return -1;
+    }
+
+    // A part read from the resolved device: one channel, per device, naming no device itself.
+    private static bool IsDevicePart(StructuredReadMemory memory, int index)
+        => memory.PartSingle[index] && memory.PartKeys[index].IsPerDevice && memory.PartKeys[index].Device == SourceKey.AnyDevice;
 
     private struct PartReading
     {
@@ -470,15 +501,41 @@ public partial class InputSource
 
         var positionKey = SourceKey.ForTouch(TouchChannel.Position, finger);
         var position = reader.Read(positionKey);
-        var velocity = reader.Read(SourceKey.ForTouch(TouchChannel.Velocity, finger));
+        var velocityKey = SourceKey.ForTouch(TouchChannel.Velocity, finger);
+        var raw = reader.Read(velocityKey);
+        var velocity = new Vector2(raw.X, raw.Y);
         float pressure = reader.Read(SourceKey.ForTouch(TouchChannel.Pressure, finger)).X;
         ulong stamp = System.Math.Max(reader.StampOf(pressedKey), reader.StampOf(positionKey));
+        bool velocityValid = true;
+        if (phase is ContactPhase.Began or ContactPhase.Moved or ContactPhase.Stationary)
+        {
+            memory.LastVelocity = velocity;
+            memory.LastVelocityStamp = reader.StampOf(velocityKey);
+        }
+        else if (phase == ContactPhase.Ended)
+        {
+            // The system clears a lifted finger's velocity: the release keeps the last one, unless the finger was held
+            // still for longer than the window before it was lifted.
+            ulong released = reader.StampOf(pressedKey);
+            ulong moved = memory.LastVelocityStamp;
+            bool recent = moved != 0 && released >= moved && (released - moved) <= (ulong)(System.Math.Max(0f, ReleaseVelocityWindow) * 1_000_000.0);
+            velocity = recent ? memory.LastVelocity : Vector2.Zero;
+        }
+        else
+        {
+            // Canceled: not lifted, so there is no release movement to report.
+            velocity = Vector2.Zero;
+            delta = Vector4.Zero;
+            pressure = 0f;
+            velocityValid = false;
+        }
         var sample = ActionValue.FromTouch(new TouchContact
         {
             FingerId = finger,
             Position = new Vector2(position.X, position.Y),
             Delta = new Vector2(delta.X, delta.Y),
-            Velocity = new Vector2(velocity.X, velocity.Y),
+            Velocity = velocity,
+            VelocityValid = velocityValid,
             Pressure = pressure,
             Phase = phase,
             TimestampUsec = stamp,

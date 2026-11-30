@@ -102,7 +102,8 @@ public class SkeletonAndCustomTests
             skeleton.Distance("ring_finger_tip", "wrist").Should().Be(-1f, "an untracked joint has no distance");
 
             var value = player.GetValue(hand);
-            value.AsPose().Position.Should().Be(new Vector3(0, 1, 0), "the root's pose is the value's position and rotation");
+            value.AsVector3().Should().Be(new Vector3(0, 1, 0), "the root's position is the value's position field");
+            value.Invoking(v => v.AsPose()).Should().Throw<System.InvalidOperationException>("a skeleton's pose is one of its joints, picked explicitly");
             value.Sample.SourceId.Should().Be(1);
             value.Sample.Sequence.Should().NotBe(0u);
             player.IsTriggered(hand).Should().BeTrue();

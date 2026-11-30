@@ -120,7 +120,7 @@ public partial class EnhancedInputAction
     /// <summary>The value's first three axes.</summary>
     public Vector3 ReadVector3(InputPlayer player = null) => Read(player).AsVector3();
 
-    /// <summary>The value as a rotation (identity when there is none).</summary>
+    /// <summary>The value as a rotation (see <see cref="ActionValue.AsQuaternion"/>: an action of a kind that holds no rotation throws).</summary>
     public Quaternion ReadRotation(InputPlayer player = null) => Read(player).AsQuaternion();
 
     /// <summary>The value as a whole number (an Integer action, a count).</summary>
@@ -136,19 +136,19 @@ public partial class EnhancedInputAction
     /// <summary>An Enum action's option id (empty when it has no options).</summary>
     public string ReadOptionId(InputPlayer player = null) => GetOption(ReadOption(player))?.Id ?? string.Empty;
 
-    /// <summary>The value as a 3D pose.</summary>
+    /// <summary>The value as a 3D pose (see <see cref="ActionValue.AsPose"/>; other kinds throw).</summary>
     public InputPose ReadPose(InputPlayer player = null) => Read(player).AsPose();
 
-    /// <summary>The value as a 2D pose.</summary>
+    /// <summary>The value as a 2D pose (see <see cref="ActionValue.AsPose2D"/>; other kinds throw).</summary>
     public InputPose2D ReadPose2D(InputPlayer player = null) => Read(player).AsPose2D();
 
-    /// <summary>The value as a ray.</summary>
+    /// <summary>The value as a ray (a Ray3D action; other kinds throw).</summary>
     public InputRay ReadRay(InputPlayer player = null) => Read(player).AsRay();
 
-    /// <summary>The value as a touch contact.</summary>
+    /// <summary>The value as a touch contact (a TouchContact action; other kinds throw).</summary>
     public TouchContact ReadTouch(InputPlayer player = null) => Read(player).AsTouch();
 
-    /// <summary>The value as a pen sample.</summary>
+    /// <summary>The value as a pen sample (a PenSample action; other kinds throw).</summary>
     public PenSample ReadPen(InputPlayer player = null) => Read(player).AsPen();
 
     /// <summary>The tracked hand or body (null when there is none).</summary>
