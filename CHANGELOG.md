@@ -70,12 +70,13 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   licence); `InputGlyphs` names the glyphs of a source per joypad style (`GetGlyphNames`, `GetGlyphPaths`,
   `KeyGlyph`, `MouseGlyph`, `LoadGlyph`), outlined variants included, browses the pack (`GetFamilies`,
   `GetGlyphsIn`, `FamilyOf`, `NameOf`) and draws several as one strip in a tone (`RenderStrip`, `GlyphTone`:
-  light, dark, tinted). `ActionBinding.PromptGlyph` and `PromptTint` give a binding its own glyph and tint
+  light, dark, tinted), with a flair drawn over the last glyph (`GetFlairs`, `FlairPathOf`).
+  `ActionBinding.PromptGlyph`, `PromptTint` and `PromptFlair` give a binding its own glyph, tint and flair
   (presentation only); `PromptIconSet.GetIcon(ActionPrompt)` prefers the glyph while the binding is not
   rebound. The dock's Mappings tab shows
   each input's glyphs; the side panel's **Glyph** section previews them, sets layout (Auto follows the first
   connected pad; Off hides them), size, filled or outline, tone and tint colour, and picks a mapping's own glyph
-  (from the pack or a custom image) and tint.
+  (from the pack or a custom image), tint and flair.
 
 ### Fixed (during review)
 

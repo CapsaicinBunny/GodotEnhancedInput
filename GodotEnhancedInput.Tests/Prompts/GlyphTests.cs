@@ -1,3 +1,4 @@
+using System.Linq;
 using FluentAssertions;
 using Godot;
 using FileAccess = Godot.FileAccess;
@@ -269,5 +270,72 @@ public class GlyphTests
         binding.PromptTint = ActionBinding.NoTint;
         InputGlyphs.RenderStrip(binding, JoypadStyle.Generic, 16, GlyphTone.Light, Colors.White).Should().BeSameAs(plain);
         InputGlyphs.RenderStrip(ActionBinding.Create(null, InputSource.ForVirtual("x")), JoypadStyle.Generic, 16, GlyphTone.Light, Colors.White).Should().BeNull();
+    }
+
+    [Fact]
+    public void Glyphs_Flairs_AreListed_WithoutTheControllerPictures()
+    {
+        var flairs = InputGlyphs.GetFlairs();
+        flairs.Should().NotBeEmpty().And.OnlyContain(f => f.StartsWith("flairs/flair_"));
+        flairs.Should().Contain(new[] { "flairs/flair_arrows_all", "flairs/flair_circle_4", "flairs/flair_number_2", "flairs/flair_small_check", "flairs/flair_disabled" });
+        flairs.Should().NotContain(f => f.Contains("controller_"));
+        ShouldAllExist(flairs.Select(InputGlyphs.PathOf));
+        InputGlyphs.GetGlyphsIn(InputGlyphs.FlairFamily).Should().Contain("flairs/controller_battery_full", "the controller pictures stay glyphs");
+    }
+
+    [Fact]
+    public void Glyphs_AFlair_IsDrawnOverTheLastGlyph()
+    {
+        var wasd = InputGlyphs.GetGlyphPaths(InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D));
+        var flair = InputGlyphs.PathOf("flairs/flair_number_2");
+        var plain = InputGlyphs.RenderStrip(wasd, 16, GlyphTone.Light, Colors.White).GetImage();
+        var withFlair = InputGlyphs.RenderStrip(wasd, 16, GlyphTone.Light, Colors.White, flair: flair);
+        withFlair.Should().BeSameAs(InputGlyphs.RenderStrip(wasd, 16, GlyphTone.Light, Colors.White, flair: flair));
+        var flaired = withFlair.GetImage();
+        flaired.GetSize().Should().Be(plain.GetSize(), "a flair adds no width");
+
+        bool Same(int x0, int x1)
+        {
+            for (int y = 0; y < 16; y++)
+            for (int x = x0; x < x1; x++)
+                if (plain.GetPixel(x, y) != flaired.GetPixel(x, y)) return false;
+            return true;
+        }
+        Same(0, 48).Should().BeTrue("the first three glyphs are untouched");
+        Same(48, 64).Should().BeFalse("the flair is on the last glyph");
+    }
+
+    [Fact]
+    public void Glyphs_AFlair_KeepsItsColourInTheDarkTone()
+    {
+        var e = InputGlyphs.GetGlyphPaths(InputSource.ForKey(Key.E));
+        var dark = InputGlyphs.RenderStrip(e, 32, GlyphTone.Dark, Colors.White, flair: InputGlyphs.PathOf("flairs/flair_disabled")).GetImage();
+        bool red = false;
+        for (int y = 0; y < 32 && !red; y++)
+        for (int x = 0; x < 32 && !red; x++)
+        {
+            var c = dark.GetPixel(x, y);
+            red = c.A8 > 200 && c.R8 > 180 && c.G8 < 100;
+        }
+        red.Should().BeTrue("the disabled sign stays red where the glyph is inverted");
+    }
+
+    [Fact]
+    public void Glyphs_ABindingsFlair_IsDrawnWithItsGlyphs()
+    {
+        var binding = ActionBinding.Create(EnhancedInputAction.Create("charge"), InputSource.ForKey(Key.R));
+        InputGlyphs.FlairPathOf(binding).Should().BeNull();
+        var plain = InputGlyphs.RenderStrip(binding, JoypadStyle.Generic, 16, GlyphTone.Light, Colors.White);
+
+        var flair = new PlaceholderTexture2D();
+        flair.ResourcePath = InputGlyphs.PathOf("flairs/flair_circle_4");
+        binding.PromptFlair = flair;
+        InputGlyphs.FlairPathOf(binding).Should().Be(InputGlyphs.PathOf("flairs/flair_circle_4"));
+        var flaired = InputGlyphs.RenderStrip(binding, JoypadStyle.Generic, 16, GlyphTone.Light, Colors.White);
+        flaired.Should().NotBeSameAs(plain);
+        flaired.Should().BeSameAs(InputGlyphs.RenderStrip(binding.Source is { } s ? InputGlyphs.GetGlyphPaths(s) : null, 16, GlyphTone.Light, Colors.White, flair: flair.ResourcePath));
+
+        binding.PromptFlair = new PlaceholderTexture2D();
+        InputGlyphs.FlairPathOf(binding).Should().BeNull("a texture without a file is no flair");
     }
 }

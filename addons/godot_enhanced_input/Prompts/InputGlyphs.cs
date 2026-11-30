@@ -124,15 +124,18 @@ public static class InputGlyphs
     /// <summary>
     /// The glyph files side by side in one texture, <paramref name="height"/> pixels high, in a tone. SVGs are drawn
     /// straight from the file (crisp at any size, no import needed — meant for the editor); other images (a custom
-    /// glyph) are scaled to the height. At most <paramref name="maxGlyphs"/> are drawn. Null when there are none or one
-    /// cannot be read. Cached per files, height and tone.
+    /// glyph) are scaled to the height. At most <paramref name="maxGlyphs"/> are drawn. A <paramref name="flair"/> file
+    /// (see <see cref="GetFlairs"/>) is drawn over the last glyph: inverted like the glyphs in the dark tone (its coloured
+    /// parts keep their colour), never tinted. Null when there are no glyphs or one cannot be read. Cached per files,
+    /// height, tone and flair.
     /// </summary>
-    public static ImageTexture RenderStrip(IReadOnlyList<string> paths, int height, GlyphTone tone, Color tint, int maxGlyphs = 6)
+    public static ImageTexture RenderStrip(IReadOnlyList<string> paths, int height, GlyphTone tone, Color tint, int maxGlyphs = 6, string flair = null)
     {
         if (paths == null || paths.Count == 0 || height <= 0) return null;
         int count = Mathf.Min(paths.Count, Mathf.Max(1, maxGlyphs));
         var keyBuilder = new System.Text.StringBuilder().Append(height).Append('|').Append((int)tone);
         if (tone == GlyphTone.Tinted) keyBuilder.Append('|').Append(tint.ToHtml());
+        if (!string.IsNullOrEmpty(flair)) keyBuilder.Append("|+").Append(flair);
         for (int i = 0; i < count; i++) keyBuilder.Append('|').Append(paths[i]);
         var key = keyBuilder.ToString();
         if (StripCache.TryGetValue(key, out var cached)) return cached;
@@ -141,7 +144,7 @@ public static class InputGlyphs
         int width = 0;
         for (int i = 0; i < count; i++)
         {
-            var image = paths[i] != null && paths[i].EndsWith(".svg") ? Rasterize(paths[i], height) : Scaled(paths[i], height);
+            var image = Load(paths[i], height);
             if (image == null) return null;
             images.Add(image);
             width += image.GetWidth();
@@ -155,6 +158,18 @@ public static class InputGlyphs
             x += image.GetWidth();
         }
         ApplyTone(strip, tone, tint);
+        if (!string.IsNullOrEmpty(flair))
+        {
+            var overlay = Load(flair, height);
+            if (overlay != null)
+            {
+                if (tone == GlyphTone.Dark) InvertGreys(overlay);
+                var last = images[^1];
+                // Centred on the last glyph (flairs share the glyphs' canvas).
+                var at = new Vector2I(width - last.GetWidth() + (last.GetWidth() - overlay.GetWidth()) / 2, (height - overlay.GetHeight()) / 2);
+                strip.BlendRect(overlay, new Rect2I(Vector2I.Zero, overlay.GetSize()), at);
+            }
+        }
         var texture = ImageTexture.CreateFromImage(strip);
         StripCache[key] = texture;
         return texture;
@@ -169,9 +184,49 @@ public static class InputGlyphs
     {
         var paths = GetGlyphPaths(binding, style, outline);
         if (paths.Count == 0) return null;
+        var flair = FlairPathOf(binding);
         return binding.HasPromptTint
-            ? RenderStrip(paths, height, GlyphTone.Tinted, new Color(binding.PromptTint, 1f))
-            : RenderStrip(paths, height, tone, tint);
+            ? RenderStrip(paths, height, GlyphTone.Tinted, new Color(binding.PromptTint, 1f), flair: flair)
+            : RenderStrip(paths, height, tone, tint, flair: flair);
+    }
+
+    /// <summary>The file of a binding's <see cref="ActionBinding.PromptFlair"/>, or null when it has none (or it has no file).</summary>
+    public static string FlairPathOf(ActionBinding binding)
+    {
+        var path = binding?.PromptFlair?.ResourcePath;
+        return string.IsNullOrEmpty(path) || path.Contains("::") ? null : path;
+    }
+
+    /// <summary>The family the flairs are in.</summary>
+    public const string FlairFamily = "flairs";
+
+    /// <summary>
+    /// The flairs that ship (<c>flairs/flair_…</c>: arrows, progress circles, numbers, badges, the disabled sign), sorted —
+    /// overlays drawn over a glyph. The family's controller pictures are glyphs, not flairs.
+    /// </summary>
+    public static List<string> GetFlairs()
+    {
+        var flairs = GetGlyphsIn(FlairFamily);
+        flairs.RemoveAll(name => !name.StartsWith(FlairFamily + "/flair_"));
+        return flairs;
+    }
+
+    private static Image Load(string path, int height)
+        => path != null && path.EndsWith(".svg") ? Rasterize(path, height) : Scaled(path, height);
+
+    /// <summary>Inverts the grey parts of an image (white to black), leaving coloured parts as they are.</summary>
+    private static void InvertGreys(Image image)
+    {
+        var data = image.GetData();
+        for (int i = 0; i + 3 < data.Length; i += 4)
+        {
+            int r = data[i], g = data[i + 1], b = data[i + 2];
+            if (System.Math.Max(r, System.Math.Max(g, b)) - System.Math.Min(r, System.Math.Min(g, b)) > 24) continue;
+            data[i] = (byte)(255 - r);
+            data[i + 1] = (byte)(255 - g);
+            data[i + 2] = (byte)(255 - b);
+        }
+        image.SetData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8, data);
     }
 
     /// <summary>Recolours light glyphs: dark ones are inverted (for light backgrounds), tinted ones multiplied by a colour.</summary>

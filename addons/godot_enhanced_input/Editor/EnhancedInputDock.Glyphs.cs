@@ -42,6 +42,9 @@ public partial class EnhancedInputDock
     private ColorPickerButton _ownTintColor;
     private EditorFileDialog _glyphDialog;
     private ActionBinding _glyphGridBinding;
+    private FoldableContainer _flairFold;
+    private HFlowContainer _flairGrid;
+    private Button _flairNone;
 
     private float EditorScale => EditorInterface.Singleton?.GetEditorScale() ?? 1f;
 
@@ -197,6 +200,31 @@ public partial class EnhancedInputDock
         overrideBox.AddChild(scroll);
         _glyphOverride.AddChild(overrideBox);
         box.AddChild(_glyphOverride);
+
+        // A flair drawn over this mapping's glyph.
+        _flairFold = new FoldableContainer { Title = "Flair", Folded = true };
+        _flairFold.FoldingChanged += folded => { if (!folded) RebuildFlairGrid(); };
+        var flairBox = new VBoxContainer();
+        var flairHint = new Label
+        {
+            Text = "Draw a flair over this mapping's glyph (over the last one when there are several): an arrow, a progress circle, a number, a badge.",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        flairHint.AddThemeColorOverride("font_color", DimColor);
+        flairBox.AddChild(flairHint);
+        _flairNone = new Button { Text = "None", TooltipText = "No flair." };
+        _flairNone.Pressed += () => SetFlair(null);
+        flairBox.AddChild(_flairNone);
+        var flairScroll = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(0, 160 * EditorScale),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        _flairGrid = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        flairScroll.AddChild(_flairGrid);
+        flairBox.AddChild(flairScroll);
+        _flairFold.AddChild(flairBox);
+        box.AddChild(_flairFold);
         return box;
     }
 
@@ -227,6 +255,7 @@ public partial class EnhancedInputDock
         _ownTint.SetPressedNoSignal(binding?.HasPromptTint ?? false);
         _ownTintColor.Color = binding != null && binding.HasPromptTint ? new Color(binding.PromptTint, 1f) : GlyphTint;
         _glyphFilter.Editable = binding != null;
+        _flairNone.Disabled = binding?.PromptFlair == null;
         if (binding == null)
         {
             _glyphSource.Text = "Select a mapping to see its glyph.";
@@ -244,6 +273,11 @@ public partial class EnhancedInputDock
                 ? "No glyph for this input: pick one under Override."
                 : $"Automatic from the input ({GlyphChoices[GlyphChoice == GlyphsOff ? GlyphsAuto : GlyphChoice].Label}{(GlyphChoice == GlyphsAuto ? $": {style}" : string.Empty)})";
         }
+        if (binding?.PromptFlair != null)
+        {
+            var flairPath = binding.PromptFlair.ResourcePath;
+            _glyphSource.Text += $"\nFlair: {InputGlyphs.NameOf(flairPath) ?? (string.IsNullOrEmpty(flairPath) ? "(embedded)" : flairPath)}";
+        }
 
         if (binding != _glyphGridBinding)
         {
@@ -251,6 +285,59 @@ public partial class EnhancedInputDock
             SelectGlyphFamily(DefaultGlyphFamily(binding, style));
         }
         if (!_glyphOverride.Folded) RebuildGlyphGrid();
+        if (!_flairFold.Folded) RebuildFlairGrid();
+    }
+
+    /// <summary>The flairs that ship, each previewed over the selected mapping's glyph (alone when it has none).</summary>
+    private void RebuildFlairGrid()
+    {
+        if (_flairGrid == null) return;
+        foreach (var child in _flairGrid.GetChildren()) child.QueueFree();
+        var binding = SelectedBinding();
+        if (binding == null) return;
+
+        var style = GlyphStyle() ?? JoypadStyle.Generic;
+        bool outline = GlyphOutline;
+        var tone = binding.HasPromptTint ? GlyphTone.Tinted : GlyphTone;
+        var tint = binding.HasPromptTint ? new Color(binding.PromptTint, 1f) : GlyphTint;
+        var glyphs = InputGlyphs.GetGlyphPaths(binding, style, outline);
+        if (glyphs.Count > 1) glyphs = new List<string> { glyphs[^1] };   // flairs go over the last glyph
+        int cell = (int)Math.Round(32 * EditorScale);
+        var current = InputGlyphs.FlairPathOf(binding);
+        var flairs = InputGlyphs.GetFlairs();
+        var all = new HashSet<string>(flairs);
+        foreach (var flair in flairs)
+        {
+            bool isOutline = flair.EndsWith(InputGlyphs.OutlineSuffix);
+            if (outline ? !isOutline && all.Contains(flair + InputGlyphs.OutlineSuffix) : isOutline) continue;
+            var path = InputGlyphs.PathOf(flair);
+            var icon = glyphs.Count > 0
+                ? InputGlyphs.RenderStrip(glyphs, cell, tone, tint, flair: path)
+                : InputGlyphs.RenderStrip(new[] { path }, cell, tone == GlyphTone.Dark ? GlyphTone.Dark : GlyphTone.Light, tint);
+            var button = new Button
+            {
+                Icon = icon,
+                TooltipText = flair.Substring(InputGlyphs.FlairFamily.Length + 1),
+                ToggleMode = true,
+                ButtonPressed = path == current,
+                CustomMinimumSize = new Vector2(cell + 8, cell + 8),
+            };
+            button.Pressed += () => SetFlair(path);
+            _flairGrid.AddChild(button);
+        }
+    }
+
+    private void SetFlair(string path)
+    {
+        var binding = SelectedBinding();
+        if (binding == null) return;
+        Texture2D texture = null;
+        if (!string.IsNullOrEmpty(path))
+        {
+            texture = InputGlyphs.LoadGlyph(path);
+            if (texture == null) { SetStatus($"Could not load {path} (not imported yet?)."); return; }
+        }
+        Change(texture == null ? "Clear mapping flair" : "Set mapping flair", binding, ActionBinding.PropertyName.PromptFlair, texture);
     }
 
     /// <summary>The family the override grid opens on: the override's own, else the one matching the input's device.</summary>

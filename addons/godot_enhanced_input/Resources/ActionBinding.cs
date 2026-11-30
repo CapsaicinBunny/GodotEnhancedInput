@@ -56,6 +56,13 @@ public partial class ActionBinding : Resource
     /// </summary>
     [Export] public Color PromptTint { get; set; } = NoTint;
 
+    /// <summary>
+    /// A flair drawn over this binding's glyph (over the last one when it has several) — an arrow, a progress
+    /// circle, a number, a badge (see <see cref="InputGlyphs.GetFlairs"/>) or any texture. Presentation only.
+    /// Null: none.
+    /// </summary>
+    [Export] public Texture2D PromptFlair { get; set; }
+
     /// <summary>The value of <see cref="PromptTint"/> that means "no tint of its own".</summary>
     public static readonly Color NoTint = new(1f, 1f, 1f, 0f);
 

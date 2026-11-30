@@ -93,6 +93,10 @@ InputGlyphs.GetGlyphNames(InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D));
   your own image; presentation only). `GetGlyphPaths(binding, style)` and `PromptIconSet.GetIcon(prompt)` use
   it while the binding is not rebound; a rebound binding shows what it was rebound to. `PromptTint` gives it a
   colour of its own (transparent, the default: none); `RenderStrip(binding, style, height, tone, tint)` uses it.
+- **Flairs** are overlays drawn over a glyph — arrows, progress circles, numbers, small badges, the disabled
+  sign. `GetFlairs()` lists the ones that ship (`flairs/flair_…`); `RenderStrip(…, flair: path)` draws one over
+  the last glyph (in the dark tone its grey parts invert and its colours stay; it is never tinted), and
+  `ActionBinding.PromptFlair` gives a binding one, which `RenderStrip(binding, …)` draws.
 - `GetFamilies()`, `GetGlyphsIn(family)`, `FamilyOf(style)`, `PathOf(name)` and `NameOf(path)` browse the pack;
   `LoadGlyph(path)` loads the imported texture.
 - `RenderStrip(paths, height, tone, tint)` draws several side by side straight from the SVGs (other images
@@ -103,7 +107,8 @@ In the dock, the side panel's **Glyph** section previews the selected mapping's 
 every mapping's glyphs look — layout (Auto follows the first connected pad; Off hides them in the tree), size,
 filled or outline, tone (Auto follows the editor theme) and the tint colour of the Tinted tone — and is saved
 per project. *Override* picks this mapping's own glyph from any family of the pack (filterable), or a custom
-image (*Auto* goes back to the input's glyph), and an *Own tint* that wins over the Display tone. Changes are undoable and saved with the mapping context.
+image (*Auto* goes back to the input's glyph), and an *Own tint* that wins over the Display tone. *Flair* picks a flair for the mapping, each previewed over
+its glyph (*None* removes it). Changes are undoable and saved with the mapping context.
 
 ### Icons
 
