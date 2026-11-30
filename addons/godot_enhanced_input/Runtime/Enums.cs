@@ -116,6 +116,11 @@ public enum SourceKind
     DeviceControl,
     /// <summary>A touch gesture: pinch, rotate, two-finger drag or swipe (per tick).</summary>
     Gesture,
+    /// <summary>
+    /// A joypad's touchpad (DualShock 4, DualSense…): finger positions, pressure and how many fingers touch it.
+    /// Godot 4.8 reports it on Windows, Linux, macOS and iOS; the touchpad's click is a <see cref="JoyButton"/>.
+    /// </summary>
+    JoyTouchpad,
 }
 
 /// <summary>What a <see cref="SourceKind.Gesture"/> source reads, per tick.</summary>
@@ -129,6 +134,21 @@ public enum GestureChannel
     TwoFingerDrag,
     /// <summary>On the tick a quick one-finger swipe ends: its direction as a unit vector (up is −Y).</summary>
     Swipe,
+}
+
+/// <summary>What a <see cref="SourceKind.JoyTouchpad"/> source reads.</summary>
+public enum TouchpadChannel
+{
+    /// <summary>The first finger's position: 0…1 from the top-left corner; (0, 0) while no finger touches (see <see cref="Fingers"/>).</summary>
+    Position,
+    /// <summary>The second finger's position, like <see cref="Position"/>.</summary>
+    SecondPosition,
+    /// <summary>The first finger's pressure, 0…1 (0 when not touching; pads without pressure sensing report a fixed value).</summary>
+    Pressure,
+    /// <summary>The second finger's pressure.</summary>
+    SecondPressure,
+    /// <summary>How many fingers touch the touchpad (0, 1, 2…).</summary>
+    Fingers,
 }
 
 /// <summary>What a <see cref="SourceKind.Pen"/> source reads.</summary>

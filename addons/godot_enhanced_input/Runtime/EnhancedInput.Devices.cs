@@ -92,12 +92,7 @@ public partial class EnhancedInput
         return found;
     }
 
-    private DeviceProfile FindProfile(string name, string guid)
-    {
-        foreach (var profile in DeviceProfiles)
-            if (profile != null && profile.Matches(name, guid)) return profile;
-        return null;
-    }
+    private DeviceProfile FindProfile(string name, string guid, string serial = null) => DeviceProfile.Find(DeviceProfiles, name, guid, serial);
 
     // ------------------------------------------------------------------
     //  Pairing any device with a player
@@ -159,6 +154,7 @@ public partial class EnhancedInput
         {
             case RawKind.JoyButton:
             case RawKind.JoyAxis:
+            case RawKind.JoyTouchpad:
                 return channel.Device >= 0 ? GetJoypadDevice(channel.Device) : null;
             case RawKind.Motion:
                 return channel.Device == SourceKey.Handheld ? GetDevice("touch") : channel.Device >= 0 ? GetJoypadDevice(channel.Device) : null;

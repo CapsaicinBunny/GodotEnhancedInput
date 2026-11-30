@@ -50,6 +50,9 @@ public partial class InputPlayer
         _frameStartSeconds = _lastFrameUsec / 1_000_000.0;
         _frameSeconds = (now - _lastFrameUsec) / 1_000_000.0;
         _frameDelta = frameDelta;
+        _profileFrame = _profiler != null && _profiler.Enabled
+            ? _profiler.BeginFrame(PlayerIndex, _tick, frameDelta, _inputTime, (ulong)Math.Round(_frameStartSeconds * 1_000_000.0), now)
+            : null;
         _lastFrameUsec = now;
         _frameTime = 0;
 
@@ -64,6 +67,7 @@ public partial class InputPlayer
             {
                 steps++;
                 double at = Math.Max(_frameTime, fraction * frameDelta);
+                if (_profileFrame != null) TraceEventStep(fraction, at);
                 CollectAffected();
                 UpdateIgnoredAll();
 
@@ -72,6 +76,7 @@ public partial class InputPlayer
                 {
                     _frameTime = at;
                     _step++;
+                    _profileStep = ProfiledStepKind.BeforeEvent;
                     Raw.ObserveBefore();
                     for (int i = 0; i < _affected.Count; i++)
                     {
@@ -85,6 +90,7 @@ public partial class InputPlayer
 
                 // The event happens.
                 _step++;
+                _profileStep = ProfiledStepKind.Event;
                 _eventPhase = true;
                 for (int i = 0; i < _affected.Count; i++) Resolve(_affected[i]);
                 _eventPhase = false;
@@ -96,6 +102,7 @@ public partial class InputPlayer
             // The frame: every action, with the frame's per-frame amounts.
             _frameTime = frameDelta;
             _step++;
+            _profileStep = ProfiledStepKind.Frame;
             _finalStep = true;
             Raw.BeginFinalStep();
             UpdateIgnoredAll();
@@ -108,6 +115,12 @@ public partial class InputPlayer
         finally
         {
             _ticking = false;
+        }
+        if (_profileFrame != null)
+        {
+            var recorded = _profileFrame;
+            _profileFrame = null;
+            _profiler?.EndFrame(recorded, LastTickSteps);
         }
         _delta = frameDelta;
         _inputTime += frameDelta;
@@ -323,7 +336,7 @@ public partial class InputPlayer
 
     private static bool UsesSensors(InputSource source)
     {
-        if (source.Kind == SourceKind.Motion) return true;
+        if (source.Kind is SourceKind.Motion or SourceKind.JoyTouchpad) return true;
         if (source.Kind != SourceKind.Composite || source.Parts == null) return false;
         foreach (var part in source.Parts)
             if (part != null && UsesSensors(part)) return true;

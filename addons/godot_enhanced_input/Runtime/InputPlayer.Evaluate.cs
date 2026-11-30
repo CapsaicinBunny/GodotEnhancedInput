@@ -64,6 +64,8 @@ public partial class InputPlayer : IChannelMask
             float strongestMagnitude = -1f, strongestAnyMagnitude = -1f;
             bool passThrough = action.Evaluation == ActionEvaluation.PassThrough && _eventPhase;
             state.PassBinding = null;
+            // Profiling is opt-in: without a profiler none of the tracing below runs or allocates.
+            var trace = _profileFrame != null ? BeginActionTrace(action) : null;
 
             if (_bindingsByAction.TryGetValue(action, out var list))
             {
@@ -85,6 +87,7 @@ public partial class InputPlayer : IChannelMask
                     {
                         memory.Reset();
                         memory.Suppressed = true;
+                        if (trace != null && _profiler.IncludeSuppressedBindings) trace.Bindings.Add(SuppressedTrace(compiled, disabled, silenced));
                         continue;
                     }
                     anyEvaluated = true;
@@ -94,6 +97,13 @@ public partial class InputPlayer : IChannelMask
                     _readEntry = entry;
                     var value = source?.Read(this) ?? Vector4.Zero;
                     _readEntry = null;
+                    ProfiledBinding bindingTrace = null;
+                    if (trace != null)
+                    {
+                        bindingTrace = BindingTrace(compiled);
+                        bindingTrace.RawValue = value;
+                        trace.Bindings.Add(bindingTrace);
+                    }
                     if (memory.Suppressed) memory.Resume(held: value != Vector4.Zero);
                     bool bindingTracked = false;
                     for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
@@ -105,17 +115,25 @@ public partial class InputPlayer : IChannelMask
                     var shaped = ActionValue.Shape(kind, value);
                     input = Accumulate(kind, input, shaped, mode);
                     if (kind != ActionValueKind.Euler) value = shaped;
-                    value = ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State);
+                    value = bindingTrace == null
+                        ? ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State)
+                        : ApplyModifiersTraced(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State, bindingTrace.Modifiers);
                     if (kind == ActionValueKind.Euler) value = ActionValue.Shape(kind, value);
                     raw = Accumulate(kind, raw, value, mode);
 
                     bool fires;
                     if (compiled.HasTriggers)
                     {
-                        var phase = TriggerSet.Evaluate(compiled.Triggers, memory.Triggers, value, kind, _delta, this, action);
+                        var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
+                        var phase = TriggerSet.Evaluate(compiled.Triggers, memory.Triggers, value, kind, _delta, this, action, phases);
                         if (phase > bindingPhase) bindingPhase = phase;
                         fires = phase == TriggerPhase.Triggered;
                         if (fires) firing = Accumulate(kind, firing, value, mode);
+                        if (bindingTrace != null)
+                        {
+                            CopyTriggerPhases(compiled.Triggers, bindingTrace.Triggers);
+                            bindingTrace.Phase = phase;
+                        }
                     }
                     else
                     {
@@ -123,6 +141,12 @@ public partial class InputPlayer : IChannelMask
                         // A tracked pose is input even at the origin or the identity rotation.
                         fires = bindingTracked || !ActionValue.IsZeroOf(kind, value);
                         if (fires) triggerlessNonZero = true;
+                        if (bindingTrace != null) bindingTrace.Phase = fires ? TriggerPhase.Triggered : TriggerPhase.Idle;
+                    }
+                    if (bindingTrace != null)
+                    {
+                        bindingTrace.Value = value;
+                        bindingTrace.Fires = fires;
                     }
 
                     // Where the input came from: the strongest firing binding (else the strongest at all).
@@ -141,6 +165,7 @@ public partial class InputPlayer : IChannelMask
             if (!silenced && _injections.TryGetValue(action, out var injection) && injection.TryRead(out var injected))
             {
                 anyEvaluated = true;
+                if (trace != null) trace.Injected = true;
                 injected = ActionValue.Shape(kind, injected);
                 firing = Accumulate(kind, firing, injected, mode);
                 raw = Accumulate(kind, raw, injected, mode);
@@ -180,11 +205,16 @@ public partial class InputPlayer : IChannelMask
                 state.HadBindings = list != null && list.Count > 0;
                 if (cut.HasValue && ActionValue.IsZeroOf(kind, firing)) state.ResetMemories();
                 // Mixed natures count as held state; all-delta or all-absolute keep theirs.
-                var value = Trim(kind, ApplyModifiers(action.Modifiers, state.ModifierMemories, firing, kind, nature ?? ValueNature.State));
+                if (trace != null) trace.Combined = firing;
+                var value = Trim(kind, trace == null
+                    ? ApplyModifiers(action.Modifiers, state.ModifierMemories, firing, kind, nature ?? ValueNature.State)
+                    : ApplyModifiersTraced(action.Modifiers, state.ModifierMemories, firing, kind, nature ?? ValueNature.State, trace.Modifiers));
                 TriggerPhase finalPhase;
                 if (HasTriggers(action.Triggers))
                 {
-                    finalPhase = TriggerSet.Evaluate(action.Triggers, state.TriggerMemories, value, kind, _delta, this, action);
+                    var phases = trace == null ? null : TracePhases(action.Triggers.Count);
+                    finalPhase = TriggerSet.Evaluate(action.Triggers, state.TriggerMemories, value, kind, _delta, this, action, phases);
+                    if (trace != null) CopyTriggerPhases(action.Triggers, trace.Triggers);
                     if (finalPhase == TriggerPhase.Idle && bindingPhase == TriggerPhase.Ongoing) finalPhase = TriggerPhase.Ongoing;
                 }
                 else
@@ -232,6 +262,7 @@ public partial class InputPlayer : IChannelMask
             state.LastTick = _tick;
             state.ResolvedTick = _step;
             state.StepId = _step;
+            if (trace != null) EndActionTrace(trace, state, cut);
         }
         finally
         {

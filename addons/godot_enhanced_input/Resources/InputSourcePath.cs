@@ -152,6 +152,17 @@ public static class InputSourcePath
 
     private static InputSource ParsePad(string control, int device)
     {
+        // "touchpad/position", "touchpad1/fingers": a channel of a touchpad (the click alone is "touchpad").
+        int slash = control.IndexOf('/');
+        if (slash > 0)
+        {
+            var pad = Normalize(control[..slash]);
+            if (!pad.StartsWith("touchpad")) throw new FormatException($"unknown pad control '{control}'");
+            int touchpad = 0;
+            if (pad.Length > 8 && !int.TryParse(pad.AsSpan(8), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out touchpad))
+                throw new FormatException($"unknown touchpad '{control[..slash]}' (touchpad, touchpad1…)");
+            return InputSource.ForJoyTouchpad(ParseEnum<TouchpadChannel>(control[(slash + 1)..]), device, touchpad);
+        }
         var name = Normalize(control);
         var range = JoyAxisRange.Full;
         if (control.EndsWith("+")) { range = JoyAxisRange.Positive; name = Normalize(control[..^1]); }
@@ -248,6 +259,7 @@ public static class InputSourcePath
             }
             case SourceKind.JoyStick: return $"{Pad()}:{(source.JoyStick == JoyStickSide.Right ? "right_stick" : "left_stick")}";
             case SourceKind.Motion: return source.MotionOfHandheld ? $"device:{Name(source.MotionSensor)}" : $"{Pad()}:{Name(source.MotionSensor)}";
+            case SourceKind.JoyTouchpad: return $"{Pad()}:touchpad{(source.TouchpadIndex > 0 ? source.TouchpadIndex.ToString() : string.Empty)}/{Name(source.TouchpadChannel)}";
             case SourceKind.Touch: return $"touch{(source.TouchIndex >= 0 ? source.TouchIndex.ToString() : string.Empty)}:{Name(source.TouchChannel)}";
             case SourceKind.Pen: return "pen:" + Name(source.PenChannel);
             case SourceKind.Gesture: return "gesture:" + Name(source.GestureChannel);

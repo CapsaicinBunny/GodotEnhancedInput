@@ -82,8 +82,10 @@ public sealed partial class RawInputState
                 if (stage != IntakeStage.Unhandled)
                 {
                     _position = motion.Position;
-                    // Pen data rides on motion events (a plain mouse reports zero pressure and no tilt).
-                    if (motion.Pressure > 0f || motion.Tilt != Vector2.Zero || motion.PenInverted || GetCurrent(SourceKey.ForPen(PenChannel.Pressure)) != Vector4.Zero)
+                    // Pen data rides on motion events. A mouse dragged with its left button reports pressure 1 on
+                    // some platforms, so only a pressure between 0 and 1, tilt or the eraser shows a pen is there.
+                    if ((motion.Pressure > 0f && motion.Pressure < 1f) || motion.Tilt != Vector2.Zero || motion.PenInverted) PenSeen = true;
+                    if (PenSeen && (motion.Pressure > 0f || motion.Tilt != Vector2.Zero || motion.PenInverted || GetCurrent(SourceKey.ForPen(PenChannel.Pressure)) != Vector4.Zero))
                     {
                         Set(SourceKey.ForPen(PenChannel.Pressure), motion.Pressure);
                         Set(SourceKey.ForPen(PenChannel.Tilt), V4(motion.Tilt.X, motion.Tilt.Y, 0f));

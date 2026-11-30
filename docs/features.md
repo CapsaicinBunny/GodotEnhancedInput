@@ -84,7 +84,7 @@ requirement IDs link the [design](design.md) to those tests).
 | Text dump and F3 debug overlay | ✅ | DBG-* |
 | Recording and deterministic replay (events, controls, sensors, cut-offs, arrival moments) | ✅ | REC-1…2 |
 | Binding validator | ✅ | EDT-1 |
-| Editor dock: edit mappings, drag to reorder or move them between mapping contexts, every action file, config filter, double-click to reveal, problems, live device inspector, input log | ✅ | Checked by hand in the Godot 4.8 editor (grouped mappings, dragging, creating actions, a DualShock 4 in the Devices tab) and headless (reveal, moves, undo, file drops) |
+| Editor dock: edit mappings, drag to reorder or move them between mapping contexts, every action file, config filter, double-click to reveal, problems, live device inspector | ✅ | Checked by hand in the Godot 4.8 editor (grouped mappings, dragging, creating actions, a DualShock 4 in the device inspector) and headless (reveal, moves, undo, file drops) |
 | Left / right Shift, Ctrl, Alt and Meta (`key:left_shift`) | ✅ | Tests; listening checked by hand |
 | Three creatable assets (action, mapping context, config); Inspector *Add …* menus and typed input paths for everything inside them | ✅ | The grouped *Create New Resource* entry checked by hand in Godot 4.8; the Inspector menus checked in a headless editor |
 | Installing the addon into another project | ✅ | Checked by hand in the Godot 4.8 editor |
@@ -102,6 +102,27 @@ requirement IDs link the [design](design.md) to those tests).
 | `ToolInputPlayer` for editor plugins and tool scripts | ✅ / 🔌 | Runs on its own in tests; not yet tried inside an editor plugin |
 | GDScript API | ✅ | Called through Godot in tests |
 | Typed C# generated from a config | ✅ / 🔌 | Generator tested; the demo's class compiles and resolves; the editor buttons not yet tried by hand |
+| Input profiler: the whole pipeline per tick (raw values, every modifier stage, each trigger's phase, consumed and blocked bindings, context priorities, arrival times, final values, events), opt-in and allocation-free when off; JSON traces | ✅ | TOOL-1…6 |
+| Profiler view with an interactive timeline (raw, modified, triggered), in games and in the editor | ✅ / 🔌 | Built and read in tests; drawing and scrubbing not yet checked by hand |
+| Live profiling of the running game from the editor's Debugger panel; device report on request | 🔌 | Editor and debugger session only; not yet checked by hand |
+| Measured event arrival rates per device (labelled; hardware polling rate and end-to-end latency are not measurable from Godot's events) | ✅ | TOOL-5, TOOL-11 |
+| Calibration: sticks, triggers, wheels, pedals, gyroscopes (rest, drift, noise, range, bias) into device profiles, calibration modifiers, deadzones, adaptive deadzones and gyro calibration | ✅ / 🔌 | TOOL-7…10 with fed readings; real worn sticks, wheels and pedals not yet tried |
+| Calibration wizard (game settings screen and the dock's Calibration tab) | ✅ / 🔌 | Session and results tested; the screen not yet checked by hand |
+| Hardware diagnostics: per-control range, drift, noise, jitter, measured sample rate, findings | ✅ / 🔌 | TOOL-11; real hardware not yet tried |
+| Stick plots (trail, outline, circularity error, resolution estimate, drift, measured rate) and value graphs, in the Live input tab and the calibration wizard | ✅ / 🔌 | TOOL-18…20; the Calibration tab checked by hand with a DualShock 4 |
+| Live input capture of every device (pads, wheels, pedals, sticks, sensors of pads and phones, mouse, keys, touch, pens) with statistics, graphs (scales, time axis, hover readout) and a sample log exported as CSV or JSON; the dock's Live input tab | ✅ / 🔌 | TOOL-21…24; the tab not yet checked by hand |
+| Devices tab: identification, hardware vs usable capabilities, a live drawing from the device's layout (gamepad, wheel, flight stick, generic, keyboard and mouse with rollover, touch, pen), measured drift, circularity and estimated resolution, output testing, every control with measurements | ✅ / 🔌 | TOOL-29 (measurements, rollover); the drawing not yet checked by hand |
+| Live input: three panels (channels, graphs, statistics) and a collapsible log; shared graph cursor, zoom and pan, freeze, presets, triggered capture, pinning; gap percentiles, RMS, log usage; held keys released on focus loss | ✅ / 🔌 | TOOL-25…28; the tab not yet checked by hand |
+| Guided calibration: steps, raw vs corrected preview, validation, apply / revert / reset, incomplete and rejected results, model or name-wide profiles, double-calibration warning | ✅ / 🔌 | TOOL-30…31; the screen not yet checked by hand |
+| Profiler tab: live editor input through chosen mapping contexts, numbered pipeline stages, tick processing time, events per tick, input-to-action delay | ✅ / 🔌 | TOOL-32; the tab not yet checked by hand |
+| More calibration: accelerometer (six sides), magnetometer (hard and soft iron), pen pressure (activation, hardest press); trigger activation and release hysteresis, pedal saturation, wheel asymmetry | ✅ / 🔌 | TOOL-33…37 with fed readings; real sensors and pens not yet tried |
+| Unit device profiles (by serial number) over model profiles | ✅ | TOOL-38 |
+| Pad touchpads (Godot 4.8): finger positions, pressure and count as sources, recorded and replayed; in Live input, the Devices drawing and calibration (edges reached) | ✅ / 🔌 | DEV-11…13; not yet tried with a DualShock 4 by hand |
+| Godot 4.8's own gyroscope calibration respected (no second correction) | ✅ | DEV-14 |
+| Live input: raw / calibrated / both, remembered view, XR trackers (poses, inputs, hands) | ✅ / 🔌 | TOOL-39…40; XR not tried with a headset |
+| Output testing: each motor, patterns, ramps, trigger motors, adaptive triggers, lights, handheld vibration | ✅ / 🔌 | TOOL-12…13 with a recording output; real pads not yet tried |
+| Recording tools: summaries, readable listings, slicing, trimming, step / seek / play replays with the profiler | ✅ / 🔌 | TOOL-14…15; the dock's Recordings tab not yet checked by hand |
+| Shareable diagnostics report (text or JSON; serial numbers left out unless asked for) | ✅ | TOOL-16…17 |
 
 ## Platforms
 

@@ -269,6 +269,11 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | TRK-2 | Tracking gained and lost are queued changes, also at the origin, evaluated and recorded in order. | `ReviewFourTests.APositionAtTheOrigin_*` |
 | HAP-3 | Adaptive trigger resistance and force feedback are released on transfer, player removal, focus loss and suspension, and follow the strength settings at once. | `ReviewFourTests.ResistanceAndForces_*`, `ReviewFourTests.RemovingAPlayer_*` |
 | DEV-10 | Assigning a backend device cuts it off for every other player, including implicit recipients. | `ReviewFourTests.AssigningAnUnownedDevice_*` |
+| DEV-11 | **Pad touchpads** are sources with their own paths (`pad:touchpad/position`…); the touchpad's click stays a button. | `TouchpadTests.TouchpadPaths_*` |
+| DEV-12 | A player reads a pad's touchpad (any pad or one); polled touchpad readings are recorded as channels and replayed. | `TouchpadTests.Player_ReadsTheTouchpad_*`, `TouchpadTests.TouchpadReadings_*` |
+| DEV-13 | Pads with a touchpad describe its fingers in their layout; live input graphs them; touchpad calibration maps the edges reached to 0 and 1. | `TouchpadTests.LayoutsAndCapture_*`, `TouchpadTests.TouchpadCalibration_*` |
+| DEV-14 | A pad gyroscope Godot already calibrates gets no second correction. | `TouchpadTests.GyroscopeGodotCalibrates_*` |
+| DEV-15 | A mouse dragged with its left button (pressure 1 on some platforms) is not a pen: pen channels follow motion only once a pen showed itself (a pressure between 0 and 1, tilt or the eraser). | `ReviewFiveTests.MouseDrags_*` |
 | BKD-2 | Backend ids stay unique for any number of backends in one namespace; input from removed or superseded devices is ignored. | `ReviewFourTests.ThreeBackendsInOneNamespace_*` |
 | API-1 | **Shortcuts**: actions answer for themselves on the default player (or a given one); short factories; contexts bind from text paths; binding helpers for common triggers and modifiers. | `ApiTests.ActionsAnswerForThemselves_*` |
 | API-2 | **Stable ids** on actions, contexts, bindings, modes and configurations, with former ids; lookups and recordings use them. | `ApiTests.Ids_*` |
@@ -277,6 +282,55 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | API-5 | **Evaluation policies**: continuous, on change, event-driven, pass-through, tracked. | `ApiTests.Policies_*`, `ApiTests.PassThrough_*`, `ApiTests.Tracked_*` |
 | API-6 | **Lifetimes**: context handles, scopes tied to a node, per-action enable. | `ApiTests.ScopesAndHandles_*`, `ApiTests.ASingleAction_*` |
 | API-7 | **Device layouts**: control descriptors for gamepads (by family), keyboard and mouse, touch, pens and backend devices; every path binds. | `ApiTests.Layouts_*` |
+
+### 3.16 Calibration and diagnostics tooling
+
+| ID | Requirement | Test |
+|---|---|---|
+| TOOL-1 | **Opt-in profiling.** Nothing is traced unless a profiler is attached and enabled; without one the pipeline allocates nothing for tracing. | `ProfilerTests.Profiling_IsOffByDefault_*`, `ProfilerTests.Profiling_Disabled_AddsNoAllocationsToATick`, `StressTests.ManyActionsAndContexts_TickQuickly_WithoutGarbage` |
+| TOOL-2 | The profiler records each binding's raw source value, its value after every modifier, its context and the context's priority, whether it fired, and the action's input, final value, phase and events. | `ProfilerTests.Profiler_RecordsRawValue_*` |
+| TOOL-3 | Each trigger's own phase is recorded, and an action's evaluations form a timeline over input time. | `ProfilerTests.Profiler_RecordsEachTriggersPhase_*` |
+| TOOL-4 | Left-out bindings are recorded with the reason (blocked, consumed, ignored until released, paused, disabled) and the context responsible; the recorded actions can be limited. | `ProfilerTests.Profiler_ShowsConsumedAndBlockedBindings_*` |
+| TOOL-5 | Input events are recorded with their arrival time and place in the tick; arrivals are counted per device as **measured arrival rates**, labelled as neither hardware polling rates nor latency. | `ProfilerTests.Profiler_PlacesEventsAtTheirArrival_*` |
+| TOOL-6 | The profiler keeps the last N ticks, round-trips through JSON, and its view shows the pipeline at a chosen moment. | `ProfilerTests.Profiler_KeepsOnlyTheLastTicks_*`, `ProfilerTests.ProfilerView_*` |
+| TOOL-7 | **Calibration** of a stick measures its rest point (drift), noise and range; moving during the rest step restarts it; results fill a device profile and size a deadzone. | `CalibrationTests.Stick_*`, `CalibrationTests.Moving_*` |
+| TOOL-8 | Triggers, pedals (also those resting at ±1 and reading downwards when pressed) and wheels calibrate to 0…1 or −1…1; a range that is never fully reached can be accepted. | `CalibrationTests.Pedal_*`, `CalibrationTests.Trigger_And_Wheel_*` |
+| TOOL-9 | A gyroscope's bias and a stick's rest point seed the gyro calibration and adaptive deadzone modifiers of an active binding. | `CalibrationTests.Gyroscope_*`, `CalibrationTests.StickResult_*` |
+| TOOL-10 | The calibration wizard runs a session, reports the result and writes the profile. | `CalibrationTests.Wizard_*` |
+| TOOL-11 | **Hardware diagnostics** measure per control the range, drift and noise at rest, jitter and measured sample rate, and report findings; opt-in per player or fed directly. | `DiagnosticsToolTests.HardwareMonitor_*`, `DiagnosticsToolTests.Monitor_*` |
+| TOOL-12 | **Output testing** drives each motor, trigger motors, adaptive triggers (only where supported), lights and handheld vibration, plays patterns over time and logs every command. | `DiagnosticsToolTests.OutputTester_DrivesMotors*`, `DiagnosticsToolTests.OutputTester_PlaysPatterns_*` |
+| TOOL-13 | Output tests can go through a player's haptics. | `DiagnosticsToolTests.OutputTester_ThroughAPlayer_*` |
+| TOOL-14 | **Recording tools** summarize, list, slice and trim captured sessions. | `DiagnosticsToolTests.RecordingInspector_*` |
+| TOOL-15 | Captured sessions replay step by step, seek (deterministically) and play at a speed, with the profiler attached. | `DiagnosticsToolTests.RecordingPlayback_*` |
+| TOOL-16 | A **diagnostics report** describes engine, OS, plugin, devices with their controls, measurements and calibrations, as text and JSON. | `DiagnosticsToolTests.Report_WithoutASystem_*` |
+| TOOL-18 | **Stick analysis** measures circularity error, the outline reached in each direction, an estimate of axis resolution, drift and noise at rest, and the measured arrival rate, and keeps a trail. | `VisualizationTests.StickAnalyzer_*` |
+| TOOL-19 | The stick plot reports what it measured; the history graph keeps its time window and each channel's range. | `VisualizationTests.StickVisualizer_*`, `VisualizationTests.HistoryPlot_*` |
+| TOOL-20 | The calibration wizard shows a stick plot for sticks and a graph for other targets, traced from the same readings. | `VisualizationTests.Wizard_*` |
+| TOOL-21 | **Input capture** records joypad axes (also past the standard six), both sticks as pairs, buttons, pad and handheld motion sensors (only changed readings), mouse movement, velocity, position, wheel and buttons, keys (without repeats), touch and pens, each with statistics. | `CaptureTests.Capture_RecordsEveryKindOfDevice_*` |
+| TOOL-22 | Captured channels keep mean, standard deviation, range and measured rate; the log keeps the newest samples and exports as CSV and JSON. | `CaptureTests.Capture_Statistics_*` |
+| TOOL-23 | Graphs keep per-channel statistics, can fit their scale to the data, read values back at a time, and pause; the live view opens lanes for sticks, triggers and sensors on its own and lets any channel be graphed. | `CaptureTests.HistoryPlot_*`, `CaptureTests.ScopeView_*` |
+| TOOL-24 | The calibration wizard offers both sticks, both triggers and every axis by index. | `CaptureTests.Wizard_*` |
+| TOOL-25 | Each captured channel keeps its arrival-gap percentiles and RMS; the log counts what it overwrote. | `WorkspaceTests.Channel_KeepsGapPercentiles_Rms_AndTheLogCountsWhatItOverwrote` |
+| TOOL-26 | Held keys and buttons are recorded as released when focus is lost. | `WorkspaceTests.Capture_ReleasesHeldButtons_WhenFocusIsLost` |
+| TOOL-27 | Graphs in a group share their clock, window, cursor and freeze. | `WorkspaceTests.Graphs_InAGroup_ShareClock_Window_Cursor_AndFreeze` |
+| TOOL-28 | The live view's presets choose what is graphed; pinned channels are graphed; a trigger fires on a threshold crossing and marks it. | `WorkspaceTests.ScopeView_Presets_Pins_AndTriggeredCapture` |
+| TOOL-29 | The device drawing measures its joypad's sticks (only that joypad's) and counts the most keys held at once. | `WorkspaceTests.DeviceVisualizer_MeasuresSticks_AndCountsKeyRollover` |
+| TOOL-30 | An incomplete stick calibration corrects only the centre; a gyroscope that moved is rejected; both say why. | `WorkspaceTests.Results_ThatAreNotTrustworthy_SayWhy` |
+| TOOL-31 | The guided wizard previews the correction, validates it, and applies (and reverts) only when asked. | `WorkspaceTests.GuidedWizard_PreviewsTheCorrection_Validates_AndAppliesOnlyWhenAsked` |
+| TOOL-32 | The pipeline view numbers an evaluation's stages; a profiled tick records its processing time. | `WorkspaceTests.PipelineView_NumbersTheStages_AndTheTickIsTimed` |
+| TOOL-33 | An accelerometer turned onto all six sides gets an offset and scale that read gravity. | `CalibrationTypeTests.Accelerometer_SixSides_GiveOffsetAndScale_ThatReadGravity` |
+| TOOL-34 | An accelerometer not turned every way is incomplete and applies nothing. | `CalibrationTypeTests.Accelerometer_NotTurnedEveryWay_IsIncomplete_AndAppliesNothing` |
+| TOOL-35 | A magnetometer turned every way gets its hard-iron offset. | `CalibrationTypeTests.Magnetometer_TurnedEveryWay_GivesTheHardIronOffset` |
+| TOOL-36 | Pen pressure calibration finds the lightest touch and the hardest press, and waits for Done. | `CalibrationTypeTests.PenPressure_FindsTheLightestTouch_AndTheHardestPress_AndWaitsForDone` |
+| TOOL-37 | Triggers, pedals and wheels get activation, hysteresis and asymmetry; each device offers what it can calibrate. | `CalibrationTypeTests.Triggers_Pedals_AndWheels_GetTheirExtraMeasurements`, `CalibrationTypeTests.EachDevice_OffersWhatItCanCalibrate` |
+| TOOL-38 | A unit's device profile (by serial) wins over its model's and needs the serial. | `CalibrationTypeTests.UnitProfiles_WinOverModelProfiles_AndNeedTheSerial` |
+| TOOL-39 | The live view keeps its view and opens remembered channels when they appear. | `CalibrationTypeTests.ScopeView_RemembersItsView_AndOpensRememberedChannelsWhenTheyAppear` |
+| TOOL-40 | Channels map to their joypad axes for calibration; values are shown compactly; XR polling is safe without XR. | `CalibrationTypeTests.Scope_MapsChannelsToAxes_ShowsCompactValues_AndPollsXRSafely` |
+| TOOL-41 | Touchpad calibration completes on pads that stop short of their edges; finished without a touch, it reports no range. | `ReviewFiveTests.Touchpad_*` |
+| TOOL-42 | The wizard's Revert gives the profile back what it held before the last Apply; a calibration is canceled when its pad disconnects, and other pads coming or going leave it alone. | `ReviewFiveTests.Revert_*`, `ReviewFiveTests.Calibration_IsCanceled_*` |
+| TOOL-43 | Stopping the editor's live profiling detaches only the profilers it attached and gives a game's own profiler back its action filter. | `ReviewFiveTests.EditorProfiling_*` |
+| TOOL-44 | Live capture records a polled channel's next reading after a reset; CSV fields are quoted and escaped; mistyped touchpad paths are rejected; the profiler names a binding's source as it is now. | `ReviewFiveTests.Capture_*`, `ReviewFiveTests.TouchpadPaths_*`, `ReviewFiveTests.Profiler_*` |
+| TOOL-17 | From a running system the report lists devices, owners, players and contexts with priorities, and leaves serial numbers out unless asked. | `DiagnosticsToolTests.Report_FromASystem_*` |
 
 ## 4. Architecture
 
@@ -366,4 +420,5 @@ All eight stages are done; the API is frozen for 0.1.0.
 | **5 — Extended** | More sources and composites, text paths, value natures; device registry, profiles, backends, XR, haptics; more triggers and modifiers; input modes, player settings, accessibility; composite-part rebinding, capture options, named profiles; gestures, safe area, touch layouts; recording and replay; compiled bindings and allocation-free ticks; validation and the editor dock; CI on three platforms and a hardware checklist. | SRC-*, DEV-*, TRG-1, MOD-1, MDE-*, MAP-8…10, GST-*, REC-1, PRF-*, EDT-1 tests pass. |
 | **6 — Rotations, devices, correctness** | Four-component, quaternion and Euler values and rotation modifiers; ordered evaluation of every change within a frame; cut-off input with end reasons; stuck-input release; Auto ticking; isolation fixes; haptic effects and force feedback; controller families; device identity, reconnection, switching and fallback; XR hands, face and eyes; desktop eye trackers and dwell; editing in the editor dock. | VAL-*, CUT-*, ISO-1, MDE-3, HAP-1, FFB-1, FAM-1, DEV-5…8, XR-1, EYE-1, EDT-2 tests pass. |
 | **7 — Stabilization** | Event-accurate time and once-per-frame steady events; cut-offs everywhere; recording alignment; tracked values; haptics ownership and trigger kinds; backend device identity; worst-case benchmark. | EVT-*, CUT-3, REC-2, TRK-1, HAP-2, DEV-9, BKD-1, PRF-3 tests pass. |
+| **Tools — calibration and diagnostics** | Opt-in pipeline profiler with timeline view and live profiling from the editor's Debugger panel; calibration sessions and wizard; hardware diagnostics; device inspector; output testing; recording inspection and controlled replay; diagnostics report. | TOOL-* tests pass. |
 | **8 — API and review four** | Analog turning points, queued tracking changes, persistent outputs on transfer, implicit device recipients, backend id uniqueness; shortcuts, stable ids, input configurations, provenance, evaluation policies, scopes, device layouts. | ANA-1, TRK-2, HAP-3, DEV-10, BKD-2, API-* tests pass. |

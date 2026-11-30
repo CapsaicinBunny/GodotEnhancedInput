@@ -3,6 +3,81 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — calibration and diagnostics tooling
+
+### Added
+- Input profiler (opt-in): `InputPlayer.StartProfiling` / `StopProfiling` / `Profiler` record the whole
+  pipeline per tick — each binding's raw value, its value after every modifier, each trigger's phase,
+  consumed / blocked / ignored bindings and who took them, context priorities, injected input, final
+  values, phases and events, and input events with their arrival times — in an `InputProfiler` ring
+  buffer (`Frames`, `Latest`, `GetTimeline`, `ToText`, `ToJson` / `FromJson`). Without a profiler nothing
+  is traced and nothing extra is allocated.
+- `InputProfilerView`: an interactive timeline (raw input, modified, triggered) and the pipeline at the
+  cursor, for debug screens and the editor; the Debugger panel's **Enhanced Input** tab profiles the
+  running game live (`EnhancedInputDebuggerPlugin`, `EnhancedInput.DebuggerCapture`) and asks it for a
+  device report.
+- Measured event arrival rates per device (`InputProfiler.Arrivals`, `EventArrivalStats`), labelled
+  everywhere as arrival rates — not hardware polling rates or end-to-end latency, which Godot's events
+  cannot measure.
+- Calibration: `CalibrationSession` (sticks, triggers, wheels, pedals, gyroscopes, axes: rest, drift,
+  noise, range, bias) and `CalibrationResult` (`ApplyTo` a `DeviceProfile`, `CalibrationModifier`,
+  `DeadzoneModifier`, `AdaptiveDeadzoneModifier` or `GyroCalibrationModifier`; `CreateModifiers`;
+  `SuggestedDeadzone`); `CalibrationWizard` control; `InputPlayer.GetModifierMemory`.
+- Hardware diagnostics: `InputChannelMonitor` / `ControlStatistics` (range, drift, noise, jitter, measured
+  sample rate, findings), `InputPlayer.StartHardwareMonitor` / `StopHardwareMonitor` / `HardwareMonitor`,
+  `RawInputState.Observer` (`IRawInputObserver`).
+- Output testing: `OutputTester` (each motor, patterns, ramps, trigger motors, adaptive triggers, lights,
+  colour cycle, handheld vibration, through a player or straight to an output).
+- Recording tools: `RecordingInspector` (summary, readable listing, slice, trim) and `RecordingPlayback`
+  (restart, step, play, pause, seek, speed).
+- Stick and value visualization: `StickAnalyzer` (circularity error, outline per direction, resolution
+  estimate, drift, noise, measured rate, trail), `StickVisualizer` and `AxisHistoryPlot`, shown in the
+  dock's Live input tab and the calibration wizard.
+- Live input capture: `InputCapture` (every channel of pads, wheels, pedals, sticks, pad and handheld
+  motion sensors, mouse, keys, touch and pens, with statistics and a sample log saved as CSV or JSON) and
+  `InputScopeView` (channel list, graphed lanes, stick plots, log), the dock's **Live input** tab. Graphs
+  (`AxisHistoryPlot`) gained a value scale, time axis, hover readout, per-channel statistics, a fitted
+  scale and pausing; the calibration wizard picks the stick, trigger or axis to calibrate, and the device
+  by name — a controller, or this device's own gyroscope on phones and tablets (the keyboard and mouse,
+  touchscreen and pen are listed, greyed out, with why they have nothing to calibrate).
+- `DiagnosticsReport`: a shareable text or JSON report of engine, OS, plugin, devices and their controls,
+  players and contexts, measurements and calibrations; serial numbers left out unless asked for.
+- Editor dock: tabs with one purpose each — **Devices** (identification, hardware vs usable capabilities,
+  a live drawing of the device from its layout, measured drift, circularity and resolution, output testing,
+  every control with measurements, the report), **Live input** (three panels — channels, graphs,
+  statistics — and a collapsible event log; shared graph cursor, zoom, pan and freeze; presets; triggered
+  capture; pinning; gap percentiles and RMS; log usage), **Calibration** (a guided workflow: select, rest,
+  range, validate, save, with the raw reading next to the corrected preview, measured vs proposed values,
+  deadzone preview, apply / revert / reset; incomplete stick and moved gyroscope results are flagged, and
+  saving warns when a mapping would calibrate the same axes twice), **Profiler** (live editor input through
+  chosen mapping contexts, shown as numbered pipeline stages with each tick's processing time, events and
+  input-to-action delay) and **Recordings**.
+- Godot 4.8 is now the minimum (the plugin, the tests and their headless engine). Pad touchpads
+  (`SourceKind.JoyTouchpad`, `TouchpadChannel`, `pad:touchpad/position`, `/second_position`, `/pressure`,
+  `/fingers`): polled each tick, recorded (`RecordedInputKind.Channel`) and replayed, in pad layouts, Live
+  input, the Devices drawing and a `Touchpad` calibration (edges reached → 0…1). A pad gyroscope that Godot
+  already calibrates (`EngineCalibrates`) gets no `GyroCalibrationModifier` on top.
+- Calibration types: `Accelerometer`, `Magnetometer`, `PenPressure`; `ActivationPoint`, `ReleaseHysteresis`,
+  `Asymmetry`, `SensorOffset`, `SensorScale`, `RestMagnitude`, `DownAxis`, `LightestPress`. `DeviceProfile.Serials`
+  for single units (they win over model profiles). Live input: raw / calibrated / both values
+  (`ScopeValues`, `DeviceProfiles`), `SaveState` / `RestoreState`, XR trackers (`InputCapture.PollXR`) and an
+  XR preset.
+- `DeviceVisualizer`, `InputPipelineView`, `PlotGroup`; `CaptureChannel.Gaps()`, `Rms`, `InputCapture.LogTotal`,
+  `Overwritten`, `ReleaseHeld`; `CalibrationResult.RangeMeasured`, `Rejected`, `Warning`;
+  `ProfiledFrame.ProcessUsec`, `InputToActionUsec()`.
+- `RawInputState.StepArrivalUsec`.
+
+### Fixed (during review)
+
+- A mouse dragged with its left button no longer reads as pen pressure 1 (`RawInputState.PenSeen`).
+- Touchpad calibration completes on pads that stop short of their edges (`TouchpadEdgeRadius`); without a
+  touch it reports no range instead of ±3.4e38.
+- The calibration wizard's Revert restores the profile as it was before the last Apply; a calibration is
+  canceled when its pad disconnects, and other pads connecting no longer reset its view.
+- Stopping the editor's live profiling keeps a game's own profiler (and its action filter).
+- Live capture: unchanged polled values are recorded again after a reset; CSV fields are quoted and escaped.
+  Mistyped touchpad paths (`pad:touchpadx/…`) are rejected. The profiler shows a binding's current source.
+
 ## [0.2.0] — unreleased
 
 ### Added

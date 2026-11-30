@@ -109,6 +109,15 @@ public partial class InputPlayer
         Raw.Set(key, value);
     }
 
+    /// <summary>A polled value of any channel (a joypad touchpad): recorded while recording; replays play it back.</summary>
+    internal void ReceiveChannel(in SourceKey key, Vector4 value)
+    {
+        if (LiveInputBlocked) return;
+        if (_recording != null && Raw.GetCurrent(key) != value)
+            _recordingPending.Inputs.Add(new RecordedInput { Kind = RecordedInputKind.Channel, ChannelKind = key.Kind, Code = key.Code, Device = key.Device, Name = key.Name, Value = value, Stamp = Raw.Clock() });
+        Raw.Set(key, value);
+    }
+
     /// <summary>True when live input must be ignored because a replay is running.</summary>
     private bool LiveInputBlocked => _replay != null && !_replayFeeding;
 
@@ -219,6 +228,10 @@ public partial class InputPlayer
                 Raw.Set(key, input.Value);
                 break;
             }
+            case RecordedInputKind.Channel:
+                // Unnamed channels (a touchpad's) have no name: an empty one would be another channel.
+                Raw.Set(new SourceKey(input.ChannelKind, input.Code, input.Device, string.IsNullOrEmpty(input.Name) ? null : input.Name), input.Value);
+                break;
             case RecordedInputKind.Cancel:
                 Raw.Cancel(new SourceKey(input.ChannelKind, input.Code, input.Device, input.Name), input.Reason);
                 break;

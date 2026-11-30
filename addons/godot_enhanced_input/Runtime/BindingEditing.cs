@@ -97,7 +97,7 @@ public static class BindingEditing
     /// <summary>Which device family a source belongs to, for icons and filters.</summary>
     public static InputDeviceKind DeviceKindOf(InputSource source) => source?.Kind switch
     {
-        SourceKind.JoyButton or SourceKind.JoyAxis or SourceKind.JoyStick => InputDeviceKind.Joypad,
+        SourceKind.JoyButton or SourceKind.JoyAxis or SourceKind.JoyStick or SourceKind.JoyTouchpad => InputDeviceKind.Joypad,
         SourceKind.Motion when !source.MotionOfHandheld => InputDeviceKind.Joypad,
         SourceKind.Touch or SourceKind.Gesture or SourceKind.Virtual => InputDeviceKind.Touch,
         SourceKind.Motion => InputDeviceKind.Touch,

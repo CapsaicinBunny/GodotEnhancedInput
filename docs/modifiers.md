@@ -72,6 +72,10 @@ halves the turn, negate inverts it, normalize keeps it a unit quaternion.
 `DeltaTimeScaleModifier` → `SensitivityModifier` (`stick_sensitivity`, degrees per second as `Scale`).
 
 **Gyro aiming:** `pad:gyroscope` → `GyroCalibrationModifier` → `HysteresisModifier` → `SensitivityModifier`.
+Godot 4.8 calibrates pad gyroscopes itself (automatic calibration is on by default): leave the
+`GyroCalibrationModifier` out for pads unless you turn Godot's calibration off
+(`Input.SetJoyMotionSensorsAutoCalibrationEnabled`), or the bias is removed twice. Phones and tablets
+(`device:gyroscope`) still need it.
 
 **Motion steering with weight:** `pad:orientation` (a fused orientation, see
 [sources](sources-and-devices.md#fused-orientation)) on a Quaternion action → `RotationConvertModifier`

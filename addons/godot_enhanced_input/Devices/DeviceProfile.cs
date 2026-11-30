@@ -36,6 +36,52 @@ public partial class DeviceProfile : Resource
     /// <summary>Axes whose direction is flipped.</summary>
     [Export] public int[] InvertedAxes { get; set; } = System.Array.Empty<int>();
 
+    /// <summary>
+    /// Serial numbers of single units this profile is for (empty: every unit of the model or name it matches).
+    /// A unit's profile wins over its model's. Only devices that report a serial number can be matched this way.
+    /// </summary>
+    [Export] public string[] Serials { get; set; } = System.Array.Empty<string>();
+
+    /// <summary>Whether the profile is for single units (see <see cref="Serials"/>).</summary>
+    public bool IsForUnits => Serials != null && Serials.Length > 0;
+
+    /// <summary>
+    /// Whether the profile describes this device: a unit profile matches its serial numbers only; any other
+    /// matches the name or GUID.
+    /// </summary>
+    public bool Matches(string name, string guid, string serial)
+    {
+        if (!IsForUnits) return Matches(name, guid);
+        if (string.IsNullOrEmpty(serial)) return false;
+        foreach (var s in Serials)
+            if (string.Equals(s, serial, System.StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
+    /// <summary>A joypad's serial number, or an empty string when it reports none (many drivers do not).</summary>
+    public static string SerialOf(int joypad)
+    {
+        if (!Input.GetConnectedJoypads().Contains(joypad)) return string.Empty;
+        using var info = Input.GetJoyInfo(joypad);
+        return info.TryGetValue("serial_number", out var serial) ? serial.AsString() : string.Empty;
+    }
+
+    /// <summary>The profile for a device: a unit profile matching its serial first, then one matching its name or GUID.</summary>
+    public static DeviceProfile Find(System.Collections.Generic.IEnumerable<DeviceProfile> profiles, string name, string guid, string serial)
+    {
+        DeviceProfile model = null;
+        foreach (var profile in profiles)
+        {
+            if (profile == null) continue;
+            if (profile.IsForUnits)
+            {
+                if (profile.Matches(name, guid, serial)) return profile;
+            }
+            else if (model == null && profile.Matches(name, guid)) model = profile;
+        }
+        return model;
+    }
+
     /// <summary>Whether the profile describes a joypad with this name and GUID.</summary>
     public bool Matches(string name, string guid)
     {

@@ -72,6 +72,11 @@ public static class InputSourceJson
             case SourceKind.Gesture:
                 json["gesture"] = source.GestureChannel.ToString();
                 break;
+            case SourceKind.JoyTouchpad:
+                json["touchpadChannel"] = source.TouchpadChannel.ToString();
+                json["touchpad"] = source.TouchpadIndex;
+                json["device"] = source.Device;
+                break;
             case SourceKind.Motion:
                 json["motionSensor"] = source.MotionSensor.ToString();
                 json["handheld"] = source.MotionOfHandheld;
@@ -157,6 +162,11 @@ public static class InputSourceJson
                     break;
                 case SourceKind.Gesture:
                     source.GestureChannel = ReadEnum<GestureChannel>(json, "gesture");
+                    break;
+                case SourceKind.JoyTouchpad:
+                    source.TouchpadChannel = ReadEnum<TouchpadChannel>(json, "touchpadChannel");
+                    source.TouchpadIndex = json["touchpad"] is JsonValue tp && tp.TryGetValue<int>(out var touchpad) ? touchpad : 0;
+                    source.Device = Int(json, "device");
                     break;
                 case SourceKind.Motion:
                     source.MotionSensor = ReadEnum<MotionSensor>(json, "motionSensor");

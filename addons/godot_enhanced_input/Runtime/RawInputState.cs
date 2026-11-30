@@ -164,6 +164,8 @@ public sealed partial class RawInputState
 
         _current[key] = value;
         _present.Add(key);
+        var observer = Observer;
+        if (observer != null) observer.OnChannelSet(key, value, Clock());
         if (key.Device >= 0 && key.IsPerDevice)
         {
             if (!_devices.TryGetValue(key.Kind, out var set)) _devices[key.Kind] = set = new SortedSet<int>();
@@ -172,6 +174,18 @@ public sealed partial class RawInputState
             if (key.IsTouch) _fingers.Add(key.Device);
         }
     }
+
+    /// <summary>
+    /// Receives every value written to a channel (hardware diagnostics, see <see cref="InputChannelMonitor"/>).
+    /// Null by default: nothing extra is done per value.
+    /// </summary>
+    public IRawInputObserver Observer { get; set; }
+
+    /// <summary>
+    /// Whether a pen has shown itself (a pressure between 0 and 1, tilt or the eraser). Until then motion events are
+    /// the mouse's: a mouse dragged with its left button reports pressure 1 on some platforms, which is not a pen.
+    /// </summary>
+    public bool PenSeen { get; set; }
 
     /// <summary>Adds every channel whose current value has at least <paramref name="threshold"/> magnitude.</summary>
     public void CollectActiveChannels(List<SourceKey> into, float threshold = 0.0001f)
@@ -438,7 +452,7 @@ public sealed partial class RawInputState
         foreach (var key in _scratch) Cancel(key, reason);
         _joyDevices.Remove(device);
         foreach (var pair in _devices)
-            if (pair.Key is RawKind.JoyButton or RawKind.JoyAxis or RawKind.Motion) pair.Value.Remove(device);
+            if (pair.Key is RawKind.JoyButton or RawKind.JoyAxis or RawKind.Motion or RawKind.JoyTouchpad) pair.Value.Remove(device);
     }
 
     /// <summary>Forgets all channels of one custom device (e.g. when its backend removes it). Held channels are cut off.</summary>

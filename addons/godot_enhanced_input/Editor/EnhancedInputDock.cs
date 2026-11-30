@@ -17,8 +17,15 @@ namespace GodotEnhancedInput;
 /// (or rows of the Actions tab) dropped on a mapping set its action, on a mapping context add a mapping.</item>
 /// <item><b>Actions</b>: every action file in the project with its value kind and where it is mapped.</item>
 /// <item><b>Problems</b>: what <see cref="BindingValidator"/> finds; double-click jumps to the binding.</item>
-/// <item><b>Devices</b>: connected pads with family, identity and features, live axes and buttons, a
-/// rumble test and the light colour; an input log that shows each event's path for binding odd hardware.</item>
+/// <item><b>Devices</b>: hardware identification, what the hardware has next to what the driver lets Godot use, a
+/// live drawing of the device (<see cref="DeviceVisualizer"/>), measured drift, circularity and resolution,
+/// output testing, every control of its layout with measurements, and the diagnostics report.</item>
+/// <item><b>Live input</b>: real-time readings of every channel and raw event inspection (<see cref="InputScopeView"/>).</item>
+/// <item><b>Calibration</b>: the guided <see cref="CalibrationWizard"/>; results are written into a <see cref="DeviceProfile"/>.</item>
+/// <item><b>Profiler</b>: the pipeline — raw source, device calibration, each modifier, triggers, context arbitration,
+/// the action — for live input through chosen mapping contexts.</item>
+/// <item><b>Recordings</b>: inspect a captured <see cref="InputRecording"/> and replay it through chosen mapping
+/// contexts step by step, with the pipeline of every tick profiled.</item>
 /// </list>
 /// </summary>
 [Tool]
@@ -51,14 +58,7 @@ public partial class EnhancedInputDock : VBoxContainer
     // Other tabs
     private Tree _actions;
     private ItemList _problems;
-    private ItemList _padList;
-    private VBoxContainer _padDetail;
-    private Label _padInfo;
-    private readonly List<ProgressBar> _axisBars = new();
-    private readonly List<Label> _buttonLights = new();
     private ColorPickerButton _lightColor;
-    private CheckButton _logInput;
-    private ItemList _log;
 
     // Data
     private readonly List<(string Path, EnhancedInputMappingContext Context)> _contexts = new();
@@ -107,6 +107,7 @@ public partial class EnhancedInputDock : VBoxContainer
         var inspector = EditorInterface.Singleton.GetInspector();
         if (inspector != null) inspector.PropertyEdited -= OnInspectorPropertyEdited;
         if (_plugin != null && IsInstanceValid(_plugin)) _plugin.ResourceSaved -= OnResourceSaved;
+        ExitTools();
     }
 
     private static bool IsOurs(GodotObject o)
@@ -178,16 +179,6 @@ public partial class EnhancedInputDock : VBoxContainer
         InputDeviceKind.KeyboardMouse => Icon("Keyboard") ?? Icon("InputEventKey"),
         _ => Icon("GuiRadioUnchecked"),
     };
-
-    private static PanelContainer Card(Control content, Color background)
-    {
-        var panel = new PanelContainer();
-        var style = new StyleBoxFlat { BgColor = background, CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4 };
-        style.SetContentMarginAll(6);
-        panel.AddThemeStyleboxOverride("panel", style);
-        panel.AddChild(content);
-        return panel;
-    }
 
     private Label Heading(string text)
     {
@@ -273,10 +264,18 @@ public partial class EnhancedInputDock : VBoxContainer
         _tabs.AddChild(BuildActionsTab());
         _tabs.AddChild(BuildProblemsTab());
         _tabs.AddChild(BuildDevicesTab());
+        _tabs.AddChild(BuildLiveTab());
+        _tabs.AddChild(BuildCalibrationTab());
+        _tabs.AddChild(BuildProfilerTab());
+        _tabs.AddChild(BuildRecordingsTab());
         _tabs.SetTabIcon(0, Icon("InputEventKey"));
         _tabs.SetTabIcon(1, Icon("InputEventAction"));
         _tabs.SetTabIcon(2, Icon("StatusWarning"));
         _tabs.SetTabIcon(3, Icon("JoyButton") ?? Icon("InputEventJoypadButton"));
+        _tabs.SetTabIcon(4, Icon("Signals") ?? Icon("Signal"));
+        _tabs.SetTabIcon(5, Icon("JoyAxis") ?? Icon("InputEventJoypadMotion"));
+        _tabs.SetTabIcon(6, Icon("Profiler") ?? Icon("Time"));
+        _tabs.SetTabIcon(7, Icon("Animation"));
     }
 
     private Button ToolButton(string icon, string tooltip, Action pressed, string text = null)
@@ -448,64 +447,6 @@ public partial class EnhancedInputDock : VBoxContainer
         return _problems;
     }
 
-    private Control BuildDevicesTab()
-    {
-        var split = new HSplitContainer { Name = "Devices", SplitOffsets = new[] { 300 } };
-        var left = new VBoxContainer();
-        _padList = new ItemList { SizeFlagsVertical = SizeFlags.ExpandFill };
-        _padList.ItemSelected += i => SelectPad((int)_padList.GetItemMetadata((int)i).AsInt32());
-        left.AddChild(_padList);
-        _logInput = new CheckButton { Text = "Log input (shows each event's path)" };
-        left.AddChild(_logInput);
-        _log = new ItemList { CustomMinimumSize = new Vector2(0, 90) };
-        _log.ItemActivated += i =>
-        {
-            var path = _log.GetItemMetadata((int)i).AsString();
-            if (!string.IsNullOrEmpty(path) && SelectedBinding() != null) { _pathEdit.Text = path; ApplyPath(path); }
-        };
-        left.AddChild(_log);
-        split.AddChild(left);
-
-        _padDetail = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _padInfo = new Label { Text = "Select a joypad", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _padDetail.AddChild(_padInfo);
-
-        _padDetail.AddChild(Heading("Axes"));
-        var axes = new GridContainer { Columns = 4 };
-        for (int a = 0; a < 6; a++)
-        {
-            axes.AddChild(new Label { Text = InputPrompts.JoyAxisName((JoyAxis)a) });
-            var bar = new ProgressBar { MinValue = -1, MaxValue = 1, Step = 0.001, ShowPercentage = false, CustomMinimumSize = new Vector2(120, 14), SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            _axisBars.Add(bar);
-            axes.AddChild(bar);
-        }
-        _padDetail.AddChild(axes);
-
-        _padDetail.AddChild(Heading("Buttons"));
-        var buttons = new HFlowContainer();
-        for (int b = 0; b < 21; b++)
-        {
-            var light = new Label { Text = InputPrompts.JoyButtonName((JoyButton)b), TooltipText = $"button {b}" };
-            light.AddThemeColorOverride("font_color", DimColor);
-            _buttonLights.Add(light);
-            buttons.AddChild(Card(light, new Color(0, 0, 0, 0.15f)));
-        }
-        _padDetail.AddChild(buttons);
-
-        var actions = new HBoxContainer();
-        var rumble = new Button { Text = "Test rumble", Icon = Icon("AudioStreamPlayer") };
-        rumble.Pressed += () => { if (_selectedPad >= 0) Input.StartJoyVibration(_selectedPad, 0.5f, 0.8f, 0.4f); };
-        actions.AddChild(rumble);
-        _lightColor = new ColorPickerButton { Color = Colors.Blue, CustomMinimumSize = new Vector2(48, 0), TooltipText = "Light colour (pads with a light)" };
-        _lightColor.ColorChanged += c => { if (_selectedPad >= 0 && Input.HasJoyLight(_selectedPad)) Input.SetJoyLight(_selectedPad, c); };
-        actions.AddChild(new Label { Text = "Light" });
-        actions.AddChild(_lightColor);
-        _padDetail.AddChild(actions);
-
-        split.AddChild(_padDetail);
-        return split;
-    }
-
     // ------------------------------------------------------------------
     //  Data
     // ------------------------------------------------------------------
@@ -528,6 +469,8 @@ public partial class EnhancedInputDock : VBoxContainer
         RebuildConfigFilter();
         Revalidate();
         RefreshPads();
+        RefreshReplayContexts();
+        RefreshLiveContexts();
         SetStatus($"{_contexts.Count} mapping context(s), {AllActions().Count} action(s), {_configs.Count} config(s).");
     }
 
@@ -1376,7 +1319,7 @@ public partial class EnhancedInputDock : VBoxContainer
     }
 
     // ------------------------------------------------------------------
-    //  Listening, the input log, live pads
+    //  Listening
     // ------------------------------------------------------------------
 
     private void StartListening()
@@ -1398,6 +1341,8 @@ public partial class EnhancedInputDock : VBoxContainer
     /// <inheritdoc/>
     public override void _Input(InputEvent @event)
     {
+        ObserveForDiagnostics(@event);
+        FeedLiveProfiler(@event);
         bool actuated = @event switch
         {
             InputEventKey { Pressed: true, Echo: false } => true,
@@ -1406,21 +1351,7 @@ public partial class EnhancedInputDock : VBoxContainer
             InputEventJoypadMotion motion => Mathf.Abs(motion.AxisValue) >= 0.5f,
             _ => false,
         };
-        if (!actuated) return;
-
-        if (_logInput != null && _logInput.ButtonPressed && IsVisibleInTree() && @event is not InputEventMouseButton)
-        {
-            var logged = InputSource.FromEvent(@event, anyJoypad: false);
-            var path = logged == null ? string.Empty : InputSourcePath.Format(logged);
-            int i = _log.AddItem($"{@event.GetType().Name.Replace("InputEvent", "")}  dev {@event.Device}  →  {path}", IconFor(BindingEditing.DeviceKindOf(logged)));
-            _log.SetItemMetadata(i, path);
-            _log.SetItemTooltip(i, "Double-click to use it for the selected binding");
-            while (_log.ItemCount > 60) _log.RemoveItem(0);
-            _log.EnsureCurrentIsVisible();
-            _log.Select(_log.ItemCount - 1);
-        }
-
-        if (!_listening) return;
+        if (!actuated || !_listening) return;
         if (@event is InputEventKey { Keycode: Key.Escape })
         {
             StopListening("Canceled.");
@@ -1437,49 +1368,11 @@ public partial class EnhancedInputDock : VBoxContainer
         StopListening($"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(source)}");
     }
 
-    private void RefreshPads()
-    {
-        if (_padList == null) return;
-        _padList.Clear();
-        foreach (var device in Input.GetConnectedJoypads())
-        {
-            var family = ControllerDetection.Detect(device);
-            int i = _padList.AddItem($"{device}: {ControllerDetection.DisplayName(family)}  —  {Input.GetJoyName(device)}", Icon("JoyButton") ?? Icon("InputEventJoypadButton"));
-            _padList.SetItemMetadata(i, device);
-            if (device == _selectedPad) _padList.Select(i);
-        }
-        if (_padList.ItemCount == 0)
-        {
-            _padList.AddItem("No joypads connected.");
-            _padList.SetItemMetadata(0, -1);
-            _padList.SetItemDisabled(0, true);
-            SelectPad(-1);
-        }
-        else if (_selectedPad < 0) SelectPad(_padList.GetItemMetadata(0).AsInt32());
-    }
-
-    private void SelectPad(int device)
-    {
-        _selectedPad = device;
-        if (device < 0) { _padInfo.Text = "Select a joypad"; return; }
-        var family = ControllerDetection.Detect(device);
-        var (vendor, product) = ControllerDetection.ReadIds(device);
-        var available = ControllerDetection.AvailableFeatures(device, family);
-        var hardware = ControllerDetection.HardwareFeatures(family);
-        _padInfo.Text = $"{ControllerDetection.DisplayName(family)}   ({family}, prompts: {ControllerDetection.StyleOf(family)})\n"
-            + $"Name: {Input.GetJoyName(device)}\nGUID: {Input.GetJoyGuid(device)}   USB: {vendor:X4}:{product:X4}\n"
-            + $"Usable: {available}\nHardware: {hardware}";
-        _lightColor.Disabled = !Input.HasJoyLight(device);
-    }
-
     /// <inheritdoc/>
     public override void _Process(double delta)
     {
         (_plugin as EnhancedInputPlugin)?.EnsureInspector();
-        if (_selectedPad < 0 || _tabs == null || _tabs.CurrentTab != 3 || !IsVisibleInTree()) return;
-        for (int a = 0; a < _axisBars.Count; a++) _axisBars[a].Value = Input.GetJoyAxis(_selectedPad, (JoyAxis)a);
-        for (int b = 0; b < _buttonLights.Count; b++)
-            _buttonLights[b].AddThemeColorOverride("font_color", Input.IsJoyButtonPressed(_selectedPad, (JoyButton)b) ? Accent : DimColor);
+        ProcessTools(delta);
     }
 
     private void SetStatus(string text)
