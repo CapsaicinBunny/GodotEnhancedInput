@@ -520,4 +520,34 @@ public class GlyphTests
         rig.Player.ResetRebind("jump_key").Should().BeTrue();
         icons.GetIcon(rig.Player.GetPrompts(jump).Single()).Should().BeSameAs(own, "reset, it shows its own glyph again");
     }
+
+    [Fact]
+    public void Glyphs_APromptsStrip_ShowsWhatIsBoundNow_KeepingTheMappingsTintAndFlair()
+    {
+        var jump = EnhancedInputAction.Create("jump");
+        var context = EnhancedInputMappingContext.Create("gameplay");
+        var binding = context.Add(jump, InputSource.ForKey(Key.Space)).Rebindable("jump_key");
+        binding.PromptGlyph = InputGlyphs.LoadGlyph(InputGlyphs.PathOf("xbox/xbox_button_a"));
+        binding.PromptTint = new Color(0.9f, 0.3f, 0.2f);
+        var flair = InputGlyphs.PathOf(InputGlyphs.GetFlairs().First());
+        binding.PromptFlair = InputGlyphs.LoadGlyph(flair);
+        var tint = new Color(0.9f, 0.3f, 0.2f, 1f);
+        using var rig = new Rig().Add(context);
+
+        var own = InputGlyphs.RenderStrip(rig.Player.GetPrompts(jump).Single(), 24, GlyphTone.Light, Colors.White);
+        own.Should().NotBeNull();
+        own.Should().BeSameAs(InputGlyphs.RenderStrip(new[] { InputGlyphs.PathOf("xbox/xbox_button_a") }, 24, GlyphTone.Tinted, tint, flair: flair),
+            "not rebound: the mapping's own glyph, tint and flair");
+        own.Should().BeSameAs(InputGlyphs.RenderStrip(binding, JoypadStyle.Generic, 24, GlyphTone.Light, Colors.White), "the same as the binding's strip");
+
+        rig.Player.Rebind("jump_key", InputSource.ForKey(Key.J)).Applied.Should().BeTrue();
+        var rebound = InputGlyphs.RenderStrip(rig.Player.GetPrompts(jump).Single(), 24, GlyphTone.Light, Colors.White);
+        rebound.Should().BeSameAs(InputGlyphs.RenderStrip(InputGlyphs.GetGlyphPaths(InputSource.ForKey(Key.J)), 24, GlyphTone.Tinted, tint, flair: flair),
+            "rebound: the key it is bound to now, still in the mapping's tint and with its flair");
+
+        // A prompt without a binding (built by hand) shows its source.
+        var bare = new ActionPrompt(jump, null, null, InputSource.ForKey(Key.K), JoypadStyle.Generic);
+        InputGlyphs.RenderStrip(bare, 24, GlyphTone.Light, Colors.White)
+            .Should().BeSameAs(InputGlyphs.RenderStrip(InputGlyphs.GetGlyphPaths(InputSource.ForKey(Key.K)), 24, GlyphTone.Light, Colors.White));
+    }
 }

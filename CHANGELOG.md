@@ -143,7 +143,8 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   tracking and XR controller controls (the Meta Quest set, `DeviceControlGlyph`).
   `ActionBinding.PromptGlyph`, `PromptTint` and `PromptFlair` give a binding its own glyph, tint and flair
   (presentation only); `PromptIconSet.GetIcon(ActionPrompt)` prefers the glyph while the binding is not
-  rebound. The dock's Mappings tab shows
+  rebound, and `InputGlyphs.RenderStrip(ActionPrompt, …)` draws a prompt's strip for what is bound now (the
+  rebound source in the prompt's family, keeping the mapping's tint and flair). The dock's Mappings tab shows
   each input's glyphs; the side panel's **Glyph** section previews them, sets layout (Auto follows the first
   connected pad; Off hides them), size, filled or outline, tone and tint colour, and picks a mapping's own glyph
   (from the pack or a custom image), tint and flair, and says when a glyph cannot be drawn.

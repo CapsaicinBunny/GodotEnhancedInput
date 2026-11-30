@@ -222,11 +222,33 @@ public static class InputGlyphs
     /// <paramref name="tint"/>. Null when it has no glyphs or one cannot be read.
     /// </summary>
     public static ImageTexture RenderStrip(ActionBinding binding, JoypadStyle style, int height, GlyphTone tone, Color tint, bool outline = false)
+        => binding == null ? null : RenderMapping(binding, null, style, height, tone, tint, outline);
+
+    /// <summary>
+    /// A prompt's glyphs as one strip, for what is bound <b>now</b>: the source in use (rebinds applied) in the prompt's
+    /// controller family (<see cref="ActionPrompt.Style"/>). The binding's own <see cref="ActionBinding.PromptGlyph"/>
+    /// shows while it is not rebound (it pictures the original input); its <see cref="ActionBinding.PromptTint"/> and
+    /// <see cref="ActionBinding.PromptFlair"/> belong to the mapping and stay. Null when there are no glyphs.
+    /// </summary>
+    public static ImageTexture RenderStrip(ActionPrompt prompt, int height, GlyphTone tone, Color tint, bool outline = false)
     {
-        if (binding == null) return null;
-        var paths = binding.PromptGlyph != null && !HasFile(binding.PromptGlyph)
-            ? new List<string> { EmbeddedPath(binding.PromptGlyph) }
-            : GetGlyphPaths(binding, style, outline);
+        var binding = prompt.Binding;
+        if (binding == null)
+        {
+            var paths = prompt.Source == null ? new List<string>() : GetGlyphPaths(prompt.Source, prompt.Style, outline);
+            return paths.Count == 0 ? null : RenderStrip(paths, height, tone, tint);
+        }
+        bool rebound = !ReferenceEquals(prompt.Source, binding.Source);
+        return RenderMapping(binding, rebound ? prompt.Source : null, prompt.Style, height, tone, tint, outline);
+    }
+
+    // A mapping's strip: its own glyph (unless rebound to another source), else the source's glyphs; its tint and flair.
+    private static ImageTexture RenderMapping(ActionBinding binding, InputSource reboundTo, JoypadStyle style, int height, GlyphTone tone, Color tint, bool outline)
+    {
+        List<string> paths;
+        if (reboundTo != null) paths = GetGlyphPaths(reboundTo, style, outline);
+        else if (binding.PromptGlyph != null && !HasFile(binding.PromptGlyph)) paths = new List<string> { EmbeddedPath(binding.PromptGlyph) };
+        else paths = GetGlyphPaths(binding, style, outline);
         if (paths.Count == 0) return null;
         var flair = FlairPathOf(binding) ?? (binding.PromptFlair != null ? EmbeddedPath(binding.PromptFlair) : null);
         return binding.HasPromptTint

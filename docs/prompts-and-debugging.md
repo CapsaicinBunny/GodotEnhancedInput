@@ -100,6 +100,10 @@ InputGlyphs.GetGlyphNames(InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D));
   not, and `GetGlyphPaths(binding, style)` returns its file when it has one. `PromptIconSet.GetIcon(prompt)`
   uses it while the binding is not rebound; a rebound binding shows what it was rebound to. `PromptTint` gives
   it a colour of its own (transparent, the default: none), which `RenderStrip(binding, …)` uses.
+- For prompts in a running game (a settings menu, an on-screen hint), draw what is bound **now**:
+  `RenderStrip(prompt, height, tone, tint)` takes an `ActionPrompt` from `player.GetPrompts(action)` — the source
+  in use (rebinds applied) in the prompt's controller family. The binding's own glyph shows while it is not
+  rebound; its tint and flair belong to the mapping and stay after a rebind.
 - **Flairs** are overlays drawn over a glyph — arrows, progress circles, numbers, small badges, the disabled
   sign. `GetFlairs()` lists the ones that ship (`flairs/flair_…`); `RenderStrip(…, flair: path)` draws one over
   the last glyph (in the dark tone its grey parts invert and its colours stay; it is never tinted), and
