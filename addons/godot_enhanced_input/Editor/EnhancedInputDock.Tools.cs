@@ -240,6 +240,7 @@ public partial class EnhancedInputDock
     private Control BuildCalibrationTab()
     {
         var tab = new MarginContainer { Name = "Calibration" };
+        foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) tab.AddThemeConstantOverride(side, _ui.Px(12));
         T.Wizard = new CalibrationWizard { Name = "ToolsWizard", SizeFlagsHorizontal = SizeFlags.ExpandFill, AutoApply = false };
         T.Wizard.CalibrationFinished += OnWizardFinished;
         T.Wizard.SaveRequested += SaveCalibration;
@@ -536,8 +537,35 @@ public partial class EnhancedInputDock
         view.DeviceProfiles = ProjectDeviceProfiles();
         view.RestoreState(StateSetting("live_state"));
         var tab = new MarginContainer { Name = LiveTabName };
+        foreach (var side in new[] { "margin_left", "margin_right", "margin_bottom" }) tab.AddThemeConstantOverride(side, _ui.Px(12));
         tab.AddChild(view);
+        StyleScope(view);
         return tab;
+    }
+
+    /// <summary>
+    /// Gives the live view the dock's look (it is a runtime control games use too, so it does not depend on the dock):
+    /// its toolbar on the toolbar band, its summary cards as stat cards, its panes padded.
+    /// </summary>
+    private void StyleScope(InputScopeView view)
+    {
+        // Node paths are how the view finds its parts, so nothing is moved: only styled.
+        if (view.GetNodeOrNull<PanelContainer>("BarPanel") is { } bar)
+        {
+            var box = _ui.Box(_ui.Surface, padX: 12, padY: 7, radius: 0);
+            box.BorderColor = _ui.Line;
+            box.BorderWidthBottom = 1;
+            bar.AddThemeStyleboxOverride("panel", box);
+            bar.GetChild<Control>(0).AddThemeConstantOverride("h_separation", _ui.Px(7));
+            bar.GetChild<Control>(0).AddThemeConstantOverride("v_separation", _ui.Px(6));
+        }
+        if (view.GetNodeOrNull<HBoxContainer>("Cards") is { } cards)
+        {
+            cards.AddThemeConstantOverride("separation", _ui.Px(10));
+            foreach (var child in cards.GetChildren())
+                if (child is PanelContainer card) card.AddThemeStyleboxOverride("panel", _ui.Box(_ui.Raised, _ui.Line, padX: 13, padY: 9));
+        }
+        view.AddThemeConstantOverride("separation", _ui.Px(10));
     }
 
     private static Godot.Collections.Dictionary StateSetting(string key)

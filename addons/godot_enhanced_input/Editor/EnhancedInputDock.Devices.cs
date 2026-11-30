@@ -17,6 +17,7 @@ public partial class EnhancedInputDock
 {
     private const string DevicesTabName = "Devices";
     private const int ModelItem = -13;
+    private const int AllGroups = 100;
 
     private Control BuildDevicesTab()
     {
@@ -50,7 +51,7 @@ public partial class EnhancedInputDock
         T.DeviceSearch.TextChanged += _ => RefreshPads();
         body.AddChild(T.DeviceSearch);
         T.DeviceGroupFilter = new OptionButton { Name = "ToolsDeviceGroup", FitToLongestItem = false };
-        T.DeviceGroupFilter.AddItem("All", -1);
+        T.DeviceGroupFilter.AddItem("All", AllGroups);   // an id of its own: −1 would make Godot number it 0, the first group
         foreach (var group in Enum.GetValues<DeviceGroup>()) T.DeviceGroupFilter.AddItem(DeviceCatalog.TitleOf(group), (int)group);
         T.DeviceGroupFilter.ItemSelected += _ => RefreshPads();
         body.AddChild(T.DeviceGroupFilter);
@@ -265,7 +266,8 @@ public partial class EnhancedInputDock
         var root = list.CreateItem();
         var pads = Input.GetConnectedJoypads();
         var search = T.DeviceSearch?.Text.Trim() ?? string.Empty;
-        int groupFilter = T.DeviceGroupFilter == null || T.DeviceGroupFilter.Selected < 0 ? -1 : T.DeviceGroupFilter.GetItemId(T.DeviceGroupFilter.Selected);
+        int groupFilter = T.DeviceGroupFilter == null || T.DeviceGroupFilter.Selected < 0 ? AllGroups : T.DeviceGroupFilter.GetItemId(T.DeviceGroupFilter.Selected);
+        if (groupFilter == AllGroups) groupFilter = -1;
         bool Match(string name) => search.Length == 0 || name.Contains(search, StringComparison.OrdinalIgnoreCase);
         var padIcon = Icon("JoyButton") ?? Icon("InputEventJoypadButton");
 

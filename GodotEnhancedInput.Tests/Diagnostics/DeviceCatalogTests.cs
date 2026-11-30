@@ -3,7 +3,7 @@ using FluentAssertions;
 
 namespace GodotEnhancedInput.Tests.Diagnostics;
 
-/// <summary>TOOL-26: the device catalogue the editor's Devices workspace previews without the hardware.</summary>
+/// <summary>TOOL-40: the device catalogue the editor's Devices workspace previews without the hardware.</summary>
 [Collection("Godot")]
 public class DeviceCatalogTests
 {

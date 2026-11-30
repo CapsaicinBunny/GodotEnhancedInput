@@ -285,7 +285,7 @@ public partial class CalibrationWizard : PanelContainer
         _plots.AddChild(graphs);
         center.AddChild(_plots);
 
-        var right = new VBoxContainer { CustomMinimumSize = new Vector2(400, 0) };
+        var right = new VBoxContainer { CustomMinimumSize = new Vector2(320, 0) };
         _resultsTitle = new Label { Text = "Results" };
         _resultsTitle.AddThemeFontSizeOverride("font_size", 16);
         right.AddChild(_resultsTitle);
