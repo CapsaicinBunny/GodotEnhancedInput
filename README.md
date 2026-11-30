@@ -4,7 +4,7 @@ Action-based input for Godot 4 C#. Gameplay code asks for **actions** — Jump, 
 **binding contexts** decide which keys, buttons and sticks drive them right now. Every tick each
 action gets a typed value and a phase, and raises events your code can subscribe to or poll.
 
-> C# · Godot 4.7+ · configured in the Inspector or in code · works with the InputMap, physical
+> C# · Godot 4.8+ · configured in the Inspector or in code · works with the InputMap, physical
 > keys and GUI focus · testable headless
 
 Status: **0.1.0**, feature-complete for the release and in stabilization. All seven stages of
@@ -80,7 +80,7 @@ tracked values, ownership by device identity). What is tested and what still nee
 
 ## Requirements
 
-- Godot 4.7 or later, **.NET edition** (tested with 4.7.1 and 4.8-beta4)
+- Godot 4.8 or later, **.NET edition** (tested with 4.8 rc1; 4.8 adds the joypad touchpad API the plugin uses)
 - A C# project (the .NET SDK your Godot version asks for)
 
 ## Install
@@ -208,7 +208,7 @@ touch controls (F2 on desktop). Open `demo.tscn` and press F6.
 dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj -c Debug
 ```
 
-544 tests run against a real headless Godot through [2dog](https://github.com/outfox/2dog), one or
+603 tests run against a real headless Godot 4.8 through [2dog](https://github.com/outfox/2dog), one or
 more per requirement in the [design](docs/design.md); see [the test README](GodotEnhancedInput.Tests/README.md).
 The same suite runs in CI on Windows, Linux and macOS. Real hardware is covered by the
 [checklist](docs/platforms-and-hardware.md#hardware-checklist).
