@@ -33,9 +33,9 @@ public partial class InputPlayer
     {
         _recording = new InputRecording { Notes = notes ?? string.Empty };
         _recordingPending = new RecordedTick();
-        // Enum actions remember their option between ticks: the replay starts from the same selections.
+        // Enum actions remember their option between ticks: the replay starts from the same selections (−1: none yet).
         foreach (var pair in _states)
-            if (pair.Key.ValueKind == ActionValueKind.Enum && pair.Value.EnumIndex >= 0)
+            if (pair.Key.ValueKind == ActionValueKind.Enum)
                 _recordingPending.Inputs.Add(new RecordedInput { Kind = RecordedInputKind.EnumInitial, Name = pair.Key.Id, ValueKind = pair.Value.EnumIndex, Stamp = Raw.Clock() });
         return _recording;
     }
@@ -60,6 +60,8 @@ public partial class InputPlayer
         StopRecording();
         ClearRawInput(InputEndReason.Replay);
         Raw.Frozen = true;   // live cut-offs (disconnects, focus loss) do not reach the replayed state
+        // Enum selections start over: the recording says which options were selected when it started.
+        foreach (var state in _states.Values) state.EnumIndex = -1;
         _replayClock = 0;
         _replay = recording;
         _replayIndex = 0;
@@ -401,7 +403,14 @@ public partial class InputPlayer
             case RecordedInputKind.EnumInitial:
             {
                 var action = FindAction(input.Name);
-                if (action != null && action.ValueKind == ActionValueKind.Enum) GetOrCreateState(action).EnumIndex = input.ValueKind;
+                if (action == null || action.ValueKind != ActionValueKind.Enum) break;
+                int index = input.ValueKind;
+                if (index < -1 || index >= (action.Options?.Count ?? 0))
+                {
+                    GD.PushWarning($"[GodotEnhancedInput] The recording starts {action} at option {index}, which it does not have; it starts with no option instead.");
+                    index = -1;
+                }
+                GetOrCreateState(action).EnumIndex = index;
                 break;
             }
             case RecordedInputKind.InjectStop:

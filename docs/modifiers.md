@@ -59,7 +59,8 @@ On [structured actions](structured-values.md) (poses, rays, contacts, pens) a mo
 field** — its `Field`, by default the kind's first (a pose's position, a ray's direction) — and only fields it
 supports (`SupportedFieldsFor`): Scale, Deadzone, Normalize, RotationOffset, RotationSmoothing,
 Sensitivity, Quantize and Remap have fields there; the others are numeric only and are skipped (the
-validator says so, and the editor does not offer them). Flags are never numbers, so no modifier can change
+validator says so, the profiler marks them skipped, and the editor does not offer them). Custom values are the
+exception: every modifier works on their four lanes; on a Skeleton only Scale works, on the root position. Flags are never numbers, so no modifier can change
 whether a pose is tracked. Enum actions take no modifiers. To support structured kinds in your own modifier,
 override `SupportedFieldsFor(kind)` (and `WorksOnRotations` if it works on rotations).
 

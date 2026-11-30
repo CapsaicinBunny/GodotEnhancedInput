@@ -58,8 +58,8 @@ the origin is present, valid and actuated with a magnitude of 0. `Sample` carrie
 microseconds on the player's clock (`TimestampUsec`, `TimestampSeconds`), the **sequence** of the committed
 sample and the device or finger it came from.
 
-Numeric kinds have no flags and no extra lanes, and their actions store only their numbers — they cost
-exactly what they did before structured values existed.
+Numeric kinds have no flags and no extra lanes, and their actions store and compare only their numbers, so their
+ticks cost about what they did before structured values existed (see Performance).
 
 ## One sample from one place
 
@@ -72,8 +72,9 @@ gives both the value and the phase. `Accumulation` does not apply.
 `@xr:aim/position`, `/orientation`, `/linear_velocity` and `/angular_velocity`; with two controllers the
 reading picks one (the one it already follows while it is there, else the lowest-numbered one that has the
 pose) and reads all parts from it — never the left controller's rotation with the right one's position.
-Parts that name different devices are refused by the validator unless the source's **Allow Mixed Devices**
-is on.
+Parts that name different devices are refused (the reading is present but not valid, the validator says so
+and the profiler gives the reason) unless the source's **Allow Mixed Devices** is on; then each part that names
+a device is read from it, the others from the first part's device, and their samples are not compared.
 
 **Samples are committed whole.** A backend writes a pose with `SetPose(type, index, poseName, pose)`
 (`ClearPose` when tracking is lost): every part is written as one group that no evaluation step splits, with
@@ -87,7 +88,9 @@ way; the individual channels (`@xr:aim/orientation`…) are still there for nume
 — or **Canceled** when the system takes the touch away (an incoming call, a system gesture).
 
 - On any finger, `ContactSelection` decides which: `LockedUntilRelease` (default: the first finger down,
-  kept until it lifts), `First` (down longest) or `Latest`. `touch2:contact` follows finger 2.
+  kept until it lifts), `First` (down longest) or `Latest`. `touch2:contact` follows finger 2. With `Latest`,
+  a newer finger takes over a finger still down: the followed contact first ends as **Canceled** (reason
+  `TakenOver`: it was not lifted, so release-type triggers do not fire), and the newer one begins in the next frame.
 - A contact that began in a frame reads as Began until the frame ends, so code that polls once per frame
   sees it start.
 - The final sample is always delivered: the action **completes** with the Ended sample (or **cancels**
@@ -126,8 +129,10 @@ if (s != null && s.TryGetJoint("index_finger_tip", out var tip) && tip.IsTracked
 ```
 
 - `XRInputBackend` commits every hand tracker as `@xr:hand` (all 26 joints of `SkeletonLayout.XRHand`, with
-  radius and velocities) and every body tracker as `@xr:body` (`SkeletonLayout.XRBody`, rooted at the hips). The
-  seven per-joint channels (`@xr:hand/index_tip/position`…), `hand/pinch` and `hand/grab` are still there.
+  radius and velocities) and every body tracker as `@xr:body` (`SkeletonLayout.XRBody`, rooted at the hips) when
+  its **`Skeletons`** is on — off by default, since a snapshot is built and recorded every frame the joints move;
+  bodies also need `XRServer.TrackerType.Body` in `TrackerTypes`. The seven per-joint channels
+  (`@xr:hand/index_tip/position`…), `hand/pinch` and `hand/grab` are there either way.
 - **One snapshot, never copied.** A backend builds a snapshot with `InputSkeleton.Builder` and commits it with
   `SetSkeleton(type, index, name, skeleton)`; the action's value, events, recordings and the profiler all refer
   to that one object. Ticks allocate nothing; building a snapshot does (about 1.8 KB for a hand, 5 KB for a
@@ -173,8 +178,10 @@ GloveBends bends = glove.ReadCustom<GloveBends>();
 ## Enum options
 
 An `Enum` action has **options** (`InputEnumOption`: an `Id` and a `DisplayName`). Bindings select an
-option **by id** (`ActionBinding.OptionId`, or `.Selects("first")` in code), so reordering or renaming
-options never changes what a binding selects. Option 0 is a real option.
+option **by id** (`ActionBinding.OptionId`, or `.Selects("first")` in code), so reordering options never changes
+what a binding selects, and neither does renaming one once its `Id` is set (an empty `Id` follows the display
+name). Option 0 is a real option. A binding with triggers selects its option only while they trigger ("hold to
+switch" switches when the hold completes).
 
 | Selection | Behaviour |
 |---|---|
@@ -201,8 +208,8 @@ offers those and the validator reports the rest, which are skipped.
 
 | Modifier | Pose2D / Pose3D | Ray3D | TouchContact / PenSample | Enum |
 |---|---|---|---|---|
-| Scale | Position, Velocity, AngularVelocity | Direction (kept a unit vector), Origin | Position, Delta, Velocity, Pressure | — |
-| Deadzone | Velocity, AngularVelocity | — | Delta, Velocity, Pressure | — |
+| Scale | Position, Velocity, AngularVelocity | Direction (kept a unit vector), Origin | Position, Delta, Velocity*, Pressure | — |
+| Deadzone | Velocity, AngularVelocity | — | Delta, Velocity*, Pressure | — |
 | Normalize | — | Direction | — | — |
 | RotationOffset, RotationSmoothing | Rotation (3D), Heading (2D) | Direction | — | — |
 | Sensitivity | Velocity, AngularVelocity | — | Delta | — |
@@ -218,15 +225,20 @@ velocity.
 
 ## Recording, injection and tools
 
-`InjectInput(action, ActionValue)` and `StartInjecting` take whole structured values. Recordings (format 3)
+`InjectInput(action, ActionValue)` and `StartInjecting` take whole structured values. Plain numbers
+(`InjectInput(action, 2f)`, an `InputEventAction`) select an enum option by index; other structured kinds cannot
+be made from numbers, so those are ignored with a warning, as is a value of another kind (only its numbers are
+kept). Recordings (format 3)
 keep every lane, flag, the phase, the sample and the record (skeleton or custom payload) of injected values,
 committed poses, skeletons and custom values as one entry each, and each enum action's selection when
 recording starts; replays stamp samples with their recorded moments (so the spacing between samples is the
 same). Formats 1 and 2 still load.
 
-The profiler shows structured values by field, with flags, phase and sample information, and which field
-each modifier changed. The Inspector groups the value kinds (Discrete, Numerical, Rotation, Spatial,
-Contact), shows the Enum and Integer settings of the kind chosen, and offers a binding's option ids as a
+\* Velocity: touch contacts only (pen samples have none).
+
+The profiler shows structured values by field, with flags, phase and sample information, which field each
+modifier changed (or that it was skipped), and why a pose or ray reading was not coherent. The Inspector groups
+the value kinds (Discrete, Numerical, Rotation, Spatial, Contact, Tracking & devices), shows the Enum and Integer settings of the kind chosen, and offers a binding's option ids as a
 dropdown.
 
 GDScript: `get_int`, `get_option`, `get_option_id`, `get_pose` (Transform3D), `get_pose_data`,

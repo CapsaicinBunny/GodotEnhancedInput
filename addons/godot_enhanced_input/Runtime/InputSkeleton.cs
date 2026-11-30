@@ -344,10 +344,14 @@ public sealed class InputSkeleton
             return this;
         }
 
-        /// <summary>Sets one joint by name.</summary>
+        /// <summary>Sets one joint by name. A name the layout does not have throws (a misspelled joint is never dropped quietly).</summary>
         public Builder SetJoint(string name, Vector3 position, Quaternion rotation, TrackingFlags tracking,
             float radius = 0f, Vector3 linearVelocity = default, Vector3 angularVelocity = default)
-            => SetJoint(Layout.IndexOf(name), position, rotation, tracking, radius, linearVelocity, angularVelocity);
+        {
+            int index = Layout.IndexOf(name);
+            if (index < 0) throw new System.ArgumentException($"The skeleton layout \"{Layout.Name}\" has no joint \"{name}\".", nameof(name));
+            return SetJoint(index, position, rotation, tracking, radius, linearVelocity, angularVelocity);
+        }
 
         /// <summary>True when the joints set now equal <paramref name="snapshot"/>'s (nothing to commit).</summary>
         public bool SameAs(InputSkeleton snapshot)

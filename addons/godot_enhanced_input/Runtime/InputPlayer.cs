@@ -509,8 +509,8 @@ public partial class InputPlayer : Node, ISourceReader
                 };
                 if (allowed)
                 {
-                    if (actionEvent.Pressed) StartInjectingCore(action, new ActionValue(action.ValueKind, new Vector4(actionEvent.Strength, 0f, 0f, 0f)));
-                    else StopInjectingCore(action);
+                    if (!actionEvent.Pressed) StopInjectingCore(action);
+                    else if (FromNumbers(action, new Vector4(actionEvent.Strength, 0f, 0f, 0f)) is { } injected) StartInjectingCore(action, injected);
                 }
             }
         }

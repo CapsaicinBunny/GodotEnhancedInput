@@ -88,7 +88,12 @@ public partial class InputPlayer
                     bindingTrace.Value = value.Raw;
                     bindingTrace.Sample = value;
                     bindingTrace.Phase = phase;
+                    bindingTrace.Note = memory.Structured?.Incoherence ?? string.Empty;
                 }
+                // An option is selected only while its binding fires: a binding with triggers ("hold to switch") selects
+                // once they trigger, not on the press.
+                if (isEnum && compiled.HasTriggers && phase != TriggerPhase.Triggered && value.IsActuated)
+                    value = ActionValue.Zero(ActionValueKind.Enum);
 
                 if (ReferenceEquals(compiled.Binding, state.Owner) && value.IsPresent && owner == null)
                 {
@@ -126,24 +131,34 @@ public partial class InputPlayer
         else { chosen = null; chosenValue = ActionValue.Zero(kind); chosenInput = chosenValue; bindingPhase = TriggerPhase.Idle; }
 
         // Injected input counts as one more binding, after the bound ones unless it is actuated and they are not.
+        bool injectionChosen = false;
         if (!silenced && _injections.TryGetValue(action, out var injection) && injection.TryRead(out var injected))
         {
             anyEvaluated = true;
             if (trace != null) trace.Injected = true;
-            if (injected.Kind != kind) injected = new ActionValue(kind, ActionValue.Shape(kind, injected.Raw));
+            if (injected.Kind != kind)
+            {
+                WarnInjectedKind(action, injected.Kind);
+                injected = new ActionValue(kind, ActionValue.Shape(kind, injected.Raw));
+            }
             if (chosen == null || (injected.IsActuated && !chosenValue.IsActuated))
             {
                 chosen = null;
+                injectionChosen = true;
                 chosenValue = injected;
                 chosenInput = injected;
                 bindingPhase = injected.IsActuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
             }
         }
 
+        // A contact ended as Canceled without the system canceling it was taken over by a newer finger: a cut-off, not
+        // a release, so release-type triggers do not fire for it.
+        if (chosenValue.Kind == ActionValueKind.TouchContact && chosenValue.Phase == ContactPhase.Canceled && cut == null) cut = InputEndReason.TakenOver;
+
         state.Owner = chosen != null && chosenValue.IsPresent ? chosen.Binding : null;
         state.SourceBinding = chosen?.Binding;
         state.SourceKeys = chosen?.Keys;
-        if (isEnum) chosenValue = SelectOption(action, state, chosen != null && chosenValue.IsActuated ? chosenValue : default);
+        if (isEnum) chosenValue = SelectOption(action, state, (chosen != null || injectionChosen) && chosenValue.IsActuated ? chosenValue : default);
 
         EnsureArray(ref state.ModifierMemories, action.Modifiers?.Count ?? 0);
         EnsureArray(ref state.TriggerMemories, action.Triggers?.Count ?? 0);
@@ -212,6 +227,36 @@ public partial class InputPlayer
         state.ResolvedTick = _step;
         state.StepId = _step;
         if (trace != null) EndActionTrace(trace, state, cut);
+    }
+
+    private readonly HashSet<EnhancedInputAction> _warnedInjectedKinds = new();
+
+    /// <summary>Warns once per action that an injection of another kind lost its flags, lanes and payload.</summary>
+    private void WarnInjectedKind(EnhancedInputAction action, ActionValueKind injected)
+    {
+        if (!_warnedInjectedKinds.Add(action)) return;
+        GD.PushWarning($"[GodotEnhancedInput] {action} is a {action.ValueKind} action but was given a {injected} value; only its numbers are kept "
+                       + "(its flags, other fields and payload are dropped). Inject a value of the action's own kind.");
+    }
+
+    /// <summary>
+    /// A value from plain numbers for an action (<see cref="InjectInput(EnhancedInputAction, Vector4)"/>, an
+    /// <c>InputEventAction</c>): an enum action takes X as the option index; other structured kinds cannot be made
+    /// from numbers (null, with a warning once).
+    /// </summary>
+    private ActionValue? FromNumbers(EnhancedInputAction action, Vector4 value)
+    {
+        var kind = action.ValueKind;
+        if (kind == ActionValueKind.Enum)
+            return value == Vector4.Zero ? ActionValue.Zero(kind) : ActionValue.FromOption((int)MathF.Round(value.X, MidpointRounding.AwayFromZero), actuated: true);
+        if (ValueFields.IsStructured(kind))
+        {
+            if (_warnedInjectedKinds.Add(action))
+                GD.PushWarning($"[GodotEnhancedInput] {action} is a {kind} action: plain numbers cannot make a {kind} sample, so they are ignored. "
+                               + "Inject a whole value (InjectInput(action, ActionValue)).");
+            return null;
+        }
+        return new ActionValue(kind, value);
     }
 
     private ActionValue ReadSampleOf(CompiledBinding compiled, BindingMemory memory, ActionValueKind kind)
@@ -303,7 +348,12 @@ public partial class InputPlayer
             var modifier = modifiers[i];
             if (modifier == null || !modifier.Enabled) continue;
             var field = ValueFields.Resolve(kind, modifier.Field);
-            if (!modifier.Supports(kind, field)) continue;
+            if (!modifier.Supports(kind, field))
+            {
+                // Skipped (BindingValidator reports it); the profiler shows it as skipped rather than leaving it out.
+                stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value.Raw, Field = field, Skipped = true });
+                continue;
+            }
             value = ApplyFieldModifier(modifier, memories[i], value, field, nature, _delta, this);
             stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value.Raw, Field = field });
         }

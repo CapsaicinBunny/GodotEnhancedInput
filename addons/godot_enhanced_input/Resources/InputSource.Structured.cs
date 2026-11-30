@@ -27,6 +27,15 @@ public sealed class StructuredReadMemory
     /// <summary>The frame the followed contact began in (it reads as Began for the rest of that frame).</summary>
     public ulong BeganFrame;
 
+    /// <summary>
+    /// Why the last pose or ray reading was not coherent ("parts on different devices", "parts from different
+    /// samples"), or null. Shown by the profiler.
+    /// </summary>
+    public string Incoherence;
+
+    // ContactSelection.Latest: a newer finger is taking over the followed one, which first gets its final sample.
+    internal bool HandOver;
+
     internal InputSource KeysFor;
     internal SourceKey[] PartKeys;      // one channel per part (or a default key when the part has none or several)
     internal bool[] PartSingle;         // the part reads exactly one channel (so another device can be put in its key)
@@ -40,6 +49,8 @@ public sealed class StructuredReadMemory
         Terminal = default;
         TerminalFrame = 0;
         BeganFrame = 0;
+        Incoherence = null;
+        HandOver = false;
     }
 }
 
@@ -54,8 +65,9 @@ public partial class InputSource
     /// <summary>
     /// For <see cref="CompositeMode.Pose"/>, <see cref="CompositeMode.Pose2D"/> and <see cref="CompositeMode.Ray"/>
     /// composites: allow parts to name different devices (an intentional rig: a tracker's position with
-    /// another's rotation). Off by default: every part is read from one device, resolved once per reading, and
-    /// parts naming different devices make the reading invalid.
+    /// another's rotation). Each part that names a device is then read from it (the others from the first part's
+    /// device), and their sequences are not compared. Off by default: every part is read from one device, resolved
+    /// once per reading, and parts naming different devices make the reading invalid.
     /// </summary>
     [Export] public bool AllowMixedDevices { get; set; }
 
@@ -231,7 +243,9 @@ public partial class InputSource
     {
         var reading = new PartReading();
         if (index >= Parts.Count || Parts[index] == null) return reading;
-        if (memory.PartSingle[index] && device >= 0 && memory.PartKeys[index].IsPerDevice)
+        // The resolved device goes into the parts that do not name one; a part that names its own device (an
+        // AllowMixedDevices rig) is read from that device.
+        if (memory.PartSingle[index] && device >= 0 && memory.PartKeys[index].IsPerDevice && memory.PartKeys[index].Device == SourceKey.AnyDevice)
         {
             var key = memory.PartKeys[index] with { Device = device };
             reading.Value = reader.Read(key);
@@ -250,6 +264,15 @@ public partial class InputSource
         }
         else reading.Present = reading.Value != Vector4.Zero;
         return reading;
+    }
+
+    // Whether a reading is coherent, remembering why not for the profiler.
+    private bool Coherence(StructuredReadMemory memory, bool mixed, bool sameSample)
+    {
+        memory.Incoherence = mixed && !AllowMixedDevices ? "parts on different devices (AllowMixedDevices is off)"
+            : !sameSample ? "parts from different samples"
+            : null;
+        return memory.Incoherence == null;
     }
 
     // Every part read with a sequence carries the same one (parts written on their own carry none).
@@ -272,9 +295,11 @@ public partial class InputSource
         var angular = ReadPart(reader, memory, 3, device);
 
         uint sequence = 0;
-        bool coherent = !(mixed && !AllowMixedDevices);
-        coherent &= SameSequence(position.Sequence, 0, ref sequence) & SameSequence(rotation.Sequence, 0, ref sequence)
-                    & SameSequence(linear.Sequence, 0, ref sequence) & SameSequence(angular.Sequence, 0, ref sequence);
+        // Parts on different devices are refused unless allowed; then each device commits its own samples, so their
+        // sequences are not compared.
+        bool sameSample = mixed || (SameSequence(position.Sequence, 0, ref sequence) & SameSequence(rotation.Sequence, 0, ref sequence)
+                                    & SameSequence(linear.Sequence, 0, ref sequence) & SameSequence(angular.Sequence, 0, ref sequence));
+        bool coherent = Coherence(memory, mixed, sameSample);
         var info = new InputSampleInfo(System.Math.Max(System.Math.Max(position.Stamp, rotation.Stamp), System.Math.Max(linear.Stamp, angular.Stamp)), sequence, device < 0 ? 0 : device);
 
         var tracking = TrackingFlags.None;
@@ -322,8 +347,8 @@ public partial class InputSource
         if (!origin.Present && !aim.Present) return ActionValue.Zero(ActionValueKind.Ray3D);
 
         uint sequence = 0;
-        bool coherent = !(mixed && !AllowMixedDevices);
-        coherent &= SameSequence(origin.Sequence, 0, ref sequence) & SameSequence(aim.Sequence, 0, ref sequence);
+        bool sameSample = mixed || (SameSequence(origin.Sequence, 0, ref sequence) & SameSequence(aim.Sequence, 0, ref sequence));
+        bool coherent = Coherence(memory, mixed, sameSample);
         bool orientation = Parts.Count > 1 && Parts[1] != null && Parts[1].IsOrientationSource;
         var direction = !aim.Present ? Vector3.Zero
             : orientation ? ActionValue.ToQuaternion(aim.Value) * Vector3.Forward
@@ -378,7 +403,17 @@ public partial class InputSource
         {
             bool stillDown = Down(reader, memory.LastFinger);
             if (!stillDown || ContactSelection != ContactSelection.Latest) return memory.LastFinger;
+            // Latest: a newer finger takes over, but the followed contact first gets its final sample (Canceled:
+            // it was not lifted); the newer one begins in the next frame.
+            if (PickFinger(reader) != memory.LastFinger) memory.HandOver = true;
+            return memory.LastFinger;
         }
+        return PickFinger(reader);
+    }
+
+    // The finger down first (or, with Latest, last).
+    private int PickFinger(ISourceReader reader)
+    {
         int best = -1;
         ulong bestOrder = 0;
         var fingers = reader.DevicesWith(RawKind.TouchPressed);
@@ -410,9 +445,16 @@ public partial class InputSource
         bool down = reader.Read(pressedKey) != Vector4.Zero;
         bool wasDown = memory.WasDown && memory.LastFinger == finger;
         var delta = reader.Read(SourceKey.ForTouch(TouchChannel.Drag, finger));
+        bool handOver = memory.HandOver;
+        memory.HandOver = false;
         ContactPhase phase;
         // A contact that began this frame reads as Began until the frame ends, so frame-based code sees it start.
-        if (down)
+        if (handOver)
+        {
+            phase = ContactPhase.Canceled;   // taken over by a newer finger (Latest): it ends here
+            down = false;
+        }
+        else if (down)
         {
             phase = !wasDown || (frame != 0 && memory.BeganFrame == frame) ? ContactPhase.Began
                 : delta != Vector4.Zero ? ContactPhase.Moved : ContactPhase.Stationary;

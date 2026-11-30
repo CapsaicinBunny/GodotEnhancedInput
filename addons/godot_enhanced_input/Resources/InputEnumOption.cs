@@ -4,7 +4,8 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// One option of an <see cref="ActionValueKind.Enum"/> action ("Reverse", "Neutral", "First"…). Bindings and
-/// saved data refer to it by its <see cref="Id"/>, which never changes when options are reordered or renamed.
+/// saved data refer to it by its <see cref="Id"/>, which never changes when options are reordered, nor when one is
+/// renamed once its <see cref="Id"/> is set (an empty id follows the display name).
 /// </summary>
 [Tool]
 [GlobalClass]

@@ -38,8 +38,17 @@ public sealed class XRInputBackend : InputBackend
     // Head is named Camera from Godot 4.8 on; the old name still works there and is the only one in 4.7.
 #pragma warning disable CS0618
     public XRServer.TrackerType TrackerTypes { get; set; } =
-        XRServer.TrackerType.Controller | XRServer.TrackerType.Head | XRServer.TrackerType.Hand | XRServer.TrackerType.Face | XRServer.TrackerType.Body;
+        XRServer.TrackerType.Controller | XRServer.TrackerType.Head | XRServer.TrackerType.Hand | XRServer.TrackerType.Face;
 #pragma warning restore CS0618
+
+    /// <summary>
+    /// Commit whole skeletons: a hand's 26 joints as <c>@xr:hand</c> and a body as <c>@xr:body</c> (add
+    /// <see cref="XRServer.TrackerType.Body"/> to <see cref="TrackerTypes"/> for bodies). Off by default: a new
+    /// snapshot is built every frame the joints move (about 1.8 KB a hand, 5 KB a body) and recorded whole, so turn it
+    /// on when a <see cref="ActionValueKind.Skeleton"/> action reads them. Pinch, grab and the joint controls do not
+    /// need it.
+    /// </summary>
+    public bool Skeletons { get; set; }
 
     /// <summary>Poses read every tick (controllers report "default", "aim", "grip", "palm"; eye gaze is often "eye_gaze_pose").</summary>
     public string[] Poses { get; set; } = { "default", "aim", "grip", "palm", "eye_gaze_pose" };
@@ -88,6 +97,8 @@ public sealed class XRInputBackend : InputBackend
         }
         _subscriptions.Clear();
         _trackers.Clear();
+        _skeletons.Clear();
+        _posesSet.Clear();
     }
 
     private void OnTrackerAdded(StringName name, long type)
@@ -100,6 +111,8 @@ public sealed class XRInputBackend : InputBackend
     {
         string key = name;
         if (!_trackers.Remove(key)) return;
+        _skeletons.Remove(IndexOf(key));   // a tracker that comes back commits its skeleton again
+        ForgetPoses(IndexOf(key));
         for (int i = _subscriptions.Count - 1; i >= 0; i--)
             if (!GodotObject.IsInstanceValid(_subscriptions[i].Tracker) || _subscriptions[i].Tracker.Name == key) _subscriptions.RemoveAt(i);
         RemoveDevice(DeviceType, IndexOf(key));
@@ -151,6 +164,11 @@ public sealed class XRInputBackend : InputBackend
         }
     }
 
+    // The poses committed and not cleared since, per device index: an untracked pose is cleared once, not every tick.
+    private readonly HashSet<(int Index, string Pose)> _posesSet = new();
+
+    private void ForgetPoses(int index) => _posesSet.RemoveWhere(p => p.Index == index);
+
     private void PollPoses(XRPositionalTracker tracker, int index)
     {
         foreach (var poseName in Poses)
@@ -159,9 +177,10 @@ public sealed class XRInputBackend : InputBackend
             if (pose == null || !pose.HasTrackingData)
             {
                 // Not tracked: the pose has no value (not "at the origin").
-                ClearPose(DeviceType, index, poseName);
+                if (_posesSet.Remove((index, poseName))) ClearPose(DeviceType, index, poseName);
                 continue;
             }
+            _posesSet.Add((index, poseName));
             // One committed sample: position, rotation and velocities always belong to the same measurement.
             var transform = pose.Transform;
             SetPose(DeviceType, index, poseName, new InputPose
@@ -227,7 +246,7 @@ public sealed class XRInputBackend : InputBackend
     /// <summary>The whole body as one skeleton ("body", read as <c>@xr:body</c>).</summary>
     private void PollBody(XRBodyTracker body, int index)
     {
-        if (!body.HasTrackingData)
+        if (!body.HasTrackingData || !Skeletons)
         {
             LoseSkeleton(index, "body");
             return;
@@ -252,7 +271,7 @@ public sealed class XRInputBackend : InputBackend
     {
         bool tracked = hand.HasTrackingData;
         SetControl(DeviceType, index, "hand/tracked", tracked ? 1f : 0f);
-        if (tracked) PollHandSkeleton(hand, index);
+        if (tracked && Skeletons) PollHandSkeleton(hand, index);
         else LoseSkeleton(index, "hand");
         if (!tracked)
         {

@@ -241,7 +241,7 @@ public static class TrackingStates
 /// </summary>
 public static class ValueFields
 {
-    /// <summary>The value kinds grouped by what they are, for pickers (discrete, numerical, rotation, spatial, contact).</summary>
+    /// <summary>The value kinds grouped by what they are, for pickers (discrete, numerical, rotation, spatial, contact, tracking and devices).</summary>
     public static readonly (string Group, ActionValueKind[] Kinds)[] Groups =
     {
         ("Discrete", new[] { ActionValueKind.Digital, ActionValueKind.Integer, ActionValueKind.Enum }),

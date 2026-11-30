@@ -46,6 +46,9 @@ public sealed class ProfiledModifierStage
 
     /// <summary>The field the modifier changed (structured values; <see cref="ValueField.None"/> for numeric ones).</summary>
     public ValueField Field { get; set; }
+
+    /// <summary>True when the modifier did not run: it does not support the field or the value's kind (the value passes through).</summary>
+    public bool Skipped { get; set; }
 }
 
 /// <summary>One trigger's phase in a profiled pipeline.</summary>
@@ -84,6 +87,11 @@ public sealed class ProfiledBinding
     public TriggerPhase Phase { get; set; }
     /// <summary>Whether it contributed to the action's value.</summary>
     public bool Fires { get; set; }
+    /// <summary>
+    /// Why a structured reading is not coherent ("parts on different devices", "parts from different samples"), or
+    /// empty.
+    /// </summary>
+    public string Note { get; set; } = string.Empty;
     /// <summary>For structured actions: the binding's whole sample after its modifiers (every field, flags, phase, sample information).</summary>
     public ActionValue Sample
     {
@@ -530,8 +538,13 @@ public sealed class InputProfiler
             }
             text.Append("raw ").Append(FormatValue(a.Kind, b.RawValue));
             foreach (var m in b.Modifiers)
-                text.Append(" → ").Append(m.Modifier).Append(m.Field != ValueField.None ? $" ({m.Field})" : string.Empty).Append(' ').Append(FormatValue(a.Kind, m.Output));
+            {
+                text.Append(" → ").Append(m.Modifier).Append(m.Field != ValueField.None ? $" ({m.Field})" : string.Empty);
+                if (m.Skipped) text.Append(" (skipped: unsupported field)");
+                else text.Append(' ').Append(FormatValue(a.Kind, m.Output));
+            }
             if (structured) text.Append("  sample ").Append(FormatSample(b.Sample));
+            if (!string.IsNullOrEmpty(b.Note)) text.Append("  (not coherent: ").Append(b.Note).Append(')');
             foreach (var t in b.Triggers) text.Append(" | ").Append(t.Trigger).Append(": ").Append(t.Phase);
             text.Append(CultureInfo.InvariantCulture, $"  ⇒ {b.Phase}{(b.Fires ? " (fires)" : "")}");
             text.AppendLine();
@@ -570,7 +583,13 @@ public sealed class InputProfiler
     private static JsonArray Stages(List<ProfiledModifierStage> stages)
     {
         var array = new JsonArray();
-        foreach (var s in stages) array.Add(new JsonObject { ["m"] = s.Modifier, ["v"] = V(s.Output) });
+        foreach (var s in stages)
+        {
+            var stage = new JsonObject { ["m"] = s.Modifier, ["v"] = V(s.Output) };
+            if (s.Field != ValueField.None) stage["f"] = s.Field.ToString();
+            if (s.Skipped) stage["skip"] = true;
+            array.Add(stage);
+        }
         return array;
     }
 
@@ -605,6 +624,7 @@ public sealed class InputProfiler
                     ["st"] = b.Status.ToString(), ["by"] = b.SuppressedBy, ["raw"] = V(b.RawValue),
                     ["mods"] = Stages(b.Modifiers), ["trig"] = TriggerList(b.Triggers), ["v"] = V(b.Value),
                     ["p"] = b.Phase.ToString(), ["fires"] = b.Fires, ["sample"] = SampleToJson(b.Sample),
+                    ["note"] = string.IsNullOrEmpty(b.Note) ? null : b.Note,
                 });
             var node = new JsonObject
             {
@@ -666,7 +686,7 @@ public sealed class InputProfiler
                             Source = (string)b["src"] ?? string.Empty, Status = Enum(b["st"], BindingTraceStatus.Evaluated),
                             SuppressedBy = (string)b["by"] ?? string.Empty, RawValue = ToV(b["raw"]), Value = ToV(b["v"]),
                             Phase = Enum(b["p"], TriggerPhase.Idle), Fires = (bool?)b["fires"] ?? false,
-                            Sample = SampleFromJson(b["sample"], action.Kind),
+                            Sample = SampleFromJson(b["sample"], action.Kind), Note = (string)b["note"] ?? string.Empty,
                         };
                         ReadStages(b["mods"], binding.Modifiers);
                         ReadTriggers(b["trig"], binding.Triggers);
@@ -701,7 +721,11 @@ public sealed class InputProfiler
     {
         if (node is not JsonArray array) return;
         foreach (var s in array)
-            if (s is JsonObject o) into.Add(new ProfiledModifierStage { Modifier = (string)o["m"] ?? string.Empty, Output = ToV(o["v"]) });
+            if (s is JsonObject o)
+                into.Add(new ProfiledModifierStage
+                {
+                    Modifier = (string)o["m"] ?? string.Empty, Output = ToV(o["v"]), Field = Enum(o["f"], ValueField.None), Skipped = (bool?)o["skip"] ?? false,
+                });
     }
 
     private static void ReadTriggers(JsonNode node, List<ProfiledTriggerResult> into)

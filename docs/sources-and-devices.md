@@ -81,7 +81,8 @@ deltas as they are and treats states as rates, `DifferentiateModifier` turns abs
 | `Pose2D` | position, heading, velocity, angular velocity | a 2D pose |
 | `Ray` | origin, direction or orientation — or one pointer position | a ray (a pointer is projected through the view camera) |
 
-Skeletons and custom values ride on one backend control: `@xr:hand`, `@xr:body`, `skeleton(@xr1:hand)`, or
+Skeletons and custom values ride on one backend control (the XR backend commits skeletons when its `Skeletons`
+is on): `@xr:hand`, `@xr:body`, `skeleton(@xr1:hand)`, or
 your backend's `SetSkeleton` / `SetCustom` controls (see [structured values](structured-values.md#skeletons)).
 
 Text forms: `pose(@xr:aim)` (the pose's parts), `pose(a, b, c, d)`, `pose2d(p, h)`, `ray(@xr:aim)`,

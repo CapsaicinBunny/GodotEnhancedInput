@@ -9,7 +9,8 @@ namespace GodotEnhancedInput;
 /// <item><see cref="Raw"/> (lane 0) carries up to four components; components the kind does not have are zero.
 /// A <see cref="ActionValueKind.Quaternion"/> value holds (x, y, z, w) and reads as the identity when zero; an
 /// <see cref="ActionValueKind.Euler"/> value holds angles in radians.</item>
-/// <item>Structured kinds (poses, rays, contacts, pens, options) keep their other fields in three more lanes
+/// <item>Structured kinds (poses, rays, contacts, pens, skeletons, custom values) keep their other fields in three
+/// more lanes — an enum option uses lane 0 only —
 /// (see <see cref="GetField"/>: the lanes are storage, the fields are the shape) and their state in
 /// <see cref="Flags"/>, <see cref="Phase"/> and <see cref="Sample"/> — never inside a number, so no modifier and
 /// no magnitude ever sees it.</item>
@@ -267,7 +268,13 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     // ------------------------------------------------------------------
 
     /// <summary>A whole number: X rounded to the nearest, halves away from zero (an Integer action has already rounded it its own way).</summary>
-    public int AsInt() => (int)Math.Clamp(MathF.Round(Raw.X, MidpointRounding.AwayFromZero), int.MinValue, int.MaxValue);
+    public int AsInt()
+    {
+        // Compared in double: as a float, int.MaxValue rounds up to 2^31, which would overflow to int.MinValue.
+        double x = Math.Round((double)Raw.X, MidpointRounding.AwayFromZero);
+        if (double.IsNaN(x)) return 0;
+        return (int)Math.Clamp(x, int.MinValue, int.MaxValue);
+    }
 
     /// <summary>An enum action's option index (0 is a real option; see <see cref="IsPresent"/>).</summary>
     public int AsOptionIndex() => AsInt();

@@ -556,6 +556,8 @@ public enum InputEndReason
     TrackingLost,
     /// <summary>The operating system took the input away (a touch canceled by a system gesture).</summary>
     SystemCanceled,
+    /// <summary>A newer input took over (a touch contact with <see cref="ContactSelection.Latest"/> moving to a newer finger).</summary>
+    TakenOver,
 }
 
 /// <summary>
@@ -587,7 +589,7 @@ public enum ActionValueFlags
     Eraser = 1 << 8,
     /// <summary>A pen hovers within range (never set by Godot's own events, which do not report proximity).</summary>
     Hovering = 1 << 9,
-    /// <summary>An enum option kept by <see cref="EnumSelection.Latch"/> while nothing selects it.</summary>
+    /// <summary>An enum option kept while nothing selects it (<see cref="EnumSelection.Latch"/>, or <see cref="EnumSelection.Direct"/>'s last index).</summary>
     Latched = 1 << 10,
 }
 
