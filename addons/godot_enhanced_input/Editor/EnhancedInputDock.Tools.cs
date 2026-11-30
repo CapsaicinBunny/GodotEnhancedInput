@@ -45,17 +45,20 @@ public partial class EnhancedInputDock
         public Button PlayPause;
         public InputProfilerView ReplayView;
         public bool Seeking;
-        public ItemList DeviceList;
+        public Tree DeviceList;
+        public LineEdit DeviceSearch;
+        public OptionButton DeviceGroupFilter, PromptFamily;
+        public HFlowContainer PromptGlyphs;
+        public DeviceModel InspectedModel;
+        public readonly Dictionary<TreeItem, DeviceModel> RowModels = new();
         public Label DeviceName, DeviceInfo, DeviceChip;
         public Control Output, Capabilities;
         public HBoxContainer MeasuredCards;
-        public Button ControlsToggle;
         public DeviceVisualizer Visualizer;
         public InputPlayer LivePlayer;
         public double SincePersist;
         public string LastLiveState = string.Empty;
         public CalibrationResult LastApplied;
-        public int LastDevicesSplit;
         public InputProfilerView LiveProfilerView;
         public ItemList LiveContexts;
         public Label LiveStats;
@@ -91,14 +94,17 @@ public partial class EnhancedInputDock
         state.Seek = Named<HSlider>("ToolsSeek");
         state.PlayPause = Named<Button>("ToolsPlayPause");
         state.ReplayView = Named<InputProfilerView>("ToolsReplayView");
-        state.DeviceList = Named<ItemList>("ToolsDeviceList");
+        state.DeviceList = Named<Tree>("ToolsDeviceList");
+        state.DeviceSearch = Named<LineEdit>("ToolsDeviceSearch");
+        state.DeviceGroupFilter = Named<OptionButton>("ToolsDeviceGroup");
+        state.PromptFamily = Named<OptionButton>("ToolsPromptFamily");
+        state.PromptGlyphs = Named<HFlowContainer>("ToolsPromptGlyphs");
         state.DeviceName = Named<Label>("ToolsDeviceName");
         state.DeviceInfo = Named<Label>("ToolsDeviceInfo");
         state.DeviceChip = Named<Label>("ToolsDeviceChip");
         state.Output = Named<Control>("ToolsOutput");
         state.Capabilities = Named<Control>("ToolsCapabilities");
         state.MeasuredCards = Named<HBoxContainer>("ToolsMeasuredCards");
-        state.ControlsToggle = Named<Button>("ToolsControlsToggle");
         state.Visualizer = Named<DeviceVisualizer>("ToolsVisualizer");
         state.LiveProfilerView = Named<InputProfilerView>("ToolsLiveProfilerView");
         state.LiveContexts = Named<ItemList>("ToolsLiveContexts");
@@ -130,6 +136,7 @@ public partial class EnhancedInputDock
         KeyboardMouseItem => InputDeviceLayout.KeyboardMouse,
         TouchItem => InputDeviceLayout.Touch,
         PenItem => InputDeviceLayout.Pen,
+        ModelItem => T.InspectedModel?.Layout,
         >= 0 => DiagnosticsReport.JoypadEntry(T.Inspected).Layout,
         _ => null,
     };
@@ -600,12 +607,6 @@ public partial class EnhancedInputDock
                 T.LastApplied = applied;
                 view.DeviceProfiles = ProjectDeviceProfiles();
             }
-        }
-        var devices = Named<SplitContainer>(DevicesTabName);
-        if (devices != null && devices.SplitOffsets.Length > 0 && devices.SplitOffsets[0] != T.LastDevicesSplit)
-        {
-            T.LastDevicesSplit = devices.SplitOffsets[0];
-            EditorInterface.Singleton.GetEditorSettings()?.SetProjectMetadata(SettingsSection, "devices_split", T.LastDevicesSplit);
         }
     }
 
