@@ -111,7 +111,9 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   licence); `InputGlyphs` names the glyphs of a source per joypad style (`GetGlyphNames`, `GetGlyphPaths`,
   `KeyGlyph`, `MouseGlyph`, `LoadGlyph`), outlined variants included, browses the pack (`GetFamilies`,
   `GetGlyphsIn`, `FamilyOf`, `NameOf`) and draws several as one strip in a tone (`RenderStrip`, `GlyphTone`:
-  light, dark, tinted), with a flair drawn over the last glyph (`GetFlairs`, `FlairPathOf`).
+  light, dark, tinted), with a flair drawn over the last glyph (`GetFlairs`, `FlairPathOf`). Structured sources
+  have glyphs too: touch contacts, finger counts and pressure, poses and rays (their device once), XR hand
+  tracking and XR controller controls (the Meta Quest set, `DeviceControlGlyph`).
   `ActionBinding.PromptGlyph`, `PromptTint` and `PromptFlair` give a binding its own glyph, tint and flair
   (presentation only); `PromptIconSet.GetIcon(ActionPrompt)` prefers the glyph while the binding is not
   rebound. The dock's Mappings tab shows

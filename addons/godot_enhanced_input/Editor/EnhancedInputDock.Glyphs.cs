@@ -349,6 +349,7 @@ public partial class EnhancedInputDock
         {
             InputDeviceKind.Joypad => InputGlyphs.FamilyOf(style),
             InputDeviceKind.Touch => "touch",
+            InputDeviceKind.Custom when binding?.Source?.DeviceType == "xr" => "meta_quest",
             _ => "keyboard_mouse",
         };
     }

@@ -86,8 +86,14 @@ InputGlyphs.GetGlyphNames(InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D));
   the mouse, touch sources and gestures the hand gestures, and composites one glyph per part.
 - Joypad glyphs are positional and follow a style: `pad:a` is A, Cross, B (Nintendo's bottom button) or
   the Steam Deck's A; `JoypadStyle.Generic` uses the Xbox glyphs.
-- InputMap actions, virtual controls, pens, motion sensors, backend devices and raw indices past the
-  standard layout have no glyph (an empty list), and neither does a composite with such a part.
+- [Structured sources](structured-values.md): a touch contact shows one finger, a finger count two, touch
+  pressure a held tap; `pose(…)`, `pose2d(…)` and `ray(…)` show their device's glyph once (`ray(mouse:position)`
+  is the mouse). XR hand tracking shows hands (`@xr:hand`, `hand/grab`, `hand/pinch`), XR controller controls
+  the Meta Quest set by the names XR uses (`trigger`, `grip`, `primary`, `ax_button`…; right hand, since XR does
+  not say which) and XR poses the controller (`DeviceControlGlyph`).
+- InputMap actions, virtual controls, pens (`pen:sample` included), motion sensors, other backend devices
+  (eye trackers, wheels…), hand joints and raw indices past the standard layout have no glyph (an empty list),
+  and neither does a composite with such a part.
 - `GetGlyphNames(source, style, outline: true)` uses each glyph's outlined variant where the pack has one.
 - A binding can show a glyph of its own: `ActionBinding.PromptGlyph` (any texture — a glyph from the pack or
   your own image; presentation only). `GetGlyphPaths(binding, style)` and `PromptIconSet.GetIcon(prompt)` use

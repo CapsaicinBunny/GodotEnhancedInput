@@ -338,4 +338,44 @@ public class GlyphTests
         binding.PromptFlair = new PlaceholderTexture2D();
         InputGlyphs.FlairPathOf(binding).Should().BeNull("a texture without a file is no flair");
     }
+
+    [Fact]
+    public void Glyphs_StructuredSources_TouchContactsAndCounts()
+    {
+        InputGlyphs.GetGlyphNames(InputSource.ForTouch(TouchChannel.Contact)).Should().Equal("touch/touch_finger_one");
+        InputGlyphs.GetGlyphNames(InputSource.ForTouch(TouchChannel.Count)).Should().Equal("touch/touch_finger_two");
+        InputGlyphs.GetGlyphNames(InputSource.ForTouch(TouchChannel.Pressure)).Should().Equal("touch/touch_tap_hold");
+        InputGlyphs.GetGlyphNames(InputSource.ForTouch(TouchChannel.Velocity)).Should().Equal("touch/touch_swipe_move");
+        InputGlyphs.GetGlyphNames(InputSource.ForPen(PenChannel.Sample)).Should().BeEmpty("pens have no artwork");
+    }
+
+    [Fact]
+    public void Glyphs_StructuredSources_PosesAndRays_ShowTheirDeviceOnce()
+    {
+        InputGlyphs.GetGlyphNames(InputSource.Ray(InputSource.ForMousePosition())).Should().Equal("keyboard_mouse/mouse");
+        InputGlyphs.GetGlyphNames(InputSource.Pose("xr", "aim")).Should().Equal("meta_quest/controller_quest_right");
+        InputGlyphs.GetGlyphNames(InputSource.Ray("xr", "aim")).Should().Equal("meta_quest/controller_quest_right");
+        InputGlyphs.GetGlyphNames(InputSource.Pose2D(InputSource.ForVirtual("p"), InputSource.ForVirtual("h"))).Should().BeEmpty();
+        InputGlyphs.GetGlyphNames(InputSource.Pose("eye", "head")).Should().BeEmpty("eye trackers have no artwork");
+    }
+
+    [Fact]
+    public void Glyphs_XRControls_ShowHandsAndTheQuestSet()
+    {
+        foreach (var (control, glyph) in new[]
+                 {
+                     ("hand", "touch/touch_hand_open"), ("hand/grab", "touch/touch_hand_closed"), ("hand/pinch", "touch/touch_zoom_out"),
+                     ("trigger", "meta_quest/quest_trigger_right"), ("grip", "meta_quest/quest_grip_right"), ("primary", "meta_quest/quest_stick_r"),
+                     ("primary_click", "meta_quest/quest_stick_r_press"), ("ax_button", "meta_quest/quest_button_a"),
+                     ("by_button", "meta_quest/quest_button_b"), ("menu_button", "meta_quest/quest_button_menu"),
+                     ("grip/orientation", "meta_quest/controller_quest_right"),
+                 })
+        {
+            InputGlyphs.GetGlyphNames(InputSource.ForDeviceControl("xr", control)).Should().Equal(new[] { glyph }, control);
+            FileAccess.FileExists(InputGlyphs.PathOf(glyph)).Should().BeTrue(glyph);
+        }
+        InputGlyphs.GetGlyphNames(InputSource.ForDeviceControl("xr", "body")).Should().BeEmpty();
+        InputGlyphs.GetGlyphNames(InputSource.ForDeviceControl("xr", "hand/index_tip/position")).Should().BeEmpty("hand joints are not controllers");
+        InputGlyphs.GetGlyphNames(InputSource.ForDeviceControl("xr", "eyes/gaze")).Should().BeEmpty();
+    }
 }

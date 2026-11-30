@@ -321,9 +321,13 @@ public static class InputGlyphs
                 return Add(names, Touch + source.TouchChannel switch
                 {
                     TouchChannel.Pressed => "touch_tap",
-                    TouchChannel.Position => "touch_finger_one",
+                    TouchChannel.Position or TouchChannel.Contact => "touch_finger_one",
+                    TouchChannel.Count => "touch_finger_two",
+                    TouchChannel.Pressure => "touch_tap_hold",
                     _ => "touch_swipe_move",
                 });
+            case SourceKind.DeviceControl:
+                return Add(names, DeviceControlGlyph(source.DeviceType, source.ControlName));
             case SourceKind.Gesture:
                 return Add(names, Touch + source.GestureChannel switch
                 {
@@ -334,6 +338,19 @@ public static class InputGlyphs
                 });
             case SourceKind.Composite:
                 if (source.Parts == null || source.Parts.Count == 0) return false;
+                if (source.CompositeMode is CompositeMode.Pose or CompositeMode.Pose2D or CompositeMode.Ray)
+                {
+                    // One sample from one device: its glyph once, from whichever parts have one.
+                    int before = names.Count;
+                    foreach (var part in source.Parts)
+                    {
+                        var partNames = new List<string>();
+                        if (!Collect(part, style, partNames)) continue;
+                        foreach (var name in partNames)
+                            if (!names.GetRange(before, names.Count - before).Contains(name)) names.Add(name);
+                    }
+                    return names.Count > before;
+                }
                 foreach (var part in source.Parts)
                     if (!Collect(part, style, names)) return false;
                 return true;
@@ -409,6 +426,37 @@ public static class InputGlyphs
         };
         return name == null ? null : Keyboard + "keyboard_" + name;
     }
+
+    /// <summary>
+    /// The glyph of a backend device's control, for the devices the plugin knows: XR hand tracking (<c>@xr:hand</c>,
+    /// <c>hand/grab</c>, <c>hand/pinch</c>) shows hands; XR controller controls, by the names XR uses (<c>trigger</c>,
+    /// <c>grip</c>, <c>primary</c>, <c>ax_button</c>…), show the Meta Quest set (right hand: XR does not say which);
+    /// XR poses (<c>aim/position</c>…) the controller. Null for anything else.
+    /// </summary>
+    public static string DeviceControlGlyph(string deviceType, string control)
+    {
+        if (deviceType != "xr" || string.IsNullOrEmpty(control)) return null;
+        switch (control)
+        {
+            case "hand": return Touch + "touch_hand_open";
+            case "hand/grab": return Touch + "touch_hand_closed";
+            case "hand/pinch": return Touch + "touch_zoom_out";
+            case "trigger" or "trigger_click" or "trigger_value": return Quest + "quest_trigger_right";
+            case "grip" or "grip_click" or "squeeze": return Quest + "quest_grip_right";
+            case "primary" or "thumbstick": return Quest + "quest_stick_r";
+            case "primary_click" or "thumbstick_click": return Quest + "quest_stick_r_press";
+            case "ax_button" or "a_button" or "x_button": return Quest + "quest_button_a";
+            case "by_button" or "b_button" or "y_button": return Quest + "quest_button_b";
+            case "menu_button" or "menu": return Quest + "quest_button_menu";
+        }
+        if (control.StartsWith("hand/") || control.StartsWith("eyes/") || control == "body") return null;
+        foreach (var part in PoseParts)
+            if (control.EndsWith(part)) return Quest + "controller_quest_right";
+        return null;
+    }
+
+    private const string Quest = "meta_quest/";
+    private static readonly string[] PoseParts = { "/position", "/orientation", "/rotation", "/linear_velocity", "/angular_velocity" };
 
     /// <summary>The glyph of a mouse button (wheel directions included).</summary>
     public static string MouseGlyph(MouseButton button)
