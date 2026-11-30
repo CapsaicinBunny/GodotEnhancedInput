@@ -94,7 +94,8 @@ public abstract partial class InputModifier : Resource
     /// <summary>
     /// The fields of a value kind this modifier can change. Numeric kinds: <see cref="ValueField.Primary"/>
     /// (the whole value); structured kinds: none unless the modifier says so (flags and samples are never
-    /// numbers, so most modifiers have no meaning there). Override to support structured kinds.
+    /// numbers, so most modifiers have no meaning there), except <see cref="ActionValueKind.Custom"/>, whose four
+    /// lanes every modifier can change. Override to support structured kinds.
     /// </summary>
     public virtual ValueField SupportedFieldsFor(ActionValueKind kind)
         => kind == ActionValueKind.Custom ? ValueField.Primary | ValueField.Lane1 | ValueField.Lane2 | ValueField.Lane3   // a device's own numbers

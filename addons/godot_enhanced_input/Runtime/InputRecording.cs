@@ -207,27 +207,52 @@ public sealed class InputRecording
     /// </summary>
     public const int FormatVersion = 3;
 
-    /// <summary>Reads a recording from JSON text, or returns null. Events of unknown types are skipped; a newer format is refused.</summary>
+    /// <summary>
+    /// Reads a recording from JSON text, or returns null (with a warning saying why). Entries of unknown types are
+    /// skipped; a malformed entry is skipped with a warning and the rest still loads; a newer format is refused.
+    /// </summary>
     public static InputRecording FromJson(string text)
     {
         try
         {
-            if (JsonNode.Parse(text) is not JsonObject root || root["ticks"] is not JsonArray ticks) return null;
-            if (((int?)root["format"] ?? 1) > FormatVersion) return null;
+            if (JsonNode.Parse(text) is not JsonObject root || root["ticks"] is not JsonArray ticks)
+            {
+                GD.PushWarning("[GodotEnhancedInput] Not an input recording (no \"ticks\").");
+                return null;
+            }
+            int format = (int?)root["format"] ?? 1;
+            if (format > FormatVersion)
+            {
+                GD.PushWarning($"[GodotEnhancedInput] The recording has format {format}, newer than this version reads ({FormatVersion}); it is not loaded.");
+                return null;
+            }
             var recording = new InputRecording { Notes = (string)root["notes"] ?? string.Empty };
+            int skipped = 0;
             foreach (var t in ticks)
             {
                 if (t is not JsonObject tickNode) continue;
                 var tick = new RecordedTick { Delta = (double?)tickNode["dt"] ?? 0.0 };
                 if (tickNode["in"] is JsonArray inputs)
                     foreach (var i in inputs)
-                        if (i is JsonObject inputNode && ReadInput(inputNode) is { } input) tick.Inputs.Add(input);
+                    {
+                        if (i is not JsonObject inputNode) continue;
+                        try
+                        {
+                            if (ReadInput(inputNode) is { } input) tick.Inputs.Add(input);
+                        }
+                        catch (Exception e) when (e is InvalidOperationException or FormatException or OverflowException or InvalidCastException or ArgumentException)
+                        {
+                            if (skipped++ == 0) GD.PushWarning($"[GodotEnhancedInput] A malformed recording entry was skipped ({e.Message}); the rest still loads.");
+                        }
+                    }
                 recording.Ticks.Add(tick);
             }
+            if (skipped > 1) GD.PushWarning($"[GodotEnhancedInput] {skipped} malformed recording entries were skipped.");
             return recording;
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
         {
+            GD.PushWarning($"[GodotEnhancedInput] The recording could not be read: {e.Message}");
             return null;
         }
     }
@@ -344,14 +369,30 @@ public sealed class InputRecording
 
     private static RecordedInput ReadStructured(RecordedInputKind kind, string name, Vector4 value, JsonObject node)
     {
-        int valueKind = Enum.TryParse<ActionValueKind>((string)node["kind"], out var k) ? (int)k : -1;
+        int valueKind = -1;
+        if (node["kind"] is JsonNode kindNode)
+        {
+            // A kind this version does not know would replay as a stripped value: the entry is skipped instead.
+            if (!Enum.TryParse<ActionValueKind>((string)kindNode, out var k))
+            {
+                GD.PushWarning($"[GodotEnhancedInput] A recorded injection into {name} has an unknown value kind \"{(string)kindNode}\"; the entry is skipped.");
+                return null;
+            }
+            valueKind = (int)k;
+        }
+        object payload = null;
+        if (node["payload"] != null)
+        {
+            payload = CustomPayloads.Read(node["payload"], out bool known);
+            if (!known) return null;   // an unknown payload type or layout: skipped (with a warning)
+        }
         return new RecordedInput
         {
             Kind = kind, Name = name, Value = value, ValueKind = valueKind,
             Lane1 = ToV3(node["l1"]), Lane2 = ToV3(node["l2"]), Lane3 = ToV3(node["l3"]), Flags = (int?)node["flags"] ?? 0,
             Phase = Enum.TryParse<ContactPhase>((string)node["phase"], out var phase) ? phase : ContactPhase.None,
             Sequence = (uint?)node["seq"] ?? 0, SourceId = (int?)node["src"] ?? 0,
-            Payload = node["payload"] != null ? CustomPayloads.Read(node["payload"], out _) : null,
+            Payload = payload,
         };
     }
 

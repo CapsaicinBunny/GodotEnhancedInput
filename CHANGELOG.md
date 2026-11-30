@@ -6,8 +6,8 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 ## [Unreleased] — structured value types
 
 ### Added
-- Seven value kinds, appended to `ActionValueKind`: `Integer`, `Enum`, `Pose2D`, `Pose3D`, `Ray3D`, `TouchContact`,
-  `PenSample` ([structured values](docs/structured-values.md)). `ActionValue` keeps `Flags` (presence, validity,
+- Nine value kinds, appended to `ActionValueKind`: `Integer`, `Enum`, `Pose2D`, `Pose3D`, `Ray3D`, `TouchContact`,
+  `PenSample`, `Skeleton` and `Custom` ([structured values](docs/structured-values.md)). `ActionValue` keeps `Flags` (presence, validity,
   actuation, tracking, coherence), a contact `Phase` and `Sample` information (timestamp in microseconds, sequence,
   source) apart from its numbers; fields by name (`GetField`, `WithField`, `ValueField`); records `InputPose`,
   `InputPose2D`, `InputRay`, `TouchContact`, `PenSample`; readers (`ReadInt`, `ReadOption`, `ReadOptionId`,
@@ -24,7 +24,10 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - Modifier capabilities (`SupportedFieldsFor`, `Field`, `WorksOnRotations`) and field-targeted triggers
   (`SupportsFieldTargeting`, `Field`); `ChangedTrigger` compares whole structured values; triggers take actuation
   from flags on structured actions.
-- Recording format 2 (structured injections, committed poses, enum selections at the start; format 1 still loads);
+- Recording format 3 (structured injections, committed poses, enum selections at the start, skeletons and custom
+  values; formats 1 and 2 still load, malformed entries are skipped with a warning, and a recording that cannot be
+  read says why); replays start from the recorded enum selections. `XRInputBackend.Skeletons` (off by default)
+  commits XR hand and body skeletons;
   `InjectInput` / `StartInjecting` with an `ActionValue`.
 - Validator rules, profiler output and JSON for structured values, a grouped value-kind picker in the Inspector and
   dock, modifiers filtered by the action's kind, GDScript getters (`get_int`, `get_option`, `get_pose`,

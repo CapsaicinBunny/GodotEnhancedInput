@@ -116,6 +116,7 @@ public static class InputSourcePath
             var inner = text.Substring(name.Length + 1, text.Length - name.Length - 2);
             var parts = SplitTopLevel(inner, ',').ConvertAll(ParseExpression);
             if (parts.Count == 0 || parts.Count > 4) throw new FormatException($"'{text}' needs 1 to 4 parts");
+            if (mode == CompositeMode.Ray && parts.Count > 2) throw new FormatException($"'{text}': a ray has an origin and a direction (1 or 2 parts)");
             // pose(@xr:aim), ray(@xr:aim): the parts of a backend pose.
             if (parts.Count == 1 && parts[0].Kind == SourceKind.DeviceControl && mode != CompositeMode.Pose2D)
                 return mode == CompositeMode.Ray

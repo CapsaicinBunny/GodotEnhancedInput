@@ -190,7 +190,8 @@ public class SkeletonAndCustomTests
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         var handTracker = new XRHandTracker { Name = "/user/hand_tracker/gei_skeleton", Type = XRServer.TrackerType.Hand, HasTrackingData = true };
         var bodyTracker = new XRBodyTracker { Name = "/user/body_tracker/gei", Type = XRServer.TrackerType.Body, HasTrackingData = true };
-        var backend = new XRInputBackend();
+        // Whole skeletons are opt-in (Skeletons), and bodies are not among the default tracker types.
+        var backend = new XRInputBackend { Skeletons = true, TrackerTypes = XRServer.TrackerType.Hand | XRServer.TrackerType.Body };
         try
         {
             var player = system.GetPlayer(0);

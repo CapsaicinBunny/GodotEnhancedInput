@@ -9,12 +9,15 @@ public partial class InputPlayer
 {
     /// <summary>
     /// Feeds a value to an action for the next tick only, as if from an extra binding with no
-    /// modifiers or triggers. The action's own modifiers and triggers still apply.
+    /// modifiers or triggers. The action's own modifiers and triggers still apply. For an
+    /// <see cref="ActionValueKind.Enum"/> action, X is the option index; other structured kinds (poses, rays,
+    /// contacts…) cannot be made from numbers — inject a whole <see cref="ActionValue"/> (plain numbers are
+    /// ignored, with a warning).
     /// </summary>
     public void InjectInput(EnhancedInputAction action, Vector4 value)
     {
         if (action == null) return;
-        InjectInput(action, new ActionValue(action.ValueKind, value));
+        if (FromNumbers(action, value) is { } injected) InjectInput(action, injected);
     }
 
     /// <summary>
@@ -49,11 +52,14 @@ public partial class InputPlayer
     /// <summary>Feeds a rotation to an action on every tick until <see cref="StopInjecting"/>.</summary>
     public void StartInjecting(EnhancedInputAction action, Quaternion value) => StartInjecting(action, ActionValue.FromQuaternion(value));
 
-    /// <summary>Feeds a value to an action on every tick until <see cref="StopInjecting"/>.</summary>
+    /// <summary>
+    /// Feeds a value to an action on every tick until <see cref="StopInjecting"/> (numbers as in
+    /// <see cref="InjectInput(EnhancedInputAction, Vector4)"/>).
+    /// </summary>
     public void StartInjecting(EnhancedInputAction action, Vector4 value)
     {
         if (action == null) return;
-        StartInjecting(action, new ActionValue(action.ValueKind, value));
+        if (FromNumbers(action, value) is { } injected) StartInjecting(action, injected);
     }
 
     /// <summary>Feeds a whole value (see <see cref="InjectInput(EnhancedInputAction, ActionValue)"/>) on every tick until <see cref="StopInjecting"/>.</summary>

@@ -57,10 +57,15 @@ public static class CustomPayloads
             GD.PushWarning($"[GodotEnhancedInput] No reader is registered for custom payload type \"{typeId}\" (CustomPayloads.Register); the entry is skipped.");
             return null;
         }
-        try { return reader(data); }
+        try
+        {
+            var payload = reader(data);
+            if (payload == null) GD.PushWarning($"[GodotEnhancedInput] The reader for custom payload type \"{typeId}\" returned nothing; the entry is skipped.");
+            return payload;
+        }
         catch (Exception e)
         {
-            GD.PushWarning($"[GodotEnhancedInput] Reading a custom payload of type \"{typeId}\" failed: {e.Message}; the entry is skipped.");
+            GD.PushWarning($"[GodotEnhancedInput] Reading a custom payload of type \"{typeId}\" failed; the entry is skipped. {e}");
             return null;
         }
     }
@@ -87,7 +92,9 @@ public static class CustomPayloads
             var skeleton = InputSkeleton.FromJson(s);
             if (skeleton == null)
             {
-                GD.PushWarning($"[GodotEnhancedInput] Unknown skeleton layout \"{(string)s["layout"]}\" (SkeletonLayout.Create); the entry is skipped.");
+                GD.PushWarning(s is JsonObject so && so["layout"] is JsonNode layout && SkeletonLayout.Find((string)layout) == null
+                    ? $"[GodotEnhancedInput] Unknown skeleton layout \"{(string)layout}\" (SkeletonLayout.Create); the entry is skipped."
+                    : "[GodotEnhancedInput] A recorded skeleton could not be read; the entry is skipped.");
                 known = false;
             }
             return skeleton;
