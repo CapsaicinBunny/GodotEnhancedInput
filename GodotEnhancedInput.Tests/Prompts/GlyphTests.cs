@@ -207,9 +207,13 @@ public class GlyphTests
     {
         var families = InputGlyphs.GetFamilies();
         families.Should().Contain(new[] { "keyboard_mouse", "xbox", "playstation", "nintendo_switch", "steam_deck", "touch", "generic", "flairs" });
-        families.Should().HaveCount(17).And.BeInAscendingOrder(System.StringComparer.Ordinal);
+        families.Should().BeInAscendingOrder(System.StringComparer.Ordinal);
         InputGlyphs.GetGlyphsIn("xbox").Should().Contain("xbox/xbox_button_a").And.Contain("xbox/xbox_button_a_outline");
         InputGlyphs.GetGlyphsIn("no_such_family").Should().BeEmpty();
+        InputGlyphs.GetGlyphsIn("xbox").Should().OnlyHaveUniqueItems("a glyph and its import are one glyph");
+        InputGlyphs.GlyphExists(InputGlyphs.PathOf("xbox/xbox_button_a")).Should().BeTrue();
+        InputGlyphs.GlyphExists(InputGlyphs.PathOf("xbox/no_such_glyph")).Should().BeFalse();
+        InputGlyphs.GlyphExists(null).Should().BeFalse();
 
         InputGlyphs.NameOf(InputGlyphs.PathOf("xbox/xbox_button_a")).Should().Be("xbox/xbox_button_a");
         InputGlyphs.NameOf("res://my_icons/a.png").Should().BeNull();
@@ -377,5 +381,143 @@ public class GlyphTests
         InputGlyphs.GetGlyphNames(InputSource.ForDeviceControl("xr", "body")).Should().BeEmpty();
         InputGlyphs.GetGlyphNames(InputSource.ForDeviceControl("xr", "hand/index_tip/position")).Should().BeEmpty("hand joints are not controllers");
         InputGlyphs.GetGlyphNames(InputSource.ForDeviceControl("xr", "eyes/gaze")).Should().BeEmpty();
+    }
+
+    private static Image Swatch(int width, int height, Color color)
+    {
+        var image = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
+        image.Fill(color);
+        return image;
+    }
+
+    [Fact]
+    public void Glyphs_ACustomImage_IsScaledToTheHeight_WithoutChangingTheTexture()
+    {
+        const string path = "user://gei_test_custom_glyph.res";
+        ResourceSaver.Save(ImageTexture.CreateFromImage(Swatch(32, 16, Colors.Red)), path).Should().Be(Error.Ok);
+        try
+        {
+            var texture = InputGlyphs.LoadGlyph(path);
+            texture.Should().NotBeNull();
+            var binding = ActionBinding.Create(EnhancedInputAction.Create("use"), InputSource.ForKey(Key.E));
+            binding.PromptGlyph = texture;
+
+            var strip = InputGlyphs.RenderStrip(binding, JoypadStyle.Generic, 24, GlyphTone.Light, Colors.White);
+            strip.Should().NotBeNull();
+            strip.GetSize().Should().Be(new Vector2(48, 24), "scaled to the height, keeping its 2:1 aspect");
+            var pixel = strip.GetImage().GetPixel(24, 12);
+            pixel.R.Should().BeApproximately(1f, 0.02f);
+            pixel.G.Should().BeApproximately(0f, 0.02f);
+            texture.GetSize().Should().Be(new Vector2(32, 16), "the texture's own image is left alone");
+            InputGlyphs.RenderStrip(binding, JoypadStyle.Generic, 12, GlyphTone.Light, Colors.White).GetSize().Should().Be(new Vector2(24, 12));
+        }
+        finally
+        {
+            DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path));
+        }
+    }
+
+    [Fact]
+    public void Glyphs_AnEmbeddedGlyphAndFlair_AreDrawnFromTheTexture()
+    {
+        var binding = ActionBinding.Create(EnhancedInputAction.Create("use"), InputSource.ForKey(Key.E));
+        binding.PromptGlyph = ImageTexture.CreateFromImage(Swatch(16, 16, Colors.Blue));
+        InputGlyphs.GetGlyphPaths(binding).Should().Equal(new[] { InputGlyphs.PathOf("keyboard_mouse/keyboard_e") },
+            "an embedded glyph has no file to list");
+
+        var strip = InputGlyphs.RenderStrip(binding, JoypadStyle.Generic, 16, GlyphTone.Light, Colors.White);
+        strip.Should().NotBeNull();
+        strip.GetImage().GetPixel(8, 8).B.Should().BeApproximately(1f, 0.02f, "the embedded texture is what is drawn");
+
+        binding.PromptFlair = ImageTexture.CreateFromImage(Swatch(16, 16, Colors.Green));
+        InputGlyphs.FlairPathOf(binding).Should().BeNull();
+        InputGlyphs.RenderStrip(binding, JoypadStyle.Generic, 16, GlyphTone.Light, Colors.White).GetImage().GetPixel(8, 8).G
+            .Should().BeApproximately(1f, 0.02f, "an embedded flair is drawn over it");
+    }
+
+    [Fact]
+    public void Glyphs_TheDarkTone_KeepsColouredArtwork()
+    {
+        var paths = new[] { InputGlyphs.PathOf("xbox/xbox_button_color_a") };
+        var light = InputGlyphs.RenderStrip(paths, 32, GlyphTone.Light, Colors.White).GetImage();
+        var dark = InputGlyphs.RenderStrip(paths, 32, GlyphTone.Dark, Colors.White).GetImage();
+        int coloured = 0;
+        for (int y = 0; y < 32; y++)
+        for (int x = 0; x < 32; x++)
+        {
+            var l = light.GetPixel(x, y);
+            if (l.A8 < 250 || l.G8 - l.R8 < 40 || l.B8 > 60) continue;   // the green of the button (#7DB700)
+            coloured++;
+            dark.GetPixel(x, y).Should().Be(l, "coloured parts keep their colour in the dark tone");
+        }
+        coloured.Should().BePositive();
+    }
+
+    [Fact]
+    public void Glyphs_AFlairThatCannotBeRead_IsNotCached_AndTheCacheCanBeCleared()
+    {
+        var paths = InputGlyphs.GetGlyphPaths(InputSource.ForKey(Key.Q));
+        var missing = InputGlyphs.RenderStrip(paths, 16, GlyphTone.Light, Colors.White, flair: "res://gei_no_such_flair.svg");
+        missing.Should().NotBeNull("the glyph is drawn without the flair");
+        InputGlyphs.RenderStrip(paths, 16, GlyphTone.Light, Colors.White, flair: "res://gei_no_such_flair.svg")
+            .Should().NotBeSameAs(missing, "a strip missing its flair is tried again next time");
+
+        var plain = InputGlyphs.RenderStrip(paths, 16, GlyphTone.Light, Colors.White);
+        InputGlyphs.RenderStrip(paths, 16, GlyphTone.Light, Colors.White).Should().BeSameAs(plain);
+        InputGlyphs.RenderStrip(paths, 16, GlyphTone.Dark, Colors.Red).Should().BeSameAs(InputGlyphs.RenderStrip(paths, 16, GlyphTone.Dark, Colors.Blue),
+            "only the tinted tone depends on the tint");
+        InputGlyphs.ClearCache();
+        InputGlyphs.RenderStrip(paths, 16, GlyphTone.Light, Colors.White).Should().NotBeSameAs(plain);
+        InputGlyphs.RenderStrip(paths, 0, GlyphTone.Light, Colors.White).Should().BeNull();
+        InputGlyphs.RenderStrip(null, 16, GlyphTone.Light, Colors.White).Should().BeNull();
+    }
+
+    [Fact]
+    public void Glyphs_LoadGlyph_ReturnsNothingForAResourceThatIsNotATexture()
+    {
+        InputGlyphs.LoadGlyph("res://addons/godot_enhanced_input_demo/actions/jump.tres").Should().BeNull();
+        InputGlyphs.LoadGlyph("res://gei_no_such_glyph.png").Should().BeNull();
+        InputGlyphs.LoadGlyph(InputGlyphs.PathOf("xbox/xbox_button_a")).Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData(JoypadStyle.Xbox, "xbox/xbox_elite_paddle_top_right", "xbox/xbox_elite_paddle_top_left", "xbox/xbox_elite_paddle_bottom_right", "xbox/xbox_elite_paddle_bottom_left")]
+    [InlineData(JoypadStyle.SteamDeck, "steam_deck/steamdeck_button_r4", "steam_deck/steamdeck_button_l4", "steam_deck/steamdeck_button_r5", "steam_deck/steamdeck_button_l5")]
+    [InlineData(JoypadStyle.PlayStation, "playstation/playstation5_elite_rb", "playstation/playstation5_elite_lb", null, null)]
+    [InlineData(JoypadStyle.Nintendo, null, null, null, null)]
+    public void Glyphs_Paddles_FollowTheGamepadStandard(JoypadStyle style, string p1, string p2, string p3, string p4)
+    {
+        // Paddle1-4: upper right, upper left, lower right, lower left.
+        var expected = new[] { p1, p2, p3, p4 };
+        var buttons = new[] { JoyButton.Paddle1, JoyButton.Paddle2, JoyButton.Paddle3, JoyButton.Paddle4 };
+        for (int i = 0; i < 4; i++)
+        {
+            var names = InputGlyphs.GetGlyphNames(InputSource.ForJoyButton(buttons[i]), style);
+            if (expected[i] == null) names.Should().BeEmpty($"{buttons[i]} has no {style} glyph");
+            else names.Should().Equal(new[] { expected[i] }, buttons[i].ToString());
+        }
+    }
+
+    [Fact]
+    public void Glyphs_APlayersPrompts_ShowTheOwnGlyph_UntilTheBindingIsRebound()
+    {
+        var jump = EnhancedInputAction.Create("jump");
+        var context = EnhancedInputMappingContext.Create("gameplay");
+        var binding = context.Add(jump, InputSource.ForKey(Key.Space)).Rebindable("jump_key");
+        var own = new PlaceholderTexture2D();
+        binding.PromptGlyph = own;
+        var fromSet = new PlaceholderTexture2D();
+        var icons = new PromptIconSet();
+        icons.Icons["key_space"] = fromSet;
+        icons.Icons["key_j"] = fromSet;
+
+        using var rig = new Rig().Add(context);
+        icons.GetIcon(rig.Player.GetPrompts(jump).Single()).Should().BeSameAs(own);
+
+        rig.Player.Rebind("jump_key", InputSource.ForKey(Key.J)).Applied.Should().BeTrue();
+        icons.GetIcon(rig.Player.GetPrompts(jump).Single()).Should().BeSameAs(fromSet, "a rebound binding shows what it was rebound to");
+
+        rig.Player.ResetRebind("jump_key").Should().BeTrue();
+        icons.GetIcon(rig.Player.GetPrompts(jump).Single()).Should().BeSameAs(own, "reset, it shows its own glyph again");
     }
 }

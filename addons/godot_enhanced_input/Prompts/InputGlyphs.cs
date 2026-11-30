@@ -4,12 +4,12 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>How glyphs are coloured when drawn (<see cref="InputGlyphs.RenderStrip(IReadOnlyList{string}, int, GlyphTone, Color, int)"/>).</summary>
+/// <summary>How glyphs are coloured when drawn (<see cref="InputGlyphs.RenderStrip(IReadOnlyList{string}, int, GlyphTone, Color, int, string)"/>).</summary>
 public enum GlyphTone
 {
     /// <summary>As drawn: light key caps and buttons, for dark backgrounds.</summary>
     Light,
-    /// <summary>Inverted: dark key caps and buttons, for light backgrounds.</summary>
+    /// <summary>Inverted: dark key caps and buttons, for light backgrounds. Only grey parts invert; coloured ones keep their colour.</summary>
     Dark,
     /// <summary>Light glyphs multiplied by a colour.</summary>
     Tinted,
@@ -20,8 +20,11 @@ public enum GlyphTone
 /// <see cref="Folder"/>): which glyph files show a source — <c>key:space</c> → a Space key cap, <c>pad:a</c> → the
 /// south face button as an Xbox, PlayStation, Nintendo or Steam Deck pad prints it, <c>wasd</c> → four key caps.
 /// Joypad glyphs follow a <see cref="JoypadStyle"/>; <see cref="JoypadStyle.Generic"/> uses the Xbox set, since the
-/// generic set has no labelled face buttons. Sources without artwork (InputMap actions, virtual controls, pens,
-/// motion sensors, backend devices, raw indices past the standard layout) have no glyphs.
+/// generic set has no labelled face buttons. XR hand tracking and controller controls have glyphs
+/// (<see cref="DeviceControlGlyph"/>). Sources without artwork (InputMap actions, virtual controls, pens, motion sensors,
+/// other backend devices such as eye trackers and wheels, hand joints, raw indices past the standard layout) have none.
+/// Drawing works in the editor and in exported games: an SVG is drawn straight from its file where the file is there
+/// (the editor), else from its imported texture (exports leave the source files out).
 /// </summary>
 public static class InputGlyphs
 {
@@ -30,7 +33,8 @@ public static class InputGlyphs
 
     /// <summary>
     /// The glyphs that show a source, as <c>family/name</c> (e.g. <c>keyboard_mouse/keyboard_space</c>), one per
-    /// part, in reading order. Empty when the source, or any part of a composite, has no glyph.
+    /// part, in reading order. Empty when the source, or any part of a composite, has no glyph (a pose or ray composite
+    /// shows its device's glyph once, and is empty only when none of its parts has one).
     /// </summary>
     public static List<string> GetGlyphNames(InputSource source, JoypadStyle style = JoypadStyle.Generic)
     {
@@ -48,7 +52,7 @@ public static class InputGlyphs
         var names = GetGlyphNames(source, style);
         if (outline)
             for (int i = 0; i < names.Count; i++)
-                if (FileAccess.FileExists(PathOf(names[i] + OutlineSuffix))) names[i] += OutlineSuffix;
+                if (GlyphExists(PathOf(names[i] + OutlineSuffix))) names[i] += OutlineSuffix;
         return names;
     }
 
@@ -61,16 +65,30 @@ public static class InputGlyphs
     }
 
     /// <summary>
-    /// The glyph files that show a binding: its <see cref="ActionBinding.PromptGlyph"/> when it has one (any texture
-    /// with a file), else those of its source.
+    /// The glyph files that show a binding: its <see cref="ActionBinding.PromptGlyph"/> when that is saved as a file of
+    /// its own, else those of its source. An embedded glyph (a sub-resource, with no file) has no path here;
+    /// <see cref="RenderStrip(ActionBinding, JoypadStyle, int, GlyphTone, Color, bool)"/> still draws it.
     /// </summary>
     public static List<string> GetGlyphPaths(ActionBinding binding, JoypadStyle style = JoypadStyle.Generic, bool outline = false)
     {
         if (binding == null) return new List<string>();
-        var custom = binding.PromptGlyph?.ResourcePath;
-        if (!string.IsNullOrEmpty(custom) && !custom.Contains("::")) return new List<string> { custom };
+        if (HasFile(binding.PromptGlyph)) return new List<string> { binding.PromptGlyph.ResourcePath };
         return GetGlyphPaths(binding.Source, style, outline);
     }
+
+    /// <summary>Whether a texture is saved as a file of its own (not embedded as a sub-resource, not built in code).</summary>
+    private static bool HasFile(Resource resource)
+    {
+        var path = resource?.ResourcePath;
+        return !string.IsNullOrEmpty(path) && !path.Contains("::");
+    }
+
+    /// <summary>
+    /// Whether a glyph file is there: the file itself (in the editor) or its imported texture (in exported games, which
+    /// leave the source files out).
+    /// </summary>
+    public static bool GlyphExists(string path)
+        => !string.IsNullOrEmpty(path) && (FileAccess.FileExists(path) || ResourceLoader.Exists(path));
 
     /// <summary>The suffix of a glyph's outlined variant.</summary>
     public const string OutlineSuffix = "_outline";
@@ -88,6 +106,7 @@ public static class InputGlyphs
     /// <summary>The glyph families that ship (<c>keyboard_mouse</c>, <c>xbox</c>, <c>playstation</c>…), sorted.</summary>
     public static List<string> GetFamilies()
     {
+        if (!DirAccess.DirExistsAbsolute(Folder)) return new List<string>();
         var families = new List<string>(DirAccess.GetDirectoriesAt(Folder));
         families.Sort(System.StringComparer.Ordinal);
         return families;
@@ -98,8 +117,13 @@ public static class InputGlyphs
     {
         var glyphs = new List<string>();
         if (string.IsNullOrEmpty(family) || !DirAccess.DirExistsAbsolute($"{Folder}/{family}")) return glyphs;
+        var seen = new HashSet<string>();
         foreach (var file in DirAccess.GetFilesAt($"{Folder}/{family}"))
-            if (file.EndsWith(".svg")) glyphs.Add($"{family}/{file.Substring(0, file.Length - 4)}");
+        {
+            // In exported games only the imports are listed (name.svg.import).
+            var name = file.EndsWith(".svg") ? file : file.EndsWith(".svg.import") ? file.Substring(0, file.Length - ".import".Length) : null;
+            if (name != null && seen.Add(name)) glyphs.Add($"{family}/{name.Substring(0, name.Length - ".svg".Length)}");
+        }
         glyphs.Sort(System.StringComparer.Ordinal);
         return glyphs;
     }
@@ -107,27 +131,39 @@ public static class InputGlyphs
     /// <summary>The family whose glyphs show a joypad style's buttons.</summary>
     public static string FamilyOf(JoypadStyle style) => Pad(style).Family.TrimEnd('/');
 
-    /// <summary>The imported texture of a glyph file, or null when it is missing or not imported yet.</summary>
+    /// <summary>The imported texture of a glyph file, or null when it is missing, not imported yet or not a texture.</summary>
     public static Texture2D LoadGlyph(string path)
-        => !string.IsNullOrEmpty(path) && ResourceLoader.Exists(path) ? ResourceLoader.Load<Texture2D>(path) : null;
+        => !string.IsNullOrEmpty(path) && ResourceLoader.Exists(path) ? ResourceLoader.Load(path) as Texture2D : null;
 
     private static readonly Dictionary<string, ImageTexture> StripCache = new();
-    private static readonly Regex SvgHeight = new("height=\"([0-9.]+)\"", RegexOptions.Compiled);
+    private static readonly Regex SvgHeight = new("<svg[^>]*?\\sheight=\"([0-9.]+)\"", RegexOptions.Compiled);
+
+    /// <summary>Most strips <see cref="RenderStrip(IReadOnlyList{string}, int, GlyphTone, Color, int, string)"/> keeps; past it, the cache starts over.</summary>
+    public const int MaxCachedStrips = 2048;
+
+    /// <summary>Forgets every drawn strip, so the next ones are drawn from the files again (after a custom image changed).</summary>
+    public static void ClearCache() => StripCache.Clear();
+
+    // A texture without a file of its own (embedded, or built in code) is drawn by reference: "#texture:<instance id>".
+    private const string EmbeddedPrefix = "#texture:";
+
+    private static string EmbeddedPath(Resource texture) => EmbeddedPrefix + texture.GetInstanceId();
 
     /// <summary>
     /// The glyph files side by side in one texture, <paramref name="height"/> pixels high, as they are (light
-    /// glyphs). See <see cref="RenderStrip(IReadOnlyList{string}, int, GlyphTone, Color, int)"/>.
+    /// glyphs). See <see cref="RenderStrip(IReadOnlyList{string}, int, GlyphTone, Color, int, string)"/>.
     /// </summary>
     public static ImageTexture RenderStrip(IReadOnlyList<string> paths, int height, int maxGlyphs = 6)
         => RenderStrip(paths, height, GlyphTone.Light, Colors.White, maxGlyphs);
 
     /// <summary>
-    /// The glyph files side by side in one texture, <paramref name="height"/> pixels high, in a tone. SVGs are drawn
-    /// straight from the file (crisp at any size, no import needed — meant for the editor); other images (a custom
-    /// glyph) are scaled to the height. At most <paramref name="maxGlyphs"/> are drawn. A <paramref name="flair"/> file
-    /// (see <see cref="GetFlairs"/>) is drawn over the last glyph: inverted like the glyphs in the dark tone (its coloured
-    /// parts keep their colour), never tinted. Null when there are no glyphs or one cannot be read. Cached per files,
-    /// height, tone and flair.
+    /// The glyph files side by side in one texture, <paramref name="height"/> pixels high, in a tone. An SVG whose file
+    /// is there (the editor) is drawn straight from it, crisp at any size; otherwise, and for other images (a custom glyph),
+    /// the imported texture is scaled to the height. At most <paramref name="maxGlyphs"/> are drawn. A
+    /// <paramref name="flair"/> file (see <see cref="GetFlairs"/>) is drawn over the last glyph: its grey parts invert in the
+    /// dark tone like the glyphs, its colours stay, and it is never tinted. Null when there are no glyphs or one cannot be
+    /// read. Cached per files, height, tone, tint and flair (up to <see cref="MaxCachedStrips"/>; see <see cref="ClearCache"/>);
+    /// a strip whose flair could not be read is drawn without it and not cached.
     /// </summary>
     public static ImageTexture RenderStrip(IReadOnlyList<string> paths, int height, GlyphTone tone, Color tint, int maxGlyphs = 6, string flair = null)
     {
@@ -158,9 +194,11 @@ public static class InputGlyphs
             x += image.GetWidth();
         }
         ApplyTone(strip, tone, tint);
+        bool complete = true;
         if (!string.IsNullOrEmpty(flair))
         {
             var overlay = Load(flair, height);
+            complete = overlay != null;
             if (overlay != null)
             {
                 if (tone == GlyphTone.Dark) InvertGreys(overlay);
@@ -171,31 +209,37 @@ public static class InputGlyphs
             }
         }
         var texture = ImageTexture.CreateFromImage(strip);
+        if (!complete) return texture;   // try the flair again next time
+        if (StripCache.Count >= MaxCachedStrips) StripCache.Clear();
         StripCache[key] = texture;
         return texture;
     }
 
     /// <summary>
-    /// A binding's glyphs (<see cref="GetGlyphPaths(ActionBinding, JoypadStyle, bool)"/>) as one strip: tinted with its own
-    /// <see cref="ActionBinding.PromptTint"/> when it has one, else in <paramref name="tone"/> and <paramref name="tint"/>.
-    /// Null when it has no glyphs.
+    /// A binding's glyphs (<see cref="GetGlyphPaths(ActionBinding, JoypadStyle, bool)"/>, or its embedded
+    /// <see cref="ActionBinding.PromptGlyph"/>) as one strip, with its <see cref="ActionBinding.PromptFlair"/> over the last
+    /// one: tinted with its own <see cref="ActionBinding.PromptTint"/> when it has one, else in <paramref name="tone"/> and
+    /// <paramref name="tint"/>. Null when it has no glyphs or one cannot be read.
     /// </summary>
     public static ImageTexture RenderStrip(ActionBinding binding, JoypadStyle style, int height, GlyphTone tone, Color tint, bool outline = false)
     {
-        var paths = GetGlyphPaths(binding, style, outline);
+        if (binding == null) return null;
+        var paths = binding.PromptGlyph != null && !HasFile(binding.PromptGlyph)
+            ? new List<string> { EmbeddedPath(binding.PromptGlyph) }
+            : GetGlyphPaths(binding, style, outline);
         if (paths.Count == 0) return null;
-        var flair = FlairPathOf(binding);
+        var flair = FlairPathOf(binding) ?? (binding.PromptFlair != null ? EmbeddedPath(binding.PromptFlair) : null);
         return binding.HasPromptTint
             ? RenderStrip(paths, height, GlyphTone.Tinted, new Color(binding.PromptTint, 1f), flair: flair)
             : RenderStrip(paths, height, tone, tint, flair: flair);
     }
 
-    /// <summary>The file of a binding's <see cref="ActionBinding.PromptFlair"/>, or null when it has none (or it has no file).</summary>
+    /// <summary>
+    /// The file of a binding's <see cref="ActionBinding.PromptFlair"/>, or null when it has none or it has no file of its
+    /// own (an embedded flair is still drawn by <see cref="RenderStrip(ActionBinding, JoypadStyle, int, GlyphTone, Color, bool)"/>).
+    /// </summary>
     public static string FlairPathOf(ActionBinding binding)
-    {
-        var path = binding?.PromptFlair?.ResourcePath;
-        return string.IsNullOrEmpty(path) || path.Contains("::") ? null : path;
-    }
+        => HasFile(binding?.PromptFlair) ? binding.PromptFlair.ResourcePath : null;
 
     /// <summary>The family the flairs are in.</summary>
     public const string FlairFamily = "flairs";
@@ -212,7 +256,14 @@ public static class InputGlyphs
     }
 
     private static Image Load(string path, int height)
-        => path != null && path.EndsWith(".svg") ? Rasterize(path, height) : Scaled(path, height);
+    {
+        if (string.IsNullOrEmpty(path)) return null;
+        if (path.StartsWith(EmbeddedPrefix))
+            return ulong.TryParse(path.Substring(EmbeddedPrefix.Length), out var id) ? Scaled(GodotObject.InstanceFromId(id) as Texture2D, height) : null;
+        // An SVG straight from its file where it is there (crisp); exported games only have the imported texture.
+        if (path.EndsWith(".svg") && FileAccess.FileExists(path)) return Rasterize(path, height);
+        return Scaled(LoadGlyph(path), height);
+    }
 
     /// <summary>Inverts the grey parts of an image (white to black), leaving coloured parts as they are.</summary>
     private static void InvertGreys(Image image)
@@ -229,26 +280,22 @@ public static class InputGlyphs
         image.SetData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8, data);
     }
 
-    /// <summary>Recolours light glyphs: dark ones are inverted (for light backgrounds), tinted ones multiplied by a colour.</summary>
+    /// <summary>Recolours light glyphs: dark ones have their grey parts inverted (for light backgrounds), tinted ones are multiplied by a colour.</summary>
     private static void ApplyTone(Image image, GlyphTone tone, Color tint)
     {
         if (tone == GlyphTone.Light) return;
+        if (tone == GlyphTone.Dark)
+        {
+            InvertGreys(image);
+            return;
+        }
         var data = image.GetData();
         byte r = (byte)Mathf.RoundToInt(tint.R * 255), g = (byte)Mathf.RoundToInt(tint.G * 255), b = (byte)Mathf.RoundToInt(tint.B * 255);
         for (int i = 0; i + 3 < data.Length; i += 4)
         {
-            if (tone == GlyphTone.Dark)
-            {
-                data[i] = (byte)(255 - data[i]);
-                data[i + 1] = (byte)(255 - data[i + 1]);
-                data[i + 2] = (byte)(255 - data[i + 2]);
-            }
-            else
-            {
-                data[i] = (byte)(data[i] * r / 255);
-                data[i + 1] = (byte)(data[i + 1] * g / 255);
-                data[i + 2] = (byte)(data[i + 2] * b / 255);
-            }
+            data[i] = (byte)(data[i] * r / 255);
+            data[i + 1] = (byte)(data[i + 1] * g / 255);
+            data[i + 2] = (byte)(data[i + 2] * b / 255);
         }
         image.SetData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8, data);
     }
@@ -266,10 +313,11 @@ public static class InputGlyphs
         return image;
     }
 
-    /// <summary>A raster image (a custom glyph) scaled to a height, keeping its aspect.</summary>
-    private static Image Scaled(string path, int height)
+    /// <summary>A texture's image (an imported glyph, a custom image) scaled to a height, keeping its aspect.</summary>
+    private static Image Scaled(Texture2D texture, int height)
     {
-        var image = LoadGlyph(path)?.GetImage();
+        // A copy: the texture's own image is never changed.
+        var image = texture?.GetImage()?.Duplicate() as Image;
         if (image == null || image.IsEmpty()) return null;
         if (image.IsCompressed()) image.Decompress();
         image.Convert(Image.Format.Rgba8);
@@ -544,7 +592,7 @@ public static class InputGlyphs
             (JoyButton.LeftShoulder, "xbox_lb"), (JoyButton.RightShoulder, "xbox_rb"),
             (JoyButton.Back, "xbox_button_view"), (JoyButton.Start, "xbox_button_menu"), (JoyButton.Guide, "xbox_guide"),
             (JoyButton.Misc1, "xbox_button_share"),
-            // Elite paddles: P1 upper right, P2 lower right, P3 upper left, P4 lower left.
+            // Paddle1-4 are upper right, upper left, lower right, lower left: the Elite's P1, P3, P2, P4.
             (JoyButton.Paddle1, "xbox_elite_paddle_top_right"), (JoyButton.Paddle2, "xbox_elite_paddle_top_left"),
             (JoyButton.Paddle3, "xbox_elite_paddle_bottom_right"), (JoyButton.Paddle4, "xbox_elite_paddle_bottom_left")),
         TriggerLeft = "xbox_lt", TriggerRight = "xbox_rt",

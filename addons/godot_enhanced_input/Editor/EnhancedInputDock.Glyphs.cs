@@ -7,9 +7,10 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// Button-prompt glyphs (<see cref="InputGlyphs"/>) in the Mappings tab: next to each input in the tree, and the side
-/// panel's <b>Glyph</b> section — a preview of the selected mapping's glyph, how glyphs are shown (layout family, size,
-/// outline, tone), and a per-mapping override (<see cref="ActionBinding.PromptGlyph"/>) picked from the glyphs that
-/// ship or from any image.
+/// panel's <b>Glyph</b> section — a preview of the selected mapping's glyph; <i>Display</i>, how every mapping's glyphs
+/// are shown (layout family, size, filled or outline, tone, tint colour); <i>Override</i>, the mapping's own glyph
+/// (<see cref="ActionBinding.PromptGlyph"/>, from the glyphs that ship or any image) and own tint
+/// (<see cref="ActionBinding.PromptTint"/>); and <i>Flair</i>, a flair drawn over it (<see cref="ActionBinding.PromptFlair"/>).
 /// </summary>
 public partial class EnhancedInputDock
 {
@@ -40,6 +41,8 @@ public partial class EnhancedInputDock
     private Button _glyphAuto, _glyphCustom;
     private CheckBox _ownTint;
     private ColorPickerButton _ownTintColor;
+    private Color _ownTintShown;
+    private string _glyphGridState, _flairGridState;
     private EditorFileDialog _glyphDialog;
     private ActionBinding _glyphGridBinding;
     private FoldableContainer _flairFold;
@@ -152,6 +155,7 @@ public partial class EnhancedInputDock
         {
             if (tint.Color == GlyphTint) return;
             GlyphTint = tint.Color;
+            InputGlyphs.ClearCache();   // strips in the old tint are not needed any more
             RebuildBindings();
         };
         grid.AddChild(tint);
@@ -187,7 +191,8 @@ public partial class EnhancedInputDock
         _ownTint.Toggled += on => SetOwnTint(on ? _ownTintColor.Color : ActionBinding.NoTint);
         tintRow.AddChild(_ownTint);
         _ownTintColor = new ColorPickerButton { EditAlpha = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 24 * EditorScale) };
-        _ownTintColor.PopupClosed += () => SetOwnTint(_ownTintColor.Color);
+        // Only a colour actually picked counts: opening and closing the picker changes nothing.
+        _ownTintColor.PopupClosed += () => { if (_ownTintColor.Color != _ownTintShown) SetOwnTint(_ownTintColor.Color); };
         tintRow.AddChild(_ownTintColor);
         overrideBox.AddChild(tintRow);
         var scroll = new ScrollContainer
@@ -253,7 +258,7 @@ public partial class EnhancedInputDock
         _ownTint.Disabled = binding == null;
         _ownTintColor.Disabled = binding == null;
         _ownTint.SetPressedNoSignal(binding?.HasPromptTint ?? false);
-        _ownTintColor.Color = binding != null && binding.HasPromptTint ? new Color(binding.PromptTint, 1f) : GlyphTint;
+        _ownTintColor.Color = _ownTintShown = binding != null && binding.HasPromptTint ? new Color(binding.PromptTint, 1f) : GlyphTint;
         _glyphFilter.Editable = binding != null;
         _flairNone.Disabled = binding?.PromptFlair == null;
         if (binding == null)
@@ -269,15 +274,24 @@ public partial class EnhancedInputDock
         else
         {
             var names = InputGlyphs.GetGlyphNames(binding.Source, style, GlyphOutline);
-            _glyphSource.Text = names.Count == 0
-                ? "No glyph for this input: pick one under Override."
-                : $"Automatic from the input ({GlyphChoices[GlyphChoice == GlyphsOff ? GlyphsAuto : GlyphChoice].Label}{(GlyphChoice == GlyphsAuto ? $": {style}" : string.Empty)})";
+            string layout = GlyphChoice switch
+            {
+                GlyphsOff => $"{style}; Layout is Off, so the tree shows none",
+                GlyphsAuto => $"Auto: {style}",
+                _ => GlyphChoices[GlyphChoice].Label,
+            };
+            _glyphSource.Text = names.Count == 0 ? "No glyph for this input: pick one under Override." : $"Automatic from the input ({layout})";
         }
         if (binding?.PromptFlair != null)
         {
             var flairPath = binding.PromptFlair.ResourcePath;
             _glyphSource.Text += $"\nFlair: {InputGlyphs.NameOf(flairPath) ?? (string.IsNullOrEmpty(flairPath) ? "(embedded)" : flairPath)}";
+            var flairFile = InputGlyphs.FlairPathOf(binding);
+            if (flairFile != null && !InputGlyphs.GlyphExists(flairFile)) _glyphSource.Text += " (cannot be drawn: the file is missing)";
         }
+        // Say so when a glyph should show but cannot be drawn (a moved, deleted or unreadable file).
+        if (binding != null && _glyphPreview.Texture == null && (binding.PromptGlyph != null || InputGlyphs.GetGlyphPaths(binding, style, GlyphOutline).Count > 0))
+            _glyphSource.Text += "\nThe glyph cannot be drawn: its file is missing or unreadable.";
 
         if (binding != _glyphGridBinding)
         {
@@ -292,15 +306,18 @@ public partial class EnhancedInputDock
     private void RebuildFlairGrid()
     {
         if (_flairGrid == null) return;
-        foreach (var child in _flairGrid.GetChildren()) child.QueueFree();
         var binding = SelectedBinding();
-        if (binding == null) return;
-
         var style = GlyphStyle() ?? JoypadStyle.Generic;
         bool outline = GlyphOutline;
-        var tone = binding.HasPromptTint ? GlyphTone.Tinted : GlyphTone;
-        var tint = binding.HasPromptTint ? new Color(binding.PromptTint, 1f) : GlyphTint;
-        var glyphs = InputGlyphs.GetGlyphPaths(binding, style, outline);
+        var tone = binding != null && binding.HasPromptTint ? GlyphTone.Tinted : GlyphTone;
+        var tint = binding != null && binding.HasPromptTint ? new Color(binding.PromptTint, 1f) : GlyphTint;
+        var glyphs = binding == null ? new List<string>() : InputGlyphs.GetGlyphPaths(binding, style, outline);
+        var state = $"{binding?.GetInstanceId()}|{string.Join(",", glyphs)}|{outline}|{tone}|{tint.ToHtml()}|{InputGlyphs.FlairPathOf(binding)}";
+        if (state == _flairGridState) return;
+        _flairGridState = state;
+        foreach (var child in _flairGrid.GetChildren()) child.QueueFree();
+        if (binding == null) return;
+
         if (glyphs.Count > 1) glyphs = new List<string> { glyphs[^1] };   // flairs go over the last glyph
         int cell = (int)Math.Round(32 * EditorScale);
         var current = InputGlyphs.FlairPathOf(binding);
@@ -335,8 +352,9 @@ public partial class EnhancedInputDock
         if (!string.IsNullOrEmpty(path))
         {
             texture = InputGlyphs.LoadGlyph(path);
-            if (texture == null) { SetStatus($"Could not load {path} (not imported yet?)."); return; }
+            if (texture == null) { SetStatus($"Could not load {path}: it is not imported yet or not an image."); return; }
         }
+        if (binding.PromptFlair == texture) return;
         Change(texture == null ? "Clear mapping flair" : "Set mapping flair", binding, ActionBinding.PropertyName.PromptFlair, texture);
     }
 
@@ -363,17 +381,20 @@ public partial class EnhancedInputDock
     private void RebuildGlyphGrid()
     {
         if (_glyphGrid == null) return;
-        foreach (var child in _glyphGrid.GetChildren()) child.QueueFree();
         var binding = SelectedBinding();
-        if (binding == null || _glyphFamily.Selected < 0) return;
-
-        var family = _glyphFamily.GetItemText(_glyphFamily.Selected);
+        var family = _glyphFamily.Selected < 0 ? null : _glyphFamily.GetItemText(_glyphFamily.Selected);
         var filter = _glyphFilter.Text.Trim().ToLowerInvariant();
-        var current = binding.PromptGlyph?.ResourcePath;
+        var current = binding?.PromptGlyph?.ResourcePath;
         bool outline = GlyphOutline;
         // The grid shows glyphs as this mapping would: in its own tint when it has one.
-        var tone = binding.HasPromptTint ? GlyphTone.Tinted : GlyphTone;
-        var tint = binding.HasPromptTint ? new Color(binding.PromptTint, 1f) : GlyphTint;
+        var tone = binding != null && binding.HasPromptTint ? GlyphTone.Tinted : GlyphTone;
+        var tint = binding != null && binding.HasPromptTint ? new Color(binding.PromptTint, 1f) : GlyphTint;
+        var state = $"{binding?.GetInstanceId()}|{family}|{filter}|{current}|{outline}|{tone}|{tint.ToHtml()}";
+        if (state == _glyphGridState) return;
+        _glyphGridState = state;
+        foreach (var child in _glyphGrid.GetChildren()) child.QueueFree();
+        if (binding == null || family == null) return;
+
         int cell = (int)Math.Round(28 * EditorScale);
         var glyphs = InputGlyphs.GetGlyphsIn(family);
         var all = new HashSet<string>(glyphs);
@@ -409,8 +430,9 @@ public partial class EnhancedInputDock
         if (!string.IsNullOrEmpty(path))
         {
             texture = InputGlyphs.LoadGlyph(path);
-            if (texture == null) { SetStatus($"Could not load {path} (not imported yet?)."); return; }
+            if (texture == null) { SetStatus($"Could not load {path}: it is not imported yet or not an image."); return; }
         }
+        if (binding.PromptGlyph == texture) return;
         Change(texture == null ? "Clear mapping glyph" : "Set mapping glyph", binding, ActionBinding.PropertyName.PromptGlyph, texture);
     }
 

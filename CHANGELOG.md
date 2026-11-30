@@ -110,8 +110,9 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - Input glyphs: Kenney's *Input Prompts* (CC0) ship as SVGs in `Icons/Glyphs` (every family, with its
   licence); `InputGlyphs` names the glyphs of a source per joypad style (`GetGlyphNames`, `GetGlyphPaths`,
   `KeyGlyph`, `MouseGlyph`, `LoadGlyph`), outlined variants included, browses the pack (`GetFamilies`,
-  `GetGlyphsIn`, `FamilyOf`, `NameOf`) and draws several as one strip in a tone (`RenderStrip`, `GlyphTone`:
-  light, dark, tinted), with a flair drawn over the last glyph (`GetFlairs`, `FlairPathOf`). Structured sources
+  `GetGlyphsIn`, `FamilyOf`, `PathOf`, `NameOf`, `GlyphExists`) and draws several as one strip in a tone
+  (`RenderStrip`, `GlyphTone`: light, dark with colours kept, tinted; cached, `ClearCache`), in the editor and in
+  exported games, with a flair drawn over the last glyph (`GetFlairs`, `FlairPathOf`). Structured sources
   have glyphs too: touch contacts, finger counts and pressure, poses and rays (their device once), XR hand
   tracking and XR controller controls (the Meta Quest set, `DeviceControlGlyph`).
   `ActionBinding.PromptGlyph`, `PromptTint` and `PromptFlair` give a binding its own glyph, tint and flair
@@ -119,7 +120,7 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   rebound. The dock's Mappings tab shows
   each input's glyphs; the side panel's **Glyph** section previews them, sets layout (Auto follows the first
   connected pad; Off hides them), size, filled or outline, tone and tint colour, and picks a mapping's own glyph
-  (from the pack or a custom image), tint and flair.
+  (from the pack or a custom image), tint and flair, and says when a glyph cannot be drawn.
 
 ### Fixed (during review)
 

@@ -44,9 +44,10 @@ public partial class ActionBinding : Resource
 
     /// <summary>
     /// The glyph shown for this binding instead of the one its source would get (presentation only: input is
-    /// unaffected). Any texture — one of the glyphs that ship in <see cref="InputGlyphs.Folder"/> or your own.
-    /// Used by the editor dock, <see cref="InputGlyphs.GetGlyphPaths(ActionBinding, JoypadStyle, bool)"/> and
-    /// <see cref="PromptIconSet.GetIcon(ActionPrompt)"/> while the binding is not rebound. Null: automatic.
+    /// unaffected). Any texture — one of the glyphs that ship in <see cref="InputGlyphs.Folder"/> or your own. Used by
+    /// the editor dock and <see cref="InputGlyphs.RenderStrip(ActionBinding, JoypadStyle, int, GlyphTone, Color, bool)"/>
+    /// (and, when saved as a file of its own, <see cref="InputGlyphs.GetGlyphPaths(ActionBinding, JoypadStyle, bool)"/>),
+    /// and by <see cref="PromptIconSet.GetIcon(ActionPrompt)"/> while the binding is not rebound. Null: automatic.
     /// </summary>
     [Export] public Texture2D PromptGlyph { get; set; }
 
@@ -58,8 +59,9 @@ public partial class ActionBinding : Resource
 
     /// <summary>
     /// A flair drawn over this binding's glyph (over the last one when it has several) — an arrow, a progress
-    /// circle, a number, a badge (see <see cref="InputGlyphs.GetFlairs"/>) or any texture. Presentation only.
-    /// Null: none.
+    /// circle, a number, a badge (see <see cref="InputGlyphs.GetFlairs"/>) or any texture — by
+    /// <see cref="InputGlyphs.RenderStrip(ActionBinding, JoypadStyle, int, GlyphTone, Color, bool)"/> and the editor dock.
+    /// Presentation only. Null: none.
     /// </summary>
     [Export] public Texture2D PromptFlair { get; set; }
 

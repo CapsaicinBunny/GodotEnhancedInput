@@ -93,26 +93,30 @@ InputGlyphs.GetGlyphNames(InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D));
   not say which) and XR poses the controller (`DeviceControlGlyph`).
 - InputMap actions, virtual controls, pens (`pen:sample` included), motion sensors, other backend devices
   (eye trackers, wheels…), hand joints and raw indices past the standard layout have no glyph (an empty list),
-  and neither does a composite with such a part.
+  and neither does a composite with such a part (a pose or ray: only when none of its parts has one).
 - `GetGlyphNames(source, style, outline: true)` uses each glyph's outlined variant where the pack has one.
 - A binding can show a glyph of its own: `ActionBinding.PromptGlyph` (any texture — a glyph from the pack or
-  your own image; presentation only). `GetGlyphPaths(binding, style)` and `PromptIconSet.GetIcon(prompt)` use
-  it while the binding is not rebound; a rebound binding shows what it was rebound to. `PromptTint` gives it a
-  colour of its own (transparent, the default: none); `RenderStrip(binding, style, height, tone, tint)` uses it.
+  your own image; presentation only). `RenderStrip(binding, style, height, tone, tint)` draws it, embedded or
+  not, and `GetGlyphPaths(binding, style)` returns its file when it has one. `PromptIconSet.GetIcon(prompt)`
+  uses it while the binding is not rebound; a rebound binding shows what it was rebound to. `PromptTint` gives
+  it a colour of its own (transparent, the default: none), which `RenderStrip(binding, …)` uses.
 - **Flairs** are overlays drawn over a glyph — arrows, progress circles, numbers, small badges, the disabled
   sign. `GetFlairs()` lists the ones that ship (`flairs/flair_…`); `RenderStrip(…, flair: path)` draws one over
   the last glyph (in the dark tone its grey parts invert and its colours stay; it is never tinted), and
   `ActionBinding.PromptFlair` gives a binding one, which `RenderStrip(binding, …)` draws.
-- `GetFamilies()`, `GetGlyphsIn(family)`, `FamilyOf(style)`, `PathOf(name)` and `NameOf(path)` browse the pack;
-  `LoadGlyph(path)` loads the imported texture.
-- `RenderStrip(paths, height, tone, tint)` draws several side by side straight from the SVGs (other images
-  are scaled), as they are (`GlyphTone.Light`), inverted for light backgrounds (`Dark`) or multiplied by a
-  colour (`Tinted`). The editor dock's Mappings tab shows these next to each input.
+- `GetFamilies()`, `GetGlyphsIn(family)`, `FamilyOf(style)`, `PathOf(name)`, `NameOf(path)` and
+  `GlyphExists(path)` browse the pack; `LoadGlyph(path)` loads the imported texture.
+- `RenderStrip(paths, height, tone, tint)` draws several side by side, as they are (`GlyphTone.Light`), with
+  their grey parts inverted for light backgrounds (`Dark`: coloured artwork keeps its colours) or multiplied by
+  a colour (`Tinted`). An SVG is drawn straight from its file where the file is there (the editor), else from
+  its imported texture, so it works in exported games, which leave the source files out; other images (custom
+  glyphs) must be imported and are scaled. Strips are cached; `ClearCache()` forgets them after a custom image
+  changed (the editor dock does this on its own). The dock's Mappings tab shows these next to each input.
 
 In the dock, the side panel's **Glyph** section previews the selected mapping's glyph. *Display* sets how
 every mapping's glyphs look — layout (Auto follows the first connected pad; Off hides them in the tree), size,
-filled or outline, tone (Auto follows the editor theme) and the tint colour of the Tinted tone — and is saved
-per project. *Override* picks this mapping's own glyph from any family of the pack (filterable), or a custom
+filled or outline, tone (Auto follows the editor theme) and the tint colour of the Tinted tone — and is kept
+per project in the editor settings (not in the project's files). *Override* picks this mapping's own glyph from any family of the pack (filterable), or a custom
 image (*Auto* goes back to the input's glyph), and an *Own tint* that wins over the Display tone. *Flair* picks a flair for the mapping, each previewed over
 its glyph (*None* removes it). Changes are undoable and saved with the mapping context.
 

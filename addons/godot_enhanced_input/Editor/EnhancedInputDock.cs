@@ -150,6 +150,7 @@ public partial class EnhancedInputDock : VBoxContainer
     private bool _refreshQueued;
     private void OnFilesystemChanged()
     {
+        InputGlyphs.ClearCache();   // a custom glyph or flair may have changed
         if (_refreshQueued) return;
         _refreshQueued = true;
         CallDeferred(MethodName.DeferredRefresh);
