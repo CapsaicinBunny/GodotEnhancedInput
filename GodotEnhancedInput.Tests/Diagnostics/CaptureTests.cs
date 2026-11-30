@@ -80,7 +80,7 @@ public class CaptureTests
 
         var csv = capture.ToCsv().Split('\n');
         csv[0].Should().Be("time_s,gap_ms,device,control,x,y,z,unit");
-        csv[2].Should().Contain(",2,pad0,\"TriggerLeft\",");
+        csv[2].Should().Contain(",2,\"pad0\",\"TriggerLeft\",");
         var json = JsonNode.Parse(capture.ToJson())!.AsObject();
         json["channels"]![0]!["rate_kind"]!.GetValue<string>().Should().Be("measured_arrival");
         json["log"]!.AsArray().Should().HaveCount(50);

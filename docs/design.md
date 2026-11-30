@@ -273,6 +273,7 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | DEV-12 | A player reads a pad's touchpad (any pad or one); polled touchpad readings are recorded as channels and replayed. | `TouchpadTests.Player_ReadsTheTouchpad_*`, `TouchpadTests.TouchpadReadings_*` |
 | DEV-13 | Pads with a touchpad describe its fingers in their layout; live input graphs them; touchpad calibration maps the edges reached to 0 and 1. | `TouchpadTests.LayoutsAndCapture_*`, `TouchpadTests.TouchpadCalibration_*` |
 | DEV-14 | A pad gyroscope Godot already calibrates gets no second correction. | `TouchpadTests.GyroscopeGodotCalibrates_*` |
+| DEV-15 | A mouse dragged with its left button (pressure 1 on some platforms) is not a pen: pen channels follow motion only once a pen showed itself (a pressure between 0 and 1, tilt or the eraser). | `ReviewFiveTests.MouseDrags_*` |
 | BKD-2 | Backend ids stay unique for any number of backends in one namespace; input from removed or superseded devices is ignored. | `ReviewFourTests.ThreeBackendsInOneNamespace_*` |
 | API-1 | **Shortcuts**: actions answer for themselves on the default player (or a given one); short factories; contexts bind from text paths; binding helpers for common triggers and modifiers. | `ApiTests.ActionsAnswerForThemselves_*` |
 | API-2 | **Stable ids** on actions, contexts, bindings, modes and configurations, with former ids; lookups and recordings use them. | `ApiTests.Ids_*` |
@@ -325,6 +326,10 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | TOOL-38 | A unit's device profile (by serial) wins over its model's and needs the serial. | `CalibrationTypeTests.UnitProfiles_WinOverModelProfiles_AndNeedTheSerial` |
 | TOOL-39 | The live view keeps its view and opens remembered channels when they appear. | `CalibrationTypeTests.ScopeView_RemembersItsView_AndOpensRememberedChannelsWhenTheyAppear` |
 | TOOL-40 | Channels map to their joypad axes for calibration; values are shown compactly; XR polling is safe without XR. | `CalibrationTypeTests.Scope_MapsChannelsToAxes_ShowsCompactValues_AndPollsXRSafely` |
+| TOOL-41 | Touchpad calibration completes on pads that stop short of their edges; finished without a touch, it reports no range. | `ReviewFiveTests.Touchpad_*` |
+| TOOL-42 | The wizard's Revert gives the profile back what it held before the last Apply; a calibration is canceled when its pad disconnects, and other pads coming or going leave it alone. | `ReviewFiveTests.Revert_*`, `ReviewFiveTests.Calibration_IsCanceled_*` |
+| TOOL-43 | Stopping the editor's live profiling detaches only the profilers it attached and gives a game's own profiler back its action filter. | `ReviewFiveTests.EditorProfiling_*` |
+| TOOL-44 | Live capture records a polled channel's next reading after a reset; CSV fields are quoted and escaped; mistyped touchpad paths are rejected; the profiler names a binding's source as it is now. | `ReviewFiveTests.Capture_*`, `ReviewFiveTests.TouchpadPaths_*`, `ReviewFiveTests.Profiler_*` |
 | TOOL-17 | From a running system the report lists devices, owners, players and contexts with priorities, and leaves serial numbers out unless asked. | `DiagnosticsToolTests.Report_FromASystem_*` |
 
 ## 4. Architecture

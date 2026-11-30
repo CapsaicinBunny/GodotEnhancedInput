@@ -181,6 +181,12 @@ public sealed partial class RawInputState
     /// </summary>
     public IRawInputObserver Observer { get; set; }
 
+    /// <summary>
+    /// Whether a pen has shown itself (a pressure between 0 and 1, tilt or the eraser). Until then motion events are
+    /// the mouse's: a mouse dragged with its left button reports pressure 1 on some platforms, which is not a pen.
+    /// </summary>
+    public bool PenSeen { get; set; }
+
     /// <summary>Adds every channel whose current value has at least <paramref name="threshold"/> magnitude.</summary>
     public void CollectActiveChannels(List<SourceKey> into, float threshold = 0.0001f)
     {

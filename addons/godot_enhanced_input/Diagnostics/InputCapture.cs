@@ -522,7 +522,8 @@ public sealed class InputCapture
     /// <summary>Records a polled value only when it changed (or is the channel's first).</summary>
     private void RecordChanged(string device, string control, CaptureKind kind, int components, string unit, Vector3 value, ulong usec)
     {
-        if (_channels.TryGetValue(device + "/" + control, out var channel) && channel.Last == value) return;
+        // A channel emptied by ResetStatistics records its next reading, even an unchanged one.
+        if (_channels.TryGetValue(device + "/" + control, out var channel) && channel.Count > 0 && channel.Last == value) return;
         Record(device, control, kind, components, unit, value, usec);
     }
 
@@ -614,10 +615,13 @@ public sealed class InputCapture
         {
             string gap = previous.TryGetValue(s.Channel, out var p) ? ((s.Usec - p) / 1000.0).ToString("0.###", CultureInfo.InvariantCulture) : "";
             previous[s.Channel] = s.Usec;
-            text.Append(CultureInfo.InvariantCulture, $"{(s.Usec - _startUsec) / 1_000_000.0:0.000000},{gap},{s.Channel.Device},\"{s.Channel.Control}\",{s.Value.X:0.######},{s.Value.Y:0.######},{s.Value.Z:0.######},{s.Channel.Unit}\n");
+            text.Append(CultureInfo.InvariantCulture, $"{(s.Usec - _startUsec) / 1_000_000.0:0.000000},{gap},{Csv(s.Channel.Device)},{Csv(s.Channel.Control)},{s.Value.X:0.######},{s.Value.Y:0.######},{s.Value.Z:0.######},{Csv(s.Channel.Unit)}\n");
         }
         return text.ToString();
     }
+
+    /// <summary>A CSV field: quoted, with quotes doubled (device and control names can hold commas — XR trackers).</summary>
+    private static string Csv(string field) => "\"" + (field ?? string.Empty).Replace("\"", "\"\"") + "\"";
 
     /// <summary>The channels' statistics and the log as JSON.</summary>
     public string ToJson(string filter = null)

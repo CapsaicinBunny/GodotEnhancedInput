@@ -284,7 +284,6 @@ public sealed class InputProfiler
     private readonly ProfiledFrame[] _ring;
     private int _head, _count;
     private readonly Dictionary<string, EventArrivalStats> _arrivals = new(StringComparer.Ordinal);
-    private readonly Dictionary<ActionBinding, string> _sourceNames = new();
 
     /// <summary>Creates a profiler keeping the last <paramref name="capacity"/> ticks.</summary>
     public InputProfiler(int capacity = 600)
@@ -427,11 +426,8 @@ public sealed class InputProfiler
     internal string SourceName(ActionBinding binding, InputSource source)
     {
         if (binding == null) return string.Empty;
-        if (_sourceNames.TryGetValue(binding, out var name)) return name;
-        name = source == null ? "(none)" : InputSourcePath.Format(source);
-        if (_sourceNames.Count > 4096) _sourceNames.Clear();
-        _sourceNames[binding] = name;
-        return name;
+        // Formatted each time, not cached: a source edited in place while profiling must show its new path.
+        return source == null ? "(none)" : InputSourcePath.Format(source);
     }
 
     internal static string NameOf(Resource resource)

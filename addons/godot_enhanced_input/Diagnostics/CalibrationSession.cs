@@ -122,6 +122,11 @@ public sealed class CalibrationSession
     public float StillTolerance { get; set; } = 0.08f;
     /// <summary>How far from rest a stick must be pushed (towards its edge) for a direction to count as covered.</summary>
     public float EdgeRadius { get; set; } = 0.85f;
+    /// <summary>
+    /// How far from a touchpad's middle a finger must be (1 = the nominal edge) for its direction to count as
+    /// covered. Lower than <see cref="EdgeRadius"/>: touchpads often stop short of their nominal edges.
+    /// </summary>
+    public float TouchpadEdgeRadius { get; set; } = 0.6f;
     /// <summary>The share of the expected travel that counts as full travel.</summary>
     public float FullTravel { get; set; } = 0.9f;
     /// <summary>Finish on its own once the range is covered (else wait for <see cref="Finish"/>).</summary>
@@ -409,8 +414,9 @@ public sealed class CalibrationSession
             if (v.W < 0.5f) return;   // no finger
             _min = new Vector4(Mathf.Min(_min.X, v.X), Mathf.Min(_min.Y, v.Y), 0f, 0f);
             _max = new Vector4(Mathf.Max(_max.X, v.X), Mathf.Max(_max.Y, v.Y), 0f, 0f);
+            // Pads often stop short of 0 and 1 (that is what this measures): near the edge counts, not at it.
             var offset = new Vector2(v.X - 0.5f, v.Y - 0.5f) * 2f;
-            if (offset.Length() >= EdgeRadius)
+            if (offset.Length() >= TouchpadEdgeRadius)
             {
                 float angle = Mathf.PosMod(offset.Angle(), Mathf.Tau);
                 _sectors[Math.Min(Sectors - 1, (int)(angle / Mathf.Tau * Sectors))] = true;
@@ -458,6 +464,8 @@ public sealed class CalibrationSession
             using var calibration = Input.GetJoyMotionSensorsCalibration(Device);
             if (calibration.TryGetValue("gyroscope_offset", out var offset) && offset.VariantType == Variant.Type.Vector3) engineOffset = offset.AsVector3();
         }
+        // A touchpad no finger touched has no range (not the empty range's sentinels).
+        if (Target == CalibrationTarget.Touchpad && _min.X > _max.X) _min = _max = Vector4.Zero;
         Result = new CalibrationResult(Target, Device, (int[])_axes.Clone(), _restMean, noise,
             gyro ? _restMean : _min, gyro ? _restMean : _max, gyro ? 1f : Coverage, _restSamples)
         {
@@ -785,6 +793,8 @@ public sealed class CalibrationResult
         text.Append("): ");
         if (Target == CalibrationTarget.Gyroscope)
             return text.Append($"bias ({F(Rest.X)}, {F(Rest.Y)}, {F(Rest.Z)}) rad/s, noise {F(MaxNoise)}{(Rejected ? " — rejected: it moved" : "")}{(EngineCalibrates ? " — Godot calibrates it already" : "")}").ToString();
+        if (Target == CalibrationTarget.Touchpad && Max.X <= Min.X && Max.Y <= Min.Y)
+            return text.Append("no touches measured — incomplete").ToString();
         if (Target == CalibrationTarget.Touchpad)
             return text.Append($"reached x {F(Min.X)}…{F(Max.X)}, y {F(Min.Y)}…{F(Max.Y)}, coverage {Coverage:P0}{(RangeMeasured ? "" : " — incomplete")}").ToString();
         if (Target is CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer)

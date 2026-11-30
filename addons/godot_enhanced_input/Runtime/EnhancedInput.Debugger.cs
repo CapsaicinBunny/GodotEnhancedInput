@@ -19,7 +19,16 @@ public partial class EnhancedInput
     private int _streamCapacity = 600;
     private HashSet<string> _streamActions;
     private readonly List<ProfiledFrame> _streamQueue = new();
-    private readonly Dictionary<InputPlayer, System.Action<ProfiledFrame>> _streamed = new();
+    private readonly Dictionary<InputPlayer, StreamedPlayer> _streamed = new();
+
+    // What streaming changed on a player, so stopping puts the game's own profiling back as it was.
+    private sealed class StreamedPlayer
+    {
+        public System.Action<ProfiledFrame> Handler;
+        public bool Attached;          // streaming attached the profiler (else the game had one)
+        public bool WasEnabled;
+        public HashSet<string> Actions;
+    }
     private double _sinceStream;
     private int _streamDropped;
 
@@ -42,7 +51,7 @@ public partial class EnhancedInput
         _debuggerRegistered = false;
     }
 
-    private bool OnDebuggerMessage(string message, Godot.Collections.Array data)
+    internal bool OnDebuggerMessage(string message, Godot.Collections.Array data)
     {
         switch (message)
         {
@@ -63,25 +72,34 @@ public partial class EnhancedInput
         return false;
     }
 
-    private void StopStreamingProfile()
+    internal void StopStreamingProfile()
     {
         _streamingProfile = false;
-        foreach (var pair in _streamed)
+        foreach (var (player, streamed) in _streamed)
         {
-            if (!IsInstanceValid(pair.Key)) continue;
-            if (pair.Key.Profiler is { } profiler) profiler.FrameRecorded -= pair.Value;
-            pair.Key.StopProfiling();
+            if (!IsInstanceValid(player)) continue;
+            if (player.Profiler is not { } profiler) continue;
+            profiler.FrameRecorded -= streamed.Handler;
+            if (streamed.Attached)
+            {
+                player.StopProfiling();
+                continue;
+            }
+            // The game's own profiler: give back its filter and on/off state.
+            profiler.Actions = streamed.Actions;
+            profiler.Enabled = streamed.WasEnabled;
         }
         _streamed.Clear();
         _streamQueue.Clear();
     }
 
-    private void StreamProfilerFrames(double delta)
+    internal void StreamProfilerFrames(double delta)
     {
         if (!_streamingProfile) return;
         foreach (var player in _players)
         {
             if (_streamed.ContainsKey(player)) continue;
+            var streamed = new StreamedPlayer { Attached = player.Profiler == null, WasEnabled = player.Profiler?.Enabled ?? false, Actions = player.Profiler?.Actions };
             var profiler = player.StartProfiling(_streamCapacity);
             profiler.Actions = _streamActions;
             System.Action<ProfiledFrame> handler = frame =>
@@ -94,7 +112,8 @@ public partial class EnhancedInput
                 }
             };
             profiler.FrameRecorded += handler;
-            _streamed[player] = handler;
+            streamed.Handler = handler;
+            _streamed[player] = streamed;
         }
 
         _sinceStream += delta;

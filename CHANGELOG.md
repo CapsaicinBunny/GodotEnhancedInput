@@ -67,6 +67,17 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   `ProfiledFrame.ProcessUsec`, `InputToActionUsec()`.
 - `RawInputState.StepArrivalUsec`.
 
+### Fixed (during review)
+
+- A mouse dragged with its left button no longer reads as pen pressure 1 (`RawInputState.PenSeen`).
+- Touchpad calibration completes on pads that stop short of their edges (`TouchpadEdgeRadius`); without a
+  touch it reports no range instead of ±3.4e38.
+- The calibration wizard's Revert restores the profile as it was before the last Apply; a calibration is
+  canceled when its pad disconnects, and other pads connecting no longer reset its view.
+- Stopping the editor's live profiling keeps a game's own profiler (and its action filter).
+- Live capture: unchanged polled values are recorded again after a reset; CSV fields are quoted and escaped.
+  Mistyped touchpad paths (`pad:touchpadx/…`) are rejected. The profiler shows a binding's current source.
+
 ## [0.2.0] — unreleased
 
 ### Added

@@ -158,7 +158,9 @@ public static class InputSourcePath
         {
             var pad = Normalize(control[..slash]);
             if (!pad.StartsWith("touchpad")) throw new FormatException($"unknown pad control '{control}'");
-            int touchpad = pad.Length > 8 && int.TryParse(pad.Substring(8), out var n) ? n : 0;
+            int touchpad = 0;
+            if (pad.Length > 8 && !int.TryParse(pad.AsSpan(8), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out touchpad))
+                throw new FormatException($"unknown touchpad '{control[..slash]}' (touchpad, touchpad1…)");
             return InputSource.ForJoyTouchpad(ParseEnum<TouchpadChannel>(control[(slash + 1)..]), device, touchpad);
         }
         var name = Normalize(control);

@@ -477,10 +477,18 @@ public partial class CalibrationWizard : PanelContainer
         ConfigureView();
     }
 
-    private void OnJoyConnectionChanged(long device, bool connected)
+    internal void OnJoyConnectionChanged(long device, bool connected)
     {
+        bool running = Session != null && Session.Stage is CalibrationStage.Rest or CalibrationStage.Range;
+        // The pad being calibrated went away: its readings would be zeros, not a measurement.
+        if (running && !connected && device == Session.Device)
+        {
+            Session.Cancel();
+            running = false;
+        }
         RefreshDevices();
-        ConfigureView();
+        // Another pad came or went: leave a running calibration's view alone.
+        if (!running) ConfigureView();
     }
 
     /// <inheritdoc/>
@@ -678,16 +686,34 @@ public partial class CalibrationWizard : PanelContainer
         if (result == null || result.Rejected) return;
         _previouslyApplied = Applied;
         Applied = result;
-        if (Profile != null) result.ApplyTo(Profile);
+        if (Profile != null)
+        {
+            // What the profile held before, so Revert can put it back (even when nothing was applied before).
+            _profileBefore = new Godot.Collections.Dictionary<int, Vector3>(Profile.AxisCalibration);
+            _invertedBefore = (int[])(Profile.InvertedAxes ?? Array.Empty<int>()).Clone();
+            result.ApplyTo(Profile);
+        }
         UpdateUi();
     }
 
-    /// <summary>Goes back to the calibration applied before (and writes it into <see cref="Profile"/>, when set).</summary>
+    private Godot.Collections.Dictionary<int, Vector3> _profileBefore;
+    private int[] _invertedBefore;
+
+    /// <summary>
+    /// Goes back to the calibration applied before; <see cref="Profile"/>, when set, gets back what it held before
+    /// the last <see cref="Apply"/>.
+    /// </summary>
     public void Revert()
     {
         Applied = _previouslyApplied;
         _previouslyApplied = null;
-        if (Profile != null && Applied != null) Applied.ApplyTo(Profile);
+        if (Profile != null && _profileBefore != null)
+        {
+            Profile.AxisCalibration = _profileBefore;
+            Profile.InvertedAxes = _invertedBefore;
+            _profileBefore = null;
+            _invertedBefore = null;
+        }
         UpdateUi();
     }
 
@@ -696,6 +722,8 @@ public partial class CalibrationWizard : PanelContainer
     {
         Session = null;
         Applied = _previouslyApplied = null;
+        _profileBefore = null;
+        _invertedBefore = null;
         Validated = Saved = false;
         ConfigureView();
     }
