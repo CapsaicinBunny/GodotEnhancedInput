@@ -217,7 +217,7 @@ resizable panels above a collapsible event log:
 
 Summary cards show the devices, channels, samples (with how full the log is and how many samples it
 overwrote — `LogTotal`, `Overwritten`) and capture time. **Capture** sets what is captured (listen, motion
-sensors, keys, XR trackers — poses, controller inputs and hand tracking, polled once a frame, devices named
+sensors (and pad touchpads: the number of fingers, each finger's position and pressure), keys, XR trackers — poses, controller inputs and hand tracking, polled once a frame, devices named
 `xr:<tracker>`); **Export** saves the log as CSV or JSON or copies a summary. `ShowChannels`,
 `ShowStatistics` and `ShowLog` show or hide the panels. `SaveState()` and `RestoreState()` keep the view —
 panel sizes, the channels graphed and pinned (they open again when they next appear), preset, window,
@@ -230,7 +230,8 @@ and noise are measured, and touching it starts the step again. **Range**: move i
 range is covered (or `Finish()` accepts what was reached). Targets: `Stick` (the rest point, that is the
 drift, and the edge in every direction), `Trigger`, `Pedal` (resting value, often 1 or −1, and full
 travel), `Wheel` (centre and both locks), `Gyroscope` (the bias while lying still; rest step only), any
-other `Axis`, `Accelerometer` (lying still, then each of its six sides facing down: offset and scale per
+other `Axis`, `Touchpad` (a pad's touchpad: the edges a finger really reaches, mapped to 0 and 1 with a
+`RemapModifier`; touches only — lifting the finger is not a reading), `Accelerometer` (lying still, then each of its six sides facing down: offset and scale per
 axis, gravity at rest, the axis gravity points along), `Magnetometer` (handheld; turned every way: the
 hard-iron offset and soft-iron scale per axis) and `PenPressure` (hovering, the lightest touch that
 registers and the hardest press; it waits for `Finish()`). Triggers and pedals also give an
@@ -284,16 +285,18 @@ a `CalibrationModifier` (it would apply twice). Sensor and pen results are appli
 Results that are not trustworthy say so: a stick that reached its edge in fewer than 95 % of the directions
 is **incomplete** — only its centre is corrected and its circularity is not reported as a measurement
 (`RangeMeasured`, `Warning`); a gyroscope that moved while it should have been still is **rejected**
-(`Rejected`); an accelerometer needs all six sides and a magnetometer 90 % of each axis, else they are
+(`Rejected`); a pad's gyroscope that Godot already calibrates (its automatic calibration, on by default in
+Godot 4.8) says so (`EngineCalibrates`, `EngineGyroOffset`) and proposes no `GyroCalibrationModifier`, which
+would correct it twice; an accelerometer needs all six sides and a magnetometer 90 % of each axis, else they are
 incomplete and apply nothing; moving during the rest step restarts it, so deliberate motion never counts as
 drift; the resolution is labelled as an estimate (the driver does not report it). The device menu lists the
-connected controllers by name (sticks, triggers, wheels, pedals, axes, gyroscope and accelerometer), this
+connected controllers by name (sticks, triggers, wheels, pedals, axes, gyroscope, accelerometer and — on pads
+that report one — the touchpad), this
 device's own motion sensors (`SourceKey.Handheld`: a phone's or tablet's gyroscope, accelerometer and
 magnetometer) and a pen (its pressure; mouse drags, which Godot reports with pressure 1, are not taken for
 it). The keyboard and mouse and the touchscreen are listed but greyed out, and hovering one says why: keys
 are on or off, the mouse reports movement rather than a position with a resting point, and touches are
-screen positions. A DualShock 4's touchpad cannot be calibrated: Godot reports only its click. Pick the
-**control** too: the left or right stick, the left or right trigger, or any axis by index
+screen positions. Pick the **control** too: the left or right stick, the left or right trigger, or any axis by index
 (wheels, pedals and throttles often use axes past the standard six). Sticks are shown in stick plots;
 triggers, pedals, wheels, axes, sensors and pen pressure in scrolling graphs. `Completed` gives the result, and a
 `Profile` set on it is filled in when the result is applied. Add it to a settings menu (it reads `Player`'s

@@ -22,7 +22,7 @@ public static class InputPrompts
     {
         SourceKind.Key or SourceKind.KeyAxis1D or SourceKind.KeyAxis2D or SourceKind.MouseButton
             or SourceKind.MouseMotion or SourceKind.MousePosition => InputDeviceKind.KeyboardMouse,
-        SourceKind.JoyButton or SourceKind.JoyAxis or SourceKind.JoyStick => InputDeviceKind.Joypad,
+        SourceKind.JoyButton or SourceKind.JoyAxis or SourceKind.JoyStick or SourceKind.JoyTouchpad => InputDeviceKind.Joypad,
         SourceKind.Touch or SourceKind.Virtual => InputDeviceKind.Touch,
         SourceKind.MouseWheel => InputDeviceKind.KeyboardMouse,
         SourceKind.Gesture => InputDeviceKind.Touch,
@@ -90,6 +90,13 @@ public static class InputPrompts
                     MotionSensor.Gravity => source.MotionOfHandheld ? "Tilt Device" : "Tilt Controller",
             MotionSensor.Orientation => source.MotionOfHandheld ? "Turn Device" : "Turn Controller",
                     _ => "Compass",
+                };
+            case SourceKind.JoyTouchpad:
+                return source.TouchpadChannel switch
+                {
+                    TouchpadChannel.Pressure or TouchpadChannel.SecondPressure => "Touchpad Pressure",
+                    TouchpadChannel.Fingers => "Touchpad Fingers",
+                    _ => "Touchpad",
                 };
             case SourceKind.DeviceControl:
                 return source.ControlName.Replace('_', ' ');
@@ -312,6 +319,7 @@ public static class InputPrompts
             SourceKind.Gesture => "gesture_" + Snake(source.GestureChannel.ToString()),
             SourceKind.Pen => "pen_" + Snake(source.PenChannel.ToString()),
             SourceKind.Motion => (source.MotionOfHandheld ? "device_" : "joy_") + Snake(source.MotionSensor.ToString()),
+            SourceKind.JoyTouchpad => "joy_touchpad",
             SourceKind.DeviceControl => Snake(source.DeviceType) + "_" + Snake(source.ControlName),
             SourceKind.Composite => string.Join("+", source.Parts.Select(GetIconKey)),
             _ => string.Empty,

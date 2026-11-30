@@ -118,6 +118,12 @@ public partial class InputSource : Resource
     /// <summary>What a <see cref="SourceKind.Pen"/> source reads.</summary>
     [Export] public PenChannel PenChannel { get; set; } = PenChannel.Pressure;
 
+    /// <summary>What a <see cref="SourceKind.JoyTouchpad"/> source reads.</summary>
+    [Export] public TouchpadChannel TouchpadChannel { get; set; } = TouchpadChannel.Position;
+
+    /// <summary>Which touchpad of the joypad a <see cref="SourceKind.JoyTouchpad"/> source reads (pads have one).</summary>
+    [Export(PropertyHint.Range, "0,3,1")] public int TouchpadIndex { get; set; }
+
     /// <summary>Which sensor a <see cref="SourceKind.Motion"/> source reads.</summary>
     [Export] public MotionSensor MotionSensor { get; set; } = MotionSensor.Gyroscope;
 
@@ -201,6 +207,7 @@ public partial class InputSource : Resource
         SourceKind.MouseMotion or SourceKind.MouseWheel or SourceKind.Gesture => ValueNature.Delta,
         SourceKind.Composite => Parts.Count > 0 && Parts[^1] != null ? Parts[^1].Nature : ValueNature.State,
         SourceKind.MousePosition => ValueNature.Absolute,
+        SourceKind.JoyTouchpad => TouchpadChannel is TouchpadChannel.Position or TouchpadChannel.SecondPosition ? ValueNature.Absolute : ValueNature.State,
         SourceKind.Touch => TouchChannel switch
         {
             TouchChannel.Drag => ValueNature.Delta,
@@ -224,6 +231,10 @@ public partial class InputSource : Resource
     /// <summary>A motion sensor of the handheld device (<paramref name="joypad"/> null) or of a joypad (an index, or −1 for any).</summary>
     public static InputSource ForMotion(MotionSensor sensor, int? joypad = null)
         => new() { Kind = SourceKind.Motion, MotionSensor = sensor, MotionOfHandheld = joypad == null, Device = joypad ?? SourceKey.AnyDevice };
+
+    /// <summary>A channel of a joypad's touchpad (any pad, or one).</summary>
+    public static InputSource ForJoyTouchpad(TouchpadChannel channel, int device = SourceKey.AnyDevice, int touchpad = 0)
+        => new() { Kind = SourceKind.JoyTouchpad, TouchpadChannel = channel, Device = device, TouchpadIndex = touchpad };
 
     /// <summary>A joypad button by number (any pad, or one).</summary>
     public static InputSource ForJoyButtonIndex(int index, int device = SourceKey.AnyDevice)
@@ -327,6 +338,9 @@ public partial class InputSource : Resource
             case SourceKind.Motion:
                 return reader.Read(SourceKey.ForMotion(MotionSensor, MotionDevice));
 
+            case SourceKind.JoyTouchpad:
+                return reader.Read(SourceKey.ForTouchpad(TouchpadChannel, Device, TouchpadIndex));
+
             case SourceKind.DeviceControl:
                 return reader.Read(SourceKey.ForDeviceControl(DeviceType, ControlName, Device));
 
@@ -382,6 +396,9 @@ public partial class InputSource : Resource
                 break;
             case SourceKind.Motion:
                 keys.Add(SourceKey.ForMotion(MotionSensor, MotionDevice));
+                break;
+            case SourceKind.JoyTouchpad:
+                keys.Add(SourceKey.ForTouchpad(TouchpadChannel, Device, TouchpadIndex));
                 break;
             case SourceKind.DeviceControl:
                 keys.Add(SourceKey.ForDeviceControl(DeviceType, ControlName, Device));
@@ -563,6 +580,7 @@ public partial class InputSource : Resource
         SourceKind.Gesture => $"Gesture {GestureChannel}",
         SourceKind.Pen => $"Pen {PenChannel}",
         SourceKind.Motion => MotionOfHandheld ? $"Device {MotionSensor}" : $"Joy {MotionSensor}",
+        SourceKind.JoyTouchpad => $"Joy touchpad{(TouchpadIndex > 0 ? " " + TouchpadIndex : "")} {TouchpadChannel}",
         SourceKind.DeviceControl => $"{DeviceType} {ControlName}",
         SourceKind.Composite => DescribeComposite(),
         _ => _kind.ToString(),
@@ -672,7 +690,7 @@ public partial class InputSource : Resource
     {
         string name = property["name"].AsString();
         bool keys = _kind is SourceKind.Key or SourceKind.KeyAxis1D or SourceKind.KeyAxis2D;
-        bool joy = _kind is SourceKind.JoyButton or SourceKind.JoyAxis or SourceKind.JoyStick or SourceKind.DeviceControl
+        bool joy = _kind is SourceKind.JoyButton or SourceKind.JoyAxis or SourceKind.JoyStick or SourceKind.DeviceControl or SourceKind.JoyTouchpad
                    || _kind == SourceKind.Motion && !MotionOfHandheld;
 
         bool visible = name switch
@@ -696,6 +714,7 @@ public partial class InputSource : Resource
             nameof(PenChannel) => _kind == SourceKind.Pen,
             nameof(GestureChannel) => _kind == SourceKind.Gesture,
             nameof(MotionSensor) or nameof(MotionOfHandheld) => _kind == SourceKind.Motion,
+            nameof(TouchpadChannel) or nameof(TouchpadIndex) => _kind == SourceKind.JoyTouchpad,
             nameof(CompositeMode) or nameof(Parts) => _kind == SourceKind.Composite,
             nameof(DeviceType) or nameof(ControlName) => _kind == SourceKind.DeviceControl,
             _ => true,

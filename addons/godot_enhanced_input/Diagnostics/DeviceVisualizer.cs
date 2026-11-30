@@ -347,7 +347,19 @@ public partial class DeviceVisualizer : Control
         bool touchpad = Has("pad:touchpad");
         if (touchpad)
         {
-            Box(new Rect2(P(0.37f, y0 + 0.09f), new Vector2(L(0.26f), L(0.17f))), Pressed(JoyButton.Touchpad), "Touchpad");
+            var pad = new Rect2(P(0.37f, y0 + 0.09f), new Vector2(L(0.26f), L(0.17f)));
+            var fingers = _joypad >= 0 && Input.GetJoyNumTouchpads(_joypad) > 0 ? Input.GetJoyTouchpadFingers(_joypad, 0) : System.Array.Empty<int>();
+            Box(pad, Pressed(JoyButton.Touchpad), fingers.Length == 0 ? "Touchpad" : null);
+            // The fingers on it (Godot 4.8), numbered in the order they touched; bigger when pressing harder.
+            for (int i = 0; i < fingers.Length; i++)
+            {
+                var at = Input.GetJoyTouchpadFingerPosition(_joypad, 0, fingers[i]);
+                if (at.X < 0f) continue;
+                float pressure = Input.GetJoyTouchpadFingerPressure(_joypad, 0, fingers[i]);
+                var dot = pad.Position + at * pad.Size;
+                DrawCircle(dot, L(0.012f) + L(0.01f) * Mathf.Clamp(pressure, 0f, 1f), i == 0 ? Lit : new Color(0.95f, 0.55f, 0.15f));
+                Label(dot + new Vector2(0, -L(0.02f)), string.Create(CultureInfo.InvariantCulture, $"{at.X:0.00}, {at.Y:0.00}"), Text, HorizontalAlignment.Center, L(0.2f));
+            }
             Button(P(0.32f, y0 + 0.11f), L(0.018f), Pressed(JoyButton.Back));
             Button(P(0.68f, y0 + 0.11f), L(0.018f), Pressed(JoyButton.Start));
         }

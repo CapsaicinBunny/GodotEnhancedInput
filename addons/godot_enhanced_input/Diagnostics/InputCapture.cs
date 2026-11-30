@@ -25,6 +25,8 @@ public enum CaptureKind
     Touch,
     /// <summary>A pen.</summary>
     Pen,
+    /// <summary>A joypad touchpad: finger positions (0…1 from the top-left), pressure and the number of fingers.</summary>
+    Touchpad,
 }
 
 /// <summary>One sample in an <see cref="InputCapture"/> log.</summary>
@@ -540,11 +542,36 @@ public sealed class InputCapture
                 RecordSensor(pad, MotionSensor.Gyroscope, Input.GetJoyGyroscope(pad), usec);
                 RecordSensor(pad, MotionSensor.Accelerometer, Input.GetJoyAccelerometer(pad), usec);
             }
+        if (joypads)
+            foreach (int pad in Input.GetConnectedJoypads()) PollTouchpads(pad, usec);
         if (!handheld) return;
         TryHandheld(MotionSensor.Gyroscope, Input.GetGyroscope(), usec);
         TryHandheld(MotionSensor.Accelerometer, Input.GetAccelerometer(), usec);
         TryHandheld(MotionSensor.Gravity, Input.GetGravity(), usec);
         TryHandheld(MotionSensor.Magnetometer, Input.GetMagnetometer(), usec);
+    }
+
+    /// <summary>
+    /// Records a joypad's touchpads (Godot 4.8): "touchpad fingers" (how many touch it), and per finger touching
+    /// "touchpad finger N" (position, 0…1 from the top-left) and "touchpad pressure N". A lifted finger keeps its
+    /// last position (the count tells it lifted). Only changes are recorded.
+    /// </summary>
+    public void PollTouchpads(int pad, ulong usec)
+    {
+        int touchpads = Input.GetJoyNumTouchpads(pad);
+        for (int t = 0; t < touchpads; t++)
+        {
+            string prefix = t == 0 ? "touchpad" : $"touchpad{t}";
+            var fingers = Input.GetJoyTouchpadFingers(pad, t);
+            RecordChanged(Pad(pad), prefix + " fingers", CaptureKind.Touchpad, 1, "", new Vector3(fingers.Length, 0f, 0f), usec);
+            for (int slot = 0; slot < fingers.Length && slot < 4; slot++)
+            {
+                var position = Input.GetJoyTouchpadFingerPosition(pad, t, fingers[slot]);
+                float pressure = Input.GetJoyTouchpadFingerPressure(pad, t, fingers[slot]);
+                RecordChanged(Pad(pad), $"{prefix} finger {slot + 1}", CaptureKind.Touchpad, 2, "", new Vector3(position.X, position.Y, 0f), usec);
+                if (pressure >= 0f) RecordChanged(Pad(pad), $"{prefix} pressure {slot + 1}", CaptureKind.Touchpad, 1, "", new Vector3(pressure, 0f, 0f), usec);
+            }
+        }
     }
 
     private void TryHandheld(MotionSensor sensor, Vector3 value, ulong usec)

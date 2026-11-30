@@ -154,6 +154,7 @@ public partial class EnhancedInput
         {
             case RawKind.JoyButton:
             case RawKind.JoyAxis:
+            case RawKind.JoyTouchpad:
                 return channel.Device >= 0 ? GetJoypadDevice(channel.Device) : null;
             case RawKind.Motion:
                 return channel.Device == SourceKey.Handheld ? GetDevice("touch") : channel.Device >= 0 ? GetJoypadDevice(channel.Device) : null;

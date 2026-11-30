@@ -117,6 +117,8 @@ requirement IDs link the [design](design.md) to those tests).
 | Profiler tab: live editor input through chosen mapping contexts, numbered pipeline stages, tick processing time, events per tick, input-to-action delay | ✅ / 🔌 | TOOL-32; the tab not yet checked by hand |
 | More calibration: accelerometer (six sides), magnetometer (hard and soft iron), pen pressure (activation, hardest press); trigger activation and release hysteresis, pedal saturation, wheel asymmetry | ✅ / 🔌 | TOOL-33…37 with fed readings; real sensors and pens not yet tried |
 | Unit device profiles (by serial number) over model profiles | ✅ | TOOL-38 |
+| Pad touchpads (Godot 4.8): finger positions, pressure and count as sources, recorded and replayed; in Live input, the Devices drawing and calibration (edges reached) | ✅ / 🔌 | DEV-11…13; not yet tried with a DualShock 4 by hand |
+| Godot 4.8's own gyroscope calibration respected (no second correction) | ✅ | DEV-14 |
 | Live input: raw / calibrated / both, remembered view, XR trackers (poses, inputs, hands) | ✅ / 🔌 | TOOL-39…40; XR not tried with a headset |
 | Output testing: each motor, patterns, ramps, trigger motors, adaptive triggers, lights, handheld vibration | ✅ / 🔌 | TOOL-12…13 with a recording output; real pads not yet tried |
 | Recording tools: summaries, readable listings, slicing, trimming, step / seek / play replays with the profiler | ✅ / 🔌 | TOOL-14…15; the dock's Recordings tab not yet checked by hand |

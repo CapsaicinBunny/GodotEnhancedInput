@@ -23,6 +23,11 @@ public partial class InputPlayer
                 if (part != null) PollSensors(part);
             return;
         }
+        if (source.Kind == SourceKind.JoyTouchpad)
+        {
+            PollTouchpad(source.Device, source.TouchpadIndex);
+            return;
+        }
         if (source.Kind != SourceKind.Motion) return;
 
         if (source.MotionSensor == MotionSensor.Orientation)
@@ -69,6 +74,32 @@ public partial class InputPlayer
                 _ => Input.GetJoyGyroscope(pad),
             };
             ReceiveSensor(sensor, pad, new Vector4(v.X, v.Y, v.Z, 0f));
+        }
+    }
+
+    /// <summary>
+    /// Reads a touchpad of the joypads this player uses (Godot 4.8): how many fingers touch it, and the first two
+    /// fingers' positions (0…1 from the top-left; 0 while lifted) and pressure. Polled with the motion sensors
+    /// (<see cref="PollMotionSensors"/>), recorded and replayed like them.
+    /// </summary>
+    private void PollTouchpad(int device, int touchpad)
+    {
+        if (!PollMotionSensors || _replay != null) return;
+        foreach (var pad in JoypadsToRead(device))
+        {
+            if (!_polledSensors.Add(SourceKey.ForTouchpad(TouchpadChannel.Fingers, pad, touchpad))) continue;
+            if (Input.GetJoyNumTouchpads(pad) <= touchpad) continue;
+            var fingers = Input.GetJoyTouchpadFingers(pad, touchpad);
+            ReceiveChannel(SourceKey.ForTouchpad(TouchpadChannel.Fingers, pad, touchpad), new Vector4(fingers.Length, 0f, 0f, 0f));
+            for (int slot = 0; slot < 2; slot++)
+            {
+                bool touching = slot < fingers.Length;
+                var position = touching ? Input.GetJoyTouchpadFingerPosition(pad, touchpad, fingers[slot]) : Vector2.Zero;
+                float pressure = touching ? Mathf.Max(0f, Input.GetJoyTouchpadFingerPressure(pad, touchpad, fingers[slot])) : 0f;
+                if (position.X < 0f) position = Vector2.Zero;
+                ReceiveChannel(SourceKey.ForTouchpad(slot == 0 ? TouchpadChannel.Position : TouchpadChannel.SecondPosition, pad, touchpad), new Vector4(position.X, position.Y, 0f, 0f));
+                ReceiveChannel(SourceKey.ForTouchpad(slot == 0 ? TouchpadChannel.Pressure : TouchpadChannel.SecondPressure, pad, touchpad), new Vector4(pressure, 0f, 0f, 0f));
+            }
         }
     }
 

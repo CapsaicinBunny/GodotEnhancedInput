@@ -446,7 +446,7 @@ public sealed partial class RawInputState
         foreach (var key in _scratch) Cancel(key, reason);
         _joyDevices.Remove(device);
         foreach (var pair in _devices)
-            if (pair.Key is RawKind.JoyButton or RawKind.JoyAxis or RawKind.Motion) pair.Value.Remove(device);
+            if (pair.Key is RawKind.JoyButton or RawKind.JoyAxis or RawKind.Motion or RawKind.JoyTouchpad) pair.Value.Remove(device);
     }
 
     /// <summary>Forgets all channels of one custom device (e.g. when its backend removes it). Held channels are cut off.</summary>

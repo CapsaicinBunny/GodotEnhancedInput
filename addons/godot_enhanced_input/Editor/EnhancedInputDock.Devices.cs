@@ -319,6 +319,21 @@ public partial class EnhancedInputDock
             AddCapability(grid, Spaced(feature.ToString()), has, use);
         }
         box.AddChild(grid);
+        if (Input.HasJoyMotionSensors(device))
+        {
+            // Godot 4.8 calibrates pad gyroscopes itself (automatically by default).
+            bool auto = Input.IsJoyMotionSensorsAutoCalibrationEnabled(device);
+            box.AddChild(new Label
+            {
+                Text = auto ? "Gyroscope: Godot calibrates it automatically" : Input.IsJoyMotionSensorsCalibrated(device) ? "Gyroscope: calibrated by Godot" : "Gyroscope: not calibrated by Godot",
+                TooltipText = "With Godot's calibration on, do not add a GyroCalibrationModifier: it would correct the gyroscope twice.",
+                MouseFilter = MouseFilterEnum.Pass,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                Modulate = new Color(1, 1, 1, 0.7f),
+            });
+        }
+        if (Input.GetJoyNumTouchpads(device) > 0)
+            box.AddChild(new Label { Text = $"Touchpad: {Input.GetJoyNumTouchpads(device)} reporting fingers (pad:touchpad/position)", AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 1, 1, 0.7f) });
         if (hardware == ControllerFeatures.None)
             box.AddChild(new Label { Text = "Model not recognised: only what Godot reports is shown.", AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 1, 1, 0.6f) });
     }

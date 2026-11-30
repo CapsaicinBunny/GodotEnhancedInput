@@ -269,6 +269,10 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | TRK-2 | Tracking gained and lost are queued changes, also at the origin, evaluated and recorded in order. | `ReviewFourTests.APositionAtTheOrigin_*` |
 | HAP-3 | Adaptive trigger resistance and force feedback are released on transfer, player removal, focus loss and suspension, and follow the strength settings at once. | `ReviewFourTests.ResistanceAndForces_*`, `ReviewFourTests.RemovingAPlayer_*` |
 | DEV-10 | Assigning a backend device cuts it off for every other player, including implicit recipients. | `ReviewFourTests.AssigningAnUnownedDevice_*` |
+| DEV-11 | **Pad touchpads** are sources with their own paths (`pad:touchpad/position`…); the touchpad's click stays a button. | `TouchpadTests.TouchpadPaths_*` |
+| DEV-12 | A player reads a pad's touchpad (any pad or one); polled touchpad readings are recorded as channels and replayed. | `TouchpadTests.Player_ReadsTheTouchpad_*`, `TouchpadTests.TouchpadReadings_*` |
+| DEV-13 | Pads with a touchpad describe its fingers in their layout; live input graphs them; touchpad calibration maps the edges reached to 0 and 1. | `TouchpadTests.LayoutsAndCapture_*`, `TouchpadTests.TouchpadCalibration_*` |
+| DEV-14 | A pad gyroscope Godot already calibrates gets no second correction. | `TouchpadTests.GyroscopeGodotCalibrates_*` |
 | BKD-2 | Backend ids stay unique for any number of backends in one namespace; input from removed or superseded devices is ignored. | `ReviewFourTests.ThreeBackendsInOneNamespace_*` |
 | API-1 | **Shortcuts**: actions answer for themselves on the default player (or a given one); short factories; contexts bind from text paths; binding helpers for common triggers and modifiers. | `ApiTests.ActionsAnswerForThemselves_*` |
 | API-2 | **Stable ids** on actions, contexts, bindings, modes and configurations, with former ids; lookups and recordings use them. | `ApiTests.Ids_*` |

@@ -48,6 +48,7 @@ gravity (pointing to the ground at rest).
 | `JoyAxis` | an axis, a half axis, or an axis by raw index | `pad:left_x`, `pad:left_y-`, `pad:axis7+` | state |
 | `JoyStick` | both axes of a stick, read from one pad together | `pad:left_stick` | state |
 | `Motion` | a motion sensor of a pad or of the handheld device: accelerometer, gyroscope, gravity, magnetometer | `pad:gyroscope`, `device:gravity` | state |
+| `JoyTouchpad` | a pad's touchpad (DualShock 4, DualSense…; Godot 4.8, on Windows, Linux, macOS and iOS): the first or second finger's position (0…1 from the top-left, 0 while lifted), its pressure, how many fingers touch it. The touchpad's click stays a button (`pad:touchpad`) | `pad:touchpad/position`, `pad0:touchpad/second_position`, `pad:touchpad/fingers` | position absolute, others state |
 | `Touch` | a finger: pressed, position or drag | `touch:pressed`, `touch1:drag` | per channel |
 | `Gesture` | pinch, twist, two-finger drag or swipe (see [touch](players-and-touch.md#gestures)) | `gesture:pinch` | delta |
 | `Pen` | pen pressure, tilt or eraser | `pen:pressure`, `pen:tilt` | state |

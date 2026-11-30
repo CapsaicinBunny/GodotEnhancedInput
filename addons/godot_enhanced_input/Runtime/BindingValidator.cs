@@ -211,6 +211,8 @@ public static class BindingValidator
                 return 2;
             case SourceKind.Motion:
                 return 3;
+            case SourceKind.JoyTouchpad:
+                return source.TouchpadChannel is TouchpadChannel.Position or TouchpadChannel.SecondPosition ? 2 : 1;
             case SourceKind.Composite:
             case SourceKind.Touch:
             case SourceKind.Gesture:

@@ -52,6 +52,11 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   saving warns when a mapping would calibrate the same axes twice), **Profiler** (live editor input through
   chosen mapping contexts, shown as numbered pipeline stages with each tick's processing time, events and
   input-to-action delay) and **Recordings**.
+- Godot 4.8 is now the minimum (the plugin, the tests and their headless engine). Pad touchpads
+  (`SourceKind.JoyTouchpad`, `TouchpadChannel`, `pad:touchpad/position`, `/second_position`, `/pressure`,
+  `/fingers`): polled each tick, recorded (`RecordedInputKind.Channel`) and replayed, in pad layouts, Live
+  input, the Devices drawing and a `Touchpad` calibration (edges reached → 0…1). A pad gyroscope that Godot
+  already calibrates (`EngineCalibrates`) gets no `GyroCalibrationModifier` on top.
 - Calibration types: `Accelerometer`, `Magnetometer`, `PenPressure`; `ActivationPoint`, `ReleaseHysteresis`,
   `Asymmetry`, `SensorOffset`, `SensorScale`, `RestMagnitude`, `DownAxis`, `LightestPress`. `DeviceProfile.Serials`
   for single units (they win over model profiles). Live input: raw / calibrated / both values

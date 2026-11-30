@@ -29,6 +29,8 @@ public enum RecordedInputKind
     Cancel,
     /// <summary>All raw input was cut off with a reason (<see cref="InputPlayer.ClearRawInput"/>).</summary>
     ClearAll,
+    /// <summary>A polled channel was read (a joypad touchpad): its kind, code, device and value.</summary>
+    Channel,
 }
 
 /// <summary>One input that reached a player between two ticks.</summary>
@@ -232,6 +234,8 @@ public sealed class InputRecording
                     ["name"] = input.Name, ["why"] = input.Reason.ToString(),
                 };
             case RecordedInputKind.ClearAll: return new JsonObject { ["t"] = "clear", ["why"] = input.Reason.ToString() };
+            case RecordedInputKind.Channel:
+                return new JsonObject { ["t"] = "channel", ["kind"] = input.ChannelKind.ToString(), ["code"] = input.Code, ["dev"] = input.Device, ["name"] = input.Name, ["v"] = V3(input.Value) };
         }
         return null;
     }
@@ -267,6 +271,10 @@ public sealed class InputRecording
                     }
                     : null;
             case "clear": return new RecordedInput { Kind = RecordedInputKind.ClearAll, Reason = ReasonOf(node) };
+            case "channel":
+                return Enum.TryParse<RawKind>((string)node["kind"], out var channelKind)
+                    ? new RecordedInput { Kind = RecordedInputKind.Channel, ChannelKind = channelKind, Code = (long?)node["code"] ?? 0, Device = (int?)node["dev"] ?? -1, Name = (string)node["name"], Value = value }
+                    : null;
         }
         var @event = ReadEvent(type, node);
         if (@event == null) return null;

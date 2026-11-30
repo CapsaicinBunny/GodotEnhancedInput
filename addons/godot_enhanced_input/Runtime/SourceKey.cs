@@ -45,6 +45,8 @@ public enum RawKind
     Motion,
     /// <summary>A control of a backend device.</summary>
     DeviceControl,
+    /// <summary>A joypad touchpad channel (code: touchpad × 16 + <see cref="TouchpadChannel"/>).</summary>
+    JoyTouchpad,
 }
 
 /// <summary>
@@ -119,6 +121,10 @@ public readonly record struct SourceKey(RawKind Kind, long Code, int Device, str
     /// <summary>A motion sensor of a joypad (its index, or any) or of the handheld device (<see cref="Handheld"/>).</summary>
     public static SourceKey ForMotion(MotionSensor sensor, int device = Handheld) => new(RawKind.Motion, (long)sensor, device, null);
 
+    /// <summary>A channel of a joypad's touchpad (its index, or any), on touchpad <paramref name="touchpad"/>.</summary>
+    public static SourceKey ForTouchpad(TouchpadChannel channel, int device = AnyDevice, int touchpad = 0)
+        => new(RawKind.JoyTouchpad, touchpad * 16L + (long)channel, device, null);
+
     /// <summary>A named control of a custom device: "<c>deviceType/control</c>", on one device index or any.</summary>
     public static SourceKey ForDeviceControl(string deviceType, string control, int device = AnyDevice)
         => new(RawKind.DeviceControl, 0, device, $"{deviceType}/{control}");
@@ -132,7 +138,7 @@ public readonly record struct SourceKey(RawKind Kind, long Code, int Device, str
     };
 
     /// <summary>True for joypad channels, which are stored per device.</summary>
-    public bool IsJoypad => Kind is RawKind.JoyButton or RawKind.JoyAxis || (Kind == RawKind.Motion && Device != Handheld);
+    public bool IsJoypad => Kind is RawKind.JoyButton or RawKind.JoyAxis or RawKind.JoyTouchpad || (Kind == RawKind.Motion && Device != Handheld);
 
     /// <summary>True for channels stored per device or finger, which "any device" reads iterate.</summary>
     public bool IsPerDevice => IsJoypad || IsTouch || Kind == RawKind.DeviceControl;
@@ -155,6 +161,7 @@ public readonly record struct SourceKey(RawKind Kind, long Code, int Device, str
         RawKind.TouchPressed or RawKind.TouchPosition or RawKind.TouchDrag => $"{Kind}:{(Device < 0 ? "*" : Device.ToString())}",
         RawKind.Motion => $"Motion:{(MotionSensor)Code}@{(Device == Handheld ? "handheld" : Device < 0 ? "*" : Device.ToString())}",
         RawKind.DeviceControl => $"Device{(Device < 0 ? "*" : Device.ToString())}:{Name}",
+        RawKind.JoyTouchpad => $"Joy{(Device < 0 ? "*" : Device.ToString())}:Touchpad{(Code >= 16 ? (Code / 16).ToString() : "")}.{(TouchpadChannel)(Code % 16)}",
         _ => Kind.ToString(),
     };
 }

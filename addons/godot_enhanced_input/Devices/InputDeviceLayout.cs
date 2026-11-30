@@ -129,6 +129,13 @@ public sealed class InputDeviceLayout
                 controls.Add(Button($"pad:{Snake(paddle.ToString())}", Snake(paddle.ToString()), InputPrompts.JoyButtonName(paddle, style)));
         if ((features & (ControllerFeatures.Touchpad | ControllerFeatures.Trackpads)) != 0)
             controls.Add(Button("pad:touchpad", "touchpad", InputPrompts.JoyButtonName(JoyButton.Touchpad, style)));
+        if ((features & ControllerFeatures.Touchpad) != 0)
+        {
+            controls.Add(new("pad:touchpad/position", "touchpad_position", "Touchpad Finger", ActionValueKind.Axis2D, ValueNature.Absolute, 0f, 1f));
+            controls.Add(new("pad:touchpad/second_position", "touchpad_second_position", "Touchpad Second Finger", ActionValueKind.Axis2D, ValueNature.Absolute, 0f, 1f));
+            controls.Add(new("pad:touchpad/pressure", "touchpad_pressure", "Touchpad Pressure", ActionValueKind.Axis1D, ValueNature.State, 0f, 1f));
+            controls.Add(new("pad:touchpad/fingers", "touchpad_fingers", "Touchpad Fingers", ActionValueKind.Axis1D, ValueNature.State, 0f, 2f));
+        }
         if ((features & ControllerFeatures.ShareButton) != 0)
             controls.Add(Button("pad:misc1", "misc1", InputPrompts.JoyButtonName(JoyButton.Misc1, style)));
         if ((features & ControllerFeatures.MotionSensors) != 0)

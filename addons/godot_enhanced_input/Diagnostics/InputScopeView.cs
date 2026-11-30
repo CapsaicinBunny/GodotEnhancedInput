@@ -93,7 +93,7 @@ public partial class InputScopeView : VBoxContainer
     /// <summary>Graph presets: name and which channels they graph.</summary>
     public static readonly IReadOnlyList<(string Name, Func<CaptureChannel, bool> Matches)> Presets = new (string, Func<CaptureChannel, bool>)[]
     {
-        ("Controller", c => c.Device.StartsWith("pad", StringComparison.Ordinal) && (c.Kind == CaptureKind.Stick || c.Control is "TriggerLeft" or "TriggerRight")),
+        ("Controller", c => c.Device.StartsWith("pad", StringComparison.Ordinal) && (c.Kind == CaptureKind.Stick || c.Control is "TriggerLeft" or "TriggerRight" || (c.Kind == CaptureKind.Touchpad && c.Components == 2))),
         ("Mouse", c => c.Device == "mouse" && c.Control is "motion" or "velocity" or "wheel"),
         ("Keyboard", c => c.Device == "keyboard"),
         ("Motion sensors", c => c.Kind == CaptureKind.Sensor && !c.Device.StartsWith("xr:", StringComparison.Ordinal)),
@@ -573,6 +573,7 @@ public partial class InputScopeView : VBoxContainer
                 break;
             case CaptureKind.Axis when channel.Control is "TriggerLeft" or "TriggerRight":
             case CaptureKind.Pen when channel.Control == "pressure":
+            case CaptureKind.Touchpad when channel.Components == 2 || channel.Control.Contains("pressure", StringComparison.Ordinal):
                 plot.RangeMin = 0f;
                 plot.RangeMax = 1f;
                 break;
@@ -627,6 +628,7 @@ public partial class InputScopeView : VBoxContainer
         CaptureKind.Axis => c.Control is not ("LeftX" or "LeftY" or "RightX" or "RightY"),
         CaptureKind.Mouse => c.Control is "motion" or "wheel",
         CaptureKind.Pen => c.Control == "pressure",
+        CaptureKind.Touchpad => c.Components == 2,
         _ => false,
     };
 

@@ -345,6 +345,9 @@ public partial class CalibrationWizard : PanelContainer
         if (_corrected != null) _corrected.Deadzone = _target == CalibrationTarget.Stick ? _inner : 0f;
         _validator.Clear();
         _validatedMin = _validatedMax = 0f;
+        if (_target == CalibrationTarget.Touchpad) _validatedMin = 1f;
+        _validMinY = 1f;
+        _validMaxY = 0f;
         _validCount = 0;
         _validMean = _validM2 = 0;
         Validated = false;
@@ -439,8 +442,13 @@ public partial class CalibrationWizard : PanelContainer
     {
         SourceKey.Handheld => target is CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer,
         PenDevice => target == CalibrationTarget.PenPressure,
-        // Godot reads no magnetometer from pads.
-        _ => target is not (CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure),
+        // Godot reads no magnetometer from pads; a touchpad only on pads that report one.
+        _ => target switch
+        {
+            CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure => false,
+            CalibrationTarget.Touchpad => device >= 0 && Input.GetConnectedJoypads().Contains(device) && Input.GetJoyNumTouchpads(device) > 0,
+            _ => true,
+        },
     };
 
     /// <summary>Greys out what the device cannot calibrate, and moves off it.</summary>
@@ -520,6 +528,9 @@ public partial class CalibrationWizard : PanelContainer
             case CalibrationTarget.PenPressure:
                 list.Add(("Pen pressure", ""));
                 break;
+            case CalibrationTarget.Touchpad:
+                list.Add(("Touchpad", ""));
+                break;
             default:
                 for (int a = 0; a < 10; a++) list.Add(($"Axis {a}{(a <= 5 ? $" ({(JoyAxis)a})" : "")}", a.ToString(CultureInfo.InvariantCulture)));
                 break;
@@ -582,6 +593,18 @@ public partial class CalibrationWizard : PanelContainer
             };
             _correctedHistory.Title = _target == CalibrationTarget.Gyroscope ? "Corrected (bias removed)" : "Corrected (offset and scale)";
         }
+        else if (_target == CalibrationTarget.Touchpad)
+        {
+            foreach (var plot in new[] { _history, _correctedHistory })
+            {
+                plot.AutoRange = false;
+                plot.RangeMin = 0f;
+                plot.RangeMax = 1f;
+                plot.SetChannels("X", "Y");
+            }
+            _history.Title = "Raw touchpad finger (0…1)";
+            _correctedHistory.Title = "Corrected (edges reached → 0 and 1)";
+        }
         else if (_target == CalibrationTarget.PenPressure)
         {
             foreach (var plot in new[] { _history, _correctedHistory })
@@ -630,7 +653,7 @@ public partial class CalibrationWizard : PanelContainer
             for (int i = 0; i < _history.ChannelCount; i++) _history.SetRest(i, result.Rest[i]);
             _inner = _target switch
             {
-                CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer => 0f,
+                CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer or CalibrationTarget.Touchpad => 0f,
                 CalibrationTarget.PenPressure => result.ActivationPoint,
                 _ => result.SuggestedDeadzone,
             };
@@ -723,6 +746,13 @@ public partial class CalibrationWizard : PanelContainer
         var result = Result;
         if (result == null) return raw;
         if (result.Target == CalibrationTarget.Gyroscope) return raw - new Vector4(result.Rest.X, result.Rest.Y, result.Rest.Z, 0f);
+        if (result.Target == CalibrationTarget.Touchpad)
+        {
+            // No finger: nothing to correct. Else the edges reached map to 0 and 1.
+            if (raw.W < 0.5f || !result.RangeMeasured) return raw;
+            float Remap(float v, float lo, float hi) => hi > lo ? Mathf.Clamp((v - lo) / (hi - lo), 0f, 1f) : v;
+            return new Vector4(Remap(raw.X, result.Min.X, result.Max.X), Remap(raw.Y, result.Min.Y, result.Max.Y), 0f, 1f);
+        }
         if (result.Target is CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer)
         {
             // Offset and scale per axis; the reading keeps its unit (m/s² stays m/s²).
@@ -799,6 +829,15 @@ public partial class CalibrationWizard : PanelContainer
                 break;
             case CalibrationTarget.Gyroscope:
                 break;
+            case CalibrationTarget.Touchpad:
+                // Touching every corner, the corrected finger should reach 0 and 1 on both axes.
+                if (corrected.W < 0.5f) break;
+                _validatedMin = Mathf.Min(_validatedMin, corrected.X);
+                _validatedMax = Mathf.Max(_validatedMax, corrected.X);
+                _validMinY = Mathf.Min(_validMinY, corrected.Y);
+                _validMaxY = Mathf.Max(_validMaxY, corrected.Y);
+                Validated = _validatedMin <= 0.03f && _validatedMax >= 0.97f && _validMinY <= 0.03f && _validMaxY >= 0.97f;
+                break;
             case CalibrationTarget.Accelerometer:
                 // Wherever it lies still, the corrected reading should be gravity.
                 float g = new Vector3(corrected.X, corrected.Y, corrected.Z).Length();
@@ -826,6 +865,7 @@ public partial class CalibrationWizard : PanelContainer
     }
     private float _validatedMin, _validatedMax;
     private int _validCount;
+    private float _validMinY = 1f, _validMaxY;
     private double _validMean, _validM2;
     private float _penPressure;
     private bool _penSeen;
@@ -889,6 +929,7 @@ public partial class CalibrationWizard : PanelContainer
         {
             CalibrationStage.Done when Result?.Target == CalibrationTarget.Gyroscope => Result.Rejected ? Result.Warning : "Bias measured. Apply it, then save it.",
             CalibrationStage.Done when !Validated && Result?.Target == CalibrationTarget.Accelerometer => "Check the corrected preview: lay it still on any side — it should read 9.81 m/s².",
+            CalibrationStage.Done when !Validated && Result?.Target == CalibrationTarget.Touchpad => "Check the corrected preview: touch each corner — it should read 0 and 1 at the edges.",
             CalibrationStage.Done when !Validated && Result?.Target == CalibrationTarget.Magnetometer => "Check the corrected preview: turn it slowly every way — the field's strength should stay the same.",
             CalibrationStage.Done when !Validated => Result?.Target == CalibrationTarget.Stick
                 ? "Check the corrected preview: let go of the stick (it should rest at the centre), then rotate it around its edge (it should reach the circle everywhere)."
@@ -915,6 +956,7 @@ public partial class CalibrationWizard : PanelContainer
                 CalibrationTarget.Accelerometer => "All six sides faced down",
                 CalibrationTarget.Magnetometer => "Every axis covered",
                 CalibrationTarget.PenPressure => "Light touch and hard press",
+                CalibrationTarget.Touchpad => "Every edge and corner reached",
                 _ => "Full travel reached",
             }));
             checks.Add((Validated, "Corrected input validated"));
@@ -937,13 +979,13 @@ public partial class CalibrationWizard : PanelContainer
         _apply.Disabled = result == null || result.Rejected || Applied == result;
         _revert.Disabled = _previouslyApplied == null && Applied == null;
         _reset.Disabled = Session == null;
-        bool profileable = result != null && result.Target is not (CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure);
+        bool profileable = result != null && result.Target is not (CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure or CalibrationTarget.Touchpad);
         _save.Disabled = result == null || result.Rejected || !profileable;
         _copy.Disabled = result == null;
         _save.TooltipText = result?.Target switch
         {
             CalibrationTarget.Gyroscope => "A gyroscope's bias changes with temperature and time: seed a GyroCalibrationModifier with it at run time instead of saving it.",
-            CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure => "Device profiles calibrate joypad axes: apply this on the binding instead (Copy lists the modifiers).",
+            CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure or CalibrationTarget.Touchpad => "Device profiles calibrate joypad axes: apply this on the binding instead (Copy lists the modifiers).",
             _ => "Write the calibration into a DeviceProfile resource (new or existing)",
         };
 
@@ -983,6 +1025,15 @@ public partial class CalibrationWizard : PanelContainer
             rows.Add(("Coverage", result.Coverage.ToString("P0", CultureInfo.InvariantCulture), result.RangeMeasured ? "enough" : "turn it more"));
             rows.Add(("Noise", F(result.MaxNoise), "at rest"));
         }
+        else if (result.Target == CalibrationTarget.Touchpad)
+        {
+            rows.Add(("Edges X", result.RangeMeasured ? $"{F(result.Min.X)} … {F(result.Max.X)}" : "—", "map to 0 … 1"));
+            rows.Add(("Edges Y", result.RangeMeasured ? $"{F(result.Min.Y)} … {F(result.Max.Y)}" : "—", "map to 0 … 1"));
+            if (result.RangeMeasured)
+                rows.Add(("Dead border", $"{Pct(result.Min.X)} / {Pct(1f - result.Max.X)} / {Pct(result.Min.Y)} / {Pct(1f - result.Max.Y)}", "left / right / top / bottom"));
+            rows.Add(("Coverage", result.Coverage.ToString("P0", CultureInfo.InvariantCulture), result.RangeMeasured ? "enough" : "needs 90 %"));
+            rows.Add(("Orientation", "(0, 0) is top-left", Validated ? "checked" : "touch the corners"));
+        }
         else if (result.Target == CalibrationTarget.PenPressure)
         {
             rows.Add(("Lightest touch", result.LightestPress > 0f ? F(result.LightestPress) : "—", $"activation {Pct(result.ActivationPoint)}"));
@@ -996,6 +1047,8 @@ public partial class CalibrationWizard : PanelContainer
             rows.Add(("Bias Y", F(result.Rest.Y) + " rad/s", "subtract"));
             rows.Add(("Bias Z", F(result.Rest.Z) + " rad/s", "subtract"));
             rows.Add(("Noise", F(result.MaxNoise) + " rad/s", result.Rejected ? "rejected: moved" : $"still threshold {F(Mathf.Max(0.01f, result.MaxNoise * 4f))}"));
+            if (result.EngineCalibrates)
+                rows.Add(("Godot", $"offset ({F(result.EngineGyroOffset.X)}, {F(result.EngineGyroOffset.Y)}, {F(result.EngineGyroOffset.Z)})", "calibrates it already"));
         }
         else
         {

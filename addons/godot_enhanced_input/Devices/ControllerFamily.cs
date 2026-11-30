@@ -62,7 +62,7 @@ public enum ControllerFeatures
     Light = 1 << 3,
     /// <summary>Gyroscope and accelerometer.</summary>
     MotionSensors = 1 << 4,
-    /// <summary>A touchpad (Godot reports its click as a button; finger positions are not exposed).</summary>
+    /// <summary>A touchpad: its click is a button, and Godot 4.8 reports its fingers (<see cref="SourceKind.JoyTouchpad"/>).</summary>
     Touchpad = 1 << 5,
     /// <summary>Back paddles or grip buttons (Paddle1–4).</summary>
     BackButtons = 1 << 6,
@@ -262,7 +262,8 @@ public static class ControllerDetection
         if (Input.HasJoyMotionSensors(device)) features |= ControllerFeatures.MotionSensors;
         var hardware = HardwareFeatures(family);
         // Buttons Godot reports through the standard mapping.
-        features |= hardware & (ControllerFeatures.Touchpad | ControllerFeatures.BackButtons | ControllerFeatures.ShareButton);
+        features |= hardware & (ControllerFeatures.BackButtons | ControllerFeatures.ShareButton);
+        if ((hardware & ControllerFeatures.Touchpad) != 0 || Input.GetJoyNumTouchpads(device) > 0) features |= ControllerFeatures.Touchpad;
         return features;
     }
 

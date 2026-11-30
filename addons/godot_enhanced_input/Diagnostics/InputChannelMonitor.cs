@@ -35,7 +35,7 @@ public sealed class ControlStatistics
     /// <summary>A readable name for the channel ("joypad 0 axis LeftX").</summary>
     public string Name => Describe(Key);
     /// <summary>Whether the control is analog (axes, sensors, pressure, backend controls) rather than a button.</summary>
-    public bool IsAnalog => Key.Kind is RawKind.JoyAxis or RawKind.Motion or RawKind.DeviceControl or RawKind.PenPressure or RawKind.PenTilt or RawKind.Virtual;
+    public bool IsAnalog => Key.Kind is RawKind.JoyAxis or RawKind.Motion or RawKind.DeviceControl or RawKind.PenPressure or RawKind.PenTilt or RawKind.Virtual or RawKind.JoyTouchpad;
     /// <summary>Values received.</summary>
     public long Samples { get; private set; }
     /// <summary>Distinct moments values arrived at (one event can write a channel twice, e.g. through zero when a stick changes side).</summary>

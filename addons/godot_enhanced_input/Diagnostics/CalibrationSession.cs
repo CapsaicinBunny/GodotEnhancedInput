@@ -27,6 +27,8 @@ public enum CalibrationTarget
     Magnetometer,
     /// <summary>A pen's pressure: the lightest pressure registered and the hardest reached.</summary>
     PenPressure,
+    /// <summary>A joypad's touchpad (Godot 4.8): the edges a finger really reaches, so they map to 0 and 1.</summary>
+    Touchpad,
 }
 
 /// <summary>Where a <see cref="CalibrationSession"/> is.</summary>
@@ -78,7 +80,7 @@ public sealed class CalibrationSession
             CalibrationTarget.Stick => new[] { (int)JoyAxis.LeftX, (int)JoyAxis.LeftY },
             CalibrationTarget.Trigger => new[] { (int)JoyAxis.TriggerLeft },
             CalibrationTarget.Pedal => new[] { (int)JoyAxis.LeftY },
-            CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure => Array.Empty<int>(),
+            CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure or CalibrationTarget.Touchpad => Array.Empty<int>(),
             _ => new[] { (int)JoyAxis.LeftX },
         };
         // Moving further than this restarts the rest step, in the control's own unit.
@@ -112,7 +114,7 @@ public sealed class CalibrationSession
     /// <summary>The axis indices read, one per component.</summary>
     public IReadOnlyList<int> Axes => _axes;
     /// <summary>How many components the control has.</summary>
-    public int Components => IsSensor ? 3 : Target == CalibrationTarget.PenPressure ? 1 : Math.Min(4, _axes.Length);
+    public int Components => IsSensor ? 3 : Target == CalibrationTarget.PenPressure ? 1 : Target == CalibrationTarget.Touchpad ? 2 : Math.Min(4, _axes.Length);
 
     /// <summary>How long the control must rest, unmoved, for the resting value.</summary>
     public double RestSeconds { get; set; } = 1.5;
@@ -162,6 +164,7 @@ public sealed class CalibrationSession
             CalibrationTarget.Accelerometer => "Lay it flat, face up, and do not touch it.",
             CalibrationTarget.Magnetometer => "Hold the device still, away from metal and magnets.",
             CalibrationTarget.PenPressure => "Hold the pen just above the tablet without touching it.",
+            CalibrationTarget.Touchpad => "Keep your fingers off the touchpad.",
             _ => "Leave the control at rest.",
         },
         CalibrationStage.Range => Target switch
@@ -173,6 +176,7 @@ public sealed class CalibrationSession
             CalibrationTarget.Accelerometer => "Turn it so each of its six sides faces down in turn, holding each still for a moment.",
             CalibrationTarget.Magnetometer => "Turn the device slowly in every direction (figures of eight) until every axis is covered.",
             CalibrationTarget.PenPressure => "Touch the tablet as lightly as you can, then press as hard as you can; then press Done.",
+            CalibrationTarget.Touchpad => "Slide one finger slowly around the touchpad's edge, into every corner.",
             _ => "Move the control to both ends.",
         },
         CalibrationStage.Done => "Calibrated.",
@@ -192,6 +196,7 @@ public sealed class CalibrationSession
             switch (Target)
             {
                 case CalibrationTarget.Stick:
+                case CalibrationTarget.Touchpad:
                     int n = 0;
                     foreach (var s in _sectors) if (s) n++;
                     return n / (float)Sectors;
@@ -281,6 +286,13 @@ public sealed class CalibrationSession
         if (Target == CalibrationTarget.Accelerometer) return player.Raw.GetCurrent(SourceKey.ForMotion(MotionSensor.Accelerometer, Device));
         if (Target == CalibrationTarget.Magnetometer) return player.Raw.GetCurrent(SourceKey.ForMotion(MotionSensor.Magnetometer, SourceKey.Handheld));
         if (Target == CalibrationTarget.PenPressure) return player.Raw.GetCurrent(SourceKey.ForPen(PenChannel.Pressure));
+        if (Target == CalibrationTarget.Touchpad)
+        {
+            // W is 1 while a finger touches (readings without a finger are not positions).
+            if (player.Raw.GetCurrent(SourceKey.ForTouchpad(TouchpadChannel.Fingers, Device)).X < 1f) return Vector4.Zero;
+            var p = player.Raw.GetCurrent(SourceKey.ForTouchpad(TouchpadChannel.Position, Device));
+            return new Vector4(p.X, p.Y, 0f, 1f);
+        }
         var v = Vector4.Zero;
         for (int i = 0; i < Components; i++) v[i] = player.Raw.GetCurrent(SourceKey.ForJoyAxis((JoyAxis)_axes[i], Device)).X;
         return v;
@@ -293,6 +305,15 @@ public sealed class CalibrationSession
         {
             case CalibrationTarget.PenPressure:
                 return new Vector4(PenPressureReading, 0f, 0f, 0f);
+            case CalibrationTarget.Touchpad:
+            {
+                // W is 1 while a finger touches (readings without a finger are not positions).
+                if (Device < 0 || Input.GetJoyNumTouchpads(Device) == 0) return Vector4.Zero;
+                var fingers = Input.GetJoyTouchpadFingers(Device, 0);
+                if (fingers.Length == 0) return Vector4.Zero;
+                var p = Input.GetJoyTouchpadFingerPosition(Device, 0, fingers[0]);
+                return p.X < 0f ? Vector4.Zero : new Vector4(p.X, p.Y, 0f, 1f);
+            }
             case CalibrationTarget.Magnetometer:
             {
                 var m = Input.GetMagnetometer();
@@ -368,6 +389,12 @@ public sealed class CalibrationSession
             return;
         }
         _min = _max = _restMean;
+        if (Target == CalibrationTarget.Touchpad)
+        {
+            // Only touches count: the range starts empty.
+            _min = new Vector4(float.MaxValue, float.MaxValue, 0f, 0f);
+            _max = new Vector4(float.MinValue, float.MinValue, 0f, 0f);
+        }
         Array.Clear(_sectors);
         Array.Clear(_faces);
         _lightestPress = float.MaxValue;
@@ -377,6 +404,20 @@ public sealed class CalibrationSession
     private void UpdateRange(Vector4 v, double delta)
     {
         StageSeconds += Math.Max(0.0, delta);
+        if (Target == CalibrationTarget.Touchpad)
+        {
+            if (v.W < 0.5f) return;   // no finger
+            _min = new Vector4(Mathf.Min(_min.X, v.X), Mathf.Min(_min.Y, v.Y), 0f, 0f);
+            _max = new Vector4(Mathf.Max(_max.X, v.X), Mathf.Max(_max.Y, v.Y), 0f, 0f);
+            var offset = new Vector2(v.X - 0.5f, v.Y - 0.5f) * 2f;
+            if (offset.Length() >= EdgeRadius)
+            {
+                float angle = Mathf.PosMod(offset.Angle(), Mathf.Tau);
+                _sectors[Math.Min(Sectors - 1, (int)(angle / Mathf.Tau * Sectors))] = true;
+            }
+            if (AutoFinish && Coverage >= 1f) Complete();
+            return;
+        }
         _min = new Vector4(Mathf.Min(_min.X, v.X), Mathf.Min(_min.Y, v.Y), Mathf.Min(_min.Z, v.Z), Mathf.Min(_min.W, v.W));
         _max = new Vector4(Mathf.Max(_max.X, v.X), Mathf.Max(_max.Y, v.Y), Mathf.Max(_max.Z, v.Z), Mathf.Max(_max.W, v.W));
         if (Target == CalibrationTarget.Stick)
@@ -408,10 +449,21 @@ public sealed class CalibrationSession
             Mathf.Sqrt(_restM2.X / (_restSamples - 1)), Mathf.Sqrt(_restM2.Y / (_restSamples - 1)),
             Mathf.Sqrt(_restM2.Z / (_restSamples - 1)), Mathf.Sqrt(_restM2.W / (_restSamples - 1)));
         bool gyro = Target == CalibrationTarget.Gyroscope;
+        // Godot 4.8 calibrates a pad's gyroscope itself (automatically, by default): note it, so it is not corrected twice.
+        bool engine = false;
+        var engineOffset = Vector3.Zero;
+        if (gyro && Device >= 0 && Input.GetConnectedJoypads().Contains(Device))
+        {
+            engine = Input.IsJoyMotionSensorsAutoCalibrationEnabled(Device) || Input.IsJoyMotionSensorsCalibrated(Device);
+            using var calibration = Input.GetJoyMotionSensorsCalibration(Device);
+            if (calibration.TryGetValue("gyroscope_offset", out var offset) && offset.VariantType == Variant.Type.Vector3) engineOffset = offset.AsVector3();
+        }
         Result = new CalibrationResult(Target, Device, (int[])_axes.Clone(), _restMean, noise,
             gyro ? _restMean : _min, gyro ? _restMean : _max, gyro ? 1f : Coverage, _restSamples)
         {
             LightestPress = _lightestPress == float.MaxValue ? 0f : _lightestPress,
+            EngineCalibrates = engine,
+            EngineGyroOffset = engineOffset,
         };
         SetStage(CalibrationStage.Done);
     }
@@ -462,10 +514,19 @@ public sealed class CalibrationResult
     private bool IsSensor => Target is CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer;
 
     /// <summary>How many components the result covers (three for sensors, one for a pen, else one per axis).</summary>
-    public int Components => IsSensor ? 3 : Target == CalibrationTarget.PenPressure ? 1 : Math.Min(4, Axes.Length);
+    public int Components => IsSensor ? 3 : Target == CalibrationTarget.PenPressure ? 1 : Target == CalibrationTarget.Touchpad ? 2 : Math.Min(4, Axes.Length);
 
     /// <summary>A pen: the lightest pressure that registered as a touch (0 when unknown).</summary>
     public float LightestPress { get; init; }
+
+    /// <summary>
+    /// A pad's gyroscope that Godot already calibrates (its automatic calibration is on, or it was calibrated):
+    /// the bias measured is what remains, and no <see cref="GyroCalibrationModifier"/> should be added on top.
+    /// </summary>
+    public bool EngineCalibrates { get; init; }
+
+    /// <summary>The gyroscope offset Godot's own calibration holds (rad/s; zero when unknown).</summary>
+    public Vector3 EngineGyroOffset { get; init; }
 
     /// <summary>The middle of the range per axis: an accelerometer's offset, a magnetometer's hard-iron offset.</summary>
     public Vector3 SensorOffset => new((Min.X + Max.X) / 2f, (Min.Y + Max.Y) / 2f, (Min.Z + Max.Z) / 2f);
@@ -556,6 +617,7 @@ public sealed class CalibrationResult
         CalibrationTarget.Stick => Coverage >= MinimumCoverage,
         CalibrationTarget.Accelerometer => Coverage >= 1f,
         CalibrationTarget.Magnetometer => Coverage >= 0.9f,
+        CalibrationTarget.Touchpad => Coverage >= 0.9f && Max.X > Min.X && Max.Y > Min.Y,
         _ => true,
     };
 
@@ -570,8 +632,11 @@ public sealed class CalibrationResult
             {
                 CalibrationTarget.Accelerometer => $"Incomplete: {Mathf.RoundToInt(Coverage * 6)} of the six sides faced down; offset and scale need all six.",
                 CalibrationTarget.Magnetometer => $"Incomplete: the axes were covered to {Coverage:P0} (needs 90 %); turn it every way.",
+                CalibrationTarget.Touchpad => $"Incomplete: the finger reached {Coverage:P0} of the edge (needs 90 %); slide it into every corner.",
                 _ => $"Incomplete: the stick reached its edge in {Coverage:P0} of the directions (needs {MinimumCoverage:P0}); only its centre is corrected.",
             }
+            : Target == CalibrationTarget.Gyroscope && EngineCalibrates
+                ? "Godot already calibrates this pad's gyroscope (its automatic calibration is on): what was measured is what remains. Do not add a GyroCalibrationModifier — it would correct the gyroscope twice."
             : Target == CalibrationTarget.Accelerometer && Mathf.Abs(RestMagnitude - CalibrationSession.Gravity) > 1.5f
                 ? $"At rest it read {RestMagnitude:0.##} m/s² rather than about 9.81: it was moving, or its scale is far off."
                 : string.Empty;
@@ -601,6 +666,7 @@ public sealed class CalibrationResult
         float min = Min[component], rest = Rest[component], max = Max[component];
         // Sensors: the middle of the range is the offset (rest is wherever the device lay).
         if (Target is CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer) return RangeMeasured ? new Vector3(min, (min + max) / 2f, max) : new Vector3(-1f, 0f, 1f);
+        if (Target == CalibrationTarget.Touchpad) return RangeMeasured ? new Vector3(min, (min + max) / 2f, max) : new Vector3(0f, 0.5f, 1f);
         if (!RangeMeasured) return new Vector3(-1f, rest, 1f);
         if (!OneSided) return new Vector3(min, rest, max);
         // One-sided controls map rest → 0 and the pressed end → ±1; the other side reads 0.
@@ -614,7 +680,7 @@ public sealed class CalibrationResult
     public void ApplyTo(DeviceProfile profile)
     {
         // Device profiles calibrate joypad axes; sensors and pens are calibrated on their bindings (CreateModifiers).
-        if (profile == null || IsSensor || Target == CalibrationTarget.PenPressure) return;
+        if (profile == null || IsSensor || Target is CalibrationTarget.PenPressure or CalibrationTarget.Touchpad) return;
         var inverted = new List<int>(profile.InvertedAxes ?? Array.Empty<int>());
         for (int i = 0; i < Axes.Length && i < 4; i++)
         {
@@ -655,7 +721,15 @@ public sealed class CalibrationResult
         var list = new List<InputModifier>();
         if (Target == CalibrationTarget.Gyroscope)
         {
-            list.Add(new GyroCalibrationModifier { StillThreshold = Mathf.Max(0.01f, MaxNoise * 4f) });
+            // Godot already calibrates it: a second correction would make it worse.
+            if (!EngineCalibrates && !Rejected) list.Add(new GyroCalibrationModifier { StillThreshold = Mathf.Max(0.01f, MaxNoise * 4f) });
+            return list;
+        }
+        if (Target == CalibrationTarget.Touchpad)
+        {
+            // The edges reached become 0 and 1.
+            if (RangeMeasured)
+                list.Add(new RemapModifier { InputMin = new Vector3(Min.X, Min.Y, 0f), InputMax = new Vector3(Max.X, Max.Y, 1f), OutputMin = Vector3.Zero, OutputMax = Vector3.One, Clamp = true });
             return list;
         }
         // Sensors whose range was not covered have nothing trustworthy to apply.
@@ -694,7 +768,7 @@ public sealed class CalibrationResult
     /// <summary>Seeds a gyroscope calibration with the measured bias (the memory from <see cref="InputPlayer.GetModifierMemory"/>).</summary>
     public void ApplyTo(GyroCalibrationModifier modifier, ModifierMemory memory)
     {
-        if (modifier == null || memory == null || Target != CalibrationTarget.Gyroscope || Rejected) return;
+        if (modifier == null || memory == null || Target != CalibrationTarget.Gyroscope || Rejected || EngineCalibrates) return;
         memory.Previous = GyroBias;
         memory.HasPrevious = true;
         modifier.StillThreshold = Mathf.Max(modifier.StillThreshold, MaxNoise * 4f);
@@ -710,7 +784,9 @@ public sealed class CalibrationResult
         if (Axes.Length > 0) text.Append(", axes ").Append(string.Join("/", Axes));
         text.Append("): ");
         if (Target == CalibrationTarget.Gyroscope)
-            return text.Append($"bias ({F(Rest.X)}, {F(Rest.Y)}, {F(Rest.Z)}) rad/s, noise {F(MaxNoise)}{(Rejected ? " — rejected: it moved" : "")}").ToString();
+            return text.Append($"bias ({F(Rest.X)}, {F(Rest.Y)}, {F(Rest.Z)}) rad/s, noise {F(MaxNoise)}{(Rejected ? " — rejected: it moved" : "")}{(EngineCalibrates ? " — Godot calibrates it already" : "")}").ToString();
+        if (Target == CalibrationTarget.Touchpad)
+            return text.Append($"reached x {F(Min.X)}…{F(Max.X)}, y {F(Min.Y)}…{F(Max.Y)}, coverage {Coverage:P0}{(RangeMeasured ? "" : " — incomplete")}").ToString();
         if (Target is CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer)
         {
             var o = SensorOffset;

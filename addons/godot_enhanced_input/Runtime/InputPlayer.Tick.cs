@@ -336,7 +336,7 @@ public partial class InputPlayer
 
     private static bool UsesSensors(InputSource source)
     {
-        if (source.Kind == SourceKind.Motion) return true;
+        if (source.Kind is SourceKind.Motion or SourceKind.JoyTouchpad) return true;
         if (source.Kind != SourceKind.Composite || source.Parts == null) return false;
         foreach (var part in source.Parts)
             if (part != null && UsesSensors(part)) return true;

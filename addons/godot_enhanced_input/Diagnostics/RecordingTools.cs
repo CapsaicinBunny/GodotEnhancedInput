@@ -108,6 +108,7 @@ public static class RecordingInspector
         RecordedInputKind.Inject or RecordedInputKind.InjectStart or RecordedInputKind.InjectStop => "injected",
         RecordedInputKind.DeviceControl => "backend device " + input.Device.ToString(CultureInfo.InvariantCulture),
         RecordedInputKind.Sensor => input.Device == SourceKey.Handheld ? "handheld sensors" : "joypad " + input.Device.ToString(CultureInfo.InvariantCulture) + " sensors",
+        RecordedInputKind.Channel => "joypad " + input.Device.ToString(CultureInfo.InvariantCulture) + " polled channels",
         _ => "cut-offs",
     };
 
@@ -129,6 +130,7 @@ public static class RecordingInspector
             RecordedInputKind.DeviceControl => $"device {input.Device} {input.Name} = {V(input.Value)}{(input.Tracked ? " (tracked)" : "")}",
             RecordedInputKind.Sensor => $"{(input.Device == SourceKey.Handheld ? "handheld" : $"joypad {input.Device}")} {input.Sensor} {V(input.Value)}",
             RecordedInputKind.Cancel => $"cut off {input.ChannelKind} {input.Code}{(string.IsNullOrEmpty(input.Name) ? "" : " " + input.Name)} ({input.Reason})",
+            RecordedInputKind.Channel => $"{new SourceKey(input.ChannelKind, input.Code, input.Device, input.Name)} {V(input.Value)}",
             _ => $"all input cut off ({input.Reason})",
         };
         return text + at;
