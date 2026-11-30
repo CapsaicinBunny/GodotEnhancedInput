@@ -14,8 +14,11 @@ public class CodeGenTests
 
     private static string DemoCode()
     {
-        var config = ResourceLoader.Load<EnhancedInputConfig>(DemoConfig);
-        config.Should().NotBeNull();
+        // A fresh load: other tests load the same config through the cache and drop it, and a cached instance the
+        // .NET finalizer is releasing on its own thread can come back as nothing (an intermittent CI failure).
+        var loaded = ResourceLoader.Load(DemoConfig, null, ResourceLoader.CacheMode.IgnoreDeep);
+        var config = loaded as EnhancedInputConfig;
+        config.Should().NotBeNull($"{DemoConfig} should load as an input config (got {(loaded == null ? "nothing" : loaded.GetType().Name)})");
         return InputCodeGenerator.Generate(config, "DemoInput", "GodotEnhancedInput.Demo", DemoConfig);
     }
 

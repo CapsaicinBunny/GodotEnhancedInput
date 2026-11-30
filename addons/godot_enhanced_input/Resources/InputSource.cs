@@ -391,6 +391,11 @@ public partial class InputSource : Resource
             case SourceKind.Gesture:
                 keys.Add(SourceKey.ForGesture(GestureChannel));
                 break;
+            case SourceKind.Pen when PenChannel == PenChannel.Sample:
+                keys.Add(SourceKey.ForPen(PenChannel.Pressure));
+                keys.Add(SourceKey.ForPen(PenChannel.Tilt));
+                keys.Add(SourceKey.ForPen(PenChannel.Eraser));
+                break;
             case SourceKind.Pen:
                 keys.Add(SourceKey.ForPen(PenChannel));
                 break;
@@ -418,6 +423,14 @@ public partial class InputSource : Resource
                 break;
             case SourceKind.Virtual:
                 keys.Add(SourceKey.ForVirtual(VirtualName));
+                break;
+            case SourceKind.Touch when TouchChannel == TouchChannel.Contact:
+                // A contact is the finger's whole sample: it reads (and consumes) all of its channels.
+                keys.Add(SourceKey.ForTouch(TouchChannel.Pressed, TouchIndex));
+                keys.Add(SourceKey.ForTouch(TouchChannel.Position, TouchIndex));
+                keys.Add(SourceKey.ForTouch(TouchChannel.Drag, TouchIndex));
+                keys.Add(SourceKey.ForTouch(TouchChannel.Pressure, TouchIndex));
+                keys.Add(SourceKey.ForTouch(TouchChannel.Velocity, TouchIndex));
                 break;
             case SourceKind.Touch:
                 keys.Add(SourceKey.ForTouch(TouchChannel, TouchIndex));
@@ -649,6 +662,10 @@ public partial class InputSource : Resource
                 return V4(CompositeAxis(reader, Strength(0), Strength(1), Opposing, 0, 1), 0f, 0f);
             case CompositeMode.Axis2D:
                 return V4(CompositeAxis(reader, Strength(2), Strength(3), Opposing, 2, 3), CompositeAxis(reader, Strength(0), Strength(1), OpposingVertical, 0, 1), 0f);
+            case CompositeMode.Pose or CompositeMode.Pose2D:
+                return Part(0);   // read as numbers: the position (bind to a pose action for the whole sample)
+            case CompositeMode.Ray:
+                return Parts.Count > 1 ? Part(1) : Part(0);   // read as numbers: the direction part
             case CompositeMode.AnyOf:
             {
                 var best = Vector4.Zero;
@@ -674,6 +691,9 @@ public partial class InputSource : Resource
         {
             CompositeMode.WithModifiers => string.Join(" + ", names),
             CompositeMode.AnyOf => string.Join(" or ", names),
+            CompositeMode.Pose => $"pose({string.Join(", ", names)})",
+            CompositeMode.Pose2D => $"pose2d({string.Join(", ", names)})",
+            CompositeMode.Ray => $"ray({string.Join(", ", names)})",
             _ => string.Join("/", names),
         };
     }
@@ -716,6 +736,9 @@ public partial class InputSource : Resource
             nameof(MotionSensor) or nameof(MotionOfHandheld) => _kind == SourceKind.Motion,
             nameof(TouchpadChannel) or nameof(TouchpadIndex) => _kind == SourceKind.JoyTouchpad,
             nameof(CompositeMode) or nameof(Parts) => _kind == SourceKind.Composite,
+            nameof(AllowMixedDevices) => IsSampleComposite,
+            nameof(ContactSelection) => _kind == SourceKind.Touch && TouchChannel == TouchChannel.Contact && TouchIndex < 0,
+            nameof(ReleaseVelocityWindow) => _kind == SourceKind.Touch && TouchChannel == TouchChannel.Contact,
             nameof(DeviceType) or nameof(ControlName) => _kind == SourceKind.DeviceControl,
             _ => true,
         };

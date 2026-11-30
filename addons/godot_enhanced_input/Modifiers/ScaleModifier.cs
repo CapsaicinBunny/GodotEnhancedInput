@@ -24,4 +24,17 @@ public partial class ScaleModifier : InputModifier
         if (context.Kind == ActionValueKind.Quaternion) return ActionValue.ScaleRotation(value, Scale.X);
         return new Vector4(value.X * Scale.X, value.Y * Scale.Y, value.Z * Scale.Z, value.W * ScaleW);
     }
+
+    /// <inheritdoc/>
+    public override ValueField SupportedFieldsFor(ActionValueKind kind) => kind switch
+    {
+        ActionValueKind.Pose2D or ActionValueKind.Pose3D => ValueField.Position | ValueField.Velocity | ValueField.AngularVelocity,
+        ActionValueKind.Ray3D => ValueField.Direction | ValueField.Origin,
+        ActionValueKind.Skeleton => ValueField.Position,
+        ActionValueKind.TouchContact or ActionValueKind.PenSample => ValueField.Position | ValueField.Delta | ValueField.Velocity | ValueField.Pressure,
+        _ => base.SupportedFieldsFor(kind),
+    };
+
+    /// <inheritdoc/>
+    protected override ValueField StructuredFields => ValueField.AngularVelocity | ValueField.Delta | ValueField.Direction | ValueField.Origin | ValueField.Position | ValueField.Pressure | ValueField.Velocity;
 }

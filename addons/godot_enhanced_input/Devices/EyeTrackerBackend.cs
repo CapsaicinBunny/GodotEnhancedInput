@@ -87,18 +87,11 @@ public sealed class EyeTrackerBackend : InputBackend
             ClearControl(DeviceType, _index, "gaze_centered");
             ClearControl(DeviceType, _index, "gaze_pixels");
         }
+        // The head pose is one committed sample (position and rotation of the same measurement).
         if (_tracker.TryGetHead(out var position, out var rotation))
-        {
-            SetTrackedControl(DeviceType, _index, "head/position", position);
-            SetTrackedControl(DeviceType, _index, "head/orientation", rotation);
-            SetTrackedControl(DeviceType, _index, "head/rotation", rotation.GetEuler());
-        }
+            SetPose(DeviceType, _index, "head", new InputPose { Position = position, Rotation = rotation, Tracking = TrackingFlags.Position | TrackingFlags.Rotation });
         else
-        {
-            ClearControl(DeviceType, _index, "head/position");
-            ClearControl(DeviceType, _index, "head/orientation");
-            ClearControl(DeviceType, _index, "head/rotation");
-        }
+            ClearPose(DeviceType, _index, "head");
     }
 
     /// <inheritdoc/>

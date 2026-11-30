@@ -9,12 +9,25 @@ public partial class InputPlayer
 {
     /// <summary>
     /// Feeds a value to an action for the next tick only, as if from an extra binding with no
-    /// modifiers or triggers. The action's own modifiers and triggers still apply.
+    /// modifiers or triggers. The action's own modifiers and triggers still apply. For an
+    /// <see cref="ActionValueKind.Enum"/> action, X is the option index; other structured kinds (poses, rays,
+    /// contacts…) cannot be made from numbers — inject a whole <see cref="ActionValue"/> (plain numbers are
+    /// ignored, with a warning).
     /// </summary>
     public void InjectInput(EnhancedInputAction action, Vector4 value)
     {
+        if (action == null) return;
+        if (FromNumbers(action, value) is { } injected) InjectInput(action, injected);
+    }
+
+    /// <summary>
+    /// Feeds a whole value to an action for the next tick only — for structured kinds (a pose, a ray, a touch
+    /// contact, a pen sample, an option) with every field, its flags, phase and sample, as from one more binding.
+    /// </summary>
+    public void InjectInput(EnhancedInputAction action, ActionValue value)
+    {
         if (action == null || LiveInputBlocked) return;
-        Record(new RecordedInput { Kind = RecordedInputKind.Inject, Name = action.Id, Value = value });
+        Record(RecordedInput.Injection(RecordedInputKind.Inject, action.Id, value));
         GetInjection(action).AddPeak(value);
     }
 
@@ -39,15 +52,25 @@ public partial class InputPlayer
     /// <summary>Feeds a rotation to an action on every tick until <see cref="StopInjecting"/>.</summary>
     public void StartInjecting(EnhancedInputAction action, Quaternion value) => StartInjecting(action, ActionValue.FromQuaternion(value));
 
-    /// <summary>Feeds a value to an action on every tick until <see cref="StopInjecting"/>.</summary>
+    /// <summary>
+    /// Feeds a value to an action on every tick until <see cref="StopInjecting"/> (numbers as in
+    /// <see cref="InjectInput(EnhancedInputAction, Vector4)"/>).
+    /// </summary>
     public void StartInjecting(EnhancedInputAction action, Vector4 value)
     {
+        if (action == null) return;
+        if (FromNumbers(action, value) is { } injected) StartInjecting(action, injected);
+    }
+
+    /// <summary>Feeds a whole value (see <see cref="InjectInput(EnhancedInputAction, ActionValue)"/>) on every tick until <see cref="StopInjecting"/>.</summary>
+    public void StartInjecting(EnhancedInputAction action, ActionValue value)
+    {
         if (action == null || LiveInputBlocked) return;
-        Record(new RecordedInput { Kind = RecordedInputKind.InjectStart, Name = action.Id, Value = value });
+        Record(RecordedInput.Injection(RecordedInputKind.InjectStart, action.Id, value));
         StartInjectingCore(action, value);
     }
 
-    private void StartInjectingCore(EnhancedInputAction action, Vector4 value)
+    private void StartInjectingCore(EnhancedInputAction action, ActionValue value)
     {
         var injection = GetInjection(action);
         injection.Continuous = true;
@@ -77,6 +100,42 @@ public partial class InputPlayer
 
     /// <summary>The state of an action for this player (an idle state if it has never been evaluated).</summary>
     public ActionState GetState(EnhancedInputAction action) => action == null ? null : GetOrCreateState(action);
+
+    /// <summary>
+    /// Makes <paramref name="binding"/> the owner of a structured action whose ownership is
+    /// <see cref="BindingOwnership.Explicit"/>: its sample is the action's value from the next evaluation on, whatever
+    /// it is, until another is set (null: none, so no binding gives a value, and injected input neither). Kept across
+    /// contexts and resets, but not recorded: set it again before replaying a recording. Other policies ignore it (with
+    /// a warning).
+    /// </summary>
+    public void SetBindingOwner(EnhancedInputAction action, ActionBinding binding)
+    {
+        if (action == null) return;
+        WarnUnlessExplicit(action);
+        var state = GetOrCreateState(action);
+        state.ExplicitOwner = binding;
+        state.ExplicitOwnerIsInjection = false;
+    }
+
+    /// <summary>
+    /// Makes the injected input (<see cref="InjectInput(EnhancedInputAction, ActionValue)"/>, <see cref="StartInjecting"/>)
+    /// the owner of a structured action whose ownership is <see cref="BindingOwnership.Explicit"/>: only injected values
+    /// reach it, until <see cref="SetBindingOwner"/> sets a binding (or none). Like that, not recorded.
+    /// </summary>
+    public void SetInjectedInputOwner(EnhancedInputAction action)
+    {
+        if (action == null) return;
+        WarnUnlessExplicit(action);
+        var state = GetOrCreateState(action);
+        state.ExplicitOwner = null;
+        state.ExplicitOwnerIsInjection = true;
+    }
+
+    private static void WarnUnlessExplicit(EnhancedInputAction action)
+    {
+        if (action.EffectiveOwnership != BindingOwnership.Explicit)
+            GD.PushWarning($"[GodotEnhancedInput] {action}'s ownership is {action.EffectiveOwnership}, not Explicit: the owner set for it is kept but not used.");
+    }
 
     /// <summary>The action's value this tick.</summary>
     public ActionValue GetValue(EnhancedInputAction action)

@@ -69,4 +69,15 @@ public partial class DeadzoneModifier : InputModifier
         float scaled = range <= 0f ? 1f : Mathf.Clamp((magnitude - lower) / range, 0f, 1f);
         return Mathf.Sign(v) * scaled;
     }
+
+    /// <inheritdoc/>
+    public override ValueField SupportedFieldsFor(ActionValueKind kind) => kind switch
+    {
+        ActionValueKind.Pose2D or ActionValueKind.Pose3D => ValueField.Velocity | ValueField.AngularVelocity,
+        ActionValueKind.TouchContact or ActionValueKind.PenSample => ValueField.Delta | ValueField.Velocity | ValueField.Pressure,
+        _ => base.SupportedFieldsFor(kind),
+    };
+
+    /// <inheritdoc/>
+    protected override ValueField StructuredFields => ValueField.AngularVelocity | ValueField.Delta | ValueField.Pressure | ValueField.Velocity;
 }

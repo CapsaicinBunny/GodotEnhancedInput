@@ -333,7 +333,8 @@ public partial class EnhancedInputDock : VBoxContainer
         var newActionRow = new HBoxContainer();
         _newActionName = new LineEdit { PlaceholderText = "new action name", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _newActionKind = new OptionButton();
-        foreach (var kind in Enum.GetValues<ActionValueKind>()) _newActionKind.AddItem(kind.ToString(), (int)kind);
+        ValueKindProperty.Fill(_newActionKind);   // grouped: discrete, numerical, rotation, spatial, contact
+        _newActionKind.Selected = _newActionKind.GetItemIndex((int)ActionValueKind.Digital);
         var create = new Button { Text = "Create", Icon = Icon("Add") };
         create.Pressed += CreateAction;
         newActionRow.AddChild(_newActionName);
@@ -829,6 +830,7 @@ public partial class EnhancedInputDock : VBoxContainer
             _groupsEdit.Text = BindingEditing.GroupsText(binding);
             _rebindEdit.Text = binding.RebindId;
             foreach (var m in binding.Modifiers) _modifierList.AddItem(BindingEditing.ShortName(m), Icon("Tools"));
+            FillModifierPicker(binding.Action?.ValueKind ?? ActionValueKind.Digital);
             foreach (var t in binding.Triggers) _triggerList.AddItem(BindingEditing.ShortName(t), Icon("Timer"));
         }
         finally
@@ -919,6 +921,17 @@ public partial class EnhancedInputDock : VBoxContainer
         var binding = SelectedBinding();
         if (binding == null || (text ?? string.Empty).Trim() == binding.RebindId) return;
         Change("Set rebind id", binding, ActionBinding.PropertyName.RebindId, (text ?? string.Empty).Trim());
+    }
+
+    // Only the modifiers that work on the selected binding's kind are offered.
+    private void FillModifierPicker(ActionValueKind kind)
+    {
+        if (_addModifier == null) return;
+        string selected = _addModifier.Selected >= 0 ? _addModifier.GetItemText(_addModifier.Selected) : null;
+        _addModifier.Clear();
+        foreach (var t in BindingEditing.ModifierTypesFor(kind)) _addModifier.AddItem(BindingEditing.ShortName(t));
+        for (int i = 0; i < _addModifier.ItemCount; i++)
+            if (_addModifier.GetItemText(i) == selected) _addModifier.Selected = i;
     }
 
     private void AddStackItem(bool modifiers, string typeName)

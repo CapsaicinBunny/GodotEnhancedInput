@@ -22,7 +22,15 @@ public partial class DistanceTrigger : InputTrigger
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
     {
         var m = context.Memory;   // Timer2: distance so far · Timer: time without movement · Flag: fired
-        float step = context.Value4.Length();
+        float step;
+        if (context.IsStructured && ValueFields.IsAbsolute(Field))
+        {
+            // A position (not a per-frame amount): the distance is how far it moved since the last sample.
+            step = m.HasPreviousSample && actuated ? (context.Value4 - m.PreviousValue4).Length() : 0f;
+            m.PreviousValue4 = context.Value4;
+            m.HasPreviousSample = actuated;
+        }
+        else step = context.Value4.Length();
         if (step == 0f)
         {
             m.Timer += context.Delta;
@@ -42,4 +50,7 @@ public partial class DistanceTrigger : InputTrigger
         m.Flag = true;
         return TriggerPhase.Triggered;
     }
+
+    /// <inheritdoc/>
+    public override bool SupportsFieldTargeting => true;
 }

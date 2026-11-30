@@ -3,6 +3,73 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — structured value types
+
+### Added
+- Nine value kinds, appended to `ActionValueKind`: `Integer`, `Enum`, `Pose2D`, `Pose3D`, `Ray3D`, `TouchContact`,
+  `PenSample`, `Skeleton` and `Custom` ([structured values](docs/structured-values.md)). `ActionValue` keeps `Flags` (presence, validity,
+  actuation, tracking, coherence), a contact `Phase` and `Sample` information (timestamp in microseconds, sequence,
+  source) apart from its numbers; fields by name (`GetField`, `WithField`, `ValueField`); records `InputPose`,
+  `InputPose2D`, `InputRay`, `TouchContact`, `PenSample`; readers (`ReadInt`, `ReadOption`, `ReadOptionId`,
+  `ReadPose`, `ReadPose2D`, `ReadRay`, `ReadTouch`, `ReadPen`) on actions and players; shortcuts (`Integer`,
+  `Enum`, `Pose`, `Pose2D`, `Ray`, `Contact`, `Pen`).
+- Structured actions take one whole sample from one binding, its owner, chosen by the action's `Ownership`
+  (`BindingOwnership`: `WhilePresent`, the default for poses, contacts, pens, skeletons and custom values;
+  `WhileActuated`, the default for rays; `WhileTriggered`; `Strongest` by `ActionValue.Strength`; `Latest`;
+  `Explicit` with `InputPlayer.SetBindingOwner` or `SetInjectedInputOwner`). `Latest` follows the order of the
+  frame's input events. Injected input takes part in the policy as one more candidate after the bound ones. Only
+  the owner's cut-offs and tracking end its activation.
+  `pose(…)`, `pose2d(…)` and `ray(…)` composites read every part from one device; `InputBackend.SetPose` /
+  `ClearPose` commit a whole pose with one sequence (the XR and eye-tracker backends use them); `touch:contact`
+  follows a finger (`ContactSelection`) through Began, Moved, Stationary, Ended or Canceled, delivering its final
+  sample; `touch:count`; `pen:sample`; `ray(mouse:position)` projected once per tick
+  (`InputPlayer.PointerRayProjector`). New raw touch channels: pressure, velocity, count.
+- Enum options (`InputEnumOption`, by id), `EnumSelection` (`WhileHeld`, `Latch`, `Direct`), `InvalidOption`,
+  `ActionBinding.OptionId` / `Selects`; integer `IntegerRounding`, `ClampInteger`, `IntegerMinimum` / `Maximum`.
+- Modifier capabilities (`SupportedFieldsFor`, `Field`, `WorksOnRotations`) and field-targeted triggers
+  (`SupportsFieldTargeting`, `Field`); `ChangedTrigger` compares whole structured values; triggers take actuation
+  from flags on structured actions.
+- Recording format 3 (structured injections, committed poses, enum selections at the start, skeletons and custom
+  values; formats 1 and 2 still load, malformed entries are skipped with a warning, and a recording that cannot be
+  read says why); replays start from the recorded enum selections. `XRInputBackend.Skeletons` (off by default)
+  commits XR hand and body skeletons;
+  `InjectInput` / `StartInjecting` with an `ActionValue`.
+- Validator rules, profiler output and JSON for structured values, a grouped value-kind picker in the Inspector and
+  dock, modifiers filtered by the action's kind, GDScript getters (`get_int`, `get_option`, `get_pose`,
+  `get_pose2d`, `get_ray`, `get_touch`, `get_pen`, `is_present`…).
+- Opt-in benchmarks (`PerformanceTests`): numeric ticks cost what they did (numeric actions store only their
+  numbers), structured ticks allocate nothing.
+- `Skeleton` and `Custom` kinds. `ActionValue.Payload` refers to an immutable record: an `InputSkeleton` (every joint
+  of a `SkeletonLayout` with position, rotation, radius, velocities and tracking; `SkeletonLayout.XRHand`,
+  `XRBody`, `Create`; `InputSkeleton.Builder`) or an `ICustomInputPayload` (`CustomPayloads.Register` for
+  recordings). `InputBackend.SetSkeleton` / `ClearSkeleton` and `SetCustom` / `ClearCustom` commit them whole;
+  `XRInputBackend` commits `@xr:hand` (26 joints) and `@xr:body` when they change and its `Skeletons` is on
+  (bodies also need `XRServer.TrackerType.Body` in `TrackerTypes`). Readers `ReadSkeleton`, `ReadCustom<T>`; shortcuts `Skeleton`, `Custom`; GDScript `get_skeleton`,
+  `get_joint`, `get_custom`; `skeleton(@xr:hand)` path; `ValueField.Lane1…3`; recording format 3.
+
+- A touch contact's Ended sample keeps the finger's last velocity if it moved within the source's
+  `ReleaseVelocityWindow` (0.1 s) of lifting; a Canceled one reports no movement (`TouchContact.VelocityValid`).
+- Poses on sources tied to no device follow a rotation-only (or position-only) tracker when no device has a
+  position: a valid, partial pose, never combined across devices.
+- `TryAsEuler`, `TryAsQuaternion`, `TryAsPose`, `TryAsPose2D`, `TryAsRay`, `TryAsTouch`, `TryAsPen`.
+- Rays track their origin and direction separately (`InputRay.HasOrigin`, `HasDirection`): only a ray with both is
+  valid; a direction alone is a partial ray rather than a ray from zero.
+
+### Changed
+- Typed accessors read a value only as what it holds: `AsEuler`, `AsQuaternion` and `AsBasis` accept `Quaternion`,
+  `Euler` and `Pose3D` values and throw `InvalidOperationException` for the others — including `Axis3D`, which
+  `AsEuler` used to return as angles because it has three components (store angles in an `Euler` action).
+  `AsPose`, `AsPose2D`, `AsRay`, `AsTouch` and `AsPen` throw for kinds that do not hold them; a skeleton is read
+  through its joints. `ReadRotation` and the other readers on players and actions follow (no action still reads
+  as nothing); the GDScript getters report the error and return the empty value.
+
+### Fixed
+- A record attached to a channel (a skeleton, a custom value) is seen in the same evaluation step as the channel's
+  value, not ahead of it, so a reading never pairs a later record with an earlier value.
+- Reading "any finger" touch channels (and other "any device" reads) no longer allocates every tick.
+- A deleted `EnhancedInput` node detaches its backends, so the XR backend no longer calls into it when trackers
+  come and go afterwards.
+
 ## [Unreleased] — calibration and diagnostics tooling
 
 ### Added

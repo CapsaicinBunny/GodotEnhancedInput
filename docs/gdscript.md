@@ -24,6 +24,7 @@ func _ready():
 | `was_pressed(action)`, `was_released(action)`, `was_triggered(action)` | edges of this frame |
 | `was_pressed_in_physics(action)`, `was_released_in_physics(action)` | edges since the previous physics step |
 | `get_axis(action)`, `get_vector(action)`, `get_vector3(action)`, `get_rotation(action)` | values |
+| `get_int`, `get_option`, `get_option_id`, `get_pose` (Transform3D), `get_pose_data`, `get_pose2d` (Transform2D), `get_pose2d_data`, `get_ray`, `get_touch`, `get_pen`, `get_skeleton`, `get_joint(action, name)`, `get_custom`, `is_present`, `is_value_valid` (each also `_for(…, player)`) | [structured values](structured-values.md); the `_data`, ray, touch and pen getters return dictionaries with `present`, `valid`, `actuated`, `flags` and `timestamp` |
 | `consume_triggered(action, within_seconds)` | input buffering, once per press |
 | `activate_context(context)`, `deactivate_context(context)` | by id, name or resource |
 | `get_prompt(action)` | "Space / A" for the current device |

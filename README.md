@@ -19,6 +19,10 @@ tracked values, ownership by device identity). What is tested and what still nee
 
 - **Typed game actions.** Digital (on/off), 1D, 2D, 3D and 4D values, quaternions and Euler angles;
   several bindings per action, combined by strongest value or by sum.
+- **Structured values.** Integers, enum options (by stable id: gear selectors, fire modes), 2D and 3D
+  poses, rays, touch contacts, pen samples, whole tracked hands and bodies (skeletons) and custom device
+  records — each one coherent sample from one device, with presence, tracking and contact phase kept apart
+  from the numbers.
 - **Binding contexts with priorities.** Add and remove sets of bindings at runtime. A higher
   context can *consume* the keys it uses, or *block* everything below it (pause menus). A context
   can ignore keys that are already held when it opens.
@@ -178,6 +182,7 @@ touch controls (F2 on desktop). Open `demo.tscn` and press F6.
 |---|---|
 | [Supported features](docs/features.md) | everything the plugin does, what is tested, what needs hardware or a platform plug-in |
 | [Getting started](docs/getting-started.md) | install, first actions and context, using them, a menu on top |
+| [Structured values](docs/structured-values.md) | integers, enum options, poses, rays, touch contacts, pen samples, skeletons, custom records: fields, flags, owners, modifiers and triggers on fields |
 | [Concepts](docs/concepts.md) | actions and values (incl. rotations), sources, contexts, the tick and event timing, phases and events, cut-off input, injected input |
 | [Sources and devices](docs/sources-and-devices.md) | every source kind and its text form, composites, the device registry, identity and reconnection, controller families, device profiles, backends, XR, eye trackers, tracked values, haptics, force feedback |
 | [Modifiers](docs/modifiers.md) | every modifier, recipes, writing your own |
@@ -208,7 +213,7 @@ touch controls (F2 on desktop). Open `demo.tscn` and press F6.
 dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj -c Debug
 ```
 
-612 tests run against a real headless Godot 4.8 through [2dog](https://github.com/outfox/2dog), one or
+694 tests run against a real headless Godot 4.8 through [2dog](https://github.com/outfox/2dog), one or
 more per requirement in the [design](docs/design.md); see [the test README](GodotEnhancedInput.Tests/README.md).
 The same suite runs in CI on Windows, Linux and macOS. Real hardware is covered by the
 [checklist](docs/platforms-and-hardware.md#hardware-checklist).

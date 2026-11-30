@@ -11,11 +11,17 @@
 ## Game actions and values
 
 An `EnhancedInputAction` is a resource describing something the player wants to do. Its **value kind** is
-`Digital`, `Axis1D`, `Axis2D`, `Axis3D`, `Axis4D`, `Quaternion` or `Euler`. Values are
-`ActionValue`s: a kind plus a `Vector4`.
+`Digital`, `Axis1D`, `Axis2D`, `Axis3D`, `Axis4D`, `Quaternion` or `Euler` — or one of the
+[structured kinds](structured-values.md): `Integer`, `Enum`, `Pose2D`, `Pose3D`, `Ray3D`, `TouchContact`,
+`PenSample`, `Skeleton` and `Custom`. Values are `ActionValue`s: a kind plus a `Vector4` (structured kinds add
+more fields, and all but `Integer` carry flags, a contact phase and sample information kept apart from the
+numbers).
 
 - `AsBool()`, `AsFloat()`, `AsVector2()`, `AsVector3()`, `AsVector4()`, `AsQuaternion()`,
-  `AsEuler()` and `AsBasis()` read it; implicit conversions exist too.
+  `AsEuler()` and `AsBasis()` read it; implicit conversions exist too. The rotation readers read only the
+  kinds that hold a rotation (`Quaternion`, `Euler`, `Pose3D`) and throw for the others — a 3D vector is not
+  Euler angles; `TryAsQuaternion` and `TryAsEuler` check instead
+  ([reading a value as what it holds](structured-values.md#reading-a-value-as-what-it-holds)).
 - **Rotations.** A `Quaternion` value holds (x, y, z, w), reads normalized, and the identity (no
   rotation) counts as no input; its `Magnitude` is the angle as a fraction of half a turn, so
   thresholds and deadzones work on it. An `Euler` value holds angles in radians (Godot's YXZ order).

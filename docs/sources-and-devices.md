@@ -77,6 +77,17 @@ deltas as they are and treats states as rates, `DifferentiateModifier` turns abs
 | `Axis2D` | up, down, left, right | a vector (up = −Y) |
 | `WithModifiers` | modifiers…, value | the last part, only while every other part is held (`Ctrl + S`, `Shift + click`) |
 | `AnyOf` | any | the strongest part |
+| `Pose` | position, orientation, linear velocity, angular velocity (later parts optional) | a [3D pose](structured-values.md), every part from one device |
+| `Pose2D` | position, heading, velocity, angular velocity | a 2D pose |
+| `Ray` | origin, direction or orientation — or one pointer position | a ray (a pointer is projected through the view camera) |
+
+Skeletons and custom values ride on one backend control (the XR backend commits skeletons when its `Skeletons`
+is on): `@xr:hand`, `@xr:body`, `skeleton(@xr1:hand)`, or
+your backend's `SetSkeleton` / `SetCustom` controls (see [structured values](structured-values.md#skeletons)).
+
+Text forms: `pose(@xr:aim)` (the pose's parts), `pose(a, b, c, d)`, `pose2d(p, h)`, `ray(@xr:aim)`,
+`ray(mouse:position)`. Touch and pens also read whole samples: `touch:contact`, `touch2:contact`,
+`touch:count` (fingers down) and `pen:sample` — see [structured values](structured-values.md).
 
 ```csharp
 var save = InputSource.WithModifiers(Key.S, Key.Ctrl);

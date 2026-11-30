@@ -35,9 +35,17 @@ public sealed class TriggerMemory
     /// <summary>Free slot for custom triggers.</summary>
     public object Custom;
 
+    /// <summary>A whole structured value remembered from an earlier tick (fields, flags and phase).</summary>
+    public ActionValue PreviousSample;
+
+    /// <summary>Whether <see cref="PreviousSample"/> has been set.</summary>
+    public bool HasPreviousSample;
+
     /// <summary>Forgets everything.</summary>
     public void Reset()
     {
+        PreviousSample = default;
+        HasPreviousSample = false;
         Timer = 0;
         Timer2 = 0;
         Count = 0;
@@ -61,9 +69,31 @@ public readonly struct TriggerContext
     public TriggerContext(Vector4 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory)
         : this(value, kind, delta, player, memory, null) { }
 
+    /// <summary>
+    /// Creates a context for a structured value (a pose, ray, contact, pen sample or option): <paramref name="value"/>
+    /// is the field the trigger looks at, and <see cref="Sample"/> the whole value, whose flags decide actuation.
+    /// </summary>
+    public TriggerContext(in ActionValue sample, Vector4 value, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action = null)
+        : this(value, sample.Kind, delta, player, memory, action, new SampleBox { Value = sample }) { }
+
+    internal TriggerContext(Vector4 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action, SampleBox sample)
+        : this(value, kind, delta, player, memory, action)
+    {
+        _sample = sample;
+    }
+
+    private readonly SampleBox _sample;
+
+    /// <summary>True when the action's value is structured: actuation then comes from <see cref="Sample"/>'s flags, never from a magnitude.</summary>
+    public bool IsStructured => _sample != null;
+
+    /// <summary>The whole structured value (fields, flags, phase, sample information); the default value for numeric actions.</summary>
+    public ActionValue Sample => _sample != null ? _sample.Value : default;
+
     /// <summary>Creates a context for a trigger of a known action.</summary>
     public TriggerContext(Vector4 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action)
     {
+        _sample = null;
         Action = action;
         Value4 = value;
         Value = new Vector3(value.X, value.Y, value.Z);
@@ -115,6 +145,23 @@ public abstract partial class InputTrigger : Resource
     /// </summary>
     [Export(PropertyHint.Range, "0,1,0.01,or_greater")] public float ActuationThreshold { get; set; } = 0.5f;
 
+    /// <summary>
+    /// For structured actions: the field this trigger looks at (<see cref="ValueField.Primary"/>: the kind's first
+    /// field) — a contact's pressure for a threshold, a pose's velocity for a flick. Only triggers that measure a
+    /// quantity (<see cref="SupportsFieldTargeting"/>) use it; actuation always comes from the value's flags.
+    /// </summary>
+    [Export] public ValueField Field { get; set; } = ValueField.Primary;
+
+    /// <summary>True for triggers that measure a quantity and can be pointed at a field of a structured value.</summary>
+    public virtual bool SupportsFieldTargeting => false;
+
+    /// <inheritdoc/>
+    public override void _ValidateProperty(Godot.Collections.Dictionary property)
+    {
+        if (property["name"].AsString() == nameof(Field) && !SupportsFieldTargeting)
+            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+    }
+
     /// <summary>Player setting that scales hold times (hold, hold-release, long presses). 1 when not set.</summary>
     public const string HoldTimeScaleSetting = "hold_time_scale";
 
@@ -143,7 +190,8 @@ public abstract partial class InputTrigger : Resource
     /// </summary>
     public TriggerPhase Evaluate(in TriggerContext context)
     {
-        bool actuated = IsActuated(context.Magnitude);
+        // Structured values are actuated by their own flags (a contact down, a pose tracked), never by a magnitude.
+        bool actuated = context.IsStructured ? context.Sample.IsActuated : IsActuated(context.Magnitude);
         var phase = Update(context, actuated, context.Memory.WasActuated);
         context.Memory.WasActuated = actuated;
         context.Memory.LastPhase = phase;
@@ -161,4 +209,10 @@ public abstract partial class InputTrigger : Resource
 
     /// <summary>Whether a magnitude reaches <see cref="ActuationThreshold"/> (and is non-zero).</summary>
     public bool IsActuated(float magnitude) => magnitude > 0f && magnitude >= ActuationThreshold;
+}
+
+/// <summary>Holds a structured value for trigger contexts (one per binding or action, reused every tick).</summary>
+internal sealed class SampleBox
+{
+    public ActionValue Value;
 }

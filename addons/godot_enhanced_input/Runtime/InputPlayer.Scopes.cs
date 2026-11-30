@@ -25,8 +25,52 @@ public partial class InputPlayer
     /// <summary>The value's first three axes.</summary>
     public Vector3 ReadVector3(EnhancedInputAction action) => GetValue(action).AsVector3();
 
-    /// <summary>The value as a rotation.</summary>
-    public Quaternion ReadRotation(EnhancedInputAction action) => GetValue(action).AsQuaternion();
+    /// <summary>
+    /// The value as a rotation (identity for no action). An action of a kind that holds no rotation throws
+    /// <see cref="InvalidOperationException"/> (see <see cref="ActionValue.AsQuaternion"/>).
+    /// </summary>
+    public Quaternion ReadRotation(EnhancedInputAction action) => ValueAs(action, ActionValueKind.Quaternion).AsQuaternion();
+
+    /// <summary>The action's value as a whole number.</summary>
+    public int ReadInt(EnhancedInputAction action) => GetValue(action).AsInt();
+
+    /// <summary>An Enum action's option index: the selected or kept option, else its default (−1 without options).</summary>
+    public int ReadOption(EnhancedInputAction action)
+    {
+        if (action == null) return -1;
+        var value = GetValue(action);
+        return value.Kind == ActionValueKind.Enum && value.IsPresent ? value.AsOptionIndex() : action.DefaultOptionIndex;
+    }
+
+    /// <summary>An Enum action's option id (empty without options).</summary>
+    public string ReadOptionId(EnhancedInputAction action) => action?.GetOption(ReadOption(action))?.Id ?? string.Empty;
+
+    // The typed readers below: no action reads as nothing of the kind asked for; an action of a kind that does not hold
+    // that kind of value throws (see ActionValue.AsPose and the others).
+
+    /// <summary>The action's value as a 3D pose (see <see cref="ActionValue.AsPose"/>).</summary>
+    public InputPose ReadPose(EnhancedInputAction action) => ValueAs(action, ActionValueKind.Pose3D).AsPose();
+
+    /// <summary>The action's value as a 2D pose (see <see cref="ActionValue.AsPose2D"/>).</summary>
+    public InputPose2D ReadPose2D(EnhancedInputAction action) => ValueAs(action, ActionValueKind.Pose2D).AsPose2D();
+
+    /// <summary>The action's value as a ray (see <see cref="ActionValue.AsRay"/>).</summary>
+    public InputRay ReadRay(EnhancedInputAction action) => ValueAs(action, ActionValueKind.Ray3D).AsRay();
+
+    /// <summary>The action's value as a touch contact (see <see cref="ActionValue.AsTouch"/>).</summary>
+    public TouchContact ReadTouch(EnhancedInputAction action) => ValueAs(action, ActionValueKind.TouchContact).AsTouch();
+
+    /// <summary>The action's value as a pen sample (see <see cref="ActionValue.AsPen"/>).</summary>
+    public PenSample ReadPen(EnhancedInputAction action) => ValueAs(action, ActionValueKind.PenSample).AsPen();
+
+    private ActionValue ValueAs(EnhancedInputAction action, ActionValueKind kindWhenNone)
+        => action == null ? ActionValue.Zero(kindWhenNone) : GetValue(action);
+
+    /// <summary>The action's tracked hand or body (null when there is none).</summary>
+    public InputSkeleton ReadSkeleton(EnhancedInputAction action) => GetValue(action).AsSkeleton();
+
+    /// <summary>The action's custom record as <typeparamref name="T"/> (null when there is none).</summary>
+    public T ReadCustom<T>(EnhancedInputAction action) where T : class => GetValue(action).AsCustom<T>();
 
     // ------------------------------------------------------------------
     //  Input buffering

@@ -31,6 +31,38 @@ public partial class EnhancedInputAction
     /// <summary>A rotation action (a controller's or the headset's orientation), read as a quaternion.</summary>
     public static EnhancedInputAction Rotation(string name) => Create(name, ActionValueKind.Quaternion);
 
+    /// <summary>A whole-number action ("gear", "fingers").</summary>
+    public static EnhancedInputAction Integer(string name) => Create(name, ActionValueKind.Integer);
+
+    /// <summary>A multi-position action ("gear_select", "fire_mode") with options by id, in order.</summary>
+    public static EnhancedInputAction Enum(string name, params string[] optionIds)
+    {
+        var action = Create(name, ActionValueKind.Enum);
+        foreach (var id in optionIds ?? System.Array.Empty<string>()) action.Options.Add(InputEnumOption.Create(id));
+        return action;
+    }
+
+    /// <summary>A tracked 3D pose action (an XR controller, the headset).</summary>
+    public static EnhancedInputAction Pose(string name) => Create(name, ActionValueKind.Pose3D);
+
+    /// <summary>A 2D pose action (position and heading).</summary>
+    public static EnhancedInputAction Pose2D(string name) => Create(name, ActionValueKind.Pose2D);
+
+    /// <summary>A ray action (gaze, pointing, aiming).</summary>
+    public static EnhancedInputAction Ray(string name) => Create(name, ActionValueKind.Ray3D);
+
+    /// <summary>A touch-contact action (one finger as a coherent sample).</summary>
+    public static EnhancedInputAction Contact(string name) => Create(name, ActionValueKind.TouchContact);
+
+    /// <summary>A pen action (pen samples while drawing).</summary>
+    public static EnhancedInputAction Pen(string name) => Create(name, ActionValueKind.PenSample);
+
+    /// <summary>A skeleton action (a tracked hand or body).</summary>
+    public static EnhancedInputAction Skeleton(string name) => Create(name, ActionValueKind.Skeleton);
+
+    /// <summary>A custom action (a third-party device's own record).</summary>
+    public static EnhancedInputAction Custom(string name) => Create(name, ActionValueKind.Custom);
+
     private static InputPlayer PlayerOr(InputPlayer player) => player ?? EnhancedInput.DefaultPlayer;
 
     /// <summary>True while the action is triggered (held, for an action without triggers).</summary>
@@ -88,8 +120,42 @@ public partial class EnhancedInputAction
     /// <summary>The value's first three axes.</summary>
     public Vector3 ReadVector3(InputPlayer player = null) => Read(player).AsVector3();
 
-    /// <summary>The value as a rotation (identity when there is none).</summary>
+    /// <summary>The value as a rotation (see <see cref="ActionValue.AsQuaternion"/>: an action of a kind that holds no rotation throws).</summary>
     public Quaternion ReadRotation(InputPlayer player = null) => Read(player).AsQuaternion();
+
+    /// <summary>The value as a whole number (an Integer action, a count).</summary>
+    public int ReadInt(InputPlayer player = null) => Read(player).AsInt();
+
+    /// <summary>An Enum action's option index (its default when there is no player).</summary>
+    public int ReadOption(InputPlayer player = null)
+    {
+        var target = PlayerOr(player);
+        return target != null ? target.ReadOption(this) : DefaultOptionIndex;
+    }
+
+    /// <summary>An Enum action's option id (empty when it has no options).</summary>
+    public string ReadOptionId(InputPlayer player = null) => GetOption(ReadOption(player))?.Id ?? string.Empty;
+
+    /// <summary>The value as a 3D pose (see <see cref="ActionValue.AsPose"/>; other kinds throw).</summary>
+    public InputPose ReadPose(InputPlayer player = null) => Read(player).AsPose();
+
+    /// <summary>The value as a 2D pose (see <see cref="ActionValue.AsPose2D"/>; other kinds throw).</summary>
+    public InputPose2D ReadPose2D(InputPlayer player = null) => Read(player).AsPose2D();
+
+    /// <summary>The value as a ray (a Ray3D action; other kinds throw).</summary>
+    public InputRay ReadRay(InputPlayer player = null) => Read(player).AsRay();
+
+    /// <summary>The value as a touch contact (a TouchContact action; other kinds throw).</summary>
+    public TouchContact ReadTouch(InputPlayer player = null) => Read(player).AsTouch();
+
+    /// <summary>The value as a pen sample (a PenSample action; other kinds throw).</summary>
+    public PenSample ReadPen(InputPlayer player = null) => Read(player).AsPen();
+
+    /// <summary>The tracked hand or body (null when there is none).</summary>
+    public InputSkeleton ReadSkeleton(InputPlayer player = null) => Read(player).AsSkeleton();
+
+    /// <summary>A custom value's record as <typeparamref name="T"/> (null when there is none).</summary>
+    public T ReadCustom<T>(InputPlayer player = null) where T : class => Read(player).AsCustom<T>();
 
     /// <summary>The value with whether it is a real reading (see <see cref="InputSample"/>).</summary>
     public InputSample ReadSample(InputPlayer player = null)

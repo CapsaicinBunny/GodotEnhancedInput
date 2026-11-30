@@ -14,6 +14,9 @@ namespace GodotEnhancedInput;
 /// tracker with a pose too (see <see cref="Poses"/>).</item>
 /// <item><b>Hands</b> (hand tracking): "hand/&lt;joint&gt;/position" and "…/orientation" for the wrist, palm and
 /// fingertips, "hand/pinch" (thumb to index, 0…1), "hand/grab" (fingers curled, 0…1) and "hand/tracked".</item>
+/// <item><b>Skeletons</b>: "hand" — every one of a hand's 26 joints with radius and velocities, as one
+/// <see cref="InputSkeleton"/> (<c>@xr:hand</c>, for <see cref="ActionValueKind.Skeleton"/> actions) — and "body" for body
+/// trackers (<c>@xr:body</c>). A new snapshot is committed only when the joints changed.</item>
 /// <item><b>Face</b>: "eyes/gaze" (where both eyes look, −1…1, right and down positive),
 /// "eyes/closed_left", "eyes/closed_right", "eyes/wide", "jaw_open".</item>
 /// </list>
@@ -37,6 +40,15 @@ public sealed class XRInputBackend : InputBackend
     public XRServer.TrackerType TrackerTypes { get; set; } =
         XRServer.TrackerType.Controller | XRServer.TrackerType.Head | XRServer.TrackerType.Hand | XRServer.TrackerType.Face;
 #pragma warning restore CS0618
+
+    /// <summary>
+    /// Commit whole skeletons: a hand's 26 joints as <c>@xr:hand</c> and a body as <c>@xr:body</c> (add
+    /// <see cref="XRServer.TrackerType.Body"/> to <see cref="TrackerTypes"/> for bodies). Off by default: a new
+    /// snapshot is built every frame the joints move (about 1.8 KB a hand, 5 KB a body) and recorded whole, so turn it
+    /// on when a <see cref="ActionValueKind.Skeleton"/> action reads them. Pinch, grab and the joint controls do not
+    /// need it.
+    /// </summary>
+    public bool Skeletons { get; set; }
 
     /// <summary>Poses read every tick (controllers report "default", "aim", "grip", "palm"; eye gaze is often "eye_gaze_pose").</summary>
     public string[] Poses { get; set; } = { "default", "aim", "grip", "palm", "eye_gaze_pose" };
@@ -85,6 +97,8 @@ public sealed class XRInputBackend : InputBackend
         }
         _subscriptions.Clear();
         _trackers.Clear();
+        _skeletons.Clear();
+        _posesSet.Clear();
     }
 
     private void OnTrackerAdded(StringName name, long type)
@@ -97,6 +111,8 @@ public sealed class XRInputBackend : InputBackend
     {
         string key = name;
         if (!_trackers.Remove(key)) return;
+        _skeletons.Remove(IndexOf(key));   // a tracker that comes back commits its skeleton again
+        ForgetPoses(IndexOf(key));
         for (int i = _subscriptions.Count - 1; i >= 0; i--)
             if (!GodotObject.IsInstanceValid(_subscriptions[i].Tracker) || _subscriptions[i].Tracker.Name == key) _subscriptions.RemoveAt(i);
         RemoveDevice(DeviceType, IndexOf(key));
@@ -142,12 +158,16 @@ public sealed class XRInputBackend : InputBackend
             {
                 case XRHandTracker hand: PollHand(hand, index); break;
                 case XRFaceTracker face: PollFace(face, index); break;
+                case XRBodyTracker body: PollBody(body, index); break;
                 case XRPositionalTracker positional: PollPoses(positional, index); break;
             }
         }
     }
 
-    private static readonly string[] PoseParts = { "/position", "/orientation", "/rotation", "/linear_velocity", "/angular_velocity" };
+    // The poses committed and not cleared since, per device index: an untracked pose is cleared once, not every tick.
+    private readonly HashSet<(int Index, string Pose)> _posesSet = new();
+
+    private void ForgetPoses(int index) => _posesSet.RemoveWhere(p => p.Index == index);
 
     private void PollPoses(XRPositionalTracker tracker, int index)
     {
@@ -157,23 +177,102 @@ public sealed class XRInputBackend : InputBackend
             if (pose == null || !pose.HasTrackingData)
             {
                 // Not tracked: the pose has no value (not "at the origin").
-                foreach (var part in PoseParts) ClearControl(DeviceType, index, poseName + part);
+                if (_posesSet.Remove((index, poseName))) ClearPose(DeviceType, index, poseName);
                 continue;
             }
+            _posesSet.Add((index, poseName));
+            // One committed sample: position, rotation and velocities always belong to the same measurement.
             var transform = pose.Transform;
-            var rotation = transform.Basis.GetRotationQuaternion();
-            SetTrackedControl(DeviceType, index, poseName + "/position", transform.Origin);
-            SetTrackedControl(DeviceType, index, poseName + "/orientation", rotation);
-            SetTrackedControl(DeviceType, index, poseName + "/rotation", rotation.GetEuler());
-            SetTrackedControl(DeviceType, index, poseName + "/linear_velocity", pose.LinearVelocity);
-            SetTrackedControl(DeviceType, index, poseName + "/angular_velocity", pose.AngularVelocity);
+            SetPose(DeviceType, index, poseName, new InputPose
+            {
+                Position = transform.Origin,
+                Rotation = transform.Basis.GetRotationQuaternion(),
+                LinearVelocity = pose.LinearVelocity,
+                AngularVelocity = pose.AngularVelocity,
+                Tracking = TrackingFlags.Position | TrackingFlags.Rotation | TrackingFlags.LinearVelocity | TrackingFlags.AngularVelocity,
+            });
         }
+    }
+
+    // Reused per tracker: a new snapshot is only built when the joints changed.
+    private readonly Dictionary<int, (InputSkeleton.Builder Builder, InputSkeleton Last)> _skeletons = new();
+
+    private (InputSkeleton.Builder Builder, InputSkeleton Last) SkeletonOf(int index, SkeletonLayout layout)
+    {
+        if (!_skeletons.TryGetValue(index, out var entry) || entry.Builder.Layout != layout) _skeletons[index] = entry = (new InputSkeleton.Builder(layout), null);
+        return entry;
+    }
+
+    // Commits the joints set in the builder when they changed since the last commit (no new snapshot otherwise).
+    private void CommitSkeleton(int index, string name, InputSkeleton.Builder builder, InputSkeleton last)
+    {
+        if (builder.SameAs(last)) return;
+        var snapshot = builder.Build();
+        _skeletons[index] = (builder, snapshot);
+        SetSkeleton(DeviceType, index, name, snapshot);
+    }
+
+    private void LoseSkeleton(int index, string name)
+    {
+        if (_skeletons.TryGetValue(index, out var entry) && entry.Last != null)
+        {
+            _skeletons[index] = (entry.Builder, null);
+            ClearSkeleton(DeviceType, index, name);
+        }
+    }
+
+    /// <summary>The whole hand as one skeleton ("hand", read as <c>@xr:hand</c>): all 26 joints with radius and velocities.</summary>
+    private void PollHandSkeleton(XRHandTracker hand, int index)
+    {
+        var (builder, last) = SkeletonOf(index, SkeletonLayout.XRHand);
+        builder.Clear();
+        for (int j = 0; j < SkeletonLayout.XRHand.JointCount; j++)
+        {
+            var joint = (XRHandTracker.HandJoint)j;
+            var flags = hand.GetHandJointFlags(joint);
+            var tracking = TrackingFlags.None;
+            if ((flags & XRHandTracker.HandJointFlags.PositionValid) != 0) tracking |= TrackingFlags.Position;
+            if ((flags & XRHandTracker.HandJointFlags.OrientationValid) != 0) tracking |= TrackingFlags.Rotation;
+            if ((flags & XRHandTracker.HandJointFlags.LinearVelocityValid) != 0) tracking |= TrackingFlags.LinearVelocity;
+            if ((flags & XRHandTracker.HandJointFlags.AngularVelocityValid) != 0) tracking |= TrackingFlags.AngularVelocity;
+            if (tracking == TrackingFlags.None) continue;
+            var t = hand.GetHandJointTransform(joint);
+            builder.SetJoint(j, t.Origin, t.Basis.GetRotationQuaternion(), tracking, hand.GetHandJointRadius(joint),
+                hand.GetHandJointLinearVelocity(joint), hand.GetHandJointAngularVelocity(joint));
+        }
+        CommitSkeleton(index, "hand", builder, last);
+    }
+
+    /// <summary>The whole body as one skeleton ("body", read as <c>@xr:body</c>).</summary>
+    private void PollBody(XRBodyTracker body, int index)
+    {
+        if (!body.HasTrackingData || !Skeletons)
+        {
+            LoseSkeleton(index, "body");
+            return;
+        }
+        var (builder, last) = SkeletonOf(index, SkeletonLayout.XRBody);
+        builder.Clear();
+        for (int j = 0; j < SkeletonLayout.XRBody.JointCount; j++)
+        {
+            var joint = (XRBodyTracker.Joint)j;
+            var flags = body.GetJointFlags(joint);
+            var tracking = TrackingFlags.None;
+            if ((flags & XRBodyTracker.JointFlags.PositionValid) != 0) tracking |= TrackingFlags.Position;
+            if ((flags & XRBodyTracker.JointFlags.OrientationValid) != 0) tracking |= TrackingFlags.Rotation;
+            if (tracking == TrackingFlags.None) continue;
+            var t = body.GetJointTransform(joint);
+            builder.SetJoint(j, t.Origin, t.Basis.GetRotationQuaternion(), tracking);
+        }
+        CommitSkeleton(index, "body", builder, last);
     }
 
     private void PollHand(XRHandTracker hand, int index)
     {
         bool tracked = hand.HasTrackingData;
         SetControl(DeviceType, index, "hand/tracked", tracked ? 1f : 0f);
+        if (tracked && Skeletons) PollHandSkeleton(hand, index);
+        else LoseSkeleton(index, "hand");
         if (!tracked)
         {
             foreach (var (_, name) in Joints)
@@ -230,7 +329,11 @@ public sealed class XRInputBackend : InputBackend
         string P(string control) => $"@{DeviceType}:{control}";
         switch (tracker)
         {
+            case XRBodyTracker:
+                controls.Add(new(P("body"), "body", "Body", ActionValueKind.Skeleton, ValueNature.Absolute, float.MinValue, float.MaxValue, false, isTracked: true, unit: "m"));
+                break;
             case XRHandTracker:
+                controls.Add(new(P("hand"), "hand", "Hand", ActionValueKind.Skeleton, ValueNature.Absolute, float.MinValue, float.MaxValue, false, isTracked: true, unit: "m"));
                 controls.Add(new(P("hand/pinch"), "hand/pinch", "Pinch", ActionValueKind.Axis1D, ValueNature.State, 0f, 1f));
                 controls.Add(new(P("hand/grab"), "hand/grab", "Grab", ActionValueKind.Axis1D, ValueNature.State, 0f, 1f));
                 controls.Add(new(P("hand/tracked"), "hand/tracked", "Hand Tracked", ActionValueKind.Digital, ValueNature.State, 0f, 1f, isRebindable: false));

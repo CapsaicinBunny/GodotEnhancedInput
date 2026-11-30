@@ -33,4 +33,15 @@ public partial class SensitivityModifier : InputModifier
         if (player != null && !string.IsNullOrEmpty(InvertXSetting) && player.GetFlag(InvertXSetting)) result.X = -result.X;
         return result;
     }
+
+    /// <inheritdoc/>
+    public override ValueField SupportedFieldsFor(ActionValueKind kind) => kind switch
+    {
+        ActionValueKind.Pose2D or ActionValueKind.Pose3D => ValueField.Velocity | ValueField.AngularVelocity,
+        ActionValueKind.TouchContact or ActionValueKind.PenSample => ValueField.Delta,
+        _ => base.SupportedFieldsFor(kind),
+    };
+
+    /// <inheritdoc/>
+    protected override ValueField StructuredFields => ValueField.AngularVelocity | ValueField.Delta | ValueField.Velocity;
 }

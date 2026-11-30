@@ -44,6 +44,65 @@ public static class TriggerSet
         EnhancedInputAction action)
         => Evaluate(triggers, memories, value, kind, delta, player, action, null);
 
+    /// <summary>
+    /// Evaluates a set for a structured value: actuation (and the "non-zero" of an empty set) comes from the
+    /// value's flags; field-targeted triggers see their <see cref="InputTrigger.Field"/>, the others the primary field.
+    /// </summary>
+    public static TriggerPhase Evaluate(IReadOnlyList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, in ActionValue sample, double delta, InputPlayer player, EnhancedInputAction action = null)
+        => EvaluateStructured(triggers, memories, new SampleBox { Value = sample }, delta, player, action, null);
+
+    internal static TriggerPhase EvaluateStructured(
+        IReadOnlyList<InputTrigger> triggers,
+        IReadOnlyList<TriggerMemory> memories,
+        SampleBox box,
+        double delta,
+        InputPlayer player,
+        EnhancedInputAction action,
+        TriggerPhase[] phases)
+    {
+        var sample = box.Value;
+        bool nonZero = sample.IsActuated;
+        int count = triggers?.Count ?? 0;
+
+        bool hasExplicit = false, explicitTriggered = false, explicitProgress = false;
+        bool allImplicit = true, implicitOngoing = false, blocked = false;
+        bool any = false;
+
+        for (int i = 0; i < count; i++)
+        {
+            var trigger = triggers[i];
+            if (trigger == null) continue;
+            any = true;
+
+            var field = trigger.SupportsFieldTargeting ? sample.GetField(trigger.Field) : sample.Raw;
+            var phase = trigger.Evaluate(new TriggerContext(field, sample.Kind, delta, player, memories[i], action, box));
+            if (phases != null) phases[i] = phase;
+            switch (trigger.Role)
+            {
+                case TriggerRole.Explicit:
+                    hasExplicit = true;
+                    if (phase == TriggerPhase.Triggered) explicitTriggered = true;
+                    if (phase != TriggerPhase.Idle) explicitProgress = true;
+                    break;
+                case TriggerRole.Implicit:
+                    if (phase != TriggerPhase.Triggered) allImplicit = false;
+                    if (phase == TriggerPhase.Ongoing) implicitOngoing = true;
+                    break;
+                case TriggerRole.Blocker:
+                    if (phase == TriggerPhase.Triggered) blocked = true;
+                    break;
+            }
+        }
+
+        if (!any) return nonZero ? TriggerPhase.Triggered : TriggerPhase.Idle;
+        if (blocked) return TriggerPhase.Idle;
+        bool explicitSatisfied = hasExplicit ? explicitTriggered : nonZero;
+        if (!hasExplicit) explicitProgress = nonZero;
+        if (explicitSatisfied && allImplicit) return TriggerPhase.Triggered;
+        if (explicitProgress || implicitOngoing) return TriggerPhase.Ongoing;
+        return TriggerPhase.Idle;
+    }
+
     /// <summary>As above, also writing each trigger's own phase into <paramref name="phases"/> (for profiling) when given.</summary>
     internal static TriggerPhase Evaluate(
         IReadOnlyList<InputTrigger> triggers,

@@ -19,6 +19,10 @@ namespace GodotEnhancedInput;
 /// pad:left_stick  pad:right_stick                pad:gyroscope    a pad's motion sensor
 /// device:gyroscope   the handheld device's sensor
 /// touch:pressed  touch1:drag  pen:pressure  inputmap:jump  virtual:touch_move
+/// touch:contact  touch2:contact  touch:count  pen:sample           structured samples (contacts, pens)
+/// pose(@xr:aim)  pose(@xr:grip/position, @xr:grip/orientation)  pose2d(virtual:p, virtual:h)   poses, one device
+/// ray(@xr:aim)  ray(mouse:position)  ray(virtual:origin, virtual:dir)                         rays
+/// @xr:hand  @xr:body  skeleton(@xr1:hand)                                               skeletons (Skeleton actions)
 /// @wheel:steering  @xr1:trigger                  control of a backend device (type, index)
 /// key:ctrl + key:s   held modifiers then a value      mouse:left | pad:rt   the strongest of several
 /// axis1d(pad:lt, pad:rt)   axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)
@@ -76,8 +80,21 @@ public static class InputSourcePath
         return parts;
     }
 
+    private static readonly (string Name, CompositeMode Mode)[] SampleComposites =
+    {
+        ("pose2d", CompositeMode.Pose2D), ("pose", CompositeMode.Pose), ("ray", CompositeMode.Ray),
+    };
+
     private static InputSource ParseSingle(string text)
     {
+        // skeleton(@xr:hand) is the backend control itself (the skeleton rides on it).
+        if (text.StartsWith("skeleton(", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!text.EndsWith(")")) throw new FormatException($"missing ')' in '{text}'");
+            var inner = ParseExpression(text.Substring(9, text.Length - 10).Trim());
+            if (inner.Kind != SourceKind.DeviceControl) throw new FormatException($"'{text}' needs a backend control (skeleton(@xr:hand))");
+            return inner;
+        }
         if (text.Equals("none", StringComparison.OrdinalIgnoreCase)) return InputSource.Nothing();
         if (text.Equals("wasd", StringComparison.OrdinalIgnoreCase)) return InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D);
         if (text.Equals("arrows", StringComparison.OrdinalIgnoreCase)) return InputSource.ForKeyAxis2D(Key.Up, Key.Down, Key.Left, Key.Right);
@@ -90,6 +107,22 @@ public static class InputSourcePath
             bool two = text[4] == '2';
             if (parts.Count != (two ? 4 : 2)) throw new FormatException($"'{text}' needs {(two ? 4 : 2)} parts");
             return InputSource.Composite(two ? CompositeMode.Axis2D : CompositeMode.Axis1D, parts.ToArray());
+        }
+
+        foreach (var (name, mode) in SampleComposites)
+        {
+            if (!text.StartsWith(name + "(", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!text.EndsWith(")")) throw new FormatException($"missing ')' in '{text}'");
+            var inner = text.Substring(name.Length + 1, text.Length - name.Length - 2);
+            var parts = SplitTopLevel(inner, ',').ConvertAll(ParseExpression);
+            if (parts.Count == 0 || parts.Count > 4) throw new FormatException($"'{text}' needs 1 to 4 parts");
+            if (mode == CompositeMode.Ray && parts.Count > 2) throw new FormatException($"'{text}': a ray has an origin and a direction (1 or 2 parts)");
+            // pose(@xr:aim), ray(@xr:aim): the parts of a backend pose.
+            if (parts.Count == 1 && parts[0].Kind == SourceKind.DeviceControl && mode != CompositeMode.Pose2D)
+                return mode == CompositeMode.Ray
+                    ? InputSource.Ray(parts[0].DeviceType, parts[0].ControlName, parts[0].Device)
+                    : InputSource.Pose(parts[0].DeviceType, parts[0].ControlName, parts[0].Device);
+            return InputSource.Composite(mode, parts.ToArray());
         }
 
         int colon = text.IndexOf(':');
@@ -275,6 +308,9 @@ public static class InputSourcePath
                     CompositeMode.AnyOf => string.Join(" | ", parts),
                     CompositeMode.Axis1D => $"axis1d({string.Join(", ", parts)})",
                     CompositeMode.Axis2D => $"axis2d({string.Join(", ", parts)})",
+                    CompositeMode.Pose => $"pose({string.Join(", ", parts)})",
+                    CompositeMode.Pose2D => $"pose2d({string.Join(", ", parts)})",
+                    CompositeMode.Ray => $"ray({string.Join(", ", parts)})",
                     _ => string.Join(" + ", parts),
                 };
             }

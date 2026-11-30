@@ -175,6 +175,9 @@ public partial class EnhancedInput
             case RawKind.TouchPressed:
             case RawKind.TouchPosition:
             case RawKind.TouchDrag:
+            case RawKind.TouchPressure:
+            case RawKind.TouchVelocity:
+            case RawKind.TouchCount:
             case RawKind.Gesture:
                 return GetDevice("touch");
             case RawKind.PenPressure:

@@ -132,9 +132,10 @@ public partial class InputPlayer
 
     private void EndActionTrace(ProfiledAction trace, ActionState state, InputEndReason? cut)
     {
-        trace.Value = state.Value.Raw;
-        trace.RawValue = state.RawValue.Raw;
-        trace.InputValue = state.InputValue.Raw;
+        trace.Value = state.ValueRaw;
+        if (ValueFields.IsStructured(trace.Kind)) trace.Sample = state.Value;
+        trace.RawValue = state.RawValueRaw;
+        trace.InputValue = state.InputValueRaw;
         trace.Phase = state.Phase;
         trace.Events = state.StepId == _step ? state.StepEvents : ActionEvents.None;
         trace.EndReason = cut;
