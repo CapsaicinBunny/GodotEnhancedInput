@@ -97,7 +97,7 @@ public static class InputGlyphs
     public static List<string> GetGlyphsIn(string family)
     {
         var glyphs = new List<string>();
-        if (string.IsNullOrEmpty(family)) return glyphs;
+        if (string.IsNullOrEmpty(family) || !DirAccess.DirExistsAbsolute($"{Folder}/{family}")) return glyphs;
         foreach (var file in DirAccess.GetFilesAt($"{Folder}/{family}"))
             if (file.EndsWith(".svg")) glyphs.Add($"{family}/{file.Substring(0, file.Length - 4)}");
         glyphs.Sort(System.StringComparer.Ordinal);
