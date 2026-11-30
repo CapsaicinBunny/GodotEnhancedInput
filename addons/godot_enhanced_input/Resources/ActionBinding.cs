@@ -52,6 +52,23 @@ public partial class ActionBinding : Resource
     [Export] public Texture2D PromptGlyph { get; set; }
 
     /// <summary>
+    /// Glyph overrides for one glyph family each (a folder of <see cref="InputGlyphs.Folder"/>: "xbox", "playstation",
+    /// "nintendo_switch", "keyboard_mouse"…): when prompts draw this binding's input in that family, its texture shows
+    /// instead — so the Xbox glyph can be replaced without touching the PlayStation one. Families not listed fall
+    /// back to <see cref="PromptGlyph"/>, then to the automatic glyph. Presentation only, like <see cref="PromptGlyph"/>.
+    /// </summary>
+    [Export] public Godot.Collections.Dictionary<string, Texture2D> PromptGlyphsByFamily { get; set; } = new();
+
+    /// <summary>
+    /// The glyph this binding shows in a glyph <paramref name="family"/>: that family's override, else
+    /// <see cref="PromptGlyph"/>, else null (automatic).
+    /// </summary>
+    public Texture2D PromptGlyphFor(string family)
+        => !string.IsNullOrEmpty(family) && PromptGlyphsByFamily != null && PromptGlyphsByFamily.TryGetValue(family, out var glyph) && glyph != null
+            ? glyph
+            : PromptGlyph;
+
+    /// <summary>
     /// A colour this binding's glyphs are tinted with (presentation only), whatever tone the rest use. Transparent
     /// (the default): no tint of its own. See <see cref="InputGlyphs.RenderStrip(ActionBinding, JoypadStyle, int, GlyphTone, Color, bool)"/>.
     /// </summary>

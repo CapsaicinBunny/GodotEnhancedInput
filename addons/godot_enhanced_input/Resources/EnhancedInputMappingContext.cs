@@ -86,6 +86,14 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     /// <summary>Free-form notes for designers.</summary>
     [Export(PropertyHint.MultilineText)] public string Description { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Problems in this context marked as intentional (their <see cref="BindingIssue.Key"/>): the validator still
+    /// finds them but reports them as intentional, and the editor keeps them out of the way. Set from the
+    /// editor's Problems tab.
+    /// </summary>
+    [ExportGroup("Validation")]
+    [Export] public string[] IntentionalIssues { get; set; } = System.Array.Empty<string>();
+
     /// <summary>Creates an empty context in code.</summary>
     public static EnhancedInputMappingContext Create(string name) => new() { Name = name };
 
