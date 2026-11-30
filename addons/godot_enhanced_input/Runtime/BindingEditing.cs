@@ -20,6 +20,25 @@ public static class BindingEditing
     /// <summary>Every concrete trigger type (built-in and the project's own).</summary>
     public static IReadOnlyList<Type> TriggerTypes => _triggers ??= Find(typeof(InputTrigger));
 
+    private static readonly Dictionary<Type, InputModifier> _modifierSamples = new();
+
+    /// <summary>Whether a modifier type can be used on actions of a kind (see <see cref="InputModifier.SupportsValueKind"/>).</summary>
+    public static bool ModifierSupports(Type modifierType, ActionValueKind kind)
+    {
+        if (!_modifierSamples.TryGetValue(modifierType, out var sample))
+            _modifierSamples[modifierType] = sample = Activator.CreateInstance(modifierType) as InputModifier;
+        return sample == null || sample.SupportsValueKind(kind);
+    }
+
+    /// <summary>The modifier types that can be used on actions of a kind (all of them for numeric kinds).</summary>
+    public static List<Type> ModifierTypesFor(ActionValueKind kind)
+    {
+        var types = new List<Type>();
+        foreach (var type in ModifierTypes)
+            if (ModifierSupports(type, kind)) types.Add(type);
+        return types;
+    }
+
     /// <summary>Forgets the cached type lists (after the project's code was rebuilt).</summary>
     public static void Rescan()
     {

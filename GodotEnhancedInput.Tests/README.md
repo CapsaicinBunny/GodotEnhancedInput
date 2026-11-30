@@ -20,8 +20,8 @@ vstest.console) does not work with 2dog on .NET 10. Filter with xUnit's options 
 
 | Folder | What |
 |---|---|
-| `Core/` | values, raw input and sources, InputMap / `InputEventAction`, modifiers, triggers, the binding validator |
-| `Pipeline/` | contexts, the whole tick (accumulation, chords, combos, pause), the phase state machine, events, GUI intake, robustness, recording and replay, stress (compiled bindings, allocations, reentrancy, frame rates) |
+| `Core/` | values (incl. structured values: poses, rays, contacts, pens, options, integers), raw input and sources, InputMap / `InputEventAction`, modifiers, triggers, the binding validator |
+| `Pipeline/` | contexts, the whole tick (accumulation, chords, combos, pause), the phase state machine, events, GUI intake, robustness, recording and replay, stress (compiled bindings, allocations, reentrancy, frame rates); opt-in benchmarks (`PerformanceTests`, run with `-- --explicit only --filter-class "*PerformanceTests"`, results also appended to the file in `GEI_BENCH_OUT`) |
 | `Rebinding/` | rebind slots, conflicts, capture and its options, composite parts, profile JSON, named profiles and presets |
 | `Players/` | joypad assignment and joining, devices, backends, XR, haptics, modes and settings, touch sources, gestures, on-screen controls, safe area, touch layouts |
 | `Prompts/` | prompt names, joypad styles, last used device, icon sets, the debug dump and overlay |

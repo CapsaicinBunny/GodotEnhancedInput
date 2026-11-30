@@ -31,6 +31,10 @@ public enum RecordedInputKind
     ClearAll,
     /// <summary>A polled channel was read (a joypad touchpad): its kind, code, device and value.</summary>
     Channel,
+    /// <summary>A backend committed a whole pose at once (<see cref="InputBackend.SetPose"/>): every field, its tracking and its sequence.</summary>
+    Pose,
+    /// <summary>The option an enum action had latched when recording started (applied when the replay starts).</summary>
+    EnumInitial,
 }
 
 /// <summary>One input that reached a player between two ticks.</summary>
@@ -72,8 +76,51 @@ public sealed class RecordedInput
     /// <summary>Why input was cut off (for <see cref="RecordedInputKind.Cancel"/> and <see cref="RecordedInputKind.ClearAll"/>).</summary>
     public InputEndReason Reason { get; init; }
 
+    /// <summary>The other lanes of a structured value (injections) or a pose's rotation and velocities (<see cref="RecordedInputKind.Pose"/>).</summary>
+    public Vector4 Lane1 { get; init; }
+
+    /// <inheritdoc cref="Lane1"/>
+    public Vector4 Lane2 { get; init; }
+
+    /// <inheritdoc cref="Lane1"/>
+    public Vector4 Lane3 { get; init; }
+
+    /// <summary>A structured value's flags (injections), or a pose's <see cref="TrackingFlags"/> (<see cref="RecordedInputKind.Pose"/>).</summary>
+    public int Flags { get; init; }
+
+    /// <summary>A structured value's contact phase (injections).</summary>
+    public ContactPhase Phase { get; init; }
+
+    /// <summary>The kind of an injected value (injections of structured values), or the option index (<see cref="RecordedInputKind.EnumInitial"/>).</summary>
+    public int ValueKind { get; init; } = -1;
+
+    /// <summary>The sequence number of a committed pose, or of an injected structured sample.</summary>
+    public uint Sequence { get; init; }
+
+    /// <summary>The source id of an injected structured sample.</summary>
+    public int SourceId { get; init; }
+
     /// <summary>Arrival time on the player's clock (microseconds), turned into <see cref="At"/> when the tick closes.</summary>
     internal ulong Stamp;
+
+    /// <summary>The injected value this entry holds (structured values keep every lane, flag and the phase).</summary>
+    internal ActionValue InjectedValue(ActionValueKind kindOfAction)
+    {
+        if (ValueKind < 0) return new ActionValue(kindOfAction, Value);
+        return new ActionValue((ActionValueKind)ValueKind, Value, Lane1, Lane2, Lane3, (ActionValueFlags)Flags, Phase, new InputSampleInfo(0, Sequence, SourceId));
+    }
+
+    /// <summary>An injection entry for a value (structured values keep every lane, flag and the phase).</summary>
+    internal static RecordedInput Injection(RecordedInputKind kind, string action, in ActionValue value)
+    {
+        bool structured = ValueFields.IsStructured(value.Kind);
+        return new RecordedInput
+        {
+            Kind = kind, Name = action, Value = value.Raw,
+            Lane1 = value.Lane1, Lane2 = value.Lane2, Lane3 = value.Lane3, Flags = (int)value.Flags, Phase = value.Phase,
+            ValueKind = structured ? (int)value.Kind : -1, Sequence = value.Sample.Sequence, SourceId = value.Sample.SourceId,
+        };
+    }
 }
 
 /// <summary>Everything a player received before one tick, and the time step of that tick.</summary>
@@ -142,16 +189,23 @@ public sealed class InputRecording
             if (inputs.Count > 0) t["in"] = inputs;
             ticks.Add(t);
         }
-        return new JsonObject { ["format"] = 1, ["notes"] = Notes, ["ticks"] = ticks }
+        return new JsonObject { ["format"] = FormatVersion, ["notes"] = Notes, ["ticks"] = ticks }
             .ToJsonString(new JsonSerializerOptions { WriteIndented = false });
     }
 
-    /// <summary>Reads a recording from JSON text, or returns null. Events of unknown types are skipped.</summary>
+    /// <summary>
+    /// The JSON format written: 2 adds committed poses, structured injections (every lane, flag and the
+    /// phase) and enum selections at the start. Format 1 recordings still load.
+    /// </summary>
+    public const int FormatVersion = 2;
+
+    /// <summary>Reads a recording from JSON text, or returns null. Events of unknown types are skipped; a newer format is refused.</summary>
     public static InputRecording FromJson(string text)
     {
         try
         {
             if (JsonNode.Parse(text) is not JsonObject root || root["ticks"] is not JsonArray ticks) return null;
+            if (((int?)root["format"] ?? 1) > FormatVersion) return null;
             var recording = new InputRecording { Notes = (string)root["notes"] ?? string.Empty };
             foreach (var t in ticks)
             {
@@ -219,8 +273,15 @@ public sealed class InputRecording
                 return e;
             case RecordedInputKind.Virtual: return new JsonObject { ["t"] = "virtual", ["name"] = input.Name, ["v"] = V3(input.Value) };
             case RecordedInputKind.VirtualDelta: return new JsonObject { ["t"] = "virtual_delta", ["name"] = input.Name, ["v"] = V3(input.Value) };
-            case RecordedInputKind.Inject: return new JsonObject { ["t"] = "inject", ["name"] = input.Name, ["v"] = V3(input.Value) };
-            case RecordedInputKind.InjectStart: return new JsonObject { ["t"] = "inject_start", ["name"] = input.Name, ["v"] = V3(input.Value) };
+            case RecordedInputKind.Inject: return WriteStructured(new JsonObject { ["t"] = "inject", ["name"] = input.Name, ["v"] = V3(input.Value) }, input);
+            case RecordedInputKind.InjectStart: return WriteStructured(new JsonObject { ["t"] = "inject_start", ["name"] = input.Name, ["v"] = V3(input.Value) }, input);
+            case RecordedInputKind.Pose:
+                return new JsonObject
+                {
+                    ["t"] = "pose", ["name"] = input.Name, ["dev"] = input.Device, ["v"] = V3(input.Value), ["l1"] = V3(input.Lane1),
+                    ["l2"] = V3(input.Lane2), ["l3"] = V3(input.Lane3), ["track"] = input.Flags, ["seq"] = input.Sequence,
+                };
+            case RecordedInputKind.EnumInitial: return new JsonObject { ["t"] = "enum_initial", ["name"] = input.Name, ["option"] = input.ValueKind };
             case RecordedInputKind.InjectStop: return new JsonObject { ["t"] = "inject_stop", ["name"] = input.Name };
             case RecordedInputKind.DeviceControl:
                 var dc = new JsonObject { ["t"] = "device_control", ["name"] = input.Name, ["dev"] = input.Device, ["v"] = V3(input.Value) };
@@ -240,6 +301,33 @@ public sealed class InputRecording
         return null;
     }
 
+    // A structured injection keeps its kind, every lane, its flags, phase and sample identity.
+    private static JsonObject WriteStructured(JsonObject node, RecordedInput input)
+    {
+        if (input.ValueKind < 0) return node;
+        node["kind"] = ((ActionValueKind)input.ValueKind).ToString();
+        if (input.Lane1 != Vector4.Zero) node["l1"] = V3(input.Lane1);
+        if (input.Lane2 != Vector4.Zero) node["l2"] = V3(input.Lane2);
+        if (input.Lane3 != Vector4.Zero) node["l3"] = V3(input.Lane3);
+        if (input.Flags != 0) node["flags"] = input.Flags;
+        if (input.Phase != ContactPhase.None) node["phase"] = input.Phase.ToString();
+        if (input.Sequence != 0) node["seq"] = input.Sequence;
+        if (input.SourceId != 0) node["src"] = input.SourceId;
+        return node;
+    }
+
+    private static RecordedInput ReadStructured(RecordedInputKind kind, string name, Vector4 value, JsonObject node)
+    {
+        int valueKind = Enum.TryParse<ActionValueKind>((string)node["kind"], out var k) ? (int)k : -1;
+        return new RecordedInput
+        {
+            Kind = kind, Name = name, Value = value, ValueKind = valueKind,
+            Lane1 = ToV3(node["l1"]), Lane2 = ToV3(node["l2"]), Lane3 = ToV3(node["l3"]), Flags = (int?)node["flags"] ?? 0,
+            Phase = Enum.TryParse<ContactPhase>((string)node["phase"], out var phase) ? phase : ContactPhase.None,
+            Sequence = (uint?)node["seq"] ?? 0, SourceId = (int?)node["src"] ?? 0,
+        };
+    }
+
     private static InputEndReason ReasonOf(JsonObject node)
         => Enum.TryParse<InputEndReason>((string)node["why"], out var reason) ? reason : InputEndReason.Cleared;
 
@@ -252,8 +340,15 @@ public sealed class InputRecording
         {
             case "virtual": return new RecordedInput { Kind = RecordedInputKind.Virtual, Name = name, Value = value };
             case "virtual_delta": return new RecordedInput { Kind = RecordedInputKind.VirtualDelta, Name = name, Value = value };
-            case "inject": return new RecordedInput { Kind = RecordedInputKind.Inject, Name = name, Value = value };
-            case "inject_start": return new RecordedInput { Kind = RecordedInputKind.InjectStart, Name = name, Value = value };
+            case "inject": return ReadStructured(RecordedInputKind.Inject, name, value, node);
+            case "inject_start": return ReadStructured(RecordedInputKind.InjectStart, name, value, node);
+            case "pose":
+                return new RecordedInput
+                {
+                    Kind = RecordedInputKind.Pose, Name = name, Device = (int?)node["dev"] ?? -1, Value = value, Lane1 = ToV3(node["l1"]),
+                    Lane2 = ToV3(node["l2"]), Lane3 = ToV3(node["l3"]), Flags = (int?)node["track"] ?? 0, Sequence = (uint?)node["seq"] ?? 0,
+                };
+            case "enum_initial": return new RecordedInput { Kind = RecordedInputKind.EnumInitial, Name = name, ValueKind = (int?)node["option"] ?? -1 };
             case "inject_stop": return new RecordedInput { Kind = RecordedInputKind.InjectStop, Name = name };
             case "device_control": return new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = name, Device = (int?)node["dev"] ?? -1, Value = value, Tracked = (bool?)node["tracked"] ?? false };
             case "sensor":

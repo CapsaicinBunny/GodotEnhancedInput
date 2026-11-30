@@ -43,6 +43,9 @@ public sealed class ProfiledModifierStage
     public string Modifier { get; set; } = string.Empty;
     /// <summary>The value after this modifier.</summary>
     public Vector4 Output { get; set; }
+
+    /// <summary>The field the modifier changed (structured values; <see cref="ValueField.None"/> for numeric ones).</summary>
+    public ValueField Field { get; set; }
 }
 
 /// <summary>One trigger's phase in a profiled pipeline.</summary>
@@ -81,6 +84,14 @@ public sealed class ProfiledBinding
     public TriggerPhase Phase { get; set; }
     /// <summary>Whether it contributed to the action's value.</summary>
     public bool Fires { get; set; }
+    /// <summary>For structured actions: the binding's whole sample after its modifiers (every field, flags, phase, sample information).</summary>
+    public ActionValue Sample
+    {
+        get => _sample?.Value ?? new ActionValue(ActionValueKind.Axis4D, Value);
+        set => _sample = ValueFields.IsStructured(value.Kind) ? new SampleBox { Value = value } : null;
+    }
+
+    private SampleBox _sample;   // only structured actions pay for a whole sample
 }
 
 /// <summary>One evaluation of one action in one step of a profiled tick.</summary>
@@ -120,6 +131,14 @@ public sealed class ProfiledAction
     public ActionEvents Events { get; set; }
     /// <summary>Why the input ended, when it was cut off rather than released.</summary>
     public InputEndReason? EndReason { get; set; }
+    /// <summary>The final value with every lane, its flags, phase and sample information (structured actions show their fields here).</summary>
+    public ActionValue Sample
+    {
+        get => _sample?.Value ?? new ActionValue(Kind, Value);
+        set => _sample = ValueFields.IsStructured(value.Kind) ? new SampleBox { Value = value } : null;
+    }
+
+    private SampleBox _sample;   // only structured actions pay for a whole sample
 }
 
 /// <summary>An input event evaluated on its own within a profiled tick.</summary>
@@ -451,11 +470,46 @@ public sealed class InputProfiler
         _ => $"({F(v.X)}, {F(v.Y)}, {F(v.Z)}, {F(v.W)})",
     };
 
+    /// <summary>
+    /// A structured value as text: its fields by name, its flags, a contact's phase and the sample's time,
+    /// sequence and source (numeric values: as <see cref="FormatValue"/>).
+    /// </summary>
+    public static string FormatSample(in ActionValue value)
+    {
+        if (!ValueFields.IsStructured(value.Kind)) return FormatValue(value.Kind, value.Raw);
+        if (!value.IsPresent && value.Kind != ActionValueKind.Enum) return "(not present)";
+        var text = new StringBuilder();
+        var fields = ValueFields.Of(value.Kind) & ~ValueField.Primary;
+        bool first = true;
+        foreach (ValueField field in System.Enum.GetValues(typeof(ValueField)))
+        {
+            if (field == ValueField.None || field == ValueField.Primary || (fields & field) == 0) continue;
+            var (_, _, count) = ValueFields.Slot(value.Kind, field);
+            var v = value.GetField(field);
+            if (!first) text.Append(' ');
+            first = false;
+            text.Append(field.ToString().ToLowerInvariant()).Append('=').Append(count switch
+            {
+                1 => F(v.X),
+                2 => $"({F(v.X)}, {F(v.Y)})",
+                3 => $"({F(v.X)}, {F(v.Y)}, {F(v.Z)})",
+                _ => $"({F(v.X)}, {F(v.Y)}, {F(v.Z)}, {F(v.W)})",
+            });
+        }
+        if (value.Kind == ActionValueKind.Enum) text.Append("option=").Append(value.AsOptionIndex());
+        text.Append(" [").Append(value.Flags.ToString()).Append(']');
+        if (value.Phase != ContactPhase.None) text.Append(' ').Append(value.Phase);
+        if (value.Sample.TimestampUsec != 0 || value.Sample.Sequence != 0)
+            text.Append(CultureInfo.InvariantCulture, $" t={value.Sample.TimestampUsec}µs seq={value.Sample.Sequence} src={value.Sample.SourceId}");
+        return text.ToString();
+    }
+
     /// <summary>One action evaluation as readable lines: bindings, each stage, triggers, the result.</summary>
     public static string Describe(ProfiledAction a)
     {
         var text = new StringBuilder();
-        text.Append(CultureInfo.InvariantCulture, $"{a.Action} [{a.Step} @ {a.TimeInTick * 1000.0:0.##} ms]  {a.Phase} {FormatValue(a.Kind, a.Value)}");
+        bool structured = ValueFields.IsStructured(a.Kind);
+        text.Append(CultureInfo.InvariantCulture, $"{a.Action} [{a.Step} @ {a.TimeInTick * 1000.0:0.##} ms]  {a.Phase} {(structured ? FormatSample(a.Sample) : FormatValue(a.Kind, a.Value))}");
         if (a.Events != ActionEvents.None) text.Append(CultureInfo.InvariantCulture, $"  events: {a.Events}");
         if (a.EndReason.HasValue) text.Append(CultureInfo.InvariantCulture, $"  ended: {a.EndReason}");
         if (a.ConsumesInput) text.Append("  (consumes input)");
@@ -471,7 +525,9 @@ public sealed class InputProfiler
                 continue;
             }
             text.Append("raw ").Append(FormatValue(a.Kind, b.RawValue));
-            foreach (var m in b.Modifiers) text.Append(" → ").Append(m.Modifier).Append(' ').Append(FormatValue(a.Kind, m.Output));
+            foreach (var m in b.Modifiers)
+                text.Append(" → ").Append(m.Modifier).Append(m.Field != ValueField.None ? $" ({m.Field})" : string.Empty).Append(' ').Append(FormatValue(a.Kind, m.Output));
+            if (structured) text.Append("  sample ").Append(FormatSample(b.Sample));
             foreach (var t in b.Triggers) text.Append(" | ").Append(t.Trigger).Append(": ").Append(t.Phase);
             text.Append(CultureInfo.InvariantCulture, $"  ⇒ {b.Phase}{(b.Fires ? " (fires)" : "")}");
             text.AppendLine();
@@ -544,7 +600,7 @@ public sealed class InputProfiler
                     ["ctx"] = b.Context, ["prio"] = b.ContextPriority, ["i"] = b.Index, ["src"] = b.Source,
                     ["st"] = b.Status.ToString(), ["by"] = b.SuppressedBy, ["raw"] = V(b.RawValue),
                     ["mods"] = Stages(b.Modifiers), ["trig"] = TriggerList(b.Triggers), ["v"] = V(b.Value),
-                    ["p"] = b.Phase.ToString(), ["fires"] = b.Fires,
+                    ["p"] = b.Phase.ToString(), ["fires"] = b.Fires, ["sample"] = SampleToJson(b.Sample),
                 });
             var node = new JsonObject
             {
@@ -554,6 +610,7 @@ public sealed class InputProfiler
                 ["in"] = V(a.InputValue), ["p"] = a.Phase.ToString(), ["ev"] = (int)a.Events,
             };
             if (a.EndReason.HasValue) node["end"] = a.EndReason.Value.ToString();
+            if (ValueFields.IsStructured(a.Kind)) node["sample"] = SampleToJson(a.Sample);
             actions.Add(node);
         }
         return new JsonObject
@@ -591,6 +648,7 @@ public sealed class InputProfiler
                     Combined = ToV(a["comb"]), Injected = (bool?)a["inj"] ?? false, Value = ToV(a["v"]), RawValue = ToV(a["raw"]),
                     InputValue = ToV(a["in"]), Phase = Enum(a["p"], TriggerPhase.Idle), Events = (ActionEvents)((int?)a["ev"] ?? 0),
                     EndReason = a["end"] != null ? Enum(a["end"], InputEndReason.Released) : null,
+                    Sample = SampleFromJson(a["sample"], Enum(a["k"], ActionValueKind.Digital)),
                 };
                 ReadStages(a["mods"], action.Modifiers);
                 ReadTriggers(a["trig"], action.Triggers);
@@ -604,6 +662,7 @@ public sealed class InputProfiler
                             Source = (string)b["src"] ?? string.Empty, Status = Enum(b["st"], BindingTraceStatus.Evaluated),
                             SuppressedBy = (string)b["by"] ?? string.Empty, RawValue = ToV(b["raw"]), Value = ToV(b["v"]),
                             Phase = Enum(b["p"], TriggerPhase.Idle), Fires = (bool?)b["fires"] ?? false,
+                            Sample = SampleFromJson(b["sample"], action.Kind),
                         };
                         ReadStages(b["mods"], binding.Modifiers);
                         ReadTriggers(b["trig"], binding.Triggers);
@@ -612,6 +671,25 @@ public sealed class InputProfiler
                 frame.Actions.Add(action);
             }
         return frame;
+    }
+
+    // A structured value with every lane, its flags, phase and sample information (null for numeric values).
+    private static JsonNode SampleToJson(in ActionValue value)
+    {
+        if (!ValueFields.IsStructured(value.Kind)) return null;
+        return new JsonObject
+        {
+            ["k"] = value.Kind.ToString(), ["l0"] = V(value.Raw), ["l1"] = V(value.Lane1), ["l2"] = V(value.Lane2), ["l3"] = V(value.Lane3),
+            ["flags"] = (int)value.Flags, ["phase"] = value.Phase.ToString(), ["usec"] = value.Sample.TimestampUsec,
+            ["seq"] = value.Sample.Sequence, ["src"] = value.Sample.SourceId,
+        };
+    }
+
+    private static ActionValue SampleFromJson(JsonNode node, ActionValueKind kind)
+    {
+        if (node is not JsonObject o) return ActionValue.Zero(kind);
+        return new ActionValue(Enum(o["k"], kind), ToV(o["l0"]), ToV(o["l1"]), ToV(o["l2"]), ToV(o["l3"]), (ActionValueFlags)((int?)o["flags"] ?? 0),
+            Enum(o["phase"], ContactPhase.None), new InputSampleInfo((ulong?)o["usec"] ?? 0, (uint?)o["seq"] ?? 0, (int?)o["src"] ?? 0));
     }
 
     private static void ReadStages(JsonNode node, List<ProfiledModifierStage> into)

@@ -93,6 +93,19 @@ public abstract class InputBackend
     protected void ClearControl(string deviceType, int index, string control)
         => System?.ClearDeviceControl(this, deviceType, index, control);
 
+    /// <summary>
+    /// Commits a whole pose of one of this backend's devices at once: "&lt;pose&gt;/position", "/orientation"
+    /// (quaternion), "/rotation" (Euler), "/linear_velocity" and "/angular_velocity" are written together as one
+    /// sample with one sequence number, so no evaluation step ever sees half of it and a
+    /// <see cref="ActionValueKind.Pose3D"/> reading knows its fields belong together. Untracked parts are cleared.
+    /// </summary>
+    protected void SetPose(string deviceType, int index, string poseName, in InputPose pose)
+        => System?.SetDevicePose(this, deviceType, index, poseName, pose);
+
+    /// <summary>A pose lost tracking: every part is cleared at once (actions reading it end canceled with <see cref="InputEndReason.TrackingLost"/>).</summary>
+    protected void ClearPose(string deviceType, int index, string poseName)
+        => System?.SetDevicePose(this, deviceType, index, poseName, default);
+
     /// <summary>Writes a scalar control value.</summary>
     protected void SetControl(string deviceType, int index, string control, float value)
         => SetControl(deviceType, index, control, new Vector4(value, 0f, 0f, 0f));

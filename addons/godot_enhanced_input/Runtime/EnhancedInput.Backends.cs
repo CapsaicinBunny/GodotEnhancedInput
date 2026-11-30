@@ -140,6 +140,29 @@ public partial class EnhancedInput
         if (IsCurrentDeviceOf(backend, deviceType, runtime)) RouteDeviceControl(deviceType, runtime, control, Vector4.Zero, tracked: false, clear: true);
     }
 
+    /// <summary>
+    /// Commits a whole pose of a backend device (by its runtime index) as one sample (see
+    /// <see cref="InputBackend.SetPose"/>) and routes it like a control. A pose with no tracking clears it.
+    /// </summary>
+    public void SetDevicePose(string deviceType, int index, string poseName, in InputPose pose)
+        => RouteDevicePose(deviceType, index, poseName, pose);
+
+    internal void SetDevicePose(InputBackend backend, string deviceType, int index, string poseName, in InputPose pose)
+    {
+        int runtime = RuntimeIndexOf(backend, deviceType, index);
+        if (IsCurrentDeviceOf(backend, deviceType, runtime)) RouteDevicePose(deviceType, runtime, poseName, pose);
+    }
+
+    private void RouteDevicePose(string deviceType, int runtime, string poseName, in InputPose pose)
+    {
+        EnsureDefaultPlayer();
+        var id = GetCustomDevice(deviceType, runtime)?.Id ?? $"{deviceType}:{runtime}";
+        foreach (var p in _players)
+            if (p.OwnedCustomDevices.Contains(id)) { p.ReceivePose(deviceType, runtime, poseName, pose); return; }
+        foreach (var p in _players)
+            if (p.ReceivesUnownedJoypads && p.OwnedCustomDevices.Count == 0) p.ReceivePose(deviceType, runtime, poseName, pose);
+    }
+
     /// <summary>Another live backend holds this record (so a new device must take another id).</summary>
     private bool TakenByAnotherBackend(InputDeviceInfo device, InputBackend backend)
         => device != null && device.IsConnected && device.Backend != null && device.Backend != backend && _backends.Contains(device.Backend);

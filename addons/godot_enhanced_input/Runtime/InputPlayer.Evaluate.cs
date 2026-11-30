@@ -67,6 +67,13 @@ public partial class InputPlayer : IChannelMask
             // Profiling is opt-in: without a profiler none of the tracing below runs or allocates.
             var trace = _profileFrame != null ? BeginActionTrace(action) : null;
 
+            if (ValueFields.IsStructured(kind))
+            {
+                // Poses, rays, contacts, pens and options: one whole sample from one binding (see InputPlayer.Structured.cs).
+                ResolveStructured(action, state, kind, disabled, silenced, wasTracked, evaluatedThisFrame, passThrough, trace);
+                return;
+            }
+
             if (_bindingsByAction.TryGetValue(action, out var list))
             {
                 for (int i = 0; i < list.Count; i++)
@@ -166,11 +173,11 @@ public partial class InputPlayer : IChannelMask
             {
                 anyEvaluated = true;
                 if (trace != null) trace.Injected = true;
-                injected = ActionValue.Shape(kind, injected);
-                firing = Accumulate(kind, firing, injected, mode);
-                raw = Accumulate(kind, raw, injected, mode);
-                input = Accumulate(kind, input, injected, mode);
-                if (!ActionValue.IsZeroOf(kind, injected)) triggerlessNonZero = true;
+                var injectedRaw = ActionValue.Shape(kind, injected.Raw);
+                firing = Accumulate(kind, firing, injectedRaw, mode);
+                raw = Accumulate(kind, raw, injectedRaw, mode);
+                input = Accumulate(kind, input, injectedRaw, mode);
+                if (!ActionValue.IsZeroOf(kind, injectedRaw)) triggerlessNonZero = true;
             }
 
             EnsureArray(ref state.ModifierMemories, action.Modifiers?.Count ?? 0);
@@ -188,14 +195,14 @@ public partial class InputPlayer : IChannelMask
                 state.ResetMemories();
                 state.ToggleOn = false;
                 state.TogglePressed = false;
-                state.InputValue = ActionValue.Zero(kind);
+                state.SetInputRaw(Vector4.Zero);
                 // Nothing left to evaluate is never a release: the input was taken away.
                 InputEndReason? why = cut ?? (disabled ? InputEndReason.Blocked : silenced ? InputEndReason.Paused
                     : list != null && list.Count > 0 ? InputEndReason.Blocked
                     : state.HadBindings ? _planChangeReason
                     : null);   // only injected input drove it: its end is a genuine release
                 state.HadBindings = false;
-                state.Advance(TriggerPhase.Idle, ActionValue.Zero(kind), _delta, ActionValue.Zero(kind), _tick, why);
+                state.Advance(TriggerPhase.Idle, kind, Vector4.Zero, _delta, Vector4.Zero, _tick, why);
                 // Taken away (context removed, disabled, paused…): a buffered press is not used later.
                 if (why.HasValue && why.Value != InputEndReason.Released && !action.KeepBufferedWhenCanceled)
                     state.ConsumedActivation = state.TriggerCount;
@@ -209,6 +216,8 @@ public partial class InputPlayer : IChannelMask
                 var value = Trim(kind, trace == null
                     ? ApplyModifiers(action.Modifiers, state.ModifierMemories, firing, kind, nature ?? ValueNature.State)
                     : ApplyModifiersTraced(action.Modifiers, state.ModifierMemories, firing, kind, nature ?? ValueNature.State, trace.Modifiers));
+                // Whole numbers are rounded (and limited) after the action's modifiers, the way the action says.
+                if (kind == ActionValueKind.Integer) value = new Vector4(action.ToInteger(value.X), 0f, 0f, 0f);
                 TriggerPhase finalPhase;
                 if (HasTriggers(action.Triggers))
                 {
@@ -243,12 +252,12 @@ public partial class InputPlayer : IChannelMask
                 if (_finalStep && evaluatedThisFrame && state.Phase == TriggerPhase.Triggered && finalPhase != TriggerPhase.Triggered && !cut.HasValue)
                 {
                     finalPhase = TriggerPhase.Triggered;
-                    value = state.Value.Raw;
+                    value = state.ValueRaw;
                     latched = true;
                 }
-                state.InputValue = new ActionValue(kind, Trim(kind, input));
-                if (state.Value.Raw != value) state.LastChangeTime = StepClock;
-                state.Advance(finalPhase, new ActionValue(kind, value), _delta, new ActionValue(kind, Trim(kind, raw)), _tick, cut);
+                state.SetInputRaw(Trim(kind, input));
+                if (state.ValueRaw != value) state.LastChangeTime = StepClock;
+                state.Advance(finalPhase, kind, value, _delta, Trim(kind, raw), _tick, cut);
                 if (latched) state.HoldOver();   // carried to the frame's end: nothing new happened
                 else if (cut.HasValue && state.Phase == TriggerPhase.Idle && !action.KeepBufferedWhenCanceled)
                     state.ConsumedActivation = state.TriggerCount;   // cut off: a buffered press is forgotten
@@ -302,8 +311,11 @@ public partial class InputPlayer : IChannelMask
             var key = keys[i];
             if (Raw.WasCanceled(Raw.PhysicalOf(key), out reason) || Raw.WasCanceled(key, out reason)) return true;
             if (key.Device == SourceKey.AnyDevice && key.IsPerDevice)
-                foreach (var d in Raw.DevicesWithChannel(key.Kind))
-                    if (Raw.WasCanceled(key with { Device = d }, out reason)) return true;
+            {
+                var devices = Raw.DeviceList(key.Kind);
+                for (int n = 0; n < devices.Count; n++)
+                    if (Raw.WasCanceled(key with { Device = devices[n] }, out reason)) return true;
+            }
         }
         reason = InputEndReason.Released;
         return false;
@@ -341,6 +353,7 @@ public partial class InputPlayer : IChannelMask
         {
             var modifier = modifiers[i];
             if (modifier == null) continue;
+            if (kind == ActionValueKind.Integer && !modifier.SupportsValueKind(kind)) continue;
             value = modifier.Run(value, new ModifierContext(kind, _delta, this, memories[i], nature));
         }
         return value;
@@ -368,7 +381,7 @@ public partial class InputPlayer : IChannelMask
 
     private static Vector4 Trim(ActionValueKind kind, Vector4 value) => kind switch
     {
-        ActionValueKind.Digital or ActionValueKind.Axis1D => new Vector4(value.X, 0f, 0f, 0f),
+        ActionValueKind.Digital or ActionValueKind.Axis1D or ActionValueKind.Integer => new Vector4(value.X, 0f, 0f, 0f),
         ActionValueKind.Axis2D => new Vector4(value.X, value.Y, 0f, 0f),
         ActionValueKind.Axis3D or ActionValueKind.Euler => new Vector4(value.X, value.Y, value.Z, 0f),
         ActionValueKind.Quaternion => ActionValue.IsZeroOf(kind, value) ? Vector4.Zero : ActionValue.FromQuaternion(ActionValue.ToQuaternion(value)),
@@ -381,6 +394,22 @@ public partial class InputPlayer : IChannelMask
     Vector4 ISourceReader.Read(in SourceKey key) => ReadRaw(key, _readEntry != null ? this : null);
 
     ulong ISourceReader.PressOrder(in SourceKey key) => Raw.PressOrder(key);
+
+    IReadOnlyList<int> ISourceReader.DevicesWith(RawKind kind) => Raw.DeviceList(kind);
+
+    bool ISourceReader.IsPresent(in SourceKey key) => !HiddenFromRead(key) && Raw.IsPresent(key);
+
+    bool ISourceReader.IsTracked(in SourceKey key) => !HiddenFromRead(key) && Raw.IsTracked(key);
+
+    uint ISourceReader.SequenceOf(in SourceKey key) => Raw.SequenceOf(key);
+
+    ulong ISourceReader.StampOf(in SourceKey key) => Raw.StampOf(key);
+
+    ulong ISourceReader.Frame => _tick;
+
+    bool ISourceReader.WasCanceled(in SourceKey key, out InputEndReason reason) => Raw.WasCanceled(key, out reason);
+
+    private bool HiddenFromRead(in SourceKey key) => _readEntry != null && key.Device != SourceKey.AnyDevice && ChannelHidden(_readEntry, Raw.PhysicalOf(key));
 
     Vector2 ISourceReader.ReadStick(JoyAxis x, JoyAxis y, int device) => Raw.ReadStick(x, y, device, _readEntry != null ? this : null);
 

@@ -47,6 +47,16 @@ public enum RawKind
     DeviceControl,
     /// <summary>A joypad touchpad channel (code: touchpad × 16 + <see cref="TouchpadChannel"/>).</summary>
     JoyTouchpad,
+    /// <summary>A finger's pressure.</summary>
+    TouchPressure,
+    /// <summary>A finger's velocity (pixels per second).</summary>
+    TouchVelocity,
+    /// <summary>How many fingers are down.</summary>
+    TouchCount,
+    /// <summary>The origin of the pointer's ray through the view camera (written once per tick, recorded).</summary>
+    PointerRayOrigin,
+    /// <summary>The direction of the pointer's ray through the view camera (written once per tick, recorded).</summary>
+    PointerRayDirection,
 }
 
 /// <summary>
@@ -134,8 +144,14 @@ public readonly record struct SourceKey(RawKind Kind, long Code, int Device, str
     {
         TouchChannel.Position => new(RawKind.TouchPosition, 0, finger, null),
         TouchChannel.Drag => new(RawKind.TouchDrag, 0, finger, null),
-        _ => new(RawKind.TouchPressed, 0, finger, null),
+        TouchChannel.Pressure => new(RawKind.TouchPressure, 0, finger, null),
+        TouchChannel.Velocity => new(RawKind.TouchVelocity, 0, finger, null),
+        TouchChannel.Count => new(RawKind.TouchCount, 0, AnyDevice, null),
+        _ => new(RawKind.TouchPressed, 0, finger, null),   // Pressed, and Contact's primary channel
     };
+
+    /// <summary>The pointer's ray through the view camera: its origin or its direction.</summary>
+    public static SourceKey ForPointerRay(bool direction, long pointer = 0) => new(direction ? RawKind.PointerRayDirection : RawKind.PointerRayOrigin, pointer, AnyDevice, null);
 
     /// <summary>True for joypad channels, which are stored per device.</summary>
     public bool IsJoypad => Kind is RawKind.JoyButton or RawKind.JoyAxis or RawKind.JoyTouchpad || (Kind == RawKind.Motion && Device != Handheld);
@@ -144,7 +160,7 @@ public readonly record struct SourceKey(RawKind Kind, long Code, int Device, str
     public bool IsPerDevice => IsJoypad || IsTouch || Kind == RawKind.DeviceControl;
 
     /// <summary>True for touch channels, which are stored per finger (in <see cref="Device"/>).</summary>
-    public bool IsTouch => Kind is RawKind.TouchPressed or RawKind.TouchPosition or RawKind.TouchDrag;
+    public bool IsTouch => Kind is RawKind.TouchPressed or RawKind.TouchPosition or RawKind.TouchDrag or RawKind.TouchPressure or RawKind.TouchVelocity;
 
     /// <summary>The same channel with the device cleared, as used for consumption between contexts.</summary>
     public SourceKey WithoutDevice() => Device == AnyDevice ? this : this with { Device = AnyDevice };
@@ -158,7 +174,7 @@ public readonly record struct SourceKey(RawKind Kind, long Code, int Device, str
         RawKind.JoyAxis => $"Joy{(Device < 0 ? "*" : Device.ToString())}:{(JoyAxis)Code}",
         RawKind.InputMapAction => $"InputMap:{Name}",
         RawKind.Virtual => $"Virtual:{Name}",
-        RawKind.TouchPressed or RawKind.TouchPosition or RawKind.TouchDrag => $"{Kind}:{(Device < 0 ? "*" : Device.ToString())}",
+        RawKind.TouchPressed or RawKind.TouchPosition or RawKind.TouchDrag or RawKind.TouchPressure or RawKind.TouchVelocity => $"{Kind}:{(Device < 0 ? "*" : Device.ToString())}",
         RawKind.Motion => $"Motion:{(MotionSensor)Code}@{(Device == Handheld ? "handheld" : Device < 0 ? "*" : Device.ToString())}",
         RawKind.DeviceControl => $"Device{(Device < 0 ? "*" : Device.ToString())}:{Name}",
         RawKind.JoyTouchpad => $"Joy{(Device < 0 ? "*" : Device.ToString())}:Touchpad{(Code >= 16 ? (Code / 16).ToString() : "")}.{(TouchpadChannel)(Code % 16)}",
@@ -180,4 +196,29 @@ public interface ISourceReader
     /// never). Opposing-input rules (<see cref="OpposingInputs"/>) use it to tell which side came last.
     /// </summary>
     ulong PressOrder(in SourceKey key) => 0;
+
+    /// <summary>The devices (or fingers) that have written a channel of this kind (structured readings pick one).</summary>
+    System.Collections.Generic.IReadOnlyList<int> DevicesWith(RawKind kind) => System.Array.Empty<int>();
+
+    /// <summary>Whether a channel has a value now and is not hidden from the reader (a tracked pose at the origin is present).</summary>
+    bool IsPresent(in SourceKey key) => Read(key) != Vector4.Zero;
+
+    /// <summary>Whether a channel is a tracked quantity with a value, not hidden from the reader.</summary>
+    bool IsTracked(in SourceKey key) => false;
+
+    /// <summary>The sequence number of the whole sample a channel was last committed with (0: written on its own).</summary>
+    uint SequenceOf(in SourceKey key) => 0;
+
+    /// <summary>When a channel was last written, in microseconds on the player's clock (0: unknown).</summary>
+    ulong StampOf(in SourceKey key) => 0;
+
+    /// <summary>The frame (tick) being evaluated, counting up (0: unknown) — a contact's final sample is kept for the rest of its frame.</summary>
+    ulong Frame => 0;
+
+    /// <summary>Whether a channel was cut off (not released) in the step being evaluated, and why.</summary>
+    bool WasCanceled(in SourceKey key, out InputEndReason reason)
+    {
+        reason = InputEndReason.Released;
+        return false;
+    }
 }

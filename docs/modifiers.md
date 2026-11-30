@@ -53,6 +53,16 @@ mouse movement correctly.
 ignores small rotations (its `Lower` is a fraction of half a turn, so 0.03 is about 5°), a scale of 0.5
 halves the turn, negate inverts it, normalize keeps it a unit quaternion.
 
+## Structured values
+
+On [structured actions](structured-values.md) (poses, rays, contacts, pens) a modifier changes **one
+field** — its `Field`, by default the kind's first (a pose's position, a ray's direction) — and only fields it
+supports (`SupportedFieldsFor`): Scale, Deadzone, Normalize, RotationOffset, RotationSmoothing,
+Sensitivity, Quantize and Remap have fields there; the others are numeric only and are skipped (the
+validator says so, and the editor does not offer them). Flags are never numbers, so no modifier can change
+whether a pose is tracked. Enum actions take no modifiers. To support structured kinds in your own modifier,
+override `SupportedFieldsFor(kind)` (and `WorksOnRotations` if it works on rotations).
+
 ## Recipes
 
 **Four keys as four bindings** (instead of a `KeyAxis2D` source), with `Sum` accumulation:

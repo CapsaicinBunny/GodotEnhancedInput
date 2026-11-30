@@ -39,6 +39,12 @@ as actuated. Zero is never actuated.
 | `DwellTrigger` | explicit | Look (or point) and hold still to select: ongoing while a position stays within `Radius` of where it settled, triggered once after `DwellSeconds` (again only after it moves away, or every `DwellSeconds` with `Repeat`). Zero counts as "no gaze". For eye trackers, head pointers, accessibility. | `Radius`, `DwellSeconds`, `Repeat` |
 | `PredicateTrigger` | any | Its phase comes from a C# function (`Evaluator`), for one-off rules. Set in code. | `Evaluator`, `TriggerRole` |
 
+On [structured actions](structured-values.md), actuation comes from the value's flags, not from a
+threshold: Pressed fires when a contact begins or a pose becomes tracked, Released when the finger lifts,
+Hold while it stays down. `ChangedTrigger` compares every field, flag and the phase; `ThresholdTrigger`,
+`DistanceTrigger`, `FlickTrigger` and `ReleaseVelocityTrigger` can watch one field (`Field`: a contact's
+pressure, a pose's velocity).
+
 ## Timing settings
 
 Durations are multiplied by player settings, so a player can make taps more forgiving or holds

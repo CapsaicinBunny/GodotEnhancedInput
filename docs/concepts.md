@@ -11,8 +11,10 @@
 ## Game actions and values
 
 An `EnhancedInputAction` is a resource describing something the player wants to do. Its **value kind** is
-`Digital`, `Axis1D`, `Axis2D`, `Axis3D`, `Axis4D`, `Quaternion` or `Euler`. Values are
-`ActionValue`s: a kind plus a `Vector4`.
+`Digital`, `Axis1D`, `Axis2D`, `Axis3D`, `Axis4D`, `Quaternion` or `Euler` — or one of the
+[structured kinds](structured-values.md): `Integer`, `Enum`, `Pose2D`, `Pose3D`, `Ray3D`, `TouchContact`
+and `PenSample`. Values are `ActionValue`s: a kind plus a `Vector4` (structured kinds add more fields, and
+flags, a contact phase and sample information kept apart from the numbers).
 
 - `AsBool()`, `AsFloat()`, `AsVector2()`, `AsVector3()`, `AsVector4()`, `AsQuaternion()`,
   `AsEuler()` and `AsBasis()` read it; implicit conversions exist too.

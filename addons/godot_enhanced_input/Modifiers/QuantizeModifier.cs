@@ -37,4 +37,15 @@ public partial class QuantizeModifier : InputModifier
         if (Mathf.IsZeroApprox(snapped.Y)) snapped.Y = 0f;
         return new Vector3(snapped.X, snapped.Y, v.Z);
     }
+
+    /// <inheritdoc/>
+    public override ValueField SupportedFieldsFor(ActionValueKind kind) => kind switch
+    {
+        ActionValueKind.Pose2D or ActionValueKind.Pose3D => ValueField.Position,
+        ActionValueKind.TouchContact or ActionValueKind.PenSample => ValueField.Position,
+        _ => base.SupportedFieldsFor(kind),
+    };
+
+    /// <inheritdoc/>
+    protected override ValueField StructuredFields => ValueField.Position;
 }

@@ -85,6 +85,7 @@ public static class BindingValidator
                     binding.IsRebindable ? "No default input (left for the player to choose)." : "The binding has no input.");
 
             CheckLists(binding.Modifiers, binding.Triggers, bound, Add);
+            if (binding.Action != null) CheckStructuredBinding(binding, Add);
 
             if (binding.Action != null && binding.Source != null && binding.Source.Kind != SourceKind.None)
             {
@@ -132,7 +133,107 @@ public static class BindingValidator
             else names[action.Name] = action;
 
             CheckLists(action.Modifiers, action.Triggers, bound, (severity, message) => Add(severity, $"{action.Name}: {message}"));
+            CheckStructuredAction(action, (severity, message) => Add(severity, $"{action.Name}: {message}"));
         }
+    }
+
+    // ------------------------------------------------------------------
+    //  Structured values (poses, rays, contacts, pens, options, integers)
+    // ------------------------------------------------------------------
+
+    private static void CheckStructuredBinding(ActionBinding binding, System.Action<IssueSeverity, string> add)
+    {
+        var action = binding.Action;
+        var kind = action.ValueKind;
+        CheckFields(kind, binding.Modifiers, binding.Triggers, add);
+        var source = binding.Source;
+        if (source == null || source.Kind == SourceKind.None) return;
+
+        bool button = source.Kind is SourceKind.Key or SourceKind.MouseButton or SourceKind.JoyButton or SourceKind.KeyAxis1D or SourceKind.KeyAxis2D;
+        switch (kind)
+        {
+            case ActionValueKind.Pose3D or ActionValueKind.Pose2D or ActionValueKind.Ray3D when button:
+                add(IssueSeverity.Error, $"{Describe(source)} cannot give a {kind}: bind a tracked pose (pose(@xr:aim)), a ray (ray(@xr:aim), ray(mouse:position)) or virtual controls.");
+                break;
+            case ActionValueKind.TouchContact when !(source.Kind == SourceKind.Touch && source.TouchChannel == TouchChannel.Contact):
+                add(IssueSeverity.Warning, $"{Describe(source)} only gives a position: contact phases, pressure and the finger come from touch:contact.");
+                break;
+            case ActionValueKind.PenSample when !(source.Kind == SourceKind.Pen && source.PenChannel == PenChannel.Sample):
+                add(IssueSeverity.Warning, $"{Describe(source)} only gives a position: pressure, tilt and the eraser come from pen:sample.");
+                break;
+            case ActionValueKind.Enum when action.Selection != EnumSelection.Direct:
+                if (string.IsNullOrEmpty(binding.OptionId))
+                    add(IssueSeverity.Error, $"The binding selects no option of {action.Name} (set its option id).");
+                else if (action.IndexOfOption(binding.OptionId) < 0)
+                    add(IssueSeverity.Error, $"Option \"{binding.OptionId}\" is not one of {action.Name}'s options.");
+                break;
+        }
+
+        if (source.IsSampleComposite && !source.AllowMixedDevices && NamesSeveralDevices(source))
+            add(IssueSeverity.Error, $"{Describe(source)} reads its parts from different devices: one sample must come from one device (turn on Allow Mixed Devices if this rig is intended).");
+    }
+
+    private static void CheckStructuredAction(EnhancedInputAction action, System.Action<IssueSeverity, string> add)
+    {
+        var kind = action.ValueKind;
+        CheckFields(kind, action.Modifiers, action.Triggers, add);
+        if (ValueFields.IsStructured(kind) && action.Accumulation != ValueAccumulation.Strongest)
+            add(IssueSeverity.Info, $"Accumulation does not apply to {kind} actions: one binding's whole sample is the value.");
+        if (kind == ActionValueKind.Enum)
+        {
+            if (action.Options == null || action.Options.Count == 0) add(IssueSeverity.Error, "An enum action has no options.");
+            else
+            {
+                var ids = new HashSet<string>();
+                foreach (var option in action.Options)
+                {
+                    if (option == null || string.IsNullOrEmpty(option.Id)) add(IssueSeverity.Error, "An option has no id.");
+                    else if (!ids.Add(option.Id)) add(IssueSeverity.Error, $"Option id \"{option.Id}\" is used twice.");
+                }
+                if (!string.IsNullOrEmpty(action.DefaultOptionId) && action.IndexOfOption(action.DefaultOptionId) < 0)
+                    add(IssueSeverity.Warning, $"Default option \"{action.DefaultOptionId}\" is not one of the options (the first is used).");
+            }
+        }
+        if (kind == ActionValueKind.Integer && action.ClampInteger && action.IntegerMinimum > action.IntegerMaximum)
+            add(IssueSeverity.Warning, "The integer minimum is larger than its maximum (they are swapped).");
+    }
+
+    /// <summary>Modifiers and triggers pointed at fields the kind does not have, or that cannot change them.</summary>
+    private static void CheckFields(ActionValueKind kind, Godot.Collections.Array<InputModifier> modifiers, Godot.Collections.Array<InputTrigger> triggers, System.Action<IssueSeverity, string> add)
+    {
+        if (!ValueFields.IsStructured(kind)) return;
+        if (modifiers != null)
+            foreach (var modifier in modifiers)
+            {
+                if (modifier == null) continue;
+                var field = ValueFields.Resolve(kind, modifier.Field);
+                if (!modifier.SupportsValueKind(kind))
+                    add(IssueSeverity.Error, $"{InputProfiler.NameOf(modifier)} does not work on {kind} values (it is skipped).");
+                else if (!modifier.Supports(kind, field))
+                    add(IssueSeverity.Error, $"{InputProfiler.NameOf(modifier)} cannot change the {field} of a {kind} value (it is skipped; it can change: {modifier.SupportedFieldsFor(kind)}).");
+            }
+        if (triggers != null)
+            foreach (var trigger in triggers)
+                if (trigger != null && trigger.SupportsFieldTargeting && !ValueFields.Has(kind, ValueFields.Resolve(kind, trigger.Field)))
+                    add(IssueSeverity.Warning, $"{InputProfiler.NameOf(trigger)} looks at {trigger.Field}, which a {kind} value does not have (it reads zero).");
+    }
+
+    private static bool NamesSeveralDevices(InputSource source)
+    {
+        int device = int.MinValue;
+        foreach (var part in source.Parts)
+        {
+            if (part == null) continue;
+            var keys = new List<SourceKey>();
+            part.CollectKeys(keys);
+            foreach (var key in keys)
+            {
+                if (!key.IsPerDevice || key.Device == SourceKey.AnyDevice) continue;
+                if (device == int.MinValue) device = key.Device;
+                else if (device != key.Device) return true;
+            }
+        }
+        return false;
     }
 
     private static void CheckLists(

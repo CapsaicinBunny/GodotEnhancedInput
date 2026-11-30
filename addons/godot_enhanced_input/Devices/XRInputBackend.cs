@@ -147,8 +147,6 @@ public sealed class XRInputBackend : InputBackend
         }
     }
 
-    private static readonly string[] PoseParts = { "/position", "/orientation", "/rotation", "/linear_velocity", "/angular_velocity" };
-
     private void PollPoses(XRPositionalTracker tracker, int index)
     {
         foreach (var poseName in Poses)
@@ -157,16 +155,19 @@ public sealed class XRInputBackend : InputBackend
             if (pose == null || !pose.HasTrackingData)
             {
                 // Not tracked: the pose has no value (not "at the origin").
-                foreach (var part in PoseParts) ClearControl(DeviceType, index, poseName + part);
+                ClearPose(DeviceType, index, poseName);
                 continue;
             }
+            // One committed sample: position, rotation and velocities always belong to the same measurement.
             var transform = pose.Transform;
-            var rotation = transform.Basis.GetRotationQuaternion();
-            SetTrackedControl(DeviceType, index, poseName + "/position", transform.Origin);
-            SetTrackedControl(DeviceType, index, poseName + "/orientation", rotation);
-            SetTrackedControl(DeviceType, index, poseName + "/rotation", rotation.GetEuler());
-            SetTrackedControl(DeviceType, index, poseName + "/linear_velocity", pose.LinearVelocity);
-            SetTrackedControl(DeviceType, index, poseName + "/angular_velocity", pose.AngularVelocity);
+            SetPose(DeviceType, index, poseName, new InputPose
+            {
+                Position = transform.Origin,
+                Rotation = transform.Basis.GetRotationQuaternion(),
+                LinearVelocity = pose.LinearVelocity,
+                AngularVelocity = pose.AngularVelocity,
+                Tracking = TrackingFlags.Position | TrackingFlags.Rotation | TrackingFlags.LinearVelocity | TrackingFlags.AngularVelocity,
+            });
         }
     }
 

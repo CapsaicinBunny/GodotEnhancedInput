@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using Godot.Collections;
 
@@ -75,7 +76,19 @@ public partial class EnhancedInputAction : EnhancedInputResource
     [Export] public ActionEvaluation Evaluation { get; set; } = ActionEvaluation.Continuous;
 
     /// <summary>The shape of the value.</summary>
-    [Export] public ActionValueKind ValueKind { get; set; } = ActionValueKind.Digital;
+    [Export]
+    public ActionValueKind ValueKind
+    {
+        get => _valueKind;
+        set
+        {
+            if (_valueKind == value) return;
+            _valueKind = value;
+            NotifyPropertyListChanged();   // show the settings of the new kind
+        }
+    }
+
+    private ActionValueKind _valueKind = ActionValueKind.Digital;
 
     /// <summary>How the values of several bindings that drive this action at once are combined.</summary>
     [Export] public ValueAccumulation Accumulation { get; set; } = ValueAccumulation.Strongest;
@@ -97,6 +110,108 @@ public partial class EnhancedInputAction : EnhancedInputResource
 
     /// <summary>Free-form notes for designers.</summary>
     [Export(PropertyHint.MultilineText)] public string Description { get; set; } = string.Empty;
+
+    // ------------------------------------------------------------------
+    //  Enum actions
+    // ------------------------------------------------------------------
+
+    /// <summary>The options of an <see cref="ActionValueKind.Enum"/> action, in order (the index is the value; the id is what bindings refer to).</summary>
+    [ExportGroup("Enum")]
+    [Export] public Array<InputEnumOption> Options { get; set; } = new();
+
+    /// <summary>How the option is picked (<see cref="EnumSelection"/>).</summary>
+    [Export] public EnumSelection Selection { get; set; } = EnumSelection.WhileHeld;
+
+    /// <summary>The option selected when nothing selects one (<see cref="EnumSelection.WhileHeld"/>) and before anything has. Empty: the first option.</summary>
+    [Export] public string DefaultOptionId { get; set; } = string.Empty;
+
+    /// <summary>What an index or id the action does not have selects.</summary>
+    [Export] public InvalidOption InvalidOption { get; set; } = InvalidOption.UseDefault;
+
+    // ------------------------------------------------------------------
+    //  Integer actions
+    // ------------------------------------------------------------------
+
+    /// <summary>How an <see cref="ActionValueKind.Integer"/> action rounds (after its modifiers).</summary>
+    [ExportGroup("Integer")]
+    [Export] public IntegerRounding IntegerRounding { get; set; } = IntegerRounding.Round;
+
+    /// <summary>Clamp an integer action to <see cref="IntegerMinimum"/>…<see cref="IntegerMaximum"/>.</summary>
+    [Export]
+    public bool ClampInteger
+    {
+        get => _clampInteger;
+        set
+        {
+            if (_clampInteger == value) return;
+            _clampInteger = value;
+            NotifyPropertyListChanged();
+        }
+    }
+
+    private bool _clampInteger;
+
+    /// <summary>Smallest value when <see cref="ClampInteger"/> is on.</summary>
+    [Export] public int IntegerMinimum { get; set; }
+
+    /// <summary>Largest value when <see cref="ClampInteger"/> is on.</summary>
+    [Export] public int IntegerMaximum { get; set; } = 10;
+
+    /// <summary>Largest magnitude an integer action represents exactly (2^24); values beyond it saturate.</summary>
+    public const int IntegerLimit = 16_777_216;
+
+    /// <summary>The index of an option id, or −1.</summary>
+    public int IndexOfOption(string id)
+    {
+        if (string.IsNullOrEmpty(id) || Options == null) return -1;
+        for (int i = 0; i < Options.Count; i++)
+            if (Options[i] != null && Options[i].Id == id) return i;
+        return -1;
+    }
+
+    /// <summary>The index of the default option (the first when none or an unknown one is set; −1 without options).</summary>
+    public int DefaultOptionIndex
+    {
+        get
+        {
+            int index = IndexOfOption(DefaultOptionId);
+            return index >= 0 ? index : (Options != null && Options.Count > 0 ? 0 : -1);
+        }
+    }
+
+    /// <summary>The option at an index, or null.</summary>
+    public InputEnumOption GetOption(int index) => Options != null && index >= 0 && index < Options.Count ? Options[index] : null;
+
+    /// <summary>Rounds and limits a value the way this integer action does.</summary>
+    public float ToInteger(float value)
+    {
+        if (float.IsNaN(value)) return 0f;
+        float whole = IntegerRounding switch
+        {
+            IntegerRounding.Floor => MathF.Floor(value),
+            IntegerRounding.Ceiling => MathF.Ceiling(value),
+            IntegerRounding.Truncate => MathF.Truncate(value),
+            _ => MathF.Round(value, MidpointRounding.AwayFromZero),
+        };
+        whole = Math.Clamp(whole, -IntegerLimit, IntegerLimit);
+        if (ClampInteger) whole = Math.Clamp(whole, Math.Min(IntegerMinimum, IntegerMaximum), Math.Max(IntegerMinimum, IntegerMaximum));
+        return whole + 0f;   // no negative zero
+    }
+
+    /// <inheritdoc/>
+    public override void _ValidateProperty(Dictionary property)
+    {
+        string name = property["name"].AsString();
+        bool visible = name switch
+        {
+            nameof(Options) or nameof(Selection) or nameof(DefaultOptionId) or nameof(InvalidOption) => ValueKind == ActionValueKind.Enum,
+            nameof(IntegerRounding) or nameof(ClampInteger) => ValueKind == ActionValueKind.Integer,
+            nameof(IntegerMinimum) or nameof(IntegerMaximum) => ValueKind == ActionValueKind.Integer && ClampInteger,
+            nameof(Accumulation) => !ValueFields.IsStructured(ValueKind),
+            _ => true,
+        };
+        if (!visible) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+    }
 
     /// <summary>Creates an action in code.</summary>
     public static EnhancedInputAction Create(string name, ActionValueKind kind = ActionValueKind.Digital)

@@ -13,6 +13,7 @@ public partial class InputPlayer
     private int _replayIndex;
     private bool _replayFeeding;
     private bool _replayEndsThisTick;
+    private double _replayClock;   // seconds of the replay played so far (stamps replayed samples)
 
     /// <summary>Whether input is being recorded.</summary>
     public bool IsRecording => _recording != null;
@@ -32,6 +33,10 @@ public partial class InputPlayer
     {
         _recording = new InputRecording { Notes = notes ?? string.Empty };
         _recordingPending = new RecordedTick();
+        // Enum actions remember their option between ticks: the replay starts from the same selections.
+        foreach (var pair in _states)
+            if (pair.Key.ValueKind == ActionValueKind.Enum && pair.Value.EnumIndex >= 0)
+                _recordingPending.Inputs.Add(new RecordedInput { Kind = RecordedInputKind.EnumInitial, Name = pair.Key.Id, ValueKind = pair.Value.EnumIndex, Stamp = Raw.Clock() });
         return _recording;
     }
 
@@ -55,6 +60,7 @@ public partial class InputPlayer
         StopRecording();
         ClearRawInput(InputEndReason.Replay);
         Raw.Frozen = true;   // live cut-offs (disconnects, focus loss) do not reach the replayed state
+        _replayClock = 0;
         _replay = recording;
         _replayIndex = 0;
         _replayEndsThisTick = false;
@@ -91,6 +97,66 @@ public partial class InputPlayer
         Raw.Set(key, value);
         if (!tracked) TrackCustomDevice(key, value);
     }
+
+    private uint _poseSequence;
+    private readonly System.Collections.Generic.Dictionary<(string Type, string Pose, int Device), SourceKey[]> _poseKeys = new();
+
+    private static readonly string[] PoseParts = { "/position", "/orientation", "/rotation", "/linear_velocity", "/angular_velocity" };
+
+    /// <summary>
+    /// A backend committed a whole pose: every part is written as one sample with one sequence number (see
+    /// <see cref="RawInputState.BeginSample"/>); untracked parts are cut off. Ignored during a replay, recorded while recording.
+    /// </summary>
+    internal void ReceivePose(string deviceType, int device, string poseName, in InputPose pose)
+    {
+        if (LiveInputBlocked) return;
+        uint sequence = ++_poseSequence;
+        if (_recording != null)
+            _recordingPending.Inputs.Add(new RecordedInput
+            {
+                Kind = RecordedInputKind.Pose, Name = deviceType + "/" + poseName, Device = device,
+                Value = V4(pose.Position), Lane1 = ActionValue.FromQuaternion(pose.Rotation == default ? Quaternion.Identity : pose.Rotation),
+                Lane2 = V4(pose.LinearVelocity), Lane3 = V4(pose.AngularVelocity), Flags = (int)pose.Tracking, Sequence = sequence, Stamp = Raw.Clock(),
+            });
+        ApplyPose(deviceType, device, poseName, pose, sequence);
+    }
+
+    private void ApplyPose(string deviceType, int device, string poseName, in InputPose pose, uint sequence)
+    {
+        if (!_poseKeys.TryGetValue((deviceType, poseName, device), out var keys))
+        {
+            keys = new SourceKey[PoseParts.Length];
+            for (int i = 0; i < keys.Length; i++) keys[i] = SourceKey.ForDeviceControl(deviceType, poseName + PoseParts[i], device);
+            _poseKeys[(deviceType, poseName, device)] = keys;
+        }
+        var rotation = pose.Rotation == default ? Quaternion.Identity : pose.Rotation;
+        var tracking = pose.Tracking;
+        Raw.BeginSample(sequence);
+        try
+        {
+            PosePart(keys[0], (tracking & TrackingFlags.Position) != 0, V4(pose.Position));
+            PosePart(keys[1], (tracking & TrackingFlags.Rotation) != 0, ActionValue.FromQuaternion(rotation));
+            PosePart(keys[2], (tracking & TrackingFlags.Rotation) != 0, V4(rotation.GetEuler()));
+            PosePart(keys[3], (tracking & TrackingFlags.LinearVelocity) != 0, V4(pose.LinearVelocity));
+            PosePart(keys[4], (tracking & TrackingFlags.AngularVelocity) != 0, V4(pose.AngularVelocity));
+        }
+        finally
+        {
+            Raw.EndSample();
+        }
+    }
+
+    private void PosePart(in SourceKey key, bool tracked, Vector4 value)
+    {
+        if (tracked)
+        {
+            Raw.MarkTracked(key);
+            Raw.Set(key, value);
+        }
+        else if (Raw.IsPresent(key)) Raw.Cancel(key, InputEndReason.TrackingLost);
+    }
+
+    private static Vector4 V4(Vector3 v) => new(v.X, v.Y, v.Z, 0f);
 
     /// <summary>A backend device control lost its value (tracking lost): cut off, recorded like other cut-offs.</summary>
     internal void ClearDeviceControl(in SourceKey key)
@@ -162,12 +228,16 @@ public partial class InputPlayer
                 foreach (var input in tick.Inputs)
                 {
                     Raw.FractionOverride = input.At;
+                    // Samples are stamped with the input's recorded moment (microseconds since the replay began).
+                    Raw.StampOverride = 1 + (ulong)System.Math.Round((_replayClock + input.At * tick.Delta) * 1_000_000.0);
                     Play(input);
                 }
+                _replayClock += tick.Delta;
             }
             finally
             {
                 Raw.FractionOverride = double.NaN;
+                Raw.StampOverride = 0;
                 Raw.Frozen = frozen;
                 _replayFeeding = false;
             }
@@ -206,11 +276,37 @@ public partial class InputPlayer
                 AddToVirtualControl(input.Name, input.Value);
                 break;
             case RecordedInputKind.Inject:
-                InjectInput(FindAction(input.Name), input.Value);
+            {
+                var action = FindAction(input.Name);
+                if (action != null) InjectInput(action, input.InjectedValue(action.ValueKind));
                 break;
+            }
             case RecordedInputKind.InjectStart:
-                StartInjecting(FindAction(input.Name), input.Value);
+            {
+                var action = FindAction(input.Name);
+                if (action != null) StartInjecting(action, input.InjectedValue(action.ValueKind));
                 break;
+            }
+            case RecordedInputKind.Pose:
+            {
+                int slash = input.Name.IndexOf('/');
+                if (slash <= 0) break;
+                var pose = new InputPose
+                {
+                    Position = new Vector3(input.Value.X, input.Value.Y, input.Value.Z), Rotation = ActionValue.ToQuaternion(input.Lane1),
+                    LinearVelocity = new Vector3(input.Lane2.X, input.Lane2.Y, input.Lane2.Z), AngularVelocity = new Vector3(input.Lane3.X, input.Lane3.Y, input.Lane3.Z),
+                    Tracking = (TrackingFlags)input.Flags,
+                };
+                if (input.Sequence > _poseSequence) _poseSequence = input.Sequence;
+                ApplyPose(input.Name.Substring(0, slash), input.Device, input.Name.Substring(slash + 1), pose, input.Sequence != 0 ? input.Sequence : ++_poseSequence);
+                break;
+            }
+            case RecordedInputKind.EnumInitial:
+            {
+                var action = FindAction(input.Name);
+                if (action != null && action.ValueKind == ActionValueKind.Enum) GetOrCreateState(action).EnumIndex = input.ValueKind;
+                break;
+            }
             case RecordedInputKind.InjectStop:
                 StopInjecting(FindAction(input.Name));
                 break;

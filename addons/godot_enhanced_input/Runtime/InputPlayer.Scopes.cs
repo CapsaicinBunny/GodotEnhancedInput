@@ -28,6 +28,35 @@ public partial class InputPlayer
     /// <summary>The value as a rotation.</summary>
     public Quaternion ReadRotation(EnhancedInputAction action) => GetValue(action).AsQuaternion();
 
+    /// <summary>The action's value as a whole number.</summary>
+    public int ReadInt(EnhancedInputAction action) => GetValue(action).AsInt();
+
+    /// <summary>An Enum action's option index: the selected or kept option, else its default (−1 without options).</summary>
+    public int ReadOption(EnhancedInputAction action)
+    {
+        if (action == null) return -1;
+        var value = GetValue(action);
+        return value.Kind == ActionValueKind.Enum && value.IsPresent ? value.AsOptionIndex() : action.DefaultOptionIndex;
+    }
+
+    /// <summary>An Enum action's option id (empty without options).</summary>
+    public string ReadOptionId(EnhancedInputAction action) => action?.GetOption(ReadOption(action))?.Id ?? string.Empty;
+
+    /// <summary>The action's value as a 3D pose.</summary>
+    public InputPose ReadPose(EnhancedInputAction action) => GetValue(action).AsPose();
+
+    /// <summary>The action's value as a 2D pose.</summary>
+    public InputPose2D ReadPose2D(EnhancedInputAction action) => GetValue(action).AsPose2D();
+
+    /// <summary>The action's value as a ray.</summary>
+    public InputRay ReadRay(EnhancedInputAction action) => GetValue(action).AsRay();
+
+    /// <summary>The action's value as a touch contact.</summary>
+    public TouchContact ReadTouch(EnhancedInputAction action) => GetValue(action).AsTouch();
+
+    /// <summary>The action's value as a pen sample.</summary>
+    public PenSample ReadPen(EnhancedInputAction action) => GetValue(action).AsPen();
+
     // ------------------------------------------------------------------
     //  Input buffering
     // ------------------------------------------------------------------

@@ -85,6 +85,48 @@ public abstract partial class InputModifier : Resource
     [Export] public bool Enabled { get; set; } = true;
 
     /// <summary>
+    /// For structured actions (poses, rays, contacts, pens): the field this modifier changes —
+    /// <see cref="ValueField.Primary"/> is the kind's first field (a pose's position, a ray's direction).
+    /// Only fields in <see cref="SupportedFieldsFor"/> are changed; numeric actions ignore it.
+    /// </summary>
+    [Export] public ValueField Field { get; set; } = ValueField.Primary;
+
+    /// <summary>
+    /// The fields of a value kind this modifier can change. Numeric kinds: <see cref="ValueField.Primary"/>
+    /// (the whole value); structured kinds: none unless the modifier says so (flags and samples are never
+    /// numbers, so most modifiers have no meaning there). Override to support structured kinds.
+    /// </summary>
+    public virtual ValueField SupportedFieldsFor(ActionValueKind kind)
+        => ValueFields.IsStructured(kind) ? ValueField.None : ValueField.Primary;
+
+    /// <summary>Whether this modifier can be used on actions of a kind at all.</summary>
+    public bool SupportsValueKind(ActionValueKind kind) => SupportedFieldsFor(kind) != ValueField.None;
+
+    /// <summary>Whether this modifier changes a field of a kind (<see cref="ValueField.Primary"/> resolved to the kind's first field).</summary>
+    public bool Supports(ActionValueKind kind, ValueField field)
+    {
+        if (!ValueFields.IsStructured(kind)) return field == ValueField.Primary || field == ValueField.None;
+        var resolved = ValueFields.Resolve(kind, field);
+        return ValueFields.Has(kind, resolved) && (SupportedFieldsFor(kind) & resolved) == resolved;
+    }
+
+    /// <summary>
+    /// True for modifiers that work on rotations (offsets, smoothing): a structured field that is a direction
+    /// or a heading is handed to them as a rotation and turned back afterwards.
+    /// </summary>
+    public virtual bool WorksOnRotations => false;
+
+    /// <summary>The structured fields this modifier type can ever change (used to show <see cref="Field"/> in the Inspector).</summary>
+    protected virtual ValueField StructuredFields => ValueField.None;
+
+    /// <inheritdoc/>
+    public override void _ValidateProperty(Godot.Collections.Dictionary property)
+    {
+        if (property["name"].AsString() == nameof(Field) && StructuredFields == ValueField.None)
+            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+    }
+
+    /// <summary>
     /// Returns the changed value for the first three components. Most modifiers only override this;
     /// the fourth component (W of a 4D value or a quaternion) then passes through unchanged.
     /// </summary>

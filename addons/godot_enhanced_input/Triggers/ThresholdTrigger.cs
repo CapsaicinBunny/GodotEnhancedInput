@@ -48,4 +48,7 @@ public partial class ThresholdTrigger : InputTrigger
         };
         return report ? TriggerPhase.Triggered : TriggerPhase.Idle;
     }
+
+    /// <inheritdoc/>
+    public override bool SupportsFieldTargeting => true;
 }

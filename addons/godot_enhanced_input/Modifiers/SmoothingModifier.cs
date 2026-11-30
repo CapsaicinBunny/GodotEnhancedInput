@@ -71,6 +71,7 @@ public partial class SmoothingModifier : InputModifier
     /// <inheritdoc/>
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
+        base._ValidateProperty(property);
         string name = property["name"].AsString();
         if ((name == nameof(Samples) && _mode != SmoothingMode.Average) || (name == nameof(Rate) && _mode != SmoothingMode.Exponential))
             property["usage"] = (int)PropertyUsageFlags.NoEditor;
