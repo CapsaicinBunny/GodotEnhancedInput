@@ -247,7 +247,6 @@ public partial class EnhancedInputDock : VBoxContainer
         _listen = ToolButton("InputEventKey", "Assign the next key, button or stick movement to the selected mapping (Esc cancels).", StartListening, "Listen");
         _listen.Disabled = true;
         toolbar.AddChild(_listen);
-        toolbar.AddChild(BuildGlyphPicker());
 
         toolbar.AddChild(new VSeparator());
         var errorIcon = new TextureRect { Texture = Icon("StatusError"), StretchMode = TextureRect.StretchModeEnum.KeepCentered };
@@ -362,6 +361,7 @@ public partial class EnhancedInputDock : VBoxContainer
         _pathError = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _pathError.AddThemeColorOverride("font_color", ErrorColor);
         _detail.AddChild(_pathError);
+        _detail.AddChild(BuildGlyphSection());
 
         // Groups and rebinding
         var grid = new GridContainer { Columns = 2 };
@@ -679,7 +679,7 @@ public partial class EnhancedInputDock : VBoxContainer
                     var item = _bindings.CreateItem(group);
                     item.SetText(0, binding?.Source == null ? "(no input)" : InputPrompts.GetName(binding.Source));
                     item.SetCustomColor(0, DimColor);
-                    var glyphs = GlyphStripFor(binding?.Source, glyphStyle);
+                    var glyphs = GlyphStripFor(binding, glyphStyle, GlyphHeight);
                     if (glyphs != null) item.SetIcon(0, glyphs);
                     item.SetText(1, BindingEditing.PathOf(binding?.Source));
                     item.SetIcon(1, IconFor(BindingEditing.DeviceKindOf(binding?.Source)));
@@ -813,6 +813,7 @@ public partial class EnhancedInputDock : VBoxContainer
         var context = SelectedContext();
         _addBinding.Disabled = context == null;
         SetDetailEnabled(binding != null);
+        UpdateGlyphPanel(binding);
         _updatingDetail = true;
         try
         {

@@ -88,8 +88,21 @@ InputGlyphs.GetGlyphNames(InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D));
   the Steam Deck's A; `JoypadStyle.Generic` uses the Xbox glyphs.
 - InputMap actions, virtual controls, pens, motion sensors, backend devices and raw indices past the
   standard layout have no glyph (an empty list), and neither does a composite with such a part.
-- `LoadGlyph(path)` loads the imported texture; `RenderStrip(paths, height)` draws several side by side
-  straight from the SVGs, which is what the editor dock's Mappings tab shows next to each input.
+- `GetGlyphNames(source, style, outline: true)` uses each glyph's outlined variant where the pack has one.
+- A binding can show a glyph of its own: `ActionBinding.PromptGlyph` (any texture — a glyph from the pack or
+  your own image; presentation only). `GetGlyphPaths(binding, style)` and `PromptIconSet.GetIcon(prompt)` use
+  it while the binding is not rebound; a rebound binding shows what it was rebound to.
+- `GetFamilies()`, `GetGlyphsIn(family)`, `FamilyOf(style)`, `PathOf(name)` and `NameOf(path)` browse the pack;
+  `LoadGlyph(path)` loads the imported texture.
+- `RenderStrip(paths, height, tone, tint)` draws several side by side straight from the SVGs (other images
+  are scaled), as they are (`GlyphTone.Light`), inverted for light backgrounds (`Dark`) or multiplied by a
+  colour (`Tinted`). The editor dock's Mappings tab shows these next to each input.
+
+In the dock, the side panel's **Glyph** section previews the selected mapping's glyph. *Display* sets how
+every mapping's glyphs look — layout (Auto follows the first connected pad; Off hides them in the tree), size,
+filled or outline, and tone (Auto follows the editor theme) — and is saved per project. *Override* picks this
+mapping's own glyph from any family of the pack (filterable), or a custom image; *Auto* goes back to the
+input's glyph. Changes are undoable and saved with the mapping context.
 
 ### Icons
 

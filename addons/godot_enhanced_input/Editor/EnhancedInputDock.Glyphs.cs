@@ -1,15 +1,19 @@
 #if TOOLS
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>Button-prompt glyphs (<see cref="InputGlyphs"/>) next to each input in the Mappings tab.</summary>
+/// <summary>
+/// Button-prompt glyphs (<see cref="InputGlyphs"/>) in the Mappings tab: next to each input in the tree, and the side
+/// panel's <b>Glyph</b> section — a preview of the selected mapping's glyph, how glyphs are shown (layout family, size,
+/// outline, tone), and a per-mapping override (<see cref="ActionBinding.PromptGlyph"/>) picked from the glyphs that
+/// ship or from any image.
+/// </summary>
 public partial class EnhancedInputDock
 {
-    private const string GlyphSettingKey = "mapping_glyphs";
-
-    // The glyph choices, in the order of the toolbar's list. Auto follows the first connected joypad.
+    // Layout families, in list order. Auto follows the first connected joypad.
     private static readonly (string Label, JoypadStyle? Style)[] GlyphChoices =
     {
         ("Auto", null),
@@ -22,42 +26,49 @@ public partial class EnhancedInputDock
 
     private const int GlyphsAuto = 0;
     private const int GlyphsOff = 5;
+    private static readonly string[] GlyphSizes = { "Small", "Medium", "Large" };
+    private static readonly int[] GlyphSizePixels = { 18, 24, 32 };
+    private static readonly string[] GlyphTones = { "Auto", "Light", "Dark", "Tinted" };
+    private const int MaxGridGlyphs = 400;
 
-    private OptionButton _glyphPicker;
+    private TextureRect _glyphPreview;
+    private Label _glyphSource;
+    private OptionButton _glyphFamily;
+    private LineEdit _glyphFilter;
+    private HFlowContainer _glyphGrid;
+    private FoldableContainer _glyphOverride;
+    private Button _glyphAuto, _glyphCustom;
+    private EditorFileDialog _glyphDialog;
+    private ActionBinding _glyphGridBinding;
 
     private float EditorScale => EditorInterface.Singleton?.GetEditorScale() ?? 1f;
 
     /// <summary>The size of editor class icons, which the tree's other icons keep.</summary>
     private int ClassIconSize => (int)Math.Round(16 * EditorScale);
 
-    private int GlyphHeight => (int)Math.Round(24 * EditorScale);
+    private int GlyphHeight => (int)Math.Round(GlyphSizePixels[GlyphSetting("glyph_size", 1, GlyphSizes.Length)] * EditorScale);
 
-    private int GlyphChoice
+    private static int GlyphSetting(string key, int fallback, int count)
     {
-        get
-        {
-            int choice = EditorInterface.Singleton.GetEditorSettings()?.GetProjectMetadata(SettingsSection, GlyphSettingKey, GlyphsAuto).AsInt32() ?? GlyphsAuto;
-            return choice >= 0 && choice < GlyphChoices.Length ? choice : GlyphsAuto;
-        }
-        set => EditorInterface.Singleton.GetEditorSettings()?.SetProjectMetadata(SettingsSection, GlyphSettingKey, value);
+        int value = EditorInterface.Singleton.GetEditorSettings()?.GetProjectMetadata(SettingsSection, key, fallback).AsInt32() ?? fallback;
+        return value >= 0 && value < count ? value : fallback;
     }
 
-    private OptionButton BuildGlyphPicker()
+    private static void SaveGlyphSetting(string key, int value)
+        => EditorInterface.Singleton.GetEditorSettings()?.SetProjectMetadata(SettingsSection, key, value);
+
+    private static int GlyphChoice => GlyphSetting("mapping_glyphs", GlyphsAuto, GlyphChoices.Length);
+
+    private static bool GlyphOutline => GlyphSetting("glyph_outline", 0, 2) == 1;
+
+    /// <summary>The tone glyphs are drawn in: Auto picks light glyphs on a dark editor theme and dark ones on a light theme.</summary>
+    private GlyphTone GlyphTone => GlyphSetting("glyph_tone", 0, GlyphTones.Length) switch
     {
-        _glyphPicker = new OptionButton
-        {
-            TooltipText = "Button-prompt glyphs shown next to each input in the Mappings tab. Auto follows the first connected "
-                          + "joypad (Xbox glyphs when none is connected or it is not recognised).",
-        };
-        for (int i = 0; i < GlyphChoices.Length; i++) _glyphPicker.AddItem("Glyphs: " + GlyphChoices[i].Label, i);
-        _glyphPicker.Select(GlyphChoice);
-        _glyphPicker.ItemSelected += index =>
-        {
-            GlyphChoice = (int)index;
-            RebuildBindings();
-        };
-        return _glyphPicker;
-    }
+        1 => GlyphTone.Light,
+        2 => GlyphTone.Dark,
+        3 => GlyphTone.Tinted,
+        _ => _theme != null && _theme.HasConstant("dark_theme", "Editor") && _theme.GetConstant("dark_theme", "Editor") == 0 ? GlyphTone.Dark : GlyphTone.Light,
+    };
 
     /// <summary>The joypad style glyphs are drawn in, or null when glyphs are off.</summary>
     private JoypadStyle? GlyphStyle()
@@ -69,15 +80,229 @@ public partial class EnhancedInputDock
         return pads.Count > 0 ? InputPrompts.DetectStyle(pads[0]) : JoypadStyle.Generic;
     }
 
-    /// <summary>The glyphs of a source as one strip for a tree row, or null (no glyphs, glyphs off, or a file missing).</summary>
-    private Texture2D GlyphStripFor(InputSource source, JoypadStyle? style)
+    /// <summary>The glyphs of a mapping as one strip, or null (no glyphs, glyphs off, or a file missing).</summary>
+    private Texture2D GlyphStripFor(ActionBinding binding, JoypadStyle? style, int height)
     {
-        if (source == null || style == null) return null;
-        var paths = InputGlyphs.GetGlyphPaths(source, style.Value);
-        return paths.Count == 0 ? null : InputGlyphs.RenderStrip(paths, GlyphHeight);
+        if (binding == null || style == null) return null;
+        var paths = InputGlyphs.GetGlyphPaths(binding, style.Value, GlyphOutline);
+        return paths.Count == 0 ? null : InputGlyphs.RenderStrip(paths, height, GlyphTone, Accent);
     }
 
     /// <summary>Keeps a tree icon at the editor's class icon size (the tree itself lets glyph strips be wider).</summary>
     private void LimitIcon(TreeItem item, int column) => item.SetIconMaxWidth(column, ClassIconSize);
+
+    // ------------------------------------------------------------------
+    //  Side panel
+    // ------------------------------------------------------------------
+
+    private Control BuildGlyphSection()
+    {
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", 4);
+        box.AddChild(Heading("Glyph"));
+
+        var previewRow = new HBoxContainer();
+        previewRow.AddThemeConstantOverride("separation", 8);
+        _glyphPreview = new TextureRect
+        {
+            StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+            CustomMinimumSize = new Vector2(0, 48 * EditorScale),
+        };
+        previewRow.AddChild(_glyphPreview);
+        _glyphSource = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center };
+        _glyphSource.AddThemeColorOverride("font_color", DimColor);
+        previewRow.AddChild(_glyphSource);
+        box.AddChild(previewRow);
+
+        // How glyphs are shown (every mapping; saved per project).
+        var display = new FoldableContainer { Title = "Display", Folded = true };
+        var grid = new GridContainer { Columns = 2 };
+        grid.AddChild(new Label { Text = "Layout" });
+        grid.AddChild(GlyphOption(GlyphChoices.Length, i => GlyphChoices[i].Label, "mapping_glyphs", GlyphsAuto,
+            "Which pad's glyphs joypad inputs show. Auto follows the first connected joypad (Xbox when none is connected or it is not recognised); Off hides glyphs in the tree."));
+        grid.AddChild(new Label { Text = "Size" });
+        grid.AddChild(GlyphOption(GlyphSizes.Length, i => GlyphSizes[i], "glyph_size", 1, "How tall glyphs are in the tree."));
+        grid.AddChild(new Label { Text = "Variant" });
+        grid.AddChild(GlyphOption(2, i => i == 0 ? "Filled" : "Outline", "glyph_outline", 0, "Filled glyphs, or their outlined variant where the pack has one."));
+        grid.AddChild(new Label { Text = "Tone" });
+        grid.AddChild(GlyphOption(GlyphTones.Length, i => GlyphTones[i], "glyph_tone", 0,
+            "Light glyphs for dark themes, dark ones for light themes, or tinted with the accent colour. Auto follows the editor theme."));
+        display.AddChild(grid);
+        box.AddChild(display);
+
+        // This mapping's own glyph.
+        _glyphOverride = new FoldableContainer { Title = "Override", Folded = true };
+        _glyphOverride.FoldingChanged += folded => { if (!folded) RebuildGlyphGrid(); };
+        var overrideBox = new VBoxContainer();
+        var hint = new Label { Text = "Pick the glyph this mapping shows (presentation only: input is unaffected).", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        hint.AddThemeColorOverride("font_color", DimColor);
+        overrideBox.AddChild(hint);
+        var filterRow = new HBoxContainer();
+        _glyphFamily = new OptionButton { TooltipText = "Glyph family" };
+        foreach (var family in InputGlyphs.GetFamilies()) _glyphFamily.AddItem(family);
+        _glyphFamily.ItemSelected += _ => RebuildGlyphGrid();
+        filterRow.AddChild(_glyphFamily);
+        _glyphFilter = new LineEdit { PlaceholderText = "Filter glyphs…", ClearButtonEnabled = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _glyphFilter.TextChanged += _ => RebuildGlyphGrid();
+        filterRow.AddChild(_glyphFilter);
+        overrideBox.AddChild(filterRow);
+        var buttons = new HBoxContainer();
+        _glyphAuto = new Button { Text = "Auto", TooltipText = "Show the glyph of the mapping's input again." };
+        _glyphAuto.Pressed += () => SetGlyphOverride(null);
+        buttons.AddChild(_glyphAuto);
+        _glyphCustom = new Button { Text = "Custom image…", Icon = Icon("Load"), TooltipText = "Use your own image (SVG, PNG, WebP, JPEG) for this mapping." };
+        _glyphCustom.Pressed += PickCustomGlyph;
+        buttons.AddChild(_glyphCustom);
+        overrideBox.AddChild(buttons);
+        var scroll = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(0, 220 * EditorScale),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        _glyphGrid = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        scroll.AddChild(_glyphGrid);
+        overrideBox.AddChild(scroll);
+        _glyphOverride.AddChild(overrideBox);
+        box.AddChild(_glyphOverride);
+        return box;
+    }
+
+    private OptionButton GlyphOption(int count, Func<int, string> label, string key, int fallback, string tooltip)
+    {
+        var option = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = tooltip };
+        for (int i = 0; i < count; i++) option.AddItem(label(i), i);
+        option.Select(GlyphSetting(key, fallback, count));
+        option.ItemSelected += index =>
+        {
+            SaveGlyphSetting(key, (int)index);
+            RebuildBindings();   // also refreshes the side panel
+        };
+        return option;
+    }
+
+    /// <summary>Shows the selected mapping's glyph and where it comes from; refreshes the override grid when open.</summary>
+    private void UpdateGlyphPanel(ActionBinding binding)
+    {
+        if (_glyphPreview == null) return;
+        var style = GlyphStyle() ?? JoypadStyle.Generic;
+        _glyphPreview.Texture = GlyphStripFor(binding, style, (int)Math.Round(40 * EditorScale));
+        _glyphAuto.Disabled = binding?.PromptGlyph == null;
+        _glyphCustom.Disabled = binding == null;
+        _glyphFamily.Disabled = binding == null;
+        _glyphFilter.Editable = binding != null;
+        if (binding == null)
+        {
+            _glyphSource.Text = "Select a mapping to see its glyph.";
+        }
+        else if (binding.PromptGlyph != null)
+        {
+            var path = binding.PromptGlyph.ResourcePath;
+            var name = InputGlyphs.NameOf(path);
+            _glyphSource.Text = name != null ? $"Override: {name}" : $"Custom image: {(string.IsNullOrEmpty(path) ? "(embedded)" : path)}";
+        }
+        else
+        {
+            var names = InputGlyphs.GetGlyphNames(binding.Source, style, GlyphOutline);
+            _glyphSource.Text = names.Count == 0
+                ? "No glyph for this input: pick one under Override."
+                : $"Automatic from the input ({GlyphChoices[GlyphChoice == GlyphsOff ? GlyphsAuto : GlyphChoice].Label}{(GlyphChoice == GlyphsAuto ? $": {style}" : string.Empty)})";
+        }
+
+        if (binding != _glyphGridBinding)
+        {
+            _glyphGridBinding = binding;
+            SelectGlyphFamily(DefaultGlyphFamily(binding, style));
+        }
+        if (!_glyphOverride.Folded) RebuildGlyphGrid();
+    }
+
+    /// <summary>The family the override grid opens on: the override's own, else the one matching the input's device.</summary>
+    private static string DefaultGlyphFamily(ActionBinding binding, JoypadStyle style)
+    {
+        var current = InputGlyphs.NameOf(binding?.PromptGlyph?.ResourcePath);
+        if (current != null) return current.Substring(0, current.IndexOf('/'));
+        return InputPrompts.DeviceKindOf(binding?.Source) switch
+        {
+            InputDeviceKind.Joypad => InputGlyphs.FamilyOf(style),
+            InputDeviceKind.Touch => "touch",
+            _ => "keyboard_mouse",
+        };
+    }
+
+    private void SelectGlyphFamily(string family)
+    {
+        for (int i = 0; i < _glyphFamily.ItemCount; i++)
+            if (_glyphFamily.GetItemText(i) == family) { _glyphFamily.Select(i); return; }
+    }
+
+    private void RebuildGlyphGrid()
+    {
+        if (_glyphGrid == null) return;
+        foreach (var child in _glyphGrid.GetChildren()) child.QueueFree();
+        var binding = SelectedBinding();
+        if (binding == null || _glyphFamily.Selected < 0) return;
+
+        var family = _glyphFamily.GetItemText(_glyphFamily.Selected);
+        var filter = _glyphFilter.Text.Trim().ToLowerInvariant();
+        var current = binding.PromptGlyph?.ResourcePath;
+        bool outline = GlyphOutline;
+        var tone = GlyphTone;
+        int cell = (int)Math.Round(28 * EditorScale);
+        var glyphs = InputGlyphs.GetGlyphsIn(family);
+        var all = new HashSet<string>(glyphs);
+        int shown = 0;
+        foreach (var glyph in glyphs)
+        {
+            bool isOutline = glyph.EndsWith(InputGlyphs.OutlineSuffix);
+            // One variant of each glyph: the outlined one when the variant is Outline (where there is one), else the filled one.
+            if (outline ? !isOutline && all.Contains(glyph + InputGlyphs.OutlineSuffix) : isOutline) continue;
+            var name = glyph.Substring(family.Length + 1);
+            if (filter.Length > 0 && !name.Contains(filter)) continue;
+            if (++shown > MaxGridGlyphs) break;
+            var path = InputGlyphs.PathOf(glyph);
+            var button = new Button
+            {
+                Icon = InputGlyphs.RenderStrip(new[] { path }, cell, tone, Accent),
+                TooltipText = name,
+                ToggleMode = true,
+                ButtonPressed = path == current,
+                CustomMinimumSize = new Vector2(cell + 8, cell + 8),
+            };
+            button.Pressed += () => SetGlyphOverride(path);
+            _glyphGrid.AddChild(button);
+        }
+        if (shown == 0) _glyphGrid.AddChild(new Label { Text = "No glyphs match." });
+    }
+
+    private void SetGlyphOverride(string path)
+    {
+        var binding = SelectedBinding();
+        if (binding == null) return;
+        Texture2D texture = null;
+        if (!string.IsNullOrEmpty(path))
+        {
+            texture = InputGlyphs.LoadGlyph(path);
+            if (texture == null) { SetStatus($"Could not load {path} (not imported yet?)."); return; }
+        }
+        Change(texture == null ? "Clear mapping glyph" : "Set mapping glyph", binding, ActionBinding.PropertyName.PromptGlyph, texture);
+    }
+
+    private void PickCustomGlyph()
+    {
+        if (SelectedBinding() == null) return;
+        if (_glyphDialog == null)
+        {
+            _glyphDialog = new EditorFileDialog
+            {
+                FileMode = EditorFileDialog.FileModeEnum.OpenFile,
+                Access = EditorFileDialog.AccessEnum.Resources,
+                Title = "Choose a glyph image",
+            };
+            _glyphDialog.AddFilter("*.svg, *.png, *.webp, *.jpg, *.jpeg", "Images");
+            _glyphDialog.FileSelected += SetGlyphOverride;
+            AddChild(_glyphDialog);
+        }
+        _glyphDialog.PopupFileDialog();
+    }
 }
 #endif

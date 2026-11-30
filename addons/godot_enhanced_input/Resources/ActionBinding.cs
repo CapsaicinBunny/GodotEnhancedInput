@@ -42,6 +42,14 @@ public partial class ActionBinding : Resource
     /// </summary>
     [Export] public string[] Groups { get; set; } = System.Array.Empty<string>();
 
+    /// <summary>
+    /// The glyph shown for this binding instead of the one its source would get (presentation only: input is
+    /// unaffected). Any texture — one of the glyphs that ship in <see cref="InputGlyphs.Folder"/> or your own.
+    /// Used by the editor dock, <see cref="InputGlyphs.GetGlyphPaths(ActionBinding, JoypadStyle, bool)"/> and
+    /// <see cref="PromptIconSet.GetIcon(ActionPrompt)"/> while the binding is not rebound. Null: automatic.
+    /// </summary>
+    [Export] public Texture2D PromptGlyph { get; set; }
+
     /// <summary>Puts the binding in groups and returns it (for code-built contexts).</summary>
     public ActionBinding InGroups(params string[] groups)
     {

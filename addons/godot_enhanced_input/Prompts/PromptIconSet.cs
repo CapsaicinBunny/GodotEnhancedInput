@@ -28,8 +28,16 @@ public partial class PromptIconSet : Resource
         return Fallback?.GetIcon(iconKey, style);
     }
 
-    /// <summary>The icon for a prompt, or null.</summary>
-    public Texture2D GetIcon(ActionPrompt prompt) => GetIcon(prompt.IconKey, prompt.Style);
+    /// <summary>
+    /// The icon for a prompt, or null. A binding's own <see cref="ActionBinding.PromptGlyph"/> wins while the
+    /// binding is not rebound (a rebound source gets the icon of what it was rebound to).
+    /// </summary>
+    public Texture2D GetIcon(ActionPrompt prompt)
+    {
+        var binding = prompt.Binding;
+        if (binding?.PromptGlyph != null && ReferenceEquals(prompt.Source, binding.Source)) return binding.PromptGlyph;
+        return GetIcon(prompt.IconKey, prompt.Style);
+    }
 
     /// <summary>
     /// BBCode for a <see cref="RichTextLabel"/>: the icon as an image (at <paramref name="height"/> pixels when

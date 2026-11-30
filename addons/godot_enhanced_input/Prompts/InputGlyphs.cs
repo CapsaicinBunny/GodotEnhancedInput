@@ -4,6 +4,17 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
+/// <summary>How glyphs are coloured when drawn (<see cref="InputGlyphs.RenderStrip(IReadOnlyList{string}, int, GlyphTone, Color, int)"/>).</summary>
+public enum GlyphTone
+{
+    /// <summary>As drawn: light key caps and buttons, for dark backgrounds.</summary>
+    Light,
+    /// <summary>Inverted: dark key caps and buttons, for light backgrounds.</summary>
+    Dark,
+    /// <summary>Light glyphs multiplied by a colour.</summary>
+    Tinted,
+}
+
 /// <summary>
 /// The button-prompt glyphs that ship with the plugin (Kenney's <i>Input Prompts</i>, CC0, as SVG files in
 /// <see cref="Folder"/>): which glyph files show a source — <c>key:space</c> → a Space key cap, <c>pad:a</c> → the
@@ -28,16 +39,73 @@ public static class InputGlyphs
         return names;
     }
 
-    /// <summary>The glyph files (<c>res://</c> paths to SVGs) that show a source; see <see cref="GetGlyphNames"/>.</summary>
-    public static List<string> GetGlyphPaths(InputSource source, JoypadStyle style = JoypadStyle.Generic)
+    /// <summary>
+    /// As <see cref="GetGlyphNames(InputSource, JoypadStyle)"/>; with <paramref name="outline"/>, each glyph that has an
+    /// outlined variant (<c>…_outline</c>) uses it.
+    /// </summary>
+    public static List<string> GetGlyphNames(InputSource source, JoypadStyle style, bool outline)
     {
         var names = GetGlyphNames(source, style);
+        if (outline)
+            for (int i = 0; i < names.Count; i++)
+                if (FileAccess.FileExists(PathOf(names[i] + OutlineSuffix))) names[i] += OutlineSuffix;
+        return names;
+    }
+
+    /// <summary>The glyph files (<c>res://</c> paths to SVGs) that show a source; see <see cref="GetGlyphNames(InputSource, JoypadStyle)"/>.</summary>
+    public static List<string> GetGlyphPaths(InputSource source, JoypadStyle style = JoypadStyle.Generic, bool outline = false)
+    {
+        var names = GetGlyphNames(source, style, outline);
         for (int i = 0; i < names.Count; i++) names[i] = PathOf(names[i]);
         return names;
     }
 
+    /// <summary>
+    /// The glyph files that show a binding: its <see cref="ActionBinding.PromptGlyph"/> when it has one (any texture
+    /// with a file), else those of its source.
+    /// </summary>
+    public static List<string> GetGlyphPaths(ActionBinding binding, JoypadStyle style = JoypadStyle.Generic, bool outline = false)
+    {
+        if (binding == null) return new List<string>();
+        var custom = binding.PromptGlyph?.ResourcePath;
+        if (!string.IsNullOrEmpty(custom) && !custom.Contains("::")) return new List<string> { custom };
+        return GetGlyphPaths(binding.Source, style, outline);
+    }
+
+    /// <summary>The suffix of a glyph's outlined variant.</summary>
+    public const string OutlineSuffix = "_outline";
+
     /// <summary>The file of a glyph given as <c>family/name</c>.</summary>
     public static string PathOf(string glyph) => $"{Folder}/{glyph}.svg";
+
+    /// <summary>The glyph (<c>family/name</c>) of a glyph file in <see cref="Folder"/>, or null for any other file.</summary>
+    public static string NameOf(string path)
+    {
+        if (string.IsNullOrEmpty(path) || !path.StartsWith(Folder + "/") || !path.EndsWith(".svg")) return null;
+        return path.Substring(Folder.Length + 1, path.Length - Folder.Length - 1 - ".svg".Length);
+    }
+
+    /// <summary>The glyph families that ship (<c>keyboard_mouse</c>, <c>xbox</c>, <c>playstation</c>…), sorted.</summary>
+    public static List<string> GetFamilies()
+    {
+        var families = new List<string>(DirAccess.GetDirectoriesAt(Folder));
+        families.Sort(System.StringComparer.Ordinal);
+        return families;
+    }
+
+    /// <summary>The glyphs of one family, as <c>family/name</c>, sorted.</summary>
+    public static List<string> GetGlyphsIn(string family)
+    {
+        var glyphs = new List<string>();
+        if (string.IsNullOrEmpty(family)) return glyphs;
+        foreach (var file in DirAccess.GetFilesAt($"{Folder}/{family}"))
+            if (file.EndsWith(".svg")) glyphs.Add($"{family}/{file.Substring(0, file.Length - 4)}");
+        glyphs.Sort(System.StringComparer.Ordinal);
+        return glyphs;
+    }
+
+    /// <summary>The family whose glyphs show a joypad style's buttons.</summary>
+    public static string FamilyOf(JoypadStyle style) => Pad(style).Family.TrimEnd('/');
 
     /// <summary>The imported texture of a glyph file, or null when it is missing or not imported yet.</summary>
     public static Texture2D LoadGlyph(string path)
@@ -47,15 +115,24 @@ public static class InputGlyphs
     private static readonly Regex SvgHeight = new("height=\"([0-9.]+)\"", RegexOptions.Compiled);
 
     /// <summary>
-    /// The glyph files side by side in one texture, <paramref name="height"/> pixels high, drawn straight from the
-    /// SVGs (crisp at any size, no import needed — meant for the editor). At most <paramref name="maxGlyphs"/> are
-    /// drawn. Null when there are none or one cannot be read. Cached per files and height.
+    /// The glyph files side by side in one texture, <paramref name="height"/> pixels high, as they are (light
+    /// glyphs). See <see cref="RenderStrip(IReadOnlyList{string}, int, GlyphTone, Color, int)"/>.
     /// </summary>
     public static ImageTexture RenderStrip(IReadOnlyList<string> paths, int height, int maxGlyphs = 6)
+        => RenderStrip(paths, height, GlyphTone.Light, Colors.White, maxGlyphs);
+
+    /// <summary>
+    /// The glyph files side by side in one texture, <paramref name="height"/> pixels high, in a tone. SVGs are drawn
+    /// straight from the file (crisp at any size, no import needed — meant for the editor); other images (a custom
+    /// glyph) are scaled to the height. At most <paramref name="maxGlyphs"/> are drawn. Null when there are none or one
+    /// cannot be read. Cached per files, height and tone.
+    /// </summary>
+    public static ImageTexture RenderStrip(IReadOnlyList<string> paths, int height, GlyphTone tone, Color tint, int maxGlyphs = 6)
     {
         if (paths == null || paths.Count == 0 || height <= 0) return null;
         int count = Mathf.Min(paths.Count, Mathf.Max(1, maxGlyphs));
-        var keyBuilder = new System.Text.StringBuilder().Append(height);
+        var keyBuilder = new System.Text.StringBuilder().Append(height).Append('|').Append((int)tone);
+        if (tone == GlyphTone.Tinted) keyBuilder.Append('|').Append(tint.ToHtml());
         for (int i = 0; i < count; i++) keyBuilder.Append('|').Append(paths[i]);
         var key = keyBuilder.ToString();
         if (StripCache.TryGetValue(key, out var cached)) return cached;
@@ -64,7 +141,7 @@ public static class InputGlyphs
         int width = 0;
         for (int i = 0; i < count; i++)
         {
-            var image = Rasterize(paths[i], height);
+            var image = paths[i] != null && paths[i].EndsWith(".svg") ? Rasterize(paths[i], height) : Scaled(paths[i], height);
             if (image == null) return null;
             images.Add(image);
             width += image.GetWidth();
@@ -77,9 +154,34 @@ public static class InputGlyphs
             strip.BlitRect(image, new Rect2I(Vector2I.Zero, image.GetSize()), new Vector2I(x, (height - image.GetHeight()) / 2));
             x += image.GetWidth();
         }
+        ApplyTone(strip, tone, tint);
         var texture = ImageTexture.CreateFromImage(strip);
         StripCache[key] = texture;
         return texture;
+    }
+
+    /// <summary>Recolours light glyphs: dark ones are inverted (for light backgrounds), tinted ones multiplied by a colour.</summary>
+    private static void ApplyTone(Image image, GlyphTone tone, Color tint)
+    {
+        if (tone == GlyphTone.Light) return;
+        var data = image.GetData();
+        byte r = (byte)Mathf.RoundToInt(tint.R * 255), g = (byte)Mathf.RoundToInt(tint.G * 255), b = (byte)Mathf.RoundToInt(tint.B * 255);
+        for (int i = 0; i + 3 < data.Length; i += 4)
+        {
+            if (tone == GlyphTone.Dark)
+            {
+                data[i] = (byte)(255 - data[i]);
+                data[i + 1] = (byte)(255 - data[i + 1]);
+                data[i + 2] = (byte)(255 - data[i + 2]);
+            }
+            else
+            {
+                data[i] = (byte)(data[i] * r / 255);
+                data[i + 1] = (byte)(data[i + 1] * g / 255);
+                data[i + 2] = (byte)(data[i + 2] * b / 255);
+            }
+        }
+        image.SetData(image.GetWidth(), image.GetHeight(), false, Image.Format.Rgba8, data);
     }
 
     private static Image Rasterize(string path, int height)
@@ -92,6 +194,18 @@ public static class InputGlyphs
         var image = new Image();
         if (image.LoadSvgFromString(svg, height / native) != Error.Ok || image.IsEmpty()) return null;
         image.Convert(Image.Format.Rgba8);
+        return image;
+    }
+
+    /// <summary>A raster image (a custom glyph) scaled to a height, keeping its aspect.</summary>
+    private static Image Scaled(string path, int height)
+    {
+        var image = LoadGlyph(path)?.GetImage();
+        if (image == null || image.IsEmpty()) return null;
+        if (image.IsCompressed()) image.Decompress();
+        image.Convert(Image.Format.Rgba8);
+        int width = Mathf.Max(1, Mathf.RoundToInt(image.GetWidth() * (float)height / image.GetHeight()));
+        image.Resize(width, height, Image.Interpolation.Lanczos);
         return image;
     }
 
