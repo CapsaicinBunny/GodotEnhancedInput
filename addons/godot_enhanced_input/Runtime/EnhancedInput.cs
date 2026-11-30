@@ -243,6 +243,19 @@ public partial class EnhancedInput : Node
     /// <inheritdoc/>
     public override void _Notification(int what)
     {
+        if (what == NotificationPredelete)
+        {
+            // Backends may listen to engine-wide signals (XR trackers coming and going): they must stop calling
+            // into a system that is being deleted.
+            foreach (var backend in _backends.ToArray())
+            {
+                try { backend.Detached(); }
+                catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed to detach: {e}"); }
+                backend.System = null;
+            }
+            _backends.Clear();
+            return;
+        }
         if (what == NotificationWMWindowFocusOut && _windows.Count > 0)
         {
             // Focus may only be moving to another of the game's windows: decide once it has moved.

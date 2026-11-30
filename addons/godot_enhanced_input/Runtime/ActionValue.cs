@@ -43,6 +43,12 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     /// <summary>When and where a structured sample was taken.</summary>
     public InputSampleInfo Sample { get; }
 
+    /// <summary>
+    /// The record a skeleton or custom value refers to (an <see cref="InputSkeleton"/>, an <see cref="ICustomInputPayload"/>);
+    /// null for every other kind. Payloads are immutable snapshots: values refer to them, nothing copies them.
+    /// </summary>
+    public object Payload { get; }
+
     /// <summary>A value of a kind from four components, stored as given.</summary>
     public ActionValue(ActionValueKind kind, Vector4 raw)
     {
@@ -52,11 +58,12 @@ public readonly struct ActionValue : IEquatable<ActionValue>
         Phase = ContactPhase.None;
         Lane1 = Lane2 = Lane3 = Vector4.Zero;
         Sample = default;
+        Payload = null;
     }
 
     /// <summary>A value with every part given (structured kinds; tools, tests and injection).</summary>
     public ActionValue(ActionValueKind kind, Vector4 raw, Vector4 lane1, Vector4 lane2, Vector4 lane3,
-        ActionValueFlags flags, ContactPhase phase = ContactPhase.None, InputSampleInfo sample = default)
+        ActionValueFlags flags, ContactPhase phase = ContactPhase.None, InputSampleInfo sample = default, object payload = null)
     {
         Kind = kind;
         Raw = raw;
@@ -66,6 +73,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
         Flags = flags;
         Phase = phase;
         Sample = sample;
+        Payload = payload;
     }
 
     /// <summary>A value of a kind from three components.</summary>
@@ -95,7 +103,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
         ActionValueKind.Digital => new Vector4(raw.Length(), 0f, 0f, 0f),
         ActionValueKind.Axis1D or ActionValueKind.Integer or ActionValueKind.Enum => new Vector4(raw.X, 0f, 0f, 0f),
         ActionValueKind.Axis2D or ActionValueKind.Pose2D or ActionValueKind.TouchContact or ActionValueKind.PenSample => new Vector4(raw.X, raw.Y, 0f, 0f),
-        ActionValueKind.Axis3D or ActionValueKind.Euler or ActionValueKind.Pose3D or ActionValueKind.Ray3D => new Vector4(raw.X, raw.Y, raw.Z, 0f),
+        ActionValueKind.Axis3D or ActionValueKind.Euler or ActionValueKind.Pose3D or ActionValueKind.Ray3D or ActionValueKind.Skeleton => new Vector4(raw.X, raw.Y, raw.Z, 0f),
         _ => raw,
     };
 
@@ -170,7 +178,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     public Quaternion AsQuaternion()
     {
         if (Kind == ActionValueKind.Quaternion) return ToQuaternion(Raw);
-        if (Kind == ActionValueKind.Pose3D) return ToQuaternion(Lane1);
+        if (Kind is ActionValueKind.Pose3D or ActionValueKind.Skeleton) return ToQuaternion(Lane1);
         return Quaternion.FromEuler(AsVector3());
     }
 
@@ -234,18 +242,25 @@ public readonly struct ActionValue : IEquatable<ActionValue>
         if (lane < 0) return this;
         var target = Lane(lane);
         for (int i = 0; i < count; i++) target[offset + i] = value[i];
-        return new ActionValue(Kind, lane == 0 ? target : Raw, lane == 1 ? target : Lane1, lane == 2 ? target : Lane2, lane == 3 ? target : Lane3, Flags, Phase, Sample);
+        return new ActionValue(Kind, lane == 0 ? target : Raw, lane == 1 ? target : Lane1, lane == 2 ? target : Lane2, lane == 3 ? target : Lane3, Flags, Phase, Sample, Payload);
     }
 
-    /// <summary>The value with other flags (numbers, phase and sample stay).</summary>
-    public ActionValue WithFlags(ActionValueFlags flags) => new(Kind, Raw, Lane1, Lane2, Lane3, flags, Phase, Sample);
+    /// <summary>The value with other flags (numbers, phase, sample and payload stay).</summary>
+    public ActionValue WithFlags(ActionValueFlags flags) => new(Kind, Raw, Lane1, Lane2, Lane3, flags, Phase, Sample, Payload);
 
     /// <summary>The value with another primary lane (everything else stays).</summary>
-    public ActionValue WithRaw(Vector4 raw) => new(Kind, raw, Lane1, Lane2, Lane3, Flags, Phase, Sample);
+    public ActionValue WithRaw(Vector4 raw) => new(Kind, raw, Lane1, Lane2, Lane3, Flags, Phase, Sample, Payload);
 
-    /// <summary>Same kind, numbers, flags and phase (the sample's time, sequence and source are not compared).</summary>
+    /// <summary>The value with other sample information (everything else stays).</summary>
+    public ActionValue WithSample(InputSampleInfo sample) => new(Kind, Raw, Lane1, Lane2, Lane3, Flags, Phase, sample, Payload);
+
+    /// <summary>
+    /// Same kind, numbers, flags, phase and payload (the payload by reference: every committed sample is a new
+    /// record); the sample's time, sequence and source are not compared.
+    /// </summary>
     public bool ContentEquals(in ActionValue other)
-        => Kind == other.Kind && Raw == other.Raw && Lane1 == other.Lane1 && Lane2 == other.Lane2 && Lane3 == other.Lane3 && Flags == other.Flags && Phase == other.Phase;
+        => Kind == other.Kind && Raw == other.Raw && Lane1 == other.Lane1 && Lane2 == other.Lane2 && Lane3 == other.Lane3 && Flags == other.Flags
+           && Phase == other.Phase && ReferenceEquals(Payload, other.Payload);
 
     // ------------------------------------------------------------------
     //  Structured readings
@@ -262,7 +277,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     {
         switch (Kind)
         {
-            case ActionValueKind.Pose3D:
+            case ActionValueKind.Pose3D or ActionValueKind.Skeleton:
                 return new InputPose
                 {
                     Position = new Vector3(Raw.X, Raw.Y, Raw.Z),
@@ -352,6 +367,35 @@ public readonly struct ActionValue : IEquatable<ActionValue>
         }
         : new PenSample();
 
+    /// <summary>A skeleton value's snapshot of every joint; null when no skeleton is present (or for other kinds).</summary>
+    public InputSkeleton AsSkeleton() => Kind == ActionValueKind.Skeleton && IsPresent ? Payload as InputSkeleton : null;
+
+    /// <summary>A custom value's record as <typeparamref name="T"/>; null when there is none or it is another type.</summary>
+    public T AsCustom<T>() where T : class => Kind == ActionValueKind.Custom ? Payload as T : null;
+
+    /// <summary>
+    /// A skeleton value referring to <paramref name="skeleton"/>: present while any joint is tracked, valid and
+    /// actuated while the root joint is (and the sample is coherent); the root's position and rotation are its fields.
+    /// </summary>
+    public static ActionValue FromSkeleton(InputSkeleton skeleton, InputSampleInfo sample = default, bool coherent = true)
+    {
+        if (skeleton == null || !skeleton.IsTracked) return Zero(ActionValueKind.Skeleton);
+        var root = skeleton.Root;
+        var flags = ActionValueFlags.Present | TrackingStates.ToValueFlags(root.Tracking);
+        if (coherent) flags |= ActionValueFlags.Coherent;
+        if (coherent && root.IsTracked) flags |= ActionValueFlags.Valid | ActionValueFlags.Actuated;
+        return new ActionValue(ActionValueKind.Skeleton, V(root.Position), FromQuaternion(root.Rotation), V(root.LinearVelocity), V(root.AngularVelocity),
+            flags, ContactPhase.None, sample, skeleton);
+    }
+
+    /// <summary>
+    /// A custom value: four numeric lanes the device chooses (modifiers and triggers work on them), its own flags
+    /// (<see cref="ActionValueFlags.Present"/>, <see cref="ActionValueFlags.Actuated"/>…) and its record.
+    /// </summary>
+    public static ActionValue FromCustom(ICustomInputPayload payload, ActionValueFlags flags, Vector4 lane0 = default, Vector4 lane1 = default,
+        Vector4 lane2 = default, Vector4 lane3 = default, InputSampleInfo sample = default)
+        => new(ActionValueKind.Custom, lane0, lane1, lane2, lane3, flags, ContactPhase.None, sample, payload);
+
     /// <summary>A 3D pose value. Present when anything is tracked; valid and actuated when coherent with position or rotation tracked.</summary>
     public static ActionValue FromPose(in InputPose pose, InputSampleInfo sample = default, bool coherent = true)
     {
@@ -440,7 +484,8 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     /// <inheritdoc/>
     public override bool Equals(object obj) => obj is ActionValue other && Equals(other);
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine((int)Kind, Raw, Lane1, Lane2, Lane3, (int)Flags, (int)Phase, Sample);
+    public override int GetHashCode() => HashCode.Combine((int)Kind, Raw, Lane1, Lane2, Lane3, (int)Flags, (int)Phase,
+        HashCode.Combine(Sample, Payload == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Payload)));
     /// <summary>Same kind, numbers, flags, phase and sample.</summary>
     public static bool operator ==(ActionValue a, ActionValue b) => a.Equals(b);
     /// <summary>Anything differs.</summary>
@@ -462,6 +507,8 @@ public readonly struct ActionValue : IEquatable<ActionValue>
         ActionValueKind.Ray3D => IsPresent ? AsRay().ToString() : "no ray",
         ActionValueKind.TouchContact => IsPresent ? AsTouch().ToString() : "no contact",
         ActionValueKind.PenSample => IsPresent ? AsPen().ToString() : "no pen",
+        ActionValueKind.Skeleton => AsSkeleton()?.ToString() ?? "no skeleton",
+        ActionValueKind.Custom => IsPresent ? $"custom {(Payload as ICustomInputPayload)?.TypeId ?? Payload?.GetType().Name ?? "-"} ({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###}, {Raw.W:0.###})" : "no reading",
         _ => $"({Raw.X:0.###}, {Raw.Y:0.###}, {Raw.Z:0.###}, {Raw.W:0.###})",
     };
 }

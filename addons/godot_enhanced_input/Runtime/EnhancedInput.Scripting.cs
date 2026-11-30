@@ -236,6 +236,59 @@ public partial class EnhancedInput
         return data;
     }
 
+    /// <summary>
+    /// A Skeleton action as a dictionary: present, valid, actuated, flags, timestamp, layout (name), root (Transform3D)
+    /// and joints (an Array of {name, position, rotation, radius, tracked}).
+    /// </summary>
+    public Godot.Collections.Dictionary get_skeleton(Variant action) => get_skeleton_for(action, 0);
+
+    /// <summary><see cref="get_skeleton"/> for a player.</summary>
+    public Godot.Collections.Dictionary get_skeleton_for(Variant action, int player)
+    {
+        var value = Value(action, player);
+        var data = Common(value);
+        var skeleton = value.AsSkeleton();
+        var joints = new Godot.Collections.Array();
+        if (skeleton != null)
+            for (int i = 0; i < skeleton.JointCount; i++)
+            {
+                var joint = skeleton.GetJoint(i);
+                joints.Add(new Godot.Collections.Dictionary
+                {
+                    ["name"] = joint.Name, ["position"] = joint.Position, ["rotation"] = joint.Rotation, ["radius"] = joint.Radius, ["tracked"] = joint.IsTracked,
+                });
+            }
+        data["layout"] = skeleton?.Layout.Name ?? string.Empty;
+        data["root"] = skeleton?.RootTransform ?? Transform3D.Identity;
+        data["joints"] = joints;
+        return data;
+    }
+
+    /// <summary>One joint of a Skeleton action by name, as a transform (identity when there is none).</summary>
+    public Transform3D get_joint(Variant action, string joint) => get_joint_for(action, joint, 0);
+
+    /// <summary><see cref="get_joint"/> for a player.</summary>
+    public Transform3D get_joint_for(Variant action, string joint, int player)
+    {
+        var skeleton = Value(action, player).AsSkeleton();
+        return skeleton != null && skeleton.TryGetJoint(joint, out var j) && j.IsTracked ? j.Transform : Transform3D.Identity;
+    }
+
+    /// <summary>A Custom action as a dictionary: present, valid, actuated, flags, timestamp, type, lanes (four Vector4) and payload (its own Variant).</summary>
+    public Godot.Collections.Dictionary get_custom(Variant action) => get_custom_for(action, 0);
+
+    /// <summary><see cref="get_custom"/> for a player.</summary>
+    public Godot.Collections.Dictionary get_custom_for(Variant action, int player)
+    {
+        var value = Value(action, player);
+        var data = Common(value);
+        var payload = value.AsCustom<ICustomInputPayload>();
+        data["type"] = payload?.TypeId ?? string.Empty;
+        data["lanes"] = new Godot.Collections.Array { value.Raw, value.Lane1, value.Lane2, value.Lane3 };
+        data["payload"] = payload != null ? payload.ToVariant() : default;
+        return data;
+    }
+
     /// <summary>Whether the action's value is a reading at all (a tracked pose, a contact, a selected option; numeric values: non-zero).</summary>
     public bool is_present(Variant action) => is_present_for(action, 0);
 

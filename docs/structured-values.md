@@ -2,8 +2,8 @@
 
 Most actions are numbers: on/off, an axis, a stick, a rotation. Some input is a **record** whose parts
 belong together — a tracked controller's position, rotation and velocities, a pointing ray, one finger on a
-screen, a pen sample — or a **choice** rather than a number, like a gear or a fire mode. Seven value kinds
-cover them:
+screen, a pen sample, a whole tracked hand — or a **choice** rather than a number, like a gear or a fire mode.
+Nine value kinds cover them:
 
 | Kind | What it is | Typical source |
 |---|---|---|
@@ -14,6 +14,8 @@ cover them:
 | `Ray3D` | Origin and unit direction | `ray(@xr:aim)`, `ray(mouse:position)` |
 | `TouchContact` | One finger: position, delta, velocity, pressure, phase | `touch:contact`, `touch2:contact` |
 | `PenSample` | Position, delta, pressure, tilt, eraser | `pen:sample` |
+| `Skeleton` | A tracked hand or body: every joint, as one snapshot | `@xr:hand`, `@xr:body`, a backend's `SetSkeleton` |
+| `Custom` | A third-party device's own record, with four numeric lanes and its own flags | a backend's `SetCustom` |
 
 ```csharp
 var hand   = EnhancedInputAction.Pose("hand");
@@ -108,6 +110,66 @@ projected ray is recorded, so a replay uses the rays that were seen even if the 
 (`InputPlayer.PointerRayProjector` replaces the camera for tests and custom views). Hit testing stays in
 the game.
 
+## Skeletons
+
+A `Skeleton` value is a whole tracked hand or body: an `InputSkeleton` snapshot of every joint of a
+`SkeletonLayout` — position, rotation, radius, linear and angular velocity and tracking per joint. The root
+joint (a hand's wrist, a body's hips) is the value's own position and rotation, so `AsPose()` and modifiers on
+`Position` see it.
+
+```csharp
+var hand = EnhancedInputAction.Skeleton("hand");
+context.Bind(hand, "@xr:hand");            // every joint of the XR hand
+InputSkeleton s = hand.ReadSkeleton();     // null while the hand is not tracked
+float pinch = s?.Distance("thumb_tip", "index_finger_tip") ?? -1f;
+if (s != null && s.TryGetJoint("index_finger_tip", out var tip) && tip.IsTracked) Point(tip.Transform);
+```
+
+- `XRInputBackend` commits every hand tracker as `@xr:hand` (all 26 joints of `SkeletonLayout.XRHand`, with
+  radius and velocities) and every body tracker as `@xr:body` (`SkeletonLayout.XRBody`, rooted at the hips). The
+  seven per-joint channels (`@xr:hand/index_tip/position`…), `hand/pinch` and `hand/grab` are still there.
+- **One snapshot, never copied.** A backend builds a snapshot with `InputSkeleton.Builder` and commits it with
+  `SetSkeleton(type, index, name, skeleton)`; the action's value, events, recordings and the profiler all refer
+  to that one object. Ticks allocate nothing; building a snapshot does (about 1.8 KB for a hand, 5 KB for a
+  body), so commit only when the joints changed (`Builder.SameAs(last)` — the XR backend does).
+- **One hand per action.** With "any device", the action follows one tracker while it is there (the
+  lowest-numbered one first); bind `@xr0:hand` and `@xr1:hand` (or the trackers by index) for each hand.
+- Losing tracking (`ClearSkeleton`, an untracked skeleton) cancels the action with `TrackingLost`.
+- Your own rigs: `SkeletonLayout.Create("glove", joints, parents, root)`; layouts are found by name, which is
+  how recordings refer to them.
+- Only `ScaleModifier` works on a skeleton (on the root's position); move or retarget skeletons in the game.
+
+## Custom values
+
+A `Custom` value carries a third-party device's own record — an `ICustomInputPayload` you write — next to four
+numeric lanes and flags the device chooses:
+
+```csharp
+sealed class GloveBends : ICustomInputPayload
+{
+    public float[] Bends { get; init; }
+    public string TypeId => "acme.glove/v1";
+    public JsonNode ToJson() => new JsonArray(Bends.Select(b => (JsonNode)b).ToArray());
+    public Variant ToVariant() => Variant.From(Bends);
+}
+CustomPayloads.Register("acme.glove/v1", json => new GloveBends { Bends = json.AsArray().Select(n => (float)n).ToArray() });
+
+// In the backend: lane 0 = overall grip, lane 1 = index bend; actuated while gripping.
+SetCustom("glove", 0, "bends", ActionValue.FromCustom(reading,
+    ActionValueFlags.Present | ActionValueFlags.Valid | (grip > 0.5f ? ActionValueFlags.Actuated : 0),
+    new Vector4(grip, 0, 0, 0), new Vector4(reading.Bends[1], 0, 0, 0)));
+
+var glove = EnhancedInputAction.Custom("glove");
+context.Bind(glove, "@glove:bends");
+GloveBends bends = glove.ReadCustom<GloveBends>();
+```
+
+- Triggers take actuation from the device's `Actuated` flag; field-targeted triggers and the numeric modifiers
+  work on its lanes (`Field = ValueField.Lane1`…).
+- A value without `Present` (or `ClearCustom`) ends the action canceled.
+- Recordings write the record with `ToJson()` and read it back with the reader registered for its `TypeId`;
+  an unregistered type is skipped with a warning (the rest of the recording still loads).
+
 ## Enum options
 
 An `Enum` action has **options** (`InputEnumOption`: an `Id` and a `DisplayName`). Bindings select an
@@ -156,10 +218,11 @@ velocity.
 
 ## Recording, injection and tools
 
-`InjectInput(action, ActionValue)` and `StartInjecting` take whole structured values. Recordings (format 2)
-keep every lane, flag, the phase and the sample of injected values, committed poses as one entry, and each
-enum action's selection when recording starts; replays stamp samples with their recorded moments (so the
-spacing between samples is the same). Format 1 recordings still load.
+`InjectInput(action, ActionValue)` and `StartInjecting` take whole structured values. Recordings (format 3)
+keep every lane, flag, the phase, the sample and the record (skeleton or custom payload) of injected values,
+committed poses, skeletons and custom values as one entry each, and each enum action's selection when
+recording starts; replays stamp samples with their recorded moments (so the spacing between samples is the
+same). Formats 1 and 2 still load.
 
 The profiler shows structured values by field, with flags, phase and sample information, and which field
 each modifier changed. The Inspector groups the value kinds (Discrete, Numerical, Rotation, Spatial,
@@ -167,9 +230,10 @@ Contact), shows the Enum and Integer settings of the kind chosen, and offers a b
 dropdown.
 
 GDScript: `get_int`, `get_option`, `get_option_id`, `get_pose` (Transform3D), `get_pose_data`,
-`get_pose2d` (Transform2D), `get_pose2d_data`, `get_ray`, `get_touch`, `get_pen` (dictionaries with
-`present`, `valid`, `actuated`, `flags` and `timestamp`), `is_present` and `is_value_valid` — each with a
-`_for(player)` variant.
+`get_pose2d` (Transform2D), `get_pose2d_data`, `get_ray`, `get_touch`, `get_pen`, `get_skeleton` (with a
+`joints` array), `get_joint` (Transform3D by name), `get_custom` (lanes and the record's `ToVariant()`)
+— the dictionaries carry `present`, `valid`, `actuated`, `flags` and `timestamp` — plus `is_present` and
+`is_value_valid`, each with a `_for(player)` variant.
 
 ## Performance
 

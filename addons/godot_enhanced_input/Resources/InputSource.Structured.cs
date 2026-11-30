@@ -100,6 +100,8 @@ public partial class InputSource
                 return Kind == SourceKind.Pen ? ReadPen(reader, memory) : SampleOf(kind, Read(reader), reader, memory);
             case ActionValueKind.Pose3D or ActionValueKind.Pose2D:
                 return IsSampleComposite && CompositeMode != CompositeMode.Ray ? ReadPose(reader, kind, memory) : SampleOf(kind, Read(reader), reader, memory);
+            case ActionValueKind.Skeleton or ActionValueKind.Custom:
+                return Kind == SourceKind.DeviceControl ? ReadPayload(reader, kind, memory) : SampleOf(kind, Read(reader), reader, memory);
             case ActionValueKind.Ray3D:
                 if (IsSampleComposite) return ReadRay(reader, memory);
                 if (IsPointerPosition) return ReadPointerRay(reader);
@@ -144,6 +146,13 @@ public partial class InputSource
                     : ActionValue.Zero(kind);
             case ActionValueKind.PenSample:
                 return present ? ActionValue.FromPen(new PenSample { Position = new Vector2(value.X, value.Y), Pressure = 1f, InContact = true }) : ActionValue.Zero(kind);
+            case ActionValueKind.Custom:
+                // Numbers without a record: present (and actuated) while non-zero or tracked.
+                return present
+                    ? ActionValue.FromCustom(null, ActionValueFlags.Present | ActionValueFlags.Valid | ActionValueFlags.Actuated | ActionValueFlags.Coherent, value, sample: sample)
+                    : ActionValue.Zero(kind);
+            case ActionValueKind.Skeleton:
+                return ActionValue.Zero(kind);   // only a committed skeleton is a skeleton
             default:
                 return new ActionValue(kind, value);
         }
@@ -336,6 +345,23 @@ public partial class InputSource
         bool coherent = sequence == reader.SequenceOf(originKey);
         var info = new InputSampleInfo(reader.StampOf(directionKey), sequence, (int)code);
         return ActionValue.FromRay(new Vector3(origin.X, origin.Y, origin.Z), new Vector3(direction.X, direction.Y, direction.Z), info, coherent);
+    }
+
+    // ------------------------------------------------------------------
+    //  Skeletons and custom values: a committed record on a backend control
+    // ------------------------------------------------------------------
+
+    private ActionValue ReadPayload(ISourceReader reader, ActionValueKind kind, StructuredReadMemory memory)
+    {
+        EnsurePartKeys(memory);
+        int device = ResolveDevice(reader, memory, out _);
+        if (device == SourceKey.AnyDevice) return ActionValue.Zero(kind);   // no device has it
+        var key = device >= 0 ? memory.PartKeys[0] with { Device = device } : memory.PartKeys[0];
+        var payload = reader.PayloadOf(key);
+        var info = new InputSampleInfo(reader.StampOf(key), reader.SequenceOf(key), device < 0 ? 0 : device);
+        if (kind == ActionValueKind.Skeleton)
+            return payload is InputSkeleton skeleton ? ActionValue.FromSkeleton(skeleton, info) : ActionValue.Zero(kind);
+        return payload is CustomCommit commit ? commit.Value.WithSample(info) : ActionValue.Zero(kind);
     }
 
     // ------------------------------------------------------------------

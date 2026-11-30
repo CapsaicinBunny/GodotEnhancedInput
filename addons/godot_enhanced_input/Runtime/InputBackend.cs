@@ -106,6 +106,30 @@ public abstract class InputBackend
     protected void ClearPose(string deviceType, int index, string poseName)
         => System?.SetDevicePose(this, deviceType, index, poseName, default);
 
+    /// <summary>
+    /// Commits a whole skeleton (a hand, a body) of one of this backend's devices as one sample: the control
+    /// "&lt;name&gt;" (e.g. "hand", read as <c>@xr:hand</c>) carries the snapshot, its root position as the value. Build a
+    /// new snapshot only when the joints changed (<see cref="InputSkeleton.Builder.SameAs"/>); an untracked or null
+    /// skeleton clears it.
+    /// </summary>
+    protected void SetSkeleton(string deviceType, int index, string name, InputSkeleton skeleton)
+        => System?.SetDeviceSkeleton(this, deviceType, index, name, skeleton);
+
+    /// <summary>A skeleton lost tracking: actions reading it end canceled with <see cref="InputEndReason.TrackingLost"/>.</summary>
+    protected void ClearSkeleton(string deviceType, int index, string name)
+        => System?.SetDeviceSkeleton(this, deviceType, index, name, null);
+
+    /// <summary>
+    /// Commits a custom value (<see cref="ActionValue.FromCustom"/>: its record, four numeric lanes, its flags) of a
+    /// control of one of this backend's devices as one sample. A value without <see cref="ActionValueFlags.Present"/> clears it.
+    /// </summary>
+    protected void SetCustom(string deviceType, int index, string control, in ActionValue sample)
+        => System?.SetDeviceCustom(this, deviceType, index, control, sample);
+
+    /// <summary>A custom control has no reading any more.</summary>
+    protected void ClearCustom(string deviceType, int index, string control)
+        => System?.SetDeviceCustom(this, deviceType, index, control, default);
+
     /// <summary>Writes a scalar control value.</summary>
     protected void SetControl(string deviceType, int index, string control, float value)
         => SetControl(deviceType, index, control, new Vector4(value, 0f, 0f, 0f));

@@ -46,6 +46,9 @@ debug overlay (`InputDebugOverlay`) open. Tick a box only after seeing the behav
 - [ ] **Touch contacts** (`touch:contact`): a drag keeps its finger while others come and go; pressure on screens that report it (0 elsewhere); a system gesture cancels; `touch:count` follows the fingers.
 - [ ] **Pens** (`pen:sample`): pressure, tilt and the eraser end on a tablet or stylus; a mouse dragged with its button held is not a pen.
 - [ ] **Pointer rays** (`ray(mouse:position)`): rays line up with what the camera shows, also after the window is resized.
+- [ ] **Hand tracking** (`@xr:hand`): all 26 joints follow the hand (compare with `XRHandModifier3D`); radius and velocities where the runtime gives them; each hand stays with its own action; tracking loss cancels.
+- [ ] **Body tracking** (`@xr:body`): joints follow the body where the runtime supports it (OpenXR body tracking, Quest).
+- [ ] **Custom devices** (your `SetCustom` backend): records arrive whole, lanes and flags as the device sends them; recordings replay with the reader registered.
 
 ### Wheels, pedals, flight sticks
 

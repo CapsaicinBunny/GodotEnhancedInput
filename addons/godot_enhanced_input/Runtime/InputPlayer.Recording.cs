@@ -158,6 +158,90 @@ public partial class InputPlayer
 
     private static Vector4 V4(Vector3 v) => new(v.X, v.Y, v.Z, 0f);
 
+    private readonly System.Collections.Generic.Dictionary<(string Type, string Name, int Device), SourceKey> _payloadKeys = new();
+
+    private SourceKey PayloadKey(string deviceType, string name, int device)
+    {
+        if (!_payloadKeys.TryGetValue((deviceType, name, device), out var key))
+            _payloadKeys[(deviceType, name, device)] = key = SourceKey.ForDeviceControl(deviceType, name, device);
+        return key;
+    }
+
+    /// <summary>
+    /// A backend committed a whole skeleton: the snapshot is attached to the control "&lt;name&gt;" with its root position as
+    /// the value, as one sample with one sequence; no skeleton (or no tracked joint) cuts it off. Recorded while recording.
+    /// </summary>
+    internal void ReceiveSkeleton(string deviceType, int device, string name, InputSkeleton skeleton)
+    {
+        if (LiveInputBlocked) return;
+        uint sequence = ++_poseSequence;
+        if (_recording != null)
+            _recordingPending.Inputs.Add(new RecordedInput
+            {
+                Kind = RecordedInputKind.Skeleton, Name = deviceType + "/" + name, Device = device, Payload = skeleton, Sequence = sequence, Stamp = Raw.Clock(),
+            });
+        ApplySkeleton(deviceType, device, name, skeleton, sequence);
+    }
+
+    private void ApplySkeleton(string deviceType, int device, string name, InputSkeleton skeleton, uint sequence)
+    {
+        var key = PayloadKey(deviceType, name, device);
+        if (skeleton == null || !skeleton.IsTracked)
+        {
+            if (Raw.IsPresent(key)) Raw.Cancel(key, InputEndReason.TrackingLost);
+            return;
+        }
+        Raw.BeginSample(sequence);
+        try
+        {
+            Raw.MarkTracked(key);
+            Raw.SetPayload(key, skeleton);
+            Raw.Set(key, V4(skeleton.Root.Position));
+        }
+        finally
+        {
+            Raw.EndSample();
+        }
+    }
+
+    /// <summary>
+    /// A backend committed a custom value: its record is attached to the control with its first lane as the value, as
+    /// one sample with one sequence; a value that is not present cuts it off. Recorded while recording.
+    /// </summary>
+    internal void ReceiveCustom(string deviceType, int device, string control, in ActionValue sample)
+    {
+        if (LiveInputBlocked) return;
+        uint sequence = ++_poseSequence;
+        if (_recording != null)
+            _recordingPending.Inputs.Add(new RecordedInput
+            {
+                Kind = RecordedInputKind.Custom, Name = deviceType + "/" + control, Device = device, Value = sample.Raw, Lane1 = sample.Lane1,
+                Lane2 = sample.Lane2, Lane3 = sample.Lane3, Flags = (int)sample.Flags, Payload = sample.Payload, Sequence = sequence, Stamp = Raw.Clock(),
+            });
+        ApplyCustom(deviceType, device, control, sample, sequence);
+    }
+
+    private void ApplyCustom(string deviceType, int device, string control, in ActionValue sample, uint sequence)
+    {
+        var key = PayloadKey(deviceType, control, device);
+        if ((sample.Flags & ActionValueFlags.Present) == 0)
+        {
+            if (Raw.IsPresent(key)) Raw.Cancel(key, InputEndReason.TrackingLost);
+            return;
+        }
+        Raw.BeginSample(sequence);
+        try
+        {
+            Raw.MarkTracked(key);
+            Raw.SetPayload(key, new CustomCommit(sample));
+            Raw.Set(key, sample.Raw);
+        }
+        finally
+        {
+            Raw.EndSample();
+        }
+    }
+
     /// <summary>A backend device control lost its value (tracking lost): cut off, recorded like other cut-offs.</summary>
     internal void ClearDeviceControl(in SourceKey key)
     {
@@ -301,6 +385,19 @@ public partial class InputPlayer
                 ApplyPose(input.Name.Substring(0, slash), input.Device, input.Name.Substring(slash + 1), pose, input.Sequence != 0 ? input.Sequence : ++_poseSequence);
                 break;
             }
+            case RecordedInputKind.Skeleton:
+            case RecordedInputKind.Custom:
+            {
+                int slash = input.Name.IndexOf('/');
+                if (slash <= 0) break;
+                if (input.Sequence > _poseSequence) _poseSequence = input.Sequence;
+                uint sequence = input.Sequence != 0 ? input.Sequence : ++_poseSequence;
+                string type = input.Name.Substring(0, slash), name = input.Name.Substring(slash + 1);
+                if (input.Kind == RecordedInputKind.Skeleton) ApplySkeleton(type, input.Device, name, input.Payload as InputSkeleton, sequence);
+                else ApplyCustom(type, input.Device, name, new ActionValue(ActionValueKind.Custom, input.Value, input.Lane1, input.Lane2, input.Lane3,
+                    (ActionValueFlags)input.Flags, ContactPhase.None, default, input.Payload), sequence);
+                break;
+            }
             case RecordedInputKind.EnumInitial:
             {
                 var action = FindAction(input.Name);
@@ -336,4 +433,11 @@ public partial class InputPlayer
                 break;
         }
     }
+}
+
+/// <summary>A committed custom value as it sits on its channel (lanes, flags and record).</summary>
+internal sealed class CustomCommit
+{
+    public CustomCommit(in ActionValue value) => Value = value;
+    public readonly ActionValue Value;
 }

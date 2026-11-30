@@ -478,6 +478,8 @@ public sealed class InputProfiler
     {
         if (!ValueFields.IsStructured(value.Kind)) return FormatValue(value.Kind, value.Raw);
         if (!value.IsPresent && value.Kind != ActionValueKind.Enum) return "(not present)";
+        if (value.Kind == ActionValueKind.Skeleton && value.AsSkeleton() is { } skeleton)
+            return $"{skeleton} [{value.Flags}] seq={value.Sample.Sequence} src={value.Sample.SourceId}";
         var text = new StringBuilder();
         var fields = ValueFields.Of(value.Kind) & ~ValueField.Primary;
         bool first = true;
@@ -497,6 +499,8 @@ public sealed class InputProfiler
             });
         }
         if (value.Kind == ActionValueKind.Enum) text.Append("option=").Append(value.AsOptionIndex());
+        if (value.Kind == ActionValueKind.Custom)
+            text.Append(" type=").Append((value.Payload as ICustomInputPayload)?.TypeId ?? value.Payload?.GetType().Name ?? "-");
         text.Append(" [").Append(value.Flags.ToString()).Append(']');
         if (value.Phase != ContactPhase.None) text.Append(' ').Append(value.Phase);
         if (value.Sample.TimestampUsec != 0 || value.Sample.Sequence != 0)
@@ -681,7 +685,7 @@ public sealed class InputProfiler
         {
             ["k"] = value.Kind.ToString(), ["l0"] = V(value.Raw), ["l1"] = V(value.Lane1), ["l2"] = V(value.Lane2), ["l3"] = V(value.Lane3),
             ["flags"] = (int)value.Flags, ["phase"] = value.Phase.ToString(), ["usec"] = value.Sample.TimestampUsec,
-            ["seq"] = value.Sample.Sequence, ["src"] = value.Sample.SourceId,
+            ["seq"] = value.Sample.Sequence, ["src"] = value.Sample.SourceId, ["payload"] = CustomPayloads.Write(value.Payload),
         };
     }
 
@@ -689,7 +693,8 @@ public sealed class InputProfiler
     {
         if (node is not JsonObject o) return ActionValue.Zero(kind);
         return new ActionValue(Enum(o["k"], kind), ToV(o["l0"]), ToV(o["l1"]), ToV(o["l2"]), ToV(o["l3"]), (ActionValueFlags)((int?)o["flags"] ?? 0),
-            Enum(o["phase"], ContactPhase.None), new InputSampleInfo((ulong?)o["usec"] ?? 0, (uint?)o["seq"] ?? 0, (int?)o["src"] ?? 0));
+            Enum(o["phase"], ContactPhase.None), new InputSampleInfo((ulong?)o["usec"] ?? 0, (uint?)o["seq"] ?? 0, (int?)o["src"] ?? 0),
+            o["payload"] != null ? CustomPayloads.Read(o["payload"], out _) : null);
     }
 
     private static void ReadStages(JsonNode node, List<ProfiledModifierStage> into)

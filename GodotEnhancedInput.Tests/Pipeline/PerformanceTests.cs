@@ -248,6 +248,77 @@ public class PerformanceTests
         finally { system.Free(); }
     }
 
+    private sealed class SkeletonBench : InputBackend
+    {
+        public override string Name => "skeleton-bench";
+        public override void Attached()
+        {
+            AddDevice("bench", 0, "Left hand", "bench-hand-left");
+            AddDevice("bench", 1, "Right hand", "bench-hand-right");
+            AddDevice("bench", 2, "Body", "bench-body");
+        }
+        public void Commit(int device, string name, InputSkeleton skeleton) => SetSkeleton("bench", device, name, skeleton);
+    }
+
+    [Fact(Explicit = true)]
+    public void Skeletons_TwoHandsAndABodyAt90Hz()
+    {
+        var system = new EnhancedInput { TickMode = TickMode.Manual };
+        var backend = new SkeletonBench();
+        try
+        {
+            var player = system.GetPlayer(0);
+            var context = EnhancedInputMappingContext.Create("skeletons");
+            context.Add(EnhancedInputAction.Skeleton("left"), InputSource.ForDeviceControl("bench", "hand", 0));
+            context.Add(EnhancedInputAction.Skeleton("right"), InputSource.ForDeviceControl("bench", "hand", 1));
+            context.Add(EnhancedInputAction.Skeleton("body"), InputSource.ForDeviceControl("bench", "body", 2));
+            player.AddContext(context);
+            system.AddBackend(backend);
+            var hand = new InputSkeleton.Builder(SkeletonLayout.XRHand);
+            var body = new InputSkeleton.Builder(SkeletonLayout.XRBody);
+            const TrackingFlags all = TrackingFlags.Position | TrackingFlags.Rotation | TrackingFlags.LinearVelocity | TrackingFlags.AngularVelocity;
+            int commits = 0;
+            void Feed(int t)
+            {
+                // 90 Hz samples at 60 frames per second: three frames carry 2, 1, 2… commits per skeleton.
+                int samples = (t % 2 == 0) ? 2 : 1;
+                for (int s = 0; s < samples; s++)
+                {
+                    for (int j = 0; j < hand.Layout.JointCount; j++) hand.SetJoint(j, new Vector3(j, t, s), Quaternion.Identity, all, 0.01f);
+                    backend.Commit(0, "hand", hand.Build());
+                    backend.Commit(1, "hand", hand.Build());
+                    for (int j = 0; j < body.Layout.JointCount; j++) body.SetJoint(j, new Vector3(j, t, s), Quaternion.Identity, TrackingFlags.Position | TrackingFlags.Rotation);
+                    backend.Commit(2, "body", body.Build());
+                    commits += 3;
+                }
+            }
+            for (int t = 0; t < 30; t++) { Feed(t); system.Tick(Rig.Dt); }
+
+            var times = new double[Runs];
+            long bytes = 0;
+            int measuredCommits = 0;
+            for (int run = 0; run < Runs; run++)
+            {
+                commits = 0;
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                var watch = Stopwatch.StartNew();
+                for (int t = 0; t < Ticks; t++) { Feed(t); system.Tick(Rig.Dt); }
+                watch.Stop();
+                bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                measuredCommits = commits;
+                times[run] = watch.Elapsed.TotalMilliseconds * 1000.0 / Ticks;
+            }
+            Array.Sort(times);
+            Report($"skeletons: 2 hands + body at 90 Hz (build + commit + tick), {bytes / Math.Max(1, measuredCommits)} bytes per committed snapshot", (times[Runs / 2], bytes / Ticks));
+
+            // Held: no new commits, only ticks.
+            long heldBefore = GC.GetAllocatedBytesForCurrentThread();
+            for (int t = 0; t < Ticks; t++) system.Tick(Rig.Dt);
+            Report("skeletons held (tick only)", (0, (GC.GetAllocatedBytesForCurrentThread() - heldBefore) / Ticks));
+        }
+        finally { system.Free(); }
+    }
+
     [Fact(Explicit = true)]
     public void ActionValue_Size()
     {

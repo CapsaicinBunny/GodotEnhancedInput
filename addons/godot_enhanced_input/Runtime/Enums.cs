@@ -42,6 +42,16 @@ public enum ActionValueKind
     TouchContact,
     /// <summary>A pen or stylus as a coherent sample: position, delta, pressure, tilt, eraser (see <see cref="GodotEnhancedInput.PenSample"/>).</summary>
     PenSample,
+    /// <summary>
+    /// A tracked hand or body: every joint of a <see cref="SkeletonLayout"/> as one snapshot (see
+    /// <see cref="InputSkeleton"/>, <see cref="ActionValue.AsSkeleton"/>); the root joint's position and rotation are fields.
+    /// </summary>
+    Skeleton,
+    /// <summary>
+    /// A third-party device's own record (<see cref="ICustomInputPayload"/>, <see cref="ActionValue.AsCustom{T}"/>) with
+    /// four numeric lanes and flags the device chooses.
+    /// </summary>
+    Custom,
 }
 
 /// <summary>Result of evaluating triggers for one tick. Ordered from weakest to strongest.</summary>
@@ -629,6 +639,12 @@ public enum ValueField
     Tilt = 1 << 9,
     /// <summary>A 2D pose's heading in radians.</summary>
     Heading = 1 << 10,
+    /// <summary>A custom value's second lane.</summary>
+    Lane1 = 1 << 11,
+    /// <summary>A custom value's third lane.</summary>
+    Lane2 = 1 << 12,
+    /// <summary>A custom value's fourth lane.</summary>
+    Lane3 = 1 << 13,
 }
 
 /// <summary>How an <see cref="ActionValueKind.Enum"/> action picks its option (<see cref="EnhancedInputAction.Selection"/>).</summary>

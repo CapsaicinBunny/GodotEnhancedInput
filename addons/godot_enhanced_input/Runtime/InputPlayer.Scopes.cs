@@ -57,6 +57,12 @@ public partial class InputPlayer
     /// <summary>The action's value as a pen sample.</summary>
     public PenSample ReadPen(EnhancedInputAction action) => GetValue(action).AsPen();
 
+    /// <summary>The action's tracked hand or body (null when there is none).</summary>
+    public InputSkeleton ReadSkeleton(EnhancedInputAction action) => GetValue(action).AsSkeleton();
+
+    /// <summary>The action's custom record as <typeparamref name="T"/> (null when there is none).</summary>
+    public T ReadCustom<T>(EnhancedInputAction action) where T : class => GetValue(action).AsCustom<T>();
+
     // ------------------------------------------------------------------
     //  Input buffering
     // ------------------------------------------------------------------

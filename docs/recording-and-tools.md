@@ -23,10 +23,11 @@ player.StartReplay(loaded);                 // each tick now plays one recorded 
 player.ReplayFinished += () => GD.Print("done");
 ```
 
-- Recordings are JSON format 2: structured injections keep every field, flag, phase and sample,
-  committed poses are one entry, each enum action's selection is stored at the start, and pointer rays are
-  recorded as projected. Format 1 recordings still load. Replayed samples are stamped with their recorded
-  moments.
+- Recordings are JSON format 3: structured injections keep every field, flag, phase, sample and record,
+  committed poses, skeletons and custom values are one entry each, each enum action's selection is stored at
+  the start, and pointer rays are recorded as projected. Custom records need their reader registered
+  (`CustomPayloads.Register`); unknown ones are skipped with a warning. Formats 1 and 2 still load. Replayed
+  samples are stamped with their recorded moments.
 - During a replay the recorded time step replaces the one the player is ticked with, and live
   input (events, on-screen controls, injections from code, backend devices, and live cut-offs such
   as focus loss or an unplugged pad) is ignored.

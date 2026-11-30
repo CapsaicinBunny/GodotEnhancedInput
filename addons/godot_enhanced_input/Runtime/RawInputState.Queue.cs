@@ -304,6 +304,7 @@ public sealed partial class RawInputState
         _current[key] = Vector4.Zero;
         if (_sampleSequence != 0) _sequenceOf[key] = _sampleSequence;
         if (IsStamped(key.Kind)) _stampOf[key] = Stamp();
+        if (_payloadOf.Count != 0) _payloadOf.Remove(key);
         // A tracked value at the origin that loses tracking is a change too.
         if (last == Vector4.Zero && !(wasPresent && _absolute.Contains(key))) return;
         var queue = QueueOf(key);

@@ -407,6 +407,8 @@ public partial class InputPlayer : IChannelMask
 
     ulong ISourceReader.Frame => _tick;
 
+    object ISourceReader.PayloadOf(in SourceKey key) => HiddenFromRead(key) ? null : Raw.PayloadOf(key);
+
     bool ISourceReader.WasCanceled(in SourceKey key, out InputEndReason reason) => Raw.WasCanceled(key, out reason);
 
     private bool HiddenFromRead(in SourceKey key) => _readEntry != null && key.Device != SourceKey.AnyDevice && ChannelHidden(_readEntry, Raw.PhysicalOf(key));

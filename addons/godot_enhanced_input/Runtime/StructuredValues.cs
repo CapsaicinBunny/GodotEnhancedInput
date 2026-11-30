@@ -249,15 +249,21 @@ public static class ValueFields
         ("Rotation", new[] { ActionValueKind.Quaternion, ActionValueKind.Euler }),
         ("Spatial", new[] { ActionValueKind.Pose2D, ActionValueKind.Pose3D, ActionValueKind.Ray3D }),
         ("Contact", new[] { ActionValueKind.TouchContact, ActionValueKind.PenSample }),
+        ("Tracking & devices", new[] { ActionValueKind.Skeleton, ActionValueKind.Custom }),
     };
 
     /// <summary>True for the kinds whose values are records rather than plain numbers.</summary>
     public static bool IsStructured(ActionValueKind kind)
-        => kind is ActionValueKind.Pose2D or ActionValueKind.Pose3D or ActionValueKind.Ray3D or ActionValueKind.TouchContact or ActionValueKind.PenSample or ActionValueKind.Enum;
+        => kind is ActionValueKind.Pose2D or ActionValueKind.Pose3D or ActionValueKind.Ray3D or ActionValueKind.TouchContact or ActionValueKind.PenSample
+            or ActionValueKind.Enum or ActionValueKind.Skeleton or ActionValueKind.Custom;
 
     /// <summary>True for kinds read from several channels as one sample (poses, rays, contacts, pens).</summary>
     public static bool IsSampled(ActionValueKind kind)
-        => kind is ActionValueKind.Pose2D or ActionValueKind.Pose3D or ActionValueKind.Ray3D or ActionValueKind.TouchContact or ActionValueKind.PenSample;
+        => kind is ActionValueKind.Pose2D or ActionValueKind.Pose3D or ActionValueKind.Ray3D or ActionValueKind.TouchContact or ActionValueKind.PenSample
+            or ActionValueKind.Skeleton or ActionValueKind.Custom;
+
+    /// <summary>True for kinds whose value refers to a record (<see cref="ActionValue.Payload"/>): skeletons and custom values.</summary>
+    public static bool HasPayload(ActionValueKind kind) => kind is ActionValueKind.Skeleton or ActionValueKind.Custom;
 
     /// <summary>The fields a kind has (numeric kinds: only <see cref="ValueField.Primary"/>).</summary>
     public static ValueField Of(ActionValueKind kind) => kind switch
@@ -267,13 +273,15 @@ public static class ValueFields
         ActionValueKind.Ray3D => ValueField.Primary | ValueField.Direction | ValueField.Origin,
         ActionValueKind.TouchContact => ValueField.Primary | ValueField.Position | ValueField.Delta | ValueField.Velocity | ValueField.Pressure,
         ActionValueKind.PenSample => ValueField.Primary | ValueField.Position | ValueField.Delta | ValueField.Pressure | ValueField.Tilt,
+        ActionValueKind.Skeleton => ValueField.Primary | ValueField.Position | ValueField.Rotation,
+        ActionValueKind.Custom => ValueField.Primary | ValueField.Lane1 | ValueField.Lane2 | ValueField.Lane3,
         _ => ValueField.Primary,
     };
 
     /// <summary>The field <see cref="ValueField.Primary"/> stands for in a kind (numeric kinds: Primary itself).</summary>
     public static ValueField PrimaryOf(ActionValueKind kind) => kind switch
     {
-        ActionValueKind.Pose2D or ActionValueKind.Pose3D or ActionValueKind.TouchContact or ActionValueKind.PenSample => ValueField.Position,
+        ActionValueKind.Pose2D or ActionValueKind.Pose3D or ActionValueKind.TouchContact or ActionValueKind.PenSample or ActionValueKind.Skeleton => ValueField.Position,
         ActionValueKind.Ray3D => ValueField.Direction,
         _ => ValueField.Primary,
     };
@@ -317,6 +325,22 @@ public static class ValueFields
                 {
                     ValueField.Direction => (0, 0, 3),
                     ValueField.Origin => (1, 0, 3),
+                    _ => (-1, 0, 0),
+                };
+            case ActionValueKind.Skeleton:
+                return field switch
+                {
+                    ValueField.Position => (0, 0, 3),
+                    ValueField.Rotation => (1, 0, 4),
+                    _ => (-1, 0, 0),
+                };
+            case ActionValueKind.Custom:
+                return field switch
+                {
+                    ValueField.Primary => (0, 0, 4),
+                    ValueField.Lane1 => (1, 0, 4),
+                    ValueField.Lane2 => (2, 0, 4),
+                    ValueField.Lane3 => (3, 0, 4),
                     _ => (-1, 0, 0),
                 };
             case ActionValueKind.TouchContact:

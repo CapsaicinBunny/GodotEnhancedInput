@@ -215,6 +215,9 @@ public interface ISourceReader
     /// <summary>The frame (tick) being evaluated, counting up (0: unknown) — a contact's final sample is kept for the rest of its frame.</summary>
     ulong Frame => 0;
 
+    /// <summary>The record attached to a channel (a skeleton, a custom device's record), or null; hidden channels have none.</summary>
+    object PayloadOf(in SourceKey key) => null;
+
     /// <summary>Whether a channel was cut off (not released) in the step being evaluated, and why.</summary>
     bool WasCanceled(in SourceKey key, out InputEndReason reason)
     {

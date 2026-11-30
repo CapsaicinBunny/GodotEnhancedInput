@@ -97,7 +97,8 @@ public abstract partial class InputModifier : Resource
     /// numbers, so most modifiers have no meaning there). Override to support structured kinds.
     /// </summary>
     public virtual ValueField SupportedFieldsFor(ActionValueKind kind)
-        => ValueFields.IsStructured(kind) ? ValueField.None : ValueField.Primary;
+        => kind == ActionValueKind.Custom ? ValueField.Primary | ValueField.Lane1 | ValueField.Lane2 | ValueField.Lane3   // a device's own numbers
+            : ValueFields.IsStructured(kind) ? ValueField.None : ValueField.Primary;
 
     /// <summary>Whether this modifier can be used on actions of a kind at all.</summary>
     public bool SupportsValueKind(ActionValueKind kind) => SupportedFieldsFor(kind) != ValueField.None;

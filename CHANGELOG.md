@@ -31,9 +31,18 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   `get_pose2d`, `get_ray`, `get_touch`, `get_pen`, `is_present`…).
 - Opt-in benchmarks (`PerformanceTests`): numeric ticks cost what they did (numeric actions store only their
   numbers), structured ticks allocate nothing.
+- `Skeleton` and `Custom` kinds. `ActionValue.Payload` refers to an immutable record: an `InputSkeleton` (every joint
+  of a `SkeletonLayout` with position, rotation, radius, velocities and tracking; `SkeletonLayout.XRHand`,
+  `XRBody`, `Create`; `InputSkeleton.Builder`) or an `ICustomInputPayload` (`CustomPayloads.Register` for
+  recordings). `InputBackend.SetSkeleton` / `ClearSkeleton` and `SetCustom` / `ClearCustom` commit them whole;
+  `XRInputBackend` commits `@xr:hand` (26 joints) and `@xr:body` (body trackers, now read by default) when they
+  change. Readers `ReadSkeleton`, `ReadCustom<T>`; shortcuts `Skeleton`, `Custom`; GDScript `get_skeleton`,
+  `get_joint`, `get_custom`; `skeleton(@xr:hand)` path; `ValueField.Lane1…3`; recording format 3.
 
 ### Fixed
 - Reading "any finger" touch channels (and other "any device" reads) no longer allocates every tick.
+- A deleted `EnhancedInput` node detaches its backends, so the XR backend no longer calls into it when trackers
+  come and go afterwards.
 
 ## [Unreleased] — calibration and diagnostics tooling
 

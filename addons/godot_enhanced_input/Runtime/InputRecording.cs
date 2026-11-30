@@ -35,6 +35,10 @@ public enum RecordedInputKind
     Pose,
     /// <summary>The option an enum action had latched when recording started (applied when the replay starts).</summary>
     EnumInitial,
+    /// <summary>A backend committed a whole skeleton (<see cref="InputBackend.SetSkeleton"/>), or lost it.</summary>
+    Skeleton,
+    /// <summary>A backend committed a custom value (<see cref="InputBackend.SetCustom"/>): lanes, flags and its record.</summary>
+    Custom,
 }
 
 /// <summary>One input that reached a player between two ticks.</summary>
@@ -100,6 +104,9 @@ public sealed class RecordedInput
     /// <summary>The source id of an injected structured sample.</summary>
     public int SourceId { get; init; }
 
+    /// <summary>The record of a skeleton or custom value (an <see cref="InputSkeleton"/>, an <see cref="ICustomInputPayload"/>), or null.</summary>
+    public object Payload { get; init; }
+
     /// <summary>Arrival time on the player's clock (microseconds), turned into <see cref="At"/> when the tick closes.</summary>
     internal ulong Stamp;
 
@@ -107,7 +114,7 @@ public sealed class RecordedInput
     internal ActionValue InjectedValue(ActionValueKind kindOfAction)
     {
         if (ValueKind < 0) return new ActionValue(kindOfAction, Value);
-        return new ActionValue((ActionValueKind)ValueKind, Value, Lane1, Lane2, Lane3, (ActionValueFlags)Flags, Phase, new InputSampleInfo(0, Sequence, SourceId));
+        return new ActionValue((ActionValueKind)ValueKind, Value, Lane1, Lane2, Lane3, (ActionValueFlags)Flags, Phase, new InputSampleInfo(0, Sequence, SourceId), Payload);
     }
 
     /// <summary>An injection entry for a value (structured values keep every lane, flag and the phase).</summary>
@@ -118,7 +125,7 @@ public sealed class RecordedInput
         {
             Kind = kind, Name = action, Value = value.Raw,
             Lane1 = value.Lane1, Lane2 = value.Lane2, Lane3 = value.Lane3, Flags = (int)value.Flags, Phase = value.Phase,
-            ValueKind = structured ? (int)value.Kind : -1, Sequence = value.Sample.Sequence, SourceId = value.Sample.SourceId,
+            ValueKind = structured ? (int)value.Kind : -1, Sequence = value.Sample.Sequence, SourceId = value.Sample.SourceId, Payload = value.Payload,
         };
     }
 }
@@ -195,9 +202,10 @@ public sealed class InputRecording
 
     /// <summary>
     /// The JSON format written: 2 adds committed poses, structured injections (every lane, flag and the
-    /// phase) and enum selections at the start. Format 1 recordings still load.
+    /// phase) and enum selections at the start; 3 adds committed skeletons and custom values and the records of
+    /// injected ones. Formats 1 and 2 still load.
     /// </summary>
-    public const int FormatVersion = 2;
+    public const int FormatVersion = 3;
 
     /// <summary>Reads a recording from JSON text, or returns null. Events of unknown types are skipped; a newer format is refused.</summary>
     public static InputRecording FromJson(string text)
@@ -282,6 +290,23 @@ public sealed class InputRecording
                     ["l2"] = V3(input.Lane2), ["l3"] = V3(input.Lane3), ["track"] = input.Flags, ["seq"] = input.Sequence,
                 };
             case RecordedInputKind.EnumInitial: return new JsonObject { ["t"] = "enum_initial", ["name"] = input.Name, ["option"] = input.ValueKind };
+            case RecordedInputKind.Skeleton:
+            {
+                var node = new JsonObject { ["t"] = "skeleton", ["name"] = input.Name, ["dev"] = input.Device, ["seq"] = input.Sequence };
+                if (input.Payload is InputSkeleton skeleton) node["payload"] = CustomPayloads.Write(skeleton);
+                else node["lost"] = true;
+                return node;
+            }
+            case RecordedInputKind.Custom:
+            {
+                var node = new JsonObject
+                {
+                    ["t"] = "custom", ["name"] = input.Name, ["dev"] = input.Device, ["v"] = V3(input.Value), ["l1"] = V3(input.Lane1),
+                    ["l2"] = V3(input.Lane2), ["l3"] = V3(input.Lane3), ["flags"] = input.Flags, ["seq"] = input.Sequence,
+                };
+                if (CustomPayloads.Write(input.Payload) is { } payload) node["payload"] = payload;
+                return node;
+            }
             case RecordedInputKind.InjectStop: return new JsonObject { ["t"] = "inject_stop", ["name"] = input.Name };
             case RecordedInputKind.DeviceControl:
                 var dc = new JsonObject { ["t"] = "device_control", ["name"] = input.Name, ["dev"] = input.Device, ["v"] = V3(input.Value) };
@@ -313,6 +338,7 @@ public sealed class InputRecording
         if (input.Phase != ContactPhase.None) node["phase"] = input.Phase.ToString();
         if (input.Sequence != 0) node["seq"] = input.Sequence;
         if (input.SourceId != 0) node["src"] = input.SourceId;
+        if (CustomPayloads.Write(input.Payload) is { } payload) node["payload"] = payload;
         return node;
     }
 
@@ -325,6 +351,7 @@ public sealed class InputRecording
             Lane1 = ToV3(node["l1"]), Lane2 = ToV3(node["l2"]), Lane3 = ToV3(node["l3"]), Flags = (int?)node["flags"] ?? 0,
             Phase = Enum.TryParse<ContactPhase>((string)node["phase"], out var phase) ? phase : ContactPhase.None,
             Sequence = (uint?)node["seq"] ?? 0, SourceId = (int?)node["src"] ?? 0,
+            Payload = node["payload"] != null ? CustomPayloads.Read(node["payload"], out _) : null,
         };
     }
 
@@ -349,6 +376,30 @@ public sealed class InputRecording
                     Lane2 = ToV3(node["l2"]), Lane3 = ToV3(node["l3"]), Flags = (int?)node["track"] ?? 0, Sequence = (uint?)node["seq"] ?? 0,
                 };
             case "enum_initial": return new RecordedInput { Kind = RecordedInputKind.EnumInitial, Name = name, ValueKind = (int?)node["option"] ?? -1 };
+            case "skeleton":
+            {
+                object skeleton = null;
+                if (node["payload"] != null)
+                {
+                    skeleton = CustomPayloads.Read(node["payload"], out bool known);
+                    if (!known) return null;   // an unknown layout: skipped (with a warning)
+                }
+                return new RecordedInput { Kind = RecordedInputKind.Skeleton, Name = name, Device = (int?)node["dev"] ?? -1, Sequence = (uint?)node["seq"] ?? 0, Payload = skeleton };
+            }
+            case "custom":
+            {
+                object payload = null;
+                if (node["payload"] != null)
+                {
+                    payload = CustomPayloads.Read(node["payload"], out bool known);
+                    if (!known) return null;   // an unregistered payload type: skipped (with a warning)
+                }
+                return new RecordedInput
+                {
+                    Kind = RecordedInputKind.Custom, Name = name, Device = (int?)node["dev"] ?? -1, Value = value, Lane1 = ToV3(node["l1"]),
+                    Lane2 = ToV3(node["l2"]), Lane3 = ToV3(node["l3"]), Flags = (int?)node["flags"] ?? 0, Sequence = (uint?)node["seq"] ?? 0, Payload = payload,
+                };
+            }
             case "inject_stop": return new RecordedInput { Kind = RecordedInputKind.InjectStop, Name = name };
             case "device_control": return new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = name, Device = (int?)node["dev"] ?? -1, Value = value, Tracked = (bool?)node["tracked"] ?? false };
             case "sensor":

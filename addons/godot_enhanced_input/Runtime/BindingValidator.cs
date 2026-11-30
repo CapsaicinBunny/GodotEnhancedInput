@@ -152,6 +152,12 @@ public static class BindingValidator
         bool button = source.Kind is SourceKind.Key or SourceKind.MouseButton or SourceKind.JoyButton or SourceKind.KeyAxis1D or SourceKind.KeyAxis2D;
         switch (kind)
         {
+            case ActionValueKind.Skeleton when button:
+                add(IssueSeverity.Error, $"{Describe(source)} cannot give a skeleton: bind a backend's skeleton (@xr:hand, @xr:body).");
+                break;
+            case ActionValueKind.Skeleton or ActionValueKind.Custom when source.Kind != SourceKind.DeviceControl:
+                add(IssueSeverity.Warning, $"{Describe(source)} carries no record: a {kind} action gets its {(kind == ActionValueKind.Skeleton ? "skeleton" : "record")} from a backend control (SetSkeleton / SetCustom).");
+                break;
             case ActionValueKind.Pose3D or ActionValueKind.Pose2D or ActionValueKind.Ray3D when button:
                 add(IssueSeverity.Error, $"{Describe(source)} cannot give a {kind}: bind a tracked pose (pose(@xr:aim)), a ray (ray(@xr:aim), ray(mouse:position)) or virtual controls.");
                 break;

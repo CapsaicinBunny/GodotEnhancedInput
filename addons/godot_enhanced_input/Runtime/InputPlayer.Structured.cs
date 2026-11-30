@@ -322,14 +322,14 @@ public partial class InputPlayer
             float length = direction.Length();
             var rotation = field switch
             {
-                ValueField.Rotation => ActionValue.ToQuaternion(v),
+                _ when field == ValueField.Rotation || kind == ActionValueKind.Custom => ActionValue.ToQuaternion(v),   // a custom lane is taken as a quaternion
                 ValueField.Heading => new Quaternion(Vector3.Back, v.X),
                 _ => length > 1e-6f ? new Quaternion(Vector3.Forward, direction / length) : Quaternion.Identity,
             };
             var result = ActionValue.ToQuaternion(modifier.Run(ActionValue.FromQuaternion(rotation), new ModifierContext(ActionValueKind.Quaternion, delta, player, memory, ValueNature.Absolute)));
             v = field switch
             {
-                ValueField.Rotation => ActionValue.FromQuaternion(result),
+                _ when field == ValueField.Rotation || kind == ActionValueKind.Custom => ActionValue.FromQuaternion(result),
                 ValueField.Heading => new Vector4(result.GetEuler().Z, 0f, 0f, 0f),
                 _ => length > 1e-6f ? Vec(result * Vector3.Forward * length) : v,
             };

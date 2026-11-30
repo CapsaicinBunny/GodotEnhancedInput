@@ -651,7 +651,7 @@ public class StructuredValueTests
         rig.Tick();
         rig.Player.GetValue(hand).ContentEquals(injected).Should().BeTrue();
         var json = rig.Player.StopRecording().ToJson();
-        json.Should().Contain("\"format\":2");
+        json.Should().Contain("\"format\":3");
 
         using var replay = new Rig().Add(context);
         replay.Player.StartReplay(InputRecording.FromJson(json));

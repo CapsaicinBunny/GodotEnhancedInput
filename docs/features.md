@@ -16,7 +16,7 @@ requirement IDs link the [design](design.md) to those tests).
 | Feature | Status | Notes |
 |---|---|---|
 | Typed actions: digital, 1D, 2D, 3D, 4D, quaternion, Euler | ✅ | ACT-1, VAL-1…3 |
-| Structured actions: integer, enum, 2D and 3D poses, rays, touch contacts, pen samples — flags apart from numbers, one coherent sample per reading, owners held until the final sample, field-targeted modifiers and triggers | ✅ / 🔌 | STV-1…16, [structured values](structured-values.md); real XR, pen and touch-pressure hardware is on the [checklist](platforms-and-hardware.md#hardware-checklist) |
+| Structured actions: integer, enum, 2D and 3D poses, rays, touch contacts, pen samples, skeletons (XR hands and bodies), custom device records — flags apart from numbers, one coherent sample per reading, owners held until the final sample, field-targeted modifiers and triggers | ✅ / 🔌 | STV-1…22, [structured values](structured-values.md); real XR, pen and touch-pressure hardware is on the [checklist](platforms-and-hardware.md#hardware-checklist) |
 | Accumulation of several bindings (strongest, sum; rotations composed) | ✅ | |
 | Binding contexts: priority, per-channel consumption, blocking, ignore-held-until-released | ✅ | CTX-* |
 | A key held while hidden counts as held when it returns (no fresh press) | ✅ | EVT-4 |

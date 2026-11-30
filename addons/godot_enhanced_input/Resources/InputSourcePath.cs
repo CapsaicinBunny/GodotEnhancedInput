@@ -22,6 +22,7 @@ namespace GodotEnhancedInput;
 /// touch:contact  touch2:contact  touch:count  pen:sample           structured samples (contacts, pens)
 /// pose(@xr:aim)  pose(@xr:grip/position, @xr:grip/orientation)  pose2d(virtual:p, virtual:h)   poses, one device
 /// ray(@xr:aim)  ray(mouse:position)  ray(virtual:origin, virtual:dir)                         rays
+/// @xr:hand  @xr:body  skeleton(@xr1:hand)                                               skeletons (Skeleton actions)
 /// @wheel:steering  @xr1:trigger                  control of a backend device (type, index)
 /// key:ctrl + key:s   held modifiers then a value      mouse:left | pad:rt   the strongest of several
 /// axis1d(pad:lt, pad:rt)   axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)
@@ -86,6 +87,14 @@ public static class InputSourcePath
 
     private static InputSource ParseSingle(string text)
     {
+        // skeleton(@xr:hand) is the backend control itself (the skeleton rides on it).
+        if (text.StartsWith("skeleton(", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!text.EndsWith(")")) throw new FormatException($"missing ')' in '{text}'");
+            var inner = ParseExpression(text.Substring(9, text.Length - 10).Trim());
+            if (inner.Kind != SourceKind.DeviceControl) throw new FormatException($"'{text}' needs a backend control (skeleton(@xr:hand))");
+            return inner;
+        }
         if (text.Equals("none", StringComparison.OrdinalIgnoreCase)) return InputSource.Nothing();
         if (text.Equals("wasd", StringComparison.OrdinalIgnoreCase)) return InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D);
         if (text.Equals("arrows", StringComparison.OrdinalIgnoreCase)) return InputSource.ForKeyAxis2D(Key.Up, Key.Down, Key.Left, Key.Right);

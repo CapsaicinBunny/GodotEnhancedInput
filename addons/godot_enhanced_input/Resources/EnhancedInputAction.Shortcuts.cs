@@ -57,6 +57,12 @@ public partial class EnhancedInputAction
     /// <summary>A pen action (pen samples while drawing).</summary>
     public static EnhancedInputAction Pen(string name) => Create(name, ActionValueKind.PenSample);
 
+    /// <summary>A skeleton action (a tracked hand or body).</summary>
+    public static EnhancedInputAction Skeleton(string name) => Create(name, ActionValueKind.Skeleton);
+
+    /// <summary>A custom action (a third-party device's own record).</summary>
+    public static EnhancedInputAction Custom(string name) => Create(name, ActionValueKind.Custom);
+
     private static InputPlayer PlayerOr(InputPlayer player) => player ?? EnhancedInput.DefaultPlayer;
 
     /// <summary>True while the action is triggered (held, for an action without triggers).</summary>
@@ -144,6 +150,12 @@ public partial class EnhancedInputAction
 
     /// <summary>The value as a pen sample.</summary>
     public PenSample ReadPen(InputPlayer player = null) => Read(player).AsPen();
+
+    /// <summary>The tracked hand or body (null when there is none).</summary>
+    public InputSkeleton ReadSkeleton(InputPlayer player = null) => Read(player).AsSkeleton();
+
+    /// <summary>A custom value's record as <typeparamref name="T"/> (null when there is none).</summary>
+    public T ReadCustom<T>(InputPlayer player = null) where T : class => Read(player).AsCustom<T>();
 
     /// <summary>The value with whether it is a real reading (see <see cref="InputSample"/>).</summary>
     public InputSample ReadSample(InputPlayer player = null)

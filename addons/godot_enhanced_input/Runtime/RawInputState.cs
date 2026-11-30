@@ -180,6 +180,20 @@ public sealed partial class RawInputState
 
     private uint _sampleSequence;
     private readonly Dictionary<SourceKey, uint> _sequenceOf = new();
+    private readonly Dictionary<SourceKey, object> _payloadOf = new();
+
+    /// <summary>
+    /// Attaches a record to a channel (a skeleton snapshot, a custom device's record), next to its value. Set it
+    /// before the channel's value, inside the same sample. Cut-offs and clears drop it.
+    /// </summary>
+    public void SetPayload(in SourceKey key, object payload)
+    {
+        if (payload == null) _payloadOf.Remove(key);
+        else _payloadOf[key] = payload;
+    }
+
+    /// <summary>The record attached to a channel, or null.</summary>
+    public object PayloadOf(in SourceKey key) => _payloadOf.Count != 0 && _payloadOf.TryGetValue(key, out var payload) ? payload : null;
     private readonly Dictionary<SourceKey, ulong> _stampOf = new();
 
     // Channels whose write times structured samples report (touch, pens, backend controls, the pointer ray).
