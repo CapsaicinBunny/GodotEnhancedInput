@@ -21,6 +21,12 @@ public enum CalibrationTarget
     Gyroscope,
     /// <summary>Any other axis: the centre and both ends.</summary>
     Axis,
+    /// <summary>An accelerometer: its offset and scale per axis (each side faced down in turn) and gravity at rest.</summary>
+    Accelerometer,
+    /// <summary>A magnetometer (handheld): the hard-iron offset and soft-iron scale per axis, from turning it every way.</summary>
+    Magnetometer,
+    /// <summary>A pen's pressure: the lightest pressure registered and the hardest reached.</summary>
+    PenPressure,
 }
 
 /// <summary>Where a <see cref="CalibrationSession"/> is.</summary>
@@ -72,10 +78,32 @@ public sealed class CalibrationSession
             CalibrationTarget.Stick => new[] { (int)JoyAxis.LeftX, (int)JoyAxis.LeftY },
             CalibrationTarget.Trigger => new[] { (int)JoyAxis.TriggerLeft },
             CalibrationTarget.Pedal => new[] { (int)JoyAxis.LeftY },
-            CalibrationTarget.Gyroscope => Array.Empty<int>(),
+            CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure => Array.Empty<int>(),
             _ => new[] { (int)JoyAxis.LeftX },
         };
+        // Moving further than this restarts the rest step, in the control's own unit.
+        StillTolerance = target switch
+        {
+            CalibrationTarget.Accelerometer => 0.5f,    // m/s²
+            CalibrationTarget.Magnetometer => 5f,       // the sensor's unit (µT on most phones)
+            CalibrationTarget.PenPressure => 0.02f,
+            _ => 0.08f,
+        };
     }
+
+    /// <summary>Standard gravity, m/s².</summary>
+    public const float Gravity = 9.80665f;
+
+    private bool IsSensor => Target is CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer;
+
+    /// <summary>
+    /// The pen pressure to read for <see cref="CalibrationTarget.PenPressure"/> (pens are not polled: whoever
+    /// receives the pen's motion events sets it, as <see cref="CalibrationWizard"/> does).
+    /// </summary>
+    public float PenPressureReading { get; set; }
+
+    private readonly bool[] _faces = new bool[6];
+    private float _lightestPress = float.MaxValue;
 
     /// <summary>What is calibrated.</summary>
     public CalibrationTarget Target { get; }
@@ -84,7 +112,7 @@ public sealed class CalibrationSession
     /// <summary>The axis indices read, one per component.</summary>
     public IReadOnlyList<int> Axes => _axes;
     /// <summary>How many components the control has.</summary>
-    public int Components => Target == CalibrationTarget.Gyroscope ? 3 : Math.Min(4, _axes.Length);
+    public int Components => IsSensor ? 3 : Target == CalibrationTarget.PenPressure ? 1 : Math.Min(4, _axes.Length);
 
     /// <summary>How long the control must rest, unmoved, for the resting value.</summary>
     public double RestSeconds { get; set; } = 1.5;
@@ -131,6 +159,9 @@ public sealed class CalibrationSession
             CalibrationTarget.Wheel => "Centre the wheel and let go.",
             CalibrationTarget.Pedal => "Take your foot off the pedal.",
             CalibrationTarget.Gyroscope => Device == SourceKey.Handheld ? "Put the device down on a flat surface and do not touch it." : "Put the controller down on a flat surface and do not touch it.",
+            CalibrationTarget.Accelerometer => "Lay it flat, face up, and do not touch it.",
+            CalibrationTarget.Magnetometer => "Hold the device still, away from metal and magnets.",
+            CalibrationTarget.PenPressure => "Hold the pen just above the tablet without touching it.",
             _ => "Leave the control at rest.",
         },
         CalibrationStage.Range => Target switch
@@ -139,6 +170,9 @@ public sealed class CalibrationSession
             CalibrationTarget.Trigger => "Squeeze the trigger all the way, then let go.",
             CalibrationTarget.Wheel => "Turn the wheel to full lock both ways, then centre it.",
             CalibrationTarget.Pedal => "Press the pedal all the way down, then let go.",
+            CalibrationTarget.Accelerometer => "Turn it so each of its six sides faces down in turn, holding each still for a moment.",
+            CalibrationTarget.Magnetometer => "Turn the device slowly in every direction (figures of eight) until every axis is covered.",
+            CalibrationTarget.PenPressure => "Touch the tablet as lightly as you can, then press as hard as you can; then press Done.",
             _ => "Move the control to both ends.",
         },
         CalibrationStage.Done => "Calibrated.",
@@ -161,6 +195,26 @@ public sealed class CalibrationSession
                     int n = 0;
                     foreach (var s in _sectors) if (s) n++;
                     return n / (float)Sectors;
+                case CalibrationTarget.Accelerometer:
+                {
+                    int faces = 0;
+                    foreach (var f in _faces) if (f) faces++;
+                    return faces / 6f;
+                }
+                case CalibrationTarget.Magnetometer:
+                {
+                    // Turned every way, each axis spans the field's strength both ways, around the hard-iron offset
+                    // (the middle of what was reached so far).
+                    var middle = new Vector3((_min.X + _max.X) / 2f, (_min.Y + _max.Y) / 2f, (_min.Z + _max.Z) / 2f);
+                    float strength = (new Vector3(_restMean.X, _restMean.Y, _restMean.Z) - middle).Length();
+                    if (strength <= 1e-6f) return 0f;
+                    float least = 1f;
+                    for (int i = 0; i < 3; i++) least = Mathf.Min(least, (_max[i] - _min[i]) / (2f * strength * FullTravel));
+                    return Mathf.Clamp(least, 0f, 1f);
+                }
+                case CalibrationTarget.PenPressure:
+                    // Pens rarely reach 1: half of it counts as pressed hard; Done accepts what was reached.
+                    return Mathf.Clamp((_max.X - _restMean.X) / 0.5f, 0f, 1f);
                 case CalibrationTarget.Trigger:
                 case CalibrationTarget.Pedal:
                 {
@@ -224,6 +278,9 @@ public sealed class CalibrationSession
     {
         if (player == null) return Vector4.Zero;
         if (Target == CalibrationTarget.Gyroscope) return player.Raw.GetCurrent(SourceKey.ForMotion(MotionSensor.Gyroscope, Device));
+        if (Target == CalibrationTarget.Accelerometer) return player.Raw.GetCurrent(SourceKey.ForMotion(MotionSensor.Accelerometer, Device));
+        if (Target == CalibrationTarget.Magnetometer) return player.Raw.GetCurrent(SourceKey.ForMotion(MotionSensor.Magnetometer, SourceKey.Handheld));
+        if (Target == CalibrationTarget.PenPressure) return player.Raw.GetCurrent(SourceKey.ForPen(PenChannel.Pressure));
         var v = Vector4.Zero;
         for (int i = 0; i < Components; i++) v[i] = player.Raw.GetCurrent(SourceKey.ForJoyAxis((JoyAxis)_axes[i], Device)).X;
         return v;
@@ -232,6 +289,27 @@ public sealed class CalibrationSession
     /// <summary>The control's current reading from Godot's <c>Input</c>.</summary>
     public Vector4 ReadJoypad()
     {
+        switch (Target)
+        {
+            case CalibrationTarget.PenPressure:
+                return new Vector4(PenPressureReading, 0f, 0f, 0f);
+            case CalibrationTarget.Magnetometer:
+            {
+                var m = Input.GetMagnetometer();
+                return new Vector4(m.X, m.Y, m.Z, 0f);
+            }
+            case CalibrationTarget.Accelerometer:
+            {
+                if (Device == SourceKey.Handheld)
+                {
+                    var h = Input.GetAccelerometer();
+                    return new Vector4(h.X, h.Y, h.Z, 0f);
+                }
+                if (!Input.IsJoyMotionSensorsEnabled(Device)) Input.SetJoyMotionSensorsEnabled(Device, true);
+                var a = Input.GetJoyAccelerometer(Device);
+                return new Vector4(a.X, a.Y, a.Z, 0f);
+            }
+        }
         if (Target == CalibrationTarget.Gyroscope)
         {
             if (Device == SourceKey.Handheld)
@@ -291,6 +369,8 @@ public sealed class CalibrationSession
         }
         _min = _max = _restMean;
         Array.Clear(_sectors);
+        Array.Clear(_faces);
+        _lightestPress = float.MaxValue;
         SetStage(CalibrationStage.Range);
     }
 
@@ -308,7 +388,18 @@ public sealed class CalibrationSession
                 _sectors[Math.Min(Sectors - 1, (int)(angle / Mathf.Tau * Sectors))] = true;
             }
         }
-        if (AutoFinish && Coverage >= 1f) Complete();
+        if (Target == CalibrationTarget.Accelerometer)
+        {
+            // A side faces down when gravity lies along one axis (either way).
+            for (int i = 0; i < 3; i++)
+            {
+                if (v[i] >= Gravity * 0.8f) _faces[i * 2] = true;
+                if (v[i] <= -Gravity * 0.8f) _faces[i * 2 + 1] = true;
+            }
+        }
+        if (Target == CalibrationTarget.PenPressure && v.X > _restMean.X + StillTolerance) _lightestPress = Mathf.Min(_lightestPress, v.X);
+        // A pen finishes with Done: how light and how hard is for the person to judge.
+        if (AutoFinish && Target != CalibrationTarget.PenPressure && Coverage >= 1f) Complete();
     }
 
     private void Complete()
@@ -318,7 +409,10 @@ public sealed class CalibrationSession
             Mathf.Sqrt(_restM2.Z / (_restSamples - 1)), Mathf.Sqrt(_restM2.W / (_restSamples - 1)));
         bool gyro = Target == CalibrationTarget.Gyroscope;
         Result = new CalibrationResult(Target, Device, (int[])_axes.Clone(), _restMean, noise,
-            gyro ? _restMean : _min, gyro ? _restMean : _max, gyro ? 1f : Coverage, _restSamples);
+            gyro ? _restMean : _min, gyro ? _restMean : _max, gyro ? 1f : Coverage, _restSamples)
+        {
+            LightestPress = _lightestPress == float.MaxValue ? 0f : _lightestPress,
+        };
         SetStage(CalibrationStage.Done);
     }
 }
@@ -363,7 +457,88 @@ public sealed class CalibrationResult
     /// <summary>Readings the resting value is averaged from.</summary>
     public long RestSamples { get; }
 
-    private bool OneSided => Target is CalibrationTarget.Trigger or CalibrationTarget.Pedal;
+    private bool OneSided => Target is CalibrationTarget.Trigger or CalibrationTarget.Pedal or CalibrationTarget.PenPressure;
+
+    private bool IsSensor => Target is CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer;
+
+    /// <summary>How many components the result covers (three for sensors, one for a pen, else one per axis).</summary>
+    public int Components => IsSensor ? 3 : Target == CalibrationTarget.PenPressure ? 1 : Math.Min(4, Axes.Length);
+
+    /// <summary>A pen: the lightest pressure that registered as a touch (0 when unknown).</summary>
+    public float LightestPress { get; init; }
+
+    /// <summary>The middle of the range per axis: an accelerometer's offset, a magnetometer's hard-iron offset.</summary>
+    public Vector3 SensorOffset => new((Min.X + Max.X) / 2f, (Min.Y + Max.Y) / 2f, (Min.Z + Max.Z) / 2f);
+
+    /// <summary>
+    /// The scale per axis: for an accelerometer, what makes each side read exactly gravity; for a magnetometer,
+    /// what makes every axis span the same (soft-iron correction). 1 when the range is not measured.
+    /// </summary>
+    public Vector3 SensorScale
+    {
+        get
+        {
+            if (!RangeMeasured || Target is not (CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer)) return Vector3.One;
+            var span = new Vector3(Max.X - Min.X, Max.Y - Min.Y, Max.Z - Min.Z);
+            if (Target == CalibrationTarget.Accelerometer)
+                return new Vector3(Scale(2f * CalibrationSession.Gravity, span.X), Scale(2f * CalibrationSession.Gravity, span.Y), Scale(2f * CalibrationSession.Gravity, span.Z));
+            float average = (span.X + span.Y + span.Z) / 3f;
+            return new Vector3(Scale(average, span.X), Scale(average, span.Y), Scale(average, span.Z));
+        }
+    }
+
+    private static float Scale(float want, float span) => span > 1e-6f ? want / span : 1f;
+
+    /// <summary>The length of the reading at rest: gravity for an accelerometer (about 9.81 m/s²), the field's strength for a magnetometer.</summary>
+    public float RestMagnitude => new Vector3(Rest.X, Rest.Y, Rest.Z).Length();
+
+    /// <summary>The axis gravity pointed along at rest (0 X, 1 Y, 2 Z; −1 when not an accelerometer).</summary>
+    public int DownAxis
+    {
+        get
+        {
+            if (Target != CalibrationTarget.Accelerometer) return -1;
+            var a = new Vector3(Mathf.Abs(Rest.X), Mathf.Abs(Rest.Y), Mathf.Abs(Rest.Z));
+            return a.X >= a.Y && a.X >= a.Z ? 0 : a.Y >= a.Z ? 1 : 2;
+        }
+    }
+
+    /// <summary>
+    /// Triggers, pedals and pens: where a press should register (0…1 of the travel), above the noise at rest.
+    /// For a pen, from the lightest touch that registered.
+    /// </summary>
+    public float ActivationPoint
+    {
+        get
+        {
+            if (!OneSided) return 0f;
+            float travel = Mathf.Max(1e-3f, Mathf.Abs(Inverted ? Rest.X - Min.X : Max.X - Rest.X));
+            float point = Target == CalibrationTarget.PenPressure && LightestPress > 0f ? (LightestPress - Rest.X) / travel : (MaxNoise * 4f + 0.02f) / travel;
+            return Mathf.Clamp(point, 0.02f, 0.5f);
+        }
+    }
+
+    /// <summary>Triggers and pedals: how far below the activation point a press must fall to release (0…1 of the travel).</summary>
+    public float ReleaseHysteresis
+    {
+        get
+        {
+            if (!OneSided) return 0f;
+            float travel = Mathf.Max(1e-3f, Mathf.Abs(Inverted ? Rest.X - Min.X : Max.X - Rest.X));
+            return Mathf.Clamp(MaxNoise * 2f / travel + 0.02f, 0.02f, 0.2f);
+        }
+    }
+
+    /// <summary>A wheel or axis: the travel to the high end over the travel to the low end (1 = symmetric).</summary>
+    public float Asymmetry
+    {
+        get
+        {
+            if (Target is not (CalibrationTarget.Wheel or CalibrationTarget.Axis)) return 1f;
+            float low = Rest.X - Min.X, high = Max.X - Rest.X;
+            return low <= 1e-6f ? 1f : high / low;
+        }
+    }
 
     /// <summary>The share of directions a stick must reach before its range corrections are proposed.</summary>
     public const float MinimumCoverage = 0.95f;
@@ -376,7 +551,13 @@ public sealed class CalibrationResult
     /// <see cref="MinimumCoverage"/> of the directions. When not, only the centre is corrected (the range stays
     /// nominal, −1…1).
     /// </summary>
-    public bool RangeMeasured => Target != CalibrationTarget.Stick || Coverage >= MinimumCoverage;
+    public bool RangeMeasured => Target switch
+    {
+        CalibrationTarget.Stick => Coverage >= MinimumCoverage,
+        CalibrationTarget.Accelerometer => Coverage >= 1f,
+        CalibrationTarget.Magnetometer => Coverage >= 0.9f,
+        _ => true,
+    };
 
     /// <summary>A gyroscope that moved while its bias was measured: the result is not applied.</summary>
     public bool Rejected => Target == CalibrationTarget.Gyroscope && MaxNoise > GyroStillNoise;
@@ -385,8 +566,15 @@ public sealed class CalibrationResult
     public string Warning => Rejected
         ? "The device moved while it should have been still: put it on a flat surface and measure again."
         : !RangeMeasured
-            ? $"Incomplete: the stick reached its edge in {Coverage:P0} of the directions (needs {MinimumCoverage:P0}); only its centre is corrected."
-            : string.Empty;
+            ? Target switch
+            {
+                CalibrationTarget.Accelerometer => $"Incomplete: {Mathf.RoundToInt(Coverage * 6)} of the six sides faced down; offset and scale need all six.",
+                CalibrationTarget.Magnetometer => $"Incomplete: the axes were covered to {Coverage:P0} (needs 90 %); turn it every way.",
+                _ => $"Incomplete: the stick reached its edge in {Coverage:P0} of the directions (needs {MinimumCoverage:P0}); only its centre is corrected.",
+            }
+            : Target == CalibrationTarget.Accelerometer && Mathf.Abs(RestMagnitude - CalibrationSession.Gravity) > 1.5f
+                ? $"At rest it read {RestMagnitude:0.##} m/s² rather than about 9.81: it was moving, or its scale is far off."
+                : string.Empty;
 
     /// <summary>For triggers and pedals: pressing moves the reading down from rest (e.g. a pedal resting at 1).</summary>
     public bool Inverted => OneSided && (Rest.X - Min.X) > (Max.X - Rest.X);
@@ -411,6 +599,8 @@ public sealed class CalibrationResult
     public Vector3 CalibrationOf(int component)
     {
         float min = Min[component], rest = Rest[component], max = Max[component];
+        // Sensors: the middle of the range is the offset (rest is wherever the device lay).
+        if (Target is CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer) return RangeMeasured ? new Vector3(min, (min + max) / 2f, max) : new Vector3(-1f, 0f, 1f);
         if (!RangeMeasured) return new Vector3(-1f, rest, 1f);
         if (!OneSided) return new Vector3(min, rest, max);
         // One-sided controls map rest → 0 and the pressed end → ±1; the other side reads 0.
@@ -423,7 +613,8 @@ public sealed class CalibrationResult
     /// </summary>
     public void ApplyTo(DeviceProfile profile)
     {
-        if (profile == null || Target == CalibrationTarget.Gyroscope) return;
+        // Device profiles calibrate joypad axes; sensors and pens are calibrated on their bindings (CreateModifiers).
+        if (profile == null || IsSensor || Target == CalibrationTarget.PenPressure) return;
         var inverted = new List<int>(profile.InvertedAxes ?? Array.Empty<int>());
         for (int i = 0; i < Axes.Length && i < 4; i++)
         {
@@ -442,7 +633,7 @@ public sealed class CalibrationResult
     {
         if (modifier == null || Target == CalibrationTarget.Gyroscope) return;
         Vector3 min = modifier.Min, center = modifier.Center, max = modifier.Max;
-        for (int i = 0; i < Axes.Length && i < 3; i++)
+        for (int i = 0; i < Components && i < 3; i++)
         {
             var c = CalibrationOf(i);
             min[i] = c.X;
@@ -467,10 +658,14 @@ public sealed class CalibrationResult
             list.Add(new GyroCalibrationModifier { StillThreshold = Mathf.Max(0.01f, MaxNoise * 4f) });
             return list;
         }
+        // Sensors whose range was not covered have nothing trustworthy to apply.
+        if (!RangeMeasured && Target is CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer) return list;
         var calibration = new CalibrationModifier();
         ApplyTo(calibration);
         list.Add(calibration);
         if (Inverted) list.Add(new NegateModifier { X = true, Y = false, Z = false, W = false });
+        // A pen: touches lighter than the lightest that registered read 0.
+        if (Target == CalibrationTarget.PenPressure) list.Add(new DeadzoneModifier { Lower = ActivationPoint });
         return list;
     }
 
@@ -516,10 +711,22 @@ public sealed class CalibrationResult
         text.Append("): ");
         if (Target == CalibrationTarget.Gyroscope)
             return text.Append($"bias ({F(Rest.X)}, {F(Rest.Y)}, {F(Rest.Z)}) rad/s, noise {F(MaxNoise)}{(Rejected ? " — rejected: it moved" : "")}").ToString();
+        if (Target is CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer)
+        {
+            var o = SensorOffset;
+            var k = SensorScale;
+            text.Append($"offset ({F(o.X)}, {F(o.Y)}, {F(o.Z)}), scale ({F(k.X)}, {F(k.Y)}, {F(k.Z)}), at rest {F(RestMagnitude)}, coverage {Coverage:P0}");
+            if (!RangeMeasured) text.Append(" — incomplete");
+            return text.ToString();
+        }
+        if (Target == CalibrationTarget.PenPressure)
+            return text.Append($"lightest touch {F(LightestPress)}, hardest {F(Max.X)}, activation {F(ActivationPoint)}").ToString();
         text.Append($"rest {F(Rest.X)}{(Axes.Length > 1 ? $"/{F(Rest.Y)}" : "")}, range {F(Min.X)}…{F(Max.X)}");
         if (Axes.Length > 1) text.Append($" / {F(Min.Y)}…{F(Max.Y)}");
         text.Append($", noise {F(MaxNoise)}, coverage {Coverage:P0}");
         if (Target is CalibrationTarget.Stick or CalibrationTarget.Wheel or CalibrationTarget.Axis) text.Append($", drift {F(Drift)}, suggested deadzone {F(SuggestedDeadzone)}");
+        if (Target is CalibrationTarget.Trigger or CalibrationTarget.Pedal) text.Append($", activation {F(ActivationPoint)}, release hysteresis {F(ReleaseHysteresis)}");
+        if (Target == CalibrationTarget.Wheel) text.Append($", asymmetry {F(Asymmetry)}");
         if (Inverted) text.Append(", reads downwards when pressed");
         if (!RangeMeasured) text.Append(" — incomplete: centre only");
         return text.ToString();

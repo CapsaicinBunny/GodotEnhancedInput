@@ -202,8 +202,11 @@ resizable panels above a collapsible event log:
   wheel zooms the time, dragging pans back through the last minute (and freezes), double-click returns to
   live. **Freeze** stops the graphs while capturing goes on. The scale is each control's own range (−1…1
   sticks, 0…1 triggers and pressure), fitted to the data, or set by hand. **Presets** graph the channels of
-  a controller, the mouse, the keyboard, motion sensors, racing or flight hardware — now and as they appear
-  (XR is not captured yet). A **trigger** freezes the graphs when the selected channel rises above or falls
+  a controller, the mouse, the keyboard, motion sensors, racing, flight or XR hardware — now and as they
+  appear. **Raw**, **Calibrated** or **Raw + calibrated** shows pad axes and sticks as the hardware reports
+  them, after their device's calibration (`DeviceProfiles`: per-axis calibration and inversion, as the runtime
+  applies them; the dock uses the project's device profiles and what the Calibration tab applied), or both
+  overlaid. A **trigger** freezes the graphs when the selected channel rises above or falls
   below a threshold, with that moment marked in the middle.
 - **Statistics** of the selected channel, since capture started: value, minimum, maximum, mean, standard
   deviation, RMS, arrival rate (labelled as events reaching Godot, or as the polling rate for sensors),
@@ -214,8 +217,11 @@ resizable panels above a collapsible event log:
 
 Summary cards show the devices, channels, samples (with how full the log is and how many samples it
 overwrote — `LogTotal`, `Overwritten`) and capture time. **Capture** sets what is captured (listen, motion
-sensors, keys); **Export** saves the log as CSV or JSON or copies a summary. `ShowChannels`,
-`ShowStatistics` and `ShowLog` show or hide the panels.
+sensors, keys, XR trackers — poses, controller inputs and hand tracking, polled once a frame, devices named
+`xr:<tracker>`); **Export** saves the log as CSV or JSON or copies a summary. `ShowChannels`,
+`ShowStatistics` and `ShowLog` show or hide the panels. `SaveState()` and `RestoreState()` keep the view —
+panel sizes, the channels graphed and pinned (they open again when they next appear), preset, window,
+scale, values, device filter, selected channel and collapsed groups; the dock keeps it per project.
 
 ## Calibration
 
@@ -223,8 +229,14 @@ sensors, keys); **Export** saves the log as CSV or JSON or copies a summary. `Sh
 and noise are measured, and touching it starts the step again. **Range**: move it to its ends until the
 range is covered (or `Finish()` accepts what was reached). Targets: `Stick` (the rest point, that is the
 drift, and the edge in every direction), `Trigger`, `Pedal` (resting value, often 1 or −1, and full
-travel), `Wheel` (centre and both locks), `Gyroscope` (the bias while lying still; rest step only) and any
-other `Axis`.
+travel), `Wheel` (centre and both locks), `Gyroscope` (the bias while lying still; rest step only), any
+other `Axis`, `Accelerometer` (lying still, then each of its six sides facing down: offset and scale per
+axis, gravity at rest, the axis gravity points along), `Magnetometer` (handheld; turned every way: the
+hard-iron offset and soft-iron scale per axis) and `PenPressure` (hovering, the lightest touch that
+registers and the hardest press; it waits for `Finish()`). Triggers and pedals also give an
+`ActivationPoint` and a `ReleaseHysteresis`, pedals the raw end where they saturate, wheels their
+`Asymmetry`. Sensors and pens are calibrated on their bindings (`CreateModifiers()`: a `CalibrationModifier`,
+plus a `DeadzoneModifier` at a pen's activation point), not in device profiles.
 
 ```csharp
 var session = new CalibrationSession(CalibrationTarget.Pedal, device: 0, axes: 2);
@@ -263,22 +275,27 @@ coverage, estimated resolution, inversion, deadzone), with the inner and outer d
 Validation passes when the corrected preview rests at the centre and reaches its full range (a stick: its
 edge in 95 % of the directions). **Apply**, **Revert** and **Reset** manage what is applied (`AutoApply`
 applies a finished calibration at once, as games usually want); the dock's **Save to device profile…**
-writes it into a `DeviceProfile` matching the model (its GUID) or every device with its name — profiles
-match models, not single units — replacing the axes' earlier calibration, and warns when a mapping also
-calibrates those axes with a `CalibrationModifier` (it would apply twice).
+writes it into a `DeviceProfile` matching this controller only (its serial number, when it reports one —
+`DeviceProfile.Serials`; a unit's profile wins over its model's), the model (its GUID) or every device with
+its name, replacing the axes' earlier calibration, and warns when a mapping also calibrates those axes with
+a `CalibrationModifier` (it would apply twice). Sensor and pen results are applied on bindings instead:
+**Copy** gives the result with the modifiers to use.
 
 Results that are not trustworthy say so: a stick that reached its edge in fewer than 95 % of the directions
 is **incomplete** — only its centre is corrected and its circularity is not reported as a measurement
 (`RangeMeasured`, `Warning`); a gyroscope that moved while it should have been still is **rejected**
-(`Rejected`); moving during the rest step restarts it, so deliberate motion never counts as drift; the
-resolution is labelled as an estimate (the driver does not report it). The device menu lists the connected controllers by name and this
-device's own motion sensors (`SourceKey.Handheld`: a phone's or tablet's gyroscope, whose bias can be
-calibrated). The keyboard and mouse, touchscreen and pen are listed but greyed out, and hovering one says
-why: they have nothing to calibrate (keys are on or off, the mouse reports movement rather than a position
-with a resting point, touches are screen positions, and pen pressure is shaped on a binding with a
-`CurveModifier`). Pick the **control** too: the left or right stick, the left or right trigger, or any axis by index
+(`Rejected`); an accelerometer needs all six sides and a magnetometer 90 % of each axis, else they are
+incomplete and apply nothing; moving during the rest step restarts it, so deliberate motion never counts as
+drift; the resolution is labelled as an estimate (the driver does not report it). The device menu lists the
+connected controllers by name (sticks, triggers, wheels, pedals, axes, gyroscope and accelerometer), this
+device's own motion sensors (`SourceKey.Handheld`: a phone's or tablet's gyroscope, accelerometer and
+magnetometer) and a pen (its pressure; mouse drags, which Godot reports with pressure 1, are not taken for
+it). The keyboard and mouse and the touchscreen are listed but greyed out, and hovering one says why: keys
+are on or off, the mouse reports movement rather than a position with a resting point, and touches are
+screen positions. A DualShock 4's touchpad cannot be calibrated: Godot reports only its click. Pick the
+**control** too: the left or right stick, the left or right trigger, or any axis by index
 (wheels, pedals and throttles often use axes past the standard six). Sticks are shown in stick plots;
-triggers, pedals, wheels, axes and gyroscopes in scrolling graphs. `Completed` gives the result, and a
+triggers, pedals, wheels, axes, sensors and pen pressure in scrolling graphs. `Completed` gives the result, and a
 `Profile` set on it is filled in when the result is applied. Add it to a settings menu (it reads `Player`'s
 raw input when set — a player's device profile is then already applied, so calibrate raw input to avoid
 correcting twice — else Godot's `Input`).

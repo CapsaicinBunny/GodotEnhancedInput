@@ -313,6 +313,14 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | TOOL-30 | An incomplete stick calibration corrects only the centre; a gyroscope that moved is rejected; both say why. | `WorkspaceTests.Results_ThatAreNotTrustworthy_SayWhy` |
 | TOOL-31 | The guided wizard previews the correction, validates it, and applies (and reverts) only when asked. | `WorkspaceTests.GuidedWizard_PreviewsTheCorrection_Validates_AndAppliesOnlyWhenAsked` |
 | TOOL-32 | The pipeline view numbers an evaluation's stages; a profiled tick records its processing time. | `WorkspaceTests.PipelineView_NumbersTheStages_AndTheTickIsTimed` |
+| TOOL-33 | An accelerometer turned onto all six sides gets an offset and scale that read gravity. | `CalibrationTypeTests.Accelerometer_SixSides_GiveOffsetAndScale_ThatReadGravity` |
+| TOOL-34 | An accelerometer not turned every way is incomplete and applies nothing. | `CalibrationTypeTests.Accelerometer_NotTurnedEveryWay_IsIncomplete_AndAppliesNothing` |
+| TOOL-35 | A magnetometer turned every way gets its hard-iron offset. | `CalibrationTypeTests.Magnetometer_TurnedEveryWay_GivesTheHardIronOffset` |
+| TOOL-36 | Pen pressure calibration finds the lightest touch and the hardest press, and waits for Done. | `CalibrationTypeTests.PenPressure_FindsTheLightestTouch_AndTheHardestPress_AndWaitsForDone` |
+| TOOL-37 | Triggers, pedals and wheels get activation, hysteresis and asymmetry; each device offers what it can calibrate. | `CalibrationTypeTests.Triggers_Pedals_AndWheels_GetTheirExtraMeasurements`, `CalibrationTypeTests.EachDevice_OffersWhatItCanCalibrate` |
+| TOOL-38 | A unit's device profile (by serial) wins over its model's and needs the serial. | `CalibrationTypeTests.UnitProfiles_WinOverModelProfiles_AndNeedTheSerial` |
+| TOOL-39 | The live view keeps its view and opens remembered channels when they appear. | `CalibrationTypeTests.ScopeView_RemembersItsView_AndOpensRememberedChannelsWhenTheyAppear` |
+| TOOL-40 | Channels map to their joypad axes for calibration; values are shown compactly; XR polling is safe without XR. | `CalibrationTypeTests.Scope_MapsChannelsToAxes_ShowsCompactValues_AndPollsXRSafely` |
 | TOOL-17 | From a running system the report lists devices, owners, players and contexts with priorities, and leaves serial numbers out unless asked. | `DiagnosticsToolTests.Report_FromASystem_*` |
 
 ## 4. Architecture

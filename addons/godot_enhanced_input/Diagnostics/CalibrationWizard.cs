@@ -120,7 +120,7 @@ public partial class CalibrationWizard : PanelContainer
     private Label _stepTitle, _instructions, _coverageLabel, _resultsTitle, _warning;
     private ProgressBar _progress;
     private VBoxContainer _checks;
-    private Button _start, _finish, _cancel, _back, _apply, _revert, _reset, _save;
+    private Button _start, _finish, _cancel, _back, _apply, _revert, _reset, _save, _copy;
     private StickVisualizer _stick, _corrected;
     private AxisHistoryPlot _history, _correctedHistory;
     private HBoxContainer _plots;
@@ -308,6 +308,9 @@ public partial class CalibrationWizard : PanelContainer
         _reset = new Button { Text = "Reset", Disabled = true, TooltipText = "Discard the measurement and what was applied" };
         _reset.Pressed += Reset;
         actions.AddChild(_reset);
+        _copy = new Button { Text = "Copy", Disabled = true, TooltipText = "Copy the result and the modifiers that apply it on a binding" };
+        _copy.Pressed += CopyResult;
+        actions.AddChild(_copy);
         _save = new Button { Text = "Save to device profile…", Disabled = true };
         _save.Pressed += () => EmitSignal(SignalName.SaveRequested);
         actions.AddChild(_save);
@@ -342,6 +345,8 @@ public partial class CalibrationWizard : PanelContainer
         if (_corrected != null) _corrected.Deadzone = _target == CalibrationTarget.Stick ? _inner : 0f;
         _validator.Clear();
         _validatedMin = _validatedMax = 0f;
+        _validCount = 0;
+        _validMean = _validM2 = 0;
         Validated = false;
     }
 
@@ -360,7 +365,10 @@ public partial class CalibrationWizard : PanelContainer
     }
 
     // Devices listed but with nothing to calibrate (their metadata in the device menu).
-    private const int NoDevice = -100, KeyboardMouseDevice = -10, TouchDevice = -11, PenDevice = -12;
+    private const int NoDevice = -100, KeyboardMouseDevice = -10, TouchDevice = -11;
+
+    /// <summary>The device id the wizard uses for a pen (<see cref="Device"/>; its pressure is calibrated).</summary>
+    public const int PenDevice = -12;
 
     /// <summary>Whether this device (a phone or tablet) reports motion sensors.</summary>
     public static bool HasHandheldSensors()
@@ -368,8 +376,8 @@ public partial class CalibrationWizard : PanelContainer
 
     /// <summary>
     /// The devices for the device menu: (label, device, why it cannot be calibrated — empty when it can).
-    /// Connected controllers, this device's motion sensors (<see cref="SourceKey.Handheld"/>), and the keyboard and
-    /// mouse, touchscreen and pen, listed with the reason they have nothing to calibrate.
+    /// Connected controllers, this device's motion sensors (<see cref="SourceKey.Handheld"/>), a pen (its pressure),
+    /// and the keyboard and mouse and the touchscreen, listed with the reason they have nothing to calibrate.
     /// </summary>
     public static List<(string Label, int Device, string Unavailable)> DeviceChoices()
     {
@@ -381,7 +389,7 @@ public partial class CalibrationWizard : PanelContainer
             : ("This device — no motion sensors", SourceKey.Handheld, "This device reports no gyroscope or accelerometer (phones and tablets do; their sensors are turned on in Project Settings → Input Devices → Sensors)."));
         list.Add(("Keyboard and mouse — nothing to calibrate", KeyboardMouseDevice, "Keys and mouse buttons are on or off, and the mouse reports movement, not a position with a resting point: there is no drift or range to measure."));
         list.Add(("Touchscreen — nothing to calibrate", TouchDevice, "Touches report screen positions, which need no calibration."));
-        list.Add(("Pen — nothing to calibrate", PenDevice, "The tablet driver reports pressure as 0…1 and tilt in degrees; shape the pressure on a binding with a CurveModifier instead."));
+        list.Add(("Pen — pressure", PenDevice, string.Empty));
         return list;
     }
 
@@ -408,8 +416,10 @@ public partial class CalibrationWizard : PanelContainer
         for (int i = 0; i < _devicePicker.ItemCount; i++)
         {
             if (_devicePicker.IsItemDisabled(i)) continue;
-            if (first < 0) first = i;
-            if (_devicePicker.GetItemMetadata(i).AsInt32() != _device) continue;
+            int id = _devicePicker.GetItemMetadata(i).AsInt32();
+            // Fall back to a controller or this device's sensors, never to the pen on its own.
+            if (first < 0 && (id >= 0 || id == SourceKey.Handheld)) first = i;
+            if (id != _device) continue;
             _devicePicker.Selected = i;
             UpdateTargets();
             return;
@@ -424,16 +434,29 @@ public partial class CalibrationWizard : PanelContainer
         UpdateTargets();
     }
 
-    /// <summary>This device's sensors offer only the gyroscope; controllers offer every target.</summary>
+    /// <summary>What a device can calibrate: this device's sensors, a pen's pressure, a controller's sticks, triggers, axes and sensors.</summary>
+    public static bool Offers(int device, CalibrationTarget target) => device switch
+    {
+        SourceKey.Handheld => target is CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer,
+        PenDevice => target == CalibrationTarget.PenPressure,
+        // Godot reads no magnetometer from pads.
+        _ => target is not (CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure),
+    };
+
+    /// <summary>Greys out what the device cannot calibrate, and moves off it.</summary>
     private void UpdateTargets()
     {
         if (_targetPicker == null) return;
-        bool handheld = _device == SourceKey.Handheld;
+        int first = -1;
         for (int i = 0; i < _targetPicker.ItemCount; i++)
-            _targetPicker.SetItemDisabled(i, handheld && _targetPicker.GetItemId(i) != (int)CalibrationTarget.Gyroscope);
-        if (!handheld || _target == CalibrationTarget.Gyroscope) return;
-        _target = CalibrationTarget.Gyroscope;
-        _targetPicker.Selected = (int)_target;
+        {
+            bool offered = Offers(_device, (CalibrationTarget)_targetPicker.GetItemId(i));
+            _targetPicker.SetItemDisabled(i, !offered);
+            if (offered && first < 0) first = i;
+        }
+        if (Offers(_device, _target) || first < 0) return;
+        _target = (CalibrationTarget)_targetPicker.GetItemId(first);
+        _targetPicker.Selected = first;
         Axes = Array.Empty<int>();
     }
 
@@ -488,6 +511,15 @@ public partial class CalibrationWizard : PanelContainer
             case CalibrationTarget.Gyroscope:
                 list.Add(("Gyroscope", ""));
                 break;
+            case CalibrationTarget.Accelerometer:
+                list.Add(("Accelerometer", ""));
+                break;
+            case CalibrationTarget.Magnetometer:
+                list.Add(("Magnetometer", ""));
+                break;
+            case CalibrationTarget.PenPressure:
+                list.Add(("Pen pressure", ""));
+                break;
             default:
                 for (int a = 0; a < 10; a++) list.Add(($"Axis {a}{(a <= 5 ? $" ({(JoyAxis)a})" : "")}", a.ToString(CultureInfo.InvariantCulture)));
                 break;
@@ -533,7 +565,7 @@ public partial class CalibrationWizard : PanelContainer
         }
         _stick.Deadzone = 0f;
         _validator.Clear();
-        if (_target == CalibrationTarget.Gyroscope)
+        if (_target is CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer)
         {
             foreach (var plot in new[] { _history, _correctedHistory })
             {
@@ -542,8 +574,25 @@ public partial class CalibrationWizard : PanelContainer
                 plot.AutoRange = true;
                 plot.SetChannels("X", "Y", "Z");
             }
-            _history.Title = "Raw gyroscope (rad/s)";
-            _correctedHistory.Title = "Corrected (bias removed)";
+            _history.Title = _target switch
+            {
+                CalibrationTarget.Gyroscope => "Raw gyroscope (rad/s)",
+                CalibrationTarget.Accelerometer => "Raw accelerometer (m/s²)",
+                _ => "Raw magnetometer",
+            };
+            _correctedHistory.Title = _target == CalibrationTarget.Gyroscope ? "Corrected (bias removed)" : "Corrected (offset and scale)";
+        }
+        else if (_target == CalibrationTarget.PenPressure)
+        {
+            foreach (var plot in new[] { _history, _correctedHistory })
+            {
+                plot.AutoRange = false;
+                plot.RangeMin = 0f;
+                plot.RangeMax = 1f;
+                plot.SetChannels("Pressure");
+            }
+            _history.Title = "Raw pen pressure";
+            _correctedHistory.Title = "Corrected (preview)";
         }
         else
         {
@@ -579,7 +628,12 @@ public partial class CalibrationWizard : PanelContainer
             var result = Session.Result;
             if (_target == CalibrationTarget.Stick) _stick.Deadzone = result.SuggestedDeadzone;
             for (int i = 0; i < _history.ChannelCount; i++) _history.SetRest(i, result.Rest[i]);
-            _inner = _target == CalibrationTarget.Gyroscope ? 0f : result.SuggestedDeadzone;
+            _inner = _target switch
+            {
+                CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer => 0f,
+                CalibrationTarget.PenPressure => result.ActivationPoint,
+                _ => result.SuggestedDeadzone,
+            };
             _outer = 1f;
             SyncDeadzoneUi();
             _corrected.Analyzer.Clear();
@@ -623,6 +677,32 @@ public partial class CalibrationWizard : PanelContainer
         ConfigureView();
     }
 
+    /// <summary>The result as text, with the modifiers that apply it on a binding (sensors and pens are calibrated there).</summary>
+    public string ResultText()
+    {
+        var result = Result;
+        if (result == null) return string.Empty;
+        var text = new System.Text.StringBuilder(result.ToString());
+        if (result.Warning.Length > 0) text.Append('\n').Append(result.Warning);
+        var modifiers = result.CreateModifiers();
+        if (modifiers.Count > 0)
+        {
+            text.Append("\nOn a binding: ");
+            var names = new List<string>();
+            foreach (var m in modifiers)
+                names.Add(m switch
+                {
+                    CalibrationModifier c => $"CalibrationModifier (min {c.Min}, centre {c.Center}, max {c.Max})",
+                    DeadzoneModifier d => $"DeadzoneModifier (lower {d.Lower.ToString("0.###", CultureInfo.InvariantCulture)})",
+                    _ => m.GetType().Name,
+                });
+            text.Append(string.Join(", ", names));
+        }
+        return text.ToString();
+    }
+
+    private void CopyResult() => DisplayServer.ClipboardSet(ResultText());
+
     /// <summary>Marks the result as saved (the editor calls it after writing the device profile).</summary>
     public void MarkSaved()
     {
@@ -643,8 +723,16 @@ public partial class CalibrationWizard : PanelContainer
         var result = Result;
         if (result == null) return raw;
         if (result.Target == CalibrationTarget.Gyroscope) return raw - new Vector4(result.Rest.X, result.Rest.Y, result.Rest.Z, 0f);
+        if (result.Target is CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer)
+        {
+            // Offset and scale per axis; the reading keeps its unit (m/s² stays m/s²).
+            if (!result.RangeMeasured) return raw;
+            var o = result.SensorOffset;
+            var k = result.SensorScale;
+            return new Vector4((raw.X - o.X) * k.X, (raw.Y - o.Y) * k.Y, (raw.Z - o.Z) * k.Z, 0f);
+        }
         var v = Vector4.Zero;
-        for (int i = 0; i < Math.Min(4, result.Axes.Length); i++)
+        for (int i = 0; i < result.Components; i++)
         {
             var c = result.CalibrationOf(i);
             v[i] = CalibrationModifier.Map(raw[i], c.X, c.Y, c.Z);
@@ -711,6 +799,21 @@ public partial class CalibrationWizard : PanelContainer
                 break;
             case CalibrationTarget.Gyroscope:
                 break;
+            case CalibrationTarget.Accelerometer:
+                // Wherever it lies still, the corrected reading should be gravity.
+                float g = new Vector3(corrected.X, corrected.Y, corrected.Z).Length();
+                if (Mathf.Abs(g - CalibrationSession.Gravity) < 0.25f) _validCount++;
+                Validated = _validCount >= 30;
+                break;
+            case CalibrationTarget.Magnetometer:
+                // Turned any way, the corrected field should keep the same strength.
+                float m = new Vector3(corrected.X, corrected.Y, corrected.Z).Length();
+                _validCount++;
+                double d = m - _validMean;
+                _validMean += d / _validCount;
+                _validM2 += d * (m - _validMean);
+                Validated = _validCount >= 60 && _validMean > 1e-6 && Math.Sqrt(_validM2 / (_validCount - 1)) / _validMean < 0.08;
+                break;
             default:
                 // Reaches 0 at rest and full travel (both ways for two-sided controls).
                 _validator.Add(new Vector2(corrected.X, 0f), usec);
@@ -722,6 +825,20 @@ public partial class CalibrationWizard : PanelContainer
         }
     }
     private float _validatedMin, _validatedMax;
+    private int _validCount;
+    private double _validMean, _validM2;
+    private float _penPressure;
+    private bool _penSeen;
+
+    /// <inheritdoc/>
+    public override void _Input(InputEvent @event)
+    {
+        // Pens are not polled: keep the latest pressure. A mouse dragged with a button held reports pressure 1,
+        // so a pen is recognised by its tilt, its eraser or a pressure between 0 and 1.
+        if (_target != CalibrationTarget.PenPressure || @event is not InputEventMouseMotion motion) return;
+        if (motion.PenInverted || motion.Tilt != Vector2.Zero || (motion.Pressure > 0f && motion.Pressure < 1f)) _penSeen = true;
+        if (_penSeen) _penPressure = motion.Pressure;
+    }
 
     /// <inheritdoc/>
     public override void _Process(double delta)
@@ -737,6 +854,7 @@ public partial class CalibrationWizard : PanelContainer
             return;
         }
         // The views follow the device all the time; the session only while it runs.
+        reader.PenPressureReading = _penPressure;
         var reading = Player != null ? reader.ReadPlayer(Player) : reader.ReadJoypad();
         if (running) Session.Update(reading, delta);
         Show(reading, delta);
@@ -770,6 +888,8 @@ public partial class CalibrationWizard : PanelContainer
         _instructions.Text = stage switch
         {
             CalibrationStage.Done when Result?.Target == CalibrationTarget.Gyroscope => Result.Rejected ? Result.Warning : "Bias measured. Apply it, then save it.",
+            CalibrationStage.Done when !Validated && Result?.Target == CalibrationTarget.Accelerometer => "Check the corrected preview: lay it still on any side — it should read 9.81 m/s².",
+            CalibrationStage.Done when !Validated && Result?.Target == CalibrationTarget.Magnetometer => "Check the corrected preview: turn it slowly every way — the field's strength should stay the same.",
             CalibrationStage.Done when !Validated => Result?.Target == CalibrationTarget.Stick
                 ? "Check the corrected preview: let go of the stick (it should rest at the centre), then rotate it around its edge (it should reach the circle everywhere)."
                 : "Check the corrected preview: let go (it should read 0), then move it through its full travel (it should reach the end).",
@@ -789,7 +909,14 @@ public partial class CalibrationWizard : PanelContainer
         if (_target != CalibrationTarget.Gyroscope)
         {
             checks.Add((stage == CalibrationStage.Done || (stage == CalibrationStage.Range && progress > 0.05f), "Movement detected"));
-            checks.Add((result != null && result.RangeMeasured, _target == CalibrationTarget.Stick ? $"Full 360° coverage (≥ {CalibrationResult.MinimumCoverage:P0})" : "Full travel reached"));
+            checks.Add((result != null && result.RangeMeasured, _target switch
+            {
+                CalibrationTarget.Stick => $"Full 360° coverage (≥ {CalibrationResult.MinimumCoverage:P0})",
+                CalibrationTarget.Accelerometer => "All six sides faced down",
+                CalibrationTarget.Magnetometer => "Every axis covered",
+                CalibrationTarget.PenPressure => "Light touch and hard press",
+                _ => "Full travel reached",
+            }));
             checks.Add((Validated, "Corrected input validated"));
         }
         else checks.Add((result != null && !result.Rejected, "Device still during the measurement"));
@@ -810,10 +937,15 @@ public partial class CalibrationWizard : PanelContainer
         _apply.Disabled = result == null || result.Rejected || Applied == result;
         _revert.Disabled = _previouslyApplied == null && Applied == null;
         _reset.Disabled = Session == null;
-        _save.Disabled = result == null || result.Rejected || result.Target == CalibrationTarget.Gyroscope;
-        _save.TooltipText = result?.Target == CalibrationTarget.Gyroscope
-            ? "A gyroscope's bias changes with temperature and time: seed a GyroCalibrationModifier with it at run time instead of saving it."
-            : "Write the calibration into a DeviceProfile resource (new or existing)";
+        bool profileable = result != null && result.Target is not (CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure);
+        _save.Disabled = result == null || result.Rejected || !profileable;
+        _copy.Disabled = result == null;
+        _save.TooltipText = result?.Target switch
+        {
+            CalibrationTarget.Gyroscope => "A gyroscope's bias changes with temperature and time: seed a GyroCalibrationModifier with it at run time instead of saving it.",
+            CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure => "Device profiles calibrate joypad axes: apply this on the binding instead (Copy lists the modifiers).",
+            _ => "Write the calibration into a DeviceProfile resource (new or existing)",
+        };
 
         UpdateResults(result);
     }
@@ -838,6 +970,25 @@ public partial class CalibrationWizard : PanelContainer
                 rows.Add(("Circularity", raw.EdgeCoverage >= CalibrationResult.MinimumCoverage && raw.CircularityError >= 0f ? Pct(raw.CircularityError) : $"needs coverage ({raw.EdgeCoverage:P0})", "validate after"));
                 rows.Add(("Resolution", raw.ResolutionBits > 0 ? $"≈ {raw.ResolutionBits} bits" : "move slowly", "estimated"));
             }
+        }
+        else if (result.Target is CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer)
+        {
+            var o = result.SensorOffset;
+            var k = result.SensorScale;
+            string[] axisNames = { "X", "Y", "Z" };
+            for (int i = 0; i < 3; i++)
+                rows.Add(($"Axis {axisNames[i]}", $"{F(result.Min[i])} … {F(result.Max[i])}", result.RangeMeasured ? $"offset {F(-o[i])}, ×{F(k[i])}" : "incomplete"));
+            rows.Add(("At rest", F(result.RestMagnitude) + (result.Target == CalibrationTarget.Accelerometer ? " m/s²" : ""), result.Target == CalibrationTarget.Accelerometer ? "9.81 m/s²" : "same everywhere"));
+            if (result.Target == CalibrationTarget.Accelerometer) rows.Add(("Down axis", "XYZ"[Math.Max(0, result.DownAxis)].ToString(), "orientation"));
+            rows.Add(("Coverage", result.Coverage.ToString("P0", CultureInfo.InvariantCulture), result.RangeMeasured ? "enough" : "turn it more"));
+            rows.Add(("Noise", F(result.MaxNoise), "at rest"));
+        }
+        else if (result.Target == CalibrationTarget.PenPressure)
+        {
+            rows.Add(("Lightest touch", result.LightestPress > 0f ? F(result.LightestPress) : "—", $"activation {Pct(result.ActivationPoint)}"));
+            rows.Add(("Hardest press", F(result.Max.X), "scale to 1"));
+            rows.Add(("Hover", F(result.Rest.X), "reads 0"));
+            rows.Add(("Deadzone", "", $"{Pct(_inner)} – {Pct(_outer)}"));
         }
         else if (result.Target == CalibrationTarget.Gyroscope)
         {
@@ -867,6 +1018,14 @@ public partial class CalibrationWizard : PanelContainer
                 rows.Add(("Resolution", raw.ResolutionBits > 0 ? $"≈ {raw.ResolutionBits} bits" : "—", "estimated"));
             }
             if (result.Inverted) rows.Add(("Direction", "reads down when pressed", "inverted"));
+            if (result.Target is CalibrationTarget.Trigger or CalibrationTarget.Pedal)
+            {
+                rows.Add(("Activation", "", $"at {Pct(result.ActivationPoint)} of the travel"));
+                rows.Add(("Release", "", $"{Pct(result.ReleaseHysteresis)} below it"));
+                if (result.Target == CalibrationTarget.Pedal) rows.Add(("Saturation", $"raw end {F(result.Inverted ? result.Min.X : result.Max.X)}", "maps to full"));
+            }
+            if (result.Target == CalibrationTarget.Wheel)
+                rows.Add(("Asymmetry", F(result.Asymmetry), Mathf.Abs(result.Asymmetry - 1f) < 0.05f ? "symmetric" : "each side scaled"));
             rows.Add(("Deadzone", Pct(result.SuggestedDeadzone) + " suggested", $"{Pct(_inner)} – {Pct(_outer)}"));
         }
         SetTable(rows);

@@ -52,6 +52,11 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   saving warns when a mapping would calibrate the same axes twice), **Profiler** (live editor input through
   chosen mapping contexts, shown as numbered pipeline stages with each tick's processing time, events and
   input-to-action delay) and **Recordings**.
+- Calibration types: `Accelerometer`, `Magnetometer`, `PenPressure`; `ActivationPoint`, `ReleaseHysteresis`,
+  `Asymmetry`, `SensorOffset`, `SensorScale`, `RestMagnitude`, `DownAxis`, `LightestPress`. `DeviceProfile.Serials`
+  for single units (they win over model profiles). Live input: raw / calibrated / both values
+  (`ScopeValues`, `DeviceProfiles`), `SaveState` / `RestoreState`, XR trackers (`InputCapture.PollXR`) and an
+  XR preset.
 - `DeviceVisualizer`, `InputPipelineView`, `PlotGroup`; `CaptureChannel.Gaps()`, `Rms`, `InputCapture.LogTotal`,
   `Overwritten`, `ReleaseHeld`; `CalibrationResult.RangeMeasured`, `Rejected`, `Warning`;
   `ProfiledFrame.ProcessUsec`, `InputToActionUsec()`.

@@ -115,6 +115,9 @@ requirement IDs link the [design](design.md) to those tests).
 | Live input: three panels (channels, graphs, statistics) and a collapsible log; shared graph cursor, zoom and pan, freeze, presets, triggered capture, pinning; gap percentiles, RMS, log usage; held keys released on focus loss | ✅ / 🔌 | TOOL-25…28; the tab not yet checked by hand |
 | Guided calibration: steps, raw vs corrected preview, validation, apply / revert / reset, incomplete and rejected results, model or name-wide profiles, double-calibration warning | ✅ / 🔌 | TOOL-30…31; the screen not yet checked by hand |
 | Profiler tab: live editor input through chosen mapping contexts, numbered pipeline stages, tick processing time, events per tick, input-to-action delay | ✅ / 🔌 | TOOL-32; the tab not yet checked by hand |
+| More calibration: accelerometer (six sides), magnetometer (hard and soft iron), pen pressure (activation, hardest press); trigger activation and release hysteresis, pedal saturation, wheel asymmetry | ✅ / 🔌 | TOOL-33…37 with fed readings; real sensors and pens not yet tried |
+| Unit device profiles (by serial number) over model profiles | ✅ | TOOL-38 |
+| Live input: raw / calibrated / both, remembered view, XR trackers (poses, inputs, hands) | ✅ / 🔌 | TOOL-39…40; XR not tried with a headset |
 | Output testing: each motor, patterns, ramps, trigger motors, adaptive triggers, lights, handheld vibration | ✅ / 🔌 | TOOL-12…13 with a recording output; real pads not yet tried |
 | Recording tools: summaries, readable listings, slicing, trimming, step / seek / play replays with the profiler | ✅ / 🔌 | TOOL-14…15; the dock's Recordings tab not yet checked by hand |
 | Shareable diagnostics report (text or JSON; serial numbers left out unless asked for) | ✅ | TOOL-16…17 |

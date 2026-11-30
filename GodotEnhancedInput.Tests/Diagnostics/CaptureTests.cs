@@ -180,8 +180,9 @@ public class CaptureTests
     public void Wizard_ListsEveryDevice_GreyingOutThoseWithNothingToCalibrate()
     {
         var choices = CalibrationWizard.DeviceChoices();
-        foreach (var name in new[] { "Keyboard and mouse", "Touchscreen", "Pen" })
+        foreach (var name in new[] { "Keyboard and mouse", "Touchscreen" })
             choices.Should().ContainSingle(c => c.Label.StartsWith(name)).Which.Unavailable.Should().NotBeEmpty("{0} has nothing to calibrate, and says why", name);
+        choices.Should().ContainSingle(c => c.Label.StartsWith("Pen")).Which.Unavailable.Should().BeEmpty("a pen's pressure can be calibrated");
         choices.Should().ContainSingle(c => c.Device == SourceKey.Handheld, "this device's own gyroscope is offered on phones and tablets");
         foreach (int pad in Godot.Input.GetConnectedJoypads())
             choices.Should().ContainSingle(c => c.Device == pad).Which.Unavailable.Should().BeEmpty();

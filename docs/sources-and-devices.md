@@ -187,6 +187,7 @@ name and adjusts them before any binding sees their input:
 | Field | Use |
 |---|---|
 | `Guids`, `NameContains` | which devices it applies to |
+| `Serials` | single units it is for, by serial number (a unit's profile wins over its model's; only devices that report a serial can match) |
 | `Role` | what the device is (gamepad, wheel, pedals, flight stick, throttle…) |
 | `DisplayName` | the name shown in menus |
 | `AxisCalibration` | per axis: rest, centre and full readings, mapped to −1…1 or 0…1 |
