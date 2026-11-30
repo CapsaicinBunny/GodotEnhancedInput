@@ -1,0 +1,688 @@
+#if TOOLS
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>
+/// The Mappings workspace: a toolbar (search, context filter, expand / collapse, new action, Input Map import, new
+/// context, new mapping); the mapping contexts as a tree — context, action, then each mapping with its input path,
+/// its prompt glyphs and its modifiers and triggers as tags; and the mapping inspector, which edits the selected
+/// mapping (action, binding name, value type, input with listen, groups, rebind id, glyphs, modifiers, triggers).
+/// Every edit is undoable and saved at once.
+/// </summary>
+public partial class EnhancedInputDock
+{
+    private Tree _bindings;
+    private OptionButton _contextFilter;
+    private string _onlyContextPath;
+    private Button _addBinding, _removeBinding, _listen;
+
+    // Inspector
+    private Label _detailTitle, _detailPath;
+    private VBoxContainer _mappingFields, _selectionSummary;
+    private OptionButton _actionPicker, _newActionKind, _valueKindPicker;
+    private HBoxContainer _newActionRow;
+    private LineEdit _pathEdit, _groupsEdit, _rebindEdit, _newActionName, _bindingName;
+    private Label _pathError;
+    private VBoxContainer _modifierCards, _triggerCards;
+    private PanelContainer _modifierCount, _triggerCount;
+    private MenuButton _addModifier, _addTrigger;
+
+    // What custom-drawn cells show, per row (rebuilt with the tree).
+    private readonly Dictionary<TreeItem, Texture2D> _rowStrips = new();
+    private readonly Dictionary<TreeItem, string> _rowPaths = new();
+    private readonly Dictionary<TreeItem, (string Text, Color Colour)[]> _rowTags = new();
+
+    private Control BuildMappingsWorkspace()
+    {
+        var page = _ui.Column(0);
+        page.Name = "Mappings";
+        page.AddChild(MappingsToolbar());
+
+        var center = _ui.Column(10);
+        var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+        foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) margin.AddThemeConstantOverride(side, _ui.Px(14));
+        margin.AddChild(center);
+        var titleRow = _ui.Row(8);
+        titleRow.AddChild(_ui.Title("Mapping contexts"));
+        titleRow.AddChild(_ui.MutedLabel("Select a binding to edit its processing chain and prompt glyphs.", small: true));
+        center.AddChild(titleRow);
+
+        _bindings = new Tree
+        {
+            Columns = 3, ColumnTitlesVisible = true, HideRoot = true, SelectMode = Tree.SelectModeEnum.Row,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
+            DropModeFlags = (int)(Tree.DropModeFlagsEnum.OnItem | Tree.DropModeFlagsEnum.Inbetween),
+            TooltipText = "Mappings are grouped by action. Drag an input into another action's group to give it that action, or onto a mapping context to move it there; drag an action's row to move all its inputs. Drop an action file (or an Actions row) on a mapping to set its action, or on a mapping context or action to add a mapping. Delete removes the selected mapping.",
+        };
+        _bindings.SetDragForwarding(
+            Callable.From<Vector2, Variant>(GetMappingDragData),
+            Callable.From<Vector2, Variant, bool>(CanDropOnMappings),
+            Callable.From<Vector2, Variant>(DropOnMappings));
+        _bindings.SetColumnTitle(0, "Context / Action / Binding");
+        _bindings.SetColumnTitle(1, "Input path & prompt preview");
+        _bindings.SetColumnTitle(2, "Modifiers & triggers");
+        for (int c = 0; c < 3; c++) _bindings.SetColumnTitleAlignment(c, HorizontalAlignment.Left);
+        _bindings.SetColumnExpandRatio(0, 2);
+        _bindings.SetColumnExpandRatio(1, 3);
+        _bindings.SetColumnExpandRatio(2, 2);
+        _bindings.AddThemeConstantOverride("icon_max_width", 0);
+        _bindings.AddThemeStyleboxOverride("panel", _ui.Box(_ui.Surface, _ui.Line, radius: 5));
+        _bindings.AddThemeStyleboxOverride("selected", _ui.Box(_ui.Selection, radius: 0));
+        _bindings.AddThemeStyleboxOverride("selected_focus", _ui.Box(_ui.Selection, _ui.Accent with { A = 0.5f }, radius: 0));
+        _bindings.ItemSelected += OnBindingSelected;
+        _bindings.ItemActivated += OnMappingActivated;
+        _bindings.ItemCollapsed += item =>
+        {
+            var key = CollapseKey(item);
+            if (key == null) return;
+            if (item.Collapsed) _collapsed.Add(key); else _collapsed.Remove(key);
+        };
+        _bindings.GuiInput += e =>
+        {
+            if (e is InputEventKey { Pressed: true, Keycode: Key.Delete } && SelectedBinding() != null) { RemoveBinding(); _bindings.AcceptEvent(); }
+        };
+        center.AddChild(_bindings);
+
+        page.AddChild(_ui.ThreePane(null, margin, BuildMappingInspector(), "mappings", rightWidth: 330));
+        page.GetChild<Control>(1).SizeFlagsVertical = SizeFlags.ExpandFill;
+        return page;
+    }
+
+    private Control MappingsToolbar()
+    {
+        var (bar, row) = _ui.Toolbar();
+        _search = new LineEdit { PlaceholderText = "Search actions, inputs, groups…", ClearButtonEnabled = true, CustomMinimumSize = new Vector2(_ui.Px(250), 0), RightIcon = Icon("Search") };
+        _search.TextChanged += text =>
+        {
+            if (_actionSearch != null && _actionSearch.Text != text) _actionSearch.Text = text;
+            RebuildBindings();
+            RebuildActions();
+        };
+        row.AddChild(_search);
+        _contextFilter = new OptionButton { TooltipText = "Show every mapping context, or one.", FitToLongestItem = false, CustomMinimumSize = new Vector2(_ui.Px(130), 0) };
+        _contextFilter.ItemSelected += i =>
+        {
+            _onlyContextPath = i <= 0 ? null : _contextFilter.GetItemMetadata((int)i).AsString();
+            if (_actionContextFilter != null && i < _actionContextFilter.ItemCount) _actionContextFilter.Selected = (int)i;
+            RebuildBindings();
+            RebuildActions();
+        };
+        row.AddChild(_contextFilter);
+        row.AddChild(_ui.Button("Expand all", () => SetAllCollapsed(false)));
+        row.AddChild(_ui.Button("Collapse", () => SetAllCollapsed(true), tooltip: "Collapse every action (contexts stay open)."));
+        row.AddChild(DockUi.Spacer());
+        row.AddChild(_ui.Button("Action", NewAction, "Add", "New input action…"));
+        row.AddChild(_ui.Button("Import InputMap", ImportInputMap, "Load", "Import the project's Input Map (Project Settings → Input Map) as actions and a mapping context…"));
+        row.AddChild(_ui.Button("Context", NewContext, "Add", "New input mapping context…"));
+        _addBinding = _ui.PrimaryButton("Mapping", () => AddBinding(), "Add", "Add a mapping to the selected mapping context (for the selected action).");
+        row.AddChild(_addBinding);
+        return bar;
+    }
+
+    private void RebuildContextFilter()
+    {
+        if (_contextFilter == null) return;
+        _contextFilter.Clear();
+        _contextFilter.AddItem("All contexts");
+        foreach (var (path, context) in ShownContexts())
+        {
+            int i = _contextFilter.ItemCount;
+            _contextFilter.AddItem(context.Name);
+            _contextFilter.SetItemMetadata(i, path);
+            _contextFilter.SetItemTooltip(i, path);
+            if (path == _onlyContextPath) _contextFilter.Selected = i;
+        }
+        if (_onlyContextPath == null || ShownContexts().All(c => c.Path != _onlyContextPath))
+        {
+            _onlyContextPath = null;
+            _contextFilter.Selected = 0;
+        }
+        // The Actions workspace has the same filter.
+        if (_actionContextFilter == null) return;
+        _actionContextFilter.Clear();
+        for (int i = 0; i < _contextFilter.ItemCount; i++)
+        {
+            _actionContextFilter.AddItem(_contextFilter.GetItemText(i));
+            _actionContextFilter.SetItemMetadata(i, _contextFilter.GetItemMetadata(i));
+        }
+        _actionContextFilter.Selected = _contextFilter.Selected;
+    }
+
+    /// <summary>The contexts the Mappings and Actions workspaces show: the config's (or all), narrowed by the context filter.</summary>
+    private IEnumerable<(string Path, EnhancedInputMappingContext Context)> FilteredContexts()
+        => _onlyContextPath == null ? ShownContexts() : ShownContexts().Where(c => c.Path == _onlyContextPath);
+
+    private void SetAllCollapsed(bool collapsed)
+    {
+        for (var context = _bindings.GetRoot()?.GetFirstChild(); context != null; context = context.GetNext())
+        {
+            context.Collapsed = false;
+            _collapsed.Remove(CollapseKey(context));
+            for (var group = context.GetFirstChild(); group != null; group = group.GetNext())
+            {
+                group.Collapsed = collapsed;
+                var key = CollapseKey(group);
+                if (collapsed) _collapsed.Add(key); else _collapsed.Remove(key);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    //  The tree
+    // ------------------------------------------------------------------
+
+    // Rows of the Mappings tree. Column 0 metadata: the mapping context's path; column 1: what the row
+    // is (RowContext, RowGroup, or the mapping's index); column 2 (groups): the action.
+    private const int RowContext = -1;
+    private const int RowGroup = -2;
+
+    private static int RowKind(TreeItem item) => item == null ? RowContext : item.GetMetadata(1).AsInt32();
+
+    private static string GroupKey(string path, EnhancedInputAction action) => $"{path}|{(action == null ? "none" : action.GetInstanceId().ToString())}";
+
+    private string CollapseKey(TreeItem item) => RowKind(item) switch
+    {
+        RowContext => "ctx|" + item.GetMetadata(0).AsString(),
+        RowGroup => GroupKey(item.GetMetadata(0).AsString(), item.GetMetadata(2).AsGodotObject() as EnhancedInputAction),
+        _ => null,
+    };
+
+    /// <summary>
+    /// Builds the Mappings tree: each mapping context, then one row per action (in the order the action
+    /// first appears) with that action's mappings — its inputs — under it.
+    /// </summary>
+    private void RebuildBindings()
+    {
+        if (_bindings == null) return;
+        _bindings.Clear();
+        _rowStrips.Clear();
+        _rowPaths.Clear();
+        _rowTags.Clear();
+        var root = _bindings.CreateItem();
+        TreeItem reselect = null;
+        var contextIcon = AssetIcon(ContextIconPath, "Object");
+        var actionIcon = AssetIcon(ActionIconPath, "InputEventAction");
+        var glyphStyle = GlyphStyle();
+        var mono = _ui.MonoFont;
+        var bold = _ui.BoldFont;
+        var tagsDraw = Callable.From<TreeItem, Rect2>(DrawTagsCell);
+        var pathDraw = Callable.From<TreeItem, Rect2>(DrawPathCell);
+        foreach (var (path, context) in FilteredContexts())
+        {
+            var contextItem = _bindings.CreateItem(root);
+            contextItem.SetText(0, context.Name);
+            contextItem.SetIcon(0, contextIcon);
+            LimitIcon(contextItem, 0);
+            if (bold != null) contextItem.SetCustomFont(0, bold);
+            contextItem.SetTooltipText(0, path);
+            contextItem.SetMetadata(0, path);
+            contextItem.SetMetadata(1, RowContext);
+            for (int c = 0; c < 3; c++) contextItem.SetCustomBgColor(c, _ui.Raised);
+            contextItem.CustomMinimumHeight = _ui.Px(30);
+            contextItem.Collapsed = _collapsed.Contains(CollapseKey(contextItem));
+            if (path == _selectedPath && _selectedIndex < 0 && !_groupSelected) reselect = contextItem;
+
+            var bindings = context.Bindings;
+            var groups = new List<(EnhancedInputAction Action, List<int> Indices)>();
+            for (int i = 0; i < bindings.Count; i++)
+            {
+                if (!BindingEditing.Matches(bindings[i], _search.Text)) continue;
+                var action = bindings[i]?.Action;
+                int g = groups.FindIndex(x => x.Action == action);
+                if (g < 0) groups.Add((action, new List<int> { i }));
+                else groups[g].Indices.Add(i);
+            }
+            if (groups.Count == 0 && !string.IsNullOrWhiteSpace(_search.Text)) { contextItem.Free(); continue; }
+            contextItem.SetText(1, groups.Count == 1 ? "1 action" : $"{groups.Count} actions");
+            if (bold != null) contextItem.SetCustomFont(1, bold);
+            contextItem.SetText(2, context.BlockLowerPriority ? "Blocks lower contexts" : $"Priority {context.DefaultPriority}");
+            if (bold != null) contextItem.SetCustomFont(2, bold);
+
+            foreach (var (action, indices) in groups)
+            {
+                var group = _bindings.CreateItem(contextItem);
+                group.SetText(0, action?.Name ?? "(no action)");
+                group.SetIcon(0, actionIcon);
+                group.SetIconModulate(0, _ui.Warning);
+                LimitIcon(group, 0);
+                group.SetText(1, indices.Count == 1 ? "1 mapping" : $"{indices.Count} mappings");
+                group.SetCustomColor(1, _ui.Muted);
+                group.SetCellMode(2, TreeItem.TreeCellMode.Custom);
+                group.SetCustomDrawCallback(2, tagsDraw);
+                _rowTags[group] = new[] { action == null ? ("drop an action here", _ui.Muted) : (action.ValueKind.ToString(), _ui.Accent) };
+                group.SetTooltipText(0, action == null ? "Mappings without an action" : $"{action.Name} ({action.ValueKind}). Double-click to open the action; drop a mapping here to give it this action.");
+                group.SetMetadata(0, path);
+                group.SetMetadata(1, RowGroup);
+                group.SetMetadata(2, action);
+                group.CustomMinimumHeight = _ui.Px(28);
+                group.Collapsed = _collapsed.Contains(CollapseKey(group));
+                if (path == _selectedPath && _groupSelected && _selectedIndex < 0 && action == _selectedGroupAction) reselect = group;
+                var groupWorst = IssueSeverity.Info;
+
+                foreach (int i in indices)
+                {
+                    var binding = bindings[i];
+                    var item = _bindings.CreateItem(group);
+                    item.SetText(0, binding?.Source == null ? "(no input)" : InputPrompts.GetName(binding.Source));
+                    item.SetCustomColor(0, _ui.Muted);
+                    _rowPaths[item] = BindingEditing.PathOf(binding?.Source);
+                    item.SetCellMode(1, TreeItem.TreeCellMode.Custom);
+                    item.SetCustomDrawCallback(1, pathDraw);
+                    item.SetTooltipText(1, binding?.Source == null ? "no input" : InputPrompts.GetName(binding.Source));
+                    var strip = GlyphStripFor(binding, glyphStyle, GlyphHeight);
+                    if (strip != null) _rowStrips[item] = strip;
+                    item.CustomMinimumHeight = Math.Max(_ui.Px(28), (strip?.GetHeight() ?? 0) + _ui.Px(8));
+                    item.SetCellMode(2, TreeItem.TreeCellMode.Custom);
+                    item.SetCustomDrawCallback(2, tagsDraw);
+                    _rowTags[item] = StackTags(binding);
+                    item.SetTooltipText(2, BindingEditing.Summary(binding));
+                    item.SetMetadata(0, path);
+                    item.SetMetadata(1, i);
+                    var mine = _issues.Where(x => x.Context == context && x.BindingIndex == i && !x.IsIntentional).ToList();
+                    var worst = mine.Select(x => x.Severity).DefaultIfEmpty(IssueSeverity.Info).Max();
+                    if (worst >= IssueSeverity.Warning)
+                    {
+                        item.SetCustomColor(0, worst == IssueSeverity.Error ? _ui.Error : _ui.Warning);
+                        item.SetTooltipText(0, string.Join("\n", mine.Select(x => x.Message)));
+                        if (worst > groupWorst) groupWorst = worst;
+                    }
+                    if (path == _selectedPath && i == _selectedIndex) reselect = item;
+                }
+                if (groupWorst >= IssueSeverity.Warning) group.SetCustomColor(0, groupWorst == IssueSeverity.Error ? _ui.Error : _ui.Warning);
+            }
+        }
+        if (reselect != null)
+        {
+            _updatingDetail = true;
+            for (var parent = reselect.GetParent(); parent != null; parent = parent.GetParent()) parent.Collapsed = false;
+            reselect.Select(0);
+            _bindings.ScrollToItem(reselect);
+            _updatingDetail = false;
+        }
+        UpdateDetail();
+    }
+
+    /// <summary>A mapping's modifiers and triggers as tags (triggers in the warning colour, as the mockup's amber).</summary>
+    private (string, Color)[] StackTags(ActionBinding binding)
+    {
+        if (binding == null) return Array.Empty<(string, Color)>();
+        var tags = new List<(string, Color)>();
+        foreach (var m in binding.Modifiers) if (m != null) tags.Add((BindingEditing.ShortName(m), _ui.Accent));
+        foreach (var t in binding.Triggers) if (t != null) tags.Add((BindingEditing.ShortName(t), _ui.Success));
+        if (binding.Groups is { Length: > 0 }) tags.Add((string.Join(", ", binding.Groups), _ui.Muted));
+        return tags.ToArray();
+    }
+
+    private StyleBoxFlat _tagBox;
+
+    // Column 2: tags, drawn as small rounded boxes.
+    private void DrawTagsCell(TreeItem item, Rect2 rect)
+    {
+        if (!_rowTags.TryGetValue(item, out var tags) || tags.Length == 0) return;
+        var font = _bindings.GetThemeFont("font");
+        int size = Mathf.RoundToInt(_bindings.GetThemeFontSize("font_size") * 0.82f);
+        float x = rect.Position.X + _ui.Px(4);
+        float height = font.GetHeight(size) + _ui.Px(4);
+        float y = rect.Position.Y + (rect.Size.Y - height) / 2f;
+        _tagBox ??= _ui.Box(Colors.White, radius: 3);
+        foreach (var (text, colour) in tags)
+        {
+            float width = font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X + _ui.Px(12);
+            if (x + width > rect.End.X) break;
+            _tagBox.BgColor = colour with { A = 0.16f };
+            _tagBox.BorderColor = colour with { A = 0.4f };
+            _tagBox.SetBorderWidthAll(1);
+            _bindings.DrawStyleBox(_tagBox, new Rect2(x, y, width, height));
+            _bindings.DrawString(font, new Vector2(x + _ui.Px(6), y + _ui.Px(2) + font.GetAscent(size)), text, HorizontalAlignment.Left, -1, size, _ui.Text);
+            x += width + _ui.Px(5);
+        }
+    }
+
+    // Column 1: the input path in the code font, then the glyph strip after it.
+    private void DrawPathCell(TreeItem item, Rect2 rect)
+    {
+        _rowPaths.TryGetValue(item, out var path);
+        var font = _ui.MonoFont ?? _bindings.GetThemeFont("font");
+        int size = Mathf.RoundToInt(_bindings.GetThemeFontSize("font_size") * 0.95f);
+        float x = rect.Position.X + _ui.Px(4);
+        if (!string.IsNullOrEmpty(path))
+        {
+            float baseline = rect.Position.Y + (rect.Size.Y - font.GetHeight(size)) / 2f + font.GetAscent(size);
+            _bindings.DrawString(font, new Vector2(x, baseline), path, HorizontalAlignment.Left, rect.Size.X - _ui.Px(8), size, _ui.Text);
+            x += font.GetStringSize(path, HorizontalAlignment.Left, -1, size).X + _ui.Px(10);
+        }
+        if (!_rowStrips.TryGetValue(item, out var strip) || strip == null) return;
+        var stripSize = strip.GetSize();
+        if (x + stripSize.X > rect.End.X) return;
+        _bindings.DrawTexture(strip, new Vector2(x, rect.Position.Y + (rect.Size.Y - stripSize.Y) / 2f));
+    }
+
+    // ------------------------------------------------------------------
+    //  The mapping inspector
+    // ------------------------------------------------------------------
+
+    private Control BuildMappingInspector()
+    {
+        var (scroll, body) = _ui.ScrollPane(_ui.Pane);
+        body.AddChild(_ui.Subheading("Mapping inspector"));
+        _detailTitle = _ui.Heading("Select a mapping");
+        body.AddChild(_detailTitle);
+        _detailPath = _ui.Mono(string.Empty, muted: true);
+        body.AddChild(_detailPath);
+        body.AddChild(_ui.Rule());
+
+        _selectionSummary = _ui.Column(10);
+        body.AddChild(_selectionSummary);
+
+        _mappingFields = _ui.Column(10);
+        body.AddChild(_mappingFields);
+
+        // Action, or a new one.
+        var actionRow = _ui.Row(6);
+        _actionPicker = new OptionButton { FitToLongestItem = false, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _actionPicker.ItemSelected += OnActionPicked;
+        actionRow.AddChild(_actionPicker);
+        actionRow.AddChild(_ui.Button(string.Empty, () => _newActionRow.Visible = !_newActionRow.Visible, "Add", "Create a new action for this mapping"));
+        _mappingFields.AddChild(_ui.Field("Action", actionRow));
+        _newActionRow = _ui.Row(6);
+        _newActionRow.Visible = false;
+        _newActionName = new LineEdit { PlaceholderText = "new action name", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _newActionName.TextSubmitted += _ => CreateAction();
+        _newActionKind = new OptionButton { FitToLongestItem = false };
+        ValueKindProperty.Fill(_newActionKind);   // grouped: discrete, numerical, rotation, spatial, contact
+        _newActionKind.Selected = _newActionKind.GetItemIndex((int)ActionValueKind.Digital);
+        _newActionRow.AddChild(_newActionName);
+        _newActionRow.AddChild(_newActionKind);
+        _newActionRow.AddChild(_ui.Button("Create", CreateAction));
+        _mappingFields.AddChild(_newActionRow);
+
+        _bindingName = new LineEdit { PlaceholderText = "shown in rebinding menus" };
+        _bindingName.TextSubmitted += ApplyBindingName;
+        _bindingName.FocusExited += () => ApplyBindingName(_bindingName.Text);
+        _valueKindPicker = new OptionButton { FitToLongestItem = false, TooltipText = "The action's value type (changes the action itself, for all its mappings)." };
+        ValueKindProperty.Fill(_valueKindPicker);
+        _valueKindPicker.ItemSelected += OnValueKindPicked;
+        _mappingFields.AddChild(_ui.Pair(_ui.Field("Binding name", _bindingName), _ui.Field("Value type", _valueKindPicker)));
+
+        // Input.
+        var pathRow = _ui.Row(6);
+        _pathEdit = new LineEdit { PlaceholderText = "key:space · pad:a · pad:left_stick · @xr:trigger", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        if (_ui.MonoFont != null) _pathEdit.AddThemeFontOverride("font", _ui.MonoFont);
+        _pathEdit.TextChanged += ValidatePath;
+        _pathEdit.TextSubmitted += ApplyPath;
+        pathRow.AddChild(_pathEdit);
+        _listen = _ui.Button("Listen", StartListening, "InputEventKey", "Assign the next key, button or stick movement to this mapping (Esc cancels). Double-clicking a mapping does the same.");
+        pathRow.AddChild(_listen);
+        _mappingFields.AddChild(_ui.Field("Input", pathRow));
+        _pathError = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false };
+        _pathError.AddThemeColorOverride("font_color", _ui.Error);
+        _mappingFields.AddChild(_pathError);
+
+        _groupsEdit = new LineEdit { PlaceholderText = "kbm, pad" };
+        _groupsEdit.TextSubmitted += ApplyGroups;
+        _groupsEdit.FocusExited += () => ApplyGroups(_groupsEdit.Text);
+        _rebindEdit = new LineEdit { PlaceholderText = "empty: not rebindable" };
+        _rebindEdit.TextSubmitted += ApplyRebindId;
+        _rebindEdit.FocusExited += () => ApplyRebindId(_rebindEdit.Text);
+        _mappingFields.AddChild(_ui.Pair(_ui.Field("Groups", _groupsEdit), _ui.Field("Rebind id", _rebindEdit)));
+
+        _mappingFields.AddChild(BuildGlyphSection());
+        _mappingFields.AddChild(StackSection(true));
+        _mappingFields.AddChild(StackSection(false));
+
+        var buttons = _ui.Row(6);
+        buttons.AddChild(_ui.Button("Open mapping in the Inspector", () => EditInInspector(SelectedBinding()), "Edit"));
+        _removeBinding = _ui.Button("Remove", RemoveBinding, "Remove", "Remove this mapping (Delete).");
+        buttons.AddChild(_removeBinding);
+        _mappingFields.AddChild(buttons);
+        return scroll;
+    }
+
+    private PanelContainer StackSection(bool modifiers)
+    {
+        var count = _ui.Tag("0");
+        var section = _ui.Section(modifiers ? "Modifiers" : "Triggers", out var body, count);
+        var cards = _ui.Column(6);
+        body.AddChild(cards);
+        var add = new MenuButton { Text = modifiers ? "Add modifier" : "Add trigger", Icon = Icon("Add"), Flat = false, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        add.GetPopup().IdPressed += id => AddStackItem(modifiers, add.GetPopup().GetItemText(add.GetPopup().GetItemIndex((int)id)));
+        body.AddChild(add);
+        if (modifiers) { _modifierCards = cards; _modifierCount = count; _addModifier = add; }
+        else { _triggerCards = cards; _triggerCount = count; _addTrigger = add; }
+        return section;
+    }
+
+    /// <summary>One card per modifier or trigger: its position, name and settings, with move and remove buttons.</summary>
+    private void RebuildStackCards(bool modifiers, ActionBinding binding)
+    {
+        var cards = modifiers ? _modifierCards : _triggerCards;
+        foreach (var child in cards.GetChildren()) child.QueueFree();
+        int total = binding == null ? 0 : modifiers ? binding.Modifiers.Count : binding.Triggers.Count;
+        ((Label)(modifiers ? _modifierCount : _triggerCount).GetChild(0)).Text = total.ToString();
+        if (binding == null) return;
+        if (total == 0)
+        {
+            cards.AddChild(_ui.MutedLabel(modifiers ? "No modifiers: the input's value as it is." : "No triggers: the action fires while the input is actuated.", small: true, wrap: true));
+            return;
+        }
+        for (int i = 0; i < total; i++)
+        {
+            int index = i;
+            Resource item = modifiers ? binding.Modifiers[i] : binding.Triggers[i];
+            var card = new PanelContainer { TooltipText = "Click to edit it in the Inspector." };
+            card.AddThemeStyleboxOverride("panel", _ui.Box(_ui.Raised, _ui.Line, radius: 4, padX: 9, padY: 7));
+            var row = _ui.Row(8);
+            row.AddChild(_ui.Tag((i + 1).ToString(), _ui.Muted));
+            var text = _ui.Column(1);
+            text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            var name = new Label { Text = item == null ? "(empty slot)" : BindingEditing.ShortName(item) };
+            if (_ui.BoldFont != null) name.AddThemeFontOverride("font", _ui.BoldFont);
+            text.AddChild(name);
+            var summary = item == null ? string.Empty : Describe(item);
+            if (summary.Length > 0) text.AddChild(_ui.MutedLabel(summary, small: true, wrap: true));
+            row.AddChild(text);
+            var up = new Button { Icon = Icon("MoveUp"), Flat = true, TooltipText = "Move up", Disabled = i == 0 };
+            up.Pressed += () => MoveStackItem(modifiers, index, -1);
+            var down = new Button { Icon = Icon("MoveDown"), Flat = true, TooltipText = "Move down", Disabled = i == total - 1 };
+            down.Pressed += () => MoveStackItem(modifiers, index, 1);
+            var remove = new Button { Icon = Icon("Remove"), Flat = true, TooltipText = "Remove" };
+            remove.Pressed += () => RemoveStackItem(modifiers, index);
+            row.AddChild(up);
+            row.AddChild(down);
+            row.AddChild(remove);
+            card.AddChild(row);
+            card.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && item != null) EditInInspector(item);
+            };
+            cards.AddChild(card);
+        }
+    }
+
+    /// <summary>
+    /// A modifier's or trigger's settings in a line: the ones changed from a fresh one first, then its other settings,
+    /// up to three ("Lower threshold 0.15 · Upper threshold 1 · Type Radial"). Empty values and an untargeted field are left out.
+    /// </summary>
+    private static string Describe(Resource item)
+    {
+        Resource fresh = null;
+        try { fresh = Activator.CreateInstance(item.GetType()) as Resource; }
+        catch (Exception) { /* a type that cannot be created fresh: every setting counts as its own */ }
+        var changed = new List<string>();
+        var others = new List<string>();
+        foreach (var property in item.GetPropertyList())
+        {
+            var usage = (PropertyUsageFlags)property["usage"].AsInt64();
+            if ((usage & PropertyUsageFlags.Editor) == 0 || (usage & PropertyUsageFlags.ScriptVariable) == 0) continue;
+            var name = property["name"].AsString();
+            var value = item.Get(name);
+            if (value.VariantType is Variant.Type.Nil || (value.VariantType is Variant.Type.String or Variant.Type.StringName && value.AsString().Length == 0)) continue;
+            bool isDefault = fresh != null && fresh.Get(name).Equals(value);
+            if (isDefault && name == "Field") continue;   // the primary field: nothing to say
+            string shown = Format(value);
+            // An enum setting by its name, not its number.
+            if ((PropertyHint)property["hint"].AsInt64() == PropertyHint.Enum && value.VariantType == Variant.Type.Int)
+            {
+                var names = property["hint_string"].AsString().Split(',');
+                long number = value.AsInt64();
+                foreach (var entry in names)
+                {
+                    var parts = entry.Split(':');
+                    long id = parts.Length > 1 && long.TryParse(parts[1], out var explicitId) ? explicitId : System.Array.IndexOf(names, entry);
+                    if (id == number) { shown = parts[0].Trim(); break; }
+                }
+            }
+            (isDefault ? others : changed).Add($"{Humanize(name)} {shown}");
+        }
+        return string.Join(" · ", changed.Concat(others).Take(3));
+    }
+
+    private static string Humanize(string name)
+    {
+        var text = new System.Text.StringBuilder();
+        for (int i = 0; i < name.Length; i++)
+        {
+            char c = name[i];
+            if (i > 0 && char.IsUpper(c)) text.Append(' ').Append(char.ToLowerInvariant(c));
+            else text.Append(i == 0 ? char.ToUpperInvariant(c) : c);
+        }
+        return text.ToString();
+    }
+
+    private static string Format(Variant value) => value.VariantType switch
+    {
+        Variant.Type.Float => value.AsSingle().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
+        Variant.Type.Object => value.AsGodotObject() is EnhancedInputAction a ? a.Name : value.AsGodotObject() is Resource r ? r.ResourceName : "…",
+        Variant.Type.Array => $"[{value.AsGodotArray().Count}]",
+        _ => value.ToString(),
+    };
+
+    private void SetDetailEnabled(bool enabled)
+    {
+        _mappingFields.Visible = enabled;
+        _selectionSummary.Visible = !enabled;
+        if (_removeBinding != null) _removeBinding.Disabled = !enabled;
+    }
+
+    private void UpdateDetail()
+    {
+        if (_detailTitle == null) return;
+        var binding = SelectedBinding();
+        var context = SelectedContext();
+        _addBinding.Disabled = context == null;
+        SetDetailEnabled(binding != null);
+        _updatingDetail = true;
+        try
+        {
+            foreach (var child in _selectionSummary.GetChildren()) child.QueueFree();
+            if (binding == null)
+            {
+                UpdateGlyphPanel(null);
+                RebuildStackCards(true, null);
+                RebuildStackCards(false, null);
+                if (context == null)
+                {
+                    _detailTitle.Text = "Select a mapping";
+                    _detailPath.Text = string.Empty;
+                    _selectionSummary.AddChild(_ui.MutedLabel("Pick a mapping in the tree to edit its input, glyphs, modifiers and triggers.", wrap: true));
+                }
+                else if (_groupSelected)
+                {
+                    var action = _selectedGroupAction;
+                    _detailTitle.Text = action?.Name ?? "(no action)";
+                    _detailPath.Text = $"{context.Name} · {context.Bindings.Count(b => b?.Action == action)} mapping(s)";
+                    if (action != null)
+                    {
+                        var grid = _ui.KeyValues();
+                        _ui.AddKeyValue(grid, "Value type", action.ValueKind.ToString());
+                        _ui.AddKeyValue(grid, "Evaluation", action.Evaluation.ToString());
+                        _ui.AddKeyValue(grid, "Mapped in", string.Join(", ", _contexts.Where(c => c.Context.Bindings.Any(b => b?.Action == action)).Select(c => c.Context.Name)));
+                        _selectionSummary.AddChild(grid);
+                    }
+                    var row = _ui.Row(6);
+                    row.AddChild(_ui.PrimaryButton("Mapping", () => AddBinding(), "Add", "Add another input for this action"));
+                    if (action != null) row.AddChild(_ui.Button("Open action", () => EditInInspector(action), "Edit"));
+                    _selectionSummary.AddChild(row);
+                }
+                else
+                {
+                    _detailTitle.Text = context.Name;
+                    _detailPath.Text = _selectedPath;
+                    var grid = _ui.KeyValues();
+                    _ui.AddKeyValue(grid, "Mappings", context.Bindings.Count.ToString());
+                    _ui.AddKeyValue(grid, "Priority", context.DefaultPriority.ToString());
+                    _ui.AddKeyValue(grid, "Blocks lower contexts", context.BlockLowerPriority ? "Yes" : "No");
+                    _selectionSummary.AddChild(grid);
+                    if (!string.IsNullOrWhiteSpace(context.Description)) _selectionSummary.AddChild(_ui.MutedLabel(context.Description, wrap: true));
+                    var row = _ui.Row(6);
+                    row.AddChild(_ui.PrimaryButton("Mapping", () => AddBinding(), "Add", "Add a mapping to this context"));
+                    row.AddChild(_ui.Button("Open context", () => EditInInspector(context), "Edit"));
+                    _selectionSummary.AddChild(row);
+                }
+                _pathEdit.Text = _groupsEdit.Text = _rebindEdit.Text = _bindingName.Text = string.Empty;
+                return;
+            }
+
+            _detailTitle.Text = binding.Action?.Name ?? "(no action)";
+            _detailPath.Text = $"{BindingEditing.PathOf(binding.Source)}   ·   {context.Name} #{_selectedIndex}";
+            var actions = AllActions();
+            _actionPicker.Clear();
+            _actionPicker.AddItem("(no action)");
+            for (int i = 0; i < actions.Count; i++)
+            {
+                _actionPicker.AddIconItem(AssetIcon(ActionIconPath, "InputEventAction"), actions[i].Name);
+                _actionPicker.SetItemMetadata(i + 1, actions[i]);
+                if (actions[i] == binding.Action) _actionPicker.Selected = i + 1;
+            }
+            if (binding.Action == null) _actionPicker.Selected = 0;
+            _valueKindPicker.Disabled = binding.Action == null;
+            if (binding.Action != null) _valueKindPicker.Selected = _valueKindPicker.GetItemIndex((int)binding.Action.ValueKind);
+            _bindingName.Text = binding.RebindDisplayName;
+            _pathEdit.Text = BindingEditing.PathOf(binding.Source);
+            _pathError.Visible = false;
+            _groupsEdit.Text = BindingEditing.GroupsText(binding);
+            _rebindEdit.Text = binding.RebindId;
+            FillStackMenu(_addModifier, BindingEditing.ModifierTypesFor(binding.Action?.ValueKind ?? ActionValueKind.Digital));
+            FillStackMenu(_addTrigger, BindingEditing.TriggerTypes);
+            RebuildStackCards(true, binding);
+            RebuildStackCards(false, binding);
+            UpdateGlyphPanel(binding);
+        }
+        finally
+        {
+            _updatingDetail = false;
+        }
+    }
+
+    private static void FillStackMenu(MenuButton menu, IEnumerable<Type> types)
+    {
+        var popup = menu.GetPopup();
+        popup.Clear();
+        int id = 0;
+        foreach (var t in types) popup.AddItem(BindingEditing.ShortName(t), id++);
+    }
+
+    private void ApplyBindingName(string text)
+    {
+        if (_updatingDetail) return;
+        var binding = SelectedBinding();
+        var name = (text ?? string.Empty).Trim();
+        if (binding == null || name == binding.RebindDisplayName) return;
+        Change("Set binding name", binding, ActionBinding.PropertyName.RebindDisplayName, name);
+    }
+
+    private void OnValueKindPicked(long index)
+    {
+        if (_updatingDetail) return;
+        var action = SelectedBinding()?.Action;
+        if (action == null) return;
+        var kind = (ActionValueKind)_valueKindPicker.GetItemId((int)index);
+        if (kind == action.ValueKind) return;
+        ChangeAction($"Set {action.Name} value type", action, EnhancedInputAction.PropertyName.ValueKind, (int)kind);
+    }
+}
+#endif

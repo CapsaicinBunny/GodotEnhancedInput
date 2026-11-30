@@ -3,6 +3,25 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — editor dock remake (part 1: shell, Mappings, Actions, Problems)
+
+### Added
+- The dock is rebuilt in one design: a top bar (the config shown, project counts, error and warning counters
+  that open Problems, rescan, help), a workspace strip, and per workspace a toolbar and resizable panes (kept per
+  project) built from shared widgets coloured by the editor theme.
+- **Mappings**: a context filter, Expand all / Collapse, input paths with their glyphs, modifiers and triggers as
+  tags; a mapping inspector with the binding name, the action's value type, modifier and trigger cards (settings
+  in a line, move, remove, add from a menu), a summary for a selected context or action, and Delete to remove a
+  mapping. **Glyph selection** follows the mockup (prompt pack, layout family, preview size, style, tint) and
+  overrides a glyph for one controller family or for every family.
+- **Actions**: the action library with evaluation, and an action inspector (display name, stable id, value type,
+  evaluation, consume input, trigger when paused, ownership and the kind's settings, where it is mapped).
+- **Problems**: severity filters, counts, a rule column and issue details; **Mark intentional** keeps an issue out
+  of the way and saves the mark with its mapping context (or action).
+- `BindingIssue.Rule`, `RuleTitle`, `Key` and `IsIntentional`; `IssueRules`;
+  `EnhancedInputMappingContext.IntentionalIssues` and `EnhancedInputAction.IntentionalIssues`.
+- `ActionBinding.PromptGlyphsByFamily` and `PromptGlyphFor(family)`; `InputGlyphs.FamilyOf(source, style)`.
+
 ## [Unreleased] — structured value types
 
 ### Added

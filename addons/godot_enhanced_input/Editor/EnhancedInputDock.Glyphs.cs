@@ -6,11 +6,11 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Button-prompt glyphs (<see cref="InputGlyphs"/>) in the Mappings tab: next to each input in the tree, and the side
-/// panel's <b>Glyph</b> section — a preview of the selected mapping's glyph; <i>Display</i>, how every mapping's glyphs
-/// are shown (layout family, size, filled or outline, tone, tint colour); <i>Override</i>, the mapping's own glyph
-/// (<see cref="ActionBinding.PromptGlyph"/>, from the glyphs that ship or any image) and own tint
-/// (<see cref="ActionBinding.PromptTint"/>); and <i>Flair</i>, a flair drawn over it (<see cref="ActionBinding.PromptFlair"/>).
+/// Button-prompt glyphs (<see cref="InputGlyphs"/>) in the Mappings workspace: next to each input path in the tree,
+/// and the mapping inspector's <b>Glyph selection</b> section — how every mapping's glyphs are shown (prompt pack,
+/// layout family, preview size, style, tint), the mapping's own glyph for one controller family
+/// (<see cref="ActionBinding.PromptGlyphsByFamily"/>) or for every family (<see cref="ActionBinding.PromptGlyph"/>), its own
+/// tint (<see cref="ActionBinding.PromptTint"/>), a flair over it (<see cref="ActionBinding.PromptFlair"/>) and a preview.
 /// </summary>
 public partial class EnhancedInputDock
 {
@@ -33,14 +33,14 @@ public partial class EnhancedInputDock
     private const int MaxGridGlyphs = 400;
 
     private TextureRect _glyphPreview;
-    private Label _glyphSource;
-    private OptionButton _glyphFamily;
+    private Label _glyphSource, _glyphOverrideTitle;
+    private HFlowContainer _glyphChips;
+    private OptionButton _glyphFamily, _glyphScope;
     private LineEdit _glyphFilter;
     private HFlowContainer _glyphGrid;
-    private FoldableContainer _glyphOverride;
     private Button _glyphAuto, _glyphCustom;
     private CheckBox _ownTint;
-    private ColorPickerButton _ownTintColor;
+    private ColorPickerButton _ownTintColor, _glyphTintPicker;
     private Color _ownTintShown;
     private string _glyphGridState, _flairGridState;
     private EditorFileDialog _glyphDialog;
@@ -78,7 +78,7 @@ public partial class EnhancedInputDock
         _ => _theme != null && _theme.HasConstant("dark_theme", "Editor") && _theme.GetConstant("dark_theme", "Editor") == 0 ? GlyphTone.Dark : GlyphTone.Light,
     };
 
-    /// <summary>The colour glyphs are tinted with when the tone is Tinted (a mapping's own tint wins). Default: the accent colour.</summary>
+    /// <summary>The colour glyphs are tinted with when the style is Tinted (a mapping's own tint wins). Default: the accent colour.</summary>
     private Color GlyphTint
     {
         get
@@ -110,177 +110,189 @@ public partial class EnhancedInputDock
     private void LimitIcon(TreeItem item, int column) => item.SetIconMaxWidth(column, ClassIconSize);
 
     // ------------------------------------------------------------------
-    //  Side panel
+    //  The inspector's Glyph selection section
     // ------------------------------------------------------------------
 
     private Control BuildGlyphSection()
     {
-        var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 4);
-        box.AddChild(Heading("Glyph"));
+        var section = _ui.Section("Glyph selection", out var body);
 
-        var previewRow = new HBoxContainer();
-        previewRow.AddThemeConstantOverride("separation", 8);
-        _glyphPreview = new TextureRect
+        // How every mapping's glyphs are shown (saved per project).
+        body.AddChild(_ui.Field("Prompt pack", GlyphOption(2, i => i == 0 ? "Kenney · Solid" : "Kenney · Outline", "glyph_outline", 0,
+            "The glyphs that ship (Kenney's Input Prompts): filled, or their outlined variant where the pack has one.")));
+        body.AddChild(_ui.Pair(
+            _ui.Field("Layout family", GlyphOption(GlyphChoices.Length, i => GlyphChoices[i].Label, "mapping_glyphs", GlyphsAuto,
+                "Which pad's glyphs joypad inputs show. Auto follows the first connected joypad (generic when none is connected or it is not recognised); Off hides glyphs in the tree.")),
+            _ui.Field("Preview size", GlyphOption(GlyphSizes.Length, i => GlyphSizes[i], "glyph_size", 1, "How tall glyphs are in the tree."))));
+        _glyphTintPicker = new ColorPickerButton
         {
-            StretchMode = TextureRect.StretchModeEnum.KeepCentered,
-            CustomMinimumSize = new Vector2(0, 48 * EditorScale),
+            Color = GlyphTint, EditAlpha = false, CustomMinimumSize = new Vector2(0, 24 * EditorScale),
+            TooltipText = "The colour glyphs are tinted with when the style is Tinted. A mapping's own tint wins.",
         };
-        previewRow.AddChild(_glyphPreview);
-        _glyphSource = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center };
-        _glyphSource.AddThemeColorOverride("font_color", DimColor);
-        previewRow.AddChild(_glyphSource);
-        box.AddChild(previewRow);
-
-        // How glyphs are shown (every mapping; saved per project).
-        var display = new FoldableContainer { Title = "Display", Folded = true };
-        var grid = new GridContainer { Columns = 2 };
-        grid.AddChild(new Label { Text = "Layout" });
-        grid.AddChild(GlyphOption(GlyphChoices.Length, i => GlyphChoices[i].Label, "mapping_glyphs", GlyphsAuto,
-            "Which pad's glyphs joypad inputs show. Auto follows the first connected joypad (Xbox when none is connected or it is not recognised); Off hides glyphs in the tree."));
-        grid.AddChild(new Label { Text = "Size" });
-        grid.AddChild(GlyphOption(GlyphSizes.Length, i => GlyphSizes[i], "glyph_size", 1, "How tall glyphs are in the tree."));
-        grid.AddChild(new Label { Text = "Variant" });
-        grid.AddChild(GlyphOption(2, i => i == 0 ? "Filled" : "Outline", "glyph_outline", 0, "Filled glyphs, or their outlined variant where the pack has one."));
-        grid.AddChild(new Label { Text = "Tone" });
-        grid.AddChild(GlyphOption(GlyphTones.Length, i => GlyphTones[i], "glyph_tone", 0,
-            "Light glyphs for dark themes, dark ones for light themes, or tinted with the colour below. Auto follows the editor theme."));
-        grid.AddChild(new Label { Text = "Tint" });
-        var tint = new ColorPickerButton
+        _glyphTintPicker.PopupClosed += () =>
         {
-            Color = GlyphTint, EditAlpha = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 24 * EditorScale),
-            TooltipText = "The colour glyphs are tinted with when Tone is Tinted. A mapping's own tint (under Override) wins.",
-        };
-        tint.PopupClosed += () =>
-        {
-            if (tint.Color == GlyphTint) return;
-            GlyphTint = tint.Color;
+            if (_glyphTintPicker.Color == GlyphTint) return;
+            GlyphTint = _glyphTintPicker.Color;
             InputGlyphs.ClearCache();   // strips in the old tint are not needed any more
             RebuildBindings();
         };
-        grid.AddChild(tint);
-        display.AddChild(grid);
-        box.AddChild(display);
+        body.AddChild(_ui.Pair(
+            _ui.Field("Style", GlyphOption(GlyphTones.Length, i => GlyphTones[i], "glyph_tone", 0,
+                "Light glyphs for dark themes, dark ones for light themes, or tinted with the colour beside. Auto follows the editor theme.")),
+            _ui.Field("Tint", _glyphTintPicker)));
+        body.AddChild(_ui.Note("Glyph overrides are presentation only. The physical binding still comes from the input path."));
 
         // This mapping's own glyph.
-        _glyphOverride = new FoldableContainer { Title = "Override", Folded = true };
-        _glyphOverride.FoldingChanged += folded => { if (!folded) RebuildGlyphGrid(); };
-        var overrideBox = new VBoxContainer();
-        var hint = new Label { Text = "Pick the glyph this mapping shows (presentation only: input is unaffected).", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        hint.AddThemeColorOverride("font_color", DimColor);
-        overrideBox.AddChild(hint);
-        var filterRow = new HBoxContainer();
-        _glyphFamily = new OptionButton { TooltipText = "Glyph family" };
-        foreach (var family in InputGlyphs.GetFamilies()) _glyphFamily.AddItem(family);
+        _glyphOverrideTitle = _ui.Subheading("Glyph override");
+        body.AddChild(_glyphOverrideTitle);
+        var scopeRow = _ui.Row(6);
+        _glyphScope = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = "Override the glyph in this controller family only, or in every family." };
+        _glyphScope.AddItem("This family", 0);
+        _glyphScope.AddItem("Every family", 1);
+        _glyphScope.ItemSelected += _ => UpdateGlyphPanel(SelectedBinding());
+        scopeRow.AddChild(_glyphScope);
+        _glyphFamily = new OptionButton { TooltipText = "Browse glyphs from another family" };
+        foreach (var family in InputGlyphs.GetFamilies())
+            if (family != InputGlyphs.FlairFamily) _glyphFamily.AddItem(family);
         _glyphFamily.ItemSelected += _ => RebuildGlyphGrid();
-        filterRow.AddChild(_glyphFamily);
+        scopeRow.AddChild(_glyphFamily);
+        body.AddChild(scopeRow);
+        var filterRow = _ui.Row(6);
         _glyphFilter = new LineEdit { PlaceholderText = "Filter glyphs…", ClearButtonEnabled = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _glyphFilter.TextChanged += _ => RebuildGlyphGrid();
         filterRow.AddChild(_glyphFilter);
-        overrideBox.AddChild(filterRow);
-        var buttons = new HBoxContainer();
-        _glyphAuto = new Button { Text = "Auto", TooltipText = "Show the glyph of the mapping's input again." };
-        _glyphAuto.Pressed += () => SetGlyphOverride(null);
-        buttons.AddChild(_glyphAuto);
-        _glyphCustom = new Button { Text = "Custom image…", Icon = Icon("Load"), TooltipText = "Use your own image (SVG, PNG, WebP, JPEG) for this mapping." };
-        _glyphCustom.Pressed += PickCustomGlyph;
-        buttons.AddChild(_glyphCustom);
-        overrideBox.AddChild(buttons);
-        var tintRow = new HBoxContainer();
-        _ownTint = new CheckBox { Text = "Own tint", TooltipText = "Tint this mapping's glyph with its own colour, whatever the Display tone." };
-        _ownTint.Toggled += on => SetOwnTint(on ? _ownTintColor.Color : ActionBinding.NoTint);
-        tintRow.AddChild(_ownTint);
-        _ownTintColor = new ColorPickerButton { EditAlpha = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 24 * EditorScale) };
-        // Only a colour actually picked counts: opening and closing the picker changes nothing.
-        _ownTintColor.PopupClosed += () => { if (_ownTintColor.Color != _ownTintShown) SetOwnTint(_ownTintColor.Color); };
-        tintRow.AddChild(_ownTintColor);
-        overrideBox.AddChild(tintRow);
+        _glyphAuto = _ui.Button("Auto", () => SetGlyphOverride(null), tooltip: "Show the glyph of the mapping's input again (in this scope).");
+        filterRow.AddChild(_glyphAuto);
+        body.AddChild(filterRow);
         var scroll = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(0, 220 * EditorScale),
+            CustomMinimumSize = new Vector2(0, 170 * EditorScale),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
         _glyphGrid = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scroll.AddChild(_glyphGrid);
-        overrideBox.AddChild(scroll);
-        _glyphOverride.AddChild(overrideBox);
-        box.AddChild(_glyphOverride);
+        body.AddChild(scroll);
+        _glyphSource = _ui.MutedLabel(string.Empty, small: true, wrap: true);
+        body.AddChild(_glyphSource);
+
+        var ownRow = _ui.Row(6);
+        _glyphCustom = _ui.Button("Custom image…", PickCustomGlyph, "Load", "Use your own image (SVG, PNG, WebP, JPEG) in this scope.");
+        ownRow.AddChild(_glyphCustom);
+        _ownTint = new CheckBox { Text = "Own tint", TooltipText = "Tint this mapping's glyph with its own colour, whatever the style." };
+        _ownTint.Toggled += on => SetOwnTint(on ? _ownTintColor.Color : ActionBinding.NoTint);
+        ownRow.AddChild(_ownTint);
+        _ownTintColor = new ColorPickerButton { EditAlpha = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 24 * EditorScale) };
+        // Only a colour actually picked counts: opening and closing the picker changes nothing.
+        _ownTintColor.PopupClosed += () => { if (_ownTintColor.Color != _ownTintShown) SetOwnTint(_ownTintColor.Color); };
+        ownRow.AddChild(_ownTintColor);
+        body.AddChild(ownRow);
 
         // A flair drawn over this mapping's glyph.
         _flairFold = new FoldableContainer { Title = "Flair", Folded = true };
         _flairFold.FoldingChanged += folded => { if (!folded) RebuildFlairGrid(); };
-        var flairBox = new VBoxContainer();
-        var flairHint = new Label
-        {
-            Text = "Draw a flair over this mapping's glyph (over the last one when there are several): an arrow, a progress circle, a number, a badge.",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        };
-        flairHint.AddThemeColorOverride("font_color", DimColor);
-        flairBox.AddChild(flairHint);
-        _flairNone = new Button { Text = "None", TooltipText = "No flair." };
-        _flairNone.Pressed += () => SetFlair(null);
+        var flairBox = _ui.Column(6);
+        flairBox.AddChild(_ui.MutedLabel("Drawn over this mapping's glyph (the last one when there are several): an arrow, a progress circle, a number, a badge.", small: true, wrap: true));
+        _flairNone = _ui.Button("None", () => SetFlair(null), tooltip: "No flair.");
         flairBox.AddChild(_flairNone);
         var flairScroll = new ScrollContainer
         {
-            CustomMinimumSize = new Vector2(0, 160 * EditorScale),
+            CustomMinimumSize = new Vector2(0, 140 * EditorScale),
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
         _flairGrid = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         flairScroll.AddChild(_flairGrid);
         flairBox.AddChild(flairScroll);
         _flairFold.AddChild(flairBox);
-        box.AddChild(_flairFold);
-        return box;
+        body.AddChild(_flairFold);
+
+        // Preview.
+        body.AddChild(_ui.Subheading("Preview"));
+        _glyphPreview = new TextureRect { StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new Vector2(0, 48 * EditorScale), SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        body.AddChild(_glyphPreview);
+        _glyphChips = new HFlowContainer();
+        body.AddChild(_glyphChips);
+        return section;
     }
 
     private OptionButton GlyphOption(int count, Func<int, string> label, string key, int fallback, string tooltip)
     {
-        var option = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = tooltip };
+        var option = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = tooltip, FitToLongestItem = false };
         for (int i = 0; i < count; i++) option.AddItem(label(i), i);
         option.Select(GlyphSetting(key, fallback, count));
         option.ItemSelected += index =>
         {
             SaveGlyphSetting(key, (int)index);
-            RebuildBindings();   // also refreshes the side panel
+            RebuildBindings();   // also refreshes the inspector
         };
         return option;
     }
 
-    /// <summary>Shows the selected mapping's glyph and where it comes from; refreshes the override grid when open.</summary>
+    /// <summary>The glyph family the selected mapping's input draws in now (its override is kept per family).</summary>
+    private string GlyphFamilyOf(ActionBinding binding) => InputGlyphs.FamilyOf(binding?.Source, GlyphStyle() ?? JoypadStyle.Generic);
+
+    private bool GlyphScopeIsFamily => _glyphScope == null || _glyphScope.Selected <= 0;
+
+    /// <summary>The override in the chosen scope: the family's own, or the one for every family.</summary>
+    private Texture2D ScopedGlyph(ActionBinding binding)
+    {
+        if (binding == null) return null;
+        if (!GlyphScopeIsFamily) return binding.PromptGlyph;
+        var family = GlyphFamilyOf(binding);
+        return binding.PromptGlyphsByFamily != null && binding.PromptGlyphsByFamily.TryGetValue(family, out var own) ? own : null;
+    }
+
+    private static string FamilyTitle(string family) => family switch
+    {
+        "xbox" => "Xbox",
+        "playstation" => "PlayStation",
+        "nintendo_switch" => "Switch",
+        "nintendo_switch_2" => "Switch 2",
+        "nintendo_gamecube" => "GameCube",
+        "nintendo_wii" => "Wii",
+        "nintendo_wiiu" => "Wii U",
+        "steam_deck" => "Steam Deck",
+        "steam_controller" => "Steam Controller",
+        "steam_frame" => "Steam Frame",
+        "valve_index" => "Valve Index",
+        "meta_quest" => "Meta Quest",
+        "keyboard_mouse" => "Keyboard & Mouse",
+        "touch" => "Touch",
+        "playdate" => "Playdate",
+        "generic" => "Generic",
+        _ => family,
+    };
+
+    /// <summary>Shows the selected mapping's glyph and where it comes from; refreshes the grids.</summary>
     private void UpdateGlyphPanel(ActionBinding binding)
     {
         if (_glyphPreview == null) return;
         var style = GlyphStyle() ?? JoypadStyle.Generic;
+        var family = GlyphFamilyOf(binding);
+        _glyphOverrideTitle.Text = GlyphScopeIsFamily ? $"GLYPH OVERRIDE · {FamilyTitle(family).ToUpperInvariant()}" : "GLYPH OVERRIDE · EVERY FAMILY";
         _glyphPreview.Texture = GlyphStripFor(binding, style, (int)Math.Round(40 * EditorScale));
-        _glyphAuto.Disabled = binding?.PromptGlyph == null;
-        _glyphCustom.Disabled = binding == null;
-        _glyphFamily.Disabled = binding == null;
-        _ownTint.Disabled = binding == null;
-        _ownTintColor.Disabled = binding == null;
+        var scoped = ScopedGlyph(binding);
+        _glyphAuto.Disabled = scoped == null;
+        foreach (var control in new BaseButton[] { _glyphCustom, _ownTint, _ownTintColor }) control.Disabled = binding == null;
+        _glyphFamily.Disabled = _glyphScope.Disabled = binding == null;
         _ownTint.SetPressedNoSignal(binding?.HasPromptTint ?? false);
         _ownTintColor.Color = _ownTintShown = binding != null && binding.HasPromptTint ? new Color(binding.PromptTint, 1f) : GlyphTint;
         _glyphFilter.Editable = binding != null;
         _flairNone.Disabled = binding?.PromptFlair == null;
-        if (binding == null)
+
+        var own = binding?.PromptGlyphFor(family);
+        if (binding == null) _glyphSource.Text = "Select a mapping to see its glyph.";
+        else if (own != null)
         {
-            _glyphSource.Text = "Select a mapping to see its glyph.";
-        }
-        else if (binding.PromptGlyph != null)
-        {
-            var path = binding.PromptGlyph.ResourcePath;
+            var path = own.ResourcePath;
             var name = InputGlyphs.NameOf(path);
-            _glyphSource.Text = name != null ? $"Override: {name}" : $"Custom image: {(string.IsNullOrEmpty(path) ? "(embedded)" : path)}";
+            bool familyOwn = binding.PromptGlyphsByFamily != null && binding.PromptGlyphsByFamily.ContainsKey(family);
+            _glyphSource.Text = (familyOwn ? $"Override for {FamilyTitle(family)}: " : "Override for every family: ")
+                + (name ?? (string.IsNullOrEmpty(path) ? "custom image (embedded)" : $"custom image {path}"));
         }
         else
         {
             var names = InputGlyphs.GetGlyphNames(binding.Source, style, GlyphOutline);
-            string layout = GlyphChoice switch
-            {
-                GlyphsOff => $"{style}; Layout is Off, so the tree shows none",
-                GlyphsAuto => $"Auto: {style}",
-                _ => GlyphChoices[GlyphChoice].Label,
-            };
-            _glyphSource.Text = names.Count == 0 ? "No glyph for this input: pick one under Override." : $"Automatic from the input ({layout})";
+            _glyphSource.Text = names.Count == 0 ? "No glyph for this input: pick one above." : "Automatic from the input path · presentation only";
         }
         if (binding?.PromptFlair != null)
         {
@@ -290,15 +302,23 @@ public partial class EnhancedInputDock
             if (flairFile != null && !InputGlyphs.GlyphExists(flairFile)) _glyphSource.Text += " (cannot be drawn: the file is missing)";
         }
         // Say so when a glyph should show but cannot be drawn (a moved, deleted or unreadable file).
-        if (binding != null && _glyphPreview.Texture == null && (binding.PromptGlyph != null || InputGlyphs.GetGlyphPaths(binding, style, GlyphOutline).Count > 0))
+        if (binding != null && _glyphPreview.Texture == null && (own != null || InputGlyphs.GetGlyphPaths(binding, style, GlyphOutline).Count > 0))
             _glyphSource.Text += "\nThe glyph cannot be drawn: its file is missing or unreadable.";
+
+        foreach (var child in _glyphChips.GetChildren()) child.QueueFree();
+        if (binding != null)
+        {
+            _glyphChips.AddChild(_ui.Tag($"Layout: {(GlyphChoice == GlyphsAuto ? $"Auto ({style})" : GlyphChoices[GlyphChoice].Label)}"));
+            _glyphChips.AddChild(_ui.Tag($"Pack: Kenney · {(GlyphOutline ? "Outline" : "Solid")}"));
+            _glyphChips.AddChild(_ui.Tag($"Style: {(binding.HasPromptTint ? "Own tint" : GlyphTone.ToString())}"));
+        }
 
         if (binding != _glyphGridBinding)
         {
             _glyphGridBinding = binding;
-            SelectGlyphFamily(DefaultGlyphFamily(binding, style));
+            SelectGlyphFamily(DefaultGlyphFamily(binding, scoped, family));
         }
-        if (!_glyphOverride.Folded) RebuildGlyphGrid();
+        RebuildGlyphGrid();
         if (!_flairFold.Folded) RebuildFlairGrid();
     }
 
@@ -358,18 +378,13 @@ public partial class EnhancedInputDock
         Change(texture == null ? "Clear mapping flair" : "Set mapping flair", binding, ActionBinding.PropertyName.PromptFlair, texture);
     }
 
-    /// <summary>The family the override grid opens on: the override's own, else the one matching the input's device.</summary>
-    private static string DefaultGlyphFamily(ActionBinding binding, JoypadStyle style)
+    /// <summary>The family the grid opens on: the scoped override's own, else the one the input draws in.</summary>
+    private static string DefaultGlyphFamily(ActionBinding binding, Texture2D scoped, string family)
     {
-        var current = InputGlyphs.NameOf(binding?.PromptGlyph?.ResourcePath);
+        var current = InputGlyphs.NameOf(scoped?.ResourcePath);
         if (current != null) return current.Substring(0, current.IndexOf('/'));
-        return InputPrompts.DeviceKindOf(binding?.Source) switch
-        {
-            InputDeviceKind.Joypad => InputGlyphs.FamilyOf(style),
-            InputDeviceKind.Touch => "touch",
-            InputDeviceKind.Custom when binding?.Source?.DeviceType == "xr" => "meta_quest",
-            _ => "keyboard_mouse",
-        };
+        if (binding?.Source?.DeviceType == "xr") return "meta_quest";
+        return family;
     }
 
     private void SelectGlyphFamily(string family)
@@ -384,7 +399,7 @@ public partial class EnhancedInputDock
         var binding = SelectedBinding();
         var family = _glyphFamily.Selected < 0 ? null : _glyphFamily.GetItemText(_glyphFamily.Selected);
         var filter = _glyphFilter.Text.Trim().ToLowerInvariant();
-        var current = binding?.PromptGlyph?.ResourcePath;
+        var current = ScopedGlyph(binding)?.ResourcePath;
         bool outline = GlyphOutline;
         // The grid shows glyphs as this mapping would: in its own tint when it has one.
         var tone = binding != null && binding.HasPromptTint ? GlyphTone.Tinted : GlyphTone;
@@ -402,7 +417,7 @@ public partial class EnhancedInputDock
         foreach (var glyph in glyphs)
         {
             bool isOutline = glyph.EndsWith(InputGlyphs.OutlineSuffix);
-            // One variant of each glyph: the outlined one when the variant is Outline (where there is one), else the filled one.
+            // One variant of each glyph: the outlined one when the pack is Outline (where there is one), else the filled one.
             if (outline ? !isOutline && all.Contains(glyph + InputGlyphs.OutlineSuffix) : isOutline) continue;
             var name = glyph.Substring(family.Length + 1);
             if (filter.Length > 0 && !name.Contains(filter)) continue;
@@ -419,9 +434,10 @@ public partial class EnhancedInputDock
             button.Pressed += () => SetGlyphOverride(path);
             _glyphGrid.AddChild(button);
         }
-        if (shown == 0) _glyphGrid.AddChild(new Label { Text = "No glyphs match." });
+        if (shown == 0) _glyphGrid.AddChild(_ui.MutedLabel("No glyphs match."));
     }
 
+    /// <summary>Sets (or with null clears) the mapping's glyph in the chosen scope, undoably.</summary>
     private void SetGlyphOverride(string path)
     {
         var binding = SelectedBinding();
@@ -432,8 +448,18 @@ public partial class EnhancedInputDock
             texture = InputGlyphs.LoadGlyph(path);
             if (texture == null) { SetStatus($"Could not load {path}: it is not imported yet or not an image."); return; }
         }
-        if (binding.PromptGlyph == texture) return;
-        Change(texture == null ? "Clear mapping glyph" : "Set mapping glyph", binding, ActionBinding.PropertyName.PromptGlyph, texture);
+        if (ScopedGlyph(binding) == texture) return;
+        if (!GlyphScopeIsFamily)
+        {
+            Change(texture == null ? "Clear mapping glyph" : "Set mapping glyph", binding, ActionBinding.PropertyName.PromptGlyph, texture);
+            return;
+        }
+        var family = GlyphFamilyOf(binding);
+        var map = new Godot.Collections.Dictionary<string, Texture2D>(binding.PromptGlyphsByFamily ?? new Godot.Collections.Dictionary<string, Texture2D>());
+        if (texture == null) map.Remove(family);
+        else map[family] = texture;
+        Change(texture == null ? $"Clear mapping glyph ({FamilyTitle(family)})" : $"Set mapping glyph ({FamilyTitle(family)})",
+            binding, ActionBinding.PropertyName.PromptGlyphsByFamily, map);
     }
 
     /// <summary>Gives the selected mapping its own tint (<see cref="ActionBinding.NoTint"/>: none), undoably.</summary>

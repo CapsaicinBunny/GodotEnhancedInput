@@ -348,30 +348,46 @@ Serial numbers identify a person's unit and are left out (also from device ids) 
 
 ## Editor dock
 
-With the plugin enabled, the **Enhanced Input** dock in the bottom panel shows:
+With the plugin enabled, the **Enhanced Input** dock sits in the bottom panel. Its top bar names the config
+shown (all mapping contexts, or one `EnhancedInputConfig`'s — with **C#** to write its typed class), counts the
+project's mapping contexts, actions and configs, shows the error and warning counters (click one to open
+Problems), rescans the project and opens a short help. Under it, a strip of workspaces; each has a toolbar and
+panes (a list, the main view, an inspector) whose widths you can drag and that are kept per project. Colours come
+from the editor theme, so the dock follows dark and light themes and the accent colour.
 
-- **Mappings** — every `EnhancedInputMappingContext` in the project with its mappings grouped by action
-  (one row per action, its inputs under it): action, input (its [glyphs](prompts-and-debugging.md#glyphs)
-  and name, and its [source path](sources-and-devices.md) with a device icon), modifiers, triggers, groups and
-  rebind id; mappings with problems are coloured. Search by action, input, group, rebind id or
-  modifier. The side panel edits the selected mapping: pick its action (any action file in the
-  project) or create a new one (saved next to the mapping context), type an input path (checked as you
-  type) or press **Listen** and press a key or button or move a stick (Esc cancels), set groups and the
-  rebind id, set how glyphs show and pick the mapping's own glyph, tint and flair (the **Glyph** section), and
-  add, remove or reorder modifiers and triggers (double-click one to tune it in the
-  Inspector). Drag an input to reorder it, into another action's group to give it that action, or onto
-  a mapping context to move it there; drag an action's row to move all its inputs at once. Drop an
-  action file from the FileSystem dock (or a row of the Actions tab) on a mapping to set its action, or
-  on a mapping context or an action's row to add a mapping for it. With an action's row selected,
-  **+ Mapping** adds another input for that action; double-clicking the row opens the action. The toolbar adds actions, mapping contexts and mappings,
-  and when the project has `EnhancedInputConfig`s, shows only one config's mapping contexts. Every
-  change can be undone and is saved at once.
-- **Actions** — every action file in the project with its value kind, how many mappings use it and in
-  which mapping contexts (or "not mapped yet").
+- **Mappings** — every `EnhancedInputMappingContext` (or one, with the context filter) as a tree: the context
+  (its action count and priority, or "Blocks lower contexts"), each action (its mapping count and value type),
+  then each mapping — its input, its [source path](sources-and-devices.md) and [glyphs](prompts-and-debugging.md#glyphs),
+  and its modifiers and triggers as tags; mappings with problems are coloured. Search by action, input, group,
+  rebind id or modifier; **Expand all** / **Collapse**. The **mapping inspector** edits the selected mapping: its
+  action (any action file in the project, or **+** for a new one, saved next to the mapping context), binding name
+  (shown in rebinding menus), the action's value type, the input path (checked as you type) or **Listen** (press a
+  key or button or move a stick; Esc cancels; double-clicking a mapping does the same), groups and the rebind id;
+  **Glyph selection** (below and in [glyphs](prompts-and-debugging.md#glyphs)); and **Modifiers** and **Triggers**
+  as cards — each with its settings in a line, moved up or down or removed with its buttons, edited in the
+  Inspector with a click — and an **Add** menu offering what the action's value type supports. Selecting a context
+  or an action shows its summary and **+ Mapping**. Drag an input to reorder it, into another action's group to
+  give it that action, or onto a mapping context to move it there; drag an action's row to move all its inputs
+  at once. Drop an action file from the FileSystem dock (or a row of Actions) on a mapping to set its action, or
+  on a mapping context or an action's row to add a mapping for it. Delete removes the selected mapping. The
+  toolbar adds actions, mapping contexts and mappings and imports the Input Map.
+- **Actions** — the action library: every action with its value type, how many mappings use it, in which
+  mapping contexts, and its evaluation. The **action inspector** edits its display name, stable id (the name
+  code, recordings and saved settings use), value type, evaluation, *Consume input* and *Trigger when paused*,
+  the settings its value type adds (ownership for structured kinds; a summary of an enum's options and an
+  integer's rounding), and lists **Used in mappings**, each a jump to the mapping. **+ Mapping** maps the
+  selected action in the chosen mapping context.
+- **Problems** — what `BindingValidator` finds (below): filters for all, errors, warnings, info and
+  *Intentional*; counts; a table of severity, rule, resource and context. **Issue details** show the message and
+  where it is, **Go to mapping**, and **Mark intentional**: the issue is still checked but kept out of the way —
+  listed under *Intentional* and left out of the counters — and the mark is saved in its mapping context
+  (`IntentionalIssues`; for an action's own issue, in the action), so it travels with the project. **Restore**
+  undoes it.
 
 Double-clicking an action, mapping context or config in the FileSystem dock (or opening a mapping in
-the Inspector) shows it in the dock. Edits made in the Inspector show up in the dock at once.
-- **Problems** — what `BindingValidator` finds (below). Double-click one to jump to its binding.
+the Inspector) shows it in the dock. Edits made in the Inspector show up in the dock at once, and every
+change in the dock can be undone and is saved at once.
+
 - **Devices** — hardware identification, capabilities and output testing. Pick a device (the joypads
   connected now by name, the keyboard and mouse, touch or pen) for its name, device index, USB ids and
   prompt style (hover for the GUID and the role guessed from its name), a **live drawing** of it
