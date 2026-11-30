@@ -69,6 +69,38 @@ public partial class ActionBinding : Resource
     /// <summary>Whether the binding has a tint of its own.</summary>
     public bool HasPromptTint => PromptTint.A > 0f;
 
+    /// <summary>
+    /// For an <see cref="ActionValueKind.Enum"/> action: the id of the option this binding selects while it
+    /// fires (see <see cref="EnhancedInputAction.Options"/>). Options are referenced by id, so reordering them
+    /// never changes what a binding selects. Ignored with <see cref="EnumSelection.Direct"/>, where the
+    /// binding's value is the index.
+    /// </summary>
+    [Export] public string OptionId { get; set; } = string.Empty;
+
+    /// <summary>Makes the binding select an enum option and returns it (for code-built contexts).</summary>
+    public ActionBinding Selects(string optionId)
+    {
+        OptionId = optionId ?? string.Empty;
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public override void _ValidateProperty(Dictionary property)
+    {
+        if (property["name"].AsString() != nameof(OptionId)) return;
+        if (Action == null || Action.ValueKind != ActionValueKind.Enum || Action.Selection == EnumSelection.Direct)
+        {
+            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+            return;
+        }
+        // A dropdown of the action's option ids (any typed id is still accepted).
+        var ids = new System.Collections.Generic.List<string>();
+        foreach (var option in Action.Options)
+            if (option != null && !string.IsNullOrEmpty(option.Id)) ids.Add(option.Id);
+        property["hint"] = (int)PropertyHint.EnumSuggestion;
+        property["hint_string"] = string.Join(",", ids);
+    }
+
     /// <summary>Puts the binding in groups and returns it (for code-built contexts).</summary>
     public ActionBinding InGroups(params string[] groups)
     {

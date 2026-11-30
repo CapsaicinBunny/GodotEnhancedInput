@@ -175,6 +175,7 @@ public partial class InputPlayer : Node, ISourceReader
         public InputTrigger[] Triggers;
         public bool HasTriggers;
         public bool PollsSensors;
+        public int PointerRay;   // 0: none, 1: mouse ray, 2: finger ray (written by the player each tick)
     }
 
     private sealed class BindingMemory
@@ -220,6 +221,12 @@ public partial class InputPlayer : Node, ISourceReader
         /// <summary>Set while the binding is hidden (blocked, consumed, paused); see <see cref="Resume"/>.</summary>
         public bool Suppressed;
 
+        /// <summary>What a structured reading follows (a device, a finger); created on first use.</summary>
+        public StructuredReadMemory Structured;
+
+        /// <summary>The binding's current structured value, as its triggers see it (created on first use).</summary>
+        public SampleBox Box;
+
         /// <summary>
         /// The binding is evaluated again after being hidden. If its input is held now, it was held all
         /// along: its triggers start as already actuated, so a held key does not look freshly pressed
@@ -237,21 +244,26 @@ public partial class InputPlayer : Node, ISourceReader
     private sealed class Injection
     {
         public bool Continuous;
-        public Vector4 ContinuousValue;
+        public ActionValue ContinuousValue;
         public bool HasPeak;
-        public Vector4 Peak;
+        public ActionValue Peak;
 
-        public bool TryRead(out Vector4 value)
+        public bool TryRead(out ActionValue value)
         {
             if (Continuous) { value = ContinuousValue; return true; }
             if (HasPeak) { value = Peak; return true; }
-            value = Vector4.Zero;
+            value = default;
             return false;
         }
 
-        public void AddPeak(Vector4 value)
+        /// <summary>Keeps the strongest numeric value of the tick, or the latest actuated structured sample.</summary>
+        public void AddPeak(in ActionValue value)
         {
-            if (!HasPeak || value.LengthSquared() > Peak.LengthSquared()) Peak = value;
+            bool replace = !HasPeak
+                || (ValueFields.IsStructured(value.Kind)
+                    ? value.IsActuated || !Peak.IsActuated
+                    : value.Raw.LengthSquared() > Peak.Raw.LengthSquared());
+            if (replace) Peak = value;
             HasPeak = true;
         }
     }
@@ -497,7 +509,7 @@ public partial class InputPlayer : Node, ISourceReader
                 };
                 if (allowed)
                 {
-                    if (actionEvent.Pressed) StartInjectingCore(action, new Vector4(actionEvent.Strength, 0f, 0f, 0f));
+                    if (actionEvent.Pressed) StartInjectingCore(action, new ActionValue(action.ValueKind, new Vector4(actionEvent.Strength, 0f, 0f, 0f)));
                     else StopInjectingCore(action);
                 }
             }

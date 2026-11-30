@@ -22,6 +22,36 @@ public enum ActionValueKind
     Quaternion,
     /// <summary>A rotation as Euler angles in radians (X pitch, Y yaw, Z roll, Godot's YXZ order).</summary>
     Euler,
+    /// <summary>
+    /// A whole number in X (gear numbers, finger counts). Rounded after the action's modifiers by
+    /// <see cref="EnhancedInputAction.IntegerRounding"/>; exact up to ±16,777,216 (2^24), beyond which it saturates.
+    /// </summary>
+    Integer,
+    /// <summary>
+    /// One of the action's <see cref="EnhancedInputAction.Options"/>: a multi-position switch or an operating mode.
+    /// The option index is in X; option 0 is a real selection (presence is in <see cref="ActionValue.Flags"/>).
+    /// </summary>
+    Enum,
+    /// <summary>A position and heading in 2D, with velocities (see <see cref="InputPose2D"/>).</summary>
+    Pose2D,
+    /// <summary>A tracked position and rotation with velocities and tracking state (see <see cref="InputPose"/>).</summary>
+    Pose3D,
+    /// <summary>An origin and a unit direction: gaze, pointing, aiming (see <see cref="InputRay"/>). Hits stay in the game.</summary>
+    Ray3D,
+    /// <summary>One finger on a touchscreen as a coherent sample: position, delta, velocity, pressure, phase (see <see cref="GodotEnhancedInput.TouchContact"/>).</summary>
+    TouchContact,
+    /// <summary>A pen or stylus as a coherent sample: position, delta, pressure, tilt, eraser (see <see cref="GodotEnhancedInput.PenSample"/>).</summary>
+    PenSample,
+    /// <summary>
+    /// A tracked hand or body: every joint of a <see cref="SkeletonLayout"/> as one snapshot (see
+    /// <see cref="InputSkeleton"/>, <see cref="ActionValue.AsSkeleton"/>); the root joint's position and rotation are fields.
+    /// </summary>
+    Skeleton,
+    /// <summary>
+    /// A third-party device's own record (<see cref="ICustomInputPayload"/>, <see cref="ActionValue.AsCustom{T}"/>) with
+    /// four numeric lanes and flags the device chooses.
+    /// </summary>
+    Custom,
 }
 
 /// <summary>Result of evaluating triggers for one tick. Ordered from weakest to strongest.</summary>
@@ -160,6 +190,11 @@ public enum PenChannel
     Tilt,
     /// <summary>1 while the eraser end touches.</summary>
     Eraser,
+    /// <summary>
+    /// The pen as one coherent sample (position, delta, pressure, tilt, eraser), for <see cref="ActionValueKind.PenSample"/>
+    /// actions; present while it touches. Godot reports neither hover nor barrel rotation.
+    /// </summary>
+    Sample,
 }
 
 /// <summary>Which motion sensor a <see cref="SourceKind.Motion"/> source reads.</summary>
@@ -210,6 +245,18 @@ public enum CompositeMode
     WithModifiers,
     /// <summary>The strongest part.</summary>
     AnyOf,
+    /// <summary>
+    /// A 3D pose from parts read on one device: position, orientation (quaternion), linear velocity, angular
+    /// velocity (missing parts are untracked). For <see cref="ActionValueKind.Pose3D"/> and <see cref="ActionValueKind.Pose2D"/> actions.
+    /// </summary>
+    Pose,
+    /// <summary>A 2D pose from parts read on one device: position (X, Y) and heading (radians, in X).</summary>
+    Pose2D,
+    /// <summary>
+    /// A ray from parts read on one device: origin and direction (a quaternion part points along its −Z), or a
+    /// single pointer position projected through the player's view camera.
+    /// </summary>
+    Ray,
 }
 
 /// <summary>
@@ -236,6 +283,17 @@ public enum TouchChannel
     Position,
     /// <summary>The finger's movement in pixels, summed over the tick.</summary>
     Drag,
+    /// <summary>
+    /// The finger as one coherent sample (position, delta, velocity, pressure, phase), for
+    /// <see cref="ActionValueKind.TouchContact"/> actions. On any finger, <see cref="InputSource.ContactSelection"/> decides which.
+    /// </summary>
+    Contact,
+    /// <summary>How many fingers are down (0, 1, 2…), for <see cref="ActionValueKind.Integer"/> actions.</summary>
+    Count,
+    /// <summary>The finger's pressure, 0…1 (0 on screens that do not report it).</summary>
+    Pressure,
+    /// <summary>The finger's velocity in pixels per second, as Godot reports it.</summary>
+    Velocity,
 }
 
 /// <summary>How joypads that nobody owns become a player's.</summary>
@@ -498,4 +556,139 @@ public enum InputEndReason
     TrackingLost,
     /// <summary>The operating system took the input away (a touch canceled by a system gesture).</summary>
     SystemCanceled,
+}
+
+/// <summary>
+/// What an <see cref="ActionValue"/> says about itself, kept apart from its numbers so no modifier or
+/// magnitude ever sees it. Numeric kinds leave it <see cref="None"/>.
+/// </summary>
+[Flags]
+public enum ActionValueFlags
+{
+    /// <summary>Nothing set (every numeric value).</summary>
+    None = 0,
+    /// <summary>A reading exists: a tracked pose, a contact (including its final Ended or Canceled sample), a pen in contact, a selected option.</summary>
+    Present = 1 << 0,
+    /// <summary>Present, and the fields the kind needs are real readings (a pose with position or rotation tracked, a ray with a direction, a coherent sample).</summary>
+    Valid = 1 << 1,
+    /// <summary>The kind's own actuation, which triggers use: a valid pose or ray, a finger down, a pen touching, a selector held.</summary>
+    Actuated = 1 << 2,
+    /// <summary>Every field came from the same device and the same committed sample.</summary>
+    Coherent = 1 << 3,
+    /// <summary>The position is tracked.</summary>
+    PositionTracked = 1 << 4,
+    /// <summary>The rotation (or heading) is tracked.</summary>
+    RotationTracked = 1 << 5,
+    /// <summary>The linear velocity is tracked.</summary>
+    LinearVelocityTracked = 1 << 6,
+    /// <summary>The angular velocity is tracked.</summary>
+    AngularVelocityTracked = 1 << 7,
+    /// <summary>A pen's eraser end is in use.</summary>
+    Eraser = 1 << 8,
+    /// <summary>A pen hovers within range (never set by Godot's own events, which do not report proximity).</summary>
+    Hovering = 1 << 9,
+    /// <summary>An enum option kept by <see cref="EnumSelection.Latch"/> while nothing selects it.</summary>
+    Latched = 1 << 10,
+}
+
+/// <summary>Where a touch contact is in its life (<see cref="ActionValue.Phase"/>).</summary>
+public enum ContactPhase
+{
+    /// <summary>Not a contact (other kinds, or no finger).</summary>
+    None,
+    /// <summary>The finger went down in this sample.</summary>
+    Began,
+    /// <summary>The finger moved.</summary>
+    Moved,
+    /// <summary>The finger is down and did not move.</summary>
+    Stationary,
+    /// <summary>The finger was lifted: the final sample of the contact.</summary>
+    Ended,
+    /// <summary>The system took the touch away: the final sample, ended as a cancel.</summary>
+    Canceled,
+}
+
+/// <summary>
+/// A named part of a structured value, for <see cref="ActionValue.GetField"/>, field-targeted modifiers and
+/// triggers. <see cref="Primary"/> is the kind's first field (a pose's position, a ray's direction).
+/// </summary>
+[Flags]
+public enum ValueField
+{
+    /// <summary>No field.</summary>
+    None = 0,
+    /// <summary>The kind's primary field (numeric kinds: the whole value).</summary>
+    Primary = 1 << 0,
+    /// <summary>A position (poses, contacts, pens).</summary>
+    Position = 1 << 1,
+    /// <summary>A rotation quaternion (3D poses).</summary>
+    Rotation = 1 << 2,
+    /// <summary>A unit direction (rays).</summary>
+    Direction = 1 << 3,
+    /// <summary>A ray's origin.</summary>
+    Origin = 1 << 4,
+    /// <summary>Linear velocity (poses, contacts).</summary>
+    Velocity = 1 << 5,
+    /// <summary>Angular velocity (poses).</summary>
+    AngularVelocity = 1 << 6,
+    /// <summary>Movement since the previous sample (contacts, pens).</summary>
+    Delta = 1 << 7,
+    /// <summary>Pressure 0…1 (contacts, pens).</summary>
+    Pressure = 1 << 8,
+    /// <summary>Pen tilt.</summary>
+    Tilt = 1 << 9,
+    /// <summary>A 2D pose's heading in radians.</summary>
+    Heading = 1 << 10,
+    /// <summary>A custom value's second lane.</summary>
+    Lane1 = 1 << 11,
+    /// <summary>A custom value's third lane.</summary>
+    Lane2 = 1 << 12,
+    /// <summary>A custom value's fourth lane.</summary>
+    Lane3 = 1 << 13,
+}
+
+/// <summary>How an <see cref="ActionValueKind.Enum"/> action picks its option (<see cref="EnhancedInputAction.Selection"/>).</summary>
+public enum EnumSelection
+{
+    /// <summary>The option of the binding held; back to the default option when none is.</summary>
+    WhileHeld,
+    /// <summary>The option of the binding held, kept after release until another is selected.</summary>
+    Latch,
+    /// <summary>Each binding's value, rounded, is the option index (rotary and multi-position selectors); the last valid index is kept.</summary>
+    Direct,
+}
+
+/// <summary>What an <see cref="ActionValueKind.Enum"/> action does with an index or id it does not have.</summary>
+public enum InvalidOption
+{
+    /// <summary>Select the default option.</summary>
+    UseDefault,
+    /// <summary>Keep the current option.</summary>
+    KeepCurrent,
+    /// <summary>Clamp the index to the first or last option.</summary>
+    Clamp,
+}
+
+/// <summary>How an <see cref="ActionValueKind.Integer"/> action turns its value into a whole number.</summary>
+public enum IntegerRounding
+{
+    /// <summary>To the nearest, halves away from zero (2.5 → 3, −2.5 → −3).</summary>
+    Round,
+    /// <summary>Down (2.7 → 2, −2.3 → −3).</summary>
+    Floor,
+    /// <summary>Up (2.3 → 3, −2.7 → −2).</summary>
+    Ceiling,
+    /// <summary>Toward zero (2.7 → 2, −2.7 → −2).</summary>
+    Truncate,
+}
+
+/// <summary>Which finger a <c>touch:contact</c> source on any finger follows (<see cref="InputSource.ContactSelection"/>).</summary>
+public enum ContactSelection
+{
+    /// <summary>The first finger down, kept until it is lifted, even when others come and go (default).</summary>
+    LockedUntilRelease,
+    /// <summary>Whichever finger has been down longest.</summary>
+    First,
+    /// <summary>Whichever finger went down most recently.</summary>
+    Latest,
 }

@@ -164,16 +164,79 @@ public sealed partial class RawInputState
 
         _current[key] = value;
         _present.Add(key);
+        if (_sampleSequence != 0) _sequenceOf[key] = _sampleSequence;
+        else if (_sequenceOf.Count != 0) _sequenceOf.Remove(key);
+        if (IsStamped(key.Kind)) _stampOf[key] = Stamp();
         var observer = Observer;
         if (observer != null) observer.OnChannelSet(key, value, Clock());
         if (key.Device >= 0 && key.IsPerDevice)
         {
             if (!_devices.TryGetValue(key.Kind, out var set)) _devices[key.Kind] = set = new SortedSet<int>();
-            set.Add(key.Device);
+            if (set.Add(key.Device)) _devicesVersion++;
             if (key.IsJoypad) _joyDevices.Add(key.Device);
-            if (key.IsTouch) _fingers.Add(key.Device);
+            if (key.IsTouch && _fingers.Add(key.Device)) _devicesVersion++;
         }
     }
+
+    private uint _sampleSequence;
+    private readonly Dictionary<SourceKey, uint> _sequenceOf = new();
+    private readonly Dictionary<SourceKey, object> _payloadOf = new();
+
+    /// <summary>
+    /// Attaches a record to a channel (a skeleton snapshot, a custom device's record), next to its value. Set it
+    /// before the channel's value, inside the same sample. Cut-offs and clears drop it.
+    /// </summary>
+    public void SetPayload(in SourceKey key, object payload)
+    {
+        if (payload == null) _payloadOf.Remove(key);
+        else _payloadOf[key] = payload;
+    }
+
+    /// <summary>The record attached to a channel, or null.</summary>
+    public object PayloadOf(in SourceKey key) => _payloadOf.Count != 0 && _payloadOf.TryGetValue(key, out var payload) ? payload : null;
+    private readonly Dictionary<SourceKey, ulong> _stampOf = new();
+
+    // Channels whose write times structured samples report (touch, pens, backend controls, the pointer ray).
+    private static bool IsStamped(RawKind kind) => kind is RawKind.TouchPressed or RawKind.TouchPosition or RawKind.TouchPressure
+        or RawKind.TouchVelocity or RawKind.PenPressure or RawKind.PenTilt or RawKind.PenEraser or RawKind.DeviceControl
+        or RawKind.PointerRayOrigin or RawKind.PointerRayDirection;
+
+    /// <summary>
+    /// Starts committing one whole sample (a pose): every channel written until <see cref="EndSample"/> belongs to
+    /// one input event (so no tick step ever splits it) and carries <paramref name="sequence"/> (see <see cref="SequenceOf"/>).
+    /// </summary>
+    public void BeginSample(uint sequence)
+    {
+        BeginEventGroup();
+        _sampleSequence = sequence;
+    }
+
+    /// <summary>Ends a sample started with <see cref="BeginSample"/>.</summary>
+    public void EndSample()
+    {
+        _sampleSequence = 0;
+        EndEventGroup();
+    }
+
+    /// <summary>The sequence of the whole sample a channel was last written with (0: written on its own).</summary>
+    public uint SequenceOf(in SourceKey key) => _sequenceOf.TryGetValue(key, out var sequence) ? sequence : 0;
+
+    /// <summary>When a touch, pen, backend or pointer-ray channel (or the mouse position) was last written, in microseconds on <see cref="Clock"/> (0: never).</summary>
+    public ulong StampOf(in SourceKey key)
+    {
+        if (key.Kind == RawKind.MousePosition) return _positionStamp;
+        return _stampOf.TryGetValue(key, out var stamp) ? stamp : 0;
+    }
+
+    private ulong _positionStamp;
+
+    /// <summary>
+    /// When non-zero, the time written channels are stamped with instead of <see cref="Clock"/> (a replay stamps
+    /// each input with its recorded moment, so samples carry the same times however fast the replay runs).
+    /// </summary>
+    public ulong StampOverride { get; set; }
+
+    private ulong Stamp() => StampOverride != 0 ? StampOverride : Clock();
 
     /// <summary>
     /// Receives every value written to a channel (hardware diagnostics, see <see cref="InputChannelMonitor"/>).
@@ -231,9 +294,26 @@ public sealed partial class RawInputState
     /// <summary>The devices (or fingers) that have written a channel of this kind.</summary>
     public IReadOnlyCollection<int> DevicesWithChannel(RawKind kind) => DevicesOf(kind);
 
+    private int _devicesVersion;
+    private readonly Dictionary<RawKind, (int Version, int[] List)> _deviceLists = new();
+
+    /// <summary>
+    /// The devices (or fingers) that have written a channel of this kind, lowest first, as a list that is only
+    /// rebuilt when devices come or go (read it by index: nothing is allocated per reading).
+    /// </summary>
+    public IReadOnlyList<int> DeviceList(RawKind kind)
+    {
+        if (_deviceLists.TryGetValue(kind, out var cached) && cached.Version == _devicesVersion) return cached.List;
+        var set = DevicesOf(kind);
+        var list = new int[set.Count];
+        set.CopyTo(list);
+        _deviceLists[kind] = (_devicesVersion, list);
+        return list;
+    }
+
     private SortedSet<int> DevicesOf(RawKind kind)
     {
-        if (kind is RawKind.TouchPressed or RawKind.TouchPosition or RawKind.TouchDrag) return _fingers;
+        if (kind is RawKind.TouchPressed or RawKind.TouchPosition or RawKind.TouchDrag or RawKind.TouchPressure or RawKind.TouchVelocity) return _fingers;
         return _devices.TryGetValue(kind, out var set) ? set : NoDevices;
     }
 
@@ -254,7 +334,7 @@ public sealed partial class RawInputState
     public void AddTouchDrag(int finger, Vector2 relative)
     {
         _touchDrag[finger] = (_touchDrag.TryGetValue(finger, out var sum) ? sum : Vector2.Zero) + relative;
-        _fingers.Add(finger);
+        if (_fingers.Add(finger)) _devicesVersion++;
     }
 
     private readonly Dictionary<SourceKey, ulong> _pressOrder = new();
@@ -269,8 +349,9 @@ public sealed partial class RawInputState
         if (_pressOrder.TryGetValue(key, out var order)) return order;
         if (!key.IsPerDevice || key.Device != SourceKey.AnyDevice) return 0;
         ulong latest = 0;
-        foreach (int device in DevicesOf(key.Kind))
-            if (_pressOrder.TryGetValue(key with { Device = device }, out var o) && o > latest) latest = o;
+        var devices = DeviceList(key.Kind);
+        for (int n = 0; n < devices.Count; n++)
+            if (_pressOrder.TryGetValue(key with { Device = devices[n] }, out var o) && o > latest) latest = o;
         return latest;
     }
 
@@ -281,7 +362,11 @@ public sealed partial class RawInputState
     public void AddMouseMotion(Vector2 relative) => _motion += relative;
 
     /// <summary>Updates the mouse position.</summary>
-    public void SetMousePosition(Vector2 position) => _position = position;
+    public void SetMousePosition(Vector2 position)
+    {
+        _position = position;
+        _positionStamp = Stamp();
+    }
 
     /// <summary>
     /// The physical key behind a logical or label key, as learned from the key events received (so
@@ -335,8 +420,10 @@ public sealed partial class RawInputState
             }
             case RawKind.TouchPosition when key.Device == SourceKey.AnyDevice:
                 // The lowest-numbered finger that is down this tick.
-                foreach (var finger in _fingers)
+                var fingers = DeviceList(RawKind.TouchPressed);
+                for (int n = 0; n < fingers.Count; n++)
                 {
+                    int finger = fingers[n];
                     var position = key with { Device = finger };
                     if (Masked(mask, position)) continue;
                     if (Observed(SourceKey.ForTouch(TouchChannel.Pressed, finger)) != Vector4.Zero) return GetCurrent(position);
@@ -348,11 +435,11 @@ public sealed partial class RawInputState
 
         if (key.Device == SourceKey.AnyDevice && key.IsPerDevice)
         {
-            var devices = DevicesOf(key.Kind);
+            var devices = DeviceList(key.Kind);
             var best = Vector4.Zero;
-            foreach (var device in devices)
+            for (int n = 0; n < devices.Count; n++)
             {
-                var exact = key with { Device = device };
+                var exact = key with { Device = devices[n] };
                 if (Masked(mask, exact)) continue;
                 var v = Observed(exact);
                 if (v.LengthSquared() > best.LengthSquared()) best = v;
@@ -372,9 +459,10 @@ public sealed partial class RawInputState
     {
         if (device >= 0) return StickOf(x, y, device, mask);
         var best = Vector2.Zero;
-        foreach (var d in DevicesOf(RawKind.JoyAxis))
+        var devices = DeviceList(RawKind.JoyAxis);
+        for (int n = 0; n < devices.Count; n++)
         {
-            var v = StickOf(x, y, d, mask);
+            var v = StickOf(x, y, devices[n], mask);
             if (v.LengthSquared() > best.LengthSquared()) best = v;
         }
         return best;
@@ -453,6 +541,7 @@ public sealed partial class RawInputState
         _joyDevices.Remove(device);
         foreach (var pair in _devices)
             if (pair.Key is RawKind.JoyButton or RawKind.JoyAxis or RawKind.Motion or RawKind.JoyTouchpad) pair.Value.Remove(device);
+        _devicesVersion++;
     }
 
     /// <summary>Forgets all channels of one custom device (e.g. when its backend removes it). Held channels are cut off.</summary>

@@ -50,4 +50,7 @@ public partial class FlickTrigger : InputTrigger
         }
         return m.Timer <= MaxSeconds + TimeEpsilon ? TriggerPhase.Ongoing : TriggerPhase.Idle;
     }
+
+    /// <inheritdoc/>
+    public override bool SupportsFieldTargeting => true;
 }

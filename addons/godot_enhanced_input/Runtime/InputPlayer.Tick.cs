@@ -209,9 +209,74 @@ public partial class InputPlayer
         if (PlanIsStale()) CompilePlan();
         _polledSensors.Clear();
         _fusionWanted.Clear();
+        bool mouseRay = false, touchRay = false;
         for (int p = 0; p < _plan.Count; p++)
-            if (_plan[p].PollsSensors) PollSensors(_plan[p].Source);
+        {
+            var compiled = _plan[p];
+            if (compiled.PollsSensors) PollSensors(compiled.Source);
+            if (compiled.PointerRay == 1) mouseRay = true;
+            else if (compiled.PointerRay == 2) touchRay = true;
+        }
         if (_fusionWanted.Count > 0) FuseOrientations(delta);
+        if (mouseRay) PollPointerRay(0);
+        if (touchRay) PollPointerRay(1);
+    }
+
+    /// <summary>
+    /// Projects a pointer position into a ray (origin, direction), replacing the view camera's projection — for
+    /// tests, tools and custom views. Return null when there is no ray. Null (default): the view camera projects.
+    /// </summary>
+    public Func<Vector2, (Vector3 Origin, Vector3 Direction)?> PointerRayProjector { get; set; }
+
+    /// <summary>
+    /// The pointer's ray through the view camera, written once per tick as one sample (mouse: pointer 0, the
+    /// first finger down: pointer 1) and recorded as such — so a replay uses the rays that were seen, whatever the
+    /// camera does meanwhile. No camera, or no finger down: no ray.
+    /// </summary>
+    private void PollPointerRay(long pointer)
+    {
+        var originKey = SourceKey.ForPointerRay(false, pointer);
+        var directionKey = SourceKey.ForPointerRay(true, pointer);
+        bool has = true;
+        Vector2 position;
+        if (pointer == 0) position = Raw.MousePosition;
+        else
+        {
+            var touch = Raw.Read(SourceKey.ForTouch(TouchChannel.Position));
+            position = new Vector2(touch.X, touch.Y);
+            has = Raw.Read(SourceKey.ForTouch(TouchChannel.Pressed)) != Vector4.Zero;
+        }
+        (Vector3 Origin, Vector3 Direction)? ray = null;
+        if (has)
+        {
+            if (PointerRayProjector != null) ray = PointerRayProjector(position);
+            else
+            {
+                var camera = GetViewCamera();
+                if (camera != null && camera.IsInsideTree()) ray = (camera.ProjectRayOrigin(position), camera.ProjectRayNormal(position));
+            }
+        }
+        if (ray == null)
+        {
+            if (Raw.IsPresent(directionKey))
+            {
+                Raw.Cancel(originKey, InputEndReason.TrackingLost);
+                Raw.Cancel(directionKey, InputEndReason.TrackingLost);
+            }
+            return;
+        }
+        Raw.MarkTracked(originKey);
+        Raw.MarkTracked(directionKey);
+        Raw.BeginSample(++_poseSequence);
+        try
+        {
+            ReceiveChannel(originKey, new Vector4(ray.Value.Origin.X, ray.Value.Origin.Y, ray.Value.Origin.Z, 0f));
+            ReceiveChannel(directionKey, new Vector4(ray.Value.Direction.X, ray.Value.Direction.Y, ray.Value.Direction.Z, 0f));
+        }
+        finally
+        {
+            Raw.EndSample();
+        }
     }
 
     /// <summary>
@@ -284,6 +349,7 @@ public partial class InputPlayer
                     Modifiers = ToArray(binding.Modifiers),
                     Triggers = ToArray(binding.Triggers),
                     PollsSensors = source != null && UsesSensors(source),
+                    PointerRay = PointerRayOf(action, source),
                 };
                 compiled.HasTriggers = HasTriggers(compiled.Triggers);
                 _plan.Add(compiled);
@@ -332,6 +398,17 @@ public partial class InputPlayer
         for (int i = 0; i < triggers.Count; i++)
             if (triggers[i] != null && triggers[i].ReadsOtherActions) return true;
         return false;
+    }
+
+    // 0: none, 1: a ray from the mouse, 2: a ray from a finger.
+    private static int PointerRayOf(EnhancedInputAction action, InputSource source)
+    {
+        if (source == null) return 0;
+        var pointer = source.IsPointerPosition && action.ValueKind == ActionValueKind.Ray3D ? source
+            : source.Kind == SourceKind.Composite && source.CompositeMode == CompositeMode.Ray && source.Parts.Count == 1 && source.Parts[0] != null && source.Parts[0].IsPointerPosition ? source.Parts[0]
+            : null;
+        if (pointer == null) return 0;
+        return pointer.Kind == SourceKind.Touch ? 2 : 1;
     }
 
     private static bool UsesSensors(InputSource source)
@@ -415,7 +492,7 @@ public partial class InputPlayer
         var keys = pass ? state.PassKeys : state.SourceKeys;
         SourceKey? source = keys != null && Raw.TryStrongestChannel(keys, out var exact) ? exact : null;
         var device = source.HasValue && GetParent() is EnhancedInput system ? system.GetDeviceForChannel(source.Value) : null;
-        return new InputProvenance(binding, source, device, pass ? state.PassValue : null);
+        return new InputProvenance(binding, source, device, pass);
     }
 
     /// <summary>The player's clock, in seconds, at the step being evaluated.</summary>
@@ -464,10 +541,10 @@ public partial class InputPlayer
                         if (!final || (state.FrameDispatched & flag) != 0) continue;
                         if (policy == ActionEvaluation.EventDriven) continue;
                         if (policy == ActionEvaluation.PassThrough && (state.FrameDispatched & ActionEvents.Triggered) != 0) continue;
-                        if (policy == ActionEvaluation.OnChange && state.Value == state.LastDispatchedValue) continue;
+                        if (policy == ActionEvaluation.OnChange && state.ValueContentEquals(state.LastDispatchedValue)) continue;
                     }
                     state.FrameDispatched |= flag;
-                    if (flag == ActionEvents.Triggered) state.LastDispatchedValue = state.Value;
+                    if (flag == ActionEvents.Triggered && policy == ActionEvaluation.OnChange) state.LastDispatchedValue = state.Value;   // only OnChange compares it
                     Raise(action, state, flag);
                 }
             }

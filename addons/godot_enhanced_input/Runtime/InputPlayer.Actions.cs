@@ -13,8 +13,18 @@ public partial class InputPlayer
     /// </summary>
     public void InjectInput(EnhancedInputAction action, Vector4 value)
     {
+        if (action == null) return;
+        InjectInput(action, new ActionValue(action.ValueKind, value));
+    }
+
+    /// <summary>
+    /// Feeds a whole value to an action for the next tick only — for structured kinds (a pose, a ray, a touch
+    /// contact, a pen sample, an option) with every field, its flags, phase and sample, as from one more binding.
+    /// </summary>
+    public void InjectInput(EnhancedInputAction action, ActionValue value)
+    {
         if (action == null || LiveInputBlocked) return;
-        Record(new RecordedInput { Kind = RecordedInputKind.Inject, Name = action.Id, Value = value });
+        Record(RecordedInput.Injection(RecordedInputKind.Inject, action.Id, value));
         GetInjection(action).AddPeak(value);
     }
 
@@ -42,12 +52,19 @@ public partial class InputPlayer
     /// <summary>Feeds a value to an action on every tick until <see cref="StopInjecting"/>.</summary>
     public void StartInjecting(EnhancedInputAction action, Vector4 value)
     {
+        if (action == null) return;
+        StartInjecting(action, new ActionValue(action.ValueKind, value));
+    }
+
+    /// <summary>Feeds a whole value (see <see cref="InjectInput(EnhancedInputAction, ActionValue)"/>) on every tick until <see cref="StopInjecting"/>.</summary>
+    public void StartInjecting(EnhancedInputAction action, ActionValue value)
+    {
         if (action == null || LiveInputBlocked) return;
-        Record(new RecordedInput { Kind = RecordedInputKind.InjectStart, Name = action.Id, Value = value });
+        Record(RecordedInput.Injection(RecordedInputKind.InjectStart, action.Id, value));
         StartInjectingCore(action, value);
     }
 
-    private void StartInjectingCore(EnhancedInputAction action, Vector4 value)
+    private void StartInjectingCore(EnhancedInputAction action, ActionValue value)
     {
         var injection = GetInjection(action);
         injection.Continuous = true;

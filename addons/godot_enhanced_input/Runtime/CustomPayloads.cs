@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Nodes;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>
+/// The device-specific record of a <see cref="ActionValueKind.Custom"/> value: whatever a third-party device
+/// reports (a glove's finger bends, a treadmill's state, a sensor array). Make it immutable: a value refers to
+/// it, nothing copies it. To be recorded and replayed it must write itself as JSON, and its reader must be
+/// registered with <see cref="CustomPayloads.Register"/>.
+/// </summary>
+public interface ICustomInputPayload
+{
+    /// <summary>Identifies the payload's type in recordings ("acme.glove/v1").</summary>
+    string TypeId { get; }
+
+    /// <summary>The payload as JSON (read back by the reader registered for <see cref="TypeId"/>).</summary>
+    JsonNode ToJson();
+
+    /// <summary>The payload for GDScript (a Dictionary, an Array, a number…).</summary>
+    Variant ToVariant();
+}
+
+/// <summary>Readers of custom payloads by type id, used when recordings and profiles are loaded.</summary>
+public static class CustomPayloads
+{
+    private static readonly Dictionary<string, Func<JsonNode, ICustomInputPayload>> Readers = new(StringComparer.Ordinal);
+
+    /// <summary>Registers (or replaces) the reader of a payload type.</summary>
+    public static void Register(string typeId, Func<JsonNode, ICustomInputPayload> reader)
+    {
+        if (string.IsNullOrEmpty(typeId)) throw new ArgumentException("A payload type needs an id.", nameof(typeId));
+        lock (Readers) Readers[typeId] = reader ?? throw new ArgumentNullException(nameof(reader));
+    }
+
+    /// <summary>Removes a payload type's reader.</summary>
+    public static bool Unregister(string typeId)
+    {
+        lock (Readers) return typeId != null && Readers.Remove(typeId);
+    }
+
+    /// <summary>Whether a payload type has a reader.</summary>
+    public static bool IsRegistered(string typeId)
+    {
+        lock (Readers) return typeId != null && Readers.ContainsKey(typeId);
+    }
+
+    /// <summary>Reads a payload of a type; null (with a warning) when the type has no reader or the reader fails.</summary>
+    public static ICustomInputPayload Read(string typeId, JsonNode data)
+    {
+        Func<JsonNode, ICustomInputPayload> reader;
+        lock (Readers) Readers.TryGetValue(typeId ?? string.Empty, out reader);
+        if (reader == null)
+        {
+            GD.PushWarning($"[GodotEnhancedInput] No reader is registered for custom payload type \"{typeId}\" (CustomPayloads.Register); the entry is skipped.");
+            return null;
+        }
+        try { return reader(data); }
+        catch (Exception e)
+        {
+            GD.PushWarning($"[GodotEnhancedInput] Reading a custom payload of type \"{typeId}\" failed: {e.Message}; the entry is skipped.");
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    //  Payloads in JSON (recordings, profiler)
+    // ------------------------------------------------------------------
+
+    /// <summary>A value's payload as JSON: a skeleton or a custom record (null when there is none or it cannot be written).</summary>
+    internal static JsonNode Write(object payload) => payload switch
+    {
+        InputSkeleton skeleton => new JsonObject { ["skeleton"] = skeleton.ToJson() },
+        ICustomInputPayload custom => new JsonObject { ["type"] = custom.TypeId, ["data"] = custom.ToJson() },
+        _ => null,
+    };
+
+    /// <summary>A payload written by <see cref="Write"/>; <paramref name="known"/> is false when it was written but cannot be read here.</summary>
+    internal static object Read(JsonNode node, out bool known)
+    {
+        known = true;
+        if (node is not JsonObject o) return null;
+        if (o["skeleton"] is JsonNode s)
+        {
+            var skeleton = InputSkeleton.FromJson(s);
+            if (skeleton == null)
+            {
+                GD.PushWarning($"[GodotEnhancedInput] Unknown skeleton layout \"{(string)s["layout"]}\" (SkeletonLayout.Create); the entry is skipped.");
+                known = false;
+            }
+            return skeleton;
+        }
+        var custom = Read((string)o["type"], o["data"]);
+        known = custom != null;
+        return custom;
+    }
+}

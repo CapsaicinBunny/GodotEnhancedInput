@@ -34,4 +34,14 @@ public partial class NormalizeModifier : InputModifier
         if (OnlyIfLonger && length <= 1f) return value;
         return value / length;
     }
+
+    /// <inheritdoc/>
+    public override ValueField SupportedFieldsFor(ActionValueKind kind) => kind switch
+    {
+        ActionValueKind.Ray3D => ValueField.Direction,
+        _ => base.SupportedFieldsFor(kind),
+    };
+
+    /// <inheritdoc/>
+    protected override ValueField StructuredFields => ValueField.Direction;
 }

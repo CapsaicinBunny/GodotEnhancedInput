@@ -1,0 +1,478 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>
+/// Per binding, per player memory of a structured reading: the device or finger it follows, whether that
+/// finger was down at the previous reading, and the part keys it resolved. Sources hold no state; this does.
+/// </summary>
+public sealed class StructuredReadMemory
+{
+    /// <summary>The device index or finger the reading follows (−1: none yet).</summary>
+    public int Locked = -1;
+
+    /// <summary>The finger read last time (contacts), and whether it was down then.</summary>
+    public int LastFinger = -1;
+
+    /// <summary>Whether <see cref="LastFinger"/> was down at the previous reading.</summary>
+    public bool WasDown;
+
+    /// <summary>The final sample of the contact followed last (Ended or Canceled), and the frame it was given in.</summary>
+    public ActionValue Terminal;
+
+    /// <summary>The frame <see cref="Terminal"/> was given in (it is given again for the rest of that frame).</summary>
+    public ulong TerminalFrame;
+
+    /// <summary>The frame the followed contact began in (it reads as Began for the rest of that frame).</summary>
+    public ulong BeganFrame;
+
+    internal InputSource KeysFor;
+    internal SourceKey[] PartKeys;      // one channel per part (or a default key when the part has none or several)
+    internal bool[] PartSingle;         // the part reads exactly one channel (so another device can be put in its key)
+
+    /// <summary>Forgets what the reading follows.</summary>
+    public void Reset()
+    {
+        Locked = -1;
+        LastFinger = -1;
+        WasDown = false;
+        Terminal = default;
+        TerminalFrame = 0;
+        BeganFrame = 0;
+    }
+}
+
+public partial class InputSource
+{
+    /// <summary>
+    /// Which finger a <see cref="TouchChannel.Contact"/> source on any finger follows. The default keeps the
+    /// first finger down until it is lifted, so a drag never changes hands half-way.
+    /// </summary>
+    [Export] public ContactSelection ContactSelection { get; set; } = ContactSelection.LockedUntilRelease;
+
+    /// <summary>
+    /// For <see cref="CompositeMode.Pose"/>, <see cref="CompositeMode.Pose2D"/> and <see cref="CompositeMode.Ray"/>
+    /// composites: allow parts to name different devices (an intentional rig: a tracker's position with
+    /// another's rotation). Off by default: every part is read from one device, resolved once per reading, and
+    /// parts naming different devices make the reading invalid.
+    /// </summary>
+    [Export] public bool AllowMixedDevices { get; set; }
+
+    /// <summary>True for the composites that build structured samples (poses, rays).</summary>
+    public bool IsSampleComposite => Kind == SourceKind.Composite && CompositeMode is CompositeMode.Pose or CompositeMode.Pose2D or CompositeMode.Ray;
+
+    /// <summary>True when the source is a pointer position a ray can be projected from (the mouse, or a finger's position).</summary>
+    public bool IsPointerPosition => Kind == SourceKind.MousePosition || (Kind == SourceKind.Touch && TouchChannel == TouchChannel.Position);
+
+    /// <summary>A 3D pose from parts read on one device: position, orientation, linear and angular velocity (later parts optional).</summary>
+    public static InputSource Pose(params InputSource[] parts) => Composite(CompositeMode.Pose, parts);
+
+    /// <summary>A 3D pose of a backend device: "&lt;pose&gt;/position", "/orientation", "/linear_velocity", "/angular_velocity".</summary>
+    public static InputSource Pose(string deviceType, string poseName, int device = SourceKey.AnyDevice)
+        => Pose(ForDeviceControl(deviceType, poseName + "/position", device), ForDeviceControl(deviceType, poseName + "/orientation", device),
+            ForDeviceControl(deviceType, poseName + "/linear_velocity", device), ForDeviceControl(deviceType, poseName + "/angular_velocity", device));
+
+    /// <summary>A 2D pose from parts read on one device: position (X, Y) and heading (radians, in X), then optional velocity and angular velocity.</summary>
+    public static InputSource Pose2D(params InputSource[] parts) => Composite(CompositeMode.Pose2D, parts);
+
+    /// <summary>A ray from an origin and a direction (or an orientation, pointing along its −Z); or one pointer position projected through the view camera.</summary>
+    public static InputSource Ray(params InputSource[] parts) => Composite(CompositeMode.Ray, parts);
+
+    /// <summary>A ray along a backend pose: its position and orientation.</summary>
+    public static InputSource Ray(string deviceType, string poseName, int device = SourceKey.AnyDevice)
+        => Ray(ForDeviceControl(deviceType, poseName + "/position", device), ForDeviceControl(deviceType, poseName + "/orientation", device));
+
+    /// <summary>
+    /// Reads this source as one coherent sample of a structured kind (see <see cref="ValueFields.IsSampled"/>):
+    /// a pose or ray from parts read on one device, a touch contact following one finger, a pen sample. The
+    /// result carries its fields, flags (presence, validity, actuation, tracking, coherence), contact phase and
+    /// sample information; <paramref name="memory"/> keeps the device or finger followed between readings.
+    /// </summary>
+    public ActionValue ReadSample(ISourceReader reader, ActionValueKind kind, StructuredReadMemory memory)
+    {
+        memory ??= new StructuredReadMemory();
+        switch (kind)
+        {
+            case ActionValueKind.TouchContact:
+                return Kind == SourceKind.Touch ? ReadContact(reader, memory) : SampleOf(kind, Read(reader), reader, memory);
+            case ActionValueKind.PenSample:
+                return Kind == SourceKind.Pen ? ReadPen(reader, memory) : SampleOf(kind, Read(reader), reader, memory);
+            case ActionValueKind.Pose3D or ActionValueKind.Pose2D:
+                return IsSampleComposite && CompositeMode != CompositeMode.Ray ? ReadPose(reader, kind, memory) : SampleOf(kind, Read(reader), reader, memory);
+            case ActionValueKind.Skeleton or ActionValueKind.Custom:
+                return Kind == SourceKind.DeviceControl ? ReadPayload(reader, kind, memory) : SampleOf(kind, Read(reader), reader, memory);
+            case ActionValueKind.Ray3D:
+                if (IsSampleComposite) return ReadRay(reader, memory);
+                if (IsPointerPosition) return ReadPointerRay(reader);
+                return SampleOf(kind, Read(reader), reader, memory);
+            default:
+                return new ActionValue(kind, Read(reader));
+        }
+    }
+
+    // ------------------------------------------------------------------
+    //  One source alone: fill what it can
+    // ------------------------------------------------------------------
+
+    private bool IsOrientationSource
+        => (Kind == SourceKind.Motion && MotionSensor == MotionSensor.Orientation)
+           || (Kind == SourceKind.DeviceControl && ControlName != null && ControlName.EndsWith("orientation", System.StringComparison.Ordinal));
+
+    private ActionValue SampleOf(ActionValueKind kind, Vector4 value, ISourceReader reader, StructuredReadMemory memory)
+    {
+        EnsurePartKeys(memory);
+        var key = memory.PartKeys.Length > 0 ? memory.PartKeys[0] : default;
+        bool tracked = memory.PartKeys.Length > 0 && memory.PartSingle[0] && reader.IsTracked(key);
+        bool present = tracked || value != Vector4.Zero;
+        var sample = new InputSampleInfo(memory.PartKeys.Length > 0 && memory.PartSingle[0] ? reader.StampOf(key) : 0, 0, Device);
+        switch (kind)
+        {
+            case ActionValueKind.Pose3D:
+                return IsOrientationSource
+                    ? ActionValue.FromPose(new InputPose { Rotation = ActionValue.ToQuaternion(value), Tracking = present ? TrackingFlags.Rotation : TrackingFlags.None }, sample)
+                    : ActionValue.FromPose(new InputPose { Position = new Vector3(value.X, value.Y, value.Z), Tracking = present ? TrackingFlags.Position : TrackingFlags.None }, sample);
+            case ActionValueKind.Pose2D:
+                return ActionValue.FromPose2D(new InputPose2D { Position = new Vector2(value.X, value.Y), Tracking = present ? TrackingFlags.Position : TrackingFlags.None }, sample);
+            case ActionValueKind.Ray3D:
+            {
+                if (!present) return ActionValue.Zero(kind);
+                var direction = IsOrientationSource ? ActionValue.ToQuaternion(value) * Vector3.Forward : new Vector3(value.X, value.Y, value.Z);
+                return ActionValue.FromRay(Vector3.Zero, direction, sample);
+            }
+            case ActionValueKind.TouchContact:
+                return present
+                    ? ActionValue.FromTouch(new TouchContact { Position = new Vector2(value.X, value.Y), Phase = ContactPhase.Stationary, FingerId = 0, TimestampUsec = sample.TimestampUsec })
+                    : ActionValue.Zero(kind);
+            case ActionValueKind.PenSample:
+                return present ? ActionValue.FromPen(new PenSample { Position = new Vector2(value.X, value.Y), Pressure = 1f, InContact = true }) : ActionValue.Zero(kind);
+            case ActionValueKind.Custom:
+                // Numbers without a record: present (and actuated) while non-zero or tracked.
+                return present
+                    ? ActionValue.FromCustom(null, ActionValueFlags.Present | ActionValueFlags.Valid | ActionValueFlags.Actuated | ActionValueFlags.Coherent, value, sample: sample)
+                    : ActionValue.Zero(kind);
+            case ActionValueKind.Skeleton:
+                return ActionValue.Zero(kind);   // only a committed skeleton is a skeleton
+            default:
+                return new ActionValue(kind, value);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    //  Poses and rays: every part from one device
+    // ------------------------------------------------------------------
+
+    private void EnsurePartKeys(StructuredReadMemory memory)
+    {
+        if (ReferenceEquals(memory.KeysFor, this) && memory.PartKeys != null) return;
+        var parts = Kind == SourceKind.Composite ? (IList<InputSource>)Parts : new[] { this };
+        var keys = new SourceKey[parts.Count];
+        var single = new bool[parts.Count];
+        var scratch = new List<SourceKey>();
+        for (int i = 0; i < parts.Count; i++)
+        {
+            scratch.Clear();
+            parts[i]?.CollectKeys(scratch);
+            single[i] = scratch.Count == 1;
+            keys[i] = scratch.Count > 0 ? scratch[0] : default;
+        }
+        memory.KeysFor = this;
+        memory.PartKeys = keys;
+        memory.PartSingle = single;
+    }
+
+    /// <summary>
+    /// The device every part is read from: the one already followed while it is still present, else the
+    /// lowest-numbered device whose first part is present. −2 when the parts name their devices themselves.
+    /// </summary>
+    private int ResolveDevice(ISourceReader reader, StructuredReadMemory memory, out bool mixed)
+    {
+        mixed = false;
+        int explicitDevice = int.MinValue;
+        int primary = -1;
+        for (int i = 0; i < memory.PartKeys.Length; i++)
+        {
+            if (!memory.PartSingle[i] || !memory.PartKeys[i].IsPerDevice) continue;
+            if (primary < 0) primary = i;
+            int d = memory.PartKeys[i].Device;
+            if (d == SourceKey.AnyDevice) continue;
+            if (explicitDevice == int.MinValue) explicitDevice = d;
+            else if (explicitDevice != d) mixed = true;
+        }
+        if (primary < 0) return -2;   // nothing per device: read the parts as they are
+        if (explicitDevice != int.MinValue) return explicitDevice;
+
+        var key = memory.PartKeys[primary];
+        if (memory.Locked >= 0 && reader.IsPresent(key with { Device = memory.Locked })) return memory.Locked;
+        var devices = reader.DevicesWith(key.Kind);
+        for (int i = 0; i < devices.Count; i++)
+        {
+            // Backend controls of other types share the kind: the part's own control must be there.
+            int device = devices[i];
+            if (reader.IsPresent(key with { Device = device }))
+            {
+                memory.Locked = device;
+                return device;
+            }
+        }
+        memory.Locked = -1;
+        return SourceKey.AnyDevice;
+    }
+
+    private struct PartReading
+    {
+        public Vector4 Value;
+        public bool Present;
+        public uint Sequence;
+        public ulong Stamp;
+    }
+
+    private PartReading ReadPart(ISourceReader reader, StructuredReadMemory memory, int index, int device)
+    {
+        var reading = new PartReading();
+        if (index >= Parts.Count || Parts[index] == null) return reading;
+        if (memory.PartSingle[index] && device >= 0 && memory.PartKeys[index].IsPerDevice)
+        {
+            var key = memory.PartKeys[index] with { Device = device };
+            reading.Value = reader.Read(key);
+            reading.Present = reader.IsTracked(key) || reading.Value != Vector4.Zero;
+            reading.Sequence = reader.SequenceOf(key);
+            reading.Stamp = reader.StampOf(key);
+            return reading;
+        }
+        reading.Value = Parts[index].Read(reader);
+        if (memory.PartSingle[index])
+        {
+            var key = memory.PartKeys[index];
+            reading.Present = reader.IsTracked(key) || reading.Value != Vector4.Zero;
+            reading.Sequence = key.Device >= 0 || !key.IsPerDevice ? reader.SequenceOf(key) : 0;
+            reading.Stamp = reader.StampOf(key);
+        }
+        else reading.Present = reading.Value != Vector4.Zero;
+        return reading;
+    }
+
+    // Every part read with a sequence carries the same one (parts written on their own carry none).
+    private static bool SameSequence(uint a, uint b, ref uint common)
+    {
+        if (a == 0) return true;
+        if (common == 0) { common = a; return true; }
+        return a == common && (b == 0 || b == common);
+    }
+
+    private ActionValue ReadPose(ISourceReader reader, ActionValueKind kind, StructuredReadMemory memory)
+    {
+        EnsurePartKeys(memory);
+        int device = ResolveDevice(reader, memory, out bool mixed);
+        if (device == SourceKey.AnyDevice) return ActionValue.Zero(kind);   // no device has this pose
+
+        var position = ReadPart(reader, memory, 0, device);
+        var rotation = ReadPart(reader, memory, 1, device);
+        var linear = ReadPart(reader, memory, 2, device);
+        var angular = ReadPart(reader, memory, 3, device);
+
+        uint sequence = 0;
+        bool coherent = !(mixed && !AllowMixedDevices);
+        coherent &= SameSequence(position.Sequence, 0, ref sequence) & SameSequence(rotation.Sequence, 0, ref sequence)
+                    & SameSequence(linear.Sequence, 0, ref sequence) & SameSequence(angular.Sequence, 0, ref sequence);
+        var info = new InputSampleInfo(System.Math.Max(System.Math.Max(position.Stamp, rotation.Stamp), System.Math.Max(linear.Stamp, angular.Stamp)), sequence, device < 0 ? 0 : device);
+
+        var tracking = TrackingFlags.None;
+        if (position.Present) tracking |= TrackingFlags.Position;
+        if (rotation.Present) tracking |= TrackingFlags.Rotation;
+        if (linear.Present) tracking |= TrackingFlags.LinearVelocity;
+        if (angular.Present) tracking |= TrackingFlags.AngularVelocity;
+
+        if (kind == ActionValueKind.Pose2D && CompositeMode == CompositeMode.Pose2D)
+        {
+            return ActionValue.FromPose2D(new InputPose2D
+            {
+                Position = new Vector2(position.Value.X, position.Value.Y),
+                Heading = rotation.Value.X,
+                Velocity = new Vector2(linear.Value.X, linear.Value.Y),
+                AngularVelocity = angular.Value.X,
+                Tracking = tracking,
+            }, info, coherent);
+        }
+
+        var pose = new InputPose
+        {
+            Position = new Vector3(position.Value.X, position.Value.Y, position.Value.Z),
+            Rotation = CompositeMode == CompositeMode.Pose2D ? new Quaternion(Vector3.Back, rotation.Value.X) : ActionValue.ToQuaternion(rotation.Value),
+            LinearVelocity = new Vector3(linear.Value.X, linear.Value.Y, linear.Value.Z),
+            AngularVelocity = CompositeMode == CompositeMode.Pose2D ? new Vector3(0f, 0f, angular.Value.X) : new Vector3(angular.Value.X, angular.Value.Y, angular.Value.Z),
+            Tracking = tracking,
+        };
+        if (kind == ActionValueKind.Pose3D) return ActionValue.FromPose(pose, info, coherent);
+        // A 3D pose read for a 2D action: X and Y, and the turn around Z as the heading.
+        var flat = ActionValue.FromPose(pose, info, coherent).AsPose2D();
+        return ActionValue.FromPose2D(flat, info, coherent);
+    }
+
+    private ActionValue ReadRay(ISourceReader reader, StructuredReadMemory memory)
+    {
+        // One pointer position: projected through the view camera by the player (recorded, replayed as is).
+        if (Parts.Count == 1 && Parts[0] != null && Parts[0].IsPointerPosition) return Parts[0].ReadPointerRay(reader);
+
+        EnsurePartKeys(memory);
+        int device = ResolveDevice(reader, memory, out bool mixed);
+        if (device == SourceKey.AnyDevice) return ActionValue.Zero(ActionValueKind.Ray3D);
+        var origin = ReadPart(reader, memory, 0, device);
+        var aim = ReadPart(reader, memory, 1, device);
+        if (!origin.Present && !aim.Present) return ActionValue.Zero(ActionValueKind.Ray3D);
+
+        uint sequence = 0;
+        bool coherent = !(mixed && !AllowMixedDevices);
+        coherent &= SameSequence(origin.Sequence, 0, ref sequence) & SameSequence(aim.Sequence, 0, ref sequence);
+        bool orientation = Parts.Count > 1 && Parts[1] != null && Parts[1].IsOrientationSource;
+        var direction = !aim.Present ? Vector3.Zero
+            : orientation ? ActionValue.ToQuaternion(aim.Value) * Vector3.Forward
+            : new Vector3(aim.Value.X, aim.Value.Y, aim.Value.Z);
+        var info = new InputSampleInfo(System.Math.Max(origin.Stamp, aim.Stamp), sequence, device < 0 ? 0 : device);
+        return ActionValue.FromRay(new Vector3(origin.Value.X, origin.Value.Y, origin.Value.Z), direction, info, coherent);
+    }
+
+    /// <summary>The pointer's ray through the view camera, as the player wrote it this tick (mouse: code 0, touch: code 1).</summary>
+    private ActionValue ReadPointerRay(ISourceReader reader)
+    {
+        long code = Kind == SourceKind.Touch ? 1 : 0;
+        var originKey = SourceKey.ForPointerRay(false, code);
+        var directionKey = SourceKey.ForPointerRay(true, code);
+        if (!reader.IsPresent(directionKey)) return ActionValue.Zero(ActionValueKind.Ray3D);
+        var origin = reader.Read(originKey);
+        var direction = reader.Read(directionKey);
+        uint sequence = reader.SequenceOf(directionKey);
+        bool coherent = sequence == reader.SequenceOf(originKey);
+        var info = new InputSampleInfo(reader.StampOf(directionKey), sequence, (int)code);
+        return ActionValue.FromRay(new Vector3(origin.X, origin.Y, origin.Z), new Vector3(direction.X, direction.Y, direction.Z), info, coherent);
+    }
+
+    // ------------------------------------------------------------------
+    //  Skeletons and custom values: a committed record on a backend control
+    // ------------------------------------------------------------------
+
+    private ActionValue ReadPayload(ISourceReader reader, ActionValueKind kind, StructuredReadMemory memory)
+    {
+        EnsurePartKeys(memory);
+        int device = ResolveDevice(reader, memory, out _);
+        if (device == SourceKey.AnyDevice) return ActionValue.Zero(kind);   // no device has it
+        var key = device >= 0 ? memory.PartKeys[0] with { Device = device } : memory.PartKeys[0];
+        var payload = reader.PayloadOf(key);
+        var info = new InputSampleInfo(reader.StampOf(key), reader.SequenceOf(key), device < 0 ? 0 : device);
+        if (kind == ActionValueKind.Skeleton)
+            return payload is InputSkeleton skeleton ? ActionValue.FromSkeleton(skeleton, info) : ActionValue.Zero(kind);
+        return payload is CustomCommit commit ? commit.Value.WithSample(info) : ActionValue.Zero(kind);
+    }
+
+    // ------------------------------------------------------------------
+    //  Touch contacts: one finger, followed until its final sample
+    // ------------------------------------------------------------------
+
+    private bool Down(ISourceReader reader, int finger) => reader.Read(SourceKey.ForTouch(TouchChannel.Pressed, finger)) != Vector4.Zero;
+
+    private int ChooseFinger(ISourceReader reader, StructuredReadMemory memory)
+    {
+        if (TouchIndex >= 0) return TouchIndex;
+        // The finger followed so far stays until its final sample was given (Ended or Canceled).
+        if (memory.LastFinger >= 0 && memory.WasDown)
+        {
+            bool stillDown = Down(reader, memory.LastFinger);
+            if (!stillDown || ContactSelection != ContactSelection.Latest) return memory.LastFinger;
+        }
+        int best = -1;
+        ulong bestOrder = 0;
+        var fingers = reader.DevicesWith(RawKind.TouchPressed);
+        for (int i = 0; i < fingers.Count; i++)
+        {
+            int finger = fingers[i];
+            if (!Down(reader, finger)) continue;
+            ulong order = reader.PressOrder(SourceKey.ForTouch(TouchChannel.Pressed, finger));
+            bool better = best < 0
+                || (ContactSelection == ContactSelection.Latest ? order > bestOrder : order < bestOrder);
+            if (better) { best = finger; bestOrder = order; }
+        }
+        return best;
+    }
+
+    private ActionValue ReadContact(ISourceReader reader, StructuredReadMemory memory)
+    {
+        // A contact's final sample stays the reading for the rest of its frame: frame-based code sees it end,
+        // and another finger only takes over in the next frame.
+        ulong frame = reader.Frame;
+        if (frame != 0 && memory.TerminalFrame == frame && memory.Terminal.IsPresent) return memory.Terminal;
+        int finger = ChooseFinger(reader, memory);
+        if (finger < 0)
+        {
+            memory.Reset();
+            return ActionValue.Zero(ActionValueKind.TouchContact);
+        }
+        var pressedKey = SourceKey.ForTouch(TouchChannel.Pressed, finger);
+        bool down = reader.Read(pressedKey) != Vector4.Zero;
+        bool wasDown = memory.WasDown && memory.LastFinger == finger;
+        var delta = reader.Read(SourceKey.ForTouch(TouchChannel.Drag, finger));
+        ContactPhase phase;
+        // A contact that began this frame reads as Began until the frame ends, so frame-based code sees it start.
+        if (down)
+        {
+            phase = !wasDown || (frame != 0 && memory.BeganFrame == frame) ? ContactPhase.Began
+                : delta != Vector4.Zero ? ContactPhase.Moved : ContactPhase.Stationary;
+            if (!wasDown) memory.BeganFrame = frame;
+        }
+        else if (wasDown) phase = reader.WasCanceled(pressedKey, out _) ? ContactPhase.Canceled : ContactPhase.Ended;
+        else phase = ContactPhase.None;
+
+        memory.LastFinger = finger;
+        memory.WasDown = down;
+        memory.Locked = down ? finger : -1;
+        if (phase == ContactPhase.None) return ActionValue.Zero(ActionValueKind.TouchContact);
+
+        var positionKey = SourceKey.ForTouch(TouchChannel.Position, finger);
+        var position = reader.Read(positionKey);
+        var velocity = reader.Read(SourceKey.ForTouch(TouchChannel.Velocity, finger));
+        float pressure = reader.Read(SourceKey.ForTouch(TouchChannel.Pressure, finger)).X;
+        ulong stamp = System.Math.Max(reader.StampOf(pressedKey), reader.StampOf(positionKey));
+        var sample = ActionValue.FromTouch(new TouchContact
+        {
+            FingerId = finger,
+            Position = new Vector2(position.X, position.Y),
+            Delta = new Vector2(delta.X, delta.Y),
+            Velocity = new Vector2(velocity.X, velocity.Y),
+            Pressure = pressure,
+            Phase = phase,
+            TimestampUsec = stamp,
+        });
+        if (phase is ContactPhase.Ended or ContactPhase.Canceled)
+        {
+            memory.Terminal = sample;
+            memory.TerminalFrame = frame;
+        }
+        return sample;
+    }
+
+    // ------------------------------------------------------------------
+    //  Pens
+    // ------------------------------------------------------------------
+
+    private static ActionValue ReadPen(ISourceReader reader, StructuredReadMemory memory)
+    {
+        var pressureKey = SourceKey.ForPen(PenChannel.Pressure);
+        float pressure = reader.Read(pressureKey).X;
+        var tilt = reader.Read(SourceKey.ForPen(PenChannel.Tilt));
+        bool eraser = reader.Read(SourceKey.ForPen(PenChannel.Eraser)) != Vector4.Zero;
+        var position = reader.Read(SourceKey.MousePosition);
+        var delta = reader.Read(SourceKey.MouseMotion);
+        bool contact = pressure > 0f;
+        memory.WasDown = contact;
+        ulong stamp = System.Math.Max(reader.StampOf(pressureKey), reader.StampOf(SourceKey.MousePosition));
+        return ActionValue.FromPen(new PenSample
+        {
+            Position = new Vector2(position.X, position.Y),
+            Delta = new Vector2(delta.X, delta.Y),
+            Pressure = pressure,
+            Tilt = new Vector2(tilt.X, tilt.Y),
+            Eraser = eraser,
+            InContact = contact,
+            TimestampUsec = stamp,
+        });
+    }
+}

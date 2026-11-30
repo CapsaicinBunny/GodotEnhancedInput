@@ -302,6 +302,9 @@ public sealed partial class RawInputState
         bool wasPresent = _present.Remove(key);
         var last = GetCurrent(key);
         _current[key] = Vector4.Zero;
+        if (_sampleSequence != 0) _sequenceOf[key] = _sampleSequence;
+        if (IsStamped(key.Kind)) _stampOf[key] = Stamp();
+        if (_payloadOf.Count != 0) _payloadOf.Remove(key);
         // A tracked value at the origin that loses tracking is a change too.
         if (last == Vector4.Zero && !(wasPresent && _absolute.Contains(key))) return;
         var queue = QueueOf(key);
@@ -326,10 +329,10 @@ public sealed partial class RawInputState
             var key = keys[i];
             if (key.Device == SourceKey.AnyDevice && key.IsPerDevice)
             {
-                var devices = DevicesOf(key.Kind);
-                foreach (var d in devices)
+                var devices = DeviceList(key.Kind);
+                for (int n = 0; n < devices.Count; n++)
                 {
-                    var candidate = key with { Device = d };
+                    var candidate = key with { Device = devices[n] };
                     float m = Observed(candidate).LengthSquared();
                     if (m > best) { best = m; exact = candidate; }
                 }
@@ -349,8 +352,9 @@ public sealed partial class RawInputState
     {
         if (key.Device == SourceKey.AnyDevice && key.IsPerDevice)
         {
-            foreach (var d in DevicesOf(key.Kind))
-                if (PresentObserved(key with { Device = d })) return true;
+            var devices = DeviceList(key.Kind);
+            for (int n = 0; n < devices.Count; n++)
+                if (PresentObserved(key with { Device = devices[n] })) return true;
             return false;
         }
         return PresentObserved(key);
@@ -365,9 +369,10 @@ public sealed partial class RawInputState
         if (_absolute.Count == 0) return false;
         if (key.Device == SourceKey.AnyDevice && key.IsPerDevice)
         {
-            foreach (var d in DevicesOf(key.Kind))
+            var devices = DeviceList(key.Kind);
+            for (int n = 0; n < devices.Count; n++)
             {
-                var exact = key with { Device = d };
+                var exact = key with { Device = devices[n] };
                 if (_absolute.Contains(exact) && PresentObserved(exact)) return true;
             }
             return false;

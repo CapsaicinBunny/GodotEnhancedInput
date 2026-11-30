@@ -34,4 +34,19 @@ public partial class RotationOffsetModifier : InputModifier
         var q = ActionValue.ToQuaternion(value);
         return ActionValue.FromQuaternion((Local ? q * offset : offset * q).Normalized());
     }
+
+    /// <inheritdoc/>
+    public override ValueField SupportedFieldsFor(ActionValueKind kind) => kind switch
+    {
+        ActionValueKind.Pose3D => ValueField.Rotation,
+        ActionValueKind.Pose2D => ValueField.Heading,
+        ActionValueKind.Ray3D => ValueField.Direction,
+        _ => base.SupportedFieldsFor(kind),
+    };
+
+    /// <inheritdoc/>
+    protected override ValueField StructuredFields => ValueField.Direction | ValueField.Heading | ValueField.Rotation;
+
+    /// <inheritdoc/>
+    public override bool WorksOnRotations => true;
 }

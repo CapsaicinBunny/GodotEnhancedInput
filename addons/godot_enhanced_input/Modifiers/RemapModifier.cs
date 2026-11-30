@@ -33,4 +33,15 @@ public partial class RemapModifier : InputModifier
         if (Clamp) t = Mathf.Clamp(t, 0f, 1f);
         return outMin + t * (outMax - outMin);
     }
+
+    /// <inheritdoc/>
+    public override ValueField SupportedFieldsFor(ActionValueKind kind) => kind switch
+    {
+        ActionValueKind.Pose2D or ActionValueKind.Pose3D => ValueField.Position,
+        ActionValueKind.TouchContact or ActionValueKind.PenSample => ValueField.Pressure,
+        _ => base.SupportedFieldsFor(kind),
+    };
+
+    /// <inheritdoc/>
+    protected override ValueField StructuredFields => ValueField.Position | ValueField.Pressure;
 }

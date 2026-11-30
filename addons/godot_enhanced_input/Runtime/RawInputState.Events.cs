@@ -68,7 +68,7 @@ public sealed partial class RawInputState
                 float strength = mouseButton.Factor > 0f && wheel ? mouseButton.Factor : 1f;
                 Set(SourceKey.ForMouseButton(mouseButton.ButtonIndex), mouseButton.Pressed ? strength : 0f);
                 if (wheel && mouseButton.Pressed) _wheel += WheelDirection(mouseButton.ButtonIndex) * strength;
-                if (stage != IntakeStage.Unhandled) _position = mouseButton.Position;
+                if (stage != IntakeStage.Unhandled) SetMousePosition(mouseButton.Position);
                 if (mouseButton.ButtonIndex == MouseButton.Left && !mouseButton.Pressed)
                 {
                     Set(SourceKey.ForPen(PenChannel.Pressure), 0f);
@@ -81,7 +81,7 @@ public sealed partial class RawInputState
                 // Position is never contested by the GUI; movement is "raising" input.
                 if (stage != IntakeStage.Unhandled)
                 {
-                    _position = motion.Position;
+                    SetMousePosition(motion.Position);
                     // Pen data rides on motion events. A mouse dragged with its left button reports pressure 1 on
                     // some platforms, so only a pressure between 0 and 1, tilt or the eraser shows a pen is there.
                     if ((motion.Pressure > 0f && motion.Pressure < 1f) || motion.Tilt != Vector2.Zero || motion.PenInverted) PenSeen = true;
@@ -136,6 +136,13 @@ public sealed partial class RawInputState
                 // A touch the system took away (a system gesture, an incoming call) was not lifted.
                 if (touch.Canceled) Cancel(pressed, InputEndReason.SystemCanceled);
                 else Set(pressed, down ? 1f : 0f);
+                if (!down)
+                {
+                    // A lifted finger has no pressure or speed any more.
+                    Set(SourceKey.ForTouch(TouchChannel.Pressure, touch.Index), 0f);
+                    Set(SourceKey.ForTouch(TouchChannel.Velocity, touch.Index), Vector4.Zero);
+                }
+                Set(SourceKey.ForTouch(TouchChannel.Count), _gestureFingers.Count);
                 return true;
             }
             case InputEventScreenDrag drag:
@@ -143,6 +150,11 @@ public sealed partial class RawInputState
                 // Like the mouse: position is never contested; movement is "raising" input.
                 if (stage != IntakeStage.Unhandled)
                     Set(SourceKey.ForTouch(TouchChannel.Position, drag.Index), V4(drag.Position.X, drag.Position.Y, 0f));
+                if (stage != IntakeStage.Unhandled)
+                {
+                    Set(SourceKey.ForTouch(TouchChannel.Pressure, drag.Index), drag.Pressure);
+                    Set(SourceKey.ForTouch(TouchChannel.Velocity, drag.Index), V4(drag.Velocity.X, drag.Velocity.Y, 0f));
+                }
                 if (StageAllows(stage, raising: true))
                 {
                     AddTouchDrag(drag.Index, drag.Relative);

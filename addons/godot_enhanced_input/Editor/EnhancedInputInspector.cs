@@ -94,6 +94,11 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
             return true;
         }
         if (!IsOwnType(@object)) return false;
+        if (@object is EnhancedInputAction && name == nameof(EnhancedInputAction.ValueKind))
+        {
+            AddPropertyEditor(name, new ValueKindProperty());   // the kinds grouped: discrete, numerical, rotation, spatial, contact
+            return true;
+        }
 
         var property = @object.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
         if (property == null) return false;
@@ -164,6 +169,10 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
     private Control AddToArrayMenu(GodotObject target, string property, Type element)
     {
         var types = ConcreteTypes(element);
+        // Modifiers that cannot work on the action's kind (a deadzone on an option, a curve on a pose) are not offered.
+        var kind = target switch { ActionBinding b => b.Action?.ValueKind, EnhancedInputAction a => a.ValueKind, _ => null };
+        if (element == typeof(InputModifier) && kind.HasValue)
+            types = types.FindAll(t => BindingEditing.ModifierSupports(t, kind.Value));
         var label = $"Add {FriendlyName(element)}";
         if (types.Count == 1)
         {

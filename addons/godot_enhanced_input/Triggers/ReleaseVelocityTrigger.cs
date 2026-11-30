@@ -109,4 +109,7 @@ public partial class ReleaseVelocityTrigger : InputTrigger
         s.Clear();
         return fast ? TriggerPhase.Triggered : TriggerPhase.Idle;
     }
+
+    /// <inheritdoc/>
+    public override bool SupportsFieldTargeting => true;
 }
