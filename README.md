@@ -66,8 +66,8 @@ tracked values, ownership by device identity). What is tested and what still nee
   look — with multi-touch, safe-area placement and player-editable layouts.
 - **Button prompts.** "Press Space" turns into "Press A" when the player picks up a pad: prompts
   follow the last used device, rebinds and chords, name keys as the keyboard layout labels them,
-  and name pad buttons in Xbox-, PlayStation- or Nintendo-like styles. Icon sets map prompts to your
-  own artwork.
+  and name pad buttons in Xbox-, PlayStation- or Nintendo-like styles. Kenney's CC0 input glyphs ship
+  with the plugin (`InputGlyphs`), and icon sets can map prompts to them or to your own artwork.
 - **Debugging and tools.** A text dump of every player's contexts and actions, an F3 overlay,
   recording and deterministic replay of a player's input, a binding validator, and an editor dock
   that edits bindings in place (actions, inputs by typing or listening, groups, modifiers, triggers,
@@ -213,7 +213,7 @@ touch controls (F2 on desktop). Open `demo.tscn` and press F6.
 dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj -c Debug
 ```
 
-694 tests run against a real headless Godot 4.8 through [2dog](https://github.com/outfox/2dog), one or
+731 tests run against a real headless Godot 4.8 through [2dog](https://github.com/outfox/2dog), one or
 more per requirement in the [design](docs/design.md); see [the test README](GodotEnhancedInput.Tests/README.md).
 The same suite runs in CI on Windows, Linux and macOS. Real hardware is covered by the
 [checklist](docs/platforms-and-hardware.md#hardware-checklist).

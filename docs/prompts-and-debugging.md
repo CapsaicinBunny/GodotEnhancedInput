@@ -69,10 +69,64 @@ players choose, or pass a style to `GetPrompts`.
 `KeyName`, `MouseButtonName`, `JoyButtonName`, `JoyAxisName` and `EventName` are available on
 their own.
 
+### Glyphs
+
+The plugin ships Kenney's *Input Prompts* glyphs (CC0) as SVG files in
+`addons/godot_enhanced_input/Icons/Glyphs`, one folder per family (`keyboard_mouse`, `xbox`, `playstation`,
+`nintendo_switch`, `steam_deck`, `touch`, `generic` and more). `InputGlyphs` says which glyphs show a source:
+
+```csharp
+InputGlyphs.GetGlyphPaths(InputSource.ForJoyButton(JoyButton.A), JoypadStyle.PlayStation);
+// ["res://addons/godot_enhanced_input/Icons/Glyphs/playstation/playstation_button_cross.svg"]
+InputGlyphs.GetGlyphNames(InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D));
+// keyboard_w, keyboard_a, keyboard_s, keyboard_d (each as "keyboard_mouse/<name>")
+```
+
+- Keys show their key cap (arrow-key composites one arrows glyph), mouse buttons, motion and wheel
+  the mouse, touch sources and gestures the hand gestures, and composites one glyph per part.
+- Joypad glyphs are positional and follow a style: `pad:a` is A, Cross, B (Nintendo's bottom button) or
+  the Steam Deck's A; `JoypadStyle.Generic` uses the Xbox glyphs.
+- [Structured sources](structured-values.md): a touch contact shows one finger, a finger count two, touch
+  pressure a held tap; `pose(…)`, `pose2d(…)` and `ray(…)` show their device's glyph once (`ray(mouse:position)`
+  is the mouse). XR hand tracking shows hands (`@xr:hand`, `hand/grab`, `hand/pinch`), XR controller controls
+  the Meta Quest set by the names XR uses (`trigger`, `grip`, `primary`, `ax_button`…; right hand, since XR does
+  not say which) and XR poses the controller (`DeviceControlGlyph`).
+- InputMap actions, virtual controls, pens (`pen:sample` included), motion sensors, other backend devices
+  (eye trackers, wheels…), hand joints and raw indices past the standard layout have no glyph (an empty list),
+  and neither does a composite with such a part (a pose or ray: only when none of its parts has one).
+- `GetGlyphNames(source, style, outline: true)` uses each glyph's outlined variant where the pack has one.
+- A binding can show a glyph of its own: `ActionBinding.PromptGlyph` (any texture — a glyph from the pack or
+  your own image; presentation only). `RenderStrip(binding, style, height, tone, tint)` draws it, embedded or
+  not, and `GetGlyphPaths(binding, style)` returns its file when it has one. `PromptIconSet.GetIcon(prompt)`
+  uses it while the binding is not rebound; a rebound binding shows what it was rebound to. `PromptTint` gives
+  it a colour of its own (transparent, the default: none), which `RenderStrip(binding, …)` uses.
+- For prompts in a running game (a settings menu, an on-screen hint), draw what is bound **now**:
+  `RenderStrip(prompt, height, tone, tint)` takes an `ActionPrompt` from `player.GetPrompts(action)` — the source
+  in use (rebinds applied) in the prompt's controller family. The binding's own glyph shows while it is not
+  rebound; its tint and flair belong to the mapping and stay after a rebind.
+- **Flairs** are overlays drawn over a glyph — arrows, progress circles, numbers, small badges, the disabled
+  sign. `GetFlairs()` lists the ones that ship (`flairs/flair_…`); `RenderStrip(…, flair: path)` draws one over
+  the last glyph (in the dark tone its grey parts invert and its colours stay; it is never tinted), and
+  `ActionBinding.PromptFlair` gives a binding one, which `RenderStrip(binding, …)` draws.
+- `GetFamilies()`, `GetGlyphsIn(family)`, `FamilyOf(style)`, `PathOf(name)`, `NameOf(path)` and
+  `GlyphExists(path)` browse the pack; `LoadGlyph(path)` loads the imported texture.
+- `RenderStrip(paths, height, tone, tint)` draws several side by side, as they are (`GlyphTone.Light`), with
+  their grey parts inverted for light backgrounds (`Dark`: coloured artwork keeps its colours) or multiplied by
+  a colour (`Tinted`). An SVG is drawn straight from its file where the file is there (the editor), else from
+  its imported texture, so it works in exported games, which leave the source files out; other images (custom
+  glyphs) must be imported and are scaled. Strips are cached; `ClearCache()` forgets them after a custom image
+  changed (the editor dock does this on its own). The dock's Mappings tab shows these next to each input.
+
+In the dock, the side panel's **Glyph** section previews the selected mapping's glyph. *Display* sets how
+every mapping's glyphs look — layout (Auto follows the first connected pad; Off hides them in the tree), size,
+filled or outline, tone (Auto follows the editor theme) and the tint colour of the Tinted tone — and is kept
+per project in the editor settings (not in the project's files). *Override* picks this mapping's own glyph from any family of the pack (filterable), or a custom
+image (*Auto* goes back to the input's glyph), and an *Own tint* that wins over the Display tone. *Flair* picks a flair for the mapping, each previewed over
+its glyph (*None* removes it). Changes are undoable and saved with the mapping context.
+
 ### Icons
 
-No artwork ships with the plugin (icon packs have their own licences). A `PromptIconSet` resource
-maps **icon keys** to your textures:
+A `PromptIconSet` resource maps **icon keys** to textures — the glyphs above or your own artwork:
 
 | Source | Icon key |
 |---|---|

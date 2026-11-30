@@ -6,8 +6,8 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// Maps prompt icon keys (see <see cref="InputPrompts.GetIconKey"/>) to textures. A key may be given
 /// per style as <c>xbox/joy_a</c>, <c>playstation/joy_a</c>, <c>nintendo/joy_a</c>, <c>generic/joy_a</c>;
-/// the style-specific entry is tried first, then the plain key. No artwork ships with the plugin:
-/// fill a set with your own or a licensed icon pack.
+/// the style-specific entry is tried first, then the plain key. Fill a set with the glyphs that ship
+/// with the plugin (see <see cref="InputGlyphs"/>) or with your own artwork.
 /// </summary>
 [Tool]
 public partial class PromptIconSet : Resource
@@ -28,8 +28,16 @@ public partial class PromptIconSet : Resource
         return Fallback?.GetIcon(iconKey, style);
     }
 
-    /// <summary>The icon for a prompt, or null.</summary>
-    public Texture2D GetIcon(ActionPrompt prompt) => GetIcon(prompt.IconKey, prompt.Style);
+    /// <summary>
+    /// The icon for a prompt, or null. A binding's own <see cref="ActionBinding.PromptGlyph"/> wins while the
+    /// binding is not rebound (a rebound source gets the icon of what it was rebound to).
+    /// </summary>
+    public Texture2D GetIcon(ActionPrompt prompt)
+    {
+        var binding = prompt.Binding;
+        if (binding?.PromptGlyph != null && ReferenceEquals(prompt.Source, binding.Source)) return binding.PromptGlyph;
+        return GetIcon(prompt.IconKey, prompt.Style);
+    }
 
     /// <summary>
     /// BBCode for a <see cref="RichTextLabel"/>: the icon as an image (at <paramref name="height"/> pixels when
