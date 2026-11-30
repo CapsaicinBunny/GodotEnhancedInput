@@ -62,6 +62,8 @@ public partial class EnhancedInputDock
         public InputProfilerView LiveProfilerView;
         public ItemList LiveContexts;
         public Label LiveStats;
+        public Label[] LiveCards, ReplayCards;
+        public TimelineParts LiveParts, ReplayParts;
     }
 
     private ToolsState _toolsState;
@@ -73,6 +75,16 @@ public partial class EnhancedInputDock
     private TNode Named<TNode>(string name) where TNode : Node => FindChild(name, true, false) as TNode;
 
     /// <summary>A new state for controls built before the editor reloaded the assembly.</summary>
+    private TimelineParts RecoverTimeline(string key, InputProfilerView view)
+        => view == null ? null : new TimelineParts
+        {
+            View = view,
+            Actions = Named<ItemList>(key + "Actions"),
+            Events = Named<Tree>(key + "Events"),
+            Title = Named<Label>(key + "Title"),
+            Tick = Named<Label>(key + "Tick"),
+        };
+
     private ToolsState RecoverTools()
     {
         var state = new ToolsState();
@@ -109,6 +121,15 @@ public partial class EnhancedInputDock
         state.LiveProfilerView = Named<InputProfilerView>("ToolsLiveProfilerView");
         state.LiveContexts = Named<ItemList>("ToolsLiveContexts");
         state.LiveStats = Named<Label>("ToolsLiveStats");
+        state.LiveCards = new Label[4];
+        state.ReplayCards = new Label[4];
+        for (int i = 0; i < 4; i++)
+        {
+            state.LiveCards[i] = Named<Label>($"LiveCard{i}");
+            state.ReplayCards[i] = Named<Label>($"ReplayCard{i}");
+        }
+        state.LiveParts = RecoverTimeline("Live", state.LiveProfilerView);
+        state.ReplayParts = RecoverTimeline("Replay", state.ReplayView);
         foreach (var name in new[] { "ToolsReplayPlayer", "ToolsLivePlayer" })
         {
             var orphan = Named<InputPlayer>(name);
@@ -351,170 +372,6 @@ public partial class EnhancedInputDock
         dialog.Canceled += dialog.QueueFree;
         AddChild(dialog);
         dialog.PopupCentered(new Vector2I(800, 500));
-    }
-
-    // ------------------------------------------------------------------
-    //  Recordings
-    // ------------------------------------------------------------------
-
-    private Control BuildRecordingsTab()
-    {
-        var root = new VBoxContainer { Name = "Recordings" };
-        var bar = new HBoxContainer();
-        bar.AddChild(ToolButton("Load", "Open a recording saved with InputRecording.Save (JSON)…", OpenRecording, "Open recording…"));
-        bar.AddChild(ToolButton("Back", "Replay from the start", () => { T.Playback?.Restart(); UpdateReplayUi(); }, "Restart"));
-        bar.AddChild(ToolButton("Next", "Replay one tick", () => { T.Playback?.Step(); UpdateReplayUi(); }, "Step"));
-        T.PlayPause = ToolButton("Play", "Play or pause the replay", () =>
-        {
-            if (T.Playback == null) return;
-            if (T.Playback.IsPlaying) T.Playback.Pause();
-            else T.Playback.Play();
-            UpdateReplayUi();
-        }, "Play");
-        T.PlayPause.Name = "ToolsPlayPause";
-        bar.AddChild(T.PlayPause);
-        var speed = new OptionButton { TooltipText = "Replay speed" };
-        foreach (var s in new[] { "0.25×", "0.5×", "1×", "2×", "4×" }) speed.AddItem(s);
-        speed.Selected = 2;
-        speed.ItemSelected += i => { if (T.Playback != null) T.Playback.Speed = new[] { 0.25, 0.5, 1.0, 2.0, 4.0 }[i]; };
-        bar.AddChild(speed);
-        T.Seek = new HSlider { Name = "ToolsSeek", MinValue = 0, MaxValue = 0, Step = 1, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "Seek (replays from the start when going back)" };
-        T.Seek.ValueChanged += v =>
-        {
-            if (T.Seeking || T.Playback == null) return;
-            T.Playback.Seek((int)v);
-            UpdateReplayUi();
-        };
-        bar.AddChild(T.Seek);
-        T.ReplayPosition = new Label { Name = "ToolsReplayPosition", Text = "", CustomMinimumSize = new Vector2(120, 0) };
-        bar.AddChild(T.ReplayPosition);
-        root.AddChild(bar);
-
-        T.RecordingInfo = new Label { Name = "ToolsRecordingInfo", Text = "Open a recording to inspect it. Pick the mapping contexts it was recorded with, then replay it: the pipeline of every replayed tick is profiled.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        root.AddChild(T.RecordingInfo);
-
-        var split = new HSplitContainer { SizeFlagsVertical = SizeFlags.ExpandFill, SplitOffsets = new[] { 320 } };
-        var left = new VSplitContainer { CustomMinimumSize = new Vector2(240, 0) };
-        T.ReplayContexts = new ItemList { Name = "ToolsReplayContexts", SelectMode = ItemList.SelectModeEnum.Multi, CustomMinimumSize = new Vector2(0, 80), TooltipText = "Mapping contexts the replay player holds (with their default priorities)" };
-        T.ReplayContexts.MultiSelected += (_, _) => RebuildReplayPlayer();
-        left.AddChild(T.ReplayContexts);
-        T.RecordingTicks = new ItemList { Name = "ToolsRecordingTicks", SizeFlagsVertical = SizeFlags.ExpandFill, TooltipText = "Ticks that received input (double-click: replay up to it)" };
-        T.RecordingTicks.ItemActivated += i =>
-        {
-            if (T.Playback == null) return;
-            T.Playback.Seek(T.RecordingTicks.GetItemMetadata((int)i).AsInt32());
-            UpdateReplayUi();
-        };
-        left.AddChild(T.RecordingTicks);
-        split.AddChild(left);
-        T.ReplayView = new InputProfilerView { Name = "ToolsReplayView" };
-        split.AddChild(T.ReplayView);
-        root.AddChild(split);
-        return root;
-    }
-
-    private void RefreshReplayContexts()
-    {
-        if (T.ReplayContexts == null) return;
-        var selected = new HashSet<string>();
-        foreach (int i in T.ReplayContexts.GetSelectedItems()) selected.Add(T.ReplayContexts.GetItemMetadata(i).AsString());
-        T.ReplayContexts.Clear();
-        foreach (var (path, context) in _contexts)
-        {
-            int i = T.ReplayContexts.AddItem($"{context}  ({context.DefaultPriority})");
-            T.ReplayContexts.SetItemMetadata(i, path);
-            if (selected.Contains(path)) T.ReplayContexts.Select(i, false);
-        }
-    }
-
-    private void OpenRecording()
-    {
-        var dialog = new EditorFileDialog
-        {
-            FileMode = EditorFileDialog.FileModeEnum.OpenFile,
-            Access = EditorFileDialog.AccessEnum.Filesystem,
-            Title = "Open input recording",
-        };
-        dialog.AddFilter("*.json", "Input recording");
-        dialog.FileSelected += path =>
-        {
-            LoadRecording(path);
-            dialog.QueueFree();
-        };
-        dialog.Canceled += dialog.QueueFree;
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(800, 500));
-    }
-
-    private void LoadRecording(string path)
-    {
-        var recording = InputRecording.Load(path);
-        if (recording == null)
-        {
-            SetStatus($"{path} is not an input recording.");
-            return;
-        }
-        T.Recording = recording;
-        var summary = RecordingInspector.Summarize(recording);
-        T.RecordingInfo.Text = $"{path.GetFile()}: {summary.ToString().Replace("\n", "   ")}";
-        T.RecordingTicks.Clear();
-        var times = RecordingInspector.TickTimes(recording);
-        for (int t = 0; t < recording.Ticks.Count; t++)
-        {
-            var tick = recording.Ticks[t];
-            if (tick.Inputs.Count == 0) continue;
-            var parts = new List<string>();
-            foreach (var input in tick.Inputs) parts.Add(RecordingInspector.Describe(input));
-            int i = T.RecordingTicks.AddItem(string.Create(CultureInfo.InvariantCulture, $"{t}  {times[t]:0.000}s  {string.Join(", ", parts)}"));
-            T.RecordingTicks.SetItemMetadata(i, t);
-            T.RecordingTicks.SetItemTooltip(i, string.Join("\n", parts));
-        }
-        RefreshReplayContexts();
-        RebuildReplayPlayer();
-    }
-
-    private void RebuildReplayPlayer()
-    {
-        FreeReplayPlayer();
-        if (T.Recording == null) return;
-        T.ReplayPlayer = new InputPlayer { Name = "ToolsReplayPlayer", PollInputMap = false, PollMotionSensors = false, EmitActionSignals = false };
-        AddChild(T.ReplayPlayer);   // a plain node under the dock: found again after a reload, freed with it
-        foreach (int i in T.ReplayContexts.GetSelectedItems())
-        {
-            var context = ContextAt(T.ReplayContexts.GetItemMetadata(i).AsString());
-            if (context != null) T.ReplayPlayer.AddContext(context, context.DefaultPriority);
-        }
-        T.ReplayView.Profiler = T.ReplayPlayer.StartProfiling(Math.Clamp(T.Recording.Ticks.Count, 1, 20000));
-        T.Playback = new RecordingPlayback(T.ReplayPlayer, T.Recording);
-        T.Playback.Restart();
-        T.Seeking = true;
-        T.Seek.MaxValue = Math.Max(0, T.Recording.Ticks.Count - 1);
-        T.Seek.Value = 0;
-        T.Seeking = false;
-        UpdateReplayUi();
-    }
-
-    private void FreeReplayPlayer()
-    {
-        T.Playback = null;
-        if (T.ReplayPlayer != null && IsInstanceValid(T.ReplayPlayer))
-        {
-            T.ReplayPlayer.GetParent()?.RemoveChild(T.ReplayPlayer);
-            T.ReplayPlayer.Free();
-        }
-        T.ReplayPlayer = null;
-    }
-
-    private void UpdateReplayUi()
-    {
-        if (T.Playback == null) return;
-        T.Seeking = true;
-        T.Seek.Value = Math.Max(0, T.Playback.Position - 1);
-        T.Seeking = false;
-        T.ReplayPosition.Text = $"tick {T.Playback.Position} / {T.Playback.Length}";
-        T.PlayPause.Text = T.Playback.IsPlaying ? "Pause" : "Play";
-        T.PlayPause.Icon = Icon(T.Playback.IsPlaying ? "Pause" : "Play");
-        T.ReplayView.Refresh();
     }
 
     // ------------------------------------------------------------------

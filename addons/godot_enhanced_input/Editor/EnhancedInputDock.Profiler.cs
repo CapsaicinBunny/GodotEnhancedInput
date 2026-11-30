@@ -7,7 +7,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// The dock's Profiler tab: live input from the editor goes through the chosen mapping contexts in a player of
+/// The dock's Profiler workspace (laid out by <see cref="TimelineWorkspace"/>): live input from the editor goes through the chosen mapping contexts in a player of
 /// its own, profiled tick by tick, so you can see why an action reacted the way it did — raw source, device
 /// profile, every modifier, triggers, context arbitration, the action — with each tick's processing time, events
 /// and input-to-action delay. Off until switched on: profiling records every tick. A running game is profiled
@@ -19,33 +19,61 @@ public partial class EnhancedInputDock
 
     private Control BuildProfilerTab()
     {
-        var root = new VBoxContainer { Name = ProfilerTabName };
-        var bar = new HBoxContainer();
+        var page = _ui.Column(0);
+        page.Name = ProfilerTabName;
+        T.LiveProfilerView = new InputProfilerView { Name = "ToolsLiveProfilerView", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+
+        var (bar, row) = _ui.Toolbar();
         var run = new Button { Name = "ToolsLiveProfile", Text = "Profile live input", ToggleMode = true, Icon = Icon("Play"), TooltipText = "Run the chosen mapping contexts on the editor's input and record every tick (off by default: it records a lot)" };
         run.Toggled += on =>
         {
             if (on) RebuildLivePlayer();
             else FreeLivePlayer();
             run.Icon = Icon(on ? "Stop" : "Play");
+            run.Text = on ? "Stop profiling" : "Profile live input";
         };
-        bar.AddChild(run);
-        T.LiveStats = new Label { Name = "ToolsLiveStats", SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipText = true, Text = "Pick mapping contexts, then profile. A running game: Debugger → Enhanced Input." };
-        bar.AddChild(T.LiveStats);
-        root.AddChild(bar);
+        row.AddChild(run);
+        T.LiveStats = _ui.MutedLabel("Editor sandbox · a running game: Debugger → Enhanced Input", small: true);
+        T.LiveStats.Name = "ToolsLiveStats";
+        T.LiveStats.ClipText = true;
+        T.LiveStats.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(T.LiveStats);
+        var follow = new CheckBox { Text = "Follow", ButtonPressed = true, TooltipText = "Keep the cursor on the newest tick" };
+        follow.Toggled += on => T.LiveProfilerView.FollowLatest = on;
+        row.AddChild(follow);
+        row.AddChild(_ui.Button("Clear", () => { T.LiveProfilerView.Profiler?.Clear(); T.LiveProfilerView.Refresh(); RefreshTimeline(T.LiveParts, force: true); }, "Clear", "Forget the recorded ticks"));
+        row.AddChild(_ui.Button("Copy trace", () =>
+        {
+            var profiler = T.LiveProfilerView.Profiler;
+            if (profiler == null) return;
+            DisplayServer.ClipboardSet(profiler.ToText(T.LiveProfilerView.Action));
+            SetStatus("Trace copied.");
+        }, "ActionCopy", "Copy the recorded ticks of the selected action as text"));
+        page.AddChild(bar);
 
-        var split = new HSplitContainer { SizeFlagsVertical = SizeFlags.ExpandFill, SplitOffsets = new[] { 260 } };
-        var left = new VBoxContainer { CustomMinimumSize = new Vector2(220, 0) };
-        left.AddChild(Heading("Mapping contexts"));
-        T.LiveContexts = new ItemList { Name = "ToolsLiveContexts", SelectMode = ItemList.SelectModeEnum.Multi, SizeFlagsVertical = SizeFlags.ExpandFill, TooltipText = "The contexts the profiled player holds (with their default priorities)" };
+        var left = _ui.Column(6);
+        left.AddChild(_ui.Subheading("Mapping contexts"));
+        T.LiveContexts = new ItemList { Name = "ToolsLiveContexts", SelectMode = ItemList.SelectModeEnum.Multi, AutoHeight = true, TooltipText = "The contexts the profiled player holds (with their default priorities). Select several with Ctrl." };
+        T.LiveContexts.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
         T.LiveContexts.MultiSelected += (_, _) => { if (T.LivePlayer != null) RebuildLivePlayer(); };
         left.AddChild(T.LiveContexts);
-        split.AddChild(left);
-        var scroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        T.LiveProfilerView = new InputProfilerView { Name = "ToolsLiveProfilerView", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        scroll.AddChild(T.LiveProfilerView);
-        split.AddChild(scroll);
-        root.AddChild(split);
-        return root;
+
+        var cards = _ui.Row(10);
+        T.LiveCards = new Label[4];
+        string[] captions = { "Ticks recorded", "Events / tick", "Evaluation", "Input → action" };
+        for (int i = 0; i < captions.Length; i++)
+        {
+            cards.AddChild(_ui.StatCard(captions[i], out var value, out var sub));
+            value.Name = $"LiveCard{i}";
+            T.LiveCards[i] = value;
+            sub.Name = $"LiveCardSub{i}";
+        }
+
+        T.LiveParts = new TimelineParts();
+        var body = TimelineWorkspace("Live", T.LiveProfilerView, left, cards, T.LiveParts);
+        page.AddChild(body);
+        body.SizeFlagsVertical = SizeFlags.ExpandFill;
+        return page;
     }
 
     private bool ProfilerShown => _tabs != null && IsVisibleInTree() && _tabs.GetCurrentTabControl()?.Name == ProfilerTabName;
@@ -100,6 +128,15 @@ public partial class EnhancedInputDock
 
     private double _liveStatsTimer;
 
+    private static void SetCardSub(Label value, string text)
+    {
+        if (value.GetParent()?.GetChildCount() > 2 && value.GetParent().GetChild(2) is Label sub)
+        {
+            sub.Text = text;
+            sub.Visible = text.Length > 0;
+        }
+    }
+
     private void ProcessLiveProfiler(double delta)
     {
         var player = T.LivePlayer;
@@ -122,8 +159,18 @@ public partial class EnhancedInputDock
             maxEvents = Math.Max(maxEvents, frame.Events.Count);
             worstDelay = Math.Max(worstDelay, frame.InputToActionUsec());
         }
-        T.LiveStats.Text = frames == 0 ? "Profiling — use any device." : string.Create(CultureInfo.InvariantCulture,
-            $"{frames} ticks recorded · processing {sumProcess / frames:0} µs average, {worstProcess:0} µs worst (with profiling on) · events per tick {(double)events / frames:0.##} average, {maxEvents} most · input-to-action up to {worstDelay / 1000.0:0.##} ms");
+        T.LiveStats.Text = frames == 0 ? "Profiling — use any device." : "Profiling the editor's input · a running game: Debugger → Enhanced Input";
+        if (T.LiveCards != null && frames > 0)
+        {
+            T.LiveCards[0].Text = frames.ToString(CultureInfo.InvariantCulture);
+            T.LiveCards[1].Text = ((double)events / frames).ToString("0.##", CultureInfo.InvariantCulture);
+            T.LiveCards[2].Text = string.Create(CultureInfo.InvariantCulture, $"{sumProcess / frames:0} µs");
+            T.LiveCards[3].Text = string.Create(CultureInfo.InvariantCulture, $"{worstDelay / 1000.0:0.##} ms");
+            SetCardSub(T.LiveCards[1], $"{maxEvents} most");
+            SetCardSub(T.LiveCards[2], string.Create(CultureInfo.InvariantCulture, $"{worstProcess:0} µs worst, with profiling on"));
+            SetCardSub(T.LiveCards[3], "worst, over the ticks kept");
+        }
+        RefreshTimeline(T.LiveParts, force: true);
     }
 }
 #endif

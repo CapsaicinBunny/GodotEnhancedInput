@@ -431,14 +431,19 @@ change in the dock can be undone and is saved at once.
 - **Live input** — real-time readings of every channel and raw event inspection
   ([live input capture](#live-input-capture)). The dock remembers which panels are shown, per project.
 - **Calibration** — the guided [calibration wizard](#calibration).
-- **Profiler** — why the game reacted: switch on **Profile live input**, pick mapping contexts, and use any
-  device. The editor's input runs through those contexts in a player of its own, recorded tick by tick
-  ([input profiler](#input-profiler)): pick an action and a moment to see its pipeline as numbered stages
-  (`InputPipelineView`) — the raw source (after the device profile), each binding modifier with its output,
-  the binding's triggers, context arbitration (context, priority, the bindings left out and why), the
-  action's modifiers and triggers, and the action with its phase, events and end reason — and each tick's
-  processing time, events and input-to-action delay. Off until switched on.
-- **Recordings** — open a recording, pick mapping contexts, and replay it step by step with the profiler
+- **Profiler** — why the game reacted: switch on **Profile live input**, pick mapping contexts on the left, and
+  use any device. The editor's input runs through those contexts in a player of its own, recorded tick by tick
+  ([input profiler](#input-profiler)). The actions recorded are listed under them; pick one. Stat cards show the
+  ticks recorded, events per tick, the evaluation time and the worst input-to-action delay; the **action
+  timeline** shows its raw input, modified value and triggers over time (scrub it; *Follow* keeps the newest
+  tick); **evaluation events** lists the ticks where it raised events; and **selected evaluation**, on the right,
+  shows the pipeline at the chosen moment as numbered stages (`InputPipelineView`) — the raw source (after the
+  device profile), each binding modifier with its output, the binding's triggers, context arbitration (context,
+  priority, the bindings left out and why), the action's modifiers and triggers, and the action with its phase,
+  events and end reason. *Clear* forgets the ticks; *Copy trace* copies the action's as text. Off until switched on.
+- **Recordings** — open a recording (its ticks, duration and inputs on the left, with the ticks that had input:
+  double-click one to replay up to it), pick mapping contexts, and replay it — restart, step, play at 0.25× to
+  4×, or seek — with every replayed tick profiled, in the same layout as the Profiler
   ([above](#inspecting-and-replaying-captured-sessions)).
 
 The Debugger panel's **Enhanced Input** tab profiles the running game ([input profiler](#input-profiler)).
