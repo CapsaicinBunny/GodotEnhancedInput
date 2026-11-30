@@ -141,7 +141,7 @@ player, never in the resource.
 | GD-2 | The tick runs once per frame right after input is delivered, before physics and process (`Auto`, default), or in `_Process`, `_PhysicsProcess`, or manually through `Tick(delta)`. The system processes while paused. | `RotationAndTickTests.AutoTick_*`, `PipelineTests.ManualTick_*`, `PipelineTests.System_RoutesEvents*` |
 | GD-3 | Raw events can be fed directly (`FeedEvent`) for tests and replays. | used throughout |
 | GD-4 | Touch: screen touch and drag sources, virtual stick and buttons. *(stage 3)* | stage 3 |
-| GD-5 | Button-prompt names for a source and for an action's current bindings. | see PRM-1 … PRM-5 |
+| GD-5 | Button-prompt names for a source and for an action's current bindings. | see PRM-1 … PRM-6 |
 | DEMO-1 | The demo's saved resources load, and the demo scene runs (chords, tap/hold, combo, blocking menu). | `DemoTests.*` |
 
 ### 3.8 Player-mappable bindings and rebinding (stage 2)
@@ -194,7 +194,8 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | PRM-2 | **Joypad styles.** Button and axis names follow a style — generic, Xbox-like, PlayStation-like or Nintendo-like — detected from the joypad's name, or chosen per call. | `PromptTests.Style_*` |
 | PRM-3 | **Last used device.** Each player tracks the kind of device it last received a deliberate input from (keyboard and mouse, joypad, touch) and the joypad index, ignoring tiny mouse and stick movements, and raises a signal when it changes. | `PromptTests.LastDevice_*` |
 | PRM-4 | **Action prompts.** For an action, a player lists the current sources of its bindings in active contexts (rebinds applied, cleared slots skipped), each with text, an icon key, its device kind and joypad style; filtered to one device kind (by default the last used one, falling back to all when nothing matches). | `PromptTests.ActionPrompts_*` |
-| PRM-5 | **Icons.** A `PromptIconSet` resource maps icon keys to textures, trying the style-specific key before the generic one, and turns a prompt into BBCode (an image, or bold text when there is no icon). No artwork ships with the plugin. | `PromptTests.Icons_*` |
+| PRM-5 | **Icons.** A `PromptIconSet` resource maps icon keys to textures, trying the style-specific key before the generic one, and turns a prompt into BBCode (an image, or bold text when there is no icon). | `PromptTests.Icons_*` |
+| PRM-6 | **Glyphs.** Kenney's CC0 glyphs ship as SVGs; `InputGlyphs` names the glyphs of a source — key caps, mouse, touch and gestures, joypad controls by position in each style (generic: Xbox), one per composite part — or none; every glyph it names exists; several render as one strip at a height. The editor's Mappings tab shows them per input, in a chosen style or the connected pad's. | `GlyphTests.*` |
 | DBG-1 | **Text dump.** A player describes its state as text: devices and last used device, contexts in priority order with their flags and ignored sources, a running capture, profile overrides, and every action's phase, value, events and timings (optionally only active ones). The autoload describes all players. | `DebugTests.Dump_*` |
 | DBG-2 | **Overlay.** `InputDebugOverlay` (a `CanvasLayer`) shows the dump for one or all players, refreshed every frame, with a short history of recent events, toggled by a key (F3 by default) without consuming it. | `DebugTests.Overlay_*` |
 

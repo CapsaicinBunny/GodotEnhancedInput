@@ -80,7 +80,7 @@ requirement IDs link the [design](design.md) to those tests).
 | Touch sources, gestures, on-screen stick, buttons and drag zone, safe area, editable layouts | ✅ / 🔌 | Needs a real touchscreen |
 | Rebinding: slots, conflicts, capture, composite parts, named profiles, presets, safe writes | ✅ | MAP-* |
 | Input modes, player settings, hold-to-toggle, accessibility presets | ✅ | MDE-* |
-| Prompts: names in the layout's labels and pad styles; icon sets | ✅ | No artwork ships |
+| Prompts: names in the layout's labels and pad styles; icon sets; glyphs (Kenney, CC0) | ✅ | PRM-6 |
 | Text dump and F3 debug overlay | ✅ | DBG-* |
 | Recording and deterministic replay (events, controls, sensors, cut-offs, arrival moments) | ✅ | REC-1…2 |
 | Binding validator | ✅ | EDT-1 |
@@ -138,5 +138,4 @@ requirement IDs link the [design](design.md) to those tests).
 | | |
 |---|---|
 | Sensor fusion (gyro + accelerometer into an orientation) | — (use a platform's fused orientation, or a backend) |
-| Icon artwork for prompts | — (bring your own; `PromptIconSet` maps them) |
 | Network input / rollback | — |

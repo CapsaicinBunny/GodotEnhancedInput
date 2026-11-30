@@ -66,6 +66,11 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   `Overwritten`, `ReleaseHeld`; `CalibrationResult.RangeMeasured`, `Rejected`, `Warning`;
   `ProfiledFrame.ProcessUsec`, `InputToActionUsec()`.
 - `RawInputState.StepArrivalUsec`.
+- Input glyphs: Kenney's *Input Prompts* (CC0) ship as SVGs in `Icons/Glyphs` (every family, with its
+  licence); `InputGlyphs` names the glyphs of a source per joypad style (`GetGlyphNames`, `GetGlyphPaths`,
+  `KeyGlyph`, `MouseGlyph`, `LoadGlyph`) and draws several as one strip (`RenderStrip`). The dock's Mappings
+  tab shows each input's glyphs, in the style its toolbar's **Glyphs** list picks (Auto follows the first
+  connected pad; Off hides them).
 
 ### Fixed (during review)
 

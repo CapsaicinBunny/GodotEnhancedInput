@@ -1,0 +1,160 @@
+using FluentAssertions;
+using Godot;
+using FileAccess = Godot.FileAccess;
+
+namespace GodotEnhancedInput.Tests.Prompts;
+
+/// <summary>PRM-6: the glyphs that ship with the plugin.</summary>
+[Collection("Godot")]
+public class GlyphTests
+{
+    private static readonly JoypadStyle[] Styles = System.Enum.GetValues<JoypadStyle>();
+
+    private static void ShouldAllExist(System.Collections.Generic.IEnumerable<string> paths)
+    {
+        foreach (var path in paths)
+            FileAccess.FileExists(path).Should().BeTrue($"{path} is a glyph the plugin names");
+    }
+
+    [Fact]
+    public void Glyphs_EveryKeyWithAGlyph_HasItsFile_AndTheCommonKeysHaveOne()
+    {
+        foreach (var key in System.Enum.GetValues<Key>())
+        {
+            var glyph = InputGlyphs.KeyGlyph(key);
+            if (glyph != null) ShouldAllExist(new[] { InputGlyphs.PathOf(glyph) });
+        }
+
+        for (var key = Key.A; key <= Key.Z; key++) InputGlyphs.KeyGlyph(key).Should().NotBeNull();
+        for (var key = Key.Key0; key <= Key.Key9; key++) InputGlyphs.KeyGlyph(key).Should().NotBeNull();
+        for (var key = Key.F1; key <= Key.F12; key++) InputGlyphs.KeyGlyph(key).Should().NotBeNull();
+        foreach (var key in new[] { Key.Space, Key.Enter, Key.Escape, Key.Tab, Key.Shift, Key.Ctrl, Key.Alt, Key.Meta, Key.Up, Key.Down, Key.Left, Key.Right })
+            InputGlyphs.KeyGlyph(key).Should().NotBeNull();
+
+        InputGlyphs.GetGlyphNames(InputSource.ForKey(Key.Space)).Should().Equal("keyboard_mouse/keyboard_space");
+        InputGlyphs.GetGlyphNames(InputSource.ForKey(Key.Shift, KeyLocation.Left)).Should().Equal("keyboard_mouse/keyboard_shift");
+    }
+
+    [Fact]
+    public void Glyphs_KeyComposites_ShowEachKey_OrOneArrowGlyph()
+    {
+        InputGlyphs.GetGlyphNames(InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D)).Should().Equal(
+            "keyboard_mouse/keyboard_w", "keyboard_mouse/keyboard_a", "keyboard_mouse/keyboard_s", "keyboard_mouse/keyboard_d");
+        InputGlyphs.GetGlyphNames(InputSource.ForKeyAxis2D(Key.Up, Key.Down, Key.Left, Key.Right)).Should().Equal("keyboard_mouse/keyboard_arrows_all");
+        InputGlyphs.GetGlyphNames(InputSource.ForKeyAxis1D(Key.Right, Key.Left)).Should().Equal("keyboard_mouse/keyboard_arrows_horizontal");
+        InputGlyphs.GetGlyphNames(InputSource.ForKeyAxis1D(Key.E, Key.Q)).Should().Equal("keyboard_mouse/keyboard_q", "keyboard_mouse/keyboard_e");
+        InputGlyphs.GetGlyphNames(InputSource.WithModifiers(Key.S, Key.Ctrl)).Should().Equal("keyboard_mouse/keyboard_ctrl", "keyboard_mouse/keyboard_s");
+
+        ShouldAllExist(InputGlyphs.GetGlyphPaths(InputSource.ForKeyAxis2D(Key.Up, Key.Down, Key.Left, Key.Right)));
+        ShouldAllExist(InputGlyphs.GetGlyphPaths(InputSource.ForKeyAxis1D(Key.Down, Key.Up)));
+    }
+
+    [Fact]
+    public void Glyphs_MouseTouchAndGestures_HaveTheirFiles()
+    {
+        foreach (var button in System.Enum.GetValues<MouseButton>())
+            ShouldAllExist(InputGlyphs.GetGlyphPaths(InputSource.ForMouseButton(button)));
+        foreach (var channel in System.Enum.GetValues<TouchChannel>())
+            InputGlyphs.GetGlyphPaths(InputSource.ForTouch(channel)).Should().ContainSingle().Which.Should().Match(p => FileAccess.FileExists(p));
+        foreach (var channel in System.Enum.GetValues<GestureChannel>())
+            InputGlyphs.GetGlyphPaths(InputSource.ForGesture(channel)).Should().ContainSingle().Which.Should().Match(p => FileAccess.FileExists(p));
+
+        InputGlyphs.GetGlyphNames(InputSource.ForMouseButton(MouseButton.Left)).Should().Equal("keyboard_mouse/mouse_left");
+        ShouldAllExist(InputGlyphs.GetGlyphPaths(InputSource.ForMouseMotion()));
+        ShouldAllExist(InputGlyphs.GetGlyphPaths(InputSource.ForMousePosition()));
+        ShouldAllExist(InputGlyphs.GetGlyphPaths(InputSource.ForMouseWheel()));
+    }
+
+    [Fact]
+    public void Glyphs_EveryJoypadControl_InEveryStyle_HasItsFile_AndTheStandardLayoutIsCovered()
+    {
+        foreach (var style in Styles)
+        {
+            for (var button = JoyButton.A; button <= JoyButton.Touchpad; button++)
+                ShouldAllExist(InputGlyphs.GetGlyphPaths(InputSource.ForJoyButton(button), style));
+            foreach (var axis in new[] { JoyAxis.LeftX, JoyAxis.LeftY, JoyAxis.RightX, JoyAxis.RightY, JoyAxis.TriggerLeft, JoyAxis.TriggerRight })
+            foreach (var range in System.Enum.GetValues<JoyAxisRange>())
+                InputGlyphs.GetGlyphPaths(InputSource.ForJoyAxis(axis, range: range), style).Should().ContainSingle().Which.Should().Match(p => FileAccess.FileExists(p));
+            foreach (var side in System.Enum.GetValues<JoyStickSide>())
+                InputGlyphs.GetGlyphPaths(InputSource.ForJoyStick(side), style).Should().ContainSingle().Which.Should().Match(p => FileAccess.FileExists(p));
+            ShouldAllExist(InputGlyphs.GetGlyphPaths(InputSource.ForJoyTouchpad(TouchpadChannel.Position), style));
+
+            // The buttons every pad has.
+            foreach (var button in new[]
+                     {
+                         JoyButton.A, JoyButton.B, JoyButton.X, JoyButton.Y, JoyButton.LeftShoulder, JoyButton.RightShoulder, JoyButton.Back,
+                         JoyButton.Start, JoyButton.LeftStick, JoyButton.RightStick, JoyButton.DpadUp, JoyButton.DpadDown, JoyButton.DpadLeft, JoyButton.DpadRight,
+                     })
+                InputGlyphs.GetGlyphNames(InputSource.ForJoyButton(button), style).Should().ContainSingle($"{button} in the {style} style has a glyph");
+        }
+    }
+
+    [Theory]
+    [InlineData(JoypadStyle.Generic, "xbox/xbox_button_a", "xbox/xbox_lb", "xbox/xbox_rt")]
+    [InlineData(JoypadStyle.Xbox, "xbox/xbox_button_a", "xbox/xbox_lb", "xbox/xbox_rt")]
+    [InlineData(JoypadStyle.PlayStation, "playstation/playstation_button_cross", "playstation/playstation_trigger_l1", "playstation/playstation_trigger_r2")]
+    [InlineData(JoypadStyle.Nintendo, "nintendo_switch/switch_button_b", "nintendo_switch/switch_button_l", "nintendo_switch/switch_button_zr")]
+    [InlineData(JoypadStyle.SteamDeck, "steam_deck/steamdeck_button_a", "steam_deck/steamdeck_button_l1", "steam_deck/steamdeck_button_r2")]
+    public void Glyphs_JoypadButtons_ArePositional_InTheStylesLabels(JoypadStyle style, string south, string leftShoulder, string rightTrigger)
+    {
+        InputGlyphs.GetGlyphNames(InputSource.ForJoyButton(JoyButton.A), style).Should().Equal(south);
+        InputGlyphs.GetGlyphNames(InputSource.ForJoyButton(JoyButton.LeftShoulder), style).Should().Equal(leftShoulder);
+        InputGlyphs.GetGlyphNames(InputSource.ForJoyAxis(JoyAxis.TriggerRight), style).Should().Equal(rightTrigger);
+    }
+
+    [Fact]
+    public void Glyphs_SticksAndHalfAxes_ShowTheirDirection()
+    {
+        InputGlyphs.GetGlyphNames(InputSource.ForJoyStick(JoyStickSide.Left), JoypadStyle.Xbox).Should().Equal("xbox/xbox_stick_l");
+        InputGlyphs.GetGlyphNames(InputSource.ForJoyAxis(JoyAxis.LeftY, range: JoyAxisRange.Negative), JoypadStyle.Xbox).Should().Equal("xbox/xbox_stick_l_up");
+        InputGlyphs.GetGlyphNames(InputSource.ForJoyAxis(JoyAxis.RightX, range: JoyAxisRange.Positive), JoypadStyle.PlayStation).Should().Equal("playstation/playstation_stick_r_right");
+        InputGlyphs.GetGlyphNames(InputSource.ForJoyAxis(JoyAxis.RightY), JoypadStyle.Nintendo).Should().Equal("nintendo_switch/switch_stick_r_vertical");
+    }
+
+    [Fact]
+    public void Glyphs_SourcesWithoutArtwork_HaveNone_AndACompositeNeedsEveryPart()
+    {
+        InputGlyphs.GetGlyphNames(null).Should().BeEmpty();
+        InputGlyphs.GetGlyphNames(InputSource.ForVirtual("touch_jump")).Should().BeEmpty();
+        InputGlyphs.GetGlyphNames(InputSource.ForInputMapAction("ui_accept")).Should().BeEmpty();
+        InputGlyphs.GetGlyphNames(InputSource.ForPen(PenChannel.Pressure)).Should().BeEmpty();
+        InputGlyphs.GetGlyphNames(InputSource.ForMotion(MotionSensor.Gyroscope, 0)).Should().BeEmpty();
+        InputGlyphs.GetGlyphNames(InputSource.ForDeviceControl("wheel", "steer")).Should().BeEmpty();
+        InputGlyphs.GetGlyphNames(InputSource.ForJoyButtonIndex(40)).Should().BeEmpty("a raw index past the standard layout");
+        InputGlyphs.GetGlyphNames(InputSource.ForJoyAxisIndex(8)).Should().BeEmpty();
+        InputGlyphs.GetGlyphNames(InputSource.ForJoyTouchpad(TouchpadChannel.Position), JoypadStyle.Xbox).Should().BeEmpty("an Xbox pad has no touchpad");
+        InputGlyphs.GetGlyphNames(InputSource.Composite(CompositeMode.AnyOf, InputSource.ForKey(Key.E), InputSource.ForVirtual("use"))).Should().BeEmpty();
+        InputGlyphs.GetGlyphNames(InputSource.Composite(CompositeMode.AnyOf, InputSource.ForKey(Key.E), InputSource.ForJoyButton(JoyButton.X)), JoypadStyle.Xbox)
+            .Should().Equal("keyboard_mouse/keyboard_e", "xbox/xbox_button_x");
+    }
+
+    [Fact]
+    public void Glyphs_RenderAsOneStrip_AtTheAskedHeight_Cached()
+    {
+        var paths = InputGlyphs.GetGlyphPaths(InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D));
+        var strip = InputGlyphs.RenderStrip(paths, 24);
+        strip.Should().NotBeNull();
+        strip.GetHeight().Should().Be(24);
+        strip.GetWidth().Should().Be(4 * 24, "the glyphs are square and drawn side by side");
+        InputGlyphs.RenderStrip(paths, 24).Should().BeSameAs(strip);
+        InputGlyphs.RenderStrip(paths, 48).GetWidth().Should().Be(4 * 48);
+
+        var many = new System.Collections.Generic.List<string>();
+        for (int i = 0; i < 10; i++) many.Add(paths[0]);
+        InputGlyphs.RenderStrip(many, 16, maxGlyphs: 3).GetWidth().Should().Be(3 * 16);
+
+        InputGlyphs.RenderStrip(new[] { InputGlyphs.PathOf("xbox/no_such_glyph") }, 24).Should().BeNull();
+        InputGlyphs.RenderStrip(System.Array.Empty<string>(), 24).Should().BeNull();
+    }
+
+    [Fact]
+    public void Glyphs_DifferentGlyphs_RenderDifferentStrips()
+    {
+        var space = InputGlyphs.RenderStrip(InputGlyphs.GetGlyphPaths(InputSource.ForKey(Key.Space)), 20);
+        var shift = InputGlyphs.RenderStrip(InputGlyphs.GetGlyphPaths(InputSource.ForKey(Key.Shift)), 20);
+        var south = InputGlyphs.RenderStrip(InputGlyphs.GetGlyphPaths(InputSource.ForJoyButton(JoyButton.A), JoypadStyle.Xbox), 20);
+        space.Should().NotBeSameAs(shift);
+        south.Should().NotBeSameAs(space).And.NotBeSameAs(shift);
+        space.GetImage().GetData().Should().NotEqual(shift.GetImage().GetData(), "each strip shows its own glyph");
+    }
+}

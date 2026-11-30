@@ -141,7 +141,11 @@ public partial class EnhancedInputDock : VBoxContainer
         Revalidate();
     }
 
-    private void OnJoyConnectionChanged(long device, bool connected) => RefreshPads();
+    private void OnJoyConnectionChanged(long device, bool connected)
+    {
+        RefreshPads();
+        if (GlyphChoice == GlyphsAuto) RebuildBindings();   // the glyphs follow the connected pad
+    }
 
     private bool _refreshQueued;
     private void OnFilesystemChanged()
@@ -243,6 +247,7 @@ public partial class EnhancedInputDock : VBoxContainer
         _listen = ToolButton("InputEventKey", "Assign the next key, button or stick movement to the selected mapping (Esc cancels).", StartListening, "Listen");
         _listen.Disabled = true;
         toolbar.AddChild(_listen);
+        toolbar.AddChild(BuildGlyphPicker());
 
         toolbar.AddChild(new VSeparator());
         var errorIcon = new TextureRect { Texture = Icon("StatusError"), StretchMode = TextureRect.StretchModeEnum.KeepCentered };
@@ -305,6 +310,8 @@ public partial class EnhancedInputDock : VBoxContainer
         _bindings.SetColumnExpandRatio(0, 2);
         _bindings.SetColumnExpandRatio(1, 2);
         _bindings.SetColumnExpandRatio(2, 3);
+        // Glyph strips are wider than an icon; every other icon is limited per item (LimitIcon).
+        _bindings.AddThemeConstantOverride("icon_max_width", 0);
         _bindings.ItemSelected += OnBindingSelected;
         _bindings.ItemActivated += OnMappingActivated;
         _bindings.ItemCollapsed += item =>
@@ -620,11 +627,13 @@ public partial class EnhancedInputDock : VBoxContainer
         TreeItem reselect = null;
         var contextIcon = AssetIcon(ContextIconPath, "Object");
         var actionIcon = AssetIcon(ActionIconPath, "InputEventAction");
+        var glyphStyle = GlyphStyle();
         foreach (var (path, context) in ShownContexts())
         {
             var contextItem = _bindings.CreateItem(root);
             contextItem.SetText(0, context.Name);
             contextItem.SetIcon(0, contextIcon);
+            LimitIcon(contextItem, 0);
             contextItem.SetTooltipText(0, path);
             contextItem.SetText(1, path);
             contextItem.SetCustomColor(1, DimColor);
@@ -651,6 +660,7 @@ public partial class EnhancedInputDock : VBoxContainer
                 var group = _bindings.CreateItem(contextItem);
                 group.SetText(0, action?.Name ?? "(no action)");
                 group.SetIcon(0, actionIcon);
+                LimitIcon(group, 0);
                 group.SetText(1, indices.Count == 1 ? "1 input" : $"{indices.Count} inputs");
                 group.SetCustomColor(1, DimColor);
                 group.SetText(2, action == null ? "drop an action here" : action.ValueKind.ToString());
@@ -669,8 +679,11 @@ public partial class EnhancedInputDock : VBoxContainer
                     var item = _bindings.CreateItem(group);
                     item.SetText(0, binding?.Source == null ? "(no input)" : InputPrompts.GetName(binding.Source));
                     item.SetCustomColor(0, DimColor);
+                    var glyphs = GlyphStripFor(binding?.Source, glyphStyle);
+                    if (glyphs != null) item.SetIcon(0, glyphs);
                     item.SetText(1, BindingEditing.PathOf(binding?.Source));
                     item.SetIcon(1, IconFor(BindingEditing.DeviceKindOf(binding?.Source)));
+                    LimitIcon(item, 1);
                     item.SetTooltipText(1, binding?.Source == null ? "no input" : InputPrompts.GetName(binding.Source));
                     item.SetText(2, BindingEditing.Summary(binding));
                     item.SetCustomColor(2, DimColor);

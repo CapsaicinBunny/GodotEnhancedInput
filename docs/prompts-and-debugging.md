@@ -69,10 +69,31 @@ players choose, or pass a style to `GetPrompts`.
 `KeyName`, `MouseButtonName`, `JoyButtonName`, `JoyAxisName` and `EventName` are available on
 their own.
 
+### Glyphs
+
+The plugin ships Kenney's *Input Prompts* glyphs (CC0) as SVG files in
+`addons/godot_enhanced_input/Icons/Glyphs`, one folder per family (`keyboard_mouse`, `xbox`, `playstation`,
+`nintendo_switch`, `steam_deck`, `touch`, `generic` and more). `InputGlyphs` says which glyphs show a source:
+
+```csharp
+InputGlyphs.GetGlyphPaths(InputSource.ForJoyButton(JoyButton.A), JoypadStyle.PlayStation);
+// ["res://addons/godot_enhanced_input/Icons/Glyphs/playstation/playstation_button_cross.svg"]
+InputGlyphs.GetGlyphNames(InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D));
+// keyboard_w, keyboard_a, keyboard_s, keyboard_d (each as "keyboard_mouse/<name>")
+```
+
+- Keys show their key cap (arrow-key composites one arrows glyph), mouse buttons, motion and wheel
+  the mouse, touch sources and gestures the hand gestures, and composites one glyph per part.
+- Joypad glyphs are positional and follow a style: `pad:a` is A, Cross, B (Nintendo's bottom button) or
+  the Steam Deck's A; `JoypadStyle.Generic` uses the Xbox glyphs.
+- InputMap actions, virtual controls, pens, motion sensors, backend devices and raw indices past the
+  standard layout have no glyph (an empty list), and neither does a composite with such a part.
+- `LoadGlyph(path)` loads the imported texture; `RenderStrip(paths, height)` draws several side by side
+  straight from the SVGs, which is what the editor dock's Mappings tab shows next to each input.
+
 ### Icons
 
-No artwork ships with the plugin (icon packs have their own licences). A `PromptIconSet` resource
-maps **icon keys** to your textures:
+A `PromptIconSet` resource maps **icon keys** to textures — the glyphs above or your own artwork:
 
 | Source | Icon key |
 |---|---|

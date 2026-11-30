@@ -6,8 +6,8 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// Maps prompt icon keys (see <see cref="InputPrompts.GetIconKey"/>) to textures. A key may be given
 /// per style as <c>xbox/joy_a</c>, <c>playstation/joy_a</c>, <c>nintendo/joy_a</c>, <c>generic/joy_a</c>;
-/// the style-specific entry is tried first, then the plain key. No artwork ships with the plugin:
-/// fill a set with your own or a licensed icon pack.
+/// the style-specific entry is tried first, then the plain key. Fill a set with the glyphs that ship
+/// with the plugin (see <see cref="InputGlyphs"/>) or with your own artwork.
 /// </summary>
 [Tool]
 public partial class PromptIconSet : Resource

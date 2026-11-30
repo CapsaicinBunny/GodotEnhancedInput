@@ -346,8 +346,9 @@ Serial numbers identify a person's unit and are left out (also from device ids) 
 With the plugin enabled, the **Enhanced Input** dock in the bottom panel shows:
 
 - **Mappings** — every `EnhancedInputMappingContext` in the project with its mappings grouped by action
-  (one row per action, its inputs under it): action, input
-  (as a [source path](sources-and-devices.md), with a device icon), modifiers, triggers, groups and
+  (one row per action, its inputs under it): action, input (its [glyphs](prompts-and-debugging.md#glyphs)
+  before its name, in the style the toolbar's **Glyphs** list picks — Auto follows the first connected pad —
+  and as a [source path](sources-and-devices.md), with a device icon), modifiers, triggers, groups and
   rebind id; mappings with problems are coloured. Search by action, input, group, rebind id or
   modifier. The side panel edits the selected mapping: pick its action (any action file in the
   project) or create a new one (saved next to the mapping context), type an input path (checked as you

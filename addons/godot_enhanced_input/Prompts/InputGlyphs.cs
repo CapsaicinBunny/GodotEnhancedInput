@@ -1,0 +1,364 @@
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>
+/// The button-prompt glyphs that ship with the plugin (Kenney's <i>Input Prompts</i>, CC0, as SVG files in
+/// <see cref="Folder"/>): which glyph files show a source — <c>key:space</c> → a Space key cap, <c>pad:a</c> → the
+/// south face button as an Xbox, PlayStation, Nintendo or Steam Deck pad prints it, <c>wasd</c> → four key caps.
+/// Joypad glyphs follow a <see cref="JoypadStyle"/>; <see cref="JoypadStyle.Generic"/> uses the Xbox set, since the
+/// generic set has no labelled face buttons. Sources without artwork (InputMap actions, virtual controls, pens,
+/// motion sensors, backend devices, raw indices past the standard layout) have no glyphs.
+/// </summary>
+public static class InputGlyphs
+{
+    /// <summary>The folder the glyph families are in (one sub-folder per family: <c>xbox</c>, <c>playstation</c>…).</summary>
+    public const string Folder = "res://addons/godot_enhanced_input/Icons/Glyphs";
+
+    /// <summary>
+    /// The glyphs that show a source, as <c>family/name</c> (e.g. <c>keyboard_mouse/keyboard_space</c>), one per
+    /// part, in reading order. Empty when the source, or any part of a composite, has no glyph.
+    /// </summary>
+    public static List<string> GetGlyphNames(InputSource source, JoypadStyle style = JoypadStyle.Generic)
+    {
+        var names = new List<string>();
+        if (!Collect(source, style, names)) names.Clear();
+        return names;
+    }
+
+    /// <summary>The glyph files (<c>res://</c> paths to SVGs) that show a source; see <see cref="GetGlyphNames"/>.</summary>
+    public static List<string> GetGlyphPaths(InputSource source, JoypadStyle style = JoypadStyle.Generic)
+    {
+        var names = GetGlyphNames(source, style);
+        for (int i = 0; i < names.Count; i++) names[i] = PathOf(names[i]);
+        return names;
+    }
+
+    /// <summary>The file of a glyph given as <c>family/name</c>.</summary>
+    public static string PathOf(string glyph) => $"{Folder}/{glyph}.svg";
+
+    /// <summary>The imported texture of a glyph file, or null when it is missing or not imported yet.</summary>
+    public static Texture2D LoadGlyph(string path)
+        => !string.IsNullOrEmpty(path) && ResourceLoader.Exists(path) ? ResourceLoader.Load<Texture2D>(path) : null;
+
+    private static readonly Dictionary<string, ImageTexture> StripCache = new();
+    private static readonly Regex SvgHeight = new("height=\"([0-9.]+)\"", RegexOptions.Compiled);
+
+    /// <summary>
+    /// The glyph files side by side in one texture, <paramref name="height"/> pixels high, drawn straight from the
+    /// SVGs (crisp at any size, no import needed — meant for the editor). At most <paramref name="maxGlyphs"/> are
+    /// drawn. Null when there are none or one cannot be read. Cached per files and height.
+    /// </summary>
+    public static ImageTexture RenderStrip(IReadOnlyList<string> paths, int height, int maxGlyphs = 6)
+    {
+        if (paths == null || paths.Count == 0 || height <= 0) return null;
+        int count = Mathf.Min(paths.Count, Mathf.Max(1, maxGlyphs));
+        var keyBuilder = new System.Text.StringBuilder().Append(height);
+        for (int i = 0; i < count; i++) keyBuilder.Append('|').Append(paths[i]);
+        var key = keyBuilder.ToString();
+        if (StripCache.TryGetValue(key, out var cached)) return cached;
+
+        var images = new List<Image>(count);
+        int width = 0;
+        for (int i = 0; i < count; i++)
+        {
+            var image = Rasterize(paths[i], height);
+            if (image == null) return null;
+            images.Add(image);
+            width += image.GetWidth();
+        }
+
+        var strip = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
+        int x = 0;
+        foreach (var image in images)
+        {
+            strip.BlitRect(image, new Rect2I(Vector2I.Zero, image.GetSize()), new Vector2I(x, (height - image.GetHeight()) / 2));
+            x += image.GetWidth();
+        }
+        var texture = ImageTexture.CreateFromImage(strip);
+        StripCache[key] = texture;
+        return texture;
+    }
+
+    private static Image Rasterize(string path, int height)
+    {
+        if (!FileAccess.FileExists(path)) return null;
+        var svg = FileAccess.GetFileAsString(path);
+        if (string.IsNullOrEmpty(svg)) return null;
+        var match = SvgHeight.Match(svg);
+        float native = match.Success && float.TryParse(match.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) && h > 0 ? h : 64f;
+        var image = new Image();
+        if (image.LoadSvgFromString(svg, height / native) != Error.Ok || image.IsEmpty()) return null;
+        image.Convert(Image.Format.Rgba8);
+        return image;
+    }
+
+    // ------------------------------------------------------------------
+    //  Sources
+    // ------------------------------------------------------------------
+
+    private const string Keyboard = "keyboard_mouse/";
+    private const string Touch = "touch/";
+
+    private static bool Collect(InputSource source, JoypadStyle style, List<string> names)
+    {
+        if (source == null) return false;
+        switch (source.Kind)
+        {
+            case SourceKind.Key:
+                return Add(names, KeyGlyph(source.Key));
+            case SourceKind.KeyAxis1D:
+                if (source.NegativeKey == Key.Left && source.PositiveKey == Key.Right) return Add(names, Keyboard + "keyboard_arrows_horizontal");
+                if (source.NegativeKey == Key.Up && source.PositiveKey == Key.Down) return Add(names, Keyboard + "keyboard_arrows_vertical");
+                return Add(names, KeyGlyph(source.NegativeKey)) && Add(names, KeyGlyph(source.PositiveKey));
+            case SourceKind.KeyAxis2D:
+                if (source.UpKey == Key.Up && source.NegativeKey == Key.Left && source.DownKey == Key.Down && source.PositiveKey == Key.Right)
+                    return Add(names, Keyboard + "keyboard_arrows_all");
+                return Add(names, KeyGlyph(source.UpKey)) && Add(names, KeyGlyph(source.NegativeKey))
+                    && Add(names, KeyGlyph(source.DownKey)) && Add(names, KeyGlyph(source.PositiveKey));
+            case SourceKind.MouseButton:
+                return Add(names, MouseGlyph(source.MouseButton));
+            case SourceKind.MouseMotion:
+                return Add(names, Keyboard + "mouse_move");
+            case SourceKind.MousePosition:
+                return Add(names, Keyboard + "mouse");
+            case SourceKind.MouseWheel:
+                return Add(names, Keyboard + "mouse_scroll");
+            case SourceKind.JoyButton:
+                return source.RawIndex <= (int)JoyButton.Touchpad && Add(names, Pad(style).Button(source.EffectiveJoyButton));
+            case SourceKind.JoyAxis:
+                return Add(names, Pad(style).Axis(source.EffectiveJoyAxis, source.AxisRange));
+            case SourceKind.JoyStick:
+                return Add(names, Pad(style).Stick(source.JoyStick == JoyStickSide.Right, null));
+            case SourceKind.JoyTouchpad:
+                return Add(names, Pad(style).TouchpadGlyph);
+            case SourceKind.Touch:
+                return Add(names, Touch + source.TouchChannel switch
+                {
+                    TouchChannel.Pressed => "touch_tap",
+                    TouchChannel.Position => "touch_finger_one",
+                    _ => "touch_swipe_move",
+                });
+            case SourceKind.Gesture:
+                return Add(names, Touch + source.GestureChannel switch
+                {
+                    GestureChannel.Pinch => "touch_zoom_in",
+                    GestureChannel.Rotate => "touch_rotate_right",
+                    GestureChannel.TwoFingerDrag => "touch_swipe_two_move",
+                    _ => "touch_swipe_move",
+                });
+            case SourceKind.Composite:
+                if (source.Parts == null || source.Parts.Count == 0) return false;
+                foreach (var part in source.Parts)
+                    if (!Collect(part, style, names)) return false;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static bool Add(List<string> names, string glyph)
+    {
+        if (string.IsNullOrEmpty(glyph)) return false;
+        names.Add(glyph);
+        return true;
+    }
+
+    /// <summary>The key-cap glyph of a key (by its key code; physical keys show their US position).</summary>
+    public static string KeyGlyph(Key key)
+    {
+        if (key >= Key.A && key <= Key.Z) return Keyboard + "keyboard_" + key.ToString().ToLowerInvariant();
+        if (key >= Key.Key0 && key <= Key.Key9) return Keyboard + "keyboard_" + (key - Key.Key0);
+        if (key >= Key.Kp0 && key <= Key.Kp9) return Keyboard + "keyboard_" + (key - Key.Kp0);
+        if (key >= Key.F1 && key <= Key.F12) return Keyboard + "keyboard_f" + (key - Key.F1 + 1);
+        bool mac = OS.GetName() == "macOS";
+        string name = key switch
+        {
+            Key.Space => "space",
+            Key.Enter => "enter",
+            Key.KpEnter => "numpad_enter",
+            Key.Escape => "escape",
+            Key.Tab or Key.Backtab => "tab",
+            Key.Backspace => "backspace",
+            Key.Shift => "shift",
+            Key.Ctrl => "ctrl",
+            Key.Alt => mac ? "option" : "alt",
+            Key.Meta => mac ? "command" : "win",
+            Key.Capslock => "capslock",
+            Key.Numlock => "numlock",
+            Key.Scrolllock => "scroll_lock",
+            Key.Insert => "insert",
+            Key.Delete => "delete",
+            Key.Home => "home",
+            Key.End => "end",
+            Key.Pageup => "page_up",
+            Key.Pagedown => "page_down",
+            Key.Up => "arrow_up",
+            Key.Down => "arrow_down",
+            Key.Left => "arrow_left",
+            Key.Right => "arrow_right",
+            Key.Print => "printscreen",
+            Key.Pause => "pause",
+            Key.Minus or Key.KpSubtract => "minus",
+            Key.Equal => "equals",
+            Key.Plus or Key.KpAdd => "plus",
+            Key.Asterisk or Key.KpMultiply => "asterisk",
+            Key.Slash or Key.KpDivide => "slash_forward",
+            Key.Backslash => "slash_back",
+            Key.Bracketleft => "bracket_open",
+            Key.Bracketright => "bracket_close",
+            Key.Less => "bracket_less",
+            Key.Greater => "bracket_greater",
+            Key.Semicolon => "semicolon",
+            Key.Colon => "colon",
+            Key.Apostrophe => "apostrophe",
+            Key.Quotedbl => "quote",
+            Key.Comma => "comma",
+            Key.Period or Key.KpPeriod => "period",
+            Key.Quoteleft or Key.Asciitilde => "tilde",
+            Key.Asciicircum => "caret",
+            Key.Exclam => "exclamation",
+            Key.Question => "question",
+            Key.Underscore => "underscore",
+            _ => null,
+        };
+        return name == null ? null : Keyboard + "keyboard_" + name;
+    }
+
+    /// <summary>The glyph of a mouse button (wheel directions included).</summary>
+    public static string MouseGlyph(MouseButton button)
+    {
+        string name = button switch
+        {
+            MouseButton.Left => "mouse_left",
+            MouseButton.Right => "mouse_right",
+            MouseButton.Middle => "mouse_scroll",
+            MouseButton.WheelUp => "mouse_scroll_up",
+            MouseButton.WheelDown => "mouse_scroll_down",
+            MouseButton.WheelLeft or MouseButton.WheelRight => "mouse_scroll",
+            MouseButton.Xbutton1 => "mouse_side_back",
+            MouseButton.Xbutton2 => "mouse_side_forward",
+            _ => null,
+        };
+        return name == null ? null : Keyboard + name;
+    }
+
+    // ------------------------------------------------------------------
+    //  Joypad families
+    // ------------------------------------------------------------------
+
+    /// <summary>The glyph names of one joypad family.</summary>
+    private sealed class PadGlyphs
+    {
+        public string Family;
+        public Dictionary<JoyButton, string> Buttons;
+        public string TriggerLeft, TriggerRight;
+        public string StickLeft, StickRight;   // prefixes: "<prefix>", "<prefix>_up", "<prefix>_horizontal"…
+        public string Touchpad;
+
+        public string Button(JoyButton button)
+            => Buttons.TryGetValue(button, out var name) && name != null ? Family + name : null;
+
+        public string Stick(bool right, string suffix)
+            => Family + (right ? StickRight : StickLeft) + (suffix == null ? string.Empty : "_" + suffix);
+
+        public string Axis(JoyAxis axis, JoyAxisRange range)
+        {
+            switch (axis)
+            {
+                case JoyAxis.TriggerLeft: return Family + TriggerLeft;
+                case JoyAxis.TriggerRight: return Family + TriggerRight;
+                case JoyAxis.LeftX or JoyAxis.RightX:
+                    return Stick(axis == JoyAxis.RightX, range switch { JoyAxisRange.Positive => "right", JoyAxisRange.Negative => "left", _ => "horizontal" });
+                case JoyAxis.LeftY or JoyAxis.RightY:
+                    return Stick(axis == JoyAxis.RightY, range switch { JoyAxisRange.Positive => "down", JoyAxisRange.Negative => "up", _ => "vertical" });
+                default: return null;
+            }
+        }
+
+        public string TouchpadGlyph => Touchpad == null ? null : Family + Touchpad;
+    }
+
+    private static PadGlyphs Pad(JoypadStyle style) => style switch
+    {
+        JoypadStyle.PlayStation => PlayStation,
+        JoypadStyle.Nintendo => Nintendo,
+        JoypadStyle.SteamDeck => SteamDeck,
+        _ => Xbox,
+    };
+
+    private static Dictionary<JoyButton, string> Common(string prefix, string dpad) => new()
+    {
+        [JoyButton.DpadUp] = dpad + "_up",
+        [JoyButton.DpadDown] = dpad + "_down",
+        [JoyButton.DpadLeft] = dpad + "_left",
+        [JoyButton.DpadRight] = dpad + "_right",
+        [JoyButton.LeftStick] = prefix + "_stick_l_press",
+        [JoyButton.RightStick] = prefix + "_stick_r_press",
+    };
+
+    private static Dictionary<JoyButton, string> With(Dictionary<JoyButton, string> buttons, params (JoyButton Button, string Name)[] more)
+    {
+        foreach (var (button, name) in more) buttons[button] = name;
+        return buttons;
+    }
+
+    private static readonly PadGlyphs Xbox = new()
+    {
+        Family = "xbox/",
+        Buttons = With(Common("xbox", "xbox_dpad"),
+            (JoyButton.A, "xbox_button_a"), (JoyButton.B, "xbox_button_b"), (JoyButton.X, "xbox_button_x"), (JoyButton.Y, "xbox_button_y"),
+            (JoyButton.LeftShoulder, "xbox_lb"), (JoyButton.RightShoulder, "xbox_rb"),
+            (JoyButton.Back, "xbox_button_view"), (JoyButton.Start, "xbox_button_menu"), (JoyButton.Guide, "xbox_guide"),
+            (JoyButton.Misc1, "xbox_button_share"),
+            // Elite paddles: P1 upper right, P2 lower right, P3 upper left, P4 lower left.
+            (JoyButton.Paddle1, "xbox_elite_paddle_top_right"), (JoyButton.Paddle2, "xbox_elite_paddle_top_left"),
+            (JoyButton.Paddle3, "xbox_elite_paddle_bottom_right"), (JoyButton.Paddle4, "xbox_elite_paddle_bottom_left")),
+        TriggerLeft = "xbox_lt", TriggerRight = "xbox_rt",
+        StickLeft = "xbox_stick_l", StickRight = "xbox_stick_r",
+    };
+
+    private static readonly PadGlyphs PlayStation = new()
+    {
+        Family = "playstation/",
+        Buttons = With(Common("playstation", "playstation_dpad"),
+            (JoyButton.A, "playstation_button_cross"), (JoyButton.B, "playstation_button_circle"),
+            (JoyButton.X, "playstation_button_square"), (JoyButton.Y, "playstation_button_triangle"),
+            (JoyButton.LeftShoulder, "playstation_trigger_l1"), (JoyButton.RightShoulder, "playstation_trigger_r1"),
+            (JoyButton.Back, "playstation5_button_create"), (JoyButton.Start, "playstation5_button_options"),
+            (JoyButton.Misc1, "playstation5_button_mute"), (JoyButton.Touchpad, "playstation5_touchpad_press"),
+            (JoyButton.Paddle1, "playstation5_elite_rb"), (JoyButton.Paddle2, "playstation5_elite_lb")),
+        TriggerLeft = "playstation_trigger_l2", TriggerRight = "playstation_trigger_r2",
+        StickLeft = "playstation_stick_l", StickRight = "playstation_stick_r",
+        Touchpad = "playstation5_touchpad_touch",
+    };
+
+    // Buttons by position: Godot's A is the bottom button, which a Nintendo pad labels B.
+    private static readonly PadGlyphs Nintendo = new()
+    {
+        Family = "nintendo_switch/",
+        Buttons = With(Common("switch", "switch_dpad"),
+            (JoyButton.A, "switch_button_b"), (JoyButton.B, "switch_button_a"), (JoyButton.X, "switch_button_y"), (JoyButton.Y, "switch_button_x"),
+            (JoyButton.LeftShoulder, "switch_button_l"), (JoyButton.RightShoulder, "switch_button_r"),
+            (JoyButton.Back, "switch_button_minus"), (JoyButton.Start, "switch_button_plus"), (JoyButton.Guide, "switch_button_home")),
+        TriggerLeft = "switch_button_zl", TriggerRight = "switch_button_zr",
+        StickLeft = "switch_stick_l", StickRight = "switch_stick_r",
+    };
+
+    private static readonly PadGlyphs SteamDeck = new()
+    {
+        Family = "steam_deck/",
+        Buttons = With(Common("steamdeck", "steamdeck_dpad"),
+            (JoyButton.A, "steamdeck_button_a"), (JoyButton.B, "steamdeck_button_b"), (JoyButton.X, "steamdeck_button_x"), (JoyButton.Y, "steamdeck_button_y"),
+            (JoyButton.LeftShoulder, "steamdeck_button_l1"), (JoyButton.RightShoulder, "steamdeck_button_r1"),
+            (JoyButton.Back, "steamdeck_button_view"), (JoyButton.Start, "steamdeck_button_options"), (JoyButton.Guide, "steamdeck_button_guide"),
+            (JoyButton.Misc1, "steamdeck_button_quickaccess"),
+            (JoyButton.Paddle1, "steamdeck_button_r4"), (JoyButton.Paddle2, "steamdeck_button_l4"),
+            (JoyButton.Paddle3, "steamdeck_button_r5"), (JoyButton.Paddle4, "steamdeck_button_l5")),
+        TriggerLeft = "steamdeck_button_l2", TriggerRight = "steamdeck_button_r2",
+        StickLeft = "steamdeck_stick_l", StickRight = "steamdeck_stick_r",
+        Touchpad = "steamdeck_trackpad",
+    };
+}
