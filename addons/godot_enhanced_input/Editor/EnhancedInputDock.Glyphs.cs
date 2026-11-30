@@ -38,6 +38,8 @@ public partial class EnhancedInputDock
     private HFlowContainer _glyphGrid;
     private FoldableContainer _glyphOverride;
     private Button _glyphAuto, _glyphCustom;
+    private CheckBox _ownTint;
+    private ColorPickerButton _ownTintColor;
     private EditorFileDialog _glyphDialog;
     private ActionBinding _glyphGridBinding;
 
@@ -70,6 +72,17 @@ public partial class EnhancedInputDock
         _ => _theme != null && _theme.HasConstant("dark_theme", "Editor") && _theme.GetConstant("dark_theme", "Editor") == 0 ? GlyphTone.Dark : GlyphTone.Light,
     };
 
+    /// <summary>The colour glyphs are tinted with when the tone is Tinted (a mapping's own tint wins). Default: the accent colour.</summary>
+    private Color GlyphTint
+    {
+        get
+        {
+            var value = EditorInterface.Singleton.GetEditorSettings()?.GetProjectMetadata(SettingsSection, "glyph_tint", Accent) ?? Accent;
+            return value.VariantType == Variant.Type.Color ? value.AsColor() : Accent;
+        }
+        set => EditorInterface.Singleton.GetEditorSettings()?.SetProjectMetadata(SettingsSection, "glyph_tint", value);
+    }
+
     /// <summary>The joypad style glyphs are drawn in, or null when glyphs are off.</summary>
     private JoypadStyle? GlyphStyle()
     {
@@ -84,8 +97,7 @@ public partial class EnhancedInputDock
     private Texture2D GlyphStripFor(ActionBinding binding, JoypadStyle? style, int height)
     {
         if (binding == null || style == null) return null;
-        var paths = InputGlyphs.GetGlyphPaths(binding, style.Value, GlyphOutline);
-        return paths.Count == 0 ? null : InputGlyphs.RenderStrip(paths, height, GlyphTone, Accent);
+        return InputGlyphs.RenderStrip(binding, style.Value, height, GlyphTone, GlyphTint, GlyphOutline);
     }
 
     /// <summary>Keeps a tree icon at the editor's class icon size (the tree itself lets glyph strips be wider).</summary>
@@ -126,7 +138,20 @@ public partial class EnhancedInputDock
         grid.AddChild(GlyphOption(2, i => i == 0 ? "Filled" : "Outline", "glyph_outline", 0, "Filled glyphs, or their outlined variant where the pack has one."));
         grid.AddChild(new Label { Text = "Tone" });
         grid.AddChild(GlyphOption(GlyphTones.Length, i => GlyphTones[i], "glyph_tone", 0,
-            "Light glyphs for dark themes, dark ones for light themes, or tinted with the accent colour. Auto follows the editor theme."));
+            "Light glyphs for dark themes, dark ones for light themes, or tinted with the colour below. Auto follows the editor theme."));
+        grid.AddChild(new Label { Text = "Tint" });
+        var tint = new ColorPickerButton
+        {
+            Color = GlyphTint, EditAlpha = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 24 * EditorScale),
+            TooltipText = "The colour glyphs are tinted with when Tone is Tinted. A mapping's own tint (under Override) wins.",
+        };
+        tint.PopupClosed += () =>
+        {
+            if (tint.Color == GlyphTint) return;
+            GlyphTint = tint.Color;
+            RebuildBindings();
+        };
+        grid.AddChild(tint);
         display.AddChild(grid);
         box.AddChild(display);
 
@@ -154,6 +179,14 @@ public partial class EnhancedInputDock
         _glyphCustom.Pressed += PickCustomGlyph;
         buttons.AddChild(_glyphCustom);
         overrideBox.AddChild(buttons);
+        var tintRow = new HBoxContainer();
+        _ownTint = new CheckBox { Text = "Own tint", TooltipText = "Tint this mapping's glyph with its own colour, whatever the Display tone." };
+        _ownTint.Toggled += on => SetOwnTint(on ? _ownTintColor.Color : ActionBinding.NoTint);
+        tintRow.AddChild(_ownTint);
+        _ownTintColor = new ColorPickerButton { EditAlpha = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 24 * EditorScale) };
+        _ownTintColor.PopupClosed += () => SetOwnTint(_ownTintColor.Color);
+        tintRow.AddChild(_ownTintColor);
+        overrideBox.AddChild(tintRow);
         var scroll = new ScrollContainer
         {
             CustomMinimumSize = new Vector2(0, 220 * EditorScale),
@@ -189,6 +222,10 @@ public partial class EnhancedInputDock
         _glyphAuto.Disabled = binding?.PromptGlyph == null;
         _glyphCustom.Disabled = binding == null;
         _glyphFamily.Disabled = binding == null;
+        _ownTint.Disabled = binding == null;
+        _ownTintColor.Disabled = binding == null;
+        _ownTint.SetPressedNoSignal(binding?.HasPromptTint ?? false);
+        _ownTintColor.Color = binding != null && binding.HasPromptTint ? new Color(binding.PromptTint, 1f) : GlyphTint;
         _glyphFilter.Editable = binding != null;
         if (binding == null)
         {
@@ -246,7 +283,9 @@ public partial class EnhancedInputDock
         var filter = _glyphFilter.Text.Trim().ToLowerInvariant();
         var current = binding.PromptGlyph?.ResourcePath;
         bool outline = GlyphOutline;
-        var tone = GlyphTone;
+        // The grid shows glyphs as this mapping would: in its own tint when it has one.
+        var tone = binding.HasPromptTint ? GlyphTone.Tinted : GlyphTone;
+        var tint = binding.HasPromptTint ? new Color(binding.PromptTint, 1f) : GlyphTint;
         int cell = (int)Math.Round(28 * EditorScale);
         var glyphs = InputGlyphs.GetGlyphsIn(family);
         var all = new HashSet<string>(glyphs);
@@ -262,7 +301,7 @@ public partial class EnhancedInputDock
             var path = InputGlyphs.PathOf(glyph);
             var button = new Button
             {
-                Icon = InputGlyphs.RenderStrip(new[] { path }, cell, tone, Accent),
+                Icon = InputGlyphs.RenderStrip(new[] { path }, cell, tone, tint),
                 TooltipText = name,
                 ToggleMode = true,
                 ButtonPressed = path == current,
@@ -285,6 +324,16 @@ public partial class EnhancedInputDock
             if (texture == null) { SetStatus($"Could not load {path} (not imported yet?)."); return; }
         }
         Change(texture == null ? "Clear mapping glyph" : "Set mapping glyph", binding, ActionBinding.PropertyName.PromptGlyph, texture);
+    }
+
+    /// <summary>Gives the selected mapping its own tint (<see cref="ActionBinding.NoTint"/>: none), undoably.</summary>
+    private void SetOwnTint(Color color)
+    {
+        var binding = SelectedBinding();
+        if (binding == null) return;
+        if (color.A > 0f) color.A = 1f;
+        if (binding.PromptTint == color) return;
+        Change(color.A > 0f ? "Set mapping glyph tint" : "Clear mapping glyph tint", binding, ActionBinding.PropertyName.PromptTint, color);
     }
 
     private void PickCustomGlyph()

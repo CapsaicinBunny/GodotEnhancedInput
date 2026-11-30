@@ -50,6 +50,18 @@ public partial class ActionBinding : Resource
     /// </summary>
     [Export] public Texture2D PromptGlyph { get; set; }
 
+    /// <summary>
+    /// A colour this binding's glyphs are tinted with (presentation only), whatever tone the rest use. Transparent
+    /// (the default): no tint of its own. See <see cref="InputGlyphs.RenderStrip(ActionBinding, JoypadStyle, int, GlyphTone, Color, bool)"/>.
+    /// </summary>
+    [Export] public Color PromptTint { get; set; } = NoTint;
+
+    /// <summary>The value of <see cref="PromptTint"/> that means "no tint of its own".</summary>
+    public static readonly Color NoTint = new(1f, 1f, 1f, 0f);
+
+    /// <summary>Whether the binding has a tint of its own.</summary>
+    public bool HasPromptTint => PromptTint.A > 0f;
+
     /// <summary>Puts the binding in groups and returns it (for code-built contexts).</summary>
     public ActionBinding InGroups(params string[] groups)
     {

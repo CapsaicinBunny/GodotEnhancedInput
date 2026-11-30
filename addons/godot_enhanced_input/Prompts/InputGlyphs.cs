@@ -160,6 +160,20 @@ public static class InputGlyphs
         return texture;
     }
 
+    /// <summary>
+    /// A binding's glyphs (<see cref="GetGlyphPaths(ActionBinding, JoypadStyle, bool)"/>) as one strip: tinted with its own
+    /// <see cref="ActionBinding.PromptTint"/> when it has one, else in <paramref name="tone"/> and <paramref name="tint"/>.
+    /// Null when it has no glyphs.
+    /// </summary>
+    public static ImageTexture RenderStrip(ActionBinding binding, JoypadStyle style, int height, GlyphTone tone, Color tint, bool outline = false)
+    {
+        var paths = GetGlyphPaths(binding, style, outline);
+        if (paths.Count == 0) return null;
+        return binding.HasPromptTint
+            ? RenderStrip(paths, height, GlyphTone.Tinted, new Color(binding.PromptTint, 1f))
+            : RenderStrip(paths, height, tone, tint);
+    }
+
     /// <summary>Recolours light glyphs: dark ones are inverted (for light backgrounds), tinted ones multiplied by a colour.</summary>
     private static void ApplyTone(Image image, GlyphTone tone, Color tint)
     {

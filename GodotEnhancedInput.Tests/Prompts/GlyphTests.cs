@@ -243,4 +243,31 @@ public class GlyphTests
         }
         checkedPixels.Should().BePositive();
     }
+
+    [Fact]
+    public void Glyphs_ABindingsOwnTint_WinsOverTheTone()
+    {
+        var binding = ActionBinding.Create(EnhancedInputAction.Create("use"), InputSource.ForKey(Key.E));
+        binding.HasPromptTint.Should().BeFalse("bindings have no tint of their own by default");
+        var plain = InputGlyphs.RenderStrip(binding, JoypadStyle.Generic, 16, GlyphTone.Light, Colors.White);
+        plain.Should().BeSameAs(InputGlyphs.RenderStrip(InputGlyphs.GetGlyphPaths(InputSource.ForKey(Key.E)), 16, GlyphTone.Light, Colors.White));
+
+        binding.PromptTint = Colors.Green;
+        binding.HasPromptTint.Should().BeTrue();
+        var green = InputGlyphs.RenderStrip(binding, JoypadStyle.Generic, 16, GlyphTone.Dark, Colors.Red).GetImage();
+        var light = plain.GetImage();
+        for (int y = 0; y < 16; y++)
+        for (int x = 0; x < 16; x++)
+        {
+            var l = light.GetPixel(x, y);
+            if (l.A8 == 0) continue;
+            var g = green.GetPixel(x, y);
+            g.R8.Should().Be(0, "its own tint wins over the dark tone and the red tint");
+            g.G8.Should().Be(l.G8);
+        }
+
+        binding.PromptTint = ActionBinding.NoTint;
+        InputGlyphs.RenderStrip(binding, JoypadStyle.Generic, 16, GlyphTone.Light, Colors.White).Should().BeSameAs(plain);
+        InputGlyphs.RenderStrip(ActionBinding.Create(null, InputSource.ForVirtual("x")), JoypadStyle.Generic, 16, GlyphTone.Light, Colors.White).Should().BeNull();
+    }
 }
