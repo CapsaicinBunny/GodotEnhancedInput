@@ -363,9 +363,10 @@ from the editor theme, so the dock follows dark and light themes and the accent 
   action (any action file in the project, or **+** for a new one, saved next to the mapping context), binding name
   (shown in rebinding menus), the action's value type, the input path (checked as you type) or **Listen** (press a
   key or button or move a stick; Esc cancels; double-clicking a mapping does the same), **Compound** for several
-  keys as one input — WASD, the arrow keys, IJKL, A / D, Left / Right or Down / Up in one click, or listen for
-  your own keys one after another: up, down, left and right for a 2D axis (`keys:w/s/a/d`), negative then
-  positive for one axis (`keys:a/d`), with what to press shown under the input — groups and the rebind id;
+  keys or mouse buttons as one input — WASD, the arrow keys, IJKL, A / D, Left / Right or Down / Up in one click,
+  or listen for your own keys and mouse buttons (the wheel too) one after another: up, down, left and right for a
+  2D axis, negative then positive for one axis. Keys alone give `keys:w/s/a/d` or `keys:a/d`; with a mouse button
+  the parts become `axis2d(…)` or `axis1d(…)`. What to press is shown under the input — groups and the rebind id;
   **Glyph selection** (below and in [glyphs](prompts-and-debugging.md#glyphs)); and **Modifiers** and **Triggers**
   as cards — each with its settings in a line, moved up or down or removed with its buttons, edited in the
   Inspector with a click — and an **Add** menu offering what the action's value type supports. Click the header of

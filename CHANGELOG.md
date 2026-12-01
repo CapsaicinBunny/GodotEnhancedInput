@@ -14,9 +14,10 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   in a line, move, remove, add from a menu), a summary for a selected context or action, and Delete to remove a
   mapping. **Glyph selection** follows the mockup (prompt pack, layout family, preview size, style, tint) and
   overrides a glyph for one controller family or for every family.
-- **Compound** next to Listen sets a mapping to several keys as one input: WASD, the arrow keys, IJKL or a
-  two-key axis in one click, or listening for four keys (up, down, left, right) or two (negative, positive) one
-  after another. Listen and Compound show what to press under the input.
+- **Compound** next to Listen sets a mapping to several keys or mouse buttons as one input: WASD, the arrow
+  keys, IJKL or a two-key axis in one click, or listening for four (up, down, left, right) or two (negative,
+  positive) keys or mouse buttons, the wheel included, one after another. Keys alone give a key axis; with a
+  mouse button, an `axis2d(…)` or `axis1d(…)` composite. Listen and Compound show what to press under the input.
 - Glyph selection, Modifiers and Triggers in the mapping inspector fold away with a click on their header; the
   choice is kept per project.
 - **Actions**: the action library with evaluation, and an action inspector (display name, stable id, value type,

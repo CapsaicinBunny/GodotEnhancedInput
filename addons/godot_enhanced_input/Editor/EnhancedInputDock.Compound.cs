@@ -6,18 +6,20 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Compound key inputs in the mapping inspector: the <b>Compound</b> menu next to Listen sets a mapping to WASD, the
-/// arrow keys, IJKL or a two-key axis in one click, or listens for the keys one after another — up, down, left, right
-/// for a 2D axis (<c>keys:w/s/a/d</c>), negative then positive for one axis (<c>keys:a/d</c>). Listen alone records a
-/// single key.
+/// Compound inputs in the mapping inspector: the <b>Compound</b> menu next to Listen sets a mapping to WASD, the arrow
+/// keys, IJKL or a two-key axis in one click, or listens for keys and mouse buttons one after another — up, down, left,
+/// right for a 2D axis, negative then positive for one axis. Keys alone give <c>keys:w/s/a/d</c> or <c>keys:a/d</c>;
+/// with a mouse button (or a key on one side, like Left Shift) the parts become <c>axis2d(…)</c> or <c>axis1d(…)</c>.
+/// Listen alone records a single input.
 /// </summary>
 public partial class EnhancedInputDock
 {
     private MenuButton _compound;
     private int _compoundNeeded;
-    private readonly List<Key> _compoundKeys = new();
+    private ulong _compoundStartedMs;
+    private readonly List<InputSource> _compoundParts = new();
 
-    private const int ListenFourKeys = 100, ListenTwoKeys = 101;
+    private const int ListenFourParts = 100, ListenTwoParts = 101;
 
     private static readonly (int Id, string Label, string Path)[] CompoundPresets =
     {
@@ -34,7 +36,7 @@ public partial class EnhancedInputDock
         _compound = new MenuButton
         {
             Text = "Compound", Flat = false, Icon = Icon("KeyboardPhysical") ?? Icon("Keyboard"),
-            TooltipText = "Several keys as one input: a 2D axis from four keys (up, down, left, right) or one axis from two (negative, positive). Pick a preset, or listen for the keys one after another.",
+            TooltipText = "Several keys or mouse buttons as one input: a 2D axis from four (up, down, left, right) or one axis from two (negative, positive). Pick a preset, or listen for them one after another.",
         };
         var popup = _compound.GetPopup();
         popup.AddSeparator("Four keys: a 2D axis");
@@ -44,9 +46,11 @@ public partial class EnhancedInputDock
             popup.AddItem(label, id);
             popup.SetItemTooltip(popup.GetItemIndex(id), path);
         }
-        popup.AddSeparator("Your own keys");
-        popup.AddItem("Listen for 4 keys (up, down, left, right)…", ListenFourKeys);
-        popup.AddItem("Listen for 2 keys (negative, positive)…", ListenTwoKeys);
+        popup.AddSeparator("Your own keys or mouse buttons");
+        popup.AddItem("Listen for 4 (up, down, left, right)…", ListenFourParts);
+        popup.SetItemTooltip(popup.GetItemIndex(ListenFourParts), "Press four keys or mouse buttons one after another: a 2D axis.");
+        popup.AddItem("Listen for 2 (negative, positive)…", ListenTwoParts);
+        popup.SetItemTooltip(popup.GetItemIndex(ListenTwoParts), "Press two keys or mouse buttons one after another: one axis.");
         popup.IdPressed += OnCompoundPicked;
         return _compound;
     }
@@ -56,18 +60,19 @@ public partial class EnhancedInputDock
         if (SelectedBinding() == null) return;
         switch (id)
         {
-            case ListenFourKeys: StartCompoundListening(4); return;
-            case ListenTwoKeys: StartCompoundListening(2); return;
+            case ListenFourParts: StartCompoundListening(4); return;
+            case ListenTwoParts: StartCompoundListening(2); return;
         }
         foreach (var (presetId, _, path) in CompoundPresets)
             if (presetId == id) ApplyPath(path);
     }
 
-    private void StartCompoundListening(int keys)
+    private void StartCompoundListening(int parts)
     {
         StopListening(null);
-        _compoundKeys.Clear();
-        _compoundNeeded = keys;
+        _compoundParts.Clear();
+        _compoundNeeded = parts;
+        _compoundStartedMs = Time.GetTicksMsec();
         PromptCompound();
     }
 
@@ -77,9 +82,9 @@ public partial class EnhancedInputDock
 
     private void PromptCompound()
     {
-        int index = _compoundKeys.Count;
-        string prompt = $"Press the key for {CompoundPart(index)} ({index + 1} of {_compoundNeeded}).";
-        string sofar = index == 0 ? string.Empty : $" So far: {string.Join(", ", _compoundKeys.Select(k => OS.GetKeycodeString(k)))}.";
+        int index = _compoundParts.Count;
+        string prompt = $"Press the key or mouse button for {CompoundPart(index)} ({index + 1} of {_compoundNeeded}).";
+        string sofar = index == 0 ? string.Empty : $" So far: {string.Join(", ", _compoundParts.Select(p => InputPrompts.GetName(p)))}.";
         SetStatus($"{prompt} Esc cancels.");
         _status.AddThemeColorOverride("font_color", Accent);
         ShowInputHint($"{prompt}{sofar} Esc cancels.");
@@ -89,47 +94,72 @@ public partial class EnhancedInputDock
     private void StopCompound(string message)
     {
         _compoundNeeded = 0;
-        _compoundKeys.Clear();
+        _compoundParts.Clear();
         if (_compound != null) _compound.Text = "Compound";
         _status?.AddThemeColorOverride("font_color", DimColor);
         ShowInputHint(null);
         if (message != null) SetStatus(message);
     }
 
-    /// <summary>While listening for a compound input: each key press is the next part; Esc cancels. Other input is ignored.</summary>
+    /// <summary>
+    /// While listening for a compound input: each key or mouse button press is the next part (the wheel counts, a
+    /// notch at a time); Esc cancels. The click that picked the menu item is skipped, and other input is ignored.
+    /// </summary>
     private void HandleCompoundKey(InputEvent @event)
     {
-        if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
-        GetViewport().SetInputAsHandled();
-        if (key.Keycode == Key.Escape || key.PhysicalKeycode == Key.Escape)
+        switch (@event)
         {
-            StopCompound("Canceled.");
-            return;
+            case InputEventKey { Pressed: true, Echo: false } key:
+                GetViewport().SetInputAsHandled();
+                if (key.Keycode == Key.Escape || key.PhysicalKeycode == Key.Escape)
+                {
+                    StopCompound("Canceled.");
+                    return;
+                }
+                break;
+            case InputEventMouseButton { Pressed: true }:
+                GetViewport().SetInputAsHandled();
+                if (Time.GetTicksMsec() - _compoundStartedMs < ListenGraceSeconds * 1000) return;
+                break;
+            default:
+                return;
         }
         var source = InputSource.FromEvent(@event);
-        if (source == null || source.Kind != SourceKind.Key) return;
-        if (_compoundKeys.Contains(source.Key))
+        if (source == null || source.Kind is not (SourceKind.Key or SourceKind.MouseButton)) return;
+        string path = InputSourcePath.Format(source);
+        if (_compoundParts.Any(part => InputSourcePath.Format(part) == path))
         {
-            string again = $"{InputPrompts.GetName(source)} is already one of the keys: press another one for {CompoundPart(_compoundKeys.Count)}. Esc cancels.";
+            string again = $"{InputPrompts.GetName(source)} is already one of the parts: press another one for {CompoundPart(_compoundParts.Count)}. Esc cancels.";
             SetStatus(again);
             ShowInputHint(again);
             return;
         }
-        _compoundKeys.Add(source.Key);
-        if (_compoundKeys.Count < _compoundNeeded)
+        _compoundParts.Add(source);
+        if (_compoundParts.Count < _compoundNeeded)
         {
             PromptCompound();
             return;
         }
-        var keys = _compoundKeys;
-        var compound = _compoundNeeded == 4
-            ? InputSource.ForKeyAxis2D(keys[0], keys[1], keys[2], keys[3])
-            : InputSource.ForKeyAxis1D(positive: keys[1], negative: keys[0]);
+        var compound = CompoundOf(_compoundParts);
         var binding = SelectedBinding();
         StopCompound(null);
         if (binding == null) { SetStatus("The mapping is gone."); return; }
         Change("Assign input", binding, ActionBinding.PropertyName.Source, compound);
         SetStatus($"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(compound)}");
+    }
+
+    /// <summary>
+    /// Plain physical keys make a key axis (<c>keys:a/d</c>, <c>keys:w/s/a/d</c>); anything else, a composite of the
+    /// parts in the same order (<c>axis1d(negative, positive)</c>, <c>axis2d(up, down, left, right)</c>).
+    /// </summary>
+    private static InputSource CompoundOf(IReadOnlyList<InputSource> parts)
+    {
+        bool plainKeys = parts.All(p => p.Kind == SourceKind.Key && p.KeyMatch == KeyMatch.Physical && p.KeySide == KeyLocation.Unspecified);
+        if (plainKeys)
+            return parts.Count == 4
+                ? InputSource.ForKeyAxis2D(parts[0].Key, parts[1].Key, parts[2].Key, parts[3].Key)
+                : InputSource.ForKeyAxis1D(positive: parts[1].Key, negative: parts[0].Key);
+        return InputSource.Composite(parts.Count == 4 ? CompositeMode.Axis2D : CompositeMode.Axis1D, parts.ToArray());
     }
 }
 #endif

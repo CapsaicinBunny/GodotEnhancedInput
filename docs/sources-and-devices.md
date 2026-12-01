@@ -39,7 +39,7 @@ gravity (pointing to the ground at rest).
 | Kind | Reads | Path examples | Value nature |
 |---|---|---|---|
 | `Key` | one key — physical (default), by key code or by printed label; Shift, Ctrl, Alt and Meta either side or one side (*Key Side*) | `key:space`, `keycode:a`, `keylabel:a`, `key:shift`, `key:left_shift`, `key:right_ctrl` | state |
-| `KeyAxis1D` / `KeyAxis2D` | two or four keys as one axis or vector (in the dock: **Compound** next to Listen) | `keys:a/d`, `keys:w/s/a/d` | state |
+| `KeyAxis1D` / `KeyAxis2D` | two or four keys as one axis or vector (in the dock: **Compound** next to Listen, which also builds `axis1d` / `axis2d` composites with mouse buttons) | `keys:a/d`, `keys:w/s/a/d` | state |
 | `MouseButton` | a mouse button, or a wheel notch as a one-tick press | `mouse:left`, `mouse:wheel_up` | state |
 | `MouseMotion` | mouse movement summed over the tick | `mouse:motion` | delta |
 | `MousePosition` | pointer position in viewport pixels | `mouse:position` | absolute |
