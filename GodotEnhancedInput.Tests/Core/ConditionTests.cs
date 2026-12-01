@@ -314,5 +314,86 @@ public class ConditionTests
             type.GetCustomAttribute<ToolAttribute>().Should().NotBeNull($"{type.Name} must run in the editor");
         }
         BindingEditing.ShortName(typeof(ActionHeldCondition)).Should().Be("ActionHeld", "lists show it without the suffix");
+        StackEntryInfo.CategoriesFor(typeof(InputCondition)).Should().BeSameAs(StackEntryInfo.ConditionCategories);
+        StackEntryInfo.CategoriesFor(typeof(HoldTrigger)).Should().BeSameAs(StackEntryInfo.TriggerCategories);
+        StackEntryInfo.CategoriesFor(typeof(InputMode)).Should().BeNull();
+    }
+
+    [Fact]
+    public void Rule_AsksActionsSettingsAndThePlayer()
+    {
+        var aim = Make.Action("aim");
+        var brake = Make.Action("brake", ActionValueKind.Axis1D);
+        using var rig = new Rig().Add(Make.Context("C",
+            Make.Bind(aim, Key.Shift),
+            Make.Bind(brake, Key.B, new ScaleModifier { Scale = new Vector3(0.6f, 0.6f, 0.6f) })));
+        var rule = RuleCondition.Of("held(\"aim\") and value(\"brake\") > 0.5");
+
+        rule.Error.Should().BeNull();
+        rule.ActionNames.Should().Equal("aim", "brake");
+        rule.ReadsOtherActions.Should().BeTrue();
+        rig.Tick();
+        rule.Evaluate(rig.Player).Should().BeFalse();
+        rig.Press(Key.Shift).Tick();
+        rule.Evaluate(rig.Player).Should().BeFalse("brake is not pressed");
+        rig.Press(Key.B).Tick();
+        rule.Evaluate(rig.Player).Should().BeTrue();
+
+        RuleCondition.Of("device() == \"KeyboardMouse\" and not flag(\"precision\")").Evaluate(rig.Player).Should().BeTrue();
+        rig.Player.Profile.SetSetting("sensitivity", 1.5);
+        RuleCondition.Of("setting(\"sensitivity\") >= 1 and setting(\"sensitivity\") < 2").Evaluate(rig.Player).Should().BeTrue();
+        RuleCondition.Of("held_for(\"aim\") > 0 and since_triggered(\"aim\") < 1").Evaluate(rig.Player).Should().BeTrue();
+        RuleCondition.Of("scheme() == \"\" and context(\"C\")").Evaluate(rig.Player).Should().BeTrue();
+        RuleCondition.Of("abs(axis(\"brake\", 0) - 0.6) < 0.01").Evaluate(rig.Player).Should().BeTrue("Godot's math functions work too");
+        RuleCondition.Of("device() == \"Joypad\"").ReadsOtherActions.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Rule_ThatDoesNotParse_NeverHolds()
+    {
+        using var rig = new Rig();
+        var broken = RuleCondition.Of("held(\"aim\") and and");
+        broken.Error.Should().NotBeNullOrEmpty();
+        broken.Evaluate(rig.Player).Should().BeFalse();
+        RuleCondition.Of("   ").Error.Should().NotBeNull();
+        RuleCondition.Of("nonsense_function()").Evaluate(rig.Player).Should().BeFalse("a call that fails at run time never holds");
+        RuleCondition.Of("1 + 1").Evaluate(rig.Player).Should().BeTrue("a number holds when it is not zero");
+        broken.Describe().Should().Be("held(\"aim\") and and");
+    }
+
+    [Fact]
+    public void Rule_OnABinding_SeesTheSameStep()
+    {
+        var shift = Make.Action("shift");
+        var dash = Make.Action("dash");
+        using var rig = new Rig().Add(Make.Context("C",
+            Make.Bind(dash, Key.Space).When(RuleCondition.Of("triggered(\"shift\") or held(\"shift\")")),
+            Make.Bind(shift, Key.Shift)));
+        rig.Press(Key.Space).Tick();
+        rig.Player.IsTriggered(dash).Should().BeFalse();
+        rig.Release(Key.Space).Tick();
+        rig.Press(Key.Shift).Press(Key.Space).Tick();
+        rig.Player.IsTriggered(dash).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Validator_ChecksRules()
+    {
+        var jump = Make.Action("jump");
+        var aim = Make.Action("aim");
+        var context = Make.Context("C",
+            Make.Bind(aim, Key.Shift),
+            Make.Bind(jump, Key.A).When(RuleCondition.Of("held(\"aim\") and and")),
+            Make.Bind(jump, Key.B).When(RuleCondition.Of("held(\"nobody\")")),
+            Make.Bind(jump, Key.C).When(RuleCondition.Of("triggered(\"jump\")")),
+            Make.Bind(jump, Key.D).When(RuleCondition.Of("held(\"aim\") and device() == \"Joypad\"")));
+        var issues = BindingValidator.Validate(new[] { context }).ToList();
+        IEnumerable<BindingIssue> For(Key key) => issues.Where(i => i.Binding?.Source?.Key == key);
+
+        For(Key.A).Should().ContainSingle(i => i.Rule == IssueRules.InvalidRule && i.Severity == IssueSeverity.Error);
+        For(Key.B).Should().ContainSingle(i => i.Rule == IssueRules.UnboundConditionAction);
+        For(Key.C).Should().ContainSingle(i => i.Rule == IssueRules.SelfCondition);
+        For(Key.D).Should().BeEmpty();
+        IssueRules.All.Should().Contain(IssueRules.InvalidRule);
     }
 }

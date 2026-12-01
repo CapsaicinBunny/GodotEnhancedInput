@@ -50,7 +50,7 @@ tracked values, ownership by device identity). What is tested and what still nee
   blocker roles.
 - **Conditions** are their own resources, shared by triggers and modifiers: another action held,
   triggered or above a level, the device or control scheme in use, a context active, a time, a
-  setting, code; combined with all of, any of and not. Chords, blockers ("not while aiming") and
+  setting, a logic rule typed as an expression, code; combined with all of, any of and not. Chords, blockers ("not while aiming") and
   modifier-first chords are conditions on a binding.
 - **A per-tick state machine** turns phases (idle, ongoing, triggered) into events: started,
   ongoing, triggered, completed, canceled — with elapsed and triggered time. Hold and pulse work

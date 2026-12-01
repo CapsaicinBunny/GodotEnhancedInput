@@ -14,7 +14,8 @@ a later release.
     **Option**, **Time** (held, triggered, or since it started firing, at least and at most);
   - about the player: **Device** (a device kind, a controller family), **ControlScheme** (the input mode),
     **Context**, **Setting**;
-  - code: **Predicate** (a C# function or a GDScript callable);
+  - rules and code: **Rule** (a logic check typed as an expression: `held("aim") and value("brake") > 0.5`) and
+    **Predicate** (a C# function or a GDScript callable);
   - combinations: **AllOf**, **AnyOf** and **Not**.
 
   They keep no state and allocate nothing per tick. Ones that read other actions have their action evaluated at every
@@ -31,7 +32,12 @@ a later release.
   so several taps count mashing.
 - Pulse: `InitialDelaySeconds`, a longer wait before the second pulse, for key-style repeat.
 - Binding shortcuts: `.When(condition, atPress)`, `.Unless(condition)` and `.Tap(seconds, taps)`.
+- Inspector: a condition slot's **New Condition…** opens the searchable, categorized list that *Add modifier* and *Add
+  trigger* use. The slot names what it holds and opens it in place. *All of* and *Any of* list their conditions by name,
+  with move and remove buttons. Every slot holding one of the plugin's own resources offers only the types that fit,
+  instead of every resource type in the engine, and still offers them after it is cleared.
 - Validator rules:
+  - `invalid-rule`;
   - `missing-condition`;
   - `incomplete-condition`;
   - `unbound-condition-action`;

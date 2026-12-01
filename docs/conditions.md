@@ -37,8 +37,10 @@ var slowWhileAiming = new BranchModifier
 slowWhileAiming.Then.Add(new ScaleModifier { Scale = new Vector3(0.5f, 0.5f, 0.5f) });
 ```
 
-In the Inspector, a condition slot offers every condition type, and *All of* and *Any of* take a list of
-conditions.
+In the Inspector, a condition slot's menu has **New Condition…**, which opens the same searchable list as
+*Add modifier* and *Add trigger* (by name, by what it does, or by category). The slot names what it holds
+("sprint triggered", "Joypad in use") and opens it in place; clicking it folds it. *All of* and *Any of* list their
+conditions the same way, each with buttons to move it or remove it, and an **Add Condition…** button.
 
 ## The conditions
 
@@ -53,10 +55,48 @@ conditions.
 | `ControlSchemeCondition` | The player's active input mode has this id or name. Control schemes from a configuration become modes. ("keyboard and mouse") | `Scheme` |
 | `ContextCondition` | A mapping context is active on the player, given as a resource or by id or name ("vehicle context active"). | `Context`, `ContextId` |
 | `SettingCondition` | A player setting is on (a flag) or compares with levels ("precision mode on"). | `Setting`, `Comparison`, `Level`, `UpperLevel` |
+| `RuleCondition` | A logic rule typed as an expression holds — see [rules](#rules). | `Rule` |
 | `PredicateCondition` | A C# function (`Evaluator`, `Func<ConditionContext, bool>`) or a GDScript `Callable` taking the player says so. Set in code. | `Evaluator`, `Callable`, `MayReadActions`, `Label` |
 | `AllOfCondition` | Every condition in the list holds. An empty list never holds. | `Conditions` |
 | `AnyOfCondition` | At least one condition in the list holds. | `Conditions` |
 | `NotCondition` | Its condition does not hold. With nothing to invert, it never holds. | `Condition` |
+
+## Rules
+
+A `RuleCondition` is a logic check written as one expression, for when several conditions and combinations
+would be clumsy:
+
+```
+held("aim") and value("brake") > 0.5
+(held("lb") or held("rb")) and not triggered("block")
+device() == "Joypad" or flag("precision")
+held_for("charge") >= 0.8 and context("Vehicle")
+```
+
+It is a Godot [`Expression`](https://docs.godotengine.org/en/stable/classes/class_expression.html):
+- logic: `and`, `or` and `not`;
+- comparisons and arithmetic;
+- Godot's math functions, such as `abs`, `clamp`, `min` and `max`;
+- these functions:
+
+| Function | Gives |
+|---|---|
+| `held(action)` | whether the action's input is held |
+| `triggered(action)` | whether the action is triggered this step |
+| `value(action)`, `axis(action, i)` | how strongly it is actuated; one component of its value |
+| `option(action)` | an Enum action's option id |
+| `held_for(action)`, `triggered_for(action)`, `since_triggered(action)` | seconds under way, seconds triggered, seconds since it started firing |
+| `setting(name)`, `flag(name)` | a player setting; whether it is on |
+| `device()`, `family()` | the device kind in use ("KeyboardMouse", "Joypad", "Touch"…), the controller family |
+| `scheme()` | the active control scheme's id |
+| `context(name)` | whether a mapping context is active |
+| `time()` | the player's input time |
+
+Actions are named by id or name.
+
+A rule that doesn't parse never holds, and the validator reports it as `invalid-rule`. Rules are parsed
+once, but every step runs Godot's expression interpreter, so a rule is slower than the other conditions and
+allocates a little. Use the other conditions for checks that sit on many bindings.
 
 From GDScript:
 
@@ -83,8 +123,9 @@ combinations, on bindings and actions:
 |---|---|---|
 | `missing-condition` | Error | A Condition trigger without a condition, an empty All of or Any of, a Not with nothing in it, or a Branch asking for a condition it does not have. |
 | `incomplete-condition` | Error | A condition without its action, context, scheme or setting. |
-| `unbound-condition-action` | Warning | A condition reads an action that none of the checked contexts bind. |
+| `unbound-condition-action` | Warning | A condition (or a rule, by name) reads an action that none of the checked contexts bind. |
 | `self-condition` | Info | A condition reads its own action, so it sees the previous step. |
+| `invalid-rule` | Error | A Rule condition's expression does not parse. |
 | `unknown-option` | Warning | An Option condition names an option its Enum action does not have, or its action is not an Enum. |
 
 ## Writing your own

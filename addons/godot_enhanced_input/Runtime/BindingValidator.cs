@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace GodotEnhancedInput;
 
@@ -399,6 +400,16 @@ public static class BindingValidator
                 if (not.Condition == null) add(IssueSeverity.Error, IssueRules.MissingCondition, "A Not condition has nothing to invert.", at);
                 else CheckCondition(not.Condition, $"{at} not", "A Not condition", self, bound, add);
                 return;
+            case RuleCondition rule:
+                if (rule.Error != null) add(IssueSeverity.Error, IssueRules.InvalidRule, $"A Rule condition does not parse: {rule.Error}", at);
+                foreach (var actionName in rule.ActionNames)
+                {
+                    if (self != null && (self.Name == actionName || self.Id == actionName))
+                        add(IssueSeverity.Info, IssueRules.SelfCondition, $"A Rule condition reads its own action \"{actionName}\" (it sees the previous step's state).", at);
+                    else if (!bound.Any(action => action != null && (action.Name == actionName || action.Id == actionName)))
+                        add(IssueSeverity.Warning, IssueRules.UnboundConditionAction, $"A Rule condition reads \"{actionName}\", which no action bound in these contexts is called.", at);
+                }
+                return;
             case ContextCondition context when context.Context == null && string.IsNullOrEmpty(context.ContextId):
                 add(IssueSeverity.Error, IssueRules.IncompleteCondition, "A Context condition names no context.", at);
                 return;
@@ -628,6 +639,7 @@ public static class IssueRules
     public const string SelfCondition = "self-condition";
     public const string ReleaseWindowTooShort = "release-window-too-short";
     public const string TapOfAnyLength = "tap-of-any-length";
+    public const string InvalidRule = "invalid-rule";
 #pragma warning restore CS1591
 
     private static readonly Dictionary<string, string> Titles = new()
@@ -669,6 +681,7 @@ public static class IssueRules
         [SelfCondition] = "Condition reads its own action",
         [ReleaseWindowTooShort] = "Release window shorter than the hold",
         [TapOfAnyLength] = "Single tap of any length",
+        [InvalidRule] = "Rule does not parse",
     };
 
     /// <summary>A rule's name for people; the code itself for a rule this version does not know.</summary>

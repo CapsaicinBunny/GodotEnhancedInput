@@ -107,12 +107,23 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
         if (propertyType.IsGenericType && propertyType.GetGenericTypeDefinition() == typeof(Godot.Collections.Array<>))
         {
             var element = propertyType.GetGenericArguments()[0];
+            if (typeof(InputCondition).IsAssignableFrom(element))
+            {
+                // Godot's list would name each "Resource" and offer every resource type: each one named, and the searchable list.
+                AddPropertyEditor(name, new ResourceListProperty(SlotOptionsFor(element), $"Add {FriendlyName(element)}"));
+                return true;
+            }
             if (IsHidden(element)) AddCustomControl(AddToArrayMenu(@object, name, element));
         }
         else if (IsHidden(propertyType))
         {
             if (propertyType == typeof(InputSource)) AddCustomControl(SourcePathEditor(@object, name));
-            else if (@object.Get(name).AsGodotObject() == null) AddCustomControl(NewValueMenu(@object, name, propertyType));
+            else
+            {
+                // Godot's own slot would offer every resource type in the engine: this one offers those that fit.
+                AddPropertyEditor(name, new ResourceSlotProperty(SlotOptionsFor(propertyType)));
+                return true;
+            }
         }
         return false;   // the default editor stays, to edit what was created
     }
@@ -172,6 +183,49 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
     //  Controls
     // ------------------------------------------------------------------
 
+    private static TypeListPicker _typeList;
+
+    /// <summary>What a slot of <paramref name="baseType"/> offers: modifiers, triggers and conditions from the searchable list.</summary>
+    private static SlotOptions SlotOptionsFor(Type baseType)
+    {
+        var types = ConcreteTypes(baseType);
+        return new SlotOptions
+        {
+            BaseType = baseType,
+            Types = types,
+            NameOf = FriendlyName,
+            LabelOf = value => value is InputCondition condition ? condition.Describe() : FriendlyName(value.GetType()),
+            OpenList = StackEntryInfo.CategoriesFor(baseType) == null ? null : (anchor, picked) => OpenTypeList(anchor, baseType, types, picked),
+            ListLabel = $"New {FriendlyName(baseType)}…",
+        };
+    }
+
+    /// <summary>The searchable list of the types that fit (as Add modifier and Add trigger in the dock show them).</summary>
+    private static void OpenTypeList(Control anchor, Type baseType, IReadOnlyList<Type> types, Action<Type> picked)
+    {
+        if (_typeList == null || !IsInstanceValid(_typeList))
+        {
+            _typeList = new TypeListPicker();
+            EditorInterface.Singleton.GetBaseControl().AddChild(_typeList);
+        }
+        var ui = new DockUi(EditorInterface.Singleton.GetEditorTheme());
+        string noun = FriendlyName(baseType).ToLowerInvariant();
+        var (title, colour) = baseType switch
+        {
+            _ when typeof(InputCondition).IsAssignableFrom(baseType) => ("Pick a condition: what must be true.", ui.Condition),
+            _ when typeof(InputModifier).IsAssignableFrom(baseType) => ("Pick a modifier: how the value changes.", ui.Modifier),
+            _ => ($"Pick a {noun}: when it fires.", ui.Trigger),
+        };
+        _typeList.Open(anchor, title, types, StackEntryInfo.CategoriesFor(baseType), colour, picked);
+    }
+
+    /// <summary>Frees the list (when the plugin is disabled).</summary>
+    internal static void FreeTypeList()
+    {
+        if (_typeList != null && IsInstanceValid(_typeList)) _typeList.QueueFree();
+        _typeList = null;
+    }
+
     private Control AddToArrayMenu(GodotObject target, string property, Type element)
     {
         var types = ConcreteTypes(element);
@@ -180,6 +234,14 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
         if (element == typeof(InputModifier) && kind.HasValue)
             types = types.FindAll(t => BindingEditing.ModifierSupports(t, kind.Value));
         var label = $"Add {FriendlyName(element)}";
+        if (StackEntryInfo.CategoriesFor(element) != null && types.Count > 1)
+        {
+            // The searchable list, as the dock's Add modifier and Add trigger.
+            Button add = null;
+            add = new Button { Text = label + "…", Icon = EditorIcon("Add") };
+            add.Pressed += () => OpenTypeList(add, element, types, type => AppendNew(target, property, type));
+            return add;
+        }
         if (types.Count == 1)
         {
             var button = new Button { Text = label, Icon = EditorIcon("Add") };
@@ -190,23 +252,6 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
         var popup = menu.GetPopup();
         for (int i = 0; i < types.Count; i++) popup.AddItem(FriendlyName(types[i]), i);
         popup.IdPressed += id => AppendNew(target, property, types[(int)id]);
-        return menu;
-    }
-
-    private Control NewValueMenu(GodotObject target, string property, Type baseType)
-    {
-        var types = ConcreteTypes(baseType);
-        var label = $"New {FriendlyName(baseType)}";
-        if (types.Count == 1)
-        {
-            var button = new Button { Text = label, Icon = EditorIcon("Add") };
-            button.Pressed += () => Change(target, property, (Resource)Activator.CreateInstance(types[0]), label);
-            return button;
-        }
-        var menu = new MenuButton { Text = label + "…", Icon = EditorIcon("Add"), Flat = false };
-        var popup = menu.GetPopup();
-        for (int i = 0; i < types.Count; i++) popup.AddItem(FriendlyName(types[i]), i);
-        popup.IdPressed += id => Change(target, property, (Resource)Activator.CreateInstance(types[(int)id]), label);
         return menu;
     }
 

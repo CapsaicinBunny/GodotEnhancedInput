@@ -53,6 +53,9 @@ internal sealed class DockUi
     /// </summary>
     public Color Modifier => IsLightTheme ? new Color(0.76f, 0.12f, 0.47f) : new Color(1f, 0.47f, 0.78f);
 
+    /// <summary>Conditions ("Action Held", "All Of"): violet, apart from modifiers and triggers. Darker on light themes.</summary>
+    public Color Condition => IsLightTheme ? new Color(0.45f, 0.3f, 0.85f) : new Color(0.74f, 0.62f, 1f);
+
     /// <summary>
     /// An axis of a compound input's parts, as the editor colours vectors: X red, Y green, Z blue (the inspector's own
     /// colours when the theme has them), W purple.

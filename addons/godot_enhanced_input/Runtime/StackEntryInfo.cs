@@ -28,8 +28,18 @@ public static class StackEntryInfo
     /// <summary>The condition categories, in the order lists show them.</summary>
     public static IReadOnlyList<string> ConditionCategories { get; } = new[]
     {
-        "Other actions", "Player", "Combine", OwnCategory,
+        "Other actions", "Player", "Rules and code", "Combine", OwnCategory,
     };
+
+    /// <summary>The categories of the types that derive from <paramref name="baseType"/> (modifiers, triggers, conditions), or null.</summary>
+    public static IReadOnlyList<string> CategoriesFor(Type baseType)
+    {
+        if (baseType == null) return null;
+        if (typeof(InputModifier).IsAssignableFrom(baseType)) return ModifierCategories;
+        if (typeof(InputTrigger).IsAssignableFrom(baseType)) return TriggerCategories;
+        if (typeof(InputCondition).IsAssignableFrom(baseType)) return ConditionCategories;
+        return null;
+    }
 
     private static readonly Dictionary<string, (string Category, string Summary)> Known = new()
     {
@@ -109,7 +119,8 @@ public static class StackEntryInfo
         [nameof(AllOfCondition)] = ("Combine", "Every condition holds."),
         [nameof(AnyOfCondition)] = ("Combine", "At least one condition holds."),
         [nameof(NotCondition)] = ("Combine", "The condition does not hold."),
-        [nameof(PredicateCondition)] = ("Combine", "Code decides (C# or a GDScript callable)."),
+        [nameof(RuleCondition)] = ("Rules and code", "A logic rule typed as an expression: held(\"aim\") and value(\"brake\") > 0.5."),
+        [nameof(PredicateCondition)] = ("Rules and code", "Code decides (C# or a GDScript callable)."),
     };
 
     /// <summary>The category of a modifier or trigger type; <see cref="OwnCategory"/> for the project's own.</summary>
