@@ -6,9 +6,9 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// What the Profiler and Recordings workspaces share: an <see cref="InputProfilerView"/> laid out as the mockup's
-/// timeline workspace — the actions on the left, stat cards, the action timeline and its evaluation events in the
-/// middle, and the selected evaluation's numbered pipeline stages on the right.
+/// What the Profiler and Recordings workspaces share: an <see cref="InputProfilerView"/> laid out as a timeline
+/// workspace — the actions on the left, stat cards, the action timeline and its evaluation events in the middle, and
+/// the selected evaluation's numbered pipeline stages on the right.
 /// </summary>
 public partial class EnhancedInputDock
 {
@@ -20,6 +20,9 @@ public partial class EnhancedInputDock
         public Tree Events;
         public Label Title, Tick;
         public ulong LastRefreshMs;
+        // What the events table shows (action, sample count, newest time): rebuilt only when that changes, so a
+        // selected row and the scroll position survive the refreshes.
+        public string EventsShown;
     }
 
     /// <summary>
@@ -112,18 +115,22 @@ public partial class EnhancedInputDock
         parts.Title.Text = selected?.Action ?? action ?? "—";
         parts.Tick.Text = parts.View.SelectedFrame == null ? "No evaluation selected" : $"Tick {parts.View.SelectedFrame.Tick} · {selected?.Phase}";
 
-        // Its evaluation events: the ticks where it raised events, newest last.
+        // Its evaluation events: the ticks where it raised events, newest first (in view without scrolling).
+        var samples = profiler == null || action == null ? null : profiler.GetTimeline(action);
+        string showing = samples == null ? "none" : string.Create(CultureInfo.InvariantCulture,
+            $"{action}|{samples.Count}|{(samples.Count > 0 ? samples[^1].Time : 0)}");
+        if (showing == parts.EventsShown) return;
+        parts.EventsShown = showing;
         parts.Events.Clear();
         var root = parts.Events.CreateItem();
-        if (profiler == null || action == null) return;
-        var samples = profiler.GetTimeline(action);
+        if (samples == null) return;
         int start = Math.Max(0, samples.Count - 400), shown = 0;
         for (int i = samples.Count - 1; i >= start && shown < 200; i--)
         {
             var s = samples[i];
             if (s.Events == ActionEvents.None) continue;
             shown++;
-            var item = parts.Events.CreateItem(root, 0);
+            var item = parts.Events.CreateItem(root);
             item.SetText(0, s.Time.ToString("0.000", CultureInfo.InvariantCulture));
             item.SetText(1, action);
             item.SetText(2, s.Phase.ToString());

@@ -436,8 +436,9 @@ change in the dock can be undone and is saved at once.
   ([input profiler](#input-profiler)). The actions recorded are listed under them; pick one. Stat cards show the
   ticks recorded, events per tick, the evaluation time and the worst input-to-action delay; the **action
   timeline** shows its raw input, modified value and triggers over time (scrub it; *Follow* keeps the newest
-  tick); **evaluation events** lists the ticks where it raised events; and **selected evaluation**, on the right,
-  shows the pipeline at the chosen moment as numbered stages (`InputPipelineView`) — the raw source (after the
+  tick); **evaluation events** lists the ticks where it raised events, newest first; and **selected
+  evaluation**, on the right, shows the pipeline at the chosen moment as numbered stages
+  (`InputPipelineView`) — the raw source (after the
   device profile), each binding modifier with its output, the binding's triggers, context arbitration (context,
   priority, the bindings left out and why), the action's modifiers and triggers, and the action with its phase,
   events and end reason. *Clear* forgets the ticks; *Copy trace* copies the action's as text. Off until switched on.
