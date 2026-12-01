@@ -53,6 +53,30 @@ internal sealed class DockUi
     /// </summary>
     public Color Modifier => IsLightTheme ? new Color(0.76f, 0.12f, 0.47f) : new Color(1f, 0.47f, 0.78f);
 
+    /// <summary>
+    /// An axis of a compound input's parts, as the editor colours vectors: X red, Y green, Z blue (the inspector's own
+    /// colours when the theme has them), W purple.
+    /// </summary>
+    public Color AxisColour(int axis) => axis switch
+    {
+        0 => EditorColor("property_color_x", IsLightTheme ? new Color(0.8f, 0.16f, 0.2f) : new Color(1f, 0.42f, 0.45f)),
+        1 => EditorColor("property_color_y", IsLightTheme ? new Color(0.3f, 0.55f, 0.08f) : new Color(0.55f, 0.88f, 0.35f)),
+        2 => EditorColor("property_color_z", IsLightTheme ? new Color(0.15f, 0.4f, 0.85f) : new Color(0.42f, 0.65f, 1f)),
+        _ => IsLightTheme ? new Color(0.5f, 0.25f, 0.8f) : new Color(0.75f, 0.55f, 1f),
+    };
+
+    /// <summary>A field of a pose or ray among its parts: position orange, rotation purple, velocity green, angular velocity blue.</summary>
+    public Color FieldColour(int field) => field switch
+    {
+        0 => IsLightTheme ? new Color(0.75f, 0.38f, 0.05f) : new Color(1f, 0.64f, 0.3f),
+        1 => AxisColour(3),
+        2 => AxisColour(1),
+        _ => AxisColour(2),
+    };
+
+    /// <summary>A mapping's controllers ("PlayStation", "DualSense"): orange, apart from kinds, triggers and modifiers.</summary>
+    public Color Controller => FieldColour(0);
+
     /// <summary>Whether the editor theme is a light one (judged by its panel colour).</summary>
     public bool IsLightTheme => Surface.Luminance > 0.5f;
 

@@ -154,6 +154,15 @@ public sealed class InputRecording
     /// <summary>Free-form notes (build, level, seed…).</summary>
     public string Notes { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The kind of each joypad (by index) while recording, so a replay limits mappings to controllers as the session
+    /// did (see <see cref="ActionBinding.Controllers"/>), whatever pads are connected then.
+    /// </summary>
+    public Dictionary<int, ControllerFamily> Pads { get; } = new();
+
+    /// <summary>The kind of each XR controller (by its device index) while recording, like <see cref="Pads"/>.</summary>
+    public Dictionary<int, ControllerFamily> XRControllers { get; } = new();
+
     /// <summary>Recorded time in seconds.</summary>
     public double Duration
     {
@@ -196,8 +205,20 @@ public sealed class InputRecording
             if (inputs.Count > 0) t["in"] = inputs;
             ticks.Add(t);
         }
-        return new JsonObject { ["format"] = FormatVersion, ["notes"] = Notes, ["ticks"] = ticks }
-            .ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+        var root = new JsonObject { ["format"] = FormatVersion, ["notes"] = Notes, ["ticks"] = ticks };
+        if (Pads.Count > 0)
+        {
+            var pads = new JsonObject();
+            foreach (var pair in Pads) pads[pair.Key.ToString(System.Globalization.CultureInfo.InvariantCulture)] = pair.Value.ToString();
+            root["pads"] = pads;
+        }
+        if (XRControllers.Count > 0)
+        {
+            var xr = new JsonObject();
+            foreach (var pair in XRControllers) xr[pair.Key.ToString(System.Globalization.CultureInfo.InvariantCulture)] = pair.Value.ToString();
+            root["xr"] = xr;
+        }
+        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
     }
 
     /// <summary>
@@ -227,6 +248,16 @@ public sealed class InputRecording
                 return null;
             }
             var recording = new InputRecording { Notes = (string)root["notes"] ?? string.Empty };
+            if (root["pads"] is JsonObject pads)
+                foreach (var pair in pads)
+                    if (int.TryParse(pair.Key, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int index)
+                        && Enum.TryParse<ControllerFamily>((string)pair.Value, out var family))
+                        recording.Pads[index] = family;
+            if (root["xr"] is JsonObject xrNode)
+                foreach (var pair in xrNode)
+                    if (int.TryParse(pair.Key, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int index)
+                        && Enum.TryParse<ControllerFamily>((string)pair.Value, out var family))
+                        recording.XRControllers[index] = family;
             int skipped = 0;
             foreach (var t in ticks)
             {

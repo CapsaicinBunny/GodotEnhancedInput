@@ -63,8 +63,10 @@ public partial class InputPlayer
                 anyEvaluated = true;
 
                 _readEntry = entry;
+                _readControllers = compiled.Binding.Controllers;
                 var input = isEnum ? ReadOptionSample(action, compiled) : ReadSampleOf(compiled, memory, kind);
                 _readEntry = null;
+                _readControllers = ControllerTypes.None;
 
                 ProfiledBinding bindingTrace = null;
                 if (trace != null)
@@ -403,6 +405,13 @@ public partial class InputPlayer
         {
             var modifier = modifiers[i];
             if (modifier == null || !modifier.Enabled) continue;
+            if (modifier is FieldMaskModifier mask)
+            {
+                // Works on the whole value: drops fields and their tracking flags.
+                value = mask.ApplyTo(value);
+                stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value.Raw, Field = ValueField.None });
+                continue;
+            }
             var field = ValueFields.Resolve(kind, modifier.Field);
             if (!modifier.Supports(kind, field))
             {
@@ -422,7 +431,7 @@ public partial class InputPlayer
         var kind = value.Kind;
         var v = value.GetField(field);
         var (_, _, count) = ValueFields.Slot(kind, field);
-        if (modifier.WorksOnRotations)
+        if (modifier.TreatsAsRotation(field))
         {
             var direction = new Vector3(v.X, v.Y, v.Z);
             float length = direction.Length();

@@ -369,23 +369,56 @@ from the editor theme, so the dock follows dark and light themes and the accent 
   its path (checked as you type); **▾** beside it opens every input in a list grouped by device — keyboard key
   by key, mouse, any gamepad, joysticks and wheels (a flight stick's stick, twist, throttle and hat; a wheel's
   steering and pedals; every axis and button by number, since which is which depends on the hardware), touch,
-  pen, the device's sensors, XR, an eye tracker, and this project's own Input Map actions and virtual controls;
+  pen, the device's sensors, XR, an eye tracker, MIDI (notes by octave, controllers, drums, pitch bend; with
+  `MidiInputBackend`), and this project's own Input Map actions and virtual controls;
+  **Gamepad** holds **Generic** (any pad, by position) and one section per make — **Xbox** (the Series X|S
+  controller's buttons, with the Elite's paddles), **PlayStation** (the DualSense's: Cross, L2, Create, the
+  touchpad, Mute, the Edge's back buttons), **Nintendo Switch** (the Switch 2 Pro Controller's: B at the bottom,
+  ZR, C, GL and GR) and **Steam Deck** — whose buttons every controller of that make shares, so a mapping chosen
+  there works on all of them (a DualShock 4 as a DualSense, a Joy-Con pair as a Switch 2 pad) and on that make's
+  pads only: an Xbox and a PlayStation mapping can put different actions on one button. **XR** likewise holds
+  **Generic** (any XR controller, poses, hands) and one section per VR controller — **Meta Quest**, **Valve
+  Index**, **Vive**, **Windows Mixed Reality** — with its controls under their own names (a Vive's trackpad, an
+  Index's A, B and grip force; Godot's default OpenXR action map), each limited to that controller. A limited
+  mapping's glyphs and name follow its controller;
   a stick holds its four directions and two axes, the d-pad its buttons and the wheel its notches (the arrow
   opens them, a click chooses the control itself) — with a search (names from every controller family work:
   *cross*, *lt*, *zr*, *steering*, *hat*; a word matches the start of a word, so *stick* finds no joystick) and
   **Listen** at the top; a path typed into the search that the list lacks (`pad2:a`, `key:ctrl + key:s`) is
   offered as is. **Listen** (press a key or button or move a stick; Esc cancels;
-  double-clicking a mapping does the same) and **Compound** sit beside the label. Compound makes several inputs
-  one: WASD, the arrow keys, IJKL, A / D, Left / Right or Down / Up in one click, or your own one after another —
-  up, down, left and right for a 2D axis, negative then positive for one axis — by listening (keys, mouse buttons
-  and the wheel, pad buttons, a stick pushed one way) or chosen from the list. Keys alone give `keys:w/s/a/d` or
-  `keys:a/d`; with anything else the parts become `axis2d(…)` or `axis1d(…)`. What to press is shown under the
-  input. A compound input shows its **Parts** (Up, Down, Left, Right or Negative, Positive) with their glyphs:
-  click one to choose another input for it from the list, or Listen there for it. Then groups and the rebind id,
+  double-clicking a mapping does the same), **Compound** and **Clear** sit beside the label. Clear asks first
+  (in a dialog that names the input and says the mapping stays, with no input, and that Ctrl+Z undoes it), and
+  can remove the mapping's triggers and modifiers too. Under the input, its
+  **Parts** follow the action's control type as soon as it is chosen, one input each: −X and +X for Axis1D, then
+  −Y, +Y, −Z, +Z, −W and +W up to Axis4D (two to eight parts); −Pitch, +Pitch, −Yaw, +Yaw, −Roll and +Roll for
+  Euler and Quaternion; Position, Orientation, Velocity and Angular velocity for a pose (Heading for a 2D one);
+  Origin and Direction for a ray. Each part is tagged in its axis's colour (X red, Y green, Z blue, as the
+  Inspector colours vectors, and W purple; a pose's or ray's fields in their own), shows its input and glyph or
+  *Not set*, and its tooltip says which way it pushes (−Y is up on a 2D axis, down in 3D; −Z is forward). Click
+  one to choose its input from the list, which then offers only what fits it (a button or one axis for −X, an
+  orientation for Orientation), Listen there for it, or **Clear** it there (leave it not set). Setting a part of an input that is not compound yet (a
+  stick, say) builds the input from parts instead, and the row says so; parts of another shape that have no
+  place (the Z parts when the action becomes 2D) are dropped when a part is set. A quaternion's parts give
+  pitch, yaw and roll, so the first one set also adds a Rotation Convert modifier (Euler → quaternion), in the
+  same undo step. Compound offers presets that fit the control type in one click — WASD, the arrow keys, IJKL
+  for two axes; A / D, Left / Right, Down / Up for one; WASD with Q / E or Ctrl / Space for three; the arrows or
+  IJKL to look with Q / E or U / O to lean for a rotation; an XR aim or grip pose; an XR aim ray or the mouse
+  pointer's ray — or every part one after another, by listening (keys, mouse buttons and the wheel, pad buttons,
+  a stick pushed one way) or chosen from the list. Plain keys on one or two axes give `keys:a/d` or
+  `keys:w/s/a/d`; anything else the composite (`axis1d(…)` to `axis4d(…)`, `pose(…)`, `ray(…)`), with `none`
+  for a part not set yet. What to press is shown under the input. Then groups and the rebind id,
+  — a mapping chosen under a make says so under its input ("PlayStation controllers only", with **Any controller**
+  to lift it) and is tagged in orange in the tree —
   and three sections, folded until you open them (the choice is kept per project): **Triggers** and **Modifiers**
   as cards (numbered in green and pink, as their tags) — each with its settings in a line, moved up or down or
-  removed with its buttons, edited in the Inspector with a click — with an **Add** menu offering what the action's value kind supports, and **Glyph
-  selection** (below and in [glyphs](prompts-and-debugging.md#glyphs)). Selecting a context
+  removed with its buttons, edited in the Inspector with a click — with **Add modifier** and **Add trigger**: a
+  list grouped by category (deadzones and calibration, response curves, scale and sensitivity, smoothing, axes
+  and space, position and movement, rotation; press and release, timing, several actions, motion and pointing,
+  code; your own last), a line on what each does, a search by name or by purpose (*drift*, *double tap*) and a
+  category filter. Modifiers are those that work on the action's control type. Then **Glyph
+  selection** (below and in [glyphs](prompts-and-debugging.md#glyphs)), in two parts: *Preview in this editor*
+  (pack, layout family, preview size, style, tint: only how the dock draws glyphs) and *Saved on this mapping*
+  (its glyph override, tint and flair, which the game's prompts use). Selecting a context
   or an action shows its summary and **+ Mapping**. Drag an input to reorder it, into another action's group to
   give it that action, or onto a mapping context to move it there; drag an action's row to move all its inputs
   at once. Drop an action file from the FileSystem dock (or a row of Actions) on a mapping to set its action, or

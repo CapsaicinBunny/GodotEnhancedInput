@@ -82,7 +82,7 @@ public partial class InputPlayer
     /// <summary>
     /// The memory of a modifier of an active binding (or of an action's own modifier, with a null
     /// binding and the action), for reading or seeding what a learning modifier knows — the centre an
-    /// <see cref="AdaptiveDeadzoneModifier"/> learned, the bias of a <see cref="GyroCalibrationModifier"/>
+    /// adaptive <see cref="DeadzoneModifier"/> learned, the bias of a <see cref="GyroCalibrationModifier"/>
     /// (see <see cref="CalibrationResult"/>). Null when the binding is not active or the modifier is not on it.
     /// </summary>
     public ModifierMemory GetModifierMemory(ActionBinding binding, InputModifier modifier, EnhancedInputAction action = null)

@@ -25,6 +25,35 @@ public partial class InputPlayer
     public int ReplayPosition => _replayIndex;
 
     /// <summary>
+    /// The kind of controller of a joypad (by index): from the recording being replayed when it names it, else the
+    /// connected pad's. Mappings limited to some controllers read only theirs (see <see cref="ActionBinding.Controllers"/>).
+    /// </summary>
+    private ControllerFamily PadFamily(int joypad)
+    {
+        if (_replay != null && _replay.Pads.TryGetValue(joypad, out var recorded)) return recorded;
+        return (GetParent() as EnhancedInput)?.GetJoypadDevice(joypad)?.Family ?? ControllerFamily.Unknown;
+    }
+
+    /// <summary>The kind of an XR controller (by index): from the recording being replayed when it names it, else the connected one's.</summary>
+    private ControllerFamily XRFamily(int index)
+    {
+        if (_replay != null && _replay.XRControllers.TryGetValue(index, out var recorded)) return recorded;
+        return (GetParent() as EnhancedInput)?.GetCustomDevice(XRInputBackend.DeviceType, index)?.Family ?? ControllerFamily.Unknown;
+    }
+
+    // Keeps each connected pad's and XR controller's kind in the recording, so a replay limits mappings the same way.
+    private void NoteRecordedPads()
+    {
+        if (_recording == null || GetParent() is not EnhancedInput system) return;
+        foreach (var device in system.Devices)
+        {
+            if (!device.IsConnected || device.Index < 0) continue;
+            if (device.Kind == InputDeviceKind.Joypad) _recording.Pads.TryAdd(device.Index, device.Family);
+            else if (device.DeviceType == XRInputBackend.DeviceType && device.Family != ControllerFamily.Unknown) _recording.XRControllers[device.Index] = device.Family;
+        }
+    }
+
+    /// <summary>
     /// Starts recording everything this player receives (events, virtual controls, injections) and the
     /// time step of every tick. For an exact replay, start while nothing is held (e.g. at level start)
     /// and replay into a player with the same contexts, mode, profile and settings.
@@ -33,6 +62,7 @@ public partial class InputPlayer
     {
         _recording = new InputRecording { Notes = notes ?? string.Empty };
         _recordingPending = new RecordedTick();
+        NoteRecordedPads();
         // Enum actions remember their option between ticks: the replay starts from the same selections (−1: none yet).
         foreach (var pair in _states)
             if (pair.Key.ValueKind == ActionValueKind.Enum)
@@ -338,6 +368,7 @@ public partial class InputPlayer
                 input.At = UseEventTimes && now > start && input.Stamp > start ? System.Math.Min(1.0, (double)(input.Stamp - start) / (now - start)) : 0.0;
             _recordingPending.Delta = delta;
             _recording.Ticks.Add(_recordingPending);
+            NoteRecordedPads();
             _recordingPending = new RecordedTick();
         }
         return delta;

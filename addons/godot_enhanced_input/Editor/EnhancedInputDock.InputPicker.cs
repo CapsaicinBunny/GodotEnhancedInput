@@ -9,10 +9,10 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// Choosing an input from a list. The ▾ button next to the mapping's Input opens every input
 /// <see cref="InputControlCatalog"/> knows, grouped by device, with a search field and Listen at the top; a path
-/// typed into the search that the list lacks (<c>pad2:a</c>, <c>key:ctrl + key:s</c>) is offered too. Compound
-/// inputs (key sets, <c>axis1d</c> / <c>axis2d</c>) show their parts under the Input row: each part opens the same
-/// list, limited to inputs that can be a part, or listens for one. <b>Choose 4 / 2 from the list</b> in the
-/// Compound menu picks the parts one after another.
+/// typed into the search that the list lacks (<c>pad2:a</c>, <c>key:ctrl + key:s</c>) is offered too. The parts of
+/// the action's control type (<see cref="CompoundLayout"/>: −X, +X… for axes, pitch, yaw and roll for rotations, a
+/// pose's or ray's fields) show under the Input row: each part opens the same list, limited to inputs that fit it, or
+/// listens for one. <b>Choose each part from the list</b> in the Compound menu picks them one after another.
 /// </summary>
 public partial class EnhancedInputDock
 {
@@ -25,12 +25,17 @@ public partial class EnhancedInputDock
     private List<InputControlEntry> _pickerEntries = new();
     private VBoxContainer _partsField;
     private GridContainer _partsGrid;
+    private Label _partsNote;
+    private Button _pickerListen, _pickerClear;
 
     // What the open picker sets: the whole input (-1) or one part of the mapping's compound input.
     private int _pickerPart = -1;
-    // Choosing a new compound input part by part: the parts so far and how many it needs (0: not doing that).
+    // Choosing a new compound input part by part: the parts so far and the layout they fill (null: not doing that).
     private readonly List<InputSource> _pickedParts = new();
-    private int _pickNeeded;
+    private CompoundLayout _pickLayout;
+    // The controllers of the first part chosen under a make, for a mapping not limited yet.
+    private ControllerTypes? _pickedLimit;
+    private int _pickNeeded => _pickLayout?.Slots.Count ?? 0;
     // Listening for one part of the compound input (-1: Listen sets the whole input).
     private int _listenPart = -1;
 
@@ -51,7 +56,12 @@ public partial class EnhancedInputDock
         _pickerTitle.CustomMinimumSize = new Vector2(_ui.Px(340), 0);
         box.AddChild(_pickerTitle);
         var head = _ui.Row(6);
-        head.AddChild(_ui.Button("Listen", ListenFromPicker, "InputEventKey", "Close the list and press the input instead (Esc cancels)."));
+        _pickerListen = _ui.Button("Listen", ListenFromPicker, "InputEventKey", "Close the list and press the input instead (Esc cancels).");
+        head.AddChild(_pickerListen);
+        // Changing a part that is set: it can be left unset instead (undoable, so it needs no warning).
+        _pickerClear = _ui.Button("Clear", () => PickPath("none"), null);
+        _pickerClear.Icon = Icon("Clear") ?? Icon("Remove");
+        head.AddChild(_pickerClear);
         _pickerSearch = new LineEdit
         {
             PlaceholderText = "Search names, or type a path", ClearButtonEnabled = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
@@ -92,6 +102,13 @@ public partial class EnhancedInputDock
         EnsurePicker();
         _pickerPart = part;
         _pickerEntries = PickerEntries();
+        // A pose's or ray's fields come from tracked devices: there is nothing to press for them.
+        var slot = PickerSlot();
+        _pickerListen.Disabled = slot != null && !slot.IsAxisPart;
+        _pickerListen.TooltipText = _pickerListen.Disabled ? $"Choose {slot.Name} from the list: Listen takes keys, buttons and stick directions."
+            : "Close the list and press the input instead (Esc cancels).";
+        _pickerClear.Visible = _pickNeeded == 0 && slot != null && CurrentPickerPath() != null;
+        if (slot != null) _pickerClear.TooltipText = $"Leave {slot.Name} not set: it reads nothing until you choose an input for it. Ctrl+Z undoes it.";
         _pickerSearch.Text = string.Empty;
         UpdatePickerTitle(null);
         FillPicker(string.Empty);
@@ -117,13 +134,14 @@ public partial class EnhancedInputDock
         var binding = SelectedBinding();
         string action = binding?.Action?.Name ?? "this mapping";
         string text;
-        if (_pickNeeded > 0)
+        var slot = PickerSlot();
+        if (_pickNeeded > 0 && slot != null)
         {
             int index = _pickedParts.Count;
-            text = $"Choose {PartName(index, _pickNeeded)} ({index + 1} of {_pickNeeded}) for {action}.";
+            text = $"Choose {slot.Name} ({index + 1} of {_pickNeeded}) for {action}.";
             if (index > 0) text += $" So far: {string.Join(", ", _pickedParts.Select(p => InputPrompts.GetName(p)))}.";
         }
-        else if (_pickerPart >= 0) text = $"Choose {PartName(_pickerPart, PartCount(binding))} for {action}.";
+        else if (slot != null) text = $"Choose {slot.Name} for {action}.";
         else text = $"Choose the input for {action}.";
         _pickerTitle.Text = warning ?? text;
         _pickerTitle.AddThemeColorOverride("font_color", warning != null ? _ui.Warning : _ui.Muted);
@@ -133,11 +151,12 @@ public partial class EnhancedInputDock
     private string CurrentPickerPath()
     {
         if (_pickNeeded > 0) return null;
-        var source = SelectedBinding()?.Source;
-        if (_pickerPart < 0) return BindingEditing.PathOf(source);
-        if (!IsAxisCompound(source)) return null;
-        var parts = source.GetParts();
-        return _pickerPart < parts.Count ? InputSourcePath.Format(parts[_pickerPart]) : null;
+        var binding = SelectedBinding();
+        if (_pickerPart < 0) return BindingEditing.PathOf(binding?.Source);
+        var layout = PartsLayout(binding);
+        if (layout == null || _pickerPart >= layout.Slots.Count) return null;
+        var part = layout.Place(binding.Source, out _)[_pickerPart];
+        return part == null ? null : InputSourcePath.Format(part);
     }
 
     private void FillPicker(string search)
@@ -145,7 +164,9 @@ public partial class EnhancedInputDock
         if (_pickerTree == null) return;
         _pickerTree.Clear();
         var root = _pickerTree.CreateItem();
-        bool partsOnly = _pickerPart >= 0 || _pickNeeded > 0;
+        // Choosing a part: only the inputs that fit it (a button or one axis for −X; a position for a pose's Position).
+        var slot = PickerSlot();
+        bool partsOnly = slot != null;
         bool searching = !string.IsNullOrWhiteSpace(search);
         string current = CurrentPickerPath();
         TreeItem chosen = null;
@@ -166,15 +187,17 @@ public partial class EnhancedInputDock
             }
         }
 
+        // Sections open while searching, and when only a few inputs fit (a pose's Orientation): else they start folded.
+        bool open = searching || (partsOnly && _pickerEntries.Count(e => slot.CanTake(e)) <= 12);
         var groups = new Dictionary<string, TreeItem>();
         // Controls by section and path: one input can sit in several sections (axis 0 is roll and steering).
         var controls = new Dictionary<string, TreeItem>();
         foreach (var entry in _pickerEntries)
         {
-            if (partsOnly && !entry.CanBePart) continue;
+            if (partsOnly && !slot.CanTake(entry)) continue;
             if (!entry.Matches(search)) continue;
             // A part (a stick's "Up") sits under its control; the control is shown for it even when it is not a choice here.
-            var parent = entry.Parent.Length == 0 ? GroupItem(root, groups, entry.Group, searching)
+            var parent = entry.Parent.Length == 0 ? GroupItem(root, groups, entry.Group, open)
                 : controls.TryGetValue($"{entry.Group}|{entry.Parent}", out var whole) ? whole
                 : ControlHeading(root, groups, controls, InputControlCatalog.ParentOf(entry), searching || partsOnly);
             var item = _pickerTree.CreateItem(parent);
@@ -184,13 +207,16 @@ public partial class EnhancedInputDock
             item.SetCustomColor(1, _ui.Muted);
             if (_ui.MonoFont != null) item.SetCustomFont(1, _ui.MonoFont);
             item.SetMetadata(0, entry.Path);
+            item.SetMetadata(1, (int)entry.Controllers);
             string full = entry.Parent.Length > 0 ? entry.Keywords : entry.Label;
             string tip = $"{full}\n{entry.Path}  ·  gives {entry.Kind}";
             item.SetTooltipText(0, tip);
             item.SetTooltipText(1, tip);
             // Its parts start folded (open while searching); the arrow opens them, a click chooses the control.
             item.Collapsed = !searching;
-            if (current != null && string.Equals(entry.Path, current, StringComparison.OrdinalIgnoreCase))
+            // The current input, where the mapping's controllers put it (a PlayStation mapping under PlayStation).
+            if (current != null && string.Equals(entry.Path, current, StringComparison.OrdinalIgnoreCase)
+                && (partsOnly || entry.Controllers == (SelectedBinding()?.Controllers ?? ControllerTypes.None)))
             {
                 chosen ??= item;   // marked wherever it sits; the list opens on the first
                 item.SetCustomColor(0, _ui.Accent);
@@ -308,8 +334,10 @@ public partial class EnhancedInputDock
         "Pen" => "InputEventMouseMotion",
         "Device sensors" => "InputEventMagnifyGesture",
         "Joysticks and wheels" => "JoyAxis",
+        "Xbox" or "PlayStation" or "Nintendo Switch" or "Steam" => "JoyButton",
         "XR" => "XRController3D",
         "Eye tracker" => "GuiVisibilityVisible",
+        "MIDI" => "AudioStreamPlayer",
         _ => "InputEventAction",
     };
 
@@ -348,11 +376,17 @@ public partial class EnhancedInputDock
     private void PickItem(TreeItem item)
     {
         if (item == null) return;
-        if (IsChoice(item)) PickPath(item.GetMetadata(0).AsString());
+        if (IsChoice(item))
+            PickPath(item.GetMetadata(0).AsString(), item.GetMetadata(1).VariantType == Variant.Type.Int ? (ControllerTypes)item.GetMetadata(1).AsInt32() : null);
         else if (item.GetChildCount() > 0) item.Collapsed = !item.Collapsed;
     }
 
-    private void PickPath(string path)
+    /// <summary>
+    /// Sets what the open list was for to <paramref name="path"/>. An entry of the list also gives the mapping its
+    /// controllers (<paramref name="controllers"/>: a make's for the entries under it, any for the rest); a typed path
+    /// leaves them. A part chosen under a make limits a mapping that is not limited yet.
+    /// </summary>
+    private void PickPath(string path, ControllerTypes? controllers = null)
     {
         var source = InputSourcePath.TryParse(path);
         var binding = SelectedBinding();
@@ -363,10 +397,11 @@ public partial class EnhancedInputDock
             string formatted = InputSourcePath.Format(source);
             if (_pickedParts.Any(part => InputSourcePath.Format(part) == formatted))
             {
-                UpdatePickerTitle($"{InputPrompts.GetName(source)} is already one of the parts: choose another one for {PartName(_pickedParts.Count, _pickNeeded)}.");
+                UpdatePickerTitle($"{InputPrompts.GetName(source)} is already one of the parts: choose another one for {PickerSlot()?.Name}.");
                 return;
             }
             _pickedParts.Add(source);
+            if (controllers is { } made && made != ControllerTypes.None) _pickedLimit ??= made;
             if (_pickedParts.Count < _pickNeeded)
             {
                 // The list stays open for the next part.
@@ -376,11 +411,12 @@ public partial class EnhancedInputDock
                 _pickerSearch.GrabFocus();
                 return;
             }
-            var compound = CompoundOf(_pickedParts);
+            var layout = _pickLayout;
+            var compound = layout.Build(_pickedParts, binding.Source);
+            var limit = binding.Controllers == ControllerTypes.None ? _pickedLimit : null;
             EndPickSequence();
             _picker.Hide();
-            Change("Assign input", binding, ActionBinding.PropertyName.Source, compound);
-            SetStatus($"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(compound)}");
+            AssignParts("Assign input", binding, layout, compound, limit: limit);
             return;
         }
 
@@ -388,11 +424,30 @@ public partial class EnhancedInputDock
         _picker.Hide();
         if (part >= 0)
         {
-            SetCompoundPart(part, source);
+            SetCompoundPart(part, source, controllers is { } made && made != ControllerTypes.None && binding.Controllers == ControllerTypes.None ? made : null);
             return;
         }
-        _pathEdit.Text = InputSourcePath.Format(source);
-        ApplyPath(_pathEdit.Text);
+        if (controllers == null)
+        {
+            _pathEdit.Text = InputSourcePath.Format(source);
+            ApplyPath(_pathEdit.Text);
+            return;
+        }
+        // From the list: the input and the mapping's controllers in one undo step.
+        source = BindingEditing.KeepSettings(source, binding.Source);
+        var undo = _plugin.GetUndoRedo();
+        undo.CreateAction("Set binding input");
+        undo.AddDoProperty(binding, ActionBinding.PropertyName.Source, source);
+        undo.AddUndoProperty(binding, ActionBinding.PropertyName.Source, binding.Source);
+        if (controllers.Value != binding.Controllers)
+        {
+            undo.AddDoProperty(binding, ActionBinding.PropertyName.Controllers, (int)controllers.Value);
+            undo.AddUndoProperty(binding, ActionBinding.PropertyName.Controllers, (int)binding.Controllers);
+        }
+        undo.AddDoMethod(this, MethodName.SaveContext, _selectedPath);
+        undo.AddUndoMethod(this, MethodName.SaveContext, _selectedPath);
+        undo.CommitAction();
+        SetStatus($"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(source)}  ·  {ControllerTypeSets.Describe(binding.Controllers)}");
     }
 
     private void OnPickerHidden()
@@ -405,7 +460,8 @@ public partial class EnhancedInputDock
 
     private void EndPickSequence()
     {
-        _pickNeeded = 0;
+        _pickLayout = null;
+        _pickedLimit = null;
         _pickedParts.Clear();
     }
 
@@ -415,10 +471,10 @@ public partial class EnhancedInputDock
         if (_pickNeeded > 0)
         {
             var already = _pickedParts.ToList();
-            int needed = _pickNeeded;
+            var layout = _pickLayout;
             EndPickSequence();
             _picker.Hide();
-            StartCompoundListening(needed, already);
+            StartCompoundListening(layout, already);
             return;
         }
         int part = _pickerPart;
@@ -428,11 +484,11 @@ public partial class EnhancedInputDock
     }
 
     /// <summary>Compound menu: choose the parts of a new compound input from the list, one after another.</summary>
-    private void StartPickingParts(int parts)
+    private void StartPickingParts(CompoundLayout layout)
     {
-        if (SelectedBinding() == null) return;
+        if (SelectedBinding() == null || layout == null) return;
         EndPickSequence();
-        _pickNeeded = parts;
+        _pickLayout = layout;
         OpenInputPicker(0, _compound);
     }
 
@@ -440,11 +496,25 @@ public partial class EnhancedInputDock
     //  The parts of a compound input
     // ------------------------------------------------------------------
 
-    private static bool IsAxisCompound(InputSource source) => source != null
-        && (source.Kind is SourceKind.KeyAxis1D or SourceKind.KeyAxis2D
-            || (source.Kind == SourceKind.Composite && source.CompositeMode is CompositeMode.Axis1D or CompositeMode.Axis2D));
+    /// <summary>
+    /// The parts the mapping's input is shown and built from: those of its action's control type (−X, +X… for axes,
+    /// pitch, yaw and roll for rotations, a pose's or ray's fields), else the input's own when it is compound.
+    /// </summary>
+    private static CompoundLayout PartsLayout(ActionBinding binding)
+    {
+        if (binding == null) return null;
+        var kind = binding.Action?.ValueKind ?? ActionValueKind.Digital;
+        return CompoundLayout.For(kind) ?? CompoundLayout.Of(binding.Source);
+    }
 
-    private static int PartCount(ActionBinding binding) => IsAxisCompound(binding?.Source) ? binding.Source.GetParts().Count : 0;
+    /// <summary>The part the open list fills: the next one of a sequence, the one clicked, or null for the whole input.</summary>
+    private CompoundSlot PickerSlot()
+    {
+        if (_pickLayout != null) return _pickedParts.Count < _pickLayout.Slots.Count ? _pickLayout.Slots[_pickedParts.Count] : null;
+        if (_pickerPart < 0) return null;
+        var layout = PartsLayout(SelectedBinding());
+        return layout != null && _pickerPart < layout.Slots.Count ? layout.Slots[_pickerPart] : null;
+    }
 
     private VBoxContainer BuildPartsRow()
     {
@@ -452,13 +522,19 @@ public partial class EnhancedInputDock
         _partsGrid.AddThemeConstantOverride("h_separation", _ui.Px(6));
         _partsGrid.AddThemeConstantOverride("v_separation", _ui.Px(4));
         _partsField = _ui.Field("Parts", _partsGrid);
-        _partsField.TooltipText = "Each part of the compound input: click one to choose another input for it, from the list or by listening.";
+        _partsField.TooltipText = "The inputs this one is built from, one per part of the control type: click a part to choose its input, from the list or by listening.";
+        _partsNote = _ui.MutedLabel(string.Empty, small: true, wrap: true);
+        _partsField.AddChild(_partsNote);
         _partsField.Visible = false;
         return _partsField;
     }
 
-    /// <summary>Shows the parts of a compound input under the Input row; hidden for any other input.</summary>
-    private void UpdatePartsRow(InputSource source)
+    /// <summary>
+    /// Shows the parts of the mapping's control type under the Input row, each with its input or "Not set": two for
+    /// one axis up to eight for four, six for a rotation, a pose's or ray's fields. Hidden when the control type is
+    /// given whole by one input (a button, an integer, a touch contact…) and the input is not compound.
+    /// </summary>
+    private void UpdatePartsRow(ActionBinding binding)
     {
         if (_partsGrid == null) return;
         foreach (var child in _partsGrid.GetChildren())
@@ -466,72 +542,138 @@ public partial class EnhancedInputDock
             _partsGrid.RemoveChild(child);
             child.QueueFree();
         }
-        bool show = IsAxisCompound(source);
-        _partsField.Visible = show;
-        if (!show) return;
-        var parts = source.GetParts();
-        for (int i = 0; i < parts.Count; i++)
+        var layout = PartsLayout(binding);
+        _partsField.Visible = layout != null;
+        if (layout == null) return;
+        var placed = layout.Place(binding.Source, out int left);
+        // Axis parts pair up on a row (−X beside +X); a pose's or ray's fields take a row each.
+        _partsGrid.Columns = layout.IsAxes ? 4 : 2;
+        for (int i = 0; i < placed.Length; i++)
         {
             int index = i;
-            _partsGrid.AddChild(_ui.MutedLabel(ShortPartName(i, parts.Count)));
+            var slot = layout.Slots[i];
+            var part = placed[i];
+            var tag = _ui.Tag(slot.Label, SlotColour(slot));
+            tag.TooltipText = slot.Name;
+            tag.MouseFilter = Control.MouseFilterEnum.Pass;
+            _partsGrid.AddChild(tag);
             var button = new Button
             {
-                Text = InputPrompts.GetName(parts[i]),
-                TooltipText = $"{InputSourcePath.Format(parts[i])}\nClick to choose another input for {PartName(i, parts.Count)}.",
+                Text = part == null ? "Not set" : InputPrompts.GetName(part),
+                TooltipText = part == null ? $"{slot.Name}: not set.\nClick to choose its input." : $"{slot.Name}: {InputSourcePath.Format(part)}\nClick to choose another input for it.",
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Alignment = HorizontalAlignment.Left,
                 TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true,
-                Icon = PartGlyph(parts[i]),
+                Icon = part == null ? null : PartGlyph(part),
             };
+            if (part == null) button.AddThemeColorOverride("font_color", _ui.Muted);
             button.AddThemeConstantOverride("icon_max_width", _ui.Px(18));
             button.Pressed += () => OpenInputPicker(index, button);
             _partsGrid.AddChild(button);
         }
+        _partsNote.Text = PartsNote(binding, layout, left);
+        _partsNote.Visible = _partsNote.Text.Length > 0;
     }
+
+    /// <summary>What the parts row says besides the parts: the input is whole, some parts have no place, a quaternion's conversion.</summary>
+    private static string PartsNote(ActionBinding binding, CompoundLayout layout, int left)
+    {
+        var notes = new List<string>();
+        var source = binding.Source;
+        if (CompoundLayout.Of(source) == null && source != null && source.Kind != SourceKind.None)
+            notes.Add($"{InputPrompts.GetName(source)} gives the whole value. Setting a part builds the input from parts instead.");
+        if (left > 0)
+            notes.Add($"{left} of the input's parts {(left == 1 ? "has" : "have")} no place in {binding.Action?.ValueKind.ToString() ?? "this shape"}: setting a part drops {(left == 1 ? "it" : "them")}.");
+        if (layout.NeedsEulerToQuaternion)
+            notes.Add(HasEulerToQuaternion(binding)
+                ? "Pitch, yaw and roll become the rotation through the Rotation Convert modifier (Euler → quaternion)."
+                : "The parts give pitch, yaw and roll: setting one adds a Rotation Convert modifier (Euler → quaternion) to make them the rotation.");
+        return string.Join(" ", notes);
+    }
+
+    private Color SlotColour(CompoundSlot slot) => slot.IsAxisPart ? _ui.AxisColour(slot.Axis) : _ui.FieldColour(slot.Axis);
 
     private Texture2D PartGlyph(InputSource part)
     {
-        var style = GlyphStyle();
+        var style = GlyphStyleFor(SelectedBinding());
         if (style == null) return null;
         var paths = InputGlyphs.GetGlyphPaths(part, style.Value, GlyphOutline);
         return paths.Count == 0 ? null : InputGlyphs.RenderStrip(paths, _ui.Px(18), GlyphTone, GlyphTint, 1);
     }
 
-    /// <summary>Replaces one part of the mapping's compound input (refused when another part already reads that input).</summary>
-    private void SetCompoundPart(int index, InputSource part)
+    /// <summary>Sets one part of the mapping's input (refused when another part already reads that input); the others stay.</summary>
+    private void SetCompoundPart(int index, InputSource part, ControllerTypes? limit = null)
     {
         var binding = SelectedBinding();
-        var source = binding?.Source;
-        if (part == null) return;
-        if (!IsAxisCompound(source))
+        if (part == null || binding == null) return;
+        var layout = PartsLayout(binding);
+        if (layout == null || index < 0 || index >= layout.Slots.Count)
         {
-            // Undone or retyped while the list or Listen was waiting.
-            SetStatus("The input is no longer compound: nothing changed.");
+            // The control type changed (or was undone) while the list or Listen was waiting.
+            SetStatus("This mapping's input has no such part now: nothing changed.");
             return;
         }
-        var parts = source.GetParts();
-        if (index < 0 || index >= parts.Count) return;
+        var placed = layout.Place(binding.Source, out int left);
         string path = InputSourcePath.Format(part);
-        if (path == InputSourcePath.Format(parts[index])) return;
-        for (int i = 0; i < parts.Count; i++)
+        if (placed[index] != null && path == InputSourcePath.Format(placed[index])) return;
+        for (int i = 0; i < placed.Length; i++)
         {
-            if (i == index || InputSourcePath.Format(parts[i]) != path) continue;
-            SetStatus($"{InputPrompts.GetName(part)} is already {PartName(i, parts.Count)}: choose another input for {PartName(index, parts.Count)}.");
+            if (i == index || placed[i] == null || InputSourcePath.Format(placed[i]) != path) continue;
+            SetStatus($"{InputPrompts.GetName(part)} is already {layout.Slots[i].Name}: choose another input for {layout.Slots[index].Name}.");
             return;
         }
-        parts[index] = part;
-        var compound = BindingEditing.KeepSettings(CompoundOf(parts), source);
-        Change("Set input part", binding, ActionBinding.PropertyName.Source, compound);
-        SetStatus($"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(compound)}");
+        placed[index] = part;
+        AssignParts("Set input part", binding, layout, layout.Build(placed, binding.Source), left, limit);
+    }
+
+    /// <summary>
+    /// Sets the mapping's input to one built from parts, as one undo step: a quaternion action's parts also get the
+    /// Rotation Convert modifier (Euler → quaternion) when the mapping has none.
+    /// </summary>
+    private void AssignParts(string label, ActionBinding binding, CompoundLayout layout, InputSource source, int dropped = 0, ControllerTypes? limit = null)
+    {
+        bool convert = layout?.NeedsEulerToQuaternion == true && !HasEulerToQuaternion(binding);
+        var undo = _plugin.GetUndoRedo();
+        undo.CreateAction(label);
+        undo.AddDoProperty(binding, ActionBinding.PropertyName.Source, source);
+        undo.AddUndoProperty(binding, ActionBinding.PropertyName.Source, binding.Source);
+        if (limit is { } controllers && controllers != binding.Controllers)
+        {
+            undo.AddDoProperty(binding, ActionBinding.PropertyName.Controllers, (int)controllers);
+            undo.AddUndoProperty(binding, ActionBinding.PropertyName.Controllers, (int)binding.Controllers);
+        }
+        if (convert)
+        {
+            var modifiers = new Godot.Collections.Array<InputModifier>(binding.Modifiers)
+            {
+                new RotationConvertModifier { Conversion = RotationConversion.EulerToQuaternion },
+            };
+            undo.AddDoProperty(binding, ActionBinding.PropertyName.Modifiers, modifiers);
+            undo.AddUndoProperty(binding, ActionBinding.PropertyName.Modifiers, binding.Modifiers);
+        }
+        undo.AddDoMethod(this, MethodName.SaveContext, _selectedPath);
+        undo.AddUndoMethod(this, MethodName.SaveContext, _selectedPath);
+        undo.CommitAction();
+        string status = $"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(source)}";
+        if (convert) status += "  ·  added Rotation Convert (Euler → quaternion)";
+        if (dropped > 0) status += $"  ·  dropped {dropped} part{(dropped == 1 ? "" : "s")} the control type has no place for";
+        if (limit is { } set && set != ControllerTypes.None) status += $"  ·  {ControllerTypeSets.Describe(set)} only";
+        SetStatus(status);
+    }
+
+    private static bool HasEulerToQuaternion(ActionBinding binding)
+    {
+        foreach (var modifier in binding.Modifiers)
+            if (modifier is RotationConvertModifier { Conversion: RotationConversion.EulerToQuaternion }) return true;
+        return false;
     }
 
     private void StartPartListening(int part)
     {
-        var binding = SelectedBinding();
-        int count = PartCount(binding);
-        if (part < 0 || part >= count) return;
+        var layout = PartsLayout(SelectedBinding());
+        if (layout == null || part < 0 || part >= layout.Slots.Count || !layout.Slots[part].IsAxisPart) return;
         StartListening();
         _listenPart = part;
-        string name = PartName(part, count);
+        string name = layout.Slots[part].Name;
         SetStatus($"Listening for {name}… press a key, button or stick direction (Esc cancels).");
         ShowInputHint($"Press the key, button or stick direction for {name}. Esc cancels.");
     }

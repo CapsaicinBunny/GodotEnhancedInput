@@ -18,7 +18,7 @@ public partial class EnhancedInputDock
     private Tree _bindings;
     private OptionButton _contextFilter;
     private string _onlyContextPath;
-    private Button _addBinding, _removeBinding, _listen;
+    private Button _addBinding, _removeBinding, _listen, _clearInput;
 
     // Inspector
     private Label _detailTitle, _detailPath;
@@ -29,7 +29,7 @@ public partial class EnhancedInputDock
     private Label _pathError, _inputHint;
     private VBoxContainer _modifierCards, _triggerCards;
     private PanelContainer _modifierCount, _triggerCount;
-    private MenuButton _addModifier, _addTrigger;
+    private Button _addModifier, _addTrigger;
 
     // What custom-drawn cells show, per row (rebuilt with the tree).
     private readonly Dictionary<TreeItem, Texture2D> _rowStrips = new();
@@ -267,13 +267,16 @@ public partial class EnhancedInputDock
                 {
                     var binding = bindings[i];
                     var item = _bindings.CreateItem(group);
-                    item.SetText(0, binding?.Source == null ? "(no input)" : InputPrompts.GetName(binding.Source));
+                    // Named as its controllers name it ("Cross" for a PlayStation mapping), else by position ("South").
+                    var ownStyle = ControllerTypeSets.StyleOf(binding?.Controllers ?? ControllerTypes.None) ?? JoypadStyle.Generic;
+                    item.SetText(0, binding?.Source == null ? "(no input)" : InputPrompts.GetName(binding.Source, ownStyle));
                     item.SetCustomColor(0, _ui.Muted);
                     _rowPaths[item] = BindingEditing.PathOf(binding?.Source);
                     item.SetCellMode(1, TreeItem.TreeCellMode.Custom);
                     item.SetCustomDrawCallback(1, pathDraw);
-                    item.SetTooltipText(1, binding?.Source == null ? "no input" : InputPrompts.GetName(binding.Source));
-                    var strip = GlyphStripFor(binding, glyphStyle, GlyphHeight);
+                    item.SetTooltipText(1, binding?.Source == null ? "no input" : InputPrompts.GetName(binding.Source, ownStyle));
+                    // A mapping for one make of controller shows that make's glyphs, whatever the preview's family.
+                    var strip = GlyphStripFor(binding, glyphStyle == null ? null : ControllerTypeSets.StyleOf(binding.Controllers) ?? glyphStyle, GlyphHeight);
                     if (strip != null) _rowStrips[item] = strip;
                     item.CustomMinimumHeight = Math.Max(_ui.Px(28), (strip?.GetHeight() ?? 0) + _ui.Px(8));
                     item.SetCellMode(2, TreeItem.TreeCellMode.Custom);
@@ -306,11 +309,12 @@ public partial class EnhancedInputDock
         UpdateDetail();
     }
 
-    /// <summary>A mapping's modifiers (pink) and triggers (green) as tags; value kinds are blue.</summary>
+    /// <summary>A mapping's controllers (orange), modifiers (pink) and triggers (green) as tags; value kinds are blue.</summary>
     private (string, Color)[] StackTags(ActionBinding binding)
     {
         if (binding == null) return Array.Empty<(string, Color)>();
         var tags = new List<(string, Color)>();
+        if (ControllersTag(binding) is { } controllers) tags.Add((controllers, _ui.Controller));
         foreach (var m in binding.Modifiers) if (m != null) tags.Add((BindingEditing.ShortName(m), _ui.Modifier));
         foreach (var t in binding.Triggers) if (t != null) tags.Add((BindingEditing.ShortName(t), _ui.Trigger));
         if (binding.Groups is { Length: > 0 }) tags.Add((string.Join(", ", binding.Groups), _ui.Muted));
@@ -410,13 +414,17 @@ public partial class EnhancedInputDock
         _bindingName.FocusExited += () => ApplyBindingName(_bindingName.Text);
         _mappingFields.AddChild(_ui.Field("Binding name", _bindingName));
 
-        // Input: Listen and Compound beside the label, so the path and its list button get the whole width.
+        // Input: Listen, Compound and Clear beside the label, so the path and its list button get the whole width.
         var inputHead = _ui.Row(6);
         inputHead.AddChild(_ui.MutedLabel("Input", small: true));
         inputHead.AddChild(DockUi.Spacer());
         _listen = _ui.Button("Listen", StartListening, "InputEventKey", "Assign the next key, button or stick movement to this mapping (Esc cancels). Double-clicking a mapping does the same.");
         inputHead.AddChild(_listen);
         inputHead.AddChild(BuildCompoundMenu());
+        _clearInput = _ui.Button("Clear", ConfirmClearInput, null,
+            "Remove this mapping's input (asks first; Ctrl+Z undoes it). The mapping stays, with no input; its triggers and modifiers can go too.");
+        _clearInput.Icon = Icon("Clear") ?? Icon("Remove");
+        inputHead.AddChild(_clearInput);
         _pathRow = _ui.Row(6);
         _pathEdit = new LineEdit { PlaceholderText = "key:space · pad:a · pad:left_stick · @xr:trigger", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         if (_ui.MonoFont != null) _pathEdit.AddThemeFontOverride("font", _ui.MonoFont);
@@ -427,6 +435,7 @@ public partial class EnhancedInputDock
         var inputField = _ui.Column(4);
         inputField.AddChild(inputHead);
         inputField.AddChild(_pathRow);
+        inputField.AddChild(BuildLimitRow());
         _mappingFields.AddChild(inputField);
         _pathError = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false };
         _pathError.AddThemeColorOverride("font_color", _ui.Error);
@@ -464,8 +473,7 @@ public partial class EnhancedInputDock
         var section = _ui.Section(modifiers ? "Modifiers" : "Triggers", out var body, count, foldKey: modifiers ? "modifiers" : "triggers");
         var cards = _ui.Column(6);
         body.AddChild(cards);
-        var add = new MenuButton { Text = modifiers ? "Add modifier" : "Add trigger", Icon = Icon("Add"), Flat = false, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-        add.GetPopup().IdPressed += id => AddStackItem(modifiers, add.GetPopup().GetItemText(add.GetPopup().GetItemIndex((int)id)));
+        var add = BuildStackAddButton(modifiers);
         body.AddChild(add);
         if (modifiers) { _modifierCards = cards; _modifierCount = count; _addModifier = add; }
         else { _triggerCards = cards; _triggerCount = count; _addTrigger = add; }
@@ -640,6 +648,7 @@ public partial class EnhancedInputDock
                     _selectionSummary.AddChild(row);
                 }
                 _pathEdit.Text = _groupsEdit.Text = _rebindEdit.Text = _bindingName.Text = string.Empty;
+                ShowLimit(null);
                 UpdatePartsRow(null);
                 return;
             }
@@ -660,11 +669,13 @@ public partial class EnhancedInputDock
             _bindingName.Text = binding.RebindDisplayName;
             _pathEdit.Text = BindingEditing.PathOf(binding.Source);
             _pathError.Visible = false;
-            UpdatePartsRow(binding.Source);
+            UpdatePartsRow(binding);
+            _clearInput.Disabled = !HasInput(binding);
+            _clearInput.TooltipText = _clearInput.Disabled ? "This mapping has no input."
+                : "Remove this mapping's input (asks first; Ctrl+Z undoes it). The mapping stays, with no input; its triggers and modifiers can go too.";
             _groupsEdit.Text = BindingEditing.GroupsText(binding);
+            ShowLimit(binding);
             _rebindEdit.Text = binding.RebindId;
-            FillStackMenu(_addModifier, BindingEditing.ModifierTypesFor(binding.Action?.ValueKind ?? ActionValueKind.Digital));
-            FillStackMenu(_addTrigger, BindingEditing.TriggerTypes);
             RebuildStackCards(true, binding);
             RebuildStackCards(false, binding);
             UpdateGlyphPanel(binding);
@@ -675,14 +686,6 @@ public partial class EnhancedInputDock
         }
     }
 
-    private static void FillStackMenu(MenuButton menu, IEnumerable<Type> types)
-    {
-        var popup = menu.GetPopup();
-        popup.Clear();
-        int id = 0;
-        foreach (var t in types) popup.AddItem(BindingEditing.ShortName(t), id++);
-    }
-
     private void ApplyBindingName(string text)
     {
         if (_updatingDetail) return;
@@ -690,6 +693,81 @@ public partial class EnhancedInputDock
         var name = (text ?? string.Empty).Trim();
         if (binding == null || name == binding.RebindDisplayName) return;
         Change("Set binding name", binding, ActionBinding.PropertyName.RebindDisplayName, name);
+    }
+
+    // ------------------------------------------------------------------
+    //  Clearing the input
+    // ------------------------------------------------------------------
+
+    private static bool HasInput(ActionBinding binding) => binding?.Source != null && binding.Source.Kind != SourceKind.None;
+
+    /// <summary>
+    /// Clear, beside Listen: asks first (what goes, that the mapping stays, that Ctrl+Z undoes it), with a choice to
+    /// remove the mapping's triggers and modifiers too.
+    /// </summary>
+    private void ConfirmClearInput()
+    {
+        var binding = SelectedBinding();
+        if (!HasInput(binding)) return;
+        if (_listening) StopListening(null);
+        if (_compoundNeeded > 0) StopCompound(null);
+        int triggers = binding.Triggers.Count(t => t != null);
+        int modifiers = binding.Modifiers.Count(m => m != null);
+
+        var dialog = new ConfirmationDialog { Title = "Clear input", OkButtonText = "Clear" };
+        var box = _ui.Column(8);
+        // Wrapped text needs a width before the first layout, else the dialog grows to fit one word per line.
+        var width = new Vector2(_ui.Px(400), 0);
+        var warning = new Label
+        {
+            Text = $"Clear {BindingEditing.PathOf(binding.Source)} from this mapping of {binding.Action?.Name ?? "no action"}?",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = width,
+        };
+        warning.AddThemeColorOverride("font_color", _ui.Warning);
+        box.AddChild(warning);
+        var note = _ui.MutedLabel("The mapping stays, with no input, until you choose another. Ctrl+Z undoes it.", wrap: true);
+        note.CustomMinimumSize = width;
+        box.AddChild(note);
+        CheckBox alsoStack = null;
+        if (triggers + modifiers > 0)
+        {
+            var what = new List<string>();
+            if (triggers > 0) what.Add(triggers == 1 ? "1 trigger" : $"{triggers} triggers");
+            if (modifiers > 0) what.Add(modifiers == 1 ? "1 modifier" : $"{modifiers} modifiers");
+            alsoStack = new CheckBox { Text = $"Also remove its {string.Join(" and ", what)}" };
+            box.AddChild(alsoStack);
+        }
+        dialog.AddChild(box);
+        dialog.Confirmed += () =>
+        {
+            ClearInput(binding, alsoStack?.ButtonPressed == true);
+            dialog.QueueFree();
+        };
+        dialog.Canceled += () => dialog.QueueFree();
+        AddChild(dialog);
+        dialog.PopupCentered();
+    }
+
+    /// <summary>Sets the mapping's input to none (and empties its triggers and modifiers when asked), as one undo step.</summary>
+    private void ClearInput(ActionBinding binding, bool stack)
+    {
+        if (binding == null) return;
+        string old = BindingEditing.PathOf(binding.Source);
+        var undo = _plugin.GetUndoRedo();
+        undo.CreateAction(stack ? "Clear input, triggers and modifiers" : "Clear input");
+        undo.AddDoProperty(binding, ActionBinding.PropertyName.Source, InputSource.Nothing());
+        undo.AddUndoProperty(binding, ActionBinding.PropertyName.Source, binding.Source);
+        if (stack)
+        {
+            undo.AddDoProperty(binding, ActionBinding.PropertyName.Triggers, new Godot.Collections.Array<InputTrigger>());
+            undo.AddUndoProperty(binding, ActionBinding.PropertyName.Triggers, binding.Triggers);
+            undo.AddDoProperty(binding, ActionBinding.PropertyName.Modifiers, new Godot.Collections.Array<InputModifier>());
+            undo.AddUndoProperty(binding, ActionBinding.PropertyName.Modifiers, binding.Modifiers);
+        }
+        undo.AddDoMethod(this, MethodName.SaveContext, _selectedPath);
+        undo.AddUndoMethod(this, MethodName.SaveContext, _selectedPath);
+        undo.CommitAction();
+        SetStatus($"{binding.Action?.Name ?? "binding"}  ←  none{(stack ? ", no triggers or modifiers" : "")}  ·  Ctrl+Z brings back {old}");
     }
 }
 #endif

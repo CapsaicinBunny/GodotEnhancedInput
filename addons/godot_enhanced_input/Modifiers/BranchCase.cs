@@ -1,0 +1,25 @@
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>
+/// One case of a <see cref="BranchModifier"/> in <see cref="BranchCondition.OptionCases"/>: the modifiers run while its
+/// Enum action has the option <see cref="Option"/>.
+/// </summary>
+[Tool]
+public partial class BranchCase : Resource
+{
+    /// <summary>The option id this case is for (one of the Enum action's <see cref="InputEnumOption.Id"/>s).</summary>
+    [Export] public string Option { get; set; } = string.Empty;
+
+    /// <summary>The modifiers run while the action has that option.</summary>
+    [Export] public Godot.Collections.Array<InputModifier> Modifiers { get; set; } = new();
+
+    /// <summary>A case: <paramref name="modifiers"/> while the action has <paramref name="option"/>.</summary>
+    public static BranchCase Create(string option, params InputModifier[] modifiers)
+    {
+        var item = new BranchCase { Option = option ?? string.Empty };
+        foreach (var modifier in modifiers) item.Modifiers.Add(modifier);
+        return item;
+    }
+}

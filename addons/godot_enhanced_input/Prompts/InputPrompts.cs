@@ -99,11 +99,12 @@ public static class InputPrompts
                     _ => "Touchpad",
                 };
             case SourceKind.DeviceControl:
-                return source.ControlName.Replace('_', ' ');
+                return source.DeviceType == MidiInputBackend.DeviceType ? MidiInputBackend.NameOf(source.ControlName) : source.ControlName.Replace('_', ' ');
             case SourceKind.Composite:
             {
                 var names = new List<string>();
-                foreach (var part in source.Parts) names.Add(GetName(part, style));
+                foreach (var part in source.Parts)
+                    if (part != null && part.Kind != SourceKind.None) names.Add(GetName(part, style));   // a part not set yet says nothing
                 return source.CompositeMode switch
                 {
                     CompositeMode.WithModifiers => string.Join(" + ", names),

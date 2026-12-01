@@ -27,6 +27,13 @@ public abstract class InputBackend
     /// <summary>Called every tick before the players are evaluated: read the hardware and write control values.</summary>
     public virtual void Poll(double delta) { }
 
+    /// <summary>
+    /// Offered every input event the system receives, before the players see it (once per event): a backend whose
+    /// hardware Godot reports as events (MIDI) writes its controls here. True when the event was this backend's, so the
+    /// players do not get it.
+    /// </summary>
+    public virtual bool HandleEvent(InputEvent @event) => false;
+
     /// <summary>Vibration request for one of this backend's devices (ignore it if the device cannot vibrate).</summary>
     public virtual void Rumble(InputDeviceInfo device, float weak, float strong, float seconds) { }
 

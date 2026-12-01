@@ -53,7 +53,7 @@ public enum CalibrationStage
 /// ends (the range is measured until it is covered, or until <see cref="Finish"/>). Feed it a reading every
 /// frame with <see cref="Update"/> (or <see cref="UpdateFromJoypad"/> / <see cref="UpdateFromPlayer"/>); the
 /// <see cref="Result"/> is applied to a <see cref="DeviceProfile"/>, a <see cref="CalibrationModifier"/>, a
-/// deadzone, an <see cref="AdaptiveDeadzoneModifier"/> or a <see cref="GyroCalibrationModifier"/>.
+/// deadzone, an adaptive <see cref="DeadzoneModifier"/> or a <see cref="GyroCalibrationModifier"/>.
 /// <see cref="CalibrationWizard"/> is a ready-made screen around it.
 /// </summary>
 public sealed class CalibrationSession
@@ -480,7 +480,7 @@ public sealed class CalibrationSession
 /// <summary>
 /// What a <see cref="CalibrationSession"/> measured, and how to use it: a <see cref="DeviceProfile"/>'s
 /// per-axis calibration, a <see cref="CalibrationModifier"/>, a deadzone sized to the measured drift and
-/// noise, or the learned state of an <see cref="AdaptiveDeadzoneModifier"/> or a <see cref="GyroCalibrationModifier"/>.
+/// noise, or the learned state of an adaptive <see cref="DeadzoneModifier"/> or a <see cref="GyroCalibrationModifier"/>.
 /// </summary>
 public sealed class CalibrationResult
 {
@@ -758,12 +758,13 @@ public sealed class CalibrationResult
     }
 
     /// <summary>
-    /// Seeds an adaptive deadzone with the measured rest point and noise (the memory from
-    /// <see cref="InputPlayer.GetModifierMemory"/>), and by default stops it learning further.
+    /// Seeds an adaptive deadzone (<see cref="DeadzoneModifier.Adaptive"/>) with the measured rest point and noise (the
+    /// memory from <see cref="InputPlayer.GetModifierMemory"/>), and by default stops it learning further. A deadzone
+    /// that is not adaptive is left alone.
     /// </summary>
-    public void ApplyTo(AdaptiveDeadzoneModifier modifier, ModifierMemory memory, bool freezeLearning = true)
+    public void ApplyTo(DeadzoneModifier modifier, ModifierMemory memory, bool freezeLearning = true)
     {
-        if (modifier == null || memory == null) return;
+        if (modifier == null || memory == null || !modifier.Adaptive) return;
         var center = new Vector2(Rest.X, Rest.Y);
         if (center.Length() > modifier.MaxCenterOffset) center = center.Normalized() * modifier.MaxCenterOffset;
         float jitter = Mathf.Max(Noise.X, Noise.Y) * 2f;

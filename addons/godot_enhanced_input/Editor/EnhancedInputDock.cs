@@ -579,7 +579,8 @@ public partial class EnhancedInputDock : VBoxContainer
     private void AddStackItem(bool modifiers, string typeName)
     {
         var binding = SelectedBinding();
-        var item = BindingEditing.Create(typeName);
+        // From the list it was chosen in: a name both lists have (Hysteresis) is that list's.
+        Resource item = modifiers ? BindingEditing.CreateModifier(typeName) : BindingEditing.CreateTrigger(typeName);
         if (binding == null || item == null) return;
         if (modifiers)
         {
@@ -1056,16 +1057,18 @@ public partial class EnhancedInputDock : VBoxContainer
         GetViewport().SetInputAsHandled();
         var binding = SelectedBinding();
         if (binding == null) { StopListening("The mapping is gone."); return; }
+        string note = ListenNote(binding, @event);
         if (_listenPart >= 0)
         {
             // One part of the compound input (a Parts button, then Listen in the list).
             int part = _listenPart;
             StopListening(null);
             SetCompoundPart(part, source);
+            if (note.Length > 0) SetStatus(_status.Text + note);
             return;
         }
         Change("Assign input", binding, ActionBinding.PropertyName.Source, source);
-        StopListening($"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(source)}");
+        StopListening($"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(source)}{note}");
     }
 
     /// <inheritdoc/>

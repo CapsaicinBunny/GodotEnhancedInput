@@ -39,7 +39,7 @@ gravity (pointing to the ground at rest).
 | Kind | Reads | Path examples | Value nature |
 |---|---|---|---|
 | `Key` | one key — physical (default), by key code or by printed label; Shift, Ctrl, Alt and Meta either side or one side (*Key Side*) | `key:space`, `keycode:a`, `keylabel:a`, `key:shift`, `key:left_shift`, `key:right_ctrl` | state |
-| `KeyAxis1D` / `KeyAxis2D` | two or four keys as one axis or vector (in the dock: **Compound** next to Listen, which also builds `axis1d` / `axis2d` composites from mouse buttons, pad buttons and stick directions; **Parts** changes one at a time) | `keys:a/d`, `keys:w/s/a/d` | state |
+| `KeyAxis1D` / `KeyAxis2D` | two or four keys as one axis or vector (in the dock: **Compound** next to Listen, which also builds `axis1d` to `axis4d` composites from mouse buttons, pad buttons and stick directions; **Parts** shows the parts of the action's control type and changes one at a time) | `keys:a/d`, `keys:w/s/a/d` | state |
 | `MouseButton` | a mouse button, or a wheel notch as a one-tick press | `mouse:left`, `mouse:wheel_up` | state |
 | `MouseMotion` | mouse movement summed over the tick | `mouse:motion` | delta |
 | `MousePosition` | pointer position in viewport pixels | `mouse:position` | absolute |
@@ -84,6 +84,8 @@ deltas as they are and treats states as rates, `DifferentiateModifier` turns abs
 |---|---|---|
 | `Axis1D` | negative, positive | positive − negative |
 | `Axis2D` | up, down, left, right | a vector (up = −Y) |
+| `Axis3D` | −X, +X, −Y, +Y, −Z, +Z | three axes, each positive − negative (for 3D movement: left, right, down, up, forward, back) |
+| `Axis4D` | −X, +X, −Y, +Y, −Z, +Z, −W, +W | four axes |
 | `WithModifiers` | modifiers…, value | the last part, only while every other part is held (`Ctrl + S`, `Shift + click`) |
 | `AnyOf` | any | the strongest part |
 | `Pose` | position, orientation, linear velocity, angular velocity (later parts optional) | a [3D pose](structured-values.md), every part from one device |
@@ -94,8 +96,15 @@ Skeletons and custom values ride on one backend control (the XR backend commits 
 is on): `@xr:hand`, `@xr:body`, `skeleton(@xr1:hand)`, or
 your backend's `SetSkeleton` / `SetCustom` controls (see [structured values](structured-values.md#skeletons)).
 
-Text forms: `pose(@xr:aim)` (the pose's parts), `pose(a, b, c, d)`, `pose2d(p, h)`, `ray(@xr:aim)`,
-`ray(mouse:position)`. Touch and pens also read whole samples: `touch:contact`, `touch2:contact`,
+Text forms: `axis3d(key:a, key:d, key:q, key:e, key:w, key:s)`, `axis4d(…)` with eight parts, `none` for a
+part not set (`axis2d(key:w, none, key:a, key:d)`), `pose(@xr:aim)` (the pose's parts), `pose(a, b, c, d)`,
+`pose2d(p, h)`, `ray(@xr:aim)`, `ray(mouse:position)`. The X, Z and W pairs follow `Opposing` and Y follows
+`OpposingVertical` when both of a pair are held.
+
+`CompoundLayout.For(kind)` gives the parts an action of a control type is built from (−X, +X… for axes; pitch,
+yaw and roll for `Euler` and `Quaternion`; a pose's or ray's fields), with their names and which way each pushes;
+`Place(source, out left)` puts an input's parts in those slots and `Build(parts)` makes the input from them —
+for rebinding menus that label each part. Touch and pens also read whole samples: `touch:contact`, `touch2:contact`,
 `touch:count` (fingers down) and `pen:sample` — see [structured values](structured-values.md).
 
 ```csharp
@@ -200,6 +209,42 @@ show L1/R1, L4/L5/R4/R5 for the back buttons), `device.HardwareFeatures` (what t
 platform now) follow from it. Modes can require features and roles (`InputMode.RequiredFeatures`,
 `RequiredRoles` — e.g. a wheel **and** pedals as separate devices).
 
+### Mappings for one kind of controller
+
+A `pad:` input reads any pad: `pad:a` is the bottom face button of an Xbox pad, a DualSense or a Switch Pro
+alike. To give each make its own mapping (an Xbox profile and a PlayStation profile that put different
+actions on the same button), limit the mapping with `ActionBinding.Controllers`:
+
+```csharp
+var jump = new ActionBinding { Action = jumpAction, Source = InputSourcePath.Parse("pad:a"), Controllers = ControllerTypeSets.PlayStation };
+var dodge = new ActionBinding { Action = dodgeAction, Source = InputSourcePath.Parse("pad:a"), Controllers = ControllerTypeSets.Xbox };
+```
+
+- `ControllerTypes` has one flag per recognised model (`DualSense`, `DualShock4`, `XboxSeries`, `SwitchPro`,
+  `JoyConLeft`, `SteamDeck`…), `SteamInput` for Steam Input's virtual pad and `OtherPads` for the rest; `None`
+  (the default) is any controller. `ControllerTypeSets.Xbox`, `PlayStation`, `Nintendo` and `Steam` are the
+  families (Xbox includes the Steam Input pad, which presents itself as one).
+- XR controllers are kinds too: `MetaTouch`, `ValveIndex`, `ViveController`, `MixedReality` (`ControllerTypeSets.XR`).
+  The XR backend tells them by their OpenXR interaction profile (`ControllerDetection.FromXRProfile`, kept up to date
+  when the runtime switches controllers), so an `@xr:` mapping limited to a Valve Index reads only Index
+  controllers, lists its prompt while an Index is in use, and draws the Index glyphs (`InputGlyphs.GetGlyphNames`
+  with the mapping's controllers).
+- While the mapping is read, pads of other types are skipped: sticks, composites and parts too, and an
+  explicit `pad1:a` reads nothing when pad 1 is another make. Keys, mouse, touch and other devices are not
+  affected (the validator notes a limit on an input that reads no pad).
+- Its prompts are listed only for the pad in use (or the style asked for, or `JoypadStyleOverride`); with no
+  pad known yet, each limited mapping is listed in its own family's style.
+- A capture for a slot whose mappings are all limited takes only those pads' input.
+- Two mappings of one button to different actions are not reported as a conflict when their controllers do
+  not overlap.
+- A recording keeps each pad's kind (`InputRecording.Pads`), so a replay limits mappings the same way.
+
+In the editor, choosing an input under **Gamepad → Xbox**, **PlayStation**, **Nintendo Switch** or **Steam Deck** in
+the input list limits the mapping to that make (every controller of it: the sections list the newest controller's
+buttons, which the older ones share), and one under **XR → Meta Quest**, **Valve Index**, **Vive** or **Windows Mixed
+Reality** to that VR controller; the **Generic** sections take any controller. **Any controller** under the
+mapping's input lifts the limit.
+
 ### Device profiles
 
 A `DeviceProfile` (in `EnhancedInput.DeviceProfiles`) matches devices by GUID or by part of their
@@ -230,7 +275,7 @@ type `xr`:
 
 | Tracker | Controls |
 |---|---|
-| Controllers and the head | every button, trigger and stick by its XR name (`trigger`, `grip`, `primary`, `ax_button`…); each pose (`default`, `aim`, `grip`, `palm`, `eye_gaze_pose`) as `<pose>/position`, `<pose>/orientation` (quaternion), `<pose>/rotation` (Euler), `<pose>/linear_velocity`, `<pose>/angular_velocity` |
+| Controllers and the head | every button, trigger and stick by its XR name (`trigger`, `grip`, `primary`, `ax_button`…; the device's `Family` says which controller it is, from its OpenXR interaction profile); each pose (`default`, `aim`, `grip`, `palm`, `eye_gaze_pose`) as `<pose>/position`, `<pose>/orientation` (quaternion), `<pose>/rotation` (Euler), `<pose>/linear_velocity`, `<pose>/angular_velocity` |
 | Hands (hand tracking) | `hand/tracked`, `hand/<joint>/position` and `/orientation` for wrist, palm and fingertips, `hand/pinch` and `hand/grab` (0…1; ranges in `PinchRange`, `GrabRange`) |
 | Face | `eyes/gaze` (−1…1, right and down positive), `eyes/closed_left`, `eyes/closed_right`, `eyes/wide`, `jaw_open` |
 
@@ -251,6 +296,30 @@ similar) implement `IEyeTracker` (`IsAvailable`, `TryGetGaze`, `IsUserPresent`, 
 `head/orientation` and `head/rotation`. The device disconnects while the tracker is unavailable.
 `MouseGazeSimulator` follows the mouse, for building gaze features without the hardware. Pair
 `@eye:gaze` with a [`DwellTrigger`](triggers.md) for look-to-select.
+
+### MIDI
+
+`MidiInputBackend` opens Godot's MIDI inputs (`OS.OpenMidiInputs`; set `OpenInputs = false` when the game opens
+them itself) and makes each a device of type `midi`:
+
+```csharp
+EnhancedInput.Instance.AddBackend(new MidiInputBackend());
+```
+
+| Control | Value |
+|---|---|
+| `note/<0…127>` | the key's velocity, 0…1, while held (middle C is `note/60`, "C4") |
+| `note/<n>/pressure` | that key's pressure (polyphonic aftertouch), 0…1 |
+| `cc/<0…127>` | a controller — knob, fader, pedal (`cc/1` mod wheel, `cc/64` sustain pedal) — 0…1 |
+| `pitch_bend` | the pitch wheel, −1…1, 0 at rest |
+| `pressure` | the channel's pressure (aftertouch), 0…1 |
+| `program` | the last program (preset) chosen, 0…127 |
+
+Each reads any channel; `ch1/…` to `ch16/…` read one (`@midi:ch10/note/38` is a General MIDI snare). `@midi1:` is
+the second MIDI input. Prompts name them as musicians do ("C4", "Sustain Pedal", "Snare (ch 10)"), and the input
+list has them under **MIDI**: notes by octave, controllers, the drums of channel 10, pitch bend, pressure and
+program. MIDI events reach the backend before the players (`InputBackend.HandleEvent`), and are recorded and
+replayed as device controls.
 
 ### Tracked values
 

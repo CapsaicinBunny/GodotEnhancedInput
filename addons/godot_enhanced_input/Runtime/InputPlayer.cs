@@ -86,10 +86,10 @@ public partial class InputPlayer : Node, ISourceReader
     /// <summary>Overrides the view basis for view-dependent modifiers (handy for 2D games and tests).</summary>
     public Basis? ViewBasisOverride { get; set; }
 
-    /// <summary>Overrides the vertical field of view, in degrees, for <see cref="FovScaleModifier"/>.</summary>
+    /// <summary>Overrides the vertical field of view, in degrees, for <see cref="ScaleModifier.ByFieldOfView"/>.</summary>
     public float? ViewFovOverride { get; set; }
 
-    /// <summary>Overrides the screen DPI for <see cref="DpiScaleModifier"/> (tests, custom displays).</summary>
+    /// <summary>Overrides the screen DPI for <see cref="ScaleModifier.ByScreenDpi"/> (tests, custom displays).</summary>
     public float? ScreenDpiOverride { get; set; }
 
     /// <summary>The raw input this player has received.</summary>
@@ -320,8 +320,9 @@ public partial class InputPlayer : Node, ISourceReader
     private bool _dispatching;
     private int _blockRank = int.MaxValue;
 
-    // Reader masking for the binding being read.
+    // Reader masking for the binding being read: its context entry, and the controllers it is limited to.
     private ContextEntry _readEntry;
+    private ControllerTypes _readControllers;
     private bool _readSilenced;
 
     // ------------------------------------------------------------------

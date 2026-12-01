@@ -73,9 +73,39 @@ public static class InputGlyphs
     public static List<string> GetGlyphPaths(ActionBinding binding, JoypadStyle style = JoypadStyle.Generic, bool outline = false)
     {
         if (binding == null) return new List<string>();
-        var own = binding.PromptGlyphFor(FamilyOf(binding.Source, style));
-        if (HasFile(own)) return new List<string> { own.ResourcePath };
-        return GetGlyphPaths(binding.Source, style, outline);
+        var before = _xr;
+        _xr = binding.Controllers;   // an XR mapping for one controller draws that controller's glyphs
+        try
+        {
+            var own = binding.PromptGlyphFor(FamilyOf(binding.Source, style));
+            if (HasFile(own)) return new List<string> { own.ResourcePath };
+            return GetGlyphPaths(binding.Source, style, outline);
+        }
+        finally { _xr = before; }
+    }
+
+    // The XR controllers the glyphs being looked up are for (a mapping's ActionBinding.Controllers); see DeviceControlGlyph.
+    [System.ThreadStatic] private static ControllerTypes _xr;
+
+    /// <summary>
+    /// As <see cref="GetGlyphNames(InputSource, JoypadStyle)"/> for a mapping limited to <paramref name="controllers"/>: an XR
+    /// control is drawn with that controller's glyphs (a Valve Index's buttons from the Index family).
+    /// </summary>
+    public static List<string> GetGlyphNames(InputSource source, JoypadStyle style, ControllerTypes controllers)
+    {
+        var before = _xr;
+        _xr = controllers;
+        try { return GetGlyphNames(source, style); }
+        finally { _xr = before; }
+    }
+
+    /// <summary>As <see cref="FamilyOf(InputSource, JoypadStyle)"/> for a mapping limited to <paramref name="controllers"/>.</summary>
+    public static string FamilyOf(InputSource source, JoypadStyle style, ControllerTypes controllers)
+    {
+        var before = _xr;
+        _xr = controllers;
+        try { return FamilyOf(source, style); }
+        finally { _xr = before; }
     }
 
     /// <summary>Whether a texture is saved as a file of its own (not embedded as a sub-resource, not built in code).</summary>
@@ -263,6 +293,14 @@ public static class InputGlyphs
     // A mapping's strip: its own glyph (unless rebound to another source), else the source's glyphs; its tint and flair.
     private static ImageTexture RenderMapping(ActionBinding binding, InputSource reboundTo, JoypadStyle style, int height, GlyphTone tone, Color tint, bool outline)
     {
+        var before = _xr;
+        _xr = binding.Controllers;
+        try { return RenderMappingIn(binding, reboundTo, style, height, tone, tint, outline); }
+        finally { _xr = before; }
+    }
+
+    private static ImageTexture RenderMappingIn(ActionBinding binding, InputSource reboundTo, JoypadStyle style, int height, GlyphTone tone, Color tint, bool outline)
+    {
         List<string> paths;
         if (reboundTo != null) paths = GetGlyphPaths(reboundTo, style, outline);
         else if (binding.PromptGlyphFor(FamilyOf(binding.Source, style)) is { } own && !HasFile(own)) paths = new List<string> { EmbeddedPath(own) };
@@ -415,7 +453,7 @@ public static class InputGlyphs
                     _ => "touch_swipe_move",
                 });
             case SourceKind.DeviceControl:
-                return Add(names, DeviceControlGlyph(source.DeviceType, source.ControlName));
+                return Add(names, DeviceControlGlyph(source.DeviceType, source.ControlName, _xr));
             case SourceKind.Gesture:
                 return Add(names, Touch + source.GestureChannel switch
                 {
@@ -439,9 +477,13 @@ public static class InputGlyphs
                     }
                     return names.Count > before;
                 }
+                int first = names.Count;
                 foreach (var part in source.Parts)
+                {
+                    if (source.IsAxisComposite && (part == null || part.Kind == SourceKind.None)) continue;   // a part not set yet
                     if (!Collect(part, style, names)) return false;
-                return true;
+                }
+                return names.Count > first;
             default:
                 return false;
         }
@@ -521,9 +563,48 @@ public static class InputGlyphs
     /// <c>grip</c>, <c>primary</c>, <c>ax_button</c>…), show the Meta Quest set (right hand: XR does not say which);
     /// XR poses (<c>aim/position</c>…) the controller. Null for anything else.
     /// </summary>
-    public static string DeviceControlGlyph(string deviceType, string control)
+    public static string DeviceControlGlyph(string deviceType, string control) => DeviceControlGlyph(deviceType, control, ControllerTypes.None);
+
+    /// <summary>
+    /// As <see cref="DeviceControlGlyph(string, string)"/> for a mapping limited to <paramref name="controllers"/>: a Valve
+    /// Index mapping's buttons, triggers, thumbstick and trackpad come from the Index glyphs; a Vive's or a Windows Mixed
+    /// Reality controller's trackpad from the Index trackpad (they have no glyphs of their own); the rest, and any other
+    /// mapping, from the Meta Quest glyphs.
+    /// </summary>
+    public static string DeviceControlGlyph(string deviceType, string control, ControllerTypes controllers)
     {
         if (deviceType != "xr" || string.IsNullOrEmpty(control)) return null;
+        var xr = controllers & ControllerTypeSets.XR;
+        if (xr == ControllerTypes.ValveIndex)
+        {
+            switch (control)
+            {
+                case "trigger" or "trigger_click" or "trigger_touch": return Index + "index_rt";
+                case "primary" or "thumbstick": return Index + "index_stick_r";
+                case "primary_click" or "primary_touch": return Index + "index_stick_r_press";
+                case "secondary" or "trackpad" or "secondary_touch": return Index + "index_track";
+                case "secondary_click": return Index + "index_track_press";
+                case "ax_button" or "ax_touch": return Index + "index_button_a";
+                case "by_button" or "by_touch": return Index + "index_button_b";
+                case "menu_button" or "select_button": return Index + "index_button";
+            }
+        }
+        else if (xr == ControllerTypes.ViveController)
+        {
+            switch (control)
+            {
+                case "primary" or "primary_touch": return Index + "index_track";
+                case "primary_click": return Index + "index_track_press";
+            }
+        }
+        else if (xr == ControllerTypes.MixedReality)
+        {
+            switch (control)
+            {
+                case "secondary" or "secondary_touch": return Index + "index_track";
+                case "secondary_click": return Index + "index_track_press";
+            }
+        }
         switch (control)
         {
             case "hand": return Touch + "touch_hand_open";
@@ -544,6 +625,7 @@ public static class InputGlyphs
     }
 
     private const string Quest = "meta_quest/";
+    private const string Index = "valve_index/";
     private static readonly string[] PoseParts = { "/position", "/orientation", "/rotation", "/linear_velocity", "/angular_velocity" };
 
     /// <summary>The glyph of a mouse button (wheel directions included).</summary>

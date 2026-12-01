@@ -102,8 +102,10 @@ public partial class InputPlayer : IChannelMask
                     nature = nature == null || nature == bindingNature ? bindingNature : ValueNature.State;
 
                     _readEntry = entry;
+                    _readControllers = compiled.Binding.Controllers;
                     var value = source?.Read(this) ?? Vector4.Zero;
                     _readEntry = null;
+                    _readControllers = ControllerTypes.None;
                     ProfiledBinding bindingTrace = null;
                     if (trace != null)
                     {
@@ -389,7 +391,22 @@ public partial class InputPlayer : IChannelMask
     };
 
     bool IChannelMask.IsMasked(in SourceKey exactKey)
-        => _readEntry != null && ChannelHidden(_readEntry, Raw.PhysicalOf(exactKey));
+        => _readEntry != null && (ChannelHidden(_readEntry, Raw.PhysicalOf(exactKey)) || OtherController(exactKey));
+
+    /// <summary>
+    /// A pad's or XR controller's channel while reading a mapping limited to other kinds of controller
+    /// (<see cref="ActionBinding.Controllers"/>).
+    /// </summary>
+    private bool OtherController(in SourceKey key)
+    {
+        if (_readControllers == ControllerTypes.None || key.Device < 0) return false;
+        if (key.IsJoypad) return !ControllerTypeSets.Allows(_readControllers, PadFamily(key.Device));
+        if (IsXRKey(key)) return !ControllerTypeSets.Allows(_readControllers, XRFamily(key.Device));
+        return false;
+    }
+
+    private static bool IsXRKey(in SourceKey key)
+        => key.Kind == RawKind.DeviceControl && key.Name != null && key.Name.StartsWith(XRInputBackend.DeviceType + "/", System.StringComparison.Ordinal);
 
     Vector4 ISourceReader.Read(in SourceKey key) => ReadRaw(key, _readEntry != null ? this : null);
 
@@ -411,7 +428,8 @@ public partial class InputPlayer : IChannelMask
 
     bool ISourceReader.WasCanceled(in SourceKey key, out InputEndReason reason) => Raw.WasCanceled(key, out reason);
 
-    private bool HiddenFromRead(in SourceKey key) => _readEntry != null && key.Device != SourceKey.AnyDevice && ChannelHidden(_readEntry, Raw.PhysicalOf(key));
+    private bool HiddenFromRead(in SourceKey key)
+        => _readEntry != null && key.Device != SourceKey.AnyDevice && (ChannelHidden(_readEntry, Raw.PhysicalOf(key)) || OtherController(key));
 
     Vector2 ISourceReader.ReadStick(JoyAxis x, JoyAxis y, int device) => Raw.ReadStick(x, y, device, _readEntry != null ? this : null);
 

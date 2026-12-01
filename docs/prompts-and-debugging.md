@@ -55,6 +55,11 @@ The style is detected from the joypad's name (`InputPrompts.DetectStyle`); `play
 uses the last used joypad, or the player's first owned one. Set `player.JoypadStyleOverride` to let
 players choose, or pass a style to `GetPrompts`.
 
+A mapping limited to some controllers (`ActionBinding.Controllers`, see
+[mappings for one kind of controller](sources-and-devices.md#mappings-for-one-kind-of-controller)) is listed by
+`GetPrompts` only when it fits: the pad in use, or the style asked for. With no pad known, each is listed in its
+own family's style, so an Xbox and a PlayStation mapping of one action show "A" and "Cross".
+
 ### Source names
 
 `InputPrompts.GetName(source, style)` names any source:

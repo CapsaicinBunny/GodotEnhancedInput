@@ -32,12 +32,12 @@ public partial class InputSource : Resource
 
     /// <summary>
     /// For two opposing inputs on one axis (the left/right keys of <see cref="SourceKind.KeyAxis1D"/> and
-    /// <see cref="SourceKind.KeyAxis2D"/>, the two parts of an Axis1D composite, left/right of an Axis2D one):
-    /// what the axis reads while both are held. Neutral (0) by default.
+    /// <see cref="SourceKind.KeyAxis2D"/>, the two parts of an Axis1D composite, left/right of an Axis2D one, X, Z
+    /// and W of an Axis3D or Axis4D one): what the axis reads while both are held. Neutral (0) by default.
     /// </summary>
     [Export] public OpposingInputs Opposing { get; set; } = OpposingInputs.Neutral;
 
-    /// <summary>The same for the vertical axis of a 2D source (up/down; up is the negative side).</summary>
+    /// <summary>The same for the vertical axis of a 2D source (up/down; up is the negative side) and for Y of a 3D or 4D composite.</summary>
     [Export] public OpposingInputs OpposingVertical { get; set; } = OpposingInputs.Neutral;
 
     /// <summary>The key for <see cref="SourceKind.Key"/>.</summary>
@@ -255,6 +255,9 @@ public partial class InputSource : Resource
         foreach (var part in parts) source.Parts.Add(part);
         return source;
     }
+
+    /// <summary>True for composites that build axes from inputs pushing one way (<see cref="CompositeMode.Axis1D"/> to <see cref="CompositeMode.Axis4D"/>).</summary>
+    public bool IsAxisComposite => _kind == SourceKind.Composite && CompositeMode is CompositeMode.Axis1D or CompositeMode.Axis2D or CompositeMode.Axis3D or CompositeMode.Axis4D;
 
     /// <summary>A key that only counts while modifier keys are held: <c>WithModifiers(Key.S, Key.Ctrl)</c>.</summary>
     public static InputSource WithModifiers(Key key, params Key[] modifiers)
@@ -662,6 +665,13 @@ public partial class InputSource : Resource
                 return V4(CompositeAxis(reader, Strength(0), Strength(1), Opposing, 0, 1), 0f, 0f);
             case CompositeMode.Axis2D:
                 return V4(CompositeAxis(reader, Strength(2), Strength(3), Opposing, 2, 3), CompositeAxis(reader, Strength(0), Strength(1), OpposingVertical, 0, 1), 0f);
+            case CompositeMode.Axis3D or CompositeMode.Axis4D:
+            {
+                // −X, +X, −Y, +Y, −Z, +Z (, −W, +W): each axis from its pair.
+                float Axis(int pair, OpposingInputs rule) => CompositeAxis(reader, Strength(pair * 2), Strength(pair * 2 + 1), rule, pair * 2, pair * 2 + 1);
+                return new Vector4(Axis(0, Opposing), Axis(1, OpposingVertical), Axis(2, Opposing),
+                    CompositeMode == CompositeMode.Axis4D ? Axis(3, Opposing) : 0f);
+            }
             case CompositeMode.Pose or CompositeMode.Pose2D:
                 return Part(0);   // read as numbers: the position (bind to a pose action for the whole sample)
             case CompositeMode.Ray:
@@ -717,8 +727,8 @@ public partial class InputSource : Resource
         {
             nameof(KeyMatch) => keys,
             nameof(Key) => _kind == SourceKind.Key,
-            nameof(Opposing) => _kind is SourceKind.KeyAxis1D or SourceKind.KeyAxis2D || _kind == SourceKind.Composite && CompositeMode is CompositeMode.Axis1D or CompositeMode.Axis2D,
-            nameof(OpposingVertical) => _kind == SourceKind.KeyAxis2D || _kind == SourceKind.Composite && CompositeMode == CompositeMode.Axis2D,
+            nameof(Opposing) => _kind is SourceKind.KeyAxis1D or SourceKind.KeyAxis2D || IsAxisComposite,
+            nameof(OpposingVertical) => _kind == SourceKind.KeyAxis2D || IsAxisComposite && CompositeMode != CompositeMode.Axis1D,
             nameof(KeySide) => _kind == SourceKind.Key && IsSidedKey(Key),
             nameof(PositiveKey) or nameof(NegativeKey) => _kind is SourceKind.KeyAxis1D or SourceKind.KeyAxis2D,
             nameof(UpKey) or nameof(DownKey) => _kind == SourceKind.KeyAxis2D,

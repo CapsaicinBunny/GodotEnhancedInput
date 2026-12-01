@@ -36,7 +36,7 @@ public partial class PromptIconSet : Resource
     public Texture2D GetIcon(ActionPrompt prompt)
     {
         var binding = prompt.Binding;
-        if (binding != null && ReferenceEquals(prompt.Source, binding.Source) && binding.PromptGlyphFor(InputGlyphs.FamilyOf(binding.Source, prompt.Style)) is { } own)
+        if (binding != null && ReferenceEquals(prompt.Source, binding.Source) && binding.PromptGlyphFor(InputGlyphs.FamilyOf(binding.Source, prompt.Style, binding.Controllers)) is { } own)
             return own;
         return GetIcon(prompt.IconKey, prompt.Style);
     }

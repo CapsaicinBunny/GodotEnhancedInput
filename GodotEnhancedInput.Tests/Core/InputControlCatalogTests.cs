@@ -41,7 +41,7 @@ public class InputControlCatalogTests
     [Fact]
     public void SticksTheDpadAndTheWheelHoldTheirParts()
     {
-        string[] PartsOf(string path) => InputControlCatalog.Entries.Where(e => e.Parent == path && !e.Group.StartsWith("Joysticks")).Select(e => e.Path).ToArray();
+        string[] PartsOf(string path) => InputControlCatalog.Entries.Where(e => e.Parent == path && !e.Group.StartsWith("Joysticks") && e.Controllers == ControllerTypes.None).Select(e => e.Path).ToArray();
         PartsOf("pad:left_stick").Should().Equal("pad:left_y-", "pad:left_y+", "pad:left_x-", "pad:left_x+", "pad:left_x", "pad:left_y");
         PartsOf("pad:right_stick").Should().HaveCount(6);
         PartsOf("axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)").Should().Equal("pad:dpad_up", "pad:dpad_down", "pad:dpad_left", "pad:dpad_right");
@@ -51,7 +51,7 @@ public class InputControlCatalogTests
             .And.NotContain(p => p.Contains("dpad"), "the d-pad only shares a section with the sticks");
         InputControlCatalog.Entries.Where(e => e.Matches("numpad")).Should().Contain(e => e.Path == "key:kp1");
         InputControlCatalog.Entries.Where(e => e.Matches("d-pad left")).Select(e => e.Path).Should().Contain("pad:dpad_left");
-        InputControlCatalog.Find("pad:left_stick_press").Group.Should().Be("Gamepad/Sticks and d-pad");
+        InputControlCatalog.Find("pad:left_stick_press").Group.Should().Be("Gamepad/Generic/Sticks and d-pad");
     }
 
     [Fact]
@@ -123,5 +123,38 @@ public class InputControlCatalogTests
         Search("wasd").Select(e => e.Path).Should().Contain("keys:w/s/a/d");
         Search("dpad_up").Select(e => e.Path).Should().Contain("pad:dpad_up");
         Search(string.Empty).Should().HaveCount(InputControlCatalog.Entries.Count);
+    }
+
+    [Fact]
+    public void ControllerSections_UnderGamepadAndXR_OnePerMake()
+    {
+        var makes = new[] { "Gamepad/Xbox", "Gamepad/PlayStation", "Gamepad/Nintendo Switch", "Gamepad/Steam Deck",
+            "XR/Meta Quest", "XR/Valve Index", "XR/Vive", "XR/Windows Mixed Reality" };
+        var entries = InputControlCatalog.Entries;
+        // Every entry under a make is limited to it, and only those are; generic inputs sit under Generic.
+        foreach (var entry in entries)
+            (entry.Controllers != ControllerTypes.None).Should().Be(makes.Contains(entry.Group), entry.ToString());
+        entries.Where(e => e.Group.StartsWith("Gamepad/") && !makes.Contains(e.Group)).Should().OnlyContain(e => e.Group.StartsWith("Gamepad/Generic/"));
+        entries.Where(e => e.Group.StartsWith("XR/") && !makes.Contains(e.Group)).Should().OnlyContain(e => e.Group.StartsWith("XR/Generic/"));
+
+        InputControlEntry In(string group, string path) => entries.Single(e => e.Group == group && e.Path == path);
+        In("Gamepad/Xbox", "pad:a").Label.Should().Be("A");
+        In("Gamepad/Xbox", "pad:a").Controllers.Should().Be(ControllerTypeSets.Xbox, "every Xbox pad");
+        In("Gamepad/Xbox", "pad:paddle1").Label.Should().Be("P1 (Elite)");
+        In("Gamepad/PlayStation", "pad:a").Label.Should().Be("Cross");
+        In("Gamepad/PlayStation", "pad:a").Controllers.Should().Be(ControllerTypeSets.PlayStation, "the DualShock 4 and 3 too");
+        In("Gamepad/PlayStation", "pad:back").Label.Should().Be("Create / Share");
+        In("Gamepad/Nintendo Switch", "pad:a").Label.Should().Be("B", "the bottom face button is B on a Nintendo pad");
+        In("Gamepad/Nintendo Switch", "pad:misc2").Label.Should().Be("C (Switch 2)");
+        In("Gamepad/Steam Deck", "pad:paddle2").Label.Should().Be("L4");
+        entries.Should().Contain(e => e.Group == "Gamepad/PlayStation" && e.Path == "pad:touchpad/position");
+        entries.Should().NotContain(e => e.Group == "Gamepad/Xbox" && e.Path.StartsWith("pad:touchpad"));
+
+        In("XR/Valve Index", "@xr:secondary").Label.Should().Be("Trackpad");
+        In("XR/Valve Index", "@xr:ax_button").Controllers.Should().Be(ControllerTypes.ValveIndex);
+        In("XR/Vive", "@xr:primary").Label.Should().Be("Trackpad", "a Vive wand's primary input is its trackpad");
+        In("XR/Meta Quest", "@xr:primary").Label.Should().Be("Thumbstick");
+        entries.Where(e => e.Matches("dualsense cross")).Select(e => e.Group).Should().Equal("Gamepad/PlayStation");
+        entries.Where(e => e.Matches("index trackpad")).Select(e => e.Group).Should().Contain("XR/Valve Index");
     }
 }

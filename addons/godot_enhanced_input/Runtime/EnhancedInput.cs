@@ -324,6 +324,10 @@ public partial class EnhancedInput : Node
     {
         if (@event == null) return false;
         EnsureDefaultPlayer();
+        // Events a backend turns into its own controls (MIDI): once, before any player sees them.
+        if (stage != IntakeStage.Unhandled)
+            foreach (var backend in _backends)
+                if (backend.HandleEvent(@event)) return false;
         @event = ApplyDeviceProfile(@event);
 
         if (ReferenceEquals(@event, _swallowedJoinPress))

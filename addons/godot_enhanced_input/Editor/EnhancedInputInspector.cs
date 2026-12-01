@@ -128,12 +128,17 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
 
     private static readonly Dictionary<Type, List<Type>> Concrete = new();
 
+    // A type that can be made for the base type: concrete, with a plain constructor, and not superseded by another's mode.
+    private static bool Creatable(Type baseType, Type t)
+        => !t.IsAbstract && baseType.IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) != null
+           && t.GetCustomAttribute<SupersededAttribute>() == null;
+
     /// <summary>The concrete types that can be created for a base type (itself, if concrete).</summary>
     private static List<Type> ConcreteTypes(Type baseType)
     {
         if (Concrete.TryGetValue(baseType, out var list)) return list;
         list = baseType.Assembly.GetTypes()
-            .Where(t => !t.IsAbstract && baseType.IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) != null)
+            .Where(t => Creatable(baseType, t))
             .OrderBy(FriendlyName, StringComparer.Ordinal)
             .ToList();
         // The project's own modifiers and triggers count too.
@@ -145,7 +150,7 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
             catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t != null).ToArray(); }
             catch { continue; }
             foreach (var t in types)
-                if (!t.IsAbstract && baseType.IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) != null && !list.Contains(t)) list.Add(t);
+                if (Creatable(baseType, t) && !list.Contains(t)) list.Add(t);
         }
         Concrete[baseType] = list;
         return list;

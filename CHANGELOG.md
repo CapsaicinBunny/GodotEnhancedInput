@@ -3,6 +3,101 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — modifier audit
+
+### Added
+- **Combine** modifier: the value with another action's — multiplied by its strength, plus it, blended towards it,
+  the stronger per component, only while it is triggered (Gate) or zero while it is (Block).
+- **Branch** modifier: one of two modifier chains (`Then`, `Else`) by a condition — another action triggered, an Enum
+  action's option, a player setting, the input mode; one chain per option of an Enum action (**OptionCases**,
+  `BranchCase`); or a blend of `Then` and `Else` by another action's strength, a fixed weight or a player setting.
+- **Latch** modifier: keeps the last non-zero value (a facing direction), the recent peak (held, then decaying), or a
+  sample while another action is triggered.
+- **FieldMask** modifier: drops fields of structured values (a pose's rotation, a contact's pressure) with their
+  tracking flags.
+- Smoothing: **Median**, **RateLimit**, **HighPass** and **Adaptive** (1€) modes; it follows rotations along the shortest
+  arc, and works on poses, rays, contacts and pens.
+- Smoothing: `Predict` looks ahead by the output's velocity, making up for the lag of smoothing.
+- Quantize: **DominantAxis** mode, `AngleOffset` for turned directions, and `SnapAngle` to snap only near a direction.
+  ViewRelative: relative to the first node of a group. Scale: `ByScreenDpi`, `ByFieldOfView`, `ByDeltaTime`. Curve: an
+  Exponent shape, and `Radial` to shape a vector's length and keep its direction. Deadzone: `Adaptive`.
+- Normalize: `Mode` **CircleToSquare** and **SquareToCircle** change a stick's gate shape.
+- Acceleration: `Mode` **EdgeRamp** — turn acceleration that ramps up while a look stick is held at its edge.
+- Modifiers that read other actions (`InputModifier.ReadsOtherActions`) have their action evaluated at every step, as
+  chord triggers do; the validator reports a missing or unbound action (`missing-modifier-action`,
+  `unbound-modifier-action`), and a Branch case or option its Enum action does not have (`unknown-option`).
+- Validator: **Delta time on mixed inputs** (`delta-time-on-mixed-inputs`) — Scale by delta time or Integrate per
+  second on an action that mixes per-tick inputs (mouse motion, drags) with held ones (a stick, keys). The action
+  treats the sum as held, so the mouse's movement is multiplied by delta time too; the step belongs on the held
+  inputs' bindings.
+  `InputModifier.TreatsAsRotation(field)` for modifiers that take some fields as rotations.
+
+### Changed
+- AdaptiveDeadzone, RotationSmoothing, DpiScale, FovScale, DeltaTimeScale and ExponentCurve are now the modifier that
+  covers them with that mode on (`[Superseded]`): saved mappings load and behave as before; Add modifier and the
+  Inspector's Add menus no longer offer them.
+- Smoothing on a Quaternion action follows the rotation along the shortest arc instead of each component.
+
+### Fixed
+- Add trigger → Hysteresis created the Hysteresis *modifier* (both have that name): items are created from the list
+  they were chosen in (`BindingEditing.CreateModifier`, `CreateTrigger`).
+
+## [Unreleased] — controllers by make, VR controllers and MIDI
+
+### Added
+- `ActionBinding.Controllers` (`ControllerTypes`: one flag per recognised model, Steam Input's pad and other pads;
+  `ControllerTypeSets.Xbox`, `PlayStation`, `Nintendo`, `Steam`) limits a mapping's pad input to those controllers,
+  so an Xbox and a PlayStation mapping can put different actions on one button. Its prompts are listed only for
+  those pads (or the style asked for; with no pad known, in their own style), a capture for its slot takes only
+  their input, and recordings keep each pad's kind (`InputRecording.Pads`) so replays filter the same way.
+- The input list has one section per make — **Xbox** (Series X|S, with the Elite's paddles), **PlayStation** (DualSense,
+  with the Edge's back buttons), **Nintendo Switch** (Switch 2 Pro Controller: C, GL, GR) and **Steam Deck** — each with
+  its newest controller's buttons under their own names, which the make's older controllers share. Choosing one sets
+  the input and limits the mapping to that make in the same undo step. `InputControlEntry.Controllers`.
+- XR controllers are kinds of controller too (`ControllerTypes.MetaTouch`, `ValveIndex`, `ViveController`,
+  `MixedReality`; `ControllerTypeSets.XR`): the XR backend tells them by their OpenXR interaction profile
+  (`ControllerDetection.FromXRProfile`), so an `@xr:` mapping can be limited to one. A Valve Index mapping draws the
+  Index glyphs, and a Vive's or Mixed Reality controller's trackpad the Index trackpad (`InputGlyphs.GetGlyphNames` and
+  `FamilyOf` with a mapping's controllers). Recordings keep each XR controller's kind (`InputRecording.XRControllers`).
+- The input list groups them: **Gamepad → Generic** (the inputs of any pad) beside **Xbox**, **PlayStation**,
+  **Nintendo Switch** and **Steam Deck**; **XR → Generic** (any XR controller, poses, hands) beside **Meta Quest**,
+  **Valve Index**, **Vive** and **Windows Mixed Reality**, each with its controls under their own names.
+- **MIDI**: `MidiInputBackend` opens the MIDI inputs and makes each a `midi` device — `@midi:note/60` (velocity
+  0…1 while held), `note/<n>/pressure`, `cc/64` (0…1), `pitch_bend` (−1…1), `pressure`, `program`, for any channel or
+  one (`@midi:ch10/note/38`). Prompts name them as musicians do ("C4", "Sustain Pedal"), and the input list has a
+  **MIDI** section (notes by octave, controllers, channel 10's drums, pitch bend, pressure, program). Backends can take
+  input events before the players (`InputBackend.HandleEvent`).
+- A limited mapping says so under its input ("PlayStation controllers only", with **Any controller** to lift it), is
+  tagged in orange in the tree, and is named and drawn in its make's words and glyphs. Glyph selection is split into
+  what only this editor shows and what is saved on the mapping.
+- Validator: makes that share a button are not a conflict; a new Info rule, *Controller limit on non-pad input*.
+
+## [Unreleased] — parts by control type, Clear, searchable Add lists
+
+### Added
+- **Clear** beside Listen and Compound removes a mapping's input after a warning (what goes, that the mapping
+  stays, that Ctrl+Z undoes it), optionally with its triggers and modifiers. A part can be cleared from its list.
+- **Add modifier** and **Add trigger** open a list grouped by category, with a line on what each does, a search
+  by name or purpose (*drift*, *double tap*) and a category filter. `StackEntryInfo` gives the categories and lines.
+- The mapping inspector's **Parts** follow the action's control type as soon as it is chosen, before any input
+  is: −X and +X for Axis1D up to −W and +W for Axis4D (two to eight parts), pitch, yaw and roll each way for
+  Euler and Quaternion, a pose's position, orientation and velocities, a ray's origin and direction. Each part is
+  tagged in its axis's colour (X red, Y green, Z blue, W purple; a pose's fields in their own), says which way
+  it pushes, and shows its input or *Not set*. Choosing one offers only the inputs that fit it; setting a part of
+  a whole input (a stick) builds the input from parts. A quaternion's parts add a Rotation Convert modifier
+  (Euler → quaternion) in the same undo step.
+- **Compound** offers presets that fit the control type (WASD with Q / E for three axes, the arrows with Q / E
+  for a rotation, XR poses and rays) and listens for, or lists, every part of it in turn.
+- `axis3d(…)` and `axis4d(…)` composites (`CompositeMode.Axis3D`, `Axis4D`): six or eight inputs pushing one way
+  along X, Y, Z (and W). A part of an axis composite can be `none` (not set yet).
+- `CompoundLayout` and `CompoundSlot`: the parts of each control type with their names, axes and directions;
+  `Place` puts an input's parts in them and `Build` makes the input back. `InputControlEntry.IsSingle`.
+
+### Changed
+- The validator counts the axes of axis composites: `axis1d(…)` for a 2D action is reported like `keys:a/d`
+  (fewer axes than the action). Axis4D actions need four.
+- A prompt name or glyph strip of an axis composite leaves out its parts not set.
+
 ## [Unreleased] — input list: joysticks, wheels and more
 
 ### Added
