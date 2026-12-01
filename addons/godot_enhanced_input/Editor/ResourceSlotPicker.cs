@@ -82,23 +82,42 @@ public partial class ResourceSlotPicker : EditorResourcePicker
         EmitSignal(EditorResourcePicker.SignalName.ResourceChanged, EditedResource);
     }
 
-    /// <summary>Names the value on the slot (Godot names a resource of a script that is not a global class "Resource").</summary>
+    private string _label, _tooltip;
+
+    /// <summary>
+    /// Names the value on the slot: Godot names a resource of a script that is not a global class "Resource", and
+    /// renames it whenever it refreshes the slot, so the name is put back each frame it differs.
+    /// </summary>
     public void Relabel()
     {
         var value = EditedResource;
-        if (value == null || !string.IsNullOrEmpty(value.ResourceName)) return;
+        _label = _tooltip = null;
+        if (value != null && string.IsNullOrEmpty(value.ResourceName))
+        {
+            _label = LabelOf?.Invoke(value) ?? _nameOf(value.GetType());
+            _tooltip = $"{_nameOf(value.GetType())}: {_label}";
+        }
+        Apply();
+    }
+
+    private void Apply()
+    {
+        if (string.IsNullOrEmpty(_label)) return;
         var button = GetChildren(true).OfType<Button>().FirstOrDefault();
         if (button == null) return;
-        string text = LabelOf?.Invoke(value) ?? _nameOf(value.GetType());
-        if (string.IsNullOrEmpty(text)) return;
-        button.Text = text;
-        button.TooltipText = $"{_nameOf(value.GetType())}: {text}";
+        if (button.Text != _label) button.Text = _label;
+        if (button.TooltipText != _tooltip) button.TooltipText = _tooltip;
     }
 
     /// <inheritdoc/>
-    public override void _Notification(int what)
+    public override void _Ready() => SetProcess(true);
+
+    /// <inheritdoc/>
+    public override void _Process(double delta)
     {
-        if (what is (int)NotificationEnterTree or (int)NotificationThemeChanged) CallDeferred(MethodName.Relabel);
+        if (EditedResource == null) _label = null;
+        else if (_label == null) Relabel();
+        Apply();
     }
 
     /// <summary>The icon a type names with <c>[Icon]</c>, or null.</summary>
