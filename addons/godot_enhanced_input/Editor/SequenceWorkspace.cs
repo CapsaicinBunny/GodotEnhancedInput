@@ -255,7 +255,7 @@ public partial class SequenceWorkspace : VBoxContainer
             u.AddDoProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, bindings);
             u.AddUndoProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, context.Bindings);
         });
-        Open(path, bindings.Count - 1, 0);
+        ShowAction(action, binding);   // its node in the action's graph: + Step adds its steps
     }
 
     private void NewMacro(int index)

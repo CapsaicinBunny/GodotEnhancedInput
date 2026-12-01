@@ -424,4 +424,29 @@ public class SequenceTests
         issues.Should().NotContain(i => i.Rule == IssueRules.SequenceUnreachableNode && i.Message.Contains("Nothing leads"), "a modifier node is not a step");
         loose.IsStep.Should().BeFalse();
     }
+
+    [Fact]
+    public void Stages_ReadAndWriteALayeredSequence()
+    {
+        var sequence = InputSequence.Chain(PressNode.Of(Key(Godot.Key.A)), WaitNode.For(1));
+        var stages = SequenceStages.Of(sequence);
+        stages.Should().HaveCount(2);
+        stages[0].Single().Should().BeOfType<PressNode>();
+
+        // An alternative in the second stage, a new third stage.
+        stages[1].Add(PressNode.Of(Key(Godot.Key.X)));
+        stages.Add(new List<SequenceNode> { EventNode.Named("flares") });
+        var (nodes, links) = SequenceStages.Write(sequence, stages);
+        sequence.Nodes = nodes;
+        sequence.Links = links;
+        var again = SequenceStages.Of(sequence);
+        again.Should().HaveCount(3);
+        again[1].Should().HaveCount(2, "the wait or X");
+        nodes.Select(n => n.Id).Should().OnlyHaveUniqueItems();
+
+        // Not layered: a step skipped by a link straight to the end.
+        sequence.Link(stages[0][0].Id, sequence.Nodes.OfType<EndNode>().Single().Id);
+        SequenceStages.Of(sequence).Should().BeNull();
+        SequenceStages.Of(InputSequence.Chain()).Should().BeEmpty("start straight to end: no stages");
+    }
 }

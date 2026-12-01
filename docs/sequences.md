@@ -13,28 +13,39 @@ Start → Press A → ⚡ play_flares → Wait 3 s → ┬ Press X              
 
 The dock's **Graph** tab shows an action as nodes, in the style of a node-based effects editor.
 
-- **Master node:** one per action, named after it (`move · Axis2D`). It has one input port per mapping, then the
-  action's own modifiers and triggers as blocks, then the output.
-- **Mapping containers:** each port is fed by one container per mapping. A container stacks the input (`keys:w/s/a/d`,
-  `pad:left_stick`, a macro's steps), then its modifiers in the order they run, then its triggers.
-- **Context frames:** containers sit in a frame named after the mapping context they belong to.
+- **Master node:** one per action, named after it (`move · Axis2D`). It has one port per binding, then the action's
+  own modifiers and triggers as blocks, then the output. **+ Binding** adds a binding in a context, as a new node.
+- **Binding nodes:** each port is fed by one vertical node per binding, stacking from top to bottom:
+  - the **input** (`keys:w/s/a/d`, `pad:left_stick`, or none for a pure macro);
+  - its **modifiers**, in the order they run;
+  - its **triggers**;
+  - its **macro**: the steps the player performs, numbered in order, each with its timing ("within 0.5 s"). Steps
+    marked **or** are alternatives to the step above them; the first one done wins.
+
+  **+ Modifier**, **+ Trigger** and **+ Step** add to the binding. The first step makes the binding a macro.
+- **Context frames:** binding nodes sit in a frame named after their mapping context.
 - **Editing:**
-  - Click a block to edit it in the panel on the right, instead of the Inspector. The panel has **Earlier**, **Later**,
-    **Change…** and **Remove**.
-  - **+ Modifier** and **+ Trigger** add to that mapping, or to the action on the master node.
-  - **Add mapping…** maps the action in another context. Delete removes a selected mapping.
+  - Click a block to edit it in the panel on the right, instead of the Inspector.
+  - A step's panel has **Earlier**, **Later**, **Or…** (add an alternative) and **Remove step**.
+  - A modifier's or trigger's panel has **Earlier**, **Later**, **Change…** and **Remove**.
+  - Delete removes a selected binding.
 - **Staying in sync:** the graph is drawn from the same resources as the Mappings tab, and redrawn after every change
   on either side, undo included.
 - **From the Mappings tab:** clicking a modifier or trigger card, or the **Graph** button, opens the graph with that
-  node selected.
+  block selected.
 
-A macro's container has **Edit steps**, which opens its step graph (below). **◂ action** returns.
+A macro whose steps merge, skip or loop can't be shown as a list. Its node offers **As graph**, a free graph of the
+steps (below), and **◂ action** returns.
 
 ## Making a macro
 
 1. **Open the Graph tab.** In the Enhanced Input dock, either:
-   - open the **Graph** tab and pick **New macro…**, then choose an action;
-   - select a mapping and press **Macro**.
+   - pick an action, then use **+ Step** on one of its bindings, or **+ Binding** for a new one;
+   - use **New macro…** (a new binding with no input);
+   - select a mapping in the Mappings tab and press **Macro**.
+
+   The steps stack inside the binding's node. **As graph** edits them as a free graph instead, as the steps below
+   describe.
 
    A macro is a mapping with no input that carries a `SequenceTrigger`. Its action fires when the sequence is performed.
 2. **Add steps.** The list holds the steps, every trigger (as a trigger step), and every modifier (as a modifier node
