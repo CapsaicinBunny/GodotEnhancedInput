@@ -3,6 +3,18 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — editor dock remake (part 3: Profiler, Recordings)
+
+### Added
+- **Profiler** and **Recordings** share one layout: mapping contexts and the actions recorded on the left; stat
+  cards (ticks, events per tick, evaluation time, input-to-action delay; or tick, duration, ticks with input,
+  speed), the action timeline and its evaluation events in the middle; the selected evaluation's numbered
+  pipeline stages on the right. Follow, Clear and Copy trace in the Profiler's toolbar; restart, step, play,
+  speed, seek and Copy trace in the Recordings'.
+
+### Changed
+- The Recordings code moved out of the dock's tools file into its own part.
+
 ## [Unreleased] — editor dock remake (part 2: Devices, Live Input, Calibration)
 
 ### Added
