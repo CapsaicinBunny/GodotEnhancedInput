@@ -320,6 +320,21 @@ public class ConditionTests
     }
 
     [Fact]
+    public void ConditionsAndAuditedTriggers_DescribeEveryProperty()
+    {
+        // Godot's tooltips never read C# comments: the Inspector shows these lines instead.
+        var types = typeof(InputCondition).Assembly.GetTypes()
+            .Where(t => t.IsSubclassOf(typeof(InputCondition)) && !t.IsAbstract)
+            .Concat(new[] { typeof(ConditionTrigger), typeof(HoldTrigger), typeof(TapTrigger), typeof(PulseTrigger), typeof(ThresholdTrigger) });
+        foreach (var type in types)
+            foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+                if (property.GetCustomAttribute<ExportAttribute>(inherit: true) != null)
+                    HelpAttribute.Of(type, property.Name).Should().NotBeNullOrWhiteSpace($"{type.Name}.{property.Name} needs a [Help] line");
+        HelpAttribute.Of(typeof(HoldTrigger), nameof(InputTrigger.ActuationThreshold)).Should().NotBeNull("inherited from InputTrigger");
+        HelpAttribute.Of(typeof(HoldTrigger), "NoSuchProperty").Should().BeNull();
+    }
+
+    [Fact]
     public void Rule_AsksActionsSettingsAndThePlayer()
     {
         var aim = Make.Action("aim");

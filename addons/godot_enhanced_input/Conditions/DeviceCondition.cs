@@ -10,9 +10,11 @@ namespace GodotEnhancedInput;
 public partial class DeviceCondition : InputCondition
 {
     /// <summary>The kind of device the player must be using.</summary>
+    [Help("The kind of device the player must be using (the one used last): Joypad, KeyboardMouse, Touch…")]
     [Export] public InputDeviceKind Kind { get; set; } = InputDeviceKind.Joypad;
 
     /// <summary>When set, the device must also be of this family (<see cref="ControllerFamily.Unknown"/>: any).</summary>
+    [Help("Also a controller family (PlayStation, Xbox, Nintendo…). Unknown: any controller.")]
     [Export] public ControllerFamily Family { get; set; } = ControllerFamily.Unknown;
 
     /// <inheritdoc/>

@@ -7,9 +7,11 @@ namespace GodotEnhancedInput;
 public partial class ContextCondition : InputCondition
 {
     /// <summary>The context (when set, it wins over <see cref="ContextId"/>).</summary>
+    [Help("The mapping context that must be active on the player.")]
     [Export] public EnhancedInputMappingContext Context { get; set; }
 
     /// <summary>The context's id or name, when it is not given as a resource (a configuration's context).</summary>
+    [Help("Or the context's id or name, for one that is not a file here (Context wins when both are set).")]
     [Export(PropertyHint.PlaceholderText, EnhancedInputHints.ContextId)] public string ContextId { get; set; } = string.Empty;
 
     /// <inheritdoc/>

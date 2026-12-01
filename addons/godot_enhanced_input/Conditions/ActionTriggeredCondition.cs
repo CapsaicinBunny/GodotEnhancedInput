@@ -11,6 +11,7 @@ namespace GodotEnhancedInput;
 public partial class ActionTriggeredCondition : InputCondition
 {
     /// <summary>The action that must be triggered.</summary>
+    [Help("The other action that must be firing at this step: the modifier key of a chord, Sprint for a sprint jump.")]
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <summary>A condition on an action being triggered.</summary>

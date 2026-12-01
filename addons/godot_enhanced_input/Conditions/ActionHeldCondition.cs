@@ -11,6 +11,7 @@ namespace GodotEnhancedInput;
 public partial class ActionHeldCondition : InputCondition
 {
     /// <summary>The action whose input must be held.</summary>
+    [Help("The other action whose input must be held (pressed, or pushed past zero), whatever its own triggers say.")]
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <summary>A condition on an action being held.</summary>

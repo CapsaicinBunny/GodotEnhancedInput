@@ -8,6 +8,7 @@ namespace GodotEnhancedInput;
 public partial class NotCondition : InputCondition
 {
     /// <summary>The condition to invert.</summary>
+    [Help("The condition to invert: this holds while that one does not.")]
     [Export] public InputCondition Condition { get; set; }
 
     /// <summary>The opposite of a condition.</summary>

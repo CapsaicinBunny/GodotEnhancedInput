@@ -38,6 +38,9 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
     /// <inheritdoc/>
     public override void _ParseBegin(GodotObject @object)
     {
+        // The plugin's modifiers, triggers and conditions: what this is, and what each property does as it is hovered.
+        if (IsOwnType(@object) && HasHelp(@object.GetType()))
+            AddCustomControl(new PropertyHelpBar(@object, FriendlyName(@object.GetType()), StackEntryInfo.SummaryOf(@object.GetType())));
         if (@object is not EnhancedInputConfig config) return;
         var box = new VBoxContainer();
         var button = new Button { Text = "Generate C# class", Icon = EditorIcon("CSharpScript") ?? EditorIcon("Script"), TooltipText = "Writes a typed class for this config next to it: input.Gameplay.Jump instead of strings." };
@@ -139,6 +142,14 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
     // ------------------------------------------------------------------
     //  Which types, under which names
     // ------------------------------------------------------------------
+
+    private static bool HasHelp(Type type)
+    {
+        if (!string.IsNullOrEmpty(StackEntryInfo.SummaryOf(type))) return true;
+        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            if (property.GetCustomAttribute<HelpAttribute>(inherit: true) != null) return true;
+        return false;
+    }
 
     /// <summary>A resource type of the plugin that is not in the Create New Resource dialog.</summary>
     private static bool IsHidden(Type type)

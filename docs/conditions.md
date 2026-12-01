@@ -41,6 +41,9 @@ In the Inspector, a condition slot's menu has **New Condition…**, which opens 
 *Add modifier* and *Add trigger* (by name, by what it does, or by category). The slot names what it holds
 ("sprint triggered", "Joypad in use") and opens it in place; clicking it folds it. *All of* and *Any of* list their
 conditions the same way, each with buttons to move it or remove it, and an **Add Condition…** button.
+A line at the top of each condition, trigger and modifier says what it is and, as you hover a property, what that
+property does. These lines come from `[Help("…")]` on the property, because Godot's own property tooltips read only
+engine and GDScript documentation, never C# comments.
 
 ## The conditions
 

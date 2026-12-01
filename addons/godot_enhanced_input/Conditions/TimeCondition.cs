@@ -13,15 +13,19 @@ namespace GodotEnhancedInput;
 public partial class TimeCondition : InputCondition
 {
     /// <summary>The action whose time is measured (empty: the action asking).</summary>
+    [Help("The action whose time is measured. Empty: the action this condition is on.")]
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <summary>Which time is measured.</summary>
+    [Help("Held: time under way (ongoing or triggered). Triggered: time firing. Since Triggered: time since it last started firing.")]
     [Export] public TimeMeasure Measure { get; set; } = TimeMeasure.Held;
 
     /// <summary>The shortest time that counts, in seconds.</summary>
+    [Help("The shortest time that counts.")]
     [Export(PropertyHint.Range, "0,30,0.01,or_greater,suffix:s")] public float MinSeconds { get; set; } = 0.5f;
 
     /// <summary>The longest time that counts, in seconds (0: no limit).</summary>
+    [Help("The longest time that counts (0: no limit).")]
     [Export(PropertyHint.Range, "0,30,0.01,or_greater,suffix:s")] public float MaxSeconds { get; set; }
 
     /// <inheritdoc/>

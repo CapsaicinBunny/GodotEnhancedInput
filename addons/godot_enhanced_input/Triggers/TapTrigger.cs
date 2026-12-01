@@ -17,18 +17,22 @@ namespace GodotEnhancedInput;
 public partial class TapTrigger : InputTrigger
 {
     /// <summary>The longest press that still counts as a tap (0: any length).</summary>
+    [Help("The longest press that counts as a tap. 0: a press of any length (count presses, as in mashing).")]
     [Export(PropertyHint.Range, "0,2,0.01,or_greater,suffix:s")] public float TapSeconds { get; set; } = 0.2f;
 
     /// <summary>How many taps are needed (1: a single tap).</summary>
+    [Help("How many taps are needed: 1 a tap, 2 a double tap, more for mashing.")]
     [Export(PropertyHint.Range, "1,8,1,or_greater")] public int Taps { get; set; } = 1;
 
     /// <summary>With several taps: the longest pause allowed between them.</summary>
+    [Help("With several taps: the longest pause between them.")]
     [Export(PropertyHint.Range, "0.01,2,0.01,or_greater,suffix:s")] public float GapSeconds { get; set; } = 0.3f;
 
     /// <summary>
     /// With several taps: how far (in pixels) the pointer may be from where the first tap was pressed; 0 = anywhere.
     /// Uses the mouse position, which touches also move unless touch-to-mouse emulation is off.
     /// </summary>
+    [Help("With several taps: how far the pointer may be from the first tap, in pixels (0: anywhere).")]
     [Export(PropertyHint.Range, "0,200,1,or_greater,suffix:px")] public float MaxDistance { get; set; }
 
     private double TapWindow(in TriggerContext context)

@@ -9,6 +9,7 @@ namespace GodotEnhancedInput;
 public partial class AllOfCondition : InputCondition
 {
     /// <summary>The conditions, asked in order until one is false.</summary>
+    [Help("Every one of these must hold (an empty list never holds).")]
     [Export] public Array<InputCondition> Conditions { get; set; } = new();
 
     /// <summary>A condition that needs all of these.</summary>

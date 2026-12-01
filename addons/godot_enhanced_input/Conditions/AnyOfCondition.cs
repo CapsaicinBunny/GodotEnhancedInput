@@ -9,6 +9,7 @@ namespace GodotEnhancedInput;
 public partial class AnyOfCondition : InputCondition
 {
     /// <summary>The conditions, asked in order until one is true.</summary>
+    [Help("At least one of these must hold.")]
     [Export] public Array<InputCondition> Conditions { get; set; } = new();
 
     /// <summary>A condition that needs any of these.</summary>

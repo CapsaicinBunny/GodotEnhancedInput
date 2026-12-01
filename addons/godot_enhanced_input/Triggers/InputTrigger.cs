@@ -143,6 +143,7 @@ public abstract partial class InputTrigger : Resource
     /// <summary>
     /// The magnitude at which a value counts as actuated. Zero is never actuated, whatever the threshold.
     /// </summary>
+    [Help("How far the input must be pushed to count as pressed (0…1). Zero never counts.")]
     [Export(PropertyHint.Range, "0,1,0.01,or_greater")] public float ActuationThreshold { get; set; } = 0.5f;
 
     /// <summary>
@@ -150,6 +151,7 @@ public abstract partial class InputTrigger : Resource
     /// field) — a contact's pressure for a threshold, a pose's velocity for a flick. Only triggers that measure a
     /// quantity (<see cref="SupportsFieldTargeting"/>) use it; actuation always comes from the value's flags.
     /// </summary>
+    [Help("For structured values: the field this trigger measures (a contact's pressure, a pose's velocity).")]
     [Export] public ValueField Field { get; set; } = ValueField.Primary;
 
     /// <summary>True for triggers that measure a quantity and can be pointed at a field of a structured value.</summary>

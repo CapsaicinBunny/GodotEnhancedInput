@@ -11,21 +11,27 @@ namespace GodotEnhancedInput;
 public partial class ActionValueCondition : InputCondition
 {
     /// <summary>The action whose value is compared.</summary>
+    [Help("The action whose value is compared.")]
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <summary>How the value is compared.</summary>
+    [Help("Above or Below one level; Between or Outside the range from Level to Upper Level.")]
     [Export] public ValueComparison Comparison { get; set; } = ValueComparison.Above;
 
     /// <summary>The level (the lower one for <see cref="ValueComparison.Between"/> and <see cref="ValueComparison.Outside"/>).</summary>
+    [Help("The level to compare with (the lower end for Between and Outside).")]
     [Export] public float Level { get; set; } = 0.5f;
 
     /// <summary>The upper level, for <see cref="ValueComparison.Between"/> and <see cref="ValueComparison.Outside"/>.</summary>
+    [Help("The upper end of the range, for Between and Outside.")]
     [Export] public float UpperLevel { get; set; } = 1f;
 
     /// <summary>The field of a structured value to read (numeric actions: the whole value).</summary>
+    [Help("For structured values (poses, contacts, pens): the field to read. Primary: the kind's main field.")]
     [Export] public ValueField Field { get; set; } = ValueField.Primary;
 
     /// <summary>Which component to read (0 X … 3 W); −1: the magnitude.</summary>
+    [Help("Which part of the value to read: -1 its strength (a stick's length), 0 x, 1 y, 2 z, 3 w.")]
     [Export(PropertyHint.Range, "-1,3,1")] public int Component { get; set; } = -1;
 
     /// <inheritdoc/>

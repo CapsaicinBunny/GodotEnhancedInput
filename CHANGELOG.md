@@ -36,6 +36,11 @@ a later release.
   trigger* use. The slot names what it holds and opens it in place. *All of* and *Any of* list their conditions by name,
   with move and remove buttons. Every slot holding one of the plugin's own resources offers only the types that fit,
   instead of every resource type in the engine, and still offers them after it is cleared.
+- Inspector: a help line at the top of the plugin's modifiers, triggers and conditions says what each one is and, as a
+  property is hovered, what it does (`[Help]` on the property). Godot's tooltips can't show C# comments. Every
+  condition's properties have one, as do the Condition, Hold, Tap, Pulse and Threshold triggers.
+- An action, context or config property on the plugin's own resources has one editor: a dropdown of the project's
+  files, under the property's name.
 - Validator rules:
   - `invalid-rule`;
   - `missing-condition`;

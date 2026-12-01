@@ -83,6 +83,7 @@ public partial class BranchModifier : InputModifier
     [Export] public string InputMode { get; set; } = string.Empty;
 
     /// <summary>The condition that must hold (Condition): any <see cref="InputCondition"/>, combined freely.</summary>
+    [Help("With Condition set to Condition: the condition that runs Then (else Else).")]
     [Export] public InputCondition When { get; set; }
 
     /// <summary>Choose a chain, or blend Then and Else.</summary>

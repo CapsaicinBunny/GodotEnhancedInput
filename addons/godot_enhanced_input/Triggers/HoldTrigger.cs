@@ -14,18 +14,22 @@ namespace GodotEnhancedInput;
 public partial class HoldTrigger : InputTrigger
 {
     /// <summary>How long the value must stay actuated.</summary>
+    [Help("How long the input must be held.")]
     [Export(PropertyHint.Range, "0,10,0.01,or_greater,suffix:s")] public float HoldSeconds { get; set; } = 0.5f;
 
     /// <summary>Trigger only on the first tick the hold time is reached (not with <see cref="FireOnRelease"/>).</summary>
+    [Help("Fire once when the hold time is reached, not at every step after it.")]
     [Export] public bool OneShot { get; set; }
 
     /// <summary>Trigger on release, if the value was held long enough, instead of while held.</summary>
+    [Help("Fire when let go, if it was held long enough (a charge), instead of while held.")]
     [Export] public bool FireOnRelease { get; set; }
 
     /// <summary>
     /// With <see cref="FireOnRelease"/>: the longest hold whose release still fires (0: no limit). Scaled like
     /// <see cref="HoldSeconds"/>.
     /// </summary>
+    [Help("With Fire On Release: the longest hold that still fires (0: no limit). Held longer, the charge fizzles.")]
     [Export(PropertyHint.Range, "0,10,0.01,or_greater,suffix:s")] public float MaxSeconds { get; set; }
 
     /// <inheritdoc/>

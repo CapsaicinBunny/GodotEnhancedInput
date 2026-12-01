@@ -17,9 +17,11 @@ public partial class PredicateCondition : InputCondition
     public Callable Callable { get; set; }
 
     /// <summary>Whether the predicate may read other actions (their order within a tick is then kept). On by default.</summary>
+    [Help("On when the code asks about other actions, so they are evaluated first within a step.")]
     [Export] public bool MayReadActions { get; set; } = true;
 
     /// <summary>A name for lists and logs.</summary>
+    [Help("A name shown on the slot and in logs.")]
     [Export] public string Label { get; set; } = string.Empty;
 
     /// <summary>A condition decided by a function.</summary>

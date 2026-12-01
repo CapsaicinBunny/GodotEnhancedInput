@@ -29,12 +29,15 @@ public enum CrossingDirection
 public partial class ThresholdTrigger : InputTrigger
 {
     /// <summary>The magnitude to cross.</summary>
+    [Help("The level to cross.")]
     [Export(PropertyHint.Range, "0,1,0.01,or_greater")] public float Threshold { get; set; } = 0.5f;
 
     /// <summary>Width of the dead band around the threshold.</summary>
+    [Help("A band around the threshold: on at Threshold + Band/2, off at Threshold - Band/2, so a noisy value does not flicker.")]
     [Export(PropertyHint.Range, "0,0.5,0.01")] public float Band { get; set; } = 0.05f;
 
     /// <summary>Which way the crossing counts.</summary>
+    [Help("Rising, Falling or Both: fire once at the crossing. While Above: fire for as long as the value is above.")]
     [Export] public CrossingDirection Direction { get; set; } = CrossingDirection.Rising;
 
     /// <summary>Whether a value that is below turns on.</summary>

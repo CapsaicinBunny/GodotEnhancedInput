@@ -27,6 +27,7 @@ public partial class RuleCondition : InputCondition
     private RuleScope _scope;
 
     /// <summary>The rule: an expression that is true or false.</summary>
+    [Help("A logic check as an expression: held(\"aim\") and value(\"brake\") > 0.5. Functions: held, triggered, value, axis, option, held_for, triggered_for, since_triggered, setting, flag, device, family, scheme, context, time; and, or, not, comparisons and math.")]
     [Export(PropertyHint.MultilineText)]
     public string Rule
     {

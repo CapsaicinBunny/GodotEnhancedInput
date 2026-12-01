@@ -8,9 +8,11 @@ namespace GodotEnhancedInput;
 public partial class OptionCondition : InputCondition
 {
     /// <summary>The Enum action.</summary>
+    [Help("The Enum action (a fire mode, a gear, a stance).")]
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <summary>The option's id.</summary>
+    [Help("The id of the option it must have.")]
     [Export] public string Option { get; set; } = string.Empty;
 
     /// <inheritdoc/>
