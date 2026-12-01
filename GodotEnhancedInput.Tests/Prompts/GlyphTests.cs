@@ -550,4 +550,33 @@ public class GlyphTests
         InputGlyphs.RenderStrip(bare, 24, GlyphTone.Light, Colors.White)
             .Should().BeSameAs(InputGlyphs.RenderStrip(InputGlyphs.GetGlyphPaths(InputSource.ForKey(Key.K)), 24, GlyphTone.Light, Colors.White));
     }
+
+    [Fact]
+    public void Glyphs_AFamilyOverride_ReplacesOneFamilyOnly()
+    {
+        var jump = EnhancedInputAction.Create("jump");
+        var binding = ActionBinding.Create(jump, InputSource.ForJoyButton(JoyButton.A));
+        var xboxOwn = InputGlyphs.LoadGlyph(InputGlyphs.PathOf("xbox/xbox_button_y"));
+        binding.PromptGlyphsByFamily["xbox"] = xboxOwn;
+
+        InputGlyphs.FamilyOf(binding.Source, JoypadStyle.Xbox).Should().Be("xbox");
+        InputGlyphs.FamilyOf(binding.Source, JoypadStyle.PlayStation).Should().Be("playstation");
+        InputGlyphs.FamilyOf(InputSource.ForKey(Key.Space), JoypadStyle.Xbox).Should().Be("keyboard_mouse", "a key's glyphs come from the keyboard family whatever the pad style");
+
+        InputGlyphs.GetGlyphPaths(binding, JoypadStyle.Xbox).Should().Equal(new[] { InputGlyphs.PathOf("xbox/xbox_button_y") });
+        InputGlyphs.GetGlyphPaths(binding, JoypadStyle.PlayStation).Should().Equal(InputGlyphs.GetGlyphPaths(binding.Source, JoypadStyle.PlayStation), "other families keep the automatic glyph");
+
+        // The universal override fills the other families; the family override still wins in its own.
+        var any = InputGlyphs.LoadGlyph(InputGlyphs.PathOf("generic/generic_button"));
+        binding.PromptGlyph = any;
+        binding.PromptGlyphFor("playstation").Should().BeSameAs(any);
+        binding.PromptGlyphFor("xbox").Should().BeSameAs(xboxOwn);
+
+        // Prompts: the family of the prompt's style decides, and a rebind drops the override.
+        var icons = new PromptIconSet();
+        icons.GetIcon(new ActionPrompt(jump, binding, null, binding.Source, JoypadStyle.Xbox)).Should().BeSameAs(xboxOwn);
+        icons.GetIcon(new ActionPrompt(jump, binding, null, binding.Source, JoypadStyle.PlayStation)).Should().BeSameAs(any);
+        icons.GetIcon(new ActionPrompt(jump, binding, null, InputSource.ForJoyButton(JoyButton.B), JoypadStyle.Xbox)).Should().BeNull("rebound: what it is bound to now, from the set (empty here)");
+    }
 }
+

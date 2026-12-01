@@ -1,3 +1,4 @@
+using System.Linq;
 using FluentAssertions;
 using Godot;
 
@@ -66,4 +67,78 @@ public class ValidatorTests
             Make.Bind(dash, Key.W, new ChordTrigger { ChordAction = modifier }));
         BindingValidator.Validate(new[] { a, b }).Should().NotContain(i => i.Severity >= IssueSeverity.Warning);
     }
+
+    [Fact]
+    public void MarkingOneIssueIntentional_NeverHidesAnotherOfTheSameRule()
+    {
+        // One binding, two empty slots and two chords to nothing: four issues, four keys.
+        var jump = Make.Action("jump");
+        var binding = Make.Bind(jump, Key.Space, new ChordTrigger(), new ChordTrigger());
+        binding.Modifiers.Add(null);
+        binding.Triggers.Add(null);
+        var context = Make.Context("Game", binding);
+        var issues = BindingValidator.Validate(new[] { context }).Where(i => i.Binding == binding).ToList();
+        issues.Select(i => i.Key).Should().OnlyHaveUniqueItems();
+        issues.Single(i => i.Message == "Empty modifier slot.").Key.Should().Be("empty-slot|jump|key:space|modifier 1");
+
+        var firstChord = issues.First(i => i.Rule == IssueRules.MissingTriggerAction);
+        context.IntentionalIssues = new[] { firstChord.Key };
+        var again = BindingValidator.Validate(new[] { context }).Where(i => i.Rule == IssueRules.MissingTriggerAction).ToList();
+        again.Should().HaveCount(2);
+        again.Count(i => i.IsIntentional).Should().Be(1, "only the chord that was marked");
+    }
+
+    [Fact]
+    public void EveryIssueHasARule_AndAStableKey()
+    {
+        var jump = Make.Action("jump");
+        var fire = Make.Action("fire");
+        var context = Make.Context("Game",
+            Make.Bind(jump, Key.Space),
+            Make.Bind(fire, Key.Space),
+            Make.Bind(null, Key.Q),
+            Make.Bind(jump, Key.J, new ChordTrigger()));
+        context.Bindings[0].Rebindable("same");
+        context.Bindings[1].Rebindable("same");
+        var issues = BindingValidator.Validate(new[] { context });
+        issues.Should().NotBeEmpty();
+        issues.Should().OnlyContain(i => !string.IsNullOrEmpty(i.Rule) && i.RuleTitle != i.Rule, "every check names its rule");
+        IssueRules.All.Should().OnlyHaveUniqueItems();
+
+        var shared = issues.Single(i => i.Rule == IssueRules.SharedRebindId);
+        shared.RuleTitle.Should().Be("Shared rebind id");
+        shared.Key.Should().Be("shared-rebind-id|fire|key:space");
+
+        // Reordering keeps the key: it names the rule, the action and the input, not the index.
+        var swapped = Make.Context("Game", Make.Bind(fire, Key.Space), Make.Bind(jump, Key.Space));
+        swapped.Bindings[0].Rebindable("same");
+        swapped.Bindings[1].Rebindable("same");
+        BindingValidator.Validate(new[] { swapped }).Single(i => i.Rule == IssueRules.SharedRebindId).Key.Should().Be("shared-rebind-id|jump|key:space");
+    }
+
+    [Fact]
+    public void IssuesMarkedIntentional_AreStillFound_AndReportedAsIntentional_AfterSavingAndLoading()
+    {
+        var jump = Make.Action("jump");
+        var fire = Make.Action("fire");
+        var context = Make.Context("Game", Make.Bind(jump, Key.Space), Make.Bind(fire, Key.Space));
+        var both = BindingValidator.Validate(new[] { context }).Single(i => i.Rule == IssueRules.InputDrivesTwoActions);
+        both.IsIntentional.Should().BeFalse();
+
+        context.IntentionalIssues = new[] { both.Key };
+        var path = "user://intentional_issues_test.tres";
+        ResourceSaver.Save(context, path).Should().Be(Error.Ok);
+        var loaded = ResourceLoader.Load<EnhancedInputMappingContext>(path, null, ResourceLoader.CacheMode.Ignore);
+        loaded.IntentionalIssues.Should().Equal(new[] { both.Key });
+        var again = BindingValidator.Validate(new[] { loaded }).Single(i => i.Rule == IssueRules.InputDrivesTwoActions);
+        again.IsIntentional.Should().BeTrue("the mark travels with the context file");
+        DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path));
+
+        // Issues about an action itself are marked on the action.
+        var nameless = Make.Action("");
+        var issue = BindingValidator.Validate(new[] { Make.Context("C", Make.Bind(nameless, Key.N)) }).Single(i => i.Rule == IssueRules.UnnamedAction);
+        nameless.IntentionalIssues = new[] { issue.Key };
+        BindingValidator.Validate(new[] { Make.Context("C", Make.Bind(nameless, Key.N)) }).Single(i => i.Rule == IssueRules.UnnamedAction).IsIntentional.Should().BeTrue();
+    }
 }
+

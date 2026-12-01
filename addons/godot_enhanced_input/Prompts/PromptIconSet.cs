@@ -29,13 +29,15 @@ public partial class PromptIconSet : Resource
     }
 
     /// <summary>
-    /// The icon for a prompt, or null. A binding's own <see cref="ActionBinding.PromptGlyph"/> wins while the
-    /// binding is not rebound (a rebound source gets the icon of what it was rebound to).
+    /// The icon for a prompt, or null. A binding's own glyph for the prompt's family
+    /// (<see cref="ActionBinding.PromptGlyphFor"/>: its family override, else <see cref="ActionBinding.PromptGlyph"/>)
+    /// wins while the binding is not rebound (a rebound source gets the icon of what it was rebound to).
     /// </summary>
     public Texture2D GetIcon(ActionPrompt prompt)
     {
         var binding = prompt.Binding;
-        if (binding?.PromptGlyph != null && ReferenceEquals(prompt.Source, binding.Source)) return binding.PromptGlyph;
+        if (binding != null && ReferenceEquals(prompt.Source, binding.Source) && binding.PromptGlyphFor(InputGlyphs.FamilyOf(binding.Source, prompt.Style)) is { } own)
+            return own;
         return GetIcon(prompt.IconKey, prompt.Style);
     }
 

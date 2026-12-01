@@ -128,6 +128,13 @@ public partial class EnhancedInputAction : EnhancedInputResource
     /// <summary>Free-form notes for designers.</summary>
     [Export(PropertyHint.MultilineText)] public string Description { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Problems with this action itself (not one of its mappings) marked as intentional (their
+    /// <see cref="BindingIssue.Key"/>); see <see cref="EnhancedInputMappingContext.IntentionalIssues"/>.
+    /// </summary>
+    [ExportGroup("Validation")]
+    [Export] public string[] IntentionalIssues { get; set; } = System.Array.Empty<string>();
+
     // ------------------------------------------------------------------
     //  Enum actions
     // ------------------------------------------------------------------

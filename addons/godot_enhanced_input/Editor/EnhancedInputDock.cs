@@ -8,15 +8,16 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// The Enhanced Input editor dock (bottom panel).
+/// The Enhanced Input editor dock (bottom panel): a top bar (config shown, project counts, problem counters, help), a
+/// workspace strip, and per workspace a toolbar and panes built from <see cref="DockUi"/>.
 /// <list type="bullet">
 /// <item><b>Mappings</b>: every input mapping context in the project (or one config's), searchable, with
 /// device icons; a side panel edits the selected mapping — action (or a new one), input path with live
 /// validation, listen-to-assign, groups, rebind id, modifiers and triggers — all with undo, saved at
 /// once. Mappings are dragged to reorder them or to move them to another mapping context; action files
 /// (or rows of the Actions tab) dropped on a mapping set its action, on a mapping context add a mapping.</item>
-/// <item><b>Actions</b>: every action file in the project with its value kind and where it is mapped.</item>
-/// <item><b>Problems</b>: what <see cref="BindingValidator"/> finds; double-click jumps to the binding.</item>
+/// <item><b>Actions</b>: the action library; the inspector edits an action's settings and lists where it is mapped.</item>
+/// <item><b>Problems</b>: what <see cref="BindingValidator"/> finds, by severity; jump to the binding, or mark an issue intentional.</item>
 /// <item><b>Devices</b>: hardware identification, what the hardware has next to what the driver lets Godot use, a
 /// live drawing of the device (<see cref="DeviceVisualizer"/>), measured drift, circularity and resolution,
 /// output testing, every control of its layout with measurements, and the diagnostics report.</item>
@@ -37,28 +38,17 @@ public partial class EnhancedInputDock : VBoxContainer
     private EditorPlugin _plugin;
     private Theme _theme;
 
-    // Toolbar
+    // Shell
+    private DockUi _ui;
+    private WorkspaceTabs _tabs;
     private LineEdit _search;
-    private Button _listen, _addBinding, _removeBinding;
     private OptionButton _configFilter;
-    private Button _generate;
-    private Label _status, _errorsBadge, _warningsBadge;
-    private TabContainer _tabs;
-
-    // Bindings tab
-    private Tree _bindings;
-    private VBoxContainer _detail;
-    private Label _detailTitle;
-    private OptionButton _actionPicker;
-    private LineEdit _pathEdit, _groupsEdit, _rebindEdit, _newActionName;
-    private Label _pathError;
-    private OptionButton _newActionKind, _addModifier, _addTrigger;
-    private ItemList _modifierList, _triggerList;
-
-    // Other tabs
-    private Tree _actions;
-    private ItemList _problems;
+    private Button _generate, _errorsButton, _warningsButton;
+    private Label _status, _counts;
     private ColorPickerButton _lightColor;
+
+    // Workspace tab order.
+    private const int TabMappings = 0, TabActions = 1, TabProblems = 2;
 
     // Data
     private readonly List<(string Path, EnhancedInputMappingContext Context)> _contexts = new();
@@ -205,82 +195,114 @@ public partial class EnhancedInputDock : VBoxContainer
 
     private void BuildUi()
     {
-        AddThemeConstantOverride("separation", 4);
+        _ui = new DockUi(_theme);
+        AddThemeConstantOverride("separation", 0);
+        AddChild(BuildTopBar());
 
-        var toolbar = new HBoxContainer();
-        toolbar.AddThemeConstantOverride("separation", 6);
-        AddChild(toolbar);
+        _tabs = new WorkspaceTabs(_ui) { SizeFlagsVertical = SizeFlags.ExpandFill };
+        AddChild(_tabs);
+        _tabs.AddWorkspace(BuildMappingsWorkspace(), "Mappings", Icon("InputEventKey"));
+        _tabs.AddWorkspace(BuildActionsWorkspace(), "Actions", Icon("InputEventAction"));
+        _tabs.AddWorkspace(BuildProblemsWorkspace(), "Problems", Icon("StatusWarning"));
+        _tabs.AddWorkspace(BuildDevicesTab(), "Devices", Icon("JoyButton") ?? Icon("InputEventJoypadButton"));
+        _tabs.AddWorkspace(BuildLiveTab(), "Live Input", Icon("Signals") ?? Icon("Signal"));
+        _tabs.AddWorkspace(BuildCalibrationTab(), "Calibration", Icon("JoyAxis") ?? Icon("InputEventJoypadMotion"));
+        _tabs.AddWorkspace(BuildProfilerTab(), "Profiler", Icon("Profiler") ?? Icon("Time"));
+        _tabs.AddWorkspace(BuildRecordingsTab(), "Recordings", Icon("Animation"));
+    }
 
-        var title = new Label { Text = "Enhanced Input" };
-        title.AddThemeColorOverride("font_color", Accent);
-        toolbar.AddChild(title);
-        toolbar.AddChild(new VSeparator());
+    /// <summary>The bar above the workspaces: the plugin, the config shown, project counts, problem counters, help.</summary>
+    private Control BuildTopBar()
+    {
+        var panel = new PanelContainer();
+        var box = _ui.Box(_ui.Pane, radius: 0, padX: 13, padY: 7);
+        box.BorderColor = _ui.Line;
+        box.BorderWidthBottom = 1;
+        panel.AddThemeStyleboxOverride("panel", box);
+        var row = _ui.Row(8);
+        panel.AddChild(row);
 
-        _search = new LineEdit { PlaceholderText = "Search actions, inputs, groups…", ClearButtonEnabled = true, CustomMinimumSize = new Vector2(240, 0), RightIcon = Icon("Search") };
-        _search.TextChanged += _ => RebuildBindings();
-        toolbar.AddChild(_search);
+        var logo = AssetIcon("res://addons/godot_enhanced_input/icon.svg", "InputEventAction");
+        if (logo != null)
+            row.AddChild(new TextureRect { Texture = logo, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(_ui.Px(18), _ui.Px(18)) });
+        var brand = new Label { Text = "Enhanced Input" };
+        brand.AddThemeColorOverride("font_color", _ui.Accent);
+        if (_ui.BoldFont != null) brand.AddThemeFontOverride("font", _ui.BoldFont);
+        row.AddChild(brand);
+        row.AddChild(new VSeparator());
 
-        _configFilter = new OptionButton { TooltipText = "Show every mapping context, or only those of one input config." };
+        _configFilter = new OptionButton { Flat = true, FitToLongestItem = false, TooltipText = "Show every mapping context, or only those of one input config." };
         _configFilter.ItemSelected += i =>
         {
             _shownConfig = i <= 0 ? null : _configFilter.GetItemMetadata((int)i).AsGodotObject() as EnhancedInputConfig;
             _generate.Visible = _shownConfig != null;
+            RebuildContextFilter();
             RebuildBindings();
             RebuildActions();
         };
-        toolbar.AddChild(_configFilter);
-        _generate = ToolButton("CSharpScript", "Write a typed C# class for this config (input.Gameplay.Jump instead of strings).", () =>
+        row.AddChild(_configFilter);
+        _generate = _ui.Button("C#", () =>
         {
             if (_shownConfig != null) SetStatus(EnhancedInputInspector.WriteGeneratedClass(_shownConfig));
-        }, "C#");
+        }, "CSharpScript", "Write a typed C# class for this config (input.Gameplay.Jump instead of strings).");
+        _generate.Flat = true;
         _generate.Visible = false;
-        toolbar.AddChild(_generate);
+        row.AddChild(_generate);
 
-        toolbar.AddChild(ToolButton("Reload", "Rescan the project for actions, mapping contexts and configs.", Refresh));
-        toolbar.AddChild(ToolButton("Add", "New input action…", NewAction, "Action"));
-        toolbar.AddChild(ToolButton("Load", "Import the project's Input Map (Project Settings → Input Map) as actions and a mapping context…", ImportInputMap, "Import InputMap"));
-        toolbar.AddChild(ToolButton("Add", "New input mapping context…", NewContext, "Mapping Context"));
-        _addBinding = ToolButton("Add", "Add a mapping to the selected mapping context.", () => AddBinding(), "Mapping");
-        toolbar.AddChild(_addBinding);
-        _removeBinding = ToolButton("Remove", "Remove the selected mapping.", RemoveBinding);
-        _removeBinding.Disabled = true;
-        toolbar.AddChild(_removeBinding);
-        _listen = ToolButton("InputEventKey", "Assign the next key, button or stick movement to the selected mapping (Esc cancels).", StartListening, "Listen");
-        _listen.Disabled = true;
-        toolbar.AddChild(_listen);
+        row.AddChild(DockUi.Spacer());
+        _status = _ui.MutedLabel(string.Empty, small: true);
+        _status.ClipText = true;
+        _status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _status.HorizontalAlignment = HorizontalAlignment.Right;
+        row.AddChild(_status);
+        row.AddChild(new VSeparator());
+        _counts = _ui.MutedLabel(string.Empty, small: true);
+        row.AddChild(_counts);
+        row.AddChild(new VSeparator());
+        _errorsButton = new Button { Text = "0", Icon = Icon("StatusError"), Flat = true, TooltipText = "Errors: open Problems" };
+        _errorsButton.Pressed += () => ShowProblems(ProblemFilter.Errors);
+        row.AddChild(_errorsButton);
+        _warningsButton = new Button { Text = "0", Icon = Icon("StatusWarning"), Flat = true, TooltipText = "Warnings: open Problems" };
+        _warningsButton.Pressed += () => ShowProblems(ProblemFilter.Warnings);
+        row.AddChild(_warningsButton);
+        var reload = new Button { Icon = Icon("Reload"), Flat = true, TooltipText = "Rescan the project for actions, mapping contexts and configs." };
+        reload.Pressed += Refresh;
+        row.AddChild(reload);
+        var help = new Button { Text = "Help", Icon = Icon("Help"), Flat = true };
+        help.Pressed += ShowHelp;
+        row.AddChild(help);
+        return panel;
+    }
 
-        toolbar.AddChild(new VSeparator());
-        var errorIcon = new TextureRect { Texture = Icon("StatusError"), StretchMode = TextureRect.StretchModeEnum.KeepCentered };
-        toolbar.AddChild(errorIcon);
-        _errorsBadge = Badge(ErrorColor);
-        toolbar.AddChild(_errorsBadge);
-        var warningIcon = new TextureRect { Texture = Icon("StatusWarning"), StretchMode = TextureRect.StretchModeEnum.KeepCentered };
-        toolbar.AddChild(warningIcon);
-        _warningsBadge = Badge(WarningColor);
-        toolbar.AddChild(_warningsBadge);
+    private void ShowProblems(ProblemFilter filter)
+    {
+        _problemFilter = filter;
+        _problemFilters[(int)filter].ButtonPressed = true;
+        _tabs.CurrentTab = TabProblems;
+        RebuildProblems();
+    }
 
-        _status = new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right, ClipText = true };
-        _status.AddThemeColorOverride("font_color", DimColor);
-        toolbar.AddChild(_status);
-
-        _tabs = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        AddChild(_tabs);
-        _tabs.AddChild(BuildBindingsTab());
-        _tabs.AddChild(BuildActionsTab());
-        _tabs.AddChild(BuildProblemsTab());
-        _tabs.AddChild(BuildDevicesTab());
-        _tabs.AddChild(BuildLiveTab());
-        _tabs.AddChild(BuildCalibrationTab());
-        _tabs.AddChild(BuildProfilerTab());
-        _tabs.AddChild(BuildRecordingsTab());
-        _tabs.SetTabIcon(0, Icon("InputEventKey"));
-        _tabs.SetTabIcon(1, Icon("InputEventAction"));
-        _tabs.SetTabIcon(2, Icon("StatusWarning"));
-        _tabs.SetTabIcon(3, Icon("JoyButton") ?? Icon("InputEventJoypadButton"));
-        _tabs.SetTabIcon(4, Icon("Signals") ?? Icon("Signal"));
-        _tabs.SetTabIcon(5, Icon("JoyAxis") ?? Icon("InputEventJoypadMotion"));
-        _tabs.SetTabIcon(6, Icon("Profiler") ?? Icon("Time"));
-        _tabs.SetTabIcon(7, Icon("Animation"));
+    private void ShowHelp()
+    {
+        var dialog = new AcceptDialog
+        {
+            Title = "Enhanced Input",
+            DialogText =
+                "Mappings: every mapping context, its actions and their inputs; the inspector edits the selected mapping.\n" +
+                "Actions: the action library and each action's settings.\n" +
+                "Problems: what the validator finds; mark an issue intentional to keep it out of the way.\n" +
+                "Devices: connected hardware, its layout, capabilities and output testing.\n" +
+                "Live Input: every channel as it arrives.\n" +
+                "Calibration: guided calibration into a device profile.\n" +
+                "Profiler: the pipeline from raw input to the action, tick by tick.\n" +
+                "Recordings: inspect and replay a recorded session.\n\n" +
+                "Every edit is undoable (Ctrl+Z) and saved at once. The documentation is in the plugin's docs folder.",
+            DialogAutowrap = true,
+        };
+        dialog.Confirmed += () => dialog.QueueFree();
+        dialog.Canceled += () => dialog.QueueFree();
+        AddChild(dialog);
+        dialog.PopupCentered(new Vector2I(_ui.Px(560), 0));
     }
 
     private Button ToolButton(string icon, string tooltip, Action pressed, string text = null)
@@ -290,172 +312,6 @@ public partial class EnhancedInputDock : VBoxContainer
         return button;
     }
 
-    private Control BuildBindingsTab()
-    {
-        var split = new HSplitContainer { Name = "Mappings", SplitOffsets = new[] { 520 } };
-
-        _bindings = new Tree
-        {
-            Columns = 3, ColumnTitlesVisible = true, HideRoot = true, SelectMode = Tree.SelectModeEnum.Row, SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            DropModeFlags = (int)(Tree.DropModeFlagsEnum.OnItem | Tree.DropModeFlagsEnum.Inbetween),
-            TooltipText = "Mappings are grouped by action. Drag an input into another action's group to give it that action, or onto a mapping context to move it there; drag an action's row to move all its inputs. Drop an action file (or an Actions row) on a mapping to set its action, or on a mapping context or action to add a mapping.",
-        };
-        _bindings.SetDragForwarding(
-            Callable.From<Vector2, Variant>(GetMappingDragData),
-            Callable.From<Vector2, Variant, bool>(CanDropOnMappings),
-            Callable.From<Vector2, Variant>(DropOnMappings));
-        _bindings.SetColumnTitle(0, "Mapping context / action");
-        _bindings.SetColumnTitle(1, "Input");
-        _bindings.SetColumnTitle(2, "Modifiers · triggers · groups");
-        _bindings.SetColumnExpandRatio(0, 2);
-        _bindings.SetColumnExpandRatio(1, 2);
-        _bindings.SetColumnExpandRatio(2, 3);
-        // Glyph strips are wider than an icon; every other icon is limited per item (LimitIcon).
-        _bindings.AddThemeConstantOverride("icon_max_width", 0);
-        _bindings.ItemSelected += OnBindingSelected;
-        _bindings.ItemActivated += OnMappingActivated;
-        _bindings.ItemCollapsed += item =>
-        {
-            var key = CollapseKey(item);
-            if (key == null) return;
-            if (item.Collapsed) _collapsed.Add(key); else _collapsed.Remove(key);
-        };
-        split.AddChild(_bindings);
-
-        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(320, 0), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        _detail = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _detail.AddThemeConstantOverride("separation", 6);
-        scroll.AddChild(_detail);
-        split.AddChild(scroll);
-
-        _detailTitle = new Label { Text = "Select a mapping", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _detailTitle.AddThemeColorOverride("font_color", Accent);
-        _detail.AddChild(_detailTitle);
-
-        // Action
-        _detail.AddChild(Heading("Action"));
-        _actionPicker = new OptionButton { FitToLongestItem = false };
-        _actionPicker.ItemSelected += OnActionPicked;
-        _detail.AddChild(_actionPicker);
-        var newActionRow = new HBoxContainer();
-        _newActionName = new LineEdit { PlaceholderText = "new action name", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _newActionKind = new OptionButton();
-        ValueKindProperty.Fill(_newActionKind);   // grouped: discrete, numerical, rotation, spatial, contact
-        _newActionKind.Selected = _newActionKind.GetItemIndex((int)ActionValueKind.Digital);
-        var create = new Button { Text = "Create", Icon = Icon("Add") };
-        create.Pressed += CreateAction;
-        newActionRow.AddChild(_newActionName);
-        newActionRow.AddChild(_newActionKind);
-        newActionRow.AddChild(create);
-        _detail.AddChild(newActionRow);
-
-        // Input
-        _detail.AddChild(Heading("Input"));
-        var pathRow = new HBoxContainer();
-        _pathEdit = new LineEdit { PlaceholderText = "key:space · pad:a · pad:left_stick · @xr:trigger", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _pathEdit.TextChanged += ValidatePath;
-        _pathEdit.TextSubmitted += ApplyPath;
-        var listen = new Button { Icon = Icon("InputEventKey"), TooltipText = "Listen for input", Text = "Listen" };
-        listen.Pressed += StartListening;
-        pathRow.AddChild(_pathEdit);
-        pathRow.AddChild(listen);
-        _detail.AddChild(pathRow);
-        _pathError = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _pathError.AddThemeColorOverride("font_color", ErrorColor);
-        _detail.AddChild(_pathError);
-        _detail.AddChild(BuildGlyphSection());
-
-        // Groups and rebinding
-        var grid = new GridContainer { Columns = 2 };
-        grid.AddChild(new Label { Text = "Groups" });
-        _groupsEdit = new LineEdit { PlaceholderText = "kbm, pad", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _groupsEdit.TextSubmitted += ApplyGroups;
-        _groupsEdit.FocusExited += () => ApplyGroups(_groupsEdit.Text);
-        grid.AddChild(_groupsEdit);
-        grid.AddChild(new Label { Text = "Rebind id" });
-        _rebindEdit = new LineEdit { PlaceholderText = "empty: not rebindable", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _rebindEdit.TextSubmitted += ApplyRebindId;
-        _rebindEdit.FocusExited += () => ApplyRebindId(_rebindEdit.Text);
-        grid.AddChild(_rebindEdit);
-        _detail.AddChild(grid);
-
-        // Modifiers and triggers
-        _detail.AddChild(Heading("Modifiers"));
-        _modifierList = new ItemList { AutoHeight = true, CustomMinimumSize = new Vector2(0, 24) };
-        _modifierList.ItemActivated += i => InspectItem(true, (int)i);
-        _detail.AddChild(_modifierList);
-        _detail.AddChild(StackEditor(true, out _addModifier));
-
-        _detail.AddChild(Heading("Triggers"));
-        _triggerList = new ItemList { AutoHeight = true, CustomMinimumSize = new Vector2(0, 24) };
-        _triggerList.ItemActivated += i => InspectItem(false, (int)i);
-        _detail.AddChild(_triggerList);
-        _detail.AddChild(StackEditor(false, out _addTrigger));
-
-        var inspect = new Button { Text = "Open mapping in the Inspector", Icon = Icon("Edit") };
-        inspect.Pressed += () => EditInInspector(SelectedBinding());
-        _detail.AddChild(inspect);
-
-        SetDetailEnabled(false);
-        return split;
-    }
-
-    private HBoxContainer StackEditor(bool modifiers, out OptionButton picker)
-    {
-        var row = new HBoxContainer();
-        var options = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        foreach (var t in modifiers ? BindingEditing.ModifierTypes : BindingEditing.TriggerTypes) options.AddItem(BindingEditing.ShortName(t));
-        var add = new Button { Icon = Icon("Add"), TooltipText = "Add" };
-        add.Pressed += () => AddStackItem(modifiers, options.GetItemText(options.Selected));
-        var remove = new Button { Icon = Icon("Remove"), TooltipText = "Remove the selected one" };
-        remove.Pressed += () => RemoveStackItem(modifiers);
-        var up = new Button { Icon = Icon("MoveUp"), TooltipText = "Move up" };
-        up.Pressed += () => MoveStackItem(modifiers, -1);
-        var down = new Button { Icon = Icon("MoveDown"), TooltipText = "Move down" };
-        down.Pressed += () => MoveStackItem(modifiers, 1);
-        row.AddChild(options);
-        row.AddChild(add);
-        row.AddChild(remove);
-        row.AddChild(up);
-        row.AddChild(down);
-        picker = options;
-        return row;
-    }
-
-    private Control BuildActionsTab()
-    {
-        _actions = new Tree { Name = "Actions", Columns = 4, ColumnTitlesVisible = true, HideRoot = true };
-        _actions.SetColumnTitle(0, "Action");
-        _actions.SetColumnTitle(1, "Value");
-        _actions.SetColumnTitle(2, "Bindings");
-        _actions.SetColumnTitle(3, "Contexts");
-        _actions.SetColumnExpandRatio(3, 3);
-        _actions.SetColumnTitle(2, "Mappings");
-        _actions.SetColumnTitle(3, "Mapping contexts");
-        _actions.TooltipText = "Double-click to open an action in the Inspector; drag it onto a mapping or a mapping context.";
-        _actions.ItemActivated += () =>
-        {
-            if (_actions.GetSelected()?.GetMetadata(0).AsGodotObject() is EnhancedInputAction action) EditInInspector(action);
-        };
-        _actions.SetDragForwarding(
-            Callable.From<Vector2, Variant>(at =>
-            {
-                if (_actions.GetItemAtPosition(at)?.GetMetadata(0).AsGodotObject() is not EnhancedInputAction action) return default;
-                _actions.SetDragPreview(new Label { Text = action.Name });
-                return new Godot.Collections.Dictionary { ["type"] = "gei_action", ["action"] = action };
-            }),
-            Callable.From<Vector2, Variant, bool>((_, _) => false),
-            Callable.From<Vector2, Variant>((_, _) => { }));
-        return _actions;
-    }
-
-    private Control BuildProblemsTab()
-    {
-        _problems = new ItemList { Name = "Problems" };
-        _problems.ItemActivated += OnProblemActivated;
-        return _problems;
-    }
-
     // ------------------------------------------------------------------
     //  Data
     // ------------------------------------------------------------------
@@ -463,6 +319,7 @@ public partial class EnhancedInputDock : VBoxContainer
     private void Refresh()
     {
         StopListening(null);
+        if (_compoundNeeded > 0) StopCompound(null);
         BindingEditing.Rescan();
         _contexts.Clear();
         _actionFiles.Clear();
@@ -476,21 +333,24 @@ public partial class EnhancedInputDock : VBoxContainer
         }
         if (_shownConfig != null && _configs.All(c => c.Config != _shownConfig)) _shownConfig = null;
         RebuildConfigFilter();
+        RebuildContextFilter();
         Revalidate();
         RefreshPads();
         RefreshReplayContexts();
         RefreshLiveContexts();
-        SetStatus($"{_contexts.Count} mapping context(s), {AllActions().Count} action(s), {_configs.Count} config(s).");
+        _counts.Text = $"{Plural(_contexts.Count, "context")} · {Plural(AllActions().Count, "action")} · {Plural(_configs.Count, "config")}";
     }
+
+    private static string Plural(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
 
     private void RebuildConfigFilter()
     {
         _configFilter.Clear();
-        _configFilter.AddItem("All mapping contexts");
+        _configFilter.AddItem("All configs");
         foreach (var (path, config) in _configs)
         {
             int i = _configFilter.ItemCount;
-            _configFilter.AddItem($"Config: {(string.IsNullOrEmpty(config.Name) ? path.GetFile().GetBaseName() : config.Name)}");
+            _configFilter.AddItem(string.IsNullOrEmpty(config.Name) ? path.GetFile().GetBaseName() : config.Name);
             _configFilter.SetItemMetadata(i, config);
             _configFilter.SetItemTooltip(i, path);
             if (config == _shownConfig) _configFilter.Selected = i;
@@ -545,10 +405,13 @@ public partial class EnhancedInputDock : VBoxContainer
             case EnhancedInputAction action:
             {
                 if (!AllActions().Contains(action)) Refresh();
-                _tabs.CurrentTab = 1;
+                _tabs.CurrentTab = TabActions;
+                _onlyContextPath = null;
+                RebuildContextFilter();
+                _selectedAction = action;
                 RebuildActions();
                 for (var item = _actions.GetRoot()?.GetFirstChild(); item != null; item = item.GetNext())
-                    if (item.GetMetadata(0).AsGodotObject() == action) { item.Select(0); _actions.ScrollToItem(item); }
+                    if (item.GetMetadata(0).AsGodotObject() == action) _actions.ScrollToItem(item);
                 return true;
             }
             case EnhancedInputConfig config:
@@ -557,7 +420,8 @@ public partial class EnhancedInputDock : VBoxContainer
                 if (_configs.All(c => c.Config != config)) return false;
                 _shownConfig = config;
                 RebuildConfigFilter();
-                _tabs.CurrentTab = 0;
+                RebuildContextFilter();
+                _tabs.CurrentTab = TabMappings;
                 RebuildBindings();
                 RebuildActions();
                 return true;
@@ -574,7 +438,8 @@ public partial class EnhancedInputDock : VBoxContainer
         _selectedIndex = index;
         _groupSelected = false;
         _search.Text = string.Empty;
-        _tabs.CurrentTab = 0;
+        if (_onlyContextPath != null && _onlyContextPath != path) { _onlyContextPath = null; RebuildContextFilter(); }
+        _tabs.CurrentTab = TabMappings;
         RebuildBindings();
         if (index < 0)
             for (var item = _bindings.GetRoot()?.GetFirstChild(); item != null; item = item.GetNext())
@@ -592,127 +457,16 @@ public partial class EnhancedInputDock : VBoxContainer
     {
         _issues.Clear();
         _issues.AddRange(BindingValidator.Validate(_contexts.Select(c => c.Context)));
-        int errors = _issues.Count(i => i.Severity == IssueSeverity.Error);
-        int warnings = _issues.Count(i => i.Severity == IssueSeverity.Warning);
-        _errorsBadge.Text = errors.ToString();
-        _warningsBadge.Text = warnings.ToString();
-        _tabs.SetTabTitle(2, _issues.Count == 0 ? "Problems" : $"Problems ({errors + warnings})");
+        int errors = _issues.Count(i => i.Severity == IssueSeverity.Error && !i.IsIntentional);
+        int warnings = _issues.Count(i => i.Severity == IssueSeverity.Warning && !i.IsIntentional);
+        _errorsButton.Text = errors.ToString();
+        _errorsButton.AddThemeColorOverride("font_color", errors > 0 ? _ui.Error : _ui.Muted);
+        _warningsButton.Text = warnings.ToString();
+        _warningsButton.AddThemeColorOverride("font_color", warnings > 0 ? _ui.Warning : _ui.Muted);
+        _tabs.SetTabTitle(TabProblems, errors + warnings == 0 ? "Problems" : $"Problems ({errors + warnings})");
         RebuildBindings();
         RebuildActions();
         RebuildProblems();
-    }
-
-    // Rows of the Mappings tree. Column 0 metadata: the mapping context's path; column 1: what the row
-    // is (RowContext, RowGroup, or the mapping's index); column 2 (groups): the action.
-    private const int RowContext = -1;
-    private const int RowGroup = -2;
-
-    private static int RowKind(TreeItem item) => item == null ? RowContext : item.GetMetadata(1).AsInt32();
-
-    private static string GroupKey(string path, EnhancedInputAction action) => $"{path}|{(action == null ? "none" : action.GetInstanceId().ToString())}";
-
-    private string CollapseKey(TreeItem item) => RowKind(item) switch
-    {
-        RowContext => "ctx|" + item.GetMetadata(0).AsString(),
-        RowGroup => GroupKey(item.GetMetadata(0).AsString(), item.GetMetadata(2).AsGodotObject() as EnhancedInputAction),
-        _ => null,
-    };
-
-    /// <summary>
-    /// Builds the Mappings tree: each mapping context, then one row per action (in the order the action
-    /// first appears) with that action's mappings — its inputs — under it.
-    /// </summary>
-    private void RebuildBindings()
-    {
-        _bindings.Clear();
-        var root = _bindings.CreateItem();
-        TreeItem reselect = null;
-        var contextIcon = AssetIcon(ContextIconPath, "Object");
-        var actionIcon = AssetIcon(ActionIconPath, "InputEventAction");
-        var glyphStyle = GlyphStyle();
-        foreach (var (path, context) in ShownContexts())
-        {
-            var contextItem = _bindings.CreateItem(root);
-            contextItem.SetText(0, context.Name);
-            contextItem.SetIcon(0, contextIcon);
-            LimitIcon(contextItem, 0);
-            contextItem.SetTooltipText(0, path);
-            contextItem.SetText(1, path);
-            contextItem.SetCustomColor(1, DimColor);
-            contextItem.SetMetadata(0, path);
-            contextItem.SetMetadata(1, RowContext);
-            if (context.BlockLowerPriority) contextItem.SetText(2, "blocks lower contexts");
-            contextItem.Collapsed = _collapsed.Contains(CollapseKey(contextItem));
-            if (path == _selectedPath && _selectedIndex < 0 && !_groupSelected) reselect = contextItem;
-
-            var bindings = context.Bindings;
-            var groups = new List<(EnhancedInputAction Action, List<int> Indices)>();
-            for (int i = 0; i < bindings.Count; i++)
-            {
-                if (!BindingEditing.Matches(bindings[i], _search.Text)) continue;
-                var action = bindings[i]?.Action;
-                int g = groups.FindIndex(x => x.Action == action);
-                if (g < 0) groups.Add((action, new List<int> { i }));
-                else groups[g].Indices.Add(i);
-            }
-            if (groups.Count == 0 && !string.IsNullOrWhiteSpace(_search.Text)) { contextItem.Free(); continue; }
-
-            foreach (var (action, indices) in groups)
-            {
-                var group = _bindings.CreateItem(contextItem);
-                group.SetText(0, action?.Name ?? "(no action)");
-                group.SetIcon(0, actionIcon);
-                LimitIcon(group, 0);
-                group.SetText(1, indices.Count == 1 ? "1 input" : $"{indices.Count} inputs");
-                group.SetCustomColor(1, DimColor);
-                group.SetText(2, action == null ? "drop an action here" : action.ValueKind.ToString());
-                group.SetCustomColor(2, DimColor);
-                group.SetTooltipText(0, action == null ? "Mappings without an action" : $"{action.Name} ({action.ValueKind}). Double-click to open the action; drop a mapping here to give it this action.");
-                group.SetMetadata(0, path);
-                group.SetMetadata(1, RowGroup);
-                group.SetMetadata(2, action);
-                group.Collapsed = _collapsed.Contains(CollapseKey(group));
-                if (path == _selectedPath && _groupSelected && _selectedIndex < 0 && action == _selectedGroupAction) reselect = group;
-                var groupWorst = IssueSeverity.Info;
-
-                foreach (int i in indices)
-                {
-                    var binding = bindings[i];
-                    var item = _bindings.CreateItem(group);
-                    item.SetText(0, binding?.Source == null ? "(no input)" : InputPrompts.GetName(binding.Source));
-                    item.SetCustomColor(0, DimColor);
-                    var glyphs = GlyphStripFor(binding, glyphStyle, GlyphHeight);
-                    if (glyphs != null) item.SetIcon(0, glyphs);
-                    item.SetText(1, BindingEditing.PathOf(binding?.Source));
-                    item.SetIcon(1, IconFor(BindingEditing.DeviceKindOf(binding?.Source)));
-                    LimitIcon(item, 1);
-                    item.SetTooltipText(1, binding?.Source == null ? "no input" : InputPrompts.GetName(binding.Source));
-                    item.SetText(2, BindingEditing.Summary(binding));
-                    item.SetCustomColor(2, DimColor);
-                    item.SetMetadata(0, path);
-                    item.SetMetadata(1, i);
-                    var mine = _issues.Where(x => x.Context == context && x.BindingIndex == i).ToList();
-                    var worst = mine.Select(x => x.Severity).DefaultIfEmpty(IssueSeverity.Info).Max();
-                    if (worst >= IssueSeverity.Warning)
-                    {
-                        item.SetCustomColor(0, worst == IssueSeverity.Error ? ErrorColor : WarningColor);
-                        item.SetTooltipText(0, string.Join("\n", mine.Select(x => x.Message)));
-                        if (worst > groupWorst) groupWorst = worst;
-                    }
-                    if (path == _selectedPath && i == _selectedIndex) reselect = item;
-                }
-                if (groupWorst >= IssueSeverity.Warning) group.SetCustomColor(0, groupWorst == IssueSeverity.Error ? ErrorColor : WarningColor);
-            }
-        }
-        if (reselect != null)
-        {
-            _updatingDetail = true;
-            for (var parent = reselect.GetParent(); parent != null; parent = parent.GetParent()) parent.Collapsed = false;
-            reselect.Select(0);
-            _bindings.ScrollToItem(reselect);
-            _updatingDetail = false;
-        }
-        UpdateDetail();
     }
 
     private const string ActionIconPath = "res://addons/godot_enhanced_input/Icons/EnhancedInputAction.svg";
@@ -720,61 +474,6 @@ public partial class EnhancedInputDock : VBoxContainer
 
     private Texture2D AssetIcon(string path, string fallback)
         => ResourceLoader.Exists(path) ? ResourceLoader.Load<Texture2D>(path) : Icon(fallback);
-
-    private void RebuildActions()
-    {
-        _actions.Clear();
-        var root = _actions.CreateItem();
-        var shown = ShownContexts().ToList();
-        var actions = AllActions();
-        if (_shownConfig != null)
-            actions = actions.Where(a => _shownConfig.Actions.Contains(a) || shown.Any(c => c.Context.Bindings.Any(b => b?.Action == a))).ToList();
-        var icon = AssetIcon(ActionIconPath, "InputEventAction");
-        foreach (var action in actions)
-        {
-            var where = shown.Where(c => c.Context.Bindings.Any(b => b?.Action == action)).Select(c => c.Context.Name).ToList();
-            int count = shown.Sum(c => c.Context.Bindings.Count(b => b?.Action == action));
-            var item = _actions.CreateItem(root);
-            item.SetText(0, action.Name);
-            item.SetIcon(0, icon);
-            item.SetTooltipText(0, string.IsNullOrEmpty(action.ResourcePath) || action.ResourcePath.Contains("::") ? "(inside a mapping context)" : action.ResourcePath);
-            item.SetText(1, action.ValueKind.ToString());
-            item.SetText(2, count.ToString());
-            item.SetText(3, where.Count == 0 ? "not mapped yet: drag it onto a mapping context" : string.Join(", ", where));
-            if (where.Count == 0) item.SetCustomColor(3, DimColor);
-            item.SetMetadata(0, action);
-        }
-    }
-
-    private void RebuildProblems()
-    {
-        _problems.Clear();
-        foreach (var issue in _issues.OrderByDescending(i => i.Severity))
-        {
-            var icon = issue.Severity switch
-            {
-                IssueSeverity.Error => Icon("StatusError"),
-                IssueSeverity.Warning => Icon("StatusWarning"),
-                _ => Icon("NodeInfo"),
-            };
-            int index = _problems.AddItem(issue.ToString(), icon);
-            if (issue.Severity == IssueSeverity.Info) _problems.SetItemCustomFgColor(index, DimColor);
-            _problems.SetItemMetadata(index, issue.Context != null ? $"{issue.Context.ResourcePath}|{issue.BindingIndex}" : string.Empty);
-        }
-        if (_issues.Count == 0) _problems.AddItem("No problems found.", Icon("StatusSuccess"));
-    }
-
-    private void OnProblemActivated(long index)
-    {
-        var meta = _problems.GetItemMetadata((int)index).AsString();
-        if (string.IsNullOrEmpty(meta)) return;
-        var parts = meta.Split('|');
-        _selectedPath = parts[0];
-        _selectedIndex = parts.Length > 1 && int.TryParse(parts[1], out var i) ? i : -1;
-        _search.Text = string.Empty;
-        _tabs.CurrentTab = 0;
-        RebuildBindings();
-    }
 
     // ------------------------------------------------------------------
     //  Selection and the detail panel
@@ -798,68 +497,6 @@ public partial class EnhancedInputDock : VBoxContainer
         _selectedGroupAction = _groupSelected ? item.GetMetadata(2).AsGodotObject() as EnhancedInputAction : null;
         _selectedIndex = kind >= 0 ? kind : -1;
         UpdateDetail();
-    }
-
-    private void SetDetailEnabled(bool enabled)
-    {
-        foreach (var control in new Control[] { _actionPicker, _pathEdit, _groupsEdit, _rebindEdit, _newActionName, _modifierList, _triggerList })
-            if (control is LineEdit line) line.Editable = enabled;
-            else if (control is OptionButton option) option.Disabled = !enabled;
-        if (_listen != null) _listen.Disabled = !enabled;
-        if (_removeBinding != null) _removeBinding.Disabled = !enabled;
-    }
-
-    private void UpdateDetail()
-    {
-        var binding = SelectedBinding();
-        var context = SelectedContext();
-        _addBinding.Disabled = context == null;
-        SetDetailEnabled(binding != null);
-        UpdateGlyphPanel(binding);
-        _updatingDetail = true;
-        try
-        {
-            _actionPicker.Clear();
-            _modifierList.Clear();
-            _triggerList.Clear();
-            _pathError.Text = string.Empty;
-            if (binding == null)
-            {
-                _detailTitle.Text = context == null ? "Select a mapping"
-                    : _groupSelected ? $"{context.Name} · {_selectedGroupAction?.Name ?? "(no action)"}: {context.Bindings.Count(b => b?.Action == _selectedGroupAction)} input(s). + Mapping adds another input for it; double-click opens the action."
-                    : $"{context.Name}: select a mapping, or add one (+ Mapping)";
-                _pathEdit.Text = _groupsEdit.Text = _rebindEdit.Text = string.Empty;
-                return;
-            }
-            _detailTitle.Text = $"{context.Name} · #{_selectedIndex} · {binding.Action?.Name ?? "(no action)"}";
-            var actions = AllActions();
-            _actionPicker.AddItem("(no action)");
-            for (int i = 0; i < actions.Count; i++)
-            {
-                _actionPicker.AddIconItem(Icon("InputEventAction"), $"{actions[i].Name}  ({actions[i].ValueKind})");
-                _actionPicker.SetItemMetadata(i + 1, actions[i]);
-                if (actions[i] == binding.Action) _actionPicker.Selected = i + 1;
-            }
-            if (binding.Action == null) _actionPicker.Selected = 0;
-            _pathEdit.Text = BindingEditing.PathOf(binding.Source);
-            _groupsEdit.Text = BindingEditing.GroupsText(binding);
-            _rebindEdit.Text = binding.RebindId;
-            foreach (var m in binding.Modifiers) _modifierList.AddItem(BindingEditing.ShortName(m), Icon("Tools"));
-            FillModifierPicker(binding.Action?.ValueKind ?? ActionValueKind.Digital);
-            foreach (var t in binding.Triggers) _triggerList.AddItem(BindingEditing.ShortName(t), Icon("Timer"));
-        }
-        finally
-        {
-            _updatingDetail = false;
-        }
-    }
-
-    private void InspectItem(bool modifiers, int index)
-    {
-        var binding = SelectedBinding();
-        if (binding == null) return;
-        Resource item = modifiers ? (index < binding.Modifiers.Count ? binding.Modifiers[index] : null) : (index < binding.Triggers.Count ? binding.Triggers[index] : null);
-        if (item != null) EditInInspector(item);
     }
 
     // ------------------------------------------------------------------
@@ -908,6 +545,7 @@ public partial class EnhancedInputDock : VBoxContainer
     {
         BindingEditing.TryParsePath(text, out var error);
         _pathError.Text = error ?? string.Empty;
+        _pathError.Visible = error != null;
     }
 
     private void ApplyPath(string text)
@@ -915,7 +553,7 @@ public partial class EnhancedInputDock : VBoxContainer
         var binding = SelectedBinding();
         if (binding == null) return;
         var source = BindingEditing.KeepSettings(BindingEditing.TryParsePath(text, out var error), binding.Source);
-        if (error != null) { _pathError.Text = error; return; }
+        if (error != null) { _pathError.Text = error; _pathError.Visible = true; return; }
         if (source != null && binding.Source != null && InputSourceJson.SameInput(source, binding.Source)) return;
         Change("Set binding input", binding, ActionBinding.PropertyName.Source, source);
     }
@@ -938,17 +576,6 @@ public partial class EnhancedInputDock : VBoxContainer
         Change("Set rebind id", binding, ActionBinding.PropertyName.RebindId, (text ?? string.Empty).Trim());
     }
 
-    // Only the modifiers that work on the selected binding's kind are offered.
-    private void FillModifierPicker(ActionValueKind kind)
-    {
-        if (_addModifier == null) return;
-        string selected = _addModifier.Selected >= 0 ? _addModifier.GetItemText(_addModifier.Selected) : null;
-        _addModifier.Clear();
-        foreach (var t in BindingEditing.ModifierTypesFor(kind)) _addModifier.AddItem(BindingEditing.ShortName(t));
-        for (int i = 0; i < _addModifier.ItemCount; i++)
-            if (_addModifier.GetItemText(i) == selected) _addModifier.Selected = i;
-    }
-
     private void AddStackItem(bool modifiers, string typeName)
     {
         var binding = SelectedBinding();
@@ -966,47 +593,45 @@ public partial class EnhancedInputDock : VBoxContainer
         }
     }
 
-    private void RemoveStackItem(bool modifiers)
+    private void RemoveStackItem(bool modifiers, int index)
     {
         var binding = SelectedBinding();
-        var selected = (modifiers ? _modifierList : _triggerList).GetSelectedItems();
-        if (binding == null || selected.Length == 0) return;
-        int index = selected[0];
+        if (binding == null) return;
         if (modifiers)
         {
+            if (index < 0 || index >= binding.Modifiers.Count) return;
             var list = new Godot.Collections.Array<InputModifier>(binding.Modifiers);
             list.RemoveAt(index);
             Change("Remove modifier", binding, ActionBinding.PropertyName.Modifiers, list);
         }
         else
         {
+            if (index < 0 || index >= binding.Triggers.Count) return;
             var list = new Godot.Collections.Array<InputTrigger>(binding.Triggers);
             list.RemoveAt(index);
             Change("Remove trigger", binding, ActionBinding.PropertyName.Triggers, list);
         }
     }
 
-    private void MoveStackItem(bool modifiers, int direction)
+    private void MoveStackItem(bool modifiers, int from, int direction)
     {
         var binding = SelectedBinding();
-        var selected = (modifiers ? _modifierList : _triggerList).GetSelectedItems();
-        if (binding == null || selected.Length == 0) return;
-        int from = selected[0], to = from + direction;
+        if (binding == null) return;
+        int to = from + direction;
         if (modifiers)
         {
             var list = new Godot.Collections.Array<InputModifier>(binding.Modifiers);
-            if (to < 0 || to >= list.Count) return;
+            if (from < 0 || to < 0 || to >= list.Count) return;
             (list[from], list[to]) = (list[to], list[from]);
             Change("Reorder modifiers", binding, ActionBinding.PropertyName.Modifiers, list);
         }
         else
         {
             var list = new Godot.Collections.Array<InputTrigger>(binding.Triggers);
-            if (to < 0 || to >= list.Count) return;
+            if (from < 0 || to < 0 || to >= list.Count) return;
             (list[from], list[to]) = (list[to], list[from]);
             Change("Reorder triggers", binding, ActionBinding.PropertyName.Triggers, list);
         }
-        (modifiers ? _modifierList : _triggerList).Select(to);
     }
 
     private void AddBinding(EnhancedInputAction action = null)
@@ -1031,12 +656,39 @@ public partial class EnhancedInputDock : VBoxContainer
         return list.Count;
     }
 
+    /// <summary>
+    /// Opens a resource in Godot's Inspector and brings the Inspector into view: editing a resource does not by itself
+    /// show the Inspector when another tab (Signals, Groups, a plugin's dock) is in front of it.
+    /// </summary>
     private void EditInInspector(Resource resource)
     {
         if (resource == null) return;
         _selfEdit = true;
         try { EditorInterface.Singleton.EditResource(resource); }
         finally { _selfEdit = false; }
+        ShowInspector();
+        var name = resource switch
+        {
+            EnhancedInputAction action => action.Name,
+            EnhancedInputMappingContext context => context.Name,
+            ActionBinding binding => $"the {binding.Action?.Name ?? "unassigned"} mapping",
+            _ => string.IsNullOrEmpty(resource.ResourceName) ? resource.GetType().Name : resource.ResourceName,
+        };
+        SetStatus($"Opened {name} in the Inspector.");
+    }
+
+    /// <summary>Brings the Inspector's dock to the front: its tab is selected, and a dock that is closed or folded is shown.</summary>
+    private static void ShowInspector()
+    {
+        for (Node node = EditorInterface.Singleton.GetInspector(); node != null; node = node.GetParent())
+        {
+            if (node is EditorDock dock)
+            {
+                dock.MakeVisible();
+                return;
+            }
+            if (node.GetParent() is TabContainer tabs && node is Control page) tabs.CurrentTab = page.GetIndex();
+        }
     }
 
     private void OnMappingActivated()
@@ -1353,16 +1005,23 @@ public partial class EnhancedInputDock : VBoxContainer
     private void StartListening()
     {
         if (SelectedBinding() == null) return;
+        if (_compoundNeeded > 0) StopCompound(null);
         _listening = true;
+        _listenPart = -1;
         _listenStartedMs = Time.GetTicksMsec();
         SetStatus("Listening… press a key or button, or move a stick (Esc cancels).");
         _status.AddThemeColorOverride("font_color", Accent);
+        ShowInputHint("Press a key or button, or move a stick. Esc cancels.");
+        if (_listen != null) _listen.Text = "Listening…";
     }
 
     private void StopListening(string message)
     {
         _listening = false;
+        _listenPart = -1;
         _status?.AddThemeColorOverride("font_color", DimColor);
+        ShowInputHint(null);
+        if (_listen != null) _listen.Text = "Listen";
         if (message != null) SetStatus(message);
     }
 
@@ -1371,6 +1030,11 @@ public partial class EnhancedInputDock : VBoxContainer
     {
         ObserveForDiagnostics(@event);
         FeedLiveProfiler(@event);
+        if (_compoundNeeded > 0)
+        {
+            HandleCompoundKey(@event);
+            return;
+        }
         bool actuated = @event switch
         {
             InputEventKey { Pressed: true, Echo: false } => true,
@@ -1392,6 +1056,14 @@ public partial class EnhancedInputDock : VBoxContainer
         GetViewport().SetInputAsHandled();
         var binding = SelectedBinding();
         if (binding == null) { StopListening("The mapping is gone."); return; }
+        if (_listenPart >= 0)
+        {
+            // One part of the compound input (a Parts button, then Listen in the list).
+            int part = _listenPart;
+            StopListening(null);
+            SetCompoundPart(part, source);
+            return;
+        }
         Change("Assign input", binding, ActionBinding.PropertyName.Source, source);
         StopListening($"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(source)}");
     }
@@ -1406,6 +1078,14 @@ public partial class EnhancedInputDock : VBoxContainer
     private void SetStatus(string text)
     {
         if (_status != null) _status.Text = text;
+    }
+
+    /// <summary>Shows what to press under the mapping's Input row while Listen or Compound waits; null hides it.</summary>
+    private void ShowInputHint(string text)
+    {
+        if (_inputHint == null) return;
+        _inputHint.Text = text ?? string.Empty;
+        _inputHint.Visible = text != null;
     }
 }
 #endif

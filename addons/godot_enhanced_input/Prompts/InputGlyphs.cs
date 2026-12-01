@@ -65,14 +65,16 @@ public static class InputGlyphs
     }
 
     /// <summary>
-    /// The glyph files that show a binding: its <see cref="ActionBinding.PromptGlyph"/> when that is saved as a file of
-    /// its own, else those of its source. An embedded glyph (a sub-resource, with no file) has no path here;
+    /// The glyph files that show a binding: its own glyph for the family its input draws in
+    /// (<see cref="ActionBinding.PromptGlyphFor"/> with <see cref="FamilyOf(InputSource, JoypadStyle)"/>) when that is
+    /// saved as a file of its own, else those of its source. An embedded glyph (a sub-resource, with no file) has no path here;
     /// <see cref="RenderStrip(ActionBinding, JoypadStyle, int, GlyphTone, Color, bool)"/> still draws it.
     /// </summary>
     public static List<string> GetGlyphPaths(ActionBinding binding, JoypadStyle style = JoypadStyle.Generic, bool outline = false)
     {
         if (binding == null) return new List<string>();
-        if (HasFile(binding.PromptGlyph)) return new List<string> { binding.PromptGlyph.ResourcePath };
+        var own = binding.PromptGlyphFor(FamilyOf(binding.Source, style));
+        if (HasFile(own)) return new List<string> { own.ResourcePath };
         return GetGlyphPaths(binding.Source, style, outline);
     }
 
@@ -130,6 +132,22 @@ public static class InputGlyphs
 
     /// <summary>The family whose glyphs show a joypad style's buttons.</summary>
     public static string FamilyOf(JoypadStyle style) => Pad(style).Family.TrimEnd('/');
+
+    /// <summary>
+    /// The glyph family a source's glyphs come from in <paramref name="style"/> ("keyboard_mouse" for a key, the
+    /// style's family for a joypad button, "touch"…): the family a binding's per-family override is looked up in
+    /// (<see cref="ActionBinding.PromptGlyphFor"/>). The style's family when the source has no glyph.
+    /// </summary>
+    public static string FamilyOf(InputSource source, JoypadStyle style)
+    {
+        var names = source == null ? null : GetGlyphNames(source, style);
+        if (names != null && names.Count > 0)
+        {
+            int slash = names[0].IndexOf('/');
+            if (slash > 0) return names[0].Substring(0, slash);
+        }
+        return FamilyOf(style);
+    }
 
     /// <summary>The imported texture of a glyph file, or null when it is missing, not imported yet or not a texture.</summary>
     public static Texture2D LoadGlyph(string path)
@@ -247,7 +265,7 @@ public static class InputGlyphs
     {
         List<string> paths;
         if (reboundTo != null) paths = GetGlyphPaths(reboundTo, style, outline);
-        else if (binding.PromptGlyph != null && !HasFile(binding.PromptGlyph)) paths = new List<string> { EmbeddedPath(binding.PromptGlyph) };
+        else if (binding.PromptGlyphFor(FamilyOf(binding.Source, style)) is { } own && !HasFile(own)) paths = new List<string> { EmbeddedPath(own) };
         else paths = GetGlyphPaths(binding, style, outline);
         if (paths.Count == 0) return null;
         var flair = FlairPathOf(binding) ?? (binding.PromptFlair != null ? EmbeddedPath(binding.PromptFlair) : null);

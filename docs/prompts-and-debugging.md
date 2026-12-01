@@ -100,6 +100,12 @@ InputGlyphs.GetGlyphNames(InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D));
   not, and `GetGlyphPaths(binding, style)` returns its file when it has one. `PromptIconSet.GetIcon(prompt)`
   uses it while the binding is not rebound; a rebound binding shows what it was rebound to. `PromptTint` gives
   it a colour of its own (transparent, the default: none), which `RenderStrip(binding, …)` uses.
+- **Per family:** `ActionBinding.PromptGlyphsByFamily` overrides the glyph in one glyph family only (keyed by
+  the family's folder: `"xbox"`, `"playstation"`, `"keyboard_mouse"`…), so the Xbox glyph can change without
+  touching the PlayStation one. `PromptGlyphFor(family)` resolves it: the family's override, else `PromptGlyph`,
+  else automatic. `InputGlyphs.FamilyOf(source, style)` is the family a source draws in (a key always draws in
+  `keyboard_mouse`, a joypad button in the style's family); `GetGlyphPaths(binding, …)`, `RenderStrip(binding, …)`,
+  `RenderStrip(prompt, …)` and `PromptIconSet.GetIcon(prompt)` all use it.
 - For prompts in a running game (a settings menu, an on-screen hint), draw what is bound **now**:
   `RenderStrip(prompt, height, tone, tint)` takes an `ActionPrompt` from `player.GetPrompts(action)` — the source
   in use (rebinds applied) in the prompt's controller family. The binding's own glyph shows while it is not
@@ -117,12 +123,14 @@ InputGlyphs.GetGlyphNames(InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D));
   glyphs) must be imported and are scaled. Strips are cached; `ClearCache()` forgets them after a custom image
   changed (the editor dock does this on its own). The dock's Mappings tab shows these next to each input.
 
-In the dock, the side panel's **Glyph** section previews the selected mapping's glyph. *Display* sets how
-every mapping's glyphs look — layout (Auto follows the first connected pad; Off hides them in the tree), size,
-filled or outline, tone (Auto follows the editor theme) and the tint colour of the Tinted tone — and is kept
-per project in the editor settings (not in the project's files). *Override* picks this mapping's own glyph from any family of the pack (filterable), or a custom
-image (*Auto* goes back to the input's glyph), and an *Own tint* that wins over the Display tone. *Flair* picks a flair for the mapping, each previewed over
-its glyph (*None* removes it). Changes are undoable and saved with the mapping context.
+In the dock, the mapping inspector's **Glyph selection** section sets how every mapping's glyphs look — the
+prompt pack (Kenney · Solid or Outline), the layout family (Auto follows the first connected pad; Off hides them
+in the tree), the preview size, the style (Auto follows the editor theme; Light, Dark, or Tinted with the tint
+colour beside it) — kept per project in the editor settings (not in the project's files). **Glyph override**
+picks this mapping's own glyph for *this family* (the family its input draws in now) or for *every family*, from
+any family of the pack (filterable) or a custom image; *Auto* goes back to the input's glyph in that scope. *Own
+tint* wins over the style. *Flair* picks a flair, each previewed over the glyph (*None* removes it). The preview
+shows the result with its layout, pack and style. Changes are undoable and saved with the mapping context.
 
 ### Icons
 
