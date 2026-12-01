@@ -234,9 +234,9 @@ var dodge = new ActionBinding { Action = dodgeAction, Source = InputSourcePath.P
   not overlap.
 - A recording keeps each pad's kind (`InputRecording.Pads`), so a replay limits mappings the same way.
 
-In the editor, choosing an input under **Xbox**, **PlayStation**, **Nintendo Switch** or **Steam** in the input
-list limits the mapping to that family (a single Joy-Con, the Steam Deck and the Steam Controller: that model);
-the mapping inspector's **Controllers** menu changes it.
+In the editor, choosing an input under **Xbox**, **PlayStation**, **Nintendo Switch** or **Steam Deck** in the input
+list limits the mapping to that make (every controller of it: the sections list the newest controller's buttons,
+which the older ones share); **Any controller** under the mapping's input lifts the limit.
 
 ### Device profiles
 

@@ -11,13 +11,13 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   so an Xbox and a PlayStation mapping can put different actions on one button. Its prompts are listed only for
   those pads (or the style asked for; with no pad known, in their own style), a capture for its slot takes only
   their input, and recordings keep each pad's kind (`InputRecording.Pads`) so replays filter the same way.
-- The input list has **Xbox**, **PlayStation**, **Nintendo Switch** and **Steam**, each model with its controls under
-  its own names (Cross, L2, Create; DualShock 4's Share; a single Joy-Con's buttons by position). Choosing one limits
-  the mapping to that family (a single Joy-Con, the Steam Deck or the Steam Controller: that model) in the same undo
-  step. `InputControlEntry.Controllers`.
-- The mapping inspector's **Controllers** menu (any controller, a family, or models one by one); limited mappings are
-  tagged in orange in the tree and drawn in their family's glyphs. Glyph selection is split into what only this
-  editor shows and what is saved on the mapping.
+- The input list has one section per make — **Xbox** (Series X|S, with the Elite's paddles), **PlayStation** (DualSense,
+  with the Edge's back buttons), **Nintendo Switch** (Switch 2 Pro Controller: C, GL, GR) and **Steam Deck** — each with
+  its newest controller's buttons under their own names, which the make's older controllers share. Choosing one sets
+  the input and limits the mapping to that make in the same undo step. `InputControlEntry.Controllers`.
+- A limited mapping says so under its input ("PlayStation controllers only", with **Any controller** to lift it), is
+  tagged in orange in the tree, and is named and drawn in its make's words and glyphs. Glyph selection is split into
+  what only this editor shows and what is saved on the mapping.
 - Validator: makes that share a button are not a conflict; a new Info rule, *Controller limit on non-pad input*.
 
 ## [Unreleased] — parts by control type, Clear, searchable Add lists

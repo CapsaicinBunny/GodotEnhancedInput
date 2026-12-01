@@ -435,6 +435,7 @@ public partial class EnhancedInputDock
         var inputField = _ui.Column(4);
         inputField.AddChild(inputHead);
         inputField.AddChild(_pathRow);
+        inputField.AddChild(BuildLimitRow());
         _mappingFields.AddChild(inputField);
         _pathError = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false };
         _pathError.AddThemeColorOverride("font_color", _ui.Error);
@@ -452,7 +453,6 @@ public partial class EnhancedInputDock
         _rebindEdit.TextSubmitted += ApplyRebindId;
         _rebindEdit.FocusExited += () => ApplyRebindId(_rebindEdit.Text);
         _mappingFields.AddChild(_ui.Pair(_ui.Field("Groups", _groupsEdit), _ui.Field("Rebind id", _rebindEdit)));
-        _mappingFields.AddChild(BuildControllersField());
 
         // Triggers, modifiers, then glyphs: what the mapping does before how it is shown. All start folded.
         _mappingFields.AddChild(StackSection(false));
@@ -648,7 +648,7 @@ public partial class EnhancedInputDock
                     _selectionSummary.AddChild(row);
                 }
                 _pathEdit.Text = _groupsEdit.Text = _rebindEdit.Text = _bindingName.Text = string.Empty;
-                ShowControllers(null);
+                ShowLimit(null);
                 UpdatePartsRow(null);
                 return;
             }
@@ -674,7 +674,7 @@ public partial class EnhancedInputDock
             _clearInput.TooltipText = _clearInput.Disabled ? "This mapping has no input."
                 : "Remove this mapping's input (asks first; Ctrl+Z undoes it). The mapping stays, with no input; its triggers and modifiers can go too.";
             _groupsEdit.Text = BindingEditing.GroupsText(binding);
-            ShowControllers(binding);
+            ShowLimit(binding);
             _rebindEdit.Text = binding.RebindId;
             RebuildStackCards(true, binding);
             RebuildStackCards(false, binding);

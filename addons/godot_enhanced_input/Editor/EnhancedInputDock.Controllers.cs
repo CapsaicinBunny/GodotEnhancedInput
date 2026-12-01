@@ -1,98 +1,53 @@
 #if TOOLS
-using System.Collections.Generic;
-using System.Linq;
 using Godot;
 
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// The kinds of controller a mapping works on (<see cref="ActionBinding.Controllers"/>), in the mapping inspector: a
-/// <b>Controllers</b> menu (any controller, a whole family, or models one by one), a tag in the mapping tree, and the
-/// mapping's glyphs drawn in its family's style. Choosing an input under a make in the input list sets it too.
+/// Mappings for one make of controller (<see cref="ActionBinding.Controllers"/>): an input chosen under Xbox,
+/// PlayStation, Nintendo Switch or Steam Deck in the input list limits the mapping to that make's pads. The mapping
+/// inspector says so under the input, with <b>Any controller</b> to lift it; the tree tags the mapping, and its glyphs
+/// and name follow the make.
 /// </summary>
 public partial class EnhancedInputDock
 {
-    private MenuButton _controllersMenu;
+    private HBoxContainer _limitRow;
+    private Label _limitText;
 
-    private const int AnyControllerId = 0, OtherPadsId = 1, FamilyIdBase = 100, TypeIdBase = 200;
-
-    private Control BuildControllersField()
+    /// <summary>The line under the input of a mapping limited to some controllers (hidden otherwise).</summary>
+    private HBoxContainer BuildLimitRow()
     {
-        _controllersMenu = new MenuButton
-        {
-            Text = "Any controller", Flat = false, Icon = Icon("JoyButton"), Alignment = HorizontalAlignment.Left,
-            TooltipText = "Which controllers this mapping works on. Limited to a make (PlayStation, Xbox…), its pad input is read only from "
-                          + "those pads and its prompts show only for them, so another make's mapping can put a different action on the same button. "
-                          + "Keys, mouse and touch are not affected.",
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
-        var popup = _controllersMenu.GetPopup();
-        popup.HideOnCheckableItemSelection = false;
-        popup.AboutToPopup += FillControllersMenu;
-        popup.IdPressed += OnControllersPicked;
-        return _ui.Field("Controllers", _controllersMenu);
+        _limitRow = _ui.Row(6);
+        _limitText = new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+        _limitText.AddThemeColorOverride("font_color", _ui.Controller);
+        _limitText.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(_ui.BaseFontSize * 0.9f));
+        _limitRow.AddChild(_limitText);
+        var any = _ui.Button("Any controller", ClearControllers, null,
+            "Let this mapping work on every controller again (the pad input reads any pad). Ctrl+Z undoes it.");
+        any.Flat = true;
+        _limitRow.AddChild(any);
+        _limitRow.Visible = false;
+        return _limitRow;
     }
 
-    /// <summary>Shows the selected mapping's controllers on the menu button.</summary>
-    private void ShowControllers(ActionBinding binding)
+    /// <summary>Shows which controllers the selected mapping works on, when it is limited.</summary>
+    private void ShowLimit(ActionBinding binding)
     {
-        if (_controllersMenu == null) return;
+        if (_limitRow == null) return;
         var set = binding?.Controllers ?? ControllerTypes.None;
-        _controllersMenu.Text = ControllerTypeSets.Describe(set);
-        _controllersMenu.Disabled = binding == null;
-        if (set == ControllerTypes.None) _controllersMenu.RemoveThemeColorOverride("font_color");
-        else _controllersMenu.AddThemeColorOverride("font_color", _ui.Controller);
+        _limitRow.Visible = set != ControllerTypes.None;
+        if (set == ControllerTypes.None) return;
+        _limitText.Text = $"{ControllerTypeSets.Describe(set)} controllers only";
+        _limitText.TooltipText = $"This mapping reads only {ControllerTypeSets.Describe(set)} pads, and its prompts show only for them: another make's "
+                                 + "mapping can put a different action on the same button. Set by choosing the input under that make in the input list.";
     }
 
-    private void FillControllersMenu()
-    {
-        var popup = _controllersMenu.GetPopup();
-        popup.Clear();
-        var set = SelectedBinding()?.Controllers ?? ControllerTypes.None;
-        popup.AddRadioCheckItem("Any controller", AnyControllerId);
-        popup.SetItemChecked(popup.GetItemIndex(AnyControllerId), set == ControllerTypes.None);
-        for (int f = 0; f < ControllerTypeSets.Families.Count; f++)
-        {
-            var (name, family, types) = ControllerTypeSets.Families[f];
-            popup.AddSeparator(name);
-            popup.AddCheckItem($"All {name}", FamilyIdBase + f);
-            popup.SetItemChecked(popup.GetItemIndex(FamilyIdBase + f), (set & family) == family);
-            foreach (var type in types)
-            {
-                int id = TypeIdBase + BitOf(type);
-                popup.AddCheckItem("    " + ControllerTypeSets.NameOf(type), id);
-                popup.SetItemChecked(popup.GetItemIndex(id), (set & type) != 0);
-            }
-        }
-        popup.AddSeparator();
-        popup.AddCheckItem("Other pads (not recognised)", OtherPadsId);
-        popup.SetItemChecked(popup.GetItemIndex(OtherPadsId), (set & ControllerTypes.OtherPads) != 0);
-    }
-
-    private static int BitOf(ControllerTypes type)
-    {
-        int bit = 0;
-        for (int value = (int)type; value > 1; value >>= 1) bit++;
-        return bit;
-    }
-
-    private void OnControllersPicked(long id)
+    private void ClearControllers()
     {
         var binding = SelectedBinding();
-        if (binding == null) return;
-        var set = binding.Controllers;
-        if (id == AnyControllerId) set = ControllerTypes.None;
-        else if (id == OtherPadsId) set ^= ControllerTypes.OtherPads;
-        else if (id >= TypeIdBase) set ^= (ControllerTypes)(1 << (int)(id - TypeIdBase));
-        else
-        {
-            var family = ControllerTypeSets.Families[(int)(id - FamilyIdBase)].Set;
-            set = (set & family) == family ? set & ~family : set | family;
-        }
-        if (set == binding.Controllers) return;
-        Change("Set mapping controllers", binding, ActionBinding.PropertyName.Controllers, (int)set);
-        SetStatus($"{binding.Action?.Name ?? "binding"}: {ControllerTypeSets.Describe(set)}");
-        FillControllersMenu();   // the menu stays open: show the new checks
+        if (binding == null || binding.Controllers == ControllerTypes.None) return;
+        Change("Set mapping controllers", binding, ActionBinding.PropertyName.Controllers, (int)ControllerTypes.None);
+        SetStatus($"{binding.Action?.Name ?? "binding"}: any controller");
     }
 
     /// <summary>The style a mapping's glyphs are drawn in: its controllers' when they share one, else the preview's (null: glyphs off).</summary>
@@ -103,7 +58,7 @@ public partial class EnhancedInputDock
         return ControllerTypeSets.StyleOf(binding?.Controllers ?? ControllerTypes.None) ?? preview;
     }
 
-    /// <summary>The mapping tree's tag for a mapping limited to some controllers ("PlayStation", "DualSense"), or null.</summary>
+    /// <summary>The mapping tree's tag for a mapping limited to some controllers ("PlayStation"), or null.</summary>
     private static string ControllersTag(ActionBinding binding)
     {
         var set = binding?.Controllers ?? ControllerTypes.None;

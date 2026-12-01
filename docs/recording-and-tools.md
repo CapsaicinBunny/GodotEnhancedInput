@@ -370,11 +370,12 @@ from the editor theme, so the dock follows dark and light themes and the accent 
   by key, mouse, any gamepad, joysticks and wheels (a flight stick's stick, twist, throttle and hat; a wheel's
   steering and pedals; every axis and button by number, since which is which depends on the hardware), touch,
   pen, the device's sensors, XR, an eye tracker, and this project's own Input Map actions and virtual controls;
-  then each make — **Xbox**, **PlayStation**, **Nintendo Switch**, **Steam** — with its models (DualSense,
-  DualShock 4, Xbox Wireless, Switch Pro, the Joy-Cons, the Steam Deck…) and their controls under that model's
-  names (Cross, L2, Create, ZR; a single Joy-Con's by position). Choosing one of those limits the mapping to that
-  family's pads (a single Joy-Con, the Steam Deck and the Steam Controller: that model), so an Xbox and a
-  PlayStation mapping can put different actions on one button; its glyphs then follow that family;
+  then one section per make — **Xbox** (the Series X|S controller's buttons, with the Elite's paddles),
+  **PlayStation** (the DualSense's: Cross, L2, Create, the touchpad, Mute, the Edge's back buttons), **Nintendo
+  Switch** (the Switch 2 Pro Controller's: B at the bottom, ZR, C, GL and GR) and **Steam Deck** — whose buttons
+  every controller of that make shares, so a mapping chosen there works on all of them (a DualShock 4 as a
+  DualSense, a Joy-Con pair as a Switch 2 pad) and on that make's pads only: an Xbox and a PlayStation mapping can
+  put different actions on one button. Its glyphs and name then follow the make;
   a stick holds its four directions and two axes, the d-pad its buttons and the wheel its notches (the arrow
   opens them, a click chooses the control itself) — with a search (names from every controller family work:
   *cross*, *lt*, *zr*, *steering*, *hat*; a word matches the start of a word, so *stick* finds no joystick) and
@@ -401,8 +402,8 @@ from the editor theme, so the dock follows dark and light themes and the accent 
   a stick pushed one way) or chosen from the list. Plain keys on one or two axes give `keys:a/d` or
   `keys:w/s/a/d`; anything else the composite (`axis1d(…)` to `axis4d(…)`, `pose(…)`, `ray(…)`), with `none`
   for a part not set yet. What to press is shown under the input. Then groups and the rebind id,
-  then **Controllers**: any controller, a whole family (All Xbox, All PlayStation…) or models one by one — a
-  limited mapping reads only those pads, is tagged in orange in the tree and drawn in their glyphs —
+  — a mapping chosen under a make says so under its input ("PlayStation controllers only", with **Any controller**
+  to lift it) and is tagged in orange in the tree —
   and three sections, folded until you open them (the choice is kept per project): **Triggers** and **Modifiers**
   as cards (numbered in green and pink, as their tags) — each with its settings in a line, moved up or down or
   removed with its buttons, edited in the Inspector with a click — with **Add modifier** and **Add trigger**: a
