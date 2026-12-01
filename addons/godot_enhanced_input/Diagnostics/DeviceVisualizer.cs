@@ -24,6 +24,18 @@ public enum DeviceView
     Touch,
     /// <summary>A pen's pressure, tilt, eraser and whether it touches or hovers.</summary>
     Pen,
+    /// <summary>A single Joy-Con held sideways: its stick, four buttons and SL / SR.</summary>
+    JoyCon,
+    /// <summary>A pointer remote with its nunchuk: d-pad, A, B, 1, 2, −, HOME, + and the nunchuk's stick, C and Z.</summary>
+    Remote,
+    /// <summary>A handheld: a screen between sticks, d-pad and face buttons (and trackpads when it has them).</summary>
+    Handheld,
+    /// <summary>A small handheld with a screen, d-pad, A, B and a crank.</summary>
+    Playdate,
+    /// <summary>A pair of XR controllers: stick, two buttons, trigger and grip each.</summary>
+    XR,
+    /// <summary>An arcade stick: a ball-top lever and eight buttons.</summary>
+    Arcade,
 }
 
 /// <summary>
@@ -31,7 +43,9 @@ public enum DeviceView
 /// whose sticks, triggers and buttons follow the hardware (with the face buttons labelled in the pad's own style,
 /// and a touchpad and back buttons only when it has them), a wheel with its pedals, a flight stick with twist,
 /// throttle and hat, a generic view of every axis and button for anything else, the keyboard and mouse (with a
-/// rollover count), touches and a pen. It also measures each stick of a joypad (<see cref="LeftStick"/>,
+/// rollover count), touches and a pen; also single Joy-Cons, a remote with nunchuk, handhelds, an arcade stick and XR
+/// controllers. With no joypad, a <see cref="Model"/> from <see cref="DeviceCatalog"/> is drawn at rest (a preview of
+/// hardware that is not connected). It also measures each stick of a joypad (<see cref="LeftStick"/>,
 /// <see cref="RightStick"/>: drift, noise, estimated resolution, circularity). For the editor's Devices tab and
 /// for a game's own diagnostics screen.
 /// </summary>
@@ -54,6 +68,26 @@ public partial class DeviceVisualizer : Control
         }
     }
     private int _joypad = -1;
+
+    /// <summary>
+    /// A model drawn when no joypad is shown (<see cref="Joypad"/> −1): its layout, prompt style and features, at rest —
+    /// a preview of hardware that is not connected. Null: the keyboard and mouse, touch or pen view.
+    /// </summary>
+    public DeviceModel Model
+    {
+        get => _model;
+        set
+        {
+            if (_model == value) return;
+            _model = value;
+            _layout = null;
+            QueueRedraw();
+        }
+    }
+    private DeviceModel _model;
+
+    /// <summary>The colour a controller's light bar is drawn in (set it to the colour last sent to the pad).</summary>
+    public Color LightColor { get; set; } = new(0.34f, 0.55f, 0.96f);
 
     /// <summary>How to draw the device.</summary>
     [Export]
@@ -116,8 +150,13 @@ public partial class DeviceVisualizer : Control
     public DeviceView EffectiveView()
     {
         if (_view != DeviceView.Auto) return _view;
-        if (_joypad < 0) return DeviceView.KeyboardMouse;
+        if (_joypad < 0) return _model?.View ?? DeviceView.KeyboardMouse;
         if (!Input.GetConnectedJoypads().Contains(_joypad)) return DeviceView.Generic;
+        switch (ControllerDetection.Detect(_joypad))
+        {
+            case ControllerFamily.JoyConLeft or ControllerFamily.JoyConRight: return DeviceView.JoyCon;
+            case ControllerFamily.SteamDeck: return DeviceView.Handheld;
+        }
         var role = InputDeviceInfo.GuessJoypadRole(Input.GetJoyName(_joypad));
         return role switch
         {
@@ -130,7 +169,8 @@ public partial class DeviceVisualizer : Control
 
     private InputDeviceLayout Layout()
     {
-        if (_layout != null || _joypad < 0) return _layout;
+        if (_layout != null) return _layout;
+        if (_joypad < 0) return _layout = _model?.Layout;
         try { _layout = DiagnosticsReport.JoypadEntry(_joypad).Layout; }
         catch (Exception) { _layout = InputDeviceLayout.Gamepad(); }
         return _layout;
@@ -306,6 +346,12 @@ public partial class DeviceVisualizer : Control
             case DeviceView.KeyboardMouse: DrawKeyboardMouse(); break;
             case DeviceView.Touch: DrawTouch(); break;
             case DeviceView.Pen: DrawPen(); break;
+            case DeviceView.JoyCon: DrawJoyCon(); break;
+            case DeviceView.Remote: DrawRemote(); break;
+            case DeviceView.Handheld: DrawHandheld(); break;
+            case DeviceView.Playdate: DrawPlaydate(); break;
+            case DeviceView.XR: DrawXR(); break;
+            case DeviceView.Arcade: DrawArcade(); break;
             default: DrawGeneric(); break;
         }
     }
@@ -317,7 +363,7 @@ public partial class DeviceVisualizer : Control
     private void DrawGamepad()
     {
         Fit(1.0f, 0.78f);
-        var style = ControllerDetection.StyleOf(ControllerDetection.Detect(_joypad));
+        var style = StyleNow();
         float y0 = 0.1f;   // room for the trigger readouts above
 
         // Triggers and shoulders.
@@ -342,6 +388,7 @@ public partial class DeviceVisualizer : Control
         points.CopyTo(closed, 0);
         closed[^1] = points[0];
         DrawPolyline(closed, Edge, 1.5f, true);
+        if (HasLight()) DrawRect(new Rect2(P(0.4f, y0 + 0.062f), new Vector2(L(0.2f), L(0.014f))), LightColor);
 
         // Touchpad, or the menu buttons in the middle.
         bool touchpad = Has("pad:touchpad");
@@ -443,6 +490,166 @@ public partial class DeviceVisualizer : Control
         string label = InputPrompts.JoyButtonName(button, style);
         if (label.Length > 2) label = label.Substring(0, 1);
         Label(center + new Vector2(0, _fontSize * 0.36f), label, pressed ? Colors.Black : Text, HorizontalAlignment.Center, radius * 3);
+    }
+
+    /// <summary>The prompt style the device is labelled in: the connected pad's, else the model's.</summary>
+    private JoypadStyle StyleNow() => _joypad >= 0 ? ControllerDetection.StyleOf(ControllerDetection.Detect(_joypad)) : _model?.Style ?? JoypadStyle.Generic;
+
+    private bool HasLight() => _joypad >= 0 ? Input.HasJoyLight(_joypad) : _model != null && (_model.Features & ControllerFeatures.Light) != 0;
+
+    private ControllerFeatures FeaturesNow() => _joypad >= 0 ? ControllerDetection.HardwareFeatures(ControllerDetection.Detect(_joypad)) : _model?.Features ?? ControllerFeatures.None;
+
+    private StyleBoxFlat _shell;
+
+    /// <summary>A rounded device body.</summary>
+    private void Shell(Rect2 rect, float radius)
+    {
+        _shell ??= new StyleBoxFlat { BgColor = Body, BorderColor = Edge };
+        _shell.SetBorderWidthAll(2);
+        _shell.SetCornerRadiusAll(Mathf.RoundToInt(radius));
+        DrawStyleBox(_shell, rect);
+    }
+
+    private void Dpad(Vector2 center, float arm, float width)
+    {
+        Box(new Rect2(center + new Vector2(-width / 2, -arm - width / 2), new Vector2(width, arm)), Pressed(JoyButton.DpadUp));
+        Box(new Rect2(center + new Vector2(-width / 2, width / 2), new Vector2(width, arm)), Pressed(JoyButton.DpadDown));
+        Box(new Rect2(center + new Vector2(-arm - width / 2, -width / 2), new Vector2(arm, width)), Pressed(JoyButton.DpadLeft));
+        Box(new Rect2(center + new Vector2(width / 2, -width / 2), new Vector2(arm, width)), Pressed(JoyButton.DpadRight));
+    }
+
+    private void FaceButtons(Vector2 center, float offset, float radius, JoypadStyle style)
+    {
+        FaceButton(center + new Vector2(0, offset), radius, JoyButton.A, style);
+        FaceButton(center + new Vector2(offset, 0), radius, JoyButton.B, style);
+        FaceButton(center + new Vector2(-offset, 0), radius, JoyButton.X, style);
+        FaceButton(center + new Vector2(0, -offset), radius, JoyButton.Y, style);
+    }
+
+    // ------------------------------------------------------------------
+    //  Joy-Con, remote, handhelds, arcade stick, XR
+    // ------------------------------------------------------------------
+
+    private void DrawJoyCon()
+    {
+        Fit(1.0f, 0.5f);
+        bool left = _joypad >= 0 ? ControllerDetection.Detect(_joypad) == ControllerFamily.JoyConLeft : _model?.Name.Contains("(L)") ?? true;
+        var body = new Rect2(P(0.06f, 0.1f), new Vector2(L(0.88f), L(0.32f)));
+        Shell(body, L(0.12f));
+        // Held sideways: the stick on the left, the buttons (the d-pad buttons, or A B X Y) on the right; SL and SR on the rail.
+        Box(new Rect2(P(0.3f, 0.05f), new Vector2(L(0.14f), L(0.04f))), Pressed(JoyButton.LeftShoulder), "SL");
+        Box(new Rect2(P(0.56f, 0.05f), new Vector2(L(0.14f), L(0.04f))), Pressed(JoyButton.RightShoulder), "SR");
+        DrawStick(P(0.26f, 0.25f), L(0.08f), new Vector2(Axis(JoyAxis.LeftX), Axis(JoyAxis.LeftY)), Pressed(JoyButton.LeftStick));
+        FaceButtons(P(0.72f, 0.26f), L(0.06f), L(0.03f), left ? JoypadStyle.Generic : StyleNow());
+        Button(P(0.5f, 0.2f), L(0.018f), Pressed(left ? JoyButton.Back : JoyButton.Start), left ? "−" : "+");
+        Label(P(0.5f, 0.47f), left ? "Left Joy-Con, sideways" : "Right Joy-Con, sideways", Muted, HorizontalAlignment.Center, L(0.6f));
+    }
+
+    private void DrawRemote()
+    {
+        Fit(1.0f, 0.62f);
+        // The remote, upright.
+        Shell(new Rect2(P(0.16f, 0.02f), new Vector2(L(0.16f), L(0.56f))), L(0.06f));
+        Dpad(P(0.24f, 0.1f), L(0.03f), L(0.026f));
+        Button(P(0.24f, 0.2f), L(0.03f), Pressed(JoyButton.A), "A");
+        Button(P(0.2f, 0.29f), L(0.014f), Pressed(JoyButton.Back), "−");
+        Button(P(0.24f, 0.29f), L(0.014f), Pressed(JoyButton.Guide));
+        Button(P(0.28f, 0.29f), L(0.014f), Pressed(JoyButton.Start), "+");
+        Button(P(0.24f, 0.42f), L(0.02f), Pressed(JoyButton.X), "1");
+        Button(P(0.24f, 0.5f), L(0.02f), Pressed(JoyButton.Y), "2");
+        Label(P(0.24f, 0.62f), "Remote", Muted, HorizontalAlignment.Center, L(0.3f));
+        // Its nunchuk, on its cable.
+        DrawLine(P(0.24f, 0.58f), P(0.62f, 0.5f), Edge, 1.5f, true);
+        Shell(new Rect2(P(0.52f, 0.08f), new Vector2(L(0.22f), L(0.42f))), L(0.1f));
+        DrawStick(P(0.63f, 0.2f), L(0.06f), new Vector2(Axis(JoyAxis.LeftX), Axis(JoyAxis.LeftY)), false);
+        Box(new Rect2(P(0.76f, 0.1f), new Vector2(L(0.07f), L(0.04f))), Pressed(JoyButton.LeftShoulder), "C");
+        Box(new Rect2(P(0.76f, 0.16f), new Vector2(L(0.07f), L(0.06f))), Axis(JoyAxis.TriggerLeft) > 0.5f, "Z");
+        Label(P(0.63f, 0.56f), "Nunchuk", Muted, HorizontalAlignment.Center, L(0.3f));
+    }
+
+    private void DrawHandheld()
+    {
+        Fit(1.0f, 0.48f);
+        var style = StyleNow();
+        var body = new Rect2(P(0.02f, 0.06f), new Vector2(L(0.96f), L(0.38f)));
+        Shell(body, L(0.08f));
+        // The screen.
+        var screen = new Rect2(P(0.27f, 0.1f), new Vector2(L(0.46f), L(0.3f)));
+        DrawRect(screen, Off);
+        DrawRect(screen, Edge, false, 1f);
+        Label(screen.GetCenter() + new Vector2(0, _fontSize * 0.36f), "Screen", Muted, HorizontalAlignment.Center, screen.Size.X);
+        // Shoulders.
+        Box(new Rect2(P(0.06f, 0.02f), new Vector2(L(0.14f), L(0.035f))), Pressed(JoyButton.LeftShoulder), InputPrompts.JoyButtonName(JoyButton.LeftShoulder, style));
+        Box(new Rect2(P(0.8f, 0.02f), new Vector2(L(0.14f), L(0.035f))), Pressed(JoyButton.RightShoulder), InputPrompts.JoyButtonName(JoyButton.RightShoulder, style));
+        // Left: stick over the d-pad; right: face buttons over the stick.
+        DrawStick(P(0.14f, 0.15f), L(0.045f), new Vector2(Axis(JoyAxis.LeftX), Axis(JoyAxis.LeftY)), Pressed(JoyButton.LeftStick));
+        Dpad(P(0.14f, 0.3f), L(0.028f), L(0.024f));
+        FaceButtons(P(0.86f, 0.17f), L(0.035f), L(0.017f), style);
+        DrawStick(P(0.86f, 0.32f), L(0.045f), new Vector2(Axis(JoyAxis.RightX), Axis(JoyAxis.RightY)), Pressed(JoyButton.RightStick));
+        if ((FeaturesNow() & ControllerFeatures.Trackpads) != 0)
+        {
+            Box(new Rect2(P(0.2f, 0.33f), new Vector2(L(0.06f), L(0.06f))), false);
+            Box(new Rect2(P(0.74f, 0.33f), new Vector2(L(0.06f), L(0.06f))), false);
+        }
+        Button(P(0.24f, 0.12f), L(0.012f), Pressed(JoyButton.Back));
+        Button(P(0.76f, 0.12f), L(0.012f), Pressed(JoyButton.Start));
+    }
+
+    private void DrawPlaydate()
+    {
+        Fit(0.8f, 0.62f);
+        var body = new Rect2(P(0.12f, 0.03f), new Vector2(L(0.5f), L(0.56f)));
+        Shell(body, L(0.05f));
+        var screen = new Rect2(P(0.16f, 0.07f), new Vector2(L(0.42f), L(0.24f)));
+        DrawRect(screen, Off);
+        DrawRect(screen, Edge, false, 1f);
+        Label(screen.GetCenter() + new Vector2(0, _fontSize * 0.36f), "Screen", Muted, HorizontalAlignment.Center, screen.Size.X);
+        Dpad(P(0.24f, 0.45f), L(0.035f), L(0.03f));
+        Button(P(0.44f, 0.47f), L(0.028f), Pressed(JoyButton.B), "B");
+        Button(P(0.53f, 0.42f), L(0.028f), Pressed(JoyButton.A), "A");
+        // The crank, folded out on the right side.
+        DrawCircle(P(0.66f, 0.3f), L(0.025f), Off);
+        DrawArc(P(0.66f, 0.3f), L(0.025f), 0, Mathf.Tau, 20, Edge, 1.2f, true);
+        DrawLine(P(0.66f, 0.3f), P(0.74f, 0.3f), Edge, 3f, true);
+        DrawCircle(P(0.74f, 0.3f), L(0.012f), Lit);
+        Label(P(0.7f, 0.37f), "Crank", Muted, HorizontalAlignment.Center, L(0.2f));
+    }
+
+    private void DrawXR()
+    {
+        Fit(1.0f, 0.55f);
+        for (int side = 0; side < 2; side++)
+        {
+            float x = side == 0 ? 0.25f : 0.75f;
+            // The tracking ring, then the grip below it.
+            DrawArc(P(x, 0.16f), L(0.13f), Mathf.Pi * 0.95f, Mathf.Pi * 2.05f, 32, Edge, 3f, true);
+            Shell(new Rect2(P(x - 0.08f, 0.12f), new Vector2(L(0.16f), L(0.36f))), L(0.07f));
+            DrawStick(P(x, 0.2f), L(0.04f), side == 0 ? new Vector2(Axis(JoyAxis.LeftX), Axis(JoyAxis.LeftY)) : new Vector2(Axis(JoyAxis.RightX), Axis(JoyAxis.RightY)), false);
+            Button(P(x + (side == 0 ? -0.035f : 0.035f), 0.38f), L(0.018f), false, side == 0 ? "X" : "A");
+            Button(P(x + (side == 0 ? 0.03f : -0.03f), 0.34f), L(0.018f), false, side == 0 ? "Y" : "B");
+            Label(P(x, 0.53f), side == 0 ? "Left: trigger · grip" : "Right: trigger · grip", Muted, HorizontalAlignment.Center, L(0.4f));
+        }
+    }
+
+    private void DrawArcade()
+    {
+        Fit(1.0f, 0.5f);
+        Shell(new Rect2(P(0.04f, 0.08f), new Vector2(L(0.92f), L(0.36f))), L(0.03f));
+        // The lever follows the left stick or the d-pad.
+        var lever = P(0.22f, 0.26f);
+        var tilt = new Vector2(Axis(JoyAxis.LeftX), Axis(JoyAxis.LeftY));
+        if (Pressed(JoyButton.DpadLeft)) tilt.X = -1;
+        if (Pressed(JoyButton.DpadRight)) tilt.X = 1;
+        if (Pressed(JoyButton.DpadUp)) tilt.Y = -1;
+        if (Pressed(JoyButton.DpadDown)) tilt.Y = 1;
+        DrawCircle(lever, L(0.05f), Off);
+        var top = lever + tilt.LimitLength(1f) * L(0.04f);
+        DrawLine(lever, top, Edge, 3f, true);
+        DrawCircle(top, L(0.035f), new Color(0.85f, 0.25f, 0.25f));
+        JoyButton[] buttons = { JoyButton.X, JoyButton.Y, JoyButton.RightShoulder, JoyButton.LeftShoulder, JoyButton.A, JoyButton.B, JoyButton.RightStick, JoyButton.LeftStick };
+        for (int i = 0; i < buttons.Length; i++)
+            Button(P(0.48f + (i % 4) * 0.12f, 0.2f + (i / 4) * 0.13f), L(0.035f), Pressed(buttons[i]));
+        Label(P(0.5f, 0.49f), "Lever and eight buttons, as a pad sees them", Muted, HorizontalAlignment.Center, L(0.8f));
     }
 
     // ------------------------------------------------------------------

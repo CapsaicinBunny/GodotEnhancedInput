@@ -3,6 +3,22 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — editor dock remake (part 2: Devices, Live Input, Calibration)
+
+### Added
+- `DeviceCatalog` and `DeviceModel`: 35 models (gamepads, handhelds, desktop / touch, specialty, XR) with their
+  family, prompt style, glyph family, features, drawing and layout; `DeviceCatalog.For(family)`.
+- `DeviceVisualizer.Model` previews a model without the hardware; `LightColor` draws a pad's light bar; new
+  drawings (`DeviceView.JoyCon`, `Remote`, `Handheld`, `Playdate`, `XR`, `Arcade`), also picked for connected single
+  Joy-Cons and the Steam Deck.
+- **Devices** workspace rebuilt: a grouped, searchable device list (connected pads first, then the catalogue), a
+  header with the device's status, visualization and capabilities side by side (one above the other when narrow),
+  stat cards, the control table, output testing with light swatches, and a prompt preview.
+
+### Changed
+- `InputScopeView`'s toolbar wraps instead of clipping and sits in a panel (`BarPanel`); its summary cards show the
+  caption over a large value. The dock gives it, and the calibration wizard, the dock's look.
+
 ## [Unreleased] — editor dock remake (part 1: shell, Mappings, Actions, Problems)
 
 ### Added

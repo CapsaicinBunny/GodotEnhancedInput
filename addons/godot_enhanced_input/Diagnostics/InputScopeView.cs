@@ -146,14 +146,14 @@ public partial class InputScopeView : VBoxContainer
     private ScopeState _s;
     private ScopeState S => _s ??= NewState();
 
-    private MenuButton CaptureMenu => GetNodeOrNull<MenuButton>("Bar/Capture");
-    private Label StateChip => GetNodeOrNull<Label>("Bar/State");
-    private Button FreezeButton => GetNodeOrNull<Button>("Bar/Freeze");
-    private OptionButton DeviceFilter => GetNodeOrNull<OptionButton>("Bar/Devices");
-    private OptionButton Window => GetNodeOrNull<OptionButton>("Bar/Window");
-    private OptionButton ScalePicker => GetNodeOrNull<OptionButton>("Bar/Scale");
-    private SpinBox ScaleMin => GetNodeOrNull<SpinBox>("Bar/ScaleMin");
-    private SpinBox ScaleMax => GetNodeOrNull<SpinBox>("Bar/ScaleMax");
+    private MenuButton CaptureMenu => GetNodeOrNull<MenuButton>("BarPanel/Bar/Capture");
+    private Label StateChip => GetNodeOrNull<Label>("BarPanel/Bar/State");
+    private Button FreezeButton => GetNodeOrNull<Button>("BarPanel/Bar/Freeze");
+    private OptionButton DeviceFilter => GetNodeOrNull<OptionButton>("BarPanel/Bar/Devices");
+    private OptionButton Window => GetNodeOrNull<OptionButton>("BarPanel/Bar/Window");
+    private OptionButton ScalePicker => GetNodeOrNull<OptionButton>("BarPanel/Bar/Scale");
+    private SpinBox ScaleMin => GetNodeOrNull<SpinBox>("BarPanel/Bar/ScaleMin");
+    private SpinBox ScaleMax => GetNodeOrNull<SpinBox>("BarPanel/Bar/ScaleMax");
     private Label Status => GetNodeOrNull<Label>("Cards/Status");
     private HBoxContainer Cards => GetNodeOrNull<HBoxContainer>("Cards");
     private Control ChannelPanel => GetNodeOrNull<Control>("Main/Panels/ChannelPanel");
@@ -231,7 +231,8 @@ public partial class InputScopeView : VBoxContainer
     private void Build()
     {
         // Toolbar: state, what to show, how to scale, capture tools, export, panel toggles, status.
-        var bar = new HBoxContainer { Name = "Bar" };
+        // Wraps onto a second line when the view is narrow rather than clipping its last buttons.
+        var bar = new HFlowContainer { Name = "Bar" };
         bar.AddChild(new Label { Name = "State", Text = "● Recording", TooltipText = "Whether input is being captured, and whether the graphs are frozen", VerticalAlignment = VerticalAlignment.Center });
         var devices = new OptionButton { Name = "Devices", TooltipText = "Show the channels of one device, or all", FitToLongestItem = false, CustomMinimumSize = new Vector2(170, 0), ClipText = true };
         devices.AddItem("All devices");
@@ -300,7 +301,9 @@ public partial class InputScopeView : VBoxContainer
         bar.AddChild(new VSeparator());
         bar.AddChild(ViewToggle("ShowChannelsToggle", "Channels", "Show the channel list", _showChannels, on => ShowChannels = on));
         bar.AddChild(ViewToggle("ShowStatisticsToggle", "Statistics", "Show the statistics of the selected channel", _showStatistics, on => ShowStatistics = on));
-        AddChild(bar);
+        var barPanel = new PanelContainer { Name = "BarPanel" };
+        barPanel.AddChild(bar);
+        AddChild(barPanel);
 
         // Summary cards.
         var cards = new HBoxContainer { Name = "Cards" };
@@ -369,7 +372,7 @@ public partial class InputScopeView : VBoxContainer
         graphs.AddChild(lanes);
         right.AddChild(graphs);
 
-        var stats = new VBoxContainer { Name = "Stats", CustomMinimumSize = new Vector2(250, 0) };
+        var stats = new VBoxContainer { Name = "Stats", CustomMinimumSize = new Vector2(280, 0) };
         stats.AddChild(new Label { Name = "Title", Text = "Select a channel to see its statistics.", AutowrapMode = TextServer.AutowrapMode.WordSmart });
         stats.AddChild(new GridContainer { Name = "Grid", Columns = 2 });
         var statButtons = new HBoxContainer { Name = "Buttons" };
@@ -413,10 +416,13 @@ public partial class InputScopeView : VBoxContainer
         var style = new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.05f), CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4 };
         style.SetContentMarginAll(5);
         panel.AddThemeStyleboxOverride("panel", style);
-        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
-        row.AddChild(new Label { Text = title, Modulate = new Color(1, 1, 1, 0.65f), MouseFilter = MouseFilterEnum.Pass });
-        row.AddChild(new Label { Name = "Value", Text = "0", MouseFilter = MouseFilterEnum.Pass, ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right });
-        panel.AddChild(row);
+        // The caption over a large value.
+        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
+        column.AddChild(new Label { Text = title, Modulate = new Color(1, 1, 1, 0.65f), MouseFilter = MouseFilterEnum.Pass });
+        var value = new Label { Name = "Value", Text = "0", MouseFilter = MouseFilterEnum.Pass, ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        value.AddThemeFontSizeOverride("font_size", 20);
+        column.AddChild(value);
+        panel.AddChild(column);
         return panel;
     }
 
@@ -434,7 +440,7 @@ public partial class InputScopeView : VBoxContainer
     }
 
     /// <summary>Adds a control to the end of the toolbar.</summary>
-    public void AddToolbarItem(Control control) => GetNodeOrNull<HBoxContainer>("Bar")?.AddChild(control);
+    public void AddToolbarItem(Control control) => GetNodeOrNull<Container>("BarPanel/Bar")?.AddChild(control);
 
     /// <summary>Shows the parts that are switched on (and keeps the toolbar toggles in step).</summary>
     private void ApplyView()
@@ -459,7 +465,7 @@ public partial class InputScopeView : VBoxContainer
 
     private void SetToggle(string name, bool on)
     {
-        var button = GetNodeOrNull<Button>("Bar/" + name);
+        var button = GetNodeOrNull<Button>("BarPanel/Bar/" + name);
         if (button != null && button.ButtonPressed != on) button.SetPressedNoSignal(on);
     }
 
@@ -668,7 +674,7 @@ public partial class InputScopeView : VBoxContainer
         {
             if (_values == value) return;
             _values = value;
-            var picker = GetNodeOrNull<OptionButton>("Bar/Values");
+            var picker = GetNodeOrNull<OptionButton>("BarPanel/Bar/Values");
             if (picker != null && picker.GetSelectedId() != (int)value) picker.Select(picker.GetItemIndex((int)value));
             ReopenLanes();
         }
@@ -876,7 +882,7 @@ public partial class InputScopeView : VBoxContainer
         popup.AddChild(box);
         popup.PopupHide += popup.QueueFree;
         AddChild(popup);
-        var button = GetNodeOrNull<Control>("Bar/Trigger");
+        var button = GetNodeOrNull<Control>("BarPanel/Bar/Trigger");
         var at = button != null ? (Vector2I)(button.GetScreenPosition() + new Vector2(0, button.Size.Y)) : Vector2I.Zero;
         popup.Popup(new Rect2I(at, new Vector2I(320, 0)));
     }

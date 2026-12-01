@@ -406,9 +406,13 @@ Double-clicking an action, mapping context or config in the FileSystem dock (or 
 the Inspector) shows it in the dock. Edits made in the Inspector show up in the dock at once, and every
 change in the dock can be undone and is saved at once.
 
-- **Devices** — hardware identification, capabilities and output testing. Pick a device (the joypads
-  connected now by name, the keyboard and mouse, touch or pen) for its name, device index, USB ids and
-  prompt style (hover for the GUID and the role guessed from its name), a **live drawing** of it
+- **Devices** — hardware identification, capabilities and output testing. The list on the left has the
+  joypads connected now, then every model of the **device catalogue** (`DeviceCatalog`: gamepads, handhelds,
+  desktop and touch, specialty, XR — searchable and filtered by group; a model connected now is marked). A
+  connected device is measured live; a model that is not connected is **previewed** at rest — its drawing, what
+  the model has, its controls and its glyphs (a connected model opens the connected pad). Pick a device for its
+  name, device index, USB ids and prompt style (hover for the GUID and the role guessed from its name), its
+  status (Connected, Not connected, or an available class), a **live drawing** of it
   (`DeviceVisualizer`, drawn from what its layout describes: a controller silhouette whose sticks, triggers
   and buttons follow the hardware — face buttons in the pad's own style, a touchpad and back buttons only
   when it has them —, a wheel with its pedals, a flight stick with twist, throttle and hat, every axis and
@@ -420,7 +424,10 @@ change in the dock can be undone and is saved at once.
   colour cycle), the **Report** menu, and — under **Controls** — every control of its layout
   (`InputDeviceLayout`: path, value kind, range and unit) with what was measured for it (arrival rate, rest,
   noise, range; see [hardware diagnostics](#hardware-diagnostics)). Double-click a control to use its path
-  for the selected mapping.
+  for the selected mapping. **Prompt preview** shows a glyph family's glyphs as prompts draw them. The drawing
+  also has single Joy-Cons, a remote with its nunchuk, handhelds (a screen between the controls, trackpads when
+  there are some), a Playdate, an arcade stick and XR controllers; a pad with a light gets a light bar in the
+  colour last sent to it.
 - **Live input** — real-time readings of every channel and raw event inspection
   ([live input capture](#live-input-capture)). The dock remembers which panels are shown, per project.
 - **Calibration** — the guided [calibration wizard](#calibration).
