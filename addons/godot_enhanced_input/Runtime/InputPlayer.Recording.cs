@@ -34,13 +34,23 @@ public partial class InputPlayer
         return (GetParent() as EnhancedInput)?.GetJoypadDevice(joypad)?.Family ?? ControllerFamily.Unknown;
     }
 
-    // Keeps each connected pad's kind in the recording, so a replay limits mappings to controllers the same way.
+    /// <summary>The kind of an XR controller (by index): from the recording being replayed when it names it, else the connected one's.</summary>
+    private ControllerFamily XRFamily(int index)
+    {
+        if (_replay != null && _replay.XRControllers.TryGetValue(index, out var recorded)) return recorded;
+        return (GetParent() as EnhancedInput)?.GetCustomDevice(XRInputBackend.DeviceType, index)?.Family ?? ControllerFamily.Unknown;
+    }
+
+    // Keeps each connected pad's and XR controller's kind in the recording, so a replay limits mappings the same way.
     private void NoteRecordedPads()
     {
         if (_recording == null || GetParent() is not EnhancedInput system) return;
         foreach (var device in system.Devices)
-            if (device.Kind == InputDeviceKind.Joypad && device.IsConnected && device.Index >= 0)
-                _recording.Pads.TryAdd(device.Index, device.Family);
+        {
+            if (!device.IsConnected || device.Index < 0) continue;
+            if (device.Kind == InputDeviceKind.Joypad) _recording.Pads.TryAdd(device.Index, device.Family);
+            else if (device.DeviceType == XRInputBackend.DeviceType && device.Family != ControllerFamily.Unknown) _recording.XRControllers[device.Index] = device.Family;
+        }
     }
 
     /// <summary>

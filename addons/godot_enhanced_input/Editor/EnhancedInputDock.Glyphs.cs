@@ -232,7 +232,8 @@ public partial class EnhancedInputDock
     }
 
     /// <summary>The glyph family the selected mapping's input draws in now (its override is kept per family).</summary>
-    private string GlyphFamilyOf(ActionBinding binding) => InputGlyphs.FamilyOf(binding?.Source, GlyphStyleFor(binding) ?? JoypadStyle.Generic);
+    private string GlyphFamilyOf(ActionBinding binding)
+        => InputGlyphs.FamilyOf(binding?.Source, GlyphStyleFor(binding) ?? JoypadStyle.Generic, binding?.Controllers ?? ControllerTypes.None);
 
     private bool GlyphScopeIsFamily => _glyphScope == null || _glyphScope.Selected <= 0;
 

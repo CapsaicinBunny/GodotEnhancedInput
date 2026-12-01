@@ -201,4 +201,80 @@ public class ControllerLimitTests
         }
         fired.Should().Equal(false, true);
     }
+
+    // Two XR controllers, as the XR backend registers them: a Valve Index (0) and a Quest Touch (1).
+    private sealed class XRControllers : InputBackend
+    {
+        public override string Name => "xr test";
+        public override void Attached()
+        {
+            AddDevice(XRInputBackend.DeviceType, 0, "Index", "index").Family = ControllerFamily.ValveIndex;
+            AddDevice(XRInputBackend.DeviceType, 1, "Touch", "touch").Family = ControllerFamily.MetaTouch;
+        }
+        public void Press(int device, string control, float value) => SetControl(XRInputBackend.DeviceType, device, control, value);
+    }
+
+    [Fact]
+    public void XRControllers_AreToldByTheirProfile()
+    {
+        ControllerDetection.FromXRProfile("/interaction_profiles/valve/index_controller").Should().Be(ControllerFamily.ValveIndex);
+        ControllerDetection.FromXRProfile("/interaction_profiles/htc/vive_controller").Should().Be(ControllerFamily.ViveController);
+        ControllerDetection.FromXRProfile("/interaction_profiles/oculus/touch_controller").Should().Be(ControllerFamily.MetaTouch);
+        ControllerDetection.FromXRProfile("/interaction_profiles/meta/touch_controller_plus").Should().Be(ControllerFamily.MetaTouch);
+        ControllerDetection.FromXRProfile("/interaction_profiles/microsoft/motion_controller").Should().Be(ControllerFamily.MixedReality);
+        ControllerDetection.FromXRProfile("/interaction_profiles/khr/simple_controller").Should().Be(ControllerFamily.Generic);
+        ControllerDetection.FromXRProfile("").Should().Be(ControllerFamily.Unknown);
+        ControllerTypeSets.TypeOf(ControllerFamily.ValveIndex).Should().Be(ControllerTypes.ValveIndex);
+        ControllerTypeSets.Describe(ControllerTypes.ViveController).Should().Be("Vive");
+    }
+
+    [Fact]
+    public void AnXRMappingForOneController_ReadsOnlyIt()
+    {
+        var system = new EnhancedInput { TickMode = TickMode.Manual };
+        var backend = new XRControllers();
+        try
+        {
+            var player = system.GetPlayer(0);
+            system.AddBackend(backend);
+            var grab = Make.Action("grab");
+            var teleport = Make.Action("teleport");
+            var any = Make.Action("any");
+            var index = Make.Bind(grab, InputSourcePath.Parse("@xr:ax_button"));
+            index.Controllers = ControllerTypes.ValveIndex;
+            var quest = Make.Bind(teleport, InputSourcePath.Parse("@xr:ax_button"));
+            quest.Controllers = ControllerTypes.MetaTouch;
+            player.AddContext(Make.Context("C", index, quest, Make.Bind(any, InputSourcePath.Parse("@xr:ax_button"))));
+
+            backend.Press(0, "ax_button", 1f);
+            system.Tick(Rig.Dt);
+            player.ReadBool(grab).Should().BeTrue("A on the Index");
+            player.ReadBool(teleport).Should().BeFalse("the Quest mapping does not read the Index");
+            player.ReadBool(any).Should().BeTrue();
+
+            backend.Press(0, "ax_button", 0f);
+            backend.Press(1, "ax_button", 1f);
+            system.Tick(Rig.Dt);
+            player.ReadBool(grab).Should().BeFalse();
+            player.ReadBool(teleport).Should().BeTrue("A on the Quest controller");
+
+            BindingValidator.Validate(new[] { Make.Context("C", index, quest) }).Should().NotContain(i => i.Rule == IssueRules.ControllersWithoutPad || i.Rule == IssueRules.InputDrivesTwoActions);
+        }
+        finally { system.Free(); }
+    }
+
+    [Fact]
+    public void XRGlyphs_FollowTheMappingsController()
+    {
+        var button = InputSourcePath.Parse("@xr:ax_button");
+        InputGlyphs.GetGlyphNames(button, JoypadStyle.Generic).Should().Equal("meta_quest/quest_button_a");
+        InputGlyphs.GetGlyphNames(button, JoypadStyle.Generic, ControllerTypes.ValveIndex).Should().Equal("valve_index/index_button_a");
+        InputGlyphs.GetGlyphNames(InputSourcePath.Parse("@xr:primary"), JoypadStyle.Generic, ControllerTypes.ViveController)
+            .Should().ContainSingle().Which.Should().Be("valve_index/index_track", "a Vive's trackpad");
+        var mapping = Make.Bind(Make.Action("grab"), button);
+        mapping.Controllers = ControllerTypes.ValveIndex;
+        InputGlyphs.GetGlyphPaths(mapping).Should().ContainSingle().Which.Should().EndWith("valve_index/index_button_a.svg");
+        foreach (var name in new[] { "index_button_a", "index_button_b", "index_rt", "index_stick_r", "index_stick_r_press", "index_track", "index_track_press", "index_button" })
+            InputGlyphs.GlyphExists(InputGlyphs.PathOf("valve_index/" + name)).Should().BeTrue(name);
+    }
 }

@@ -94,6 +94,7 @@ public sealed class XRInputBackend : InputBackend
             tracker.ButtonReleased -= (XRPositionalTracker.ButtonReleasedEventHandler)handlers[1];
             tracker.InputFloatChanged -= (XRPositionalTracker.InputFloatChangedEventHandler)handlers[2];
             tracker.InputVector2Changed -= (XRPositionalTracker.InputVector2ChangedEventHandler)handlers[3];
+            tracker.ProfileChanged -= (XRPositionalTracker.ProfileChangedEventHandler)handlers[4];
         }
         _subscriptions.Clear();
         _trackers.Clear();
@@ -124,9 +125,15 @@ public sealed class XRInputBackend : InputBackend
         if (_trackers.ContainsKey(trackerName)) return;
         _trackers[trackerName] = tracker;
         int index = IndexOf(trackerName);
-        AddDevice(DeviceType, index, trackerName, trackerName);
+        var device = AddDevice(DeviceType, index, trackerName, trackerName);
 
         if (tracker is not XRPositionalTracker positional || tracker is XRHandTracker) return;
+        // Which controller it is, from the interaction profile (it can change: a runtime switching controllers).
+        if (device != null) device.Family = ControllerDetection.FromXRProfile(positional.Profile);
+        XRPositionalTracker.ProfileChangedEventHandler profileChanged = _ =>
+        {
+            if (device != null && GodotObject.IsInstanceValid(positional)) device.Family = ControllerDetection.FromXRProfile(positional.Profile);
+        };
         XRPositionalTracker.ButtonPressedEventHandler pressed = n => SetControl(DeviceType, index, n, 1f);
         XRPositionalTracker.ButtonReleasedEventHandler released = n => SetControl(DeviceType, index, n, 0f);
         XRPositionalTracker.InputFloatChangedEventHandler floatChanged = (n, v) => SetControl(DeviceType, index, n, (float)v);
@@ -135,7 +142,8 @@ public sealed class XRInputBackend : InputBackend
         positional.ButtonReleased += released;
         positional.InputFloatChanged += floatChanged;
         positional.InputVector2Changed += vectorChanged;
-        _subscriptions.Add((positional, new System.Delegate[] { pressed, released, floatChanged, vectorChanged }));
+        positional.ProfileChanged += profileChanged;
+        _subscriptions.Add((positional, new System.Delegate[] { pressed, released, floatChanged, vectorChanged, profileChanged }));
     }
 
     private static readonly (XRHandTracker.HandJoint Joint, string Name)[] Joints =

@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// One input a picker can offer: where it sits (<see cref="Group"/>, "Gamepad/Triggers"), what people call it,
+/// One input a picker can offer: where it sits (<see cref="Group"/>, "Gamepad/Generic/Triggers"), what people call it,
 /// its source path, the kind of value it gives, and the control it is part of (<see cref="Parent"/>: the
 /// directions and axes of a stick, the buttons of the d-pad, the notches of the wheel).
 /// </summary>
@@ -115,6 +115,10 @@ public static class InputControlCatalog
     /// <summary>The entries, grouped and in display order.</summary>
     public static IReadOnlyList<InputControlEntry> Entries => _entries ??= Build();
 
+    private const string XRNoteDetail = "The controller is told by its OpenXR interaction profile. Its controls are named as in Godot's "
+        + "default OpenXR action map (trigger, grip, primary…); with an action map of your own, use its action names from XR > Generic. "
+        + "A mapping chosen here works on this controller only, so each controller can put a different action on the same control.";
+
     /// <summary>
     /// A note for a group, by group name: <c>Short</c> fits on one line of a list, <c>Detail</c> says the rest (a tooltip).
     /// </summary>
@@ -124,19 +128,26 @@ public static class InputControlCatalog
             "Godot reads joysticks, wheels and pedals as joypads with numbered axes and buttons, and which control is which "
             + "depends on the hardware. The names here are the usual layout. Listen finds the one you move, the Devices "
             + "workspace shows them all, and a device profile can name them for prompts."),
-        ["Xbox"] = ("Works on every Xbox pad: Series X|S, One, 360, Elite.",
+        ["Gamepad/Xbox"] = ("Works on every Xbox pad: Series X|S, One, 360, Elite.",
             "The Xbox Series X|S controller's buttons; older Xbox pads have the same ones (Share is the Series X|S's, P1 to P4 the "
             + "Elite's). A mapping chosen here works on Xbox pads only (and Steam Input's pad, which presents itself as one), so "
-            + "PlayStation or Nintendo mappings can put other actions on the same buttons. Choose from Gamepad for any controller."),
-        ["PlayStation"] = ("Works on every PlayStation pad: DualSense, DualShock 4 and 3.",
+            + "PlayStation or Nintendo mappings can put other actions on the same buttons. Choose from Gamepad > Generic for any controller."),
+        ["Gamepad/PlayStation"] = ("Works on every PlayStation pad: DualSense, DualShock 4 and 3.",
             "The DualSense's buttons; the DualShock 4 and 3 have the same ones (Create is the DualShock 4's Share and the 3's "
             + "Select). A mapping chosen here works on PlayStation pads only, so Xbox or Nintendo mappings can put other actions on "
-            + "the same buttons. Choose from Gamepad for any controller."),
-        ["Nintendo Switch"] = ("Works on Switch 2 and Switch pads: Pro Controllers, Joy-Cons.",
+            + "the same buttons. Choose from Gamepad > Generic for any controller."),
+        ["Gamepad/Nintendo Switch"] = ("Works on Switch 2 and Switch pads: Pro Controllers, Joy-Cons.",
             "The Switch 2 Pro Controller's buttons; Switch pads and Joy-Cons have the same ones, without C, GL and GR (B is the "
-            + "bottom face button). A mapping chosen here works on Nintendo pads only. Choose from Gamepad for any controller."),
-        ["Steam Deck"] = ("Works on the Steam Deck only.",
+            + "bottom face button). A mapping chosen here works on Nintendo pads only. Choose from Gamepad > Generic for any controller."),
+        ["Gamepad/Steam Deck"] = ("Works on the Steam Deck only.",
             "The Steam Deck's own controls, with L4, L5, R4 and R5 on the back. A mapping chosen here works on the Steam Deck only."),
+        ["XR/Meta Quest"] = ("Works on Meta Quest Touch controllers only.", XRNoteDetail),
+        ["XR/Valve Index"] = ("Works on Valve Index controllers only.", XRNoteDetail),
+        ["XR/Vive"] = ("Works on Vive controllers only.", XRNoteDetail),
+        ["XR/Windows Mixed Reality"] = ("Works on Mixed Reality controllers only.", XRNoteDetail),
+        ["MIDI"] = ("Needs MidiInputBackend (it opens the MIDI inputs).",
+            "Add EnhancedInput.Instance.AddBackend(new MidiInputBackend()). Notes give their velocity (0…1) while held, controllers "
+            + "0…1, pitch bend −1…1. These read any channel; ch1/ to ch16/ in a path read one (the drums are channel 10's)."),
         ["Eye tracker"] = ("Needs EyeTrackerBackend (MouseGazeSimulator to try it).",
             "Godot has no eye-tracker API: an EyeTrackerBackend with an adapter for your tracker's SDK provides these, and "
             + "MouseGazeSimulator follows the mouse to try them without the hardware."),
@@ -167,15 +178,50 @@ public static class InputControlCatalog
     private static readonly (string Top, ControllerTypes Set, JoypadStyle Style, string Older, string Back, string Start, bool Touchpad,
         (JoyButton Button, string Name)[] Extras)[] ControllerSections =
     {
-        ("Xbox", ControllerTypeSets.Xbox, JoypadStyle.Xbox, "xbox series x s one 360 elite", "View / Back", "Menu / Start", false,
+        ("Gamepad/Xbox", ControllerTypeSets.Xbox, JoypadStyle.Xbox, "xbox series x s one 360 elite", "View / Back", "Menu / Start", false,
             new[] { (JoyButton.Misc1, "Share (Series X|S)"), (JoyButton.Paddle1, "P1 (Elite)"), (JoyButton.Paddle3, "P2 (Elite)"),
                 (JoyButton.Paddle2, "P3 (Elite)"), (JoyButton.Paddle4, "P4 (Elite)") }),
-        ("PlayStation", ControllerTypeSets.PlayStation, JoypadStyle.PlayStation, "dualsense dualshock ps5 ps4 ps3 edge sony", "Create / Share", "Options", true,
+        ("Gamepad/PlayStation", ControllerTypeSets.PlayStation, JoypadStyle.PlayStation, "dualsense dualshock ps5 ps4 ps3 edge sony", "Create / Share", "Options", true,
             new[] { (JoyButton.Misc1, "Mute"), (JoyButton.Paddle1, "Right Back Button (Edge)"), (JoyButton.Paddle2, "Left Back Button (Edge)") }),
-        ("Nintendo Switch", ControllerTypeSets.Nintendo, JoypadStyle.Nintendo, "switch 2 pro joy-con joycon nintendo", null, null, false,
+        ("Gamepad/Nintendo Switch", ControllerTypeSets.Nintendo, JoypadStyle.Nintendo, "switch 2 pro joy-con joycon nintendo", null, null, false,
             new[] { (JoyButton.Misc1, "Capture"), (JoyButton.Misc2, "C (Switch 2)"), (JoyButton.Paddle1, "GR (Switch 2 Pro)"), (JoyButton.Paddle2, "GL (Switch 2 Pro)") }),
-        ("Steam Deck", ControllerTypes.SteamDeck, JoypadStyle.SteamDeck, "steam deck valve handheld", null, null, false,
+        ("Gamepad/Steam Deck", ControllerTypes.SteamDeck, JoypadStyle.SteamDeck, "steam deck valve handheld", null, null, false,
             new[] { (JoyButton.Misc1, "Quick Access"), (JoyButton.Paddle2, "L4"), (JoyButton.Paddle4, "L5"), (JoyButton.Paddle1, "R4"), (JoyButton.Paddle3, "R5") }),
+    };
+
+    // The VR controllers listed under XR, each with its controls by the names of Godot's default OpenXR action map.
+    private const ActionValueKind Button = ActionValueKind.Digital, Analog = ActionValueKind.Axis1D, Vector = ActionValueKind.Axis2D;
+
+    private static readonly (string Group, ControllerTypes Set, string Words, (string Control, string Label, ActionValueKind Kind)[] Controls)[] XRSections =
+    {
+        ("XR/Meta Quest", ControllerTypes.MetaTouch, "meta quest oculus touch", new[]
+        {
+            ("trigger", "Trigger", Analog), ("trigger_touch", "Trigger Touch", Button), ("grip", "Grip", Analog),
+            ("primary", "Thumbstick", Vector), ("primary_click", "Thumbstick Press", Button), ("primary_touch", "Thumbstick Touch", Button),
+            ("ax_button", "A / X", Button), ("ax_touch", "A / X Touch", Button), ("by_button", "B / Y", Button), ("by_touch", "B / Y Touch", Button),
+            ("menu_button", "Menu", Button),
+        }),
+        ("XR/Valve Index", ControllerTypes.ValveIndex, "valve index knuckles", new[]
+        {
+            ("trigger", "Trigger", Analog), ("trigger_click", "Trigger Click", Button), ("trigger_touch", "Trigger Touch", Button),
+            ("grip", "Grip", Analog), ("grip_force", "Grip Force", Analog),
+            ("primary", "Thumbstick", Vector), ("primary_click", "Thumbstick Press", Button), ("primary_touch", "Thumbstick Touch", Button),
+            ("secondary", "Trackpad", Vector), ("secondary_click", "Trackpad Press", Button), ("secondary_touch", "Trackpad Touch", Button),
+            ("ax_button", "A", Button), ("ax_touch", "A Touch", Button), ("by_button", "B", Button), ("by_touch", "B Touch", Button),
+        }),
+        ("XR/Vive", ControllerTypes.ViveController, "htc vive wand", new[]
+        {
+            ("trigger", "Trigger", Analog), ("trigger_click", "Trigger Click", Button), ("grip_click", "Grip", Button),
+            ("primary", "Trackpad", Vector), ("primary_click", "Trackpad Press", Button), ("primary_touch", "Trackpad Touch", Button),
+            ("menu_button", "Menu", Button),
+        }),
+        ("XR/Windows Mixed Reality", ControllerTypes.MixedReality, "wmr windows mixed reality motion", new[]
+        {
+            ("trigger", "Trigger", Analog), ("grip_click", "Grip", Button),
+            ("primary", "Thumbstick", Vector), ("primary_click", "Thumbstick Press", Button),
+            ("secondary", "Trackpad", Vector), ("secondary_click", "Trackpad Press", Button), ("secondary_touch", "Trackpad Touch", Button),
+            ("menu_button", "Menu", Button),
+        }),
     };
 
     private static readonly Key[] EditingKeys =
@@ -262,7 +308,7 @@ public static class InputControlCatalog
             (JoyStickSide.Right, JoyAxis.RightX, JoyAxis.RightY, "thumbstick look camera"),
         })
         {
-            Add("Gamepad/Sticks and d-pad", side == JoyStickSide.Left ? "Left Stick" : "Right Stick", InputSource.ForJoyStick(side), ActionValueKind.Axis2D, keywords);
+            Add("Gamepad/Generic/Sticks and d-pad", side == JoyStickSide.Left ? "Left Stick" : "Right Stick", InputSource.ForJoyStick(side), ActionValueKind.Axis2D, keywords);
             foreach (var (axis, range, name) in new[]
             {
                 (y, JoyAxisRange.Negative, "Up"), (y, JoyAxisRange.Positive, "Down"),
@@ -272,29 +318,29 @@ public static class InputControlCatalog
             AddPart("X (left − / right +)", InputPrompts.JoyAxisName(x), InputSource.ForJoyAxis(x), ActionValueKind.Axis1D, "horizontal axis");
             AddPart("Y (up − / down +)", InputPrompts.JoyAxisName(y), InputSource.ForJoyAxis(y), ActionValueKind.Axis1D, "vertical axis");
         }
-        AddPath("Gamepad/Sticks and d-pad", "D-Pad (2D axis)", "axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)", ActionValueKind.Axis2D, "dpad movement arcade lever");
+        AddPath("Gamepad/Generic/Sticks and d-pad", "D-Pad (2D axis)", "axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)", ActionValueKind.Axis2D, "dpad movement arcade lever");
         foreach (var (button, name) in new[] { (JoyButton.DpadUp, "Up"), (JoyButton.DpadDown, "Down"), (JoyButton.DpadLeft, "Left"), (JoyButton.DpadRight, "Right") })
             AddPart(name, InputPrompts.JoyButtonName(button), InputSource.ForJoyButton(button), ActionValueKind.Digital, $"{button} dpad button");
-        AddButton("Gamepad/Sticks and d-pad", JoyButton.LeftStick);
-        AddButton("Gamepad/Sticks and d-pad", JoyButton.RightStick);
+        AddButton("Gamepad/Generic/Sticks and d-pad", JoyButton.LeftStick);
+        AddButton("Gamepad/Generic/Sticks and d-pad", JoyButton.RightStick);
         foreach (var axis in new[] { JoyAxis.TriggerLeft, JoyAxis.TriggerRight })
-            Add("Gamepad/Triggers", WithFamilies(InputPrompts.JoyAxisName(axis), s => InputPrompts.JoyAxisName(axis, style: s)), InputSource.ForJoyAxis(axis), ActionValueKind.Axis1D, axis == JoyAxis.TriggerLeft ? "lt" : "rt");
+            Add("Gamepad/Generic/Triggers", WithFamilies(InputPrompts.JoyAxisName(axis), s => InputPrompts.JoyAxisName(axis, style: s)), InputSource.ForJoyAxis(axis), ActionValueKind.Axis1D, axis == JoyAxis.TriggerLeft ? "lt" : "rt");
         foreach (var button in new[] { JoyButton.A, JoyButton.B, JoyButton.X, JoyButton.Y })
-            AddButton("Gamepad/Face buttons", button);
+            AddButton("Gamepad/Generic/Face buttons", button);
         foreach (var button in new[] { JoyButton.LeftShoulder, JoyButton.RightShoulder })
-            AddButton("Gamepad/Shoulders", button);
+            AddButton("Gamepad/Generic/Shoulders", button);
         foreach (var button in new[] { JoyButton.Start, JoyButton.Back, JoyButton.Guide, JoyButton.Misc1 })
-            AddButton("Gamepad/Menu buttons", button);
+            AddButton("Gamepad/Generic/Menu buttons", button);
         foreach (var button in new[] { JoyButton.Paddle1, JoyButton.Paddle2, JoyButton.Paddle3, JoyButton.Paddle4 })
-            AddButton("Gamepad/Back paddles", button);
-        AddButton("Gamepad/Touchpad", JoyButton.Touchpad);
-        Add("Gamepad/Touchpad", "Finger Position", InputSource.ForJoyTouchpad(TouchpadChannel.Position), ActionValueKind.Axis2D);
-        Add("Gamepad/Touchpad", "Second Finger Position", InputSource.ForJoyTouchpad(TouchpadChannel.SecondPosition), ActionValueKind.Axis2D);
-        Add("Gamepad/Touchpad", "Pressure", InputSource.ForJoyTouchpad(TouchpadChannel.Pressure), ActionValueKind.Axis1D);
-        Add("Gamepad/Touchpad", "Second Finger Pressure", InputSource.ForJoyTouchpad(TouchpadChannel.SecondPressure), ActionValueKind.Axis1D);
-        Add("Gamepad/Touchpad", "Fingers Down", InputSource.ForJoyTouchpad(TouchpadChannel.Fingers), ActionValueKind.Axis1D, "count");
+            AddButton("Gamepad/Generic/Back paddles", button);
+        AddButton("Gamepad/Generic/Touchpad", JoyButton.Touchpad);
+        Add("Gamepad/Generic/Touchpad", "Finger Position", InputSource.ForJoyTouchpad(TouchpadChannel.Position), ActionValueKind.Axis2D);
+        Add("Gamepad/Generic/Touchpad", "Second Finger Position", InputSource.ForJoyTouchpad(TouchpadChannel.SecondPosition), ActionValueKind.Axis2D);
+        Add("Gamepad/Generic/Touchpad", "Pressure", InputSource.ForJoyTouchpad(TouchpadChannel.Pressure), ActionValueKind.Axis1D);
+        Add("Gamepad/Generic/Touchpad", "Second Finger Pressure", InputSource.ForJoyTouchpad(TouchpadChannel.SecondPressure), ActionValueKind.Axis1D);
+        Add("Gamepad/Generic/Touchpad", "Fingers Down", InputSource.ForJoyTouchpad(TouchpadChannel.Fingers), ActionValueKind.Axis1D, "count");
         foreach (var sensor in Enum.GetValues<MotionSensor>())
-            Add("Gamepad/Motion sensors", Spaced(sensor.ToString()), InputSource.ForMotion(sensor, SourceKey.AnyDevice), SensorKind(sensor), "gyro tilt imu");
+            Add("Gamepad/Generic/Motion sensors", Spaced(sensor.ToString()), InputSource.ForMotion(sensor, SourceKey.AnyDevice), SensorKind(sensor), "gyro tilt imu");
 
         // Joysticks, wheels and pedals: joypads to Godot, read by axis and button number (pad:axis0 is pad:left_x).
         // Which control is which depends on the hardware; these are the usual layouts, then every axis and button.
@@ -396,6 +442,29 @@ public static class InputControlCatalog
                     Control(Spaced(sensor.ToString()), InputSource.ForMotion(sensor, SourceKey.AnyDevice), SensorKind(sensor), "gyro tilt motion");
         }
 
+        // MIDI, through MidiInputBackend: notes by octave (middle C is C4), controllers, drums on channel 10, the rest.
+        DeviceControlEntries();
+        void DeviceControlEntries()
+        {
+            string midi = MidiInputBackend.DeviceType;
+            InputSource Midi(string control) => InputSource.ForDeviceControl(midi, control);
+            for (int note = 0; note < 128; note++)
+                Add($"MIDI/Notes/Octave {note / 12 - 1}", $"{MidiInputBackend.NoteName(note)} ({note})", Midi($"note/{note}"), ActionValueKind.Axis1D,
+                    $"midi key note piano velocity {note}");
+            for (int number = 0; number < 128; number++)
+            {
+                string name = MidiInputBackend.ControllerName(number);
+                Add("MIDI/Controllers", name == null ? $"CC {number}" : $"{name} (CC {number})", Midi($"cc/{number}"), ActionValueKind.Axis1D,
+                    $"midi cc control change knob fader slider {number}");
+            }
+            for (int note = 35; note <= 59; note++)
+                if (MidiInputBackend.DrumName(note) is { } drum)
+                    Add("MIDI/Drums (channel 10)", $"{drum} ({note})", Midi($"ch10/note/{note}"), ActionValueKind.Axis1D, "midi drum pad percussion kit");
+            Add("MIDI/Other", "Pitch Bend", Midi("pitch_bend"), ActionValueKind.Axis1D, "midi pitch wheel bend");
+            Add("MIDI/Other", "Pressure (aftertouch)", Midi("pressure"), ActionValueKind.Axis1D, "midi channel pressure aftertouch");
+            Add("MIDI/Other", "Program", Midi("program"), ActionValueKind.Integer, "midi program change preset instrument patch");
+        }
+
         // Touchscreen and pen.
         Add("Touchscreen/Fingers", "Touch", InputSource.ForTouch(TouchChannel.Pressed), ActionValueKind.Digital, "tap press");
         Add("Touchscreen/Fingers", "Touch Position", InputSource.ForTouch(TouchChannel.Position), ActionValueKind.Axis2D);
@@ -425,19 +494,26 @@ public static class InputControlCatalog
             ("secondary_click", "Secondary Press", ActionValueKind.Digital), ("ax_button", "A / X Button", ActionValueKind.Digital),
             ("by_button", "B / Y Button", ActionValueKind.Digital), ("menu_button", "Menu Button", ActionValueKind.Digital),
         })
-            Add("XR/Controllers", label, InputSource.ForDeviceControl(XRInputBackend.DeviceType, control), kind, "vr ar controller");
+            Add("XR/Generic/Controllers", label, InputSource.ForDeviceControl(XRInputBackend.DeviceType, control), kind, "vr ar controller");
         foreach (var pose in new[] { "aim", "grip", "palm" })
         {
-            AddPath("XR/Poses", $"{Spaced(pose)} pose", $"pose(@{XRInputBackend.DeviceType}:{pose})", ActionValueKind.Pose3D, "vr ar tracking");
-            AddPath("XR/Poses", $"{Spaced(pose)} orientation", $"@{XRInputBackend.DeviceType}:{pose}/orientation", ActionValueKind.Quaternion, "vr ar rotation");
-            AddPath("XR/Poses", $"{Spaced(pose)} position", $"@{XRInputBackend.DeviceType}:{pose}/position", ActionValueKind.Axis3D, "vr ar");
+            AddPath("XR/Generic/Poses", $"{Spaced(pose)} pose", $"pose(@{XRInputBackend.DeviceType}:{pose})", ActionValueKind.Pose3D, "vr ar tracking");
+            AddPath("XR/Generic/Poses", $"{Spaced(pose)} orientation", $"@{XRInputBackend.DeviceType}:{pose}/orientation", ActionValueKind.Quaternion, "vr ar rotation");
+            AddPath("XR/Generic/Poses", $"{Spaced(pose)} position", $"@{XRInputBackend.DeviceType}:{pose}/position", ActionValueKind.Axis3D, "vr ar");
         }
-        AddPath("XR/Poses", "Aim ray", $"ray(@{XRInputBackend.DeviceType}:aim)", ActionValueKind.Ray3D, "vr ar pointer laser");
-        AddPath("XR/Hands and body", "Hand (skeleton)", $"@{XRInputBackend.DeviceType}:hand", ActionValueKind.Skeleton, "vr ar hand tracking");
-        AddPath("XR/Hands and body", "Pinch", $"@{XRInputBackend.DeviceType}:hand/pinch", ActionValueKind.Axis1D, "vr ar hand tracking");
-        AddPath("XR/Hands and body", "Grab", $"@{XRInputBackend.DeviceType}:hand/grab", ActionValueKind.Axis1D, "vr ar hand tracking fist");
-        AddPath("XR/Hands and body", "Body (skeleton)", $"@{XRInputBackend.DeviceType}:body", ActionValueKind.Skeleton, "vr ar body tracking");
-        AddPath("XR/Hands and body", "Eye Gaze", $"@{XRInputBackend.DeviceType}:eyes/gaze", ActionValueKind.Axis2D, "vr ar eye tracking");
+        AddPath("XR/Generic/Poses", "Aim ray", $"ray(@{XRInputBackend.DeviceType}:aim)", ActionValueKind.Ray3D, "vr ar pointer laser");
+        AddPath("XR/Generic/Hands and body", "Hand (skeleton)", $"@{XRInputBackend.DeviceType}:hand", ActionValueKind.Skeleton, "vr ar hand tracking");
+        AddPath("XR/Generic/Hands and body", "Pinch", $"@{XRInputBackend.DeviceType}:hand/pinch", ActionValueKind.Axis1D, "vr ar hand tracking");
+        AddPath("XR/Generic/Hands and body", "Grab", $"@{XRInputBackend.DeviceType}:hand/grab", ActionValueKind.Axis1D, "vr ar hand tracking fist");
+        AddPath("XR/Generic/Hands and body", "Body (skeleton)", $"@{XRInputBackend.DeviceType}:body", ActionValueKind.Skeleton, "vr ar body tracking");
+        AddPath("XR/Generic/Hands and body", "Eye Gaze", $"@{XRInputBackend.DeviceType}:eyes/gaze", ActionValueKind.Axis2D, "vr ar eye tracking");
+
+        // VR controllers by make: their controls under their own names (Godot's default OpenXR action map). A mapping chosen
+        // there works on that controller only.
+        foreach (var (group, set, words, controls) in XRSections)
+            foreach (var (control, label, kind) in controls)
+                list.Add(new InputControlEntry(group, label, InputSourcePath.Format(InputSource.ForDeviceControl(XRInputBackend.DeviceType, control)), kind,
+                    $"{words} vr controller {control}", controllers: set));
 
         // An eye tracker through EyeTrackerBackend (device type "eye").
         string eye = EyeTrackerBackend.DeviceType;

@@ -44,6 +44,14 @@ public enum ControllerFamily
     SteamVirtual,
     /// <summary>A pad Godot only sees through the browser's gamepad API.</summary>
     WebStandard,
+    /// <summary>An HTC Vive wand (XR: trackpad, trigger, grip, menu).</summary>
+    ViveController,
+    /// <summary>A Valve Index controller (XR: A, B, thumbstick, trackpad, trigger, grip force).</summary>
+    ValveIndex,
+    /// <summary>A Meta Quest Touch controller (XR: A/X, B/Y, thumbstick, trigger, grip, menu).</summary>
+    MetaTouch,
+    /// <summary>A Windows Mixed Reality motion controller (XR: thumbstick and trackpad, trigger, grip, menu).</summary>
+    MixedReality,
 }
 
 /// <summary>What a controller has (in hardware) or what Godot can reach on it.</summary>
@@ -267,6 +275,22 @@ public static class ControllerDetection
         return features;
     }
 
+    /// <summary>
+    /// An XR controller's family from its OpenXR interaction profile (<c>/interaction_profiles/valve/index_controller</c>…,
+    /// as <see cref="XRPositionalTracker.Profile"/> gives it): <see cref="ControllerFamily.Generic"/> for a profile not
+    /// listed, <see cref="ControllerFamily.Unknown"/> for none yet.
+    /// </summary>
+    public static ControllerFamily FromXRProfile(string profile)
+    {
+        if (string.IsNullOrEmpty(profile)) return ControllerFamily.Unknown;
+        string p = profile.ToLowerInvariant();
+        if (p.Contains("htc/vive_controller")) return ControllerFamily.ViveController;
+        if (p.Contains("valve/index_controller")) return ControllerFamily.ValveIndex;
+        if (p.Contains("touch_controller") || p.Contains("touch_pro") || p.Contains("touch_plus")) return ControllerFamily.MetaTouch;
+        if (p.Contains("microsoft/motion_controller")) return ControllerFamily.MixedReality;
+        return ControllerFamily.Generic;
+    }
+
     /// <summary>The prompt style that fits a family.</summary>
     public static JoypadStyle StyleOf(ControllerFamily family) => family switch
     {
@@ -299,6 +323,10 @@ public static class ControllerDetection
         ControllerFamily.SteamController => "Steam Controller",
         ControllerFamily.SteamVirtual => "Steam Input controller",
         ControllerFamily.WebStandard => "Gamepad (browser)",
+        ControllerFamily.ViveController => "Vive Controller",
+        ControllerFamily.ValveIndex => "Valve Index Controller",
+        ControllerFamily.MetaTouch => "Meta Quest Touch Controller",
+        ControllerFamily.MixedReality => "Mixed Reality Controller",
         _ => "Gamepad",
     };
 }

@@ -224,6 +224,11 @@ var dodge = new ActionBinding { Action = dodgeAction, Source = InputSourcePath.P
   `JoyConLeft`, `SteamDeck`…), `SteamInput` for Steam Input's virtual pad and `OtherPads` for the rest; `None`
   (the default) is any controller. `ControllerTypeSets.Xbox`, `PlayStation`, `Nintendo` and `Steam` are the
   families (Xbox includes the Steam Input pad, which presents itself as one).
+- XR controllers are kinds too: `MetaTouch`, `ValveIndex`, `ViveController`, `MixedReality` (`ControllerTypeSets.XR`).
+  The XR backend tells them by their OpenXR interaction profile (`ControllerDetection.FromXRProfile`, kept up to date
+  when the runtime switches controllers), so an `@xr:` mapping limited to a Valve Index reads only Index
+  controllers, lists its prompt while an Index is in use, and draws the Index glyphs (`InputGlyphs.GetGlyphNames`
+  with the mapping's controllers).
 - While the mapping is read, pads of other types are skipped: sticks, composites and parts too, and an
   explicit `pad1:a` reads nothing when pad 1 is another make. Keys, mouse, touch and other devices are not
   affected (the validator notes a limit on an input that reads no pad).
@@ -234,9 +239,11 @@ var dodge = new ActionBinding { Action = dodgeAction, Source = InputSourcePath.P
   not overlap.
 - A recording keeps each pad's kind (`InputRecording.Pads`), so a replay limits mappings the same way.
 
-In the editor, choosing an input under **Xbox**, **PlayStation**, **Nintendo Switch** or **Steam Deck** in the input
-list limits the mapping to that make (every controller of it: the sections list the newest controller's buttons,
-which the older ones share); **Any controller** under the mapping's input lifts the limit.
+In the editor, choosing an input under **Gamepad → Xbox**, **PlayStation**, **Nintendo Switch** or **Steam Deck** in
+the input list limits the mapping to that make (every controller of it: the sections list the newest controller's
+buttons, which the older ones share), and one under **XR → Meta Quest**, **Valve Index**, **Vive** or **Windows Mixed
+Reality** to that VR controller; the **Generic** sections take any controller. **Any controller** under the
+mapping's input lifts the limit.
 
 ### Device profiles
 
@@ -268,7 +275,7 @@ type `xr`:
 
 | Tracker | Controls |
 |---|---|
-| Controllers and the head | every button, trigger and stick by its XR name (`trigger`, `grip`, `primary`, `ax_button`…); each pose (`default`, `aim`, `grip`, `palm`, `eye_gaze_pose`) as `<pose>/position`, `<pose>/orientation` (quaternion), `<pose>/rotation` (Euler), `<pose>/linear_velocity`, `<pose>/angular_velocity` |
+| Controllers and the head | every button, trigger and stick by its XR name (`trigger`, `grip`, `primary`, `ax_button`…; the device's `Family` says which controller it is, from its OpenXR interaction profile); each pose (`default`, `aim`, `grip`, `palm`, `eye_gaze_pose`) as `<pose>/position`, `<pose>/orientation` (quaternion), `<pose>/rotation` (Euler), `<pose>/linear_velocity`, `<pose>/angular_velocity` |
 | Hands (hand tracking) | `hand/tracked`, `hand/<joint>/position` and `/orientation` for wrist, palm and fingertips, `hand/pinch` and `hand/grab` (0…1; ranges in `PinchRange`, `GrabRange`) |
 | Face | `eyes/gaze` (−1…1, right and down positive), `eyes/closed_left`, `eyes/closed_right`, `eyes/wide`, `jaw_open` |
 
@@ -289,6 +296,30 @@ similar) implement `IEyeTracker` (`IsAvailable`, `TryGetGaze`, `IsUserPresent`, 
 `head/orientation` and `head/rotation`. The device disconnects while the tracker is unavailable.
 `MouseGazeSimulator` follows the mouse, for building gaze features without the hardware. Pair
 `@eye:gaze` with a [`DwellTrigger`](triggers.md) for look-to-select.
+
+### MIDI
+
+`MidiInputBackend` opens Godot's MIDI inputs (`OS.OpenMidiInputs`; set `OpenInputs = false` when the game opens
+them itself) and makes each a device of type `midi`:
+
+```csharp
+EnhancedInput.Instance.AddBackend(new MidiInputBackend());
+```
+
+| Control | Value |
+|---|---|
+| `note/<0…127>` | the key's velocity, 0…1, while held (middle C is `note/60`, "C4") |
+| `note/<n>/pressure` | that key's pressure (polyphonic aftertouch), 0…1 |
+| `cc/<0…127>` | a controller — knob, fader, pedal (`cc/1` mod wheel, `cc/64` sustain pedal) — 0…1 |
+| `pitch_bend` | the pitch wheel, −1…1, 0 at rest |
+| `pressure` | the channel's pressure (aftertouch), 0…1 |
+| `program` | the last program (preset) chosen, 0…127 |
+
+Each reads any channel; `ch1/…` to `ch16/…` read one (`@midi:ch10/note/38` is a General MIDI snare). `@midi1:` is
+the second MIDI input. Prompts name them as musicians do ("C4", "Sustain Pedal", "Snare (ch 10)"), and the input
+list has them under **MIDI**: notes by octave, controllers, the drums of channel 10, pitch bend, pressure and
+program. MIDI events reach the backend before the players (`InputBackend.HandleEvent`), and are recorded and
+replayed as device controls.
 
 ### Tracked values
 

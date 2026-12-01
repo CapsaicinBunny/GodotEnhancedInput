@@ -45,8 +45,16 @@ public enum ControllerTypes
     SteamController = 1 << 14,
     /// <summary>Steam Input's virtual pad: the real controller is hidden behind it, and it presents itself as an Xbox pad.</summary>
     SteamInput = 1 << 15,
-    /// <summary>Pads the plugin does not recognise, pads seen only through a browser, and pads not identified yet.</summary>
+    /// <summary>Controllers the plugin does not recognise, pads seen only through a browser, and controllers not identified yet.</summary>
     OtherPads = 1 << 16,
+    /// <summary>HTC Vive wands (XR).</summary>
+    ViveController = 1 << 17,
+    /// <summary>Valve Index controllers (XR).</summary>
+    ValveIndex = 1 << 18,
+    /// <summary>Meta Quest Touch controllers (XR).</summary>
+    MetaTouch = 1 << 19,
+    /// <summary>Windows Mixed Reality motion controllers (XR).</summary>
+    MixedReality = 1 << 20,
 }
 
 /// <summary>
@@ -67,6 +75,9 @@ public static class ControllerTypeSets
     /// <summary>The Steam Deck and the Steam Controller.</summary>
     public const ControllerTypes Steam = ControllerTypes.SteamDeck | ControllerTypes.SteamController;
 
+    /// <summary>Every XR controller the plugin recognises (from the OpenXR interaction profile).</summary>
+    public const ControllerTypes XR = ControllerTypes.ViveController | ControllerTypes.ValveIndex | ControllerTypes.MetaTouch | ControllerTypes.MixedReality;
+
     /// <summary>The families, in the order menus list them, with their types in order.</summary>
     public static IReadOnlyList<(string Name, ControllerTypes Set, ControllerTypes[] Types)> Families { get; } = new[]
     {
@@ -74,6 +85,7 @@ public static class ControllerTypeSets
         ("PlayStation", PlayStation, new[] { ControllerTypes.DualSense, ControllerTypes.DualSenseEdge, ControllerTypes.DualShock4, ControllerTypes.DualShock3 }),
         ("Nintendo", Nintendo, new[] { ControllerTypes.SwitchPro, ControllerTypes.JoyConPair, ControllerTypes.JoyConLeft, ControllerTypes.JoyConRight, ControllerTypes.NintendoOther }),
         ("Steam", Steam, new[] { ControllerTypes.SteamDeck, ControllerTypes.SteamController }),
+        ("XR", XR, new[] { ControllerTypes.MetaTouch, ControllerTypes.ValveIndex, ControllerTypes.ViveController, ControllerTypes.MixedReality }),
     };
 
     /// <summary>The type of a pad of this family; pads not recognised or not identified yet are <see cref="ControllerTypes.OtherPads"/>.</summary>
@@ -95,6 +107,10 @@ public static class ControllerTypeSets
         ControllerFamily.SteamDeck => ControllerTypes.SteamDeck,
         ControllerFamily.SteamController => ControllerTypes.SteamController,
         ControllerFamily.SteamVirtual => ControllerTypes.SteamInput,
+        ControllerFamily.ViveController => ControllerTypes.ViveController,
+        ControllerFamily.ValveIndex => ControllerTypes.ValveIndex,
+        ControllerFamily.MetaTouch => ControllerTypes.MetaTouch,
+        ControllerFamily.MixedReality => ControllerTypes.MixedReality,
         _ => ControllerTypes.OtherPads,
     };
 
@@ -117,6 +133,10 @@ public static class ControllerTypeSets
         ControllerTypes.SteamDeck => ControllerFamily.SteamDeck,
         ControllerTypes.SteamController => ControllerFamily.SteamController,
         ControllerTypes.SteamInput => ControllerFamily.SteamVirtual,
+        ControllerTypes.ViveController => ControllerFamily.ViveController,
+        ControllerTypes.ValveIndex => ControllerFamily.ValveIndex,
+        ControllerTypes.MetaTouch => ControllerFamily.MetaTouch,
+        ControllerTypes.MixedReality => ControllerFamily.MixedReality,
         _ => ControllerFamily.Generic,
     };
 
@@ -155,6 +175,10 @@ public static class ControllerTypeSets
         ControllerTypes.SteamController => "Steam Controller",
         ControllerTypes.SteamInput => "Steam Input",
         ControllerTypes.OtherPads => "Other pads",
+        ControllerTypes.ViveController => "Vive",
+        ControllerTypes.ValveIndex => "Valve Index",
+        ControllerTypes.MetaTouch => "Meta Quest",
+        ControllerTypes.MixedReality => "Windows Mixed Reality",
         _ => type.ToString(),
     };
 

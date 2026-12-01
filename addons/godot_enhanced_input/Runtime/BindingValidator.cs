@@ -133,7 +133,7 @@ public static class BindingValidator
 
             // A limit to some controllers only acts on pad input.
             if (binding.Controllers != ControllerTypes.None && binding.Source != null && binding.Source.Kind != SourceKind.None && !ReadsPad(binding.Source))
-                Add(IssueSeverity.Info, IssueRules.ControllersWithoutPad, $"{Describe(binding.Source)} reads no controller: limiting it to {ControllerTypeSets.Describe(binding.Controllers)} changes nothing.");
+                Add(IssueSeverity.Info, IssueRules.ControllersWithoutPad, $"{Describe(binding.Source)} reads no pad or XR controller: limiting it to {ControllerTypeSets.Describe(binding.Controllers)} changes nothing.");
 
             if (binding.IsRebindable)
             {
@@ -399,7 +399,8 @@ public static class BindingValidator
         var keys = new List<SourceKey>();
         source.CollectKeys(keys);
         foreach (var key in keys)
-            if (key.IsJoypad) return true;
+            if (key.IsJoypad || (key.Kind == RawKind.DeviceControl && key.Name != null && key.Name.StartsWith(XRInputBackend.DeviceType + "/", System.StringComparison.Ordinal)))
+                return true;
         return false;
     }
 }

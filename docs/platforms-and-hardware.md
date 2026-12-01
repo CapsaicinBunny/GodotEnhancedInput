@@ -17,6 +17,7 @@ devices exist, which sensors and lights it can reach, how touch and gestures arr
 | Consoles | Through a porting partner | None | Nothing platform-specific in the plugin; device identity, rumble and lights depend on the port's input layer. |
 | XR | Supported (backend) | Unit tests with simulated trackers | `XRInputBackend` turns controller, head, hand and face trackers into device controls (poses as tracked values). |
 | Desktop eye trackers | Through an adapter | Unit tests with a fake tracker | `EyeTrackerBackend` over an `IEyeTracker` you write around the vendor SDK. |
+| MIDI | Supported (backend) | Unit tests with simulated MIDI events | `MidiInputBackend` turns Godot's MIDI events into `@midi:` controls (notes, controllers, pitch bend, pressure). Check with your device. |
 
 The full list of features, with what is tested and what needs hardware, is in [supported features](features.md).
 

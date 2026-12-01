@@ -3,7 +3,7 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
-## [Unreleased] — mappings for one kind of controller
+## [Unreleased] — controllers by make, VR controllers and MIDI
 
 ### Added
 - `ActionBinding.Controllers` (`ControllerTypes`: one flag per recognised model, Steam Input's pad and other pads;
@@ -15,6 +15,19 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   with the Edge's back buttons), **Nintendo Switch** (Switch 2 Pro Controller: C, GL, GR) and **Steam Deck** — each with
   its newest controller's buttons under their own names, which the make's older controllers share. Choosing one sets
   the input and limits the mapping to that make in the same undo step. `InputControlEntry.Controllers`.
+- XR controllers are kinds of controller too (`ControllerTypes.MetaTouch`, `ValveIndex`, `ViveController`,
+  `MixedReality`; `ControllerTypeSets.XR`): the XR backend tells them by their OpenXR interaction profile
+  (`ControllerDetection.FromXRProfile`), so an `@xr:` mapping can be limited to one. A Valve Index mapping draws the
+  Index glyphs, and a Vive's or Mixed Reality controller's trackpad the Index trackpad (`InputGlyphs.GetGlyphNames` and
+  `FamilyOf` with a mapping's controllers). Recordings keep each XR controller's kind (`InputRecording.XRControllers`).
+- The input list groups them: **Gamepad → Generic** (the inputs of any pad) beside **Xbox**, **PlayStation**,
+  **Nintendo Switch** and **Steam Deck**; **XR → Generic** (any XR controller, poses, hands) beside **Meta Quest**,
+  **Valve Index**, **Vive** and **Windows Mixed Reality**, each with its controls under their own names.
+- **MIDI**: `MidiInputBackend` opens the MIDI inputs and makes each a `midi` device — `@midi:note/60` (velocity
+  0…1 while held), `note/<n>/pressure`, `cc/64` (0…1), `pitch_bend` (−1…1), `pressure`, `program`, for any channel or
+  one (`@midi:ch10/note/38`). Prompts name them as musicians do ("C4", "Sustain Pedal"), and the input list has a
+  **MIDI** section (notes by octave, controllers, channel 10's drums, pitch bend, pressure, program). Backends can take
+  input events before the players (`InputBackend.HandleEvent`).
 - A limited mapping says so under its input ("PlayStation controllers only", with **Any controller** to lift it), is
   tagged in orange in the tree, and is named and drawn in its make's words and glyphs. Glyph selection is split into
   what only this editor shows and what is saved on the mapping.

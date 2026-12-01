@@ -393,10 +393,20 @@ public partial class InputPlayer : IChannelMask
     bool IChannelMask.IsMasked(in SourceKey exactKey)
         => _readEntry != null && (ChannelHidden(_readEntry, Raw.PhysicalOf(exactKey)) || OtherController(exactKey));
 
-    /// <summary>A pad's channel while reading a mapping limited to other kinds of controller (<see cref="ActionBinding.Controllers"/>).</summary>
+    /// <summary>
+    /// A pad's or XR controller's channel while reading a mapping limited to other kinds of controller
+    /// (<see cref="ActionBinding.Controllers"/>).
+    /// </summary>
     private bool OtherController(in SourceKey key)
-        => _readControllers != ControllerTypes.None && key.IsJoypad && key.Device >= 0
-           && !ControllerTypeSets.Allows(_readControllers, PadFamily(key.Device));
+    {
+        if (_readControllers == ControllerTypes.None || key.Device < 0) return false;
+        if (key.IsJoypad) return !ControllerTypeSets.Allows(_readControllers, PadFamily(key.Device));
+        if (IsXRKey(key)) return !ControllerTypeSets.Allows(_readControllers, XRFamily(key.Device));
+        return false;
+    }
+
+    private static bool IsXRKey(in SourceKey key)
+        => key.Kind == RawKind.DeviceControl && key.Name != null && key.Name.StartsWith(XRInputBackend.DeviceType + "/", System.StringComparison.Ordinal);
 
     Vector4 ISourceReader.Read(in SourceKey key) => ReadRaw(key, _readEntry != null ? this : null);
 

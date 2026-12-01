@@ -214,6 +214,9 @@ public partial class InputPlayer
         if (set == ControllerTypes.None) return true;
         var forced = asked ?? JoypadStyleOverride;
         if (forced.HasValue) return HasStyle(set, forced.Value);
+        // An XR controller in use: the mappings for it.
+        if (CurrentDevice is { DeviceType: XRInputBackend.DeviceType } xr && xr.Family != ControllerFamily.Unknown)
+            return ControllerTypeSets.Allows(set, xr.Family);
         int pad = LastJoypad >= 0 ? LastJoypad : JoypadDevices.Count > 0 ? JoypadDevices[0] : -1;
         var family = pad >= 0 ? PadFamily(pad) : ControllerFamily.Unknown;
         if (family != ControllerFamily.Unknown) return ControllerTypeSets.Allows(set, family);

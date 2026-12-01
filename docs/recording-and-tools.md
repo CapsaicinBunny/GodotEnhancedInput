@@ -369,13 +369,18 @@ from the editor theme, so the dock follows dark and light themes and the accent 
   its path (checked as you type); **▾** beside it opens every input in a list grouped by device — keyboard key
   by key, mouse, any gamepad, joysticks and wheels (a flight stick's stick, twist, throttle and hat; a wheel's
   steering and pedals; every axis and button by number, since which is which depends on the hardware), touch,
-  pen, the device's sensors, XR, an eye tracker, and this project's own Input Map actions and virtual controls;
-  then one section per make — **Xbox** (the Series X|S controller's buttons, with the Elite's paddles),
-  **PlayStation** (the DualSense's: Cross, L2, Create, the touchpad, Mute, the Edge's back buttons), **Nintendo
-  Switch** (the Switch 2 Pro Controller's: B at the bottom, ZR, C, GL and GR) and **Steam Deck** — whose buttons
-  every controller of that make shares, so a mapping chosen there works on all of them (a DualShock 4 as a
-  DualSense, a Joy-Con pair as a Switch 2 pad) and on that make's pads only: an Xbox and a PlayStation mapping can
-  put different actions on one button. Its glyphs and name then follow the make;
+  pen, the device's sensors, XR, an eye tracker, MIDI (notes by octave, controllers, drums, pitch bend; with
+  `MidiInputBackend`), and this project's own Input Map actions and virtual controls;
+  **Gamepad** holds **Generic** (any pad, by position) and one section per make — **Xbox** (the Series X|S
+  controller's buttons, with the Elite's paddles), **PlayStation** (the DualSense's: Cross, L2, Create, the
+  touchpad, Mute, the Edge's back buttons), **Nintendo Switch** (the Switch 2 Pro Controller's: B at the bottom,
+  ZR, C, GL and GR) and **Steam Deck** — whose buttons every controller of that make shares, so a mapping chosen
+  there works on all of them (a DualShock 4 as a DualSense, a Joy-Con pair as a Switch 2 pad) and on that make's
+  pads only: an Xbox and a PlayStation mapping can put different actions on one button. **XR** likewise holds
+  **Generic** (any XR controller, poses, hands) and one section per VR controller — **Meta Quest**, **Valve
+  Index**, **Vive**, **Windows Mixed Reality** — with its controls under their own names (a Vive's trackpad, an
+  Index's A, B and grip force; Godot's default OpenXR action map), each limited to that controller. A limited
+  mapping's glyphs and name follow its controller;
   a stick holds its four directions and two axes, the d-pad its buttons and the wheel its notches (the arrow
   opens them, a click chooses the control itself) — with a search (names from every controller family work:
   *cross*, *lt*, *zr*, *steering*, *hat*; a word matches the start of a word, so *stick* finds no joystick) and

@@ -160,6 +160,9 @@ public sealed class InputRecording
     /// </summary>
     public Dictionary<int, ControllerFamily> Pads { get; } = new();
 
+    /// <summary>The kind of each XR controller (by its device index) while recording, like <see cref="Pads"/>.</summary>
+    public Dictionary<int, ControllerFamily> XRControllers { get; } = new();
+
     /// <summary>Recorded time in seconds.</summary>
     public double Duration
     {
@@ -209,6 +212,12 @@ public sealed class InputRecording
             foreach (var pair in Pads) pads[pair.Key.ToString(System.Globalization.CultureInfo.InvariantCulture)] = pair.Value.ToString();
             root["pads"] = pads;
         }
+        if (XRControllers.Count > 0)
+        {
+            var xr = new JsonObject();
+            foreach (var pair in XRControllers) xr[pair.Key.ToString(System.Globalization.CultureInfo.InvariantCulture)] = pair.Value.ToString();
+            root["xr"] = xr;
+        }
         return root.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
     }
 
@@ -244,6 +253,11 @@ public sealed class InputRecording
                     if (int.TryParse(pair.Key, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int index)
                         && Enum.TryParse<ControllerFamily>((string)pair.Value, out var family))
                         recording.Pads[index] = family;
+            if (root["xr"] is JsonObject xrNode)
+                foreach (var pair in xrNode)
+                    if (int.TryParse(pair.Key, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int index)
+                        && Enum.TryParse<ControllerFamily>((string)pair.Value, out var family))
+                        recording.XRControllers[index] = family;
             int skipped = 0;
             foreach (var t in ticks)
             {

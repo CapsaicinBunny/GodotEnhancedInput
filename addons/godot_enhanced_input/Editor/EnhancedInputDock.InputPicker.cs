@@ -337,6 +337,7 @@ public partial class EnhancedInputDock
         "Xbox" or "PlayStation" or "Nintendo Switch" or "Steam" => "JoyButton",
         "XR" => "XRController3D",
         "Eye tracker" => "GuiVisibilityVisible",
+        "MIDI" => "AudioStreamPlayer",
         _ => "InputEventAction",
     };
 
