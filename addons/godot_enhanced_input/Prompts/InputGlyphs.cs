@@ -439,9 +439,13 @@ public static class InputGlyphs
                     }
                     return names.Count > before;
                 }
+                int first = names.Count;
                 foreach (var part in source.Parts)
+                {
+                    if (source.IsAxisComposite && (part == null || part.Kind == SourceKind.None)) continue;   // a part not set yet
                     if (!Collect(part, style, names)) return false;
-                return true;
+                }
+                return names.Count > first;
             default:
                 return false;
         }

@@ -3,6 +3,28 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — parts by control type
+
+### Added
+- The mapping inspector's **Parts** follow the action's control type as soon as it is chosen, before any input
+  is: −X and +X for Axis1D up to −W and +W for Axis4D (two to eight parts), pitch, yaw and roll each way for
+  Euler and Quaternion, a pose's position, orientation and velocities, a ray's origin and direction. Each part is
+  tagged in its axis's colour (X red, Y green, Z blue, W purple; a pose's fields in their own), says which way
+  it pushes, and shows its input or *Not set*. Choosing one offers only the inputs that fit it; setting a part of
+  a whole input (a stick) builds the input from parts. A quaternion's parts add a Rotation Convert modifier
+  (Euler → quaternion) in the same undo step.
+- **Compound** offers presets that fit the control type (WASD with Q / E for three axes, the arrows with Q / E
+  for a rotation, XR poses and rays) and listens for, or lists, every part of it in turn.
+- `axis3d(…)` and `axis4d(…)` composites (`CompositeMode.Axis3D`, `Axis4D`): six or eight inputs pushing one way
+  along X, Y, Z (and W). A part of an axis composite can be `none` (not set yet).
+- `CompoundLayout` and `CompoundSlot`: the parts of each control type with their names, axes and directions;
+  `Place` puts an input's parts in them and `Build` makes the input back. `InputControlEntry.IsSingle`.
+
+### Changed
+- The validator counts the axes of axis composites: `axis1d(…)` for a 2D action is reported like `keys:a/d`
+  (fewer axes than the action). Axis4D actions need four.
+- A prompt name or glyph strip of an axis composite leaves out its parts not set.
+
 ## [Unreleased] — input list: joysticks, wheels and more
 
 ### Added

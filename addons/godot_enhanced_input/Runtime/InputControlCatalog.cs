@@ -47,8 +47,11 @@ public sealed class InputControlEntry
     /// Whether it can be one part of a compound input (<c>axis1d(…)</c>, <c>axis2d(…)</c>): a single button,
     /// key or one-dimensional control, not a set of keys or a composite of its own.
     /// </summary>
-    public bool CanBePart => Kind is ActionValueKind.Digital or ActionValueKind.Axis1D
-                             && !Path.StartsWith("keys:", StringComparison.Ordinal) && Path.IndexOf('(') < 0 && Path != "none";
+    public bool CanBePart => Kind is ActionValueKind.Digital or ActionValueKind.Axis1D && IsSingle;
+
+    /// <summary>Whether it is one control: not a set of keys, a composite (<c>pose(…)</c>, <c>ray(…)</c>) or "none".</summary>
+    public bool IsSingle => !Path.StartsWith("keys:", StringComparison.Ordinal) && Path.IndexOf('(') < 0 && Path != "none"
+                            && !Path.Contains(" + ", StringComparison.Ordinal) && !Path.Contains(" | ", StringComparison.Ordinal);
 
     /// <summary>
     /// Whether a search text finds it: every word of the text in its label, path or keywords, or the whole text in its

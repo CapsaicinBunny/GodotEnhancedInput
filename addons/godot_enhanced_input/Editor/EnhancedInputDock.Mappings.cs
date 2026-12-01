@@ -660,7 +660,7 @@ public partial class EnhancedInputDock
             _bindingName.Text = binding.RebindDisplayName;
             _pathEdit.Text = BindingEditing.PathOf(binding.Source);
             _pathError.Visible = false;
-            UpdatePartsRow(binding.Source);
+            UpdatePartsRow(binding);
             _groupsEdit.Text = BindingEditing.GroupsText(binding);
             _rebindEdit.Text = binding.RebindId;
             FillStackMenu(_addModifier, BindingEditing.ModifierTypesFor(binding.Action?.ValueKind ?? ActionValueKind.Digital));

@@ -39,7 +39,7 @@ gravity (pointing to the ground at rest).
 | Kind | Reads | Path examples | Value nature |
 |---|---|---|---|
 | `Key` | one key — physical (default), by key code or by printed label; Shift, Ctrl, Alt and Meta either side or one side (*Key Side*) | `key:space`, `keycode:a`, `keylabel:a`, `key:shift`, `key:left_shift`, `key:right_ctrl` | state |
-| `KeyAxis1D` / `KeyAxis2D` | two or four keys as one axis or vector (in the dock: **Compound** next to Listen, which also builds `axis1d` / `axis2d` composites from mouse buttons, pad buttons and stick directions; **Parts** changes one at a time) | `keys:a/d`, `keys:w/s/a/d` | state |
+| `KeyAxis1D` / `KeyAxis2D` | two or four keys as one axis or vector (in the dock: **Compound** next to Listen, which also builds `axis1d` to `axis4d` composites from mouse buttons, pad buttons and stick directions; **Parts** shows the parts of the action's control type and changes one at a time) | `keys:a/d`, `keys:w/s/a/d` | state |
 | `MouseButton` | a mouse button, or a wheel notch as a one-tick press | `mouse:left`, `mouse:wheel_up` | state |
 | `MouseMotion` | mouse movement summed over the tick | `mouse:motion` | delta |
 | `MousePosition` | pointer position in viewport pixels | `mouse:position` | absolute |
@@ -84,6 +84,8 @@ deltas as they are and treats states as rates, `DifferentiateModifier` turns abs
 |---|---|---|
 | `Axis1D` | negative, positive | positive − negative |
 | `Axis2D` | up, down, left, right | a vector (up = −Y) |
+| `Axis3D` | −X, +X, −Y, +Y, −Z, +Z | three axes, each positive − negative (for 3D movement: left, right, down, up, forward, back) |
+| `Axis4D` | −X, +X, −Y, +Y, −Z, +Z, −W, +W | four axes |
 | `WithModifiers` | modifiers…, value | the last part, only while every other part is held (`Ctrl + S`, `Shift + click`) |
 | `AnyOf` | any | the strongest part |
 | `Pose` | position, orientation, linear velocity, angular velocity (later parts optional) | a [3D pose](structured-values.md), every part from one device |
@@ -94,8 +96,15 @@ Skeletons and custom values ride on one backend control (the XR backend commits 
 is on): `@xr:hand`, `@xr:body`, `skeleton(@xr1:hand)`, or
 your backend's `SetSkeleton` / `SetCustom` controls (see [structured values](structured-values.md#skeletons)).
 
-Text forms: `pose(@xr:aim)` (the pose's parts), `pose(a, b, c, d)`, `pose2d(p, h)`, `ray(@xr:aim)`,
-`ray(mouse:position)`. Touch and pens also read whole samples: `touch:contact`, `touch2:contact`,
+Text forms: `axis3d(key:a, key:d, key:q, key:e, key:w, key:s)`, `axis4d(…)` with eight parts, `none` for a
+part not set (`axis2d(key:w, none, key:a, key:d)`), `pose(@xr:aim)` (the pose's parts), `pose(a, b, c, d)`,
+`pose2d(p, h)`, `ray(@xr:aim)`, `ray(mouse:position)`. The X, Z and W pairs follow `Opposing` and Y follows
+`OpposingVertical` when both of a pair are held.
+
+`CompoundLayout.For(kind)` gives the parts an action of a control type is built from (−X, +X… for axes; pitch,
+yaw and roll for `Euler` and `Quaternion`; a pose's or ray's fields), with their names and which way each pushes;
+`Place(source, out left)` puts an input's parts in those slots and `Build(parts)` makes the input from them —
+for rebinding menus that label each part. Touch and pens also read whole samples: `touch:contact`, `touch2:contact`,
 `touch:count` (fingers down) and `pen:sample` — see [structured values](structured-values.md).
 
 ```csharp

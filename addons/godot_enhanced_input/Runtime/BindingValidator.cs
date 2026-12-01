@@ -345,6 +345,7 @@ public static class BindingValidator
     {
         ActionValueKind.Axis2D => 2,
         ActionValueKind.Axis3D => 3,
+        ActionValueKind.Axis4D => 4,
         _ => 1,
     };
 
@@ -364,6 +365,14 @@ public static class BindingValidator
                 return 3;
             case SourceKind.JoyTouchpad:
                 return source.TouchpadChannel is TouchpadChannel.Position or TouchpadChannel.SecondPosition ? 2 : 1;
+            case SourceKind.Composite when source.IsAxisComposite:
+                return source.CompositeMode switch
+                {
+                    CompositeMode.Axis1D => 1,
+                    CompositeMode.Axis2D => 2,
+                    CompositeMode.Axis3D => 3,
+                    _ => 4,
+                };
             case SourceKind.Composite:
             case SourceKind.Touch:
             case SourceKind.Gesture:
@@ -371,7 +380,7 @@ public static class BindingValidator
             case SourceKind.DeviceControl:
             case SourceKind.InputMapAction:
             case SourceKind.Pen:
-                return 3;   // can carry any shape; not checked
+                return 4;   // can carry any shape; not checked
             default:
                 return 1;
         }

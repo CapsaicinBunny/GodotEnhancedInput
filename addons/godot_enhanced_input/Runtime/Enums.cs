@@ -257,6 +257,13 @@ public enum CompositeMode
     /// single pointer position projected through the player's view camera.
     /// </summary>
     Ray,
+    /// <summary>
+    /// Parts: −X, +X, −Y, +Y, −Z, +Z, each an input that pushes one way (for 3D movement: left, right, down, up,
+    /// forward, back, Godot's 3D convention). Each axis is its positive part's strength minus its negative part's.
+    /// </summary>
+    Axis3D,
+    /// <summary>Parts: −X, +X, −Y, +Y, −Z, +Z, −W, +W, like <see cref="Axis3D"/> with a fourth axis.</summary>
+    Axis4D,
 }
 
 /// <summary>

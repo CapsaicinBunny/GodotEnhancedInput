@@ -27,6 +27,8 @@ namespace GodotEnhancedInput;
 /// @wheel:steering  @xr1:trigger                  control of a backend device (type, index)
 /// key:ctrl + key:s   held modifiers then a value      mouse:left | pad:rt   the strongest of several
 /// axis1d(pad:lt, pad:rt)   axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)
+/// axis3d(key:a, key:d, key:q, key:e, key:w, key:s)       −X, +X, −Y, +Y, −Z, +Z (axis4d: then −W, +W)
+/// axis2d(key:w, none, key:a, key:d)                      a part not set yet
 /// none
 /// </code>
 /// Names are case- and underscore-insensitive versions of Godot's enum names.
@@ -81,6 +83,11 @@ public static class InputSourcePath
         return parts;
     }
 
+    private static readonly (string Name, CompositeMode Mode, int Parts)[] AxisComposites =
+    {
+        ("axis1d", CompositeMode.Axis1D, 2), ("axis2d", CompositeMode.Axis2D, 4), ("axis3d", CompositeMode.Axis3D, 6), ("axis4d", CompositeMode.Axis4D, 8),
+    };
+
     private static readonly (string Name, CompositeMode Mode)[] SampleComposites =
     {
         ("pose2d", CompositeMode.Pose2D), ("pose", CompositeMode.Pose), ("ray", CompositeMode.Ray),
@@ -100,14 +107,14 @@ public static class InputSourcePath
         if (text.Equals("wasd", StringComparison.OrdinalIgnoreCase)) return InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D);
         if (text.Equals("arrows", StringComparison.OrdinalIgnoreCase)) return InputSource.ForKeyAxis2D(Key.Up, Key.Down, Key.Left, Key.Right);
 
-        if (text.StartsWith("axis1d(", StringComparison.OrdinalIgnoreCase) || text.StartsWith("axis2d(", StringComparison.OrdinalIgnoreCase))
+        foreach (var (name, mode, count) in AxisComposites)
         {
+            if (!text.StartsWith(name + "(", StringComparison.OrdinalIgnoreCase)) continue;
             if (!text.EndsWith(")")) throw new FormatException($"missing ')' in '{text}'");
-            var inner = text.Substring(7, text.Length - 8);
+            var inner = text.Substring(name.Length + 1, text.Length - name.Length - 2);
             var parts = SplitTopLevel(inner, ',').ConvertAll(ParseExpression);
-            bool two = text[4] == '2';
-            if (parts.Count != (two ? 4 : 2)) throw new FormatException($"'{text}' needs {(two ? 4 : 2)} parts");
-            return InputSource.Composite(two ? CompositeMode.Axis2D : CompositeMode.Axis1D, parts.ToArray());
+            if (parts.Count != count) throw new FormatException($"'{text}' needs {count} parts");
+            return InputSource.Composite(mode, parts.ToArray());
         }
 
         foreach (var (name, mode) in SampleComposites)
@@ -320,6 +327,8 @@ public static class InputSourcePath
                     CompositeMode.AnyOf => string.Join(" | ", parts),
                     CompositeMode.Axis1D => $"axis1d({string.Join(", ", parts)})",
                     CompositeMode.Axis2D => $"axis2d({string.Join(", ", parts)})",
+                    CompositeMode.Axis3D => $"axis3d({string.Join(", ", parts)})",
+                    CompositeMode.Axis4D => $"axis4d({string.Join(", ", parts)})",
                     CompositeMode.Pose => $"pose({string.Join(", ", parts)})",
                     CompositeMode.Pose2D => $"pose2d({string.Join(", ", parts)})",
                     CompositeMode.Ray => $"ray({string.Join(", ", parts)})",

@@ -151,7 +151,8 @@ player.StartCapture("move", part: 2);                              // capture "l
 ```
 
 `InputSource.GetParts()` lists the parts in order (for a four-key source: up, down, left, right);
-`CapturePart` reports the part being captured.
+`CapturePart` reports the part being captured. To label them in a menu, `CompoundLayout.Of(source)` names each
+part (`Slots[i].Name`: "−X (left)") and where the source keeps it (`Stored`).
 
 ## Named profiles and presets
 

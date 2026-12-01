@@ -103,7 +103,8 @@ public static class InputPrompts
             case SourceKind.Composite:
             {
                 var names = new List<string>();
-                foreach (var part in source.Parts) names.Add(GetName(part, style));
+                foreach (var part in source.Parts)
+                    if (part != null && part.Kind != SourceKind.None) names.Add(GetName(part, style));   // a part not set yet says nothing
                 return source.CompositeMode switch
                 {
                     CompositeMode.WithModifiers => string.Join(" + ", names),
