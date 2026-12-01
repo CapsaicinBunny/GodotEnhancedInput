@@ -15,8 +15,12 @@ The dock's **Graph** tab shows an action as nodes.
 
 - **Action node:** at the top, named after the action. It has a port for each binding, then the action's own triggers
   and modifiers, then **+ Binding**, then the output.
-- **Binding nodes:** below the action node, one per binding, in a frame named after its mapping context. Each stacks,
-  top to bottom:
+- **Binding nodes:** below the action node, one per binding, in a frame named after its mapping context. Wires run
+  down from the action into each binding.
+- **Binding titles:** each binding is titled with its input's name ("W", "Left Stick", "Mouse Left"), or its macro
+  type ("Sequence macro", "Motion macro", "Chord macro", "Charge macro"). An icon shows the device, the same icon as in
+  the input menu.
+- **What a binding node stacks**, top to bottom:
   - its **input** (`keys:w`, `pad:left_stick`, or **Macro** when it has none);
   - a **Triggers** group and a **Modifiers** group, each with **+** to add one;
   - its **macro steps**, numbered in order, each with its timing ("within 0.5 s"):
@@ -36,8 +40,9 @@ The dock's **Graph** tab shows an action as nodes.
   - Delete removes a selected binding.
 - **Staying in sync:** the graph is drawn from the same resources as the Mappings tab, and redrawn after every change
   on either side, undo included.
-- **From the Mappings tab:** a modifier or trigger card, the **Graph** button, and the **Macro** button all open the
-  graph with that block selected.
+- **The binding panel:** it shows the same fields as the Mappings tab. **Input** opens the same searchable input menu.
+- **From the Mappings tab:** a modifier or trigger card, or the **Graph** button, opens the graph with that block
+  selected.
 
 A macro whose steps merge, skip or loop can't be shown as a list. Its node offers **As graph**, a free graph of the
 steps (below), and **◂ action** returns.

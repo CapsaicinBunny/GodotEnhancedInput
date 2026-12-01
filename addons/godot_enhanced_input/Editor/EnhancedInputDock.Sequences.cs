@@ -25,21 +25,6 @@ public partial class EnhancedInputDock : ISequenceHost
         Sequences?.Open(path, binding, trigger);
     }
 
-    /// <summary>Shows the action's macro in its graph (the first, in this context), or makes one there.</summary>
-    private void OpenMacroFor(EnhancedInputAction action, string path)
-    {
-        var context = ContextAt(path);
-        if (action == null || context == null) return;
-        foreach (var binding in context.Bindings)
-            if (binding?.Action == action && binding.Triggers != null && binding.Triggers.Any(t => t is SequenceTrigger))
-            {
-                ShowInGraph(action, binding);
-                return;
-            }
-        _tabs.CurrentTab = TabSequences;
-        Sequences?.NewMacro(action, path);
-    }
-
     /// <summary>Replaces a combo with the sequence it stands for, and opens it.</summary>
     private void ConvertToSequence(int triggerIndex)
     {
@@ -86,6 +71,17 @@ public partial class EnhancedInputDock : ISequenceHost
         if (action == null) return;
         _tabs.CurrentTab = TabSequences;
         Sequences?.ShowAction(action, select);
+    }
+
+    void ISequenceHost.PickInput(string path, ActionBinding binding, Control anchor)
+    {
+        // The input menu works on the selected binding: select it (without leaving the Graph tab), then open the menu.
+        var context = ContextAt(path);
+        if (context == null || binding == null) return;
+        _selectedPath = path;
+        _selectedIndex = context.Bindings.IndexOf(binding);
+        _groupSelected = false;
+        OpenInputPicker(-1, anchor);
     }
 
     void ISequenceHost.InspectResource(Resource resource)

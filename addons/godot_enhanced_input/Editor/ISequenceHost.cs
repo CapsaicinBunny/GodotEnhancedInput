@@ -26,6 +26,9 @@ internal interface ISequenceHost
     /// <summary>One undoable edit of an action, which is saved after it (its file, or the contexts it lives in).</summary>
     void EditAction(EnhancedInputAction action, string label, Action<EditorUndoRedoManager> fill);
 
+    /// <summary>Opens the dock's input menu (searchable, by device) for a binding, under <paramref name="anchor"/>.</summary>
+    void PickInput(string path, ActionBinding binding, Control anchor);
+
     /// <summary>Opens a resource in the Inspector.</summary>
     void InspectResource(Resource resource);
 

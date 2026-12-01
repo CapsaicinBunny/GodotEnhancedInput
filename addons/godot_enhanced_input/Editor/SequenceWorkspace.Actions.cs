@@ -92,10 +92,38 @@ public partial class SequenceWorkspace
 
     private static string MappingTitle(ActionBinding binding, bool macro)
     {
-        if (macro) return "Macro";
+        if (macro) return MacroType(binding);
         if (binding.Source == null || binding.Source.Kind == SourceKind.None) return "(no input)";
-        if (!string.IsNullOrEmpty(binding.RebindDisplayName)) return binding.RebindDisplayName;
-        return InputSourcePath.Format(binding.Source);
+        return InputPrompts.GetName(binding.Source);
+    }
+
+    // What kind of macro a binding is, from its steps: a chord, a motion input, a charge, or a sequence.
+    private static string MacroType(ActionBinding binding)
+    {
+        var sequence = binding.Triggers?.OfType<SequenceTrigger>().FirstOrDefault()?.Sequence;
+        var steps = sequence?.Nodes.Where(n => n is { IsStep: true } and not StartNode and not EndNode).ToList() ?? new List<SequenceNode>();
+        var inputs = steps.Where(n => n.TakesValue || n is ChordNode).ToList();
+        if (inputs.Count == 1 && inputs[0] is ChordNode) return "Chord macro";
+        if (steps.OfType<MotionNode>().Any(m => m.Kind == MotionKind.Charge)) return "Charge macro";
+        if (steps.OfType<MotionNode>().Any()) return "Motion macro";
+        if (steps.Count == 0) return "Macro";
+        return "Sequence macro";
+    }
+
+    // The device an input belongs to, as an icon in a node's title bar (the input menu's icons).
+    private void AddDeviceIcon(GraphNode node, InputSource source, bool macro)
+    {
+        string icon = macro ? "GraphEdit" : InputDeviceIcons.IconName(InputDeviceIcons.GroupOf(source));
+        var theme = EditorInterface.Singleton?.GetEditorTheme();
+        if (theme == null || !theme.HasIcon(icon, "EditorIcons")) return;
+        var bar = node.GetTitlebarHBox();
+        var picture = new TextureRect
+        {
+            Texture = theme.GetIcon(icon, "EditorIcons"), StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+            TooltipText = macro ? "A macro" : InputDeviceIcons.GroupOf(source), MouseFilter = MouseFilterEnum.Pass,
+        };
+        bar.AddChild(picture);
+        bar.MoveChild(picture, 0);
     }
 
     private StyleBoxFlat BlockStyle(Color colour, bool selected)
@@ -224,10 +252,11 @@ public partial class SequenceWorkspace
         bool macro = noInput && triggers.Any(t => t is SequenceTrigger);
         title = MappingTitle(binding, macro);
         var inputItem = new GraphItem("i" + key, GraphKind.Input, path, binding, bindingIndex, binding);
-        var node = Container(name, macro ? "Macro" : "Binding", macro ? ui.Trigger : ui.Accent, at, inputItem.Key);
+        var node = Container(name, title, macro ? ui.Trigger : ui.Accent, at, inputItem.Key);
+        AddDeviceIcon(node, binding.Source, macro);
 
-        node.AddChild(Header(inputItem, noInput ? (macro ? "Macro" : "No input") : InputSourcePath.Format(binding.Source),
-            noInput ? (macro ? "its steps fire it" : "set it on the right") : "input", ui.Accent));
+        node.AddChild(Header(inputItem, noInput ? (macro ? "No input" : "No input") : InputPrompts.GetName(binding.Source),
+            noInput ? (macro ? "its steps fire it" : "pick one on the right") : InputSourcePath.Format(binding.Source), ui.Accent));
 
         var triggerBlocks = new List<Control>();
         for (int t = 0; t < triggers.Count; t++)
@@ -326,16 +355,16 @@ public partial class SequenceWorkspace
         column.AddThemeConstantOverride("separation", 3);
         string what = step switch
         {
-            TriggerNode t => t.Source == StepSource.Action ? t.Action?.GetDisplayName() ?? "(no action)" : t.Input == null || t.Input.Kind == SourceKind.None ? "(no input)" : InputSourcePath.Format(t.Input),
-            PressNode p => p.Source == StepSource.Action ? p.Action?.GetDisplayName() ?? "(no action)" : p.Input == null || p.Input.Kind == SourceKind.None ? "(no input)" : InputSourcePath.Format(p.Input),
-            MotionNode m => m.Source == StepSource.Action ? m.Action?.GetDisplayName() ?? "(no action)" : m.Input == null || m.Input.Kind == SourceKind.None ? "(no stick)" : InputSourcePath.Format(m.Input),
+            TriggerNode t => t.Source == StepSource.Action ? t.Action?.GetDisplayName() ?? "(no action)" : t.Input == null || t.Input.Kind == SourceKind.None ? "(pick an input)" : InputPrompts.GetName(t.Input),
+            PressNode p => p.Source == StepSource.Action ? p.Action?.GetDisplayName() ?? "(no action)" : p.Input == null || p.Input.Kind == SourceKind.None ? "(pick an input)" : InputPrompts.GetName(p.Input),
+            MotionNode m => m.Source == StepSource.Action ? m.Action?.GetDisplayName() ?? "(no action)" : m.Input == null || m.Input.Kind == SourceKind.None ? "(pick a stick)" : InputPrompts.GetName(m.Input),
             _ => step.Describe(),
         };
         string how = step switch
         {
             TriggerNode => "input",
             PressNode p => p.Moment.ToString().ToLowerInvariant(),
-            MotionNode m => m.Describe().Replace(what, string.Empty).Trim(),
+            MotionNode m => m.Describe().Replace(m.Input == null ? string.Empty : InputSourcePath.Format(m.Input), string.Empty).Trim(),
             _ => StepTitle(step),
         };
         column.AddChild(Header(item, $"{prefix} {what}", how + timing, ui.Accent, remove));
@@ -585,7 +614,7 @@ public partial class SequenceWorkspace
         master.AddChild(Header(actionItem, action.GetDisplayName(), $"{action.ValueKind} · adds up: {action.Accumulation}", ui.Accent));
         foreach (var (_, title) in containers)
         {
-            var port = new Label { Text = $"{title}  ▸", HorizontalAlignment = HorizontalAlignment.Right, ClipText = true, CustomMinimumSize = new Vector2(ui.Px(270), 0) };
+            var port = new Label { Text = $"{title}  ▾", HorizontalAlignment = HorizontalAlignment.Right, ClipText = true, CustomMinimumSize = new Vector2(ui.Px(270), 0) };
             master.AddChild(port);
             master.SetSlot(master.GetChildCount() - 1, false, ValuePort, ui.Accent, true, ValuePort, ui.Accent);
         }
@@ -802,8 +831,23 @@ public partial class SequenceWorkspace
             {
                 var binding = item.Binding;
                 var context = Host?.SequenceContexts().FirstOrDefault(c => c.Path == item.Path).Context;
-                _form.AddChild(ui.Subheading($"Mapping in {context?.Name}"));
-                _form.AddChild(PropertyForm.Build(binding, form, new[] { nameof(ActionBinding.Action), nameof(ActionBinding.Modifiers), nameof(ActionBinding.Triggers) }));
+                _form.AddChild(ui.Subheading($"Binding in {context?.Name}"));
+                var inputRow = ui.Row(6);
+                Button pick = null;
+                pick = ui.Button(binding.Source == null || binding.Source.Kind == SourceKind.None ? "Pick input…" : InputPrompts.GetName(binding.Source),
+                    () => Host?.PickInput(item.Path, binding, pick), "Keyboard", "Pick the input from the list (keyboard, mouse, gamepad, joysticks, MIDI, touch…) or press it");
+                pick.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                inputRow.AddChild(new Label { Text = "Input" });
+                inputRow.AddChild(pick);
+                _form.AddChild(inputRow);
+                // As in the Mappings tab: groups and rebinding; controllers, glyphs and the rest stay there.
+                _form.AddChild(PropertyForm.Build(binding, form, new[]
+                {
+                    nameof(ActionBinding.Action), nameof(ActionBinding.Modifiers), nameof(ActionBinding.Triggers), nameof(ActionBinding.Source),
+                    nameof(ActionBinding.Id), nameof(ActionBinding.Controllers), nameof(ActionBinding.PromptGlyph), nameof(ActionBinding.PromptGlyphsByFamily),
+                    nameof(ActionBinding.PromptTint), nameof(ActionBinding.PromptFlair), nameof(ActionBinding.RebindCategory), nameof(ActionBinding.RebindFormerIds),
+                    binding.Action?.ValueKind == ActionValueKind.Enum ? string.Empty : nameof(ActionBinding.OptionId),
+                }));
                 var row = ui.Row(6);
                 Button addModifier = null, addTrigger = null;
                 addModifier = ui.Button("Add modifier…", () => OpenChainList(addModifier, null, item, binding.Modifiers?.Count ?? 0, triggers: false), "Add");

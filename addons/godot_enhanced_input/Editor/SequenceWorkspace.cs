@@ -107,7 +107,7 @@ public partial class SequenceWorkspace : VBoxContainer
         _layOut.Name = "SeqLayOut";
         row.AddChild(_layOut);
         center.AddChild(bar);
-        _graph = new GraphEdit
+        _graph = new ActionGraphEdit
         {
             Name = "SeqGraph", SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill,
             RightDisconnects = true, ShowArrangeButton = false, MinimapEnabled = false,
@@ -298,6 +298,7 @@ public partial class SequenceWorkspace : VBoxContainer
                 _graph.RemoveChild(child);
                 child.QueueFree();
             }
+        if (_graph is ActionGraphEdit wires) wires.VerticalWires = _mode == ActionMode;
         if (_mode == ActionMode)
         {
             BuildActionGraph();

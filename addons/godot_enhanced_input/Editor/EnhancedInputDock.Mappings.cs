@@ -463,8 +463,7 @@ public partial class EnhancedInputDock
         buttons.AddChild(_ui.Button("Open mapping in the Inspector", () => EditInInspector(SelectedBinding()), "Edit"));
         buttons.AddChild(_ui.Button("Graph", () => ShowInGraph(SelectedBinding()?.Action, SelectedBinding()), "GraphEdit",
             "Open this action's graph: every mapping, modifier and trigger, edited as nodes."));
-        buttons.AddChild(_ui.Button("Macro", () => OpenMacroFor(SelectedBinding()?.Action, _selectedPath), "GraphEdit",
-            "Open this action's macro in the Sequences tab, or make one: a mapping with no input that fires when a sequence of steps is performed."));
+
         _removeBinding = _ui.Button("Remove", RemoveBinding, "Remove", "Remove this mapping (Delete).");
         buttons.AddChild(_removeBinding);
         _mappingFields.AddChild(buttons);

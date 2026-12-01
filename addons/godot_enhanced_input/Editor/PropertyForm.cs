@@ -162,6 +162,16 @@ internal static class PropertyForm
             edit.FocusExited += () => Commit(edit.Text);
             return edit;
         }
+        if (type == typeof(string[]))
+        {
+            // A list of words, written "a, b".
+            string joined = string.Join(", ", (string[])value ?? Array.Empty<string>());
+            var edit = new LineEdit { Text = joined, PlaceholderText = "a, b" };
+            void Commit(string t) { if (t != joined) Set(context, target, name, BindingEditing.ParseGroups(t)); }
+            edit.TextSubmitted += Commit;
+            edit.FocusExited += () => Commit(edit.Text);
+            return edit;
+        }
         if (type == typeof(Vector2))
         {
             var v = (Vector2)value;
