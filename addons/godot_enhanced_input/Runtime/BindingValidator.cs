@@ -412,6 +412,15 @@ public static class BindingValidator
             if (node == null) { add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty node slot in the sequence.", at); continue; }
             string where = $"{at} node {node.Id} ({node.Describe()})";
             if (node is EndNode && reached.Contains(node.Id)) ends = true;
+            if (node is ModifierNode wired)
+            {
+                bool used = false;
+                foreach (var link in sequence.ValueLinks)
+                    if (link != null && link.From == wired.Id) used = true;
+                if (!used) add(IssueSeverity.Warning, IssueRules.SequenceUnreachableNode, "This modifier is not wired into a step's value: it does nothing.", where);
+                if (wired.Modifier == null) add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This modifier node has no modifier.", where);
+                continue;
+            }
             if (!reached.Contains(node.Id) && node is not StartNode)
                 add(IssueSeverity.Warning, IssueRules.SequenceUnreachableNode, "Nothing leads to this node: it is never reached.", where);
             if (node.HasWindow && node.MaxSeconds > 0f && node.MinSeconds > node.MaxSeconds)
@@ -421,6 +430,9 @@ public static class BindingValidator
                 case PressNode press when press.Source == StepSource.Input ? press.Input == null || press.Input.Kind == SourceKind.None : press.Action == null:
                 case MotionNode motion when motion.Source == StepSource.Input ? motion.Input == null || motion.Input.Kind == SourceKind.None : motion.Action == null:
                     add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This step has no input or action to wait for.", where);
+                    break;
+                case TriggerNode step when step.Trigger == null || (step.Source == StepSource.Input ? step.Input == null || step.Input.Kind == SourceKind.None : step.Action == null):
+                    add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This trigger step has no trigger, or nothing to watch.", where);
                     break;
                 case ChordNode chord when chord.Parts == 0:
                     add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This chord has nothing to press.", where);
@@ -439,7 +451,7 @@ public static class BindingValidator
             }
             if (node.Only != null) CheckCondition(node.Only, where, "A step's Only", self, bound, add);
             var actions = new List<EnhancedInputAction>();
-            if (node is PressNode or MotionNode or ChordNode) node.CollectActions(actions);
+            if (node is PressNode or MotionNode or ChordNode or TriggerNode) node.CollectActions(actions);
             foreach (var action in actions)
                 if (action != null && action != self && !bound.Contains(action))
                     add(IssueSeverity.Warning, IssueRules.UnboundTriggerAction, $"This step waits for {action.Name}, which is not bound in any of these contexts.", where);

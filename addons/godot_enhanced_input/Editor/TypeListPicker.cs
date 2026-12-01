@@ -25,6 +25,7 @@ public partial class TypeListPicker : PopupPanel
     private IReadOnlyList<string> _categories = Array.Empty<string>();
     private Color _colour;
     private Action<Type> _picked;
+    private Func<Type, string> _categoryOf = StackEntryInfo.CategoryOf;
 
     /// <summary>A picker coloured from the editor theme.</summary>
     public TypeListPicker() : this(new DockUi(EditorInterface.Singleton?.GetEditorTheme())) { }
@@ -78,8 +79,10 @@ public partial class TypeListPicker : PopupPanel
     }
 
     /// <summary>Opens below <paramref name="anchor"/> with <paramref name="types"/> grouped by <paramref name="categories"/>.</summary>
-    public void Open(Control anchor, string title, IReadOnlyList<Type> types, IReadOnlyList<string> categories, Color colour, Action<Type> picked)
+    public void Open(Control anchor, string title, IReadOnlyList<Type> types, IReadOnlyList<string> categories, Color colour, Action<Type> picked,
+        Func<Type, string> categoryOf = null)
     {
+        _categoryOf = categoryOf ?? StackEntryInfo.CategoryOf;
         _types = types;
         _categories = categories;
         _colour = colour;
@@ -93,8 +96,10 @@ public partial class TypeListPicker : PopupPanel
     }
 
     /// <summary>Opens at a point on the screen (where the mouse was), as <see cref="Open"/> does below a control.</summary>
-    public void OpenAt(Vector2 screenPosition, Window window, string title, IReadOnlyList<Type> types, IReadOnlyList<string> categories, Color colour, Action<Type> picked)
+    public void OpenAt(Vector2 screenPosition, Window window, string title, IReadOnlyList<Type> types, IReadOnlyList<string> categories, Color colour, Action<Type> picked,
+        Func<Type, string> categoryOf = null)
     {
+        _categoryOf = categoryOf ?? StackEntryInfo.CategoryOf;
         _types = types;
         _categories = categories;
         _colour = colour;
@@ -125,7 +130,7 @@ public partial class TypeListPicker : PopupPanel
         _filter.AddItem($"All ({_types.Count})");
         foreach (var category in _categories)
         {
-            int count = _types.Count(t => StackEntryInfo.CategoryOf(t) == category);
+            int count = _types.Count(t => _categoryOf(t) == category);
             if (count == 0) continue;
             _filter.AddItem($"{category} ({count})");
             _filter.SetItemMetadata(_filter.ItemCount - 1, category);
@@ -148,7 +153,7 @@ public partial class TypeListPicker : PopupPanel
             for (int i = 0; i < _types.Count; i++)
             {
                 var type = _types[i];
-                if (StackEntryInfo.CategoryOf(type) != category || !StackEntryInfo.Matches(type, search)) continue;
+                if (_categoryOf(type) != category || !StackEntryInfo.Matches(type, search)) continue;
                 if (group == null)
                 {
                     group = _tree.CreateItem(root);

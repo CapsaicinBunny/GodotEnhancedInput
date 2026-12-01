@@ -37,6 +37,19 @@ public partial class InputSequence : Resource
         set { _links = value ?? new(); _indexed = false; }
     }
 
+    private Array<SequenceLink> _valueLinks = new();
+
+    /// <summary>
+    /// Value wires: from a <see cref="ModifierNode"/> to the step whose value it changes, or to another modifier node
+    /// (which runs after it). After changing them in place, call <see cref="Invalidate"/>.
+    /// </summary>
+    [Export]
+    public Array<SequenceLink> ValueLinks
+    {
+        get => _valueLinks;
+        set { _valueLinks = value ?? new(); _indexed = false; }
+    }
+
     /// <summary>While this holds, the sequence starts over (empty: never).</summary>
     [Help("While this holds, the sequence starts over: hit, knocked down, a menu open…")]
     [Export] public InputCondition CancelWhen { get; set; }
@@ -48,7 +61,8 @@ public partial class InputSequence : Resource
     private readonly System.Collections.Generic.Dictionary<int, int> _indexById = new();
     private readonly List<List<int>> _next = new();
     private SequenceNode[] _nodeList = System.Array.Empty<SequenceNode>();
-    private int _start = -1, _nodeCount, _linkCount, _shapeVersion;
+    private ModifierNode[][] _chains = System.Array.Empty<ModifierNode[]>();
+    private int _start = -1, _nodeCount, _linkCount, _valueLinkCount, _shapeVersion;
     private bool _indexed;
 
     /// <summary>A sequence: start, the steps in order, end.</summary>
@@ -85,6 +99,33 @@ public partial class InputSequence : Resource
             if (link != null && link.From == from && link.To == to) return;
         Links.Add(SequenceLink.Create(from, to));
         _indexed = false;
+    }
+
+    /// <summary>Wires a modifier node into a step's value, or into another modifier node (once; one wire into each).</summary>
+    public void LinkValue(int modifier, int to)
+    {
+        for (int i = ValueLinks.Count - 1; i >= 0; i--)
+            if (ValueLinks[i] != null && ValueLinks[i].To == to) ValueLinks.RemoveAt(i);
+        ValueLinks.Add(SequenceLink.Create(modifier, to));
+        _indexed = false;
+    }
+
+    /// <summary>The modifier nodes wired into a node's value, in the order they run (the furthest first).</summary>
+    public List<ModifierNode> ModifiersOf(int id)
+    {
+        var chain = new List<ModifierNode>();
+        var seen = new HashSet<int> { id };
+        int at = id;
+        while (true)
+        {
+            SequenceLink into = null;
+            foreach (var link in ValueLinks)
+                if (link != null && link.To == at) { into = link; break; }
+            if (into == null || !seen.Add(into.From) || Find(into.From) is not ModifierNode modifier) break;
+            chain.Insert(0, modifier);
+            at = modifier.Id;
+        }
+        return chain;
     }
 
     /// <summary>An id no node has.</summary>
@@ -139,11 +180,19 @@ public partial class InputSequence : Resource
         var rows = new System.Collections.Generic.Dictionary<int, int>();
         foreach (var node in Nodes)
         {
-            if (node == null) continue;
+            if (node == null || !node.IsStep) continue;
             int column = depth.TryGetValue(node.Id, out int d) ? d : 0;
             rows.TryGetValue(column, out int row);
             rows[column] = row + 1;
             node.GraphPosition = new Vector2(column * 240, row * 140);
+        }
+        // Modifier nodes: below and to the left of the step they feed, in their order.
+        foreach (var node in Nodes)
+        {
+            if (node == null || !node.TakesValue) continue;
+            var chain = ModifiersOf(node.Id);
+            for (int i = 0; i < chain.Count; i++)
+                chain[i].GraphPosition = node.GraphPosition + new Vector2(-200 * (chain.Count - i), 110);
         }
     }
 
@@ -153,10 +202,11 @@ public partial class InputSequence : Resource
     // Checked each step without allocating: nodes or links added, removed or replaced (in place: Invalidate).
     private void EnsureIndexed()
     {
-        if (_indexed && _nodes.Count == _nodeCount && _links.Count == _linkCount) return;
+        if (_indexed && _nodes.Count == _nodeCount && _links.Count == _linkCount && _valueLinks.Count == _valueLinkCount) return;
         _indexed = true;
         _nodeCount = _nodes.Count;
         _linkCount = _links.Count;
+        _valueLinkCount = _valueLinks.Count;
         _shapeVersion++;
         _indexById.Clear();
         _start = -1;
@@ -176,6 +226,9 @@ public partial class InputSequence : Resource
             if (link == null || !_indexById.TryGetValue(link.From, out int from) || !_indexById.TryGetValue(link.To, out int to)) continue;
             if (!_next[from].Contains(to)) _next[from].Add(to);
         }
+        _chains = new ModifierNode[_nodeCount][];
+        for (int i = 0; i < _nodeCount; i++)
+            _chains[i] = _nodeList[i] is { TakesValue: true } step ? ModifiersOf(step.Id).ToArray() : System.Array.Empty<ModifierNode>();
     }
 
     /// <summary>True when a node of the sequence reads other actions (or raw inputs, which every sequence does).</summary>
@@ -296,6 +349,7 @@ public partial class InputSequence : Resource
             {
                 int index = next[n];
                 var node = _nodeList[index];
+                if (node == null || !node.IsStep) continue;
                 if (node is EndNode) { if (fire) ended = true; continue; }
                 if (node.IsInstant)
                 {
@@ -306,6 +360,13 @@ public partial class InputSequence : Resource
                 if (run.Frontier.Contains(index)) continue;
                 var progress = run.NodeAt(index, node.Parts);
                 progress.Reset(node.Parts);
+                progress.Chain = _chains[index];
+                if (progress.Memories.Length < progress.Chain.Length)
+                {
+                    System.Array.Resize(ref progress.Memories, progress.Chain.Length);
+                    for (int m = 0; m < progress.Memories.Length; m++) progress.Memories[m] ??= new ModifierMemory();
+                }
+                for (int m = 0; m < progress.Chain.Length; m++) progress.Memories[m].Reset();
                 node.Enter(context, progress);
                 run.Frontier.Add(index);
             }

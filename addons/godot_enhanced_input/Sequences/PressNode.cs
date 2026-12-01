@@ -50,27 +50,30 @@ public partial class PressNode : SequenceNode
     [Help("With Hold: how long it must be held.")]
     [Export(PropertyHint.Range, "0,10,0.01,or_greater,suffix:s")] public float HoldSeconds { get; set; } = 0.5f;
 
+    /// <inheritdoc/>
+    public override bool TakesValue => true;
+
     /// <summary>A press of an input.</summary>
     public static PressNode Of(InputSource input, PressMoment moment = PressMoment.Press) => new() { Input = input, Moment = moment };
 
     /// <summary>A press of an action (its Triggered event).</summary>
     public static PressNode Of(EnhancedInputAction action, PressMoment moment = PressMoment.Press) => new() { Source = StepSource.Action, Action = action, Moment = moment };
 
-    private bool IsDown(in SequenceContext context)
+    private bool IsDown(in SequenceContext context, NodeRun run)
     {
         var player = context.Player;
         if (Source == StepSource.Action)
             return Action != null && player.GetPhaseThisTick(Action) == TriggerPhase.Triggered;
-        return Input != null && PushOf(Input.Read(player)) >= 0.5f;
+        return Input != null && PushOf(Modify(context, run, Input.Read(player), KindOf(Input))) >= 0.5f;
     }
 
     /// <inheritdoc/>
-    public override void Enter(in SequenceContext context, NodeRun run) => run.WasDown = IsDown(context);
+    public override void Enter(in SequenceContext context, NodeRun run) => run.WasDown = IsDown(context, run);
 
     /// <inheritdoc/>
     public override NodeResult Update(in SequenceContext context, NodeRun run)
     {
-        bool down = IsDown(context);
+        bool down = IsDown(context, run);
         bool was = run.WasDown;
         run.WasDown = down;
         switch (Moment)

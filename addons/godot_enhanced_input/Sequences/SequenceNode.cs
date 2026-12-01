@@ -64,6 +64,12 @@ public abstract partial class SequenceNode : Resource
     /// <summary>True for nodes that are done as soon as they are reached (start, events, end).</summary>
     public virtual bool IsInstant => false;
 
+    /// <summary>False for nodes that are not steps of the sequence (modifier nodes, which only change a step's value).</summary>
+    public virtual bool IsStep => true;
+
+    /// <summary>True for steps that read a value and take modifier nodes wired into it.</summary>
+    public virtual bool TakesValue => false;
+
     /// <summary>True for nodes with their own timing, which have no window.</summary>
     public virtual bool HasWindow => !IsInstant;
 
@@ -92,6 +98,28 @@ public abstract partial class SequenceNode : Resource
         bool hidden = name is nameof(MinSeconds) or nameof(MaxSeconds) ? !HasWindow : name == nameof(Only) && IsInstant;
         if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
     }
+
+    /// <summary>The value after the modifier nodes wired into this step (in order; ones that cannot apply are skipped).</summary>
+    protected static Vector4 Modify(in SequenceContext context, NodeRun run, Vector4 value, ActionValueKind kind)
+    {
+        var chain = run.Chain;
+        for (int i = 0; i < chain.Length; i++)
+        {
+            var modifier = chain[i].Modifier;
+            if (modifier == null || !modifier.SupportsValueKind(kind)) continue;
+            value = modifier.Run(value, new ModifierContext(kind, context.Delta, context.Player, run.Memories[i]));
+        }
+        return value;
+    }
+
+    /// <summary>The kind of value an input gives (a button: one axis, a stick: two…).</summary>
+    protected static ActionValueKind KindOf(InputSource source) => BindingValidator.Dimensions(source) switch
+    {
+        <= 1 => ActionValueKind.Axis1D,
+        2 => ActionValueKind.Axis2D,
+        3 => ActionValueKind.Axis3D,
+        _ => ActionValueKind.Axis4D,
+    };
 
     /// <summary>How strongly a raw value is pushed: a button's press, a stick's length.</summary>
     protected static float PushOf(Vector4 value) => Mathf.Max(new Vector2(value.X, value.Y).Length(), Mathf.Max(Mathf.Abs(value.Z), Mathf.Abs(value.W)));

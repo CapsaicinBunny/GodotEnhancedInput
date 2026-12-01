@@ -89,14 +89,24 @@ public partial class MotionNode : SequenceNode
     public static MotionNode Of(InputSource stick, MotionKind kind, Vector2 direction, TurnSense sense = TurnSense.Clockwise)
         => new() { Input = stick, Kind = kind, Direction = direction, Sense = sense };
 
-    private Vector2 Read(in SequenceContext context)
+    private Vector2 Read(in SequenceContext context, NodeRun run)
     {
+        Vector4 v;
         if (Source == StepSource.Action)
-            return Action == null ? Vector2.Zero : context.Player.GetValue(Action).AsVector2();
-        if (Input == null) return Vector2.Zero;
-        var v = Input.Read(context.Player);
+        {
+            if (Action == null) return Vector2.Zero;
+            v = Modify(context, run, context.Player.GetValue(Action).Raw, ActionValueKind.Axis2D);
+        }
+        else
+        {
+            if (Input == null) return Vector2.Zero;
+            v = Modify(context, run, Input.Read(context.Player), ActionValueKind.Axis2D);
+        }
         return new Vector2(v.X, v.Y);
     }
+
+    /// <inheritdoc/>
+    public override bool TakesValue => true;
 
     private bool InSector(Vector2 value)
         => value != Vector2.Zero && Direction != Vector2.Zero
@@ -113,7 +123,7 @@ public partial class MotionNode : SequenceNode
     public override void Enter(in SequenceContext context, NodeRun run)
     {
         if (Source == StepSource.Action && Action != null) context.Player.GetPhaseThisTick(Action);
-        var v = Read(context);
+        var v = Read(context, run);
         run.Armed = v.Length() < 0.25f;   // a flick starts from rest
     }
 
@@ -121,7 +131,7 @@ public partial class MotionNode : SequenceNode
     public override NodeResult Update(in SequenceContext context, NodeRun run)
     {
         if (Source == StepSource.Action && Action != null) context.Player.GetPhaseThisTick(Action);
-        var v = Read(context);
+        var v = Read(context, run);
         float length = v.Length();
         switch (Kind)
         {

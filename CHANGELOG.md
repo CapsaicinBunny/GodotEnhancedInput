@@ -11,8 +11,12 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
     - **Press:** an input or an action; a press, release or hold.
     - **Chord:** inputs pressed together within a window, in any order.
     - **Motion:** a stick direction, quarter or half circle, rotation by degrees in either direction, flick, or charge.
+    - **Trigger step:** any trigger, firing on an input or an action. This covers hold, double-tap, pulse,
+      threshold, flick, and the project's own triggers.
     - **Wait**, **Condition**, and **Event** markers. A marker raises a named event, fires an action, or plays a
       haptic effect.
+  - **Modifier nodes** wire into a Press, Motion or Trigger step's value and change what it reads: a deadzone, an
+    inverted axis, a scale, or any other modifier.
   - Several links out of a step are alternatives.
   - Each step has a timing window and an Only condition. The sequence has a Cancel When condition.
   - `SequenceTrigger` fires the macro's action when the end is reached.

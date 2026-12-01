@@ -118,6 +118,8 @@ public static class StackEntryInfo
         [nameof(PressNode)] = ("Inputs", "A key, button or action: pressed, let go, or held for a time."),
         [nameof(ChordNode)] = ("Inputs", "Several inputs pressed together, in any order, within a window."),
         [nameof(MotionNode)] = ("Motion", "A stick motion: direction, quarter or half circle, rotation, flick, charge."),
+        [nameof(TriggerNode)] = ("Inputs", "Any trigger as a step: hold, tap, double-tap, pulse, threshold, flick…"),
+        [nameof(ModifierNode)] = ("Inputs", "A modifier wired into a step's value: a deadzone, an inverted axis, a scale."),
         [nameof(WaitNode)] = ("Timing", "Wait a time before the next step can count."),
         [nameof(ConditionNode)] = ("Logic", "Wait until a condition holds."),
         [nameof(EventNode)] = ("Events", "Raise a named event, fire an action, or play a haptic effect."),

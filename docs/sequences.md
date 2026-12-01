@@ -16,7 +16,8 @@ Start → Press A → ⚡ play_flares → Wait 3 s → ┬ Press X              
    - select a mapping and press **Macro**.
 
    A macro is a mapping with no input that carries a `SequenceTrigger`. Its action fires when the sequence is performed.
-2. **Add steps.** Use any of these; each opens the same searchable list as *Add trigger*:
+2. **Add steps.** The list holds the steps, every trigger (as a trigger step), and every modifier (as a modifier node
+   for the selected step's value). Open it with any of these; each opens the same searchable list as *Add trigger*:
    - **Add step…** in the toolbar;
    - a right-click on the graph;
    - dragging a connection from a step into empty space, which also links the new step.
@@ -42,6 +43,7 @@ A combo's card in the mapping editor has **Convert to sequence**, which turns a 
 | Step | Waits for / does | Settings |
 |---|---|---|
 | `PressNode` | An input (a key, a button, an axis pushed past half) or another action becoming triggered. It can wait for the press, the release, or a hold of a set time. The press must be fresh: an input already held when the step is reached doesn't count. | `Source`, `Input`, `Action`, `Moment`, `HoldSeconds` |
+| `TriggerNode` | Any [trigger](triggers.md) firing on an input or an action's value: hold A for 1 s, double-tap X, pulse while held, a throttle past 80 %, a flick, your own triggers. The trigger starts afresh each time the step is reached, so an input already held then doesn't fire a press. | `Source`, `Input`, `Action`, `Trigger` |
 | `ChordNode` | Several inputs or actions pressed together, in any order, all within `WindowSeconds` of each other. | `Inputs`, `Actions`, `WindowSeconds` |
 | `MotionNode` | A stick or 2D action motion (see below). Directions are as on screen: up is (0, −1). Letting the stick return to the middle, or turning back the other way, restarts a turn. | `Source`, `Input`, `Action`, `Kind`, `Direction`, `SectorDegrees`, `Sense`, `Degrees`, `MinRadius`, `ChargeSeconds`, `FlickSeconds` |
 | `WaitNode` | A time to pass. | `Seconds` |
@@ -61,6 +63,19 @@ A combo's card in the mapping editor has **Convert to sequence**, which turns a 
   the player.
 - **Fire action:** fires another action. The game sees it on the next frame.
 - **Haptic:** plays a `HapticEffect`.
+
+## Modifiers on a step's value
+
+Press, Motion and Trigger steps have a second input port, **value**. Modifier nodes wire into it, and change only what
+that step reads. Any [modifier](modifiers.md) works, such as a deadzone on a stick before a rotation, an inverted
+axis, or a scale.
+
+- **Chains:** modifier nodes chain left to right. The one furthest from the step runs first.
+- **Adding one:** drag from a value port into empty space, or pick a modifier from **Add step…** while a step is
+  selected.
+- **Skipped modifiers:** a modifier that can't apply to the step's kind of value is skipped.
+
+In code, call `sequence.LinkValue(modifierNode.Id, step.Id)`. `ModifiersOf(step.Id)` lists the chain.
 
 Every step except Start, End, Wait and Event has a **window**: `MinSeconds` and `MaxSeconds` after the step before it
 was done.

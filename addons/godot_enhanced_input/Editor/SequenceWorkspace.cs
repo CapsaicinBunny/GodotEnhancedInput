@@ -108,8 +108,18 @@ public partial class SequenceWorkspace : VBoxContainer
         _graph.NodeSelected += node => Select(IdOf(node.Name));
         _graph.NodeDeselected += _ => { };
         _graph.EndNodeMove += OnMoved;
-        _graph.ConnectionToEmpty += (from, port, at) => OpenStepList(null, _graph.GetScreenPosition() + at, IdOf(from));
+        _graph.ConnectionToEmpty += (from, port, at) =>
+        {
+            if (Sequence?.Find(IdOf(from)) is ModifierNode modifier) { OpenModifierList(_graph.GetScreenPosition() + at, -1, feedFrom: modifier.Id); return; }
+            OpenStepList(null, _graph.GetScreenPosition() + at, IdOf(from));
+        };
         _graph.PopupRequest += at => OpenStepList(null, _graph.GetScreenPosition() + at, -1);
+        _graph.ConnectionFromEmpty += (to, port, at) =>
+        {
+            // From a value port (a step's, or a modifier's input): a modifier that feeds it. From a flow input: nothing.
+            if (Sequence?.Find(IdOf(to)) is { } node && (node is ModifierNode || (node.TakesValue && port == ValueInPort(node))))
+                OpenModifierList(_graph.GetScreenPosition() + at, node.Id);
+        };
         center.AddChild(_graph);
         _status = new Label { Name = "SeqStatus", ClipText = true };
         center.AddChild(_status);
@@ -264,6 +274,8 @@ public partial class SequenceWorkspace : VBoxContainer
             EventNode => ui.Trigger,
             WaitNode => ui.Muted,
             ConditionNode => ui.Condition,
+            TriggerNode => ui.Trigger,
+            ModifierNode => ui.Modifier,
             _ => ui.Accent,
         };
     }
@@ -292,8 +304,13 @@ public partial class SequenceWorkspace : VBoxContainer
             var colour = ColourOf(node);
             var graphNode = new GraphNode
             {
-                Name = NodeName(node.Id), Title = InspectorName(node.GetType()), PositionOffset = node.GraphPosition,
-                TooltipText = StackEntryInfo.SummaryOf(node.GetType()),
+                Name = NodeName(node.Id), Title = TitleOf(node), PositionOffset = node.GraphPosition,
+                TooltipText = node switch
+                {
+                    TriggerNode { Trigger: { } trigger } => StackEntryInfo.SummaryOf(trigger.GetType()),
+                    ModifierNode { Modifier: { } modifier } => StackEntryInfo.SummaryOf(modifier.GetType()),
+                    _ => StackEntryInfo.SummaryOf(node.GetType()),
+                },
             };
             graphNode.AddThemeStyleboxOverride("titlebar", ui.Box(colour.Darkened(0.55f), colour, radius: 4, padX: 8, padY: 4));
             graphNode.AddThemeStyleboxOverride("titlebar_selected", ui.Box(colour.Darkened(0.35f), colour.Lightened(0.3f), radius: 4, padX: 8, padY: 4, borderWidth: 2));
@@ -301,55 +318,190 @@ public partial class SequenceWorkspace : VBoxContainer
             if (node.HasWindow && (node.MinSeconds > 0f || node.MaxSeconds > 0f))
                 graphNode.AddChild(ui.MutedLabel(node.MaxSeconds > 0f ? $"within {node.MinSeconds:0.##}–{node.MaxSeconds:0.##} s" : $"after {node.MinSeconds:0.##} s", small: true));
             if (node.Only != null) graphNode.AddChild(ui.MutedLabel($"only if {node.Only.Describe()}", small: true));
-            graphNode.SetSlot(0, node is not StartNode, 0, colour, node is not EndNode, 0, colour);
+            if (node is ModifierNode)
+                graphNode.SetSlot(0, true, ValuePort, ui.Modifier, true, ValuePort, ui.Modifier);   // value in, value out
+            else
+            {
+                graphNode.SetSlot(0, node is not StartNode, FlowPort, colour, node is not EndNode, FlowPort, colour);
+                if (node.TakesValue)
+                {
+                    // The value port: modifier nodes wire in here.
+                    var value = ui.MutedLabel("◂ value", small: true);
+                    value.TooltipText = "Wire modifier nodes in here: they change what this step reads.";
+                    value.MouseFilter = MouseFilterEnum.Pass;
+                    graphNode.AddChild(value);
+                    graphNode.SetSlot(graphNode.GetChildCount() - 1, true, ValuePort, ui.Modifier, false, ValuePort, ui.Modifier);
+                }
+            }
             _graph.AddChild(graphNode);
             if (node.Id == _selectedId) graphNode.Selected = true;
         }
         foreach (var link in sequence.Links)
-            if (link != null && sequence.Find(link.From) != null && sequence.Find(link.To) != null)
+            if (link != null && sequence.Find(link.From) is { IsStep: true } && sequence.Find(link.To) is { IsStep: true })
                 _graph.ConnectNode(NodeName(link.From), 0, NodeName(link.To), 0);
+        foreach (var link in sequence.ValueLinks)
+            if (link != null && sequence.Find(link.From) is ModifierNode && sequence.Find(link.To) is { } into)
+                _graph.ConnectNode(NodeName(link.From), 0, NodeName(link.To), into is ModifierNode ? 0 : ValueInPort(into));
         if (!_recording && _testPlayer == null)
             _status.Text = "Right-click or drag a connection into empty space to add a step. Several connections out of a step: the first done wins.";
     }
 
     private static string InspectorName(Type type) => EnhancedInputInspector.FriendlyName(type);
 
+    private const int FlowPort = 0, ValuePort = 1;   // port types: what follows what, and values
+
+    // The value input's port index on a step: after the flow input (the start has none, but takes no value either).
+    private static int ValueInPort(SequenceNode step) => step is StartNode ? 0 : 1;
+
+    private static string TitleOf(SequenceNode node) => node switch
+    {
+        TriggerNode { Trigger: { } trigger } => $"{InspectorName(trigger.GetType())} (trigger)",
+        ModifierNode { Modifier: { } modifier } => $"{InspectorName(modifier.GetType())} (modifier)",
+        _ => InspectorName(node.GetType()),
+    };
+
+    // What the Add list offers: the steps, every trigger (as a trigger step) and every modifier (as a modifier node).
+    private static List<Type> AddableTypes(bool modifiersOnly)
+    {
+        var types = new List<Type>();
+        if (!modifiersOnly)
+        {
+            types.AddRange(EnhancedInputInspector.ConcreteTypes(typeof(SequenceNode)).Where(t => t != typeof(StartNode) && t != typeof(TriggerNode) && t != typeof(ModifierNode)));
+            types.AddRange(BindingEditing.TriggerTypes.Where(t => t != typeof(SequenceTrigger)));
+        }
+        types.AddRange(BindingEditing.ModifierTypes);
+        return types;
+    }
+
+    private static string AddCategoryOf(Type type)
+    {
+        if (typeof(InputTrigger).IsAssignableFrom(type)) return "Triggers: " + StackEntryInfo.CategoryOf(type);
+        if (typeof(InputModifier).IsAssignableFrom(type)) return "Modifiers: " + StackEntryInfo.CategoryOf(type);
+        return StackEntryInfo.CategoryOf(type);
+    }
+
+    private static List<string> AddCategories(bool modifiersOnly)
+    {
+        var categories = new List<string>();
+        if (!modifiersOnly)
+        {
+            categories.AddRange(StackEntryInfo.SequenceNodeCategories);
+            categories.AddRange(StackEntryInfo.TriggerCategories.Select(c => "Triggers: " + c));
+        }
+        categories.AddRange(StackEntryInfo.ModifierCategories.Select(c => "Modifiers: " + c));
+        return categories;
+    }
+
+    private TypeListPicker Picker
+    {
+        get
+        {
+            if (_picker == null || !IsInstanceValid(_picker))
+            {
+                _picker = new TypeListPicker(Ui);
+                AddChild(_picker);
+            }
+            return _picker;
+        }
+    }
+
     private void OpenStepList(Control anchor, Vector2? screen, int linkFrom)
     {
         var sequence = Sequence;
         if (sequence == null) { Host?.SequenceStatus("Open a macro first."); return; }
-        var types = EnhancedInputInspector.ConcreteTypes(typeof(SequenceNode)).Where(t => t != typeof(StartNode)).ToList();
-        if (_picker == null || !IsInstanceValid(_picker))
-        {
-            _picker = new TypeListPicker(Ui);
-            AddChild(_picker);
-        }
-        // Where the new step goes: at the click, or right of the step it is linked from.
+        // Where the new node goes: at the click, or right of the step it is linked from.
         Vector2 place = screen.HasValue
-            ? (screen.Value - _graph.GetScreenPosition() + _graph.ScrollOffset) / _graph.Zoom
+            ? GraphPoint(screen.Value)
             : (linkFrom >= 0 && sequence.Find(linkFrom) is { } from ? from.GraphPosition + new Vector2(240, 0) : (_graph.ScrollOffset + _graph.Size / 2) / _graph.Zoom);
-        void Picked(Type type) => AddStep((SequenceNode)Activator.CreateInstance(type), place, linkFrom);
-        const string title = "Add a step: what the player does next, a wait, a condition, or an event.";
-        if (screen.HasValue) _picker.OpenAt(screen.Value, GetWindow(), title, types, StackEntryInfo.SequenceNodeCategories, Ui.Accent, Picked);
-        else _picker.Open(anchor ?? _graph, title, types, StackEntryInfo.SequenceNodeCategories, Ui.Accent, Picked);
+        void Picked(Type type)
+        {
+            if (typeof(InputModifier).IsAssignableFrom(type))
+            {
+                // A modifier feeds the selected step's value (or stands alone until wired).
+                var step = sequence.Find(linkFrom >= 0 ? linkFrom : _selectedId);
+                AddModifier((InputModifier)Activator.CreateInstance(type), place, step is { TakesValue: true } ? step.Id : -1, -1);
+                return;
+            }
+            var node = typeof(InputTrigger).IsAssignableFrom(type)
+                ? new TriggerNode { Trigger = (InputTrigger)Activator.CreateInstance(type) }
+                : (SequenceNode)Activator.CreateInstance(type);
+            AddStep(node, place, linkFrom);
+        }
+        const string title = "Add a step (what the player does next, a wait, a condition, an event), a trigger as a step, or a modifier for the selected step's value.";
+        var types = AddableTypes(false);
+        var categories = AddCategories(false);
+        if (screen.HasValue) Picker.OpenAt(screen.Value, GetWindow(), title, types, categories, Ui.Accent, Picked, AddCategoryOf);
+        else Picker.Open(anchor ?? _graph, title, types, categories, Ui.Accent, Picked, AddCategoryOf);
     }
 
-    // Structural edits replace the node and link lists (undo puts the old lists back).
-    private void EditShape(string label, Action<Godot.Collections.Array<SequenceNode>, Godot.Collections.Array<SequenceLink>> change)
+    // A modifier for a value port: wired into the step (or modifier) at `into`, or fed by the modifier `feedFrom`.
+    private void OpenModifierList(Vector2 screen, int into, int feedFrom = -1)
+    {
+        if (Sequence == null) return;
+        var at = GraphPoint(screen);
+        Picker.OpenAt(screen, GetWindow(), "Add a modifier: it changes the value this step reads.", AddableTypes(true), AddCategories(true), Ui.Modifier,
+            type => AddModifier((InputModifier)Activator.CreateInstance(type), at, into, feedFrom), AddCategoryOf);
+    }
+
+    private Vector2 GraphPoint(Vector2 screen) => (screen - _graph.GetScreenPosition() + _graph.ScrollOffset) / _graph.Zoom;
+
+    // Adds a modifier node. Wired into a node: it runs last before that node (after the ones already wired there).
+    private void AddModifier(InputModifier modifier, Vector2 at, int into, int feedFrom)
+    {
+        var sequence = Sequence;
+        if (sequence == null) return;
+        var node = ModifierNode.Of(modifier);
+        node.Id = sequence.NextId();
+        node.GraphPosition = at;
+        _selectedId = node.Id;
+        EditShape($"Add {InspectorName(modifier.GetType())}", (nodes, links, values) =>
+        {
+            nodes.Add(node);
+            if (into >= 0)
+            {
+                for (int i = values.Count - 1; i >= 0; i--)
+                    if (values[i] != null && values[i].To == into)
+                    {
+                        values.Add(SequenceLink.Create(values[i].From, node.Id));   // what fed the node now feeds the new one
+                        values.RemoveAt(i);
+                    }
+                values.Add(SequenceLink.Create(node.Id, into));
+            }
+            if (feedFrom >= 0)
+            {
+                for (int i = values.Count - 1; i >= 0; i--)
+                    if (values[i] != null && values[i].From == feedFrom)
+                    {
+                        values.Add(SequenceLink.Create(node.Id, values[i].To));
+                        values.RemoveAt(i);
+                    }
+                values.Add(SequenceLink.Create(feedFrom, node.Id));
+            }
+        });
+    }
+
+    // Structural edits replace the node, link and value-link lists (undo puts the old lists back).
+    private void EditShape(string label, Action<Godot.Collections.Array<SequenceNode>, Godot.Collections.Array<SequenceLink>, Godot.Collections.Array<SequenceLink>> change)
     {
         var sequence = Sequence;
         if (sequence == null) return;
         var nodes = new Godot.Collections.Array<SequenceNode>(sequence.Nodes);
         var links = new Godot.Collections.Array<SequenceLink>(sequence.Links);
-        change(nodes, links);
+        var values = new Godot.Collections.Array<SequenceLink>(sequence.ValueLinks);
+        change(nodes, links, values);
         Host?.EditContext(_path, label, u =>
         {
             u.AddDoProperty(sequence, InputSequence.PropertyName.Nodes, nodes);
             u.AddDoProperty(sequence, InputSequence.PropertyName.Links, links);
+            u.AddDoProperty(sequence, InputSequence.PropertyName.ValueLinks, values);
             u.AddUndoProperty(sequence, InputSequence.PropertyName.Nodes, sequence.Nodes);
             u.AddUndoProperty(sequence, InputSequence.PropertyName.Links, sequence.Links);
+            u.AddUndoProperty(sequence, InputSequence.PropertyName.ValueLinks, sequence.ValueLinks);
         });
     }
+
+    private void EditShape(string label, Action<Godot.Collections.Array<SequenceNode>, Godot.Collections.Array<SequenceLink>> change)
+        => EditShape(label, (nodes, links, _) => change(nodes, links));
 
     private void AddStep(SequenceNode node, Vector2 at, int linkFrom)
     {
@@ -367,19 +519,33 @@ public partial class SequenceWorkspace : VBoxContainer
 
     private void OnConnect(StringName from, long fromPort, StringName to, long toPort)
     {
+        var sequence = Sequence;
         int a = IdOf(from), b = IdOf(to);
-        if (a < 0 || b < 0 || a == b || Sequence == null) return;
-        if (Sequence.Links.Any(l => l != null && l.From == a && l.To == b)) return;
+        if (sequence == null || a < 0 || b < 0 || a == b) return;
+        if (sequence.Find(a) is ModifierNode)
+        {
+            // A value wire: one into each port, so it replaces what fed it.
+            EditShape("Wire modifier", (_, _, values) =>
+            {
+                for (int i = values.Count - 1; i >= 0; i--)
+                    if (values[i] != null && (values[i].To == b || values[i].From == a)) values.RemoveAt(i);
+                values.Add(SequenceLink.Create(a, b));
+            });
+            return;
+        }
+        if (sequence.Links.Any(l => l != null && l.From == a && l.To == b)) return;
         EditShape("Connect steps", (_, links) => links.Add(SequenceLink.Create(a, b)));
     }
 
     private void OnDisconnect(StringName from, long fromPort, StringName to, long toPort)
     {
         int a = IdOf(from), b = IdOf(to);
-        EditShape("Disconnect steps", (_, links) =>
+        bool value = Sequence?.Find(a) is ModifierNode;
+        EditShape(value ? "Unwire modifier" : "Disconnect steps", (_, links, values) =>
         {
-            for (int i = links.Count - 1; i >= 0; i--)
-                if (links[i] != null && links[i].From == a && links[i].To == b) links.RemoveAt(i);
+            var list = value ? values : links;
+            for (int i = list.Count - 1; i >= 0; i--)
+                if (list[i] != null && list[i].From == a && list[i].To == b) list.RemoveAt(i);
         });
     }
 
@@ -388,12 +554,14 @@ public partial class SequenceWorkspace : VBoxContainer
         var ids = names.Select(IdOf).Where(id => id >= 0 && Sequence?.Find(id) is not StartNode).ToHashSet();
         if (ids.Count == 0) return;
         if (ids.Contains(_selectedId)) _selectedId = -1;
-        EditShape(ids.Count == 1 ? "Delete step" : "Delete steps", (nodes, links) =>
+        EditShape(ids.Count == 1 ? "Delete node" : "Delete nodes", (nodes, links, values) =>
         {
             for (int i = nodes.Count - 1; i >= 0; i--)
                 if (nodes[i] != null && ids.Contains(nodes[i].Id)) nodes.RemoveAt(i);
             for (int i = links.Count - 1; i >= 0; i--)
                 if (links[i] != null && (ids.Contains(links[i].From) || ids.Contains(links[i].To))) links.RemoveAt(i);
+            for (int i = values.Count - 1; i >= 0; i--)
+                if (values[i] != null && (ids.Contains(values[i].From) || ids.Contains(values[i].To))) values.RemoveAt(i);
         });
     }
 
@@ -480,11 +648,33 @@ public partial class SequenceWorkspace : VBoxContainer
             _form.AddChild(ui.Button("Open the mapping in the Inspector", () => { if (Binding != null) Host?.InspectResource(Binding); }, "Edit"));
             return;
         }
-        _form.AddChild(ui.Subheading(InspectorName(node.GetType())));
-        string summary = StackEntryInfo.SummaryOf(node.GetType());
+        _form.AddChild(ui.Subheading(TitleOf(node)));
+        var inner = node switch { TriggerNode t => (Resource)t.Trigger, ModifierNode m => m.Modifier, _ => null };
+        string summary = StackEntryInfo.SummaryOf(inner?.GetType() ?? node.GetType());
         if (summary.Length > 0) _form.AddChild(ui.MutedLabel(summary, small: true, wrap: true));
-        _form.AddChild(PropertyForm.Build(node, Form));
-        if (node is not EndNode)
+        _form.AddChild(PropertyForm.Build(node, Form, new[] { nameof(TriggerNode.Trigger), nameof(ModifierNode.Modifier) }));
+        if (node is TriggerNode or ModifierNode)
+        {
+            // The trigger's or modifier's own settings, then a way to swap it for another kind.
+            var kindRow = ui.Row(6);
+            kindRow.AddChild(ui.Subheading(inner == null ? (node is TriggerNode ? "No trigger" : "No modifier") : InspectorName(inner.GetType())));
+            Button change = null;
+            change = ui.Button("Change…", () =>
+            {
+                bool trigger = node is TriggerNode;
+                var types = trigger ? BindingEditing.TriggerTypes.Where(t => t != typeof(SequenceTrigger)).ToList() : BindingEditing.ModifierTypes.ToList();
+                Picker.Open(change, trigger ? "Pick the trigger this step waits for." : "Pick the modifier.", types,
+                    trigger ? StackEntryInfo.TriggerCategories : StackEntryInfo.ModifierCategories, trigger ? ui.Trigger : ui.Modifier, type =>
+                    {
+                        var made = Activator.CreateInstance(type);
+                        Form.Set(node, trigger ? TriggerNode.PropertyName.Trigger : ModifierNode.PropertyName.Modifier, (Resource)made, trigger ? "Change trigger" : "Change modifier");
+                    });
+            }, "Reload", "Swap it for another kind");
+            kindRow.AddChild(change);
+            _form.AddChild(kindRow);
+            if (inner != null) _form.AddChild(PropertyForm.Build(inner, Form));
+        }
+        if (node is not EndNode and not ModifierNode)
         {
             Button next = null;
             next = ui.Button("Add the next step…", () => OpenStepList(next, null, node.Id), "Add", "Add a step after this one (another one makes an alternative).");

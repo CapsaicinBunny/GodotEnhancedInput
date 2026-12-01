@@ -352,4 +352,76 @@ public class SequenceTests
         var fine = Make.Context("D", Make.Bind(special, InputSource.Nothing(), new SequenceTrigger { Sequence = InputSequence.Chain(PressNode.Of(Key(Godot.Key.A))) }));
         BindingValidator.Validate(new[] { fine }).Where(i => i.Rule.StartsWith("sequence") || i.Rule == IssueRules.MissingSequence).Should().BeEmpty();
     }
+
+    [Fact]
+    public void TriggerSteps_HoldAndDoubleTap()
+    {
+        var sequence = InputSequence.Chain(
+            TriggerNode.Of(Key(Godot.Key.A), new HoldTrigger { HoldSeconds = 0.3f, OneShot = true }),
+            TriggerNode.Of(Key(Godot.Key.X), new TapTrigger { Taps = 2 }));
+        var (rig, special) = Macro(sequence);
+        using var _ = rig;
+        rig.Press(Godot.Key.A).Tick();
+        rig.Player.GetPhase(special).Should().Be(TriggerPhase.Idle, "not held long enough yet");
+        rig.TickFor(0.35);
+        rig.Player.GetPhase(special).Should().Be(TriggerPhase.Ongoing, "held: the hold step is done");
+        rig.Release(Godot.Key.A).Tick();
+        Tap(rig, Godot.Key.X);
+        rig.Player.GetPhase(special).Should().Be(TriggerPhase.Ongoing, "one tap of two");
+        bool fired = false;
+        rig.Press(Godot.Key.X).Tick(); fired |= rig.Player.WasTriggered(special);
+        rig.Release(Godot.Key.X).Tick(); fired |= rig.Player.WasTriggered(special);
+        fired.Should().BeTrue("the double tap completes on its second release");
+    }
+
+    [Fact]
+    public void TriggerStep_IgnoresAPressAlreadyHeld()
+    {
+        var sequence = InputSequence.Chain(PressNode.Of(Key(Godot.Key.A)), TriggerNode.Of(Key(Godot.Key.A), new PressedTrigger()));
+        var (rig, special) = Macro(sequence);
+        using var _ = rig;
+        rig.Press(Godot.Key.A).Tick(5);
+        rig.Player.GetPhase(special).Should().Be(TriggerPhase.Ongoing, "A is still the first press");
+        rig.Release(Godot.Key.A).Tick().Press(Godot.Key.A).Tick();
+        rig.Player.IsTriggered(special).Should().BeTrue("a second, fresh press");
+    }
+
+    [Fact]
+    public void ModifierWires_ChangeWhatTheStepReads()
+    {
+        // The stick turns clockwise; an inverted Y makes the step see it counter-clockwise.
+        var stick = InputSource.ForJoyStick(JoyStickSide.Left);
+        var sequence = new InputSequence();
+        var start = sequence.Add(new StartNode());
+        var turn = sequence.Add(MotionNode.Rotate(stick, 270, TurnSense.CounterClockwise));
+        var invert = sequence.Add(ModifierNode.Of(new NegateModifier { X = false, Y = true, Z = false, W = false }));
+        var scale = sequence.Add(ModifierNode.Of(new ScaleModifier { Scale = new Vector3(2, 2, 2) }));
+        var end = sequence.Add(new EndNode());
+        sequence.Link(start.Id, turn.Id);
+        sequence.Link(turn.Id, end.Id);
+        sequence.LinkValue(scale.Id, invert.Id);
+        sequence.LinkValue(invert.Id, turn.Id);
+        sequence.ModifiersOf(turn.Id).Should().Equal(scale, invert);
+        var (rig, special) = Macro(sequence);
+        using var _ = rig;
+        bool fired = false;
+        for (int degrees = 0; degrees <= 300; degrees += 30) { Stick(rig, degrees, radius: 0.4f); fired |= rig.Player.WasTriggered(special); }
+        fired.Should().BeTrue("clockwise on the stick, counter-clockwise after Invert Y; the scale lifts 0.4 past the 0.5 radius");
+        sequence.LayOut();
+        invert.GraphPosition.Y.Should().BeGreaterThan(turn.GraphPosition.Y, "modifier nodes sit under their step");
+    }
+
+    [Fact]
+    public void Validator_ChecksTriggerStepsAndModifierNodes()
+    {
+        var sequence = InputSequence.Chain(new TriggerNode { Input = Key(Godot.Key.A) });
+        var loose = sequence.Add(ModifierNode.Of(new ScaleModifier()));
+        var special = Make.Action("special");
+        var context = Make.Context("C", Make.Bind(special, InputSource.Nothing(), new SequenceTrigger { Sequence = sequence }));
+        var issues = BindingValidator.Validate(new[] { context }).ToList();
+        issues.Should().Contain(i => i.Rule == IssueRules.SequenceMissingInput && i.Message.Contains("trigger step"));
+        issues.Should().Contain(i => i.Rule == IssueRules.SequenceUnreachableNode && i.Message.Contains("not wired"));
+        issues.Should().NotContain(i => i.Rule == IssueRules.SequenceUnreachableNode && i.Message.Contains("Nothing leads"), "a modifier node is not a step");
+        loose.IsStep.Should().BeFalse();
+    }
 }

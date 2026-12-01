@@ -26,6 +26,15 @@ public sealed class NodeRun
     /// <summary>A general flag (a flick is armed).</summary>
     public bool Armed;
 
+    /// <summary>The modifier nodes wired into the node's value, in the order they run.</summary>
+    public ModifierNode[] Chain = Array.Empty<ModifierNode>();
+
+    /// <summary>Each of those modifiers' memory.</summary>
+    public ModifierMemory[] Memories = Array.Empty<ModifierMemory>();
+
+    /// <summary>The memory of a trigger step's trigger.</summary>
+    public TriggerMemory Trigger;
+
     /// <summary>When each part of a chord was pressed (seconds since the node was reached; negative: not yet).</summary>
     public double[] PartTimes = Array.Empty<double>();
 
