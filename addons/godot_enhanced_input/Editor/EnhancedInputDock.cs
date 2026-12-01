@@ -655,12 +655,39 @@ public partial class EnhancedInputDock : VBoxContainer
         return list.Count;
     }
 
+    /// <summary>
+    /// Opens a resource in Godot's Inspector and brings the Inspector into view: editing a resource does not by itself
+    /// show the Inspector when another tab (Signals, Groups, a plugin's dock) is in front of it.
+    /// </summary>
     private void EditInInspector(Resource resource)
     {
         if (resource == null) return;
         _selfEdit = true;
         try { EditorInterface.Singleton.EditResource(resource); }
         finally { _selfEdit = false; }
+        ShowInspector();
+        var name = resource switch
+        {
+            EnhancedInputAction action => action.Name,
+            EnhancedInputMappingContext context => context.Name,
+            ActionBinding binding => $"the {binding.Action?.Name ?? "unassigned"} mapping",
+            _ => string.IsNullOrEmpty(resource.ResourceName) ? resource.GetType().Name : resource.ResourceName,
+        };
+        SetStatus($"Opened {name} in the Inspector.");
+    }
+
+    /// <summary>Brings the Inspector's dock to the front: its tab is selected, and a dock that is closed or folded is shown.</summary>
+    private static void ShowInspector()
+    {
+        for (Node node = EditorInterface.Singleton.GetInspector(); node != null; node = node.GetParent())
+        {
+            if (node is EditorDock dock)
+            {
+                dock.MakeVisible();
+                return;
+            }
+            if (node.GetParent() is TabContainer tabs && node is Control page) tabs.CurrentTab = page.GetIndex();
+        }
     }
 
     private void OnMappingActivated()
