@@ -3,9 +3,13 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
-## [Unreleased] — parts by control type
+## [Unreleased] — parts by control type, Clear, searchable Add lists
 
 ### Added
+- **Clear** beside Listen and Compound removes a mapping's input after a warning (what goes, that the mapping
+  stays, that Ctrl+Z undoes it), optionally with its triggers and modifiers. A part can be cleared from its list.
+- **Add modifier** and **Add trigger** open a list grouped by category, with a line on what each does, a search
+  by name or purpose (*drift*, *double tap*) and a category filter. `StackEntryInfo` gives the categories and lines.
 - The mapping inspector's **Parts** follow the action's control type as soon as it is chosen, before any input
   is: −X and +X for Axis1D up to −W and +W for Axis4D (two to eight parts), pitch, yaw and roll each way for
   Euler and Quaternion, a pose's position, orientation and velocities, a ray's origin and direction. Each part is

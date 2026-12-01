@@ -26,7 +26,7 @@ public partial class EnhancedInputDock
     private VBoxContainer _partsField;
     private GridContainer _partsGrid;
     private Label _partsNote;
-    private Button _pickerListen;
+    private Button _pickerListen, _pickerClear;
 
     // What the open picker sets: the whole input (-1) or one part of the mapping's compound input.
     private int _pickerPart = -1;
@@ -56,6 +56,10 @@ public partial class EnhancedInputDock
         var head = _ui.Row(6);
         _pickerListen = _ui.Button("Listen", ListenFromPicker, "InputEventKey", "Close the list and press the input instead (Esc cancels).");
         head.AddChild(_pickerListen);
+        // Changing a part that is set: it can be left unset instead (undoable, so it needs no warning).
+        _pickerClear = _ui.Button("Clear", () => PickPath("none"), null);
+        _pickerClear.Icon = Icon("Clear") ?? Icon("Remove");
+        head.AddChild(_pickerClear);
         _pickerSearch = new LineEdit
         {
             PlaceholderText = "Search names, or type a path", ClearButtonEnabled = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
@@ -101,6 +105,8 @@ public partial class EnhancedInputDock
         _pickerListen.Disabled = slot != null && !slot.IsAxisPart;
         _pickerListen.TooltipText = _pickerListen.Disabled ? $"Choose {slot.Name} from the list: Listen takes keys, buttons and stick directions."
             : "Close the list and press the input instead (Esc cancels).";
+        _pickerClear.Visible = _pickNeeded == 0 && slot != null && CurrentPickerPath() != null;
+        if (slot != null) _pickerClear.TooltipText = $"Leave {slot.Name} not set: it reads nothing until you choose an input for it. Ctrl+Z undoes it.";
         _pickerSearch.Text = string.Empty;
         UpdatePickerTitle(null);
         FillPicker(string.Empty);
