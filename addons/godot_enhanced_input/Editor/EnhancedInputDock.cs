@@ -319,6 +319,7 @@ public partial class EnhancedInputDock : VBoxContainer
     private void Refresh()
     {
         StopListening(null);
+        if (_compoundNeeded > 0) StopCompound(null);
         BindingEditing.Rescan();
         _contexts.Clear();
         _actionFiles.Clear();
@@ -1004,10 +1005,12 @@ public partial class EnhancedInputDock : VBoxContainer
     private void StartListening()
     {
         if (SelectedBinding() == null) return;
+        if (_compoundNeeded > 0) StopCompound(null);
         _listening = true;
         _listenStartedMs = Time.GetTicksMsec();
         SetStatus("Listening… press a key or button, or move a stick (Esc cancels).");
         _status.AddThemeColorOverride("font_color", Accent);
+        ShowInputHint("Press a key or button, or move a stick. Esc cancels.");
         if (_listen != null) _listen.Text = "Listening…";
     }
 
@@ -1015,6 +1018,7 @@ public partial class EnhancedInputDock : VBoxContainer
     {
         _listening = false;
         _status?.AddThemeColorOverride("font_color", DimColor);
+        ShowInputHint(null);
         if (_listen != null) _listen.Text = "Listen";
         if (message != null) SetStatus(message);
     }
@@ -1024,6 +1028,11 @@ public partial class EnhancedInputDock : VBoxContainer
     {
         ObserveForDiagnostics(@event);
         FeedLiveProfiler(@event);
+        if (_compoundNeeded > 0)
+        {
+            HandleCompoundKey(@event);
+            return;
+        }
         bool actuated = @event switch
         {
             InputEventKey { Pressed: true, Echo: false } => true,
@@ -1059,6 +1068,14 @@ public partial class EnhancedInputDock : VBoxContainer
     private void SetStatus(string text)
     {
         if (_status != null) _status.Text = text;
+    }
+
+    /// <summary>Shows what to press under the mapping's Input row while Listen or Compound waits; null hides it.</summary>
+    private void ShowInputHint(string text)
+    {
+        if (_inputHint == null) return;
+        _inputHint.Text = text ?? string.Empty;
+        _inputHint.Visible = text != null;
     }
 }
 #endif

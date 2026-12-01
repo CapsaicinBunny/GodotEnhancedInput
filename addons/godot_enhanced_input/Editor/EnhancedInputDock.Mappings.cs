@@ -26,7 +26,7 @@ public partial class EnhancedInputDock
     private OptionButton _actionPicker, _newActionKind, _valueKindPicker;
     private HBoxContainer _newActionRow;
     private LineEdit _pathEdit, _groupsEdit, _rebindEdit, _newActionName, _bindingName;
-    private Label _pathError;
+    private Label _pathError, _inputHint;
     private VBoxContainer _modifierCards, _triggerCards;
     private PanelContainer _modifierCount, _triggerCount;
     private MenuButton _addModifier, _addTrigger;
@@ -417,10 +417,15 @@ public partial class EnhancedInputDock
         pathRow.AddChild(_pathEdit);
         _listen = _ui.Button("Listen", StartListening, "InputEventKey", "Assign the next key, button or stick movement to this mapping (Esc cancels). Double-clicking a mapping does the same.");
         pathRow.AddChild(_listen);
+        pathRow.AddChild(BuildCompoundMenu());
         _mappingFields.AddChild(_ui.Field("Input", pathRow));
         _pathError = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false };
         _pathError.AddThemeColorOverride("font_color", _ui.Error);
         _mappingFields.AddChild(_pathError);
+        // What to press while Listen or Compound waits for input: shown here, where the user is looking.
+        _inputHint = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false };
+        _inputHint.AddThemeColorOverride("font_color", _ui.Accent);
+        _mappingFields.AddChild(_inputHint);
 
         _groupsEdit = new LineEdit { PlaceholderText = "kbm, pad" };
         _groupsEdit.TextSubmitted += ApplyGroups;
