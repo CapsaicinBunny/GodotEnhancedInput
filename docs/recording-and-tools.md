@@ -368,7 +368,8 @@ from the editor theme, so the dock follows dark and light themes and the accent 
   positive for one axis (`keys:a/d`), with what to press shown under the input — groups and the rebind id;
   **Glyph selection** (below and in [glyphs](prompts-and-debugging.md#glyphs)); and **Modifiers** and **Triggers**
   as cards — each with its settings in a line, moved up or down or removed with its buttons, edited in the
-  Inspector with a click — and an **Add** menu offering what the action's value type supports. Selecting a context
+  Inspector with a click — and an **Add** menu offering what the action's value type supports. Click the header of
+  Glyph selection, Modifiers or Triggers to fold it away or bring it back (kept per project). Selecting a context
   or an action shows its summary and **+ Mapping**. Drag an input to reorder it, into another action's group to
   give it that action, or onto a mapping context to move it there; drag an action's row to move all its inputs
   at once. Drop an action file from the FileSystem dock (or a row of Actions) on a mapping to set its action, or

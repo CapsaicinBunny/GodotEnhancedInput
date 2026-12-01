@@ -161,9 +161,10 @@ internal sealed class DockUi
 
     /// <summary>
     /// A titled panel: a raised header (title, then <paramref name="extra"/> on the right) over a padded body.
-    /// Returns the panel; put content in <paramref name="body"/>.
+    /// Returns the panel; put content in <paramref name="body"/>. With a <paramref name="foldKey"/>, clicking the
+    /// header folds the body away or brings it back, and the choice is kept per project under that key.
     /// </summary>
-    public PanelContainer Section(string title, out VBoxContainer body, Control extra = null, bool padded = true)
+    public PanelContainer Section(string title, out VBoxContainer body, Control extra = null, bool padded = true, string foldKey = null)
     {
         var panel = new PanelContainer();
         panel.AddThemeStyleboxOverride("panel", Box(Surface, Line, padX: 0, padY: 0));
@@ -178,6 +179,12 @@ internal sealed class DockUi
         headerBox.BorderWidthBottom = 1;
         header.AddThemeStyleboxOverride("panel", headerBox);
         var headerRow = Row();
+        TextureRect chevron = null;
+        if (foldKey != null)
+        {
+            chevron = new TextureRect { StretchMode = TextureRect.StretchModeEnum.KeepCentered, MouseFilter = Control.MouseFilterEnum.Ignore };
+            headerRow.AddChild(chevron);
+        }
         var label = new Label { Text = title };
         if (BoldFont != null) label.AddThemeFontOverride("font", BoldFont);
         headerRow.AddChild(label);
@@ -195,7 +202,35 @@ internal sealed class DockUi
         body = Column();
         margin.AddChild(body);
         column.AddChild(margin);
+        if (foldKey != null) MakeFoldable(header, headerBox, chevron, margin, "fold_" + foldKey);
         return panel;
+    }
+
+    // Clicking the header shows or hides the body; folded, the header closes the panel off with its own corners.
+    private void MakeFoldable(PanelContainer header, StyleBoxFlat headerBox, TextureRect chevron, Control content, string key)
+    {
+        var open = Icon("GuiTreeArrowDown");
+        var closed = Icon("GuiTreeArrowRight");
+        int radius = headerBox.CornerRadiusTopLeft;
+        void Apply(bool folded)
+        {
+            content.Visible = !folded;
+            chevron.Texture = folded ? closed : open;
+            headerBox.CornerRadiusBottomLeft = headerBox.CornerRadiusBottomRight = folded ? radius : 0;
+            headerBox.BorderWidthBottom = folded ? 0 : 1;
+            header.TooltipText = folded ? "Click to show." : "Click to fold away.";
+        }
+        Apply(GetMeta(key, false).AsBool());
+        header.MouseFilter = Control.MouseFilterEnum.Stop;
+        header.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+        header.GuiInput += @event =>
+        {
+            if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) return;
+            bool folded = content.Visible;
+            Apply(folded);
+            SetMeta(key, folded);
+            header.AcceptEvent();
+        };
     }
 
     /// <summary>A stat card: a caption, a big number, an optional sub-line.</summary>

@@ -450,7 +450,7 @@ public partial class EnhancedInputDock
     private PanelContainer StackSection(bool modifiers)
     {
         var count = _ui.Tag("0");
-        var section = _ui.Section(modifiers ? "Modifiers" : "Triggers", out var body, count);
+        var section = _ui.Section(modifiers ? "Modifiers" : "Triggers", out var body, count, foldKey: modifiers ? "modifiers" : "triggers");
         var cards = _ui.Column(6);
         body.AddChild(cards);
         var add = new MenuButton { Text = modifiers ? "Add modifier" : "Add trigger", Icon = Icon("Add"), Flat = false, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };

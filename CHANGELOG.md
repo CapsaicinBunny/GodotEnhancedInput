@@ -17,6 +17,8 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - **Compound** next to Listen sets a mapping to several keys as one input: WASD, the arrow keys, IJKL or a
   two-key axis in one click, or listening for four keys (up, down, left, right) or two (negative, positive) one
   after another. Listen and Compound show what to press under the input.
+- Glyph selection, Modifiers and Triggers in the mapping inspector fold away with a click on their header; the
+  choice is kept per project.
 - **Actions**: the action library with evaluation, and an action inspector (display name, stable id, value type,
   evaluation, consume input, trigger when paused, ownership and the kind's settings, where it is mapped).
 - **Problems**: severity filters, counts, a rule column and issue details; **Mark intentional** keeps an issue out

@@ -115,7 +115,7 @@ public partial class EnhancedInputDock
 
     private Control BuildGlyphSection()
     {
-        var section = _ui.Section("Glyph selection", out var body);
+        var section = _ui.Section("Glyph selection", out var body, foldKey: "glyphs");
 
         // How every mapping's glyphs are shown (saved per project).
         body.AddChild(_ui.Field("Prompt pack", GlyphOption(2, i => i == 0 ? "Kenney · Solid" : "Kenney · Outline", "glyph_outline", 0,
