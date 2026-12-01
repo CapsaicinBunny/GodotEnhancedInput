@@ -10,7 +10,7 @@ namespace GodotEnhancedInput;
 /// The Mappings workspace: a toolbar (search, context filter, expand / collapse, new action, Input Map import, new
 /// context, new mapping); the mapping contexts as a tree — context, action, then each mapping with its input path,
 /// its prompt glyphs and its modifiers and triggers as tags; and the mapping inspector, which edits the selected
-/// mapping (action, binding name, value type, input with listen, groups, rebind id, glyphs, modifiers, triggers).
+/// mapping (action, action and control type, binding name, input with a list and listen, groups, rebind id, triggers, modifiers, glyphs).
 /// Every edit is undoable and saved at once.
 /// </summary>
 public partial class EnhancedInputDock
@@ -23,7 +23,7 @@ public partial class EnhancedInputDock
     // Inspector
     private Label _detailTitle, _detailPath;
     private VBoxContainer _mappingFields, _selectionSummary;
-    private OptionButton _actionPicker, _newActionKind, _valueKindPicker;
+    private OptionButton _actionPicker, _newActionKind, _actionTypePicker, _controlTypePicker;
     private HBoxContainer _newActionRow;
     private LineEdit _pathEdit, _groupsEdit, _rebindEdit, _newActionName, _bindingName;
     private Label _pathError, _inputHint;
@@ -400,25 +400,33 @@ public partial class EnhancedInputDock
         _newActionRow.AddChild(_ui.Button("Create", CreateAction));
         _mappingFields.AddChild(_newActionRow);
 
+        // The action's type: Button, Value or Pass-through, and the shape of its value.
+        (_actionTypePicker, _controlTypePicker) = BuildTypePickers(() => SelectedBinding()?.Action);
+        _mappingFields.AddChild(_ui.Pair(_ui.Field("Action type", _actionTypePicker), _ui.Field("Control type", _controlTypePicker)));
+
         _bindingName = new LineEdit { PlaceholderText = "shown in rebinding menus" };
         _bindingName.TextSubmitted += ApplyBindingName;
         _bindingName.FocusExited += () => ApplyBindingName(_bindingName.Text);
-        _valueKindPicker = new OptionButton { FitToLongestItem = false, TooltipText = "The action's value type (changes the action itself, for all its mappings)." };
-        ValueKindProperty.Fill(_valueKindPicker);
-        _valueKindPicker.ItemSelected += OnValueKindPicked;
-        _mappingFields.AddChild(_ui.Pair(_ui.Field("Binding name", _bindingName), _ui.Field("Value type", _valueKindPicker)));
+        _mappingFields.AddChild(_ui.Field("Binding name", _bindingName));
 
-        // Input.
-        var pathRow = _ui.Row(6);
+        // Input: Listen and Compound beside the label, so the path and its list button get the whole width.
+        var inputHead = _ui.Row(6);
+        inputHead.AddChild(_ui.MutedLabel("Input", small: true));
+        inputHead.AddChild(DockUi.Spacer());
+        _listen = _ui.Button("Listen", StartListening, "InputEventKey", "Assign the next key, button or stick movement to this mapping (Esc cancels). Double-clicking a mapping does the same.");
+        inputHead.AddChild(_listen);
+        inputHead.AddChild(BuildCompoundMenu());
+        _pathRow = _ui.Row(6);
         _pathEdit = new LineEdit { PlaceholderText = "key:space · pad:a · pad:left_stick · @xr:trigger", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         if (_ui.MonoFont != null) _pathEdit.AddThemeFontOverride("font", _ui.MonoFont);
         _pathEdit.TextChanged += ValidatePath;
         _pathEdit.TextSubmitted += ApplyPath;
-        pathRow.AddChild(_pathEdit);
-        _listen = _ui.Button("Listen", StartListening, "InputEventKey", "Assign the next key, button or stick movement to this mapping (Esc cancels). Double-clicking a mapping does the same.");
-        pathRow.AddChild(_listen);
-        pathRow.AddChild(BuildCompoundMenu());
-        _mappingFields.AddChild(_ui.Field("Input", pathRow));
+        _pathRow.AddChild(_pathEdit);
+        _pathRow.AddChild(BuildPickerButton());
+        var inputField = _ui.Column(4);
+        inputField.AddChild(inputHead);
+        inputField.AddChild(_pathRow);
+        _mappingFields.AddChild(inputField);
         _pathError = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false };
         _pathError.AddThemeColorOverride("font_color", _ui.Error);
         _mappingFields.AddChild(_pathError);
@@ -426,6 +434,7 @@ public partial class EnhancedInputDock
         _inputHint = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false };
         _inputHint.AddThemeColorOverride("font_color", _ui.Accent);
         _mappingFields.AddChild(_inputHint);
+        _mappingFields.AddChild(BuildPartsRow());
 
         _groupsEdit = new LineEdit { PlaceholderText = "kbm, pad" };
         _groupsEdit.TextSubmitted += ApplyGroups;
@@ -435,9 +444,10 @@ public partial class EnhancedInputDock
         _rebindEdit.FocusExited += () => ApplyRebindId(_rebindEdit.Text);
         _mappingFields.AddChild(_ui.Pair(_ui.Field("Groups", _groupsEdit), _ui.Field("Rebind id", _rebindEdit)));
 
-        _mappingFields.AddChild(BuildGlyphSection());
-        _mappingFields.AddChild(StackSection(true));
+        // Triggers, modifiers, then glyphs: what the mapping does before how it is shown. All start folded.
         _mappingFields.AddChild(StackSection(false));
+        _mappingFields.AddChild(StackSection(true));
+        _mappingFields.AddChild(BuildGlyphSection());
 
         var buttons = _ui.Row(6);
         buttons.AddChild(_ui.Button("Open mapping in the Inspector", () => EditInInspector(SelectedBinding()), "Edit"));
@@ -603,7 +613,7 @@ public partial class EnhancedInputDock
                     if (action != null)
                     {
                         var grid = _ui.KeyValues();
-                        _ui.AddKeyValue(grid, "Value type", action.ValueKind.ToString());
+                        _ui.AddKeyValue(grid, "Type", TypeText(action));
                         _ui.AddKeyValue(grid, "Evaluation", action.Evaluation.ToString());
                         _ui.AddKeyValue(grid, "Mapped in", string.Join(", ", _contexts.Where(c => c.Context.Bindings.Any(b => b?.Action == action)).Select(c => c.Context.Name)));
                         _selectionSummary.AddChild(grid);
@@ -629,6 +639,7 @@ public partial class EnhancedInputDock
                     _selectionSummary.AddChild(row);
                 }
                 _pathEdit.Text = _groupsEdit.Text = _rebindEdit.Text = _bindingName.Text = string.Empty;
+                UpdatePartsRow(null);
                 return;
             }
 
@@ -644,11 +655,11 @@ public partial class EnhancedInputDock
                 if (actions[i] == binding.Action) _actionPicker.Selected = i + 1;
             }
             if (binding.Action == null) _actionPicker.Selected = 0;
-            _valueKindPicker.Disabled = binding.Action == null;
-            if (binding.Action != null) _valueKindPicker.Selected = _valueKindPicker.GetItemIndex((int)binding.Action.ValueKind);
+            ShowTypes(_actionTypePicker, _controlTypePicker, binding.Action);
             _bindingName.Text = binding.RebindDisplayName;
             _pathEdit.Text = BindingEditing.PathOf(binding.Source);
             _pathError.Visible = false;
+            UpdatePartsRow(binding.Source);
             _groupsEdit.Text = BindingEditing.GroupsText(binding);
             _rebindEdit.Text = binding.RebindId;
             FillStackMenu(_addModifier, BindingEditing.ModifierTypesFor(binding.Action?.ValueKind ?? ActionValueKind.Digital));
@@ -678,16 +689,6 @@ public partial class EnhancedInputDock
         var name = (text ?? string.Empty).Trim();
         if (binding == null || name == binding.RebindDisplayName) return;
         Change("Set binding name", binding, ActionBinding.PropertyName.RebindDisplayName, name);
-    }
-
-    private void OnValueKindPicked(long index)
-    {
-        if (_updatingDetail) return;
-        var action = SelectedBinding()?.Action;
-        if (action == null) return;
-        var kind = (ActionValueKind)_valueKindPicker.GetItemId((int)index);
-        if (kind == action.ValueKind) return;
-        ChangeAction($"Set {action.Name} value type", action, EnhancedInputAction.PropertyName.ValueKind, (int)kind);
     }
 }
 #endif

@@ -39,7 +39,7 @@ gravity (pointing to the ground at rest).
 | Kind | Reads | Path examples | Value nature |
 |---|---|---|---|
 | `Key` | one key — physical (default), by key code or by printed label; Shift, Ctrl, Alt and Meta either side or one side (*Key Side*) | `key:space`, `keycode:a`, `keylabel:a`, `key:shift`, `key:left_shift`, `key:right_ctrl` | state |
-| `KeyAxis1D` / `KeyAxis2D` | two or four keys as one axis or vector (in the dock: **Compound** next to Listen, which also builds `axis1d` / `axis2d` composites with mouse buttons) | `keys:a/d`, `keys:w/s/a/d` | state |
+| `KeyAxis1D` / `KeyAxis2D` | two or four keys as one axis or vector (in the dock: **Compound** next to Listen, which also builds `axis1d` / `axis2d` composites from mouse buttons, pad buttons and stick directions; **Parts** changes one at a time) | `keys:a/d`, `keys:w/s/a/d` | state |
 | `MouseButton` | a mouse button, or a wheel notch as a one-tick press | `mouse:left`, `mouse:wheel_up` | state |
 | `MouseMotion` | mouse movement summed over the tick | `mouse:motion` | delta |
 | `MousePosition` | pointer position in viewport pixels | `mouse:position` | absolute |
@@ -60,7 +60,9 @@ gravity (pointing to the ground at rest).
 
 Joypad sources with device −1 (`pad:`) read any pad the player owns; `pad2:` reads pad 2 only.
 Button and axis names follow Godot's enum names, case- and underscore-insensitive, with position
-aliases (`south`, `east`, `west`, `north`) and shoulder aliases (`lb`, `rb`, `lt`, `rt`).
+aliases (`south`, `east`, `west`, `north`) and shoulder aliases (`lb`, `rb`, `lt`, `rt`). A stick
+pressed in is `pad:left_stick_press` / `pad:right_stick_press` (or `l3` / `r3`): `pad:left_stick` is
+the stick itself.
 
 ### Value natures
 

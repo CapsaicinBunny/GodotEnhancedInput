@@ -1,11 +1,12 @@
 #if TOOLS
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// The Actions workspace: the action library (every action with its value type, mapping count, contexts and
+/// The Actions workspace: the action library (every action with its type, mapping count, contexts and
 /// evaluation) and the action inspector, which edits the selected action's own settings and lists where it is
 /// mapped. Edits are undoable and saved to the action's file (or its mapping context, for an action kept inside one).
 /// </summary>
@@ -17,7 +18,7 @@ public partial class EnhancedInputDock
     private Label _actionCount, _actionTitle;
     private VBoxContainer _actionFields, _actionUsage, _actionKindSettings;
     private LineEdit _actionDisplayName, _actionId;
-    private OptionButton _actionKind, _actionEvaluation, _actionOwnership;
+    private OptionButton _actionType, _actionControlType, _actionEvaluation, _actionOwnership;
     private Control _actionOwnershipField;
     private CheckBox _actionConsume, _actionPaused;
     private EnhancedInputAction _selectedAction;
@@ -62,7 +63,7 @@ public partial class EnhancedInputDock
             SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
             TooltipText = "Double-click to open an action in the Inspector; drag it onto a mapping or a mapping context.",
         };
-        string[] titles = { "Action", "Value type", "Mappings", "Context", "Evaluation" };
+        string[] titles = { "Action", "Type", "Mappings", "Context", "Evaluation" };
         for (int c = 0; c < titles.Length; c++)
         {
             _actions.SetColumnTitle(c, titles[c]);
@@ -114,12 +115,12 @@ public partial class EnhancedInputDock
         _actionId.FocusExited += () => ApplyActionText(EnhancedInputAction.PropertyName.Name, _actionId.Text);
         _actionFields.AddChild(_ui.Field("Stable id", _actionId));
 
-        _actionKind = new OptionButton { FitToLongestItem = false };
-        ValueKindProperty.Fill(_actionKind);
-        _actionKind.ItemSelected += i => ApplyActionEnum(EnhancedInputAction.PropertyName.ValueKind, _actionKind.GetItemId((int)i));
+        (_actionType, _actionControlType) = BuildTypePickers(() => _selectedAction);
+        _actionFields.AddChild(_ui.Pair(_ui.Field("Action type", _actionType), _ui.Field("Control type", _actionControlType)));
         _actionEvaluation = EnumOption<ActionEvaluation>();
+        _actionEvaluation.TooltipText = "When the action reports while it is held: every frame, on a change, on presses and releases, every event (pass-through), or while tracked.";
         _actionEvaluation.ItemSelected += i => ApplyActionEnum(EnhancedInputAction.PropertyName.Evaluation, _actionEvaluation.GetItemId((int)i));
-        _actionFields.AddChild(_ui.Pair(_ui.Field("Value type", _actionKind), _ui.Field("Evaluation", _actionEvaluation)));
+        _actionFields.AddChild(_ui.Field("Evaluation", _actionEvaluation));
 
         _actionConsume = new CheckBox { Text = "Consume input", TooltipText = "While this action's context is active, its sources are hidden from lower-priority contexts." };
         _actionConsume.Toggled += on => ApplyActionValue(EnhancedInputAction.PropertyName.ConsumeInput, on);
@@ -174,7 +175,7 @@ public partial class EnhancedInputDock
             item.SetIconModulate(0, _ui.Warning);
             LimitIcon(item, 0);
             item.SetTooltipText(0, string.IsNullOrEmpty(action.ResourcePath) || action.ResourcePath.Contains("::") ? "(inside a mapping context)" : action.ResourcePath);
-            item.SetText(1, action.ValueKind.ToString());
+            item.SetText(1, TypeText(action));
             item.SetCustomColor(1, _ui.Accent);
             item.SetText(2, count.ToString());
             item.SetText(3, where.Count == 0 ? "not mapped yet" : string.Join(", ", where));
@@ -203,7 +204,7 @@ public partial class EnhancedInputDock
         {
             _actionDisplayName.Text = action.DisplayName;
             _actionId.Text = action.Name;
-            _actionKind.Selected = _actionKind.GetItemIndex((int)action.ValueKind);
+            ShowTypes(_actionType, _actionControlType, action);
             _actionEvaluation.Selected = _actionEvaluation.GetItemIndex((int)action.Evaluation);
             _actionConsume.SetPressedNoSignal(action.ConsumeInput);
             _actionPaused.SetPressedNoSignal(action.TriggerWhenPaused);
@@ -282,11 +283,19 @@ public partial class EnhancedInputDock
 
     /// <summary>Changes an action's property undoably and saves the action (its file, or the contexts it lives in).</summary>
     private void ChangeAction(string label, EnhancedInputAction action, StringName property, Variant value)
+        => ChangeAction(label, action, new List<(StringName Property, Variant Value)> { (property, value) });
+
+    /// <summary>Changes several properties of an action as one undo step, then saves it.</summary>
+    private void ChangeAction(string label, EnhancedInputAction action, IReadOnlyList<(StringName Property, Variant Value)> changes)
     {
+        if (action == null || changes.Count == 0) return;
         var undo = _plugin.GetUndoRedo();
         undo.CreateAction(label);
-        undo.AddDoProperty(action, property, value);
-        undo.AddUndoProperty(action, property, action.Get(property));
+        foreach (var (property, value) in changes)
+        {
+            undo.AddDoProperty(action, property, value);
+            undo.AddUndoProperty(action, property, action.Get(property));
+        }
         undo.AddDoMethod(this, MethodName.SaveAction, action);
         undo.AddUndoMethod(this, MethodName.SaveAction, action);
         undo.CommitAction();

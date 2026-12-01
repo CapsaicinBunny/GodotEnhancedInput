@@ -161,8 +161,8 @@ internal sealed class DockUi
 
     /// <summary>
     /// A titled panel: a raised header (title, then <paramref name="extra"/> on the right) over a padded body.
-    /// Returns the panel; put content in <paramref name="body"/>. With a <paramref name="foldKey"/>, clicking the
-    /// header folds the body away or brings it back, and the choice is kept per project under that key.
+    /// Returns the panel; put content in <paramref name="body"/>. With a <paramref name="foldKey"/>, the body starts
+    /// folded away and clicking the header brings it back or folds it again; the choice is kept per project under that key.
     /// </summary>
     public PanelContainer Section(string title, out VBoxContainer body, Control extra = null, bool padded = true, string foldKey = null)
     {
@@ -220,7 +220,7 @@ internal sealed class DockUi
             headerBox.BorderWidthBottom = folded ? 0 : 1;
             header.TooltipText = folded ? "Click to show." : "Click to fold away.";
         }
-        Apply(GetMeta(key, false).AsBool());
+        Apply(GetMeta(key, true).AsBool());   // folded until opened
         header.MouseFilter = Control.MouseFilterEnum.Stop;
         header.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
         header.GuiInput += @event =>

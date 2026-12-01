@@ -15,6 +15,7 @@ namespace GodotEnhancedInput;
 /// mouse:left         mouse button        mouse:wheel_up           a wheel notch as a button
 /// mouse:motion  mouse:position  mouse:wheel
 /// pad:a  pad2:a      button (any pad / pad 2)    pad:button12     button by number
+/// pad:left_stick_press  pad:r3                     a stick pressed in (pad:left_stick is the stick itself)
 /// pad:left_x  pad:left_y-  pad:axis7+            axis, half axis, axis by number
 /// pad:left_stick  pad:right_stick                pad:gyroscope    a pad's motion sensor
 /// device:gyroscope   the handheld device's sensor
@@ -231,6 +232,9 @@ public static class InputSourcePath
             case "north": button = JoyButton.Y; return true;
             case "lb": button = JoyButton.LeftShoulder; return true;
             case "rb": button = JoyButton.RightShoulder; return true;
+            // "left_stick" is the stick: its press needs a name of its own.
+            case "leftstickpress" or "l3": button = JoyButton.LeftStick; return true;
+            case "rightstickpress" or "r3": button = JoyButton.RightStick; return true;
             default: button = default; return false;
         }
     }
@@ -283,7 +287,15 @@ public static class InputSourcePath
             case SourceKind.MouseMotion: return "mouse:motion";
             case SourceKind.MousePosition: return "mouse:position";
             case SourceKind.MouseWheel: return "mouse:wheel";
-            case SourceKind.JoyButton: return source.RawIndex >= 0 ? $"{Pad()}:button{source.RawIndex}" : $"{Pad()}:{Name(source.JoyButton)}";
+            case SourceKind.JoyButton:
+                if (source.RawIndex >= 0) return $"{Pad()}:button{source.RawIndex}";
+                return source.JoyButton switch
+                {
+                    // Not "left_stick": that is the stick (see ParsePad).
+                    JoyButton.LeftStick => $"{Pad()}:left_stick_press",
+                    JoyButton.RightStick => $"{Pad()}:right_stick_press",
+                    _ => $"{Pad()}:{Name(source.JoyButton)}",
+                };
             case SourceKind.JoyAxis:
             {
                 string axis = source.RawIndex >= 0 ? $"axis{source.RawIndex}" : Name(source.JoyAxis);

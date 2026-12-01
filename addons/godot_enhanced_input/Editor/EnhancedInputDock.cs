@@ -1007,6 +1007,7 @@ public partial class EnhancedInputDock : VBoxContainer
         if (SelectedBinding() == null) return;
         if (_compoundNeeded > 0) StopCompound(null);
         _listening = true;
+        _listenPart = -1;
         _listenStartedMs = Time.GetTicksMsec();
         SetStatus("Listening… press a key or button, or move a stick (Esc cancels).");
         _status.AddThemeColorOverride("font_color", Accent);
@@ -1017,6 +1018,7 @@ public partial class EnhancedInputDock : VBoxContainer
     private void StopListening(string message)
     {
         _listening = false;
+        _listenPart = -1;
         _status?.AddThemeColorOverride("font_color", DimColor);
         ShowInputHint(null);
         if (_listen != null) _listen.Text = "Listen";
@@ -1054,6 +1056,14 @@ public partial class EnhancedInputDock : VBoxContainer
         GetViewport().SetInputAsHandled();
         var binding = SelectedBinding();
         if (binding == null) { StopListening("The mapping is gone."); return; }
+        if (_listenPart >= 0)
+        {
+            // One part of the compound input (a Parts button, then Listen in the list).
+            int part = _listenPart;
+            StopListening(null);
+            SetCompoundPart(part, source);
+            return;
+        }
         Change("Assign input", binding, ActionBinding.PropertyName.Source, source);
         StopListening($"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(source)}");
     }

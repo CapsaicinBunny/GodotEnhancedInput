@@ -10,23 +10,39 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   that open Problems, rescan, help), a workspace strip, and per workspace a toolbar and resizable panes (kept per
   project) built from shared widgets coloured by the editor theme.
 - **Mappings**: a context filter, Expand all / Collapse, input paths with their glyphs, modifiers and triggers as
-  tags; a mapping inspector with the binding name, the action's value type, modifier and trigger cards (settings
+  tags; a mapping inspector with the action's type, the binding name, modifier and trigger cards (settings
   in a line, move, remove, add from a menu), a summary for a selected context or action, and Delete to remove a
   mapping. **Glyph selection** follows the mockup (prompt pack, layout family, preview size, style, tint) and
   overrides a glyph for one controller family or for every family.
-- **Compound** next to Listen sets a mapping to several keys or mouse buttons as one input: WASD, the arrow
-  keys, IJKL or a two-key axis in one click, or listening for four (up, down, left, right) or two (negative,
-  positive) keys or mouse buttons, the wheel included, one after another. Keys alone give a key axis; with a
-  mouse button, an `axis2d(…)` or `axis1d(…)` composite. Listen and Compound show what to press under the input.
-- Glyph selection, Modifiers and Triggers in the mapping inspector fold away with a click on their header; the
-  choice is kept per project.
-- **Actions**: the action library with evaluation, and an action inspector (display name, stable id, value type,
+- **Compound** next to Listen sets a mapping to several inputs as one: WASD, the arrow keys, IJKL or a two-key
+  axis in one click, or four (up, down, left, right) or two (negative, positive) one after another, by listening
+  (keys, mouse buttons and the wheel, pad buttons, a stick pushed one way) or from the input list. Keys alone give
+  a key axis; anything else an `axis2d(…)` or `axis1d(…)` composite. Listen and Compound show what to press under
+  the input.
+- **Action type** and **Control type** in the mapping and action inspectors: Button (on or off), Value or
+  Pass-through, and the shape of the value (Axis1D, Axis2D, Quaternion…). They change what the
+  action already stores (Button is the `Digital` kind, Pass-through the `PassThrough` evaluation), in one undo step.
+- An input list: **▾** beside the mapping's input opens every input grouped by device (each key, mouse buttons and
+  the wheel, any gamepad's sticks, stick directions, triggers and buttons, touch, pen, the device's sensors, XR),
+  with a search that knows the names of every controller family, Listen at the top, and any valid path typed
+  into the search. `InputControlCatalog` / `InputControlEntry` hold the list for your own rebinding screens.
+- A compound input's **Parts** show under the input with their glyphs; each opens the list (inputs that can be a
+  part) or listens, to change that part alone.
+- Triggers, Modifiers and Glyph selection in the mapping inspector, in that order, start folded and open with a
+  click on their header; the choice is kept per project.
+- **Actions**: the action library with each action's type and evaluation, and an action inspector (display name,
+  stable id, action and control type,
   evaluation, consume input, trigger when paused, ownership and the kind's settings, where it is mapped).
 - **Problems**: severity filters, counts, a rule column and issue details; **Mark intentional** keeps an issue out
   of the way and saves the mark with its mapping context (or action).
 - `BindingIssue.Rule`, `RuleTitle`, `Key` and `IsIntentional`; `IssueRules`;
   `EnhancedInputMappingContext.IntentionalIssues` and `EnhancedInputAction.IntentionalIssues`.
 - `ActionBinding.PromptGlyphsByFamily` and `PromptGlyphFor(family)`; `InputGlyphs.FamilyOf(source, style)`.
+
+### Fixed
+- A stick pressed in (L3 / R3) is written `pad:left_stick_press` / `pad:right_stick_press` (`l3` and `r3` are read
+  too). It was written `pad:left_stick`, which reads back as the whole stick, so typing over the path or
+  reloading it from text turned the button into the stick; the gamepad layout listed both under one path.
 
 ## [Unreleased] — structured value types
 

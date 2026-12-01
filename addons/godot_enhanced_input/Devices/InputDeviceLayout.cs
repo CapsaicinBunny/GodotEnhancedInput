@@ -123,7 +123,7 @@ public sealed class InputDeviceLayout
             JoyButton.LeftStick, JoyButton.RightStick, JoyButton.Back, JoyButton.Start, JoyButton.Guide,
             JoyButton.DpadUp, JoyButton.DpadDown, JoyButton.DpadLeft, JoyButton.DpadRight,
         })
-            controls.Add(Button($"pad:{Snake(button.ToString())}", Snake(button.ToString()), InputPrompts.JoyButtonName(button, style)));
+            controls.Add(Button(InputSourcePath.Format(InputSource.ForJoyButton(button)), Snake(button.ToString()), InputPrompts.JoyButtonName(button, style)));
         if ((features & ControllerFeatures.BackButtons) != 0)
             foreach (var paddle in new[] { JoyButton.Paddle1, JoyButton.Paddle2, JoyButton.Paddle3, JoyButton.Paddle4 })
                 controls.Add(Button($"pad:{Snake(paddle.ToString())}", Snake(paddle.ToString()), InputPrompts.JoyButtonName(paddle, style)));

@@ -356,30 +356,40 @@ panes (a list, the main view, an inspector) whose widths you can drag and that a
 from the editor theme, so the dock follows dark and light themes and the accent colour.
 
 - **Mappings** — every `EnhancedInputMappingContext` (or one, with the context filter) as a tree: the context
-  (its action count and priority, or "Blocks lower contexts"), each action (its mapping count and value type),
+  (its action count and priority, or "Blocks lower contexts"), each action (its mapping count and value kind),
   then each mapping — its input, its [source path](sources-and-devices.md) and [glyphs](prompts-and-debugging.md#glyphs),
   and its modifiers and triggers as tags; mappings with problems are coloured. Search by action, input, group,
   rebind id or modifier; **Expand all** / **Collapse**. The **mapping inspector** edits the selected mapping: its
-  action (any action file in the project, or **+** for a new one, saved next to the mapping context), binding name
-  (shown in rebinding menus), the action's value type, the input path (checked as you type) or **Listen** (press a
-  key or button or move a stick; Esc cancels; double-clicking a mapping does the same), **Compound** for several
-  keys or mouse buttons as one input — WASD, the arrow keys, IJKL, A / D, Left / Right or Down / Up in one click,
-  or listen for your own keys and mouse buttons (the wheel too) one after another: up, down, left and right for a
-  2D axis, negative then positive for one axis. Keys alone give `keys:w/s/a/d` or `keys:a/d`; with a mouse button
-  the parts become `axis2d(…)` or `axis1d(…)`. What to press is shown under the input — groups and the rebind id;
-  **Glyph selection** (below and in [glyphs](prompts-and-debugging.md#glyphs)); and **Modifiers** and **Triggers**
+  action (any action file in the project, or **+** for a new one, saved next to the mapping context); the action's
+  **Action type** — *Button* (on or off), *Value* (a value that changes) or *Pass-through* (every input event on
+  its own, not only the strongest) — and **Control type**, the shape of its value (Axis1D, Axis2D, Quaternion,
+  Pose3D…; a button is Digital). Both change the action itself: a button is the `Digital` value kind,
+  pass-through is the `PassThrough` evaluation. Then the binding name (shown in rebinding menus) and the input:
+  its path (checked as you type); **▾** beside it opens every input in a list grouped by device — keyboard key
+  by key, mouse, any gamepad, touch, pen, the device's sensors, XR — with a search (names from every controller
+  family work: *cross*, *lt*, *zr*) and **Listen** at the top; a path typed into the search that the list lacks
+  (`pad2:a`, `key:ctrl + key:s`) is offered as is. **Listen** (press a key or button or move a stick; Esc cancels;
+  double-clicking a mapping does the same) and **Compound** sit beside the label. Compound makes several inputs
+  one: WASD, the arrow keys, IJKL, A / D, Left / Right or Down / Up in one click, or your own one after another —
+  up, down, left and right for a 2D axis, negative then positive for one axis — by listening (keys, mouse buttons
+  and the wheel, pad buttons, a stick pushed one way) or chosen from the list. Keys alone give `keys:w/s/a/d` or
+  `keys:a/d`; with anything else the parts become `axis2d(…)` or `axis1d(…)`. What to press is shown under the
+  input. A compound input shows its **Parts** (Up, Down, Left, Right or Negative, Positive) with their glyphs:
+  click one to choose another input for it from the list, or Listen there for it. Then groups and the rebind id,
+  and three sections, folded until you open them (the choice is kept per project): **Triggers** and **Modifiers**
   as cards — each with its settings in a line, moved up or down or removed with its buttons, edited in the
-  Inspector with a click — and an **Add** menu offering what the action's value type supports. Click the header of
-  Glyph selection, Modifiers or Triggers to fold it away or bring it back (kept per project). Selecting a context
+  Inspector with a click — with an **Add** menu offering what the action's value kind supports, and **Glyph
+  selection** (below and in [glyphs](prompts-and-debugging.md#glyphs)). Selecting a context
   or an action shows its summary and **+ Mapping**. Drag an input to reorder it, into another action's group to
   give it that action, or onto a mapping context to move it there; drag an action's row to move all its inputs
   at once. Drop an action file from the FileSystem dock (or a row of Actions) on a mapping to set its action, or
   on a mapping context or an action's row to add a mapping for it. Delete removes the selected mapping. The
   toolbar adds actions, mapping contexts and mappings and imports the Input Map.
-- **Actions** — the action library: every action with its value type, how many mappings use it, in which
-  mapping contexts, and its evaluation. The **action inspector** edits its display name, stable id (the name
-  code, recordings and saved settings use), value type, evaluation, *Consume input* and *Trigger when paused*,
-  the settings its value type adds (ownership for structured kinds; a summary of an enum's options and an
+- **Actions** — the action library: every action with its type (*Button*, *Value · Axis2D*, *Pass-through ·
+  Axis2D*…), how many mappings use it, in which mapping contexts, and its evaluation. The **action inspector**
+  edits its display name, stable id (the name code, recordings and saved settings use), action type and control
+  type (as in the mapping inspector), evaluation, *Consume input* and *Trigger when paused*, the settings its
+  value kind adds (ownership for structured kinds; a summary of an enum's options and an
   integer's rounding), and lists **Used in mappings**, each a jump to the mapping. **+ Mapping** maps the
   selected action in the chosen mapping context.
 - **Problems** — what `BindingValidator` finds (below): filters for all, errors, warnings, info and
