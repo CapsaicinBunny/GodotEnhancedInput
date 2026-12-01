@@ -24,6 +24,31 @@ public class InputControlCatalogTests
             entry.Group.Should().NotBeNullOrWhiteSpace();
         }
         entries.Select(e => e.Path).Should().OnlyHaveUniqueItems();
+        // A part comes after the control it belongs to, in the same group.
+        for (int i = 0; i < entries.Count; i++)
+        {
+            if (entries[i].Parent.Length == 0) continue;
+            int whole = entries.ToList().FindIndex(e => e.Path == entries[i].Parent);
+            whole.Should().BeInRange(0, i - 1, $"{entries[i]} belongs to {entries[i].Parent}, listed before it");
+            entries[whole].Group.Should().Be(entries[i].Group);
+            entries[whole].Parent.Should().BeEmpty("parts are one level deep");
+        }
+    }
+
+    [Fact]
+    public void SticksTheDpadAndTheWheelHoldTheirParts()
+    {
+        string[] PartsOf(string path) => InputControlCatalog.Entries.Where(e => e.Parent == path).Select(e => e.Path).ToArray();
+        PartsOf("pad:left_stick").Should().Equal("pad:left_y-", "pad:left_y+", "pad:left_x-", "pad:left_x+", "pad:left_x", "pad:left_y");
+        PartsOf("pad:right_stick").Should().HaveCount(6);
+        PartsOf("axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)").Should().Equal("pad:dpad_up", "pad:dpad_down", "pad:dpad_left", "pad:dpad_right");
+        PartsOf("mouse:wheel").Should().Equal("mouse:wheel_up", "mouse:wheel_down", "mouse:wheel_left", "mouse:wheel_right");
+        InputControlCatalog.Find("pad:left_y-").Label.Should().Be("Up");
+        InputControlCatalog.Entries.Where(e => e.Matches("left stick up")).Select(e => e.Path).Should().Contain("pad:left_y-")
+            .And.NotContain(p => p.Contains("dpad"), "the d-pad only shares a section with the sticks");
+        InputControlCatalog.Entries.Where(e => e.Matches("numpad")).Should().Contain(e => e.Path == "key:kp1");
+        InputControlCatalog.Entries.Where(e => e.Matches("d-pad left")).Select(e => e.Path).Should().Contain("pad:dpad_left");
+        InputControlCatalog.Find("pad:left_stick_press").Group.Should().Be("Gamepad/Sticks and d-pad");
     }
 
     [Fact]

@@ -358,7 +358,8 @@ from the editor theme, so the dock follows dark and light themes and the accent 
 - **Mappings** — every `EnhancedInputMappingContext` (or one, with the context filter) as a tree: the context
   (its action count and priority, or "Blocks lower contexts"), each action (its mapping count and value kind),
   then each mapping — its input, its [source path](sources-and-devices.md) and [glyphs](prompts-and-debugging.md#glyphs),
-  and its modifiers and triggers as tags; mappings with problems are coloured. Search by action, input, group,
+  and its modifiers (pink) and triggers (green) as tags, apart from the value kinds (blue); mappings with
+  problems are coloured. Search by action, input, group,
   rebind id or modifier; **Expand all** / **Collapse**. The **mapping inspector** edits the selected mapping: its
   action (any action file in the project, or **+** for a new one, saved next to the mapping context); the action's
   **Action type** — *Button* (on or off), *Value* (a value that changes) or *Pass-through* (every input event on
@@ -366,7 +367,9 @@ from the editor theme, so the dock follows dark and light themes and the accent 
   Pose3D…; a button is Digital). Both change the action itself: a button is the `Digital` value kind,
   pass-through is the `PassThrough` evaluation. Then the binding name (shown in rebinding menus) and the input:
   its path (checked as you type); **▾** beside it opens every input in a list grouped by device — keyboard key
-  by key, mouse, any gamepad, touch, pen, the device's sensors, XR — with a search (names from every controller
+  by key, mouse, any gamepad, touch, pen, the device's sensors, XR; a stick holds its four directions and two
+  axes, the d-pad its buttons and the wheel its notches (the arrow opens them, a click chooses the control
+  itself) — with a search (names from every controller
   family work: *cross*, *lt*, *zr*) and **Listen** at the top; a path typed into the search that the list lacks
   (`pad2:a`, `key:ctrl + key:s`) is offered as is. **Listen** (press a key or button or move a stick; Esc cancels;
   double-clicking a mapping does the same) and **Compound** sit beside the label. Compound makes several inputs
@@ -377,8 +380,8 @@ from the editor theme, so the dock follows dark and light themes and the accent 
   input. A compound input shows its **Parts** (Up, Down, Left, Right or Negative, Positive) with their glyphs:
   click one to choose another input for it from the list, or Listen there for it. Then groups and the rebind id,
   and three sections, folded until you open them (the choice is kept per project): **Triggers** and **Modifiers**
-  as cards — each with its settings in a line, moved up or down or removed with its buttons, edited in the
-  Inspector with a click — with an **Add** menu offering what the action's value kind supports, and **Glyph
+  as cards (numbered in green and pink, as their tags) — each with its settings in a line, moved up or down or
+  removed with its buttons, edited in the Inspector with a click — with an **Add** menu offering what the action's value kind supports, and **Glyph
   selection** (below and in [glyphs](prompts-and-debugging.md#glyphs)). Selecting a context
   or an action shows its summary and **+ Mapping**. Drag an input to reorder it, into another action's group to
   give it that action, or onto a mapping context to move it there; drag an action's row to move all its inputs

@@ -253,7 +253,7 @@ public partial class EnhancedInputDock
                 group.SetCustomColor(1, _ui.Muted);
                 group.SetCellMode(2, TreeItem.TreeCellMode.Custom);
                 group.SetCustomDrawCallback(2, tagsDraw);
-                _rowTags[group] = new[] { action == null ? ("drop an action here", _ui.Muted) : (action.ValueKind.ToString(), _ui.Accent) };
+                _rowTags[group] = new[] { action == null ? ("drop an action here", _ui.Muted) : (action.ValueKind.ToString(), _ui.Kind) };
                 group.SetTooltipText(0, action == null ? "Mappings without an action" : $"{action.Name} ({action.ValueKind}). Double-click to open the action; drop a mapping here to give it this action.");
                 group.SetMetadata(0, path);
                 group.SetMetadata(1, RowGroup);
@@ -306,13 +306,13 @@ public partial class EnhancedInputDock
         UpdateDetail();
     }
 
-    /// <summary>A mapping's modifiers and triggers as tags (triggers in the warning colour, as the mockup's amber).</summary>
+    /// <summary>A mapping's modifiers (pink) and triggers (green) as tags; value kinds are blue.</summary>
     private (string, Color)[] StackTags(ActionBinding binding)
     {
         if (binding == null) return Array.Empty<(string, Color)>();
         var tags = new List<(string, Color)>();
-        foreach (var m in binding.Modifiers) if (m != null) tags.Add((BindingEditing.ShortName(m), _ui.Accent));
-        foreach (var t in binding.Triggers) if (t != null) tags.Add((BindingEditing.ShortName(t), _ui.Success));
+        foreach (var m in binding.Modifiers) if (m != null) tags.Add((BindingEditing.ShortName(m), _ui.Modifier));
+        foreach (var t in binding.Triggers) if (t != null) tags.Add((BindingEditing.ShortName(t), _ui.Trigger));
         if (binding.Groups is { Length: > 0 }) tags.Add((string.Join(", ", binding.Groups), _ui.Muted));
         return tags.ToArray();
     }
@@ -333,11 +333,12 @@ public partial class EnhancedInputDock
         {
             float width = font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X + _ui.Px(12);
             if (x + width > rect.End.X) break;
-            _tagBox.BgColor = colour with { A = 0.16f };
-            _tagBox.BorderColor = colour with { A = 0.4f };
+            _tagBox.BgColor = colour with { A = 0.18f };
+            _tagBox.BorderColor = colour with { A = 0.5f };
             _tagBox.SetBorderWidthAll(1);
             _bindings.DrawStyleBox(_tagBox, new Rect2(x, y, width, height));
-            _bindings.DrawString(font, new Vector2(x + _ui.Px(6), y + _ui.Px(2) + font.GetAscent(size)), text, HorizontalAlignment.Left, -1, size, _ui.Text);
+            // The text in the tag's own colour, so kinds, modifiers and triggers tell apart at a glance.
+            _bindings.DrawString(font, new Vector2(x + _ui.Px(6), y + _ui.Px(2) + font.GetAscent(size)), text, HorizontalAlignment.Left, -1, size, colour);
             x += width + _ui.Px(5);
         }
     }
@@ -459,7 +460,7 @@ public partial class EnhancedInputDock
 
     private PanelContainer StackSection(bool modifiers)
     {
-        var count = _ui.Tag("0");
+        var count = _ui.Tag("0", modifiers ? _ui.Modifier : _ui.Trigger);
         var section = _ui.Section(modifiers ? "Modifiers" : "Triggers", out var body, count, foldKey: modifiers ? "modifiers" : "triggers");
         var cards = _ui.Column(6);
         body.AddChild(cards);
@@ -491,7 +492,7 @@ public partial class EnhancedInputDock
             var card = new PanelContainer { TooltipText = "Click to edit it in the Inspector." };
             card.AddThemeStyleboxOverride("panel", _ui.Box(_ui.Raised, _ui.Line, radius: 4, padX: 9, padY: 7));
             var row = _ui.Row(8);
-            row.AddChild(_ui.Tag((i + 1).ToString(), _ui.Muted));
+            row.AddChild(_ui.Tag((i + 1).ToString(), modifiers ? _ui.Modifier : _ui.Trigger));
             var text = _ui.Column(1);
             text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             var name = new Label { Text = item == null ? "(empty slot)" : BindingEditing.ShortName(item) };

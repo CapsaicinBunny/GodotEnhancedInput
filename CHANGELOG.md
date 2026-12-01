@@ -9,8 +9,8 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - The dock is rebuilt in one design: a top bar (the config shown, project counts, error and warning counters
   that open Problems, rescan, help), a workspace strip, and per workspace a toolbar and resizable panes (kept per
   project) built from shared widgets coloured by the editor theme.
-- **Mappings**: a context filter, Expand all / Collapse, input paths with their glyphs, modifiers and triggers as
-  tags; a mapping inspector with the action's type, the binding name, modifier and trigger cards (settings
+- **Mappings**: a context filter, Expand all / Collapse, input paths with their glyphs, modifiers (pink) and
+  triggers (green) as tags, apart from value kinds (blue); a mapping inspector with the action's type, the binding name, modifier and trigger cards (settings
   in a line, move, remove, add from a menu), a summary for a selected context or action, and Delete to remove a
   mapping. **Glyph selection** follows the mockup (prompt pack, layout family, preview size, style, tint) and
   overrides a glyph for one controller family or for every family.
@@ -23,7 +23,8 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   Pass-through, and the shape of the value (Axis1D, Axis2D, Quaternion…). They change what the
   action already stores (Button is the `Digital` kind, Pass-through the `PassThrough` evaluation), in one undo step.
 - An input list: **▾** beside the mapping's input opens every input grouped by device (each key, mouse buttons and
-  the wheel, any gamepad's sticks, stick directions, triggers and buttons, touch, pen, the device's sensors, XR),
+  the wheel, any gamepad's sticks with their directions and axes inside, the d-pad with its buttons, triggers and
+  buttons, touch, pen, the device's sensors, XR),
   with a search that knows the names of every controller family, Listen at the top, and any valid path typed
   into the search. `InputControlCatalog` / `InputControlEntry` hold the list for your own rebinding screens.
 - A compound input's **Parts** show under the input with their glyphs; each opens the list (inputs that can be a

@@ -41,6 +41,21 @@ internal sealed class DockUi
     public Color Text => EditorColor("font_color", new Color(0.88f, 0.88f, 0.88f));
     public Color Muted => EditorColor("font_disabled_color", new Color(1, 1, 1, 0.45f)) with { A = 0.75f };
 
+    /// <summary>Value kinds and action types ("Axis2D", "Digital"): the accent colour.</summary>
+    public Color Kind => Accent;
+
+    /// <summary>Triggers ("Pressed", "Hold"): the success colour.</summary>
+    public Color Trigger => Success;
+
+    /// <summary>
+    /// Modifiers ("Deadzone", "Scale"): pink, apart from value kinds, triggers, warnings and errors. The editor theme
+    /// has no pink, so it is fixed, darker on light themes so it stays readable.
+    /// </summary>
+    public Color Modifier => IsLightTheme ? new Color(0.76f, 0.12f, 0.47f) : new Color(1f, 0.47f, 0.78f);
+
+    /// <summary>Whether the editor theme is a light one (judged by its panel colour).</summary>
+    public bool IsLightTheme => Surface.Luminance > 0.5f;
+
     /// <summary>Behind the side panes.</summary>
     public Color Pane => EditorColor("dark_color_2", new Color(0.13f, 0.14f, 0.16f));
 
@@ -273,6 +288,7 @@ internal sealed class DockUi
         panel.AddThemeStyleboxOverride("panel", Box((colour ?? Accent) with { A = 0.16f }, (colour ?? Accent) with { A = 0.35f }, radius: 3, padX: 6, padY: 1));
         var label = new Label { Text = text };
         label.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(BaseFontSize * 0.8f));
+        if (colour != null) label.AddThemeColorOverride("font_color", colour.Value);   // a role's tag reads in its colour
         panel.AddChild(label);
         return panel;
     }

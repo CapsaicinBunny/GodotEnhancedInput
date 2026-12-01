@@ -6,24 +6,32 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// One input a picker can offer: where it sits (<see cref="Group"/>, "Gamepad/Triggers"), what people call it,
-/// its source path, and the kind of value it gives.
+/// its source path, the kind of value it gives, and the control it is part of (<see cref="Parent"/>: the
+/// directions and axes of a stick, the buttons of the d-pad, the notches of the wheel).
 /// </summary>
 public sealed class InputControlEntry
 {
     /// <summary>Describes an entry.</summary>
-    public InputControlEntry(string group, string label, string path, ActionValueKind kind, string keywords = "")
+    public InputControlEntry(string group, string label, string path, ActionValueKind kind, string keywords = "", string parent = "")
     {
         Group = group;
         Label = label;
         Path = path;
         Kind = kind;
         Keywords = keywords ?? string.Empty;
+        Parent = parent ?? string.Empty;
     }
+
+    /// <summary>
+    /// The path of the control this one is part of ("pad:left_stick" for "Up", <c>pad:left_y-</c>), listed before it
+    /// in the same group; empty for a control of its own.
+    /// </summary>
+    public string Parent { get; }
 
     /// <summary>Where it sits: a device, then a slash and a section ("Keyboard/Letters").</summary>
     public string Group { get; }
 
-    /// <summary>Text for people ("W", "Left Trigger — LT · L2 · ZL").</summary>
+    /// <summary>Text for people ("W", "Left Trigger — LT · L2 · ZL"; a part says only its own name: "Up").</summary>
     public string Label { get; }
 
     /// <summary>Its source path (see <see cref="InputSourcePath"/>).</summary>
@@ -42,15 +50,21 @@ public sealed class InputControlEntry
     public bool CanBePart => Kind is ActionValueKind.Digital or ActionValueKind.Axis1D
                              && !Path.StartsWith("keys:", StringComparison.Ordinal) && Path.IndexOf('(') < 0 && Path != "none";
 
-    /// <summary>Whether a search text finds it: every word of the text in its label, path, group or keywords.</summary>
+    /// <summary>
+    /// Whether a search text finds it: every word of the text in its label, path or keywords, or the whole text in its
+    /// group ("numpad", "face buttons"). Words of a group do not count alone: "left stick up" should not find the
+    /// d-pad because it sits under "Sticks and d-pad".
+    /// </summary>
     public bool Matches(string search)
     {
         if (string.IsNullOrWhiteSpace(search)) return true;
-        string haystack = $"{Label} {Path} {Group} {Keywords}".ToLowerInvariant();
+        string text = search.Trim().ToLowerInvariant();
+        string haystack = $"{Label} {Path} {Keywords}".ToLowerInvariant();
         string squashed = haystack.Replace("_", string.Empty).Replace(" ", string.Empty);
-        foreach (var word in search.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            if (!haystack.Contains(word) && !squashed.Contains(word.Replace("_", string.Empty))) return false;
-        return true;
+        bool everyWord = true;
+        foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            if (!haystack.Contains(word) && !squashed.Contains(word.Replace("_", string.Empty))) { everyWord = false; break; }
+        return everyWord || Group.ToLowerInvariant().Contains(text);
     }
 
     /// <summary>A source that reads it.</summary>
@@ -102,6 +116,12 @@ public static class InputControlCatalog
         var listedKeys = new HashSet<Key>();
         void Add(string group, string label, InputSource source, ActionValueKind kind, string keywords = "")
             => list.Add(new InputControlEntry(group, label, InputSourcePath.Format(source), kind, keywords));
+        // A part of the control added last ("Up" of the left stick), found by its full name too.
+        void AddPart(string label, string fullName, InputSource source, ActionValueKind kind, string keywords = "")
+        {
+            var whole = list[^1].Parent.Length == 0 ? list[^1] : list.Find(e => e.Path == list[^1].Parent);
+            list.Add(new InputControlEntry(whole.Group, label, InputSourcePath.Format(source), kind, $"{fullName} {keywords}".Trim(), whole.Path));
+        }
         // Written back the way a mapping stores it (pose(@xr:aim) spells out its four parts), so the current input is found.
         void AddPath(string group, string label, string path, ActionValueKind kind, string keywords = "")
             => Add(group, label, InputSourcePath.Parse(path), kind, keywords);
@@ -147,29 +167,41 @@ public static class InputControlCatalog
         foreach (var button in new[] { MouseButton.Left, MouseButton.Right, MouseButton.Middle, MouseButton.Xbutton1, MouseButton.Xbutton2 })
             Add("Mouse/Buttons", InputPrompts.MouseButtonName(button), InputSource.ForMouseButton(button), ActionValueKind.Digital,
                 button switch { MouseButton.Xbutton1 => "back thumb", MouseButton.Xbutton2 => "forward thumb", _ => "click" });
-        foreach (var notch in new[] { MouseButton.WheelUp, MouseButton.WheelDown, MouseButton.WheelLeft, MouseButton.WheelRight })
-            Add("Mouse/Wheel", InputPrompts.MouseButtonName(notch) + " (a notch)", InputSource.ForMouseButton(notch), ActionValueKind.Digital, "scroll");
-        Add("Mouse/Wheel", "Wheel (2D, per frame)", InputSource.ForMouseWheel(), ActionValueKind.Axis2D, "scroll");
-        Add("Mouse/Movement", "Mouse Movement", InputSource.ForMouseMotion(), ActionValueKind.Axis2D, "motion delta look");
-        Add("Mouse/Movement", "Mouse Position", InputSource.ForMousePosition(), ActionValueKind.Axis2D, "pointer cursor");
+        Add("Mouse/Movement and wheel", "Mouse Movement", InputSource.ForMouseMotion(), ActionValueKind.Axis2D, "motion delta look");
+        Add("Mouse/Movement and wheel", "Mouse Position", InputSource.ForMousePosition(), ActionValueKind.Axis2D, "pointer cursor");
+        Add("Mouse/Movement and wheel", "Wheel (2D, per frame)", InputSource.ForMouseWheel(), ActionValueKind.Axis2D, "scroll");
+        foreach (var (notch, name) in new[] { (MouseButton.WheelUp, "Up"), (MouseButton.WheelDown, "Down"), (MouseButton.WheelLeft, "Left"), (MouseButton.WheelRight, "Right") })
+            AddPart($"{name} (a notch)", InputPrompts.MouseButtonName(notch), InputSource.ForMouseButton(notch), ActionValueKind.Digital, "scroll");
 
         // Any gamepad.
-        Add("Gamepad/Sticks", "Left Stick", InputSource.ForJoyStick(JoyStickSide.Left), ActionValueKind.Axis2D, "thumbstick move");
-        Add("Gamepad/Sticks", "Right Stick", InputSource.ForJoyStick(JoyStickSide.Right), ActionValueKind.Axis2D, "thumbstick look camera");
-        foreach (var axis in new[] { JoyAxis.LeftY, JoyAxis.LeftX, JoyAxis.RightY, JoyAxis.RightX })
-            foreach (var range in new[] { JoyAxisRange.Negative, JoyAxisRange.Positive })
-                Add("Gamepad/Stick directions", InputPrompts.JoyAxisName(axis, range), InputSource.ForJoyAxis(axis, range: range), ActionValueKind.Axis1D, "half axis");
-        foreach (var axis in new[] { JoyAxis.LeftX, JoyAxis.LeftY, JoyAxis.RightX, JoyAxis.RightY })
-            Add("Gamepad/Stick axes", InputPrompts.JoyAxisName(axis), InputSource.ForJoyAxis(axis), ActionValueKind.Axis1D, "axis");
+        // Each stick, then its parts: the four directions (half axes, for compound inputs) and its two axes.
+        foreach (var (side, x, y, keywords) in new[]
+        {
+            (JoyStickSide.Left, JoyAxis.LeftX, JoyAxis.LeftY, "thumbstick move"),
+            (JoyStickSide.Right, JoyAxis.RightX, JoyAxis.RightY, "thumbstick look camera"),
+        })
+        {
+            Add("Gamepad/Sticks and d-pad", side == JoyStickSide.Left ? "Left Stick" : "Right Stick", InputSource.ForJoyStick(side), ActionValueKind.Axis2D, keywords);
+            foreach (var (axis, range, name) in new[]
+            {
+                (y, JoyAxisRange.Negative, "Up"), (y, JoyAxisRange.Positive, "Down"),
+                (x, JoyAxisRange.Negative, "Left"), (x, JoyAxisRange.Positive, "Right"),
+            })
+                AddPart(name, InputPrompts.JoyAxisName(axis, range), InputSource.ForJoyAxis(axis, range: range), ActionValueKind.Axis1D, "direction half axis");
+            AddPart("X (left − / right +)", InputPrompts.JoyAxisName(x), InputSource.ForJoyAxis(x), ActionValueKind.Axis1D, "horizontal axis");
+            AddPart("Y (up − / down +)", InputPrompts.JoyAxisName(y), InputSource.ForJoyAxis(y), ActionValueKind.Axis1D, "vertical axis");
+        }
+        AddPath("Gamepad/Sticks and d-pad", "D-Pad (2D axis)", "axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)", ActionValueKind.Axis2D, "dpad movement");
+        foreach (var (button, name) in new[] { (JoyButton.DpadUp, "Up"), (JoyButton.DpadDown, "Down"), (JoyButton.DpadLeft, "Left"), (JoyButton.DpadRight, "Right") })
+            AddPart(name, InputPrompts.JoyButtonName(button), InputSource.ForJoyButton(button), ActionValueKind.Digital, $"{button} dpad button");
+        AddButton("Gamepad/Sticks and d-pad", JoyButton.LeftStick);
+        AddButton("Gamepad/Sticks and d-pad", JoyButton.RightStick);
         foreach (var axis in new[] { JoyAxis.TriggerLeft, JoyAxis.TriggerRight })
             Add("Gamepad/Triggers", WithFamilies(InputPrompts.JoyAxisName(axis), s => InputPrompts.JoyAxisName(axis, style: s)), InputSource.ForJoyAxis(axis), ActionValueKind.Axis1D, axis == JoyAxis.TriggerLeft ? "lt" : "rt");
         foreach (var button in new[] { JoyButton.A, JoyButton.B, JoyButton.X, JoyButton.Y })
             AddButton("Gamepad/Face buttons", button);
-        foreach (var button in new[] { JoyButton.LeftShoulder, JoyButton.RightShoulder, JoyButton.LeftStick, JoyButton.RightStick })
-            AddButton("Gamepad/Shoulders and stick presses", button);
-        foreach (var button in new[] { JoyButton.DpadUp, JoyButton.DpadDown, JoyButton.DpadLeft, JoyButton.DpadRight })
-            AddButton("Gamepad/D-pad", button);
-        AddPath("Gamepad/D-pad", "D-Pad (2D axis)", "axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)", ActionValueKind.Axis2D, "dpad movement");
+        foreach (var button in new[] { JoyButton.LeftShoulder, JoyButton.RightShoulder })
+            AddButton("Gamepad/Shoulders", button);
         foreach (var button in new[] { JoyButton.Start, JoyButton.Back, JoyButton.Guide, JoyButton.Misc1 })
             AddButton("Gamepad/Menu buttons", button);
         foreach (var button in new[] { JoyButton.Paddle1, JoyButton.Paddle2, JoyButton.Paddle3, JoyButton.Paddle4 })

@@ -164,27 +164,34 @@ public partial class EnhancedInputDock
         }
 
         var groups = new Dictionary<string, TreeItem>();
-        int shown = 0;
+        var controls = new Dictionary<string, TreeItem>();
         foreach (var entry in InputControlCatalog.Entries)
         {
             if (partsOnly && !entry.CanBePart) continue;
             if (!entry.Matches(search)) continue;
-            var item = _pickerTree.CreateItem(GroupItem(root, groups, entry.Group, searching));
+            // A part (a stick's "Up") sits under its control; the control is shown for it even when it is not a choice here.
+            var parent = entry.Parent.Length == 0 ? GroupItem(root, groups, entry.Group, searching)
+                : controls.TryGetValue(entry.Parent, out var whole) ? whole
+                : ControlHeading(root, groups, controls, InputControlCatalog.Find(entry.Parent), searching || partsOnly);
+            var item = _pickerTree.CreateItem(parent);
+            controls[entry.Path] = item;
             item.SetText(0, entry.Label);
             item.SetText(1, entry.Path);
             item.SetCustomColor(1, _ui.Muted);
             if (_ui.MonoFont != null) item.SetCustomFont(1, _ui.MonoFont);
             item.SetMetadata(0, entry.Path);
-            string tip = $"{entry.Label}\n{entry.Path}  ·  gives {entry.Kind}";
+            string full = entry.Parent.Length > 0 ? entry.Keywords : entry.Label;
+            string tip = $"{full}\n{entry.Path}  ·  gives {entry.Kind}";
             item.SetTooltipText(0, tip);
             item.SetTooltipText(1, tip);
+            // Its parts start folded (open while searching); the arrow opens them, a click chooses the control.
+            item.Collapsed = !searching;
             if (current != null && string.Equals(entry.Path, current, StringComparison.OrdinalIgnoreCase))
             {
                 chosen = item;
                 item.SetCustomColor(0, _ui.Accent);
                 item.SetText(0, entry.Label + "  (current)");
             }
-            shown++;
         }
         if (root.GetChildCount() == 0)
         {
@@ -198,6 +205,22 @@ public partial class EnhancedInputDock
         for (var parent = chosen.GetParent(); parent != null && parent != root; parent = parent.GetParent()) parent.Collapsed = false;
         chosen.Select(0);
         Callable.From(() => { if (IsInstanceValid(_pickerTree) && chosen.GetTree() == _pickerTree) _pickerTree.ScrollToItem(chosen, true); }).CallDeferred();
+    }
+
+    /// <summary>
+    /// A control shown only to hold its parts (the stick while choosing a part, or when the search found its parts but
+    /// not it): not a choice, so clicking it opens or folds it.
+    /// </summary>
+    private TreeItem ControlHeading(TreeItem root, Dictionary<string, TreeItem> groups, Dictionary<string, TreeItem> controls, InputControlEntry control, bool expanded)
+    {
+        var item = _pickerTree.CreateItem(GroupItem(root, groups, control.Group, expanded));
+        item.SetText(0, control.Label);
+        item.SetCustomColor(0, _ui.Muted);
+        item.SetSelectable(1, false);
+        item.SetTooltipText(0, $"{control.Label}: choose one of its parts.");
+        item.Collapsed = !expanded;
+        controls[control.Path] = item;
+        return item;
     }
 
     /// <summary>The tree item of a group ("Gamepad/Triggers"), made on first use with its device above it.</summary>
@@ -235,7 +258,7 @@ public partial class EnhancedInputDock
     private void OnPickerSearchInput(InputEvent @event)
     {
         if (@event is not InputEventKey { Pressed: true, Keycode: Key.Down }) return;
-        var first = FirstLeaf(_pickerTree.GetRoot());
+        var first = FirstChoice(_pickerTree.GetRoot());
         _pickerTree.GrabFocus();
         if (_pickerTree.GetSelected() == null && first != null) first.Select(0);
         _pickerSearch.AcceptEvent();
@@ -244,35 +267,31 @@ public partial class EnhancedInputDock
     private void PickSelectedOrFirst()
     {
         var item = _pickerTree.GetSelected();
-        if (item == null || item.GetChildCount() > 0) item = FirstLeaf(_pickerTree.GetRoot());
+        if (!IsChoice(item)) item = FirstChoice(_pickerTree.GetRoot());
         PickItem(item);
     }
 
-    private static TreeItem FirstLeaf(TreeItem item)
+    /// <summary>An item that sets an input (it carries a path), as against a group or a heading.</summary>
+    private static bool IsChoice(TreeItem item) => item != null && item.GetMetadata(0).VariantType == Variant.Type.String;
+
+    /// <summary>The first choice in list order (a control comes before its parts).</summary>
+    private static TreeItem FirstChoice(TreeItem item)
     {
         for (var child = item?.GetFirstChild(); child != null; child = child.GetNext())
         {
-            if (child.GetChildCount() == 0)
-            {
-                if (child.GetMetadata(0).VariantType == Variant.Type.String) return child;
-                continue;
-            }
-            var leaf = FirstLeaf(child);
-            if (leaf != null) return leaf;
+            if (IsChoice(child)) return child;
+            var inside = FirstChoice(child);
+            if (inside != null) return inside;
         }
         return null;
     }
 
+    /// <summary>A choice sets the input; a group or a heading opens or folds.</summary>
     private void PickItem(TreeItem item)
     {
         if (item == null) return;
-        if (item.GetChildCount() > 0)
-        {
-            item.Collapsed = !item.Collapsed;
-            return;
-        }
-        var meta = item.GetMetadata(0);
-        if (meta.VariantType == Variant.Type.String) PickPath(meta.AsString());
+        if (IsChoice(item)) PickPath(item.GetMetadata(0).AsString());
+        else if (item.GetChildCount() > 0) item.Collapsed = !item.Collapsed;
     }
 
     private void PickPath(string path)
