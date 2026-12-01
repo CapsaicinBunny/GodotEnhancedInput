@@ -22,6 +22,8 @@ public partial class InputPlayer
     private readonly List<EnhancedInputMappingContext> _rebindContexts = new();
     private string _captureId;
     private CaptureOptions _captureOptions;
+    // The controllers the slot's mappings are limited to (none: any): a capture takes only their pads' input.
+    private ControllerTypes _captureControllers;
 
     /// <summary>The player's rebinding choices. Never null; assigning one applies it from the next tick.</summary>
     public InputProfile Profile
@@ -379,6 +381,7 @@ public partial class InputPlayer
         _captureId = id;
         _capturePart = part;
         _captureOptions = options ?? new CaptureOptions();
+        _captureControllers = ControllersOf(slot);
         _captureElapsed = 0;
         _captureModifiers.Clear();
         _captureHeld.Clear();
@@ -390,6 +393,19 @@ public partial class InputPlayer
             foreach (var key in _captureScratch) _captureHeld.Add(key);
         }
         return true;
+    }
+
+    /// <summary>The controllers a slot's mappings are limited to together (none when one of them takes any controller).</summary>
+    private static ControllerTypes ControllersOf(RebindSlot slot)
+    {
+        var set = ControllerTypes.None;
+        foreach (var (_, binding) in slot.Bindings)
+        {
+            if (binding == null) continue;
+            if (binding.Controllers == ControllerTypes.None) return ControllerTypes.None;
+            set |= binding.Controllers;
+        }
+        return set;
     }
 
     /// <summary>Ends a capture without changing anything.</summary>
@@ -447,6 +463,10 @@ public partial class InputPlayer
             _ => false,
         };
         if (!allowedDevice) return false;
+        // A slot for some controllers only: another kind of pad's input is not for it.
+        if (_captureControllers != ControllerTypes.None && @event is InputEventJoypadButton or InputEventJoypadMotion
+            && !ControllerTypeSets.Allows(_captureControllers, PadFamily(@event.Device)))
+            return false;
 
         // Inputs held when the capture started (the key that opened the menu, a stick resting off-centre)
         // are ignored until they are released; the release still reaches the game.

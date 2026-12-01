@@ -140,6 +140,9 @@ to switch presets.
 | `AllowChords` | holding Ctrl and pressing S binds "Ctrl + S"; a modifier released alone binds itself |
 | `TimeoutSeconds` | give up after this long without a usable press (counted in ticks); `LastCaptureTimedOut` tells a timeout from a cancel |
 
+A slot whose mappings are all limited to some controllers (`ActionBinding.Controllers`: a PlayStation slot) takes
+only those pads' input: another make's press is ignored, and keys and mouse are taken as usual.
+
 ## Composite parts
 
 A slot whose source is made of parts — four movement keys, a two-key axis, "Ctrl + S" — can be

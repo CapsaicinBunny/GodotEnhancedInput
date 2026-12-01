@@ -117,7 +117,9 @@ public partial class EnhancedInputDock
     {
         var section = _ui.Section("Glyph selection", out var body, foldKey: "glyphs");
 
-        // How every mapping's glyphs are shown (saved per project).
+        // How the dock draws every mapping's glyphs (kept in this editor's settings for the project; the game draws its own).
+        body.AddChild(_ui.Subheading("Preview in this editor"));
+        body.AddChild(_ui.MutedLabel("How the dock draws glyphs. The game draws prompts for the pad in use.", small: true, wrap: true));
         body.AddChild(_ui.Field("Prompt pack", GlyphOption(2, i => i == 0 ? "Kenney · Solid" : "Kenney · Outline", "glyph_outline", 0,
             "The glyphs that ship (Kenney's Input Prompts): filled, or their outlined variant where the pack has one.")));
         body.AddChild(_ui.Pair(
@@ -140,7 +142,9 @@ public partial class EnhancedInputDock
             _ui.Field("Style", GlyphOption(GlyphTones.Length, i => GlyphTones[i], "glyph_tone", 0,
                 "Light glyphs for dark themes, dark ones for light themes, or tinted with the colour beside. Auto follows the editor theme.")),
             _ui.Field("Tint", _glyphTintPicker)));
-        body.AddChild(_ui.Note("Glyph overrides are presentation only. The physical binding still comes from the input path."));
+        body.AddChild(_ui.Subheading("Saved on this mapping"));
+        body.AddChild(_ui.Note("Glyph overrides are presentation only. The physical binding still comes from the input path. "
+                               + "A mapping limited to one make of controller is drawn, and overridden, in that make's glyphs."));
 
         // This mapping's own glyph.
         _glyphOverrideTitle = _ui.Subheading("Glyph override");
@@ -228,7 +232,7 @@ public partial class EnhancedInputDock
     }
 
     /// <summary>The glyph family the selected mapping's input draws in now (its override is kept per family).</summary>
-    private string GlyphFamilyOf(ActionBinding binding) => InputGlyphs.FamilyOf(binding?.Source, GlyphStyle() ?? JoypadStyle.Generic);
+    private string GlyphFamilyOf(ActionBinding binding) => InputGlyphs.FamilyOf(binding?.Source, GlyphStyleFor(binding) ?? JoypadStyle.Generic);
 
     private bool GlyphScopeIsFamily => _glyphScope == null || _glyphScope.Selected <= 0;
 
@@ -266,7 +270,7 @@ public partial class EnhancedInputDock
     private void UpdateGlyphPanel(ActionBinding binding)
     {
         if (_glyphPreview == null) return;
-        var style = GlyphStyle() ?? JoypadStyle.Generic;
+        var style = GlyphStyleFor(binding) ?? JoypadStyle.Generic;
         var family = GlyphFamilyOf(binding);
         _glyphOverrideTitle.Text = GlyphScopeIsFamily ? $"GLYPH OVERRIDE · {FamilyTitle(family).ToUpperInvariant()}" : "GLYPH OVERRIDE · EVERY FAMILY";
         _glyphPreview.Texture = GlyphStripFor(binding, style, (int)Math.Round(40 * EditorScale));
@@ -327,7 +331,7 @@ public partial class EnhancedInputDock
     {
         if (_flairGrid == null) return;
         var binding = SelectedBinding();
-        var style = GlyphStyle() ?? JoypadStyle.Generic;
+        var style = GlyphStyleFor(binding) ?? JoypadStyle.Generic;
         bool outline = GlyphOutline;
         var tone = binding != null && binding.HasPromptTint ? GlyphTone.Tinted : GlyphTone;
         var tint = binding != null && binding.HasPromptTint ? new Color(binding.PromptTint, 1f) : GlyphTint;

@@ -160,7 +160,9 @@ public partial class InputPlayer
     /// <summary>
     /// The sources that currently drive an action in this player's active contexts (rebinds applied;
     /// cleared slots and empty sources skipped), as prompts. With a device kind, only that kind is
-    /// listed — by default the last used one; when nothing matches, all are listed.
+    /// listed — by default the last used one; when nothing matches, all are listed. A mapping limited to some
+    /// controllers (<see cref="ActionBinding.Controllers"/>) is listed only for them: the pad in use, or the
+    /// <paramref name="style"/> asked for (or <see cref="JoypadStyleOverride"/>); with no pad known, in its own style.
     /// </summary>
     public List<ActionPrompt> GetPrompts(EnhancedInputAction action, InputDeviceKind? kind = null, JoypadStyle? style = null)
         => GetPrompts(action, kind, style, depth: 0);
@@ -177,6 +179,7 @@ public partial class InputPlayer
             foreach (var binding in context.Bindings)
             {
                 if (binding?.Action != action || !IsBindingActive(binding)) continue;
+                if (!FitsPrompts(binding.Controllers, style, out var ownStyle)) continue;
                 var source = GetEffectiveSource(binding);
                 if (source == null || source.Kind == SourceKind.None) continue;
                 // A chord ("Shift + Space") is shown in front of the source, using the chord action's prompt
@@ -189,7 +192,7 @@ public partial class InputPlayer
                     if (chordPrompts.Count > 0) chord = chordPrompts[0].Text;
                     break;
                 }
-                var prompt = new ActionPrompt(action, binding, context, source, joypadStyle, chord, ProfileNameOf(source));
+                var prompt = new ActionPrompt(action, binding, context, source, ownStyle ?? joypadStyle, chord, ProfileNameOf(source));
                 if (string.IsNullOrEmpty(prompt.Text) || !seen.Add(prompt.IconKey + "|" + prompt.Text)) continue;
                 all.Add(prompt);
             }
@@ -199,6 +202,30 @@ public partial class InputPlayer
         if (wanted == InputDeviceKind.Other) return all;
         var filtered = all.FindAll(p => p.DeviceKind == wanted);
         return filtered.Count > 0 ? filtered : all;
+    }
+
+    /// <summary>
+    /// Whether a mapping limited to <paramref name="set"/> is listed: for the style asked for (or forced), for the pad
+    /// in use, or — no pad known — always, in the style its controllers share (<paramref name="ownStyle"/>).
+    /// </summary>
+    private bool FitsPrompts(ControllerTypes set, JoypadStyle? asked, out JoypadStyle? ownStyle)
+    {
+        ownStyle = null;
+        if (set == ControllerTypes.None) return true;
+        var forced = asked ?? JoypadStyleOverride;
+        if (forced.HasValue) return HasStyle(set, forced.Value);
+        int pad = LastJoypad >= 0 ? LastJoypad : JoypadDevices.Count > 0 ? JoypadDevices[0] : -1;
+        var family = pad >= 0 ? PadFamily(pad) : ControllerFamily.Unknown;
+        if (family != ControllerFamily.Unknown) return ControllerTypeSets.Allows(set, family);
+        ownStyle = ControllerTypeSets.StyleOf(set);
+        return true;
+    }
+
+    private static bool HasStyle(ControllerTypes set, JoypadStyle style)
+    {
+        foreach (var type in ControllerTypeSets.Each(set))
+            if (ControllerDetection.StyleOf(ControllerTypeSets.FamilyOf(type)) == style) return true;
+        return false;
     }
 
     /// <summary>A device profile's name for a numbered joypad control of this player's pad, or null.</summary>

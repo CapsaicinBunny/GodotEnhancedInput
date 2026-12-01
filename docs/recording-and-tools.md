@@ -370,6 +370,11 @@ from the editor theme, so the dock follows dark and light themes and the accent 
   by key, mouse, any gamepad, joysticks and wheels (a flight stick's stick, twist, throttle and hat; a wheel's
   steering and pedals; every axis and button by number, since which is which depends on the hardware), touch,
   pen, the device's sensors, XR, an eye tracker, and this project's own Input Map actions and virtual controls;
+  then each make — **Xbox**, **PlayStation**, **Nintendo Switch**, **Steam** — with its models (DualSense,
+  DualShock 4, Xbox Wireless, Switch Pro, the Joy-Cons, the Steam Deck…) and their controls under that model's
+  names (Cross, L2, Create, ZR; a single Joy-Con's by position). Choosing one of those limits the mapping to that
+  family's pads (a single Joy-Con, the Steam Deck and the Steam Controller: that model), so an Xbox and a
+  PlayStation mapping can put different actions on one button; its glyphs then follow that family;
   a stick holds its four directions and two axes, the d-pad its buttons and the wheel its notches (the arrow
   opens them, a click chooses the control itself) — with a search (names from every controller family work:
   *cross*, *lt*, *zr*, *steering*, *hat*; a word matches the start of a word, so *stick* finds no joystick) and
@@ -396,6 +401,8 @@ from the editor theme, so the dock follows dark and light themes and the accent 
   a stick pushed one way) or chosen from the list. Plain keys on one or two axes give `keys:a/d` or
   `keys:w/s/a/d`; anything else the composite (`axis1d(…)` to `axis4d(…)`, `pose(…)`, `ray(…)`), with `none`
   for a part not set yet. What to press is shown under the input. Then groups and the rebind id,
+  then **Controllers**: any controller, a whole family (All Xbox, All PlayStation…) or models one by one — a
+  limited mapping reads only those pads, is tagged in orange in the tree and drawn in their glyphs —
   and three sections, folded until you open them (the choice is kept per project): **Triggers** and **Modifiers**
   as cards (numbered in green and pink, as their tags) — each with its settings in a line, moved up or down or
   removed with its buttons, edited in the Inspector with a click — with **Add modifier** and **Add trigger**: a
@@ -403,7 +410,9 @@ from the editor theme, so the dock follows dark and light themes and the accent 
   and space, position and movement, rotation; press and release, timing, several actions, motion and pointing,
   code; your own last), a line on what each does, a search by name or by purpose (*drift*, *double tap*) and a
   category filter. Modifiers are those that work on the action's control type. Then **Glyph
-  selection** (below and in [glyphs](prompts-and-debugging.md#glyphs)). Selecting a context
+  selection** (below and in [glyphs](prompts-and-debugging.md#glyphs)), in two parts: *Preview in this editor*
+  (pack, layout family, preview size, style, tint: only how the dock draws glyphs) and *Saved on this mapping*
+  (its glyph override, tint and flair, which the game's prompts use). Selecting a context
   or an action shows its summary and **+ Mapping**. Drag an input to reorder it, into another action's group to
   give it that action, or onto a mapping context to move it there; drag an action's row to move all its inputs
   at once. Drop an action file from the FileSystem dock (or a row of Actions) on a mapping to set its action, or

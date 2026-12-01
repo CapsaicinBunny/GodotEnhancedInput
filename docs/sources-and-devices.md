@@ -209,6 +209,35 @@ show L1/R1, L4/L5/R4/R5 for the back buttons), `device.HardwareFeatures` (what t
 platform now) follow from it. Modes can require features and roles (`InputMode.RequiredFeatures`,
 `RequiredRoles` — e.g. a wheel **and** pedals as separate devices).
 
+### Mappings for one kind of controller
+
+A `pad:` input reads any pad: `pad:a` is the bottom face button of an Xbox pad, a DualSense or a Switch Pro
+alike. To give each make its own mapping (an Xbox profile and a PlayStation profile that put different
+actions on the same button), limit the mapping with `ActionBinding.Controllers`:
+
+```csharp
+var jump = new ActionBinding { Action = jumpAction, Source = InputSourcePath.Parse("pad:a"), Controllers = ControllerTypeSets.PlayStation };
+var dodge = new ActionBinding { Action = dodgeAction, Source = InputSourcePath.Parse("pad:a"), Controllers = ControllerTypeSets.Xbox };
+```
+
+- `ControllerTypes` has one flag per recognised model (`DualSense`, `DualShock4`, `XboxSeries`, `SwitchPro`,
+  `JoyConLeft`, `SteamDeck`…), `SteamInput` for Steam Input's virtual pad and `OtherPads` for the rest; `None`
+  (the default) is any controller. `ControllerTypeSets.Xbox`, `PlayStation`, `Nintendo` and `Steam` are the
+  families (Xbox includes the Steam Input pad, which presents itself as one).
+- While the mapping is read, pads of other types are skipped: sticks, composites and parts too, and an
+  explicit `pad1:a` reads nothing when pad 1 is another make. Keys, mouse, touch and other devices are not
+  affected (the validator notes a limit on an input that reads no pad).
+- Its prompts are listed only for the pad in use (or the style asked for, or `JoypadStyleOverride`); with no
+  pad known yet, each limited mapping is listed in its own family's style.
+- A capture for a slot whose mappings are all limited takes only those pads' input.
+- Two mappings of one button to different actions are not reported as a conflict when their controllers do
+  not overlap.
+- A recording keeps each pad's kind (`InputRecording.Pads`), so a replay limits mappings the same way.
+
+In the editor, choosing an input under **Xbox**, **PlayStation**, **Nintendo Switch** or **Steam** in the input
+list limits the mapping to that family (a single Joy-Con, the Steam Deck and the Steam Controller: that model);
+the mapping inspector's **Controllers** menu changes it.
+
 ### Device profiles
 
 A `DeviceProfile` (in `EnhancedInput.DeviceProfiles`) matches devices by GUID or by part of their

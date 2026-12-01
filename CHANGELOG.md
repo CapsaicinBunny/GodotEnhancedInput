@@ -3,6 +3,23 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — mappings for one kind of controller
+
+### Added
+- `ActionBinding.Controllers` (`ControllerTypes`: one flag per recognised model, Steam Input's pad and other pads;
+  `ControllerTypeSets.Xbox`, `PlayStation`, `Nintendo`, `Steam`) limits a mapping's pad input to those controllers,
+  so an Xbox and a PlayStation mapping can put different actions on one button. Its prompts are listed only for
+  those pads (or the style asked for; with no pad known, in their own style), a capture for its slot takes only
+  their input, and recordings keep each pad's kind (`InputRecording.Pads`) so replays filter the same way.
+- The input list has **Xbox**, **PlayStation**, **Nintendo Switch** and **Steam**, each model with its controls under
+  its own names (Cross, L2, Create; DualShock 4's Share; a single Joy-Con's buttons by position). Choosing one limits
+  the mapping to that family (a single Joy-Con, the Steam Deck or the Steam Controller: that model) in the same undo
+  step. `InputControlEntry.Controllers`.
+- The mapping inspector's **Controllers** menu (any controller, a family, or models one by one); limited mappings are
+  tagged in orange in the tree and drawn in their family's glyphs. Glyph selection is split into what only this
+  editor shows and what is saved on the mapping.
+- Validator: makes that share a button are not a conflict; a new Info rule, *Controller limit on non-pad input*.
+
 ## [Unreleased] — parts by control type, Clear, searchable Add lists
 
 ### Added

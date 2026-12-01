@@ -131,6 +131,10 @@ public static class BindingValidator
                     Add(IssueSeverity.Info, IssueRules.FewerAxes, $"{Describe(binding.Source)} gives {given} axis value(s) but {binding.Action.Name} is {binding.Action.ValueKind}; only the first axis moves (add a swizzle to use another).");
             }
 
+            // A limit to some controllers only acts on pad input.
+            if (binding.Controllers != ControllerTypes.None && binding.Source != null && binding.Source.Kind != SourceKind.None && !ReadsPad(binding.Source))
+                Add(IssueSeverity.Info, IssueRules.ControllersWithoutPad, $"{Describe(binding.Source)} reads no controller: limiting it to {ControllerTypeSets.Describe(binding.Controllers)} changes nothing.");
+
             if (binding.IsRebindable)
             {
                 if (rebindIds.TryGetValue(binding.RebindId, out var first) && bindings[first]?.Action != binding.Action)
@@ -143,6 +147,8 @@ public static class BindingValidator
             {
                 var other = bindings[j];
                 if (other?.Action == null || binding.Action == null || other.Source == null || binding.Source == null) continue;
+                // An Xbox mapping and a PlayStation mapping of one button never fire together.
+                if (!ControllerTypeSets.Overlap(binding.Controllers, other.Controllers)) continue;
                 if (!binding.Source.Overlaps(other.Source)) continue;
                 if (other.Action == binding.Action)
                 {
@@ -387,6 +393,15 @@ public static class BindingValidator
     }
 
     private static string Describe(InputSource source) => InputSourcePath.Format(source);
+
+    private static bool ReadsPad(InputSource source)
+    {
+        var keys = new List<SourceKey>();
+        source.CollectKeys(keys);
+        foreach (var key in keys)
+            if (key.IsJoypad) return true;
+        return false;
+    }
 }
 
 /// <summary>
@@ -423,6 +438,7 @@ public static class IssueRules
     public const string MissingTriggerAction = "missing-trigger-action";
     public const string UnboundTriggerAction = "unbound-trigger-action";
     public const string EmptyCombo = "empty-combo";
+    public const string ControllersWithoutPad = "controllers-without-pad";
 #pragma warning restore CS1591
 
     private static readonly Dictionary<string, string> Titles = new()
@@ -454,6 +470,7 @@ public static class IssueRules
         [MissingTriggerAction] = "Trigger without its action",
         [UnboundTriggerAction] = "Trigger action not mapped",
         [EmptyCombo] = "Combo without steps",
+        [ControllersWithoutPad] = "Controller limit on non-pad input",
     };
 
     /// <summary>A rule's name for people; the code itself for a rule this version does not know.</summary>

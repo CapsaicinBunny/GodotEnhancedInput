@@ -12,8 +12,10 @@ namespace GodotEnhancedInput;
 public sealed class InputControlEntry
 {
     /// <summary>Describes an entry.</summary>
-    public InputControlEntry(string group, string label, string path, ActionValueKind kind, string keywords = "", string parent = "")
+    public InputControlEntry(string group, string label, string path, ActionValueKind kind, string keywords = "", string parent = "",
+        ControllerTypes controllers = ControllerTypes.None)
     {
+        Controllers = controllers;
         Group = group;
         Label = label;
         Path = path;
@@ -27,6 +29,12 @@ public sealed class InputControlEntry
     /// in the same group; empty for a control of its own.
     /// </summary>
     public string Parent { get; }
+
+    /// <summary>
+    /// The controllers a mapping chosen from it works on (<see cref="ActionBinding.Controllers"/>): a family's pads for the
+    /// entries under a make ("PlayStation/DualSense"), none (any controller) for the rest.
+    /// </summary>
+    public ControllerTypes Controllers { get; }
 
     /// <summary>Where it sits: a device, then a slash and a section ("Keyboard/Letters").</summary>
     public string Group { get; }
@@ -116,6 +124,24 @@ public static class InputControlCatalog
             "Godot reads joysticks, wheels and pedals as joypads with numbered axes and buttons, and which control is which "
             + "depends on the hardware. The names here are the usual layout. Listen finds the one you move, the Devices "
             + "workspace shows them all, and a device profile can name them for prompts."),
+        ["Xbox"] = ("A mapping chosen here works on Xbox pads only.",
+            "Each model lists its controls by their Xbox names. A mapping chosen here is limited to Xbox controllers (and Steam Input's pad, "
+            + "which presents itself as one), so another make can put a different action on the same button. Change it under Controllers."),
+        ["PlayStation"] = ("A mapping chosen here works on PlayStation pads only.",
+            "Each model lists its controls by their PlayStation names. A mapping chosen here is limited to PlayStation controllers, so another "
+            + "make can put a different action on the same button. Change it under Controllers."),
+        ["Nintendo Switch"] = ("A mapping chosen here works on Nintendo pads only.",
+            "Each model lists its controls by their Nintendo names (B is the bottom face button). A mapping chosen here is limited to Nintendo "
+            + "controllers; one chosen from a single Joy-Con, to that Joy-Con. Change it under Controllers."),
+        ["Steam"] = ("A mapping chosen here works on that Steam device only.",
+            "The Steam Deck's and the Steam Controller's own controls; a mapping chosen here is limited to that device. Through Steam Input, "
+            + "other pads show up as Steam Input pads (under Xbox)."),
+        ["Nintendo Switch/Joy-Con (L)"] = ("Held sideways: buttons by where they sit.",
+            "A single Joy-Con held sideways: its four face buttons are named by position, SL and SR are its shoulders. Check the buttons "
+            + "with your Joy-Con in the Devices workspace."),
+        ["Nintendo Switch/Joy-Con (R)"] = ("Held sideways: buttons by where they sit.",
+            "A single Joy-Con held sideways: its four face buttons are named by position, SL and SR are its shoulders. Check the buttons "
+            + "with your Joy-Con in the Devices workspace."),
         ["Eye tracker"] = ("Needs EyeTrackerBackend (MouseGazeSimulator to try it).",
             "Godot has no eye-tracker API: an EyeTrackerBackend with an adapter for your tracker's SDK provides these, and "
             + "MouseGazeSimulator follows the mouse to try them without the hardware."),
@@ -140,6 +166,19 @@ public static class InputControlCatalog
     }
 
     private static readonly Key[] ArrowKeys = { Key.Up, Key.Down, Key.Left, Key.Right };
+
+    // The makes listed after Gamepad, each with its models (those the plugin recognises, so a mapping can be limited to them).
+    private static readonly (string Top, ControllerTypes Family, ControllerFamily[] Models)[] ControllerSections =
+    {
+        ("Xbox", ControllerTypeSets.Xbox, new[] { ControllerFamily.XboxSeries, ControllerFamily.XboxElite, ControllerFamily.XboxOne, ControllerFamily.Xbox360 }),
+        ("PlayStation", ControllerTypeSets.PlayStation, new[] { ControllerFamily.PlayStation5, ControllerFamily.PlayStation5Edge, ControllerFamily.PlayStation4, ControllerFamily.PlayStation3 }),
+        ("Nintendo Switch", ControllerTypeSets.Nintendo, new[] { ControllerFamily.SwitchPro, ControllerFamily.JoyConPair, ControllerFamily.JoyConLeft, ControllerFamily.JoyConRight }),
+        ("Steam", ControllerTypeSets.Steam, new[] { ControllerFamily.SteamDeck, ControllerFamily.SteamController }),
+    };
+
+    // Models whose controls are not their family's: a mapping chosen from them is limited to the model itself.
+    private static bool OwnLayout(ControllerFamily model)
+        => model is ControllerFamily.JoyConLeft or ControllerFamily.JoyConRight or ControllerFamily.SteamDeck or ControllerFamily.SteamController;
 
     private static readonly Key[] EditingKeys =
     {
@@ -298,6 +337,113 @@ public static class InputControlCatalog
         }
         for (int button = 0; button < 32; button++)
             Add("Joysticks and wheels/Buttons by number", $"Button {button}", InputSource.ForJoyButtonIndex(button), ActionValueKind.Digital, "joystick wheel raw paddle shifter gear");
+
+        // Controllers by make and model: the same pad inputs under the names that controller gives them. A mapping chosen
+        // here works on that family's pads only (a single Joy-Con, the Steam Deck and the Steam Controller: that model).
+        foreach (var (top, family, models) in ControllerSections)
+            foreach (var model in models)
+            {
+                DeviceModel info = null;
+                foreach (var m in DeviceCatalog.Models)
+                    if (m.Family == model) { info = m; break; }
+                if (info == null) continue;
+                var type = ControllerTypeSets.TypeOf(model);
+                var set = ControllerTypeSets.FamilySetOf(type) == family && !OwnLayout(model) ? family : type;
+                AddController($"{top}/{info.Name}", info, set);
+            }
+
+        void AddController(string group, DeviceModel model, ControllerTypes set)
+        {
+            var style = model.Style;
+            var features = model.Features;
+            string words = $"{model.Name} {group[..group.IndexOf('/')]} controller";
+            void Control(string label, InputSource source, ActionValueKind kind, string keywords = "")
+                => list.Add(new InputControlEntry(group, label, InputSourcePath.Format(source), kind, $"{words} {keywords}".Trim(), controllers: set));
+            void Part(string label, string fullName, InputSource source, ActionValueKind kind)
+            {
+                var whole = list[^1].Parent.Length == 0 ? list[^1] : list.FindLast(e => e.Group == group && e.Path == list[^1].Parent);
+                list.Add(new InputControlEntry(group, label, InputSourcePath.Format(source), kind, $"{fullName} {words}", whole.Path, set));
+            }
+            void Press(JoyButton button, string name = null)
+                => Control(name ?? InputPrompts.JoyButtonName(button, style), InputSource.ForJoyButton(button), ActionValueKind.Digital,
+                    $"{InputPrompts.JoyButtonName(button)} {button}");
+
+            if (model.Family is ControllerFamily.JoyConLeft or ControllerFamily.JoyConRight)
+            {
+                // Held sideways: one stick, four face buttons by where they sit, SL and SR on top.
+                Control("Stick", InputSource.ForJoyStick(JoyStickSide.Left), ActionValueKind.Axis2D, "thumbstick move");
+                foreach (var (axis, range, name) in new[]
+                {
+                    (JoyAxis.LeftY, JoyAxisRange.Negative, "Up"), (JoyAxis.LeftY, JoyAxisRange.Positive, "Down"),
+                    (JoyAxis.LeftX, JoyAxisRange.Negative, "Left"), (JoyAxis.LeftX, JoyAxisRange.Positive, "Right"),
+                })
+                    Part(name, $"Stick {name}", InputSource.ForJoyAxis(axis, range: range), ActionValueKind.Axis1D);
+                Press(JoyButton.A, "Bottom button");
+                Press(JoyButton.B, "Right button");
+                Press(JoyButton.X, "Left button");
+                Press(JoyButton.Y, "Top button");
+                Press(JoyButton.LeftShoulder, "SL");
+                Press(JoyButton.RightShoulder, "SR");
+                Press(JoyButton.LeftStick, "Stick press");
+                Press(JoyButton.Start, model.Family == ControllerFamily.JoyConLeft ? "− (menu)" : "+ (menu)");
+                if (model.Family == ControllerFamily.JoyConLeft) Press(JoyButton.Misc1, "Capture");
+                else Press(JoyButton.Guide, "Home");
+                return;
+            }
+
+            foreach (var (side, x, y) in new[] { (JoyStickSide.Left, JoyAxis.LeftX, JoyAxis.LeftY), (JoyStickSide.Right, JoyAxis.RightX, JoyAxis.RightY) })
+            {
+                Control(side == JoyStickSide.Left ? "Left Stick" : "Right Stick", InputSource.ForJoyStick(side), ActionValueKind.Axis2D, "thumbstick");
+                foreach (var (axis, range, name) in new[]
+                {
+                    (y, JoyAxisRange.Negative, "Up"), (y, JoyAxisRange.Positive, "Down"),
+                    (x, JoyAxisRange.Negative, "Left"), (x, JoyAxisRange.Positive, "Right"),
+                })
+                    Part(name, InputPrompts.JoyAxisName(axis, range, style), InputSource.ForJoyAxis(axis, range: range), ActionValueKind.Axis1D);
+                Part("X (left − / right +)", InputPrompts.JoyAxisName(x, style: style), InputSource.ForJoyAxis(x), ActionValueKind.Axis1D);
+                Part("Y (up − / down +)", InputPrompts.JoyAxisName(y, style: style), InputSource.ForJoyAxis(y), ActionValueKind.Axis1D);
+            }
+            list.Add(new InputControlEntry(group, "D-Pad (2D axis)", InputSourcePath.Format(InputSourcePath.Parse("axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)")),
+                ActionValueKind.Axis2D, $"{words} dpad", controllers: set));
+            foreach (var (button, name) in new[] { (JoyButton.DpadUp, "Up"), (JoyButton.DpadDown, "Down"), (JoyButton.DpadLeft, "Left"), (JoyButton.DpadRight, "Right") })
+                Part(name, InputPrompts.JoyButtonName(button, style), InputSource.ForJoyButton(button), ActionValueKind.Digital);
+            foreach (var button in new[] { JoyButton.A, JoyButton.B, JoyButton.X, JoyButton.Y, JoyButton.LeftShoulder, JoyButton.RightShoulder })
+                Press(button);
+            foreach (var axis in new[] { JoyAxis.TriggerLeft, JoyAxis.TriggerRight })
+                Control(InputPrompts.JoyAxisName(axis, style: style), InputSource.ForJoyAxis(axis), ActionValueKind.Axis1D, $"{InputPrompts.JoyAxisName(axis)} trigger");
+            Press(JoyButton.LeftStick);
+            Press(JoyButton.RightStick);
+            // The menu buttons are called differently on older models.
+            var (back, start) = model.Family switch
+            {
+                ControllerFamily.PlayStation4 => ("Share", "Options"),
+                ControllerFamily.PlayStation3 => ("Select", "Start"),
+                ControllerFamily.Xbox360 => ("Back", "Start"),
+                _ => ((string)null, (string)null),
+            };
+            Press(JoyButton.Back, back);
+            Press(JoyButton.Start, start);
+            Press(JoyButton.Guide);
+            bool misc = (features & (ControllerFeatures.ShareButton | ControllerFeatures.Microphone)) != 0 || model.Family == ControllerFamily.JoyConPair;
+            if (misc) Press(JoyButton.Misc1, model.Family == ControllerFamily.PlayStation5 || model.Family == ControllerFamily.PlayStation5Edge ? "Mute" : null);
+            if ((features & ControllerFeatures.BackButtons) != 0)
+            {
+                // Two back buttons on the DualSense Edge and the Steam Controller, four on the others.
+                int paddles = model.Family is ControllerFamily.PlayStation5Edge or ControllerFamily.SteamController ? 2 : 4;
+                foreach (var paddle in new[] { JoyButton.Paddle1, JoyButton.Paddle2, JoyButton.Paddle3, JoyButton.Paddle4 }[..paddles])
+                    Press(paddle);
+            }
+            if ((features & ControllerFeatures.Touchpad) != 0)
+            {
+                Press(JoyButton.Touchpad);
+                Control("Touchpad Finger", InputSource.ForJoyTouchpad(TouchpadChannel.Position), ActionValueKind.Axis2D, "touchpad position");
+                Control("Touchpad Second Finger", InputSource.ForJoyTouchpad(TouchpadChannel.SecondPosition), ActionValueKind.Axis2D, "touchpad position");
+                Control("Touchpad Fingers Down", InputSource.ForJoyTouchpad(TouchpadChannel.Fingers), ActionValueKind.Axis1D, "touchpad count");
+            }
+            if ((features & ControllerFeatures.MotionSensors) != 0)
+                foreach (var sensor in new[] { MotionSensor.Gyroscope, MotionSensor.Accelerometer, MotionSensor.Gravity, MotionSensor.Orientation })
+                    Control(Spaced(sensor.ToString()), InputSource.ForMotion(sensor, SourceKey.AnyDevice), SensorKind(sensor), "gyro tilt motion");
+        }
 
         // Touchscreen and pen.
         Add("Touchscreen/Fingers", "Touch", InputSource.ForTouch(TouchChannel.Pressed), ActionValueKind.Digital, "tap press");

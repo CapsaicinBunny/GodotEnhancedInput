@@ -320,8 +320,9 @@ public partial class InputPlayer : Node, ISourceReader
     private bool _dispatching;
     private int _blockRank = int.MaxValue;
 
-    // Reader masking for the binding being read.
+    // Reader masking for the binding being read: its context entry, and the controllers it is limited to.
     private ContextEntry _readEntry;
+    private ControllerTypes _readControllers;
     private bool _readSilenced;
 
     // ------------------------------------------------------------------

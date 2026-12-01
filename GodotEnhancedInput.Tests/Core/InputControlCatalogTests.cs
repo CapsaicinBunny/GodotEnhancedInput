@@ -41,7 +41,7 @@ public class InputControlCatalogTests
     [Fact]
     public void SticksTheDpadAndTheWheelHoldTheirParts()
     {
-        string[] PartsOf(string path) => InputControlCatalog.Entries.Where(e => e.Parent == path && !e.Group.StartsWith("Joysticks")).Select(e => e.Path).ToArray();
+        string[] PartsOf(string path) => InputControlCatalog.Entries.Where(e => e.Parent == path && !e.Group.StartsWith("Joysticks") && e.Controllers == ControllerTypes.None).Select(e => e.Path).ToArray();
         PartsOf("pad:left_stick").Should().Equal("pad:left_y-", "pad:left_y+", "pad:left_x-", "pad:left_x+", "pad:left_x", "pad:left_y");
         PartsOf("pad:right_stick").Should().HaveCount(6);
         PartsOf("axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)").Should().Equal("pad:dpad_up", "pad:dpad_down", "pad:dpad_left", "pad:dpad_right");
@@ -123,5 +123,31 @@ public class InputControlCatalogTests
         Search("wasd").Select(e => e.Path).Should().Contain("keys:w/s/a/d");
         Search("dpad_up").Select(e => e.Path).Should().Contain("pad:dpad_up");
         Search(string.Empty).Should().HaveCount(InputControlCatalog.Entries.Count);
+    }
+
+    [Fact]
+    public void ControllerSections_NameEachModelsControls_AndLimitToItsFamily()
+    {
+        var entries = InputControlCatalog.Entries;
+        foreach (var top in new[] { "Xbox", "PlayStation", "Nintendo Switch", "Steam" })
+            entries.Should().Contain(e => e.Group.StartsWith(top + "/"), top);
+        // Every entry under a make is limited, and only those are.
+        foreach (var entry in entries)
+        {
+            bool underMake = entry.Group.Split('/')[0] is "Xbox" or "PlayStation" or "Nintendo Switch" or "Steam";
+            (entry.Controllers != ControllerTypes.None).Should().Be(underMake, entry.ToString());
+        }
+        InputControlEntry In(string group, string path) => entries.Single(e => e.Group == group && e.Path == path);
+        In("PlayStation/DualSense", "pad:a").Label.Should().Be("Cross");
+        In("PlayStation/DualSense", "pad:a").Controllers.Should().Be(ControllerTypeSets.PlayStation, "the whole family");
+        In("PlayStation/DualShock 4", "pad:back").Label.Should().Be("Share");
+        In("PlayStation/DualSense", "pad:back").Label.Should().Be("Create");
+        In("Xbox/Xbox Wireless Controller", "pad:a").Label.Should().Be("A");
+        In("Nintendo Switch/Switch Pro Controller", "pad:a").Label.Should().Be("B", "the bottom face button is B on a Nintendo pad");
+        In("Nintendo Switch/Joy-Con (L)", "pad:left_shoulder").Label.Should().Be("SL");
+        In("Nintendo Switch/Joy-Con (L)", "pad:a").Controllers.Should().Be(ControllerTypes.JoyConLeft, "a single Joy-Con has its own layout");
+        In("Steam/Steam Deck", "pad:paddle1").Controllers.Should().Be(ControllerTypes.SteamDeck);
+        entries.Should().NotContain(e => e.Group == "PlayStation/DualShock 3" && e.Path.StartsWith("pad:touchpad"), "a DualShock 3 has no touchpad");
+        entries.Where(e => e.Matches("dualsense cross")).Select(e => e.Group).Should().Contain("PlayStation/DualSense");
     }
 }

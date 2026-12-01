@@ -63,8 +63,10 @@ public partial class InputPlayer
                 anyEvaluated = true;
 
                 _readEntry = entry;
+                _readControllers = compiled.Binding.Controllers;
                 var input = isEnum ? ReadOptionSample(action, compiled) : ReadSampleOf(compiled, memory, kind);
                 _readEntry = null;
+                _readControllers = ControllerTypes.None;
 
                 ProfiledBinding bindingTrace = null;
                 if (trace != null)

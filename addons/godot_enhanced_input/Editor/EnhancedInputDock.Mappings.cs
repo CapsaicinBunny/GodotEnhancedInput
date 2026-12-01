@@ -267,13 +267,16 @@ public partial class EnhancedInputDock
                 {
                     var binding = bindings[i];
                     var item = _bindings.CreateItem(group);
-                    item.SetText(0, binding?.Source == null ? "(no input)" : InputPrompts.GetName(binding.Source));
+                    // Named as its controllers name it ("Cross" for a PlayStation mapping), else by position ("South").
+                    var ownStyle = ControllerTypeSets.StyleOf(binding?.Controllers ?? ControllerTypes.None) ?? JoypadStyle.Generic;
+                    item.SetText(0, binding?.Source == null ? "(no input)" : InputPrompts.GetName(binding.Source, ownStyle));
                     item.SetCustomColor(0, _ui.Muted);
                     _rowPaths[item] = BindingEditing.PathOf(binding?.Source);
                     item.SetCellMode(1, TreeItem.TreeCellMode.Custom);
                     item.SetCustomDrawCallback(1, pathDraw);
-                    item.SetTooltipText(1, binding?.Source == null ? "no input" : InputPrompts.GetName(binding.Source));
-                    var strip = GlyphStripFor(binding, glyphStyle, GlyphHeight);
+                    item.SetTooltipText(1, binding?.Source == null ? "no input" : InputPrompts.GetName(binding.Source, ownStyle));
+                    // A mapping for one make of controller shows that make's glyphs, whatever the preview's family.
+                    var strip = GlyphStripFor(binding, glyphStyle == null ? null : ControllerTypeSets.StyleOf(binding.Controllers) ?? glyphStyle, GlyphHeight);
                     if (strip != null) _rowStrips[item] = strip;
                     item.CustomMinimumHeight = Math.Max(_ui.Px(28), (strip?.GetHeight() ?? 0) + _ui.Px(8));
                     item.SetCellMode(2, TreeItem.TreeCellMode.Custom);
@@ -306,11 +309,12 @@ public partial class EnhancedInputDock
         UpdateDetail();
     }
 
-    /// <summary>A mapping's modifiers (pink) and triggers (green) as tags; value kinds are blue.</summary>
+    /// <summary>A mapping's controllers (orange), modifiers (pink) and triggers (green) as tags; value kinds are blue.</summary>
     private (string, Color)[] StackTags(ActionBinding binding)
     {
         if (binding == null) return Array.Empty<(string, Color)>();
         var tags = new List<(string, Color)>();
+        if (ControllersTag(binding) is { } controllers) tags.Add((controllers, _ui.Controller));
         foreach (var m in binding.Modifiers) if (m != null) tags.Add((BindingEditing.ShortName(m), _ui.Modifier));
         foreach (var t in binding.Triggers) if (t != null) tags.Add((BindingEditing.ShortName(t), _ui.Trigger));
         if (binding.Groups is { Length: > 0 }) tags.Add((string.Join(", ", binding.Groups), _ui.Muted));
@@ -448,6 +452,7 @@ public partial class EnhancedInputDock
         _rebindEdit.TextSubmitted += ApplyRebindId;
         _rebindEdit.FocusExited += () => ApplyRebindId(_rebindEdit.Text);
         _mappingFields.AddChild(_ui.Pair(_ui.Field("Groups", _groupsEdit), _ui.Field("Rebind id", _rebindEdit)));
+        _mappingFields.AddChild(BuildControllersField());
 
         // Triggers, modifiers, then glyphs: what the mapping does before how it is shown. All start folded.
         _mappingFields.AddChild(StackSection(false));
@@ -643,6 +648,7 @@ public partial class EnhancedInputDock
                     _selectionSummary.AddChild(row);
                 }
                 _pathEdit.Text = _groupsEdit.Text = _rebindEdit.Text = _bindingName.Text = string.Empty;
+                ShowControllers(null);
                 UpdatePartsRow(null);
                 return;
             }
@@ -668,6 +674,7 @@ public partial class EnhancedInputDock
             _clearInput.TooltipText = _clearInput.Disabled ? "This mapping has no input."
                 : "Remove this mapping's input (asks first; Ctrl+Z undoes it). The mapping stays, with no input; its triggers and modifiers can go too.";
             _groupsEdit.Text = BindingEditing.GroupsText(binding);
+            ShowControllers(binding);
             _rebindEdit.Text = binding.RebindId;
             RebuildStackCards(true, binding);
             RebuildStackCards(false, binding);

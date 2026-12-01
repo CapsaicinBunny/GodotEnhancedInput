@@ -74,6 +74,9 @@ internal sealed class DockUi
         _ => AxisColour(2),
     };
 
+    /// <summary>A mapping's controllers ("PlayStation", "DualSense"): orange, apart from kinds, triggers and modifiers.</summary>
+    public Color Controller => FieldColour(0);
+
     /// <summary>Whether the editor theme is a light one (judged by its panel colour).</summary>
     public bool IsLightTheme => Surface.Luminance > 0.5f;
 
