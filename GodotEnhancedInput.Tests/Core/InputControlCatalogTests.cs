@@ -20,15 +20,18 @@ public class InputControlCatalogTests
             entry.Label.Should().NotBeNullOrWhiteSpace();
             // An enum value with no name would show as its number (the digit keys are called "0" to "9").
             if (entry.Group != "Keyboard/Digits") long.TryParse(entry.Label, out _).Should().BeFalse($"{entry} needs a name, not a number");
-            entry.Keywords.Split(' ').Where(word => long.TryParse(word, out var _)).Should().BeEmpty($"{entry} should be a named key");
+            if (entry.Group.StartsWith("Keyboard"))
+                entry.Keywords.Split(' ').Where(word => long.TryParse(word, out var _)).Should().BeEmpty($"{entry} should be a named key");
             entry.Group.Should().NotBeNullOrWhiteSpace();
         }
-        entries.Select(e => e.Path).Should().OnlyHaveUniqueItems();
+        // One input can sit in several sections (axis 0 is roll and steering), but only once in each.
+        entries.Select(e => $"{e.Group}|{e.Path}").Should().OnlyHaveUniqueItems();
         // A part comes after the control it belongs to, in the same group.
         for (int i = 0; i < entries.Count; i++)
         {
             if (entries[i].Parent.Length == 0) continue;
-            int whole = entries.ToList().FindIndex(e => e.Path == entries[i].Parent);
+            int whole = entries.ToList().FindIndex(e => e.Group == entries[i].Group && e.Path == entries[i].Parent);
+            InputControlCatalog.ParentOf(entries[i]).Should().BeSameAs(whole >= 0 ? entries[whole] : null);
             whole.Should().BeInRange(0, i - 1, $"{entries[i]} belongs to {entries[i].Parent}, listed before it");
             entries[whole].Group.Should().Be(entries[i].Group);
             entries[whole].Parent.Should().BeEmpty("parts are one level deep");
@@ -38,7 +41,7 @@ public class InputControlCatalogTests
     [Fact]
     public void SticksTheDpadAndTheWheelHoldTheirParts()
     {
-        string[] PartsOf(string path) => InputControlCatalog.Entries.Where(e => e.Parent == path).Select(e => e.Path).ToArray();
+        string[] PartsOf(string path) => InputControlCatalog.Entries.Where(e => e.Parent == path && !e.Group.StartsWith("Joysticks")).Select(e => e.Path).ToArray();
         PartsOf("pad:left_stick").Should().Equal("pad:left_y-", "pad:left_y+", "pad:left_x-", "pad:left_x+", "pad:left_x", "pad:left_y");
         PartsOf("pad:right_stick").Should().HaveCount(6);
         PartsOf("axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)").Should().Equal("pad:dpad_up", "pad:dpad_down", "pad:dpad_left", "pad:dpad_right");
@@ -49,6 +52,33 @@ public class InputControlCatalogTests
         InputControlCatalog.Entries.Where(e => e.Matches("numpad")).Should().Contain(e => e.Path == "key:kp1");
         InputControlCatalog.Entries.Where(e => e.Matches("d-pad left")).Select(e => e.Path).Should().Contain("pad:dpad_left");
         InputControlCatalog.Find("pad:left_stick_press").Group.Should().Be("Gamepad/Sticks and d-pad");
+    }
+
+    [Fact]
+    public void JoysticksWheelsAndEyeTrackersAreListed()
+    {
+        InputControlEntry[] In(string group) => InputControlCatalog.Entries.Where(e => e.Group == group).ToArray();
+        var flight = In("Joysticks and wheels/Flight stick");
+        flight.Single(e => e.Parent.Length == 0 && e.Kind == ActionValueKind.Axis2D && e.Path.Contains("axis0")).Path
+            .Should().Be("axis2d(pad:axis1-, pad:axis1+, pad:axis0-, pad:axis0+)");
+        flight.Select(e => e.Path).Should().Contain(new[] { "pad:axis2", "pad:axis3", "pad:button0", "pad:dpad_up" });
+        var wheel = In("Joysticks and wheels/Racing wheel and pedals");
+        wheel.First().Path.Should().Be("pad:axis0");
+        wheel.Where(e => e.Parent == "pad:axis0").Select(e => e.Path).Should().Equal("pad:axis0-", "pad:axis0+");
+        In("Joysticks and wheels/Axes by number").Count(e => e.Parent.Length == 0).Should().Be((int)JoyAxis.Max);
+        In("Joysticks and wheels/Buttons by number").Should().HaveCount(32);
+        InputSourcePath.Parse("pad:axis3+").Should().Match<InputSource>(s => s.RawIndex == 3 && s.AxisRange == JoyAxisRange.Positive);
+        InputControlCatalog.GroupNotes.Should().ContainKey("Joysticks and wheels");
+
+        In("Eye tracker").Select(e => e.Path).Should().Contain("@eye:gaze").And.Contain("@eye:head/orientation");
+        InputControlCatalog.Entries.Where(e => e.Matches("steering")).Should().Contain(e => e.Path == "pad:axis0");
+        InputControlCatalog.Entries.Where(e => e.Matches("hat")).Should().Contain(e => e.Path == "pad:dpad_left");
+        InputControlCatalog.Entries.Where(e => e.Matches("pedal")).Should().Contain(e => e.Path == "pad:axis2");
+        // A word must start a word: "left stick" finds no joystick hat ("joystick"), "lt" no Alt.
+        InputControlCatalog.Entries.Where(e => e.Matches("left stick")).Should().NotContain(e => e.Label.StartsWith("Hat"));
+        InputControlCatalog.Entries.Where(e => e.Matches("lt")).Should().NotContain(e => e.Path == "key:alt");
+        InputControlCatalog.Entries.Where(e => e.Matches("leftstick")).Should().Contain(e => e.Path == "pad:left_stick");
+        InputControlCatalog.Find("ray(mouse:position)").Kind.Should().Be(ActionValueKind.Ray3D);
     }
 
     [Fact]

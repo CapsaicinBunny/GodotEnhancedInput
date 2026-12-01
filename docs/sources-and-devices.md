@@ -64,6 +64,13 @@ aliases (`south`, `east`, `west`, `north`) and shoulder aliases (`lb`, `rb`, `lt
 pressed in is `pad:left_stick_press` / `pad:right_stick_press` (or `l3` / `r3`): `pad:left_stick` is
 the stick itself.
 
+Joysticks, flight sticks, throttles, wheels and pedals are joypads to Godot too, read by axis and button
+number: `pad:axis0` (the same axis as `pad:left_x`), `pad:axis3+`, `pad:button12`. Which control sits on which
+number depends on the hardware (a wheel's steering is usually axis 0, a flight stick's twist axis 2 and its
+throttle axis 3; a hat reads as the d-pad). Listen in the editor finds the one you move, the Devices workspace
+shows them all, and a [device profile](#device-profiles) can name them for prompts. The editor's input list
+(`InputControlCatalog`) offers these usual layouts and every axis and button by number.
+
 ### Value natures
 
 Each source has a nature: **state** (held buttons, stick positions), **delta** (an amount per tick:
