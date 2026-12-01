@@ -9,10 +9,31 @@ Start → Press A → ⚡ play_flares → Wait 3 s → ┬ Press X              
                                              └ Left stick ⟲ 270°   ┘
 ```
 
+## The Graph tab
+
+The dock's **Graph** tab shows an action as nodes, in the style of a node-based effects editor.
+
+- **Master node:** one per action, named after it (`move · Axis2D`). It has one input port per mapping, then the
+  action's own modifiers and triggers as blocks, then the output.
+- **Mapping containers:** each port is fed by one container per mapping. A container stacks the input (`keys:w/s/a/d`,
+  `pad:left_stick`, a macro's steps), then its modifiers in the order they run, then its triggers.
+- **Context frames:** containers sit in a frame named after the mapping context they belong to.
+- **Editing:**
+  - Click a block to edit it in the panel on the right, instead of the Inspector. The panel has **Earlier**, **Later**,
+    **Change…** and **Remove**.
+  - **+ Modifier** and **+ Trigger** add to that mapping, or to the action on the master node.
+  - **Add mapping…** maps the action in another context. Delete removes a selected mapping.
+- **Staying in sync:** the graph is drawn from the same resources as the Mappings tab, and redrawn after every change
+  on either side, undo included.
+- **From the Mappings tab:** clicking a modifier or trigger card, or the **Graph** button, opens the graph with that
+  node selected.
+
+A macro's container has **Edit steps**, which opens its step graph (below). **◂ action** returns.
+
 ## Making a macro
 
-1. **Open the Sequences tab.** In the Enhanced Input dock, either:
-   - open the **Sequences** tab and pick **New macro…**, then choose an action;
+1. **Open the Graph tab.** In the Enhanced Input dock, either:
+   - open the **Graph** tab and pick **New macro…**, then choose an action;
    - select a mapping and press **Macro**.
 
    A macro is a mapping with no input that carries a `SequenceTrigger`. Its action fires when the sequence is performed.

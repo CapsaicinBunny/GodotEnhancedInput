@@ -70,6 +70,25 @@ public partial class EnhancedInputDock : ISequenceHost
         undo.CommitAction();
     }
 
+    void ISequenceHost.EditAction(EnhancedInputAction action, string label, Action<EditorUndoRedoManager> fill)
+    {
+        if (action == null) return;
+        var undo = _plugin.GetUndoRedo();
+        undo.CreateAction(label);
+        fill(undo);
+        undo.AddDoMethod(this, MethodName.SaveAction, action);
+        undo.AddUndoMethod(this, MethodName.SaveAction, action);
+        undo.CommitAction();
+    }
+
+    /// <summary>Shows an action's graph with a mapping, modifier or trigger selected (instead of the Inspector).</summary>
+    private void ShowInGraph(EnhancedInputAction action, Resource select)
+    {
+        if (action == null) return;
+        _tabs.CurrentTab = TabSequences;
+        Sequences?.ShowAction(action, select);
+    }
+
     void ISequenceHost.InspectResource(Resource resource)
     {
         if (resource != null) EditInInspector(resource);

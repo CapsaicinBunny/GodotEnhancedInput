@@ -211,7 +211,7 @@ public partial class EnhancedInputDock : VBoxContainer
         _tabs.AddWorkspace(BuildCalibrationTab(), "Calibration", Icon("JoyAxis") ?? Icon("InputEventJoypadMotion"));
         _tabs.AddWorkspace(BuildProfilerTab(), "Profiler", Icon("Profiler") ?? Icon("Time"));
         _tabs.AddWorkspace(BuildRecordingsTab(), "Recordings", Icon("Animation"));
-        _tabs.AddWorkspace(BuildSequencesTab(), "Sequences", Icon("GraphEdit") ?? Icon("VisualShader"));
+        _tabs.AddWorkspace(BuildSequencesTab(), "Graph", Icon("GraphEdit") ?? Icon("VisualShader"));
     }
 
     /// <summary>The bar above the workspaces: the plugin, the config shown, project counts, problem counters, help.</summary>
@@ -299,7 +299,7 @@ public partial class EnhancedInputDock : VBoxContainer
                 "Calibration: guided calibration into a device profile.\n" +
                 "Profiler: the pipeline from raw input to the action, tick by tick.\n" +
                 "Recordings: inspect and replay a recorded session.\n" +
-                "Sequences: macros as graphs of presses, chords, stick motions, waits and events; record and test them.\n\n" +
+                "Graph: an action's mappings, modifiers and triggers as nodes, edited in place; macros as graphs of steps, recorded and tested.\n\n" +
                 "Every edit is undoable (Ctrl+Z) and saved at once. The documentation is in the plugin's docs folder.",
             DialogAutowrap = true,
         };

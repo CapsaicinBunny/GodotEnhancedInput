@@ -23,6 +23,9 @@ internal interface ISequenceHost
     /// <summary>One undoable edit of resources in a context file, which is saved after it (and after undo and redo).</summary>
     void EditContext(string path, string label, Action<EditorUndoRedoManager> fill);
 
+    /// <summary>One undoable edit of an action, which is saved after it (its file, or the contexts it lives in).</summary>
+    void EditAction(EnhancedInputAction action, string label, Action<EditorUndoRedoManager> fill);
+
     /// <summary>Opens a resource in the Inspector.</summary>
     void InspectResource(Resource resource);
 

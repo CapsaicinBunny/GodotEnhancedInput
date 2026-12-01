@@ -8,9 +8,10 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// The <b>Sequences</b> workspace: every macro of the shown contexts on the left; the selected one as a graph in the
-/// middle (steps as nodes, what follows what as connections, alternatives as several connections out of one step);
-/// the selected step's settings on the right. Steps are added from the searchable list (the toolbar, a right-click, or
+/// The <b>Graph</b> workspace. Pick an action on the left: its whole processing shows as a graph (each mapping's input,
+/// modifiers and triggers, then the action's own, then the output), edited in the panel on the right. A macro mapping
+/// opens into its steps: a sequence as a graph (steps as nodes, what follows what as connections, alternatives as
+/// several connections out of one step), the selected step's settings on the right. Steps are added from the searchable list (the toolbar, a right-click, or
 /// dragging a connection into empty space). <b>Record</b> turns a performed combination into steps; <b>Test</b> runs
 /// the macro on live input and lights the steps it waits for. Every edit is undoable and saves the context.
 /// </summary>
@@ -26,9 +27,9 @@ public partial class SequenceWorkspace : VBoxContainer
     private GraphEdit _graph;
     private VBoxContainer _form;
     private Label _status, _title;
-    private Button _record, _test;
+    private Button _record, _test, _back, _addStep, _layOut;
+    private MenuButton _addMapping;
     private TypeListPicker _picker;
-    private readonly List<(string Path, int Binding, int Trigger)> _entries = new();
 
     // Test and record.
     private InputPlayer _testPlayer;
@@ -71,51 +72,62 @@ public partial class SequenceWorkspace : VBoxContainer
 
         // Left: the macros.
         var left = ui.Column(6);
-        left.AddChild(ui.Subheading("Macros"));
+        left.AddChild(ui.Subheading("Actions"));
         _list = new ItemList { Name = "SeqList", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, ui.Px(160)) };
-        _list.ItemSelected += index => OpenEntry((int)index);
+        _list.ItemSelected += index => { if (index >= 0 && index < _actionEntries.Count) ShowAction(_actionEntries[(int)index]); };
         left.AddChild(_list);
         var newMacro = new MenuButton { Name = "SeqNew", Text = "New macro…", Flat = false, TooltipText = "Make a macro for an action: a mapping with no input that fires when the sequence is performed." };
         newMacro.AboutToPopup += () => FillNewMacroMenu(newMacro.GetPopup());
         newMacro.GetPopup().IdPressed += id => NewMacro((int)id);
         left.AddChild(newMacro);
-        left.AddChild(ui.MutedLabel("A macro is a mapping with no input and a Sequence trigger. Its action fires when the steps are performed.", small: true, wrap: true));
+        left.AddChild(ui.MutedLabel("An action's graph: its mappings, modifiers and triggers. A macro is a mapping with no input whose steps fire the action.", small: true, wrap: true));
 
         // Middle: the graph.
         var center = ui.Column(6);
         var (bar, row) = ui.Toolbar();
-        _title = new Label { Name = "SeqTitle", Text = "No macro open", ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _back = ui.Button("Back", BackToAction, "Back", "Back to the action's graph");
+        _back.Name = "SeqBack";
+        row.AddChild(_back);
+        _title = new Label { Name = "SeqTitle", Text = "Pick an action", ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         row.AddChild(_title);
-        Button add = null;
-        add = ui.Button("Add step…", () => OpenStepList(add, null, -1), "Add", "Add a step: a press, a chord, a stick motion, a wait, a condition or an event.");
-        row.AddChild(add);
+        _addMapping = new MenuButton { Name = "SeqAddMapping", Text = "Add mapping…", Flat = false, TooltipText = "Map this action in a context (then set its input on the right)." };
+        _addMapping.AboutToPopup += () => FillAddMappingMenu(_addMapping.GetPopup());
+        _addMapping.GetPopup().IndexPressed += index => AddMapping(_addMapping.GetPopup().GetItemMetadata((int)index).AsString());
+        row.AddChild(_addMapping);
+        _addStep = ui.Button("Add step…", () => OpenStepList(_addStep, null, -1), "Add", "Add a step: a press, a chord, a stick motion, a wait, a condition or an event.");
+        _addStep.Name = "SeqAdd";
+        row.AddChild(_addStep);
         _record = ui.Button("Record", ToggleRecord, "Record", "Perform the combination: presses and stick directions become steps, with windows around your timing.");
         _record.Name = "SeqRecord";
         row.AddChild(_record);
         _test = ui.Button("Test", ToggleTest, "Play", "Perform the macro: the steps it waits for light up, and you see when it fires or why it broke.");
         _test.Name = "SeqTest";
         row.AddChild(_test);
-        row.AddChild(ui.Button("Lay out", LayOut, "GridLayout", "Place the steps left to right by their order."));
+        _layOut = ui.Button("Lay out", LayOut, "GridLayout", "Place the steps left to right by their order.");
+        _layOut.Name = "SeqLayOut";
+        row.AddChild(_layOut);
         center.AddChild(bar);
         _graph = new GraphEdit
         {
             Name = "SeqGraph", SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill,
             RightDisconnects = true, ShowArrangeButton = false, MinimapEnabled = false,
         };
-        _graph.ConnectionRequest += OnConnect;
-        _graph.DisconnectionRequest += OnDisconnect;
-        _graph.DeleteNodesRequest += OnDelete;
-        _graph.NodeSelected += node => Select(IdOf(node.Name));
+        _graph.ConnectionRequest += (a, b, c, d) => { if (_mode == SequenceMode) OnConnect(a, b, c, d); else _status.Text = "The order is set on the right (Earlier, Later): connections here follow it."; };
+        _graph.DisconnectionRequest += (a, b, c, d) => { if (_mode == SequenceMode) OnDisconnect(a, b, c, d); };
+        _graph.DeleteNodesRequest += names => { if (_mode == SequenceMode) OnDelete(names); else OnActionDelete(names); };
+        _graph.NodeSelected += node => { if (_mode == SequenceMode) Select(IdOf(node.Name)); else SelectItem(node.Name); };
         _graph.NodeDeselected += _ => { };
-        _graph.EndNodeMove += OnMoved;
+        _graph.EndNodeMove += () => { if (_mode == SequenceMode) OnMoved(); };
         _graph.ConnectionToEmpty += (from, port, at) =>
         {
+            if (_mode == ActionMode) return;
             if (Sequence?.Find(IdOf(from)) is ModifierNode modifier) { OpenModifierList(_graph.GetScreenPosition() + at, -1, feedFrom: modifier.Id); return; }
             OpenStepList(null, _graph.GetScreenPosition() + at, IdOf(from));
         };
-        _graph.PopupRequest += at => OpenStepList(null, _graph.GetScreenPosition() + at, -1);
+        _graph.PopupRequest += at => { if (_mode == SequenceMode) OpenStepList(null, _graph.GetScreenPosition() + at, -1); };
         _graph.ConnectionFromEmpty += (to, port, at) =>
         {
+            if (_mode == ActionMode) return;
             // From a value port (a step's, or a modifier's input): a modifier that feeds it. From a flow input: nothing.
             if (Sequence?.Find(IdOf(to)) is { } node && (node is ModifierNode || (node.TakesValue && port == ValueInPort(node))))
                 OpenModifierList(_graph.GetScreenPosition() + at, node.Id);
@@ -143,6 +155,27 @@ public partial class SequenceWorkspace : VBoxContainer
         _title = FindChild("SeqTitle", true, false) as Label;
         _record = FindChild("SeqRecord", true, false) as Button;
         _test = FindChild("SeqTest", true, false) as Button;
+        _back = FindChild("SeqBack", true, false) as Button;
+        _addStep = FindChild("SeqAdd", true, false) as Button;
+        _layOut = FindChild("SeqLayOut", true, false) as Button;
+        _addMapping = FindChild("SeqAddMapping", true, false) as MenuButton;
+    }
+
+    private void UpdateToolbar()
+    {
+        bool steps = _mode == SequenceMode;
+        if (_back != null) { _back.Visible = steps; _back.Text = $"◂ {CurrentAction?.GetDisplayName() ?? "Back"}"; }
+        if (_addMapping != null) _addMapping.Visible = !steps;
+        if (_addStep != null) _addStep.Visible = steps;
+        if (_record != null) _record.Visible = steps;
+        if (_test != null) _test.Visible = steps;
+        if (_layOut != null) _layOut.Visible = steps;
+    }
+
+    private void BackToAction()
+    {
+        var action = Binding?.Action ?? CurrentAction;
+        if (action != null) ShowAction(action, Trigger);
     }
 
     // ------------------------------------------------------------------
@@ -169,6 +202,8 @@ public partial class SequenceWorkspace : VBoxContainer
         _binding = binding;
         _trigger = trigger;
         _selectedId = -1;
+        _mode = SequenceMode;
+        if (Binding?.Action is { } owner) _actionName = string.IsNullOrEmpty(owner.Name) ? owner.Id : owner.Name;
         if (Trigger is { Sequence: null } empty)
             Host?.EditContext(_path, "New sequence", u =>
             {
@@ -182,39 +217,12 @@ public partial class SequenceWorkspace : VBoxContainer
     public void Refresh()
     {
         if (_list == null) return;
-        FillList();
+        if (_mode == SequenceMode && Sequence == null) _mode = ActionMode;   // the macro is gone (undo, removed)
+        FillActionList();
+        UpdateToolbar();
         BuildGraph();
-        BuildForm();
-    }
-
-    private void FillList()
-    {
-        _entries.Clear();
-        _list.Clear();
-        var host = Host;
-        if (host == null) return;
-        foreach (var (path, context) in host.SequenceContexts())
-            for (int b = 0; b < context.Bindings.Count; b++)
-            {
-                var binding = context.Bindings[b];
-                if (binding?.Triggers == null) continue;
-                for (int t = 0; t < binding.Triggers.Count; t++)
-                {
-                    if (binding.Triggers[t] is not SequenceTrigger) continue;
-                    _entries.Add((path, b, t));
-                    int index = _list.AddItem($"{binding.Action?.GetDisplayName() ?? "(no action)"}  ·  {context.Name}");
-                    _list.SetItemTooltip(index, path);
-                    if (path == _path && b == _binding && t == _trigger) _list.Select(index);
-                }
-            }
-        if (_entries.Count == 0) _list.AddItem("No macros yet: use New macro…", selectable: false);
-    }
-
-    private void OpenEntry(int index)
-    {
-        if (index < 0 || index >= _entries.Count) return;
-        var (path, binding, trigger) = _entries[index];
-        Open(path, binding, trigger);
+        if (_mode == ActionMode) BuildActionForm();
+        else BuildForm();
     }
 
     private void FillNewMacroMenu(PopupMenu menu)
@@ -285,13 +293,18 @@ public partial class SequenceWorkspace : VBoxContainer
         if (_graph == null) return;
         _graph.ClearConnections();
         foreach (var child in _graph.GetChildren())
-            if (child is GraphNode)
+            if (child is GraphElement)
             {
                 _graph.RemoveChild(child);
                 child.QueueFree();
             }
+        if (_mode == ActionMode)
+        {
+            BuildActionGraph();
+            return;
+        }
         var sequence = Sequence;
-        _title.Text = sequence == null ? "No macro open" : $"{Binding?.Action?.GetDisplayName() ?? "(no action)"}  ·  {Context?.Name}";
+        _title.Text = sequence == null ? "No macro open" : $"Macro steps  ·  {Binding?.Action?.GetDisplayName() ?? "(no action)"}  ·  {Context?.Name}";
         if (sequence == null)
         {
             _status.Text = "Pick a macro on the left, or make one with New macro….";
