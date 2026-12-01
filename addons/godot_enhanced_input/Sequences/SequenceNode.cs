@@ -1,0 +1,104 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>What a node reported for one step.</summary>
+public enum NodeResult
+{
+    /// <summary>Still waiting.</summary>
+    Waiting,
+    /// <summary>Done: the sequence moves on to the nodes after it.</summary>
+    Done,
+}
+
+/// <summary>What a node is given each step.</summary>
+public readonly struct SequenceContext
+{
+    /// <summary>A context for one step.</summary>
+    public SequenceContext(InputPlayer player, EnhancedInputAction action, double delta)
+    {
+        Player = player;
+        Action = action;
+        Delta = delta;
+    }
+
+    /// <summary>The player.</summary>
+    public InputPlayer Player { get; }
+
+    /// <summary>The action the sequence belongs to.</summary>
+    public EnhancedInputAction Action { get; }
+
+    /// <summary>Seconds since the previous step.</summary>
+    public double Delta { get; }
+}
+
+/// <summary>
+/// A node of an <see cref="InputSequence"/>: an input to wait for, a motion, a wait, a condition, an event, or the start
+/// or end. Each node is reached when one before it is done, and is done itself within its window
+/// (<see cref="MinSeconds"/> to <see cref="MaxSeconds"/> after it was reached) while <see cref="Only"/> holds. Nodes
+/// keep no state: a player's progress is in its <see cref="SequenceRun"/>.
+/// </summary>
+[Tool]
+[Icon("res://addons/godot_enhanced_input/Icons/InputTrigger.svg")]
+public abstract partial class SequenceNode : Resource
+{
+    /// <summary>The node's id in its sequence (links refer to it).</summary>
+    [Export] public int Id { get; set; }
+
+    /// <summary>Where the node sits in the graph editor.</summary>
+    [Export] public Vector2 GraphPosition { get; set; }
+
+    /// <summary>The earliest it counts after it was reached, in seconds (an earlier input is ignored).</summary>
+    [Help("The earliest it counts after the previous step, in seconds. An earlier input is ignored.")]
+    [Export(PropertyHint.Range, "0,10,0.01,or_greater,suffix:s")] public float MinSeconds { get; set; }
+
+    /// <summary>The latest it counts after it was reached, in seconds (0: no limit). Later, the run breaks.</summary>
+    [Help("The latest it counts after the previous step, in seconds (0: no limit). Later, the sequence starts over.")]
+    [Export(PropertyHint.Range, "0,10,0.01,or_greater,suffix:s")] public float MaxSeconds { get; set; }
+
+    /// <summary>A condition that must hold for the node to count (empty: always).</summary>
+    [Help("Only counts while this holds: in a context, on the ground, with a gamepad…")]
+    [Export] public InputCondition Only { get; set; }
+
+    /// <summary>True for nodes that are done as soon as they are reached (start, events, end).</summary>
+    public virtual bool IsInstant => false;
+
+    /// <summary>True for nodes with their own timing, which have no window.</summary>
+    public virtual bool HasWindow => !IsInstant;
+
+    /// <summary>How many parts the node tracks (chords).</summary>
+    public virtual int Parts => 0;
+
+    /// <summary>True when the node reads other actions.</summary>
+    public virtual bool ReadsOtherActions => Only != null && Only.ReadsOtherActions;
+
+    /// <summary>Adds the actions the node reads.</summary>
+    public virtual void CollectActions(List<EnhancedInputAction> into) => Only?.CollectActions(into);
+
+    /// <summary>Called when the node is reached (the run's state is already reset).</summary>
+    public virtual void Enter(in SequenceContext context, NodeRun run) { }
+
+    /// <summary>One step while the node is waited for.</summary>
+    public abstract NodeResult Update(in SequenceContext context, NodeRun run);
+
+    /// <summary>The node in a few words ("Press A", "L stick ⟲ 270°").</summary>
+    public abstract string Describe();
+
+    /// <inheritdoc/>
+    public override void _ValidateProperty(Godot.Collections.Dictionary property)
+    {
+        string name = property["name"].AsString();
+        bool hidden = name is nameof(MinSeconds) or nameof(MaxSeconds) ? !HasWindow : name == nameof(Only) && IsInstant;
+        if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+    }
+
+    /// <summary>How strongly a raw value is pushed: a button's press, a stick's length.</summary>
+    protected static float PushOf(Vector4 value) => Mathf.Max(new Vector2(value.X, value.Y).Length(), Mathf.Max(Mathf.Abs(value.Z), Mathf.Abs(value.W)));
+
+    /// <summary>The name of an input for summaries.</summary>
+    protected static string NameOf(InputSource source) => source == null || source.Kind == SourceKind.None ? "(no input)" : InputSourcePath.Format(source);
+
+    /// <summary>The name of an action for summaries.</summary>
+    protected static string NameOf(EnhancedInputAction action) => action == null ? "(no action)" : action.GetDisplayName();
+}

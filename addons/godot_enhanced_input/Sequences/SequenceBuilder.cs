@@ -1,0 +1,81 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>A press captured while recording a sequence: what was pressed and when (seconds from the first).</summary>
+public readonly struct RecordedPress
+{
+    /// <summary>A press.</summary>
+    public RecordedPress(InputSource input, double at, Vector2 direction = default)
+    {
+        Input = input;
+        At = at;
+        Direction = direction;
+    }
+
+    /// <summary>The key, button or stick.</summary>
+    public InputSource Input { get; }
+
+    /// <summary>When, in seconds from the first press.</summary>
+    public double At { get; }
+
+    /// <summary>For a stick: the direction it was pushed (zero for buttons).</summary>
+    public Vector2 Direction { get; }
+}
+
+/// <summary>Builds sequences: from a combo, or from presses recorded while someone performed it.</summary>
+public static class SequenceBuilder
+{
+    /// <summary>
+    /// The sequence a combo stands for: each step a press of its action (a release when it completes on
+    /// <see cref="ActionEvents.Completed"/>), within its time limit; the cancel actions cancel it. Tolerance and
+    /// out-of-order settings have no equivalent and are dropped.
+    /// </summary>
+    public static InputSequence FromCombo(ComboTrigger combo)
+    {
+        var steps = new List<SequenceNode>();
+        if (combo?.Steps != null)
+            foreach (var step in combo.Steps)
+            {
+                if (step == null) continue;
+                var moment = (step.CompletesOn & ActionEvents.Completed) != 0 && (step.CompletesOn & ActionEvents.Triggered) == 0 ? PressMoment.Release : PressMoment.Press;
+                var node = PressNode.Of(step.Action, moment);
+                if (steps.Count > 0) node.MaxSeconds = step.TimeLimit;
+                steps.Add(node);
+            }
+        var sequence = InputSequence.Chain(steps.ToArray());
+        if (combo?.CancelActions != null && combo.CancelActions.Count > 0)
+        {
+            var any = new AnyOfCondition();
+            foreach (var action in combo.CancelActions)
+                if (action != null) any.Conditions.Add(ActionTriggeredCondition.Of(action));
+            if (any.Conditions.Count > 0) sequence.CancelWhen = any;
+        }
+        return sequence;
+    }
+
+    /// <summary>
+    /// A chain of the recorded presses, each within a window around the gap it was performed with: from
+    /// <c>gap × (1 − slack)</c> to <c>gap × (1 + slack) + 0.15 s</c>. Stick pushes become direction steps.
+    /// </summary>
+    public static InputSequence FromRecording(IReadOnlyList<RecordedPress> presses, float slack = 0.5f)
+    {
+        var steps = new List<SequenceNode>();
+        for (int i = 0; i < (presses?.Count ?? 0); i++)
+        {
+            var press = presses[i];
+            SequenceNode node = press.Direction != Vector2.Zero
+                ? MotionNode.Of(press.Input, MotionKind.Direction, press.Direction.Normalized())
+                : PressNode.Of(press.Input);
+            if (i > 0)
+            {
+                double gap = press.At - presses[i - 1].At;
+                node.MinSeconds = (float)System.Math.Max(0, gap * (1 - slack));
+                node.MaxSeconds = (float)(gap * (1 + slack) + 0.15);
+            }
+            steps.Add(node);
+        }
+        return InputSequence.Chain(steps.ToArray());
+    }
+}

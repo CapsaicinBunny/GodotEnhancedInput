@@ -369,6 +369,9 @@ public static class BindingValidator
                 case TapTrigger { Taps: <= 1, TapSeconds: <= 0f }:
                     add(IssueSeverity.Info, IssueRules.TapOfAnyLength, "A single Tap of any length fires on every release (a Released trigger says so more plainly).", at);
                     break;
+                case SequenceTrigger sequence:
+                    CheckSequence(sequence.Sequence, at, self, bound, add);
+                    break;
                 case ComboTrigger combo:
                     if (combo.Steps.Count == 0) add(IssueSeverity.Error, IssueRules.EmptyCombo, "A combo trigger has no steps.", at);
                     for (int s = 0; s < combo.Steps.Count; s++)
@@ -380,6 +383,69 @@ public static class BindingValidator
                     break;
             }
         }
+    }
+
+    // A sequence must start and end, reach every node, and have its steps filled in.
+    private static void CheckSequence(InputSequence sequence, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
+    {
+        if (sequence == null)
+        {
+            add(IssueSeverity.Error, IssueRules.MissingSequence, "A Sequence trigger has no sequence.", at);
+            return;
+        }
+        var start = sequence.Start;
+        if (start == null)
+        {
+            add(IssueSeverity.Error, IssueRules.SequenceNoEnd, "The sequence has no start node.", at);
+            return;
+        }
+        // What the start reaches.
+        var reached = new HashSet<int> { start.Id };
+        var queue = new Queue<int>();
+        queue.Enqueue(start.Id);
+        while (queue.Count > 0)
+            foreach (int next in sequence.NextIds(queue.Dequeue()))
+                if (sequence.Find(next) != null && reached.Add(next)) queue.Enqueue(next);
+        bool ends = false;
+        foreach (var node in sequence.Nodes)
+        {
+            if (node == null) { add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty node slot in the sequence.", at); continue; }
+            string where = $"{at} node {node.Id} ({node.Describe()})";
+            if (node is EndNode && reached.Contains(node.Id)) ends = true;
+            if (!reached.Contains(node.Id) && node is not StartNode)
+                add(IssueSeverity.Warning, IssueRules.SequenceUnreachableNode, "Nothing leads to this node: it is never reached.", where);
+            if (node.HasWindow && node.MaxSeconds > 0f && node.MinSeconds > node.MaxSeconds)
+                add(IssueSeverity.Warning, IssueRules.SequenceWindowSwapped, $"Its window opens at {node.MinSeconds:0.##} s but closes at {node.MaxSeconds:0.##} s: it never counts.", where);
+            switch (node)
+            {
+                case PressNode press when press.Source == StepSource.Input ? press.Input == null || press.Input.Kind == SourceKind.None : press.Action == null:
+                case MotionNode motion when motion.Source == StepSource.Input ? motion.Input == null || motion.Input.Kind == SourceKind.None : motion.Action == null:
+                    add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This step has no input or action to wait for.", where);
+                    break;
+                case ChordNode chord when chord.Parts == 0:
+                    add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This chord has nothing to press.", where);
+                    break;
+                case EventNode marker when marker.Kind switch
+                {
+                    SequenceEventKind.FireAction => marker.Action == null,
+                    SequenceEventKind.Haptic => marker.Haptic == null,
+                    _ => marker.EventName == null || marker.EventName.IsEmpty,
+                }:
+                    add(IssueSeverity.Error, IssueRules.SequenceEmptyEvent, "This marker has no event name, action or effect.", where);
+                    break;
+                case ConditionNode wait:
+                    CheckCondition(wait.Condition, where, "A condition step", self, bound, add);
+                    break;
+            }
+            if (node.Only != null) CheckCondition(node.Only, where, "A step's Only", self, bound, add);
+            var actions = new List<EnhancedInputAction>();
+            if (node is PressNode or MotionNode or ChordNode) node.CollectActions(actions);
+            foreach (var action in actions)
+                if (action != null && action != self && !bound.Contains(action))
+                    add(IssueSeverity.Warning, IssueRules.UnboundTriggerAction, $"This step waits for {action.Name}, which is not bound in any of these contexts.", where);
+        }
+        if (!ends) add(IssueSeverity.Error, IssueRules.SequenceNoEnd, "The sequence never reaches an end node: it never fires.", at);
+        if (sequence.CancelWhen != null) CheckCondition(sequence.CancelWhen, $"{at} cancel", "The sequence's Cancel When", self, bound, add);
     }
 
     // A condition must be filled in, and the actions it reads bound somewhere; combinations are checked through.
@@ -640,6 +706,12 @@ public static class IssueRules
     public const string ReleaseWindowTooShort = "release-window-too-short";
     public const string TapOfAnyLength = "tap-of-any-length";
     public const string InvalidRule = "invalid-rule";
+    public const string MissingSequence = "missing-sequence";
+    public const string SequenceNoEnd = "sequence-no-end";
+    public const string SequenceUnreachableNode = "sequence-unreachable-node";
+    public const string SequenceMissingInput = "sequence-missing-input";
+    public const string SequenceEmptyEvent = "sequence-empty-event";
+    public const string SequenceWindowSwapped = "sequence-window-swapped";
 #pragma warning restore CS1591
 
     private static readonly Dictionary<string, string> Titles = new()
@@ -682,6 +754,12 @@ public static class IssueRules
         [ReleaseWindowTooShort] = "Release window shorter than the hold",
         [TapOfAnyLength] = "Single tap of any length",
         [InvalidRule] = "Rule does not parse",
+        [MissingSequence] = "Sequence trigger without a sequence",
+        [SequenceNoEnd] = "Sequence never ends",
+        [SequenceUnreachableNode] = "Sequence step never reached",
+        [SequenceMissingInput] = "Sequence step without its input",
+        [SequenceEmptyEvent] = "Sequence marker without its event",
+        [SequenceWindowSwapped] = "Sequence step window swapped",
     };
 
     /// <summary>A rule's name for people; the code itself for a rule this version does not know.</summary>

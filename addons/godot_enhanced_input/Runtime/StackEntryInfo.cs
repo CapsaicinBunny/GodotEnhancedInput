@@ -98,6 +98,7 @@ public static class StackEntryInfo
         [nameof(ConditionTrigger)] = ("Other actions and conditions", "Requires, blocks on or fires by a condition: chords, \"not while aiming\", \"only with a gamepad\"."),
         [nameof(ChordTrigger)] = ("Other actions and conditions", "Only while another action fires (Shift + Space)."),
         [nameof(ChordBlockerTrigger)] = ("Other actions and conditions", "Quiet while another action fires (Space alone, not Shift + Space)."),
+        [nameof(SequenceTrigger)] = ("Other actions and conditions", "A macro: a graph of presses, chords, stick motions, waits and events, edited in the Sequences tab."),
         [nameof(ComboTrigger)] = ("Other actions and conditions", "A sequence of actions in order, each in its time."),
         [nameof(DirectionTrigger)] = ("Motion and pointing", "While a 2D value points into a sector (up-attack, 8-way)."),
         [nameof(FlickTrigger)] = ("Motion and pointing", "A stick pushed from rest to full travel quickly."),
