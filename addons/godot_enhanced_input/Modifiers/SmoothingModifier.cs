@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -7,20 +8,38 @@ public enum SmoothingMode
 {
     /// <summary>The average of the last <see cref="SmoothingModifier.Samples"/> ticks.</summary>
     Average,
-    /// <summary>Moves towards the input at <see cref="SmoothingModifier.Rate"/> per second (exponential).</summary>
+    /// <summary>Moves towards the input at <see cref="SmoothingModifier.Rate"/> per second (exponential: a low-pass filter).</summary>
     Exponential,
+    /// <summary>The median of the last <see cref="SmoothingModifier.Samples"/> ticks, per component: single spikes are ignored.</summary>
+    Median,
+    /// <summary>Follows the input at most <see cref="SmoothingModifier.MaxRate"/> units per second (a slew limit).</summary>
+    RateLimit,
+    /// <summary>
+    /// Only the fast part: the input minus its slow drift (followed at <see cref="SmoothingModifier.Rate"/> per second, as in
+    /// Exponential), so a bias that creeps in fades away. A value held still fades to zero.
+    /// </summary>
+    HighPass,
+    /// <summary>
+    /// Steady when the input moves slowly, quick when it moves fast: an exponential follow whose speed rises with the
+    /// input's speed (a "1€ filter": <see cref="SmoothingModifier.MinCutoff"/>, <see cref="SmoothingModifier.SpeedResponse"/>).
+    /// For pointers, aim and tracked values: no jitter at rest, no lag in a quick move.
+    /// </summary>
+    Adaptive,
 }
 
 /// <summary>
-/// Smooths a value over time, either by averaging the last few ticks or by following the input
-/// exponentially. Memory is kept per binding and player.
+/// Smooths a value over time: an average or the median of the last few ticks, an exponential follow, a rate limit,
+/// a high-pass (the drift taken out), or an adaptive follow. Rotations (quaternion actions, a pose's rotation, a ray's
+/// direction, a 2D pose's heading) are followed along the shortest arc: at <see cref="Rate"/> per second, or turning at
+/// most <see cref="MaxRate"/> radians per second in RateLimit mode. <see cref="Predict"/> looks ahead by the output's
+/// estimated velocity, making up for the lag smoothing adds (values, not rotations). Memory is kept per binding and player.
 /// </summary>
 [Tool]
 public partial class SmoothingModifier : InputModifier
 {
-    private SmoothingMode _mode = SmoothingMode.Average;
+    private protected SmoothingMode _mode = SmoothingMode.Average;
 
-    /// <summary>Average of recent samples, or exponential follow.</summary>
+    /// <summary>How it smooths.</summary>
     [Export]
     public SmoothingMode Mode
     {
@@ -28,29 +47,89 @@ public partial class SmoothingModifier : InputModifier
         set { _mode = value; NotifyPropertyListChanged(); }
     }
 
-    /// <summary>Number of ticks averaged (Average mode).</summary>
+    /// <summary>Number of ticks averaged, or whose median is taken (Average, Median).</summary>
     [Export(PropertyHint.Range, "1,60,1")] public int Samples { get; set; } = 4;
 
-    /// <summary>How quickly the output catches up, per second (Exponential mode). Higher is snappier.</summary>
+    /// <summary>
+    /// How quickly the output catches up, per second (Exponential; HighPass: how quickly the drift is followed; rotations
+    /// in every mode but RateLimit). Higher is snappier.
+    /// </summary>
     [Export(PropertyHint.Range, "0.1,60,0.1,or_greater")] public float Rate { get; set; } = 12f;
+
+    /// <summary>The most the output changes per second (RateLimit): units for values, radians for rotations.</summary>
+    [Export(PropertyHint.Range, "0,100,0.01,or_greater")] public float MaxRate { get; set; } = 2f;
+
+    /// <summary>How much an input at rest is smoothed (Adaptive): its cutoff, in Hz. Lower is steadier and slower.</summary>
+    [Export(PropertyHint.Range, "0.01,30,0.01,or_greater,suffix:Hz")] public float MinCutoff { get; set; } = 1f;
+
+    /// <summary>How much faster the output follows as the input speeds up (Adaptive). Higher: less lag in quick moves.</summary>
+    [Export(PropertyHint.Range, "0,10,0.001,or_greater")] public float SpeedResponse { get; set; } = 0.5f;
+
+    /// <summary>
+    /// Look ahead this many seconds: the output moves on by its estimated velocity (smoothed), making up for the lag of
+    /// smoothing — for tracked hands and pointers. 0: off. Not for HighPass or rotations.
+    /// </summary>
+    [Export(PropertyHint.Range, "0,0.5,0.005,or_greater,suffix:s")] public float Predict { get; set; }
+
+    // What a smoothing keeps besides ModifierMemory's own fields: the median's scratch and the prediction's estimate.
+    private sealed class State
+    {
+        public float[] Scratch;
+        public Vector3 LastOutput;
+        public Vector3 Velocity;
+        public bool HasOutput;
+    }
+
+    private static State StateOf(ModifierMemory memory)
+    {
+        if (memory.Custom is not State state) memory.Custom = state = new State();
+        return state;
+    }
 
     /// <inheritdoc/>
     public override Vector3 Apply(Vector3 value, in ModifierContext context)
     {
-        var memory = context.Memory;
-        if (_mode == SmoothingMode.Exponential)
+        var smoothed = Smooth(value, context.Memory, (float)context.Delta);
+        if (Predict <= 0f || _mode == SmoothingMode.HighPass) return smoothed;
+        // The output's velocity, smoothed so jitter does not throw the prediction about; the output moves on by it.
+        var state = StateOf(context.Memory);
+        float dt = (float)context.Delta;
+        if (state.HasOutput && dt > 0f) state.Velocity = state.Velocity.Lerp((smoothed - state.LastOutput) / dt, Alpha(2f, dt));
+        state.LastOutput = smoothed;
+        state.HasOutput = true;
+        return smoothed + state.Velocity * Predict;
+    }
+
+    private Vector3 Smooth(Vector3 value, ModifierMemory memory, float dt)
+    {
+        switch (_mode)
         {
-            if (!memory.HasPrevious)
+            case SmoothingMode.Exponential:
+            case SmoothingMode.HighPass:
             {
-                memory.Previous = value;
-                memory.HasPrevious = true;
-                return value;
+                if (!memory.HasPrevious)
+                {
+                    memory.Previous = value;
+                    memory.HasPrevious = true;
+                    return _mode == SmoothingMode.HighPass ? Vector3.Zero : value;
+                }
+                memory.Previous = memory.Previous.Lerp(value, 1f - Mathf.Exp(-Rate * dt));
+                return _mode == SmoothingMode.HighPass ? value - memory.Previous : memory.Previous;
             }
-            float t = 1f - Mathf.Exp(-Rate * (float)context.Delta);
-            memory.Previous = memory.Previous.Lerp(value, t);
-            return memory.Previous;
+            case SmoothingMode.RateLimit:
+                if (!memory.HasPrevious)
+                {
+                    memory.Previous = value;
+                    memory.HasPrevious = true;
+                    return value;
+                }
+                memory.Previous = memory.Previous.MoveToward(value, Mathf.Max(0f, MaxRate) * dt);
+                return memory.Previous;
+            case SmoothingMode.Adaptive:
+                return Adaptive(value, memory, dt);
         }
 
+        // Average and Median keep a ring of the last samples.
         int samples = Mathf.Max(1, Samples);
         if (memory.Samples == null || memory.Samples.Length != samples)
         {
@@ -58,22 +137,111 @@ public partial class SmoothingModifier : InputModifier
             memory.SampleCount = 0;
             memory.SampleIndex = 0;
         }
-
         memory.Samples[memory.SampleIndex] = value;
         memory.SampleIndex = (memory.SampleIndex + 1) % samples;
         if (memory.SampleCount < samples) memory.SampleCount++;
 
+        if (_mode == SmoothingMode.Median)
+        {
+            var state = StateOf(memory);
+            if (state.Scratch == null || state.Scratch.Length != samples) state.Scratch = new float[samples];
+            return new Vector3(Median(memory, state.Scratch, 0), Median(memory, state.Scratch, 1), Median(memory, state.Scratch, 2));
+        }
         var sum = Vector3.Zero;
         for (int i = 0; i < memory.SampleCount; i++) sum += memory.Samples[i];
         return sum / memory.SampleCount;
     }
 
+    private static float Median(ModifierMemory memory, float[] scratch, int component)
+    {
+        int count = memory.SampleCount;
+        for (int i = 0; i < count; i++) scratch[i] = memory.Samples[i][component];
+        Array.Sort(scratch, 0, count);
+        return count % 2 == 1 ? scratch[count / 2] : 0.5f * (scratch[count / 2 - 1] + scratch[count / 2]);
+    }
+
+    // The 1€ filter: an exponential follow whose cutoff rises with the (smoothed) speed of the input.
+    private Vector3 Adaptive(Vector3 value, ModifierMemory memory, float dt)
+    {
+        if (!memory.HasPrevious || dt <= 0f)
+        {
+            if (!memory.HasPrevious) memory.Previous4 = Vector4.Zero;
+            memory.Previous = value;
+            memory.HasPrevious = true;
+            return value;
+        }
+        var speed = (value - memory.Previous) / dt;
+        var smoothedSpeed = new Vector3(memory.Previous4.X, memory.Previous4.Y, memory.Previous4.Z).Lerp(speed, Alpha(1f, dt));
+        memory.Previous4 = new Vector4(smoothedSpeed.X, smoothedSpeed.Y, smoothedSpeed.Z, 0f);
+        float cutoff = Mathf.Max(0.0001f, MinCutoff) + Mathf.Max(0f, SpeedResponse) * smoothedSpeed.Length();
+        memory.Previous = memory.Previous.Lerp(value, Alpha(cutoff, dt));
+        return memory.Previous;
+    }
+
+    private static float Alpha(float cutoff, float dt) => 1f / (1f + 1f / (Mathf.Tau * cutoff * dt));
+
+    /// <inheritdoc/>
+    public override Vector4 Apply(Vector4 value, in ModifierContext context)
+    {
+        if (context.Kind != ActionValueKind.Quaternion) return base.Apply(value, context);
+        // A rotation: followed along the shortest arc.
+        var memory = context.Memory;
+        if (value == Vector4.Zero)
+        {
+            memory.HasPrevious = false;
+            return value;
+        }
+        var target = ActionValue.ToQuaternion(value);
+        if (!memory.HasPrevious)
+        {
+            memory.HasPrevious = true;
+            memory.Previous4 = ActionValue.FromQuaternion(target);
+            return memory.Previous4;
+        }
+        var previous = ActionValue.ToQuaternion(memory.Previous4);
+        float dt = (float)context.Delta;
+        float weight;
+        if (_mode == SmoothingMode.RateLimit)
+        {
+            float angle = previous.AngleTo(target);
+            float step = Mathf.Max(0f, MaxRate) * dt;
+            weight = angle <= step || angle <= 1e-6f ? 1f : step / angle;
+        }
+        else weight = 1f - Mathf.Exp(-Rate * dt);
+        memory.Previous4 = ActionValue.FromQuaternion(previous.Slerp(target, Mathf.Clamp(weight, 0f, 1f)).Normalized());
+        return memory.Previous4;
+    }
+
+    /// <inheritdoc/>
+    public override ValueField SupportedFieldsFor(ActionValueKind kind) => kind switch
+    {
+        ActionValueKind.Pose3D => ValueField.Position | ValueField.Rotation | ValueField.Velocity | ValueField.AngularVelocity,
+        ActionValueKind.Pose2D => ValueField.Position | ValueField.Heading | ValueField.Velocity | ValueField.AngularVelocity,
+        ActionValueKind.Ray3D => ValueField.Origin | ValueField.Direction,
+        ActionValueKind.TouchContact or ActionValueKind.PenSample => ValueField.Position | ValueField.Velocity | ValueField.Pressure,
+        _ => base.SupportedFieldsFor(kind),
+    };
+
+    /// <inheritdoc/>
+    protected override ValueField StructuredFields => ValueField.Position | ValueField.Rotation | ValueField.Heading | ValueField.Direction
+        | ValueField.Origin | ValueField.Velocity | ValueField.AngularVelocity | ValueField.Pressure;
+
+    /// <inheritdoc/>
+    public override bool TreatsAsRotation(ValueField field) => field is ValueField.Rotation or ValueField.Heading or ValueField.Direction;
+
     /// <inheritdoc/>
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
         base._ValidateProperty(property);
-        string name = property["name"].AsString();
-        if ((name == nameof(Samples) && _mode != SmoothingMode.Average) || (name == nameof(Rate) && _mode != SmoothingMode.Exponential))
-            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        bool shown = property["name"].AsString() switch
+        {
+            nameof(Samples) => _mode is SmoothingMode.Average or SmoothingMode.Median,
+            nameof(Rate) => _mode is SmoothingMode.Exponential or SmoothingMode.HighPass,
+            nameof(MaxRate) => _mode == SmoothingMode.RateLimit,
+            nameof(MinCutoff) or nameof(SpeedResponse) => _mode == SmoothingMode.Adaptive,
+            nameof(Predict) => _mode != SmoothingMode.HighPass,
+            _ => true,
+        };
+        if (!shown) property["usage"] = (int)PropertyUsageFlags.NoEditor;
     }
 }

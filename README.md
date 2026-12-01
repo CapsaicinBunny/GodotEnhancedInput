@@ -28,14 +28,22 @@ tracked values, ownership by device identity). What is tested and what still nee
   can ignore keys that are already held when it opens.
 - **Many sources.** Keys (physical, by code or by label), mouse buttons, motion, position and wheel,
   joypad buttons, axes and sticks (also by raw index), motion sensors of pads and phones, touch,
-  multi-finger gestures, pen pressure and tilt, InputMap actions, virtual controls, controls of
-  backend devices, and composites ("Ctrl + S", two- and four-key axes, any-of) — all with a short
-  text form such as `pad:left_stick` or `key:ctrl + key:s`.
-- **Modifiers** shape values: axial and radial deadzones, anti-deadzone, scale, player sensitivity,
-  acceleration, delta-time scale, negate, swizzle, smoothing, hysteresis, exponent and `Curve`
-  response, remap, calibration, quantize, integrate, differentiate, normalize, clamp, DPI scale,
-  gyro drift removal, 2D → world axes, view-relative (camera) rotation, field-of-view scaling, and
-  rotation conversion, offset and smoothing.
+  multi-finger gestures, pen pressure and tilt, InputMap actions, virtual controls, MIDI notes,
+  controllers and drums, controls of backend devices, and composites ("Ctrl + S", two-, four-, six-
+  and eight-key axes, any-of) — all with a short text form such as `pad:left_stick` or
+  `key:ctrl + key:s`. Mouse motion, scrolling and drags are kept apart from held inputs as amounts per
+  tick, so one Look action can take a mouse and a stick.
+- **Modifiers** shape values, each with modes rather than near-duplicates: deadzones (axial, radial,
+  adaptive) and anti-deadzone; scale (also by screen DPI, field of view or delta time), player
+  sensitivity, acceleration (by speed, or turning that ramps up at a look stick's edge); response curves
+  (drawn or a power curve, per axis or on a stick's length), remap, clamp, quantize (steps, directions
+  with a snap angle, the strongest axis), normalize (or a stick's gate shape); smoothing (average,
+  median, low-pass, rate limit, high-pass, adaptive, with prediction; rotations along the shortest arc),
+  spring-damper, hysteresis; negate, swizzle, 2D → world axes, view-relative (to the camera or a node),
+  field masks; integrate, differentiate, calibration, gyro drift removal; rotation conversion and offset.
+  Some read other actions: **combine** (scale, add, blend, gate or block by another action), **branch**
+  (run a modifier chain by a condition, one per option of an enum action, or blend two) and **latch**
+  (keep the last direction, the recent peak, or a value while another action is held).
 - **Triggers** decide when an action fires: down, pressed, released, hold, hold-and-release, tap,
   multi-tap, toggle, pulse, repeat, threshold, hysteresis, flick, distance, gaze dwell, chord, chord
   blocker, combo and code-defined predicates — with explicit, implicit and blocker roles.
@@ -53,10 +61,13 @@ tracked values, ownership by device identity). What is tested and what still nee
   the profile; hold-to-toggle for any action and ready-made accessibility presets.
 - **Devices.** A device registry whose identities survive reconnecting, controller families
   (Xbox, Elite, DualShock, DualSense, Switch, Joy-Con, Steam Deck, Steam Input) with their features,
-  device switching with fallback when a pad is lost, device profiles that calibrate and name wheels,
-  pedals and flight sticks, pluggable backends for other hardware, force feedback for wheels.
+  mappings for one kind of controller only (an Xbox and a PlayStation layout on the same buttons, each
+  with its own prompts), device switching with fallback when a pad is lost, device profiles that
+  calibrate and name wheels, pedals and flight sticks, pluggable backends for other hardware (MIDI
+  included), force feedback for wheels.
 - **XR and eye tracking.** Controller and headset poses as quaternions, hand tracking (pinch, grab,
-  joints), face and eye gaze, per-hand vibration; desktop eye trackers through a small adapter.
+  joints), face and eye gaze, per-hand vibration; mappings for one make of XR controller (Meta Quest,
+  Valve Index, Vive, Windows Mixed Reality); desktop eye trackers through a small adapter.
 - **Haptics.** Effects with envelopes, repeats and loops, mixed per motor with priorities, scaled by
   the player's vibration setting; joypad lights and handheld vibration.
 - **Local multiplayer.** Several players, each with its own contexts and profile; exclusive joypad
@@ -70,8 +81,11 @@ tracked values, ownership by device identity). What is tested and what still nee
   with the plugin (`InputGlyphs`), and icon sets can map prompts to them or to your own artwork.
 - **Debugging and tools.** A text dump of every player's contexts and actions, an F3 overlay,
   recording and deterministic replay of a player's input, a binding validator, and an editor dock
-  that edits bindings in place (actions, inputs by typing or listening, groups, modifiers, triggers,
-  with undo), shows problems, and inspects connected pads live with an input log.
+  that edits bindings in place, with undo: actions; inputs from a searchable list of every device —
+  keyboard, mouse, gamepads by make, joysticks and wheels, XR controllers by make, MIDI, eye trackers,
+  the project's own inputs — or by typing or listening; an input's parts by its control type (−X/+X …
+  −W/+W, colour-coded); groups, controller limits, glyph overrides, and searchable modifier and trigger
+  lists. It shows problems, and inspects connected pads live with an input log.
 - **Calibration and diagnostics.** An opt-in profiler of the whole pipeline (raw values, every
   modifier and trigger, consumption, context priorities, arrival times) with a timeline view, also
   live from the editor's Debugger panel; a calibration wizard for sticks, triggers, wheels, pedals and
@@ -213,7 +227,7 @@ touch controls (F2 on desktop). Open `demo.tscn` and press F6.
 dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj -c Debug
 ```
 
-737 tests run against a real headless Godot 4.8 through [2dog](https://github.com/outfox/2dog), one or
+801 tests run against a real headless Godot 4.8 through [2dog](https://github.com/outfox/2dog), one or
 more per requirement in the [design](docs/design.md); see [the test README](GodotEnhancedInput.Tests/README.md).
 The same suite runs in CI on Windows, Linux and macOS. Real hardware is covered by the
 [checklist](docs/platforms-and-hardware.md#hardware-checklist).

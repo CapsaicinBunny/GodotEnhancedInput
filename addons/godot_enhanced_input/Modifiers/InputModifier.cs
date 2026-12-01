@@ -118,6 +118,18 @@ public abstract partial class InputModifier : Resource
     /// </summary>
     public virtual bool WorksOnRotations => false;
 
+    /// <summary>
+    /// Whether a structured field is handed to this modifier as a rotation (a quaternion) — by default every field when
+    /// <see cref="WorksOnRotations"/>, none otherwise. Override for modifiers that smooth or snap rotations and vectors alike.
+    /// </summary>
+    public virtual bool TreatsAsRotation(ValueField field) => WorksOnRotations;
+
+    /// <summary>
+    /// True for modifiers that read other actions (<see cref="CombineModifier"/>, <see cref="BranchModifier"/>…): their
+    /// action is evaluated at every step of a tick, so it sees the other actions' changes in order.
+    /// </summary>
+    public virtual bool ReadsOtherActions => false;
+
     /// <summary>The structured fields this modifier type can ever change (used to show <see cref="Field"/> in the Inspector).</summary>
     protected virtual ValueField StructuredFields => ValueField.None;
 

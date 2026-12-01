@@ -3,6 +3,45 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — modifier audit
+
+### Added
+- **Combine** modifier: the value with another action's — multiplied by its strength, plus it, blended towards it,
+  the stronger per component, only while it is triggered (Gate) or zero while it is (Block).
+- **Branch** modifier: one of two modifier chains (`Then`, `Else`) by a condition — another action triggered, an Enum
+  action's option, a player setting, the input mode; one chain per option of an Enum action (**OptionCases**,
+  `BranchCase`); or a blend of `Then` and `Else` by another action's strength, a fixed weight or a player setting.
+- **Latch** modifier: keeps the last non-zero value (a facing direction), the recent peak (held, then decaying), or a
+  sample while another action is triggered.
+- **FieldMask** modifier: drops fields of structured values (a pose's rotation, a contact's pressure) with their
+  tracking flags.
+- Smoothing: **Median**, **RateLimit**, **HighPass** and **Adaptive** (1€) modes; it follows rotations along the shortest
+  arc, and works on poses, rays, contacts and pens.
+- Smoothing: `Predict` looks ahead by the output's velocity, making up for the lag of smoothing.
+- Quantize: **DominantAxis** mode, `AngleOffset` for turned directions, and `SnapAngle` to snap only near a direction.
+  ViewRelative: relative to the first node of a group. Scale: `ByScreenDpi`, `ByFieldOfView`, `ByDeltaTime`. Curve: an
+  Exponent shape, and `Radial` to shape a vector's length and keep its direction. Deadzone: `Adaptive`.
+- Normalize: `Mode` **CircleToSquare** and **SquareToCircle** change a stick's gate shape.
+- Acceleration: `Mode` **EdgeRamp** — turn acceleration that ramps up while a look stick is held at its edge.
+- Modifiers that read other actions (`InputModifier.ReadsOtherActions`) have their action evaluated at every step, as
+  chord triggers do; the validator reports a missing or unbound action (`missing-modifier-action`,
+  `unbound-modifier-action`), and a Branch case or option its Enum action does not have (`unknown-option`).
+- Validator: **Delta time on mixed inputs** (`delta-time-on-mixed-inputs`) — Scale by delta time or Integrate per
+  second on an action that mixes per-tick inputs (mouse motion, drags) with held ones (a stick, keys). The action
+  treats the sum as held, so the mouse's movement is multiplied by delta time too; the step belongs on the held
+  inputs' bindings.
+  `InputModifier.TreatsAsRotation(field)` for modifiers that take some fields as rotations.
+
+### Changed
+- AdaptiveDeadzone, RotationSmoothing, DpiScale, FovScale, DeltaTimeScale and ExponentCurve are now the modifier that
+  covers them with that mode on (`[Superseded]`): saved mappings load and behave as before; Add modifier and the
+  Inspector's Add menus no longer offer them.
+- Smoothing on a Quaternion action follows the rotation along the shortest arc instead of each component.
+
+### Fixed
+- Add trigger → Hysteresis created the Hysteresis *modifier* (both have that name): items are created from the list
+  they were chosen in (`BindingEditing.CreateModifier`, `CreateTrigger`).
+
 ## [Unreleased] — controllers by make, VR controllers and MIDI
 
 ### Added

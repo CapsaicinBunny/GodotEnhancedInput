@@ -16,7 +16,7 @@ public static class StackEntryInfo
     public static IReadOnlyList<string> ModifierCategories { get; } = new[]
     {
         "Deadzones and calibration", "Response curves", "Scale and sensitivity", "Smoothing", "Axes and space",
-        "Position and movement", "Rotation", OwnCategory,
+        "Position and movement", "Rotation", "Other actions and logic", OwnCategory,
     };
 
     /// <summary>The trigger categories, in the order lists show them.</summary>
@@ -28,30 +28,34 @@ public static class StackEntryInfo
     private static readonly Dictionary<string, (string Category, string Summary)> Known = new()
     {
         // Modifiers
-        [nameof(DeadzoneModifier)] = ("Deadzones and calibration", "Ignores small values and rescales the rest."),
+        [nameof(DeadzoneModifier)] = ("Deadzones and calibration", "Ignores small values and rescales the rest; can learn a drifting stick's rest point."),
         [nameof(AdaptiveDeadzoneModifier)] = ("Deadzones and calibration", "A radial deadzone that learns where a drifting stick rests."),
         [nameof(AntiDeadzoneModifier)] = ("Deadzones and calibration", "Lifts small values, to cancel a deadzone applied later."),
         [nameof(CalibrationModifier)] = ("Deadzones and calibration", "Corrects an axis that does not read −1…1 around its centre."),
         [nameof(GyroCalibrationModifier)] = ("Deadzones and calibration", "Removes gyroscope drift while the device is still."),
         [nameof(HysteresisModifier)] = ("Deadzones and calibration", "Holds the output until the input moves past a band: no jitter."),
         [nameof(ExponentCurveModifier)] = ("Response curves", "Bends each component with a power curve."),
-        [nameof(CurveModifier)] = ("Response curves", "Remaps each component through a Curve."),
+        [nameof(CurveModifier)] = ("Response curves", "A response curve per component or on the length: drawn (Bezier, pieces) or a power curve."),
         [nameof(RemapModifier)] = ("Response curves", "Maps each component from one range to another."),
         [nameof(ClampModifier)] = ("Response curves", "Keeps each component between a lowest and a highest value."),
-        [nameof(QuantizeModifier)] = ("Response curves", "Snaps to steps, or a direction to the nearest of a few."),
-        [nameof(NormalizeModifier)] = ("Response curves", "Scales to length 1, so diagonals are not faster."),
-        [nameof(ScaleModifier)] = ("Scale and sensitivity", "Multiplies each component (a quaternion's angle)."),
-        [nameof(NegateModifier)] = ("Scale and sensitivity", "Flips the sign of chosen components (inverts a rotation)."),
+        [nameof(QuantizeModifier)] = ("Response curves", "Snaps to steps or to a few directions (only near them, if set), or keeps the strongest axis."),
+        [nameof(NormalizeModifier)] = ("Response curves", "Scales to length 1 (diagonals not faster), or turns a round stick gate square or back."),
+        [nameof(ScaleModifier)] = ("Scale and sensitivity", "Multiplies each component; can also scale by screen DPI, camera FOV or delta time."),
+        [nameof(NegateModifier)] = ("Scale and sensitivity", "Flips the sign of chosen components: invert X or Y (inverts a rotation)."),
         [nameof(SensitivityModifier)] = ("Scale and sensitivity", "Scales by the player's sensitivity setting; can invert X or Y."),
-        [nameof(AccelerationModifier)] = ("Scale and sensitivity", "Pointer acceleration: faster movement is amplified more."),
+        [nameof(AccelerationModifier)] = ("Scale and sensitivity", "Faster movement amplified more, or turning speeds up while a stick is held at its edge."),
         [nameof(DpiScaleModifier)] = ("Scale and sensitivity", "Pointer motion the same on any screen density."),
         [nameof(FovScaleModifier)] = ("Scale and sensitivity", "Scales by the camera's field of view, so zoomed aiming feels the same."),
         [nameof(DeltaTimeScaleModifier)] = ("Scale and sensitivity", "Multiplies by delta time: a rate into an amount per tick."),
-        [nameof(SmoothingModifier)] = ("Smoothing", "Averages the last ticks, or follows the input exponentially."),
+        [nameof(SmoothingModifier)] = ("Smoothing", "Average, median, low-pass, rate limit, high-pass or adaptive (1€); rotations too; can predict."),
         [nameof(SpringDamperModifier)] = ("Smoothing", "Follows the input like a mass on a spring."),
-        [nameof(SwizzleModifier)] = ("Axes and space", "Reorders the axes (puts a key's X on Y)."),
+        [nameof(SwizzleModifier)] = ("Axes and space", "Reorders or swaps the axes (puts a key's X on Y)."),
         [nameof(WorldAxesModifier)] = ("Axes and space", "Places a 2D input on a 3D plane (the ground, or upright)."),
-        [nameof(ViewRelativeModifier)] = ("Axes and space", "Turns a direction with the view: forward is away from the camera."),
+        [nameof(ViewRelativeModifier)] = ("Axes and space", "Turns a direction with the camera or a node: forward is away from it."),
+        [nameof(FieldMaskModifier)] = ("Axes and space", "Drops fields of a pose, ray, touch or pen sample (rotation, pressure…)."),
+        [nameof(CombineModifier)] = ("Other actions and logic", "With another action: scaled, offset, blended, the stronger, gated or blocked."),
+        [nameof(BranchModifier)] = ("Other actions and logic", "Runs a chain by a condition or an option (one per case), or blends two by a weight."),
+        [nameof(LatchModifier)] = ("Other actions and logic", "Keeps the last non-zero value, the recent peak, or a sample while held."),
         [nameof(PointerSpaceModifier)] = ("Axes and space", "A pointer position in another space: normalized, a rect, the 2D world."),
         [nameof(IntegrateModifier)] = ("Position and movement", "Relative to absolute: adds the value up into a position."),
         [nameof(DifferentiateModifier)] = ("Position and movement", "Absolute to relative: how much the value changed since the last tick."),

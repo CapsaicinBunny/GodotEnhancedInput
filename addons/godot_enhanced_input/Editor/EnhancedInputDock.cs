@@ -579,7 +579,8 @@ public partial class EnhancedInputDock : VBoxContainer
     private void AddStackItem(bool modifiers, string typeName)
     {
         var binding = SelectedBinding();
-        var item = BindingEditing.Create(typeName);
+        // From the list it was chosen in: a name both lists have (Hysteresis) is that list's.
+        Resource item = modifiers ? BindingEditing.CreateModifier(typeName) : BindingEditing.CreateTrigger(typeName);
         if (binding == null || item == null) return;
         if (modifiers)
         {

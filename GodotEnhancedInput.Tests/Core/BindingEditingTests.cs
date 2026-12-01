@@ -10,7 +10,15 @@ public class BindingEditingTests
     [Fact]
     public void FindsEveryModifierAndTrigger_AndCreatesThemByName()
     {
-        BindingEditing.ModifierTypes.Should().Contain(typeof(DeadzoneModifier)).And.Contain(typeof(RotationSmoothingModifier));
+        BindingEditing.ModifierTypes.Should().Contain(typeof(DeadzoneModifier)).And.Contain(typeof(SmoothingModifier)).And.Contain(typeof(CombineModifier));
+        // Covered by a mode of another now: not offered, but they still load and can be made by name.
+        BindingEditing.ModifierTypes.Should().NotContain(new[] { typeof(RotationSmoothingModifier), typeof(AdaptiveDeadzoneModifier), typeof(DpiScaleModifier),
+            typeof(FovScaleModifier), typeof(DeltaTimeScaleModifier), typeof(ExponentCurveModifier) });
+        BindingEditing.SupersededBy(typeof(AdaptiveDeadzoneModifier)).Should().Be(typeof(DeadzoneModifier));
+        BindingEditing.Create("RotationSmoothing").Should().BeOfType<RotationSmoothingModifier>();
+        // A name both lists have is that list's.
+        BindingEditing.CreateTrigger("Hysteresis").Should().BeOfType<HysteresisTrigger>();
+        BindingEditing.CreateModifier("Hysteresis").Should().BeOfType<HysteresisModifier>();
         BindingEditing.TriggerTypes.Should().Contain(typeof(HoldTrigger)).And.Contain(typeof(DwellTrigger));
         BindingEditing.TriggerTypes.Should().NotContain(t => t.IsAbstract);
         BindingEditing.Create("Hold").Should().BeOfType<HoldTrigger>();

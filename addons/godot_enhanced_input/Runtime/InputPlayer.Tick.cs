@@ -371,7 +371,8 @@ public partial class InputPlayer
                     _actionsByKey[compiled.Keys[k]] = actions = new List<EnhancedInputAction>(2);
                 if (!actions.Contains(compiled.Action)) actions.Add(compiled.Action);
             }
-            if (ReadsOtherActions(compiled.Triggers) || ReadsOtherActions(compiled.Action.Triggers))
+            if (ReadsOtherActions(compiled.Triggers) || ReadsOtherActions(compiled.Action.Triggers)
+                || ModifiersReadOtherActions(compiled.Modifiers) || ModifiersReadOtherActions(compiled.Action.Modifiers))
                 if (!_alwaysEvaluate.Contains(compiled.Action)) _alwaysEvaluate.Add(compiled.Action);
         }
 
@@ -397,6 +398,14 @@ public partial class InputPlayer
         if (triggers == null) return false;
         for (int i = 0; i < triggers.Count; i++)
             if (triggers[i] != null && triggers[i].ReadsOtherActions) return true;
+        return false;
+    }
+
+    private static bool ModifiersReadOtherActions(IList<InputModifier> modifiers)
+    {
+        if (modifiers == null) return false;
+        for (int i = 0; i < modifiers.Count; i++)
+            if (modifiers[i] != null && modifiers[i].ReadsOtherActions) return true;
         return false;
     }
 

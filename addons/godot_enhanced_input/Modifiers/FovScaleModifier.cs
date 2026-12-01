@@ -3,22 +3,17 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Scales by the view camera's field of view relative to <see cref="ReferenceFov"/>, so aiming feels
-/// the same when zoomed in. The factor is <c>tan(fov/2) / tan(reference/2)</c>. Without a camera or
-/// <see cref="InputPlayer.ViewFovOverride"/> the value is unchanged.
+/// Scales by the view camera's field of view relative to <see cref="ScaleModifier.ReferenceFov"/>, so aiming feels the same
+/// when zoomed in. Now <see cref="ScaleModifier"/> with <see cref="ScaleModifier.ByFieldOfView"/>; this type stays so saved
+/// mappings keep working.
 /// </summary>
 [Tool]
-public partial class FovScaleModifier : InputModifier
+[Superseded(typeof(ScaleModifier))]
+public partial class FovScaleModifier : ScaleModifier
 {
-    /// <summary>The vertical field of view, in degrees, at which the scale is 1.</summary>
-    [Export(PropertyHint.Range, "1,179,0.1")] public float ReferenceFov { get; set; } = 75f;
-
-    /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    /// <summary>Scales by the camera's field of view.</summary>
+    public FovScaleModifier()
     {
-        var fov = context.Player?.GetViewFov();
-        if (fov is not float current || current <= 0f || ReferenceFov <= 0f) return value;
-        float scale = Mathf.Tan(Mathf.DegToRad(current) * 0.5f) / Mathf.Tan(Mathf.DegToRad(ReferenceFov) * 0.5f);
-        return value * scale;
+        _byFieldOfView = true;
     }
 }

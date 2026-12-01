@@ -2,27 +2,86 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
+/// <summary>What makes <see cref="AccelerationModifier"/> amplify.</summary>
+public enum AccelerationMode
+{
+    /// <summary>Speed: faster movement is amplified more (pointer acceleration, for mouse and other movement values).</summary>
+    Speed,
+    /// <summary>
+    /// Holding at the edge: once a stick has stayed past <see cref="AccelerationModifier.EdgeThreshold"/> for
+    /// <see cref="AccelerationModifier.RampDelay"/>, the gain rises to <see cref="AccelerationModifier.MaxGain"/> over
+    /// <see cref="AccelerationModifier.RampTime"/> (turn acceleration for look sticks); it drops back when the stick leaves
+    /// the edge.
+    /// </summary>
+    EdgeRamp,
+}
+
 /// <summary>
 /// Pointer acceleration for movement values: faster movement is amplified more. The gain is
 /// <c>1 + Acceleration · speed^Exponent</c>, capped at <see cref="MaxGain"/>, where speed is the value's
-/// length per second. Slow, precise movement stays close to 1:1.
+/// length per second. Slow, precise movement stays close to 1:1. Or, for look sticks, turn acceleration: the gain ramps up
+/// while the stick is held at its edge (<see cref="AccelerationMode.EdgeRamp"/>).
 /// </summary>
 [Tool]
 public partial class AccelerationModifier : InputModifier
 {
-    /// <summary>How much faster movement is amplified.</summary>
+    private AccelerationMode _mode = AccelerationMode.Speed;
+
+    /// <summary>What makes it amplify: speed, or holding at the edge.</summary>
+    [Export]
+    public AccelerationMode Mode
+    {
+        get => _mode;
+        set { _mode = value; NotifyPropertyListChanged(); }
+    }
+
+    /// <summary>How much faster movement is amplified (Speed).</summary>
     [Export(PropertyHint.Range, "0,1,0.0001,or_greater")] public float Acceleration { get; set; } = 0.001f;
-    /// <summary>How the gain grows with speed (1: linearly).</summary>
+
+    /// <summary>How the gain grows with speed (Speed; 1: linearly).</summary>
     [Export(PropertyHint.Range, "0.1,3,0.01")] public float Exponent { get; set; } = 1f;
+
     /// <summary>The largest gain applied.</summary>
     [Export(PropertyHint.Range, "1,20,0.1,or_greater")] public float MaxGain { get; set; } = 4f;
+
+    /// <summary>How far the stick must be pushed to count as at the edge (EdgeRamp).</summary>
+    [Export(PropertyHint.Range, "0.1,1,0.01")] public float EdgeThreshold { get; set; } = 0.9f;
+
+    /// <summary>How long at the edge before the gain starts to rise (EdgeRamp).</summary>
+    [Export(PropertyHint.Range, "0,2,0.01,or_greater,suffix:s")] public float RampDelay { get; set; } = 0.15f;
+
+    /// <summary>How long the gain takes to rise from 1 to <see cref="MaxGain"/> (EdgeRamp).</summary>
+    [Export(PropertyHint.Range, "0,5,0.01,or_greater,suffix:s")] public float RampTime { get; set; } = 0.5f;
 
     /// <inheritdoc/>
     public override Vector3 Apply(Vector3 value, in ModifierContext context)
     {
+        if (_mode == AccelerationMode.EdgeRamp)
+        {
+            var memory = context.Memory;   // Previous.X: seconds at the edge
+            memory.Previous.X = value.Length() >= EdgeThreshold ? memory.Previous.X + (float)context.Delta : 0f;
+            float held = memory.Previous.X - RampDelay;
+            if (held <= 0f) return value;
+            float ramp = RampTime <= 0f ? 1f : Mathf.Min(1f, held / RampTime);
+            return value * (1f + (MaxGain - 1f) * ramp);
+        }
         if (context.Delta <= 0) return value;
         float speed = value.Length() / (float)context.Delta;
         float gain = Mathf.Min(1f + Acceleration * Mathf.Pow(speed, Exponent), MaxGain);
         return value * gain;
+    }
+
+    /// <inheritdoc/>
+    public override void _ValidateProperty(Godot.Collections.Dictionary property)
+    {
+        base._ValidateProperty(property);
+        bool edge = _mode == AccelerationMode.EdgeRamp;
+        bool shown = property["name"].AsString() switch
+        {
+            nameof(Acceleration) or nameof(Exponent) => !edge,
+            nameof(EdgeThreshold) or nameof(RampDelay) or nameof(RampTime) => edge,
+            _ => true,
+        };
+        if (!shown) property["usage"] = (int)PropertyUsageFlags.NoEditor;
     }
 }

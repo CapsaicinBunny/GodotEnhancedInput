@@ -11,14 +11,27 @@ namespace GodotEnhancedInput;
 /// </summary>
 public static class BindingEditing
 {
-    private static List<Type> _modifiers;
-    private static List<Type> _triggers;
+    private static List<Type> _modifiers, _allModifiers;
+    private static List<Type> _triggers, _allTriggers;
 
-    /// <summary>Every concrete modifier type (built-in and the project's own).</summary>
-    public static IReadOnlyList<Type> ModifierTypes => _modifiers ??= Find(typeof(InputModifier));
+    /// <summary>
+    /// Every concrete modifier type to offer (built-in and the project's own), without those another one now covers
+    /// (<see cref="SupersededAttribute"/>: they still load and work).
+    /// </summary>
+    public static IReadOnlyList<Type> ModifierTypes => _modifiers ??= Offered(AllModifierTypes);
 
-    /// <summary>Every concrete trigger type (built-in and the project's own).</summary>
-    public static IReadOnlyList<Type> TriggerTypes => _triggers ??= Find(typeof(InputTrigger));
+    /// <summary>Every concrete trigger type to offer (built-in and the project's own).</summary>
+    public static IReadOnlyList<Type> TriggerTypes => _triggers ??= Offered(AllTriggerTypes);
+
+    private static List<Type> AllModifierTypes => _allModifiers ??= Find(typeof(InputModifier));
+    private static List<Type> AllTriggerTypes => _allTriggers ??= Find(typeof(InputTrigger));
+
+    private static List<Type> Offered(List<Type> types)
+        => types.Where(t => !Attribute.IsDefined(t, typeof(SupersededAttribute), inherit: false)).ToList();
+
+    /// <summary>The type that now covers a superseded modifier or trigger type, or null.</summary>
+    public static Type SupersededBy(Type type)
+        => type != null && Attribute.GetCustomAttribute(type, typeof(SupersededAttribute), inherit: false) is SupersededAttribute s ? s.By : null;
 
     private static readonly Dictionary<Type, InputModifier> _modifierSamples = new();
 
@@ -42,8 +55,8 @@ public static class BindingEditing
     /// <summary>Forgets the cached type lists (after the project's code was rebuilt).</summary>
     public static void Rescan()
     {
-        _modifiers = null;
-        _triggers = null;
+        _modifiers = _allModifiers = null;
+        _triggers = _allTriggers = null;
     }
 
     private static List<Type> Find(Type baseType)
@@ -75,11 +88,22 @@ public static class BindingEditing
     /// <summary>A short name for a modifier or trigger resource.</summary>
     public static string ShortName(Resource resource) => resource == null ? "(empty)" : ShortName(resource.GetType());
 
-    /// <summary>Creates a modifier or trigger by its short or full type name, or null.</summary>
-    public static Resource Create(string name)
+    /// <summary>
+    /// Creates a modifier or trigger by its short or full type name, or null. A short name both have ("Hysteresis") gives
+    /// the modifier: use <see cref="CreateModifier"/> or <see cref="CreateTrigger"/> to choose.
+    /// </summary>
+    public static Resource Create(string name) => (Resource)CreateModifier(name) ?? CreateTrigger(name);
+
+    /// <summary>Creates a modifier by its short or full type name ("Deadzone", "DeadzoneModifier"), or null.</summary>
+    public static InputModifier CreateModifier(string name) => (InputModifier)CreateFrom(AllModifierTypes, name);
+
+    /// <summary>Creates a trigger by its short or full type name ("Hold", "HoldTrigger"), or null.</summary>
+    public static InputTrigger CreateTrigger(string name) => (InputTrigger)CreateFrom(AllTriggerTypes, name);
+
+    private static object CreateFrom(List<Type> types, string name)
     {
-        foreach (var t in ModifierTypes.Concat(TriggerTypes))
-            if (ShortName(t) == name || t.Name == name) return (Resource)Activator.CreateInstance(t);
+        foreach (var t in types)
+            if (ShortName(t) == name || t.Name == name) return Activator.CreateInstance(t);
         return null;
     }
 

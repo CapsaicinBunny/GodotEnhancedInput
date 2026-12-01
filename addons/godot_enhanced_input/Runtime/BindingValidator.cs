@@ -91,8 +91,21 @@ public static class BindingValidator
             foreach (var binding in context.Bindings)
                 if (binding?.Action != null && bound.Add(binding.Action)) actions.Add(binding.Action);
 
+        // Each action's first per-tick input (mouse motion) and first other input, across the contexts.
+        var inputs = new Dictionary<EnhancedInputAction, (InputSource Delta, InputSource Other)>();
+        foreach (var context in list)
+            foreach (var binding in context.Bindings)
+            {
+                var source = binding?.Source;
+                if (binding?.Action == null || source == null || source.Kind == SourceKind.None) continue;
+                inputs.TryGetValue(binding.Action, out var seen);
+                if (source.Nature == ValueNature.Delta) seen.Delta ??= source;
+                else seen.Other ??= source;
+                inputs[binding.Action] = seen;
+            }
+
         foreach (var context in list) CheckContext(context, bound, issues);
-        CheckActions(actions, bound, issues);
+        CheckActions(actions, bound, inputs, issues);
         foreach (var issue in issues)
         {
             var marks = issue.Context != null ? issue.Context.IntentionalIssues : issue.Action?.IntentionalIssues;
@@ -162,7 +175,11 @@ public static class BindingValidator
         }
     }
 
-    private static void CheckActions(List<EnhancedInputAction> actions, HashSet<EnhancedInputAction> bound, List<BindingIssue> issues)
+    private static void CheckActions(
+        List<EnhancedInputAction> actions,
+        HashSet<EnhancedInputAction> bound,
+        Dictionary<EnhancedInputAction, (InputSource Delta, InputSource Other)> inputs,
+        List<BindingIssue> issues)
     {
         var names = new Dictionary<string, EnhancedInputAction>();
         foreach (var action in actions)
@@ -176,6 +193,30 @@ public static class BindingValidator
 
             CheckLists(action.Modifiers, action.Triggers, bound, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
             CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
+            if (inputs.TryGetValue(action, out var mixed) && mixed.Delta != null && mixed.Other != null)
+                CheckDeltaTime(action, mixed.Delta, mixed.Other, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
+        }
+    }
+
+    // An action that mixes per-tick inputs (mouse motion, drags) with held ones (a stick, keys) cannot tell them apart
+    // in its own modifiers and treats the sum as held: a delta-time step there multiplies the mouse's movement by delta
+    // time too, which leaves it almost still. The held inputs' bindings are where it belongs.
+    private static void CheckDeltaTime(EnhancedInputAction action, InputSource delta, InputSource other, AddIssue add)
+    {
+        var modifiers = action.Modifiers;
+        if (modifiers == null) return;
+        for (int m = 0; m < modifiers.Count; m++)
+        {
+            string fix = modifiers[m] switch
+            {
+                ScaleModifier { Enabled: true, ByDeltaTime: true, ScaleDeltaValues: false }
+                    => "Scale by delta time on the action also multiplies {0} by delta time, because the action mixes it with {1}: put the scale on the held inputs' bindings instead.",
+                IntegrateModifier { Enabled: true, PerSecond: true }
+                    => "Integrate per second on the action also multiplies {0} by delta time, because the action mixes it with {1}: turn Per Second off and scale the held inputs' bindings by delta time instead.",
+                _ => null,
+            };
+            if (fix != null)
+                add(IssueSeverity.Warning, IssueRules.DeltaTimeOnMixedInputs, string.Format(fix, Describe(delta), Describe(other)), $"modifier {m + 1}");
         }
     }
 
@@ -296,7 +337,7 @@ public static class BindingValidator
     {
         if (modifiers != null)
             for (int m = 0; m < modifiers.Count; m++)
-                if (modifiers[m] == null) add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty modifier slot.", $"modifier {m + 1}");
+                CheckModifier(modifiers[m], $"modifier {m + 1}", bound, add);
         if (triggers == null) return;
         for (int t = 0; t < triggers.Count; t++)
         {
@@ -326,6 +367,68 @@ public static class BindingValidator
                     break;
             }
         }
+    }
+
+    // A modifier that reads another action needs one, bound somewhere; a branch's chains are checked too.
+    private static void CheckModifier(InputModifier modifier, string at, HashSet<EnhancedInputAction> bound, AddIssue add)
+    {
+        EnhancedInputAction needed = null;
+        bool needs = false;
+        string what = null;
+        switch (modifier)
+        {
+            case null:
+                add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty modifier slot.", at);
+                return;
+            case CombineModifier combine:
+                (needs, needed, what) = (true, combine.Action, "A Combine modifier");
+                break;
+            case LatchModifier { Mode: LatchMode.Sample } latch:
+                (needs, needed, what) = (true, latch.Action, "A Latch modifier in Sample mode");
+                break;
+            case BranchModifier branch:
+                CheckBranch(branch, at, bound, add);
+                if (branch.UsesAction) (needs, needed, what) = (true, branch.Action, "A Branch modifier");
+                break;
+        }
+        if (!needs) return;
+        if (needed == null) add(IssueSeverity.Error, IssueRules.MissingModifierAction, $"{what} has no action to read.", at);
+        else if (!bound.Contains(needed)) add(IssueSeverity.Warning, IssueRules.UnboundModifierAction, $"{what} reads {needed.Name}, which is not bound in any of these contexts.", at);
+    }
+
+    // A branch's options must be its Enum action's, and the chains it runs are checked like any list.
+    private static void CheckBranch(BranchModifier branch, string at, HashSet<EnhancedInputAction> bound, AddIssue add)
+    {
+        bool blend = branch.Mix == BranchMix.Blend;
+        bool cases = !blend && branch.Condition == BranchCondition.OptionCases;
+        if (!blend && branch.Action != null && branch.Condition is BranchCondition.ActionOption or BranchCondition.OptionCases)
+        {
+            var action = branch.Action;
+            if (action.ValueKind != ActionValueKind.Enum)
+                add(IssueSeverity.Warning, IssueRules.UnknownOption, $"A Branch modifier asks for an option of {action.Name}, which is not an Enum action (it has none).", at);
+            else if (cases)
+            {
+                for (int i = 0; i < branch.Cases.Count; i++)
+                {
+                    var item = branch.Cases[i];
+                    if (item == null) add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty case slot.", $"{at} case {i + 1}");
+                    else if (action.IndexOfOption(item.Option) < 0)
+                        add(IssueSeverity.Warning, IssueRules.UnknownOption, $"Case option \"{item.Option}\" is not one of {action.Name}'s options (the case never runs).", $"{at} case {i + 1}");
+                }
+            }
+            else if (action.IndexOfOption(branch.Option) < 0)
+                add(IssueSeverity.Warning, IssueRules.UnknownOption, $"Option \"{branch.Option}\" is not one of {action.Name}'s options (Then never runs).", at);
+        }
+        if (!cases)
+            for (int i = 0; i < branch.Then.Count; i++) CheckModifier(branch.Then[i], $"{at} then {i + 1}", bound, add);
+        else
+            for (int c = 0; c < branch.Cases.Count; c++)
+            {
+                var modifiers = branch.Cases[c]?.Modifiers;
+                if (modifiers == null) continue;
+                for (int i = 0; i < modifiers.Count; i++) CheckModifier(modifiers[i], $"{at} case {c + 1}.{i + 1}", bound, add);
+            }
+        for (int i = 0; i < branch.Else.Count; i++) CheckModifier(branch.Else[i], $"{at} else {i + 1}", bound, add);
     }
 
     private static bool IsPlain(ActionBinding binding)
@@ -440,6 +543,9 @@ public static class IssueRules
     public const string UnboundTriggerAction = "unbound-trigger-action";
     public const string EmptyCombo = "empty-combo";
     public const string ControllersWithoutPad = "controllers-without-pad";
+    public const string MissingModifierAction = "missing-modifier-action";
+    public const string UnboundModifierAction = "unbound-modifier-action";
+    public const string DeltaTimeOnMixedInputs = "delta-time-on-mixed-inputs";
 #pragma warning restore CS1591
 
     private static readonly Dictionary<string, string> Titles = new()
@@ -472,6 +578,9 @@ public static class IssueRules
         [UnboundTriggerAction] = "Trigger action not mapped",
         [EmptyCombo] = "Combo without steps",
         [ControllersWithoutPad] = "Controller limit on non-pad input",
+        [MissingModifierAction] = "Modifier without its action",
+        [UnboundModifierAction] = "Modifier action not mapped",
+        [DeltaTimeOnMixedInputs] = "Delta time on mixed inputs",
     };
 
     /// <summary>A rule's name for people; the code itself for a rule this version does not know.</summary>
