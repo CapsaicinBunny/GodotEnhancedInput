@@ -18,26 +18,20 @@ as actuated. Zero is never actuated.
 | `ChangedTrigger` | explicit | Triggered on every tick the value differs from the previous tick's (including returning to zero). Read `RawValue` between changes: the binding only fires on the changes. | `Tolerance` |
 | `PressedTrigger` | explicit | Triggered on the tick the value becomes actuated, then idle while held. | — |
 | `ReleasedTrigger` | explicit | Ongoing while actuated; triggered on the tick it is released. | — |
-| `HoldTrigger` | explicit | Ongoing until held for `HoldSeconds`, then triggered (every tick, or once with `OneShot`). Released early → idle → the action is canceled. | `HoldSeconds`, `OneShot` |
-| `HoldReleaseTrigger` | explicit | Ongoing while held; on release, triggered for one tick if held at least `HoldSeconds`, else canceled. | `HoldSeconds` |
-| `TapTrigger` | explicit | Ongoing while held; triggered on release if released within `TapSeconds`; held longer → canceled. | `TapSeconds` |
-| `PulseTrigger` | explicit | While held: triggered on the first tick (`TriggerOnStart`), then every `IntervalSeconds`, ongoing in between; after `MaxPulses` (0 = unlimited) idle until released. | `IntervalSeconds`, `TriggerOnStart`, `MaxPulses` |
-| `ChordTrigger` | implicit | Triggered only while `ChordAction` is triggered this tick. | `ChordAction` |
-| `ChordBlockerTrigger` | blocker | Blocks its set while `BlockingAction` is triggered this tick. | `BlockingAction` |
+| `HoldTrigger` | explicit | Ongoing until held for `HoldSeconds`, then triggered (every tick, or once with `OneShot`). Released early → idle → the action is canceled. With `FireOnRelease` it is a charge: ongoing while held, triggered for one tick on release if held at least `HoldSeconds` — and, with `MaxSeconds`, no longer than that (held too long, the charge fizzles: idle until released). | `HoldSeconds`, `OneShot`, `FireOnRelease`, `MaxSeconds` |
+| `TapTrigger` | explicit | Ongoing while held; triggered on release if released within `TapSeconds`; held longer → canceled. With `Taps` above 1, triggered on the release that completes that many taps (2: a double tap); each press must be released within `TapSeconds` and the next must start within `GapSeconds`, otherwise it starts over; with `MaxDistance`, every tap must land within that many pixels of the first (a double-click on one spot). `TapSeconds` 0 accepts presses of any length: with several taps, that counts mashing. | `TapSeconds`, `Taps`, `GapSeconds`, `MaxDistance` |
+| `PulseTrigger` | explicit | While held: triggered on the first tick (`TriggerOnStart`), then every `IntervalSeconds`, ongoing in between; after `MaxPulses` (0 = unlimited, the start pulse counts) idle until released. With `InitialDelaySeconds` (−1: the interval) the second pulse waits longer — a held key in a text field: the press, a pause, then quick repeats. | `IntervalSeconds`, `TriggerOnStart`, `InitialDelaySeconds`, `MaxPulses` |
+| `ConditionTrigger` | by `Mode` | Asks an [`InputCondition`](conditions.md): **Require** (implicit) — the binding fires only while it holds (chords: "requires Sprint triggered"); **Block** (blocker) — quiet while it holds ("not while aiming"); **Fire** (explicit) — fires while it holds, whatever its own input. `CheckAt` **AtPress** asks once, when the binding's input goes down, and keeps the answer until release: modifier-first chords. | `Condition`, `Mode`, `CheckAt` |
 | `ComboTrigger` | explicit | Steps of other actions, in order, each within its time limit. Ongoing while partway; triggered when the last step completes. Starts over on timeout, on a step action completing out of order, or when a cancel action triggers. `ToleranceSeconds` lets near-simultaneous steps arrive in either order; `IgnoreOutOfOrder` keeps stray steps from breaking it. | `Steps` (`ComboStep`: action, completing events, time limit), `CancelActions`, `ToleranceSeconds`, `IgnoreOutOfOrder` |
-| `MultiTapTrigger` | explicit | Triggered on the release that completes `Taps` quick taps (double tap by default). Each press must be released within `TapSeconds` and the next must start within `GapSeconds`; otherwise it starts over. With `MaxDistance`, every tap must land within that many pixels of the first (a double-click on one spot). | `Taps`, `TapSeconds`, `GapSeconds`, `MaxDistance` |
 | `BufferTrigger` | explicit | Input buffering in data: a press stays triggered for `BufferSeconds`, held or not; a new press restarts it. Read it with `ConsumeTriggered` so one press is used once (see [buffering](#input-buffering)). | `BufferSeconds` |
 | `CooldownTrigger` | blocker | After the action fired, it cannot fire again for `CooldownSeconds`. Shared by all the action's bindings; never cuts an activation short. `Remaining(player, action)` for a cooldown display. | `CooldownSeconds` |
 | `DirectionTrigger` | explicit | Triggered while a 2D value points into a sector (`Direction` ± `SectorDegrees`/2) and is actuated — directional attacks, 4/8-way gestures, radial menus. `Once` fires on entering the sector. Up is (0, −1). | `Direction`, `SectorDegrees`, `Once` |
 | `ReleaseVelocityTrigger` | explicit | Ongoing while actuated; on release, triggered for one tick if the value moved at least `MinSpeed` per second during the last `WindowSeconds` — throws, flings, quick swipes. `Measure`: a position (stick, pointer) or per-tick motion (mouse motion, drags). | `MinSpeed`, `WindowSeconds`, `Measure` |
 | `ToggleTrigger` | explicit | Each press flips it on or off; triggered while on (toggle crouch, toggle aim). Starts off again when the binding is suppressed. | — |
-| `RepeatTrigger` | explicit | Like a held key in a text field: triggered on the press, again after `InitialDelaySeconds`, then every `IntervalSeconds`; ongoing in between; optional `MaxRepeats`. | `TriggerOnPress`, `InitialDelaySeconds`, `IntervalSeconds`, `MaxRepeats` |
-| `ThresholdTrigger` | explicit | Triggered for one tick when the magnitude crosses `Threshold` rising, falling or either way; `Band` stops a noisy value from flickering across. | `Threshold`, `Band`, `Direction` |
-| `HysteresisTrigger` | explicit | Down while actuated, but turns on at `PressThreshold` and off only below `ReleaseThreshold` — for analog triggers resting near a threshold. | `PressThreshold`, `ReleaseThreshold` |
+| `ThresholdTrigger` | explicit | Triggered for one tick when the magnitude crosses `Threshold` rising, falling or either way; or, with **WhileAbove**, for as long as it is above — on at `Threshold + Band/2`, off only at `Threshold − Band/2` or zero, for analog triggers resting near a threshold. `Band` stops a noisy value from flickering across. | `Threshold`, `Band`, `Direction` |
 | `FlickTrigger` | explicit | Triggered for one tick when a stick goes from rest to nearly full travel within `MaxSeconds`. Read the direction from the value on that tick. | `RestRadius`, `FlickRadius`, `MaxSeconds` |
 | `DistanceTrigger` | explicit | For movement (mouse motion, drags): triggered once the movement since it started adds up to `Distance` — "drag 20 px before it counts". | `Distance`, `ResetSeconds`, `OneShot` |
 | `DwellTrigger` | explicit | Look (or point) and hold still to select: ongoing while a position stays within `Radius` of where it settled, triggered once after `DwellSeconds` (again only after it moves away, or every `DwellSeconds` with `Repeat`). Zero counts as "no gaze". For eye trackers, head pointers, accessibility. | `Radius`, `DwellSeconds`, `Repeat` |
-| `PredicateTrigger` | any | Its phase comes from a C# function (`Evaluator`), for one-off rules. Set in code. | `Evaluator`, `TriggerRole` |
 
 On [structured actions](structured-values.md), actuation comes from the value's flags, not from a
 threshold: Pressed fires when a contact begins or a pose becomes tracked, Released when the finger lifts,
@@ -49,8 +43,8 @@ pressure, a pose's velocity).
 
 Durations are multiplied by player settings, so a player can make taps more forgiving or holds
 shorter without new resources (see [modes and accessibility](modes-and-accessibility.md)):
-`hold_time_scale` (hold, hold-release, the delay before the first repeat), `tap_time_scale` (tap and
-multi-tap windows) and `repeat_time_scale` (pulse and repeat intervals). A custom trigger can use the
+`hold_time_scale` (hold, its release window, a pulse's first delay), `tap_time_scale` (tap windows and
+the gaps between taps) and `repeat_time_scale` (pulse intervals). A custom trigger can use the
 same scaling through `Scaled(context, seconds, setting)`.
 
 ## Roles: how a set of triggers combines
@@ -65,20 +59,38 @@ and no blocker is. Otherwise it is **ongoing** when the explicit side shows prog
 trigger ongoing or triggered, or a non-zero value with no explicit triggers) or an implicit trigger
 is ongoing; else **idle**.
 
-So a binding on Space with only a `ChordTrigger` on Shift is ongoing while Space alone is down,
+So a binding on Space with only a chord (a Condition trigger requiring Shift) is ongoing while Space alone is down,
 triggered while both are down, and idle while only Shift is down.
 
-## Chords
+## Chords and conditions
 
 ```
 Sprint  ← Shift
-Dash    ← Space  [Pressed, Chord(Sprint)]
-Jump    ← Space  [Pressed, ChordBlocker(Dash)]
+Dash    ← Space  [Pressed, Condition(Require: Sprint triggered)]
+Jump    ← Space  [Pressed, Condition(Block: Dash triggered)]
+```
+
+```csharp
+gameplay.Add(dash, InputSource.ForKey(Key.Space)).Pressed().When(ActionTriggeredCondition.Of(sprint));
+gameplay.Add(jump, InputSource.ForKey(Key.Space)).Pressed().Unless(ActionTriggeredCondition.Of(dash));
 ```
 
 Space alone jumps; Shift + Space dashes and the blocker keeps Jump quiet. The order of bindings and
-actions does not matter: a trigger that asks for another action's phase gets this tick's result
-(evaluating that action first if needed). In a dependency cycle, the previous tick's phase is used.
+actions does not matter: a condition that asks for another action gets this step's result (evaluating
+that action first if needed). In a dependency cycle, the previous step's phase is used.
+
+A condition can be anything [conditions](conditions.md) express — another action held, triggered or
+above a level, the device or control scheme in use, a context active, a time, a setting, code — and
+combined with All of, Any of and Not:
+
+```csharp
+// Only with a gamepad, and only while Aim is held.
+fire.When(AllOfCondition.Of(new DeviceCondition { Kind = InputDeviceKind.Joypad }, ActionHeldCondition.Of(aim)));
+```
+
+**Modifier-first chords.** With `CheckAt = AtPress` (`.When(condition, atPress: true)`) the condition is
+asked once, when the binding's input goes down: LB then A fires the special; A then LB does not, so a
+plain A that was already held is not turned into the special. Both in the same step count as LB first.
 
 ## Combos
 
@@ -121,6 +133,21 @@ Two bindings on F in the same context: Inspect with `TapTrigger` and Pick up wit
 (`OneShot`). A quick tap triggers Inspect on release and cancels Pick up; a long press triggers
 Pick up and cancels Inspect.
 
+## Superseded triggers
+
+These are now a mode of the trigger that covers them. They still load and behave as before — saved
+mappings keep their property names — but *Add trigger* and the Inspector no longer offer them:
+
+| Type | Now |
+|---|---|
+| `HysteresisTrigger` (`PressThreshold`, `ReleaseThreshold`) | `ThresholdTrigger`, `Direction` **WhileAbove** (threshold halfway, band the difference) |
+| `HoldReleaseTrigger` | `HoldTrigger`, `FireOnRelease` |
+| `MultiTapTrigger` | `TapTrigger`, `Taps` 2 or more |
+| `RepeatTrigger` (`TriggerOnPress`, `MaxRepeats` not counting the press) | `PulseTrigger`, `InitialDelaySeconds` (`TriggerOnStart`, `MaxPulses` counting it) |
+| `ChordTrigger` (`ChordAction`) | `ConditionTrigger`, **Require**, `ActionTriggeredCondition` |
+| `ChordBlockerTrigger` (`BlockingAction`) | `ConditionTrigger`, **Block**, `ActionTriggeredCondition` |
+| `PredicateTrigger` (`Evaluator`, `TriggerRole`) | `ConditionTrigger` with a `PredicateCondition`; a C# `Evaluator` that returns a phase still works |
+
 ## Writing your own
 
 ```csharp
@@ -141,4 +168,6 @@ public partial class LatchTrigger : InputTrigger
 Mark it `[Tool]` and it appears in the Inspector's *Add Trigger…* menu (no `[GlobalClass]` needed).
 
 Override `Role` to make a trigger implicit or a blocker. Use `context.Player.GetPhaseThisTick(action)`
-or `GetEventsThisTick(action)` to depend on other actions.
+or `GetEventsThisTick(action)` to depend on other actions, and override `ReadsOtherActions` so the action
+is evaluated at every step. A rule that is true or false rather than a phase is better written as an
+[`InputCondition`](conditions.md): triggers, the Branch modifier and later layers and macros can share it.

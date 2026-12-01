@@ -1,0 +1,67 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>
+/// True while an action's time is within a range: "held longer than 500 ms", "started firing less than a second ago". Times
+/// come from the action's state (see <see cref="ActionState"/>), in the player's input time, so they pause with the
+/// game and replay exactly.
+/// </summary>
+[Tool]
+public partial class TimeCondition : InputCondition
+{
+    /// <summary>The action whose time is measured (empty: the action asking).</summary>
+    [Export] public EnhancedInputAction Action { get; set; }
+
+    /// <summary>Which time is measured.</summary>
+    [Export] public TimeMeasure Measure { get; set; } = TimeMeasure.Held;
+
+    /// <summary>The shortest time that counts, in seconds.</summary>
+    [Export(PropertyHint.Range, "0,30,0.01,or_greater,suffix:s")] public float MinSeconds { get; set; } = 0.5f;
+
+    /// <summary>The longest time that counts, in seconds (0: no limit).</summary>
+    [Export(PropertyHint.Range, "0,30,0.01,or_greater,suffix:s")] public float MaxSeconds { get; set; }
+
+    /// <inheritdoc/>
+    public override bool Evaluate(in ConditionContext context)
+    {
+        var player = context.Player;
+        var action = Action ?? context.Action;
+        if (player == null || action == null) return false;
+        if (Action != null) player.GetPhaseThisTick(Action);
+        var state = player.GetState(action);
+        double seconds = Measure switch
+        {
+            TimeMeasure.Triggered => state.IsTriggered ? state.TriggeredSeconds : 0,
+            TimeMeasure.SinceTriggered => double.IsNegativeInfinity(state.LastTriggeredTime) ? double.PositiveInfinity : context.InputTime - state.LastTriggeredTime,
+            _ => state.Phase == TriggerPhase.Idle ? 0 : state.ElapsedSeconds,
+        };
+        if (Measure != TimeMeasure.SinceTriggered && state.Phase == TriggerPhase.Idle) return false;
+        const double epsilon = 1e-6;
+        return seconds + epsilon >= MinSeconds && (MaxSeconds <= 0f || seconds <= MaxSeconds + epsilon);
+    }
+
+    /// <inheritdoc/>
+    public override bool ReadsOtherActions => Action != null;
+
+    /// <inheritdoc/>
+    public override void CollectActions(List<EnhancedInputAction> into)
+    {
+        if (Action != null) into.Add(Action);
+    }
+
+    /// <inheritdoc/>
+    public override string Describe()
+    {
+        string who = Action == null ? "this action" : NameOf(Action);
+        string range = MaxSeconds > 0f ? $"{MinSeconds:0.###}…{MaxSeconds:0.###} s" : $"≥ {MinSeconds:0.###} s";
+        return Measure switch
+        {
+            TimeMeasure.Triggered => $"{who} triggered for {range}",
+            TimeMeasure.SinceTriggered => $"{who} started firing {range} ago",
+            _ => $"{who} held for {range}",
+        };
+    }
+}

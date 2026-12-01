@@ -19,7 +19,7 @@ and duplicates are merged.
 - **Device kind.** Only sources of one kind are listed — `KeyboardMouse`, `Joypad` or `Touch`
   (virtual controls count as touch). By default that is the kind the player **last used**; if
   nothing matches, every source is listed.
-- **Chords.** A binding with a `ChordTrigger` reads "Shift + Space": the chord action's prompt for
+- **Chords.** A binding with a chord (a `ConditionTrigger` requiring another action triggered or held) reads "Shift + Space": the chord action's prompt for
   the same kind of device, then the source. `SourceText` and `ChordText` give the parts.
 - `GetPromptText(action, kind, separator)` joins the texts (" / " by default).
 

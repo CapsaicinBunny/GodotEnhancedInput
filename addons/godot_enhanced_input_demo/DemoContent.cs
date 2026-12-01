@@ -72,11 +72,11 @@ public sealed class DemoContent
         Gameplay.Add(Sprint, InputSource.ForJoyButton(JoyButton.LeftShoulder)).Rebindable("sprint_pad", "Sprint", "Gamepad");
 
         // Jump and Dash share the Space binding id, so rebinding it moves both.
-        Gameplay.Add(Dash, InputSource.ForKey(Key.Space), new PressedTrigger(), new ChordTrigger { ChordAction = Sprint }).Rebindable("jump_key", "Jump / Dash", "Keyboard");
+        Gameplay.Add(Dash, InputSource.ForKey(Key.Space), new PressedTrigger(), new ConditionTrigger { Condition = ActionTriggeredCondition.Of(Sprint) }).Rebindable("jump_key", "Jump / Dash", "Keyboard");
         Gameplay.Add(Dash, InputSource.ForJoyButton(JoyButton.B), new PressedTrigger()).Rebindable("dash_pad", "Dash", "Gamepad");
         Gameplay.Add(Dash, InputSource.ForVirtual("touch_dash"), new PressedTrigger());
 
-        Gameplay.Add(Jump, InputSource.ForKey(Key.Space), new PressedTrigger(), new ChordBlockerTrigger { BlockingAction = Dash }).Rebindable("jump_key", "Jump / Dash", "Keyboard");
+        Gameplay.Add(Jump, InputSource.ForKey(Key.Space), new PressedTrigger(), new ConditionTrigger { Mode = ConditionTriggerMode.Block, Condition = ActionTriggeredCondition.Of(Dash) }).Rebindable("jump_key", "Jump / Dash", "Keyboard");
         Gameplay.Add(Jump, InputSource.ForJoyButton(JoyButton.A), new PressedTrigger()).Rebindable("jump_pad", "Jump", "Gamepad");
         Gameplay.Add(Jump, InputSource.ForVirtual("touch_jump"), new PressedTrigger());
 

@@ -163,6 +163,7 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
         if (type == typeof(InputSource)) return "Input Source";
         if (type == typeof(InputModifier)) return "Modifier";
         if (type == typeof(InputTrigger)) return "Trigger";
+        if (type == typeof(InputCondition)) return "Condition";
         var name = BindingEditing.ShortName(type);
         return System.Text.RegularExpressions.Regex.Replace(name, "(?<=[a-z0-9])(?=[A-Z])", " ");
     }

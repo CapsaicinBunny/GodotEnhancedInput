@@ -1,0 +1,34 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>
+/// True while another action is triggered this step (its triggers have fired): "Sprint activated". What a chord
+/// waits for (see <see cref="ConditionTrigger"/>).
+/// </summary>
+[Tool]
+public partial class ActionTriggeredCondition : InputCondition
+{
+    /// <summary>The action that must be triggered.</summary>
+    [Export] public EnhancedInputAction Action { get; set; }
+
+    /// <summary>A condition on an action being triggered.</summary>
+    public static ActionTriggeredCondition Of(EnhancedInputAction action) => new() { Action = action };
+
+    /// <inheritdoc/>
+    public override bool Evaluate(in ConditionContext context)
+        => Action != null && context.Player != null && context.Player.GetPhaseThisTick(Action) == TriggerPhase.Triggered;
+
+    /// <inheritdoc/>
+    public override bool ReadsOtherActions => Action != null;
+
+    /// <inheritdoc/>
+    public override void CollectActions(List<EnhancedInputAction> into)
+    {
+        if (Action != null) into.Add(Action);
+    }
+
+    /// <inheritdoc/>
+    public override string Describe() => $"{NameOf(Action)} triggered";
+}

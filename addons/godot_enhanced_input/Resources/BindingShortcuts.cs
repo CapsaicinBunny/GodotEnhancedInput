@@ -52,8 +52,22 @@ public partial class ActionBinding
     /// <summary>Fires after the input is held for <paramref name="seconds"/> (<see cref="HoldTrigger"/>).</summary>
     public ActionBinding Hold(float seconds = 0.5f, bool once = false) => With(new HoldTrigger { HoldSeconds = seconds, OneShot = once });
 
-    /// <summary>Fires on a release within <paramref name="seconds"/> of the press (<see cref="TapTrigger"/>).</summary>
-    public ActionBinding Tap(float seconds = 0.2f) => With(new TapTrigger { TapSeconds = seconds });
+    /// <summary>
+    /// Fires on a release within <paramref name="seconds"/> of the press (<see cref="TapTrigger"/>); with
+    /// <paramref name="taps"/> above 1, on the release that completes that many taps (2: a double tap).
+    /// </summary>
+    public ActionBinding Tap(float seconds = 0.2f, int taps = 1) => With(new TapTrigger { TapSeconds = seconds, Taps = taps });
+
+    /// <summary>
+    /// Fires only while <paramref name="condition"/> holds (<see cref="ConditionTrigger"/>, Require); with
+    /// <paramref name="atPress"/>, only if it already held when the input went down (modifier-first chords).
+    /// </summary>
+    public ActionBinding When(InputCondition condition, bool atPress = false)
+        => With(new ConditionTrigger { Condition = condition, CheckAt = atPress ? ConditionCheck.AtPress : ConditionCheck.Always });
+
+    /// <summary>Stays quiet while <paramref name="condition"/> holds (<see cref="ConditionTrigger"/>, Block).</summary>
+    public ActionBinding Unless(InputCondition condition)
+        => With(new ConditionTrigger { Condition = condition, Mode = ConditionTriggerMode.Block });
 
     /// <summary>Ignores small movement (<see cref="DeadzoneModifier"/>, radial).</summary>
     public ActionBinding Deadzone(float lower = 0.2f, float upper = 1f) => With(new DeadzoneModifier { Lower = lower, Upper = upper });

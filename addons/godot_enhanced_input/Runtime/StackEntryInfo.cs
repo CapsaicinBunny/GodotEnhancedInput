@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// What a modifier or trigger type is for, for lists that add one: its category ("Deadzones and calibration",
+/// What a modifier, trigger or condition type is for, for lists that add one: its category ("Deadzones and calibration",
 /// "Timing") and a line saying what it does. The project's own types are in <see cref="OwnCategory"/>, without a line.
 /// </summary>
 public static class StackEntryInfo
@@ -22,7 +22,13 @@ public static class StackEntryInfo
     /// <summary>The trigger categories, in the order lists show them.</summary>
     public static IReadOnlyList<string> TriggerCategories { get; } = new[]
     {
-        "Press and release", "Timing", "Several actions", "Motion and pointing", "Code", OwnCategory,
+        "Press and release", "Timing", "Other actions and conditions", "Motion and pointing", OwnCategory,
+    };
+
+    /// <summary>The condition categories, in the order lists show them.</summary>
+    public static IReadOnlyList<string> ConditionCategories { get; } = new[]
+    {
+        "Other actions", "Player", "Combine", OwnCategory,
     };
 
     private static readonly Dictionary<string, (string Category, string Summary)> Known = new()
@@ -69,25 +75,41 @@ public static class StackEntryInfo
         [nameof(ReleasedTrigger)] = ("Press and release", "Once, when released."),
         [nameof(ToggleTrigger)] = ("Press and release", "Each press turns it on or off (toggle crouch, toggle aim)."),
         [nameof(HysteresisTrigger)] = ("Press and release", "Like Down, with separate on and off thresholds: no flicker."),
-        [nameof(ThresholdTrigger)] = ("Press and release", "When the value crosses a threshold, rising, falling or both."),
+        [nameof(ThresholdTrigger)] = ("Press and release", "When the value crosses a threshold (rising, falling, both), or while it is above: no flicker."),
         [nameof(ChangedTrigger)] = ("Press and release", "Every tick the value changes, its return to zero too."),
-        [nameof(HoldTrigger)] = ("Timing", "After being held for a time, once or every tick."),
+        [nameof(HoldTrigger)] = ("Timing", "After being held for a time, once or every tick; or on release, a charge."),
         [nameof(HoldReleaseTrigger)] = ("Timing", "On release, if it was held long enough."),
-        [nameof(TapTrigger)] = ("Timing", "On a quick release."),
+        [nameof(TapTrigger)] = ("Timing", "On a quick release; a double tap or more; mashing."),
         [nameof(MultiTapTrigger)] = ("Timing", "A double tap, or more."),
-        [nameof(PulseTrigger)] = ("Timing", "In pulses while held."),
+        [nameof(PulseTrigger)] = ("Timing", "In pulses while held; with a first delay, repeats like a key in a text field."),
         [nameof(RepeatTrigger)] = ("Timing", "Repeats while held, like a key in a text field."),
         [nameof(BufferTrigger)] = ("Timing", "Keeps a press for a moment, so an early press is not lost."),
         [nameof(CooldownTrigger)] = ("Timing", "Cannot fire again for a while after it fired."),
-        [nameof(ChordTrigger)] = ("Several actions", "Only while another action fires (Shift + Space)."),
-        [nameof(ChordBlockerTrigger)] = ("Several actions", "Quiet while another action fires (Space alone, not Shift + Space)."),
-        [nameof(ComboTrigger)] = ("Several actions", "A sequence of actions in order, each in its time."),
+        [nameof(ConditionTrigger)] = ("Other actions and conditions", "Requires, blocks on or fires by a condition: chords, \"not while aiming\", \"only with a gamepad\"."),
+        [nameof(ChordTrigger)] = ("Other actions and conditions", "Only while another action fires (Shift + Space)."),
+        [nameof(ChordBlockerTrigger)] = ("Other actions and conditions", "Quiet while another action fires (Space alone, not Shift + Space)."),
+        [nameof(ComboTrigger)] = ("Other actions and conditions", "A sequence of actions in order, each in its time."),
         [nameof(DirectionTrigger)] = ("Motion and pointing", "While a 2D value points into a sector (up-attack, 8-way)."),
         [nameof(FlickTrigger)] = ("Motion and pointing", "A stick pushed from rest to full travel quickly."),
         [nameof(DistanceTrigger)] = ("Motion and pointing", "Once movement adds up to a distance (drag 20 px first)."),
         [nameof(ReleaseVelocityTrigger)] = ("Motion and pointing", "On release, if it was moving fast (a throw, a fling)."),
         [nameof(DwellTrigger)] = ("Motion and pointing", "Holding still on a spot selects it (eye gaze, head pointers)."),
-        [nameof(PredicateTrigger)] = ("Code", "A C# function decides."),
+        [nameof(PredicateTrigger)] = ("Other actions and conditions", "A C# function decides."),
+
+        // Conditions
+        [nameof(ActionHeldCondition)] = ("Other actions", "Another action's input is held (Aim is held)."),
+        [nameof(ActionTriggeredCondition)] = ("Other actions", "Another action is triggered (Sprint activated)."),
+        [nameof(ActionValueCondition)] = ("Other actions", "Another action's value is above, below or between levels (Brake above 50 %)."),
+        [nameof(OptionCondition)] = ("Other actions", "An Enum action has an option (fire mode is burst)."),
+        [nameof(TimeCondition)] = ("Other actions", "An action held, triggered or idle for a time (held longer than 500 ms)."),
+        [nameof(DeviceCondition)] = ("Player", "The device in use (a controller, a PlayStation controller)."),
+        [nameof(ControlSchemeCondition)] = ("Player", "The control scheme or input mode (keyboard and mouse)."),
+        [nameof(ContextCondition)] = ("Player", "A mapping context is active (the vehicle context)."),
+        [nameof(SettingCondition)] = ("Player", "A player setting or flag (precision mode on)."),
+        [nameof(AllOfCondition)] = ("Combine", "Every condition holds."),
+        [nameof(AnyOfCondition)] = ("Combine", "At least one condition holds."),
+        [nameof(NotCondition)] = ("Combine", "The condition does not hold."),
+        [nameof(PredicateCondition)] = ("Combine", "Code decides (C# or a GDScript callable)."),
     };
 
     /// <summary>The category of a modifier or trigger type; <see cref="OwnCategory"/> for the project's own.</summary>

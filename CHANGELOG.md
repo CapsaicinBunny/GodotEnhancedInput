@@ -3,6 +3,55 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — trigger audit and conditions
+
+Groundwork for macro inputs (layers, simultaneous presses, sequences and motion inputs, macro playback), which come in
+a later release.
+
+### Added
+- **Conditions** (`InputCondition`), resources of their own shared by triggers and modifiers ([docs](docs/conditions.md)):
+  - about other actions: **ActionHeld**, **ActionTriggered**, **ActionValue** (above, below, between or outside levels),
+    **Option**, **Time** (held, triggered, or since it started firing, at least and at most);
+  - about the player: **Device** (a device kind, a controller family), **ControlScheme** (the input mode),
+    **Context**, **Setting**;
+  - code: **Predicate** (a C# function or a GDScript callable);
+  - combinations: **AllOf**, **AnyOf** and **Not**.
+
+  They keep no state and allocate nothing per tick. Ones that read other actions have their action evaluated at every
+  step, as chords do.
+- **ConditionTrigger**: **Require** a condition (implicit: chords), **Block** on it (a blocker: "not while aiming"), or
+  **Fire** by it (explicit). `CheckAt` **AtPress** asks once, when the binding's input goes down, which gives
+  modifier-first chords (LB then A fires; A then LB does not).
+- Branch modifier: `Condition` **Condition** with `When`, which runs `Then` while any `InputCondition` holds.
+- Threshold: `Direction` **WhileAbove** keeps it triggered while the value is above the threshold, with separate on and
+  off levels.
+- Hold: `FireOnRelease` fires on release (a charge), and `MaxSeconds` sets a release window after which the charge
+  fizzles.
+- Tap: `Taps` (double tap or more), `GapSeconds` and `MaxDistance`. A `TapSeconds` of 0 accepts presses of any length,
+  so several taps count mashing.
+- Pulse: `InitialDelaySeconds`, a longer wait before the second pulse, for key-style repeat.
+- Binding shortcuts: `.When(condition, atPress)`, `.Unless(condition)` and `.Tap(seconds, taps)`.
+- Validator rules:
+  - `missing-condition`;
+  - `incomplete-condition`;
+  - `unbound-condition-action`;
+  - `self-condition` (info);
+  - `release-window-too-short`;
+  - `tap-of-any-length` (info).
+
+  Option conditions are checked against their Enum action.
+
+### Changed
+- HysteresisTrigger, HoldReleaseTrigger, MultiTapTrigger and RepeatTrigger are now the trigger that covers them with
+  that mode on.
+- ChordTrigger, ChordBlockerTrigger and PredicateTrigger are now ConditionTriggers.
+- All seven are marked `[Superseded]`: they keep their saved property names, load and behave as before, and *Add
+  trigger* and the Inspector no longer offer them.
+- Prompts show a chord ("Shift + Space") for any ConditionTrigger that requires another action to be triggered or held.
+- The trigger category "Several actions" is now "Other actions and conditions". The "Code" category is gone because
+  PredicateTrigger is superseded.
+- The demo's Dash and Jump bindings use ConditionTrigger.
+
 ## [Unreleased] — modifier audit
 
 ### Added

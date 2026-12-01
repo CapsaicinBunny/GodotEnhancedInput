@@ -4,26 +4,16 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// Ongoing while the value is actuated; on release, triggered for one tick if it was held for at least
-/// <see cref="HoldSeconds"/>, otherwise idle (the action is canceled).
+/// <see cref="HoldTrigger.HoldSeconds"/>, otherwise idle (the action is canceled). Now <see cref="HoldTrigger"/> with
+/// <see cref="HoldTrigger.FireOnRelease"/>; this type stays so saved mappings keep working.
 /// </summary>
 [Tool]
-public partial class HoldReleaseTrigger : InputTrigger
+[Superseded(typeof(HoldTrigger))]
+public partial class HoldReleaseTrigger : HoldTrigger
 {
-    /// <summary>The minimum time the value must be held before releasing counts.</summary>
-    [Export(PropertyHint.Range, "0,10,0.01,or_greater,suffix:s")] public float HoldSeconds { get; set; } = 0.5f;
-
-    /// <inheritdoc/>
-    protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
+    /// <summary>A hold that fires on release.</summary>
+    public HoldReleaseTrigger()
     {
-        var memory = context.Memory;
-        if (actuated)
-        {
-            memory.Timer += context.Delta;
-            return TriggerPhase.Ongoing;
-        }
-
-        bool fire = wasActuated && memory.Timer + TimeEpsilon >= Scaled(context, HoldSeconds, HoldTimeScaleSetting);
-        memory.Timer = 0;
-        return fire ? TriggerPhase.Triggered : TriggerPhase.Idle;
+        FireOnRelease = true;
     }
 }

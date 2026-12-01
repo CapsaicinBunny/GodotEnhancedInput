@@ -18,6 +18,8 @@ public enum BranchCondition
     /// it runs, <see cref="BranchModifier.Else"/> when none is for it — a switch over a fire mode, a vehicle gear, a stance.
     /// </summary>
     OptionCases,
+    /// <summary>Whether <see cref="BranchModifier.When"/> (an <see cref="InputCondition"/>) holds: "Aim held and a gamepad in use".</summary>
+    Condition,
 }
 
 /// <summary>How <see cref="BranchModifier"/> uses its chains.</summary>
@@ -45,7 +47,7 @@ public enum BranchWeight
 
 /// <summary>
 /// Runs one of several modifier chains as a condition holds — <see cref="Then"/> or <see cref="Else"/> by another action
-/// triggered, an Enum action on an option, a player setting on, an input mode active; or one of <see cref="Cases"/> by an
+/// triggered, an Enum action on an option, a player setting on, an input mode active, any <see cref="InputCondition"/>; or one of <see cref="Cases"/> by an
 /// Enum action's option — or blends <see cref="Then"/> and <see cref="Else"/> by a weight (another action's strength, a
 /// fixed number, a setting). An empty chain passes the value through. Each chain keeps its own memory per binding and
 /// player; a chain not chosen is not run.
@@ -79,6 +81,9 @@ public partial class BranchModifier : InputModifier
 
     /// <summary>The input mode id that must be active (InputMode): "gamepad", "keyboard_mouse"…</summary>
     [Export] public string InputMode { get; set; } = string.Empty;
+
+    /// <summary>The condition that must hold (Condition): any <see cref="InputCondition"/>, combined freely.</summary>
+    [Export] public InputCondition When { get; set; }
 
     /// <summary>Choose a chain, or blend Then and Else.</summary>
     [Export]
@@ -119,6 +124,7 @@ public partial class BranchModifier : InputModifier
         get
         {
             if (Action != null && UsesAction) return true;
+            if (_mix == BranchMix.Switch && _condition == BranchCondition.Condition && When != null && When.ReadsOtherActions) return true;
             if (ChainReadsOtherActions(Then) || ChainReadsOtherActions(Else)) return true;
             if (Cases != null)
                 foreach (var item in Cases)
@@ -145,6 +151,7 @@ public partial class BranchModifier : InputModifier
             BranchCondition.ActionOption => Action != null && player.ReadOptionId(Action) == Option,
             BranchCondition.Setting => !string.IsNullOrEmpty(Setting) && player.GetSetting(Setting, 0) != 0,
             BranchCondition.InputMode => player.ActiveMode is { } mode && mode.Id == InputMode,
+            BranchCondition.Condition => When != null && When.Evaluate(new ConditionContext(player)),
             _ => CaseIndex(player) >= 0,
         };
     }
@@ -232,6 +239,7 @@ public partial class BranchModifier : InputModifier
             nameof(Option) => !blend && _condition == BranchCondition.ActionOption,
             nameof(Setting) => blend ? _weightFrom == BranchWeight.Setting : _condition == BranchCondition.Setting,
             nameof(InputMode) => !blend && _condition == BranchCondition.InputMode,
+            nameof(When) => !blend && _condition == BranchCondition.Condition,
             nameof(WeightFrom) => blend,
             nameof(Weight) => blend && _weightFrom == BranchWeight.Fixed,
             nameof(Then) => blend || _condition != BranchCondition.OptionCases,

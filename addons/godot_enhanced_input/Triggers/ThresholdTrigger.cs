@@ -11,12 +11,19 @@ public enum CrossingDirection
     Falling,
     /// <summary>Either way.</summary>
     Both,
+    /// <summary>
+    /// Not a crossing: triggered for as long as the value is above, turning on at the band's top edge and off only
+    /// below its bottom edge (or at zero), so an analog trigger hovering near the threshold does not flicker.
+    /// </summary>
+    WhileAbove,
 }
 
 /// <summary>
 /// Triggered for one tick when the value's magnitude crosses <see cref="Threshold"/> — e.g. "the
-/// throttle passed 80 %" or "the trigger was let go below 20 %". A <see cref="Band"/> around the
-/// threshold keeps a noisy value from crossing back and forth.
+/// throttle passed 80 %" or "the trigger was let go below 20 %" — or, with
+/// <see cref="CrossingDirection.WhileAbove"/>, for as long as it stays above. A <see cref="Band"/> around the
+/// threshold keeps a noisy value from crossing back and forth: it turns on at <c>Threshold + Band / 2</c> and off
+/// at <c>Threshold - Band / 2</c>.
 /// </summary>
 [Tool]
 public partial class ThresholdTrigger : InputTrigger
@@ -30,13 +37,21 @@ public partial class ThresholdTrigger : InputTrigger
     /// <summary>Which way the crossing counts.</summary>
     [Export] public CrossingDirection Direction { get; set; } = CrossingDirection.Rising;
 
+    /// <summary>Whether a value that is below turns on.</summary>
+    protected virtual bool TurnsOn(float magnitude)
+        => magnitude >= Threshold + Band * 0.5f && (Direction != CrossingDirection.WhileAbove || magnitude > 0f);
+
+    /// <summary>Whether a value that is above turns off.</summary>
+    protected virtual bool TurnsOff(float magnitude)
+        => magnitude <= Threshold - Band * 0.5f || (Direction == CrossingDirection.WhileAbove && magnitude == 0f);
+
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
     {
         var m = context.Memory;   // Flag: currently above
         float magnitude = context.Magnitude;
-        bool crossedUp = !m.Flag && magnitude >= Threshold + Band * 0.5f;
-        bool crossedDown = m.Flag && magnitude <= Threshold - Band * 0.5f;
+        bool crossedUp = !m.Flag && TurnsOn(magnitude);
+        bool crossedDown = m.Flag && TurnsOff(magnitude);
         if (crossedUp) m.Flag = true;
         if (crossedDown) m.Flag = false;
 
@@ -44,6 +59,7 @@ public partial class ThresholdTrigger : InputTrigger
         {
             CrossingDirection.Rising => crossedUp,
             CrossingDirection.Falling => crossedDown,
+            CrossingDirection.WhileAbove => m.Flag,
             _ => crossedUp || crossedDown,
         };
         return report ? TriggerPhase.Triggered : TriggerPhase.Idle;

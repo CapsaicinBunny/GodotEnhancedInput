@@ -44,9 +44,14 @@ tracked values, ownership by device identity). What is tested and what still nee
   Some read other actions: **combine** (scale, add, blend, gate or block by another action), **branch**
   (run a modifier chain by a condition, one per option of an enum action, or blend two) and **latch**
   (keep the last direction, the recent peak, or a value while another action is held).
-- **Triggers** decide when an action fires: down, pressed, released, hold, hold-and-release, tap,
-  multi-tap, toggle, pulse, repeat, threshold, hysteresis, flick, distance, gaze dwell, chord, chord
-  blocker, combo and code-defined predicates — with explicit, implicit and blocker roles.
+- **Triggers** decide when an action fires: down, pressed, released, hold (or charge and release),
+  tap (single, double or more, mashing), toggle, pulse (or key-style repeat), threshold (crossing or
+  while above), flick, distance, gaze dwell, combo, and conditions — with explicit, implicit and
+  blocker roles.
+- **Conditions** are their own resources, shared by triggers and modifiers: another action held,
+  triggered or above a level, the device or control scheme in use, a context active, a time, a
+  setting, code; combined with all of, any of and not. Chords, blockers ("not while aiming") and
+  modifier-first chords are conditions on a binding.
 - **A per-tick state machine** turns phases (idle, ongoing, triggered) into events: started,
   ongoing, triggered, completed, canceled — with elapsed and triggered time. Hold and pulse work
   while nothing new arrives. Every change within a frame is evaluated in that frame, in order, so a
@@ -119,7 +124,8 @@ tracked values, ownership by device identity). What is tested and what still nee
 | "pressed this frame" | `jump.WasPressed()` |
 | "held" | `sprint.IsTriggered()` |
 | "released this frame" | `sprint.WasReleased()` |
-| hold for N seconds, tap, double-press, pulse while held | `.Hold(0.5f)`, `.Tap()`, `MultiTapTrigger`, `PulseTrigger` |
+| hold for N seconds, tap, double-press, pulse while held | `.Hold(0.5f)`, `.Tap()`, `.Tap(0.2f, taps: 2)`, `PulseTrigger` |
+| only while another action is held, not with a gamepad, only in a context | `.When(ActionHeldCondition.Of(aim))`, `.Unless(new DeviceCondition())` ([conditions](docs/conditions.md)) |
 | a callback instead of polling | `jump.OnTriggered(Jump)` |
 | which device or binding did it | `e.Device`, `e.Binding`, `e.Source` in the callback |
 | a context for as long as something lasts | `using var _ = player.PushContext(vehicle)` |
@@ -201,6 +207,7 @@ touch controls (F2 on desktop). Open `demo.tscn` and press F6.
 | [Sources and devices](docs/sources-and-devices.md) | every source kind and its text form, composites, the device registry, identity and reconnection, controller families, device profiles, backends, XR, eye trackers, tracked values, haptics, force feedback |
 | [Modifiers](docs/modifiers.md) | every modifier, recipes, writing your own |
 | [Triggers](docs/triggers.md) | every trigger, roles, chords, combos, tap versus hold, writing your own |
+| [Conditions](docs/conditions.md) | conditions shared by triggers and modifiers: other actions, device, control scheme, context, time, settings, code; All of, Any of, Not |
 | [Rebinding](docs/rebinding.md) | rebindable bindings, slots, conflicts, capture, composite parts, named profiles and presets |
 | [Modes and accessibility](docs/modes-and-accessibility.md) | input modes, player settings, hold-to-toggle, accessibility presets |
 | [Players and touch](docs/players-and-touch.md) | local multiplayer, joypad assignment, joining, touch sources, gestures, on-screen controls, safe area, touch layouts |

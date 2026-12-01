@@ -187,7 +187,7 @@ public partial class InputPlayer
                 string chord = null;
                 foreach (var trigger in binding.Triggers)
                 {
-                    if (trigger is not ChordTrigger { ChordAction: { } chordAction }) continue;
+                    if (trigger is not ConditionTrigger condition || condition.RequiredAction is not { } chordAction) continue;
                     var chordPrompts = GetPrompts(chordAction, InputPrompts.DeviceKindOf(source), joypadStyle, depth + 1);
                     if (chordPrompts.Count > 0) chord = chordPrompts[0].Text;
                     break;
