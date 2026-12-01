@@ -598,6 +598,7 @@ public partial class InputPlayer
             ActionEvents.Completed => SignalName.ActionCompleted,
             _ => SignalName.ActionCanceled,
         };
+        if (action.Events is { Count: > 0 } && MomentOf(flag) is { } moment) QueueActionMoment(action, moment);   // the action's own events
         if (!EmitActionSignals) return;
         // The argument list and the action's variant are reused, so emitting does not allocate.
         if (!state.SignalArgReady)

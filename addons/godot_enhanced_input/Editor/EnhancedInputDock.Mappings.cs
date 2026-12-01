@@ -373,7 +373,14 @@ public partial class EnhancedInputDock
     private Control BuildMappingInspector()
     {
         var (scroll, body) = _ui.ScrollPane(_ui.Pane);
-        body.AddChild(_ui.Subheading("Mapping inspector"));
+        var head = _ui.Row(6);
+        head.AddChild(_ui.Subheading("Mapping inspector"));
+        head.AddChild(DockUi.Spacer());
+        head.AddChild(_ui.Button("Graph", () => ShowInGraph(SelectedBinding()?.Action, SelectedBinding()), "GraphEdit",
+            "Open this action's graph: every binding, trigger, modifier and macro, edited as nodes."));
+        _removeBinding = _ui.Button(string.Empty, RemoveBinding, "Remove", "Remove this mapping (Delete).");
+        head.AddChild(_removeBinding);
+        body.AddChild(head);
         _detailTitle = _ui.Heading("Select a mapping");
         body.AddChild(_detailTitle);
         _detailPath = _ui.Mono(string.Empty, muted: true);
@@ -417,11 +424,19 @@ public partial class EnhancedInputDock
         // Input: Listen, Compound and Clear beside the label, so the path and its list button get the whole width.
         var inputHead = _ui.Row(6);
         inputHead.AddChild(_ui.MutedLabel("Input", small: true));
-        inputHead.AddChild(DockUi.Spacer());
+        var inputIcon = new TextureRect { Name = "MappingInputIcon", StretchMode = TextureRect.StretchModeEnum.KeepCentered, MouseFilter = MouseFilterEnum.Pass };
+        inputHead.AddChild(inputIcon);
+        var inputName = new Label { Name = "MappingInputName", ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = "The input's name, as prompts and the graph show it" };
+        if (_ui.BoldFont != null) inputName.AddThemeFontOverride("font", _ui.BoldFont);
+        inputHead.AddChild(inputName);
+        // Compound and Listen as one two-part button.
+        var split = new HBoxContainer();
+        split.AddThemeConstantOverride("separation", 0);
+        split.AddChild(BuildCompoundMenu());
         _listen = _ui.Button("Listen", StartListening, "InputEventKey", "Assign the next key, button or stick movement to this mapping (Esc cancels). Double-clicking a mapping does the same.");
-        inputHead.AddChild(_listen);
-        inputHead.AddChild(BuildCompoundMenu());
-        _clearInput = _ui.Button("Clear", ConfirmClearInput, null,
+        split.AddChild(_listen);
+        inputHead.AddChild(split);
+        _clearInput = _ui.Button(string.Empty, ConfirmClearInput, null,
             "Remove this mapping's input (asks first; Ctrl+Z undoes it). The mapping stays, with no input; its triggers and modifiers can go too.");
         _clearInput.Icon = Icon("Clear") ?? Icon("Remove");
         inputHead.AddChild(_clearInput);
@@ -461,11 +476,6 @@ public partial class EnhancedInputDock
 
         var buttons = _ui.Row(6);
         buttons.AddChild(_ui.Button("Open mapping in the Inspector", () => EditInInspector(SelectedBinding()), "Edit"));
-        buttons.AddChild(_ui.Button("Graph", () => ShowInGraph(SelectedBinding()?.Action, SelectedBinding()), "GraphEdit",
-            "Open this action's graph: every mapping, modifier and trigger, edited as nodes."));
-
-        _removeBinding = _ui.Button("Remove", RemoveBinding, "Remove", "Remove this mapping (Delete).");
-        buttons.AddChild(_removeBinding);
         _mappingFields.AddChild(buttons);
         return scroll;
     }
@@ -663,6 +673,7 @@ public partial class EnhancedInputDock
                     _selectionSummary.AddChild(row);
                 }
                 _pathEdit.Text = _groupsEdit.Text = _rebindEdit.Text = _bindingName.Text = string.Empty;
+                ShowInputName(null);
                 ShowLimit(null);
                 UpdatePartsRow(null);
                 return;
@@ -670,6 +681,7 @@ public partial class EnhancedInputDock
 
             _detailTitle.Text = binding.Action?.Name ?? "(no action)";
             _detailPath.Text = $"{BindingEditing.PathOf(binding.Source)}   ·   {context.Name} #{_selectedIndex}";
+            ShowInputName(binding);
             var actions = AllActions();
             _actionPicker.Clear();
             _actionPicker.AddItem("(no action)");
@@ -699,6 +711,15 @@ public partial class EnhancedInputDock
         {
             _updatingDetail = false;
         }
+    }
+
+    // The input's name as prompts and the graph show it ("Wheel Down"), with its device's icon (the input menu's).
+    private void ShowInputName(ActionBinding binding)
+    {
+        bool none = binding?.Source == null || binding.Source.Kind == SourceKind.None;
+        if (Named<Label>("MappingInputName") is { } name) name.Text = none ? (binding == null ? string.Empty : "none") : InputPrompts.GetName(binding.Source);
+        if (Named<TextureRect>("MappingInputIcon") is { } icon)
+            icon.Texture = none ? null : Icon(InputDeviceIcons.IconName(InputDeviceIcons.GroupOf(binding.Source)));
     }
 
     private void ApplyBindingName(string text)

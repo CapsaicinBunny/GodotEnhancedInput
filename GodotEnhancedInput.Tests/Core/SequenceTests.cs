@@ -469,4 +469,30 @@ public class SequenceTests
         ((TriggerNode)sequence.Nodes[1]).Describe().Should().Be("Pressed + Condition key:a");
         BindingEditing.ShortName(typeof(PressNode)).Should().Be("Press");
     }
+
+    [Fact]
+    public void ActionEvents_RunAtMoments_AndMacroStepsRaiseThemByName()
+    {
+        var sequence = InputSequence.Chain(PressNode.Of(Key(Godot.Key.A)), EventNode.Named("move_left"),
+            new PressNode { Input = Key(Godot.Key.B), MaxSeconds = 0.3f });
+        var (rig, special) = Macro(sequence);
+        using var _ = rig;
+        special.Events.Add(new ActionEvent { Name = new StringName("move_left"), Kind = SequenceEventKind.SetVariable, Variable = "leaning", Value = 1 });
+        special.Events.Add(ActionEvent.Named("failed", ActionEventMoment.MacroFailed));
+        special.Events.Add(ActionEvent.Named("done", ActionEventMoment.MacroDone));
+        special.Events.Add(ActionEvent.Named("started", ActionEventMoment.Started));
+        var seen = new List<(string Name, ActionEventMoment Moment, SequenceBreak Reason)>();
+        rig.Player.SequenceEventRaised += e => seen.Add((e.Name, e.Moment, e.Reason));
+
+        Tap(rig, Godot.Key.A);
+        rig.Player.GetFlag("leaning").Should().BeTrue("the step named the action's event, which sets the variable");
+        rig.TickFor(0.5);
+        seen.Should().Contain(("failed", ActionEventMoment.MacroFailed, SequenceBreak.TimedOut), "B came too late");
+
+        Tap(rig, Godot.Key.A);
+        rig.Press(Godot.Key.B).Tick();
+        seen.Should().Contain(("done", ActionEventMoment.MacroDone, SequenceBreak.None));
+        seen.Should().Contain(("started", ActionEventMoment.Started, SequenceBreak.None), "the action's own moment");
+        special.Events[1].Describe().Should().Be("macro failed · event");
+    }
 }

@@ -4,47 +4,88 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>A sequence's event marker was reached (<see cref="InputPlayer.SequenceEventRaised"/>).</summary>
+/// <summary>An event ran: a macro's event step, or an action's event (<see cref="InputPlayer.SequenceEventRaised"/>).</summary>
 public readonly struct SequenceEventArgs
 {
     /// <summary>An event.</summary>
-    public SequenceEventArgs(InputPlayer player, EnhancedInputAction action, EventNode node)
+    public SequenceEventArgs(InputPlayer player, EnhancedInputAction action, EventNode node, IEventEffect effect = null,
+        ActionEventMoment moment = ActionEventMoment.Raised, SequenceBreak reason = SequenceBreak.None, int step = -1)
     {
         Player = player;
         Action = action;
         Node = node;
+        Effect = effect ?? node;
+        Moment = moment;
+        Reason = reason;
+        Step = step;
     }
 
-    /// <summary>The player who performed the sequence.</summary>
+    /// <summary>The player.</summary>
     public InputPlayer Player { get; }
 
-    /// <summary>The action the sequence belongs to.</summary>
+    /// <summary>The action the event belongs to.</summary>
     public EnhancedInputAction Action { get; }
 
-    /// <summary>The marker.</summary>
+    /// <summary>The macro step that raised it, or null (an action's event at one of its moments).</summary>
     public EventNode Node { get; }
 
+    /// <summary>The event that ran: the action's event, or the step itself.</summary>
+    public IEventEffect Effect { get; }
+
+    /// <summary>When it ran.</summary>
+    public ActionEventMoment Moment { get; }
+
+    /// <summary>Why a macro broke (<see cref="ActionEventMoment.MacroFailed"/>), else <see cref="SequenceBreak.None"/>.</summary>
+    public SequenceBreak Reason { get; }
+
+    /// <summary>The macro step it is about (its index among the macro's nodes), or −1.</summary>
+    public int Step { get; }
+
     /// <summary>The event's name ("play_flares").</summary>
-    public StringName Name => Node?.EventName;
+    public StringName Name => Effect?.EventName;
 }
 
 public partial class InputPlayer
 {
-    /// <summary>A sequence on <paramref name="action"/> reached an event marker named <paramref name="name"/> ("play_flares").</summary>
+    /// <summary>An event named <paramref name="name"/> ran for <paramref name="action"/> (a macro step, or the action's event at a moment).</summary>
     [Signal] public delegate void SequenceEventEventHandler(EnhancedInputAction action, StringName name);
 
-    /// <summary>A sequence reached an event marker (named events only; fire-action and haptic markers act by themselves).</summary>
+    /// <summary>A named event ran, with when and why (fire-action, haptic and variable events act by themselves).</summary>
     public event Action<SequenceEventArgs> SequenceEventRaised;
 
-    private readonly List<(EnhancedInputAction Action, EventNode Node)> _sequenceMarkers = new();
+    private readonly List<SequenceEventArgs> _sequenceMarkers = new();
+    private readonly List<EnhancedInputAction> _sequenceInjections = new();
 
-    /// <summary>Queues a marker reached during a step; it runs once the step's events have been dispatched.</summary>
+    /// <summary>Queues a macro's event step reached during a step; it runs once the step's events have been dispatched.</summary>
     internal void QueueSequenceMarker(EnhancedInputAction action, EventNode node)
     {
-        if (node != null) _sequenceMarkers.Add((action, node));
+        if (node == null) return;
+        // A step naming one of the action's events raises that event (shared by every binding).
+        IEventEffect effect = node;
+        if (node.Kind == SequenceEventKind.Event && action?.Events != null)
+            for (int i = 0; i < action.Events.Count; i++)
+                if (action.Events[i] is { } shared && shared.Name == node.EventName) { effect = shared; break; }
+        _sequenceMarkers.Add(new SequenceEventArgs(this, action, node, effect));
     }
 
-    private readonly List<EnhancedInputAction> _sequenceInjections = new();
+    /// <summary>Queues the action's events for a moment (its own, or one of its macros').</summary>
+    internal void QueueActionMoment(EnhancedInputAction action, ActionEventMoment moment, SequenceBreak reason = SequenceBreak.None, int step = -1)
+    {
+        var events = action?.Events;
+        if (events == null || events.Count == 0) return;
+        for (int i = 0; i < events.Count; i++)
+            if (events[i] is { } shared && shared.When == moment)
+                _sequenceMarkers.Add(new SequenceEventArgs(this, action, null, shared, moment, reason, step));
+    }
+
+    private static ActionEventMoment? MomentOf(ActionEvents flag) => flag switch
+    {
+        ActionEvents.Started => ActionEventMoment.Started,
+        ActionEvents.Triggered => ActionEventMoment.Triggered,
+        ActionEvents.Completed => ActionEventMoment.Completed,
+        ActionEvents.Canceled => ActionEventMoment.Canceled,
+        _ => null,
+    };
 
     private void ApplySequenceInjections()
     {
@@ -58,27 +99,29 @@ public partial class InputPlayer
         if (_sequenceMarkers.Count == 0) return;
         for (int i = 0; i < _sequenceMarkers.Count; i++)
         {
-            var (action, node) = _sequenceMarkers[i];
+            var args = _sequenceMarkers[i];
+            var effect = args.Effect;
+            if (effect == null) continue;
             try
             {
-                switch (node.Kind)
+                switch (effect.Kind)
                 {
                     case SequenceEventKind.FireAction:
-                        if (node.Action != null) _sequenceInjections.Add(node.Action);
+                        if (effect.Action != null) _sequenceInjections.Add(effect.Action);
                         break;
                     case SequenceEventKind.SetVariable:
-                        if (!string.IsNullOrEmpty(node.Variable)) Profile.SetSetting(node.Variable, node.Value);
+                        if (!string.IsNullOrEmpty(effect.Variable)) Profile.SetSetting(effect.Variable, effect.Value);
                         break;
                     case SequenceEventKind.Haptic:
-                        if (node.Haptic != null) PlayHaptic(node.Haptic, node.Strength);
+                        if (effect.Haptic != null) PlayHaptic(effect.Haptic, effect.Strength);
                         break;
                     default:
-                        SequenceEventRaised?.Invoke(new SequenceEventArgs(this, action, node));
-                        EmitSignal(SignalName.SequenceEvent, action, node.EventName ?? new StringName());
+                        SequenceEventRaised?.Invoke(args);
+                        EmitSignal(SignalName.SequenceEvent, args.Action, effect.EventName ?? new StringName());
                         break;
                 }
             }
-            catch (Exception e) { GD.PushError($"[GodotEnhancedInput] Sequence marker {node.Describe()} threw: {e}"); }
+            catch (Exception e) { GD.PushError($"[GodotEnhancedInput] Event {effect.EventName} threw: {e}"); }
         }
         _sequenceMarkers.Clear();
     }

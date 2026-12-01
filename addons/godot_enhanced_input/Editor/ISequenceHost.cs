@@ -29,6 +29,9 @@ internal interface ISequenceHost
     /// <summary>Opens the dock's input menu (searchable, by device) for a binding, under <paramref name="anchor"/>.</summary>
     void PickInput(string path, ActionBinding binding, Control anchor);
 
+    /// <summary>Shows a binding's glyph settings (the Mappings tab's Glyph selection).</summary>
+    void ShowGlyphs(string path, ActionBinding binding);
+
     /// <summary>Opens a resource in the Inspector.</summary>
     void InspectResource(Resource resource);
 

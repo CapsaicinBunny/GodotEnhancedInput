@@ -28,7 +28,7 @@ public partial class SequenceWorkspace
     /// <summary>What a node of the action graph stands for.</summary>
     private sealed record GraphItem(string Key, GraphKind Kind, string Path, ActionBinding Binding, int Index, Resource Target, int Stage = -1, int Alt = -1, int Sub = -1);
 
-    private enum GraphKind { Input, Modifier, Trigger, Action, ActionModifier, ActionTrigger, Output, Step, StepTrigger, StepModifier }
+    private enum GraphKind { Input, Modifier, Trigger, Action, ActionModifier, ActionTrigger, Output, Step, StepTrigger, StepModifier, ActionEvent }
 
     private EnhancedInputAction CurrentAction
         => Host?.SequenceActions().FirstOrDefault(a => a.Name == _actionName || a.Id == _actionName);
@@ -134,7 +134,7 @@ public partial class SequenceWorkspace
             BorderColor = colour,
             BorderWidthLeft = 3,
             BorderWidthTop = selected ? 1 : 0, BorderWidthRight = selected ? 1 : 0, BorderWidthBottom = selected ? 1 : 0,
-            ContentMarginLeft = 8, ContentMarginRight = 4, ContentMarginTop = 3, ContentMarginBottom = 3,
+            ContentMarginLeft = 10, ContentMarginRight = 6, ContentMarginTop = 5, ContentMarginBottom = 5,
         };
         box.SetCornerRadiusAll(3);
         return box;
@@ -201,6 +201,7 @@ public partial class SequenceWorkspace
     {
         var ui = Ui;
         var node = new GraphNode { Name = name, Title = title, PositionOffset = at };
+        node.AddThemeConstantOverride("separation", 7);
         node.AddThemeStyleboxOverride("titlebar", ui.Box(colour.Darkened(0.55f), colour, radius: 4, padX: 8, padY: 4));
         node.AddThemeStyleboxOverride("titlebar_selected", ui.Box(colour.Darkened(0.35f), colour.Lightened(0.3f), radius: 4, padX: 8, padY: 4, borderWidth: 2));
         _nodeKeys[node.Name] = key;
@@ -213,12 +214,12 @@ public partial class SequenceWorkspace
     private PanelContainer Group(string title, Color colour, Action<Control> add, IEnumerable<Control> items)
     {
         var panel = new PanelContainer();
-        var box = new StyleBoxFlat { BgColor = colour with { A = 0.06f }, BorderColor = colour with { A = 0.7f }, ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 3, ContentMarginBottom = 4 };
+        var box = new StyleBoxFlat { BgColor = colour with { A = 0.06f }, BorderColor = colour with { A = 0.7f }, ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 5, ContentMarginBottom = 7 };
         box.SetBorderWidthAll(1);
         box.SetCornerRadiusAll(4);
         panel.AddThemeStyleboxOverride("panel", box);
         var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 3);
+        column.AddThemeConstantOverride("separation", 5);
         var head = new HBoxContainer();
         var name = new Label { Text = title, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         name.AddThemeColorOverride("font_color", colour.Lightened(0.3f));
@@ -237,7 +238,7 @@ public partial class SequenceWorkspace
     private PanelContainer Header(GraphItem item, string title, string summary, Color colour, Action remove = null, Control extra = null)
     {
         var block = Block(item, title, summary, colour, remove, extra);
-        block.CustomMinimumSize = new Vector2(Ui.Px(270), Ui.Px(30));
+        block.CustomMinimumSize = new Vector2(Ui.Px(300), Ui.Px(34));
         return block;
     }
 
@@ -292,7 +293,7 @@ public partial class SequenceWorkspace
         step.Pressed += () => OpenStepPicker(step, inputItem, -1);
         footer.AddChild(step);
         node.AddChild(footer);
-        node.SetSlot(0, true, ValuePort, ui.Accent, false, ValuePort, ui.Accent);   // fed from the action's node above
+        node.SetSlot(0, true, ValuePort, Colors.Transparent, false, ValuePort, ui.Accent);   // fed from the action's node above (the wire drops into its top)
         return node;
     }
 
@@ -347,12 +348,12 @@ public partial class SequenceWorkspace
     {
         var ui = Ui;
         var panel = new PanelContainer();
-        var frame = new StyleBoxFlat { BgColor = ui.Accent with { A = 0.05f }, BorderColor = ui.Accent.Darkened(0.2f), ContentMarginLeft = 5, ContentMarginRight = 5, ContentMarginTop = 4, ContentMarginBottom = 4 };
+        var frame = new StyleBoxFlat { BgColor = ui.Accent with { A = 0.05f }, BorderColor = ui.Accent.Darkened(0.2f), ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 6, ContentMarginBottom = 7 };
         frame.SetBorderWidthAll(2);
         frame.SetCornerRadiusAll(4);
         panel.AddThemeStyleboxOverride("panel", frame);
         var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 3);
+        column.AddThemeConstantOverride("separation", 5);
         string what = step switch
         {
             TriggerNode t => t.Source == StepSource.Action ? t.Action?.GetDisplayName() ?? "(no action)" : t.Input == null || t.Input.Kind == SourceKind.None ? "(pick an input)" : InputPrompts.GetName(t.Input),
@@ -573,52 +574,72 @@ public partial class SequenceWorkspace
         var ownTriggers = action.Triggers ?? new Godot.Collections.Array<InputTrigger>();
         float masterHeight = 150 + 30 * (mappings.Count + ownModifiers.Count + ownTriggers.Count + 4);
         float rowY = masterHeight + 90;
-        const float width = 330, eventWidth = 230, gap = 50;
+        const float width = 340, gap = 70;
 
-        // The bindings in a row under the action, framed by context; events beside the macro they belong to.
+        // The bindings in a row under the action, framed by context.
         var containers = new List<(GraphNode Node, string Title)>();
+        var stepEvents = new List<(GraphNode Node, int Port, EventNode Step)>();
         float x = 0;
-        int frameIndex = 0, eventIndex = 0;
+        int frameIndex = 0;
         foreach (var group in mappings.GroupBy(m => m.Path))
         {
             var context = group.First().Context;
-            var frame = new GraphFrame { Name = $"f{frameIndex++}", Title = context.Name, TintColorEnabled = true, TintColor = ui.Accent with { A = 0.07f }, PositionOffset = new Vector2(x - 20, rowY - 50) };
+            var frame = new GraphFrame { Name = $"f{frameIndex++}", Title = context.Name, TintColorEnabled = true, TintColor = ui.Accent with { A = 0.07f }, PositionOffset = new Vector2(x - 24, rowY - 56) };
             _graph.AddChild(frame);
             foreach (var (path, _, binding) in group)
             {
                 int bindingIndex = context.Bindings.IndexOf(binding);
                 var events = new List<(int Row, GraphItem Item)>();
                 var node = BindingContainer(path, binding, bindingIndex, $"c{containers.Count}", new Vector2(x, rowY), out string title, events);
+                // A macro's event steps wire up to the action's event they raise.
+                for (int e = 0; e < events.Count; e++)
+                {
+                    node.SetSlot(events[e].Row, false, ValuePort, ui.Warning, true, ValuePort, ui.Warning);
+                    stepEvents.Add((node, e, (EventNode)events[e].Item.Target));
+                }
                 _graph.AddChild(node);
                 _graph.AttachGraphElementToFrame(node.Name, frame.Name);
                 containers.Add((node, title));
-                for (int e = 0; e < events.Count; e++)
-                {
-                    var (row, item) = events[e];
-                    var marker = (EventNode)item.Target;
-                    node.SetSlot(row, false, ValuePort, ui.Warning, true, ValuePort, ui.Warning);
-                    var outside = OutsideEventNode($"e{eventIndex++}", marker, item, new Vector2(x + width + 20, rowY + 60 + 70 * e));
-                    _graph.AddChild(outside);
-                    _graph.AttachGraphElementToFrame(outside.Name, frame.Name);
-                    _graph.ConnectNode(node.Name, e, outside.Name, 0);
-                }
-                x += width + gap + (events.Count > 0 ? eventWidth : 0);
+                x += width + gap;
             }
             x += 40;
         }
 
-        // The action on top: a port for each binding, its own triggers and modifiers, + Binding, then what the game reads.
+        // The action on top: its events (shared by every binding), its own triggers and modifiers, + Binding, the output.
         var actionItem = new GraphItem("a", GraphKind.Action, null, null, -1, action);
-        var master = Container("master", $"{action.GetDisplayName()}  ·  action", ui.Accent, new Vector2(Math.Max(0, x / 2 - 170), 0), actionItem.Key);
+        var master = Container("master", $"{action.GetDisplayName()}  ·  action", ui.Accent, new Vector2(Math.Max(0, x / 2 - 180), 0), actionItem.Key);
         _items[actionItem.Key] = actionItem;
-        master.AddChild(Header(actionItem, action.GetDisplayName(), $"{action.ValueKind} · adds up: {action.Accumulation}", ui.Accent));
-        foreach (var (_, title) in containers)
+        // One invisible port per binding: the wires are drawn from the node's bottom instead.
+        foreach (var _ in containers)
         {
-            var port = new Label { Text = $"{title}  ▾", HorizontalAlignment = HorizontalAlignment.Right, ClipText = true, CustomMinimumSize = new Vector2(ui.Px(270), 0) };
-            master.AddChild(port);
-            master.SetSlot(master.GetChildCount() - 1, false, ValuePort, ui.Accent, true, ValuePort, ui.Accent);
+            master.AddChild(new Control { CustomMinimumSize = Vector2.Zero, MouseFilter = MouseFilterEnum.Ignore });
+            master.SetSlot(master.GetChildCount() - 1, false, ValuePort, Colors.Transparent, true, ValuePort, Colors.Transparent);
         }
+        master.AddChild(Header(actionItem, action.GetDisplayName(), $"{action.ValueKind} · adds up: {action.Accumulation}", ui.Accent));
         if (containers.Count == 0) master.AddChild(ui.MutedLabel("No bindings yet: + Binding", small: true));
+
+        var eventsHead = new HBoxContainer();
+        var eventsTitle = new Label { Text = "Events (every binding)", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        eventsTitle.AddThemeColorOverride("font_color", ui.Warning);
+        eventsHead.AddChild(eventsTitle);
+        var addEvent = new Button { Text = "+", Flat = true, FocusMode = FocusModeEnum.None, TooltipText = "Add an event: when it runs, and what it does" };
+        addEvent.Pressed += () => AddActionEvent(action);
+        eventsHead.AddChild(addEvent);
+        master.AddChild(eventsHead);
+        var ownEvents = action.Events ?? new Godot.Collections.Array<ActionEvent>();
+        var eventPorts = new Dictionary<StringName, int>();
+        for (int e = 0; e < ownEvents.Count; e++)
+        {
+            var shared = ownEvents[e];
+            if (shared == null) continue;
+            var item = new GraphItem($"ae{e}", GraphKind.ActionEvent, null, null, e, shared);
+            int index = e;
+            master.AddChild(Block(item, shared.Name.ToString(), shared.Describe(), ui.Warning,
+                () => { _selectedKey = string.Empty; EditActionEvents(action, l => l.RemoveAt(index), "Remove event"); }));
+            master.SetSlot(master.GetChildCount() - 1, true, ValuePort, ui.Warning, false, ValuePort, ui.Warning);
+            eventPorts.TryAdd(shared.Name, eventPorts.Count);
+        }
+
         var triggerBlocks = new List<Control>();
         for (int t = 0; t < ownTriggers.Count; t++)
         {
@@ -645,37 +666,23 @@ public partial class SequenceWorkspace
         master.AddChild(addBinding);
         master.AddChild(Block(new GraphItem("o", GraphKind.Output, null, null, -1, null), "Output", $"{action.ValueKind} · {action.Evaluation}", ui.Muted));
         _graph.AddChild(master);
-        for (int i = 0; i < containers.Count; i++) _graph.ConnectNode(master.Name, i, containers[i].Node.Name, 0);
+
+        var wires = _graph as ActionGraphEdit;
+        wires?.DropWires.Clear();
+        for (int i = 0; i < containers.Count; i++)
+        {
+            _graph.ConnectNode(master.Name, i, containers[i].Node.Name, 0);
+            wires?.DropWires.Add((master, containers[i].Node, i, containers.Count));
+        }
+        foreach (var (node, port, step) in stepEvents)
+            if (step.EventName != null && eventPorts.TryGetValue(step.EventName, out int to))
+                _graph.ConnectNode(node.Name, port, master.Name, to);
 
         if (_selectAfterBuild != null && !_items.ContainsKey(_selectedKey)) _selectedKey = string.Empty;
         _selectAfterBuild = null;
         _status.Text = mappings.Count == 0
             ? "No bindings in the shown contexts: + Binding on the action."
             : "Click a block to edit it on the right. + in a group adds to it; + Step adds a macro step. Delete removes a selected binding.";
-    }
-
-    // What an event does, as a node beside the macro: the event, the action it fires, the effect, or the variable.
-    private GraphNode OutsideEventNode(string name, EventNode marker, GraphItem item, Vector2 at)
-    {
-        var ui = Ui;
-        string title = marker.Kind switch
-        {
-            SequenceEventKind.FireAction => "Fire action",
-            SequenceEventKind.Haptic => "Haptic",
-            SequenceEventKind.SetVariable => "Output variable",
-            _ => "Event",
-        };
-        string text = marker.Kind switch
-        {
-            SequenceEventKind.FireAction => marker.Action?.GetDisplayName() ?? "(no action)",
-            SequenceEventKind.Haptic => marker.Haptic == null ? "(no effect)" : string.IsNullOrEmpty(marker.Haptic.ResourceName) ? "effect" : marker.Haptic.ResourceName,
-            SequenceEventKind.SetVariable => $"{(string.IsNullOrEmpty(marker.Variable) ? "(no variable)" : marker.Variable)} = {marker.Value:0.##}",
-            _ => $"SequenceEvent \u201c{marker.EventName}\u201d",
-        };
-        var node = Container(name, title, ui.Warning, at, item.Key);
-        node.AddChild(new Label { Text = text, CustomMinimumSize = new Vector2(ui.Px(190), 0) });
-        node.SetSlot(0, true, ValuePort, ui.Warning, false, ValuePort, ui.Warning);
-        return node;
     }
 
     // ------------------------------------------------------------------
@@ -832,6 +839,8 @@ public partial class SequenceWorkspace
                 var binding = item.Binding;
                 var context = Host?.SequenceContexts().FirstOrDefault(c => c.Path == item.Path).Context;
                 _form.AddChild(ui.Subheading($"Binding in {context?.Name}"));
+                var glyph = GlyphPreview(binding);
+                if (glyph != null) _form.AddChild(glyph);
                 var inputRow = ui.Row(6);
                 Button pick = null;
                 pick = ui.Button(binding.Source == null || binding.Source.Kind == SourceKind.None ? "Pick input…" : InputPrompts.GetName(binding.Source),
@@ -859,7 +868,8 @@ public partial class SequenceWorkspace
                 row.AddChild(addStep);
                 _form.AddChild(row);
                 var more = ui.Row(6);
-                more.AddChild(ui.Button("Remove mapping", () => RemoveMappings(item.Path, new List<ActionBinding> { binding }), "Remove"));
+                more.AddChild(ui.Button("Glyphs…", () => Host?.ShowGlyphs(item.Path, binding), "Image", "This binding's prompt glyph and the dock's glyph preview (the Mappings tab's Glyph selection)"));
+                more.AddChild(ui.Button("Remove binding", () => RemoveMappings(item.Path, new List<ActionBinding> { binding }), "Remove"));
                 more.AddChild(ui.Button("Inspector", () => Host?.InspectResource(binding), "Edit", "Open the mapping in Godot's Inspector"));
                 _form.AddChild(more);
                 break;
@@ -886,6 +896,25 @@ public partial class SequenceWorkspace
                 _form.AddChild(ui.Subheading($"Step {item.Stage + 1}{(item.Alt > 0 ? " (alternative)" : string.Empty)}: {StepTitle(step)}"));
                 string summary = StackEntryInfo.SummaryOf(step.GetType());
                 if (summary.Length > 0) _form.AddChild(ui.MutedLabel(summary, small: true, wrap: true));
+                if (step is EventNode eventStep && (action.Events?.Count ?? 0) > 0)
+                {
+                    var raises = new OptionButton { FitToLongestItem = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = "Raise one of the action's events (shared by every binding)" };
+                    raises.AddItem("(its own)");
+                    for (int e = 0; e < action.Events.Count; e++)
+                    {
+                        raises.AddItem(action.Events[e]?.Name.ToString() ?? "(empty)");
+                        if (action.Events[e] != null && action.Events[e].Name == eventStep.EventName && eventStep.Kind == SequenceEventKind.Event) raises.Selected = e + 1;
+                    }
+                    raises.ItemSelected += index =>
+                    {
+                        if (index <= 0) return;
+                        SetOn(item, eventStep, EventNode.PropertyName.EventName, action.Events[(int)index - 1].Name, "Raise event");
+                    };
+                    var raiseRow = ui.Row(6);
+                    raiseRow.AddChild(new Label { Text = "Raises" });
+                    raiseRow.AddChild(raises);
+                    _form.AddChild(raiseRow);
+                }
                 _form.AddChild(PropertyForm.Build(step, form, new[] { nameof(TriggerNode.Trigger), nameof(TriggerNode.Triggers) }));
                 if (step.TakesValue) _form.AddChild(ui.MutedLabel("Its triggers and the modifiers on its value are in its box: + adds, click one to edit it.", small: true, wrap: true));
                 var stages = macroTrigger?.Sequence == null ? null : SequenceStages.Of(macroTrigger.Sequence);
@@ -906,6 +935,17 @@ public partial class SequenceWorkspace
                         _selectedKey = string.Empty;
                         EditStages(item, macroTrigger, list => list[item.Stage].RemoveAt(item.Alt), "Remove step");
                     }, "Remove"));
+                break;
+            }
+            case GraphKind.ActionEvent:
+            {
+                var shared = (ActionEvent)item.Target;
+                _form.AddChild(ui.Subheading($"Event: {shared.Name}"));
+                _form.AddChild(ui.MutedLabel("Shared by every binding of the action. It runs at its moment, or when a macro's Event step names it. "
+                                             + "Your game gets it as SequenceEvent, with when it ran and, for a failed macro, why.", small: true, wrap: true));
+                _form.AddChild(PropertyForm.Build(shared, form));
+                int index = item.Index;
+                _form.AddChild(ui.Button("Remove event", () => { _selectedKey = string.Empty; EditActionEvents(action, l => l.RemoveAt(index), "Remove event"); }, "Remove"));
                 break;
             }
             case GraphKind.StepTrigger when item.Binding.Triggers[item.Index] is SequenceTrigger { Sequence: not null } owner:
@@ -1021,6 +1061,32 @@ public partial class SequenceWorkspace
     {
         var stages = owner.Sequence == null ? null : SequenceStages.Of(owner.Sequence);
         return stages != null && item.Stage >= 0 && item.Stage < stages.Count && item.Alt >= 0 && item.Alt < stages[item.Stage].Count ? stages[item.Stage][item.Alt] : null;
+    }
+
+    private void EditActionEvents(EnhancedInputAction action, Action<Godot.Collections.Array<ActionEvent>> change, string label)
+    {
+        var copy = new Godot.Collections.Array<ActionEvent>(action.Events ?? new Godot.Collections.Array<ActionEvent>());
+        change(copy);
+        Host?.EditAction(action, label, u =>
+        {
+            u.AddDoProperty(action, EnhancedInputAction.PropertyName.Events, copy);
+            u.AddUndoProperty(action, EnhancedInputAction.PropertyName.Events, action.Events);
+        });
+    }
+
+    private void AddActionEvent(EnhancedInputAction action)
+    {
+        int n = (action.Events?.Count ?? 0) + 1;
+        var made = ActionEvent.Named($"{action.Name}_event{n}");
+        _selectAfterBuild = made;
+        EditActionEvents(action, l => l.Add(made), "Add event");
+    }
+
+    // The binding's prompt glyphs as the game would show them (generic pad style), for the panel.
+    private static Control GlyphPreview(ActionBinding binding)
+    {
+        var strip = InputGlyphs.RenderStrip(binding, JoypadStyle.Generic, 32, GlyphTone.Light, Colors.White);
+        return strip == null ? null : new TextureRect { Texture = strip, StretchMode = TextureRect.StretchModeEnum.KeepAspect, CustomMinimumSize = new Vector2(0, 32), TooltipText = "Its prompt glyphs" };
     }
 
     private void Move(GraphItem item, bool trigger, int by)

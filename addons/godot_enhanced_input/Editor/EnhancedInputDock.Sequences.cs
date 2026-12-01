@@ -84,6 +84,22 @@ public partial class EnhancedInputDock : ISequenceHost
         OpenInputPicker(-1, anchor);
     }
 
+    void ISequenceHost.ShowGlyphs(string path, ActionBinding binding)
+    {
+        var context = ContextAt(path);
+        if (context == null || binding == null) return;
+        SelectMapping(path, context.Bindings.IndexOf(binding));
+        // Open the Glyph selection section and bring it into view.
+        if (Named<Control>("GlyphSection") is { } section)
+        {
+            foreach (var child in section.FindChildren("*", "MarginContainer", true, false))
+                if (child is Control content) content.Visible = true;
+            for (Node node = section.GetParent(); node != null; node = node.GetParent())
+                if (node is ScrollContainer scroll) { scroll.CallDeferred(ScrollContainer.MethodName.EnsureControlVisible, section); break; }
+        }
+        SetStatus("Glyph selection: this binding's prompt glyph is under \u201cSaved on this mapping\u201d.");
+    }
+
     void ISequenceHost.InspectResource(Resource resource)
     {
         if (resource != null) EditInInspector(resource);

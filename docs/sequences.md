@@ -13,10 +13,13 @@ Start → Press A → ⚡ play_flares → Wait 3 s → ┬ Press X              
 
 The dock's **Graph** tab shows an action as nodes.
 
-- **Action node:** at the top, named after the action. It has a port for each binding, then the action's own triggers
-  and modifiers, then **+ Binding**, then the output.
+- **Action node:** at the top, named after the action. It holds:
+  - its **events**, shared by every binding (see below);
+  - its own triggers and modifiers;
+  - **+ Binding**;
+  - the output.
 - **Binding nodes:** below the action node, one per binding, in a frame named after its mapping context. Wires run
-  down from the action into each binding.
+  down from the bottom of the action node into the top of each binding.
 - **Binding titles:** each binding is titled with its input's name ("W", "Left Stick", "Mouse Left"), or its macro
   type ("Sequence macro", "Motion macro", "Chord macro", "Charge macro"). An icon shows the device, the same icon as in
   the input menu.
@@ -30,14 +33,23 @@ The dock's **Graph** tab shows an action as nodes.
     - steps marked **or** are alternatives to the step above them; the first one done wins.
 
   **+ Step** adds a step. The first step makes the binding a macro.
-- **Event nodes:** an event block wires out to a node beside its binding that says what it does. It raises an event
-  (the `SequenceEvent` signal), fires an action, plays a haptic effect, or sets an **output variable** (a player setting
-  that conditions and rules can read).
+- **Events:** events live on the action node, and every binding shares them.
+  - **When an event runs:**
+    - when a macro's Event step names it;
+    - at a moment of the action: started, triggered, completed or canceled;
+    - at a moment of one of its macros: a step done, the macro done, or the macro **failed** (a step came too late,
+      or Cancel When held).
+  - **What it does:** raises a named event, fires an action, plays a haptic effect, or sets an output variable (a
+    player setting that conditions and rules read).
+  - **In the graph:** a macro's Event step wires up to the action's event it raises.
+  - **In your game:** you get the event through the `SequenceEvent` signal, or through `SequenceEventRaised` with
+    `Moment`, `Reason` (why a macro failed) and `Step`.
 - **Editing:**
   - Click any block to edit it in the panel on the right, instead of the Inspector.
   - A step's panel has **Earlier**, **Later**, **Or…** (add an alternative) and **Remove step**.
   - A trigger's or modifier's panel has **Change…** and **Remove**.
   - Delete removes a selected binding.
+  - The binding panel shows its prompt glyphs. **Glyphs…** opens its glyph selection in the Mappings tab.
 - **Staying in sync:** the graph is drawn from the same resources as the Mappings tab, and redrawn after every change
   on either side, undo included.
 - **The binding panel:** it shows the same fields as the Mappings tab. **Input** opens the same searchable input menu.

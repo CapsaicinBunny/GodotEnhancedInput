@@ -31,6 +31,14 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   - Steps show their timing, and alternatives are marked "or". **+ Step** adds steps in place.
 - Trigger steps hold several triggers, combined as on a binding.
 - Event markers can **set a variable**: a player setting that conditions and rules read.
+- **Action events** (`EnhancedInputAction.Events`, `ActionEvent`): events on the action, shared by its bindings.
+  - They run when a macro step raises them by name, at the action's moments (started, triggered, completed, canceled),
+    or at its macros' moments (a step done, done, failed).
+  - `SequenceEventRaised` carries `Moment`, `Reason` (why a macro failed) and `Step`.
+  - The Graph tab lists them on the action node, and a macro's Event steps wire to them. Wires drop from the bottom of
+    the action node into the top of each binding.
+- Mappings tab: Graph and remove sit in the inspector's header. Compound and Listen form one two-part button. The input
+  is named as the graph names it, with its device icon.
   - Containers are framed by mapping context.
   - Blocks are edited in the side panel, not the Inspector.
   - The graph is redrawn after every change, so edits in the Mappings tab show at once. Clicking a card there opens the

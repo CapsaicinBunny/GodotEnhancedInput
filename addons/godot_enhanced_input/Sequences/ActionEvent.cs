@@ -1,0 +1,132 @@
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>When an <see cref="ActionEvent"/> runs.</summary>
+public enum ActionEventMoment
+{
+    /// <summary>When a macro step raises it by name (an <see cref="EventNode"/> naming it).</summary>
+    Raised,
+    /// <summary>When the action starts (leaves idle).</summary>
+    Started,
+    /// <summary>Each step the action is triggered.</summary>
+    Triggered,
+    /// <summary>When the action completes (triggered, then let go).</summary>
+    Completed,
+    /// <summary>When the action is canceled (ongoing, then let go without firing).</summary>
+    Canceled,
+    /// <summary>When a step of one of its macros is done.</summary>
+    MacroStep,
+    /// <summary>When one of its macros is performed to the end.</summary>
+    MacroDone,
+    /// <summary>When one of its macros breaks: a step came too late, or Cancel When held.</summary>
+    MacroFailed,
+}
+
+/// <summary>What an event does: an <see cref="EventNode"/> in a macro, or an <see cref="ActionEvent"/> on an action.</summary>
+public interface IEventEffect
+{
+    /// <summary>What it does.</summary>
+    SequenceEventKind Kind { get; }
+
+    /// <summary>The event's name, for <see cref="SequenceEventKind.Event"/>.</summary>
+    StringName EventName { get; }
+
+    /// <summary>The action it fires, for <see cref="SequenceEventKind.FireAction"/>.</summary>
+    EnhancedInputAction Action { get; }
+
+    /// <summary>The effect it plays, for <see cref="SequenceEventKind.Haptic"/>.</summary>
+    HapticEffect Haptic { get; }
+
+    /// <summary>How strongly it plays the effect.</summary>
+    float Strength { get; }
+
+    /// <summary>The variable it sets, for <see cref="SequenceEventKind.SetVariable"/>.</summary>
+    string Variable { get; }
+
+    /// <summary>The value it sets the variable to.</summary>
+    float Value { get; }
+}
+
+/// <summary>
+/// An event of an action, shared by all its bindings: it runs at a moment of the action (started, triggered, completed,
+/// canceled), of one of its macros (a step done, performed to the end, broken), or when a macro step raises it by name.
+/// It raises a named event the game listens to (<see cref="InputPlayer.SequenceEventRaised"/>, with why and where), fires
+/// another action, plays a haptic effect, or sets a variable (a player setting).
+/// </summary>
+[Tool]
+[Icon("res://addons/godot_enhanced_input/Icons/InputTrigger.svg")]
+public partial class ActionEvent : Resource, IEventEffect
+{
+    /// <summary>The event's name: what the game receives, and what macro steps raise it by.</summary>
+    [Help("The event's name: what your game's SequenceEvent handler receives, and what a macro's Event step names to raise it.")]
+    [Export] public StringName Name { get; set; } = new("event");
+
+    /// <summary>When it runs.</summary>
+    [Help("When it runs: raised by a macro step, a moment of the action (started, triggered, completed, canceled), or of a macro (a step done, done, failed).")]
+    [Export] public ActionEventMoment When { get; set; } = ActionEventMoment.Raised;
+
+    /// <summary>What it does.</summary>
+    [Help("Event: a named event your game listens to. Fire Action: fires another action. Haptic: plays a rumble. Set Variable: sets a player setting.")]
+    [Export] public SequenceEventKind Kind { get; set; } = SequenceEventKind.Event;
+
+    /// <summary>The action to fire.</summary>
+    [Help("The action to fire.")]
+    [Export] public EnhancedInputAction Action { get; set; }
+
+    /// <summary>The effect to play.</summary>
+    [Help("The haptic effect to play.")]
+    [Export] public HapticEffect Haptic { get; set; }
+
+    /// <summary>How strongly to play it (0…1).</summary>
+    [Help("How strongly to play the effect (0…1).")]
+    [Export(PropertyHint.Range, "0,1,0.01")] public float Strength { get; set; } = 1f;
+
+    /// <summary>The variable to set (a player setting).</summary>
+    [Help("The variable to set: a player setting, which Setting conditions and rules read.")]
+    [Export] public string Variable { get; set; } = string.Empty;
+
+    /// <summary>The value to set it to.</summary>
+    [Help("The value to set it to (1: on, 0: off).")]
+    [Export] public float Value { get; set; } = 1f;
+
+    /// <inheritdoc/>
+    public StringName EventName => Name;
+
+    /// <summary>An event.</summary>
+    public static ActionEvent Named(string name, ActionEventMoment when = ActionEventMoment.Raised) => new() { Name = new StringName(name), When = when };
+
+    /// <summary>The event in a few words ("move_left · when a macro fails · event").</summary>
+    public string Describe()
+    {
+        string when = When switch
+        {
+            ActionEventMoment.Raised => "raised by a step",
+            ActionEventMoment.MacroStep => "each macro step",
+            ActionEventMoment.MacroDone => "macro done",
+            ActionEventMoment.MacroFailed => "macro failed",
+            _ => $"on {When.ToString().ToLowerInvariant()}",
+        };
+        string what = Kind switch
+        {
+            SequenceEventKind.FireAction => $"fires {Action?.GetDisplayName() ?? "(no action)"}",
+            SequenceEventKind.Haptic => "rumble",
+            SequenceEventKind.SetVariable => $"{(string.IsNullOrEmpty(Variable) ? "(no variable)" : Variable)} = {Value:0.##}",
+            _ => "event",
+        };
+        return $"{when} · {what}";
+    }
+
+    /// <inheritdoc/>
+    public override void _ValidateProperty(Godot.Collections.Dictionary property)
+    {
+        bool hidden = property["name"].AsString() switch
+        {
+            nameof(Action) => Kind != SequenceEventKind.FireAction,
+            nameof(Haptic) or nameof(Strength) => Kind != SequenceEventKind.Haptic,
+            nameof(Variable) or nameof(Value) => Kind != SequenceEventKind.SetVariable,
+            _ => false,
+        };
+        if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+    }
+}

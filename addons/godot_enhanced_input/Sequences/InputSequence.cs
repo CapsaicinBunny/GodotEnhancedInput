@@ -302,9 +302,11 @@ public partial class InputSequence : Resource
         if (done >= 0)
         {
             run.Started = true;
+            context.Player.QueueActionMoment(context.Action, ActionEventMoment.MacroStep, step: _nodeList[done].Id);
             if (Advance(run, done, context, fire: true))
             {
                 run.Completions++;
+                context.Player.QueueActionMoment(context.Action, ActionEventMoment.MacroDone);
                 run.LastBreak = SequenceBreak.None;
                 Restart(run, context);
                 return TriggerPhase.Triggered;
@@ -321,6 +323,7 @@ public partial class InputSequence : Resource
 
     private void Break(SequenceRun run, SequenceBreak why, int node, in SequenceContext context)
     {
+        context.Player.QueueActionMoment(context.Action, ActionEventMoment.MacroFailed, why, node);
         run.LastBreak = why;
         run.LastBreakNode = node;
         Restart(run, context);

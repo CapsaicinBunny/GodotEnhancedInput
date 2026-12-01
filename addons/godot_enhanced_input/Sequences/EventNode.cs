@@ -20,7 +20,7 @@ public enum SequenceEventKind
 /// or plays a haptic effect, and the sequence moves straight on. Markers run after the step that reached them.
 /// </summary>
 [Tool]
-public partial class EventNode : SequenceNode
+public partial class EventNode : SequenceNode, IEventEffect
 {
     /// <summary>What the marker does.</summary>
     [Help("Event: a named event your game listens to. Fire Action: fires another action. Haptic: plays a rumble. Set Variable: sets a player setting.")]
