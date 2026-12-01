@@ -367,11 +367,14 @@ from the editor theme, so the dock follows dark and light themes and the accent 
   Pose3D…; a button is Digital). Both change the action itself: a button is the `Digital` value kind,
   pass-through is the `PassThrough` evaluation. Then the binding name (shown in rebinding menus) and the input:
   its path (checked as you type); **▾** beside it opens every input in a list grouped by device — keyboard key
-  by key, mouse, any gamepad, touch, pen, the device's sensors, XR; a stick holds its four directions and two
-  axes, the d-pad its buttons and the wheel its notches (the arrow opens them, a click chooses the control
-  itself) — with a search (names from every controller
-  family work: *cross*, *lt*, *zr*) and **Listen** at the top; a path typed into the search that the list lacks
-  (`pad2:a`, `key:ctrl + key:s`) is offered as is. **Listen** (press a key or button or move a stick; Esc cancels;
+  by key, mouse, any gamepad, joysticks and wheels (a flight stick's stick, twist, throttle and hat; a wheel's
+  steering and pedals; every axis and button by number, since which is which depends on the hardware), touch,
+  pen, the device's sensors, XR, an eye tracker, and this project's own Input Map actions and virtual controls;
+  a stick holds its four directions and two axes, the d-pad its buttons and the wheel its notches (the arrow
+  opens them, a click chooses the control itself) — with a search (names from every controller family work:
+  *cross*, *lt*, *zr*, *steering*, *hat*; a word matches the start of a word, so *stick* finds no joystick) and
+  **Listen** at the top; a path typed into the search that the list lacks (`pad2:a`, `key:ctrl + key:s`) is
+  offered as is. **Listen** (press a key or button or move a stick; Esc cancels;
   double-clicking a mapping does the same) and **Compound** sit beside the label. Compound makes several inputs
   one: WASD, the arrow keys, IJKL, A / D, Left / Right or Down / Up in one click, or your own one after another —
   up, down, left and right for a 2D axis, negative then positive for one axis — by listening (keys, mouse buttons

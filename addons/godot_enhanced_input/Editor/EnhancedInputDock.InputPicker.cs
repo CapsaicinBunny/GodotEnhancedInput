@@ -21,6 +21,8 @@ public partial class EnhancedInputDock
     private LineEdit _pickerSearch;
     private Tree _pickerTree;
     private HBoxContainer _pathRow;
+    // What the open list offers: the catalogue and this project's own inputs (gathered when it opens).
+    private List<InputControlEntry> _pickerEntries = new();
     private VBoxContainer _partsField;
     private GridContainer _partsGrid;
 
@@ -89,6 +91,7 @@ public partial class EnhancedInputDock
         if (_compoundNeeded > 0) StopCompound(null);
         EnsurePicker();
         _pickerPart = part;
+        _pickerEntries = PickerEntries();
         _pickerSearch.Text = string.Empty;
         UpdatePickerTitle(null);
         FillPicker(string.Empty);
@@ -152,7 +155,7 @@ public partial class EnhancedInputDock
         {
             var typed = InputSourcePath.TryParse(search.Trim());
             string path = typed == null ? null : InputSourcePath.Format(typed);
-            if (path != null && InputControlCatalog.Find(path) == null)
+            if (path != null && !_pickerEntries.Any(e => string.Equals(e.Path, path, StringComparison.OrdinalIgnoreCase)))
             {
                 var use = _pickerTree.CreateItem(root);
                 use.SetText(0, $"Use {path}");
@@ -164,17 +167,18 @@ public partial class EnhancedInputDock
         }
 
         var groups = new Dictionary<string, TreeItem>();
+        // Controls by section and path: one input can sit in several sections (axis 0 is roll and steering).
         var controls = new Dictionary<string, TreeItem>();
-        foreach (var entry in InputControlCatalog.Entries)
+        foreach (var entry in _pickerEntries)
         {
             if (partsOnly && !entry.CanBePart) continue;
             if (!entry.Matches(search)) continue;
             // A part (a stick's "Up") sits under its control; the control is shown for it even when it is not a choice here.
             var parent = entry.Parent.Length == 0 ? GroupItem(root, groups, entry.Group, searching)
-                : controls.TryGetValue(entry.Parent, out var whole) ? whole
-                : ControlHeading(root, groups, controls, InputControlCatalog.Find(entry.Parent), searching || partsOnly);
+                : controls.TryGetValue($"{entry.Group}|{entry.Parent}", out var whole) ? whole
+                : ControlHeading(root, groups, controls, InputControlCatalog.ParentOf(entry), searching || partsOnly);
             var item = _pickerTree.CreateItem(parent);
-            controls[entry.Path] = item;
+            controls[$"{entry.Group}|{entry.Path}"] = item;
             item.SetText(0, entry.Label);
             item.SetText(1, entry.Path);
             item.SetCustomColor(1, _ui.Muted);
@@ -188,7 +192,7 @@ public partial class EnhancedInputDock
             item.Collapsed = !searching;
             if (current != null && string.Equals(entry.Path, current, StringComparison.OrdinalIgnoreCase))
             {
-                chosen = item;
+                chosen ??= item;   // marked wherever it sits; the list opens on the first
                 item.SetCustomColor(0, _ui.Accent);
                 item.SetText(0, entry.Label + "  (current)");
             }
@@ -219,8 +223,46 @@ public partial class EnhancedInputDock
         item.SetSelectable(1, false);
         item.SetTooltipText(0, $"{control.Label}: choose one of its parts.");
         item.Collapsed = !expanded;
-        controls[control.Path] = item;
+        controls[$"{control.Group}|{control.Path}"] = item;
         return item;
+    }
+
+    /// <summary>The catalogue, then this project's own inputs: its Input Map actions and the virtual controls its mappings read.</summary>
+    private List<InputControlEntry> PickerEntries()
+    {
+        var list = new List<InputControlEntry>(InputControlCatalog.Entries);
+        var own = new List<string>();
+        var builtIn = new List<string>();
+        foreach (var property in ProjectSettings.Singleton.GetPropertyList())
+        {
+            string name = property["name"].AsString();
+            if (!name.StartsWith("input/", StringComparison.Ordinal)) continue;
+            string action = name["input/".Length..];
+            if (action.StartsWith("spatial_editor/", StringComparison.Ordinal)) continue;   // the editor's own
+            (InputMapImporter.IsBuiltIn(action) ? builtIn : own).Add(action);
+        }
+        own.Sort(StringComparer.Ordinal);
+        builtIn.Sort(StringComparer.Ordinal);
+        foreach (var (group, names) in new[] { ("Other/Input Map actions", own), ("Other/Built-in UI actions", builtIn) })
+            foreach (var action in names)
+                list.Add(new InputControlEntry(group, action, InputSourcePath.Format(InputSource.ForInputMapAction(action)), ActionValueKind.Axis1D, "inputmap project settings"));
+
+        var virtuals = new SortedDictionary<string, ActionValueKind>(StringComparer.Ordinal);
+        foreach (var (_, context) in _contexts)
+            foreach (var binding in context.Bindings)
+                if (binding?.Source != null) CollectVirtual(binding.Source, binding.Action?.ValueKind ?? ActionValueKind.Axis1D, virtuals);
+        foreach (var (name, kind) in virtuals)
+            list.Add(new InputControlEntry("Other/Virtual controls", name, InputSourcePath.Format(InputSource.ForVirtual(name)), kind, "virtual on-screen touch code"));
+        return list;
+    }
+
+    // Virtual control names a source reads; a whole source gives its action's kind, a part of a composite one axis.
+    private static void CollectVirtual(InputSource source, ActionValueKind kind, IDictionary<string, ActionValueKind> into)
+    {
+        if (source.Kind == SourceKind.Virtual && !string.IsNullOrEmpty(source.VirtualName)) into.TryAdd(source.VirtualName, kind);
+        else if (source.Kind == SourceKind.Composite)
+            foreach (var part in source.Parts)
+                if (part != null) CollectVirtual(part, ActionValueKind.Axis1D, into);
     }
 
     /// <summary>The tree item of a group ("Gamepad/Triggers"), made on first use with its device above it.</summary>
@@ -237,6 +279,20 @@ public partial class EnhancedInputDock
             item.SetIcon(0, Icon(DeviceIconName(group)));
             if (_ui.BoldFont != null) item.SetCustomFont(0, _ui.BoldFont);
         }
+        if (InputControlCatalog.GroupNotes.TryGetValue(group, out var note))
+        {
+            // One line first, across both columns (a wrapped row upsets the tree's row heights); the rest as a tooltip.
+            item.SetTooltipText(0, note.Detail);
+            var row = _pickerTree.CreateItem(item);
+            row.SetText(0, note.Short);
+            row.SetTooltipText(0, note.Detail);
+            row.SetCustomColor(0, _ui.Muted);
+            row.SetIcon(0, Icon("NodeInfo"));
+            row.SetIconMaxWidth(0, _ui.Px(14));
+            row.SetExpandRight(0, true);
+            row.SetSelectable(0, false);
+            row.SetSelectable(1, false);
+        }
         else item.SetCustomColor(0, _ui.Muted);
         item.Collapsed = !expanded;
         groups[group] = item;
@@ -251,7 +307,9 @@ public partial class EnhancedInputDock
         "Touchscreen" => "InputEventScreenTouch",
         "Pen" => "InputEventMouseMotion",
         "Device sensors" => "InputEventMagnifyGesture",
+        "Joysticks and wheels" => "JoyAxis",
         "XR" => "XRController3D",
+        "Eye tracker" => "GuiVisibilityVisible",
         _ => "InputEventAction",
     };
 

@@ -52,20 +52,33 @@ public sealed class InputControlEntry
 
     /// <summary>
     /// Whether a search text finds it: every word of the text in its label, path or keywords, or the whole text in its
-    /// group ("numpad", "face buttons"). Words of a group do not count alone: "left stick up" should not find the
-    /// d-pad because it sits under "Sticks and d-pad".
+    /// group ("numpad", "face buttons"). A plain word must start a word there ("stick" does not find "joystick", nor
+    /// "lt" "Alt"); a word with punctuation (a path, "d-pad", "dpad_up") is found anywhere. Words of a group do not
+    /// count alone: "left stick up" should not find the d-pad because it sits under "Sticks and d-pad".
     /// </summary>
     public bool Matches(string search)
     {
         if (string.IsNullOrWhiteSpace(search)) return true;
         string text = search.Trim().ToLowerInvariant();
         string haystack = $"{Label} {Path} {Keywords}".ToLowerInvariant();
-        string squashed = haystack.Replace("_", string.Empty).Replace(" ", string.Empty);
         bool everyWord = true;
         foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            if (!haystack.Contains(word) && !squashed.Contains(word.Replace("_", string.Empty))) { everyWord = false; break; }
+            // A long word typed without its spaces or underscores ("leftstick") is also looked for in the path.
+            if (!HasWord(haystack, word) && !(word.Length >= 5 && Squash(Path.ToLowerInvariant()).Contains(Squash(word)))) { everyWord = false; break; }
         return everyWord || Group.ToLowerInvariant().Contains(text);
     }
+
+    private static bool HasWord(string haystack, string word)
+    {
+        foreach (char c in word)
+            if (!char.IsLetterOrDigit(c))
+                return haystack.Contains(word) || Squash(haystack).Contains(Squash(word));
+        for (int i = haystack.IndexOf(word, StringComparison.Ordinal); i >= 0; i = haystack.IndexOf(word, i + 1, StringComparison.Ordinal))
+            if (i == 0 || !char.IsLetterOrDigit(haystack[i - 1])) return true;
+        return false;
+    }
+
+    private static string Squash(string text) => text.Replace("_", string.Empty).Replace(" ", string.Empty).Replace("-", string.Empty);
 
     /// <summary>A source that reads it.</summary>
     public InputSource CreateSource() => InputSourcePath.Parse(Path);
@@ -76,9 +89,13 @@ public sealed class InputControlEntry
 
 /// <summary>
 /// Every input a path can name that is worth offering in a list — the keyboard key by key, the mouse, any gamepad,
-/// touch, pens, motion sensors and XR — grouped by device and section, in the order a picker shows them. The editor's
-/// input picker uses it; a game's own rebinding screen can too. Paths of a given pad, finger or backend device
-/// (<c>pad2:a</c>, <c>@wheel:steering</c>) are left out: type those.
+/// joysticks, wheels and pedals, touch, pens, motion sensors, XR and eye trackers — grouped by device and section, in
+/// the order a picker shows them. The editor's input picker uses it; a game's own rebinding screen can too. Paths of a
+/// given pad, finger or backend device (<c>pad2:a</c>, <c>@wheel:steering</c>) are left out: type those.
+/// <para>
+/// One input can sit in several sections under the names it has there (axis 0 is a flight stick's roll and a wheel's
+/// steering): a path is unique within its section, not across the list.
+/// </para>
 /// </summary>
 public static class InputControlCatalog
 {
@@ -87,7 +104,30 @@ public static class InputControlCatalog
     /// <summary>The entries, grouped and in display order.</summary>
     public static IReadOnlyList<InputControlEntry> Entries => _entries ??= Build();
 
-    /// <summary>The entry with this path (compared as written by <see cref="InputSourcePath.Format"/>), or null.</summary>
+    /// <summary>
+    /// A note for a group, by group name: <c>Short</c> fits on one line of a list, <c>Detail</c> says the rest (a tooltip).
+    /// </summary>
+    public static IReadOnlyDictionary<string, (string Short, string Detail)> GroupNotes { get; } = new Dictionary<string, (string, string)>
+    {
+        ["Joysticks and wheels"] = ("Numbers vary by device: Listen finds the one you move.",
+            "Godot reads joysticks, wheels and pedals as joypads with numbered axes and buttons, and which control is which "
+            + "depends on the hardware. The names here are the usual layout. Listen finds the one you move, the Devices "
+            + "workspace shows them all, and a device profile can name them for prompts."),
+        ["Eye tracker"] = ("Needs EyeTrackerBackend (MouseGazeSimulator to try it).",
+            "Godot has no eye-tracker API: an EyeTrackerBackend with an adapter for your tracker's SDK provides these, and "
+            + "MouseGazeSimulator follows the mouse to try them without the hardware."),
+    };
+
+    /// <summary>The control <paramref name="part"/> belongs to (its <see cref="InputControlEntry.Parent"/>, in its group), or null.</summary>
+    public static InputControlEntry ParentOf(InputControlEntry part)
+    {
+        if (part == null || part.Parent.Length == 0) return null;
+        foreach (var entry in Entries)
+            if (entry.Group == part.Group && entry.Path == part.Parent) return entry;
+        return null;
+    }
+
+    /// <summary>The first entry with this path (compared as written by <see cref="InputSourcePath.Format"/>), or null.</summary>
     public static InputControlEntry Find(string path)
     {
         if (string.IsNullOrEmpty(path)) return null;
@@ -119,7 +159,7 @@ public static class InputControlCatalog
         // A part of the control added last ("Up" of the left stick), found by its full name too.
         void AddPart(string label, string fullName, InputSource source, ActionValueKind kind, string keywords = "")
         {
-            var whole = list[^1].Parent.Length == 0 ? list[^1] : list.Find(e => e.Path == list[^1].Parent);
+            var whole = list[^1].Parent.Length == 0 ? list[^1] : list.FindLast(e => e.Group == list[^1].Group && e.Path == list[^1].Parent);
             list.Add(new InputControlEntry(whole.Group, label, InputSourcePath.Format(source), kind, $"{fullName} {keywords}".Trim(), whole.Path));
         }
         // Written back the way a mapping stores it (pose(@xr:aim) spells out its four parts), so the current input is found.
@@ -172,6 +212,7 @@ public static class InputControlCatalog
         Add("Mouse/Movement and wheel", "Wheel (2D, per frame)", InputSource.ForMouseWheel(), ActionValueKind.Axis2D, "scroll");
         foreach (var (notch, name) in new[] { (MouseButton.WheelUp, "Up"), (MouseButton.WheelDown, "Down"), (MouseButton.WheelLeft, "Left"), (MouseButton.WheelRight, "Right") })
             AddPart($"{name} (a notch)", InputPrompts.MouseButtonName(notch), InputSource.ForMouseButton(notch), ActionValueKind.Digital, "scroll");
+        AddPath("Mouse/Movement and wheel", "Pointer ray (through the mouse)", "ray(mouse:position)", ActionValueKind.Ray3D, "pointer aim pick 3d");
 
         // Any gamepad.
         // Each stick, then its parts: the four directions (half axes, for compound inputs) and its two axes.
@@ -191,7 +232,7 @@ public static class InputControlCatalog
             AddPart("X (left − / right +)", InputPrompts.JoyAxisName(x), InputSource.ForJoyAxis(x), ActionValueKind.Axis1D, "horizontal axis");
             AddPart("Y (up − / down +)", InputPrompts.JoyAxisName(y), InputSource.ForJoyAxis(y), ActionValueKind.Axis1D, "vertical axis");
         }
-        AddPath("Gamepad/Sticks and d-pad", "D-Pad (2D axis)", "axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)", ActionValueKind.Axis2D, "dpad movement");
+        AddPath("Gamepad/Sticks and d-pad", "D-Pad (2D axis)", "axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)", ActionValueKind.Axis2D, "dpad movement arcade lever");
         foreach (var (button, name) in new[] { (JoyButton.DpadUp, "Up"), (JoyButton.DpadDown, "Down"), (JoyButton.DpadLeft, "Left"), (JoyButton.DpadRight, "Right") })
             AddPart(name, InputPrompts.JoyButtonName(button), InputSource.ForJoyButton(button), ActionValueKind.Digital, $"{button} dpad button");
         AddButton("Gamepad/Sticks and d-pad", JoyButton.LeftStick);
@@ -214,6 +255,46 @@ public static class InputControlCatalog
         Add("Gamepad/Touchpad", "Fingers Down", InputSource.ForJoyTouchpad(TouchpadChannel.Fingers), ActionValueKind.Axis1D, "count");
         foreach (var sensor in Enum.GetValues<MotionSensor>())
             Add("Gamepad/Motion sensors", Spaced(sensor.ToString()), InputSource.ForMotion(sensor, SourceKey.AnyDevice), SensorKind(sensor), "gyro tilt imu");
+
+        // Joysticks, wheels and pedals: joypads to Godot, read by axis and button number (pad:axis0 is pad:left_x).
+        // Which control is which depends on the hardware; these are the usual layouts, then every axis and button.
+        const string Flight = "Joysticks and wheels/Flight stick";
+        AddPath(Flight, "Stick (2D: axes 0 and 1)", "axis2d(pad:axis1-, pad:axis1+, pad:axis0-, pad:axis0+)", ActionValueKind.Axis2D, "joystick hotas pitch roll");
+        AddPart("Forward", "Stick forward (axis 1 −)", InputSource.ForJoyAxisIndex(1, range: JoyAxisRange.Negative), ActionValueKind.Axis1D, "pitch push");
+        AddPart("Back", "Stick back (axis 1 +)", InputSource.ForJoyAxisIndex(1, range: JoyAxisRange.Positive), ActionValueKind.Axis1D, "pitch pull");
+        AddPart("Left", "Stick left (axis 0 −)", InputSource.ForJoyAxisIndex(0, range: JoyAxisRange.Negative), ActionValueKind.Axis1D, "roll bank");
+        AddPart("Right", "Stick right (axis 0 +)", InputSource.ForJoyAxisIndex(0, range: JoyAxisRange.Positive), ActionValueKind.Axis1D, "roll bank");
+        AddPart("X, roll (axis 0)", "Stick X axis 0", InputSource.ForJoyAxisIndex(0), ActionValueKind.Axis1D, "roll");
+        AddPart("Y, pitch (axis 1)", "Stick Y axis 1", InputSource.ForJoyAxisIndex(1), ActionValueKind.Axis1D, "pitch");
+        Add(Flight, "Twist, rudder (axis 2)", InputSource.ForJoyAxisIndex(2), ActionValueKind.Axis1D, "joystick yaw rudder twist z");
+        AddPart("Left", "Twist left (axis 2 −)", InputSource.ForJoyAxisIndex(2, range: JoyAxisRange.Negative), ActionValueKind.Axis1D, "yaw rudder");
+        AddPart("Right", "Twist right (axis 2 +)", InputSource.ForJoyAxisIndex(2, range: JoyAxisRange.Positive), ActionValueKind.Axis1D, "yaw rudder");
+        Add(Flight, "Throttle (axis 3)", InputSource.ForJoyAxisIndex(3), ActionValueKind.Axis1D, "joystick throttle thrust slider hotas");
+        AddPath(Flight, "Hat switch (2D)", "axis2d(pad:dpad_up, pad:dpad_down, pad:dpad_left, pad:dpad_right)", ActionValueKind.Axis2D, "joystick hat pov coolie");
+        foreach (var (button, name) in new[] { (JoyButton.DpadUp, "Up"), (JoyButton.DpadDown, "Down"), (JoyButton.DpadLeft, "Left"), (JoyButton.DpadRight, "Right") })
+            AddPart(name, $"Hat {name}", InputSource.ForJoyButton(button), ActionValueKind.Digital, "hat pov");
+        Add(Flight, "Trigger (button 0)", InputSource.ForJoyButtonIndex(0), ActionValueKind.Digital, "joystick fire trigger");
+
+        const string Wheel = "Joysticks and wheels/Racing wheel and pedals";
+        Add(Wheel, "Steering (axis 0)", InputSource.ForJoyAxisIndex(0), ActionValueKind.Axis1D, "steer wheel racing driving");
+        AddPart("Left", "Steer left (axis 0 −)", InputSource.ForJoyAxisIndex(0, range: JoyAxisRange.Negative), ActionValueKind.Axis1D, "steer wheel");
+        AddPart("Right", "Steer right (axis 0 +)", InputSource.ForJoyAxisIndex(0, range: JoyAxisRange.Positive), ActionValueKind.Axis1D, "steer wheel");
+        for (int axis = 1; axis <= 5; axis++)
+        {
+            Add(Wheel, $"Pedal on axis {axis}", InputSource.ForJoyAxisIndex(axis), ActionValueKind.Axis1D, "pedal accelerator gas throttle brake clutch wheel");
+            AddPart("− half", $"Pedal axis {axis} −", InputSource.ForJoyAxisIndex(axis, range: JoyAxisRange.Negative), ActionValueKind.Axis1D, "pedal");
+            AddPart("+ half", $"Pedal axis {axis} +", InputSource.ForJoyAxisIndex(axis, range: JoyAxisRange.Positive), ActionValueKind.Axis1D, "pedal");
+        }
+
+        // Every axis and button by number, for whatever the device has (sliders, dials, shifters, paddles).
+        for (int axis = 0; axis < (int)JoyAxis.Max; axis++)
+        {
+            Add("Joysticks and wheels/Axes by number", $"Axis {axis}", InputSource.ForJoyAxisIndex(axis), ActionValueKind.Axis1D, "joystick wheel raw slider dial");
+            AddPart("− half", $"Axis {axis} −", InputSource.ForJoyAxisIndex(axis, range: JoyAxisRange.Negative), ActionValueKind.Axis1D, "joystick wheel raw");
+            AddPart("+ half", $"Axis {axis} +", InputSource.ForJoyAxisIndex(axis, range: JoyAxisRange.Positive), ActionValueKind.Axis1D, "joystick wheel raw");
+        }
+        for (int button = 0; button < 32; button++)
+            Add("Joysticks and wheels/Buttons by number", $"Button {button}", InputSource.ForJoyButtonIndex(button), ActionValueKind.Digital, "joystick wheel raw paddle shifter gear");
 
         // Touchscreen and pen.
         Add("Touchscreen/Fingers", "Touch", InputSource.ForTouch(TouchChannel.Pressed), ActionValueKind.Digital, "tap press");
@@ -257,6 +338,17 @@ public static class InputControlCatalog
         AddPath("XR/Hands and body", "Grab", $"@{XRInputBackend.DeviceType}:hand/grab", ActionValueKind.Axis1D, "vr ar hand tracking fist");
         AddPath("XR/Hands and body", "Body (skeleton)", $"@{XRInputBackend.DeviceType}:body", ActionValueKind.Skeleton, "vr ar body tracking");
         AddPath("XR/Hands and body", "Eye Gaze", $"@{XRInputBackend.DeviceType}:eyes/gaze", ActionValueKind.Axis2D, "vr ar eye tracking");
+
+        // An eye tracker through EyeTrackerBackend (device type "eye").
+        string eye = EyeTrackerBackend.DeviceType;
+        AddPath("Eye tracker", "Gaze (0…1 on the screen)", $"@{eye}:gaze", ActionValueKind.Axis2D, "eye look dwell");
+        AddPath("Eye tracker", "Gaze, centred (−1…1)", $"@{eye}:gaze_centered", ActionValueKind.Axis2D, "eye look");
+        AddPath("Eye tracker", "Gaze in pixels", $"@{eye}:gaze_pixels", ActionValueKind.Axis2D, "eye look viewport");
+        AddPath("Eye tracker", "Gaze known", $"@{eye}:gaze_valid", ActionValueKind.Digital, "eye valid");
+        AddPath("Eye tracker", "User present", $"@{eye}:present", ActionValueKind.Digital, "eye presence");
+        AddPath("Eye tracker", "Head position", $"@{eye}:head/position", ActionValueKind.Axis3D, "head tracking");
+        AddPath("Eye tracker", "Head orientation", $"@{eye}:head/orientation", ActionValueKind.Quaternion, "head tracking");
+        AddPath("Eye tracker", "Head rotation", $"@{eye}:head/rotation", ActionValueKind.Euler, "head tracking");
 
         AddPath("Other", "Nothing (none)", "none", ActionValueKind.Digital, "clear empty unbound");
         return list;

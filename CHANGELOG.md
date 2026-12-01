@@ -3,6 +3,21 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — input list: joysticks, wheels and more
+
+### Added
+- The input list has **Joysticks and wheels**: a flight stick (stick, twist, throttle, hat, trigger), a racing
+  wheel and pedals (steering, pedals on axes 1–5), and every axis (with its halves) and button by number, with a
+  note that the numbers vary by device. Also an **Eye tracker** section (`@eye:` gaze, presence, head), a pointer
+  ray through the mouse, and this project's own **Input Map actions** and **virtual controls** under Other.
+- `InputControlCatalog.GroupNotes` (a one-line note and its detail per group) and `ParentOf(entry)`.
+
+### Changed
+- One input can sit in several sections under the names it has there (axis 0 is a flight stick's roll and a
+  wheel's steering): a path is unique within its section. `Find(path)` returns the first.
+- Searching matches the start of words: *stick* no longer finds joysticks, nor *lt* the Alt keys. Words with
+  punctuation (paths, *d-pad*) still match anywhere, and a long word without its spaces (*leftstick*) the path.
+
 ## [Unreleased] — editor dock remake (part 3: Profiler, Recordings)
 
 ### Added
