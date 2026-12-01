@@ -80,7 +80,7 @@ public static class BindingEditing
     public static string ShortName(Type type)
     {
         var name = type.Name;
-        foreach (var suffix in new[] { "Modifier", "Trigger", "Condition" })
+        foreach (var suffix in new[] { "Modifier", "Trigger", "Condition", "Node" })
             if (name.Length > suffix.Length && name.EndsWith(suffix, StringComparison.Ordinal)) return name[..^suffix.Length];
         return name;
     }

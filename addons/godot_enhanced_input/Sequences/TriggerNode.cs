@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using Godot.Collections;
 
 namespace GodotEnhancedInput;
 
@@ -24,19 +25,36 @@ public partial class TriggerNode : SequenceNode
     [Help("The action whose value the trigger watches.")]
     [Export] public EnhancedInputAction Action { get; set; }
 
-    /// <summary>The trigger; the step is done the moment it is triggered.</summary>
-    [Help("The trigger: the step is done the moment it fires.")]
-    [Export] public InputTrigger Trigger { get; set; }
+    /// <summary>
+    /// The triggers, combined as on a binding: the step is done when the explicit ones are satisfied (any of them; with
+    /// none, a pushed input), every implicit one is triggered, and no blocker is.
+    /// </summary>
+    [Help("The triggers: the step is done when they fire, combined as on a binding (explicit, implicit, blockers).")]
+    [Export] public Array<InputTrigger> Triggers { get; set; } = new();
+
+    /// <summary>The first trigger (setting it makes it the only one; older saves had one trigger).</summary>
+    [Export]
+    public InputTrigger Trigger
+    {
+        get => Triggers != null && Triggers.Count > 0 ? Triggers[0] : null;
+        set => Triggers = value == null ? new Array<InputTrigger>() : new Array<InputTrigger> { value };
+    }
 
     /// <summary>A step for a trigger on an input.</summary>
-    public static TriggerNode Of(InputSource input, InputTrigger trigger) => new() { Input = input, Trigger = trigger };
+    public static TriggerNode Of(InputSource input, params InputTrigger[] triggers)
+    {
+        var node = new TriggerNode { Input = input };
+        foreach (var trigger in triggers) node.Triggers.Add(trigger);
+        return node;
+    }
 
     /// <inheritdoc/>
     public override bool TakesValue => true;
 
     private TriggerPhase Evaluate(in SequenceContext context, NodeRun run, double delta)
     {
-        if (Trigger == null) return TriggerPhase.Idle;
+        int count = Triggers?.Count ?? 0;
+        if (count == 0) return TriggerPhase.Idle;
         Vector4 value;
         ActionValueKind kind;
         if (Source == StepSource.Action)
@@ -52,16 +70,33 @@ public partial class TriggerNode : SequenceNode
             kind = KindOf(Input);
             value = Modify(context, run, Input.Read(context.Player), kind);
         }
-        run.Trigger ??= new TriggerMemory();
-        return Trigger.Evaluate(new TriggerContext(value, kind, delta, context.Player, run.Trigger, context.Action));
+        if (run.TriggerMemories.Length < count)
+        {
+            System.Array.Resize(ref run.TriggerMemories, count);
+            for (int i = 0; i < count; i++) run.TriggerMemories[i] ??= new TriggerMemory();
+        }
+        bool hasExplicit = false, explicitDone = false, implicitDone = true, blocked = false;
+        for (int i = 0; i < count; i++)
+        {
+            var trigger = Triggers[i];
+            if (trigger == null) continue;
+            var phase = trigger.Evaluate(new TriggerContext(value, kind, delta, context.Player, run.TriggerMemories[i], context.Action));
+            switch (trigger.Role)
+            {
+                case TriggerRole.Implicit: implicitDone &= phase == TriggerPhase.Triggered; break;
+                case TriggerRole.Blocker: blocked |= phase == TriggerPhase.Triggered; break;
+                default: hasExplicit = true; explicitDone |= phase == TriggerPhase.Triggered; break;
+            }
+        }
+        bool explicitSatisfied = hasExplicit ? explicitDone : PushOf(value) >= 0.5f;
+        return explicitSatisfied && implicitDone && !blocked ? TriggerPhase.Triggered : TriggerPhase.Idle;
     }
 
     /// <inheritdoc/>
     public override void Enter(in SequenceContext context, NodeRun run)
     {
-        // A fresh memory, primed with what is held now (no time passes), so a press already down does not count.
-        run.Trigger ??= new TriggerMemory();
-        run.Trigger.Reset();
+        // Fresh memories, primed with what is held now (no time passes), so a press already down does not count.
+        foreach (var memory in run.TriggerMemories) memory?.Reset();
         Evaluate(context, run, 0);
     }
 
@@ -70,7 +105,17 @@ public partial class TriggerNode : SequenceNode
         => Evaluate(context, run, context.Delta) == TriggerPhase.Triggered ? NodeResult.Done : NodeResult.Waiting;
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => (Source == StepSource.Action && Action != null) || (Trigger != null && Trigger.ReadsOtherActions) || base.ReadsOtherActions;
+    public override bool ReadsOtherActions
+    {
+        get
+        {
+            if ((Source == StepSource.Action && Action != null) || base.ReadsOtherActions) return true;
+            if (Triggers != null)
+                foreach (var trigger in Triggers)
+                    if (trigger != null && trigger.ReadsOtherActions) return true;
+            return false;
+        }
+    }
 
     /// <inheritdoc/>
     public override void CollectActions(List<EnhancedInputAction> into)
@@ -83,7 +128,8 @@ public partial class TriggerNode : SequenceNode
     public override string Describe()
     {
         string what = Source == StepSource.Action ? NameOf(Action) : NameOf(Input);
-        return Trigger == null ? $"(no trigger) {what}" : $"{BindingEditing.ShortName(Trigger)} {what}";
+        if (Triggers == null || Triggers.Count == 0) return $"(no trigger) {what}";
+        return $"{string.Join(" + ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(Triggers, t => t != null), t => BindingEditing.ShortName(t)))} {what}";
     }
 
     /// <inheritdoc/>
@@ -94,8 +140,10 @@ public partial class TriggerNode : SequenceNode
         {
             nameof(Input) => Source != StepSource.Input,
             nameof(Action) => Source != StepSource.Action,
+            nameof(Trigger) => true,   // loads older saves; Triggers holds them now
             _ => false,
         };
         if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        if (property["name"].AsString() == nameof(Trigger)) property["usage"] = (int)PropertyUsageFlags.None;
     }
 }

@@ -11,6 +11,8 @@ public enum SequenceEventKind
     FireAction,
     /// <summary>Plays a haptic effect on the player's devices.</summary>
     Haptic,
+    /// <summary>Sets a variable: a player setting (<see cref="EventNode.Variable"/>) that conditions and rules can read.</summary>
+    SetVariable,
 }
 
 /// <summary>
@@ -21,7 +23,7 @@ public enum SequenceEventKind
 public partial class EventNode : SequenceNode
 {
     /// <summary>What the marker does.</summary>
-    [Help("Event: a named event your game listens to. Fire Action: fires another action. Haptic: plays a rumble.")]
+    [Help("Event: a named event your game listens to. Fire Action: fires another action. Haptic: plays a rumble. Set Variable: sets a player setting.")]
     [Export] public SequenceEventKind Kind { get; set; } = SequenceEventKind.Event;
 
     /// <summary>The event's name (<see cref="SequenceEventKind.Event"/>).</summary>
@@ -40,6 +42,14 @@ public partial class EventNode : SequenceNode
     [Help("How strongly to play the effect (0…1).")]
     [Export(PropertyHint.Range, "0,1,0.01")] public float Strength { get; set; } = 1f;
 
+    /// <summary>The variable to set (<see cref="SequenceEventKind.SetVariable"/>): a player setting's name.</summary>
+    [Help("The variable to set: a player setting, which Setting conditions and rules (setting(), flag()) read.")]
+    [Export] public string Variable { get; set; } = string.Empty;
+
+    /// <summary>The value to set it to.</summary>
+    [Help("The value to set it to (1: on, 0: off).")]
+    [Export] public float Value { get; set; } = 1f;
+
     /// <summary>A named event.</summary>
     public static EventNode Named(string name) => new() { EventName = new StringName(name) };
 
@@ -53,6 +63,7 @@ public partial class EventNode : SequenceNode
     public override string Describe() => Kind switch
     {
         SequenceEventKind.FireAction => $"⚡ Fire {NameOf(Action)}",
+        SequenceEventKind.SetVariable => $"⚡ {(string.IsNullOrEmpty(Variable) ? "(no variable)" : Variable)} = {Value:0.##}",
         SequenceEventKind.Haptic => Haptic == null ? "⚡ Haptic (none)" : $"⚡ Haptic {(string.IsNullOrEmpty(Haptic.ResourceName) ? "effect" : Haptic.ResourceName)}",
         _ => $"⚡ {EventName}",
     };
@@ -66,6 +77,7 @@ public partial class EventNode : SequenceNode
             nameof(EventName) => Kind != SequenceEventKind.Event,
             nameof(Action) => Kind != SequenceEventKind.FireAction,
             nameof(Haptic) or nameof(Strength) => Kind != SequenceEventKind.Haptic,
+            nameof(Variable) or nameof(Value) => Kind != SequenceEventKind.SetVariable,
             _ => false,
         };
         if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;

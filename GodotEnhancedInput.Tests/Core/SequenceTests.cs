@@ -449,4 +449,24 @@ public class SequenceTests
         SequenceStages.Of(sequence).Should().BeNull();
         SequenceStages.Of(InputSequence.Chain()).Should().BeEmpty("start straight to end: no stages");
     }
+
+    [Fact]
+    public void TriggerStep_CombinesItsTriggers_AndEventsSetVariables()
+    {
+        var blocked = new ConditionTrigger { Mode = ConditionTriggerMode.Block, Condition = new SettingCondition { Setting = "stunned" } };
+        var sequence = InputSequence.Chain(
+            TriggerNode.Of(Key(Godot.Key.A), new PressedTrigger(), blocked),
+            new EventNode { Kind = SequenceEventKind.SetVariable, Variable = "combo_ready", Value = 1 });
+        var (rig, special) = Macro(sequence);
+        using var _ = rig;
+        rig.Player.Profile.SetFlag("stunned", true);
+        Tap(rig, Godot.Key.A);
+        rig.Player.GetFlag("combo_ready").Should().BeFalse("the blocker held");
+        rig.Player.Profile.SetFlag("stunned", false);
+        rig.Press(Godot.Key.A).Tick();
+        rig.Player.IsTriggered(special).Should().BeTrue();
+        rig.Player.GetFlag("combo_ready").Should().BeTrue("the marker set the variable");
+        ((TriggerNode)sequence.Nodes[1]).Describe().Should().Be("Pressed + Condition key:a");
+        BindingEditing.ShortName(typeof(PressNode)).Should().Be("Press");
+    }
 }

@@ -26,9 +26,9 @@ public partial class SequenceWorkspace
     private readonly List<EnhancedInputAction> _actionEntries = new();
 
     /// <summary>What a node of the action graph stands for.</summary>
-    private sealed record GraphItem(string Key, GraphKind Kind, string Path, ActionBinding Binding, int Index, Resource Target, int Stage = -1, int Alt = -1);
+    private sealed record GraphItem(string Key, GraphKind Kind, string Path, ActionBinding Binding, int Index, Resource Target, int Stage = -1, int Alt = -1, int Sub = -1);
 
-    private enum GraphKind { Input, Modifier, Trigger, Action, ActionModifier, ActionTrigger, Output, Step }
+    private enum GraphKind { Input, Modifier, Trigger, Action, ActionModifier, ActionTrigger, Output, Step, StepTrigger, StepModifier }
 
     private EnhancedInputAction CurrentAction
         => Host?.SequenceActions().FirstOrDefault(a => a.Name == _actionName || a.Id == _actionName);
@@ -179,9 +179,42 @@ public partial class SequenceWorkspace
         return node;
     }
 
-    // One binding as a vertical node: its input, its modifiers, its triggers, and a macro's steps (with their timing),
-    // top to bottom, then buttons to add to it.
-    private GraphNode BindingContainer(string path, ActionBinding binding, int bindingIndex, string name, Vector2 at, out string title, out int rows)
+    private static readonly Color Orange = new(1f, 0.6f, 0.25f);
+
+    // A titled group inside a node (Triggers, Modifiers): its items, and a + that adds one.
+    private PanelContainer Group(string title, Color colour, Action<Control> add, IEnumerable<Control> items)
+    {
+        var panel = new PanelContainer();
+        var box = new StyleBoxFlat { BgColor = colour with { A = 0.06f }, BorderColor = colour with { A = 0.7f }, ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 3, ContentMarginBottom = 4 };
+        box.SetBorderWidthAll(1);
+        box.SetCornerRadiusAll(4);
+        panel.AddThemeStyleboxOverride("panel", box);
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 3);
+        var head = new HBoxContainer();
+        var name = new Label { Text = title, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        name.AddThemeColorOverride("font_color", colour.Lightened(0.3f));
+        head.AddChild(name);
+        Button plus = null;
+        plus = new Button { Text = "+", Flat = true, FocusMode = FocusModeEnum.None, TooltipText = $"Add to {title}" };
+        plus.Pressed += () => add(plus);
+        head.AddChild(plus);
+        column.AddChild(head);
+        foreach (var item in items) column.AddChild(item);
+        panel.AddChild(column);
+        return panel;
+    }
+
+    // The header block of a node or a step: bigger, like the key it stands for.
+    private PanelContainer Header(GraphItem item, string title, string summary, Color colour, Action remove = null, Control extra = null)
+    {
+        var block = Block(item, title, summary, colour, remove, extra);
+        block.CustomMinimumSize = new Vector2(Ui.Px(270), Ui.Px(30));
+        return block;
+    }
+
+    // One binding as a vertical node, top to bottom: its input, its triggers, its modifiers, then a macro's steps.
+    private GraphNode BindingContainer(string path, ActionBinding binding, int bindingIndex, string name, Vector2 at, out string title, List<(int Row, GraphItem Item)> events)
     {
         var ui = Ui;
         string key = $"{path}|{bindingIndex}";
@@ -191,52 +224,52 @@ public partial class SequenceWorkspace
         bool macro = noInput && triggers.Any(t => t is SequenceTrigger);
         title = MappingTitle(binding, macro);
         var inputItem = new GraphItem("i" + key, GraphKind.Input, path, binding, bindingIndex, binding);
-        var node = Container(name, title, macro ? ui.Trigger : ui.Accent, at, inputItem.Key);
-        rows = 2;
+        var node = Container(name, macro ? "Macro" : "Binding", macro ? ui.Trigger : ui.Accent, at, inputItem.Key);
 
-        node.AddChild(Block(inputItem, "Input", noInput ? (macro ? "none: the steps fire it" : "none yet: set it on the right") : InputSourcePath.Format(binding.Source), ui.Accent));
+        node.AddChild(Header(inputItem, noInput ? (macro ? "Macro" : "No input") : InputSourcePath.Format(binding.Source),
+            noInput ? (macro ? "its steps fire it" : "set it on the right") : "input", ui.Accent));
+
+        var triggerBlocks = new List<Control>();
+        for (int t = 0; t < triggers.Count; t++)
+        {
+            var trigger = triggers[t];
+            if (trigger is SequenceTrigger) continue;
+            var item = new GraphItem($"t{key}|{t}", GraphKind.Trigger, path, binding, t, trigger);
+            int index = t;
+            triggerBlocks.Add(Block(item, trigger == null ? "(empty)" : InspectorName(trigger.GetType()), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger,
+                () => { _selectedKey = string.Empty; EditList(item, true, "Remove trigger", l => l.RemoveAt(index)); }));
+        }
+        node.AddChild(Group("Triggers", ui.Trigger, anchor => OpenChainList(anchor, null, inputItem, -1, modifiers: false), triggerBlocks));
+
+        var modifierBlocks = new List<Control>();
         for (int m = 0; m < modifiers.Count; m++)
         {
             var modifier = modifiers[m];
             var item = new GraphItem($"m{key}|{m}", GraphKind.Modifier, path, binding, m, modifier);
             int index = m;
-            node.AddChild(Block(item, modifier == null ? "(empty)" : InspectorName(modifier.GetType()), modifier == null ? string.Empty : StackEntryInfo.SummaryOf(modifier.GetType()), ui.Modifier,
+            modifierBlocks.Add(Block(item, modifier == null ? "(empty)" : InspectorName(modifier.GetType()), modifier == null ? string.Empty : StackEntryInfo.SummaryOf(modifier.GetType()), ui.Modifier,
                 () => { _selectedKey = string.Empty; EditList(item, false, "Remove modifier", l => l.RemoveAt(index)); }));
-            rows++;
         }
-        for (int t = 0; t < triggers.Count; t++)
-        {
-            var trigger = triggers[t];
-            var item = new GraphItem($"t{key}|{t}", GraphKind.Trigger, path, binding, t, trigger);
-            int index = t;
-            if (trigger is SequenceTrigger sequence)
-            {
-                rows += AddSteps(node, item, sequence, key);
-                continue;
-            }
-            node.AddChild(Block(item, trigger == null ? "(empty)" : InspectorName(trigger.GetType()), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger,
-                () => { _selectedKey = string.Empty; EditList(item, true, "Remove trigger", l => l.RemoveAt(index)); }));
-            rows++;
-        }
+        node.AddChild(Group("Modifiers", ui.Modifier, anchor => OpenChainList(anchor, null, inputItem, modifiers.Count, triggers: false), modifierBlocks));
 
-        var add = new HBoxContainer();
-        Button addModifier = null, triggerButton = null, step = null;
-        addModifier = new Button { Text = "+ Modifier", Flat = true, FocusMode = FocusModeEnum.None, TooltipText = "A modifier: changes the value (runs after the others)" };
-        addModifier.Pressed += () => OpenChainList(addModifier, null, inputItem, modifiers.Count, triggers: false);
-        triggerButton = new Button { Text = "+ Trigger", Flat = true, FocusMode = FocusModeEnum.None, TooltipText = "A trigger: decides when this binding fires" };
-        triggerButton.Pressed += () => OpenChainList(triggerButton, null, inputItem, -1, modifiers: false);
-        step = new Button { Text = "+ Step", Flat = true, FocusMode = FocusModeEnum.None, TooltipText = "A macro step: a press, a chord, a stick motion, a wait, a condition, an event, or any trigger as a step" };
+        for (int t = 0; t < triggers.Count; t++)
+            if (triggers[t] is SequenceTrigger sequence)
+                AddSteps(node, new GraphItem($"t{key}|{t}", GraphKind.Trigger, path, binding, t, sequence), sequence, key, events);
+
+        var footer = new HBoxContainer();
+        Button step = null;
+        step = new Button { Text = macro || triggers.Any(t => t is SequenceTrigger) ? "+ Step" : "+ Macro step", Flat = true, FocusMode = FocusModeEnum.None,
+            TooltipText = "A macro step: an input with its own triggers and modifiers, a condition, a timer or an event. The first makes this binding a macro." };
         step.Pressed += () => OpenStepPicker(step, inputItem, -1);
-        add.AddChild(addModifier);
-        add.AddChild(triggerButton);
-        add.AddChild(step);
-        node.AddChild(add);
-        node.SetSlot(0, false, ValuePort, ui.Accent, true, ValuePort, macro ? ui.Trigger : ui.Accent);   // the input row feeds the action
+        footer.AddChild(step);
+        node.AddChild(footer);
+        node.SetSlot(0, true, ValuePort, ui.Accent, false, ValuePort, ui.Accent);   // fed from the action's node above
         return node;
     }
 
-    // A macro's steps, stage by stage: each a block with its timing; alternatives ("or") under the step they stand beside.
-    private int AddSteps(GraphNode node, GraphItem sequenceItem, SequenceTrigger trigger, string key)
+    // A macro's steps, in order: an input step is a box with its input, its triggers and its modifiers; conditions,
+    // timers and events are single blocks (an event's row wires out to what it does).
+    private void AddSteps(GraphNode node, GraphItem sequenceItem, SequenceTrigger trigger, string key, List<(int Row, GraphItem Item)> events)
     {
         var ui = Ui;
         var sequence = trigger.Sequence;
@@ -245,28 +278,154 @@ public partial class SequenceWorkspace
         int bindingIndex = sequenceItem.Binding.Context(Host)?.Bindings.IndexOf(sequenceItem.Binding) ?? -1;
         openGraph.Pressed += () => Open(sequenceItem.Path, bindingIndex, sequenceItem.Index);
         int count = stages?.Sum(st => st.Count) ?? 0;
-        node.AddChild(Block(sequenceItem, "Macro", stages == null ? "a free graph" : count == 0 ? "no steps yet: + Step" : $"{count} step(s), in order", ui.Trigger,
+        node.AddChild(Block(sequenceItem, "Macro steps", stages == null ? "a free graph" : count == 0 ? "none yet: + Step" : $"{count}, top to bottom", ui.Trigger,
             () => { _selectedKey = string.Empty; EditList(sequenceItem, true, "Remove macro", l => l.RemoveAt(sequenceItem.Index)); }, openGraph));
-        if (stages == null) return 1;
-        int rows = 1;
+        if (stages == null) return;
         for (int st = 0; st < stages.Count; st++)
             for (int a = 0; a < stages[st].Count; a++)
             {
                 var step = stages[st][a];
                 var item = new GraphItem($"s{key}|{sequenceItem.Index}|{st}|{a}", GraphKind.Step, sequenceItem.Path, sequenceItem.Binding, sequenceItem.Index, step, st, a);
-                var label = new HBoxContainer();
                 string prefix = a == 0 ? $"{st + 1}." : "or";
                 string timing = !step.HasWindow || (step.MinSeconds <= 0f && step.MaxSeconds <= 0f) ? string.Empty
-                    : step.MaxSeconds > 0f ? $"  ·  within {step.MinSeconds:0.##}–{step.MaxSeconds:0.##} s" : $"  ·  after {step.MinSeconds:0.##} s";
-                var margin = new MarginContainer();
-                margin.AddThemeConstantOverride("margin_left", a == 0 ? 10 : 26);
-                margin.AddChild(Block(item, $"{prefix} {StepTitle(step)}", step.Describe() + timing, ColourOfStep(step),
-                    () => EditStages(sequenceItem, trigger, list => list[item.Stage].RemoveAt(item.Alt), "Remove step")));
-                node.AddChild(margin);
-                rows++;
+                    : step.MaxSeconds > 0f ? $" · within {step.MinSeconds:0.##}–{step.MaxSeconds:0.##} s" : $" · after {step.MinSeconds:0.##} s";
+                void Remove() => EditStages(sequenceItem, trigger, list => list[item.Stage].RemoveAt(item.Alt), "Remove step");
+                Control row = step.TakesValue
+                    ? StepBox(item, sequence, step, prefix, timing, Remove)
+                    : Block(item, $"{prefix} {StepTitle(step)}", StepSummary(step) + timing, ColourOfStep(step), Remove);
+                if (a > 0)
+                {
+                    var indent = new MarginContainer();
+                    indent.AddThemeConstantOverride("margin_left", 16);
+                    indent.AddChild(row);
+                    row = indent;
+                }
+                node.AddChild(row);
+                if (step is EventNode) events.Add((node.GetChildCount() - 1, item));
             }
-        return rows;
     }
+
+    private static string StepSummary(SequenceNode step) => step switch
+    {
+        WaitNode wait => $"{wait.Seconds:0.##} s",
+        ConditionNode condition => condition.Condition?.Describe() ?? "(no condition)",
+        EventNode marker => marker.Describe().TrimStart('⚡', ' '),
+        _ => step.Describe(),
+    };
+
+    // An input step: its header (what is pressed or moved), then its triggers, then the modifiers on its value.
+    private PanelContainer StepBox(GraphItem item, InputSequence sequence, SequenceNode step, string prefix, string timing, Action remove)
+    {
+        var ui = Ui;
+        var panel = new PanelContainer();
+        var frame = new StyleBoxFlat { BgColor = ui.Accent with { A = 0.05f }, BorderColor = ui.Accent.Darkened(0.2f), ContentMarginLeft = 5, ContentMarginRight = 5, ContentMarginTop = 4, ContentMarginBottom = 4 };
+        frame.SetBorderWidthAll(2);
+        frame.SetCornerRadiusAll(4);
+        panel.AddThemeStyleboxOverride("panel", frame);
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 3);
+        string what = step switch
+        {
+            TriggerNode t => t.Source == StepSource.Action ? t.Action?.GetDisplayName() ?? "(no action)" : t.Input == null || t.Input.Kind == SourceKind.None ? "(no input)" : InputSourcePath.Format(t.Input),
+            PressNode p => p.Source == StepSource.Action ? p.Action?.GetDisplayName() ?? "(no action)" : p.Input == null || p.Input.Kind == SourceKind.None ? "(no input)" : InputSourcePath.Format(p.Input),
+            MotionNode m => m.Source == StepSource.Action ? m.Action?.GetDisplayName() ?? "(no action)" : m.Input == null || m.Input.Kind == SourceKind.None ? "(no stick)" : InputSourcePath.Format(m.Input),
+            _ => step.Describe(),
+        };
+        string how = step switch
+        {
+            TriggerNode => "input",
+            PressNode p => p.Moment.ToString().ToLowerInvariant(),
+            MotionNode m => m.Describe().Replace(what, string.Empty).Trim(),
+            _ => StepTitle(step),
+        };
+        column.AddChild(Header(item, $"{prefix} {what}", how + timing, ui.Accent, remove));
+
+        if (step is TriggerNode triggerStep)
+        {
+            var blocks = new List<Control>();
+            var list = triggerStep.Triggers ?? new Godot.Collections.Array<InputTrigger>();
+            for (int i = 0; i < list.Count; i++)
+            {
+                var trigger = list[i];
+                int index = i;
+                var sub = item with { Key = $"{item.Key}|t{i}", Kind = GraphKind.StepTrigger, Target = trigger, Sub = i };
+                blocks.Add(Block(sub, trigger == null ? "(empty)" : InspectorName(trigger.GetType()), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger,
+                    () => SetStepTriggers(sub, triggerStep, l => l.RemoveAt(index), "Remove trigger")));
+            }
+            column.AddChild(Group("Triggers", ui.Trigger, anchor => PickStepTrigger(anchor, item, triggerStep), blocks));
+        }
+
+        var modifierBlocks = new List<Control>();
+        var chain = sequence.ModifiersOf(step.Id);
+        for (int i = 0; i < chain.Count; i++)
+        {
+            var modifierNode = chain[i];
+            var sub = item with { Key = $"{item.Key}|m{i}", Kind = GraphKind.StepModifier, Target = modifierNode, Sub = i };
+            modifierBlocks.Add(Block(sub, modifierNode.Modifier == null ? "(empty)" : InspectorName(modifierNode.Modifier.GetType()),
+                modifierNode.Modifier == null ? string.Empty : StackEntryInfo.SummaryOf(modifierNode.Modifier.GetType()), ui.Modifier,
+                () => RemoveStepModifier(sub, sequence, modifierNode)));
+        }
+        column.AddChild(Group("Modifiers", ui.Modifier, anchor => PickStepModifier(anchor, item, sequence, step), modifierBlocks));
+        panel.AddChild(column);
+        return panel;
+    }
+
+    private void SetStepTriggers(GraphItem item, TriggerNode step, Action<Godot.Collections.Array<InputTrigger>> change, string label)
+    {
+        var copy = new Godot.Collections.Array<InputTrigger>(step.Triggers ?? new Godot.Collections.Array<InputTrigger>());
+        change(copy);
+        SetOn(item, step, TriggerNode.PropertyName.Triggers, copy, label);
+    }
+
+    private void PickStepTrigger(Control anchor, GraphItem item, TriggerNode step)
+        => Picker.Open(anchor, "Add a trigger to this step: it is done when they fire.", BindingEditing.TriggerTypes.Where(t => t != typeof(SequenceTrigger)).ToList(),
+            StackEntryInfo.TriggerCategories, Ui.Trigger, type =>
+            {
+                var made = (InputTrigger)Activator.CreateInstance(type);
+                _selectAfterBuild = made;
+                SetStepTriggers(item, step, l => l.Add(made), $"Add {InspectorName(type)}");
+            });
+
+    // A modifier on a step's value: a modifier node wired in last, so it runs after the others.
+    private void PickStepModifier(Control anchor, GraphItem item, InputSequence sequence, SequenceNode step)
+        => Picker.Open(anchor, "Add a modifier to this step's value.", BindingEditing.ModifierTypes.ToList(), StackEntryInfo.ModifierCategories, Ui.Modifier, type =>
+        {
+            var node = ModifierNode.Of((InputModifier)Activator.CreateInstance(type));
+            node.Id = sequence.NextId();
+            node.GraphPosition = step.GraphPosition + new Vector2(-200, 110);
+            _selectAfterBuild = node;
+            var nodes = new Godot.Collections.Array<SequenceNode>(sequence.Nodes) { node };
+            var values = new Godot.Collections.Array<SequenceLink>(sequence.ValueLinks);
+            for (int i = values.Count - 1; i >= 0; i--)
+                if (values[i] != null && values[i].To == step.Id)
+                {
+                    values.Add(SequenceLink.Create(values[i].From, node.Id));
+                    values.RemoveAt(i);
+                }
+            values.Add(SequenceLink.Create(node.Id, step.Id));
+            EditSequenceShape(item, sequence, nodes, values, $"Add {InspectorName(type)}");
+        });
+
+    private void RemoveStepModifier(GraphItem item, InputSequence sequence, ModifierNode modifier)
+    {
+        _selectedKey = string.Empty;
+        var nodes = new Godot.Collections.Array<SequenceNode>(sequence.Nodes.Where(n => n != modifier));
+        var values = new Godot.Collections.Array<SequenceLink>(sequence.ValueLinks.Where(l => l != null && l.From != modifier.Id && l.To != modifier.Id));
+        // What fed it now feeds what it fed.
+        var into = sequence.ValueLinks.FirstOrDefault(l => l != null && l.To == modifier.Id);
+        var outOf = sequence.ValueLinks.FirstOrDefault(l => l != null && l.From == modifier.Id);
+        if (into != null && outOf != null) values.Add(SequenceLink.Create(into.From, outOf.To));
+        EditSequenceShape(item, sequence, nodes, values, "Remove modifier");
+    }
+
+    private void EditSequenceShape(GraphItem item, InputSequence sequence, Godot.Collections.Array<SequenceNode> nodes, Godot.Collections.Array<SequenceLink> values, string label)
+        => Host?.EditContext(item.Path, label, u =>
+        {
+            u.AddDoProperty(sequence, InputSequence.PropertyName.Nodes, nodes);
+            u.AddDoProperty(sequence, InputSequence.PropertyName.ValueLinks, values);
+            u.AddUndoProperty(sequence, InputSequence.PropertyName.Nodes, sequence.Nodes);
+            u.AddUndoProperty(sequence, InputSequence.PropertyName.ValueLinks, sequence.ValueLinks);
+        });
 
     private static string StepTitle(SequenceNode step) => step switch
     {
@@ -279,10 +438,9 @@ public partial class SequenceWorkspace
         var ui = Ui;
         return step switch
         {
-            EventNode => ui.Trigger,
-            WaitNode => ui.Muted,
-            ConditionNode => ui.Condition,
-            TriggerNode => ui.Trigger,
+            EventNode => ui.Warning,
+            WaitNode => ui.Error,
+            ConditionNode => Orange,
             _ => ui.Accent,
         };
     }
@@ -377,78 +535,118 @@ public partial class SequenceWorkspace
         _title.Text = action == null ? "Pick an action" : $"{action.GetDisplayName()}  ·  {action.ValueKind}";
         if (action == null)
         {
-            _status.Text = "Pick an action on the left: its mappings, modifiers and triggers show as a graph.";
+            _status.Text = "Pick an action on the left: its bindings, triggers, modifiers and macros show as a graph.";
             return;
         }
         var ui = Ui;
         var mappings = MappingsOf(action);
+        var ownModifiers = action.Modifiers ?? new Godot.Collections.Array<InputModifier>();
+        var ownTriggers = action.Triggers ?? new Godot.Collections.Array<InputTrigger>();
+        float masterHeight = 150 + 30 * (mappings.Count + ownModifiers.Count + ownTriggers.Count + 4);
+        float rowY = masterHeight + 90;
+        const float width = 330, eventWidth = 230, gap = 50;
+
+        // The bindings in a row under the action, framed by context; events beside the macro they belong to.
         var containers = new List<(GraphNode Node, string Title)>();
-        float y = 0;
-        int frameIndex = 0;
+        float x = 0;
+        int frameIndex = 0, eventIndex = 0;
         foreach (var group in mappings.GroupBy(m => m.Path))
         {
             var context = group.First().Context;
-            var frame = new GraphFrame { Name = $"f{frameIndex++}", Title = context.Name, TintColorEnabled = true, TintColor = ui.Accent with { A = 0.08f }, PositionOffset = new Vector2(-20, y - 40) };
+            var frame = new GraphFrame { Name = $"f{frameIndex++}", Title = context.Name, TintColorEnabled = true, TintColor = ui.Accent with { A = 0.07f }, PositionOffset = new Vector2(x - 20, rowY - 50) };
             _graph.AddChild(frame);
             foreach (var (path, _, binding) in group)
             {
                 int bindingIndex = context.Bindings.IndexOf(binding);
-                var node = BindingContainer(path, binding, bindingIndex, $"c{containers.Count}", new Vector2(0, y), out string title, out int rows);
+                var events = new List<(int Row, GraphItem Item)>();
+                var node = BindingContainer(path, binding, bindingIndex, $"c{containers.Count}", new Vector2(x, rowY), out string title, events);
                 _graph.AddChild(node);
                 _graph.AttachGraphElementToFrame(node.Name, frame.Name);
                 containers.Add((node, title));
-                y += 90 + 34 * rows;
+                for (int e = 0; e < events.Count; e++)
+                {
+                    var (row, item) = events[e];
+                    var marker = (EventNode)item.Target;
+                    node.SetSlot(row, false, ValuePort, ui.Warning, true, ValuePort, ui.Warning);
+                    var outside = OutsideEventNode($"e{eventIndex++}", marker, item, new Vector2(x + width + 20, rowY + 60 + 70 * e));
+                    _graph.AddChild(outside);
+                    _graph.AttachGraphElementToFrame(outside.Name, frame.Name);
+                    _graph.ConnectNode(node.Name, e, outside.Name, 0);
+                }
+                x += width + gap + (events.Count > 0 ? eventWidth : 0);
             }
-            y += 70;
+            x += 40;
         }
 
-        // The master node: one port per mapping, then the action's own modifiers and triggers, then what the game reads.
+        // The action on top: a port for each binding, its own triggers and modifiers, + Binding, then what the game reads.
         var actionItem = new GraphItem("a", GraphKind.Action, null, null, -1, action);
-        var master = Container("master", $"{action.GetDisplayName()}  ·  {action.ValueKind}", ui.Accent, new Vector2(ui.Px(420), Math.Max(0, y / 2 - 120)), actionItem.Key);
+        var master = Container("master", $"{action.GetDisplayName()}  ·  action", ui.Accent, new Vector2(Math.Max(0, x / 2 - 170), 0), actionItem.Key);
         _items[actionItem.Key] = actionItem;
+        master.AddChild(Header(actionItem, action.GetDisplayName(), $"{action.ValueKind} · adds up: {action.Accumulation}", ui.Accent));
         foreach (var (_, title) in containers)
         {
-            var port = new Label { Text = title, ClipText = true, CustomMinimumSize = new Vector2(ui.Px(220), 0) };
-            port.AddThemeColorOverride("font_color", ui.Text);
+            var port = new Label { Text = $"{title}  ▸", HorizontalAlignment = HorizontalAlignment.Right, ClipText = true, CustomMinimumSize = new Vector2(ui.Px(270), 0) };
             master.AddChild(port);
-            master.SetSlot(master.GetChildCount() - 1, true, ValuePort, ui.Accent, false, ValuePort, ui.Accent);
+            master.SetSlot(master.GetChildCount() - 1, false, ValuePort, ui.Accent, true, ValuePort, ui.Accent);
         }
-        if (containers.Count == 0) master.AddChild(ui.MutedLabel("No mappings yet: Add mapping…", small: true));
-        master.AddChild(Block(actionItem, "Action", $"adds up: {action.Accumulation}", ui.Accent));
-        var ownModifiers = action.Modifiers ?? new Godot.Collections.Array<InputModifier>();
-        for (int m = 0; m < ownModifiers.Count; m++)
-        {
-            var modifier = ownModifiers[m];
-            var item = new GraphItem($"am{m}", GraphKind.ActionModifier, null, null, m, modifier);
-            int index = m;
-            master.AddChild(Block(item, modifier == null ? "(empty)" : InspectorName(modifier.GetType()), modifier == null ? string.Empty : StackEntryInfo.SummaryOf(modifier.GetType()), ui.Modifier,
-                () => { _selectedKey = string.Empty; EditList(item, false, "Remove modifier", l => l.RemoveAt(index)); }));
-        }
-        var ownTriggers = action.Triggers ?? new Godot.Collections.Array<InputTrigger>();
+        if (containers.Count == 0) master.AddChild(ui.MutedLabel("No bindings yet: + Binding", small: true));
+        var triggerBlocks = new List<Control>();
         for (int t = 0; t < ownTriggers.Count; t++)
         {
             var trigger = ownTriggers[t];
             var item = new GraphItem($"at{t}", GraphKind.ActionTrigger, null, null, t, trigger);
             int index = t;
-            master.AddChild(Block(item, trigger == null ? "(empty)" : InspectorName(trigger.GetType()), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger,
+            triggerBlocks.Add(Block(item, trigger == null ? "(empty)" : InspectorName(trigger.GetType()), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger,
                 () => { _selectedKey = string.Empty; EditList(item, true, "Remove trigger", l => l.RemoveAt(index)); }));
         }
-        var masterButtons = (HBoxContainer)AddButtons(actionItem, ownModifiers.Count);
-        var addBinding = new MenuButton { Text = "+ Binding", Flat = true, TooltipText = "A new binding for this action, in a context: a node you give an input, modifiers, triggers or macro steps" };
+        master.AddChild(Group("Triggers (on the action)", ui.Trigger, anchor => OpenChainList(anchor, null, actionItem, -1, modifiers: false), triggerBlocks));
+        var modifierBlocks = new List<Control>();
+        for (int m = 0; m < ownModifiers.Count; m++)
+        {
+            var modifier = ownModifiers[m];
+            var item = new GraphItem($"am{m}", GraphKind.ActionModifier, null, null, m, modifier);
+            int index = m;
+            modifierBlocks.Add(Block(item, modifier == null ? "(empty)" : InspectorName(modifier.GetType()), modifier == null ? string.Empty : StackEntryInfo.SummaryOf(modifier.GetType()), ui.Modifier,
+                () => { _selectedKey = string.Empty; EditList(item, false, "Remove modifier", l => l.RemoveAt(index)); }));
+        }
+        master.AddChild(Group("Modifiers (on the action)", ui.Modifier, anchor => OpenChainList(anchor, null, actionItem, ownModifiers.Count, triggers: false), modifierBlocks));
+        var addBinding = new MenuButton { Text = "+ Binding", Flat = false, TooltipText = "A new binding for this action, in a context: a node you give an input, triggers, modifiers or macro steps" };
         addBinding.AboutToPopup += () => FillAddMappingMenu(addBinding.GetPopup());
         addBinding.GetPopup().IndexPressed += index => AddMapping(addBinding.GetPopup().GetItemMetadata((int)index).AsString());
-        masterButtons.AddChild(addBinding);
-        master.AddChild(masterButtons);
-        var output = new GraphItem("o", GraphKind.Output, null, null, -1, null);
-        master.AddChild(Block(output, "Output", $"{action.ValueKind} · {action.Evaluation}", ui.Muted));
+        master.AddChild(addBinding);
+        master.AddChild(Block(new GraphItem("o", GraphKind.Output, null, null, -1, null), "Output", $"{action.ValueKind} · {action.Evaluation}", ui.Muted));
         _graph.AddChild(master);
-        for (int i = 0; i < containers.Count; i++) _graph.ConnectNode(containers[i].Node.Name, 0, master.Name, i);
+        for (int i = 0; i < containers.Count; i++) _graph.ConnectNode(master.Name, i, containers[i].Node.Name, 0);
 
-        if (_selectAfterBuild != null && !_items.Values.Any(i => i.Key == _selectedKey)) _selectedKey = string.Empty;
+        if (_selectAfterBuild != null && !_items.ContainsKey(_selectedKey)) _selectedKey = string.Empty;
         _selectAfterBuild = null;
         _status.Text = mappings.Count == 0
-            ? "No mappings in the shown contexts: add one with Add mapping…."
-            : "Click a block to edit it on the right. + Modifier and + Trigger add to that mapping (or, on the action, to the action). Delete removes a selected mapping.";
+            ? "No bindings in the shown contexts: + Binding on the action."
+            : "Click a block to edit it on the right. + in a group adds to it; + Step adds a macro step. Delete removes a selected binding.";
+    }
+
+    // What an event does, as a node beside the macro: the event, the action it fires, the effect, or the variable.
+    private GraphNode OutsideEventNode(string name, EventNode marker, GraphItem item, Vector2 at)
+    {
+        var ui = Ui;
+        string title = marker.Kind switch
+        {
+            SequenceEventKind.FireAction => "Fire action",
+            SequenceEventKind.Haptic => "Haptic",
+            SequenceEventKind.SetVariable => "Output variable",
+            _ => "Event",
+        };
+        string text = marker.Kind switch
+        {
+            SequenceEventKind.FireAction => marker.Action?.GetDisplayName() ?? "(no action)",
+            SequenceEventKind.Haptic => marker.Haptic == null ? "(no effect)" : string.IsNullOrEmpty(marker.Haptic.ResourceName) ? "effect" : marker.Haptic.ResourceName,
+            SequenceEventKind.SetVariable => $"{(string.IsNullOrEmpty(marker.Variable) ? "(no variable)" : marker.Variable)} = {marker.Value:0.##}",
+            _ => $"SequenceEvent \u201c{marker.EventName}\u201d",
+        };
+        var node = Container(name, title, ui.Warning, at, item.Key);
+        node.AddChild(new Label { Text = text, CustomMinimumSize = new Vector2(ui.Px(190), 0) });
+        node.SetSlot(0, true, ValuePort, ui.Warning, false, ValuePort, ui.Warning);
+        return node;
     }
 
     // ------------------------------------------------------------------
@@ -642,11 +840,10 @@ public partial class SequenceWorkspace
                 var step = (SequenceNode)item.Target;
                 var macroTrigger = item.Binding.Triggers[item.Index] as SequenceTrigger;
                 _form.AddChild(ui.Subheading($"Step {item.Stage + 1}{(item.Alt > 0 ? " (alternative)" : string.Empty)}: {StepTitle(step)}"));
-                var inner = step switch { TriggerNode t => (Resource)t.Trigger, _ => null };
-                string summary = StackEntryInfo.SummaryOf(inner?.GetType() ?? step.GetType());
+                string summary = StackEntryInfo.SummaryOf(step.GetType());
                 if (summary.Length > 0) _form.AddChild(ui.MutedLabel(summary, small: true, wrap: true));
-                _form.AddChild(PropertyForm.Build(step, form, new[] { nameof(TriggerNode.Trigger) }));
-                if (inner != null) _form.AddChild(PropertyForm.Build(inner, form));
+                _form.AddChild(PropertyForm.Build(step, form, new[] { nameof(TriggerNode.Trigger), nameof(TriggerNode.Triggers) }));
+                if (step.TakesValue) _form.AddChild(ui.MutedLabel("Its triggers and the modifiers on its value are in its box: + adds, click one to edit it.", small: true, wrap: true));
                 var stages = macroTrigger?.Sequence == null ? null : SequenceStages.Of(macroTrigger.Sequence);
                 var row = ui.Row(6);
                 var earlier = ui.Button("Earlier", () => MoveStage(item, -1), "MoveUp", "Swap with the step before");
@@ -665,6 +862,53 @@ public partial class SequenceWorkspace
                         _selectedKey = string.Empty;
                         EditStages(item, macroTrigger, list => list[item.Stage].RemoveAt(item.Alt), "Remove step");
                     }, "Remove"));
+                break;
+            }
+            case GraphKind.StepTrigger when item.Binding.Triggers[item.Index] is SequenceTrigger { Sequence: not null } owner:
+            {
+                var step = owner.Sequence.Find(((SequenceNode)SelectedStepOf(item, owner))?.Id ?? -1) as TriggerNode;
+                var trigger = (InputTrigger)item.Target;
+                _form.AddChild(ui.Subheading(trigger == null ? "(empty slot)" : InspectorName(trigger.GetType())));
+                if (trigger != null)
+                {
+                    _form.AddChild(ui.MutedLabel(StackEntryInfo.SummaryOf(trigger.GetType()), small: true, wrap: true));
+                    _form.AddChild(PropertyForm.Build(trigger, form));
+                }
+                if (step != null)
+                {
+                    var row = ui.Row(6);
+                    Button change = null;
+                    change = ui.Button("Change…", () => Picker.Open(change, "Pick another trigger.", BindingEditing.TriggerTypes.Where(t => t != typeof(SequenceTrigger)).ToList(),
+                        StackEntryInfo.TriggerCategories, ui.Trigger, type =>
+                        {
+                            var made = (InputTrigger)Activator.CreateInstance(type);
+                            _selectAfterBuild = made;
+                            SetStepTriggers(item, step, l => l[item.Sub] = made, $"Change to {InspectorName(type)}");
+                        }), "Reload");
+                    row.AddChild(change);
+                    row.AddChild(ui.Button("Remove", () => { _selectedKey = string.Empty; SetStepTriggers(item, step, l => l.RemoveAt(item.Sub), "Remove trigger"); }, "Remove"));
+                    _form.AddChild(row);
+                }
+                break;
+            }
+            case GraphKind.StepModifier when item.Binding.Triggers[item.Index] is SequenceTrigger { Sequence: not null } owner:
+            {
+                var modifierNode = (ModifierNode)item.Target;
+                var modifier = modifierNode.Modifier;
+                _form.AddChild(ui.Subheading(modifier == null ? "(no modifier)" : InspectorName(modifier.GetType())));
+                _form.AddChild(ui.MutedLabel("On the step's value: it changes what this step reads.", small: true, wrap: true));
+                if (modifier != null) _form.AddChild(PropertyForm.Build(modifier, form));
+                var row = ui.Row(6);
+                Button change = null;
+                change = ui.Button("Change…", () => Picker.Open(change, "Pick another modifier.", BindingEditing.ModifierTypes.ToList(), StackEntryInfo.ModifierCategories, ui.Modifier, type =>
+                {
+                    var made = (InputModifier)Activator.CreateInstance(type);
+                    _selectAfterBuild = modifierNode;
+                    SetOn(item, modifierNode, ModifierNode.PropertyName.Modifier, made, $"Change to {InspectorName(type)}");
+                }), "Reload");
+                row.AddChild(change);
+                row.AddChild(ui.Button("Remove", () => RemoveStepModifier(item, owner.Sequence, modifierNode), "Remove"));
+                _form.AddChild(row);
                 break;
             }
             case GraphKind.Modifier or GraphKind.Trigger or GraphKind.ActionModifier or GraphKind.ActionTrigger:
@@ -726,6 +970,13 @@ public partial class SequenceWorkspace
                 break;
             }
         }
+    }
+
+    // The step a step-trigger item belongs to (its stage and alternative).
+    private static Resource SelectedStepOf(GraphItem item, SequenceTrigger owner)
+    {
+        var stages = owner.Sequence == null ? null : SequenceStages.Of(owner.Sequence);
+        return stages != null && item.Stage >= 0 && item.Stage < stages.Count && item.Alt >= 0 && item.Alt < stages[item.Stage].Count ? stages[item.Stage][item.Alt] : null;
     }
 
     private void Move(GraphItem item, bool trigger, int by)

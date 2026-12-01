@@ -431,7 +431,7 @@ public static class BindingValidator
                 case MotionNode motion when motion.Source == StepSource.Input ? motion.Input == null || motion.Input.Kind == SourceKind.None : motion.Action == null:
                     add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This step has no input or action to wait for.", where);
                     break;
-                case TriggerNode step when step.Trigger == null || (step.Source == StepSource.Input ? step.Input == null || step.Input.Kind == SourceKind.None : step.Action == null):
+                case TriggerNode step when step.Triggers == null || step.Triggers.Count == 0 || (step.Source == StepSource.Input ? step.Input == null || step.Input.Kind == SourceKind.None : step.Action == null):
                     add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This trigger step has no trigger, or nothing to watch.", where);
                     break;
                 case ChordNode chord when chord.Parts == 0:
@@ -441,6 +441,7 @@ public static class BindingValidator
                 {
                     SequenceEventKind.FireAction => marker.Action == null,
                     SequenceEventKind.Haptic => marker.Haptic == null,
+                    SequenceEventKind.SetVariable => string.IsNullOrEmpty(marker.Variable),
                     _ => marker.EventName == null || marker.EventName.IsEmpty,
                 }:
                     add(IssueSeverity.Error, IssueRules.SequenceEmptyEvent, "This marker has no event name, action or effect.", where);

@@ -32,8 +32,8 @@ public sealed class NodeRun
     /// <summary>Each of those modifiers' memory.</summary>
     public ModifierMemory[] Memories = Array.Empty<ModifierMemory>();
 
-    /// <summary>The memory of a trigger step's trigger.</summary>
-    public TriggerMemory Trigger;
+    /// <summary>The memories of a trigger step's triggers.</summary>
+    public TriggerMemory[] TriggerMemories = Array.Empty<TriggerMemory>();
 
     /// <summary>When each part of a chord was pressed (seconds since the node was reached; negative: not yet).</summary>
     public double[] PartTimes = Array.Empty<double>();

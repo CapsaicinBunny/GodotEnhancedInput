@@ -66,6 +66,9 @@ public partial class InputPlayer
                     case SequenceEventKind.FireAction:
                         if (node.Action != null) _sequenceInjections.Add(node.Action);
                         break;
+                    case SequenceEventKind.SetVariable:
+                        if (!string.IsNullOrEmpty(node.Variable)) Profile.SetSetting(node.Variable, node.Value);
+                        break;
                     case SequenceEventKind.Haptic:
                         if (node.Haptic != null) PlayHaptic(node.Haptic, node.Strength);
                         break;

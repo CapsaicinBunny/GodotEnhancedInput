@@ -23,10 +23,14 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   - Runs are per player and allocation-free.
 - `InputPlayer.SequenceEvent` signal and `SequenceEventRaised` C# event.
 - `SequenceBuilder`: converts combos, and builds sequences from recorded presses.
-- **Graph tab** in the dock: an action as a master node, with a port per binding and **+ Binding**.
-  - Each port is fed by a vertical binding node that stacks its input, modifiers, triggers, and macro steps with their
-    timing. Alternatives are marked "or".
-  - **+ Step** adds steps in place. The first step makes the binding a macro.
+- **Graph tab** in the dock: the action node on top, with a port per binding, its own triggers and modifiers, and
+  **+ Binding**.
+  - Below it, one vertical node per binding: its input, a Triggers group, a Modifiers group, then its macro steps.
+  - An input step is a box with its own triggers and value modifiers. Conditions, timers and events are coloured
+    blocks. Each event wires out to a node that says what it does.
+  - Steps show their timing, and alternatives are marked "or". **+ Step** adds steps in place.
+- Trigger steps hold several triggers, combined as on a binding.
+- Event markers can **set a variable**: a player setting that conditions and rules read.
   - Containers are framed by mapping context.
   - Blocks are edited in the side panel, not the Inspector.
   - The graph is redrawn after every change, so edits in the Mappings tab show at once. Clicking a card there opens the

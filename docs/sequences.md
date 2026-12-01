@@ -11,28 +11,33 @@ Start → Press A → ⚡ play_flares → Wait 3 s → ┬ Press X              
 
 ## The Graph tab
 
-The dock's **Graph** tab shows an action as nodes, in the style of a node-based effects editor.
+The dock's **Graph** tab shows an action as nodes.
 
-- **Master node:** one per action, named after it (`move · Axis2D`). It has one port per binding, then the action's
-  own modifiers and triggers as blocks, then the output. **+ Binding** adds a binding in a context, as a new node.
-- **Binding nodes:** each port is fed by one vertical node per binding, stacking from top to bottom:
-  - the **input** (`keys:w/s/a/d`, `pad:left_stick`, or none for a pure macro);
-  - its **modifiers**, in the order they run;
-  - its **triggers**;
-  - its **macro**: the steps the player performs, numbered in order, each with its timing ("within 0.5 s"). Steps
-    marked **or** are alternatives to the step above them; the first one done wins.
+- **Action node:** at the top, named after the action. It has a port for each binding, then the action's own triggers
+  and modifiers, then **+ Binding**, then the output.
+- **Binding nodes:** below the action node, one per binding, in a frame named after its mapping context. Each stacks,
+  top to bottom:
+  - its **input** (`keys:w`, `pad:left_stick`, or **Macro** when it has none);
+  - a **Triggers** group and a **Modifiers** group, each with **+** to add one;
+  - its **macro steps**, numbered in order, each with its timing ("within 0.5 s"):
+    - an **input step** is a box holding what is pressed or moved, its own Triggers group (for a trigger step) and the
+      modifiers on its value;
+    - **conditions** are orange blocks, **timers** red, **events** yellow;
+    - steps marked **or** are alternatives to the step above them; the first one done wins.
 
-  **+ Modifier**, **+ Trigger** and **+ Step** add to the binding. The first step makes the binding a macro.
-- **Context frames:** binding nodes sit in a frame named after their mapping context.
+  **+ Step** adds a step. The first step makes the binding a macro.
+- **Event nodes:** an event block wires out to a node beside its binding that says what it does. It raises an event
+  (the `SequenceEvent` signal), fires an action, plays a haptic effect, or sets an **output variable** (a player setting
+  that conditions and rules can read).
 - **Editing:**
-  - Click a block to edit it in the panel on the right, instead of the Inspector.
+  - Click any block to edit it in the panel on the right, instead of the Inspector.
   - A step's panel has **Earlier**, **Later**, **Or…** (add an alternative) and **Remove step**.
-  - A modifier's or trigger's panel has **Earlier**, **Later**, **Change…** and **Remove**.
+  - A trigger's or modifier's panel has **Change…** and **Remove**.
   - Delete removes a selected binding.
 - **Staying in sync:** the graph is drawn from the same resources as the Mappings tab, and redrawn after every change
   on either side, undo included.
-- **From the Mappings tab:** clicking a modifier or trigger card, or the **Graph** button, opens the graph with that
-  block selected.
+- **From the Mappings tab:** a modifier or trigger card, the **Graph** button, and the **Macro** button all open the
+  graph with that block selected.
 
 A macro whose steps merge, skip or loop can't be shown as a list. Its node offers **As graph**, a free graph of the
 steps (below), and **◂ action** returns.
@@ -75,7 +80,7 @@ A combo's card in the mapping editor has **Convert to sequence**, which turns a 
 | Step | Waits for / does | Settings |
 |---|---|---|
 | `PressNode` | An input (a key, a button, an axis pushed past half) or another action becoming triggered. It can wait for the press, the release, or a hold of a set time. The press must be fresh: an input already held when the step is reached doesn't count. | `Source`, `Input`, `Action`, `Moment`, `HoldSeconds` |
-| `TriggerNode` | Any [trigger](triggers.md) firing on an input or an action's value: hold A for 1 s, double-tap X, pulse while held, a throttle past 80 %, a flick, your own triggers. The trigger starts afresh each time the step is reached, so an input already held then doesn't fire a press. | `Source`, `Input`, `Action`, `Trigger` |
+| `TriggerNode` | [Triggers](triggers.md) firing on an input or an action's value: hold A for 1 s, double-tap X, pulse while held, a throttle past 80 %, a flick, your own triggers. Several triggers combine as on a binding: explicit, implicit, blockers. They start afresh each time the step is reached, so an input already held then doesn't fire a press. | `Source`, `Input`, `Action`, `Triggers` |
 | `ChordNode` | Several inputs or actions pressed together, in any order, all within `WindowSeconds` of each other. | `Inputs`, `Actions`, `WindowSeconds` |
 | `MotionNode` | A stick or 2D action motion (see below). Directions are as on screen: up is (0, −1). Letting the stick return to the middle, or turning back the other way, restarts a turn. | `Source`, `Input`, `Action`, `Kind`, `Direction`, `SectorDegrees`, `Sense`, `Degrees`, `MinRadius`, `ChargeSeconds`, `FlickSeconds` |
 | `WaitNode` | A time to pass. | `Seconds` |
@@ -95,6 +100,7 @@ A combo's card in the mapping editor has **Convert to sequence**, which turns a 
   the player.
 - **Fire action:** fires another action. The game sees it on the next frame.
 - **Haptic:** plays a `HapticEffect`.
+- **Set variable:** sets a player setting (`Variable` = `Value`), which Setting conditions and rules can read.
 
 ## Modifiers on a step's value
 

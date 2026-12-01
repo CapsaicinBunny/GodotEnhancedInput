@@ -25,18 +25,17 @@ public partial class EnhancedInputDock : ISequenceHost
         Sequences?.Open(path, binding, trigger);
     }
 
-    /// <summary>Opens the macro of an action in a context (the first one), or makes one.</summary>
+    /// <summary>Shows the action's macro in its graph (the first, in this context), or makes one there.</summary>
     private void OpenMacroFor(EnhancedInputAction action, string path)
     {
         var context = ContextAt(path);
         if (action == null || context == null) return;
-        for (int b = 0; b < context.Bindings.Count; b++)
-        {
-            var binding = context.Bindings[b];
-            if (binding?.Action != action || binding.Triggers == null) continue;
-            for (int t = 0; t < binding.Triggers.Count; t++)
-                if (binding.Triggers[t] is SequenceTrigger) { OpenSequence(path, b, t); return; }
-        }
+        foreach (var binding in context.Bindings)
+            if (binding?.Action == action && binding.Triggers != null && binding.Triggers.Any(t => t is SequenceTrigger))
+            {
+                ShowInGraph(action, binding);
+                return;
+            }
         _tabs.CurrentTab = TabSequences;
         Sequences?.NewMacro(action, path);
     }
