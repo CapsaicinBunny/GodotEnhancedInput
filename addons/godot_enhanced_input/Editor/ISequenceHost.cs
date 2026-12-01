@@ -1,0 +1,32 @@
+#if TOOLS
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>What the Sequences workspace needs from the dock it lives in (found by walking up the tree).</summary>
+internal interface ISequenceHost
+{
+    /// <summary>The dock's widgets and colours.</summary>
+    DockUi SequenceUi { get; }
+
+    /// <summary>The mapping contexts shown (by file path).</summary>
+    IEnumerable<(string Path, EnhancedInputMappingContext Context)> SequenceContexts();
+
+    /// <summary>The project's actions.</summary>
+    IReadOnlyList<EnhancedInputAction> SequenceActions();
+
+    /// <summary>The context file selected in the Mappings tab, or null.</summary>
+    string SelectedContextPath { get; }
+
+    /// <summary>One undoable edit of resources in a context file, which is saved after it (and after undo and redo).</summary>
+    void EditContext(string path, string label, Action<EditorUndoRedoManager> fill);
+
+    /// <summary>Opens a resource in the Inspector.</summary>
+    void InspectResource(Resource resource);
+
+    /// <summary>Shows a line in the dock's status bar.</summary>
+    void SequenceStatus(string text);
+}
+#endif

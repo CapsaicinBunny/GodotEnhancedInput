@@ -31,6 +31,12 @@ public static class StackEntryInfo
         "Other actions", "Player", "Rules and code", "Combine", OwnCategory,
     };
 
+    /// <summary>The sequence step categories, in the order lists show them.</summary>
+    public static IReadOnlyList<string> SequenceNodeCategories { get; } = new[]
+    {
+        "Inputs", "Motion", "Timing", "Logic", "Events", OwnCategory,
+    };
+
     /// <summary>The categories of the types that derive from <paramref name="baseType"/> (modifiers, triggers, conditions), or null.</summary>
     public static IReadOnlyList<string> CategoriesFor(Type baseType)
     {
@@ -38,6 +44,7 @@ public static class StackEntryInfo
         if (typeof(InputModifier).IsAssignableFrom(baseType)) return ModifierCategories;
         if (typeof(InputTrigger).IsAssignableFrom(baseType)) return TriggerCategories;
         if (typeof(InputCondition).IsAssignableFrom(baseType)) return ConditionCategories;
+        if (typeof(SequenceNode).IsAssignableFrom(baseType)) return SequenceNodeCategories;
         return null;
     }
 
@@ -106,6 +113,16 @@ public static class StackEntryInfo
         [nameof(ReleaseVelocityTrigger)] = ("Motion and pointing", "On release, if it was moving fast (a throw, a fling)."),
         [nameof(DwellTrigger)] = ("Motion and pointing", "Holding still on a spot selects it (eye gaze, head pointers)."),
         [nameof(PredicateTrigger)] = ("Other actions and conditions", "A C# function decides."),
+
+        // Sequence steps
+        [nameof(PressNode)] = ("Inputs", "A key, button or action: pressed, let go, or held for a time."),
+        [nameof(ChordNode)] = ("Inputs", "Several inputs pressed together, in any order, within a window."),
+        [nameof(MotionNode)] = ("Motion", "A stick motion: direction, quarter or half circle, rotation, flick, charge."),
+        [nameof(WaitNode)] = ("Timing", "Wait a time before the next step can count."),
+        [nameof(ConditionNode)] = ("Logic", "Wait until a condition holds."),
+        [nameof(EventNode)] = ("Events", "Raise a named event, fire an action, or play a haptic effect."),
+        [nameof(EndNode)] = ("Events", "Done: the macro's action fires."),
+        [nameof(StartNode)] = ("Events", "Where the sequence begins."),
 
         // Conditions
         [nameof(ActionHeldCondition)] = ("Other actions", "Another action's input is held (Aim is held)."),

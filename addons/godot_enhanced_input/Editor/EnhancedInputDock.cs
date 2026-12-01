@@ -25,6 +25,7 @@ namespace GodotEnhancedInput;
 /// <item><b>Calibration</b>: the guided <see cref="CalibrationWizard"/>; results are written into a <see cref="DeviceProfile"/>.</item>
 /// <item><b>Profiler</b>: the pipeline — raw source, device calibration, each modifier, triggers, context arbitration,
 /// the action — for live input through chosen mapping contexts.</item>
+/// <item><b>Sequences</b>: macros (<see cref="InputSequence"/>) as graphs, with recording and live testing.</item>
 /// <item><b>Recordings</b>: inspect a captured <see cref="InputRecording"/> and replay it through chosen mapping
 /// contexts step by step, with the pipeline of every tick profiled.</item>
 /// </list>
@@ -101,7 +102,8 @@ public partial class EnhancedInputDock : VBoxContainer
     }
 
     private static bool IsOurs(GodotObject o)
-        => o is EnhancedInputAction or EnhancedInputMappingContext or EnhancedInputConfig or ActionBinding or InputSource or InputModifier or InputTrigger;
+        => o is EnhancedInputAction or EnhancedInputMappingContext or EnhancedInputConfig or ActionBinding or InputSource or InputModifier or InputTrigger
+            or InputCondition or InputSequence or SequenceNode;
 
     // Edits made in the Inspector show up here at once.
     private void OnInspectorPropertyEdited(string property)
@@ -209,6 +211,7 @@ public partial class EnhancedInputDock : VBoxContainer
         _tabs.AddWorkspace(BuildCalibrationTab(), "Calibration", Icon("JoyAxis") ?? Icon("InputEventJoypadMotion"));
         _tabs.AddWorkspace(BuildProfilerTab(), "Profiler", Icon("Profiler") ?? Icon("Time"));
         _tabs.AddWorkspace(BuildRecordingsTab(), "Recordings", Icon("Animation"));
+        _tabs.AddWorkspace(BuildSequencesTab(), "Sequences", Icon("GraphEdit") ?? Icon("VisualShader"));
     }
 
     /// <summary>The bar above the workspaces: the plugin, the config shown, project counts, problem counters, help.</summary>
@@ -295,7 +298,8 @@ public partial class EnhancedInputDock : VBoxContainer
                 "Live Input: every channel as it arrives.\n" +
                 "Calibration: guided calibration into a device profile.\n" +
                 "Profiler: the pipeline from raw input to the action, tick by tick.\n" +
-                "Recordings: inspect and replay a recorded session.\n\n" +
+                "Recordings: inspect and replay a recorded session.\n" +
+                "Sequences: macros as graphs of presses, chords, stick motions, waits and events; record and test them.\n\n" +
                 "Every edit is undoable (Ctrl+Z) and saved at once. The documentation is in the plugin's docs folder.",
             DialogAutowrap = true,
         };
@@ -467,6 +471,7 @@ public partial class EnhancedInputDock : VBoxContainer
         RebuildBindings();
         RebuildActions();
         RebuildProblems();
+        Sequences?.Refresh();
     }
 
     private const string ActionIconPath = "res://addons/godot_enhanced_input/Icons/EnhancedInputAction.svg";

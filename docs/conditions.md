@@ -37,13 +37,14 @@ var slowWhileAiming = new BranchModifier
 slowWhileAiming.Then.Add(new ScaleModifier { Scale = new Vector3(0.5f, 0.5f, 0.5f) });
 ```
 
-In the Inspector, a condition slot's menu has **New Condition…**, which opens the same searchable list as
-*Add modifier* and *Add trigger* (by name, by what it does, or by category). The slot names what it holds
-("sprint triggered", "Joypad in use") and opens it in place; clicking it folds it. *All of* and *Any of* list their
-conditions the same way, each with buttons to move it or remove it, and an **Add Condition…** button.
-A line at the top of each condition, trigger and modifier says what it is and, as you hover a property, what that
-property does. These lines come from `[Help("…")]` on the property, because Godot's own property tooltips read only
-engine and GDScript documentation, never C# comments.
+In the Inspector, a condition is edited as rows, not as nested inspectors.
+- Each condition is one row with its kind (click to change it), what it checks, **Not** and **✕**, and its settings
+  under it.
+- All of and Any of are indented groups, each with **+ Condition…** and **+ Group**.
+- **+ And…** and **+ Or…** add a condition beside what is already there.
+- New conditions come from the same searchable list as *Add trigger*.
+
+The Sequences tab uses the same builder for a step's **Only** and a macro's **Cancel When**.
 
 ## The conditions
 

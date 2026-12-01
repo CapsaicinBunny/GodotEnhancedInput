@@ -86,6 +86,40 @@ public partial class TypeListPicker : PopupPanel
         _picked = picked;
         _title.Text = title;
 
+        FillFilter();
+
+        var top = (Vector2I)anchor.GetScreenPosition();
+        ShowAt(top, (int)anchor.Size.Y, Math.Max(_ui.Px(560), (int)anchor.Size.X), anchor.GetWindow());
+    }
+
+    /// <summary>Opens at a point on the screen (where the mouse was), as <see cref="Open"/> does below a control.</summary>
+    public void OpenAt(Vector2 screenPosition, Window window, string title, IReadOnlyList<Type> types, IReadOnlyList<string> categories, Color colour, Action<Type> picked)
+    {
+        _types = types;
+        _categories = categories;
+        _colour = colour;
+        _picked = picked;
+        _title.Text = title;
+        FillFilter();
+        ShowAt((Vector2I)screenPosition, 0, _ui.Px(560), window);
+    }
+
+    private void ShowAt(Vector2I top, int anchorHeight, int width, Window window)
+    {
+        var size = new Vector2I(width, _ui.Px(440));
+        var at = top + new Vector2I(0, anchorHeight + _ui.Px(2));
+        if (!IsEmbedded())
+        {
+            var screen = DisplayServer.ScreenGetUsableRect(window.CurrentScreen);
+            at.X = Math.Clamp(at.X, screen.Position.X, Math.Max(screen.Position.X, screen.End.X - size.X));
+            if (at.Y + size.Y > screen.End.Y) at.Y = Math.Max(screen.Position.Y, top.Y - size.Y - _ui.Px(2));
+        }
+        Popup(new Rect2I(at, size));
+        _search.GrabFocus();
+    }
+
+    private void FillFilter()
+    {
         // Every category that has something here, in their order.
         _filter.Clear();
         _filter.AddItem($"All ({_types.Count})");
@@ -99,18 +133,6 @@ public partial class TypeListPicker : PopupPanel
         _filter.Selected = 0;
         _search.Text = string.Empty;
         Fill();
-
-        var size = new Vector2I(Math.Max(_ui.Px(560), (int)anchor.Size.X), _ui.Px(440));
-        var top = (Vector2I)anchor.GetScreenPosition();
-        var at = top + new Vector2I(0, (int)anchor.Size.Y + _ui.Px(2));
-        if (!IsEmbedded())
-        {
-            var screen = DisplayServer.ScreenGetUsableRect(anchor.GetWindow().CurrentScreen);
-            at.X = Math.Clamp(at.X, screen.Position.X, Math.Max(screen.Position.X, screen.End.X - size.X));
-            if (at.Y + size.Y > screen.End.Y) at.Y = Math.Max(screen.Position.Y, top.Y - size.Y - _ui.Px(2));
-        }
-        Popup(new Rect2I(at, size));
-        _search.GrabFocus();
     }
 
     private void Fill()

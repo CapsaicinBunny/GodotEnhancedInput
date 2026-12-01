@@ -403,6 +403,17 @@ mapping contexts and combination recognition. They keep no state: time comes fro
 | CND-5 | **Validation and catalog**: the validator reports a missing condition (`missing-condition`), one not filled in (`incomplete-condition`), one reading an action no context binds (`unbound-condition-action`) or its own action (`self-condition`, info), and an option the Enum action does not have; each condition type has a category and a line for lists. | `ConditionTests.Validator_ChecksConditions`, `ConditionTests.EveryBuiltInCondition_*` |
 | CND-6 | **Rules**: a logic check typed as an expression (Godot's `Expression`, with functions for actions held, triggered, their values, options and times, settings and flags, the device, the control scheme, contexts and input time); it reads other actions when it names them; a rule that does not parse never holds and the validator reports it (`invalid-rule`), as well as action names no context binds. | `ConditionTests.Rule_*`, `ConditionTests.Validator_ChecksRules` |
 
+### 3.19 Sequences (macros)
+
+| ID | Requirement | Test |
+|---|---|---|
+| SEQ-1 | **Graph and run**: a sequence is nodes and links from a start node. After a node is done, the nodes it links to are waited for, and the first of them done wins (alternatives). Reaching an end node fires the action once and starts over. Each node counts only within its window after the previous one and while its Only condition holds. A window that closes breaks the run. Cancel When resets it. | `SequenceTests.Chain_*`, `SequenceTests.Window_*`, `SequenceTests.Alternatives_*`, `SequenceTests.Only_AndCancelWhen` |
+| SEQ-2 | **Steps**: fresh presses, releases and holds of inputs or actions; chords within a window in any order; stick motions (direction, quarter and half circles ending in a direction, rotations by degrees either way, flick, charge); waits; conditions. | `SequenceTests.Chord_*`, `SequenceTests.Rotation_*`, `SequenceTests.QuarterCircle_*`, `SequenceTests.Charge_AndFlick`, `SequenceTests.Steps_ByAction_*` |
+| SEQ-3 | **Markers** run after the step's dispatch: named events (`SequenceEvent` signal and `SequenceEventRaised`), fired actions (seen on the next frame), haptic effects. | `SequenceTests.Chain_*`, `SequenceTests.Markers_*` |
+| SEQ-4 | Runs are per player and allocate nothing per frame. A player's first step counts inputs already down as fresh. | `SequenceTests.Steps_ByAction_AndEachPlayerHasItsOwnRun`, `SequenceTests.Ticks_AllocateNothing` |
+| SEQ-5 | **Builders and validation**: combos convert to equivalent sequences, and recorded presses become chains with windows around their gaps. The validator reports missing sequences, missing ends, unreachable steps, missing inputs, empty markers and swapped windows. | `SequenceTests.FromCombo_*`, `SequenceTests.FromRecording_*`, `SequenceTests.Validator_ChecksSequences` |
+| SEQ-6 | **Editor**: the dock's Sequences tab edits a sequence as a graph, with undo, saving the context after each edit. Steps are added from the searchable list. A form edits the selected step, with Listen for inputs and the condition builder for conditions. Record turns a performance into steps, and Test runs the macro on live input and lights the steps it waits for. Not covered by automated tests. | (in the editor) |
+
 ## 4. Architecture
 
 ```

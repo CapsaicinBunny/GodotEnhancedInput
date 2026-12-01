@@ -461,6 +461,8 @@ public partial class EnhancedInputDock
 
         var buttons = _ui.Row(6);
         buttons.AddChild(_ui.Button("Open mapping in the Inspector", () => EditInInspector(SelectedBinding()), "Edit"));
+        buttons.AddChild(_ui.Button("Macro", () => OpenMacroFor(SelectedBinding()?.Action, _selectedPath), "GraphEdit",
+            "Open this action's macro in the Sequences tab, or make one: a mapping with no input that fires when a sequence of steps is performed."));
         _removeBinding = _ui.Button("Remove", RemoveBinding, "Remove", "Remove this mapping (Delete).");
         buttons.AddChild(_removeBinding);
         _mappingFields.AddChild(buttons);
@@ -509,6 +511,18 @@ public partial class EnhancedInputDock
             var summary = item == null ? string.Empty : Describe(item);
             if (summary.Length > 0) text.AddChild(_ui.MutedLabel(summary, small: true, wrap: true));
             row.AddChild(text);
+            if (!modifiers && item is SequenceTrigger)
+            {
+                var edit = new Button { Text = "Edit sequence…", TooltipText = "Edit the steps as a graph in the Sequences tab" };
+                edit.Pressed += () => OpenSequence(_selectedPath, _selectedIndex, index);
+                row.AddChild(edit);
+            }
+            else if (!modifiers && item is ComboTrigger)
+            {
+                var convert = new Button { Text = "Convert to sequence", TooltipText = "Replace this combo with the sequence it stands for, and open it in the Sequences tab (undo puts the combo back)" };
+                convert.Pressed += () => ConvertToSequence(index);
+                row.AddChild(convert);
+            }
             var up = new Button { Icon = Icon("MoveUp"), Flat = true, TooltipText = "Move up", Disabled = i == 0 };
             up.Pressed += () => MoveStackItem(modifiers, index, -1);
             var down = new Button { Icon = Icon("MoveDown"), Flat = true, TooltipText = "Move down", Disabled = i == total - 1 };

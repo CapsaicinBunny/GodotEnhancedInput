@@ -3,6 +3,46 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — macros: sequences, the Sequences tab, the condition builder
+
+### Added
+- **Input sequences** (`InputSequence`, [docs](docs/sequences.md)): a graph of steps a player performs.
+  - Steps:
+    - **Press:** an input or an action; a press, release or hold.
+    - **Chord:** inputs pressed together within a window, in any order.
+    - **Motion:** a stick direction, quarter or half circle, rotation by degrees in either direction, flick, or charge.
+    - **Wait**, **Condition**, and **Event** markers. A marker raises a named event, fires an action, or plays a
+      haptic effect.
+  - Several links out of a step are alternatives.
+  - Each step has a timing window and an Only condition. The sequence has a Cancel When condition.
+  - `SequenceTrigger` fires the macro's action when the end is reached.
+  - Runs are per player and allocation-free.
+- `InputPlayer.SequenceEvent` signal and `SequenceEventRaised` C# event.
+- `SequenceBuilder`: converts combos, and builds sequences from recorded presses.
+- **Sequences tab** in the dock:
+  - macros listed by action and context; a new one is made with **New macro…** or the mapping editor's **Macro** button;
+  - the graph editor: add steps from the searchable list (toolbar, right-click, or dragging a connection into empty
+    space); connect, disconnect, move and delete steps; lay out;
+  - a form for the selected step, with Listen for inputs;
+  - **Record** turns a performed combination into steps;
+  - **Test** runs the macro on live input, lights the steps it waits for, and says when it fires or why it broke;
+  - all edits undoable.
+- Mapping editor: **Edit sequence…** on a Sequence trigger's card, and **Convert to sequence** on a combo's card.
+- **Condition builder:** conditions are edited as rows instead of nested inspectors.
+  - Each row has the condition's kind, a summary, Not, remove, and its settings.
+  - All of / Any of are indented groups.
+  - **+ And** and **+ Or** add a condition beside what is there.
+
+  It is used in the Inspector for a Condition trigger's condition, a Branch's When, and a step's Only, and in the
+  Sequences tab.
+- Validator rules:
+  - `missing-sequence`;
+  - `sequence-no-end`;
+  - `sequence-unreachable-node`;
+  - `sequence-missing-input`;
+  - `sequence-empty-event`;
+  - `sequence-window-swapped`.
+
 ## [Unreleased] — trigger audit and conditions
 
 Groundwork for macro inputs (layers, simultaneous presses, sequences and motion inputs, macro playback), which come in
