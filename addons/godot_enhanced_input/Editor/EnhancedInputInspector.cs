@@ -87,7 +87,15 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
     {
         // Any object: pick the project's actions, mapping contexts and configs from a list.
         if (type == Variant.Type.Object && hintType == PropertyHint.ResourceType && IsAssetClass(hintString))
+        {
+            // The plugin's own resources (a condition's action…): the dropdown is the property's one editor, under its name.
+            if (IsOwnType(@object))
+            {
+                AddPropertyEditor(name, new AssetProperty(hintString));
+                return true;
+            }
             AddCustomControl(AssetPicker(@object, name, hintString));
+        }
         if (type == Variant.Type.String && hintString is EnhancedInputHints.ActionId or EnhancedInputHints.ContextId)
         {
             AddPropertyEditor(name, new AssetIdProperty(hintString == EnhancedInputHints.ActionId ? nameof(EnhancedInputAction) : nameof(EnhancedInputMappingContext)));
