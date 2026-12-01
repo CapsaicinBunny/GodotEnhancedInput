@@ -7,7 +7,7 @@ action gets a typed value and a phase, and raises events your code can subscribe
 > C# · Godot 4.8+ · configured in the Inspector or in code · works with the InputMap, physical
 > keys and GUI focus · testable headless
 
-Status: **0.1.0**, feature-complete for the release and in stabilization. All seven stages of
+Status: **0.2.0**, feature-complete for the release and in stabilization. All seven stages of
 [the plan](docs/design.md#6-staged-plan) are done: the core, rebinding, local players and touch,
 prompts and debugging, the extended feature set (more sources and devices, modes and accessibility,
 recording, editor tools), rotations and device handling (quaternions, XR hands and eyes, eye
