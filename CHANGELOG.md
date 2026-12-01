@@ -10,10 +10,10 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   that open Problems, rescan, help), a workspace strip, and per workspace a toolbar and resizable panes (kept per
   project) built from shared widgets coloured by the editor theme.
 - **Mappings**: a context filter, Expand all / Collapse, input paths with their glyphs, modifiers (pink) and
-  triggers (green) as tags, apart from value kinds (blue); a mapping inspector with the action's type, the binding name, modifier and trigger cards (settings
-  in a line, move, remove, add from a menu), a summary for a selected context or action, and Delete to remove a
-  mapping. **Glyph selection** follows the mockup (prompt pack, layout family, preview size, style, tint) and
-  overrides a glyph for one controller family or for every family.
+  triggers (green) as tags, apart from value kinds (blue); a mapping inspector with the action's type, the binding
+  name, modifier and trigger cards (settings in a line, move, remove, add from a menu), a summary for a selected
+  context or action, and Delete to remove a mapping. **Glyph selection** has a prompt pack, layout family, preview
+  size, style and tint, and overrides a glyph for one controller family or for every family.
 - **Compound** next to Listen sets a mapping to several inputs as one: WASD, the arrow keys, IJKL or a two-key
   axis in one click, or four (up, down, left, right) or two (negative, positive) one after another, by listening
   (keys, mouse buttons and the wheel, pad buttons, a stick pushed one way) or from the input list. Keys alone give
@@ -36,7 +36,7 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   evaluation, consume input, trigger when paused, ownership and the kind's settings, where it is mapped).
 - **Problems**: severity filters, counts, a rule column and issue details; **Mark intentional** keeps an issue out
   of the way and saves the mark with its mapping context (or action).
-- `BindingIssue.Rule`, `RuleTitle`, `Key` and `IsIntentional`; `IssueRules`;
+- `BindingIssue.Rule`, `RuleTitle`, `Subject`, `Key` and `IsIntentional`; `IssueRules`;
   `EnhancedInputMappingContext.IntentionalIssues` and `EnhancedInputAction.IntentionalIssues`.
 - `ActionBinding.PromptGlyphsByFamily` and `PromptGlyphFor(family)`; `InputGlyphs.FamilyOf(source, style)`.
 

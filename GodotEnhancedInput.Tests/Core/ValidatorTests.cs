@@ -69,6 +69,26 @@ public class ValidatorTests
     }
 
     [Fact]
+    public void MarkingOneIssueIntentional_NeverHidesAnotherOfTheSameRule()
+    {
+        // One binding, two empty slots and two chords to nothing: four issues, four keys.
+        var jump = Make.Action("jump");
+        var binding = Make.Bind(jump, Key.Space, new ChordTrigger(), new ChordTrigger());
+        binding.Modifiers.Add(null);
+        binding.Triggers.Add(null);
+        var context = Make.Context("Game", binding);
+        var issues = BindingValidator.Validate(new[] { context }).Where(i => i.Binding == binding).ToList();
+        issues.Select(i => i.Key).Should().OnlyHaveUniqueItems();
+        issues.Single(i => i.Message == "Empty modifier slot.").Key.Should().Be("empty-slot|jump|key:space|modifier 1");
+
+        var firstChord = issues.First(i => i.Rule == IssueRules.MissingTriggerAction);
+        context.IntentionalIssues = new[] { firstChord.Key };
+        var again = BindingValidator.Validate(new[] { context }).Where(i => i.Rule == IssueRules.MissingTriggerAction).ToList();
+        again.Should().HaveCount(2);
+        again.Count(i => i.IsIntentional).Should().Be(1, "only the chord that was marked");
+    }
+
+    [Fact]
     public void EveryIssueHasARule_AndAStableKey()
     {
         var jump = Make.Action("jump");

@@ -204,7 +204,7 @@ public partial class EnhancedInputDock
         if (chosen == null) return;
         for (var parent = chosen.GetParent(); parent != null && parent != root; parent = parent.GetParent()) parent.Collapsed = false;
         chosen.Select(0);
-        Callable.From(() => { if (IsInstanceValid(_pickerTree) && chosen.GetTree() == _pickerTree) _pickerTree.ScrollToItem(chosen, true); }).CallDeferred();
+        Callable.From(() => { if (IsInstanceValid(_pickerTree) && IsInstanceValid(chosen) && chosen.GetTree() == _pickerTree) _pickerTree.ScrollToItem(chosen, true); }).CallDeferred();
     }
 
     /// <summary>
@@ -443,7 +443,13 @@ public partial class EnhancedInputDock
     {
         var binding = SelectedBinding();
         var source = binding?.Source;
-        if (part == null || !IsAxisCompound(source)) return;
+        if (part == null) return;
+        if (!IsAxisCompound(source))
+        {
+            // Undone or retyped while the list or Listen was waiting.
+            SetStatus("The input is no longer compound: nothing changed.");
+            return;
+        }
         var parts = source.GetParts();
         if (index < 0 || index >= parts.Count) return;
         string path = InputSourcePath.Format(part);

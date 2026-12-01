@@ -67,23 +67,26 @@ public partial class EnhancedInputDock
     }
 
     /// <summary>
-    /// Button makes the value Digital; Value gives a button the Axis1D shape; both leave pass-through. Pass-through keeps
-    /// the shape. One undo step either way.
+    /// Button makes the value Digital; Value gives a button the Axis1D shape; both leave pass-through, and a button leaves
+    /// the Tracked evaluation too (a tracked action fires while tracked, not on presses). Pass-through keeps the shape.
+    /// One undo step either way.
     /// </summary>
     private void SetActionType(EnhancedInputAction action, ActionType type)
     {
         if (action == null || TypeOf(action) == type) return;
         var changes = new List<(StringName Property, Variant Value)>();
         bool passThrough = action.Evaluation == ActionEvaluation.PassThrough;
+        bool tracked = action.Evaluation == ActionEvaluation.Tracked;
         switch (type)
         {
             case ActionType.Button:
                 if (action.ValueKind != ActionValueKind.Digital) changes.Add((EnhancedInputAction.PropertyName.ValueKind, (int)ActionValueKind.Digital));
-                if (passThrough) changes.Add((EnhancedInputAction.PropertyName.Evaluation, (int)ActionEvaluation.Continuous));
+                if (passThrough || tracked) changes.Add((EnhancedInputAction.PropertyName.Evaluation, (int)ActionEvaluation.Continuous));
                 break;
             case ActionType.Value:
-                if (action.ValueKind == ActionValueKind.Digital) changes.Add((EnhancedInputAction.PropertyName.ValueKind, (int)ActionValueKind.Axis1D));
-                if (passThrough) changes.Add((EnhancedInputAction.PropertyName.Evaluation, (int)ActionEvaluation.Continuous));
+                bool wasButton = action.ValueKind == ActionValueKind.Digital;
+                if (wasButton) changes.Add((EnhancedInputAction.PropertyName.ValueKind, (int)ActionValueKind.Axis1D));
+                if (passThrough || (wasButton && tracked)) changes.Add((EnhancedInputAction.PropertyName.Evaluation, (int)ActionEvaluation.Continuous));
                 break;
             case ActionType.PassThrough:
                 changes.Add((EnhancedInputAction.PropertyName.Evaluation, (int)ActionEvaluation.PassThrough));

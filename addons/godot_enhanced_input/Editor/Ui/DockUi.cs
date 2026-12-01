@@ -81,7 +81,7 @@ internal sealed class DockUi
 
     public Texture2D Icon(string name) => _theme != null && _theme.HasIcon(name, "EditorIcons") ? _theme.GetIcon(name, "EditorIcons") : null;
 
-    /// <summary>A workspace or inspector title (the mockup's 19 px heading).</summary>
+    /// <summary>A workspace or inspector title (19 px at 100 % scale).</summary>
     public Label Heading(string text)
     {
         var label = new Label { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart };

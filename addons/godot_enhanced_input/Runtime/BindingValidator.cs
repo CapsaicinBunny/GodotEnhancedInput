@@ -34,11 +34,25 @@ public sealed class BindingIssue
     public string RuleTitle => IssueRules.TitleOf(Rule);
 
     /// <summary>
+    /// What within the binding or action the issue is about, when one rule can find several there ("modifier 2",
+    /// "trigger 1 step 3", the other action an input also drives); empty otherwise.
+    /// </summary>
+    public string Subject { get; init; } = string.Empty;
+
+    /// <summary>
     /// Identifies this issue across edits and reloads: its rule, its action and its binding's input (not the
-    /// binding's index, so reordering keeps it). What <see cref="EnhancedInputMappingContext.IntentionalIssues"/> and
+    /// binding's index, so reordering keeps it), then its <see cref="Subject"/> when it has one, so marking one
+    /// issue never hides another. What <see cref="EnhancedInputMappingContext.IntentionalIssues"/> and
     /// <see cref="EnhancedInputAction.IntentionalIssues"/> store.
     /// </summary>
-    public string Key => $"{Rule}|{Action?.Name ?? string.Empty}|{(Binding?.Source == null ? string.Empty : InputSourcePath.Format(Binding.Source))}";
+    public string Key
+    {
+        get
+        {
+            string key = $"{Rule}|{Action?.Name ?? string.Empty}|{(Binding?.Source == null ? string.Empty : InputSourcePath.Format(Binding.Source))}";
+            return string.IsNullOrEmpty(Subject) ? key : $"{key}|{Subject}";
+        }
+    }
 
     /// <summary>Marked as intentional (by its context, or for action issues by its action): kept, but out of the way.</summary>
     public bool IsIntentional { get; internal set; }
@@ -60,6 +74,9 @@ public sealed class BindingIssue
 /// </summary>
 public static class BindingValidator
 {
+    // Adds an issue: its severity, rule and message, and what it is about when a rule can find several (see BindingIssue.Subject).
+    private delegate void AddIssue(IssueSeverity severity, string rule, string message, string subject = "");
+
     /// <summary>Checks the given contexts together (chord actions may live in another context).</summary>
     public static List<BindingIssue> Validate(IEnumerable<EnhancedInputMappingContext> contexts)
     {
@@ -94,10 +111,10 @@ public static class BindingValidator
         for (int i = 0; i < bindings.Count; i++)
         {
             var binding = bindings[i];
-            void Add(IssueSeverity severity, string rule, string message)
-                => issues.Add(new BindingIssue { Severity = severity, Context = context, Binding = binding, BindingIndex = i, Action = binding?.Action, Rule = rule, Message = message });
+            void Add(IssueSeverity severity, string rule, string message, string subject = "")
+                => issues.Add(new BindingIssue { Severity = severity, Context = context, Binding = binding, BindingIndex = i, Action = binding?.Action, Rule = rule, Message = message, Subject = subject });
 
-            if (binding == null) { Add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty binding slot."); continue; }
+            if (binding == null) { Add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty binding slot.", $"slot {i}"); continue; }
             if (binding.Action == null) Add(IssueSeverity.Error, IssueRules.NoAction, "The binding has no action.");
             if (binding.Source == null || binding.Source.Kind == SourceKind.None)
                 Add(binding.IsRebindable ? IssueSeverity.Info : IssueSeverity.Warning, IssueRules.NoInput,
@@ -134,7 +151,7 @@ public static class BindingValidator
                     continue;
                 }
                 if (IsPlain(binding) && IsPlain(other))
-                    Add(IssueSeverity.Warning, IssueRules.InputDrivesTwoActions, $"{Describe(binding.Source)} drives both {binding.Action.Name} and {other.Action.Name} (#{j}) in this context.");
+                    Add(IssueSeverity.Warning, IssueRules.InputDrivesTwoActions, $"{Describe(binding.Source)} drives both {binding.Action.Name} and {other.Action.Name} (#{j}) in this context.", other.Action.Name);
             }
         }
     }
@@ -144,15 +161,15 @@ public static class BindingValidator
         var names = new Dictionary<string, EnhancedInputAction>();
         foreach (var action in actions)
         {
-            void Add(IssueSeverity severity, string rule, string message)
-                => issues.Add(new BindingIssue { Severity = severity, Action = action, Rule = rule, Message = message });
+            void Add(IssueSeverity severity, string rule, string message, string subject = "")
+                => issues.Add(new BindingIssue { Severity = severity, Action = action, Rule = rule, Message = message, Subject = subject });
 
             if (string.IsNullOrEmpty(action.Name)) Add(IssueSeverity.Warning, IssueRules.UnnamedAction, "An action has no name (lookups by name, recordings and saved settings need one).");
             else if (names.TryGetValue(action.Name, out var other) && other != action) Add(IssueSeverity.Warning, IssueRules.DuplicateActionName, $"Two different actions are named \"{action.Name}\".");
             else names[action.Name] = action;
 
-            CheckLists(action.Modifiers, action.Triggers, bound, (severity, rule, message) => Add(severity, rule, $"{action.Name}: {message}"));
-            CheckStructuredAction(action, (severity, rule, message) => Add(severity, rule, $"{action.Name}: {message}"));
+            CheckLists(action.Modifiers, action.Triggers, bound, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
+            CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
         }
     }
 
@@ -160,7 +177,7 @@ public static class BindingValidator
     //  Structured values (poses, rays, contacts, pens, options, integers)
     // ------------------------------------------------------------------
 
-    private static void CheckStructuredBinding(ActionBinding binding, System.Action<IssueSeverity, string, string> add)
+    private static void CheckStructuredBinding(ActionBinding binding, AddIssue add)
     {
         var action = binding.Action;
         var kind = action.ValueKind;
@@ -198,7 +215,7 @@ public static class BindingValidator
             add(IssueSeverity.Error, IssueRules.MixedDevices, $"{Describe(source)} reads its parts from different devices: one sample must come from one device (turn on Allow Mixed Devices if this rig is intended).");
     }
 
-    private static void CheckStructuredAction(EnhancedInputAction action, System.Action<IssueSeverity, string, string> add)
+    private static void CheckStructuredAction(EnhancedInputAction action, AddIssue add)
     {
         var kind = action.ValueKind;
         CheckFields(kind, action.Modifiers, action.Triggers, add);
@@ -224,23 +241,27 @@ public static class BindingValidator
     }
 
     /// <summary>Modifiers and triggers pointed at fields the kind does not have, or that cannot change them.</summary>
-    private static void CheckFields(ActionValueKind kind, Godot.Collections.Array<InputModifier> modifiers, Godot.Collections.Array<InputTrigger> triggers, System.Action<IssueSeverity, string, string> add)
+    private static void CheckFields(ActionValueKind kind, Godot.Collections.Array<InputModifier> modifiers, Godot.Collections.Array<InputTrigger> triggers, AddIssue add)
     {
         if (!ValueFields.IsStructured(kind)) return;
         if (modifiers != null)
-            foreach (var modifier in modifiers)
+            for (int m = 0; m < modifiers.Count; m++)
             {
+                var modifier = modifiers[m];
                 if (modifier == null) continue;
                 var field = ValueFields.Resolve(kind, modifier.Field);
                 if (!modifier.SupportsValueKind(kind))
-                    add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} does not work on {kind} values (it is skipped).");
+                    add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} does not work on {kind} values (it is skipped).", $"modifier {m + 1}");
                 else if (!modifier.Supports(kind, field))
-                    add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} cannot change the {field} of a {kind} value (it is skipped; it can change: {modifier.SupportedFieldsFor(kind)}).");
+                    add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} cannot change the {field} of a {kind} value (it is skipped; it can change: {modifier.SupportedFieldsFor(kind)}).", $"modifier {m + 1}");
             }
         if (triggers != null)
-            foreach (var trigger in triggers)
+            for (int t = 0; t < triggers.Count; t++)
+            {
+                var trigger = triggers[t];
                 if (trigger != null && trigger.SupportsFieldTargeting && !ValueFields.Has(kind, ValueFields.Resolve(kind, trigger.Field)))
-                    add(IssueSeverity.Warning, IssueRules.MissingTriggerField, $"{InputProfiler.NameOf(trigger)} looks at {trigger.Field}, which a {kind} value does not have (it reads zero).");
+                    add(IssueSeverity.Warning, IssueRules.MissingTriggerField, $"{InputProfiler.NameOf(trigger)} looks at {trigger.Field}, which a {kind} value does not have (it reads zero).", $"trigger {t + 1}");
+            }
     }
 
     private static bool NamesSeveralDevices(InputSource source)
@@ -265,33 +286,37 @@ public static class BindingValidator
         Godot.Collections.Array<InputModifier> modifiers,
         Godot.Collections.Array<InputTrigger> triggers,
         HashSet<EnhancedInputAction> bound,
-        System.Action<IssueSeverity, string, string> add)
+        AddIssue add)
     {
         if (modifiers != null)
-            foreach (var modifier in modifiers)
-                if (modifier == null) add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty modifier slot.");
+            for (int m = 0; m < modifiers.Count; m++)
+                if (modifiers[m] == null) add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty modifier slot.", $"modifier {m + 1}");
         if (triggers == null) return;
-        foreach (var trigger in triggers)
+        for (int t = 0; t < triggers.Count; t++)
         {
-            switch (trigger)
+            string at = $"trigger {t + 1}";
+            switch (triggers[t])
             {
                 case null:
-                    add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty trigger slot.");
+                    add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty trigger slot.", at);
                     break;
                 case ChordTrigger chord when chord.ChordAction == null:
-                    add(IssueSeverity.Error, IssueRules.MissingTriggerAction, "A chord trigger has no action to wait for.");
+                    add(IssueSeverity.Error, IssueRules.MissingTriggerAction, "A chord trigger has no action to wait for.", at);
                     break;
                 case ChordTrigger chord when !bound.Contains(chord.ChordAction):
-                    add(IssueSeverity.Warning, IssueRules.UnboundTriggerAction, $"Chord action {chord.ChordAction.Name} is not bound in any of these contexts.");
+                    add(IssueSeverity.Warning, IssueRules.UnboundTriggerAction, $"Chord action {chord.ChordAction.Name} is not bound in any of these contexts.", at);
                     break;
                 case ChordBlockerTrigger blocker when blocker.BlockingAction == null:
-                    add(IssueSeverity.Error, IssueRules.MissingTriggerAction, "A chord blocker has no action.");
+                    add(IssueSeverity.Error, IssueRules.MissingTriggerAction, "A chord blocker has no action.", at);
                     break;
                 case ComboTrigger combo:
-                    if (combo.Steps.Count == 0) add(IssueSeverity.Error, IssueRules.EmptyCombo, "A combo trigger has no steps.");
-                    foreach (var step in combo.Steps)
-                        if (step?.Action == null) add(IssueSeverity.Error, IssueRules.MissingTriggerAction, "A combo step has no action.");
-                        else if (!bound.Contains(step.Action)) add(IssueSeverity.Warning, IssueRules.UnboundTriggerAction, $"Combo step {step.Action.Name} is not bound in any of these contexts.");
+                    if (combo.Steps.Count == 0) add(IssueSeverity.Error, IssueRules.EmptyCombo, "A combo trigger has no steps.", at);
+                    for (int s = 0; s < combo.Steps.Count; s++)
+                    {
+                        var step = combo.Steps[s];
+                        if (step?.Action == null) add(IssueSeverity.Error, IssueRules.MissingTriggerAction, "A combo step has no action.", $"{at} step {s + 1}");
+                        else if (!bound.Contains(step.Action)) add(IssueSeverity.Warning, IssueRules.UnboundTriggerAction, $"Combo step {step.Action.Name} is not bound in any of these contexts.", $"{at} step {s + 1}");
+                    }
                     break;
             }
         }
