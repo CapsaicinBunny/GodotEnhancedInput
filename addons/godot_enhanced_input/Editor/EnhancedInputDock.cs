@@ -86,13 +86,24 @@ public partial class EnhancedInputDock : VBoxContainer
         EditorInterface.Singleton.GetResourceFilesystem().FilesystemChanged += OnFilesystemChanged;
         EditorInterface.Singleton.GetInspector().PropertyEdited += OnInspectorPropertyEdited;
         if (_plugin != null) _plugin.ResourceSaved += OnResourceSaved;
+        // Long tooltips break into lines: the ones built already, and those of every control added later.
+        DockUi.WrapTooltips(this);
+        GetTree().NodeAdded += OnNodeAdded;
         Refresh();
+    }
+
+    // A control added under the dock (a card, a graph block…): its tooltip wraps once it is set up.
+    private void OnNodeAdded(Node node)
+    {
+        if (node is Control control && IsAncestorOf(control))
+            Callable.From(() => { if (IsInstanceValid(control)) DockUi.WrapTooltips(control); }).CallDeferred();
     }
 
     /// <inheritdoc/>
     public override void _ExitTree()
     {
         Input.Singleton.JoyConnectionChanged -= OnJoyConnectionChanged;
+        if (IsInsideTree()) GetTree().NodeAdded -= OnNodeAdded;
         var fs = EditorInterface.Singleton.GetResourceFilesystem();
         if (fs != null) fs.FilesystemChanged -= OnFilesystemChanged;
         var inspector = EditorInterface.Singleton.GetInspector();
