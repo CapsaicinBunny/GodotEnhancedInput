@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace GodotEnhancedInput;
 
@@ -133,7 +134,7 @@ public static class BindingValidator
                 Add(binding.IsRebindable ? IssueSeverity.Info : IssueSeverity.Warning, IssueRules.NoInput,
                     binding.IsRebindable ? "No default input (left for the player to choose)." : "The binding has no input.");
 
-            CheckLists(binding.Modifiers, binding.Triggers, bound, Add);
+            CheckLists(binding.Modifiers, binding.Triggers, binding.Action, bound, Add);
             if (binding.Action != null) CheckStructuredBinding(binding, Add);
 
             if (binding.Action != null && binding.Source != null && binding.Source.Kind != SourceKind.None)
@@ -191,7 +192,7 @@ public static class BindingValidator
             else if (names.TryGetValue(action.Name, out var other) && other != action) Add(IssueSeverity.Warning, IssueRules.DuplicateActionName, $"Two different actions are named \"{action.Name}\".");
             else names[action.Name] = action;
 
-            CheckLists(action.Modifiers, action.Triggers, bound, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
+            CheckLists(action.Modifiers, action.Triggers, action, bound, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
             CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
             if (inputs.TryGetValue(action, out var mixed) && mixed.Delta != null && mixed.Other != null)
                 CheckDeltaTime(action, mixed.Delta, mixed.Other, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
@@ -332,12 +333,13 @@ public static class BindingValidator
     private static void CheckLists(
         Godot.Collections.Array<InputModifier> modifiers,
         Godot.Collections.Array<InputTrigger> triggers,
+        EnhancedInputAction self,
         HashSet<EnhancedInputAction> bound,
         AddIssue add)
     {
         if (modifiers != null)
             for (int m = 0; m < modifiers.Count; m++)
-                CheckModifier(modifiers[m], $"modifier {m + 1}", bound, add);
+                CheckModifier(modifiers[m], $"modifier {m + 1}", self, bound, add);
         if (triggers == null) return;
         for (int t = 0; t < triggers.Count; t++)
         {
@@ -347,14 +349,25 @@ public static class BindingValidator
                 case null:
                     add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty trigger slot.", at);
                     break;
-                case ChordTrigger chord when chord.ChordAction == null:
+                case ChordTrigger chord when chord.Condition == null && chord.ChordAction == null:
                     add(IssueSeverity.Error, IssueRules.MissingTriggerAction, "A chord trigger has no action to wait for.", at);
                     break;
-                case ChordTrigger chord when !bound.Contains(chord.ChordAction):
+                case ChordTrigger chord when chord.Condition == null && !bound.Contains(chord.ChordAction):
                     add(IssueSeverity.Warning, IssueRules.UnboundTriggerAction, $"Chord action {chord.ChordAction.Name} is not bound in any of these contexts.", at);
                     break;
-                case ChordBlockerTrigger blocker when blocker.BlockingAction == null:
+                case ChordBlockerTrigger blocker when blocker.Condition == null && blocker.BlockingAction == null:
                     add(IssueSeverity.Error, IssueRules.MissingTriggerAction, "A chord blocker has no action.", at);
+                    break;
+                case PredicateTrigger predicate when predicate.Evaluator != null || predicate.Condition == null:
+                    break;   // decided by code the validator cannot see
+                case ConditionTrigger condition:
+                    CheckCondition(condition.ActiveCondition, at, "A Condition trigger", self, bound, add);
+                    break;
+                case HoldTrigger { FireOnRelease: true } hold when hold.MaxSeconds > 0f && hold.MaxSeconds < hold.HoldSeconds:
+                    add(IssueSeverity.Warning, IssueRules.ReleaseWindowTooShort, $"A Hold trigger fires on release after {hold.HoldSeconds:0.###} s but only up to {hold.MaxSeconds:0.###} s (it never fires).", at);
+                    break;
+                case TapTrigger { Taps: <= 1, TapSeconds: <= 0f }:
+                    add(IssueSeverity.Info, IssueRules.TapOfAnyLength, "A single Tap of any length fires on every release (a Released trigger says so more plainly).", at);
                     break;
                 case ComboTrigger combo:
                     if (combo.Steps.Count == 0) add(IssueSeverity.Error, IssueRules.EmptyCombo, "A combo trigger has no steps.", at);
@@ -369,8 +382,99 @@ public static class BindingValidator
         }
     }
 
+    // A condition must be filled in, and the actions it reads bound somewhere; combinations are checked through.
+    private static void CheckCondition(InputCondition condition, string at, string owner, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
+    {
+        // A condition inside itself is reported once, at the top; its parts are not walked (they would never end).
+        if (ConditionGraph.FindCycle(condition) is { } cycle)
+        {
+            add(IssueSeverity.Error, IssueRules.ConditionCycle, $"{owner}'s condition holds itself ({ConditionGraph.Describe(cycle)}): it never holds.", at);
+            return;
+        }
+        CheckConditionParts(condition, at, owner, self, bound, add);
+    }
+
+    private static void CheckConditionParts(InputCondition condition, string at, string owner, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
+    {
+        switch (condition)
+        {
+            case null:
+                add(IssueSeverity.Error, IssueRules.MissingCondition, $"{owner} has no condition.", at);
+                return;
+            case AllOfCondition all:
+                CheckConditions(all.Conditions, at, "An All of condition", self, bound, add);
+                return;
+            case AnyOfCondition any:
+                CheckConditions(any.Conditions, at, "An Any of condition", self, bound, add);
+                return;
+            case NotCondition not:
+                if (not.Condition == null) add(IssueSeverity.Error, IssueRules.MissingCondition, "A Not condition has nothing to invert.", at);
+                else CheckConditionParts(not.Condition, $"{at} not", "A Not condition", self, bound, add);
+                return;
+            case RuleCondition rule:
+                if (rule.Error != null) add(IssueSeverity.Error, IssueRules.InvalidRule, $"A Rule condition does not parse: {rule.Error}", at);
+                if (rule.HasDynamicActionNames)
+                    add(IssueSeverity.Warning, IssueRules.DynamicRuleAction, "A Rule condition names an action other than by a literal string (held(\"aim\")): that call reads nothing, since actions a rule reads must be known before it runs.", at);
+                foreach (var actionName in rule.ActionNames)
+                {
+                    if (self != null && (self.Name == actionName || self.Id == actionName))
+                        add(IssueSeverity.Info, IssueRules.SelfCondition, $"A Rule condition reads its own action \"{actionName}\" (it sees the previous step's state).", at);
+                    else if (!bound.Any(action => action != null && (action.Name == actionName || action.Id == actionName)))
+                        add(IssueSeverity.Warning, IssueRules.UnboundConditionAction, $"A Rule condition reads \"{actionName}\", which no action bound in these contexts is called.", at);
+                }
+                return;
+            case ContextCondition context when context.Context == null && string.IsNullOrEmpty(context.ContextId):
+                add(IssueSeverity.Error, IssueRules.IncompleteCondition, "A Context condition names no context.", at);
+                return;
+            case ControlSchemeCondition scheme when string.IsNullOrEmpty(scheme.Scheme):
+                add(IssueSeverity.Error, IssueRules.IncompleteCondition, "A Control scheme condition names no scheme.", at);
+                return;
+            case SettingCondition setting when string.IsNullOrEmpty(setting.Setting):
+                add(IssueSeverity.Error, IssueRules.IncompleteCondition, "A Setting condition names no setting.", at);
+                return;
+            case ActionStatusCondition { Action: { } statusAction } status:
+                if (!ActionStatusCondition.AppliesTo(status.Status, statusAction.ValueKind))
+                    add(IssueSeverity.Warning, IssueRules.StatusKindMismatch, $"A Status condition asks whether {statusAction.Name} is {status.StatusWords}, which a {statusAction.ValueKind} action never is.", at);
+                else if (status.Status == ActionStatus.JointTracked && string.IsNullOrWhiteSpace(status.Joint))
+                    add(IssueSeverity.Error, IssueRules.IncompleteCondition, "A Status condition asks about a joint but names none.", at);
+                break;
+            case OptionCondition { Action: { } enumAction } option:
+                if (enumAction.ValueKind != ActionValueKind.Enum)
+                    add(IssueSeverity.Warning, IssueRules.UnknownOption, $"An Option condition asks for an option of {enumAction.Name}, which is not an Enum action (it has none).", at);
+                else if (enumAction.IndexOfOption(option.Option) < 0)
+                    add(IssueSeverity.Warning, IssueRules.UnknownOption, $"Option \"{option.Option}\" is not one of {enumAction.Name}'s options (the condition never holds).", at);
+                break;
+        }
+
+        var actions = new List<EnhancedInputAction>();
+        condition.CollectActions(actions);
+        bool needsAction = condition is ActionHeldCondition or ActionTriggeredCondition or ActionValueCondition or ActionStatusCondition or OptionCondition;
+        string name = condition.GetType().Name;
+        if (needsAction && actions.Count == 0)
+            add(IssueSeverity.Error, IssueRules.IncompleteCondition, $"{name} has no action.", at);
+        foreach (var action in actions)
+        {
+            if (action == self)
+                add(IssueSeverity.Info, IssueRules.SelfCondition, $"{name} reads its own action (it sees the previous step's state).", at);
+            else if (!bound.Contains(action))
+                add(IssueSeverity.Warning, IssueRules.UnboundConditionAction, $"{name} reads {action.Name}, which is not bound in any of these contexts.", at);
+        }
+    }
+
+    private static void CheckConditions(Godot.Collections.Array<InputCondition> conditions, string at, string owner, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
+    {
+        bool any = false;
+        for (int i = 0; i < (conditions?.Count ?? 0); i++)
+        {
+            if (conditions[i] == null) { add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty condition slot.", $"{at} condition {i + 1}"); continue; }
+            any = true;
+            CheckConditionParts(conditions[i], $"{at} condition {i + 1}", owner, self, bound, add);
+        }
+        if (!any) add(IssueSeverity.Error, IssueRules.MissingCondition, $"{owner} has no conditions (it never holds).", at);
+    }
+
     // A modifier that reads another action needs one, bound somewhere; a branch's chains are checked too.
-    private static void CheckModifier(InputModifier modifier, string at, HashSet<EnhancedInputAction> bound, AddIssue add)
+    private static void CheckModifier(InputModifier modifier, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
     {
         EnhancedInputAction needed = null;
         bool needs = false;
@@ -387,7 +491,7 @@ public static class BindingValidator
                 (needs, needed, what) = (true, latch.Action, "A Latch modifier in Sample mode");
                 break;
             case BranchModifier branch:
-                CheckBranch(branch, at, bound, add);
+                CheckBranch(branch, at, self, bound, add);
                 if (branch.UsesAction) (needs, needed, what) = (true, branch.Action, "A Branch modifier");
                 break;
         }
@@ -397,10 +501,12 @@ public static class BindingValidator
     }
 
     // A branch's options must be its Enum action's, and the chains it runs are checked like any list.
-    private static void CheckBranch(BranchModifier branch, string at, HashSet<EnhancedInputAction> bound, AddIssue add)
+    private static void CheckBranch(BranchModifier branch, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
     {
         bool blend = branch.Mix == BranchMix.Blend;
         bool cases = !blend && branch.Condition == BranchCondition.OptionCases;
+        if (!blend && branch.Condition == BranchCondition.Condition)
+            CheckCondition(branch.When, at, "A Branch modifier", self, bound, add);
         if (!blend && branch.Action != null && branch.Condition is BranchCondition.ActionOption or BranchCondition.OptionCases)
         {
             var action = branch.Action;
@@ -420,15 +526,15 @@ public static class BindingValidator
                 add(IssueSeverity.Warning, IssueRules.UnknownOption, $"Option \"{branch.Option}\" is not one of {action.Name}'s options (Then never runs).", at);
         }
         if (!cases)
-            for (int i = 0; i < branch.Then.Count; i++) CheckModifier(branch.Then[i], $"{at} then {i + 1}", bound, add);
+            for (int i = 0; i < branch.Then.Count; i++) CheckModifier(branch.Then[i], $"{at} then {i + 1}", self, bound, add);
         else
             for (int c = 0; c < branch.Cases.Count; c++)
             {
                 var modifiers = branch.Cases[c]?.Modifiers;
                 if (modifiers == null) continue;
-                for (int i = 0; i < modifiers.Count; i++) CheckModifier(modifiers[i], $"{at} case {c + 1}.{i + 1}", bound, add);
+                for (int i = 0; i < modifiers.Count; i++) CheckModifier(modifiers[i], $"{at} case {c + 1}.{i + 1}", self, bound, add);
             }
-        for (int i = 0; i < branch.Else.Count; i++) CheckModifier(branch.Else[i], $"{at} else {i + 1}", bound, add);
+        for (int i = 0; i < branch.Else.Count; i++) CheckModifier(branch.Else[i], $"{at} else {i + 1}", self, bound, add);
     }
 
     private static bool IsPlain(ActionBinding binding)
@@ -546,6 +652,16 @@ public static class IssueRules
     public const string MissingModifierAction = "missing-modifier-action";
     public const string UnboundModifierAction = "unbound-modifier-action";
     public const string DeltaTimeOnMixedInputs = "delta-time-on-mixed-inputs";
+    public const string MissingCondition = "missing-condition";
+    public const string IncompleteCondition = "incomplete-condition";
+    public const string UnboundConditionAction = "unbound-condition-action";
+    public const string SelfCondition = "self-condition";
+    public const string ReleaseWindowTooShort = "release-window-too-short";
+    public const string TapOfAnyLength = "tap-of-any-length";
+    public const string InvalidRule = "invalid-rule";
+    public const string ConditionCycle = "condition-cycle";
+    public const string DynamicRuleAction = "rule-dynamic-action";
+    public const string StatusKindMismatch = "condition-status-kind";
 #pragma warning restore CS1591
 
     private static readonly Dictionary<string, string> Titles = new()
@@ -581,6 +697,16 @@ public static class IssueRules
         [MissingModifierAction] = "Modifier without its action",
         [UnboundModifierAction] = "Modifier action not mapped",
         [DeltaTimeOnMixedInputs] = "Delta time on mixed inputs",
+        [MissingCondition] = "Missing condition",
+        [IncompleteCondition] = "Condition not filled in",
+        [UnboundConditionAction] = "Condition action not mapped",
+        [SelfCondition] = "Condition reads its own action",
+        [ReleaseWindowTooShort] = "Release window shorter than the hold",
+        [TapOfAnyLength] = "Single tap of any length",
+        [InvalidRule] = "Rule does not parse",
+        [ConditionCycle] = "Condition holds itself",
+        [DynamicRuleAction] = "Rule names an action at run time",
+        [StatusKindMismatch] = "Status the action's kind never has",
     };
 
     /// <summary>A rule's name for people; the code itself for a rule this version does not know.</summary>

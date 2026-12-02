@@ -76,6 +76,7 @@ public partial class EnhancedInputPlugin : EditorPlugin
         {
             RemoveInspectorPlugin(_inspector);
             _inspector = null;
+            EnhancedInputInspector.FreeTypeList();
         }
         if (_dock == null) return;
         RemoveDock(_dock);

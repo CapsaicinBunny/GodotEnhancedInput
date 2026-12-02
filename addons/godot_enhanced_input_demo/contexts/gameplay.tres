@@ -9,9 +9,9 @@
 [ext_resource type="Resource" uid="uid://c5pfcdqwlw1gt" path="res://addons/godot_enhanced_input_demo/actions/sprint.tres" id="7"]
 [ext_resource type="Resource" uid="uid://cnapp67r0ok2u" path="res://addons/godot_enhanced_input_demo/actions/dash.tres" id="8"]
 [ext_resource type="Script" uid="uid://ooe3lmigcdky" path="res://addons/godot_enhanced_input/Triggers/PressedTrigger.cs" id="9"]
-[ext_resource type="Script" uid="uid://bc53klggjg2yw" path="res://addons/godot_enhanced_input/Triggers/ChordTrigger.cs" id="10"]
+[ext_resource type="Script" uid="uid://bkk7g4jq2a80r" path="res://addons/godot_enhanced_input/Triggers/ConditionTrigger.cs" id="10"]
 [ext_resource type="Resource" uid="uid://rjog7vcjx45i" path="res://addons/godot_enhanced_input_demo/actions/jump.tres" id="11"]
-[ext_resource type="Script" uid="uid://cbpohv6kchsbv" path="res://addons/godot_enhanced_input/Triggers/ChordBlockerTrigger.cs" id="12"]
+[ext_resource type="Script" uid="uid://dekxssfie5666" path="res://addons/godot_enhanced_input/Conditions/ActionTriggeredCondition.cs" id="12"]
 [ext_resource type="Resource" uid="uid://hjf0f7uptywd" path="res://addons/godot_enhanced_input_demo/actions/charge.tres" id="13"]
 [ext_resource type="Script" uid="uid://dlxnype04joaw" path="res://addons/godot_enhanced_input/Triggers/HoldTrigger.cs" id="14"]
 [ext_resource type="Resource" uid="uid://c0ypb63y23m6" path="res://addons/godot_enhanced_input_demo/actions/inspect.tres" id="15"]
@@ -93,9 +93,13 @@ Key = 32
 [sub_resource type="Resource" id="Resource_vbsvs"]
 script = ExtResource("9")
 
+[sub_resource type="Resource" id="Resource_sprnt"]
+script = ExtResource("12")
+Action = ExtResource("7")
+
 [sub_resource type="Resource" id="Resource_3dp7o"]
 script = ExtResource("10")
-ChordAction = ExtResource("7")
+Condition = SubResource("Resource_sprnt")
 
 [sub_resource type="Resource" id="Resource_kjbcb"]
 script = ExtResource("1")
@@ -146,9 +150,14 @@ Key = 32
 [sub_resource type="Resource" id="Resource_arsym"]
 script = ExtResource("9")
 
-[sub_resource type="Resource" id="Resource_8feab"]
+[sub_resource type="Resource" id="Resource_dashc"]
 script = ExtResource("12")
-BlockingAction = ExtResource("8")
+Action = ExtResource("8")
+
+[sub_resource type="Resource" id="Resource_8feab"]
+script = ExtResource("10")
+Condition = SubResource("Resource_dashc")
+Mode = 1
 
 [sub_resource type="Resource" id="Resource_583qp"]
 script = ExtResource("1")

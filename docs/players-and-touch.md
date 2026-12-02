@@ -134,7 +134,7 @@ Your own widgets can do the same with `player.SetVirtualControl(name, value)` (h
 
 A swipe needs `SwipeMinDistance` (60 px) and a release speed of `SwipeMinSpeed` (400 px/s); slower
 movement is a drag. Long press and double tap are ordinary triggers on a touch source:
-`touch:pressed` with a `HoldTrigger` or a `MultiTapTrigger`. Laptop two-finger scrolling arrives as
+`touch:pressed` with a `HoldTrigger` or a `TapTrigger` with two taps. Laptop two-finger scrolling arrives as
 `mouse:wheel`.
 
 ### Safe area

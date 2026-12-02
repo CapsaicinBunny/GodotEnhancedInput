@@ -3,6 +3,74 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — trigger audit and conditions
+
+Groundwork for macro inputs (layers, simultaneous presses, sequences and motion inputs, macro playback), which come in
+a later release.
+
+### Added
+- **Conditions** (`InputCondition`), resources of their own shared by triggers and modifiers ([docs](docs/conditions.md)):
+  - about other actions: **ActionHeld**, **ActionTriggered**, **ActionValue** (above, below, between or outside levels),
+    **Option**, **Time** (held, triggered, or since it started firing, at least and at most);
+  - about the player: **Device** (a device kind, a controller family), **ControlScheme** (the input mode),
+    **Context**, **Setting**;
+  - rules and code: **Rule** (a logic check typed as an expression: `held("aim") and value("brake") > 0.5`) and
+    **Predicate** (a C# function or a GDScript callable);
+  - combinations: **AllOf**, **AnyOf** and **Not**;
+  - about structured readings: **ActionStatus** (present, tracked, position or rotation tracked, a pen hovering or
+    erasing, a skeleton's joint tracked); numbers in a field are **ActionValue** with its `Field`.
+
+  A condition inside itself (an All of holding a Not that holds the All of) is found by reference: the repeat answers
+  false, nothing recurses, the validator reports `condition-cycle` with the path, and the Inspector refuses to make
+  one. A shared Rule asked again inside itself keeps each ask's player (an expression and scope per nesting level).
+  Rules name actions by literal strings only (`rule-dynamic-action` warns otherwise), and have `has`, `field`,
+  `field_axis` and `joint_tracked` for structured values.
+
+  They keep no state and allocate nothing per tick. Ones that read other actions have their action evaluated at every
+  step, as chords do.
+- **ConditionTrigger**: **Require** a condition (implicit: chords), **Block** on it (a blocker: "not while aiming"), or
+  **Fire** by it (explicit). `CheckAt` **AtPress** asks once, when the binding's input goes down, which gives
+  modifier-first chords (LB then A fires; A then LB does not).
+- Branch modifier: `Condition` **Condition** with `When`, which runs `Then` while any `InputCondition` holds.
+- Threshold: `Direction` **WhileAbove** keeps it triggered while the value is above the threshold, with separate on and
+  off levels.
+- Hold: `FireOnRelease` fires on release (a charge), and `MaxSeconds` sets a release window after which the charge
+  fizzles.
+- Tap: `Taps` (double tap or more), `GapSeconds` and `MaxDistance`. A `TapSeconds` of 0 accepts presses of any length,
+  so several taps count mashing.
+- Pulse: `InitialDelaySeconds`, a longer wait before the second pulse, for key-style repeat.
+- Binding shortcuts: `.When(condition, atPress)`, `.Unless(condition)` and `.Tap(seconds, taps)`.
+- Inspector: a condition slot's **New Condition…** opens the searchable, categorized list that *Add modifier* and *Add
+  trigger* use. The slot names what it holds and opens it in place. *All of* and *Any of* list their conditions by name,
+  with move and remove buttons. Every slot holding one of the plugin's own resources offers only the types that fit,
+  instead of every resource type in the engine, and still offers them after it is cleared.
+- Inspector: a help line at the top of the plugin's modifiers, triggers and conditions says what each one is and, as a
+  property is hovered, what it does (`[Help]` on the property). Godot's tooltips can't show C# comments. Every
+  condition's properties have one, as do the Condition, Hold, Tap, Pulse and Threshold triggers.
+- An action, context or config property on the plugin's own resources has one editor: a dropdown of the project's
+  files, under the property's name.
+- Validator rules:
+  - `invalid-rule`;
+  - `missing-condition`;
+  - `incomplete-condition`;
+  - `unbound-condition-action`;
+  - `self-condition` (info);
+  - `release-window-too-short`;
+  - `tap-of-any-length` (info).
+
+  Option conditions are checked against their Enum action.
+
+### Changed
+- HysteresisTrigger, HoldReleaseTrigger, MultiTapTrigger and RepeatTrigger are now the trigger that covers them with
+  that mode on.
+- ChordTrigger, ChordBlockerTrigger and PredicateTrigger are now ConditionTriggers.
+- All seven are marked `[Superseded]`: they keep their saved property names, load and behave as before, and *Add
+  trigger* and the Inspector no longer offer them.
+- Prompts show a chord ("Shift + Space") for any ConditionTrigger that requires another action to be triggered or held.
+- The trigger category "Several actions" is now "Other actions and conditions". The "Code" category is gone because
+  PredicateTrigger is superseded.
+- The demo's Dash and Jump bindings use ConditionTrigger.
+
 ## [Unreleased] — modifier audit
 
 ### Added

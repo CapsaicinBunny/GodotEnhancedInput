@@ -55,7 +55,11 @@ public class DemoTests(EngineFixture fixture)
 
         var dash = gameplay.Bindings.First(b => b.Action.Name == "dash" && b.Source.Kind == SourceKind.Key);
         dash.Triggers.Should().ContainItemsAssignableTo<InputTrigger>();
-        dash.Triggers.OfType<ChordTrigger>().Single().ChordAction.Name.Should().Be("sprint");
+        dash.Triggers.OfType<ConditionTrigger>().Single().RequiredAction.Name.Should().Be("sprint");
+        var jump = gameplay.Bindings.First(b => b.Action.Name == "jump" && b.Source.Kind == SourceKind.Key);
+        var blocker = jump.Triggers.OfType<ConditionTrigger>().Single();
+        blocker.Mode.Should().Be(ConditionTriggerMode.Block);
+        blocker.Condition.Should().BeOfType<ActionTriggeredCondition>().Which.Action.Name.Should().Be("dash");
         gameplay.Bindings.First(b => b.Action.Name == "move").Action.ValueKind.Should().Be(ActionValueKind.Axis2D);
     }
 

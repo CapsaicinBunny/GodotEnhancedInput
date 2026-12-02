@@ -76,11 +76,11 @@ public static class BindingEditing
         return list;
     }
 
-    /// <summary>"HoldTrigger" → "Hold", "DeadzoneModifier" → "Deadzone".</summary>
+    /// <summary>"HoldTrigger" → "Hold", "DeadzoneModifier" → "Deadzone", "ActionHeldCondition" → "ActionHeld".</summary>
     public static string ShortName(Type type)
     {
         var name = type.Name;
-        foreach (var suffix in new[] { "Modifier", "Trigger" })
+        foreach (var suffix in new[] { "Modifier", "Trigger", "Condition" })
             if (name.Length > suffix.Length && name.EndsWith(suffix, StringComparison.Ordinal)) return name[..^suffix.Length];
         return name;
     }

@@ -5,23 +5,29 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// Blocker: keeps its set idle while <see cref="BlockingAction"/> is triggered this tick. Put it on a
 /// plain action (Space → Jump) so it stays quiet while a chorded variant (Shift + Space → Dash) fires.
+/// Now <see cref="ConditionTrigger"/> in <see cref="ConditionTriggerMode.Block"/> mode with an
+/// <see cref="ActionTriggeredCondition"/>; this type stays so saved mappings keep working.
 /// </summary>
 [Tool]
-public partial class ChordBlockerTrigger : InputTrigger
+[Superseded(typeof(ConditionTrigger))]
+public partial class ChordBlockerTrigger : ConditionTrigger
 {
-    /// <inheritdoc/>
-    public override bool ReadsOtherActions => true;
+    private readonly ActionTriggeredCondition _blocking = new();
+
+    /// <summary>A blocker.</summary>
+    public ChordBlockerTrigger()
+    {
+        Mode = ConditionTriggerMode.Block;
+    }
 
     /// <summary>The action whose triggering blocks this set.</summary>
-    [Export] public EnhancedInputAction BlockingAction { get; set; }
-
-    /// <inheritdoc/>
-    public override TriggerRole Role => TriggerRole.Blocker;
-
-    /// <inheritdoc/>
-    protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
+    [Export]
+    public EnhancedInputAction BlockingAction
     {
-        if (BlockingAction == null || context.Player == null) return TriggerPhase.Idle;
-        return context.Player.GetPhaseThisTick(BlockingAction) == TriggerPhase.Triggered ? TriggerPhase.Triggered : TriggerPhase.Idle;
+        get => _blocking.Action;
+        set => _blocking.Action = value;
     }
+
+    /// <inheritdoc/>
+    public override InputCondition ActiveCondition => Condition ?? (BlockingAction != null ? _blocking : null);
 }
