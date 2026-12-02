@@ -37,8 +37,11 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   - `SequenceEventRaised` carries `Moment`, `Reason` (why a macro failed) and `Step`.
   - The Graph tab lists them on the action node, and a macro's Event steps wire to them. Wires drop from the bottom of
     the action node into the top of each binding.
-- Mappings tab: Graph and remove sit in the inspector's header. Compound and Listen form one two-part button. The input
-  is named as the graph names it, with its device icon.
+- Mappings tab:
+  - Graph and remove sit in the inspector's header.
+  - Compound (an icon) and Listen form one two-part button, and Clear is an icon.
+  - The input is named as the graph names it, with its device icon.
+  - "Open mapping in the Inspector" and the Sequence card's "Edit sequence…" are gone: the graph is where they lead.
   - Containers are framed by mapping context.
   - Blocks are edited in the side panel, not the Inspector.
   - The graph is redrawn after every change, so edits in the Mappings tab show at once. Clicking a card there opens the

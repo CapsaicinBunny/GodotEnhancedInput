@@ -429,11 +429,13 @@ public partial class EnhancedInputDock
         var inputName = new Label { Name = "MappingInputName", ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = "The input's name, as prompts and the graph show it" };
         if (_ui.BoldFont != null) inputName.AddThemeFontOverride("font", _ui.BoldFont);
         inputHead.AddChild(inputName);
-        // Compound and Listen as one two-part button.
+        // Compound (an icon) and Listen as one two-part button: square inner corners, a thin seam between.
         var split = new HBoxContainer();
-        split.AddThemeConstantOverride("separation", 0);
-        split.AddChild(BuildCompoundMenu());
+        split.AddThemeConstantOverride("separation", 1);
+        var compound = BuildCompoundMenu();
         _listen = _ui.Button("Listen", StartListening, "InputEventKey", "Assign the next key, button or stick movement to this mapping (Esc cancels). Double-clicking a mapping does the same.");
+        JoinButtons(compound, _listen);
+        split.AddChild(compound);
         split.AddChild(_listen);
         inputHead.AddChild(split);
         _clearInput = _ui.Button(string.Empty, ConfirmClearInput, null,
@@ -474,9 +476,7 @@ public partial class EnhancedInputDock
         _mappingFields.AddChild(StackSection(true));
         _mappingFields.AddChild(BuildGlyphSection());
 
-        var buttons = _ui.Row(6);
-        buttons.AddChild(_ui.Button("Open mapping in the Inspector", () => EditInInspector(SelectedBinding()), "Edit"));
-        _mappingFields.AddChild(buttons);
+
         return scroll;
     }
 
@@ -522,13 +522,7 @@ public partial class EnhancedInputDock
             var summary = item == null ? string.Empty : Describe(item);
             if (summary.Length > 0) text.AddChild(_ui.MutedLabel(summary, small: true, wrap: true));
             row.AddChild(text);
-            if (!modifiers && item is SequenceTrigger)
-            {
-                var edit = new Button { Text = "Edit sequence…", TooltipText = "Edit the steps as a graph in the Sequences tab" };
-                edit.Pressed += () => OpenSequence(_selectedPath, _selectedIndex, index);
-                row.AddChild(edit);
-            }
-            else if (!modifiers && item is ComboTrigger)
+            if (!modifiers && item is ComboTrigger)
             {
                 var convert = new Button { Text = "Convert to sequence", TooltipText = "Replace this combo with the sequence it stands for, and open it in the Sequences tab (undo puts the combo back)" };
                 convert.Pressed += () => ConvertToSequence(index);
@@ -710,6 +704,26 @@ public partial class EnhancedInputDock
         finally
         {
             _updatingDetail = false;
+        }
+    }
+
+    // Two buttons drawn as one: the left keeps its left corners, the right its right corners.
+    private void JoinButtons(Button left, Button right)
+    {
+        foreach (var state in new[] { "normal", "hover", "pressed", "disabled", "focus", "hover_pressed" })
+        {
+            if (left.GetThemeStylebox(state, "Button") is StyleBoxFlat l)
+            {
+                var box = (StyleBoxFlat)l.Duplicate();
+                box.CornerRadiusTopRight = box.CornerRadiusBottomRight = 0;
+                left.AddThemeStyleboxOverride(state, box);
+            }
+            if (right.GetThemeStylebox(state, "Button") is StyleBoxFlat r)
+            {
+                var box = (StyleBoxFlat)r.Duplicate();
+                box.CornerRadiusTopLeft = box.CornerRadiusBottomLeft = 0;
+                right.AddThemeStyleboxOverride(state, box);
+            }
         }
     }
 
