@@ -137,7 +137,7 @@ public partial class SequenceWorkspace
     }
 
     // A block inside a node: a coloured dot, its name, its value on the right, and (for modifiers and triggers) a remove button.
-    private PanelContainer Block(GraphItem item, string title, string summary, Color colour, Action remove = null, Control extra = null)
+    private PanelContainer Block(GraphItem item, string title, string summary, Color colour, Action remove = null, Control extra = null, Control below = null)
     {
         var ui = Ui;
         _items[item.Key] = item;
@@ -165,7 +165,16 @@ public partial class SequenceWorkspace
             x.Pressed += remove;
             row.AddChild(x);
         }
-        panel.AddChild(row);
+        if (below == null) panel.AddChild(row);
+        else
+        {
+            // A curve or another drawing under the row, like a node editor's curve field.
+            var stack = new VBoxContainer();
+            stack.AddThemeConstantOverride("separation", 5);
+            stack.AddChild(row);
+            stack.AddChild(below);
+            panel.AddChild(stack);
+        }
         panel.GuiInput += e =>
         {
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
@@ -178,6 +187,10 @@ public partial class SequenceWorkspace
         _blockLooks[item.Key] = (colour, false);
         return panel;
     }
+
+    // What a shaping modifier does to its input, drawn under its block (null for modifiers without such a response).
+    private Control Response(InputModifier modifier)
+        => modifier == null ? null : CurveView.Preview(modifier, CurrentAction?.ValueKind ?? ActionValueKind.Axis1D, Ui.Modifier, Ui.Px(56));
 
     private void SelectKey(string key)
     {
@@ -337,7 +350,7 @@ public partial class SequenceWorkspace
             var item = new GraphItem($"m{key}|{m}", GraphKind.Modifier, path, binding, m, modifier);
             int index = m;
             modifierBlocks.Add(Block(item, modifier == null ? "(empty)" : InspectorName(modifier.GetType()), modifier == null ? string.Empty : StackEntryInfo.SummaryOf(modifier.GetType()), ui.Modifier,
-                () => { _selectedKey = string.Empty; EditList(item, false, "Remove modifier", l => l.RemoveAt(index)); }));
+                () => { _selectedKey = string.Empty; EditList(item, false, "Remove modifier", l => l.RemoveAt(index)); }, below: Response(modifier)));
         }
         node.AddChild(Group("Modifiers", ui.Modifier, anchor => OpenChainList(anchor, null, inputItem, modifiers.Count, triggers: false), modifierBlocks));
 
@@ -451,7 +464,7 @@ public partial class SequenceWorkspace
             var sub = item with { Key = $"{item.Key}|m{i}", Kind = GraphKind.StepModifier, Target = modifierNode, Sub = i };
             modifierBlocks.Add(Block(sub, modifierNode.Modifier == null ? "(empty)" : InspectorName(modifierNode.Modifier.GetType()),
                 modifierNode.Modifier == null ? string.Empty : StackEntryInfo.SummaryOf(modifierNode.Modifier.GetType()), ui.Modifier,
-                () => RemoveStepModifier(sub, sequence, modifierNode)));
+                () => RemoveStepModifier(sub, sequence, modifierNode), below: Response(modifierNode.Modifier)));
         }
         column.AddChild(Group("Modifiers", ui.Modifier, anchor => PickStepModifier(anchor, item, sequence, step), modifierBlocks));
         panel.AddChild(column);
@@ -710,7 +723,7 @@ public partial class SequenceWorkspace
             var item = new GraphItem($"am{m}", GraphKind.ActionModifier, null, null, m, modifier);
             int index = m;
             modifierBlocks.Add(Block(item, modifier == null ? "(empty)" : InspectorName(modifier.GetType()), modifier == null ? string.Empty : StackEntryInfo.SummaryOf(modifier.GetType()), ui.Modifier,
-                () => { _selectedKey = string.Empty; EditList(item, false, "Remove modifier", l => l.RemoveAt(index)); }));
+                () => { _selectedKey = string.Empty; EditList(item, false, "Remove modifier", l => l.RemoveAt(index)); }, below: Response(modifier)));
         }
         master.AddChild(Group("Modifiers", ui.Modifier, anchor => OpenChainList(anchor, null, actionItem, ownModifiers.Count, triggers: false), modifierBlocks));
         var addBinding = new MenuButton { Text = "+ Binding", Flat = false, TooltipText = "A new binding for this action, in a context: a node you give an input, triggers, modifiers or macro steps" };

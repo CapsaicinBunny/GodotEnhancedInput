@@ -29,6 +29,10 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   - An input step is a box with its own triggers and value modifiers. Conditions, timers and events are coloured
     blocks. Each event wires out to a node that says what it does.
   - Steps show their timing, and alternatives are marked "or". **+ Step** adds steps in place.
+  - Shaping modifiers (curve, exponent, dead zones, remap, clamp, quantize) draw their response under their block:
+    input 0 to 1, one line per axis when the axes differ.
+- **Curve fields** in the graph's side panel: a curve is drawn and edited in place. Drag a point, click to add one,
+  right-click to remove one; presets (linear, ease in, ease out, smooth) replace it, and a missing curve can be added.
 - Trigger steps hold several triggers, combined as on a binding.
 - Event markers can **set a variable**: a player setting that conditions and rules read.
 - **Action events** (`EnhancedInputAction.Events`, `ActionEvent`): events on the action, shared by its bindings.

@@ -81,6 +81,12 @@ internal static class PropertyForm
                 below.AddChild(indent);
                 continue;
             }
+            if (property.PropertyType == typeof(Curve))
+            {
+                // A curve gets the whole width: drawn and edited in place, like a node editor's curve field.
+                below.AddChild(CurveField(target, name, help, (Curve)property.GetValue(target), context));
+                continue;
+            }
             var editor = EditorFor(target, property, info, context);
             if (editor == null) continue;
             editor.TooltipText = help;
@@ -89,6 +95,41 @@ internal static class PropertyForm
             grid.AddChild(editor);
         }
         return box;
+    }
+
+    // A curve's name, its presets and a way to the Inspector, over the curve itself (or a button that makes one).
+    private static Control CurveField(Resource target, string name, string help, Curve curve, FormContext context)
+    {
+        var ui = context.Ui;
+        var column = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        column.AddThemeConstantOverride("separation", 4);
+        var head = new HBoxContainer();
+        head.AddChild(new Label { Text = name.Capitalize(), TooltipText = help, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Pass });
+        var presets = new MenuButton { Text = curve == null ? "Add" : "Preset", Flat = true, TooltipText = curve == null ? "Give it a curve" : "Replace it with a preset shape" };
+        string[] shapes = { "linear", "ease in", "ease out", "smooth" };
+        foreach (var shape in shapes) presets.GetPopup().AddItem(shape.Capitalize());
+        presets.GetPopup().IndexPressed += index => Set(context, target, name, CurveView.Made(shapes[index]));
+        head.AddChild(presets);
+        if (curve != null)
+        {
+            if (context.Inspect != null)
+            {
+                var open = new Button { Flat = true, TooltipText = "Open in the Inspector (tangents, ranges)", Icon = ui?.Icon("Edit") };
+                open.Pressed += () => context.Inspect((Resource)target.Get(name));
+                head.AddChild(open);
+            }
+            var clear = new Button { Flat = true, TooltipText = "Remove the curve", Icon = ui?.Icon("Remove") };
+            clear.Pressed += () => Set(context, target, name, default(Variant));
+            head.AddChild(clear);
+        }
+        column.AddChild(head);
+        if (curve != null)
+            column.AddChild(CurveView.Editor(curve, ui?.Modifier ?? Colors.LightGreen, ui?.Px(130) ?? 130, edited =>
+            {
+                context.Set?.Invoke(target, name, edited, $"Edit {name.Capitalize()}");
+                context.Changed?.Invoke();
+            }));
+        return column;
     }
 
     private static void Set(FormContext context, GodotObject target, string property, Variant value)
