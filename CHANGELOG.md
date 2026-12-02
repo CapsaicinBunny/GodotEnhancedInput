@@ -44,6 +44,8 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - Mappings tab:
   - Graph and remove sit in the inspector's header. An action's summary has one **Open in graph** button in place of
     the header's Graph and "Open action".
+  - A context's settings (name, id, priority, blocks lower, description) are edited in the inspector itself, in place
+    of "Open context". Changing the id keeps the old one in Former Ids.
   - Compound (an icon) and Listen form one two-part button, and Clear is an icon.
   - The input is named as the graph names it, with its device icon.
   - "Open mapping in the Inspector" and the Sequence card's "Edit sequence…" are gone: the graph is where they lead.

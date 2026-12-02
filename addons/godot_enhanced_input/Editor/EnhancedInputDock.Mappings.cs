@@ -610,6 +610,82 @@ public partial class EnhancedInputDock
         _ => value.ToString(),
     };
 
+    // A context's few settings, edited in place: its name, id, priority, whether it blocks lower ones, and its description.
+    private Control ContextForm(EnhancedInputMappingContext context)
+    {
+        var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        grid.AddThemeConstantOverride("h_separation", 10);
+        grid.AddThemeConstantOverride("v_separation", 6);
+        void Field(string label, string help, Control editor)
+        {
+            grid.AddChild(new Label { Text = label, TooltipText = help, MouseFilter = MouseFilterEnum.Pass, VerticalAlignment = VerticalAlignment.Center });
+            editor.TooltipText = help;
+            editor.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            grid.AddChild(editor);
+        }
+        void Text(string label, string help, StringName property, string value, Action after = null)
+        {
+            var edit = new LineEdit { Text = value ?? string.Empty, SelectAllOnFocus = true };
+            void Commit()
+            {
+                if (edit.Text == (value ?? string.Empty)) return;
+                Change($"Set context {label.ToLowerInvariant()}", context, property, edit.Text);
+                after?.Invoke();
+            }
+            edit.TextSubmitted += _ => Commit();
+            edit.FocusExited += Commit;
+            Field(label, help, edit);
+        }
+        Text("Name", "What the dock and the tools call it.", EnhancedInputMappingContext.PropertyName.Name, context.Name, RebuildContextFilter);
+        var id = new LineEdit { Text = context.Id, SelectAllOnFocus = true };
+        void CommitId()
+        {
+            string old = context.Id, now = id.Text.Trim();
+            if (now.Length == 0 || now == old) return;
+            // The old id stays findable: saved settings, recordings and configurations made with it still load.
+            var former = (context.FormerIds ?? System.Array.Empty<string>()).Where(f => f != now).ToList();
+            if (!former.Contains(old)) former.Add(old);
+            var undo = _plugin.GetUndoRedo();
+            undo.CreateAction("Set context id");
+            undo.AddDoProperty(context, EnhancedInputMappingContext.PropertyName.Id, now);
+            undo.AddUndoProperty(context, EnhancedInputMappingContext.PropertyName.Id, context.Get(EnhancedInputMappingContext.PropertyName.Id));
+            undo.AddDoProperty(context, EnhancedInputMappingContext.PropertyName.FormerIds, former.ToArray());
+            undo.AddUndoProperty(context, EnhancedInputMappingContext.PropertyName.FormerIds, context.Get(EnhancedInputMappingContext.PropertyName.FormerIds));
+            undo.AddDoMethod(this, MethodName.SaveContext, _selectedPath);
+            undo.AddUndoMethod(this, MethodName.SaveContext, _selectedPath);
+            undo.CommitAction();
+        }
+        id.TextSubmitted += _ => CommitId();
+        id.FocusExited += CommitId;
+        Field("Id", "What saves, rebinds and code use to find it. Changing it keeps the old one in Former Ids, so what was saved with it still loads.", id);
+        var priority = new SpinBox { MinValue = -1000, MaxValue = 1000, Step = 1, Value = context.DefaultPriority };
+        priority.ValueChanged += v => { if ((int)v != context.DefaultPriority) Change("Set context priority", context, EnhancedInputMappingContext.PropertyName.DefaultPriority, (int)v); };
+        Field("Priority", "Higher priorities are evaluated first, when added without one of their own.", priority);
+        var blocks = new CheckBox { Text = "On", ButtonPressed = context.BlockLowerPriority };
+        blocks.Toggled += on => Change(on ? "Block lower contexts" : "Stop blocking lower contexts", context, EnhancedInputMappingContext.PropertyName.BlockLowerPriority, on);
+        Field("Blocks lower", "While it is active, contexts with lower priority get no input.", blocks);
+        var mappings = new Label { Text = context.Bindings.Count.ToString(), VerticalAlignment = VerticalAlignment.Center };
+        mappings.AddThemeColorOverride("font_color", _ui.Muted);
+        Field("Mappings", "Its bindings: the rows under it in the tree.", mappings);
+
+        var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        column.AddThemeConstantOverride("separation", 6);
+        column.AddChild(grid);
+        column.AddChild(new Label { Text = "Description" });
+        var description = new TextEdit
+        {
+            Text = context.Description ?? string.Empty, WrapMode = TextEdit.LineWrappingMode.Boundary,
+            CustomMinimumSize = new Vector2(0, _ui.Px(72)), PlaceholderText = "What it is for (shown in tools and docs).",
+        };
+        description.FocusExited += () =>
+        {
+            if (description.Text != (context.Description ?? string.Empty))
+                Change("Set context description", context, EnhancedInputMappingContext.PropertyName.Description, description.Text);
+        };
+        column.AddChild(description);
+        return column;
+    }
+
     private void SetDetailEnabled(bool enabled)
     {
         _mappingFields.Visible = enabled;
@@ -664,15 +740,9 @@ public partial class EnhancedInputDock
                 {
                     _detailTitle.Text = context.Name;
                     _detailPath.Text = _selectedPath;
-                    var grid = _ui.KeyValues();
-                    _ui.AddKeyValue(grid, "Mappings", context.Bindings.Count.ToString());
-                    _ui.AddKeyValue(grid, "Priority", context.DefaultPriority.ToString());
-                    _ui.AddKeyValue(grid, "Blocks lower contexts", context.BlockLowerPriority ? "Yes" : "No");
-                    _selectionSummary.AddChild(grid);
-                    if (!string.IsNullOrWhiteSpace(context.Description)) _selectionSummary.AddChild(_ui.MutedLabel(context.Description, wrap: true));
+                    _selectionSummary.AddChild(ContextForm(context));
                     var row = _ui.Row(6);
                     row.AddChild(_ui.Button("Mapping", () => AddBinding(), "Add", "Add a mapping to this context"));
-                    row.AddChild(_ui.Button("Open context", () => EditInInspector(context), "Edit"));
                     _selectionSummary.AddChild(row);
                 }
                 _pathEdit.Text = _groupsEdit.Text = _rebindEdit.Text = _bindingName.Text = string.Empty;
