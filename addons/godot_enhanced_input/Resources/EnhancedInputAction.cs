@@ -125,6 +125,12 @@ public partial class EnhancedInputAction : EnhancedInputResource
     /// <summary>Triggers evaluated on the combined value; they gate the bindings' phase.</summary>
     [Export] public Array<InputTrigger> Triggers { get; set; } = new();
 
+    /// <summary>
+    /// The action's events, shared by all its bindings: run at its moments (started, triggered…), at its macros' moments
+    /// (a step done, done, failed), or when a macro step raises one by name. See <see cref="ActionEvent"/>.
+    /// </summary>
+    [Export] public Array<ActionEvent> Events { get; set; } = new();
+
     /// <summary>Free-form notes for designers.</summary>
     [Export(PropertyHint.MultilineText)] public string Description { get; set; } = string.Empty;
 

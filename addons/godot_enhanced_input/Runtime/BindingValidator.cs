@@ -194,6 +194,8 @@ public static class BindingValidator
 
             CheckLists(action.Modifiers, action.Triggers, action, bound, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
             CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
+            CheckActionEventLoops(new List<EnhancedInputAction> { action }, (_, path) =>
+                Add(IssueSeverity.Error, IssueRules.ActionEventLoop, $"{action.Name}: its events fire it again ({path}) when it starts, triggers or completes: it would fire on every frame without end."));
             if (inputs.TryGetValue(action, out var mixed) && mixed.Delta != null && mixed.Other != null)
                 CheckDeltaTime(action, mixed.Delta, mixed.Other, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
         }
@@ -369,6 +371,9 @@ public static class BindingValidator
                 case TapTrigger { Taps: <= 1, TapSeconds: <= 0f }:
                     add(IssueSeverity.Info, IssueRules.TapOfAnyLength, "A single Tap of any length fires on every release (a Released trigger says so more plainly).", at);
                     break;
+                case SequenceTrigger sequence:
+                    CheckSequence(sequence.Sequence, at, self, bound, add);
+                    break;
                 case ComboTrigger combo:
                     if (combo.Steps.Count == 0) add(IssueSeverity.Error, IssueRules.EmptyCombo, "A combo trigger has no steps.", at);
                     for (int s = 0; s < combo.Steps.Count; s++)
@@ -378,6 +383,250 @@ public static class BindingValidator
                         else if (!bound.Contains(step.Action)) add(IssueSeverity.Warning, IssueRules.UnboundTriggerAction, $"Combo step {step.Action.Name} is not bound in any of these contexts.", $"{at} step {s + 1}");
                     }
                     break;
+            }
+        }
+    }
+
+    // A sequence must start and end, reach every node, and have its steps filled in.
+    private static void CheckSequence(InputSequence sequence, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
+    {
+        if (sequence == null)
+        {
+            add(IssueSeverity.Error, IssueRules.MissingSequence, "A Sequence trigger has no sequence.", at);
+            return;
+        }
+        var start = sequence.Start;
+        if (start == null)
+        {
+            add(IssueSeverity.Error, IssueRules.SequenceNoEnd, "The sequence has no start node.", at);
+            return;
+        }
+        // What the start reaches.
+        var reached = new HashSet<int> { start.Id };
+        var queue = new Queue<int>();
+        queue.Enqueue(start.Id);
+        while (queue.Count > 0)
+            foreach (int next in sequence.NextIds(queue.Dequeue()))
+                if (sequence.Find(next) != null && reached.Add(next)) queue.Enqueue(next);
+        bool ends = false;
+        foreach (var node in sequence.Nodes)
+        {
+            if (node == null) { add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty node slot in the sequence.", at); continue; }
+            string where = $"{at} node {node.Id} ({node.Describe()})";
+            if (node is EndNode && reached.Contains(node.Id)) ends = true;
+            if (node is ModifierNode wired)
+            {
+                bool used = false;
+                foreach (var link in sequence.ValueLinks)
+                    if (link != null && link.From == wired.Id) used = true;
+                if (!used) add(IssueSeverity.Warning, IssueRules.SequenceUnreachableNode, "This modifier is not wired into a step's value: it does nothing.", where);
+                if (wired.Modifier == null) add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This modifier node has no modifier.", where);
+                continue;
+            }
+            if (!reached.Contains(node.Id) && node is not StartNode)
+                add(IssueSeverity.Warning, IssueRules.SequenceUnreachableNode, "Nothing leads to this node: it is never reached.", where);
+            if (node.HasWindow && node.MaxSeconds > 0f && node.MinSeconds > node.MaxSeconds)
+                add(IssueSeverity.Warning, IssueRules.SequenceWindowSwapped, $"Its window opens at {node.MinSeconds:0.##} s but closes at {node.MaxSeconds:0.##} s: it never counts.", where);
+            switch (node)
+            {
+                case PressNode press when press.Source == StepSource.Input ? press.Input == null || press.Input.Kind == SourceKind.None : press.Action == null:
+                case MotionNode motion when motion.Source == StepSource.Input ? motion.Input == null || motion.Input.Kind == SourceKind.None : motion.Action == null:
+                    add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This step has no input or action to wait for.", where);
+                    break;
+                case TriggerNode step when step.Triggers == null || step.Triggers.Count == 0 || (step.Source == StepSource.Input ? step.Input == null || step.Input.Kind == SourceKind.None : step.Action == null):
+                    add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This trigger step has no trigger, or nothing to watch.", where);
+                    break;
+                case ChordNode chord when chord.Parts == 0:
+                    add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This chord has nothing to press.", where);
+                    break;
+                case EventNode marker when marker.Kind switch
+                {
+                    SequenceEventKind.FireAction => marker.Action == null,
+                    SequenceEventKind.Haptic => marker.Haptic == null,
+                    SequenceEventKind.SetVariable => string.IsNullOrEmpty(marker.Variable),
+                    _ => marker.EventName == null || marker.EventName.IsEmpty,
+                }:
+                    add(IssueSeverity.Error, IssueRules.SequenceEmptyEvent, "This marker has no event name, action or effect.", where);
+                    break;
+                case ConditionNode wait:
+                    CheckCondition(wait.Condition, where, "A condition step", self, bound, add);
+                    break;
+            }
+            if (node.Only != null) CheckCondition(node.Only, where, "A step's Only", self, bound, add);
+            var actions = new List<EnhancedInputAction>();
+            if (node is PressNode or MotionNode or ChordNode or TriggerNode) node.CollectActions(actions);
+            foreach (var action in actions)
+                if (action != null && action != self && !bound.Contains(action))
+                    add(IssueSeverity.Warning, IssueRules.UnboundTriggerAction, $"This step waits for {action.Name}, which is not bound in any of these contexts.", where);
+        }
+        if (!ends) add(IssueSeverity.Error, IssueRules.SequenceNoEnd, "The sequence never reaches an end node: it never fires.", at);
+        CheckSequenceShape(sequence, at, reached, add);
+        if (sequence.CancelWhen != null) CheckCondition(sequence.CancelWhen, $"{at} cancel", "The sequence's Cancel When", self, bound, add);
+    }
+
+    // The graph's shape: ids and links, loops, dead ends, steps that cannot read their value, ambiguous alternatives.
+    private static void CheckSequenceShape(InputSequence sequence, string at, HashSet<int> reached, AddIssue add)
+    {
+        var byId = new Dictionary<int, SequenceNode>();
+        foreach (var node in sequence.Nodes)
+        {
+            if (node == null) continue;
+            if (!byId.TryAdd(node.Id, node))
+                add(IssueSeverity.Error, IssueRules.SequenceDuplicateId, $"Two nodes share id {node.Id} ({byId[node.Id].Describe()}, {node.Describe()}): links reach only the first.", $"{at} node {node.Id}");
+        }
+        string Where(SequenceNode node) => $"{at} node {node.Id} ({node.Describe()})";
+        IEnumerable<int> Next(int id) => sequence.NextIds(id).Where(byId.ContainsKey);
+
+        foreach (var link in sequence.Links)
+            if (link != null && (!byId.ContainsKey(link.From) || !byId.ContainsKey(link.To)))
+                add(IssueSeverity.Error, IssueRules.SequenceDanglingLink, $"A link from node {link.From} to node {link.To} names a node the sequence does not have.", at);
+        foreach (var link in sequence.ValueLinks)
+        {
+            if (link == null) continue;
+            bool fromOk = byId.TryGetValue(link.From, out var from) && from is ModifierNode;
+            bool toOk = byId.TryGetValue(link.To, out var to) && (to is ModifierNode || to.TakesValue);
+            if (!fromOk || !toOk)
+                add(IssueSeverity.Error, IssueRules.SequenceDanglingLink, $"A value wire from node {link.From} to node {link.To} does not join a modifier node to a step or another modifier.", at);
+        }
+
+        // Instant nodes (markers) linked in a loop: the run would go round without waiting for anything.
+        var instantState = new Dictionary<int, int>();   // 1: on the path, 2: done
+        bool InstantLoop(int id)
+        {
+            instantState[id] = 1;
+            foreach (int next in Next(id))
+            {
+                if (!byId[next].IsInstant || byId[next] is EndNode or StartNode) continue;
+                if (instantState.TryGetValue(next, out int state) ? state == 1 || (state == 0 && InstantLoop(next)) : InstantLoop(next)) return true;
+            }
+            instantState[id] = 2;
+            return false;
+        }
+        foreach (var node in byId.Values)
+            if (node.IsInstant && node is not EndNode && !instantState.ContainsKey(node.Id) && InstantLoop(node.Id))
+            {
+                add(IssueSeverity.Error, IssueRules.SequenceInstantCycle, "Markers are linked in a loop with no step in it: the run would go round without waiting for anything.", Where(node));
+                break;
+            }
+
+        // Modifier nodes wired in a loop (each feeding the next, round to the first): none of them runs.
+        foreach (var node in byId.Values)
+        {
+            if (node is not ModifierNode) continue;
+            var seen = new HashSet<int> { node.Id };
+            int at2 = node.Id;
+            while (true)
+            {
+                var into = sequence.ValueLinks.FirstOrDefault(l => l != null && l.From == at2);
+                if (into == null || !byId.TryGetValue(into.To, out var target) || target is not ModifierNode) break;
+                if (!seen.Add(target.Id))
+                {
+                    if (target.Id == node.Id) add(IssueSeverity.Error, IssueRules.SequenceValueCycle, "Modifier nodes are wired in a loop: no step's value goes through them.", Where(node));
+                    break;
+                }
+                at2 = target.Id;
+            }
+        }
+
+        // What can still reach an end: steps reached from the start that cannot are a branch that always breaks.
+        var reachesEnd = new HashSet<int>();
+        var queue = new Queue<int>();
+        foreach (var node in byId.Values)
+            if (node is EndNode) { reachesEnd.Add(node.Id); queue.Enqueue(node.Id); }
+        while (queue.Count > 0)
+        {
+            int id = queue.Dequeue();
+            foreach (var link in sequence.Links)
+                if (link != null && link.To == id && byId.ContainsKey(link.From) && reachesEnd.Add(link.From)) queue.Enqueue(link.From);
+        }
+        bool anyEnd = byId.Values.Any(n => n is EndNode && reached.Contains(n.Id));
+        foreach (var node in byId.Values)
+            if (anyEnd && node.IsStep && node is not EndNode && reached.Contains(node.Id) && !reachesEnd.Contains(node.Id))
+                add(IssueSeverity.Warning, IssueRules.SequenceDeadEnd, "From here the sequence never reaches its end: a run that comes this way always breaks.", Where(node));
+
+        // A sequence that waits for nothing never starts, so it never fires.
+        if (anyEnd && !byId.Values.Any(n => reached.Contains(n.Id) && n.IsStep && !n.IsInstant))
+            add(IssueSeverity.Warning, IssueRules.SequenceNoSteps, "The sequence has no step to wait for (only markers): a run never starts, so it never fires.", at);
+
+        foreach (var node in byId.Values)
+        {
+            if (node.ReadsUnsupportedValue)
+                add(IssueSeverity.Error, IssueRules.SequenceStructuredValue, "This step reads a structured value (a pose, a ray, a contact, a pen…) as numbers, which loses its fields and flags: it never counts. Wait for the action's input or events with a Press step, or use a numeric action.", Where(node));
+            if (node.TakesValue)
+            {
+                var chain = sequence.ModifiersOf(node.Id);
+                var kind = node.StepValueKind;
+                foreach (var wired in chain)
+                {
+                    if (wired.Modifier == null) continue;
+                    if (kind == null)
+                        add(IssueSeverity.Warning, IssueRules.SequenceModifierKind, $"{BindingEditing.ShortName(wired.Modifier)} is wired into a step that runs no modifiers (it waits for an action's input or events).", Where(node));
+                    else if (!wired.Modifier.SupportsValueKind(kind.Value))
+                        add(IssueSeverity.Warning, IssueRules.SequenceModifierKind, $"{BindingEditing.ShortName(wired.Modifier)} cannot apply to this step's {kind.Value} value: it is skipped.", Where(node));
+                }
+            }
+            if (node is ChordNode chord)
+            {
+                var inputs = new HashSet<string>();
+                foreach (var input in chord.Inputs ?? new Godot.Collections.Array<InputSource>())
+                    if (input != null && input.Kind != SourceKind.None && !inputs.Add(InputSourcePath.Format(input)))
+                        add(IssueSeverity.Warning, IssueRules.SequenceChordDuplicate, $"The chord presses {InputSourcePath.Format(input)} twice: it is one press.", Where(node));
+                var actions = new HashSet<EnhancedInputAction>();
+                foreach (var action in chord.Actions ?? new Godot.Collections.Array<EnhancedInputAction>())
+                    if (action != null && !actions.Add(action))
+                        add(IssueSeverity.Warning, IssueRules.SequenceChordDuplicate, $"The chord lists {action.Name} twice: it is one press.", Where(node));
+            }
+        }
+
+        // Alternatives: the steps waited for together after a node. Two that wait for the same thing are ambiguous (the
+        // first listed always wins), and the other's way is never taken.
+        foreach (var node in byId.Values)
+        {
+            if (!reached.Contains(node.Id) || (node.IsInstant && node is not StartNode)) continue;
+            var waited = new List<SequenceNode>();
+            var walked = new HashSet<int>();
+            var pending = new Queue<int>(Next(node.Id));
+            while (pending.Count > 0)
+            {
+                int id = pending.Dequeue();
+                if (!walked.Add(id)) continue;
+                var next = byId[id];
+                if (next.IsInstant) { if (next is not EndNode) foreach (int after in Next(id)) pending.Enqueue(after); }
+                else if (next.IsStep) waited.Add(next);
+            }
+            var signatures = new Dictionary<string, SequenceNode>();
+            foreach (var step in waited)
+            {
+                string signature = $"{step.GetType().Name}|{step.Describe()}|{step.Only?.Describe()}|{step.MinSeconds}|{step.MaxSeconds}";
+                if (!signatures.TryAdd(signature, step))
+                    add(IssueSeverity.Warning, IssueRules.SequenceAmbiguousAlternatives, $"Two alternatives after this step both wait for {step.Describe()}: the first always wins, so the way after node {step.Id} is never taken.", Where(node));
+            }
+        }
+    }
+
+    // Action events that fire their own action again (directly or through others) when it starts, triggers or completes:
+    // each firing raises the event again on the next frame, without end.
+    private static void CheckActionEventLoops(List<EnhancedInputAction> actions, System.Action<EnhancedInputAction, string> report)
+    {
+        static IEnumerable<EnhancedInputAction> Fires(EnhancedInputAction action)
+        {
+            if (action.Events == null) yield break;
+            foreach (var e in action.Events)
+                if (e != null && e.Kind == SequenceEventKind.FireAction && e.Action != null
+                    && e.When is ActionEventMoment.Started or ActionEventMoment.Triggered or ActionEventMoment.Completed)
+                    yield return e.Action;
+        }
+        foreach (var action in actions)
+        {
+            var seen = new HashSet<EnhancedInputAction>();
+            var pending = new Stack<(EnhancedInputAction Action, string Path)>();
+            foreach (var fired in Fires(action)) pending.Push((fired, $"{action.Name} → {fired.Name}"));
+            while (pending.Count > 0)
+            {
+                var (current, path) = pending.Pop();
+                if (current == action) { report(action, path); break; }
+                if (!seen.Add(current)) continue;
+                foreach (var fired in Fires(current)) pending.Push((fired, $"{path} → {fired.Name}"));
             }
         }
     }
@@ -659,6 +908,23 @@ public static class IssueRules
     public const string ReleaseWindowTooShort = "release-window-too-short";
     public const string TapOfAnyLength = "tap-of-any-length";
     public const string InvalidRule = "invalid-rule";
+    public const string MissingSequence = "missing-sequence";
+    public const string SequenceNoEnd = "sequence-no-end";
+    public const string SequenceUnreachableNode = "sequence-unreachable-node";
+    public const string SequenceMissingInput = "sequence-missing-input";
+    public const string SequenceEmptyEvent = "sequence-empty-event";
+    public const string SequenceWindowSwapped = "sequence-window-swapped";
+    public const string SequenceDuplicateId = "sequence-duplicate-id";
+    public const string SequenceDanglingLink = "sequence-dangling-link";
+    public const string SequenceInstantCycle = "sequence-instant-cycle";
+    public const string SequenceValueCycle = "sequence-value-cycle";
+    public const string SequenceStructuredValue = "sequence-structured-value";
+    public const string ActionEventLoop = "action-event-loop";
+    public const string SequenceDeadEnd = "sequence-dead-end";
+    public const string SequenceModifierKind = "sequence-modifier-kind";
+    public const string SequenceChordDuplicate = "sequence-chord-duplicate";
+    public const string SequenceAmbiguousAlternatives = "sequence-ambiguous-alternatives";
+    public const string SequenceNoSteps = "sequence-no-steps";
     public const string ConditionCycle = "condition-cycle";
     public const string DynamicRuleAction = "rule-dynamic-action";
     public const string StatusKindMismatch = "condition-status-kind";
@@ -704,6 +970,23 @@ public static class IssueRules
         [ReleaseWindowTooShort] = "Release window shorter than the hold",
         [TapOfAnyLength] = "Single tap of any length",
         [InvalidRule] = "Rule does not parse",
+        [MissingSequence] = "Sequence trigger without a sequence",
+        [SequenceNoEnd] = "Sequence never ends",
+        [SequenceUnreachableNode] = "Sequence step never reached",
+        [SequenceMissingInput] = "Sequence step without its input",
+        [SequenceEmptyEvent] = "Sequence marker without its event",
+        [SequenceWindowSwapped] = "Sequence step window swapped",
+        [SequenceDuplicateId] = "Sequence nodes share an id",
+        [SequenceDanglingLink] = "Sequence link to a missing node",
+        [SequenceInstantCycle] = "Sequence loops without waiting",
+        [SequenceValueCycle] = "Sequence modifiers wired in a loop",
+        [SequenceStructuredValue] = "Sequence step reads a structured value",
+        [ActionEventLoop] = "Action event fires its action again",
+        [SequenceDeadEnd] = "Sequence branch never reaches the end",
+        [SequenceModifierKind] = "Modifier cannot apply to the step",
+        [SequenceChordDuplicate] = "Chord presses one input twice",
+        [SequenceAmbiguousAlternatives] = "Sequence alternatives wait for the same thing",
+        [SequenceNoSteps] = "Sequence has no step to wait for",
         [ConditionCycle] = "Condition holds itself",
         [DynamicRuleAction] = "Rule names an action at run time",
         [StatusKindMismatch] = "Status the action's kind never has",

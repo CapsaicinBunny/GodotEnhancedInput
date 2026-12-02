@@ -237,8 +237,15 @@ public sealed class ActionState
         AdvancePhase(next, delta, tick, cut);
     }
 
+    /// <summary>
+    /// Why the action's input was taken away in the latest evaluation step (a context removed, a device lost, a mode
+    /// change…), or null when it was not. A value that drops to nothing with a cut is not a release.
+    /// </summary>
+    public InputEndReason? InputCut { get; private set; }
+
     private void AdvancePhase(TriggerPhase next, double delta, ulong tick, InputEndReason? cut)
     {
+        InputCut = cut;
         var previous = Phase;
         PreviousPhase = previous;
         Phase = next;

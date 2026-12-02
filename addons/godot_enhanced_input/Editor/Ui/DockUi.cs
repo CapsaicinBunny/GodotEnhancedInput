@@ -53,6 +53,42 @@ internal sealed class DockUi
     /// </summary>
     public Color Modifier => IsLightTheme ? new Color(0.76f, 0.12f, 0.47f) : new Color(1f, 0.47f, 0.78f);
 
+    /// <summary>Macros (a binding performed as steps): orange, darker on light themes.</summary>
+    public Color Macro => IsLightTheme ? new Color(0.78f, 0.38f, 0.04f) : new Color(1f, 0.6f, 0.25f);
+
+    private const char NewLine = (char)10;
+
+    /// <summary>
+    /// A tooltip broken into lines of about <paramref name="width"/> characters: Godot shows a tooltip on one line, however
+    /// long, so long descriptions would run off the screen.
+    /// </summary>
+    public static string Wrap(string text, int width = 72)
+    {
+        if (string.IsNullOrEmpty(text) || text.Length <= width) return text ?? string.Empty;
+        var result = new System.Text.StringBuilder();
+        foreach (var line in text.Split(NewLine))
+        {
+            if (result.Length > 0) result.Append(NewLine);
+            int column = 0;
+            foreach (var word in line.Split(' '))
+            {
+                if (column > 0 && column + 1 + word.Length > width) { result.Append(NewLine); column = 0; }
+                else if (column > 0) { result.Append(' '); column++; }
+                result.Append(word);
+                column += word.Length;
+            }
+        }
+        return result.ToString();
+    }
+
+    /// <summary>Wraps the tooltips of a control and everything under it (see <see cref="Wrap"/>).</summary>
+    public static void WrapTooltips(Node root)
+    {
+        if (root is Control control && control.TooltipText.Length > 72 && !control.TooltipText.Contains(NewLine))
+            control.TooltipText = Wrap(control.TooltipText);
+        foreach (var child in root.GetChildren(true)) WrapTooltips(child);
+    }
+
     /// <summary>Conditions ("Action Held", "All Of"): violet, apart from modifiers and triggers. Darker on light themes.</summary>
     public Color Condition => IsLightTheme ? new Color(0.45f, 0.3f, 0.85f) : new Color(0.74f, 0.62f, 1f);
 
@@ -368,7 +404,7 @@ internal sealed class DockUi
 
     public Button Button(string text, Action pressed, string icon = null, string tooltip = null)
     {
-        var button = new Button { Text = text, Icon = icon == null ? null : Icon(icon), TooltipText = tooltip ?? string.Empty };
+        var button = new Button { Text = text, Icon = icon == null ? null : Icon(icon), TooltipText = Wrap(tooltip) };
         if (pressed != null) button.Pressed += pressed;
         return button;
     }
@@ -390,7 +426,7 @@ internal sealed class DockUi
     /// <summary>A button that stays down while its option is on (filters, pane toggles).</summary>
     public Button ToggleButton(string text, bool on, Action<bool> toggled, string tooltip = null)
     {
-        var button = new Button { Text = text, ToggleMode = true, ButtonPressed = on, TooltipText = tooltip ?? string.Empty };
+        var button = new Button { Text = text, ToggleMode = true, ButtonPressed = on, TooltipText = Wrap(tooltip) };
         button.AddThemeStyleboxOverride("pressed", Box(Selection, Accent with { A = 0.6f }, radius: 4, padX: 9, padY: 4));
         button.AddThemeColorOverride("font_pressed_color", Accent);
         button.Toggled += on2 => toggled?.Invoke(on2);

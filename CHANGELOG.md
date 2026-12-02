@@ -3,6 +3,96 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — macros: sequences, the Graph tab, the condition builder
+
+### Added
+- **Input sequences** (`InputSequence`, [docs](docs/sequences.md)): a graph of steps a player performs.
+  - Steps:
+    - **Press:** an input (press, release or hold), or an action at an explicit moment: its input pressed, released
+      or held (before its triggers), or its started, triggered, completed or canceled event. A release counts only
+      when the input is let go, not when it is taken away (context removed, device lost, mode changed).
+    - **Chord:** inputs or actions pressed together within a window, in any order (actions by their held input).
+    - **Motion:** a stick direction, quarter or half circle, rotation by degrees in either direction, flick, or charge.
+      A turn is the net angle: wiggling never adds up, going back past a tolerance starts it over, and a jump between
+      steps (a flip, a skipped diagonal) doesn't count.
+    - **Trigger step:** any trigger, firing on an input or an action. This covers hold, double-tap, pulse,
+      threshold, flick, and the project's own triggers.
+    - **Wait**, **Condition**, and **Event** markers. A marker raises a named event, fires an action, or plays a
+      haptic effect.
+  - **Modifier nodes** wire into a Press, Motion or Trigger step's value and change what it reads: a deadzone, an
+    inverted axis, a scale, or any other modifier.
+  - Several links out of a step are alternatives: they race, and the first done wins. A marker on one alternative
+    runs only if a step after it wins; one every way passes through runs at once; one after the start runs with the
+    first step.
+  - Each step has a timing window and an Only condition. The sequence has a Cancel When condition, which also keeps a
+    run from starting.
+  - Trigger and Motion steps refuse structured values (poses, rays, contacts…): Press steps wait for those actions'
+    input and events.
+  - Validator rules for malformed graphs: duplicate ids, dangling links, marker and modifier loops, structured steps,
+    action events that fire their action again, dead-end branches, modifiers that can't apply, duplicate chord inputs,
+    ambiguous alternatives, and sequences without steps.
+  - `SequenceTrigger` fires the macro's action when the end is reached.
+  - Runs are per player and allocation-free.
+- `InputPlayer.SequenceEvent` signal and `SequenceEventRaised` C# event.
+- `SequenceBuilder`: converts combos, and builds sequences from recorded presses.
+- **Graph tab** in the dock: the action node on top, with a port per binding, its own triggers and modifiers, and
+  **+ Binding**.
+  - Below it, one vertical node per binding: its input, a Triggers group, a Modifiers group, then its macro steps.
+  - An input step is a box with its own triggers and value modifiers. Conditions, timers and events are coloured
+    blocks. Each event wires out to a node that says what it does.
+  - Steps show their timing, and alternatives are marked "or". **+ Step** adds steps in place.
+  - Shaping modifiers (curve, exponent, dead zones, remap, clamp, quantize) draw their response under their block:
+    input 0 to 1, one line per axis when the axes differ.
+- **Curve fields** in the graph's side panel: a curve is drawn and edited in place. Drag a point, click to add one,
+  right-click to remove one; presets (linear, ease in, ease out, smooth) replace it, and a missing curve can be added.
+- Trigger steps hold several triggers, combined as on a binding.
+- Event markers can **set a variable**: a player setting that conditions and rules read.
+- **Action events** (`EnhancedInputAction.Events`, `ActionEvent`): events on the action, shared by its bindings.
+  - They run when a macro step raises them by name, at the action's moments (started, triggered, completed, canceled),
+    or at its macros' moments (a step done, done, failed).
+  - `SequenceEventRaised` carries `Moment`, `Reason` (why a macro failed) and `Step`.
+  - The Graph tab lists them on the action node, and a macro's Event steps wire to them. Wires join the bottom of
+    the action node and the top of each binding, with arrows pointing from the binding into the action: a binding is a
+    source of the action's input (ownership, not order).
+- Mappings tab:
+  - Graph and remove sit in the inspector's header. An action's summary has one **Open in graph** button in place of
+    the header's Graph and "Open action".
+  - A context's settings (name, id, priority, blocks lower, description) are edited in the inspector itself, in place
+    of "Open context". Changing the id keeps the old one in Former Ids.
+  - Compound (an icon) and Listen form one two-part button, and Clear is an icon.
+  - The input is named as the graph names it, with its device icon.
+  - "Open mapping in the Inspector" and the Sequence card's "Edit sequence…" are gone: the graph is where they lead.
+  - **+ Action** is the primary button in the toolbars; + Mapping is a plain one.
+  - A macro's row is named after its type ("Sequence macro"), and it carries an orange **Macro** tag in place of a
+    green Sequence one.
+  - Containers are framed by mapping context.
+  - Blocks are edited in the side panel, not the Inspector.
+  - The graph is redrawn after every change, so edits in the Mappings tab show at once. Clicking a card there opens the
+    graph with that node selected.
+- **Macro steps** in the Graph tab (from a macro's container):
+  - macros listed by action and context; a new one is made with **New macro…** or the mapping editor's **Macro** button;
+  - the graph editor: add steps from the searchable list (toolbar, right-click, or dragging a connection into empty
+    space); connect, disconnect, move and delete steps; lay out;
+  - a form for the selected step, with Listen for inputs;
+  - **Record** turns a performed combination into steps;
+  - **Test** runs the macro on live input, lights the steps it waits for, and says when it fires or why it broke;
+  - all edits undoable.
+- Mapping editor: **Edit sequence…** on a Sequence trigger's card, and **Convert to sequence** on a combo's card.
+- **Condition builder:** conditions are edited as rows instead of nested inspectors.
+  - Each row has the condition's kind, a summary, Not, remove, and its settings.
+  - All of / Any of are indented groups.
+  - **+ And** and **+ Or** add a condition beside what is there.
+
+  It is used in the Inspector for a Condition trigger's condition, a Branch's When, and a step's Only, and in the
+  Graph tab.
+- Validator rules:
+  - `missing-sequence`;
+  - `sequence-no-end`;
+  - `sequence-unreachable-node`;
+  - `sequence-missing-input`;
+  - `sequence-empty-event`;
+  - `sequence-window-swapped`.
+
 ## [Unreleased] — trigger audit and conditions
 
 Groundwork for macro inputs (layers, simultaneous presses, sequences and motion inputs, macro playback), which come in

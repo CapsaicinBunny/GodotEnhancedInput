@@ -116,6 +116,7 @@ public partial class EnhancedInputDock
     private Control BuildGlyphSection()
     {
         var section = _ui.Section("Glyph selection", out var body, foldKey: "glyphs");
+        section.Name = "GlyphSection";
 
         // How the dock draws every mapping's glyphs (kept in this editor's settings for the project; the game draws its own).
         body.AddChild(_ui.Subheading("Preview in this editor"));

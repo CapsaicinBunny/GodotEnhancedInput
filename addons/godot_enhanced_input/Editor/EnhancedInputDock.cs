@@ -25,6 +25,7 @@ namespace GodotEnhancedInput;
 /// <item><b>Calibration</b>: the guided <see cref="CalibrationWizard"/>; results are written into a <see cref="DeviceProfile"/>.</item>
 /// <item><b>Profiler</b>: the pipeline — raw source, device calibration, each modifier, triggers, context arbitration,
 /// the action — for live input through chosen mapping contexts.</item>
+/// <item><b>Sequences</b>: macros (<see cref="InputSequence"/>) as graphs, with recording and live testing.</item>
 /// <item><b>Recordings</b>: inspect a captured <see cref="InputRecording"/> and replay it through chosen mapping
 /// contexts step by step, with the pipeline of every tick profiled.</item>
 /// </list>
@@ -85,13 +86,24 @@ public partial class EnhancedInputDock : VBoxContainer
         EditorInterface.Singleton.GetResourceFilesystem().FilesystemChanged += OnFilesystemChanged;
         EditorInterface.Singleton.GetInspector().PropertyEdited += OnInspectorPropertyEdited;
         if (_plugin != null) _plugin.ResourceSaved += OnResourceSaved;
+        // Long tooltips break into lines: the ones built already, and those of every control added later.
+        DockUi.WrapTooltips(this);
+        GetTree().NodeAdded += OnNodeAdded;
         Refresh();
+    }
+
+    // A control added under the dock (a card, a graph block…): its tooltip wraps once it is set up.
+    private void OnNodeAdded(Node node)
+    {
+        if (node is Control control && IsAncestorOf(control))
+            Callable.From(() => { if (IsInstanceValid(control)) DockUi.WrapTooltips(control); }).CallDeferred();
     }
 
     /// <inheritdoc/>
     public override void _ExitTree()
     {
         Input.Singleton.JoyConnectionChanged -= OnJoyConnectionChanged;
+        if (IsInsideTree()) GetTree().NodeAdded -= OnNodeAdded;
         var fs = EditorInterface.Singleton.GetResourceFilesystem();
         if (fs != null) fs.FilesystemChanged -= OnFilesystemChanged;
         var inspector = EditorInterface.Singleton.GetInspector();
@@ -101,7 +113,8 @@ public partial class EnhancedInputDock : VBoxContainer
     }
 
     private static bool IsOurs(GodotObject o)
-        => o is EnhancedInputAction or EnhancedInputMappingContext or EnhancedInputConfig or ActionBinding or InputSource or InputModifier or InputTrigger;
+        => o is EnhancedInputAction or EnhancedInputMappingContext or EnhancedInputConfig or ActionBinding or InputSource or InputModifier or InputTrigger
+            or InputCondition or InputSequence or SequenceNode;
 
     // Edits made in the Inspector show up here at once.
     private void OnInspectorPropertyEdited(string property)
@@ -209,6 +222,7 @@ public partial class EnhancedInputDock : VBoxContainer
         _tabs.AddWorkspace(BuildCalibrationTab(), "Calibration", Icon("JoyAxis") ?? Icon("InputEventJoypadMotion"));
         _tabs.AddWorkspace(BuildProfilerTab(), "Profiler", Icon("Profiler") ?? Icon("Time"));
         _tabs.AddWorkspace(BuildRecordingsTab(), "Recordings", Icon("Animation"));
+        _tabs.AddWorkspace(BuildSequencesTab(), "Graph", Icon("GraphEdit") ?? Icon("VisualShader"));
     }
 
     /// <summary>The bar above the workspaces: the plugin, the config shown, project counts, problem counters, help.</summary>
@@ -295,7 +309,8 @@ public partial class EnhancedInputDock : VBoxContainer
                 "Live Input: every channel as it arrives.\n" +
                 "Calibration: guided calibration into a device profile.\n" +
                 "Profiler: the pipeline from raw input to the action, tick by tick.\n" +
-                "Recordings: inspect and replay a recorded session.\n\n" +
+                "Recordings: inspect and replay a recorded session.\n" +
+                "Graph: an action's mappings, modifiers and triggers as nodes, edited in place; macros as graphs of steps, recorded and tested.\n\n" +
                 "Every edit is undoable (Ctrl+Z) and saved at once. The documentation is in the plugin's docs folder.",
             DialogAutowrap = true,
         };
@@ -467,6 +482,7 @@ public partial class EnhancedInputDock : VBoxContainer
         RebuildBindings();
         RebuildActions();
         RebuildProblems();
+        Sequences?.Refresh();
     }
 
     private const string ActionIconPath = "res://addons/godot_enhanced_input/Icons/EnhancedInputAction.svg";

@@ -52,6 +52,9 @@ tracked values, ownership by device identity). What is tested and what still nee
   triggered or above a level, the device or control scheme in use, a context active, a time, a
   setting, a logic rule typed as an expression, code; combined with all of, any of and not. Chords, blockers ("not while aiming") and
   modifier-first chords are conditions on a binding.
+- **Macros** are sequences edited as graphs in the dock's Graph tab. A sequence is presses, chords, stick motions
+  (quarter circles, rotations, charges), waits and conditions, with alternatives. Markers along the way raise events,
+  fire actions or play haptics. A macro can be recorded by performing it, and tested live.
 - **A per-tick state machine** turns phases (idle, ongoing, triggered) into events: started,
   ongoing, triggered, completed, canceled — with elapsed and triggered time. Hold and pulse work
   while nothing new arrives. Every change within a frame is evaluated in that frame, in order, so a
@@ -207,6 +210,7 @@ touch controls (F2 on desktop). Open `demo.tscn` and press F6.
 | [Sources and devices](docs/sources-and-devices.md) | every source kind and its text form, composites, the device registry, identity and reconnection, controller families, device profiles, backends, XR, eye trackers, tracked values, haptics, force feedback |
 | [Modifiers](docs/modifiers.md) | every modifier, recipes, writing your own |
 | [Triggers](docs/triggers.md) | every trigger, roles, chords, combos, tap versus hold, writing your own |
+| [Sequences and macros](docs/sequences.md) | macros as graphs of presses, chords, stick motions, waits and events; the Graph tab, recording and testing |
 | [Conditions](docs/conditions.md) | conditions shared by triggers and modifiers: other actions, device, control scheme, context, time, settings, code; All of, Any of, Not |
 | [Rebinding](docs/rebinding.md) | rebindable bindings, slots, conflicts, capture, composite parts, named profiles and presets |
 | [Modes and accessibility](docs/modes-and-accessibility.md) | input modes, player settings, hold-to-toggle, accessibility presets |

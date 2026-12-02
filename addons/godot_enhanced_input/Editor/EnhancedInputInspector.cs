@@ -132,7 +132,10 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
             else
             {
                 // Godot's own slot would offer every resource type in the engine: this one offers those that fit.
-                AddPropertyEditor(name, new ResourceSlotProperty(SlotOptionsFor(propertyType)));
+                if (typeof(InputCondition).IsAssignableFrom(propertyType))
+                    AddPropertyEditor(name, new ConditionProperty(FormFor(@object)));   // rows, not nested inspectors
+                else
+                    AddPropertyEditor(name, new ResourceSlotProperty(SlotOptionsFor(propertyType)));
                 return true;
             }
         }
@@ -164,7 +167,7 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
            && t.GetCustomAttribute<SupersededAttribute>() == null;
 
     /// <summary>The concrete types that can be created for a base type (itself, if concrete).</summary>
-    private static List<Type> ConcreteTypes(Type baseType)
+    internal static List<Type> ConcreteTypes(Type baseType)
     {
         if (Concrete.TryGetValue(baseType, out var list)) return list;
         list = baseType.Assembly.GetTypes()
@@ -186,7 +189,7 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
         return list;
     }
 
-    private static string FriendlyName(Type type)
+    internal static string FriendlyName(Type type)
     {
         if (type == typeof(ActionBinding)) return "Mapping";
         if (type == typeof(InputMode)) return "Control Scheme";
@@ -220,7 +223,7 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
     }
 
     /// <summary>The searchable list of the types that fit (as Add modifier and Add trigger in the dock show them).</summary>
-    private static void OpenTypeList(Control anchor, Type baseType, IReadOnlyList<Type> types, Action<Type> picked)
+    internal static void OpenTypeList(Control anchor, Type baseType, IReadOnlyList<Type> types, Action<Type> picked)
     {
         if (_typeList == null || !IsInstanceValid(_typeList))
         {
@@ -350,6 +353,43 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
         var next = current.Duplicate();
         next.Add(item);
         Change(target, property, next, $"Add {FriendlyName(type)}");
+    }
+
+    /// <summary>What a condition builder in the Inspector works with: edits are undoable and refresh the edited object.</summary>
+    private FormContext FormFor(GodotObject edited) => new()
+    {
+        Ui = new DockUi(EditorInterface.Singleton.GetEditorTheme()),
+        Actions = () => LoadAll<EnhancedInputAction>(),
+        Contexts = () => LoadAll<EnhancedInputMappingContext>(),
+        Set = (target, property, value, label) => ChangeNested(edited, target, property, value, label),
+        OpenTypeList = (anchor, baseType, picked) => OpenTypeList(anchor, baseType, ConcreteTypes(baseType), picked),
+        Inspect = resource => EditorInterface.Singleton.EditResource(resource),
+    };
+
+    private static List<T> LoadAll<T>() where T : Resource
+    {
+        var list = new List<T>();
+        foreach (var path in EnhancedInputAssets.Paths(typeof(T).Name))
+            if (ResourceLoader.Load(path) is T item) list.Add(item);
+        return list;
+    }
+
+    // A change inside a resource shown in the Inspector (a condition in a trigger): undoable, and the Inspector rebuilt.
+    private void ChangeNested(GodotObject edited, GodotObject target, StringName property, Variant value, string label)
+    {
+        var undo = _plugin?.GetUndoRedo();
+        if (undo == null)
+        {
+            target.Set(property, value);
+            NotifyChanged(edited);
+            return;
+        }
+        undo.CreateAction(label);
+        undo.AddDoProperty(target, property, value);
+        undo.AddUndoProperty(target, property, target.Get(property));
+        undo.AddDoMethod(this, MethodName.NotifyChanged, edited);
+        undo.AddUndoMethod(this, MethodName.NotifyChanged, edited);
+        undo.CommitAction();
     }
 
     private void Change(GodotObject target, string property, Variant value, string label)

@@ -128,6 +128,7 @@ public partial class InputPlayer
         AfterTickOutputs();
         EndTick();
         EndTickRecording();
+        ApplySequenceInjections();   // fire-action markers: for the next tick, after this one's injections are cleared
         UpdateHaptics(frameDelta);
     }
 
@@ -564,6 +565,7 @@ public partial class InputPlayer
             _dispatching = false;
             PurgeInactiveSubscriptions();
         }
+        FlushSequenceMarkers();   // after the step's events, so a marker's handlers see them
     }
 
     private void Raise(EnhancedInputAction action, ActionState state, ActionEvents flag)
@@ -596,6 +598,7 @@ public partial class InputPlayer
             ActionEvents.Completed => SignalName.ActionCompleted,
             _ => SignalName.ActionCanceled,
         };
+        if (action.Events is { Count: > 0 } && MomentOf(flag) is { } moment) QueueActionMoment(action, moment);   // the action's own events
         if (!EmitActionSignals) return;
         // The argument list and the action's variant are reused, so emitting does not allocate.
         if (!state.SignalArgReady)

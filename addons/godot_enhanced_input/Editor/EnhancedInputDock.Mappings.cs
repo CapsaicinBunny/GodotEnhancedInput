@@ -115,10 +115,10 @@ public partial class EnhancedInputDock
         row.AddChild(_ui.Button("Expand all", () => SetAllCollapsed(false)));
         row.AddChild(_ui.Button("Collapse", () => SetAllCollapsed(true), tooltip: "Collapse every action (contexts stay open)."));
         row.AddChild(DockUi.Spacer());
-        row.AddChild(_ui.Button("Action", NewAction, "Add", "New input action…"));
+        row.AddChild(_ui.PrimaryButton("Action", NewAction, "Add", "New input action…"));
         row.AddChild(_ui.Button("Import InputMap", ImportInputMap, "Load", "Import the project's Input Map (Project Settings → Input Map) as actions and a mapping context…"));
         row.AddChild(_ui.Button("Context", NewContext, "Add", "New input mapping context…"));
-        _addBinding = _ui.PrimaryButton("Mapping", () => AddBinding(), "Add", "Add a mapping to the selected mapping context (for the selected action).");
+        _addBinding = _ui.Button("Mapping", () => AddBinding(), "Add", "Add a mapping to the selected mapping context (for the selected action).");
         row.AddChild(_addBinding);
         return bar;
     }
@@ -269,7 +269,8 @@ public partial class EnhancedInputDock
                     var item = _bindings.CreateItem(group);
                     // Named as its controllers name it ("Cross" for a PlayStation mapping), else by position ("South").
                     var ownStyle = ControllerTypeSets.StyleOf(binding?.Controllers ?? ControllerTypes.None) ?? JoypadStyle.Generic;
-                    item.SetText(0, binding?.Source == null ? "(no input)" : InputPrompts.GetName(binding.Source, ownStyle));
+                    bool macro = BindingEditing.IsMacro(binding);
+                    item.SetText(0, macro ? BindingEditing.MacroType(binding) : binding?.Source == null ? "(no input)" : InputPrompts.GetName(binding.Source, ownStyle));
                     item.SetCustomColor(0, _ui.Muted);
                     _rowPaths[item] = BindingEditing.PathOf(binding?.Source);
                     item.SetCellMode(1, TreeItem.TreeCellMode.Custom);
@@ -316,7 +317,10 @@ public partial class EnhancedInputDock
         var tags = new List<(string, Color)>();
         if (ControllersTag(binding) is { } controllers) tags.Add((controllers, _ui.Controller));
         foreach (var m in binding.Modifiers) if (m != null) tags.Add((BindingEditing.ShortName(m), _ui.Modifier));
-        foreach (var t in binding.Triggers) if (t != null) tags.Add((BindingEditing.ShortName(t), _ui.Trigger));
+        // A macro (a Sequence trigger) gets an orange Macro tag; other triggers are green.
+        foreach (var t in binding.Triggers)
+            if (t is SequenceTrigger) tags.Add(("Macro", _ui.Macro));
+            else if (t != null) tags.Add((BindingEditing.ShortName(t), _ui.Trigger));
         if (binding.Groups is { Length: > 0 }) tags.Add((string.Join(", ", binding.Groups), _ui.Muted));
         return tags.ToArray();
     }
@@ -373,7 +377,16 @@ public partial class EnhancedInputDock
     private Control BuildMappingInspector()
     {
         var (scroll, body) = _ui.ScrollPane(_ui.Pane);
-        body.AddChild(_ui.Subheading("Mapping inspector"));
+        var head = _ui.Row(6);
+        head.AddChild(_ui.Subheading("Mapping inspector"));
+        head.AddChild(DockUi.Spacer());
+        var graph = _ui.Button("Graph", () => ShowInGraph(SelectedBinding()?.Action, SelectedBinding()), "GraphEdit",
+            "Open this action's graph: every binding, trigger, modifier and macro, edited as nodes.");
+        graph.Name = "MappingGraphButton";
+        head.AddChild(graph);
+        _removeBinding = _ui.Button(string.Empty, RemoveBinding, "Remove", "Remove this mapping (Delete).");
+        head.AddChild(_removeBinding);
+        body.AddChild(head);
         _detailTitle = _ui.Heading("Select a mapping");
         body.AddChild(_detailTitle);
         _detailPath = _ui.Mono(string.Empty, muted: true);
@@ -417,11 +430,21 @@ public partial class EnhancedInputDock
         // Input: Listen, Compound and Clear beside the label, so the path and its list button get the whole width.
         var inputHead = _ui.Row(6);
         inputHead.AddChild(_ui.MutedLabel("Input", small: true));
-        inputHead.AddChild(DockUi.Spacer());
+        var inputIcon = new TextureRect { Name = "MappingInputIcon", StretchMode = TextureRect.StretchModeEnum.KeepCentered, MouseFilter = MouseFilterEnum.Pass };
+        inputHead.AddChild(inputIcon);
+        var inputName = new Label { Name = "MappingInputName", ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = "The input's name, as prompts and the graph show it" };
+        if (_ui.BoldFont != null) inputName.AddThemeFontOverride("font", _ui.BoldFont);
+        inputHead.AddChild(inputName);
+        // Compound (an icon) and Listen as one two-part button: square inner corners, a thin seam between.
+        var split = new HBoxContainer();
+        split.AddThemeConstantOverride("separation", 1);
+        var compound = BuildCompoundMenu();
         _listen = _ui.Button("Listen", StartListening, "InputEventKey", "Assign the next key, button or stick movement to this mapping (Esc cancels). Double-clicking a mapping does the same.");
-        inputHead.AddChild(_listen);
-        inputHead.AddChild(BuildCompoundMenu());
-        _clearInput = _ui.Button("Clear", ConfirmClearInput, null,
+        JoinButtons(compound, _listen);
+        split.AddChild(compound);
+        split.AddChild(_listen);
+        inputHead.AddChild(split);
+        _clearInput = _ui.Button(string.Empty, ConfirmClearInput, null,
             "Remove this mapping's input (asks first; Ctrl+Z undoes it). The mapping stays, with no input; its triggers and modifiers can go too.");
         _clearInput.Icon = Icon("Clear") ?? Icon("Remove");
         inputHead.AddChild(_clearInput);
@@ -459,11 +482,7 @@ public partial class EnhancedInputDock
         _mappingFields.AddChild(StackSection(true));
         _mappingFields.AddChild(BuildGlyphSection());
 
-        var buttons = _ui.Row(6);
-        buttons.AddChild(_ui.Button("Open mapping in the Inspector", () => EditInInspector(SelectedBinding()), "Edit"));
-        _removeBinding = _ui.Button("Remove", RemoveBinding, "Remove", "Remove this mapping (Delete).");
-        buttons.AddChild(_removeBinding);
-        _mappingFields.AddChild(buttons);
+
         return scroll;
     }
 
@@ -509,6 +528,12 @@ public partial class EnhancedInputDock
             var summary = item == null ? string.Empty : Describe(item);
             if (summary.Length > 0) text.AddChild(_ui.MutedLabel(summary, small: true, wrap: true));
             row.AddChild(text);
+            if (!modifiers && item is ComboTrigger)
+            {
+                var convert = new Button { Text = "Convert to sequence", TooltipText = "Replace this combo with the sequence it stands for, and open it in the Graph tab (undo puts the combo back)" };
+                convert.Pressed += () => ConvertToSequence(index);
+                row.AddChild(convert);
+            }
             var up = new Button { Icon = Icon("MoveUp"), Flat = true, TooltipText = "Move up", Disabled = i == 0 };
             up.Pressed += () => MoveStackItem(modifiers, index, -1);
             var down = new Button { Icon = Icon("MoveDown"), Flat = true, TooltipText = "Move down", Disabled = i == total - 1 };
@@ -521,7 +546,7 @@ public partial class EnhancedInputDock
             card.AddChild(row);
             card.GuiInput += e =>
             {
-                if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && item != null) EditInInspector(item);
+                if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && item != null) ShowInGraph(binding.Action, item);
             };
             cards.AddChild(card);
         }
@@ -585,11 +610,89 @@ public partial class EnhancedInputDock
         _ => value.ToString(),
     };
 
+    // A context's few settings, edited in place: its name, id, priority, whether it blocks lower ones, and its description.
+    private Control ContextForm(EnhancedInputMappingContext context)
+    {
+        var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        grid.AddThemeConstantOverride("h_separation", 10);
+        grid.AddThemeConstantOverride("v_separation", 6);
+        void Field(string label, string help, Control editor)
+        {
+            grid.AddChild(new Label { Text = label, TooltipText = help, MouseFilter = MouseFilterEnum.Pass, VerticalAlignment = VerticalAlignment.Center });
+            editor.TooltipText = help;
+            editor.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            grid.AddChild(editor);
+        }
+        void Text(string label, string help, StringName property, string value, Action after = null)
+        {
+            var edit = new LineEdit { Text = value ?? string.Empty, SelectAllOnFocus = true };
+            void Commit()
+            {
+                if (edit.Text == (value ?? string.Empty)) return;
+                Change($"Set context {label.ToLowerInvariant()}", context, property, edit.Text);
+                after?.Invoke();
+            }
+            edit.TextSubmitted += _ => Commit();
+            edit.FocusExited += Commit;
+            Field(label, help, edit);
+        }
+        Text("Name", "What the dock and the tools call it.", EnhancedInputMappingContext.PropertyName.Name, context.Name, RebuildContextFilter);
+        var id = new LineEdit { Text = context.Id, SelectAllOnFocus = true };
+        void CommitId()
+        {
+            string old = context.Id, now = id.Text.Trim();
+            if (now.Length == 0 || now == old) return;
+            // The old id stays findable: saved settings, recordings and configurations made with it still load.
+            var former = (context.FormerIds ?? System.Array.Empty<string>()).Where(f => f != now).ToList();
+            if (!former.Contains(old)) former.Add(old);
+            var undo = _plugin.GetUndoRedo();
+            undo.CreateAction("Set context id");
+            undo.AddDoProperty(context, EnhancedInputMappingContext.PropertyName.Id, now);
+            undo.AddUndoProperty(context, EnhancedInputMappingContext.PropertyName.Id, context.Get(EnhancedInputMappingContext.PropertyName.Id));
+            undo.AddDoProperty(context, EnhancedInputMappingContext.PropertyName.FormerIds, former.ToArray());
+            undo.AddUndoProperty(context, EnhancedInputMappingContext.PropertyName.FormerIds, context.Get(EnhancedInputMappingContext.PropertyName.FormerIds));
+            undo.AddDoMethod(this, MethodName.SaveContext, _selectedPath);
+            undo.AddUndoMethod(this, MethodName.SaveContext, _selectedPath);
+            undo.CommitAction();
+        }
+        id.TextSubmitted += _ => CommitId();
+        id.FocusExited += CommitId;
+        Field("Id", "What saves, rebinds and code use to find it. Changing it keeps the old one in Former Ids, so what was saved with it still loads.", id);
+        var priority = new SpinBox { MinValue = -1000, MaxValue = 1000, Step = 1, Value = context.DefaultPriority };
+        priority.ValueChanged += v => { if ((int)v != context.DefaultPriority) Change("Set context priority", context, EnhancedInputMappingContext.PropertyName.DefaultPriority, (int)v); };
+        Field("Priority", "Higher priorities are evaluated first, when added without one of their own.", priority);
+        var blocks = new CheckBox { Text = "On", ButtonPressed = context.BlockLowerPriority };
+        blocks.Toggled += on => Change(on ? "Block lower contexts" : "Stop blocking lower contexts", context, EnhancedInputMappingContext.PropertyName.BlockLowerPriority, on);
+        Field("Blocks lower", "While it is active, contexts with lower priority get no input.", blocks);
+        var mappings = new Label { Text = context.Bindings.Count.ToString(), VerticalAlignment = VerticalAlignment.Center };
+        mappings.AddThemeColorOverride("font_color", _ui.Muted);
+        Field("Mappings", "Its bindings: the rows under it in the tree.", mappings);
+
+        var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        column.AddThemeConstantOverride("separation", 6);
+        column.AddChild(grid);
+        column.AddChild(new Label { Text = "Description" });
+        var description = new TextEdit
+        {
+            Text = context.Description ?? string.Empty, WrapMode = TextEdit.LineWrappingMode.Boundary,
+            CustomMinimumSize = new Vector2(0, _ui.Px(72)), PlaceholderText = "What it is for (shown in tools and docs).",
+        };
+        description.FocusExited += () =>
+        {
+            if (description.Text != (context.Description ?? string.Empty))
+                Change("Set context description", context, EnhancedInputMappingContext.PropertyName.Description, description.Text);
+        };
+        column.AddChild(description);
+        return column;
+    }
+
     private void SetDetailEnabled(bool enabled)
     {
         _mappingFields.Visible = enabled;
         _selectionSummary.Visible = !enabled;
         if (_removeBinding != null) _removeBinding.Disabled = !enabled;
+        // An action's or a context's summary has its own buttons; the header's Graph is for a mapping.
+        if (Named<Button>("MappingGraphButton") is { } graph) graph.Visible = enabled;
     }
 
     private void UpdateDetail()
@@ -628,26 +731,22 @@ public partial class EnhancedInputDock
                         _selectionSummary.AddChild(grid);
                     }
                     var row = _ui.Row(6);
-                    row.AddChild(_ui.PrimaryButton("Mapping", () => AddBinding(), "Add", "Add another input for this action"));
-                    if (action != null) row.AddChild(_ui.Button("Open action", () => EditInInspector(action), "Edit"));
+                    row.AddChild(_ui.Button("Mapping", () => AddBinding(), "Add", "Add another input for this action"));
+                    if (action != null) row.AddChild(_ui.Button("Open in graph", () => ShowInGraph(action, null), "GraphEdit",
+                        "Open this action's graph: the action and every binding, trigger, modifier and macro, edited as nodes."));
                     _selectionSummary.AddChild(row);
                 }
                 else
                 {
                     _detailTitle.Text = context.Name;
                     _detailPath.Text = _selectedPath;
-                    var grid = _ui.KeyValues();
-                    _ui.AddKeyValue(grid, "Mappings", context.Bindings.Count.ToString());
-                    _ui.AddKeyValue(grid, "Priority", context.DefaultPriority.ToString());
-                    _ui.AddKeyValue(grid, "Blocks lower contexts", context.BlockLowerPriority ? "Yes" : "No");
-                    _selectionSummary.AddChild(grid);
-                    if (!string.IsNullOrWhiteSpace(context.Description)) _selectionSummary.AddChild(_ui.MutedLabel(context.Description, wrap: true));
+                    _selectionSummary.AddChild(ContextForm(context));
                     var row = _ui.Row(6);
-                    row.AddChild(_ui.PrimaryButton("Mapping", () => AddBinding(), "Add", "Add a mapping to this context"));
-                    row.AddChild(_ui.Button("Open context", () => EditInInspector(context), "Edit"));
+                    row.AddChild(_ui.Button("Mapping", () => AddBinding(), "Add", "Add a mapping to this context"));
                     _selectionSummary.AddChild(row);
                 }
                 _pathEdit.Text = _groupsEdit.Text = _rebindEdit.Text = _bindingName.Text = string.Empty;
+                ShowInputName(null);
                 ShowLimit(null);
                 UpdatePartsRow(null);
                 return;
@@ -655,6 +754,7 @@ public partial class EnhancedInputDock
 
             _detailTitle.Text = binding.Action?.Name ?? "(no action)";
             _detailPath.Text = $"{BindingEditing.PathOf(binding.Source)}   ·   {context.Name} #{_selectedIndex}";
+            ShowInputName(binding);
             var actions = AllActions();
             _actionPicker.Clear();
             _actionPicker.AddItem("(no action)");
@@ -684,6 +784,35 @@ public partial class EnhancedInputDock
         {
             _updatingDetail = false;
         }
+    }
+
+    // Two buttons drawn as one: the left keeps its left corners, the right its right corners.
+    private void JoinButtons(Button left, Button right)
+    {
+        foreach (var state in new[] { "normal", "hover", "pressed", "disabled", "focus", "hover_pressed" })
+        {
+            if (left.GetThemeStylebox(state, "Button") is StyleBoxFlat l)
+            {
+                var box = (StyleBoxFlat)l.Duplicate();
+                box.CornerRadiusTopRight = box.CornerRadiusBottomRight = 0;
+                left.AddThemeStyleboxOverride(state, box);
+            }
+            if (right.GetThemeStylebox(state, "Button") is StyleBoxFlat r)
+            {
+                var box = (StyleBoxFlat)r.Duplicate();
+                box.CornerRadiusTopLeft = box.CornerRadiusBottomLeft = 0;
+                right.AddThemeStyleboxOverride(state, box);
+            }
+        }
+    }
+
+    // The input's name as prompts and the graph show it ("Wheel Down"), with its device's icon (the input menu's).
+    private void ShowInputName(ActionBinding binding)
+    {
+        bool none = binding?.Source == null || binding.Source.Kind == SourceKind.None;
+        if (Named<Label>("MappingInputName") is { } name) name.Text = none ? (binding == null ? string.Empty : "none") : InputPrompts.GetName(binding.Source);
+        if (Named<TextureRect>("MappingInputIcon") is { } icon)
+            icon.Texture = none ? null : Icon(InputDeviceIcons.IconName(InputDeviceIcons.GroupOf(binding.Source)));
     }
 
     private void ApplyBindingName(string text)

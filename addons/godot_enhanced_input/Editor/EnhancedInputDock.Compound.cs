@@ -59,8 +59,8 @@ public partial class EnhancedInputDock
     {
         _compound = new MenuButton
         {
-            Text = "Compound", Flat = false, Icon = Icon("KeyboardPhysical") ?? Icon("Keyboard"),
-            TooltipText = "One input made of several, one per part of the control type (−X and +X for each axis; pitch, yaw and roll for a "
+            Text = string.Empty, Flat = false, Icon = Icon("KeyboardPhysical") ?? Icon("Keyboard"),
+            TooltipText = "Compound: one input made of several, one per part of the control type (−X and +X for each axis; pitch, yaw and roll for a "
                           + "rotation; a pose's position and orientation): pick a preset, or take the parts one after another, by listening or from the input list.",
         };
         var popup = _compound.GetPopup();
@@ -176,7 +176,7 @@ public partial class EnhancedInputDock
     {
         _compoundLayout = null;
         _compoundParts.Clear();
-        if (_compound != null) _compound.Text = "Compound";
+        if (_compound != null) _compound.Text = string.Empty;   // icon only
         _status?.AddThemeColorOverride("font_color", DimColor);
         ShowInputHint(null);
         if (message != null) SetStatus(message);

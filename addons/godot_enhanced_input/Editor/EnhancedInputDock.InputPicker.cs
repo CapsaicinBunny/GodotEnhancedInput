@@ -325,21 +325,7 @@ public partial class EnhancedInputDock
         return item;
     }
 
-    private static string DeviceIconName(string device) => device switch
-    {
-        "Keyboard" => "Keyboard",
-        "Mouse" => "InputEventMouseButton",
-        "Gamepad" => "JoyButton",
-        "Touchscreen" => "InputEventScreenTouch",
-        "Pen" => "InputEventMouseMotion",
-        "Device sensors" => "InputEventMagnifyGesture",
-        "Joysticks and wheels" => "JoyAxis",
-        "Xbox" or "PlayStation" or "Nintendo Switch" or "Steam" => "JoyButton",
-        "XR" => "XRController3D",
-        "Eye tracker" => "GuiVisibilityVisible",
-        "MIDI" => "AudioStreamPlayer",
-        _ => "InputEventAction",
-    };
+    private static string DeviceIconName(string device) => InputDeviceIcons.IconName(device);
 
     private void OnPickerSearchInput(InputEvent @event)
     {
