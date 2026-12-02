@@ -380,8 +380,10 @@ public partial class EnhancedInputDock
         var head = _ui.Row(6);
         head.AddChild(_ui.Subheading("Mapping inspector"));
         head.AddChild(DockUi.Spacer());
-        head.AddChild(_ui.Button("Graph", () => ShowInGraph(SelectedBinding()?.Action, SelectedBinding()), "GraphEdit",
-            "Open this action's graph: every binding, trigger, modifier and macro, edited as nodes."));
+        var graph = _ui.Button("Graph", () => ShowInGraph(SelectedBinding()?.Action, SelectedBinding()), "GraphEdit",
+            "Open this action's graph: every binding, trigger, modifier and macro, edited as nodes.");
+        graph.Name = "MappingGraphButton";
+        head.AddChild(graph);
         _removeBinding = _ui.Button(string.Empty, RemoveBinding, "Remove", "Remove this mapping (Delete).");
         head.AddChild(_removeBinding);
         body.AddChild(head);
@@ -613,6 +615,8 @@ public partial class EnhancedInputDock
         _mappingFields.Visible = enabled;
         _selectionSummary.Visible = !enabled;
         if (_removeBinding != null) _removeBinding.Disabled = !enabled;
+        // An action's or a context's summary has its own buttons; the header's Graph is for a mapping.
+        if (Named<Button>("MappingGraphButton") is { } graph) graph.Visible = enabled;
     }
 
     private void UpdateDetail()
@@ -652,7 +656,8 @@ public partial class EnhancedInputDock
                     }
                     var row = _ui.Row(6);
                     row.AddChild(_ui.Button("Mapping", () => AddBinding(), "Add", "Add another input for this action"));
-                    if (action != null) row.AddChild(_ui.Button("Open action", () => EditInInspector(action), "Edit"));
+                    if (action != null) row.AddChild(_ui.Button("Open in graph", () => ShowInGraph(action, null), "GraphEdit",
+                        "Open this action's graph: the action and every binding, trigger, modifier and macro, edited as nodes."));
                     _selectionSummary.AddChild(row);
                 }
                 else

@@ -42,7 +42,8 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   - The Graph tab lists them on the action node, and a macro's Event steps wire to them. Wires drop from the bottom of
     the action node into the top of each binding.
 - Mappings tab:
-  - Graph and remove sit in the inspector's header.
+  - Graph and remove sit in the inspector's header. An action's summary has one **Open in graph** button in place of
+    the header's Graph and "Open action".
   - Compound (an icon) and Listen form one two-part button, and Clear is an icon.
   - The input is named as the graph names it, with its device icon.
   - "Open mapping in the Inspector" and the Sequence card's "Edit sequence…" are gone: the graph is where they lead.
