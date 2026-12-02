@@ -115,39 +115,53 @@ public partial class SequenceWorkspace
         bar.MoveChild(picture, 0);
     }
 
+    // The graph's palette: flat dark greys, colour only on outlines, dots and wires.
+    private static readonly Color NodeBody = new(0.137f, 0.137f, 0.145f);
+    private static readonly Color BlockFill = new(0.185f, 0.185f, 0.195f);
+    private static readonly Color BlockFillSelected = new(0.235f, 0.235f, 0.25f);
+    private static readonly Color Seam = new(0.09f, 0.09f, 0.1f);
+    private static readonly Color Ink = new(0.86f, 0.86f, 0.88f);
+    private static readonly Color Faint = new(0.6f, 0.6f, 0.63f);
+
     private StyleBoxFlat BlockStyle(Color colour, bool selected)
     {
         var box = new StyleBoxFlat
         {
-            BgColor = selected ? colour.Darkened(0.55f) : new Color(1, 1, 1, 0.05f),
-            BorderColor = colour,
-            BorderWidthLeft = 3,
-            BorderWidthTop = selected ? 1 : 0, BorderWidthRight = selected ? 1 : 0, BorderWidthBottom = selected ? 1 : 0,
-            ContentMarginLeft = 10, ContentMarginRight = 6, ContentMarginTop = 5, ContentMarginBottom = 5,
+            BgColor = selected ? BlockFillSelected : BlockFill,
+            BorderColor = selected ? colour : Seam,
+            ContentMarginLeft = 8, ContentMarginRight = 6, ContentMarginTop = 4, ContentMarginBottom = 4,
         };
+        box.SetBorderWidthAll(1);
         box.SetCornerRadiusAll(3);
         return box;
     }
 
-    // A block inside a container: what it is, a summary, and (for modifiers and triggers) a remove button.
+    // A block inside a node: a coloured dot, its name, its value on the right, and (for modifiers and triggers) a remove button.
     private PanelContainer Block(GraphItem item, string title, string summary, Color colour, Action remove = null, Control extra = null)
     {
         var ui = Ui;
         _items[item.Key] = item;
-        var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, TooltipText = summary, CustomMinimumSize = new Vector2(ui.Px(220), 0) };
+        var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, TooltipText = summary, CustomMinimumSize = new Vector2(ui.Px(260), 0) };
         bool selected = item.Key == _selectedKey || (_selectAfterBuild != null && item.Target == _selectAfterBuild);
         if (selected) _selectedKey = item.Key;
         panel.AddThemeStyleboxOverride("panel", BlockStyle(colour, selected));
         var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 6);
+        var dot = new Label { Text = "●", VerticalAlignment = VerticalAlignment.Center };
+        dot.AddThemeColorOverride("font_color", colour);
+        dot.AddThemeFontSizeOverride("font_size", ui.Px(9));
+        row.AddChild(dot);
         var name = new Label { Text = title, VerticalAlignment = VerticalAlignment.Center };
-        if (ui.BoldFont != null) name.AddThemeFontOverride("font", ui.BoldFont);
-        name.AddThemeColorOverride("font_color", colour.Lightened(0.35f));
+        name.AddThemeColorOverride("font_color", Ink);
         row.AddChild(name);
-        row.AddChild(new Label { Text = summary, ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, Modulate = new Color(1, 1, 1, 0.65f), VerticalAlignment = VerticalAlignment.Center });
+        var value = new Label { Text = summary, ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        value.AddThemeColorOverride("font_color", Faint);
+        row.AddChild(value);
         if (extra != null) row.AddChild(extra);
         if (remove != null)
         {
             var x = new Button { Text = "✕", Flat = true, TooltipText = "Remove", FocusMode = FocusModeEnum.None };
+            x.AddThemeColorOverride("font_color", Faint);
             x.Pressed += remove;
             row.AddChild(x);
         }
@@ -186,41 +200,62 @@ public partial class SequenceWorkspace
         return row;
     }
 
-    // Node styles: a rounded card in the node's colour — its title bar tinted, its body dark with a coloured edge; the
-    // action's node larger-cornered and edged more strongly than the bindings under it.
-    private GraphNode Container(string name, string title, Color colour, Vector2 at, string key, bool master = false)
+    // Node style: a flat dark context outlined in its colour, its title centred with a small badge on the right.
+    private GraphNode Container(string name, string title, Color colour, Vector2 at, string key, bool master = false, string badge = null)
     {
+        var ui = Ui;
         var node = new GraphNode { Name = name, Title = title, PositionOffset = at };
-        node.AddThemeConstantOverride("separation", 7);
-        int radius = master ? 12 : 8, edge = master ? 2 : 1;
-        StyleBoxFlat Part(Color background, Color border, int width, bool top)
+        node.AddThemeConstantOverride("separation", 4);
+        int edge = master ? 3 : 2;
+        StyleBoxFlat Part(Color border, int width, bool top)
         {
-            var box = new StyleBoxFlat { BgColor = background, BorderColor = border, ContentMarginLeft = 10, ContentMarginRight = 10 };
+            var box = new StyleBoxFlat { BgColor = NodeBody, BorderColor = border, ContentMarginLeft = 8, ContentMarginRight = 8 };
             box.SetBorderWidthAll(width);
             if (top)
             {
-                box.CornerRadiusTopLeft = box.CornerRadiusTopRight = radius;
+                box.CornerRadiusTopLeft = box.CornerRadiusTopRight = 5;
                 box.BorderWidthBottom = 0;
-                box.ContentMarginTop = 6;
-                box.ContentMarginBottom = 6;
+                box.ContentMarginTop = 7;
+                box.ContentMarginBottom = 5;
             }
             else
             {
-                box.CornerRadiusBottomLeft = box.CornerRadiusBottomRight = radius;
+                box.CornerRadiusBottomLeft = box.CornerRadiusBottomRight = 5;
                 box.BorderWidthTop = 0;
-                box.ContentMarginTop = 8;
-                box.ContentMarginBottom = 10;
-                box.ShadowColor = new Color(0, 0, 0, 0.35f);
-                box.ShadowSize = 6;
+                box.ContentMarginTop = 4;
+                box.ContentMarginBottom = 8;
             }
             return box;
         }
-        var body = new Color(0.11f, 0.115f, 0.13f, 0.96f);
-        node.AddThemeStyleboxOverride("titlebar", Part(colour.Darkened(0.5f), colour.Darkened(0.1f), edge, true));
-        node.AddThemeStyleboxOverride("titlebar_selected", Part(colour.Darkened(0.3f), colour.Lightened(0.35f), edge + 1, true));
-        node.AddThemeStyleboxOverride("panel", Part(body, colour.Darkened(0.1f) with { A = 0.85f }, edge, false));
-        node.AddThemeStyleboxOverride("panel_selected", Part(body, colour.Lightened(0.35f), edge + 1, false));
+        node.AddThemeStyleboxOverride("titlebar", Part(colour, edge, true));
+        node.AddThemeStyleboxOverride("titlebar_selected", Part(colour.Lightened(0.35f), edge + 1, true));
+        node.AddThemeStyleboxOverride("panel", Part(colour, edge, false));
+        node.AddThemeStyleboxOverride("panel_selected", Part(colour.Lightened(0.35f), edge + 1, false));
         node.SetMeta("colour", colour);
+
+        // Title centred, in the node's colour; a badge (its device, MACRO, the value kind) at the right.
+        var bar = node.GetTitlebarHBox();
+        foreach (var child in bar.GetChildren())
+            if (child is Label label)
+            {
+                label.HorizontalAlignment = HorizontalAlignment.Center;
+                label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                label.AddThemeColorOverride("font_color", Ink);
+                if (master) label.AddThemeFontSizeOverride("font_size", ui.Px(16));
+            }
+        if (!string.IsNullOrEmpty(badge))
+        {
+            var pill = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+            var box = new StyleBoxFlat { BgColor = Colors.Transparent, BorderColor = Faint, ContentMarginLeft = 5, ContentMarginRight = 5, ContentMarginTop = 0, ContentMarginBottom = 0 };
+            box.SetBorderWidthAll(1);
+            box.SetCornerRadiusAll(7);
+            pill.AddThemeStyleboxOverride("panel", box);
+            var text = new Label { Text = badge.ToUpperInvariant(), VerticalAlignment = VerticalAlignment.Center };
+            text.AddThemeFontSizeOverride("font_size", ui.Px(9));
+            text.AddThemeColorOverride("font_color", Faint);
+            pill.AddChild(text);
+            bar.AddChild(pill);
+        }
         _nodeKeys[node.Name] = key;
         return node;
     }
@@ -229,35 +264,40 @@ public partial class SequenceWorkspace
 
     private static readonly Color Orange = new(1f, 0.6f, 0.25f);
 
-    // A titled group inside a node (Triggers, Modifiers): its items, and a + that adds one.
-    private PanelContainer Group(string title, Color colour, Action<Control> add, IEnumerable<Control> items)
+    // A section of a node (Triggers, Modifiers): a small caption with +, then its blocks — or a faint line saying it is empty.
+    private Control Group(string title, Color colour, Action<Control> add, IEnumerable<Control> items)
     {
-        var panel = new PanelContainer();
-        var box = new StyleBoxFlat { BgColor = colour with { A = 0.06f }, BorderColor = colour with { A = 0.7f }, ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 5, ContentMarginBottom = 7 };
-        box.SetBorderWidthAll(1);
-        box.SetCornerRadiusAll(4);
-        panel.AddThemeStyleboxOverride("panel", box);
+        var ui = Ui;
         var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 5);
+        column.AddThemeConstantOverride("separation", 3);
         var head = new HBoxContainer();
-        var name = new Label { Text = title, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        name.AddThemeColorOverride("font_color", colour.Lightened(0.3f));
+        var name = new Label { Text = title.ToUpperInvariant(), SizeFlagsHorizontal = SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center };
+        name.AddThemeFontSizeOverride("font_size", ui.Px(10));
+        name.AddThemeColorOverride("font_color", colour.Lerp(Faint, 0.45f));
         head.AddChild(name);
         Button plus = null;
         plus = new Button { Text = "+", Flat = true, FocusMode = FocusModeEnum.None, TooltipText = $"Add to {title}" };
+        plus.AddThemeColorOverride("font_color", Faint);
         plus.Pressed += () => add(plus);
         head.AddChild(plus);
         column.AddChild(head);
-        foreach (var item in items) column.AddChild(item);
-        panel.AddChild(column);
-        return panel;
+        int count = 0;
+        foreach (var item in items) { column.AddChild(item); count++; }
+        if (count == 0)
+        {
+            var empty = new Label { Text = $"No {title.ToLowerInvariant()}", HorizontalAlignment = HorizontalAlignment.Center };
+            empty.AddThemeColorOverride("font_color", Faint with { A = 0.45f });
+            empty.AddThemeFontSizeOverride("font_size", ui.Px(11));
+            column.AddChild(empty);
+        }
+        return column;
     }
 
     // The header block of a node or a step: bigger, like the key it stands for.
     private PanelContainer Header(GraphItem item, string title, string summary, Color colour, Action remove = null, Control extra = null)
     {
         var block = Block(item, title, summary, colour, remove, extra);
-        block.CustomMinimumSize = new Vector2(Ui.Px(300), Ui.Px(34));
+        block.CustomMinimumSize = new Vector2(Ui.Px(290), Ui.Px(30));
         return block;
     }
 
@@ -272,11 +312,11 @@ public partial class SequenceWorkspace
         bool macro = noInput && triggers.Any(t => t is SequenceTrigger);
         title = MappingTitle(binding, macro);
         var inputItem = new GraphItem("i" + key, GraphKind.Input, path, binding, bindingIndex, binding);
-        var node = Container(name, title, macro ? ui.Macro : ui.Accent, at, inputItem.Key);
+        var node = Container(name, title, macro ? ui.Macro : ui.Accent, at, inputItem.Key,
+            badge: macro ? "macro" : noInput ? "no input" : InputDeviceIcons.GroupOf(binding.Source));
         AddDeviceIcon(node, binding.Source, macro);
 
-        node.AddChild(Header(inputItem, noInput ? (macro ? "No input" : "No input") : InputPrompts.GetName(binding.Source),
-            noInput ? (macro ? "its steps fire it" : "pick one on the right") : InputSourcePath.Format(binding.Source), ui.Accent));
+        node.AddChild(Header(inputItem, "Input", noInput ? (macro ? "none: its steps fire it" : "none: pick one") : InputSourcePath.Format(binding.Source), ui.Accent));
 
         var triggerBlocks = new List<Control>();
         for (int t = 0; t < triggers.Count; t++)
@@ -366,12 +406,12 @@ public partial class SequenceWorkspace
     {
         var ui = Ui;
         var panel = new PanelContainer();
-        var frame = new StyleBoxFlat { BgColor = ui.Accent with { A = 0.05f }, BorderColor = ui.Accent.Darkened(0.2f), ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 6, ContentMarginBottom = 7 };
-        frame.SetBorderWidthAll(2);
+        var frame = new StyleBoxFlat { BgColor = NodeBody.Lightened(0.03f), BorderColor = ui.Accent.Darkened(0.35f), ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 5, ContentMarginBottom = 6 };
+        frame.SetBorderWidthAll(1);
         frame.SetCornerRadiusAll(4);
         panel.AddThemeStyleboxOverride("panel", frame);
         var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 5);
+        column.AddThemeConstantOverride("separation", 4);
         string what = step switch
         {
             TriggerNode t => t.Source == StepSource.Action ? t.Action?.GetDisplayName() ?? "(no action)" : t.Input == null || t.Input.Kind == SourceKind.None ? "(pick an input)" : InputPrompts.GetName(t.Input),
@@ -625,14 +665,15 @@ public partial class SequenceWorkspace
 
         // The action on top: its events (shared by every binding), its own triggers and modifiers, + Binding, the output.
         var actionItem = new GraphItem("a", GraphKind.Action, null, null, -1, action);
-        var master = Container("master", $"{action.GetDisplayName()}  ·  action", ui.Accent, new Vector2(Math.Max(0, x / 2 - 180), 0), actionItem.Key, master: true);
+        var master = Container("master", action.GetDisplayName(), ui.Accent, new Vector2(Math.Max(0, x / 2 - 170), 0), actionItem.Key, master: true, badge: action.ValueKind.ToString());
         _items[actionItem.Key] = actionItem;
-        master.AddChild(Header(actionItem, action.GetDisplayName(), $"{action.ValueKind} · adds up: {action.Accumulation}", ui.Accent));
+        master.AddChild(Header(actionItem, "Adds up", action.Accumulation.ToString(), ui.Accent));
         if (containers.Count == 0) master.AddChild(ui.MutedLabel("No bindings yet: + Binding", small: true));
 
         var eventsHead = new HBoxContainer();
-        var eventsTitle = new Label { Text = "Events (every binding)", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        eventsTitle.AddThemeColorOverride("font_color", ui.Warning);
+        var eventsTitle = new Label { Text = "EVENTS", SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = "Shared by every binding" };
+        eventsTitle.AddThemeFontSizeOverride("font_size", ui.Px(10));
+        eventsTitle.AddThemeColorOverride("font_color", ui.Warning.Lerp(Faint, 0.45f));
         eventsHead.AddChild(eventsTitle);
         var addEvent = new Button { Text = "+", Flat = true, FocusMode = FocusModeEnum.None, TooltipText = "Add an event: when it runs, and what it does" };
         addEvent.Pressed += () => AddActionEvent(action);
@@ -661,7 +702,7 @@ public partial class SequenceWorkspace
             triggerBlocks.Add(Block(item, trigger == null ? "(empty)" : InspectorName(trigger.GetType()), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger,
                 () => { _selectedKey = string.Empty; EditList(item, true, "Remove trigger", l => l.RemoveAt(index)); }));
         }
-        master.AddChild(Group("Triggers (on the action)", ui.Trigger, anchor => OpenChainList(anchor, null, actionItem, -1, modifiers: false), triggerBlocks));
+        master.AddChild(Group("Triggers", ui.Trigger, anchor => OpenChainList(anchor, null, actionItem, -1, modifiers: false), triggerBlocks));
         var modifierBlocks = new List<Control>();
         for (int m = 0; m < ownModifiers.Count; m++)
         {
@@ -671,7 +712,7 @@ public partial class SequenceWorkspace
             modifierBlocks.Add(Block(item, modifier == null ? "(empty)" : InspectorName(modifier.GetType()), modifier == null ? string.Empty : StackEntryInfo.SummaryOf(modifier.GetType()), ui.Modifier,
                 () => { _selectedKey = string.Empty; EditList(item, false, "Remove modifier", l => l.RemoveAt(index)); }));
         }
-        master.AddChild(Group("Modifiers (on the action)", ui.Modifier, anchor => OpenChainList(anchor, null, actionItem, ownModifiers.Count, triggers: false), modifierBlocks));
+        master.AddChild(Group("Modifiers", ui.Modifier, anchor => OpenChainList(anchor, null, actionItem, ownModifiers.Count, triggers: false), modifierBlocks));
         var addBinding = new MenuButton { Text = "+ Binding", Flat = false, TooltipText = "A new binding for this action, in a context: a node you give an input, triggers, modifiers or macro steps" };
         addBinding.AboutToPopup += () => FillAddMappingMenu(addBinding.GetPopup());
         addBinding.GetPopup().IndexPressed += index => AddMapping(addBinding.GetPopup().GetItemMetadata((int)index).AsString());

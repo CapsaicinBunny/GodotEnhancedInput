@@ -35,7 +35,8 @@ public partial class ActionGraphEdit : GraphEdit
     public override void _Draw()
     {
         if (!VerticalWires) return;
-        float width = Mathf.Max(1.5f, 3f * Zoom);
+        float width = Mathf.Max(1.25f, 2f * Zoom);
+        float port = Mathf.Max(3.5f, 5f * Zoom);
         foreach (var (from, to, index, count, colour) in DropWires)
         {
             if (!IsInstanceValid(from) || !IsInstanceValid(to) || !from.Visible || !to.Visible) continue;
@@ -45,9 +46,17 @@ public partial class ActionGraphEdit : GraphEdit
             var end = new Vector2(b.Position.X + b.Size.X / 2, b.Position.Y);
             float reach = Mathf.Max(30f * Zoom, Mathf.Abs(end.Y - start.Y) * 0.5f);
             DrawPolyline(Curve(start, start + new Vector2(0, reach), end - new Vector2(0, reach), end), colour, width, true);
-            DrawCircle(start, width * 1.6f, colour);
-            DrawCircle(end, width * 1.6f, colour);
+            Port(start, port, colour);
+            Port(end, port, colour);
         }
+    }
+
+    // A flow port: a ring in the wire's colour around a filled dot, on the node's edge.
+    private void Port(Vector2 at, float radius, Color colour)
+    {
+        DrawCircle(at, radius + 1.5f, new Color(0.137f, 0.137f, 0.145f));
+        DrawArc(at, radius, 0, Mathf.Tau, 24, colour, Mathf.Max(1.25f, radius * 0.35f), true);
+        DrawCircle(at, radius * 0.45f, colour);
     }
 
     /// <inheritdoc/>
