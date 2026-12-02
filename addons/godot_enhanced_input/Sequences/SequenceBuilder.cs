@@ -39,7 +39,13 @@ public static class SequenceBuilder
             foreach (var step in combo.Steps)
             {
                 if (step == null) continue;
-                var moment = (step.CompletesOn & ActionEvents.Completed) != 0 && (step.CompletesOn & ActionEvents.Triggered) == 0 ? PressMoment.Release : PressMoment.Press;
+                // The combo step's event, as the step's moment (a combo counts the first of its events).
+                var on = step.CompletesOn;
+                var moment = (on & ActionEvents.Triggered) != 0 ? ActionStepMoment.Triggered
+                    : (on & ActionEvents.Completed) != 0 ? ActionStepMoment.Completed
+                    : (on & ActionEvents.Started) != 0 ? ActionStepMoment.Started
+                    : (on & ActionEvents.Canceled) != 0 ? ActionStepMoment.Canceled
+                    : ActionStepMoment.Triggered;
                 var node = PressNode.Of(step.Action, moment);
                 if (steps.Count > 0) node.MaxSeconds = step.TimeLimit;
                 steps.Add(node);

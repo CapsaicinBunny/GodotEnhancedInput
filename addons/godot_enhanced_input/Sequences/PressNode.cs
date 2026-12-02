@@ -23,9 +23,30 @@ public enum PressMoment
     Hold,
 }
 
+/// <summary>What a <see cref="PressNode"/> on an action waits for: its input, or one of its trigger events.</summary>
+public enum ActionStepMoment
+{
+    /// <summary>The action's input goes down (before its triggers: a fresh press).</summary>
+    InputPressed,
+    /// <summary>The action's input is genuinely let go (not taken away by a context, a device or a mode change).</summary>
+    InputReleased,
+    /// <summary>The action's input is held for <see cref="PressNode.HoldSeconds"/>.</summary>
+    InputHeld,
+    /// <summary>The action starts (leaves idle).</summary>
+    Started,
+    /// <summary>The action becomes triggered (a fresh trigger: one already triggered when the step is reached does not count).</summary>
+    Triggered,
+    /// <summary>The action completes (triggered, then idle).</summary>
+    Completed,
+    /// <summary>The action is canceled (ongoing, then idle without triggering, or cut off).</summary>
+    Canceled,
+}
+
 /// <summary>
-/// Waits for an input: a key, a button or an axis pushed past half (<see cref="StepSource.Input"/>), or another action's
-/// events (<see cref="StepSource.Action"/>) — pressed, let go, or held for a time.
+/// Waits for an input: a key, a button or an axis pushed past half (<see cref="StepSource.Input"/>) — pressed, let go,
+/// or held — or another action (<see cref="StepSource.Action"/>): its input pressed, let go or held, or one of its
+/// trigger events (started, triggered, completed, canceled). A release counts only when the input is let go: one taken
+/// away (its context removed, its device lost, the mode changed) is not a release.
 /// </summary>
 [Tool]
 public partial class PressNode : SequenceNode
@@ -42,11 +63,15 @@ public partial class PressNode : SequenceNode
     [Help("The action to wait for.")]
     [Export] public EnhancedInputAction Action { get; set; }
 
-    /// <summary>Which moment counts.</summary>
+    /// <summary>Which moment of the input counts (<see cref="StepSource.Input"/>).</summary>
     [Help("Press: it goes down. Release: it is let go. Hold: it is held for Hold Seconds.")]
     [Export] public PressMoment Moment { get; set; } = PressMoment.Press;
 
-    /// <summary>How long it must be held (<see cref="PressMoment.Hold"/>).</summary>
+    /// <summary>Which moment of the action counts (<see cref="StepSource.Action"/>).</summary>
+    [Help("Input Pressed / Released / Held: the action's input, before its triggers (a one-shot trigger fires once, but the input stays held). Started, Triggered, Completed, Canceled: its trigger events.")]
+    [Export] public ActionStepMoment ActionMoment { get; set; } = ActionStepMoment.Triggered;
+
+    /// <summary>How long it must be held (<see cref="PressMoment.Hold"/>, <see cref="ActionStepMoment.InputHeld"/>).</summary>
     [Help("With Hold: how long it must be held.")]
     [Export(PropertyHint.Range, "0,10,0.01,or_greater,suffix:s")] public float HoldSeconds { get; set; } = 0.5f;
 
@@ -56,16 +81,37 @@ public partial class PressNode : SequenceNode
     /// <summary>A press of an input.</summary>
     public static PressNode Of(InputSource input, PressMoment moment = PressMoment.Press) => new() { Input = input, Moment = moment };
 
-    /// <summary>A press of an action (its Triggered event).</summary>
-    public static PressNode Of(EnhancedInputAction action, PressMoment moment = PressMoment.Press) => new() { Source = StepSource.Action, Action = action, Moment = moment };
+    /// <summary>A moment of an action (by default: it becomes triggered).</summary>
+    public static PressNode Of(EnhancedInputAction action, ActionStepMoment moment = ActionStepMoment.Triggered)
+        => new() { Source = StepSource.Action, Action = action, ActionMoment = moment };
 
+    /// <inheritdoc/>
+    public override bool ReadsUnsupportedValue => Source == StepSource.Input && IsStructured(Input);
+
+    /// <inheritdoc/>
+    public override ActionValueKind? StepValueKind => Source == StepSource.Input && Input != null ? KindOf(Input) : null;
+
+    // What "down" is: the input pushed, the action's input held (actuated, for structured actions), or the action triggered.
     private bool IsDown(in SequenceContext context, NodeRun run)
     {
+        if (ReadsUnsupportedValue) return false;
         var player = context.Player;
         if (Source == StepSource.Action)
-            return Action != null && player.GetPhaseThisTick(Action) == TriggerPhase.Triggered;
+        {
+            if (Action == null) return false;
+            var phase = player.GetPhaseThisTick(Action);
+            return ActionMoment is ActionStepMoment.InputPressed or ActionStepMoment.InputReleased or ActionStepMoment.InputHeld
+                ? player.GetState(Action).InputValue.IsNonZero
+                : phase == TriggerPhase.Triggered;
+        }
         return Input != null && PushOf(Modify(context, run, Input.Read(player), KindOf(Input))) >= 0.5f;
     }
+
+    // Whether the input was taken away in this step rather than let go.
+    private bool WasCut(in SequenceContext context)
+        => Source == StepSource.Action
+            ? Action != null && context.Player.GetState(Action).InputCut.HasValue
+            : context.Player.WasCut(Input);
 
     /// <inheritdoc/>
     public override void Enter(in SequenceContext context, NodeRun run) => run.WasDown = IsDown(context, run);
@@ -76,10 +122,37 @@ public partial class PressNode : SequenceNode
         bool down = IsDown(context, run);
         bool was = run.WasDown;
         run.WasDown = down;
+        if (Source == StepSource.Action)
+        {
+            switch (ActionMoment)
+            {
+                case ActionStepMoment.Started:
+                case ActionStepMoment.Completed:
+                case ActionStepMoment.Canceled:
+                {
+                    if (Action == null) return NodeResult.Waiting;
+                    var wanted = ActionMoment switch
+                    {
+                        ActionStepMoment.Started => ActionEvents.Started,
+                        ActionStepMoment.Completed => ActionEvents.Completed,
+                        _ => ActionEvents.Canceled,
+                    };
+                    // This step's events only, so two steps in a row never count the same event.
+                    return (context.Player.GetEventsThisTick(Action) & wanted) != 0 ? NodeResult.Done : NodeResult.Waiting;
+                }
+                case ActionStepMoment.InputReleased:
+                    return was && !down && !WasCut(context) ? NodeResult.Done : NodeResult.Waiting;
+                case ActionStepMoment.InputHeld:
+                    run.Timer = down ? run.Timer + context.Delta : 0;
+                    return down && run.Timer + 1e-6 >= HoldSeconds ? NodeResult.Done : NodeResult.Waiting;
+                default:   // InputPressed, Triggered: a fresh edge
+                    return down && !was ? NodeResult.Done : NodeResult.Waiting;
+            }
+        }
         switch (Moment)
         {
             case PressMoment.Release:
-                return was && !down ? NodeResult.Done : NodeResult.Waiting;
+                return was && !down && !WasCut(context) ? NodeResult.Done : NodeResult.Waiting;
             case PressMoment.Hold:
                 run.Timer = down ? run.Timer + context.Delta : 0;
                 return down && run.Timer + 1e-6 >= HoldSeconds ? NodeResult.Done : NodeResult.Waiting;
@@ -101,7 +174,21 @@ public partial class PressNode : SequenceNode
     /// <inheritdoc/>
     public override string Describe()
     {
-        string what = Source == StepSource.Action ? NameOf(Action) : NameOf(Input);
+        if (Source == StepSource.Action)
+        {
+            string name = NameOf(Action);
+            return ActionMoment switch
+            {
+                ActionStepMoment.InputPressed => $"Press {name}",
+                ActionStepMoment.InputReleased => $"Release {name}",
+                ActionStepMoment.InputHeld => $"Hold {name} {HoldSeconds:0.##} s",
+                ActionStepMoment.Started => $"{name} started",
+                ActionStepMoment.Completed => $"{name} completed",
+                ActionStepMoment.Canceled => $"{name} canceled",
+                _ => $"{name} triggered",
+            };
+        }
+        string what = NameOf(Input);
         return Moment switch
         {
             PressMoment.Release => $"Release {what}",
@@ -118,7 +205,9 @@ public partial class PressNode : SequenceNode
         {
             nameof(Input) => Source != StepSource.Input,
             nameof(Action) => Source != StepSource.Action,
-            nameof(HoldSeconds) => Moment != PressMoment.Hold,
+            nameof(Moment) => Source != StepSource.Input,
+            nameof(ActionMoment) => Source != StepSource.Action,
+            nameof(HoldSeconds) => Source == StepSource.Action ? ActionMoment != ActionStepMoment.InputHeld : Moment != PressMoment.Hold,
             _ => false,
         };
         if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;

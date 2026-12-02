@@ -73,6 +73,22 @@ public abstract partial class SequenceNode : Resource
     /// <summary>True for nodes with their own timing, which have no window.</summary>
     public virtual bool HasWindow => !IsInstant;
 
+    /// <summary>
+    /// True when the step would read a structured value (a pose, a ray, a contact, a pen, a skeleton…) as numbers: steps
+    /// run triggers, modifiers and motions on plain numbers, which would lose its fields, flags and sample. Such a step
+    /// never counts, and the validator reports it (<c>sequence-structured-value</c>).
+    /// </summary>
+    public virtual bool ReadsUnsupportedValue => false;
+
+    /// <summary>Whether an action's values are structured (steps can wait for its input and events, not read its value).</summary>
+    protected static bool IsStructured(EnhancedInputAction action) => action != null && ValueFields.IsStructured(action.ValueKind);
+
+    /// <summary>Whether an input gives a structured sample (a pose or ray composite) rather than numbers.</summary>
+    protected static bool IsStructured(InputSource source) => source != null && source.IsSampleComposite;
+
+    /// <summary>The kind of value the step runs its wired modifiers on, or null when it runs none.</summary>
+    public virtual ActionValueKind? StepValueKind => null;
+
     /// <summary>How many parts the node tracks (chords).</summary>
     public virtual int Parts => 0;
 

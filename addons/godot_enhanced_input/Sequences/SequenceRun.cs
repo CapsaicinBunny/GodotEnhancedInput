@@ -14,6 +14,9 @@ public sealed class NodeRun
     /// <summary>The angle swept so far, in degrees (motions).</summary>
     public double Swept;
 
+    /// <summary>The furthest a turn got so far, in degrees (motions: how far it may go back is measured from here).</summary>
+    public double Peak;
+
     /// <summary>The last angle read, in radians (motions).</summary>
     public double LastAngle;
 
@@ -28,6 +31,12 @@ public sealed class NodeRun
 
     /// <summary>The modifier nodes wired into the node's value, in the order they run.</summary>
     public ModifierNode[] Chain = Array.Empty<ModifierNode>();
+
+    /// <summary>
+    /// The markers (by node index) on the way to this node that wait for it: on an alternative, they run only if this node
+    /// is the one done first.
+    /// </summary>
+    public readonly System.Collections.Generic.List<int> Markers = new();
 
     /// <summary>Each of those modifiers' memory.</summary>
     public ModifierMemory[] Memories = Array.Empty<ModifierMemory>();
@@ -53,10 +62,12 @@ public sealed class NodeRun
         Elapsed = 0;
         Timer = 0;
         Swept = 0;
+        Peak = 0;
         LastAngle = 0;
         HasLast = false;
         WasDown = false;
         Armed = false;
+        Markers.Clear();
         if (PartTimes.Length < parts) PartTimes = new double[parts];
         for (int i = 0; i < PartTimes.Length; i++) PartTimes[i] = -1;
     }
@@ -79,8 +90,12 @@ public sealed class SequenceRun
     /// <summary>The nodes being waited for, by index into the sequence's nodes.</summary>
     public readonly System.Collections.Generic.List<int> Frontier = new();
 
-    // Instant nodes being walked through while the run moves on (kept to avoid allocating).
+    // Instant nodes being walked through while the run moves on, and the walk entry each was reached from; then where
+    // each node waited for, and each end, was reached from (kept to avoid allocating).
     internal readonly System.Collections.Generic.List<int> Pending = new();
+    internal readonly System.Collections.Generic.List<int> PendingParent = new();
+    internal readonly System.Collections.Generic.List<int> FrontierEntry = new();
+    internal readonly System.Collections.Generic.List<int> EndEntries = new();
 
     /// <summary>Each node's progress, by index.</summary>
     public NodeRun[] Nodes = Array.Empty<NodeRun>();

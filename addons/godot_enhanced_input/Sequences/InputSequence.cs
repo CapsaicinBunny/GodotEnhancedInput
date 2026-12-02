@@ -274,7 +274,10 @@ public partial class InputSequence : Resource
             foreach (int index in run.Frontier) run.Nodes[index].Fresh();
         }
         var conditions = new ConditionContext(context.Player, context.Action, context.Delta);
-        if (run.Started && CancelWhen != null && CancelWhen.Evaluate(conditions))
+        // Cancel When ends a run under way, and keeps one from starting while it holds (the steps still watch their
+        // inputs, so a press made meanwhile is not taken as fresh later).
+        bool canceled = CancelWhen != null && CancelWhen.Evaluate(conditions);
+        if (canceled && run.Started)
         {
             Break(run, SequenceBreak.Canceled, -1, context);
             return TriggerPhase.Idle;
@@ -299,9 +302,14 @@ public partial class InputSequence : Resource
             if (result == NodeResult.Done && allowed && inWindow && done < 0) done = index;
         }
 
-        if (done >= 0)
+        if (done >= 0 && !canceled)
         {
             run.Started = true;
+            // The markers waiting for this step (it won its alternatives) run first, then the step's moment.
+            var markers = run.Nodes[done].Markers;
+            for (int m = 0; m < markers.Count; m++)
+                if (_nodeList[markers[m]] is EventNode marker) context.Player.QueueSequenceMarker(context.Action, marker);
+            markers.Clear();
             context.Player.QueueActionMoment(context.Action, ActionEventMoment.MacroStep, step: _nodeList[done].Id);
             if (Advance(run, done, context, fire: true))
             {
@@ -335,16 +343,24 @@ public partial class InputSequence : Resource
         Advance(run, _start, context, fire: false);
     }
 
-    // Moves the run past a node: the nodes after it are waited for; markers and the end pass at once.
+    // Moves the run past a node: the nodes after it are waited for, and the end passes at once. Markers on the way run
+    // when the way they are on is taken: at once when every node now waited for (and every end) lies after them; when
+    // they sit on one alternative, only once a node after them is done first (they wait in that node's Markers). With
+    // fire off (a new run), every marker waits: a marker right after the start runs when the first step is done.
     private bool Advance(SequenceRun run, int from, in SequenceContext context, bool fire)
     {
         run.Frontier.Clear();
+        run.FrontierEntry.Clear();
+        run.EndEntries.Clear();
         bool ended = false;
         // Instant nodes are walked through; a node count bounds the walk, so a loop of markers cannot hang.
         int budget = _nodeList.Length * 2 + 4;
         var pending = run.Pending;
+        var parents = run.PendingParent;
         pending.Clear();
+        parents.Clear();
         pending.Add(from);
+        parents.Add(-1);
         for (int p = 0; p < pending.Count && budget-- > 0; p++)
         {
             var next = _next[pending[p]];
@@ -353,11 +369,10 @@ public partial class InputSequence : Resource
                 int index = next[n];
                 var node = _nodeList[index];
                 if (node == null || !node.IsStep) continue;
-                if (node is EndNode) { if (fire) ended = true; continue; }
+                if (node is EndNode) { if (fire) { ended = true; run.EndEntries.Add(p); } continue; }
                 if (node.IsInstant)
                 {
-                    if (fire && node is EventNode marker) context.Player.QueueSequenceMarker(context.Action, marker);
-                    if (!pending.Contains(index)) pending.Add(index);
+                    if (!pending.Contains(index)) { pending.Add(index); parents.Add(p); }
                     continue;
                 }
                 if (run.Frontier.Contains(index)) continue;
@@ -372,8 +387,46 @@ public partial class InputSequence : Resource
                 for (int m = 0; m < progress.Chain.Length; m++) progress.Memories[m].Reset();
                 node.Enter(context, progress);
                 run.Frontier.Add(index);
+                run.FrontierEntry.Add(p);
             }
         }
+
+        // The markers walked through, in the order they were reached.
+        for (int q = 1; q < pending.Count; q++)
+        {
+            if (_nodeList[pending[q]] is not EventNode) continue;
+            if (ended)
+            {
+                // The end is reached now: the way to it is taken; markers on other ways never run.
+                if (Covers(parents, q, run.EndEntries)) context.Player.QueueSequenceMarker(context.Action, (EventNode)_nodeList[pending[q]]);
+                continue;
+            }
+            int covered = 0;
+            for (int f = 0; f < run.FrontierEntry.Count; f++)
+                if (IsAncestor(parents, q, run.FrontierEntry[f])) covered++;
+            if (fire && covered == run.FrontierEntry.Count)
+            {
+                context.Player.QueueSequenceMarker(context.Action, (EventNode)_nodeList[pending[q]]);
+                continue;
+            }
+            for (int f = 0; f < run.Frontier.Count; f++)
+                if (IsAncestor(parents, q, run.FrontierEntry[f])) run.Nodes[run.Frontier[f]].Markers.Add(pending[q]);
+        }
         return ended;
+    }
+
+    // Whether walk entry `ancestor` is on the way to walk entry `entry` (or is it).
+    private static bool IsAncestor(List<int> parents, int ancestor, int entry)
+    {
+        for (int e = entry; e >= 0; e = parents[e])
+            if (e == ancestor) return true;
+        return false;
+    }
+
+    private static bool Covers(List<int> parents, int ancestor, List<int> entries)
+    {
+        for (int i = 0; i < entries.Count; i++)
+            if (IsAncestor(parents, ancestor, entries[i])) return true;
+        return false;
     }
 }

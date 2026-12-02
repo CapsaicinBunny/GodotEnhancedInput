@@ -26,12 +26,27 @@ public partial class ChordNode : SequenceNode
     /// <inheritdoc/>
     public override int Parts => (Inputs?.Count ?? 0) + (Actions?.Count ?? 0);
 
+    /// <inheritdoc/>
+    public override bool ReadsUnsupportedValue
+    {
+        get
+        {
+            if (Inputs != null)
+                foreach (var input in Inputs)
+                    if (IsStructured(input)) return true;
+            return false;
+        }
+    }
+
     private bool IsDown(in SequenceContext context, int part)
     {
         int inputs = Inputs?.Count ?? 0;
-        if (part < inputs) return Inputs[part] != null && PushOf(Inputs[part].Read(context.Player)) >= 0.5f;
+        if (part < inputs) return Inputs[part] != null && !IsStructured(Inputs[part]) && PushOf(Inputs[part].Read(context.Player)) >= 0.5f;
+        // An action part is down while its input is held (not while it is triggered: a one-shot trigger fires for one step).
         var action = Actions[part - inputs];
-        return action != null && context.Player.GetPhaseThisTick(action) == TriggerPhase.Triggered;
+        if (action == null) return false;
+        context.Player.GetPhaseThisTick(action);
+        return context.Player.GetState(action).InputValue.IsNonZero;
     }
 
     /// <inheritdoc/>

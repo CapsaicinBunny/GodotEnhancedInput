@@ -422,7 +422,7 @@ public partial class SequenceWorkspace
         string how = step switch
         {
             TriggerNode => "input",
-            PressNode p => p.Moment.ToString().ToLowerInvariant(),
+            PressNode p => (p.Source == StepSource.Action ? p.ActionMoment.ToString().Capitalize() : p.Moment.ToString()).ToLowerInvariant(),
             MotionNode m => m.Describe().Replace(m.Input == null ? string.Empty : InputSourcePath.Format(m.Input), string.Empty).Trim(),
             _ => StepTitle(step),
         };

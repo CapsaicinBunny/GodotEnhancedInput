@@ -96,10 +96,10 @@ A combo's card in the mapping editor has **Convert to sequence**, which turns a 
 
 | Step | Waits for / does | Settings |
 |---|---|---|
-| `PressNode` | An input (a key, a button, an axis pushed past half) or another action becoming triggered. It can wait for the press, the release, or a hold of a set time. The press must be fresh: an input already held when the step is reached doesn't count. | `Source`, `Input`, `Action`, `Moment`, `HoldSeconds` |
+| `PressNode` | An input (a key, a button, an axis pushed past half): its press, its release, or a hold of a set time. Or another action, at the moment you pick (see below). A press must be fresh: an input already held when the step is reached doesn't count. A release counts only when the input is let go: one taken away (its context removed, its device lost, the mode changed) is not a release. | `Source`, `Input`, `Action`, `Moment`, `ActionMoment`, `HoldSeconds` |
 | `TriggerNode` | [Triggers](triggers.md) firing on an input or an action's value: hold A for 1 s, double-tap X, pulse while held, a throttle past 80 %, a flick, your own triggers. Several triggers combine as on a binding: explicit, implicit, blockers. They start afresh each time the step is reached, so an input already held then doesn't fire a press. | `Source`, `Input`, `Action`, `Triggers` |
-| `ChordNode` | Several inputs or actions pressed together, in any order, all within `WindowSeconds` of each other. | `Inputs`, `Actions`, `WindowSeconds` |
-| `MotionNode` | A stick or 2D action motion (see below). Directions are as on screen: up is (0, −1). Letting the stick return to the middle, or turning back the other way, restarts a turn. | `Source`, `Input`, `Action`, `Kind`, `Direction`, `SectorDegrees`, `Sense`, `Degrees`, `MinRadius`, `ChargeSeconds`, `FlickSeconds` |
+| `ChordNode` | Several inputs or actions pressed together, in any order, all within `WindowSeconds` of each other. An action counts while its input is held, not while it is triggered, so actions with one-shot triggers chord too. | `Inputs`, `Actions`, `WindowSeconds` |
+| `MotionNode` | A stick or 2D action motion (see below). Directions are as on screen: up is (0, −1). | `Source`, `Input`, `Action`, `Kind`, `Direction`, `SectorDegrees`, `Sense`, `Degrees`, `ReverseToleranceDegrees`, `MaxJumpDegrees`, `MinRadius`, `ChargeSeconds`, `FlickSeconds` |
 | `WaitNode` | A time to pass. | `Seconds` |
 | `ConditionNode` | Until a [condition](conditions.md) holds. | `Condition` |
 | `EventNode` | Passes straight on, and does one of three things (see below). | `Kind`, `EventName`, `Action`, `Haptic`, `Strength` |
@@ -111,6 +111,42 @@ A combo's card in the mapping editor has **Convert to sequence**, which turns a 
 - **Rotation:** a turn of at least `Degrees`, clockwise or counter-clockwise, ending anywhere.
 - **Flick:** from rest to full travel quickly.
 - **Charge:** held in a direction for `ChargeSeconds`.
+
+**How a turn is measured** (quarter circle, half circle, rotation):
+- A turn is the **net** angle while the stick is pushed past `MinRadius`: going back cancels going forward, so
+  wiggling back and forth never adds up.
+- It starts where the stick is furthest back. Going back more than `ReverseToleranceDegrees` (30°) from the furthest
+  point starts it over from there. Returning to the middle starts it over too.
+- A change of more than `MaxJumpDegrees` (60°) between two steps doesn't count: a flip across the stick is not a half
+  circle, and a d-pad must pass through its diagonals (down, down-forward, forward).
+
+**Steps on an action** (`Source` Action) wait for the `ActionMoment` you pick:
+
+| Moment | Done when |
+|---|---|
+| **Input Pressed** | the action's input goes down, before its triggers (fresh) |
+| **Input Released** | the action's input is genuinely let go |
+| **Input Held** | the action's input is held for `HoldSeconds` |
+| **Started** | the action leaves idle |
+| **Triggered** | the action becomes triggered (fresh; the default) |
+| **Completed** | the action completes (triggered, then idle) |
+| **Canceled** | the action is canceled |
+
+The input moments read the action's input, so a one-shot trigger (Pressed) that stops firing while the button is
+still held is not a release. The event moments count only the evaluation step they happen in, so two steps in a row
+never count the same event.
+
+**Structured values:** Trigger and Motion steps run triggers, modifiers and motions on plain numbers. On an action of
+a structured kind (a pose, a ray, a contact, a pen, a skeleton…), or on a pose or ray input, they would lose its
+fields and flags, so they never count, and the validator reports `sequence-structured-value`. Wait for such an
+action's input or events with a Press step, which works for every kind.
+
+**Alternatives and markers:** several links out of one step make alternatives. All of them are waited for at once,
+and the first one done wins; the others are dropped. Markers (Event steps) on the way run when their way is taken:
+- a marker that every way passes through runs at once (`Press A → ⚡ flares → Wait 3 s` raises it right after A);
+- a marker on one alternative waits: it runs only if a step after it wins, just before that step. In
+  `A → (⚡ red → X) or (⚡ blue → Y)`, pressing X raises red, never blue;
+- a marker right after the start runs when the first step is done (not while the sequence waits to begin).
 
 **Event kinds:**
 - **Event:** raises a named event: the `SequenceEvent(action, name)` signal and the `SequenceEventRaised` C# event on
@@ -139,7 +175,8 @@ was done.
 - Before the first input, nothing times out.
 
 **Only** is a condition the step must meet to count. **Cancel When**, on the sequence itself, starts the run over
-while it holds.
+while it holds, and keeps a run from starting: a press made while it holds doesn't start the sequence, and doesn't
+count as fresh once it stops holding.
 
 ## In code
 
@@ -172,6 +209,17 @@ within one frame are seen in order. They allocate nothing per frame.
 | `sequence-missing-input` | Error | A press or motion step has no input or action, or a chord has nothing in it. |
 | `sequence-empty-event` | Error | A marker has no event name, action or effect. |
 | `sequence-window-swapped` | Warning | A step's window opens after it closes. |
+| `sequence-duplicate-id` | Error | Two nodes share an id: links reach only the first. |
+| `sequence-dangling-link` | Error | A link or value wire names a node the sequence doesn't have, or a value wire doesn't join a modifier node to a step or another modifier. |
+| `sequence-instant-cycle` | Error | Markers are linked in a loop with no step in it. |
+| `sequence-value-cycle` | Error | Modifier nodes are wired in a loop. |
+| `sequence-structured-value` | Error | A Trigger or Motion step reads a structured value (see above). |
+| `action-event-loop` | Error | An action's events fire it again, directly or through other actions, when it starts, triggers or completes: it would fire every frame. |
+| `sequence-dead-end` | Warning | A step reached from the start can never reach an end: a run that goes that way always breaks. |
+| `sequence-modifier-kind` | Warning | A wired modifier can't apply to its step's value, or the step runs no modifiers (it waits for an action's input or events). |
+| `sequence-chord-duplicate` | Warning | A chord lists the same input or action twice. |
+| `sequence-ambiguous-alternatives` | Warning | Two alternatives after a step wait for the same thing: the first always wins. |
+| `sequence-no-steps` | Warning | The sequence has only markers: a run never starts, so it never fires. |
 
 A step that waits for an action that no checked context binds is reported as `unbound-trigger-action`. Conditions in
 steps are checked as [conditions](conditions.md#validation).

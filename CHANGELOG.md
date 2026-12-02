@@ -8,17 +8,29 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 ### Added
 - **Input sequences** (`InputSequence`, [docs](docs/sequences.md)): a graph of steps a player performs.
   - Steps:
-    - **Press:** an input or an action; a press, release or hold.
-    - **Chord:** inputs pressed together within a window, in any order.
+    - **Press:** an input (press, release or hold), or an action at an explicit moment: its input pressed, released
+      or held (before its triggers), or its started, triggered, completed or canceled event. A release counts only
+      when the input is let go, not when it is taken away (context removed, device lost, mode changed).
+    - **Chord:** inputs or actions pressed together within a window, in any order (actions by their held input).
     - **Motion:** a stick direction, quarter or half circle, rotation by degrees in either direction, flick, or charge.
+      A turn is the net angle: wiggling never adds up, going back past a tolerance starts it over, and a jump between
+      steps (a flip, a skipped diagonal) doesn't count.
     - **Trigger step:** any trigger, firing on an input or an action. This covers hold, double-tap, pulse,
       threshold, flick, and the project's own triggers.
     - **Wait**, **Condition**, and **Event** markers. A marker raises a named event, fires an action, or plays a
       haptic effect.
   - **Modifier nodes** wire into a Press, Motion or Trigger step's value and change what it reads: a deadzone, an
     inverted axis, a scale, or any other modifier.
-  - Several links out of a step are alternatives.
-  - Each step has a timing window and an Only condition. The sequence has a Cancel When condition.
+  - Several links out of a step are alternatives: they race, and the first done wins. A marker on one alternative
+    runs only if a step after it wins; one every way passes through runs at once; one after the start runs with the
+    first step.
+  - Each step has a timing window and an Only condition. The sequence has a Cancel When condition, which also keeps a
+    run from starting.
+  - Trigger and Motion steps refuse structured values (poses, rays, contacts…): Press steps wait for those actions'
+    input and events.
+  - Validator rules for malformed graphs: duplicate ids, dangling links, marker and modifier loops, structured steps,
+    action events that fire their action again, dead-end branches, modifiers that can't apply, duplicate chord inputs,
+    ambiguous alternatives, and sequences without steps.
   - `SequenceTrigger` fires the macro's action when the end is reached.
   - Runs are per player and allocation-free.
 - `InputPlayer.SequenceEvent` signal and `SequenceEventRaised` C# event.

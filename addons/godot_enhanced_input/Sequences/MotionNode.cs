@@ -69,6 +69,14 @@ public partial class MotionNode : SequenceNode
     [Help("How far a Rotation must turn, in degrees (360: a full circle).")]
     [Export(PropertyHint.Range, "45,1080,5,or_greater,suffix:°")] public float Degrees { get; set; } = 270f;
 
+    /// <summary>How far a turn may go back before it starts over.</summary>
+    [Help("How far a turn may go back the other way, in degrees, before it starts over. Turning back and forth never adds up: the turn is the net angle.")]
+    [Export(PropertyHint.Range, "0,90,1,suffix:°")] public float ReverseToleranceDegrees { get; set; } = 30f;
+
+    /// <summary>The largest change of angle between two steps that counts as turning.</summary>
+    [Help("The largest change of direction between two steps that counts as turning, in degrees. A bigger jump (a flip across the stick, a d-pad skipping its diagonal) does not count, so a turn must pass through the directions in between.")]
+    [Export(PropertyHint.Range, "15,180,1,suffix:°")] public float MaxJumpDegrees { get; set; } = 60f;
+
     /// <summary>How far the stick must be pushed for its angle to count.</summary>
     [Help("How far the stick must be pushed for its direction to count (0…1).")]
     [Export(PropertyHint.Range, "0.1,1,0.01")] public float MinRadius { get; set; } = 0.5f;
@@ -89,8 +97,15 @@ public partial class MotionNode : SequenceNode
     public static MotionNode Of(InputSource stick, MotionKind kind, Vector2 direction, TurnSense sense = TurnSense.Clockwise)
         => new() { Input = stick, Kind = kind, Direction = direction, Sense = sense };
 
+    /// <inheritdoc/>
+    public override bool ReadsUnsupportedValue => Source == StepSource.Action ? IsStructured(Action) : IsStructured(Input);
+
+    /// <inheritdoc/>
+    public override ActionValueKind? StepValueKind => ActionValueKind.Axis2D;
+
     private Vector2 Read(in SequenceContext context, NodeRun run)
     {
+        if (ReadsUnsupportedValue) return Vector2.Zero;
         Vector4 v;
         if (Source == StepSource.Action)
         {
@@ -148,11 +163,14 @@ public partial class MotionNode : SequenceNode
                 return run.Timer > FlickSeconds + 1e-6 ? Disarm(run) : NodeResult.Waiting;
         }
 
-        // Turns: add up the angle swept while the stick is pushed; back in the middle, or turning the other way, starts over.
+        // Turns: the net angle turned while the stick is pushed (back and forth cancels out). Back in the middle, or
+        // going back further than the tolerance from the furthest point, starts over; a jump between two steps (a flip,
+        // a skipped diagonal) does not count, so a turn passes through the directions in between.
         if (length < MinRadius)
         {
             run.HasLast = false;
             run.Swept = 0;
+            run.Peak = 0;
             return NodeResult.Waiting;
         }
         double angle = Mathf.Atan2(v.Y, v.X);   // screen: y down, so a growing angle turns clockwise
@@ -160,12 +178,20 @@ public partial class MotionNode : SequenceNode
         {
             double step = Mathf.Wrap(angle - run.LastAngle, -Mathf.Pi, Mathf.Pi) * (180.0 / Mathf.Pi);
             if (Sense == TurnSense.CounterClockwise) step = -step;
-            if (step < -20.0) run.Swept = 0;          // turned back the other way
-            else if (step > 0) run.Swept += step;
+            if (System.Math.Abs(step) <= MaxJumpDegrees + 1e-3)
+            {
+                run.Swept += step;
+                if (run.Swept > run.Peak) run.Peak = run.Swept;
+                if (run.Swept < 0 || run.Peak - run.Swept > ReverseToleranceDegrees + 1e-3)
+                {
+                    run.Swept = 0;   // behind where it began, or turned back too far: a new turn starts here
+                    run.Peak = 0;
+                }
+            }
         }
         run.LastAngle = angle;
         run.HasLast = true;
-        bool turned = run.Swept + 1e-3 >= Needed;
+        bool turned = run.Swept + 0.5 >= Needed;   // half a degree of slack: a turn read in steps lands just short
         bool ends = Kind == MotionKind.Rotation || InSector(v);
         return turned && ends ? NodeResult.Done : NodeResult.Waiting;
     }
@@ -223,6 +249,7 @@ public partial class MotionNode : SequenceNode
             nameof(Direction) or nameof(SectorDegrees) => Kind is MotionKind.Rotation or MotionKind.Flick,
             nameof(Sense) => !turns,
             nameof(Degrees) => Kind != MotionKind.Rotation,
+            nameof(ReverseToleranceDegrees) or nameof(MaxJumpDegrees) => !turns,
             nameof(ChargeSeconds) => Kind != MotionKind.Charge,
             nameof(FlickSeconds) => Kind != MotionKind.Flick,
             _ => false,

@@ -51,10 +51,16 @@ public partial class TriggerNode : SequenceNode
     /// <inheritdoc/>
     public override bool TakesValue => true;
 
+    /// <inheritdoc/>
+    public override bool ReadsUnsupportedValue => Source == StepSource.Action ? IsStructured(Action) : IsStructured(Input);
+
+    /// <inheritdoc/>
+    public override ActionValueKind? StepValueKind => Source == StepSource.Action ? Action?.ValueKind : Input == null ? null : KindOf(Input);
+
     private TriggerPhase Evaluate(in SequenceContext context, NodeRun run, double delta)
     {
         int count = Triggers?.Count ?? 0;
-        if (count == 0) return TriggerPhase.Idle;
+        if (count == 0 || ReadsUnsupportedValue) return TriggerPhase.Idle;
         Vector4 value;
         ActionValueKind kind;
         if (Source == StepSource.Action)

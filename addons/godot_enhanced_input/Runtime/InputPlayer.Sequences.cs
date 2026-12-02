@@ -57,6 +57,18 @@ public partial class InputPlayer
     private readonly List<EnhancedInputAction> _sequenceInjections = new();
 
     /// <summary>Queues a macro's event step reached during a step; it runs once the step's events have been dispatched.</summary>
+    /// <summary>
+    /// Whether an input was cut off in this step (its device lost, focus lost, input cleared…) rather than let go: a
+    /// sequence's release step does not count it. Only asked when the input just went up, so it rarely allocates.
+    /// </summary>
+    internal bool WasCut(InputSource source)
+    {
+        if (source == null || !Raw.AnyCanceled) return false;
+        var keys = new System.Collections.Generic.List<SourceKey>();
+        source.CollectKeys(keys);
+        return AnyCanceled(keys.ToArray(), out _);
+    }
+
     internal void QueueSequenceMarker(EnhancedInputAction action, EventNode node)
     {
         if (node == null) return;
