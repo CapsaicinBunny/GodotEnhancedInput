@@ -42,6 +42,9 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   - Compound (an icon) and Listen form one two-part button, and Clear is an icon.
   - The input is named as the graph names it, with its device icon.
   - "Open mapping in the Inspector" and the Sequence card's "Edit sequence…" are gone: the graph is where they lead.
+  - **+ Action** is the primary button in the toolbars; + Mapping is a plain one.
+  - A macro's row is named after its type ("Sequence macro"), and it carries an orange **Macro** tag in place of a
+    green Sequence one.
   - Containers are framed by mapping context.
   - Blocks are edited in the side panel, not the Inspector.
   - The graph is redrawn after every change, so edits in the Mappings tab show at once. Clicking a card there opens the

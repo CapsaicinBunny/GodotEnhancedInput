@@ -115,10 +115,10 @@ public partial class EnhancedInputDock
         row.AddChild(_ui.Button("Expand all", () => SetAllCollapsed(false)));
         row.AddChild(_ui.Button("Collapse", () => SetAllCollapsed(true), tooltip: "Collapse every action (contexts stay open)."));
         row.AddChild(DockUi.Spacer());
-        row.AddChild(_ui.Button("Action", NewAction, "Add", "New input action…"));
+        row.AddChild(_ui.PrimaryButton("Action", NewAction, "Add", "New input action…"));
         row.AddChild(_ui.Button("Import InputMap", ImportInputMap, "Load", "Import the project's Input Map (Project Settings → Input Map) as actions and a mapping context…"));
         row.AddChild(_ui.Button("Context", NewContext, "Add", "New input mapping context…"));
-        _addBinding = _ui.PrimaryButton("Mapping", () => AddBinding(), "Add", "Add a mapping to the selected mapping context (for the selected action).");
+        _addBinding = _ui.Button("Mapping", () => AddBinding(), "Add", "Add a mapping to the selected mapping context (for the selected action).");
         row.AddChild(_addBinding);
         return bar;
     }
@@ -269,7 +269,8 @@ public partial class EnhancedInputDock
                     var item = _bindings.CreateItem(group);
                     // Named as its controllers name it ("Cross" for a PlayStation mapping), else by position ("South").
                     var ownStyle = ControllerTypeSets.StyleOf(binding?.Controllers ?? ControllerTypes.None) ?? JoypadStyle.Generic;
-                    item.SetText(0, binding?.Source == null ? "(no input)" : InputPrompts.GetName(binding.Source, ownStyle));
+                    bool macro = BindingEditing.IsMacro(binding);
+                    item.SetText(0, macro ? BindingEditing.MacroType(binding) : binding?.Source == null ? "(no input)" : InputPrompts.GetName(binding.Source, ownStyle));
                     item.SetCustomColor(0, _ui.Muted);
                     _rowPaths[item] = BindingEditing.PathOf(binding?.Source);
                     item.SetCellMode(1, TreeItem.TreeCellMode.Custom);
@@ -316,7 +317,10 @@ public partial class EnhancedInputDock
         var tags = new List<(string, Color)>();
         if (ControllersTag(binding) is { } controllers) tags.Add((controllers, _ui.Controller));
         foreach (var m in binding.Modifiers) if (m != null) tags.Add((BindingEditing.ShortName(m), _ui.Modifier));
-        foreach (var t in binding.Triggers) if (t != null) tags.Add((BindingEditing.ShortName(t), _ui.Trigger));
+        // A macro (a Sequence trigger) gets an orange Macro tag; other triggers are green.
+        foreach (var t in binding.Triggers)
+            if (t is SequenceTrigger) tags.Add(("Macro", _ui.Macro));
+            else if (t != null) tags.Add((BindingEditing.ShortName(t), _ui.Trigger));
         if (binding.Groups is { Length: > 0 }) tags.Add((string.Join(", ", binding.Groups), _ui.Muted));
         return tags.ToArray();
     }
@@ -647,7 +651,7 @@ public partial class EnhancedInputDock
                         _selectionSummary.AddChild(grid);
                     }
                     var row = _ui.Row(6);
-                    row.AddChild(_ui.PrimaryButton("Mapping", () => AddBinding(), "Add", "Add another input for this action"));
+                    row.AddChild(_ui.Button("Mapping", () => AddBinding(), "Add", "Add another input for this action"));
                     if (action != null) row.AddChild(_ui.Button("Open action", () => EditInInspector(action), "Edit"));
                     _selectionSummary.AddChild(row);
                 }
@@ -662,7 +666,7 @@ public partial class EnhancedInputDock
                     _selectionSummary.AddChild(grid);
                     if (!string.IsNullOrWhiteSpace(context.Description)) _selectionSummary.AddChild(_ui.MutedLabel(context.Description, wrap: true));
                     var row = _ui.Row(6);
-                    row.AddChild(_ui.PrimaryButton("Mapping", () => AddBinding(), "Add", "Add a mapping to this context"));
+                    row.AddChild(_ui.Button("Mapping", () => AddBinding(), "Add", "Add a mapping to this context"));
                     row.AddChild(_ui.Button("Open context", () => EditInInspector(context), "Edit"));
                     _selectionSummary.AddChild(row);
                 }

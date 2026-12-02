@@ -107,6 +107,23 @@ public static class BindingEditing
         return null;
     }
 
+    /// <summary>Whether a binding is a macro: no input of its own, and a Sequence trigger whose steps fire it.</summary>
+    public static bool IsMacro(ActionBinding binding)
+        => binding != null && (binding.Source == null || binding.Source.Kind == SourceKind.None)
+           && binding.Triggers != null && binding.Triggers.Any(t => t is SequenceTrigger);
+
+    /// <summary>What kind of macro a binding is, from its steps: "Chord macro", "Motion macro", "Charge macro", "Sequence macro".</summary>
+    public static string MacroType(ActionBinding binding)
+    {
+        var sequence = binding?.Triggers?.OfType<SequenceTrigger>().FirstOrDefault()?.Sequence;
+        var steps = sequence?.Nodes.Where(n => n is { IsStep: true } and not StartNode and not EndNode).ToList() ?? new List<SequenceNode>();
+        var inputs = steps.Where(n => n.TakesValue || n is ChordNode).ToList();
+        if (inputs.Count == 1 && inputs[0] is ChordNode) return "Chord macro";
+        if (steps.OfType<MotionNode>().Any(m => m.Kind == MotionKind.Charge)) return "Charge macro";
+        if (steps.OfType<MotionNode>().Any()) return "Motion macro";
+        return steps.Count == 0 ? "Macro" : "Sequence macro";
+    }
+
     /// <summary>Groups as "a, b".</summary>
     public static string GroupsText(ActionBinding binding) => binding?.Groups == null ? string.Empty : string.Join(", ", binding.Groups);
 

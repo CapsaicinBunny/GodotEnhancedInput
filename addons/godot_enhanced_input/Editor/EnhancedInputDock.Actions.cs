@@ -41,10 +41,10 @@ public partial class EnhancedInputDock
         };
         row.AddChild(_actionContextFilter);
         row.AddChild(DockUi.Spacer());
-        row.AddChild(_ui.Button("Action", NewAction, "Add", "New input action…"));
+        row.AddChild(_ui.PrimaryButton("Action", NewAction, "Add", "New input action…"));
         row.AddChild(_ui.Button("Import InputMap", ImportInputMap, "Load", "Import the project's Input Map as actions and a mapping context…"));
         row.AddChild(_ui.Button("Context", NewContext, "Add", "New input mapping context…"));
-        row.AddChild(_ui.PrimaryButton("Mapping", AddMappingForAction, "Add", "Map the selected action in the chosen mapping context (or the first one)."));
+        row.AddChild(_ui.Button("Mapping", AddMappingForAction, "Add", "Map the selected action in the chosen mapping context (or the first one)."));
         page.AddChild(bar);
 
         var center = _ui.Column(10);

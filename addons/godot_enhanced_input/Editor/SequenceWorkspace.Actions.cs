@@ -97,18 +97,7 @@ public partial class SequenceWorkspace
         return InputPrompts.GetName(binding.Source);
     }
 
-    // What kind of macro a binding is, from its steps: a chord, a motion input, a charge, or a sequence.
-    private static string MacroType(ActionBinding binding)
-    {
-        var sequence = binding.Triggers?.OfType<SequenceTrigger>().FirstOrDefault()?.Sequence;
-        var steps = sequence?.Nodes.Where(n => n is { IsStep: true } and not StartNode and not EndNode).ToList() ?? new List<SequenceNode>();
-        var inputs = steps.Where(n => n.TakesValue || n is ChordNode).ToList();
-        if (inputs.Count == 1 && inputs[0] is ChordNode) return "Chord macro";
-        if (steps.OfType<MotionNode>().Any(m => m.Kind == MotionKind.Charge)) return "Charge macro";
-        if (steps.OfType<MotionNode>().Any()) return "Motion macro";
-        if (steps.Count == 0) return "Macro";
-        return "Sequence macro";
-    }
+    private static string MacroType(ActionBinding binding) => BindingEditing.MacroType(binding);
 
     // The device an input belongs to, as an icon in a node's title bar (the input menu's icons).
     private void AddDeviceIcon(GraphNode node, InputSource source, bool macro)
@@ -253,7 +242,7 @@ public partial class SequenceWorkspace
         bool macro = noInput && triggers.Any(t => t is SequenceTrigger);
         title = MappingTitle(binding, macro);
         var inputItem = new GraphItem("i" + key, GraphKind.Input, path, binding, bindingIndex, binding);
-        var node = Container(name, title, macro ? ui.Trigger : ui.Accent, at, inputItem.Key);
+        var node = Container(name, title, macro ? ui.Macro : ui.Accent, at, inputItem.Key);
         AddDeviceIcon(node, binding.Source, macro);
 
         node.AddChild(Header(inputItem, noInput ? (macro ? "No input" : "No input") : InputPrompts.GetName(binding.Source),
@@ -308,7 +297,7 @@ public partial class SequenceWorkspace
         int bindingIndex = sequenceItem.Binding.Context(Host)?.Bindings.IndexOf(sequenceItem.Binding) ?? -1;
         openGraph.Pressed += () => Open(sequenceItem.Path, bindingIndex, sequenceItem.Index);
         int count = stages?.Sum(st => st.Count) ?? 0;
-        node.AddChild(Block(sequenceItem, "Macro steps", stages == null ? "a free graph" : count == 0 ? "none yet: + Step" : $"{count}, top to bottom", ui.Trigger,
+        node.AddChild(Block(sequenceItem, "Macro steps", stages == null ? "a free graph" : count == 0 ? "none yet: + Step" : $"{count}, top to bottom", ui.Macro,
             () => { _selectedKey = string.Empty; EditList(sequenceItem, true, "Remove macro", l => l.RemoveAt(sequenceItem.Index)); }, openGraph));
         if (stages == null) return;
         for (int st = 0; st < stages.Count; st++)
