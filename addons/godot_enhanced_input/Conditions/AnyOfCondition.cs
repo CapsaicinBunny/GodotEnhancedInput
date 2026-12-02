@@ -23,17 +23,30 @@ public partial class AnyOfCondition : InputCondition
     /// <inheritdoc/>
     public override bool Evaluate(in ConditionContext context)
     {
-        for (int i = 0; i < Conditions.Count; i++)
-            if (Conditions[i] != null && Conditions[i].Evaluate(context)) return true;
-        return false;
+        // A cycle (this condition inside itself) never holds.
+        if (!ConditionGuard.Enter(this, context.Player, context.Action)) return false;
+        bool result = false;
+        try
+        {
+            for (int i = 0; i < Conditions.Count && !result; i++)
+                result = Conditions[i] != null && Conditions[i].Evaluate(context);
+        }
+        finally
+        {
+            if (ConditionGuard.Exit()) result = false;
+        }
+        return result;
     }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => CompositeConditions.ReadOtherActions(Conditions);
+    public override bool ReadsOtherActions => CompositeConditions.ReadOtherActions(this, Conditions);
 
     /// <inheritdoc/>
-    public override void CollectActions(List<EnhancedInputAction> into) => CompositeConditions.Collect(Conditions, into);
+    public override void CollectActions(List<EnhancedInputAction> into) => CompositeConditions.Collect(this, Conditions, into);
 
     /// <inheritdoc/>
-    public override string Describe() => CompositeConditions.Describe("any of", Conditions);
+    public override void CollectConditions(List<InputCondition> into) => CompositeConditions.Children(Conditions, into);
+
+    /// <inheritdoc/>
+    public override string Describe() => CompositeConditions.Describe(this, "any of", Conditions);
 }

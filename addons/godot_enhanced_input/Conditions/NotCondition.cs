@@ -15,14 +15,53 @@ public partial class NotCondition : InputCondition
     public static NotCondition Of(InputCondition condition) => new() { Condition = condition };
 
     /// <inheritdoc/>
-    public override bool Evaluate(in ConditionContext context) => Condition != null && !Condition.Evaluate(context);
+    public override bool Evaluate(in ConditionContext context)
+    {
+        // A cycle (this condition inside itself) never holds.
+        if (Condition == null || !ConditionGuard.Enter(this, context.Player, context.Action)) return false;
+        bool result;
+        try
+        {
+            result = !Condition.Evaluate(context);
+        }
+        finally
+        {
+            if (ConditionGuard.Exit()) result = false;
+        }
+        return result;
+    }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => Condition != null && Condition.ReadsOtherActions;
+    public override bool ReadsOtherActions
+    {
+        get
+        {
+            if (Condition == null || !ConditionGuard.Enter(this, ConditionGuard.Reads)) return false;
+            try { return Condition.ReadsOtherActions; }
+            finally { ConditionGuard.Exit(); }
+        }
+    }
 
     /// <inheritdoc/>
-    public override void CollectActions(List<EnhancedInputAction> into) => Condition?.CollectActions(into);
+    public override void CollectActions(List<EnhancedInputAction> into)
+    {
+        if (Condition == null || !ConditionGuard.Enter(this, into)) return;
+        try { Condition.CollectActions(into); }
+        finally { ConditionGuard.Exit(); }
+    }
 
     /// <inheritdoc/>
-    public override string Describe() => Condition == null ? "not (nothing)" : $"not {Condition.Describe()}";
+    public override void CollectConditions(List<InputCondition> into)
+    {
+        if (Condition != null) into.Add(Condition);
+    }
+
+    /// <inheritdoc/>
+    public override string Describe()
+    {
+        if (Condition == null) return "not (nothing)";
+        if (!ConditionGuard.Enter(this, ConditionGuard.Describing)) return "not (…)";
+        try { return $"not {Condition.Describe()}"; }
+        finally { ConditionGuard.Exit(); }
+    }
 }

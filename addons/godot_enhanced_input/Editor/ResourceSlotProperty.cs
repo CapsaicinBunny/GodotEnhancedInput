@@ -30,6 +30,10 @@ public partial class ResourceSlotProperty : EditorProperty
     }
 
     /// <inheritdoc/>
-    public override void _UpdateProperty() => _slot.Set(GetEditedObject()?.Get(GetEditedProperty()).AsGodotObject() as Resource);
+    public override void _UpdateProperty()
+    {
+        _slot.Owner = GetEditedObject();
+        _slot.Set(GetEditedObject()?.Get(GetEditedProperty()).AsGodotObject() as Resource);
+    }
 }
 #endif

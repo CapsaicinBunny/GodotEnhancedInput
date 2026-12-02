@@ -78,6 +78,12 @@ public abstract partial class InputCondition : Resource
     /// <summary>Adds the actions this condition reads (for the validator and tools).</summary>
     public virtual void CollectActions(List<EnhancedInputAction> into) { }
 
+    /// <summary>
+    /// Adds the conditions this one holds (All of, Any of, Not; nothing for the others), for walks through the graph of
+    /// conditions such as <see cref="ConditionGraph.FindCycle"/>. A condition that holds others overrides it.
+    /// </summary>
+    public virtual void CollectConditions(List<InputCondition> into) { }
+
     /// <summary>The condition in words ("Aim held", "Gamepad in use", "All of (…)").</summary>
     public abstract string Describe();
 

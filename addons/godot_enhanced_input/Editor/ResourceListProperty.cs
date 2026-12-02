@@ -74,7 +74,7 @@ public partial class ResourceListProperty : EditorProperty
         {
             int index = i;
             var value = list[i].AsGodotObject() as Resource;
-            var slot = new ResourceSlotParts(_options) { Open = value == null || !_closed.Contains(value.GetInstanceId()) };
+            var slot = new ResourceSlotParts(_options) { Open = value == null || !_closed.Contains(value.GetInstanceId()), Owner = GetEditedObject() };
             slot.Picked += picked => Edit(items => items[index] = picked);
             slot.Picker.ResourceSelected += (selected, _) =>
             {
