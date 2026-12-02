@@ -186,16 +186,46 @@ public partial class SequenceWorkspace
         return row;
     }
 
-    private GraphNode Container(string name, string title, Color colour, Vector2 at, string key)
+    // Node styles: a rounded card in the node's colour — its title bar tinted, its body dark with a coloured edge; the
+    // action's node larger-cornered and edged more strongly than the bindings under it.
+    private GraphNode Container(string name, string title, Color colour, Vector2 at, string key, bool master = false)
     {
-        var ui = Ui;
         var node = new GraphNode { Name = name, Title = title, PositionOffset = at };
         node.AddThemeConstantOverride("separation", 7);
-        node.AddThemeStyleboxOverride("titlebar", ui.Box(colour.Darkened(0.55f), colour, radius: 4, padX: 8, padY: 4));
-        node.AddThemeStyleboxOverride("titlebar_selected", ui.Box(colour.Darkened(0.35f), colour.Lightened(0.3f), radius: 4, padX: 8, padY: 4, borderWidth: 2));
+        int radius = master ? 12 : 8, edge = master ? 2 : 1;
+        StyleBoxFlat Part(Color background, Color border, int width, bool top)
+        {
+            var box = new StyleBoxFlat { BgColor = background, BorderColor = border, ContentMarginLeft = 10, ContentMarginRight = 10 };
+            box.SetBorderWidthAll(width);
+            if (top)
+            {
+                box.CornerRadiusTopLeft = box.CornerRadiusTopRight = radius;
+                box.BorderWidthBottom = 0;
+                box.ContentMarginTop = 6;
+                box.ContentMarginBottom = 6;
+            }
+            else
+            {
+                box.CornerRadiusBottomLeft = box.CornerRadiusBottomRight = radius;
+                box.BorderWidthTop = 0;
+                box.ContentMarginTop = 8;
+                box.ContentMarginBottom = 10;
+                box.ShadowColor = new Color(0, 0, 0, 0.35f);
+                box.ShadowSize = 6;
+            }
+            return box;
+        }
+        var body = new Color(0.11f, 0.115f, 0.13f, 0.96f);
+        node.AddThemeStyleboxOverride("titlebar", Part(colour.Darkened(0.5f), colour.Darkened(0.1f), edge, true));
+        node.AddThemeStyleboxOverride("titlebar_selected", Part(colour.Darkened(0.3f), colour.Lightened(0.35f), edge + 1, true));
+        node.AddThemeStyleboxOverride("panel", Part(body, colour.Darkened(0.1f) with { A = 0.85f }, edge, false));
+        node.AddThemeStyleboxOverride("panel_selected", Part(body, colour.Lightened(0.35f), edge + 1, false));
+        node.SetMeta("colour", colour);
         _nodeKeys[node.Name] = key;
         return node;
     }
+
+    private static Color BindingColour(GraphNode node) => node.HasMeta("colour") ? node.GetMeta("colour").AsColor() : new Color(0.44f, 0.73f, 0.98f);
 
     private static readonly Color Orange = new(1f, 0.6f, 0.25f);
 
@@ -282,7 +312,6 @@ public partial class SequenceWorkspace
         step.Pressed += () => OpenStepPicker(step, inputItem, -1);
         footer.AddChild(step);
         node.AddChild(footer);
-        node.SetSlot(0, true, ValuePort, Colors.Transparent, false, ValuePort, ui.Accent);   // fed from the action's node above (the wire drops into its top)
         return node;
     }
 
@@ -596,14 +625,8 @@ public partial class SequenceWorkspace
 
         // The action on top: its events (shared by every binding), its own triggers and modifiers, + Binding, the output.
         var actionItem = new GraphItem("a", GraphKind.Action, null, null, -1, action);
-        var master = Container("master", $"{action.GetDisplayName()}  ·  action", ui.Accent, new Vector2(Math.Max(0, x / 2 - 180), 0), actionItem.Key);
+        var master = Container("master", $"{action.GetDisplayName()}  ·  action", ui.Accent, new Vector2(Math.Max(0, x / 2 - 180), 0), actionItem.Key, master: true);
         _items[actionItem.Key] = actionItem;
-        // One invisible port per binding: the wires are drawn from the node's bottom instead.
-        foreach (var _ in containers)
-        {
-            master.AddChild(new Control { CustomMinimumSize = Vector2.Zero, MouseFilter = MouseFilterEnum.Ignore });
-            master.SetSlot(master.GetChildCount() - 1, false, ValuePort, Colors.Transparent, true, ValuePort, Colors.Transparent);
-        }
         master.AddChild(Header(actionItem, action.GetDisplayName(), $"{action.ValueKind} · adds up: {action.Accumulation}", ui.Accent));
         if (containers.Count == 0) master.AddChild(ui.MutedLabel("No bindings yet: + Binding", small: true));
 
@@ -658,11 +681,9 @@ public partial class SequenceWorkspace
 
         var wires = _graph as ActionGraphEdit;
         wires?.DropWires.Clear();
+        // The wires from the action down to its bindings are drawn by the graph (from the action's bottom to each top).
         for (int i = 0; i < containers.Count; i++)
-        {
-            _graph.ConnectNode(master.Name, i, containers[i].Node.Name, 0);
-            wires?.DropWires.Add((master, containers[i].Node, i, containers.Count));
-        }
+            wires?.DropWires.Add((master, containers[i].Node, i, containers.Count, BindingColour(containers[i].Node)));
         foreach (var (node, port, step) in stepEvents)
             if (step.EventName != null && eventPorts.TryGetValue(step.EventName, out int to))
                 _graph.ConnectNode(node.Name, port, master.Name, to);
