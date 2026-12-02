@@ -25,12 +25,12 @@ public partial class EnhancedInputDock
         page.Name = DevicesTabName;
 
         var (bar, row) = _ui.Toolbar();
-        row.AddChild(_ui.Button("Refresh", RefreshPads, "Reload", "List the connected devices again."));
+        row.AddChild(ToolButton(_ui.Button("Refresh", RefreshPads, "Reload", "List the connected devices again.")));
         T.MonitorOn = new CheckButton { Name = "ToolsMonitorOn", Text = "Measure", ButtonPressed = true, TooltipText = "Measure drift, noise, range and arrival rate of every control while this workspace is open" };
         row.AddChild(T.MonitorOn);
-        row.AddChild(_ui.Button("Clear measurements", ClearMeasurements, "Clear", "Forget what was measured"));
+        row.AddChild(ToolButton(_ui.Button("Clear measurements", ClearMeasurements, "Clear", "Forget what was measured")));
         row.AddChild(DockUi.Spacer());
-        var report = new MenuButton { Text = "Export report", Icon = Icon("Save"), Flat = false, TooltipText = "The diagnostics report: devices, controls, measurements, calibrations" };
+        var report = ToolButton(new MenuButton { Text = "Export report", Icon = Icon("Save"), TooltipText = "The diagnostics report: devices, controls, measurements, calibrations" });
         report.GetPopup().AddItem("Export report…", 0);
         report.GetPopup().AddItem("Copy report", 1);
         report.GetPopup().IdPressed += OnReportMenu;
@@ -92,14 +92,14 @@ public partial class EnhancedInputDock
         var row = new HFlowContainer();
         row.AddThemeConstantOverride("h_separation", _ui.Px(12));
         row.AddThemeConstantOverride("v_separation", _ui.Px(12));
-        var visual = _ui.Section("Control visualization", out var visualBody);
+        var visual = _ui.Card("Control visualization", out var visualBody);
         visual.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         visual.SizeFlagsStretchRatio = 1.4f;
         visual.CustomMinimumSize = new Vector2(_ui.Px(340), 0);
-        T.Visualizer = new DeviceVisualizer { Name = "ToolsVisualizer", SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(_ui.Px(300), _ui.Px(250)) };
+        T.Visualizer = new DeviceVisualizer { Name = "ToolsVisualizer", SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(_ui.Px(300), _ui.Px(250)), Palette = ToolPalette() };
         visualBody.AddChild(T.Visualizer);
         row.AddChild(visual);
-        var caps = _ui.Section("Capabilities", out var capsBody);
+        var caps = _ui.Card("Capabilities", out var capsBody);
         caps.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         caps.CustomMinimumSize = new Vector2(_ui.Px(280), 0);
         capsBody.Name = "ToolsCapabilities";
@@ -116,7 +116,7 @@ public partial class EnhancedInputDock
         box.AddChild(T.Findings);
 
         // Every control of the layout.
-        box.AddChild(_ui.Section("Controls", out var controlsBody, padded: false));
+        box.AddChild(_ui.Card("Controls", out var controlsBody));
         T.ControlTree = new Tree { Name = "ToolsControlTree", Columns = 6, ColumnTitlesVisible = true, HideRoot = true, CustomMinimumSize = new Vector2(0, _ui.Px(220)), SelectMode = Tree.SelectModeEnum.Row };
         string[] columns = { "Control", "Path", "Kind", "Range", "Rate", "Rest ± noise  [reached]" };
         int[] widths = { 140, 150, 72, 80, 70, 200 };
@@ -129,7 +129,9 @@ public partial class EnhancedInputDock
             T.ControlTree.SetColumnCustomMinimumWidth(i, _ui.Px(widths[i]));
         }
         T.ControlTree.SetColumnExpandRatio(5, 2);
-        T.ControlTree.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
+        // A flat table, as in Live Input: quiet column titles, the selection in the accent.
+        DiagnosticsUi.As(T.ControlTree, "tree");
+        DiagnosticsUi.Style(T.ControlTree, ToolPalette(), _ui.BaseFontSize, _ui.BoldFont, null);
         T.ControlTree.ItemActivated += () =>
         {
             var path = T.ControlTree.GetSelected()?.GetText(1);
@@ -147,11 +149,19 @@ public partial class EnhancedInputDock
             if (name != InputGlyphs.FlairFamily) family.AddItem(name);
         family.ItemSelected += _ => ShowPromptPreview(null);
         T.PromptFamily = family;
-        box.AddChild(_ui.Section("Prompt preview", out var promptBody, family));
+        box.AddChild(_ui.Card("Prompt preview", out var promptBody, family));
         T.PromptGlyphs = new HFlowContainer { Name = "ToolsPromptGlyphs" };
         promptBody.AddChild(T.PromptGlyphs);
         promptBody.AddChild(_ui.MutedLabel("The family's glyphs as prompts draw them (the dock's glyph settings). A mapping's own glyph is set in Mappings.", small: true, wrap: true));
         return scroll;
+    }
+
+    /// <summary>A quiet toolbar button (no frame until hovered), as the diagnostics workspaces draw them.</summary>
+    private TButton ToolButton<TButton>(TButton button) where TButton : Button
+    {
+        DiagnosticsUi.As(button, "tool");
+        DiagnosticsUi.Style(button, ToolPalette(), _ui.BaseFontSize, _ui.BoldFont, text => DockUi.Wrap(text));
+        return button;
     }
 
     private bool DevicesShown => _tabs != null && IsVisibleInTree() && _tabs.GetCurrentTabControl()?.Name == DevicesTabName;
@@ -173,7 +183,7 @@ public partial class EnhancedInputDock
 
     private Control BuildOutputTesting()
     {
-        var section = _ui.Section("Output testing", out var output);
+        var section = _ui.Card("Output testing", out var output);
         section.Name = "ToolsOutput";
         T.Output = section;
         var grid = new GridContainer { Columns = 3 };

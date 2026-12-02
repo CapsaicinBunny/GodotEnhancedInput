@@ -99,6 +99,8 @@ public partial class EnhancedInputDock
         state.Seconds = Named<SpinBox>("ToolsSeconds");
         state.CycleLight = Named<CheckButton>("ToolsCycleLight");
         state.Wizard = Named<CalibrationWizard>("ToolsWizard");
+        if (state.Wizard != null && _ui != null) state.Wizard.Palette = ToolPalette();   // a palette is plain C# state, gone after a reload
+        if (_ui != null && LiveView is { } live) StyleScope(live);
         state.RecordingTicks = Named<ItemList>("ToolsRecordingTicks");
         state.ReplayContexts = Named<ItemList>("ToolsReplayContexts");
         state.RecordingInfo = Named<Label>("ToolsRecordingInfo");
@@ -118,6 +120,7 @@ public partial class EnhancedInputDock
         state.Capabilities = Named<Control>("ToolsCapabilities");
         state.MeasuredCards = Named<HBoxContainer>("ToolsMeasuredCards");
         state.Visualizer = Named<DeviceVisualizer>("ToolsVisualizer");
+        if (state.Visualizer != null && _ui != null) state.Visualizer.Palette = ToolPalette();
         state.LiveProfilerView = Named<InputProfilerView>("ToolsLiveProfilerView");
         state.LiveContexts = Named<ItemList>("ToolsLiveContexts");
         state.LiveStats = Named<Label>("ToolsLiveStats");
@@ -262,12 +265,23 @@ public partial class EnhancedInputDock
     {
         var tab = new MarginContainer { Name = "Calibration" };
         foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) tab.AddThemeConstantOverride(side, _ui.Px(12));
-        T.Wizard = new CalibrationWizard { Name = "ToolsWizard", SizeFlagsHorizontal = SizeFlags.ExpandFill, AutoApply = false };
+        T.Wizard = new CalibrationWizard { Name = "ToolsWizard", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, AutoApply = false, Palette = ToolPalette() };
         T.Wizard.CalibrationFinished += OnWizardFinished;
         T.Wizard.SaveRequested += SaveCalibration;
         tab.AddChild(T.Wizard);
         return tab;
     }
+
+    /// <summary>The diagnostics screens (calibration, live input) drawn in the dock's colours, fonts and scale.</summary>
+    private DiagnosticsPalette ToolPalette() => new()
+    {
+        Accent = _ui.Accent, Success = _ui.Success, Warning = _ui.Warning, Text = _ui.Text, Muted = _ui.Muted,
+        Offset = _ui.Macro,   // the dock's orange (darker on light themes)
+        Pink = _ui.Modifier, Purple = _ui.Condition,
+        Card = _ui.Surface, Panel = _ui.Pane, Raised = _ui.Raised,
+        BoldFont = _ui.BoldFont, FontSize = _ui.BaseFontSize, Scale = _ui.Scale,
+        Wrap = text => DockUi.Wrap(text),
+    };
 
     private void OnWizardFinished(int target, int device)
     {
@@ -402,27 +416,19 @@ public partial class EnhancedInputDock
 
     /// <summary>
     /// Gives the live view the dock's look (it is a runtime control games use too, so it does not depend on the dock):
-    /// its toolbar on the toolbar band, its summary cards as stat cards, its panes padded.
+    /// the dock's colours, fonts and scale, and editor icons on its quiet toolbar buttons.
     /// </summary>
     private void StyleScope(InputScopeView view)
     {
-        // Node paths are how the view finds its parts, so nothing is moved: only styled.
-        if (view.GetNodeOrNull<PanelContainer>("BarPanel") is { } bar)
-        {
-            var box = _ui.Box(_ui.Surface, padX: 12, padY: 7, radius: 0);
-            box.BorderColor = _ui.Line;
-            box.BorderWidthBottom = 1;
-            bar.AddThemeStyleboxOverride("panel", box);
-            bar.GetChild<Control>(0).AddThemeConstantOverride("h_separation", _ui.Px(7));
-            bar.GetChild<Control>(0).AddThemeConstantOverride("v_separation", _ui.Px(6));
-        }
-        if (view.GetNodeOrNull<HBoxContainer>("Cards") is { } cards)
-        {
-            cards.AddThemeConstantOverride("separation", _ui.Px(10));
-            foreach (var child in cards.GetChildren())
-                if (child is PanelContainer card) card.AddThemeStyleboxOverride("panel", _ui.Box(_ui.Raised, _ui.Line, padX: 13, padY: 9));
-        }
-        view.AddThemeConstantOverride("separation", _ui.Px(10));
+        view.Palette = ToolPalette();
+        foreach (var (name, icon) in new[] { ("Freeze", "Pause"), ("Clear", "Clear"), ("Export", "Save") })
+            if (view.GetNodeOrNull<Button>("BarPanel/Row/Tools/" + name) is { } button && _ui.Icon(icon) is { } texture)
+            {
+                // The icon says it; the tooltip names it.
+                button.Icon = texture;
+                button.Text = string.Empty;
+                button.TooltipText = DockUi.Wrap(name + ": " + button.TooltipText);
+            }
     }
 
     private static Godot.Collections.Dictionary StateSetting(string key)

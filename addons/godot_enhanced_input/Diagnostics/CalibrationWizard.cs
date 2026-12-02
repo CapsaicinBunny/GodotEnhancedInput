@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Godot;
+using static GodotEnhancedInput.DiagnosticsUi;
 
 namespace GodotEnhancedInput;
 
@@ -117,22 +118,31 @@ public partial class CalibrationWizard : PanelContainer
 
     private OptionButton _targetPicker, _devicePicker, _controlPicker;
     private HBoxContainer _steps;
-    private Label _stepTitle, _instructions, _coverageLabel, _resultsTitle, _warning;
+    private Label _heading, _subject, _stepCaption, _instructions, _warning, _measuredTitle, _measuredCaption, _correctedCaption;
+    private Label _coverageCaption, _coverageValue, _tableTitle, _hint;
     private ProgressBar _progress;
-    private VBoxContainer _checks;
-    private Button _start, _finish, _cancel, _back, _apply, _revert, _reset, _save, _copy;
+    private HFlowContainer _checks;
+    private VBoxContainer _table;
+    private Button _start, _finish, _cancel, _back, _continue, _apply, _revert, _reset, _save, _copy;
     private StickVisualizer _stick, _corrected;
-    private AxisHistoryPlot _history, _correctedHistory;
-    private HBoxContainer _plots;
-    private GridContainer _table;
+    private AxisHistoryPlot _history;
+    private PanelContainer _correctedPanel;
     private HSlider _innerSlider, _outerSlider;
     private Label _innerValue, _outerValue;
+    private StyleBoxFlat _stepDone, _stepNow, _stepLater;
+    private Font _fallbackBold;
     private CalibrationSession _preview;
     private CalibrationResult _previouslyApplied;
     private readonly StickAnalyzer _validator = new();
     private double _time;
     private Vector4 _shown = new(float.NaN, 0f, 0f, 0f);
-    private bool _syncing;
+    private bool _syncing, _styling, _paletteSet;
+    private DiagnosticsPalette _palette;
+
+    // The layout this node was built with: a node built by an older version (kept across an assembly reload) is
+    // built again, since the controls it lacks would be null.
+    private int _layout;
+    private const int LayoutVersion = 5;
 
     /// <summary>The raw reading's stick plot (shown for sticks).</summary>
     public StickVisualizer StickView => _stick;
@@ -140,11 +150,31 @@ public partial class CalibrationWizard : PanelContainer
     /// <summary>The corrected preview's stick plot (shown for sticks).</summary>
     public StickVisualizer CorrectedStickView => _corrected;
 
-    /// <summary>The raw reading's graph (shown for triggers, pedals, wheels, axes and gyroscopes).</summary>
+    /// <summary>
+    /// The graph for triggers, pedals, wheels, axes, pens, touchpads and motion sensors: the raw reading and the
+    /// corrected preview in one graph, with the offset between them shaded (see <see cref="AxisHistoryPlot.SetComparison"/>).
+    /// </summary>
     public AxisHistoryPlot HistoryView => _history;
 
-    /// <summary>The corrected preview's graph.</summary>
-    public AxisHistoryPlot CorrectedHistoryView => _correctedHistory;
+    /// <summary>The corrected preview's graph: the same graph as <see cref="HistoryView"/>, which shows both.</summary>
+    public AxisHistoryPlot CorrectedHistoryView => _history;
+
+    /// <summary>
+    /// The colours, fonts and scale the wizard draws with. Unset, it takes the editor theme's colours in the editor
+    /// and dark defaults in a game.
+    /// </summary>
+    public DiagnosticsPalette Palette
+    {
+        get => P;
+        set
+        {
+            _palette = value;
+            _paletteSet = value != null;
+            ApplyPalette();
+        }
+    }
+
+    private DiagnosticsPalette P => _palette ??= DiagnosticsPalette.FromTheme(this);
 
     /// <summary>The five steps and where the wizard is (0 select … 4 save; a step before it is done).</summary>
     public int CurrentStep
@@ -169,6 +199,7 @@ public partial class CalibrationWizard : PanelContainer
         // their children (and get their references back): build only once.
         if (GetChildCount() > 0) return;
         Build();
+        ApplyPalette();
         ConfigureView();
     }
 
@@ -176,29 +207,30 @@ public partial class CalibrationWizard : PanelContainer
     //  Building
     // ------------------------------------------------------------------
 
-    private static PanelContainer Panel(Control content, float alpha = 0.05f)
-    {
-        var panel = new PanelContainer();
-        var style = new StyleBoxFlat { BgColor = new Color(1, 1, 1, alpha), CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4 };
-        style.SetContentMarginAll(6);
-        panel.AddThemeStyleboxOverride("panel", style);
-        panel.AddChild(content);
-        return panel;
-    }
-
     private void Build()
     {
-        var box = new VBoxContainer();
-        AddChild(box);
+        _layout = LayoutVersion;
+        As(this, "card");
+        var column = Gap(new VBoxContainer(), 12);
+        AddChild(column);
 
-        // Select: device, what, which control.
-        var row = new HBoxContainer();
-        row.AddChild(new Label { Text = "Device" });
-        _devicePicker = new OptionButton { TooltipText = "The device to calibrate (devices with nothing to calibrate are greyed out; hover them for why)", CustomMinimumSize = new Vector2(240, 0) };
+        // Header: what is calibrated, on which device and control; the pickers under it.
+        var header = Gap(new HBoxContainer(), 12);
+        _heading = Text("Stick calibration", "heading");
+        header.AddChild(_heading);
+        _subject = Text(string.Empty, "subject");
+        _subject.HorizontalAlignment = HorizontalAlignment.Right;
+        _subject.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _subject.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        _subject.ClipText = true;
+        header.AddChild(_subject);
+        column.AddChild(header);
+
+        var pickers = Gap(new HFlowContainer(), 18);
+        _devicePicker = Min(new OptionButton { TooltipText = "The device to calibrate (devices with nothing to calibrate are greyed out; hover them for why)", ClipText = true, FitToLongestItem = false }, 220, 0);
         _devicePicker.ItemSelected += OnDevicePicked;
-        row.AddChild(_devicePicker);
-        row.AddChild(new Label { Text = "Calibrate" });
-        _targetPicker = new OptionButton();
+        pickers.AddChild(Picker("Device", _devicePicker));
+        _targetPicker = new OptionButton { TooltipText = "What to calibrate" };
         foreach (CalibrationTarget t in Enum.GetValues(typeof(CalibrationTarget))) _targetPicker.AddItem(t.ToString(), (int)t);
         _targetPicker.Selected = (int)_target;
         _targetPicker.ItemSelected += i =>
@@ -207,98 +239,101 @@ public partial class CalibrationWizard : PanelContainer
             Axes = Array.Empty<int>();   // the target's default control
             ConfigureView();
         };
-        row.AddChild(_targetPicker);
-        row.AddChild(new Label { Text = "Control" });
+        pickers.AddChild(Picker("Calibrate", _targetPicker));
         _controlPicker = new OptionButton { TooltipText = "Which stick, trigger or axis (wheels and pedals often use axes past the standard six)" };
         _controlPicker.ItemSelected += i =>
         {
             Axes = ParseAxes(_controlPicker.GetItemMetadata((int)i).AsString());
             ConfigureView();
         };
-        row.AddChild(_controlPicker);
-        box.AddChild(row);
+        pickers.AddChild(Picker("Control", _controlPicker));
+        column.AddChild(pickers);
         RefreshDevices();
 
-        // The steps.
-        _steps = new HBoxContainer();
-        string[,] steps = { { "Select", "device and control" }, { "Rest", "measure the neutral position" }, { "Range", "measure the full travel" }, { "Validate", "check the corrected input" }, { "Save", "apply to a device profile" } };
+        // The flow scrolls between the header and the footer.
+        var scroll = Min(new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill }, 0, 320);
+        var body = Gap(new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }, 14);
+        scroll.AddChild(body);
+        column.AddChild(scroll);
+
+        // The steps: done ones ticked, the current one highlighted, later ones muted.
+        _steps = Gap(new HBoxContainer(), 6);
+        string[,] steps = { { "Select", "Pick the device and control" }, { "Rest", "Measure the neutral position" }, { "Range", "Measure the full travel" }, { "Validate", "Check the corrected input" }, { "Save", "Apply it, then write it into a device profile" } };
         for (int i = 0; i < 5; i++)
         {
-            var step = new HBoxContainer();
-            step.AddChild(new Label { Text = (i + 1).ToString(CultureInfo.InvariantCulture), CustomMinimumSize = new Vector2(22, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-            var text = new VBoxContainer();
-            text.AddThemeConstantOverride("separation", 0);
-            text.AddChild(new Label { Text = steps[i, 0] });
-            text.AddChild(new Label { Text = steps[i, 1], Modulate = new Color(1, 1, 1, 0.55f) });
-            step.AddChild(text);
-            var panel = Panel(step);
-            panel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            var step = Gap(new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }, 1);
+            var mark = Text((i + 1).ToString(CultureInfo.InvariantCulture), "step_mark");
+            mark.HorizontalAlignment = HorizontalAlignment.Center;
+            step.AddChild(mark);
+            var name = Text(steps[i, 0], "step_name");
+            name.HorizontalAlignment = HorizontalAlignment.Center;
+            name.ClipText = true;
+            step.AddChild(name);
+            var panel = Min(As(new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = steps[i, 1], MouseFilter = MouseFilterEnum.Pass }, "step"), 0, 46);
+            panel.AddChild(step);
             _steps.AddChild(panel);
         }
-        box.AddChild(_steps);
+        body.AddChild(_steps);
 
-        // Instructions | raw and corrected | results.
-        var main = new HSplitContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        var left = new VBoxContainer { CustomMinimumSize = new Vector2(250, 0) };
-        _stepTitle = new Label { Text = "Step 1: Select" };
-        _stepTitle.AddThemeFontSizeOverride("font_size", 16);
-        left.AddChild(_stepTitle);
-        _instructions = new Label { Text = "Press Start to calibrate.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        left.AddChild(_instructions);
-        var coverageRow = new HBoxContainer();
-        coverageRow.AddChild(new Label { Text = "Progress", SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        _coverageLabel = new Label { Text = "0%" };
-        coverageRow.AddChild(_coverageLabel);
-        left.AddChild(coverageRow);
-        _progress = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.01, ShowPercentage = false, CustomMinimumSize = new Vector2(200, 10) };
-        left.AddChild(_progress);
-        _checks = new VBoxContainer();
-        left.AddChild(_checks);
-        var buttons = new HFlowContainer();
-        _back = new Button { Text = "Back", Disabled = true, TooltipText = "Measure the rest again" };
-        _back.Pressed += () => { if (Session != null && Session.Stage == CalibrationStage.Range) Begin(); };
-        buttons.AddChild(_back);
-        _start = new Button { Text = "Start" };
-        _start.Pressed += Begin;
-        buttons.AddChild(_start);
-        _finish = new Button { Text = "Done moving", Disabled = true, TooltipText = "Accept the range measured so far (pedals and wheels that never reach the nominal ends)" };
-        _finish.Pressed += () => Session?.Finish();
-        buttons.AddChild(_finish);
-        _cancel = new Button { Text = "Cancel", Disabled = true };
-        _cancel.Pressed += () => Session?.Cancel();
-        buttons.AddChild(_cancel);
-        left.AddChild(buttons);
-        main.AddChild(left);
+        // What to do now.
+        var now = Gap(new VBoxContainer(), 4);
+        _stepCaption = Text("STEP 1 OF 5", "caption");
+        now.AddChild(_stepCaption);
+        _instructions = Text("Press Start to calibrate.", "instruction", wrap: true);
+        now.AddChild(_instructions);
+        _warning = Text(string.Empty, "warning", wrap: true);
+        _warning.Visible = false;
+        now.AddChild(_warning);
+        body.AddChild(now);
 
-        // The plots take the room; the results keep a readable width.
-        var center = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _plots = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _stick = new StickVisualizer { Title = "Raw input", ShowRate = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(240, 300) };
-        _corrected = new StickVisualizer { Title = "Corrected (preview)", ShowRate = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(240, 300), TrailColor = new Color(0.3f, 0.85f, 0.45f), CircleColor = new Color(0.3f, 0.85f, 0.45f) };
-        _plots.AddChild(_stick);
-        _plots.AddChild(_corrected);
-        var graphs = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _history = new AxisHistoryPlot { Title = "Raw input", ShowStats = false, CustomMinimumSize = new Vector2(300, 150), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
-        _correctedHistory = new AxisHistoryPlot { Title = "Corrected (preview)", ShowStats = false, CustomMinimumSize = new Vector2(300, 150), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
-        graphs.AddChild(_history);
-        graphs.AddChild(_correctedHistory);
-        _plots.AddChild(graphs);
-        center.AddChild(_plots);
+        // The measured input and the proposed correction, side by side.
+        var plots = Gap(new HBoxContainer(), 12);
+        _stick = Min(As(new StickVisualizer
+        {
+            Title = "Raw input", ShowRate = false, ShowTitle = false, ShowTrail = true, TrailFade = false, ShowPointer = false, ShowRestMarker = false,
+            ShowOutline = false, ShowCoverageRing = true, DashedDeadzone = true, Deadzone = 0f, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        }, "plot_measured"), 200, 340);
+        _history = Min(As(new AxisHistoryPlot { Title = "Raw input", ShowStats = false, SizeFlagsHorizontal = SizeFlags.ExpandFill }, "history"), 260, 260);
+        plots.AddChild(PlotPanel("Measured input", _stick, _history, out _measuredTitle, out _measuredCaption));
+        _corrected = Min(As(new StickVisualizer
+        {
+            Title = "Corrected (preview)", ShowRate = false, ShowTitle = false, ShowTrail = false, TrailFade = false, ShowPointer = false, ShowRestMarker = false,
+            ShowOutline = false, ShowCoverageRing = true, DashedDeadzone = true, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        }, "plot_corrected"), 200, 340);
+        _correctedPanel = PlotPanel("Proposed correction", _corrected, null, out _, out _correctedCaption);
+        plots.AddChild(_correctedPanel);
+        body.AddChild(plots);
 
-        var right = new VBoxContainer { CustomMinimumSize = new Vector2(320, 0) };
-        _resultsTitle = new Label { Text = "Results" };
-        _resultsTitle.AddThemeFontSizeOverride("font_size", 16);
-        right.AddChild(_resultsTitle);
-        _warning = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false };
-        _warning.AddThemeColorOverride("font_color", new Color(1f, 0.75f, 0.3f));
-        right.AddChild(_warning);
-        _table = new GridContainer { Columns = 3 };
-        right.AddChild(_table);
-        right.AddChild(new HSeparator());
-        right.AddChild(new Label { Text = "Deadzone (preview)" });
-        (_innerSlider, _innerValue) = DeadzoneRow(right, "Inner", 0f, 0.5f, v => InnerDeadzone = v);
-        (_outerSlider, _outerValue) = DeadzoneRow(right, "Outer", 0.5f, 1f, v => OuterDeadzone = v);
-        var actions = new HFlowContainer();
+        // How far the current step is, and the checklist.
+        var coverage = Gap(new VBoxContainer(), 4);
+        _coverageCaption = Text("Progress", "label");
+        coverage.AddChild(_coverageCaption);
+        _coverageValue = Text("0%", "big");
+        coverage.AddChild(_coverageValue);
+        coverage.AddChild(Min(Gap(new VBoxContainer(), 0), 0, 2));
+        _progress = Min(As(new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false, SizeFlagsHorizontal = SizeFlags.ExpandFill }, "bar"), 0, 6);
+        coverage.AddChild(_progress);
+        _checks = Gap(new HFlowContainer(), 18);
+        coverage.AddChild(_checks);
+        body.AddChild(coverage);
+
+        // Measured and proposed, one row per metric.
+        var results = Gap(new VBoxContainer(), 6);
+        _tableTitle = Text("RESULTS", "caption");
+        results.AddChild(_tableTitle);
+        _table = Gap(new VBoxContainer(), 0);
+        results.AddChild(_table);
+        body.AddChild(results);
+
+        // The deadzone to preview, and what to do with the result.
+        var tune = As(new PanelContainer(), "panel");
+        var tuneBox = Gap(new VBoxContainer(), 8);
+        tuneBox.AddChild(Text("DEADZONE (PREVIEW)", "caption"));
+        var sliders = Gap(new HBoxContainer(), 18);
+        (_innerSlider, _innerValue) = DeadzoneRow(sliders, "Inner", 0f, v => InnerDeadzone = v);
+        (_outerSlider, _outerValue) = DeadzoneRow(sliders, "Outer", 1f, v => OuterDeadzone = v);
+        tuneBox.AddChild(sliders);
+        var actions = Gap(new HFlowContainer(), 6);
         _apply = new Button { Text = "Apply", Disabled = true, TooltipText = "Use this calibration (and write it into the profile, when one is set)" };
         _apply.Pressed += Apply;
         actions.AddChild(_apply);
@@ -314,23 +349,165 @@ public partial class CalibrationWizard : PanelContainer
         _save = new Button { Text = "Save to device profile…", Disabled = true };
         _save.Pressed += () => EmitSignal(SignalName.SaveRequested);
         actions.AddChild(_save);
-        right.AddChild(actions);
-        center.AddChild(right);
-        main.AddChild(center);
-        box.AddChild(main);
+        tuneBox.AddChild(actions);
+        tune.AddChild(tuneBox);
+        body.AddChild(tune);
+
+        // Footer: restart and the step's other ways out on the left; what is missing and Continue on the right.
+        var footer = As(new PanelContainer(), "footer");
+        var row = Gap(new HBoxContainer(), 6);
+        _start = new Button { Text = "Restart", TooltipText = "Measure again from the rest step" };
+        _start.Pressed += Begin;
+        row.AddChild(_start);
+        _back = new Button { Text = "Back", TooltipText = "Measure the rest again" };
+        _back.Pressed += () => { if (Session != null && Session.Stage == CalibrationStage.Range) Begin(); };
+        row.AddChild(_back);
+        _cancel = new Button { Text = "Cancel", TooltipText = "Stop this calibration" };
+        _cancel.Pressed += () => Session?.Cancel();
+        row.AddChild(_cancel);
+        _finish = new Button { Text = "Done moving", TooltipText = "Accept the range measured so far (pedals and wheels that never reach the nominal ends)" };
+        _finish.Pressed += () => Session?.Finish();
+        row.AddChild(_finish);
+        row.AddChild(Spacer());
+        _hint = Text(string.Empty, "hint");
+        row.AddChild(_hint);
+        _continue = Min(As(new Button { Text = "Start" }, "primary"), 96, 0);
+        _continue.Pressed += Continue;
+        row.AddChild(_continue);
+        footer.AddChild(row);
+        column.AddChild(footer);
     }
 
-    private (HSlider, Label) DeadzoneRow(Container parent, string name, float initial, float max, Action<float> changed)
+    private static HBoxContainer Picker(string caption, OptionButton picker)
     {
-        var row = new HBoxContainer();
-        row.AddChild(new Label { Text = name, CustomMinimumSize = new Vector2(48, 0) });
-        var slider = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.01, Value = name == "Outer" ? 1.0 : initial, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        var value = new Label { Text = slider.Value.ToString("0.00", CultureInfo.InvariantCulture), CustomMinimumSize = new Vector2(40, 0), HorizontalAlignment = HorizontalAlignment.Right };
+        var row = Gap(new HBoxContainer(), 6);
+        row.AddChild(Text(caption.ToUpperInvariant(), "caption"));
+        row.AddChild(picker);
+        return row;
+    }
+
+    private static PanelContainer PlotPanel(string title, Control stick, Control graph, out Label heading, out Label caption)
+    {
+        var panel = As(new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1f }, "panel");
+        var box = Gap(new VBoxContainer(), 8);
+        heading = Text(title, "panel_title");
+        box.AddChild(heading);
+        box.AddChild(stick);
+        if (graph != null) box.AddChild(graph);
+        caption = Text(string.Empty, "muted");
+        caption.ClipText = true;
+        caption.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        box.AddChild(caption);
+        panel.AddChild(box);
+        return panel;
+    }
+
+    private (HSlider, Label) DeadzoneRow(Container parent, string name, float initial, Action<float> changed)
+    {
+        var row = Gap(new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }, 8);
+        row.AddChild(Min(Text(name, "label"), 44, 0));
+        var slider = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.01, Value = initial, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        var value = Min(Text(slider.Value.ToString("0.00", CultureInfo.InvariantCulture), "label"), 36, 0);
+        value.HorizontalAlignment = HorizontalAlignment.Right;
         slider.ValueChanged += v => { if (!_syncing) changed((float)v); };
         row.AddChild(slider);
         row.AddChild(value);
         parent.AddChild(row);
         return (slider, value);
+    }
+
+    // ------------------------------------------------------------------
+    //  Styling
+    // ------------------------------------------------------------------
+
+    private int BaseSize => P.FontSize > 0 ? P.FontSize : GetThemeDefaultFontSize();
+
+    private Font Bold => P.BoldFont ?? (_fallbackBold ??= FallbackBold(this));
+
+    private StyleBoxFlat Box(Color background, Color? border = null, float radius = 6, float padX = 0, float padY = 0)
+        => DiagnosticsUi.Box(P, background, border, radius, padX, padY);
+
+    /// <summary>Styles every control from <see cref="Palette"/> (again after it changes).</summary>
+    private void ApplyPalette()
+    {
+        if (_steps == null || _styling) return;
+        _styling = true;
+        try
+        {
+            var p = P;
+            _stepDone = Box(p.Raised, padX: 6, padY: 6);
+            _stepNow = Box(p.Accent with { A = 0.3f }, p.Accent with { A = 0.7f }, padX: 6, padY: 6);
+            _stepLater = Box(p.Raised with { A = p.Raised.A * 0.6f }, padX: 6, padY: 6);
+            _wrapped = null;
+            StyleTree(this);
+        }
+        finally { _styling = false; }
+        UpdateUi();
+    }
+
+    private void StyleTree(Node node)
+    {
+        if (node is Control control) Style(control);
+        foreach (var child in node.GetChildren()) StyleTree(child);
+    }
+
+    private void Style(Control c)
+    {
+        var p = P;
+        if (DiagnosticsUi.Style(c, p, BaseSize, Bold, Tip)) return;
+        switch (c.GetMeta(RoleKey).AsString())
+        {
+            case "plot_measured":
+            case "plot_corrected":
+            {
+                var view = (StickVisualizer)c;
+                bool corrected = c.GetMeta(RoleKey).AsString() == "plot_corrected";
+                view.TextColor = p.Text;
+                view.StatsColor = p.Muted;
+                view.GridColor = p.Text with { A = 0.16f };
+                view.PlateColor = p.Text with { A = 0.035f };
+                view.DotColor = p.Text;
+                // The line stands out and the coverage ring around it recedes: a bright, thick line against thinner,
+                // slightly see-through segments in the opposite hue. Measured: the raw readings in blue over amber segments
+                // (and a faint reference circle). Correction: a green circle (green is the corrected reading
+                // everywhere) over purple segments.
+                bool light = p.Card.Luminance > 0.5f;
+                var line = corrected ? p.Success : light ? p.Accent : p.Accent.Lightened(0.15f);
+                var ring = corrected ? p.Purple : p.Offset;
+                view.TrailColor = line;
+                view.TrailWidth = 2.5f;
+                view.OutlineColor = line;
+                view.OutlineWidth = 3f;
+                view.CoveredColor = ring with { A = 0.8f };
+                view.UncoveredColor = p.Muted with { A = 0.18f };
+                view.CircleColor = corrected ? line : p.Muted with { A = 0.3f };
+                view.CircleWidth = corrected ? 3f : 1f;
+                view.LineScale = p.Scale;
+                view.QueueRedraw();
+                break;
+            }
+        }
+    }
+
+    // Tooltips are set every frame: wrap each text once.
+    private Dictionary<string, string> _wrapped;
+
+    private string Tip(string text)
+    {
+        if (P.Wrap == null) return text;
+        _wrapped ??= new Dictionary<string, string>();
+        if (_wrapped.TryGetValue(text, out var wrapped)) return wrapped;
+        if (_wrapped.Count > 256) _wrapped.Clear();
+        return _wrapped[text] = P.Wrap(text);
+    }
+
+    /// <inheritdoc/>
+    public override void _Notification(int what)
+    {
+        // Follow the editor theme when no palette was given.
+        if (what != NotificationThemeChanged || _paletteSet || _styling || _steps == null) return;
+        _palette = null;
+        ApplyPalette();
     }
 
     private void SyncDeadzoneUi()
@@ -407,7 +584,7 @@ public partial class CalibrationWizard : PanelContainer
             _devicePicker.AddItem(label);
             _devicePicker.SetItemMetadata(i, device);
             _devicePicker.SetItemDisabled(i, unavailable.Length > 0);
-            _devicePicker.SetItemTooltip(i, unavailable.Length > 0 ? unavailable : "Calibrate this device");
+            _devicePicker.SetItemTooltip(i, unavailable.Length > 0 ? Tip(unavailable) : "Calibrate this device");
         }
         SelectDevice();
     }
@@ -495,7 +672,26 @@ public partial class CalibrationWizard : PanelContainer
     public override void _EnterTree()
     {
         Input.Singleton.JoyConnectionChanged += OnJoyConnectionChanged;
+        if (EnsureLayout()) return;
         RefreshDevices();
+    }
+
+    /// <summary>
+    /// Builds the controls again when this node was built by an older version of the wizard and kept across an
+    /// assembly reload (the controls it lacks would be null). Returns whether it did.
+    /// </summary>
+    private bool EnsureLayout()
+    {
+        if (_layout == LayoutVersion || GetChildCount() == 0) return false;
+        foreach (var child in GetChildren())
+        {
+            RemoveChild(child);
+            child.QueueFree();
+        }
+        Build();
+        ApplyPalette();
+        ConfigureView();
+        return true;
     }
 
     /// <inheritdoc/>
@@ -570,8 +766,9 @@ public partial class CalibrationWizard : PanelContainer
     {
         if (_stick == null) return;
         bool stick = _target == CalibrationTarget.Stick;
-        _stick.Visible = _corrected.Visible = stick;
-        _history.Visible = _correctedHistory.Visible = !stick;
+        _stick.Visible = _corrected.Visible = _correctedPanel.Visible = stick;
+        _history.Visible = !stick;
+        _measuredTitle.Text = stick ? "Measured input" : "Measured input and proposed correction";
         _shown = new Vector4(float.NaN, 0f, 0f, 0f);
         _preview = new CalibrationSession(_target, _device, Axes);
         RebuildControls(_preview.Axes);
@@ -584,60 +781,47 @@ public partial class CalibrationWizard : PanelContainer
         }
         _stick.Deadzone = 0f;
         _validator.Clear();
+        // One graph: the raw reading, the corrected preview and the offset between them.
+        _history.AutoRange = false;
+        _history.ExpandRange = false;
+        _history.Unit = string.Empty;
         if (_target is CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer)
         {
-            foreach (var plot in new[] { _history, _correctedHistory })
-            {
-                plot.RangeMin = -3f;
-                plot.RangeMax = 3f;
-                plot.AutoRange = true;
-                plot.SetChannels("X", "Y", "Z");
-            }
+            _history.RangeMin = -3f;
+            _history.RangeMax = 3f;
+            _history.AutoRange = true;
+            _history.SetComparison("X", "Y", "Z");
+            _history.Unit = _target switch { CalibrationTarget.Gyroscope => "rad/s", CalibrationTarget.Accelerometer => "m/s²", _ => "" };
             _history.Title = _target switch
             {
-                CalibrationTarget.Gyroscope => "Raw gyroscope (rad/s)",
-                CalibrationTarget.Accelerometer => "Raw accelerometer (m/s²)",
-                _ => "Raw magnetometer",
+                CalibrationTarget.Gyroscope => "Gyroscope (rad/s) · corrected: bias removed",
+                CalibrationTarget.Accelerometer => "Accelerometer (m/s²) · corrected: offset and scale",
+                _ => "Magnetometer · corrected: offset and scale",
             };
-            _correctedHistory.Title = _target == CalibrationTarget.Gyroscope ? "Corrected (bias removed)" : "Corrected (offset and scale)";
         }
         else if (_target == CalibrationTarget.Touchpad)
         {
-            foreach (var plot in new[] { _history, _correctedHistory })
-            {
-                plot.AutoRange = false;
-                plot.RangeMin = 0f;
-                plot.RangeMax = 1f;
-                plot.SetChannels("X", "Y");
-            }
-            _history.Title = "Raw touchpad finger (0…1)";
-            _correctedHistory.Title = "Corrected (edges reached → 0 and 1)";
+            _history.RangeMin = 0f;
+            _history.RangeMax = 1f;
+            _history.SetComparison("X", "Y");
+            _history.Title = "Touchpad finger (0…1) · corrected: edges reached → 0 and 1";
         }
         else if (_target == CalibrationTarget.PenPressure)
         {
-            foreach (var plot in new[] { _history, _correctedHistory })
-            {
-                plot.AutoRange = false;
-                plot.RangeMin = 0f;
-                plot.RangeMax = 1f;
-                plot.SetChannels("Pressure");
-            }
-            _history.Title = "Raw pen pressure";
-            _correctedHistory.Title = "Corrected (preview)";
+            _history.RangeMin = 0f;
+            _history.RangeMax = 1f;
+            _history.SetComparison("Pressure");
+            _history.Title = "Pen pressure";
         }
         else
         {
+            // One-sided controls are graphed 0…1, growing to −1 when the raw reading rests there.
             bool oneSided = _target is CalibrationTarget.Trigger or CalibrationTarget.Pedal;
-            foreach (var plot in new[] { _history, _correctedHistory })
-            {
-                plot.AutoRange = false;
-                plot.RangeMin = -1f;
-                plot.RangeMax = 1f;
-                plot.SetChannels(_target.ToString());
-            }
-            _correctedHistory.RangeMin = oneSided ? 0f : -1f;
-            _history.Title = $"Raw input — {control} (axis {string.Join("/", _preview.Axes)})";
-            _correctedHistory.Title = "Corrected (preview)";
+            _history.RangeMin = oneSided ? 0f : -1f;
+            _history.RangeMax = 1f;
+            _history.ExpandRange = oneSided;
+            _history.SetComparison(_target.ToString());
+            _history.Title = $"{control} (axis {string.Join("/", _preview.Axes)})";
         }
         UpdateUi();
     }
@@ -836,10 +1020,8 @@ public partial class CalibrationWizard : PanelContainer
         }
         else
         {
-            _history.Add(reading, _time);
-            _correctedHistory.Add(corrected, _time);
+            _history.Add(reading, corrected, _time);
             _history.QueueRedraw();
-            _correctedHistory.QueueRedraw();
         }
         if (Session?.Stage == CalibrationStage.Done) Validate(corrected, usec);
     }
@@ -911,7 +1093,7 @@ public partial class CalibrationWizard : PanelContainer
     /// <inheritdoc/>
     public override void _Process(double delta)
     {
-        if (!ReadDevice || !IsVisibleInTree()) return;
+        if (!ReadDevice || !IsVisibleInTree() || EnsureLayout()) return;
         bool running = Session != null && Session.Stage is CalibrationStage.Rest or CalibrationStage.Range;
         var reader = running ? Session : _preview;
         if (reader == null)
@@ -934,53 +1116,289 @@ public partial class CalibrationWizard : PanelContainer
     // ------------------------------------------------------------------
 
     private static string F(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+    private static string F2(float v) => v.ToString("0.00", CultureInfo.InvariantCulture);
+    private static string F3(float v) => v.ToString("0.000", CultureInfo.InvariantCulture);
     private static string Pct(float v) => (v * 100f).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
+    // A share as a whole percentage, never rounded up to what it has not reached ("93%", not "94%").
+    private static string Percent(float v) => Mathf.FloorToInt(Mathf.Clamp(v, 0f, 1f) * 100f + 1e-3f).ToString(CultureInfo.InvariantCulture) + "%";
+
+    private static string TargetName(CalibrationTarget target) => target == CalibrationTarget.PenPressure ? "Pen pressure" : target.ToString();
+
+    private string ControlName => _controlPicker != null && _controlPicker.ItemCount > 0 ? _controlPicker.GetItemText(_controlPicker.Selected) : TargetName(_target);
+
+    // The device's short name for the header ("DualShock 4" from "DualShock 4 — PS4 Controller (#0)").
+    private string DeviceName
+    {
+        get
+        {
+            if (_devicePicker == null || _devicePicker.ItemCount == 0 || _devicePicker.Selected < 0) return string.Empty;
+            string label = _devicePicker.GetItemText(_devicePicker.Selected);
+            int dash = label.IndexOf(" — ", StringComparison.Ordinal);
+            if (dash > 0) return label[..dash];
+            int hash = label.LastIndexOf(" (#", StringComparison.Ordinal);
+            return hash > 0 ? label[..hash] : label;
+        }
+    }
+
+    private bool CanStart => (_device >= 0 || _device == SourceKey.Handheld || _device == PenDevice) && Offers(_device, _target);
+
+    private static bool Profileable(CalibrationResult result)
+        => result != null && result.Target is not (CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure or CalibrationTarget.Touchpad);
+
+    /// <summary>Whether the range step has met its requirement (see <see cref="CalibrationSession.RequiredCoverage"/>).</summary>
+    public bool RangeRequirementMet => Session?.Stage == CalibrationStage.Range && Session.Coverage >= CalibrationSession.RequiredCoverage(_target) - 1e-4f;
+
+    /// <summary>
+    /// Goes on from the current step once its requirement is met: starts the calibration, accepts the range, applies
+    /// the validated result, then asks to save it (<see cref="SaveRequested"/>).
+    /// </summary>
+    public void Continue()
+    {
+        var stage = Session?.Stage ?? CalibrationStage.Idle;
+        switch (stage)
+        {
+            case CalibrationStage.Idle or CalibrationStage.Canceled:
+                if (CanStart) Begin();
+                break;
+            case CalibrationStage.Range:
+                if (RangeRequirementMet) Session.Finish();
+                break;
+            case CalibrationStage.Done:
+                var result = Result;
+                if (result == null || result.Rejected || CurrentStep < 4) break;
+                if (Applied != result) Apply();
+                else if (Profileable(result) && !Saved) EmitSignal(SignalName.SaveRequested);
+                break;
+        }
+    }
+
+    private enum HintKind { Muted, Warning, Success }
+
+    // What Continue does now: its text, whether it can, and what the hint beside it says (and how).
+    private (string Text, bool Enabled, string Hint, HintKind Kind) ContinueState()
+    {
+        var stage = Session?.Stage ?? CalibrationStage.Idle;
+        var result = Result;
+        switch (stage)
+        {
+            case CalibrationStage.Rest:
+                return Session.RestRestarts > 0
+                    ? ("Continue", false, "Moved — waiting for it to rest", HintKind.Warning)
+                    : ("Continue", false, "Measuring the rest…", HintKind.Muted);
+            case CalibrationStage.Range:
+            {
+                bool met = RangeRequirementMet;
+                string missing = _target switch
+                {
+                    CalibrationTarget.Stick or CalibrationTarget.Touchpad or CalibrationTarget.Magnetometer => "More coverage needed",
+                    CalibrationTarget.Accelerometer => "More sides needed",
+                    CalibrationTarget.PenPressure => "Press harder",
+                    _ => "More travel needed",
+                };
+                return ("Continue", met, met ? "Range covered" : missing, met ? HintKind.Success : HintKind.Warning);
+            }
+            case CalibrationStage.Done when result != null:
+                if (result.Rejected) return ("Continue", false, "Rejected — measure again", HintKind.Warning);
+                if (CurrentStep < 4) return ("Continue", false, "Validate the corrected input", HintKind.Warning);
+                if (Saved) return ("Done", false, "Saved", HintKind.Success);
+                if (Applied != result) return ("Apply", true, Validated ? "Validated" : "Measured", HintKind.Success);
+                return Profileable(result)
+                    ? ("Save…", true, "Applied", HintKind.Success)
+                    : ("Done", false, "Applied — Copy lists the modifiers for a binding", HintKind.Muted);
+            default:
+                return ("Start", CanStart, CanStart ? string.Empty : "Nothing to calibrate on this device", HintKind.Warning);
+        }
+    }
+
+    // The progress block: its caption, the big figure and the bar.
+    private (string Caption, string Value, float Bar) StepProgress()
+    {
+        var stage = Session?.Stage ?? CalibrationStage.Idle;
+        var result = Result;
+        switch (stage)
+        {
+            case CalibrationStage.Rest:
+                return ("Rest measurement", Percent(Session.Progress), Session.Progress);
+            case CalibrationStage.Range:
+            {
+                float covered = Session.Coverage, required = CalibrationSession.RequiredCoverage(_target);
+                string caption = _target switch
+                {
+                    CalibrationTarget.Stick => "Directional coverage",
+                    CalibrationTarget.Touchpad => "Edge coverage",
+                    CalibrationTarget.Accelerometer => "Sides faced down",
+                    CalibrationTarget.Magnetometer => "Axis coverage",
+                    CalibrationTarget.PenPressure => "Pressure range",
+                    _ => "Travel",
+                };
+                string value = _target == CalibrationTarget.Accelerometer
+                    ? $"{Mathf.RoundToInt(covered * 6)} / 6 required"
+                    : required < 1f ? $"{Percent(covered)} / {Percent(required)} required" : $"{Percent(covered)} of the full range";
+                return (caption, value, covered);
+            }
+            case CalibrationStage.Done when result != null:
+                if (Saved) return ("Saved", "Written to the device profile", 1f);
+                if (result.Target == CalibrationTarget.Gyroscope) return ("Bias", result.Rejected ? "Rejected — it moved" : "Measured", result.Rejected ? 0f : 1f);
+                if (Validated) return ("Validation", "Passed", 1f);
+                if (result.Target == CalibrationTarget.Stick)
+                    return ("Validation coverage", $"{Percent(_validator.EdgeCoverage)} / {Percent(CalibrationResult.MinimumCoverage)} required", _validator.EdgeCoverage);
+                return ("Validation", "Pending", 0f);
+            case CalibrationStage.Canceled:
+                return ("Progress", "Canceled", 0f);
+            default:
+                return ("Progress", "0%", 0f);
+        }
+    }
+
+    // Which directions the rings show as covered: the session's while it measures the range (and after), else
+    // where the raw reading reached its edge.
+    private bool MeasuredCovered(float angle)
+    {
+        var s = Session;
+        if (s != null && _target == CalibrationTarget.Stick && s.Stage is CalibrationStage.Range or CalibrationStage.Done)
+            return s.SectorCovered((int)(angle / Mathf.Tau * s.CoverageSectors));
+        var a = _stick.Analyzer;
+        return a.SectorRadius((int)(angle / Mathf.Tau * a.Sectors)) >= a.EdgeRadius;
+    }
+
+    // The correction's ring: what validation covered once there is a result, else the same as the measured one.
+    private bool CorrectedCovered(float angle)
+    {
+        if (Session?.Stage != CalibrationStage.Done) return MeasuredCovered(angle);
+        return _validator.SectorRadius((int)(angle / Mathf.Tau * _validator.Sectors)) >= _validator.EdgeRadius;
+    }
 
     private void UpdateUi()
     {
-        if (_steps == null) return;
+        if (_steps == null || _continue == null) return;
+        var p = P;
         var stage = Session?.Stage ?? CalibrationStage.Idle;
+        var result = Result;
         int current = CurrentStep;
-        string[] titles = { "Step 1: Select", "Step 2: Measure the rest", "Step 3: Measure the full range", "Step 4: Validate", "Step 5: Save", "Saved" };
-        _stepTitle.Text = stage == CalibrationStage.Canceled ? "Canceled" : titles[Math.Min(current, 5)];
+        bool stick = _target == CalibrationTarget.Stick;
+
+        _heading.Text = $"{TargetName(_target)} calibration";
+        string device = DeviceName;
+        _subject.Text = device.Length > 0 ? $"{device} · {ControlName}" : ControlName;
+
+        // The steps: done ones ticked, the current one highlighted, later ones muted.
         for (int i = 0; i < 5; i++)
         {
             var panel = (PanelContainer)_steps.GetChild(i);
-            var number = (Label)panel.GetChild(0).GetChild(0);
+            var mark = (Label)panel.GetChild(0).GetChild(0);
+            var name = (Label)panel.GetChild(0).GetChild(1);
             bool done = i < current, now = i == current;
-            number.Text = done ? "✓" : (i + 1).ToString(CultureInfo.InvariantCulture);
-            panel.Modulate = now ? new Color(0.75f, 0.88f, 1f) : done ? new Color(0.8f, 1f, 0.82f) : new Color(1, 1, 1, 0.6f);
+            mark.Text = done ? "✓" : (i + 1).ToString(CultureInfo.InvariantCulture);
+            SetBox(panel, now ? _stepNow : done ? _stepDone : _stepLater);
+            Paint(mark, done ? p.Success : now ? p.Accent : p.Muted);
+            Paint(name, done || now ? p.Text : p.Muted);
         }
 
-        bool running = stage is CalibrationStage.Rest or CalibrationStage.Range;
-        _instructions.Text = stage switch
+        string[] titles = { "Select the device and control", "Measure the rest", "Measure the full range", "Validate the correction", "Save" };
+        _stepCaption.Text = stage == CalibrationStage.Canceled ? "CANCELED"
+            : current >= 5 ? "SAVED"
+            : $"STEP {current + 1} OF 5 · {titles[current].ToUpperInvariant()}";
+        string instructions = stage switch
         {
-            CalibrationStage.Done when Result?.Target == CalibrationTarget.Gyroscope => Result.Rejected ? Result.Warning : "Bias measured. Apply it, then save it.",
-            CalibrationStage.Done when !Validated && Result?.Target == CalibrationTarget.Accelerometer => "Check the corrected preview: lay it still on any side — it should read 9.81 m/s².",
-            CalibrationStage.Done when !Validated && Result?.Target == CalibrationTarget.Touchpad => "Check the corrected preview: touch each corner — it should read 0 and 1 at the edges.",
-            CalibrationStage.Done when !Validated && Result?.Target == CalibrationTarget.Magnetometer => "Check the corrected preview: turn it slowly every way — the field's strength should stay the same.",
-            CalibrationStage.Done when !Validated => Result?.Target == CalibrationTarget.Stick
+            CalibrationStage.Done when result?.Target == CalibrationTarget.Gyroscope => result.Rejected ? result.Warning : "Bias measured. Apply it, then save it.",
+            CalibrationStage.Done when !Validated && result?.Target == CalibrationTarget.Accelerometer => "Check the corrected preview: lay it still on any side — it should read 9.81 m/s².",
+            CalibrationStage.Done when !Validated && result?.Target == CalibrationTarget.Touchpad => "Check the corrected preview: touch each corner — it should read 0 and 1 at the edges.",
+            CalibrationStage.Done when !Validated && result?.Target == CalibrationTarget.Magnetometer => "Check the corrected preview: turn it slowly every way — the field's strength should stay the same.",
+            CalibrationStage.Done when !Validated => result?.Target == CalibrationTarget.Stick
                 ? "Check the corrected preview: let go of the stick (it should rest at the centre), then rotate it around its edge (it should reach the circle everywhere)."
                 : "Check the corrected preview: let go (it should read 0), then move it through its full travel (it should reach the end).",
+            CalibrationStage.Done when Saved => "Saved. Measure again to calibrate another control.",
             CalibrationStage.Done => "The corrected input rests at the centre and reaches its full range. Apply it, then save it.",
+            CalibrationStage.Idle => "Pick the device and control, then press Start.",
             _ => (Session?.Instructions ?? "Pick the device and control, then press Start.")
                  + (Session != null && Session.RestRestarts > 0 && stage == CalibrationStage.Rest ? "  (moved — waiting for it to rest; movement never counts as drift)" : ""),
         };
-        float progress = Session?.Progress ?? 0f;
-        _progress.Value = progress;
-        _coverageLabel.Text = (stage == CalibrationStage.Range && _target == CalibrationTarget.Stick ? "Directional coverage " : "") + progress.ToString("P0", CultureInfo.InvariantCulture);
+        // "the stick" → "the left stick".
+        if (stick) instructions = instructions.Replace("the stick", "the " + ControlName.ToLowerInvariant(), StringComparison.Ordinal);
+        _instructions.Text = instructions;
+        _warning.Text = result?.Warning ?? "";
+        _warning.Visible = _warning.Text.Length > 0;
 
-        // Checklist.
+        // The plots: rings, the rest marker and captions.
+        _stick.Covered ??= MeasuredCovered;
+        _corrected.Covered ??= CorrectedCovered;
+        var rest = result != null ? new Vector2(result.Rest.X, result.Rest.Y) : _stick.Analyzer.RestSamples >= 10 ? _stick.Analyzer.RestMean : Vector2.Zero;
+        if (_stick.DeadzoneCenter != rest)
+        {
+            _stick.DeadzoneCenter = rest;
+            _stick.QueueRedraw();
+        }
+        bool tracing = stage == CalibrationStage.Done;
+        // The correction shows the corrected readings while validating; before that, a clean circle.
+        if (_corrected.ShowTrail != tracing)
+        {
+            _corrected.ShowTrail = tracing;
+            _corrected.QueueRedraw();
+        }
+        float measured = stage == CalibrationStage.Range ? Session.Coverage : result != null ? result.Coverage : _stick.Analyzer.EdgeCoverage;
+        string measuredText = stick || _target == CalibrationTarget.Touchpad
+            ? $"Measured · {Percent(measured)} directional coverage"
+            : stage == CalibrationStage.Range ? $"Measured · {Percent(measured)} of the range covered" : "Measured · live reading";
+        _correctedCaption.Text = result == null ? "Preview · not calibrated yet"
+            : result.Rejected ? "Preview · rejected"
+            : Applied == result ? (Validated ? "Preview · validated · applied" : "Preview · applied")
+            : Validated ? "Preview · validated · not applied" : "Preview · not applied";
+        // One graph shows both: blue measured, green corrected, the offset shaded orange.
+        _measuredCaption.Text = stick ? measuredText : $"{measuredText}  ·  {_correctedCaption.Text}  ·  hover for values";
+
+        // How far the step is.
+        var (caption, value, bar) = StepProgress();
+        _coverageCaption.Text = caption;
+        _coverageValue.Text = value;
+        _progress.Value = bar;
+        UpdateChecks(stage, result);
+
+        // The footer: the ways out of this step on the left, what is missing and Continue on the right.
+        bool running = stage is CalibrationStage.Rest or CalibrationStage.Range;
+        _start.Visible = stage is not (CalibrationStage.Idle or CalibrationStage.Canceled);
+        _start.Text = running ? "Restart" : "Measure again";
+        _back.Visible = stage == CalibrationStage.Range;
+        _back.Disabled = stage != CalibrationStage.Range;
+        _finish.Visible = stage == CalibrationStage.Range;
+        _finish.Disabled = stage != CalibrationStage.Range;
+        _cancel.Visible = running;
+        _cancel.Disabled = !running;
+        var (text, enabled, hint, kind) = ContinueState();
+        _continue.Text = text;
+        _continue.Disabled = !enabled;
+        _hint.Text = hint;
+        _hint.Visible = hint.Length > 0;
+        Paint(_hint, kind switch { HintKind.Warning => p.Warning, HintKind.Success => p.Success, _ => p.Muted });
+
+        // What to do with the result.
+        _apply.Disabled = result == null || result.Rejected || Applied == result;
+        _revert.Disabled = _previouslyApplied == null && Applied == null;
+        _reset.Disabled = Session == null;
+        _save.Disabled = result == null || result.Rejected || !Profileable(result);
+        _copy.Disabled = result == null;
+        string saveTip = result?.Target switch
+        {
+            CalibrationTarget.Gyroscope => "A gyroscope's bias changes with temperature and time: seed a GyroCalibrationModifier with it at run time instead of saving it.",
+            CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure or CalibrationTarget.Touchpad => "Device profiles calibrate joypad axes: apply this on the binding instead (Copy lists the modifiers).",
+            _ => "Write the calibration into a DeviceProfile resource (new or existing)",
+        };
+        _save.TooltipText = Tip(saveTip);
+
+        UpdateResults(result);
+    }
+
+    private void UpdateChecks(CalibrationStage stage, CalibrationResult result)
+    {
         var checks = new List<(bool Done, string Text)>();
-        var result = Result;
         bool restDone = stage is CalibrationStage.Range or CalibrationStage.Done;
         checks.Add((restDone, restDone && Session != null && result == null ? "Rest position captured" : result != null ? $"Rest position captured ({F(result.Rest.X)}{(result.Axes.Length > 1 ? $", {F(result.Rest.Y)}" : "")})" : "Rest position"));
         if (_target != CalibrationTarget.Gyroscope)
         {
-            checks.Add((stage == CalibrationStage.Done || (stage == CalibrationStage.Range && progress > 0.05f), "Movement detected"));
+            checks.Add((stage == CalibrationStage.Done || (stage == CalibrationStage.Range && (Session?.Progress ?? 0f) > 0.05f), "Movement detected"));
             checks.Add((result != null && result.RangeMeasured, _target switch
             {
-                CalibrationTarget.Stick => $"Full 360° coverage (≥ {CalibrationResult.MinimumCoverage:P0})",
+                CalibrationTarget.Stick => $"Full 360° coverage (≥ {Percent(CalibrationResult.MinimumCoverage)})",
                 CalibrationTarget.Accelerometer => "All six sides faced down",
                 CalibrationTarget.Magnetometer => "Every axis covered",
                 CalibrationTarget.PenPressure => "Light touch and hard press",
@@ -990,55 +1408,70 @@ public partial class CalibrationWizard : PanelContainer
             checks.Add((Validated, "Corrected input validated"));
         }
         else checks.Add((result != null && !result.Rejected, "Device still during the measurement"));
-        while (_checks.GetChildCount() < checks.Count) _checks.AddChild(new Label());
+        while (_checks.GetChildCount() < checks.Count)
+        {
+            var label = Text(string.Empty, "check");
+            _checks.AddChild(label);
+            Style(label);
+        }
+        var p = P;
         for (int i = 0; i < _checks.GetChildCount(); i++)
         {
             var label = (Label)_checks.GetChild(i);
             label.Visible = i < checks.Count;
             if (i >= checks.Count) continue;
             label.Text = (checks[i].Done ? "✓ " : "○ ") + checks[i].Text;
-            label.Modulate = checks[i].Done ? new Color(0.6f, 1f, 0.65f) : new Color(1, 1, 1, 0.7f);
+            Paint(label, checks[i].Done ? p.Success : p.Muted);
         }
-
-        _back.Disabled = stage != CalibrationStage.Range;
-        _finish.Disabled = stage != CalibrationStage.Range;
-        _cancel.Disabled = !running;
-        _start.Text = running ? "Restart" : stage == CalibrationStage.Done ? "Measure again" : "Start";
-        _apply.Disabled = result == null || result.Rejected || Applied == result;
-        _revert.Disabled = _previouslyApplied == null && Applied == null;
-        _reset.Disabled = Session == null;
-        bool profileable = result != null && result.Target is not (CalibrationTarget.Gyroscope or CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure or CalibrationTarget.Touchpad);
-        _save.Disabled = result == null || result.Rejected || !profileable;
-        _copy.Disabled = result == null;
-        _save.TooltipText = result?.Target switch
-        {
-            CalibrationTarget.Gyroscope => "A gyroscope's bias changes with temperature and time: seed a GyroCalibrationModifier with it at run time instead of saving it.",
-            CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer or CalibrationTarget.PenPressure or CalibrationTarget.Touchpad => "Device profiles calibrate joypad axes: apply this on the binding instead (Copy lists the modifiers).",
-            _ => "Write the calibration into a DeviceProfile resource (new or existing)",
-        };
-
-        UpdateResults(result);
     }
+
+    // The outer endpoint the raw stick reached: the mean radius over the directions it reached its edge in.
+    private static string Endpoint(StickAnalyzer a)
+    {
+        float sum = 0f;
+        int n = 0;
+        for (int s = 0; s < a.Sectors; s++)
+        {
+            float r = a.SectorRadius(s);
+            if (r < a.EdgeRadius) continue;
+            sum += r;
+            n++;
+        }
+        return n == 0 ? "—" : F2(sum / n);
+    }
+
+    private readonly record struct Row(string Metric, string Measured, string Proposed, string Tip = null);
 
     private void UpdateResults(CalibrationResult result)
     {
-        string correctedTitle = result == null ? "Corrected (preview — not calibrated yet)" : "Corrected (preview)";
-        if (_corrected.Title != correctedTitle) { _corrected.Title = correctedTitle; _corrected.QueueRedraw(); }
-        string state = result == null ? "" : result.Rejected ? "  (rejected)" : !result.RangeMeasured ? "  (incomplete)" : Saved ? "  (saved)" : Applied == result ? "  (applied)" : Validated ? "  (validated)" : "  (provisional)";
-        _resultsTitle.Text = "Results" + state;
-        _warning.Text = result?.Warning ?? "";
-        _warning.Visible = _warning.Text.Length > 0;
+        string state = result == null ? "" : result.Rejected ? " · rejected" : !result.RangeMeasured ? " · incomplete" : Saved ? " · saved" : Applied == result ? " · applied" : Validated ? " · validated" : " · provisional";
+        _tableTitle.Text = ("Results" + state).ToUpperInvariant();
 
-        var rows = new List<(string Metric, string Measured, string Proposed)>();
+        var rows = new List<Row>();
+        void Add(string metric, string measured, string proposed, string tip = null) => rows.Add(new Row(metric, measured, proposed, tip));
         var raw = _stick.Analyzer;
+        bool stick = _target == CalibrationTarget.Stick;
+        static string Circularity(StickAnalyzer a) => a.EdgeCoverage >= CalibrationResult.MinimumCoverage && a.CircularityError >= 0f ? Pct(a.CircularityError) : "Incomplete";
+        const string NoiseTip = "How much the reading jitters at rest; the inner deadzone hides it.";
+        const string ResolutionTip = "The smallest step between readings, as bits.";
         if (result == null)
         {
-            rows.Add(("Rest", "—", "step 2"));
-            rows.Add(("Range", "—", "step 3"));
-            if (_target == CalibrationTarget.Stick)
+            if (stick)
             {
-                rows.Add(("Circularity", raw.EdgeCoverage >= CalibrationResult.MinimumCoverage && raw.CircularityError >= 0f ? Pct(raw.CircularityError) : $"needs coverage ({raw.EdgeCoverage:P0})", "validate after"));
-                rows.Add(("Resolution", raw.ResolutionBits > 0 ? $"≈ {raw.ResolutionBits} bits" : "move slowly", "estimated"));
+                bool rested = raw.RestSamples >= 10;
+                Add("Center offset (drift)", rested ? $"{F3(raw.Drift)} · ({F3(raw.RestMean.X)}, {F3(raw.RestMean.Y)})" : "—", rested ? "0.000" : "step 2",
+                    "How far from the centre the stick rests, and where (its rest position); the calibration moves it to the centre.");
+                Add("Noise", rested ? "±" + F3(raw.Noise) : "—", "—", NoiseTip);
+                Add("Inner deadzone", "0.00", "after range", "Raw input has none; one is suggested from the drift and noise.");
+                Add("Outer endpoint", Endpoint(raw), "after range", "How far the stick reaches at its edge (the mean over the directions it reached).");
+                Add("Circularity", Circularity(raw), "Pending", "How far the edge is from a circle, once it was reached in 95% of the directions.");
+                Add("Range", "—", "step 3");
+                Add("Resolution", raw.ResolutionBits > 0 ? $"≈ {raw.ResolutionBits} bits" : "move slowly", "estimated", ResolutionTip);
+            }
+            else
+            {
+                Add("Rest", "—", "step 2");
+                Add("Range", "—", "step 3");
             }
         }
         else if (result.Target is CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer)
@@ -1047,101 +1480,113 @@ public partial class CalibrationWizard : PanelContainer
             var k = result.SensorScale;
             string[] axisNames = { "X", "Y", "Z" };
             for (int i = 0; i < 3; i++)
-                rows.Add(($"Axis {axisNames[i]}", $"{F(result.Min[i])} … {F(result.Max[i])}", result.RangeMeasured ? $"offset {F(-o[i])}, ×{F(k[i])}" : "incomplete"));
-            rows.Add(("At rest", F(result.RestMagnitude) + (result.Target == CalibrationTarget.Accelerometer ? " m/s²" : ""), result.Target == CalibrationTarget.Accelerometer ? "9.81 m/s²" : "same everywhere"));
-            if (result.Target == CalibrationTarget.Accelerometer) rows.Add(("Down axis", "XYZ"[Math.Max(0, result.DownAxis)].ToString(), "orientation"));
-            rows.Add(("Coverage", result.Coverage.ToString("P0", CultureInfo.InvariantCulture), result.RangeMeasured ? "enough" : "turn it more"));
-            rows.Add(("Noise", F(result.MaxNoise), "at rest"));
+                Add($"Axis {axisNames[i]}", $"{F(result.Min[i])} … {F(result.Max[i])}", result.RangeMeasured ? $"offset {F(-o[i])}, ×{F(k[i])}" : "incomplete");
+            Add("At rest", F(result.RestMagnitude) + (result.Target == CalibrationTarget.Accelerometer ? " m/s²" : ""), result.Target == CalibrationTarget.Accelerometer ? "9.81 m/s²" : "same everywhere");
+            if (result.Target == CalibrationTarget.Accelerometer) Add("Down axis", "XYZ"[Math.Max(0, result.DownAxis)].ToString(), "orientation");
+            Add("Coverage", Percent(result.Coverage), result.RangeMeasured ? "enough" : "turn it more");
+            Add("Noise", F(result.MaxNoise), "at rest");
         }
         else if (result.Target == CalibrationTarget.Touchpad)
         {
-            rows.Add(("Edges X", result.RangeMeasured ? $"{F(result.Min.X)} … {F(result.Max.X)}" : "—", "map to 0 … 1"));
-            rows.Add(("Edges Y", result.RangeMeasured ? $"{F(result.Min.Y)} … {F(result.Max.Y)}" : "—", "map to 0 … 1"));
+            Add("Edges X", result.RangeMeasured ? $"{F(result.Min.X)} … {F(result.Max.X)}" : "—", "map to 0 … 1");
+            Add("Edges Y", result.RangeMeasured ? $"{F(result.Min.Y)} … {F(result.Max.Y)}" : "—", "map to 0 … 1");
             if (result.RangeMeasured)
-                rows.Add(("Dead border", $"{Pct(result.Min.X)} / {Pct(1f - result.Max.X)} / {Pct(result.Min.Y)} / {Pct(1f - result.Max.Y)}", "left / right / top / bottom"));
-            rows.Add(("Coverage", result.Coverage.ToString("P0", CultureInfo.InvariantCulture), result.RangeMeasured ? "enough" : "needs 90 %"));
-            rows.Add(("Orientation", "(0, 0) is top-left", Validated ? "checked" : "touch the corners"));
+                Add("Dead border", $"{Pct(result.Min.X)} / {Pct(1f - result.Max.X)} / {Pct(result.Min.Y)} / {Pct(1f - result.Max.Y)}", "left / right / top / bottom");
+            Add("Coverage", Percent(result.Coverage), result.RangeMeasured ? "enough" : "needs 90%");
+            Add("Orientation", "(0, 0) is top-left", Validated ? "checked" : "touch the corners");
         }
         else if (result.Target == CalibrationTarget.PenPressure)
         {
-            rows.Add(("Lightest touch", result.LightestPress > 0f ? F(result.LightestPress) : "—", $"activation {Pct(result.ActivationPoint)}"));
-            rows.Add(("Hardest press", F(result.Max.X), "scale to 1"));
-            rows.Add(("Hover", F(result.Rest.X), "reads 0"));
-            rows.Add(("Deadzone", "", $"{Pct(_inner)} – {Pct(_outer)}"));
+            Add("Lightest touch", result.LightestPress > 0f ? F(result.LightestPress) : "—", $"activation {Pct(result.ActivationPoint)}");
+            Add("Hardest press", F(result.Max.X), "scale to 1");
+            Add("Hover", F(result.Rest.X), "reads 0");
+            Add("Deadzone", "", $"{Pct(_inner)} – {Pct(_outer)}");
         }
         else if (result.Target == CalibrationTarget.Gyroscope)
         {
-            rows.Add(("Bias X", F(result.Rest.X) + " rad/s", "subtract"));
-            rows.Add(("Bias Y", F(result.Rest.Y) + " rad/s", "subtract"));
-            rows.Add(("Bias Z", F(result.Rest.Z) + " rad/s", "subtract"));
-            rows.Add(("Noise", F(result.MaxNoise) + " rad/s", result.Rejected ? "rejected: moved" : $"still threshold {F(Mathf.Max(0.01f, result.MaxNoise * 4f))}"));
+            Add("Bias X", F(result.Rest.X) + " rad/s", "subtract");
+            Add("Bias Y", F(result.Rest.Y) + " rad/s", "subtract");
+            Add("Bias Z", F(result.Rest.Z) + " rad/s", "subtract");
+            Add("Noise", F(result.MaxNoise) + " rad/s", result.Rejected ? "rejected: moved" : $"still threshold {F(Mathf.Max(0.01f, result.MaxNoise * 4f))}");
             if (result.EngineCalibrates)
-                rows.Add(("Godot", $"offset ({F(result.EngineGyroOffset.X)}, {F(result.EngineGyroOffset.Y)}, {F(result.EngineGyroOffset.Z)})", "calibrates it already"));
+                Add("Godot", $"offset ({F(result.EngineGyroOffset.X)}, {F(result.EngineGyroOffset.Y)}, {F(result.EngineGyroOffset.Z)})", "calibrates it already");
         }
         else
         {
+            // Joypad axes: sticks, triggers, wheels, pedals.
+            bool twoAxes = result.Axes.Length > 1;
+            bool drifts = result.Target is CalibrationTarget.Stick or CalibrationTarget.Wheel or CalibrationTarget.Axis;
+            string restText = twoAxes ? $"({F3(result.Rest.X)}, {F3(result.Rest.Y)})" : F3(result.Rest.X);
+            float offset = twoAxes ? new Vector2(result.Rest.X, result.Rest.Y).Length() : Mathf.Abs(result.Rest.X);
+            if (drifts)
+                Add("Center offset (drift)", $"{F3(offset)} · {restText}", "0.000",
+                    $"Drift {Pct(result.Drift)}: how far from the centre it rests, and where (its rest position); the calibration moves it to the centre.");
+            else Add("Rest offset", restText, "0.000", "Where it rests when let go; the calibration maps it to 0.");
+            Add("Noise", "±" + F3(result.MaxNoise), "—", NoiseTip);
             string[] axis = { "X", "Y", "Z", "W" };
             for (int i = 0; i < result.Axes.Length && i < 2; i++)
+                Add(twoAxes ? $"Range {axis[i]}" : "Range", $"{F(result.Min[i])} … {F(result.Max[i])}", result.RangeMeasured ? "scale to ±1" : "nominal (incomplete)");
+            Add("Inner deadzone", "0.00", F2(_inner), $"Raw input has none; {F2(result.SuggestedDeadzone)} is suggested from the drift and noise (the Inner slider previews it).");
+            Add("Outer endpoint", stick ? Endpoint(raw) : "1.00", F2(_outer), "How far it reaches at its end; readings past the proposed endpoint read full (the Outer slider previews it).");
+            if (stick)
             {
-                string name = result.Axes.Length > 1 ? axis[i] : "";
-                var c = result.CalibrationOf(i);
-                rows.Add(($"Centre {name}", F(result.Rest[i]), Mathf.Abs(result.Rest[i]) < 1e-4f ? "—" : $"offset {F(-result.Rest[i])}"));
-                rows.Add(($"Range {name}", $"{F(result.Min[i])} … {F(result.Max[i])}", result.RangeMeasured ? "scale to ±1" : "nominal (incomplete)"));
+                string proposed = Validated ? "validated" : _validator.EdgeCoverage >= CalibrationResult.MinimumCoverage ? Circularity(_validator) : "Pending";
+                Add("Circularity", Circularity(raw), proposed, "How far the edge is from a circle; the proposed figure is measured on the corrected preview while validating.");
+                Add("Coverage", Percent(result.Coverage), result.RangeMeasured ? "enough" : $"needs {Percent(CalibrationResult.MinimumCoverage)}");
+                Add("Resolution", raw.ResolutionBits > 0 ? $"≈ {raw.ResolutionBits} bits" : "—", "estimated", ResolutionTip);
             }
-            if (result.Target is CalibrationTarget.Stick or CalibrationTarget.Wheel or CalibrationTarget.Axis)
-                rows.Add(("Drift", Pct(result.Drift), "centred"));
-            rows.Add(("Noise", "±" + Pct(result.MaxNoise), "inside the deadzone"));
-            if (result.Target == CalibrationTarget.Stick)
-            {
-                float circ = raw.CircularityError;
-                rows.Add(("Circularity", raw.EdgeCoverage >= CalibrationResult.MinimumCoverage && circ >= 0f ? Pct(circ) : $"incomplete ({raw.EdgeCoverage:P0})", Validated ? "validated" : "validate after"));
-                rows.Add(("Coverage", result.Coverage.ToString("P0", CultureInfo.InvariantCulture), result.RangeMeasured ? "enough" : $"needs {CalibrationResult.MinimumCoverage:P0}"));
-                rows.Add(("Resolution", raw.ResolutionBits > 0 ? $"≈ {raw.ResolutionBits} bits" : "—", "estimated"));
-            }
-            if (result.Inverted) rows.Add(("Direction", "reads down when pressed", "inverted"));
+            if (result.Inverted) Add("Direction", "reads down when pressed", "inverted");
             if (result.Target is CalibrationTarget.Trigger or CalibrationTarget.Pedal)
             {
-                rows.Add(("Activation", "", $"at {Pct(result.ActivationPoint)} of the travel"));
-                rows.Add(("Release", "", $"{Pct(result.ReleaseHysteresis)} below it"));
-                if (result.Target == CalibrationTarget.Pedal) rows.Add(("Saturation", $"raw end {F(result.Inverted ? result.Min.X : result.Max.X)}", "maps to full"));
+                Add("Activation", "", $"at {Pct(result.ActivationPoint)} of the travel");
+                Add("Release", "", $"{Pct(result.ReleaseHysteresis)} below it");
+                if (result.Target == CalibrationTarget.Pedal) Add("Saturation", $"raw end {F(result.Inverted ? result.Min.X : result.Max.X)}", "maps to full");
             }
             if (result.Target == CalibrationTarget.Wheel)
-                rows.Add(("Asymmetry", F(result.Asymmetry), Mathf.Abs(result.Asymmetry - 1f) < 0.05f ? "symmetric" : "each side scaled"));
-            rows.Add(("Deadzone", Pct(result.SuggestedDeadzone) + " suggested", $"{Pct(_inner)} – {Pct(_outer)}"));
+                Add("Asymmetry", F(result.Asymmetry), Mathf.Abs(result.Asymmetry - 1f) < 0.05f ? "symmetric" : "each side scaled");
         }
         SetTable(rows);
     }
 
-    private void SetTable(List<(string Metric, string Measured, string Proposed)> rows)
+    private PanelContainer TableRow(bool header)
     {
-        int needed = (rows.Count + 1) * 3;
-        while (_table.GetChildCount() < needed)
-        {
-            bool metric = _table.GetChildCount() % 3 == 0;
-            _table.AddChild(new Label
+        var row = As(new PanelContainer { MouseFilter = MouseFilterEnum.Pass }, "row");
+        var cells = Gap(new HBoxContainer(), 10);
+        float[] ratios = { 1.3f, 1.1f, 1f };
+        string[] heads = { "Metric", "Measured", "Proposed" };
+        for (int i = 0; i < 3; i++)
+            cells.AddChild(As(new Label
             {
-                ClipText = !metric,
+                Text = header ? heads[i] : string.Empty,
+                ClipText = true,
                 TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-                CustomMinimumSize = new Vector2(metric ? 96 : 120, 0),
-                SizeFlagsHorizontal = metric ? SizeFlags.Fill : SizeFlags.ExpandFill,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                SizeFlagsStretchRatio = ratios[i],
                 MouseFilter = MouseFilterEnum.Pass,
-            });
-        }
-        for (int i = 0; i < _table.GetChildCount(); i++)
+            }, header ? "row_head" : "cell"));
+        row.AddChild(cells);
+        StyleTree(row);
+        return row;
+    }
+
+    private void SetTable(List<Row> rows)
+    {
+        if (_table.GetChildCount() == 0) _table.AddChild(TableRow(header: true));
+        while (_table.GetChildCount() < rows.Count + 1) _table.AddChild(TableRow(header: false));
+        for (int i = 1; i < _table.GetChildCount(); i++)
         {
-            var label = (Label)_table.GetChild(i);
-            int row = i / 3 - 1, column = i % 3;
-            label.Visible = row < rows.Count;
-            if (row >= rows.Count) continue;
-            if (row < 0)
+            var row = (PanelContainer)_table.GetChild(i);
+            row.Visible = i <= rows.Count;
+            if (i > rows.Count) continue;
+            var r = rows[i - 1];
+            var cells = row.GetChild(0);
+            string tip = r.Tip == null ? null : Tip(r.Tip);
+            for (int c = 0; c < 3; c++)
             {
-                label.Text = column switch { 0 => "Metric", 1 => "Measured", _ => "Proposed" };
-                label.Modulate = new Color(1, 1, 1, 0.6f);
-                continue;
+                var label = (Label)cells.GetChild(c);
+                label.Text = c switch { 0 => r.Metric, 1 => r.Measured, _ => r.Proposed };
+                label.TooltipText = tip ?? label.Text;
             }
-            label.Text = column switch { 0 => rows[row].Metric, 1 => rows[row].Measured, _ => rows[row].Proposed };
-            label.TooltipText = label.Text;
-            label.Modulate = Colors.White;
         }
     }
 }

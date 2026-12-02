@@ -259,12 +259,35 @@ public partial class DeviceVisualizer : Control
     //  Drawing helpers
     // ------------------------------------------------------------------
 
-    private static readonly Color Body = new(0.2f, 0.21f, 0.24f);
-    private static readonly Color Edge = new(0.55f, 0.57f, 0.62f);
-    private static readonly Color Off = new(0.12f, 0.12f, 0.14f);
-    private static readonly Color Lit = new(0.3f, 0.62f, 1f);
-    private static readonly Color Text = new(0.85f, 0.85f, 0.85f);
-    private static readonly Color Muted = new(0.6f, 0.6f, 0.62f);
+    // The colours it draws with (see Palette): the body, its outline, a control at rest and pressed, text, and a
+    // second finger on a touchpad.
+    private Color Body = new(0.2f, 0.21f, 0.24f);
+    private Color Edge = new(0.55f, 0.57f, 0.62f);
+    private Color Off = new(0.12f, 0.12f, 0.14f);
+    private Color Lit = new(0.3f, 0.62f, 1f);
+    private Color Text = new(0.85f, 0.85f, 0.85f);
+    private Color Muted = new(0.6f, 0.6f, 0.62f);
+    private Color Second = new(0.95f, 0.55f, 0.15f);
+
+    /// <summary>
+    /// Draws in a palette's colours (as the editor's diagnostics screens do): the body raised, controls at rest on
+    /// the panel colour, pressed ones and stick positions in the accent. Unset: dark defaults.
+    /// </summary>
+    public DiagnosticsPalette Palette
+    {
+        set
+        {
+            if (value == null) return;
+            Body = value.Raised;
+            Edge = value.Text with { A = value.IsLight ? 0.45f : 0.38f };
+            Off = value.Panel;
+            Lit = value.Accent;
+            Text = value.Text;
+            Muted = value.Muted;
+            Second = value.Offset;
+            QueueRedraw();
+        }
+    }
 
     private Font _font;
     private int _fontSize;
@@ -370,8 +393,8 @@ public partial class DeviceVisualizer : Control
         float lt = Axis(JoyAxis.TriggerLeft), rt = Axis(JoyAxis.TriggerRight);
         if (Has("pad:lt")) Bar(new Rect2(P(0.16f, y0 - 0.06f), new Vector2(L(0.16f), L(0.04f))), lt, Lit, false);
         if (Has("pad:rt")) Bar(new Rect2(P(0.68f, y0 - 0.06f), new Vector2(L(0.16f), L(0.04f))), rt, Lit, false);
-        Label(P(0.24f, y0 - 0.075f), $"{InputPrompts.JoyAxisName(JoyAxis.TriggerLeft, style: style)}: {F(lt)}", Text);
-        Label(P(0.76f, y0 - 0.075f), $"{InputPrompts.JoyAxisName(JoyAxis.TriggerRight, style: style)}: {F(rt)}", Text);
+        if (Has("pad:lt")) TriggerLabel(P(0.16f, y0 - 0.075f), L(0.16f), InputPrompts.JoyAxisName(JoyAxis.TriggerLeft, style: style), lt);
+        if (Has("pad:rt")) TriggerLabel(P(0.68f, y0 - 0.075f), L(0.16f), InputPrompts.JoyAxisName(JoyAxis.TriggerRight, style: style), rt);
         Box(new Rect2(P(0.16f, y0), new Vector2(L(0.16f), L(0.045f))), Pressed(JoyButton.LeftShoulder), InputPrompts.JoyButtonName(JoyButton.LeftShoulder, style));
         Box(new Rect2(P(0.68f, y0), new Vector2(L(0.16f), L(0.045f))), Pressed(JoyButton.RightShoulder), InputPrompts.JoyButtonName(JoyButton.RightShoulder, style));
 
@@ -404,7 +427,7 @@ public partial class DeviceVisualizer : Control
                 if (at.X < 0f) continue;
                 float pressure = Input.GetJoyTouchpadFingerPressure(_joypad, 0, fingers[i]);
                 var dot = pad.Position + at * pad.Size;
-                DrawCircle(dot, L(0.012f) + L(0.01f) * Mathf.Clamp(pressure, 0f, 1f), i == 0 ? Lit : new Color(0.95f, 0.55f, 0.15f));
+                DrawCircle(dot, L(0.012f) + L(0.01f) * Mathf.Clamp(pressure, 0f, 1f), i == 0 ? Lit : Second);
                 Label(dot + new Vector2(0, -L(0.02f)), string.Create(CultureInfo.InvariantCulture, $"{at.X:0.00}, {at.Y:0.00}"), Text, HorizontalAlignment.Center, L(0.2f));
             }
             Button(P(0.32f, y0 + 0.11f), L(0.018f), Pressed(JoyButton.Back));
@@ -434,9 +457,13 @@ public partial class DeviceVisualizer : Control
         FaceButton(f + new Vector2(-off, 0), r, JoyButton.X, style);
         FaceButton(f + new Vector2(0, -off), r, JoyButton.Y, style);
 
-        // Sticks, with their value under them.
-        DrawStick(P(0.36f, y0 + 0.44f), L(0.075f), new Vector2(Axis(JoyAxis.LeftX), Axis(JoyAxis.LeftY)), Pressed(JoyButton.LeftStick));
-        DrawStick(P(0.64f, y0 + 0.44f), L(0.075f), new Vector2(Axis(JoyAxis.RightX), Axis(JoyAxis.RightY)), Pressed(JoyButton.RightStick));
+        // Sticks; their values in the gap under the body, between the grips.
+        var leftStick = new Vector2(Axis(JoyAxis.LeftX), Axis(JoyAxis.LeftY));
+        var rightStick = new Vector2(Axis(JoyAxis.RightX), Axis(JoyAxis.RightY));
+        DrawStick(P(0.36f, y0 + 0.44f), L(0.075f), leftStick, Pressed(JoyButton.LeftStick), readout: false);
+        DrawStick(P(0.64f, y0 + 0.44f), L(0.075f), rightStick, Pressed(JoyButton.RightStick), readout: false);
+        Label(P(0.36f, y0 + 0.6f) + new Vector2(0, _fontSize + 2), $"L  {F(leftStick.X)}, {F(leftStick.Y)}", Muted, HorizontalAlignment.Center, L(0.2f));
+        Label(P(0.64f, y0 + 0.6f) + new Vector2(0, _fontSize + 2), $"R  {F(rightStick.X)}, {F(rightStick.Y)}", Muted, HorizontalAlignment.Center, L(0.2f));
 
         // Back buttons, when the layout has them.
         if (Has("pad:paddle1"))
@@ -447,14 +474,21 @@ public partial class DeviceVisualizer : Control
         }
     }
 
-    private void DrawStick(Vector2 center, float radius, Vector2 value, bool pressed)
+    // A trigger's name over the left of its bar, its value over the right.
+    private void TriggerLabel(Vector2 at, float width, string name, float value)
     {
-        DrawCircle(center, radius * 1.15f, new Color(0.08f, 0.08f, 0.1f));
+        Label(at, name, Muted, HorizontalAlignment.Left, width);
+        Label(at + new Vector2(width, 0), F(value), Text, HorizontalAlignment.Right, width);
+    }
+
+    private void DrawStick(Vector2 center, float radius, Vector2 value, bool pressed, bool readout = true)
+    {
+        DrawCircle(center, radius * 1.15f, Off);
         DrawArc(center, radius, 0, Mathf.Tau, 40, pressed ? Lit : Edge, pressed ? 2.5f : 1.2f, true);
         DrawLine(center - new Vector2(radius, 0), center + new Vector2(radius, 0), new Color(Edge, 0.35f));
         DrawLine(center - new Vector2(0, radius), center + new Vector2(0, radius), new Color(Edge, 0.35f));
         DrawCircle(center + value.LimitLength(1.5f) * radius, Mathf.Max(3f, radius * 0.14f), Lit);
-        Label(center + new Vector2(0, radius * 1.15f + _fontSize + 2), $"{F(value.X)}, {F(value.Y)}", Muted, HorizontalAlignment.Center, radius * 4);
+        if (readout) Label(center + new Vector2(0, radius * 1.15f + _fontSize + 2), $"{F(value.X)}, {F(value.Y)}", Muted, HorizontalAlignment.Center, radius * 4);
     }
 
     private void FaceButton(Vector2 center, float radius, JoyButton button, JoypadStyle style)
@@ -504,7 +538,9 @@ public partial class DeviceVisualizer : Control
     /// <summary>A rounded device body.</summary>
     private void Shell(Rect2 rect, float radius)
     {
-        _shell ??= new StyleBoxFlat { BgColor = Body, BorderColor = Edge };
+        _shell ??= new StyleBoxFlat();
+        _shell.BgColor = Body;
+        _shell.BorderColor = Edge;
         _shell.SetBorderWidthAll(2);
         _shell.SetCornerRadiusAll(Mathf.RoundToInt(radius));
         DrawStyleBox(_shell, rect);
