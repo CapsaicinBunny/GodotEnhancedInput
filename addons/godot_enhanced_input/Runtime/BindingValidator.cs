@@ -464,6 +464,17 @@ public static class BindingValidator
     // A condition must be filled in, and the actions it reads bound somewhere; combinations are checked through.
     private static void CheckCondition(InputCondition condition, string at, string owner, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
     {
+        // A condition inside itself is reported once, at the top; its parts are not walked (they would never end).
+        if (ConditionGraph.FindCycle(condition) is { } cycle)
+        {
+            add(IssueSeverity.Error, IssueRules.ConditionCycle, $"{owner}'s condition holds itself ({ConditionGraph.Describe(cycle)}): it never holds.", at);
+            return;
+        }
+        CheckConditionParts(condition, at, owner, self, bound, add);
+    }
+
+    private static void CheckConditionParts(InputCondition condition, string at, string owner, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
+    {
         switch (condition)
         {
             case null:
@@ -477,10 +488,12 @@ public static class BindingValidator
                 return;
             case NotCondition not:
                 if (not.Condition == null) add(IssueSeverity.Error, IssueRules.MissingCondition, "A Not condition has nothing to invert.", at);
-                else CheckCondition(not.Condition, $"{at} not", "A Not condition", self, bound, add);
+                else CheckConditionParts(not.Condition, $"{at} not", "A Not condition", self, bound, add);
                 return;
             case RuleCondition rule:
                 if (rule.Error != null) add(IssueSeverity.Error, IssueRules.InvalidRule, $"A Rule condition does not parse: {rule.Error}", at);
+                if (rule.HasDynamicActionNames)
+                    add(IssueSeverity.Warning, IssueRules.DynamicRuleAction, "A Rule condition names an action other than by a literal string (held(\"aim\")): that call reads nothing, since actions a rule reads must be known before it runs.", at);
                 foreach (var actionName in rule.ActionNames)
                 {
                     if (self != null && (self.Name == actionName || self.Id == actionName))
@@ -498,6 +511,12 @@ public static class BindingValidator
             case SettingCondition setting when string.IsNullOrEmpty(setting.Setting):
                 add(IssueSeverity.Error, IssueRules.IncompleteCondition, "A Setting condition names no setting.", at);
                 return;
+            case ActionStatusCondition { Action: { } statusAction } status:
+                if (!ActionStatusCondition.AppliesTo(status.Status, statusAction.ValueKind))
+                    add(IssueSeverity.Warning, IssueRules.StatusKindMismatch, $"A Status condition asks whether {statusAction.Name} is {status.StatusWords}, which a {statusAction.ValueKind} action never is.", at);
+                else if (status.Status == ActionStatus.JointTracked && string.IsNullOrWhiteSpace(status.Joint))
+                    add(IssueSeverity.Error, IssueRules.IncompleteCondition, "A Status condition asks about a joint but names none.", at);
+                break;
             case OptionCondition { Action: { } enumAction } option:
                 if (enumAction.ValueKind != ActionValueKind.Enum)
                     add(IssueSeverity.Warning, IssueRules.UnknownOption, $"An Option condition asks for an option of {enumAction.Name}, which is not an Enum action (it has none).", at);
@@ -508,7 +527,7 @@ public static class BindingValidator
 
         var actions = new List<EnhancedInputAction>();
         condition.CollectActions(actions);
-        bool needsAction = condition is ActionHeldCondition or ActionTriggeredCondition or ActionValueCondition or OptionCondition;
+        bool needsAction = condition is ActionHeldCondition or ActionTriggeredCondition or ActionValueCondition or ActionStatusCondition or OptionCondition;
         string name = condition.GetType().Name;
         if (needsAction && actions.Count == 0)
             add(IssueSeverity.Error, IssueRules.IncompleteCondition, $"{name} has no action.", at);
@@ -528,7 +547,7 @@ public static class BindingValidator
         {
             if (conditions[i] == null) { add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty condition slot.", $"{at} condition {i + 1}"); continue; }
             any = true;
-            CheckCondition(conditions[i], $"{at} condition {i + 1}", owner, self, bound, add);
+            CheckConditionParts(conditions[i], $"{at} condition {i + 1}", owner, self, bound, add);
         }
         if (!any) add(IssueSeverity.Error, IssueRules.MissingCondition, $"{owner} has no conditions (it never holds).", at);
     }
@@ -725,6 +744,9 @@ public static class IssueRules
     public const string SequenceMissingInput = "sequence-missing-input";
     public const string SequenceEmptyEvent = "sequence-empty-event";
     public const string SequenceWindowSwapped = "sequence-window-swapped";
+    public const string ConditionCycle = "condition-cycle";
+    public const string DynamicRuleAction = "rule-dynamic-action";
+    public const string StatusKindMismatch = "condition-status-kind";
 #pragma warning restore CS1591
 
     private static readonly Dictionary<string, string> Titles = new()
@@ -773,6 +795,9 @@ public static class IssueRules
         [SequenceMissingInput] = "Sequence step without its input",
         [SequenceEmptyEvent] = "Sequence marker without its event",
         [SequenceWindowSwapped] = "Sequence step window swapped",
+        [ConditionCycle] = "Condition holds itself",
+        [DynamicRuleAction] = "Rule names an action at run time",
+        [StatusKindMismatch] = "Status the action's kind never has",
     };
 
     /// <summary>A rule's name for people; the code itself for a rule this version does not know.</summary>

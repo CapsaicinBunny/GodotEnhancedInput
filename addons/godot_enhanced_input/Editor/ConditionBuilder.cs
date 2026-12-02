@@ -18,6 +18,19 @@ internal static class ConditionBuilder
     {
         var box = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         var root = owner.Get(property).AsGodotObject() as InputCondition;
+        if (ConditionGraph.FindCycle(root) is { } cycle)
+        {
+            // A condition inside itself (made by hand in a file): drawing it would never end, and it never holds.
+            var warning = new Label
+            {
+                Text = $"This condition holds itself ({ConditionGraph.Describe(cycle)}), so it never holds.",
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            };
+            warning.AddThemeColorOverride("font_color", context.Ui?.Error ?? Colors.IndianRed);
+            box.AddChild(warning);
+            box.AddChild(SmallButton("Remove condition", "Clear it, then build it again", () => Set(context, owner, property, (InputCondition)null)));
+            return box;
+        }
         Render(box, root, value => Set(context, owner, property, value), context, 0, isRoot: true);
         return box;
     }

@@ -129,7 +129,8 @@ public static class StackEntryInfo
         // Conditions
         [nameof(ActionHeldCondition)] = ("Other actions", "Another action's input is held (Aim is held)."),
         [nameof(ActionTriggeredCondition)] = ("Other actions", "Another action is triggered (Sprint activated)."),
-        [nameof(ActionValueCondition)] = ("Other actions", "Another action's value is above, below or between levels (Brake above 50 %)."),
+        [nameof(ActionValueCondition)] = ("Other actions", "Another action's value, or one field of it, is above, below or between levels (Brake above 50 %, touch pressure above 0.75)."),
+        [nameof(ActionStatusCondition)] = ("Other actions", "Another action's reading: present, tracked, a pen hovering, a skeleton's joint tracked."),
         [nameof(OptionCondition)] = ("Other actions", "An Enum action has an option (fire mode is burst)."),
         [nameof(TimeCondition)] = ("Other actions", "An action held, triggered or idle for a time (held longer than 500 ms)."),
         [nameof(DeviceCondition)] = ("Player", "The device in use (a controller, a PlayStation controller)."),

@@ -58,6 +58,9 @@ internal sealed class ResourceSlotParts
     /// <summary>What the slot holds, edited in place; shown while open.</summary>
     public MarginContainer InsideBox { get; }
 
+    /// <summary>The object whose property the slot is (a cycle check: a condition can't take one that holds it).</summary>
+    public GodotObject Owner { get; set; }
+
     /// <summary>Whether what it holds is shown.</summary>
     public bool Open { get; set; } = true;
 
@@ -87,6 +90,16 @@ internal sealed class ResourceSlotParts
         if (value != null && !_options.BaseType.IsInstanceOfType(value))
         {
             GD.PushWarning($"[GodotEnhancedInput] This slot takes a {_options.NameOf(_options.BaseType)}, not a {value.GetType().Name}.");
+            Picker.EditedResource = _value;
+            Picker.Relabel();
+            return;
+        }
+        if (Owner is InputCondition parent && value is InputCondition child && ConditionGraph.WouldCycle(parent, child))
+        {
+            // Dropped, pasted or loaded: a condition inside itself (directly or through others) would never answer.
+            GD.PushWarning(ReferenceEquals(parent, child)
+                ? "[GodotEnhancedInput] A condition can't hold itself."
+                : $"[GodotEnhancedInput] {child.Describe()} holds this condition already: putting it inside would make a cycle.");
             Picker.EditedResource = _value;
             Picker.Relabel();
             return;

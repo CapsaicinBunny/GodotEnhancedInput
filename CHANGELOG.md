@@ -93,7 +93,15 @@ a later release.
     **Context**, **Setting**;
   - rules and code: **Rule** (a logic check typed as an expression: `held("aim") and value("brake") > 0.5`) and
     **Predicate** (a C# function or a GDScript callable);
-  - combinations: **AllOf**, **AnyOf** and **Not**.
+  - combinations: **AllOf**, **AnyOf** and **Not**;
+  - about structured readings: **ActionStatus** (present, tracked, position or rotation tracked, a pen hovering or
+    erasing, a skeleton's joint tracked); numbers in a field are **ActionValue** with its `Field`.
+
+  A condition inside itself (an All of holding a Not that holds the All of) is found by reference: the repeat answers
+  false, nothing recurses, the validator reports `condition-cycle` with the path, and the Inspector refuses to make
+  one. A shared Rule asked again inside itself keeps each ask's player (an expression and scope per nesting level).
+  Rules name actions by literal strings only (`rule-dynamic-action` warns otherwise), and have `has`, `field`,
+  `field_axis` and `joint_tracked` for structured values.
 
   They keep no state and allocate nothing per tick. Ones that read other actions have their action evaluated at every
   step, as chords do.

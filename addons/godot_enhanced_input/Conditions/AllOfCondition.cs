@@ -23,6 +23,22 @@ public partial class AllOfCondition : InputCondition
     /// <inheritdoc/>
     public override bool Evaluate(in ConditionContext context)
     {
+        // A cycle (this condition inside itself) never holds.
+        if (!ConditionGuard.Enter(this, context.Player, context.Action)) return false;
+        bool result;
+        try
+        {
+            result = Holds(context);
+        }
+        finally
+        {
+            if (ConditionGuard.Exit()) result = false;
+        }
+        return result;
+    }
+
+    private bool Holds(in ConditionContext context)
+    {
         bool any = false;
         for (int i = 0; i < Conditions.Count; i++)
         {
@@ -35,38 +51,71 @@ public partial class AllOfCondition : InputCondition
     }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => CompositeConditions.ReadOtherActions(Conditions);
+    public override bool ReadsOtherActions => CompositeConditions.ReadOtherActions(this, Conditions);
 
     /// <inheritdoc/>
-    public override void CollectActions(List<EnhancedInputAction> into) => CompositeConditions.Collect(Conditions, into);
+    public override void CollectActions(List<EnhancedInputAction> into) => CompositeConditions.Collect(this, Conditions, into);
 
     /// <inheritdoc/>
-    public override string Describe() => CompositeConditions.Describe("all of", Conditions);
+    public override void CollectConditions(List<InputCondition> into) => CompositeConditions.Children(Conditions, into);
+
+    /// <inheritdoc/>
+    public override string Describe() => CompositeConditions.Describe(this, "all of", Conditions);
 }
 
 /// <summary>Shared parts of the conditions that combine others.</summary>
 internal static class CompositeConditions
 {
-    public static bool ReadOtherActions(Array<InputCondition> conditions)
+    // Each walk enters the condition first: a cycle stops at the repeat (it reads nothing more, adds nothing more, and
+    // is described as "…").
+    public static bool ReadOtherActions(InputCondition self, Array<InputCondition> conditions)
     {
-        if (conditions == null) return false;
-        foreach (var c in conditions)
-            if (c != null && c.ReadsOtherActions) return true;
-        return false;
+        if (conditions == null || !ConditionGuard.Enter(self, ConditionGuard.Reads)) return false;
+        try
+        {
+            foreach (var c in conditions)
+                if (c != null && c.ReadsOtherActions) return true;
+            return false;
+        }
+        finally
+        {
+            ConditionGuard.Exit();
+        }
     }
 
-    public static void Collect(Array<InputCondition> conditions, List<EnhancedInputAction> into)
+    public static void Collect(InputCondition self, Array<InputCondition> conditions, List<EnhancedInputAction> into)
+    {
+        if (conditions == null || !ConditionGuard.Enter(self, into)) return;
+        try
+        {
+            foreach (var c in conditions) c?.CollectActions(into);
+        }
+        finally
+        {
+            ConditionGuard.Exit();
+        }
+    }
+
+    public static void Children(Array<InputCondition> conditions, List<InputCondition> into)
     {
         if (conditions == null) return;
-        foreach (var c in conditions) c?.CollectActions(into);
+        foreach (var c in conditions) into.Add(c);
     }
 
-    public static string Describe(string word, Array<InputCondition> conditions)
+    public static string Describe(InputCondition self, string word, Array<InputCondition> conditions)
     {
-        var parts = new List<string>();
-        if (conditions != null)
-            foreach (var c in conditions)
-                if (c != null) parts.Add(c.Describe());
-        return $"{word} ({string.Join(", ", parts)})";
+        if (!ConditionGuard.Enter(self, ConditionGuard.Describing)) return $"{word} (…)";
+        try
+        {
+            var parts = new List<string>();
+            if (conditions != null)
+                foreach (var c in conditions)
+                    if (c != null) parts.Add(c.Describe());
+            return $"{word} ({string.Join(", ", parts)})";
+        }
+        finally
+        {
+            ConditionGuard.Exit();
+        }
     }
 }

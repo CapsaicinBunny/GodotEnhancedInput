@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Godot;
 
@@ -13,8 +14,23 @@ public partial class RuleScope : RefCounted
     /// <summary>The player the rule is asked about.</summary>
     public InputPlayer Player { get; set; }
 
+    /// <summary>
+    /// The action names the rule spells out (null: any). A name outside it, built while the rule runs, finds nothing,
+    /// so every action a rule reads is one the player knows to evaluate first.
+    /// </summary>
+    public IReadOnlyList<string> Allowed { get; set; }
+
+    private bool IsAllowed(string action)
+    {
+        if (Allowed == null) return true;
+        for (int i = 0; i < Allowed.Count; i++)
+            if (Allowed[i] == action) return true;
+        return false;
+    }
+
     private EnhancedInputAction Find(string action)
     {
+        if (!IsAllowed(action)) return null;
         var found = Player?.FindAction(action);
         if (found != null) Player.GetPhaseThisTick(found);   // evaluated for this step first, so the order is kept
         return found;
@@ -54,6 +70,36 @@ public partial class RuleScope : RefCounted
         double last = Player.GetState(a).LastTriggeredTime;
         return double.IsNegativeInfinity(last) ? double.MaxValue : Player.InputTime - last;
     }
+
+    /// <summary>
+    /// Whether the action's reading has a status (<see cref="ActionStatus"/>, as words): <c>has("pen", "hovering")</c>,
+    /// <c>has("head", "rotation_tracked")</c>. An unknown status is false.
+    /// </summary>
+    public bool has(string action, string status)
+        => ActionStatusCondition.TryParse(status, out var parsed) && parsed != ActionStatus.JointTracked
+           && Find(action) is { } a && ActionStatusCondition.Holds(Player.GetValue(a), parsed);
+
+    /// <summary>
+    /// The strength of one field of the action's value (<see cref="ValueField"/>, as words):
+    /// <c>field("touch", "pressure") &gt; 0.75</c>. An unknown field is 0.
+    /// </summary>
+    public float field(string action, string name) => FieldOf(action, name, -1);
+
+    /// <summary>One component of a field (0: x … 3: w): <c>field_axis("head", "position", 1)</c> is the head's height.</summary>
+    public float field_axis(string action, string name, int index) => index is >= 0 and <= 3 ? FieldOf(action, name, index) : 0f;
+
+    private float FieldOf(string action, string name, int component)
+    {
+        if (Find(action) is not { } a) return 0f;
+        if (!System.Enum.TryParse((name ?? string.Empty).Replace("_", string.Empty), ignoreCase: true, out ValueField which)
+            || !System.Enum.IsDefined(which)) return 0f;
+        var value = Player.GetValue(a).GetField(which);
+        return component >= 0 ? value[component] : value.Length();
+    }
+
+    /// <summary>Whether a skeleton action's joint is tracked, by the joint's name: <c>joint_tracked("left_hand", "index_tip")</c>.</summary>
+    public bool joint_tracked(string action, string joint)
+        => Find(action) is { } a && ActionStatusCondition.Holds(Player.GetValue(a), ActionStatus.JointTracked, joint);
 
     /// <summary>A player setting (0 when not set).</summary>
     public double setting(string name) => Player?.GetSetting(name, 0) ?? 0;
