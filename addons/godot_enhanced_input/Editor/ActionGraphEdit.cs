@@ -7,9 +7,10 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// The Graph tab's graph: Godot's <see cref="GraphEdit"/>, plus wires it draws itself. Godot's own wires only leave a
-/// node's sides, so the action graph's wires — from the bottom of the action's node down into the top of each binding's
-/// node — are drawn here, under the nodes, following them as they move, scroll and zoom. Godot's wires (a macro's
-/// events, a step graph) curve across as usual.
+/// node's sides, so the action graph's wires — between the bottom of the action's node and the top of each binding's
+/// node — are drawn here, under the nodes, following them as they move, scroll and zoom. They show ownership, not
+/// order: each binding is a source of the action's input, so the arrows point from the binding up into the action.
+/// Godot's wires (a macro's events, a step graph) curve across as usual.
 /// </summary>
 [Tool]
 [ExcludeFromCodeCoverage]
@@ -45,10 +46,33 @@ public partial class ActionGraphEdit : GraphEdit
             var start = new Vector2(a.Position.X + a.Size.X * (index + 1) / (count + 1), a.End.Y);
             var end = new Vector2(b.Position.X + b.Size.X / 2, b.Position.Y);
             float reach = Mathf.Max(30f * Zoom, Mathf.Abs(end.Y - start.Y) * 0.5f);
-            DrawPolyline(Curve(start, start + new Vector2(0, reach), end - new Vector2(0, reach), end), colour, width, true);
-            Port(start, port, colour);
+            var line = Curve(start, start + new Vector2(0, reach), end - new Vector2(0, reach), end);
+            DrawPolyline(line, colour, width, true);
+            // The binding feeds the action: the wire leaves the binding's port and points into the action, with a
+            // chevron halfway along saying which way it goes. Only the arrows say so; the layout stays as it is.
             Port(end, port, colour);
+            int mid = line.Length / 2;
+            Chevron(line[mid], (line[mid - 1] - line[mid + 1]).Normalized(), port * 1.1f, colour, width);
+            Arrowhead(start, Vector2.Up, port * 1.6f, colour);
         }
+    }
+
+    // A filled arrowhead whose tip touches a node's edge, pointing along `direction`.
+    private void Arrowhead(Vector2 tip, Vector2 direction, float size, Color colour)
+    {
+        var side = new Vector2(-direction.Y, direction.X) * size * 0.6f;
+        var back = tip - direction * size;
+        DrawColoredPolygon(new[] { tip, back + side, back - side }, colour);
+    }
+
+    // An open chevron on a wire, pointing along `direction`.
+    private void Chevron(Vector2 at, Vector2 direction, float size, Color colour, float width)
+    {
+        if (direction == Vector2.Zero) return;
+        var side = new Vector2(-direction.Y, direction.X) * size * 0.75f;
+        var tip = at + direction * size * 0.5f;
+        var back = at - direction * size * 0.5f;
+        DrawPolyline(new[] { back + side, tip, back - side }, colour, width, true);
     }
 
     // A flow port: a ring in the wire's colour around a filled dot, on the node's edge.

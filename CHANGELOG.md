@@ -51,8 +51,9 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   - They run when a macro step raises them by name, at the action's moments (started, triggered, completed, canceled),
     or at its macros' moments (a step done, done, failed).
   - `SequenceEventRaised` carries `Moment`, `Reason` (why a macro failed) and `Step`.
-  - The Graph tab lists them on the action node, and a macro's Event steps wire to them. Wires drop from the bottom of
-    the action node into the top of each binding.
+  - The Graph tab lists them on the action node, and a macro's Event steps wire to them. Wires join the bottom of
+    the action node and the top of each binding, with arrows pointing from the binding into the action: a binding is a
+    source of the action's input (ownership, not order).
 - Mappings tab:
   - Graph and remove sit in the inspector's header. An action's summary has one **Open in graph** button in place of
     the header's Graph and "Open action".
