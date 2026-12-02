@@ -18,7 +18,7 @@ public partial class EnhancedInputDock : ISequenceHost
 
     private SequenceWorkspace Sequences => Named<SequenceWorkspace>("SequenceWorkspace");
 
-    /// <summary>Shows a mapping's Sequence trigger in the Sequences tab.</summary>
+    /// <summary>Shows a mapping's Sequence trigger in the Graph tab.</summary>
     private void OpenSequence(string path, int binding, int trigger)
     {
         _tabs.CurrentTab = TabSequences;

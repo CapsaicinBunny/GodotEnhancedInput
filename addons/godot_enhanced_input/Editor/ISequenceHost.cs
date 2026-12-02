@@ -5,7 +5,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>What the Sequences workspace needs from the dock it lives in (found by walking up the tree).</summary>
+/// <summary>What the Graph tab needs from the dock it lives in (found by walking up the tree).</summary>
 internal interface ISequenceHost
 {
     /// <summary>The dock's widgets and colours.</summary>

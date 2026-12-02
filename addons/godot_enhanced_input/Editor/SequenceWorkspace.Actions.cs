@@ -200,19 +200,6 @@ public partial class SequenceWorkspace
         BuildActionForm();
     }
 
-    private Control AddButtons(GraphItem chainOwner, int modifiersCount)
-    {
-        var row = new HBoxContainer();
-        Button modifier = null, trigger = null;
-        modifier = new Button { Text = "+ Modifier", Flat = true, FocusMode = FocusModeEnum.None, TooltipText = "Add a modifier: it changes the value (runs after the others)" };
-        modifier.Pressed += () => OpenChainList(modifier, null, chainOwner, modifiersCount, triggers: false);
-        trigger = new Button { Text = "+ Trigger", Flat = true, FocusMode = FocusModeEnum.None, TooltipText = "Add a trigger: it decides when this fires" };
-        trigger.Pressed += () => OpenChainList(trigger, null, chainOwner, -1, modifiers: false);
-        row.AddChild(modifier);
-        row.AddChild(trigger);
-        return row;
-    }
-
     // Node style: a flat dark context outlined in its colour, its title centred with a small badge on the right.
     private GraphNode Container(string name, string title, Color colour, Vector2 at, string key, bool master = false, string badge = null)
     {

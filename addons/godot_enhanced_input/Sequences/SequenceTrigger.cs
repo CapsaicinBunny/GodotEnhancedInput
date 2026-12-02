@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 public partial class SequenceTrigger : InputTrigger
 {
     /// <summary>The sequence.</summary>
-    [Help("The sequence to perform. Edit it in the Enhanced Input dock's Sequences tab.")]
+    [Help("The sequence to perform. Edit it in the Enhanced Input dock's Graph tab.")]
     [Export] public InputSequence Sequence { get; set; }
 
     /// <inheritdoc/>

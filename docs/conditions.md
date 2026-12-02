@@ -44,7 +44,7 @@ In the Inspector, a condition is edited as rows, not as nested inspectors.
 - **+ And…** and **+ Or…** add a condition beside what is already there.
 - New conditions come from the same searchable list as *Add trigger*.
 
-The Sequences tab uses the same builder for a step's **Only** and a macro's **Cancel When**.
+The Graph tab uses the same builder for a step's **Only** and a macro's **Cancel When**.
 
 ## The conditions
 

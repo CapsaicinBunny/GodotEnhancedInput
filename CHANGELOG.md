@@ -3,7 +3,7 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
-## [Unreleased] — macros: sequences, the Sequences tab, the condition builder
+## [Unreleased] — macros: sequences, the Graph tab, the condition builder
 
 ### Added
 - **Input sequences** (`InputSequence`, [docs](docs/sequences.md)): a graph of steps a player performs.
@@ -71,7 +71,7 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   - **+ And** and **+ Or** add a condition beside what is there.
 
   It is used in the Inspector for a Condition trigger's condition, a Branch's When, and a step's Only, and in the
-  Sequences tab.
+  Graph tab.
 - Validator rules:
   - `missing-sequence`;
   - `sequence-no-end`;

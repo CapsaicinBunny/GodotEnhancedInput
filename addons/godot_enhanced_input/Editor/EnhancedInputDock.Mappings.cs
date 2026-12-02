@@ -530,7 +530,7 @@ public partial class EnhancedInputDock
             row.AddChild(text);
             if (!modifiers && item is ComboTrigger)
             {
-                var convert = new Button { Text = "Convert to sequence", TooltipText = "Replace this combo with the sequence it stands for, and open it in the Sequences tab (undo puts the combo back)" };
+                var convert = new Button { Text = "Convert to sequence", TooltipText = "Replace this combo with the sequence it stands for, and open it in the Graph tab (undo puts the combo back)" };
                 convert.Pressed += () => ConvertToSequence(index);
                 row.AddChild(convert);
             }
