@@ -12,8 +12,12 @@ namespace GodotEnhancedInput;
 /// <para>For fighting-game input, <see cref="ToleranceSeconds"/> lets steps that come within that time of
 /// each other arrive in either order (the button a moment before the last direction, two directions of a
 /// rolled motion), and <see cref="IgnoreOutOfOrder"/> keeps a stray step action from breaking the combo.</para>
+/// <para>Superseded by macros (a <see cref="SequenceTrigger"/>, edited in the dock's Graph tab): combos still load and
+/// work, the editor converts those in the project's files into macros (<see cref="SequenceBuilder.FromCombo"/>), and
+/// *Add trigger* no longer offers them.</para>
 /// </summary>
 [Tool]
+[Superseded(typeof(SequenceTrigger))]
 public partial class ComboTrigger : InputTrigger
 {
     /// <inheritdoc/>

@@ -37,6 +37,12 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   changes one without the other.
 
 ### Added
+- Combos are macros now: the editor converts every combo trigger it finds in the project's contexts, actions and
+  layouts into the equivalent macro when the dock loads them (one undoable step, files saved), and *Add trigger* no
+  longer offers Combo (`ComboTrigger` is `[Superseded]`; it still loads and works). A combo's tolerance and its restart
+  on a step out of turn have no macro form.
+- *Lay out* in the Graph tab's action view too: it puts the blocks back by their drawn sizes and fits the view (the
+  macro view's *Lay out* fits the view as well).
 - *Separate shared binding ids* in the layout menu (`InputBindingLayout.SeparateSharedIds`): bindings saved with a
   shared id get ids of their own; the overrides that applied to both are copied, so nothing plays differently.
 - Validator rules `source-cycle`, `modifier-cycle`, `sequence-nested-cycle` and `action-read-cycle`; layouts are also
@@ -46,6 +52,10 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   `ActionValue.ContentEqualsWithin`, `ActionBinding.EnsureId(context)`, `LayoutIssue.Binding`.
 
 ### Changed
+- Actions & Layouts: the matrix and the selected cell's bindings are in a split you can drag, and the bindings
+  scroll on their own, so a long layout card (opened from a problem) no longer squeezes the matrix to its header.
+- A trigger card's *Convert to macro* button sits under its summary (the summary was squeezed to a word a line), and
+  graph blocks end a long summary with an ellipsis instead of cutting its start.
 - An input event evaluates only the actions that read its channels (a macro's steps' inputs included) and those that
   read them in turn; actions whose reads cannot be known still run at every event. A frame of 32 key events beside
   100 unrelated macros went from about 4.9 ms to 0.3 ms (debug build). After changing in place what a trigger reads

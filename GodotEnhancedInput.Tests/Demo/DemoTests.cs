@@ -97,6 +97,28 @@ public class DemoTests(EngineFixture fixture)
     }
 
     [Fact]
+    public void TheSpinCombo_ConvertedToAMacro_FiresTheSame()
+    {
+        // What the editor does to a combo it finds (it converts them into macros): the demo still plays the same.
+        var gameplay = Fresh<EnhancedInputMappingContext>(Gameplay);
+        foreach (var binding in gameplay.Bindings)
+            for (int t = 0; t < binding.Triggers.Count; t++)
+                if (binding.Triggers[t] is ComboTrigger combo) binding.Triggers[t] = new SequenceTrigger { Sequence = SequenceBuilder.FromCombo(combo) };
+        EnhancedInputAction Find(string name) => gameplay.Bindings.First(b => b.Action.Name == name).Action;
+        gameplay.Bindings.First(b => b.Action.Name == "spin").Triggers.Should().ContainSingle().Which.Should().BeOfType<SequenceTrigger>();
+        using var rig = new Rig().Add(gameplay);
+
+        rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
+        rig.Press(Key.Shift).Press(Key.Space).Tick();
+        rig.Player.WasTriggered(Find("spin")).Should().BeTrue("jump then dash");
+        rig.Release(Key.Space).Release(Key.Shift).Tick(60);
+
+        rig.Press(Key.Space).Tick().Release(Key.Space).TickFor(1.0);
+        rig.Press(Key.Shift).Press(Key.Space).Tick();
+        rig.Player.WasTriggered(Find("spin")).Should().BeFalse("dash came after the 0.6 s limit");
+    }
+
+    [Fact]
     public void SavedContexts_SharedRebindIds_MoveTogether()
     {
         var gameplay = Fresh<EnhancedInputMappingContext>(Gameplay);

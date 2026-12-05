@@ -17,7 +17,7 @@ public partial class EnhancedInputDock
     // The layout row's parts.
     private const string LayoutPickerName = "LayoutPicker", LayoutManageName = "LayoutManage", LayoutAddName = "LayoutAdd",
         LayoutDeviceName = "LayoutDeviceFilter", LayoutChangedOnlyName = "LayoutChangedOnly", LayoutIssuesName = "LayoutIssues",
-        LayoutDetailName = "LayoutDetail", LayoutDetailBodyName = "LayoutDetailBody";
+        LayoutDetailName = "LayoutDetail", LayoutDetailBodyName = "LayoutDetailBody", LayoutDetailScrollName = "LayoutDetailScroll";
 
     // The matrix's columns before the layouts: action, type, base bindings.
     private const int MatrixBaseColumn = 2;
@@ -362,6 +362,8 @@ public partial class EnhancedInputDock
         var action = _selectedAction;
         var config = LayoutConfig;
         section.Visible = action != null && config != null;
+        // Its scroll area goes with it, so the matrix has the whole height when nothing is selected.
+        if (Named<Control>(LayoutDetailScrollName) is { } scroll) scroll.Visible = section.Visible;
         if (!section.Visible) return;
         var layout = EditingLayout;
         var contexts = FilteredContexts().ToList();

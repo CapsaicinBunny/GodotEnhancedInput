@@ -90,7 +90,7 @@ steps (below), and **◂ action** returns.
    - The status line says when it fired, which event markers were passed, or why it broke (too late, or cancelled).
    - Esc stops the test.
 
-A combo's card in the mapping editor has **Convert to sequence**, which turns a `ComboTrigger` into the equivalent graph.
+Combos are macros: when the dock loads the project, every `ComboTrigger` in its contexts, actions and layouts becomes the equivalent macro (one undoable step), and a combo's card in the mapping editor has **Convert to macro** for one met later. A combo's tolerance and its restart on a step out of turn have no macro form: in the macro a stray press is ignored and the steps come in order.
 
 ## Steps
 

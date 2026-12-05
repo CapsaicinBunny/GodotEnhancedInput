@@ -36,6 +36,118 @@ public partial class EnhancedInputDock : ISequenceHost
         OpenSequence(_selectedPath, _selectedIndex, triggerIndex);
     }
 
+    // ------------------------------------------------------------------
+    //  Combos become macros
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Every combo trigger in the project's mapping contexts, actions and layouts becomes the macro it stands for
+    /// (<see cref="SequenceBuilder.FromCombo"/>: its steps in order with their time limits, its cancel actions as Cancel
+    /// When), so it shows and is edited in the Graph like any macro. Runs whenever the dock loads the project; one
+    /// undoable step, and the files are saved. A combo's tolerance (steps in either order) and its restarting on a
+    /// step out of turn have no macro form: in the macro a stray press is ignored and the steps come in order.
+    /// </summary>
+    private void ConvertCombosToMacros()
+    {
+        var changes = new List<(GodotObject Owner, StringName Property, Godot.Collections.Array<InputTrigger> Before, Godot.Collections.Array<InputTrigger> After)>();
+        var contextPaths = new List<string>();
+        var actionPaths = new List<string>();
+        var configPaths = new List<string>();
+        int combos = 0;
+
+        Godot.Collections.Array<InputTrigger> Converted(Godot.Collections.Array<InputTrigger> triggers)
+        {
+            if (triggers == null || !triggers.Any(t => t != null && t.GetType() == typeof(ComboTrigger))) return null;
+            var after = new Godot.Collections.Array<InputTrigger>();
+            foreach (var trigger in triggers)
+            {
+                if (trigger is ComboTrigger combo && trigger.GetType() == typeof(ComboTrigger))
+                {
+                    after.Add(new SequenceTrigger { Sequence = SequenceBuilder.FromCombo(combo) });
+                    combos++;
+                }
+                else after.Add(trigger);
+            }
+            return after;
+        }
+        void Note(List<string> paths, string path)
+        {
+            if (!string.IsNullOrEmpty(path) && !paths.Contains(path)) paths.Add(path);
+        }
+
+        foreach (var (path, context) in _contexts)
+            foreach (var binding in context.Bindings)
+                if (binding != null && Converted(binding.Triggers) is { } after)
+                {
+                    changes.Add((binding, ActionBinding.PropertyName.Triggers, binding.Triggers, after));
+                    Note(contextPaths, path);
+                }
+        foreach (var (path, action) in _actionFiles)
+            if (Converted(action.Triggers) is { } after)
+            {
+                changes.Add((action, EnhancedInputAction.PropertyName.Triggers, action.Triggers, after));
+                Note(actionPaths, path);
+            }
+        foreach (var (path, config) in _configs)
+            foreach (var layout in config.Layouts)
+            {
+                if (layout == null) continue;
+                foreach (var own in layout.Overrides)
+                {
+                    if (own == null) continue;
+                    foreach (var o in own.Bindings)
+                        if (o != null && Converted(o.Triggers) is { } after)
+                        {
+                            changes.Add((o, BindingLayoutOverride.PropertyName.Triggers, o.Triggers, after));
+                            Note(configPaths, path);
+                        }
+                    foreach (var added in own.Added)
+                        if (added != null && Converted(added.Triggers) is { } after)
+                        {
+                            changes.Add((added, ActionBinding.PropertyName.Triggers, added.Triggers, after));
+                            Note(configPaths, path);
+                        }
+                }
+                foreach (var o in layout.Actions)
+                    if (o != null && Converted(o.Triggers) is { } after)
+                    {
+                        changes.Add((o, ActionLayoutOverride.PropertyName.Triggers, o.Triggers, after));
+                        Note(configPaths, path);
+                    }
+            }
+        if (changes.Count == 0) return;
+
+        string label = $"Convert {Plural(combos, "combo")} to macros";
+        var undo = _plugin.GetUndoRedo();
+        undo.CreateAction(label);
+        foreach (var (owner, property, before, after) in changes)
+        {
+            undo.AddDoProperty(owner, property, after);
+            undo.AddUndoProperty(owner, property, before);
+        }
+        var files = new string[][] { contextPaths.ToArray(), actionPaths.ToArray(), configPaths.ToArray() };
+        undo.AddDoMethod(this, MethodName.SaveConvertedFiles, files[0], files[1], files[2]);
+        undo.AddUndoMethod(this, MethodName.SaveConvertedFiles, files[0], files[1], files[2]);
+        undo.CommitAction();
+        SetStatus($"{label}: edit them in the Graph tab. Ctrl+Z puts the combos back. (A combo's tolerance and its restart on a step out of turn have no macro form.)");
+    }
+
+    // Saves what a combo conversion (or its undo) changed: contexts, action files and configs (layouts).
+    private void SaveConvertedFiles(string[] contexts, string[] actions, string[] configs)
+    {
+        foreach (var path in contexts) SaveContext(path);
+        foreach (var path in actions)
+            if (_actionFiles.FirstOrDefault(a => a.Path == path).Action is { } action)
+            {
+                var error = ResourceSaver.Save(action, path);
+                if (error != Error.Ok) SetStatus($"Could not save {path}: {error}");
+            }
+        foreach (var path in configs)
+            if (_configs.FirstOrDefault(c => c.Path == path).Config is { } config) SaveLayouts(config);
+        RebuildBindings();
+        Sequences?.Refresh();
+    }
+
     DockUi ISequenceHost.SequenceUi => _ui;
 
     IEnumerable<(string Path, EnhancedInputMappingContext Context)> ISequenceHost.SequenceContexts() => ShownContexts();
