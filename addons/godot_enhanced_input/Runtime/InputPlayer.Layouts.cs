@@ -52,10 +52,20 @@ public partial class InputPlayer
     {
         if (ReferenceEquals(_layout, layout)) return;
         _layout = layout;
+        Profile.Layout = LayoutId;   // the player's choice is saved with their profile
         _planDirty = true;
         _planChangeReason = InputEndReason.LayoutChanged;
         EmitSignal(SignalName.BindingsChanged);
         EmitSignal(SignalName.LayoutChanged, LayoutId);
+    }
+
+    // The layout the profile names, once the configuration has it (a profile set before the config waits for it).
+    private void ApplyProfileLayout()
+    {
+        var id = _profile?.Layout;
+        if (id == null || id == LayoutId) return;
+        if (id.Length == 0) SetLayout((InputBindingLayout)null);
+        else if (Configuration?.FindLayout(id) is { } layout) SetLayout(layout);
     }
 
     /// <summary>Goes back to the base bindings (the default layout).</summary>

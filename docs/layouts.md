@@ -53,8 +53,9 @@ all show and edit it; it never changes the layout a running game uses.
 - **+ Layout** opens *Create Input Layout*: a name, an id, and whether it **inherits** from the base or
   another layout (it follows its parent and stores only its own changes) or **duplicates** one (an
   independent sibling with a copy of that layout's own changes).
-- The menu beside the picker renames, duplicates, compares with the parent, resets, imports, exports and
-  deletes the layout.
+- The menu beside the picker renames, duplicates, resets, imports, exports and deletes the layout.
+  *Compare with parent* lists every change the layout makes, one row per property, with its parent's value
+  next to the layout's; double-click a row to open its action.
 - **Actions & Layouts** is a matrix: every action, with its input in the base and in each layout,
   coloured by what the layout does. *Changed only* hides the rest; the device filter shows one kind of
   input. Click a cell for the action in that layout: a card for the action itself (accumulation, its own
@@ -98,8 +99,9 @@ player.ResetLayout();              // the base bindings
 player.LayoutChanged += id => SaveSetting("layout", id);
 ```
 
-The plugin does not save which layout a player chose: store `player.LayoutId` with your settings and set
-it again at start.
+The layout a player chooses is kept in their profile (`player.Profile.Layout`) and saved with their rebinds
+(`player.SaveProfile()`; see [Rebinding](rebinding.md#5-save-and-load)). Loading the profile, or giving it
+to the player, switches back to it once the configuration has that layout.
 
 Switching compiles the bindings once, before the next tick. A binding whose input, modifiers and triggers
 are the same in both layouts keeps its state (a hold under way goes on); one that changed starts afresh and

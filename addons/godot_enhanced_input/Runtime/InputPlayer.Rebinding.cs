@@ -52,6 +52,7 @@ public partial class InputPlayer
         _planDirty = true;
         _planChangeReason = InputEndReason.BindingChanged;
         EmitSignal(SignalName.BindingsChanged);
+        ApplyProfileLayout();
     }
 
     /// <summary>The default file for this player's profile.</summary>

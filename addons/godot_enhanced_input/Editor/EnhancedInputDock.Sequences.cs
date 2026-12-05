@@ -68,9 +68,7 @@ public partial class EnhancedInputDock : ISequenceHost
 
     void ISequenceHost.EditLayout(string label, Action<EditorUndoRedoManager> fill)
     {
-        var layout = EditingLayout;
-        var config = _configs.Select(c => c.Config).FirstOrDefault(c => c.Layouts.Contains(layout));
-        if (config == null) return;
+        if (EditingLayout is not { } layout || ConfigOfLayout(layout) is not { } config) return;
         var undo = _plugin.GetUndoRedo();
         undo.CreateAction(label);
         fill(undo);

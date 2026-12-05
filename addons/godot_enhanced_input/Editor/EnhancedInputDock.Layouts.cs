@@ -454,9 +454,9 @@ public partial class EnhancedInputDock
         if (resolved.Overridden != BindingOverrideFields.None) effective.AddThemeColorOverride("font_color", _ui.Accent);
         box.AddChild(grid);
 
-        // What else the layout changes about it (edited in Graph and Mappings later; reset here).
+        // Its modifiers and triggers: overridden with the buttons below, edited in Graph or the Inspector.
         var other = new List<string>();
-        foreach (var field in new[] { BindingOverrideFields.Modifiers, BindingOverrideFields.Triggers, BindingOverrideFields.Glyph })
+        foreach (var field in new[] { BindingOverrideFields.Modifiers, BindingOverrideFields.Triggers })
         {
             if ((resolved.Overridden & field) != 0) other.Add($"{field}: overridden here");
             else if ((resolved.Inherited & field) != 0) other.Add($"{field}: from a parent layout");
@@ -549,23 +549,11 @@ public partial class EnhancedInputDock
     {
         bool local = resolved.AddedBy == layout;
         string name = binding.Action?.Name ?? "binding";
-        var grid = new GridContainer { Columns = 3 };
-        grid.AddThemeConstantOverride("h_separation", _ui.Px(6));
-        grid.AddThemeConstantOverride("v_separation", _ui.Px(4));
-
+        var grid = SettingsGrid();
         Control ResetButton(BindingOverrideFields field, string what)
-        {
-            if (local || (resolved.Overridden & field) == 0) return new Control { CustomMinimumSize = new Vector2(_ui.Px(24), 0) };
-            return _ui.Button(string.Empty, () => EditLayouts(layout, $"Inherit {what} of {name} in {layout.Name}", () => layout.Reset(context, binding, field)),
-                "Reload", $"Inherit the {what} again (from the parent layout or the base).");
-        }
-        Label Key(string text, BindingOverrideFields field)
-        {
-            var label = _ui.MutedLabel(text, small: true);
-            if ((resolved.Overridden & field) != 0) label.AddThemeColorOverride("font_color", _ui.Accent);
-            else if ((resolved.Inherited & field) != 0) label.TooltipText = "Changed by a parent layout.";
-            return label;
-        }
+            => ResetSlot(!local && (resolved.Overridden & field) != 0, $"Inherit the {what} again (from the parent layout or the base).",
+                () => EditLayouts(layout, $"Inherit {what} of {name} in {layout.Name}", () => layout.Reset(context, binding, field)));
+        Label Key(string text, BindingOverrideFields field) => SettingKey(text, (resolved.Overridden & field) != 0, (resolved.Inherited & field) != 0);
         // A line edit applied on Enter and when it loses focus, once per text.
         LineEdit Edit(string text, string placeholder, string tooltip, Action<string> apply)
         {
@@ -641,6 +629,28 @@ public partial class EnhancedInputDock
         return grid;
     }
 
+    // A layout card's settings: name, editor and reset button on each row.
+    private GridContainer SettingsGrid()
+    {
+        var grid = new GridContainer { Columns = 3 };
+        grid.AddThemeConstantOverride("h_separation", _ui.Px(6));
+        grid.AddThemeConstantOverride("v_separation", _ui.Px(4));
+        return grid;
+    }
+
+    // A setting's name: in the accent colour when the layout overrides it, with a note when a parent layout does.
+    private Label SettingKey(string text, bool overridden, bool inherited)
+    {
+        var label = _ui.MutedLabel(text, small: true);
+        if (overridden) label.AddThemeColorOverride("font_color", _ui.Accent);
+        else if (inherited) label.TooltipText = "Changed by a parent layout.";
+        return label;
+    }
+
+    // A setting's reset button (inherit it again), or an empty slot of the same width when there is nothing to reset.
+    private Control ResetSlot(bool show, string tooltip, Action reset)
+        => show ? _ui.Button(string.Empty, reset, "Reload", tooltip) : new Control { CustomMinimumSize = new Vector2(_ui.Px(24), 0) };
+
     /// <summary>One undoable change of a binding a layout adds (its own property), saved into the layout's config.</summary>
     private void EditAddedBinding(InputBindingLayout layout, ActionBinding binding, string label, StringName property, Variant value)
     {
@@ -679,22 +689,11 @@ public partial class EnhancedInputDock
             resolved.Overridden != ActionOverrideFields.None ? _ui.Accent : _ui.Muted));
         box.AddChild(head);
 
-        var grid = new GridContainer { Columns = 3 };
-        grid.AddThemeConstantOverride("h_separation", _ui.Px(6));
-        grid.AddThemeConstantOverride("v_separation", _ui.Px(4));
-        Label Key(string text, ActionOverrideFields field)
-        {
-            var label = _ui.MutedLabel(text, small: true);
-            if ((resolved.Overridden & field) != 0) label.AddThemeColorOverride("font_color", _ui.Accent);
-            else if ((resolved.Inherited & field) != 0) label.TooltipText = "Changed by a parent layout.";
-            return label;
-        }
+        var grid = SettingsGrid();
+        Label Key(string text, ActionOverrideFields field) => SettingKey(text, (resolved.Overridden & field) != 0, (resolved.Inherited & field) != 0);
         Control ResetButton(ActionOverrideFields field, string what)
-        {
-            if ((resolved.Overridden & field) == 0) return new Control { CustomMinimumSize = new Vector2(_ui.Px(24), 0) };
-            return _ui.Button(string.Empty, () => EditLayouts(layout, $"Inherit {what} of {action.Name} in {layout.Name}", () => layout.ResetAction(action, field)),
-                "Reload", $"Inherit the action's {what} again (from the parent layout or the action).");
-        }
+            => ResetSlot((resolved.Overridden & field) != 0, $"Inherit the action's {what} again (from the parent layout or the action).",
+                () => EditLayouts(layout, $"Inherit {what} of {action.Name} in {layout.Name}", () => layout.ResetAction(action, field)));
 
         grid.AddChild(Key("Adds up", ActionOverrideFields.Accumulation));
         var accumulation = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = $"How {action.Name}'s bindings add up in {layout.Name}: the strongest wins, or they are summed (opposite inputs cancel)." };
@@ -845,11 +844,7 @@ public partial class EnhancedInputDock
     // ------------------------------------------------------------------
 
     /// <summary>One undoable change of a config's layouts (of <paramref name="layout"/>'s config), saved after it and after undo and redo.</summary>
-    private void EditLayouts(InputBindingLayout layout, string label, Action change)
-    {
-        var config = _configs.Select(c => c.Config).FirstOrDefault(c => c.Layouts.Contains(layout)) ?? LayoutConfig;
-        EditLayouts(config, label, change);
-    }
+    private void EditLayouts(InputBindingLayout layout, string label, Action change) => EditLayouts(ConfigOfLayout(layout), label, change);
 
     private void EditLayouts(EnhancedInputConfig config, string label, Action change)
     {
@@ -1083,9 +1078,7 @@ public partial class EnhancedInputDock
                 break;
             }
             case LayoutMenu.Compare:
-                // The parent's column sits next to it; show only what this layout changes.
-                if (Named<CheckBox>(LayoutChangedOnlyName) is { } only) only.ButtonPressed = true;
-                SetStatus($"{layout.Name} against {(layout.Parent == null ? "the base" : layout.Parent.Name)}: {Plural(layout.OverrideCount, "local override")}.");
+                ShowLayoutComparison(layout, config);
                 break;
             case LayoutMenu.ResetAll:
                 Confirm($"Reset every override of {layout.Name}?", $"{layout.Name} then inherits everything from {(layout.Parent == null ? "the base" : layout.Parent.Name)} ({Plural(layout.OverrideCount, "local override")} removed, its own bindings deleted). Ctrl+Z undoes it.",
@@ -1115,6 +1108,134 @@ public partial class EnhancedInputDock
             }
         }
     }
+
+    /// <summary>
+    /// Compare with parent: everything the layout changes, one row per property, with what its parent (or the base)
+    /// has and what the layout has. Double-click a row to open its action in Actions &amp; Layouts.
+    /// </summary>
+    private void ShowLayoutComparison(InputBindingLayout layout, EnhancedInputConfig config)
+    {
+        string parentName = LayoutName(layout.Parent);
+        var dialog = new AcceptDialog { Title = $"{layout.Name} compared with {parentName}", OkButtonText = "Close" };
+        var box = _ui.Column(8);
+        box.CustomMinimumSize = new Vector2(_ui.Px(720), _ui.Px(420));
+        var tree = new Tree { Columns = 3, HideRoot = true, ColumnTitlesVisible = true, SizeFlagsVertical = SizeFlags.ExpandFill, SelectMode = Tree.SelectModeEnum.Row };
+        tree.SetColumnTitle(0, "Binding or action");
+        tree.SetColumnTitle(1, parentName);
+        tree.SetColumnTitle(2, layout.Name);
+        tree.SetColumnExpandRatio(0, 3);
+        tree.SetColumnExpandRatio(1, 2);
+        tree.SetColumnExpandRatio(2, 2);
+        var root = tree.CreateItem();
+        int rows = 0;
+        void Row(TreeItem group, string what, string before, string after, EnhancedInputAction action)
+        {
+            var item = tree.CreateItem(group);
+            item.SetText(0, what);
+            item.SetText(1, before);
+            item.SetText(2, after);
+            item.SetCustomColor(1, _ui.Muted);
+            item.SetCustomColor(2, _ui.Accent);
+            item.SetTooltipText(0, what);
+            if (action != null) item.SetMetadata(0, action);
+            rows++;
+        }
+        TreeItem Group(string title)
+        {
+            var group = tree.CreateItem(root);
+            group.SetText(0, title);
+            group.SetSelectable(0, false);
+            group.SetSelectable(1, false);
+            group.SetSelectable(2, false);
+            group.SetCustomColor(0, _ui.Muted);
+            return group;
+        }
+
+        var contexts = config.Contexts.Concat(config.StartupContexts).Where(c => c != null).Distinct().ToList();
+        foreach (var context in contexts)
+        {
+            TreeItem group = null;
+            foreach (var binding in InputBindingLayout.BindingsOf(layout, context))
+            {
+                var here = layout.Resolve(context, binding);
+                if (here.Overridden == BindingOverrideFields.None && here.AddedBy != layout) continue;
+                group ??= Group(context.Name);
+                string name = binding.Action?.GetDisplayName() ?? "(no action)";
+                if (here.AddedBy == layout)
+                {
+                    Row(group, $"{name}: binding", "(not there)", "added: " + InputName(here.Source) + (here.Enabled ? string.Empty : " (off)"), binding.Action);
+                    continue;
+                }
+                var there = InputBindingLayout.Resolve(layout.Parent, context, binding);
+                foreach (var field in Enum.GetValues<BindingOverrideFields>())
+                    if (field != BindingOverrideFields.None && (here.Overridden & field) != 0)
+                        Row(group, $"{name}: {FieldName(field)}", Describe(there, field), Describe(here, field), binding.Action);
+            }
+        }
+        TreeItem actions = null;
+        foreach (var action in config.Actions.Where(a => a != null))
+        {
+            var here = layout.ResolveAction(action);
+            if (here.Overridden == ActionOverrideFields.None) continue;
+            actions ??= Group("Actions");
+            var there = InputBindingLayout.ResolveAction(layout.Parent, action);
+            foreach (var field in Enum.GetValues<ActionOverrideFields>())
+                if (field != ActionOverrideFields.None && (here.Overridden & field) != 0)
+                    Row(actions, $"{action.GetDisplayName()}: {field.ToString().ToLowerInvariant()}", Describe(there, field), Describe(here, field), action);
+        }
+
+        box.AddChild(_ui.MutedLabel(rows == 0 ? $"{layout.Name} changes nothing: it is the same as {parentName}."
+            : $"{Plural(rows, "change")} in {layout.Name}; everything else is inherited from {parentName}. Double-click a row to open its action.", small: true, wrap: true));
+        box.AddChild(tree);
+        tree.ItemActivated += () =>
+        {
+            if (tree.GetSelected()?.GetMetadata(0).AsGodotObject() is not EnhancedInputAction action) return;
+            dialog.Hide();
+            Reveal(action);
+        };
+        dialog.AddChild(box);
+        dialog.Confirmed += dialog.QueueFree;
+        dialog.Canceled += dialog.QueueFree;
+        AddChild(dialog);
+        dialog.PopupCentered(new Vector2I(_ui.Px(760), _ui.Px(500)));
+    }
+
+    private static string FieldName(BindingOverrideFields field) => field switch
+    {
+        BindingOverrideFields.Source => "input",
+        BindingOverrideFields.Enabled => "on / off",
+        BindingOverrideFields.Groups => "modes",
+        BindingOverrideFields.RebindId => "rebind id",
+        _ => field.ToString().ToLowerInvariant(),
+    };
+
+    private static string Names<T>(IEnumerable<T> items) where T : Resource
+    {
+        var names = items.Where(i => i != null).Select(i => i.GetType().Name).ToList();
+        return names.Count == 0 ? "none" : string.Join(" → ", names);
+    }
+
+    private static string Describe(ResolvedBinding binding, BindingOverrideFields field) => field switch
+    {
+        BindingOverrideFields.Source => InputName(binding.Source),
+        BindingOverrideFields.Modifiers => Names(binding.Modifiers),
+        BindingOverrideFields.Triggers => Names(binding.Triggers),
+        BindingOverrideFields.Enabled => binding.Enabled ? "on" : "off",
+        BindingOverrideFields.Glyph => binding.PromptGlyph == null ? "automatic" : binding.PromptGlyph.ResourcePath.GetFile() is { Length: > 0 } file ? file : "a texture",
+        BindingOverrideFields.Groups => binding.Groups is { Length: > 0 } groups ? string.Join(", ", groups) : "every mode",
+        BindingOverrideFields.Controllers => binding.Controllers == ControllerTypes.None ? "any controller" : ControllerTypeSets.Describe(binding.Controllers),
+        BindingOverrideFields.RebindId => binding.IsRebindable ? binding.RebindId : "not rebindable",
+        _ => string.Empty,
+    };
+
+    private static string Describe(ResolvedAction action, ActionOverrideFields field) => field switch
+    {
+        ActionOverrideFields.Modifiers => Names(action.Modifiers),
+        ActionOverrideFields.Triggers => Names(action.Triggers),
+        ActionOverrideFields.Events => action.Events.Count == 0 ? "none" : string.Join(", ", action.Events.Where(e => e != null).Select(e => e.Name.ToString())),
+        ActionOverrideFields.Accumulation => action.Accumulation.ToString(),
+        _ => string.Empty,
+    };
 
     private void Confirm(string title, string text, Action confirmed)
     {
@@ -1220,8 +1341,7 @@ public partial class EnhancedInputDock
         var resolved = layout.Resolve(context, binding);
         bool own = resolved.AddedBy == layout;
         string action = binding.Action?.GetDisplayName() ?? "binding";
-        var others = _configs.Select(c => c.Config).FirstOrDefault(c => c.Layouts.Contains(layout))?.Layouts
-            .Where(l => l != null && l != layout).ToList() ?? new List<InputBindingLayout>();
+        var others = ConfigOfLayout(layout)?.Layouts.Where(l => l != null && l != layout).ToList() ?? new List<InputBindingLayout>();
 
         // A menu made for this click, freed when it closes (nothing is kept on the dock).
         var menu = new PopupMenu();

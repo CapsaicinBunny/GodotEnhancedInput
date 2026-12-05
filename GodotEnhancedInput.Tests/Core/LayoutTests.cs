@@ -533,4 +533,41 @@ public class LayoutTests(EngineFixture fixture)
         bad.Reset(gameplay, extra, BindingOverrideFields.RebindId);
         InputBindingLayout.Validate(config).Should().BeEmpty();
     }
+
+    [Fact]
+    public void ThePlayersLayout_IsKeptInTheirProfile_AndComesBackWithIt()
+    {
+        var (config, gameplay, jump, jumpKey) = Setup();
+        var southpaw = new InputBindingLayout { Id = "southpaw", DisplayName = "Southpaw" };
+        southpaw.SetSource(gameplay, jumpKey, InputSource.ForKey(Key.J));
+        config.Layouts.Add(southpaw);
+
+        using var rig = Load(config);
+        rig.Player.SetLayout("Southpaw");
+        rig.Player.Profile.Layout.Should().Be("southpaw", "the profile keeps the layout's id");
+        string json = rig.Player.Profile.ToJson();
+        InputProfile.FromJson(json).Layout.Should().Be("southpaw");
+        InputProfile.FromJson(new InputProfile().ToJson()).Layout.Should().BeNull("a profile that never chose one does not say");
+
+        using var other = Load(config);
+        other.Player.Profile = InputProfile.FromJson(json);
+        other.Player.LayoutId.Should().Be("southpaw");
+        other.Press(Key.J).Tick();
+        jump.IsTriggered(other.Player).Should().BeTrue();
+
+        // A profile given before the configuration waits for it.
+        using var early = new Rig();
+        early.Player.Profile = InputProfile.FromJson(json);
+        early.Player.LayoutId.Should().BeEmpty();
+        early.Player.LoadConfiguration(config);
+        early.Player.LayoutId.Should().Be("southpaw");
+
+        // The base is a choice too, and a preset with a layout switches to it.
+        other.Player.ResetLayout();
+        other.Player.Profile.Layout.Should().BeEmpty();
+        other.Player.Profile.Apply(new InputProfile { Layout = "southpaw" });
+        other.Player.LayoutId.Should().Be("southpaw");
+        other.Player.Profile.Layout = "no such layout";
+        other.Player.LayoutId.Should().Be("southpaw", "a layout the configuration lacks changes nothing");
+    }
 }

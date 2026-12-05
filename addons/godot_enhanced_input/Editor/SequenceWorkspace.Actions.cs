@@ -1112,7 +1112,7 @@ public partial class SequenceWorkspace
                     return;
                 }
             }
-            // The binding's other settings shown here (groups, rebinding) edit the base; the layout card overrides them.
+            // The binding's own fields in the panel edit the base; its layout card above them overrides modes, controllers and rebinding.
         }
         if (onAction && CurrentAction is { } act && Host?.EditingLayout != null)
         {
