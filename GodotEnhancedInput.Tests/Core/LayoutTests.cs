@@ -354,4 +354,49 @@ public class LayoutTests(EngineFixture fixture)
         issues.Should().Contain(i => i.Layout == null && i.Message.Contains("share the id"));
         a.Chain().Should().HaveCount(2, "a cycle stops the chain");
     }
+
+    [Fact]
+    public void CopyingToAnotherLayout_GivesItTheSameBinding_WithCopiesOfItsOwn()
+    {
+        var (config, gameplay, jump, jumpKey) = Setup();
+        var parent = new InputBindingLayout { Id = "parent" };
+        parent.SetSource(gameplay, jumpKey, InputSource.ForKey(Key.J));
+        var southpaw = new InputBindingLayout { Id = "southpaw", Parent = parent };
+        var negate = new NegateModifier();
+        southpaw.SetModifiers(gameplay, jumpKey, new InputModifier[] { negate });
+        var extra = southpaw.AddBinding(gameplay, ActionBinding.Create(jump, InputSource.ForKey(Key.K)));
+        southpaw.SetEnabled(gameplay, extra, false);
+        var other = new InputBindingLayout { Id = "other" };
+        config.Layouts.Add(parent);
+        config.Layouts.Add(southpaw);
+        config.Layouts.Add(other);
+
+        // A base binding: what southpaw changes (itself and through its parent) is set in the other layout.
+        LayoutTransfer.Copy(southpaw, other, gameplay, jumpKey).Should().BeSameAs(jumpKey);
+        var copied = other.Resolve(gameplay, jumpKey);
+        copied.Overridden.Should().Be(BindingOverrideFields.Source | BindingOverrideFields.Modifiers);
+        copied.Source.Describe().Should().Be(InputSource.ForKey(Key.J).Describe(), "the input the parent gives it comes along");
+        copied.Modifiers.Should().ContainSingle().Which.Should().BeOfType<NegateModifier>().And.NotBeSameAs(negate, "the other layout gets a copy");
+
+        // A binding southpaw added: the other layout gets one of its own, off as it is in southpaw.
+        var added = LayoutTransfer.Copy(southpaw, other, gameplay, extra);
+        added.Should().NotBeNull().And.NotBeSameAs(extra);
+        added.Id.Should().NotBe(extra.Id);
+        added.Action.Should().BeSameAs(jump);
+        other.AddedBindings(gameplay).Should().ContainSingle().Which.Should().BeSameAs(added);
+        other.Resolve(gameplay, added).Enabled.Should().BeFalse();
+        southpaw.AddedBindings(gameplay).Should().ContainSingle().Which.Should().BeSameAs(extra, "the source layout is unchanged");
+
+        // A child of southpaw already has its added binding: only the changes are copied.
+        var child = new InputBindingLayout { Id = "child", Parent = southpaw };
+        child.SetEnabled(gameplay, extra, true);
+        LayoutTransfer.Copy(other, child, gameplay, added);
+        child.AddedBindings(gameplay).Should().HaveCount(2);
+        LayoutTransfer.Copy(southpaw, child, gameplay, extra).Should().BeSameAs(extra);
+        child.Resolve(gameplay, extra).Enabled.Should().BeFalse("copied from southpaw, where it is off");
+
+        LayoutTransfer.Copy(other, southpaw, gameplay, gameplay.Bindings[0]).Should().NotBeNull();
+        LayoutTransfer.HasChanges(new InputBindingLayout { Id = "empty" }, gameplay, jumpKey).Should().BeFalse();
+        LayoutTransfer.Copy(new InputBindingLayout { Id = "empty" }, other, gameplay, jumpKey).Should().BeNull("nothing to copy");
+    }
 }

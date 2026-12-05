@@ -56,5 +56,11 @@ internal interface ISequenceHost
 
     /// <summary>Adds a binding that exists only in the editing layout.</summary>
     void AddInLayout(string path, ActionBinding binding);
+
+    /// <summary>
+    /// While a layout is edited: a binding's layout menu at a screen position — change its input, override it,
+    /// view what it inherits, reset, disable, copy to another layout, delete it when the layout added it.
+    /// </summary>
+    void LayoutBindingMenu(string path, ActionBinding binding, Control anchor, Vector2 screen);
 }
 #endif

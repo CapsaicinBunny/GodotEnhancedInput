@@ -1,5 +1,6 @@
 #if TOOLS
 using System;
+using System.Linq;
 using Godot;
 using Godot.Collections;
 
@@ -174,6 +175,49 @@ internal static class LayoutCopy
         return copy;
     }
 
+}
+
+/// <summary>Copying what one layout does to a binding into another layout ("Copy to another layout").</summary>
+internal static class LayoutTransfer
+{
+    /// <summary>Whether a layout changes a binding at all (overrides it, its parents do, or it was added by a layout): something to copy.</summary>
+    public static bool HasChanges(InputBindingLayout from, EnhancedInputMappingContext context, ActionBinding binding)
+        => from != null && binding != null && from.Resolve(context, binding).IsChanged;
+
+    /// <summary>
+    /// Makes a binding in <paramref name="to"/> what it is in <paramref name="from"/>: each property <paramref name="from"/>
+    /// changes (itself or through its parents) is set in <paramref name="to"/>, with copies of modifiers and triggers.
+    /// A binding added by a layout that <paramref name="to"/> does not have becomes a binding of <paramref name="to"/>'s
+    /// own (a copy with a new id). Returns the binding <paramref name="to"/> now has, or null when there was nothing to copy.
+    /// </summary>
+    public static ActionBinding Copy(InputBindingLayout from, InputBindingLayout to, EnhancedInputMappingContext context, ActionBinding binding)
+    {
+        if (from == null || to == null || from == to || context == null || binding == null) return null;
+        var resolved = from.Resolve(context, binding);
+        if (!resolved.IsChanged) return null;
+
+        if (resolved.AddedBy != null && to.Resolve(context, binding).AddedBy == null)
+        {
+            // A binding the other layout doesn't have: a copy of its own, as it is in `from`.
+            var copy = LayoutCopy.Of(binding);
+            copy.Id = ActionBinding.NewId();
+            copy.Source = resolved.Source;
+            copy.Modifiers = new Godot.Collections.Array<InputModifier>(resolved.Modifiers.Select(m => LayoutCopy.Of(m)));
+            copy.Triggers = new Godot.Collections.Array<InputTrigger>(resolved.Triggers.Select(t => LayoutCopy.Of(t)));
+            copy.PromptGlyph = resolved.PromptGlyph;
+            to.AddBinding(context, copy);
+            if (!resolved.Enabled) to.SetEnabled(context, copy, false);
+            return copy;
+        }
+
+        var fields = resolved.Overridden | resolved.Inherited;
+        if ((fields & BindingOverrideFields.Source) != 0) to.SetSource(context, binding, resolved.Source);
+        if ((fields & BindingOverrideFields.Modifiers) != 0) to.SetModifiers(context, binding, resolved.Modifiers.Select(m => LayoutCopy.Of(m)));
+        if ((fields & BindingOverrideFields.Triggers) != 0) to.SetTriggers(context, binding, resolved.Triggers.Select(t => LayoutCopy.Of(t)));
+        if ((fields & BindingOverrideFields.Enabled) != 0) to.SetEnabled(context, binding, resolved.Enabled);
+        if ((fields & BindingOverrideFields.Glyph) != 0) to.SetGlyph(context, binding, resolved.PromptGlyph);
+        return binding;
+    }
 }
 
 /// <summary>Layout ids from display names ("Bumper Jumper" → "bumper_jumper").</summary>

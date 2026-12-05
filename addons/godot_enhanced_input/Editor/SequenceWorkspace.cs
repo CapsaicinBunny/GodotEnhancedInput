@@ -94,6 +94,7 @@ public partial class SequenceWorkspace : VBoxContainer
         _addMapping.AboutToPopup += () => FillAddMappingMenu(_addMapping.GetPopup());
         _addMapping.GetPopup().IndexPressed += index => AddMapping(_addMapping.GetPopup().GetItemMetadata((int)index).AsString());
         row.AddChild(_addMapping);
+        AddChangedOnlyToggle(row);
         _addStep = ui.Button("Add step…", () => OpenStepList(_addStep, null, -1), "Add", "Add a step: a press, a chord, a stick motion, a wait, a condition or an event.");
         _addStep.Name = "SeqAdd";
         row.AddChild(_addStep);
@@ -159,6 +160,24 @@ public partial class SequenceWorkspace : VBoxContainer
         _addStep = FindChild("SeqAdd", true, false) as Button;
         _layOut = FindChild("SeqLayOut", true, false) as Button;
         _addMapping = FindChild("SeqAddMapping", true, false) as MenuButton;
+        if (ChangedOnlyToggle == null && _addMapping?.GetParent() is Control row) AddChangedOnlyToggle(row);
+    }
+
+    // "Changed only": while a layout is edited, the graph shows only the bindings it changes. Found by name (no field).
+    private CheckButton ChangedOnlyToggle => FindChild("SeqChangedOnly", true, false) as CheckButton;
+
+    private bool ChangedOnly => Host?.EditingLayout != null && ChangedOnlyToggle?.ButtonPressed == true;
+
+    private void AddChangedOnlyToggle(Control row)
+    {
+        var toggle = new CheckButton
+        {
+            Name = "SeqChangedOnly", Text = "Changed only", FocusMode = FocusModeEnum.None, Visible = false,
+            TooltipText = "Show only the bindings the editing layout changes: overridden, disabled, or added by a layout.",
+        };
+        toggle.Toggled += _ => Refresh();
+        row.AddChild(toggle);
+        if (_addMapping != null && _addMapping.GetParent() == row) row.MoveChild(toggle, _addMapping.GetIndex());
     }
 
     private void UpdateToolbar()
@@ -166,6 +185,7 @@ public partial class SequenceWorkspace : VBoxContainer
         bool steps = _mode == SequenceMode;
         if (_back != null) { _back.Visible = steps; _back.Text = $"◂ {CurrentAction?.GetDisplayName() ?? "Back"}"; }
         if (_addMapping != null) _addMapping.Visible = !steps;
+        if (ChangedOnlyToggle is { } changedOnly) changedOnly.Visible = !steps && Host?.EditingLayout != null;
         if (_addStep != null) _addStep.Visible = steps;
         if (_record != null) _record.Visible = steps;
         if (_test != null) _test.Visible = steps;

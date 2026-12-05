@@ -205,10 +205,21 @@ public partial class SequenceWorkspace
                 SelectKey(item.Key);
                 panel.AcceptEvent();
             }
+            else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } && OpenLayoutMenu(item, panel))
+                panel.AcceptEvent();
         };
         _blocks[item.Key] = panel;
         _blockLooks[item.Key] = (colour, false);
         return panel;
+    }
+
+    // A binding's layout menu (reset, disable, copy to another layout…) while a layout is edited; false otherwise.
+    private bool OpenLayoutMenu(GraphItem item, Control anchor)
+    {
+        if (Host?.EditingLayout == null || item.Binding == null || item.Path == null) return false;
+        if (item.Key != _selectedKey) SelectKey(item.Key);
+        Host.LayoutBindingMenu(item.Path, item.Binding, anchor, DisplayServer.MouseGetPosition());
+        return true;
     }
 
     // What a shaping modifier does to its input, drawn under its block (null for modifiers without such a response).
@@ -364,6 +375,10 @@ public partial class SequenceWorkspace
         bool noShown = source == null || source.Kind == SourceKind.None;
         var node = Container(name, title, colour, at, inputItem.Key, badge: badge);
         AddDeviceIcon(node, source, macro);
+        node.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } && OpenLayoutMenu(inputItem, node)) node.AcceptEvent();
+        };
 
         node.AddChild(Header(inputItem, "Input", noShown ? (macro ? "none: its steps fire it" : "none: pick one") : InputSourcePath.Format(source), ui.Accent));
 
@@ -713,6 +728,11 @@ public partial class SequenceWorkspace
             foreach (var (path, context) in Host.SequenceContexts())
                 foreach (var binding in layout.AddedBindings(context))
                     if (binding.Action == action) mappings.Add((path, context, binding));
+        int hidden = 0;
+        if (layout != null && ChangedOnly)
+        {
+            hidden = mappings.RemoveAll(m => !layout.Resolve(m.Context, m.Binding).IsChanged);
+        }
         var ownModifiers = action.Modifiers ?? new Godot.Collections.Array<InputModifier>();
         var ownTriggers = action.Triggers ?? new Godot.Collections.Array<InputTrigger>();
         float masterHeight = 150 + 30 * (mappings.Count + ownModifiers.Count + ownTriggers.Count + 4);
@@ -754,7 +774,7 @@ public partial class SequenceWorkspace
         var master = Container("master", action.GetDisplayName(), ui.Accent, new Vector2(Math.Max(0, x / 2 - 170), 0), actionItem.Key, master: true, badge: action.ValueKind.ToString());
         _items[actionItem.Key] = actionItem;
         master.AddChild(Header(actionItem, "Adds up", action.Accumulation.ToString(), ui.Accent));
-        if (containers.Count == 0) master.AddChild(ui.MutedLabel("No bindings yet: + Binding", small: true));
+        if (containers.Count == 0) master.AddChild(ui.MutedLabel(hidden > 0 ? $"{layout.Name} changes none of its bindings" : "No bindings yet: + Binding", small: true));
 
         var eventsHead = new HBoxContainer();
         var eventsTitle = new Label { Text = "EVENTS", SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = "Shared by every binding" };
@@ -817,8 +837,9 @@ public partial class SequenceWorkspace
 
         if (_selectAfterBuild != null && !_items.ContainsKey(_selectedKey)) _selectedKey = string.Empty;
         _selectAfterBuild = null;
-        _status.Text = mappings.Count == 0
-            ? "No bindings in the shown contexts: + Binding on the action."
+        _status.Text = hidden > 0 && mappings.Count == 0 ? $"{layout.Name} changes none of this action's bindings ({hidden} hidden by Changed only)."
+            : mappings.Count == 0 ? "No bindings in the shown contexts: + Binding on the action."
+            : layout != null ? $"Click a block to edit it on the right; right-click a binding for its {layout.Name} menu (reset, disable, copy to another layout).{(hidden > 0 ? $" {hidden} unchanged hidden." : string.Empty)}"
             : "Click a block to edit it on the right. + in a group adds to it; + Step adds a macro step. Delete removes a selected binding.";
     }
 

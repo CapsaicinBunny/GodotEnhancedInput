@@ -952,6 +952,143 @@ public partial class EnhancedInputDock
     }
 
     // ------------------------------------------------------------------
+    //  A binding's layout menu (a binding node's right click in Graph)
+    // ------------------------------------------------------------------
+
+    private enum BindingLayoutMenu { ChangeInput, OverrideAll, ViewInherited, Inspect, Reset, ToggleEnabled, Delete, CopyTo = 100 }
+
+    void ISequenceHost.LayoutBindingMenu(string path, ActionBinding binding, Control anchor, Vector2 screen)
+    {
+        var layout = EditingLayout;
+        var context = ContextAt(path);
+        if (layout == null || context == null || binding == null) return;
+        var resolved = layout.Resolve(context, binding);
+        bool own = resolved.AddedBy == layout;
+        string action = binding.Action?.GetDisplayName() ?? "binding";
+        var others = _configs.Select(c => c.Config).FirstOrDefault(c => c.Layouts.Contains(layout))?.Layouts
+            .Where(l => l != null && l != layout).ToList() ?? new List<InputBindingLayout>();
+
+        // A menu made for this click, freed when it closes (nothing is kept on the dock).
+        var menu = new PopupMenu();
+        void Add(BindingLayoutMenu id, string text, string tip, bool disabled = false)
+        {
+            menu.AddItem(text, (int)id);
+            int index = menu.GetItemIndex((int)id);
+            menu.SetItemTooltip(index, tip);
+            menu.SetItemDisabled(index, disabled);
+        }
+        menu.AddSeparator($"{action} · {context.Name} · {layout.Name}");
+        Add(BindingLayoutMenu.ChangeInput, "Change input…", own ? "Change this layout's own binding." : "Override what this binding reads in this layout (the base binding is not changed).");
+        if (!own)
+        {
+            var all = BindingOverrideFields.Source | BindingOverrideFields.Modifiers | BindingOverrideFields.Triggers;
+            Add(BindingLayoutMenu.OverrideAll, "Override entire binding", "Give this layout its own input, modifiers and triggers for the binding (copies of what it inherits), then edit them in the Inspector.",
+                (resolved.Overridden & all) == all);
+            Add(BindingLayoutMenu.Inspect, "Edit override in Inspector", "Edit this layout's override of the binding in the Inspector.", layout.FindOverride(context, binding) == null);
+            Add(BindingLayoutMenu.ViewInherited, "View inherited binding", $"What the binding is in {LayoutName(layout.Parent)}, which this layout inherits.");
+        }
+        else Add(BindingLayoutMenu.Inspect, "Edit in Inspector", "Edit this layout's own binding (modifiers, triggers, glyphs) in the Inspector.");
+        menu.AddSeparator();
+        Add(BindingLayoutMenu.Reset, "Reset to inherited", "Remove this layout's overrides of the binding: it follows the parent layout (or the base) again.",
+            resolved.Overridden == BindingOverrideFields.None);
+        Add(BindingLayoutMenu.ToggleEnabled, resolved.Enabled ? "Disable in this layout" : "Enable in this layout",
+            resolved.Enabled ? "Stop using this binding in this layout (it stays in the base and in other layouts)." : "Use this binding again in this layout.");
+
+        var copyTo = new PopupMenu();
+        for (int i = 0; i < others.Count; i++) copyTo.AddItem(others[i].Name, (int)BindingLayoutMenu.CopyTo + i);
+        copyTo.IdPressed += id =>
+        {
+            int at = (int)id - (int)BindingLayoutMenu.CopyTo;
+            if (at < 0 || at >= others.Count) return;
+            var target = others[at];
+            EditLayouts(layout, $"Copy {action} binding to {target.Name}", () => { PinBindingId(binding); LayoutTransfer.Copy(layout, target, context, binding); });
+        };
+        menu.AddSubmenuNodeItem("Copy to another layout", copyTo);
+        int copyIndex = menu.ItemCount - 1;
+        bool nothing = !LayoutTransfer.HasChanges(layout, context, binding);
+        menu.SetItemDisabled(copyIndex, others.Count == 0 || nothing);
+        menu.SetItemTooltip(copyIndex, others.Count == 0 ? "There is no other layout." : nothing ? "The binding is as in the base here: nothing to copy."
+            : "Make the binding the same in another layout (it gets copies of its own).");
+        if (own)
+        {
+            menu.AddSeparator();
+            Add(BindingLayoutMenu.Delete, "Delete local binding", "Delete this binding, which exists only in this layout. Bindings of the base are never deleted here.");
+        }
+
+        menu.IdPressed += id =>
+        {
+            switch ((BindingLayoutMenu)(int)id)
+            {
+                case BindingLayoutMenu.ChangeInput:
+                    ((ISequenceHost)this).PickInput(path, binding, anchor);
+                    break;
+                case BindingLayoutMenu.OverrideAll:
+                    // Copy on write: the layout gets copies of what it inherits, so editing them never touches the base.
+                    EditLayouts(layout, $"Override {action} binding in {layout.Name}", () =>
+                    {
+                        PinBindingId(binding);
+                        if ((resolved.Overridden & BindingOverrideFields.Source) == 0) layout.SetSource(context, binding, resolved.Source);
+                        if ((resolved.Overridden & BindingOverrideFields.Modifiers) == 0) layout.SetModifiers(context, binding, resolved.Modifiers.Select(m => LayoutCopy.Of(m)));
+                        if ((resolved.Overridden & BindingOverrideFields.Triggers) == 0) layout.SetTriggers(context, binding, resolved.Triggers.Select(t => LayoutCopy.Of(t)));
+                    });
+                    if (layout.FindOverride(context, binding) is { } made) EditInInspector(made);
+                    break;
+                case BindingLayoutMenu.ViewInherited:
+                    ShowInheritedBinding(layout, context, binding);
+                    break;
+                case BindingLayoutMenu.Inspect:
+                    EditInInspector(own ? binding : layout.FindOverride(context, binding));
+                    break;
+                case BindingLayoutMenu.Reset:
+                    EditLayouts(layout, $"Reset {action} binding in {layout.Name}", () => layout.Reset(context, binding));
+                    break;
+                case BindingLayoutMenu.ToggleEnabled:
+                    EditLayouts(layout, $"{(resolved.Enabled ? "Disable" : "Enable")} {action} binding in {layout.Name}", () => { PinBindingId(binding); layout.SetEnabled(context, binding, !resolved.Enabled); });
+                    break;
+                case BindingLayoutMenu.Delete:
+                    EditLayouts(layout, $"Delete {action} binding of {layout.Name}", () => layout.RemoveAddedBinding(context, binding));
+                    break;
+            }
+        };
+        menu.PopupHide += () => menu.QueueFree();
+        AddChild(menu);
+        menu.ResetSize();
+        var position = (Vector2I)screen;
+        if (!menu.IsEmbedded())
+        {
+            var area = DisplayServer.ScreenGetUsableRect(GetWindow().CurrentScreen);
+            position.X = Math.Clamp(position.X, area.Position.X, Math.Max(area.Position.X, area.End.X - menu.Size.X));
+            position.Y = Math.Clamp(position.Y, area.Position.Y, Math.Max(area.Position.Y, area.End.Y - menu.Size.Y));
+        }
+        menu.Popup(new Rect2I(position, menu.Size));
+    }
+
+    // What a binding is in the layout (or base) a layout inherits it from.
+    private void ShowInheritedBinding(InputBindingLayout layout, EnhancedInputMappingContext context, ActionBinding binding)
+    {
+        var parent = InputBindingLayout.Resolve(layout.Parent, context, binding);
+        static string Chain(IEnumerable<Resource> parts)
+        {
+            var names = parts.Select(p => p == null ? "(empty)" : EnhancedInputInspector.FriendlyName(p.GetType())).ToList();
+            return names.Count == 0 ? "none" : string.Join(" → ", names);
+        }
+        string glyph = parent.PromptGlyph == null ? "automatic (from the input)"
+            : string.IsNullOrEmpty(parent.PromptGlyph.ResourcePath) ? "a texture" : parent.PromptGlyph.ResourcePath.GetFile();
+        string from = layout.Parent == null ? "the base bindings" : $"{layout.Parent.Name}{(parent.IsChanged ? string.Empty : " (as in the base)")}";
+        var text = $"{binding.Action?.GetDisplayName()} in {context.Name}, as {layout.Name} inherits it from {from}:\n\n"
+            + $"Input:  {InputName(parent.Source)}\n"
+            + $"Modifiers:  {Chain(parent.Modifiers)}\n"
+            + $"Triggers:  {Chain(parent.Triggers)}\n"
+            + $"Glyph:  {glyph}\n"
+            + $"In use:  {(parent.Enabled ? "yes" : "no, disabled")}";
+        var dialog = new AcceptDialog { Title = "Inherited binding", DialogText = text, DialogAutowrap = true };
+        dialog.Confirmed += dialog.QueueFree;
+        dialog.Canceled += dialog.QueueFree;
+        AddChild(dialog);
+        dialog.PopupCentered(new Vector2I(_ui.Px(460), 0));
+    }
+
+    // ------------------------------------------------------------------
     //  The input menu, for a layout
     // ------------------------------------------------------------------
 
