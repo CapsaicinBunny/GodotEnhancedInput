@@ -97,15 +97,22 @@ public class DemoTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void TheDemo_HasNoCombo_ForTheEditorToConvertAndSave()
+    public void TheDemo_ShowsTheCurrentApi_WithoutSupersededModifiersOrTriggers()
     {
-        // The editor turns every ComboTrigger it loads into a macro and saves the file: a demo with one would change
-        // whenever the project is opened (and on every test run, which starts the editor).
+        // The demo demonstrates the API: no type another one now covers (a combo is a macro, AdaptiveDeadzone a mode…).
+        static bool Superseded(Resource r) => r != null && System.Attribute.IsDefined(r.GetType(), typeof(SupersededAttribute), inherit: false);
         foreach (var context in new[] { Fresh<EnhancedInputMappingContext>(Gameplay), Fresh<EnhancedInputMappingContext>(Menu) })
             foreach (var binding in context.Bindings)
-                binding.Triggers.Should().NotContain(t => t is ComboTrigger, $"{context.Name}: {binding}");
-        foreach (var action in new DemoContent().AllActions)
-            Fresh<EnhancedInputAction>($"{DemoContent.Folder}/actions/{action.Name}.tres").Triggers.Should().NotContain(t => t is ComboTrigger, action.Name);
+            {
+                binding.Triggers.Where(Superseded).Should().BeEmpty($"{context.Name}: {binding}");
+                binding.Modifiers.Where(Superseded).Should().BeEmpty($"{context.Name}: {binding}");
+            }
+        foreach (var name in new DemoContent().AllActions.Select(a => a.Name))
+        {
+            var action = Fresh<EnhancedInputAction>($"{DemoContent.Folder}/actions/{name}.tres");
+            action.Triggers.Where(Superseded).Should().BeEmpty(name);
+            action.Modifiers.Where(Superseded).Should().BeEmpty(name);
+        }
     }
 
     [Fact]

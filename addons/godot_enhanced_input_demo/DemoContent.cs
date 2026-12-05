@@ -90,8 +90,7 @@ public sealed class DemoContent
         Gameplay.Add(Fire, InputSource.ForJoyAxis(JoyAxis.TriggerRight), new PulseTrigger { IntervalSeconds = 0.15f, ActuationThreshold = 0.5f }).Rebindable("fire_pad", "Fire", "Gamepad");
         Gameplay.Add(Fire, InputSource.ForVirtual("touch_fire"), new PulseTrigger { IntervalSeconds = 0.15f });
 
-        // Spin is a macro: Jump fires, then Dash fires within 0.6 s. (Not a ComboTrigger: the editor converts those into
-        // macros when it loads them and saves the file, so the demo would change whenever the project is opened.)
+        // Spin is a macro (an input sequence): Jump fires, then Dash fires within 0.6 s. Open it in the Graph tab.
         var dashSoonAfter = PressNode.Of(Dash, ActionStepMoment.Triggered);
         dashSoonAfter.MaxSeconds = 0.6f;
         var spin = InputSequence.Chain(PressNode.Of(Jump, ActionStepMoment.Triggered), dashSoonAfter);

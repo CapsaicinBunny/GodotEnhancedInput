@@ -43,12 +43,15 @@ public partial class EnhancedInputDock : ISequenceHost
     /// <summary>
     /// Every combo trigger in the project's mapping contexts, actions and layouts becomes the macro it stands for
     /// (<see cref="SequenceBuilder.FromCombo"/>: its steps in order with their time limits, its cancel actions as Cancel
-    /// When), so it shows and is edited in the Graph like any macro. Runs whenever the dock loads the project; one
-    /// undoable step, and the files are saved. A combo's tolerance (steps in either order) and its restarting on a
-    /// step out of turn have no macro form: in the macro a stray press is ignored and the steps come in order.
+    /// When), so it shows and is edited in the Graph like any macro. Runs whenever the dock loads the project, as one
+    /// undoable step, and saves the files; a headless editor (a test run, a CI import), where nobody would see or undo
+    /// it, converts nothing. A combo's tolerance (steps in either order) and its restarting on a step out of turn have
+    /// no macro form: in the macro a stray press is ignored and the steps come in order.
     /// </summary>
     private void ConvertCombosToMacros()
     {
+        // A headless editor (a test run, a CI import) has nobody to see the conversion or undo it: it saves nothing.
+        if (DisplayServer.GetName() is "headless" or "dummy" or "") return;
         var changes = new List<(GodotObject Owner, StringName Property, Godot.Collections.Array<InputTrigger> Before, Godot.Collections.Array<InputTrigger> After)>();
         var contextPaths = new List<string>();
         var actionPaths = new List<string>();

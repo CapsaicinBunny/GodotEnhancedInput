@@ -36,8 +36,9 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - GDScript readers asked for a kind the action does not hold (`get_ray` on a button) return an absent value
   (`present` and `valid` false), after logging the error, instead of a "valid" empty one.
 - `binding.Scale(f)` scales W of 4D values too.
-- The demo's Spin is a macro, saved as one: the editor no longer rewrites `contexts/gameplay.tres` (converting its
-  combo) each time the project is opened, or on every test run, which starts the editor.
+- A headless editor (a test run, a CI import) no longer converts combos on load: it has nobody to see or undo the
+  conversion, so it leaves the project's files alone. An editor you open still converts them.
+- The demo's Spin is a macro, as combos now are (it was a superseded `ComboTrigger`).
 - A macro's steps no longer see an input a higher context consumes, or one held when their context opened; they read
   through their mapping's context like its own input.
 - A mapping limited to some controllers (PlayStation only…) consumes a pad's button only on those controllers, so
