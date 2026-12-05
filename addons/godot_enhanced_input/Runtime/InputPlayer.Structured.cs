@@ -62,11 +62,9 @@ public partial class InputPlayer
                 }
                 anyEvaluated = true;
 
-                _readEntry = entry;
-                _readControllers = compiled.Controllers;
+                // Its source and the raw inputs its triggers read go through the binding's mask (see Resolve).
+                BeginBindingRead(compiled);
                 var input = isEnum ? ReadOptionSample(action, compiled) : ReadSampleOf(compiled, memory, kind);
-                _readEntry = null;
-                _readControllers = ControllerTypes.None;
 
                 ProfiledBinding bindingTrace = null;
                 if (trace != null)
@@ -128,15 +126,17 @@ public partial class InputPlayer
                 }
             }
         }
+        EndBindingRead();
 
         // Injected input: one more candidate under the same policy, after the bound ones in priority order. Its cut-off
         // (StopInjecting with a reason) ends the activation only when it is the owner.
         InputEndReason? injectionCut = null;
         if (_injectionCuts.Count > 0 && _injectionCuts.Remove(action, out var stopped)) injectionCut = stopped;
         if (ownerIsInjection) ownerCut ??= injectionCut;
+        bool injectedNow = false;
         if (!silenced && _injections.TryGetValue(action, out var injection) && injection.TryRead(out var injected))
         {
-            anyEvaluated = true;
+            anyEvaluated = injectedNow = true;
             if (trace != null) trace.Injected = true;
             if (injected.Kind != kind)
             {
@@ -207,22 +207,12 @@ public partial class InputPlayer
         EnsureArray(ref state.TriggerMemories, actionTriggers?.Count ?? 0);
         state.IsTracked = tracked;
         if (wasTracked && !tracked && state.Phase != TriggerPhase.Idle) cut ??= InputEndReason.TrackingLost;
+        if (InjectionJustEnded(state, injectedNow, anyEvaluated, silenced, list, cut)) anyEvaluated = true;   // its triggers see the empty sample once
 
         if (!anyEvaluated)
         {
-            state.ResetMemories();
             state.Owner = null;
-            var none = isEnum ? SelectOption(action, state, default) : ActionValue.Zero(kind);
-            state.InputValue = none;
-            InputEndReason? why = cut ?? (disabled ? InputEndReason.Blocked : silenced ? InputEndReason.Paused
-                : list != null && list.Count > 0 ? InputEndReason.Blocked
-                : state.HadBindings ? _planChangeReason
-                : null);
-            state.HadBindings = false;
-            if (!state.ValueContentEquals(none)) state.LastChangeTime = StepClock;
-            state.Advance(TriggerPhase.Idle, none, _delta, none, _tick, why);
-            if (why.HasValue && why.Value != InputEndReason.Released && !action.KeepBufferedWhenCanceled)
-                state.ConsumedActivation = state.TriggerCount;
+            FinishWithoutInput(action, state, list, disabled, silenced, cut, isEnum ? SelectOption(action, state, default) : ActionValue.Zero(kind));
         }
         else
         {
@@ -244,25 +234,12 @@ public partial class InputPlayer
             else finalPhase = bindingPhase;
             if (action.Evaluation == ActionEvaluation.Tracked) finalPhase = tracked ? TriggerPhase.Triggered : TriggerPhase.Idle;
 
-            // A one-shot that fired at an input event this frame stays triggered until the frame ends.
-            bool latched = false;
-            if (_finalStep && evaluatedThisFrame && state.Phase == TriggerPhase.Triggered && finalPhase != TriggerPhase.Triggered && !cut.HasValue)
-            {
-                finalPhase = TriggerPhase.Triggered;
-                value = state.Value;
-                latched = true;
-            }
+            bool latched = LatchToFrameEnd(state, ref finalPhase, cut, evaluatedThisFrame);
+            if (latched) value = state.Value;
             state.InputValue = chosenInput;
             if (!state.ValueContentEquals(value)) state.LastChangeTime = StepClock;
             state.Advance(finalPhase, value, _delta, chosenValue, _tick, cut);
-            if (latched) state.HoldOver();
-            else if (cut.HasValue && state.Phase == TriggerPhase.Idle && !action.KeepBufferedWhenCanceled)
-                state.ConsumedActivation = state.TriggerCount;
-            else if (state.Phase == TriggerPhase.Triggered && state.PreviousPhase != TriggerPhase.Triggered)
-            {
-                state.TriggerCount++;
-                state.LastTriggeredTime = StepInputTime;
-            }
+            AfterAdvance(action, state, latched, cut);
         }
 
         state.LastTick = _tick;
@@ -437,6 +414,8 @@ public partial class InputPlayer
         var (_, _, count) = ValueFields.Slot(kind, field);
         if (modifier.TreatsAsRotation(field))
         {
+            // A rotation lane of all zero is no rotation (not reported), not the identity: rotation modifiers leave it so.
+            if ((field == ValueField.Rotation || kind == ActionValueKind.Custom) && v == Vector4.Zero) return value;
             var direction = new Vector3(v.X, v.Y, v.Z);
             float length = direction.Length();
             var rotation = field switch

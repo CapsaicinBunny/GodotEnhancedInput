@@ -91,7 +91,11 @@ public static class InputSourceJson
             {
                 json["mode"] = source.CompositeMode.ToString();
                 var parts = new JsonArray();
-                foreach (var part in source.Parts) parts.Add(ToJson(part));
+                if (InputSource.EnterParts())   // a composite holding itself is saved down to the depth limit
+                {
+                    try { foreach (var part in source.Parts) parts.Add(ToJson(part)); }
+                    finally { InputSource.LeaveParts(); }
+                }
                 json["parts"] = parts;
                 WriteOpposing(json, source);
                 break;

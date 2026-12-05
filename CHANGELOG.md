@@ -3,6 +3,59 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — code audit
+
+### Fixed
+- A macro's steps no longer see an input a higher context consumes, or one held when their context opened; they read
+  through their mapping's context like its own input.
+- A mapping limited to some controllers (PlayStation only…) consumes a pad's button only on those controllers, so
+  another make's press still reaches lower contexts.
+- An action whose events fire it again (directly or through others) no longer loops for ever: layouts are validated
+  with their own events, and players skip the event that closes the loop.
+- A combo with an empty step no longer aborts the tick; a changed step list starts progress over; one press no
+  longer completes two steps of the same action.
+- The spring-damper follows its exact motion: no NaN at high frequency and damping, and the same result at any frame
+  rate.
+- An injection from an event callback made at the frame's end is no longer lost (injections made during a tick are
+  for the next tick); injected input that ends is a release for Released, Tap and charge triggers.
+- Combine, Latch and Branch modifiers read the other action as of this step, whichever binding comes first.
+- A threshold without a band reports one crossing at its edge, not one per sample, and never crosses up from zero.
+- Changed hears a new record (a skeleton, a device record) with the same numbers.
+- A macro Trigger step combines its triggers exactly as a mapping does (any non-zero value counts without an explicit
+  trigger).
+- Adaptive smoothing smooths a change that arrives as an input event instead of passing it through.
+- Accelerometer and magnetometer calibrations keep their unit on the binding (m/s² stays m/s²), as the wizard's
+  preview shows, readings beyond the sweep included.
+- A rotation offset no longer turns "no rotation reported yet" into a rotation.
+- Replacing an action's own modifier or trigger in place starts its memory afresh after `RefreshBindings()`; one that
+  only moved keeps it.
+- A composite input, a Branch modifier or a macro that contains itself no longer recurses without end: it is reported
+  with its path and reads nothing, passes its value through, or never fires. A long chain of layouts is reported as
+  too deep, not as a cycle.
+- A binding fired by a combo needs no input of its own (as one fired by a macro already did).
+- Bindings of one context that share a rebind slot get ids of their own when a layout first changes one, so a layout
+  changes one without the other.
+
+### Added
+- *Separate shared binding ids* in the layout menu (`InputBindingLayout.SeparateSharedIds`): bindings saved with a
+  shared id get ids of their own; the overrides that applied to both are copied, so nothing plays differently.
+- Validator rules `source-cycle`, `modifier-cycle`, `sequence-nested-cycle` and `action-read-cycle`; layouts are also
+  validated as they resolve each binding, with the problem shown on that binding.
+- `InputPlayer.GetStateThisTick`, `InputSequence.CollectInputs`, `InputSequence.FindNestedCycle`,
+  `InputSource.FindPartCycle`, `BranchModifier.FindCycle`, `CalibrationResult.SensorCorrection`,
+  `ActionValue.ContentEqualsWithin`, `ActionBinding.EnsureId(context)`, `LayoutIssue.Binding`.
+
+### Changed
+- An input event evaluates only the actions that read its channels (a macro's steps' inputs included) and those that
+  read them in turn; actions whose reads cannot be known still run at every event. A frame of 32 key events beside
+  100 unrelated macros went from about 4.9 ms to 0.3 ms (debug build). After changing in place what a trigger reads
+  (a combo's steps, a macro's steps) while its context is active, call `RefreshBindings()`; the editor does.
+- Trigger roles are combined by one reducer for bindings, actions and macro steps; one modifier loop serves
+  evaluation and profiling (the profiler now shows modifiers an Integer action skips); macro modifier steps know when
+  their input is an amount per tick; numeric and structured actions share their end-of-evaluation bookkeeping (a
+  cleared numeric value now updates its change time too).
+- The validator compares bindings only where they read a common channel (about 10 MB less garbage at 256 bindings).
+
 ## [Unreleased] — macros: sequences, the Graph tab, the condition builder
 
 ### Added

@@ -94,12 +94,10 @@ internal sealed class ResourceSlotParts
             Picker.Relabel();
             return;
         }
-        if (Owner is InputCondition parent && value is InputCondition child && ConditionGraph.WouldCycle(parent, child))
+        if (CycleWarning(Owner, value) is { } warning)
         {
-            // Dropped, pasted or loaded: a condition inside itself (directly or through others) would never answer.
-            GD.PushWarning(ReferenceEquals(parent, child)
-                ? "[GodotEnhancedInput] A condition can't hold itself."
-                : $"[GodotEnhancedInput] {child.Describe()} holds this condition already: putting it inside would make a cycle.");
+            // Dropped, pasted or loaded: a resource inside itself (directly or through others) would never finish.
+            GD.PushWarning(warning);
             Picker.EditedResource = _value;
             Picker.Relabel();
             return;
@@ -107,6 +105,20 @@ internal sealed class ResourceSlotParts
         Open = true;
         Picked?.Invoke(value);
     }
+
+    // Why putting a value into its owner would make a cycle (a condition, a Branch modifier or a composite input that
+    // would hold itself), or null when it would not.
+    private static string CycleWarning(GodotObject owner, Resource value) => (owner, value) switch
+    {
+        (InputCondition parent, InputCondition child) when ConditionGraph.WouldCycle(parent, child) => ReferenceEquals(parent, child)
+            ? "[GodotEnhancedInput] A condition can't hold itself."
+            : $"[GodotEnhancedInput] {child.Describe()} holds this condition already: putting it inside would make a cycle.",
+        (InputModifier parent, InputModifier child) when BranchModifier.WouldCycle(parent, child)
+            => "[GodotEnhancedInput] That modifier holds this Branch already: putting it inside would make a cycle.",
+        (InputSource parent, InputSource child) when InputSource.WouldCycle(parent, child)
+            => "[GodotEnhancedInput] That input holds this composite already: putting it inside would make a cycle.",
+        _ => null,
+    };
 
     private void OnSelected(Resource value, bool inspect)
     {

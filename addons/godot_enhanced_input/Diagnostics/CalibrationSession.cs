@@ -579,6 +579,17 @@ public sealed class CalibrationResult
 
     private static float Scale(float want, float span) => span > 1e-6f ? want / span : 1f;
 
+    /// <summary>
+    /// An accelerometer's or magnetometer's correction on a binding: (reading − <see cref="SensorOffset"/>) ×
+    /// <see cref="SensorScale"/> per axis, in the sensor's own unit, readings beyond the range turned through included
+    /// (not limited). The same as the calibration wizard's preview.
+    /// </summary>
+    public RemapModifier SensorCorrection()
+    {
+        var offset = SensorOffset;
+        return new RemapModifier { InputMin = offset, InputMax = offset + Vector3.One, OutputMin = Vector3.Zero, OutputMax = SensorScale, Clamp = false };
+    }
+
     /// <summary>The length of the reading at rest: gravity for an accelerometer (about 9.81 m/s²), the field's strength for a magnetometer.</summary>
     public float RestMagnitude => new Vector3(Rest.X, Rest.Y, Rest.Z).Length();
 
@@ -761,8 +772,13 @@ public sealed class CalibrationResult
                 list.Add(new RemapModifier { InputMin = new Vector3(Min.X, Min.Y, 0f), InputMax = new Vector3(Max.X, Max.Y, 1f), OutputMin = Vector3.Zero, OutputMax = Vector3.One, Clamp = true });
             return list;
         }
-        // Sensors whose range was not covered have nothing trustworthy to apply.
-        if (!RangeMeasured && Target is CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer) return list;
+        if (Target is CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer)
+        {
+            // Sensors keep their unit (m/s² stays m/s²): the preview's offset and gain. One whose range was not covered
+            // has nothing trustworthy to apply.
+            if (RangeMeasured) list.Add(SensorCorrection());
+            return list;
+        }
         var calibration = new CalibrationModifier();
         ApplyTo(calibration);
         list.Add(calibration);

@@ -29,9 +29,17 @@ public static class InputPrompts
         SourceKind.Pen => InputDeviceKind.Pen,
         SourceKind.Motion => source.MotionOfHandheld ? InputDeviceKind.Touch : InputDeviceKind.Joypad,
         SourceKind.DeviceControl => InputDeviceKind.Custom,
-        SourceKind.Composite => source.Parts.Count > 0 ? DeviceKindOf(source.Parts[^1]) : InputDeviceKind.Other,
+        SourceKind.Composite => CompositeDeviceKind(source),
         _ => InputDeviceKind.Other,
     };
+
+    // A composite's device family: its last part's (the input that does the work).
+    private static InputDeviceKind CompositeDeviceKind(InputSource source)
+    {
+        if (source.Parts.Count == 0 || !InputSource.EnterParts()) return InputDeviceKind.Other;
+        try { return DeviceKindOf(source.Parts[^1]); }
+        finally { InputSource.LeaveParts(); }
+    }
 
     /// <summary>Guesses a joypad's style from its name (as reported by <c>Input.GetJoyName</c>).</summary>
     public static JoypadStyle DetectStyle(string joypadName)
@@ -103,8 +111,13 @@ public static class InputPrompts
             case SourceKind.Composite:
             {
                 var names = new List<string>();
-                foreach (var part in source.Parts)
-                    if (part != null && part.Kind != SourceKind.None) names.Add(GetName(part, style));   // a part not set yet says nothing
+                if (!InputSource.EnterParts()) return "?";   // a composite holding itself (see InputSource.FindPartCycle)
+                try
+                {
+                    foreach (var part in source.Parts)
+                        if (part != null && part.Kind != SourceKind.None) names.Add(GetName(part, style));   // a part not set yet says nothing
+                }
+                finally { InputSource.LeaveParts(); }
                 return source.CompositeMode switch
                 {
                     CompositeMode.WithModifiers => string.Join(" + ", names),
@@ -287,6 +300,14 @@ public static class InputPrompts
     //  Icon keys
     // ------------------------------------------------------------------
 
+    // A composite's icon key: its parts' keys joined with "+".
+    private static string CompositeIconKey(InputSource source)
+    {
+        if (!InputSource.EnterParts()) return string.Empty;   // a composite holding itself
+        try { return string.Join("+", source.Parts.Select(GetIconKey)); }
+        finally { InputSource.LeaveParts(); }
+    }
+
     /// <summary>
     /// A stable icon key for a source: <c>key_space</c>, <c>keys_w_a_s_d</c>, <c>mouse_left</c>,
     /// <c>mouse_motion</c>, <c>joy_a</c>, <c>joy_trigger_left</c>, <c>joy_left_x_positive</c>,
@@ -322,7 +343,7 @@ public static class InputPrompts
             SourceKind.Motion => (source.MotionOfHandheld ? "device_" : "joy_") + Snake(source.MotionSensor.ToString()),
             SourceKind.JoyTouchpad => "joy_touchpad",
             SourceKind.DeviceControl => Snake(source.DeviceType) + "_" + Snake(source.ControlName),
-            SourceKind.Composite => string.Join("+", source.Parts.Select(GetIconKey)),
+            SourceKind.Composite => CompositeIconKey(source),
             _ => string.Empty,
         };
     }

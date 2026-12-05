@@ -96,7 +96,7 @@ public partial class LatchModifier : InputModifier
 
             default:
             {
-                bool held = Action != null && context.Player != null && context.Player.IsTriggered(Action);
+                bool held = Action != null && context.Player?.GetStateThisTick(Action) is { IsTriggered: true };   // as of this step
                 if (!held)
                 {
                     m.HasPrevious = false;

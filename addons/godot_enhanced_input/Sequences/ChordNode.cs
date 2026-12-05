@@ -89,6 +89,14 @@ public partial class ChordNode : SequenceNode
     }
 
     /// <inheritdoc/>
+    internal override void CollectInputs(List<InputSource> into, HashSet<InputSequence> visiting)
+    {
+        if (Inputs == null) return;
+        foreach (var input in Inputs)
+            if (input != null) into.Add(input);
+    }
+
+    /// <inheritdoc/>
     public override string Describe()
     {
         var names = new List<string>();

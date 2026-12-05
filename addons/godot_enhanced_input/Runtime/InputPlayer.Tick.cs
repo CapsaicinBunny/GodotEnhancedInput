@@ -126,9 +126,8 @@ public partial class InputPlayer
         _inputTime += frameDelta;
 
         AfterTickOutputs();
-        EndTick();
+        EndTick();   // injections made during the tick (fire-action markers included) become the next tick's
         EndTickRecording();
-        ApplySequenceInjections();   // fire-action markers: for the next tick, after this one's injections are cleared
         UpdateHaptics(frameDelta);
     }
 
@@ -177,7 +176,10 @@ public partial class InputPlayer
     private readonly Dictionary<SourceKey, List<EnhancedInputAction>> _actionsByKey = new();
     private readonly List<EnhancedInputAction> _alwaysEvaluate = new();
 
-    /// <summary>The actions an input event touches: those reading its channels, plus those whose triggers read other actions.</summary>
+    /// <summary>
+    /// The actions an input event touches: those reading its channels (a macro's steps' keys and sticks included), those
+    /// whose reads cannot be known (evaluated at every step), then every action that reads one of those, and so on.
+    /// </summary>
     private void CollectAffected()
     {
         _affected.Clear();
@@ -190,6 +192,14 @@ public partial class InputPlayer
         }
         for (int i = 0; i < _alwaysEvaluate.Count; i++)
             if (_affectedSet.Add(_alwaysEvaluate[i])) _affected.Add(_alwaysEvaluate[i]);
+        // An action evaluated at this step can change what the actions reading it see: they are evaluated here too.
+        if (_readers.Count == 0) return;
+        for (int i = 0; i < _affected.Count; i++)
+        {
+            if (!_readers.TryGetValue(_affected[i], out var readers)) continue;
+            for (int r = 0; r < readers.Count; r++)
+                if (_affectedSet.Add(readers[r])) _affected.Add(readers[r]);
+        }
     }
 
     private void AddAffected(in SourceKey key)
@@ -318,6 +328,7 @@ public partial class InputPlayer
         _planDirty = false;
         _layoutSignature = _layout?.Signature ?? 0;
         _actionSettings.Clear();
+        _eventLoops.Clear();
         PlanCompileCount++;
         OrderEntries();
         _plan.Clear();
@@ -344,18 +355,10 @@ public partial class InputPlayer
         // Which actions each channel drives, and which actions look at other actions.
         _actionsByKey.Clear();
         _alwaysEvaluate.Clear();
+        _readers.Clear();
         foreach (var compiled in _plan)
-        {
-            for (int k = 0; k < compiled.Keys.Length; k++)
-            {
-                if (!_actionsByKey.TryGetValue(compiled.Keys[k], out var actions))
-                    _actionsByKey[compiled.Keys[k]] = actions = new List<EnhancedInputAction>(2);
-                if (!actions.Contains(compiled.Action)) actions.Add(compiled.Action);
-            }
-            if (ReadsOtherActions(compiled.Triggers) || ReadsOtherActions(ActionTriggers(compiled.Action))
-                || ModifiersReadOtherActions(compiled.Modifiers) || ModifiersReadOtherActions(ActionModifiers(compiled.Action)))
-                if (!_alwaysEvaluate.Contains(compiled.Action)) _alwaysEvaluate.Add(compiled.Action);
-        }
+            for (int k = 0; k < compiled.Keys.Length; k++) AddKeyAction(compiled.Keys[k], compiled.Action);
+        ScheduleReaders();
 
         // Drop lists of actions no longer bound (keeps the dictionary from growing forever).
         _keyActions.Clear();
@@ -365,6 +368,74 @@ public partial class InputPlayer
     }
 
     private readonly List<EnhancedInputAction> _keyActions = new();
+    private readonly HashSet<InputSource> _warnedSourceCycles = new();
+
+    private void AddKeyAction(in SourceKey key, EnhancedInputAction action)
+    {
+        if (!_actionsByKey.TryGetValue(key, out var actions))
+            _actionsByKey[key] = actions = new List<EnhancedInputAction>(2);
+        if (!actions.Contains(action)) actions.Add(action);
+    }
+
+    // ------------------------------------------------------------------
+    //  Scheduling actions that read other actions
+    // ------------------------------------------------------------------
+
+    // Who reads whom: when an action is evaluated at an input event, the actions reading it are evaluated there too.
+    private readonly Dictionary<EnhancedInputAction, List<EnhancedInputAction>> _readers = new();
+
+    /// <summary>
+    /// For every bound action whose triggers or modifiers (its bindings' or its own, as the layout has them) read other
+    /// actions or raw inputs of their own (combos, macros, chords, conditions, Combine, Latch, Branch): what they read,
+    /// so an input event evaluates them only when it touches one of those — the raw inputs join the channel index, the
+    /// actions the readers index. An action whose reads cannot all be known (code predicates, a custom trigger,
+    /// modifier, condition or macro step, a cooldown's own timing) is evaluated at every step instead, as before. Every
+    /// action is still evaluated at the frame's end, where time-based triggers move on.
+    /// </summary>
+    private void ScheduleReaders()
+    {
+        var collector = new ReadCollector(FindAction);
+        var keys = new List<SourceKey>();
+        foreach (var (action, list) in _bindingsByAction)
+        {
+            collector.Clear();
+            bool reads = false;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var compiled = list[i];
+                if (!ReadsOtherActions(compiled.Triggers) && !ModifiersReadOtherActions(compiled.Modifiers)) continue;
+                reads = true;
+                foreach (var trigger in compiled.Triggers) collector.Trigger(trigger);
+                foreach (var modifier in compiled.Modifiers) collector.Modifier(modifier);
+            }
+            var actionTriggers = ActionTriggers(action);
+            var actionModifiers = ActionModifiers(action);
+            if (ReadsOtherActions(actionTriggers) || ModifiersReadOtherActions(actionModifiers))
+            {
+                reads = true;
+                foreach (var trigger in actionTriggers) collector.Trigger(trigger);
+                foreach (var modifier in actionModifiers) collector.Modifier(modifier);
+            }
+            if (!reads) continue;
+            if (!collector.Known)
+            {
+                _alwaysEvaluate.Add(action);
+                continue;
+            }
+            foreach (var read in collector.Actions)
+            {
+                if (read == null) continue;
+                if (!_readers.TryGetValue(read, out var readers)) _readers[read] = readers = new List<EnhancedInputAction>(2);
+                if (!readers.Contains(action)) readers.Add(action);
+            }
+            foreach (var input in collector.Inputs)
+            {
+                keys.Clear();
+                input.CollectKeys(keys);
+                foreach (var key in keys) AddKeyAction(key, action);
+            }
+        }
+    }
 
     // One binding into the plan, as the layout resolves it (skipped when disabled there or outside the mode's groups).
     private void CompileBinding(ContextEntry entry, ActionBinding binding, int index)
@@ -376,6 +447,13 @@ public partial class InputPlayer
         if (_activeMode != null && !_activeMode.Allows(resolved.Groups)) return;   // not in the active mode's groups (as the layout has them)
 
         var source = GetEffectiveSource(binding, resolved.Source);
+        if (source != null && source.Kind == SourceKind.Composite && source.FindPartCycle() is { } cycle)
+        {
+            // A composite holding itself would never finish reading: the binding reads nothing (the validator reports it).
+            if (_warnedSourceCycles.Add(source))
+                GD.PushWarning($"[GodotEnhancedInput] An input of {action} contains itself ({BindingValidator.DescribeCycle(cycle)}): it reads nothing.");
+            source = null;
+        }
         _keyScratch.Clear();
         source?.CollectKeys(_keyScratch);
         var compiled = new CompiledBinding
@@ -416,11 +494,12 @@ public partial class InputPlayer
         return false;
     }
 
+    // A disabled modifier never runs, so it reads nothing.
     private static bool ModifiersReadOtherActions(IList<InputModifier> modifiers)
     {
         if (modifiers == null) return false;
         for (int i = 0; i < modifiers.Count; i++)
-            if (modifiers[i] != null && modifiers[i].ReadsOtherActions) return true;
+            if (modifiers[i] != null && modifiers[i].Enabled && modifiers[i].ReadsOtherActions) return true;
         return false;
     }
 
@@ -438,10 +517,14 @@ public partial class InputPlayer
     private static bool UsesSensors(InputSource source)
     {
         if (source.Kind is SourceKind.Motion or SourceKind.JoyTouchpad) return true;
-        if (source.Kind != SourceKind.Composite || source.Parts == null) return false;
-        foreach (var part in source.Parts)
-            if (part != null && UsesSensors(part)) return true;
-        return false;
+        if (source.Kind != SourceKind.Composite || source.Parts == null || !InputSource.EnterParts()) return false;
+        try
+        {
+            foreach (var part in source.Parts)
+                if (part != null && UsesSensors(part)) return true;
+            return false;
+        }
+        finally { InputSource.LeaveParts(); }
     }
 
     private void PrepareTick()
@@ -451,6 +534,7 @@ public partial class InputPlayer
         _tickActions.Clear();
         _tickActionSet.Clear();
         _consumedBy.Clear();
+        _limitedConsumption.Clear();
         _blockRank = int.MaxValue;
 
         foreach (var entry in _ordered)
@@ -464,11 +548,19 @@ public partial class InputPlayer
 
             // Consumption depends only on which contexts are active, never on this tick's results, so
             // actions can be evaluated in any order. Channels keep their device or finger; a source
-            // reading "any device" consumes the channel on every device.
+            // reading "any device" consumes the channel on every device — except a mapping limited to some
+            // controllers, which consumes a pad's or XR controller's channel only on the controllers it reads.
             if (action.ConsumeInput)
             {
                 var keys = compiled.Keys;
-                for (int k = 0; k < keys.Length; k++) _consumedBy.TryAdd(Raw.PhysicalOf(keys[k]), compiled.Entry.Rank);
+                for (int k = 0; k < keys.Length; k++)
+                {
+                    var key = Raw.PhysicalOf(keys[k]);
+                    if (compiled.Controllers != ControllerTypes.None && IsControllerKey(key))
+                        _limitedConsumption.Add(new LimitedConsumption(key, compiled.Entry.Rank, compiled.Controllers));
+                    else
+                        _consumedBy.TryAdd(key, compiled.Entry.Rank);
+                }
             }
         }
 
@@ -643,6 +735,151 @@ public partial class InputPlayer
     private void EndTick()
     {
         Raw.EndTick();
-        foreach (var injection in _injections.Values) injection.HasPeak = false;
+        // This tick's injections are spent; those made while it ran (callbacks, fire-action events) are the next tick's.
+        foreach (var injection in _injections.Values) injection.EndTick();
+    }
+}
+
+/// <summary>
+/// Gathers what triggers, modifiers, conditions and macros read: other actions, and raw inputs of their own (a macro's
+/// steps). <see cref="Known"/> turns false at anything whose reads it cannot tell — code, or a type it does not know.
+/// </summary>
+internal sealed class ReadCollector
+{
+    private static readonly HashSet<System.Type> KnownConditions = new()
+    {
+        typeof(ActionHeldCondition), typeof(ActionStatusCondition), typeof(ActionTriggeredCondition), typeof(ActionValueCondition),
+        typeof(AllOfCondition), typeof(AnyOfCondition), typeof(NotCondition), typeof(OptionCondition), typeof(TimeCondition),
+        typeof(RuleCondition),
+    };
+
+    private static readonly HashSet<System.Type> KnownSteps = new()
+    {
+        typeof(StartNode), typeof(EndNode), typeof(WaitNode), typeof(EventNode), typeof(PressNode), typeof(MotionNode),
+        typeof(TriggerNode), typeof(ChordNode), typeof(ConditionNode), typeof(ModifierNode),
+    };
+
+    private readonly System.Func<string, EnhancedInputAction> _findAction;
+    private readonly HashSet<Resource> _visiting = new();
+    private readonly List<InputCondition> _children = new();
+
+    /// <summary>A collector; <paramref name="findAction"/> finds the actions rules name (null: what rules read is not followed).</summary>
+    public ReadCollector(System.Func<string, EnhancedInputAction> findAction) => _findAction = findAction;
+
+    public readonly List<EnhancedInputAction> Actions = new();
+    public readonly List<InputSource> Inputs = new();
+    public bool Known { get; private set; } = true;
+
+    public void Clear()
+    {
+        Actions.Clear();
+        Inputs.Clear();
+        _visiting.Clear();
+        Known = true;
+    }
+
+    public void Trigger(InputTrigger trigger)
+    {
+        if (trigger == null || !trigger.ReadsOtherActions) return;
+        var type = trigger.GetType();
+        if (type == typeof(ComboTrigger))
+        {
+            var combo = (ComboTrigger)trigger;
+            foreach (var step in combo.Steps) if (step?.Action != null) Actions.Add(step.Action);
+            foreach (var cancel in combo.CancelActions) if (cancel != null) Actions.Add(cancel);
+        }
+        else if (type == typeof(SequenceTrigger)) Sequence(((SequenceTrigger)trigger).Sequence);
+        else if (type == typeof(ConditionTrigger) || type == typeof(ChordTrigger) || type == typeof(ChordBlockerTrigger))
+            Condition(((ConditionTrigger)trigger).ActiveCondition);
+        else Known = false;   // code (Predicate), a cooldown's own timing, or a trigger of the project's own
+    }
+
+    public void Modifier(InputModifier modifier)
+    {
+        if (modifier == null || !modifier.Enabled || !modifier.ReadsOtherActions) return;
+        var type = modifier.GetType();
+        if (type == typeof(CombineModifier)) Actions.Add(((CombineModifier)modifier).Action);
+        else if (type == typeof(LatchModifier)) Actions.Add(((LatchModifier)modifier).Action);
+        else if (type == typeof(BranchModifier))
+        {
+            var branch = (BranchModifier)modifier;
+            if (!_visiting.Add(branch)) return;   // inside itself: walked once
+            if (branch.UsesAction) Actions.Add(branch.Action);
+            if (branch.Mix == BranchMix.Switch && branch.Condition == BranchCondition.Condition) Condition(branch.When);
+            foreach (var chain in branch.Chains())
+                if (chain != null)
+                    foreach (var inner in chain) Modifier(inner);
+        }
+        else Known = false;
+    }
+
+    public void Condition(InputCondition condition)
+    {
+        if (condition == null || !_visiting.Add(condition)) return;
+        if (!condition.ReadsOtherActions) return;
+        if (!KnownConditions.Contains(condition.GetType()))
+        {
+            Known = false;   // code (Predicate), or a condition of the project's own
+            return;
+        }
+        if (condition is RuleCondition rule)
+        {
+            // A rule reads only the actions it names by literal strings (a name built at run time reads nothing).
+            foreach (var name in rule.ActionNames)
+                if (_findAction?.Invoke(name) is { } named) Actions.Add(named);
+            return;
+        }
+        _children.Clear();
+        condition.CollectConditions(_children);
+        if (_children.Count == 0)
+        {
+            condition.CollectActions(Actions);
+            return;
+        }
+        var children = _children.ToArray();
+        foreach (var child in children) Condition(child);
+    }
+
+    public void Sequence(InputSequence sequence)
+    {
+        if (sequence == null || !_visiting.Add(sequence)) return;
+        Condition(sequence.CancelWhen);
+        foreach (var node in sequence.Nodes)
+        {
+            if (node == null) continue;
+            if (!KnownSteps.Contains(node.GetType()))
+            {
+                Known = false;   // a step of the project's own: what it reads is not known
+                return;
+            }
+            Condition(node.Only);
+            switch (node)
+            {
+                case PressNode press:
+                    if (press.Source == StepSource.Action) Actions.Add(press.Action);
+                    else if (press.Input != null) Inputs.Add(press.Input);
+                    break;
+                case MotionNode motion:
+                    if (motion.Source == StepSource.Action) Actions.Add(motion.Action);
+                    else if (motion.Input != null) Inputs.Add(motion.Input);
+                    break;
+                case TriggerNode step:
+                    if (step.Source == StepSource.Action) Actions.Add(step.Action);
+                    else if (step.Input != null) Inputs.Add(step.Input);
+                    if (step.Triggers != null)
+                        foreach (var trigger in step.Triggers) Trigger(trigger);
+                    break;
+                case ChordNode chord:
+                    if (chord.Inputs != null) foreach (var input in chord.Inputs) if (input != null) Inputs.Add(input);
+                    if (chord.Actions != null) foreach (var action in chord.Actions) Actions.Add(action);
+                    break;
+                case ConditionNode wait:
+                    Condition(wait.Condition);
+                    break;
+                case ModifierNode wired:
+                    Modifier(wired.Modifier);
+                    break;
+            }
+        }
     }
 }

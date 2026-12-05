@@ -40,13 +40,17 @@ public partial class ThresholdTrigger : InputTrigger
     [Help("Rising, Falling or Both: fire once at the crossing. While Above: fire for as long as the value is above.")]
     [Export] public CrossingDirection Direction { get; set; } = CrossingDirection.Rising;
 
-    /// <summary>Whether a value that is below turns on.</summary>
-    protected virtual bool TurnsOn(float magnitude)
-        => magnitude >= Threshold + Band * 0.5f && (Direction != CrossingDirection.WhileAbove || magnitude > 0f);
+    /// <summary>
+    /// Whether a value that is below turns on: at or above the band's top edge (the edge itself counts as above). A
+    /// value at rest (zero) never does.
+    /// </summary>
+    protected virtual bool TurnsOn(float magnitude) => magnitude > 0f && magnitude >= Threshold + Band * 0.5f;
 
-    /// <summary>Whether a value that is above turns off.</summary>
-    protected virtual bool TurnsOff(float magnitude)
-        => magnitude <= Threshold - Band * 0.5f || (Direction == CrossingDirection.WhileAbove && magnitude == 0f);
+    /// <summary>
+    /// Whether a value that is above turns off: strictly below the band's bottom edge, or back at rest (zero). The edge
+    /// itself stays above, so a value resting exactly on a threshold without a band crosses once, not every sample.
+    /// </summary>
+    protected virtual bool TurnsOff(float magnitude) => magnitude < Threshold - Band * 0.5f || magnitude == 0f;
 
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)

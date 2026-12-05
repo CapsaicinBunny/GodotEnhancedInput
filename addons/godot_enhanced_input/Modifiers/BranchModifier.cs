@@ -119,6 +119,23 @@ public partial class BranchModifier : InputModifier
         ? _weightFrom == BranchWeight.Action
         : _condition is BranchCondition.ActionTriggered or BranchCondition.ActionOption or BranchCondition.OptionCases;
 
+    // The branches being walked or run on this thread, innermost last: a branch met again inside itself (it is in its own
+    // Then, Else or a case, directly or deeper) is a cycle, and is not entered again. A branch reused by two sibling
+    // chains is not inside itself, so it runs in both.
+    [System.ThreadStatic] private static System.Collections.Generic.List<BranchModifier> _active;
+    [System.ThreadStatic] private static bool _warnedCycle;
+
+    private bool Enter()
+    {
+        var active = _active ??= new System.Collections.Generic.List<BranchModifier>();
+        foreach (var branch in active)
+            if (ReferenceEquals(branch, this)) return false;
+        active.Add(this);
+        return true;
+    }
+
+    private static void Leave() => _active.RemoveAt(_active.Count - 1);
+
     /// <inheritdoc/>
     public override bool ReadsOtherActions
     {
@@ -126,11 +143,16 @@ public partial class BranchModifier : InputModifier
         {
             if (Action != null && UsesAction) return true;
             if (_mix == BranchMix.Switch && _condition == BranchCondition.Condition && When != null && When.ReadsOtherActions) return true;
-            if (ChainReadsOtherActions(Then) || ChainReadsOtherActions(Else)) return true;
-            if (Cases != null)
-                foreach (var item in Cases)
-                    if (item != null && ChainReadsOtherActions(item.Modifiers)) return true;
-            return false;
+            if (!Enter()) return false;   // inside itself: what it reads is already being asked
+            try
+            {
+                if (ChainReadsOtherActions(Then) || ChainReadsOtherActions(Else)) return true;
+                if (Cases != null)
+                    foreach (var item in Cases)
+                        if (item != null && ChainReadsOtherActions(item.Modifiers)) return true;
+                return false;
+            }
+            finally { Leave(); }
         }
     }
 
@@ -138,7 +160,64 @@ public partial class BranchModifier : InputModifier
     {
         if (chain == null) return false;
         foreach (var modifier in chain)
-            if (modifier != null && modifier.ReadsOtherActions) return true;
+            if (modifier != null && modifier.Enabled && modifier.ReadsOtherActions) return true;   // a disabled one never runs
+        return false;
+    }
+
+    /// <summary>The chains a branch can run (Then, Else and each case's), in that order.</summary>
+    public System.Collections.Generic.IEnumerable<Godot.Collections.Array<InputModifier>> Chains()
+    {
+        yield return Then;
+        yield return Else;
+        if (Cases == null) yield break;
+        foreach (var item in Cases)
+            if (item != null) yield return item.Modifiers;
+    }
+
+    /// <summary>
+    /// When a branch holds itself (in its own Then, Else or a case, directly or through branches inside them): the
+    /// branches on the way, from <paramref name="modifier"/> to the repeated one; null when there is none. Found by
+    /// identity, so a modifier reused by two chains is not a cycle. Such a branch passes its value through when it meets
+    /// itself, and the validator reports it (<c>modifier-cycle</c>).
+    /// </summary>
+    public static System.Collections.Generic.List<InputModifier> FindCycle(InputModifier modifier)
+    {
+        var path = new System.Collections.Generic.List<InputModifier>();
+        return modifier != null && Walk(modifier, path) ? path : null;
+
+        static bool Walk(InputModifier current, System.Collections.Generic.List<InputModifier> path)
+        {
+            bool repeat = path.Contains(current);
+            path.Add(current);
+            if (repeat) return true;
+            if (current is BranchModifier branch)
+                foreach (var chain in branch.Chains())
+                    if (chain != null)
+                        foreach (var inner in chain)
+                            if (inner != null && Walk(inner, path)) return true;
+            path.RemoveAt(path.Count - 1);
+            return false;
+        }
+    }
+
+    /// <summary>Whether putting <paramref name="child"/> into one of <paramref name="parent"/>'s chains would make a cycle.</summary>
+    public static bool WouldCycle(InputModifier parent, InputModifier child)
+    {
+        if (parent == null || child == null) return false;
+        if (ReferenceEquals(parent, child)) return true;
+        var seen = new System.Collections.Generic.HashSet<InputModifier>();
+        var pending = new System.Collections.Generic.Stack<InputModifier>();
+        pending.Push(child);
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            if (ReferenceEquals(current, parent)) return true;
+            if (!seen.Add(current) || current is not BranchModifier branch) continue;
+            foreach (var chain in branch.Chains())
+                if (chain != null)
+                    foreach (var inner in chain)
+                        if (inner != null) pending.Push(inner);
+        }
         return false;
     }
 
@@ -146,6 +225,7 @@ public partial class BranchModifier : InputModifier
     public bool Holds(InputPlayer player)
     {
         if (player == null) return false;
+        if (Action != null && UsesAction) player.GetStateThisTick(Action);   // the action as of this step, whichever is listed first
         return _condition switch
         {
             BranchCondition.ActionTriggered => Action != null && player.IsTriggered(Action),
@@ -161,6 +241,7 @@ public partial class BranchModifier : InputModifier
     public int CaseIndex(InputPlayer player)
     {
         if (player == null || Action == null || Cases == null) return -1;
+        player.GetStateThisTick(Action);
         string option = player.ReadOptionId(Action);
         for (int i = 0; i < Cases.Count; i++)
             if (Cases[i] != null && Cases[i].Option == option) return i;
@@ -172,7 +253,7 @@ public partial class BranchModifier : InputModifier
     {
         BranchWeight.Fixed => Weight,
         BranchWeight.Setting => player == null || string.IsNullOrEmpty(Setting) ? 0f : (float)player.GetSetting(Setting, 0),
-        _ => Action != null && player != null ? player.GetValue(Action).Magnitude : 0f,
+        _ => Action != null && player?.GetStateThisTick(Action) is { } state ? state.Value.Magnitude : 0f,
     }, 0f, 1f);
 
     // Each chain's memories, per binding and player.
@@ -185,6 +266,22 @@ public partial class BranchModifier : InputModifier
 
     /// <inheritdoc/>
     public override Vector4 Apply(Vector4 value, in ModifierContext context)
+    {
+        if (!Enter())
+        {
+            // Met inside itself (the validator reports the cycle): passing the value through ends it.
+            if (!_warnedCycle)
+            {
+                _warnedCycle = true;
+                GD.PushWarning("[GodotEnhancedInput] A Branch modifier holds itself in one of its chains; there it passes its value through.");
+            }
+            return value;
+        }
+        try { return ApplyBranch(value, context); }
+        finally { Leave(); }
+    }
+
+    private Vector4 ApplyBranch(Vector4 value, in ModifierContext context)
     {
         if (context.Memory.Custom is not Memories memories) context.Memory.Custom = memories = new Memories();
         if (_mix == BranchMix.Blend)

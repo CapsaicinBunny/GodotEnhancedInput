@@ -98,6 +98,13 @@ public abstract partial class SequenceNode : Resource
     /// <summary>Adds the actions the node reads.</summary>
     public virtual void CollectActions(List<EnhancedInputAction> into) => Only?.CollectActions(into);
 
+    /// <summary>
+    /// Adds the raw inputs the node reads itself (keys, buttons, sticks; not the inputs of actions it reads), so its
+    /// mapping's context can ignore those held when it opens. <paramref name="visiting"/> holds the sequences being
+    /// walked (a sequence nested in itself is walked once).
+    /// </summary>
+    internal virtual void CollectInputs(List<InputSource> into, HashSet<InputSequence> visiting) { }
+
     /// <summary>Called when the node is reached (the run's state is already reset).</summary>
     public virtual void Enter(in SequenceContext context, NodeRun run) { }
 
@@ -115,15 +122,19 @@ public abstract partial class SequenceNode : Resource
         if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
     }
 
-    /// <summary>The value after the modifier nodes wired into this step (in order; ones that cannot apply are skipped).</summary>
-    protected static Vector4 Modify(in SequenceContext context, NodeRun run, Vector4 value, ActionValueKind kind)
+    /// <summary>
+    /// The value after the modifier nodes wired into this step (in order; ones that cannot apply are skipped).
+    /// <paramref name="nature"/> is what the value is — an input's own (<see cref="InputSource.Nature"/>: mouse motion is
+    /// an amount per tick) — so delta-time modifiers treat it as a binding's modifiers would.
+    /// </summary>
+    protected static Vector4 Modify(in SequenceContext context, NodeRun run, Vector4 value, ActionValueKind kind, ValueNature nature = ValueNature.State)
     {
         var chain = run.Chain;
         for (int i = 0; i < chain.Length; i++)
         {
             var modifier = chain[i].Modifier;
             if (modifier == null || !modifier.SupportsValueKind(kind)) continue;
-            value = modifier.Run(value, new ModifierContext(kind, context.Delta, context.Player, run.Memories[i]));
+            value = modifier.Run(value, new ModifierContext(kind, context.Delta, context.Player, run.Memories[i], nature));
         }
         return value;
     }

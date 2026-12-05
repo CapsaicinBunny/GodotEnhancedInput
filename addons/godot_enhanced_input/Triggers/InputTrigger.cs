@@ -187,6 +187,12 @@ public abstract partial class InputTrigger : Resource
     public virtual bool ReadsOtherActions => false;
 
     /// <summary>
+    /// Adds the raw inputs the trigger reads itself, apart from the value it is given (a macro's keys and sticks), so the
+    /// mapping's context can ignore those already held when it opens. Most triggers read none.
+    /// </summary>
+    internal virtual void CollectInputs(System.Collections.Generic.List<InputSource> into, System.Collections.Generic.HashSet<InputSequence> visiting) { }
+
+    /// <summary>
     /// Evaluates this trigger for one tick. Keeps <see cref="TriggerMemory.WasActuated"/> and
     /// <see cref="TriggerMemory.LastPhase"/> up to date around <see cref="Update"/>.
     /// </summary>

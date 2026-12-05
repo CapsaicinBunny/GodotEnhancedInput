@@ -165,6 +165,12 @@ axis, or a scale.
 - **Adding one:** drag from a value port into empty space, or pick a modifier from **Add step…** while a step is
   selected.
 - **Skipped modifiers:** a modifier that can't apply to the step's kind of value is skipped.
+- **Per-tick inputs:** a step's modifiers know what its input is (mouse motion is an amount per tick), so a
+  delta-time scale treats it as a binding's would.
+
+A Trigger step combines its triggers exactly as a mapping does (explicit, implicit and blocker roles; with no
+explicit trigger, any non-zero value counts), so a step and the equivalent mapping fire together. A step with no
+trigger at all never does.
 
 In code, call `sequence.LinkValue(modifierNode.Id, step.Id)`. `ModifiersOf(step.Id)` lists the chain.
 
@@ -220,6 +226,7 @@ within one frame are seen in order. They allocate nothing per frame.
 | `sequence-chord-duplicate` | Warning | A chord lists the same input or action twice. |
 | `sequence-ambiguous-alternatives` | Warning | Two alternatives after a step wait for the same thing: the first always wins. |
 | `sequence-no-steps` | Warning | The sequence has only markers: a run never starts, so it never fires. |
+| `sequence-nested-cycle` | Error | The macro contains itself through a Trigger step's Sequence trigger, directly or through other macros. The nested copy never fires (a player refuses to step a macro inside itself). Loops back to an earlier step in the macro's own graph are not this: they wait for new input. |
 
 A step that waits for an action that no checked context binds is reported as `unbound-trigger-action`. Conditions in
 steps are checked as [conditions](conditions.md#validation).

@@ -61,46 +61,18 @@ public static class TriggerSet
         TriggerPhase[] phases)
     {
         var sample = box.Value;
-        bool nonZero = sample.IsActuated;
         int count = triggers?.Count ?? 0;
-
-        bool hasExplicit = false, explicitTriggered = false, explicitProgress = false;
-        bool allImplicit = true, implicitOngoing = false, blocked = false;
-        bool any = false;
-
+        var reduction = new TriggerReduction();
         for (int i = 0; i < count; i++)
         {
             var trigger = triggers[i];
             if (trigger == null) continue;
-            any = true;
-
             var field = trigger.SupportsFieldTargeting ? sample.GetField(trigger.Field) : sample.Raw;
             var phase = trigger.Evaluate(new TriggerContext(field, sample.Kind, delta, player, memories[i], action, box));
             if (phases != null) phases[i] = phase;
-            switch (trigger.Role)
-            {
-                case TriggerRole.Explicit:
-                    hasExplicit = true;
-                    if (phase == TriggerPhase.Triggered) explicitTriggered = true;
-                    if (phase != TriggerPhase.Idle) explicitProgress = true;
-                    break;
-                case TriggerRole.Implicit:
-                    if (phase != TriggerPhase.Triggered) allImplicit = false;
-                    if (phase == TriggerPhase.Ongoing) implicitOngoing = true;
-                    break;
-                case TriggerRole.Blocker:
-                    if (phase == TriggerPhase.Triggered) blocked = true;
-                    break;
-            }
+            reduction.Add(trigger.Role, phase);
         }
-
-        if (!any) return nonZero ? TriggerPhase.Triggered : TriggerPhase.Idle;
-        if (blocked) return TriggerPhase.Idle;
-        bool explicitSatisfied = hasExplicit ? explicitTriggered : nonZero;
-        if (!hasExplicit) explicitProgress = nonZero;
-        if (explicitSatisfied && allImplicit) return TriggerPhase.Triggered;
-        if (explicitProgress || implicitOngoing) return TriggerPhase.Ongoing;
-        return TriggerPhase.Idle;
+        return reduction.Result(sample.IsActuated);
     }
 
     /// <summary>As above, also writing each trigger's own phase into <paramref name="phases"/> (for profiling) when given.</summary>
@@ -114,46 +86,62 @@ public static class TriggerSet
         EnhancedInputAction action,
         TriggerPhase[] phases)
     {
-        bool nonZero = !ActionValue.IsZeroOf(kind, value);
         int count = triggers?.Count ?? 0;
-
-        bool hasExplicit = false, explicitTriggered = false, explicitProgress = false;
-        bool allImplicit = true, implicitOngoing = false, blocked = false;
-        bool any = false;
-
+        var reduction = new TriggerReduction();
         for (int i = 0; i < count; i++)
         {
             var trigger = triggers[i];
             if (trigger == null) continue;
-            any = true;
-
             var phase = trigger.Evaluate(new TriggerContext(value, kind, delta, player, memories[i], action));
             if (phases != null) phases[i] = phase;
-            switch (trigger.Role)
-            {
-                case TriggerRole.Explicit:
-                    hasExplicit = true;
-                    if (phase == TriggerPhase.Triggered) explicitTriggered = true;
-                    if (phase != TriggerPhase.Idle) explicitProgress = true;
-                    break;
-                case TriggerRole.Implicit:
-                    if (phase != TriggerPhase.Triggered) allImplicit = false;
-                    if (phase == TriggerPhase.Ongoing) implicitOngoing = true;
-                    break;
-                case TriggerRole.Blocker:
-                    if (phase == TriggerPhase.Triggered) blocked = true;
-                    break;
-            }
+            reduction.Add(trigger.Role, phase);
         }
+        return reduction.Result(!ActionValue.IsZeroOf(kind, value));
+    }
+}
 
-        if (!any) return nonZero ? TriggerPhase.Triggered : TriggerPhase.Idle;
-        if (blocked) return TriggerPhase.Idle;
+/// <summary>
+/// The trigger role rules in one place (see <see cref="TriggerSet"/>): add each trigger's phase with its role, then
+/// <see cref="Result"/> combines them. Used for bindings and actions, numbers and structured samples alike, and by macro
+/// Trigger steps through <see cref="TriggerSet"/>.
+/// </summary>
+internal struct TriggerReduction
+{
+    private bool _any, _hasExplicit, _explicitTriggered, _explicitProgress, _implicitMissing, _implicitOngoing, _blocked;
 
-        bool explicitSatisfied = hasExplicit ? explicitTriggered : nonZero;
-        if (hasExplicit == false) explicitProgress = nonZero;
+    /// <summary>One trigger's phase, with its role.</summary>
+    public void Add(TriggerRole role, TriggerPhase phase)
+    {
+        _any = true;
+        switch (role)
+        {
+            case TriggerRole.Explicit:
+                _hasExplicit = true;
+                if (phase == TriggerPhase.Triggered) _explicitTriggered = true;
+                if (phase != TriggerPhase.Idle) _explicitProgress = true;
+                break;
+            case TriggerRole.Implicit:
+                if (phase != TriggerPhase.Triggered) _implicitMissing = true;
+                if (phase == TriggerPhase.Ongoing) _implicitOngoing = true;
+                break;
+            case TriggerRole.Blocker:
+                if (phase == TriggerPhase.Triggered) _blocked = true;
+                break;
+        }
+    }
 
-        if (explicitSatisfied && allImplicit) return TriggerPhase.Triggered;
-        if (explicitProgress || implicitOngoing) return TriggerPhase.Ongoing;
+    /// <summary>
+    /// The set's phase. <paramref name="actuated"/> (the value is non-zero, or a structured sample is actuated) stands
+    /// in for the explicit side when there are no explicit triggers, and decides an empty set.
+    /// </summary>
+    public readonly TriggerPhase Result(bool actuated)
+    {
+        if (!_any) return actuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
+        if (_blocked) return TriggerPhase.Idle;
+        bool explicitSatisfied = _hasExplicit ? _explicitTriggered : actuated;
+        bool explicitProgress = _hasExplicit ? _explicitProgress : actuated;
+        if (explicitSatisfied && !_implicitMissing) return TriggerPhase.Triggered;
+        if (explicitProgress || _implicitOngoing) return TriggerPhase.Ongoing;
         return TriggerPhase.Idle;
     }
 }

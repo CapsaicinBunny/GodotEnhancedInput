@@ -929,6 +929,7 @@ public partial class CalibrationWizard : PanelContainer
                 {
                     CalibrationModifier c => $"CalibrationModifier (min {c.Min}, centre {c.Center}, max {c.Max})",
                     DeadzoneModifier d => $"DeadzoneModifier (lower {d.Lower.ToString("0.###", CultureInfo.InvariantCulture)})",
+                    RemapModifier r => $"RemapModifier ({r.InputMin}…{r.InputMax} → {r.OutputMin}…{r.OutputMax}{(r.Clamp ? string.Empty : ", not limited")})",
                     _ => m.GetType().Name,
                 });
             text.Append(string.Join(", ", names));
@@ -967,11 +968,10 @@ public partial class CalibrationWizard : PanelContainer
         }
         if (result.Target is CalibrationTarget.Accelerometer or CalibrationTarget.Magnetometer)
         {
-            // Offset and scale per axis; the reading keeps its unit (m/s² stays m/s²).
+            // Offset and scale per axis; the reading keeps its unit (m/s² stays m/s²). The very modifier a binding gets.
             if (!result.RangeMeasured) return raw;
-            var o = result.SensorOffset;
-            var k = result.SensorScale;
-            return new Vector4((raw.X - o.X) * k.X, (raw.Y - o.Y) * k.Y, (raw.Z - o.Z) * k.Z, 0f);
+            var corrected = result.SensorCorrection().Run(new Vector3(raw.X, raw.Y, raw.Z), new ModifierContext(ActionValueKind.Axis3D, 0, null, new ModifierMemory()));
+            return new Vector4(corrected.X, corrected.Y, corrected.Z, 0f);
         }
         var v = Vector4.Zero;
         for (int i = 0; i < result.Components; i++)

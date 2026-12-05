@@ -163,13 +163,16 @@ public partial class SmoothingModifier : InputModifier
     // The 1€ filter: an exponential follow whose cutoff rises with the (smoothed) speed of the input.
     private Vector3 Adaptive(Vector3 value, ModifierMemory memory, float dt)
     {
-        if (!memory.HasPrevious || dt <= 0f)
+        if (!memory.HasPrevious)
         {
-            if (!memory.HasPrevious) memory.Previous4 = Vector4.Zero;
+            // Starts where the input is, at rest.
+            memory.Previous4 = Vector4.Zero;
             memory.Previous = value;
             memory.HasPrevious = true;
             return value;
         }
+        // No time passed (an input event within the frame): the output stays; it follows once time passes.
+        if (dt <= 0f) return memory.Previous;
         var speed = (value - memory.Previous) / dt;
         var smoothedSpeed = new Vector3(memory.Previous4.X, memory.Previous4.Y, memory.Previous4.Z).Lerp(speed, Alpha(1f, dt));
         memory.Previous4 = new Vector4(smoothedSpeed.X, smoothedSpeed.Y, smoothedSpeed.Z, 0f);

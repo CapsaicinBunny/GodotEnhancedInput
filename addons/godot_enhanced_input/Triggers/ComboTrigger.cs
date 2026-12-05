@@ -38,9 +38,18 @@ public partial class ComboTrigger : InputTrigger
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
     {
         var player = context.Player;
-        var memory = context.Memory; // Count = index of the next step; Timer = time since last step; Custom = ages of step completions.
+        var memory = context.Memory; // Count = index of the next step; Timer = time since last step; Custom = progress (ages of step completions).
         if (player == null || Steps.Count == 0) return TriggerPhase.Idle;
-        var ages = Ages(memory, context.Delta, player);
+        var progress = Progress(memory);
+        // A combo with an empty step (no step, or a step without an action) can never be performed: it stays idle,
+        // without progress, until the slot is filled (the validator reports it).
+        if (!IsComplete())
+        {
+            memory.Count = 0;
+            memory.Timer = 0;
+            return TriggerPhase.Idle;
+        }
+        var ages = Ages(progress, context.Delta, player);
 
         foreach (var cancel in CancelActions)
         {
@@ -66,12 +75,15 @@ public partial class ComboTrigger : InputTrigger
         var expected = Steps[memory.Count];
         if (Completed(player, expected))
         {
+            // Each completion counts for one step only: the one just used is no longer remembered for later steps
+            // of the same action (one press never completes "A, A").
+            Consume(ages, expected.Action);
             memory.Count++;
             memory.Timer = 0;
             // Later steps that already came within the tolerance count now.
             while (ToleranceSeconds > 0f && memory.Count < Steps.Count && ages[memory.Count] <= ToleranceSeconds + TimeEpsilon)
             {
-                ages[memory.Count] = double.PositiveInfinity;
+                Consume(ages, Steps[memory.Count].Action);
                 memory.Count++;
             }
             if (memory.Count >= Steps.Count)
@@ -91,25 +103,64 @@ public partial class ComboTrigger : InputTrigger
             if (IgnoreOutOfOrder || (ToleranceSeconds > 0f && i > memory.Count)) continue;   // remembered, or ignored
             memory.Count = 0;
             memory.Timer = 0;
-            if (Completed(player, Steps[0])) memory.Count = 1;
+            if (Completed(player, Steps[0]))
+            {
+                Consume(ages, Steps[0].Action);   // it starts the new combo, and counts for nothing else
+                memory.Count = 1;
+            }
             break;
         }
 
         return memory.Count > 0 ? TriggerPhase.Ongoing : TriggerPhase.Idle;
     }
 
-    // How long ago each step's action last completed (infinity: not recently).
-    private double[] Ages(TriggerMemory memory, double delta, InputPlayer player)
+    // A player's progress: the steps it was made for, and how long ago each step's action last completed.
+    private sealed class ComboProgress
     {
-        if (memory.Custom is not double[] ages || ages.Length != Steps.Count)
+        public ComboStep[] Steps = System.Array.Empty<ComboStep>();
+        public double[] Ages = System.Array.Empty<double>();
+    }
+
+    // The progress for this memory; when the step list changed (a step added, removed or replaced) it starts over.
+    private ComboProgress Progress(TriggerMemory memory)
+    {
+        if (memory.Custom is not ComboProgress progress) memory.Custom = progress = new ComboProgress();
+        bool same = progress.Steps.Length == Steps.Count;
+        for (int i = 0; same && i < progress.Steps.Length; i++) same = ReferenceEquals(progress.Steps[i], Steps[i]);
+        if (!same)
         {
-            ages = new double[Steps.Count];
-            ResetAges(ages);
-            memory.Custom = ages;
+            progress.Steps = new ComboStep[Steps.Count];
+            for (int i = 0; i < progress.Steps.Length; i++) progress.Steps[i] = Steps[i];
+            progress.Ages = new double[Steps.Count];
+            ResetAges(progress.Ages);
+            memory.Count = 0;
+            memory.Timer = 0;
         }
+        return progress;
+    }
+
+    // Whether every step has an action.
+    private bool IsComplete()
+    {
+        for (int i = 0; i < Steps.Count; i++)
+            if (Steps[i]?.Action == null) return false;
+        return true;
+    }
+
+    // How long ago each step's action last completed (infinity: not recently, or already used for a step).
+    private double[] Ages(ComboProgress progress, double delta, InputPlayer player)
+    {
+        var ages = progress.Ages;
         for (int i = 0; i < ages.Length; i++)
             ages[i] = Completed(player, Steps[i]) ? 0.0 : ages[i] + delta;
         return ages;
+    }
+
+    // A completion of an action used for a step: every step of that action remembers the same one, so all forget it.
+    private void Consume(double[] ages, EnhancedInputAction action)
+    {
+        for (int i = 0; i < ages.Length; i++)
+            if (Steps[i]?.Action == action) ages[i] = double.PositiveInfinity;
     }
 
     private static void ResetAges(double[] ages)

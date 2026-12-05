@@ -34,7 +34,7 @@ one modifier resource can be shared.
 | `DpiScaleModifier` | Now `ScaleModifier` with `ByScreenDpi` (it is that, with this on). Kept so saved mappings load; Add modifier no longer offers it. | as `ScaleModifier` |
 | `GyroCalibrationModifier` | Learns a gyroscope's resting bias while the device is still and subtracts it, removing drift. Put it first on a gyroscope binding. | `StillThreshold`, `LearnRate` |
 | `AdaptiveDeadzoneModifier` | Now `DeadzoneModifier` with `Adaptive` (it is that, with this on). Kept so saved mappings load; Add modifier no longer offers it. | as `DeadzoneModifier` |
-| `SpringDamperModifier` | Follows the input like a mass on a spring: `Frequency` sets how fast, `DampingRatio` how it settles (1 = no overshoot, less = overshoot and wobble). Keeps momentum, unlike smoothing — steering, a leaning camera, a cursor with weight. Frame-rate independent. | `Frequency`, `DampingRatio` |
+| `SpringDamperModifier` | Follows the input like a mass on a spring: `Frequency` sets how fast, `DampingRatio` how it settles (1 = no overshoot, less = overshoot and wobble). Keeps momentum, unlike smoothing — steering, a leaning camera, a cursor with weight. Frame-rate independent and stable at every setting and frame length (each step follows the spring's exact motion). | `Frequency`, `DampingRatio` |
 
 ## Other actions and logic
 

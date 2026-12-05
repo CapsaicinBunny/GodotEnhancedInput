@@ -343,6 +343,41 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>
+    /// When the sequence contains itself — a Trigger step holding a Sequence trigger whose sequence leads back to it,
+    /// directly or through others — the sequences on the way, from this one to the repeated one; null when it does not.
+    /// The nested copy never fires (a player refuses to step a sequence inside itself) and the validator reports it
+    /// (<c>sequence-nested-cycle</c>). A sequence that loops back to an earlier step in its own graph is not this: that
+    /// waits for new input.
+    /// </summary>
+    public List<InputSequence> FindNestedCycle()
+    {
+        var path = new List<InputSequence>();
+        return Walk(this, path) ? path : null;
+
+        static bool Walk(InputSequence sequence, List<InputSequence> path)
+        {
+            bool repeat = path.Contains(sequence);
+            path.Add(sequence);
+            if (repeat) return true;
+            foreach (var node in sequence.Nodes)
+                if (node is TriggerNode step && step.Triggers != null)
+                    foreach (var trigger in step.Triggers)
+                        if (trigger is SequenceTrigger { Sequence: { } inner } && Walk(inner, path)) return true;
+            path.RemoveAt(path.Count - 1);
+            return false;
+        }
+    }
+
+    /// <summary>The raw inputs the sequence's steps read (keys, buttons, sticks), those of macros nested in it included.</summary>
+    public void CollectInputs(List<InputSource> into) => CollectInputs(into, new HashSet<InputSequence>());
+
+    internal void CollectInputs(List<InputSource> into, HashSet<InputSequence> visiting)
+    {
+        if (!visiting.Add(this)) return;   // nested in itself: walked once
+        foreach (var node in Nodes) node?.CollectInputs(into, visiting);
+    }
+
+    /// <summary>
     /// One step of a player's run: the nodes waited for are updated, the first one done moves the run on (passing
     /// markers, which are queued on the player), and reaching the end completes it. Returns Triggered on the step it
     /// completes, Ongoing while partway, Idle before the first input.

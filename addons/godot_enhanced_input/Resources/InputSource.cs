@@ -136,6 +136,68 @@ public partial class InputSource : Resource
     /// <summary>The parts of a <see cref="SourceKind.Composite"/> source, in the order the mode describes.</summary>
     [Export] public Godot.Collections.Array<InputSource> Parts { get; set; } = new();
 
+    /// <summary>Whether putting <paramref name="child"/> among <paramref name="parent"/>'s parts would make it hold itself.</summary>
+    public static bool WouldCycle(InputSource parent, InputSource child)
+    {
+        if (parent == null || child == null) return false;
+        var seen = new HashSet<InputSource>();
+        var pending = new Stack<InputSource>();
+        pending.Push(child);
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            if (ReferenceEquals(current, parent)) return true;
+            if (!seen.Add(current) || current._kind != SourceKind.Composite || current.Parts == null) continue;
+            foreach (var part in current.Parts)
+                if (part != null) pending.Push(part);
+        }
+        return false;
+    }
+
+    /// <summary>How deep composites inside composites are followed; deeper parts are left out (only a composite holding itself goes that deep).</summary>
+    public const int MaxCompositeDepth = 8;
+
+    [System.ThreadStatic] private static int _partWalkDepth;
+
+    /// <summary>
+    /// For code that walks a composite's parts itself (formatting, naming, glyphs, saving): enters one level of parts.
+    /// False beyond <see cref="MaxCompositeDepth"/> — only a composite holding itself goes there — and then the walk
+    /// must stop there (without <see cref="LeaveParts"/>). Otherwise pair it with <see cref="LeaveParts"/> in a finally.
+    /// </summary>
+    internal static bool EnterParts()
+    {
+        if (_partWalkDepth >= MaxCompositeDepth) return false;
+        _partWalkDepth++;
+        return true;
+    }
+
+    /// <summary>Leaves a level entered with <see cref="EnterParts"/>.</summary>
+    internal static void LeaveParts() => _partWalkDepth--;
+
+    /// <summary>
+    /// When this source holds a composite that contains itself through its parts (directly or deeper): the way there,
+    /// from this source to the repeated one; null when there is none. Found by identity, so a part shared by two
+    /// composites is not a cycle. Such a source is invalid: players read nothing from it, and the validator reports it
+    /// (<c>source-cycle</c>).
+    /// </summary>
+    public List<InputSource> FindPartCycle()
+    {
+        var path = new List<InputSource>();
+        return Walk(this, path) ? path : null;
+
+        static bool Walk(InputSource source, List<InputSource> path)
+        {
+            bool repeat = path.Contains(source);
+            path.Add(source);
+            if (repeat) return true;
+            if (source._kind == SourceKind.Composite && source.Parts != null)
+                foreach (var part in source.Parts)
+                    if (part != null && Walk(part, path)) return true;
+            path.RemoveAt(path.Count - 1);
+            return false;
+        }
+    }
+
     /// <summary>The device type of a <see cref="SourceKind.DeviceControl"/> source, as its backend registers it (e.g. "wheel", "xr").</summary>
     [Export] public string DeviceType { get; set; } = string.Empty;
 
@@ -202,10 +264,12 @@ public partial class InputSource : Resource
     public static InputSource Nothing() => new() { Kind = SourceKind.None };
 
     /// <summary>What kind of quantity this source produces.</summary>
-    public ValueNature Nature => _kind switch
+    public ValueNature Nature => NatureAt(0);
+
+    private ValueNature NatureAt(int depth) => _kind switch
     {
         SourceKind.MouseMotion or SourceKind.MouseWheel or SourceKind.Gesture => ValueNature.Delta,
-        SourceKind.Composite => Parts.Count > 0 && Parts[^1] != null ? Parts[^1].Nature : ValueNature.State,
+        SourceKind.Composite => depth < MaxCompositeDepth && Parts.Count > 0 && Parts[^1] != null ? Parts[^1].NatureAt(depth + 1) : ValueNature.State,
         SourceKind.MousePosition => ValueNature.Absolute,
         SourceKind.JoyTouchpad => TouchpadChannel is TouchpadChannel.Position or TouchpadChannel.SecondPosition ? ValueNature.Absolute : ValueNature.State,
         SourceKind.Touch => TouchChannel switch
@@ -356,7 +420,9 @@ public partial class InputSource : Resource
     }
 
     /// <summary>Adds every raw channel this source reads to <paramref name="keys"/>.</summary>
-    public void CollectKeys(List<SourceKey> keys)
+    public void CollectKeys(List<SourceKey> keys) => CollectKeys(keys, 0);
+
+    private void CollectKeys(List<SourceKey> keys, int depth)
     {
         switch (_kind)
         {
@@ -412,7 +478,8 @@ public partial class InputSource : Resource
                 keys.Add(SourceKey.ForDeviceControl(DeviceType, ControlName, Device));
                 break;
             case SourceKind.Composite:
-                foreach (var part in Parts) part?.CollectKeys(keys);
+                if (depth < MaxCompositeDepth)   // a composite holding itself stops here (it is invalid: see FindPartCycle)
+                    foreach (var part in Parts) part?.CollectKeys(keys, depth + 1);
                 break;
             case SourceKind.JoyStick:
             {
@@ -482,19 +549,28 @@ public partial class InputSource : Resource
     public bool Overlaps(InputSource other)
     {
         if (other == null) return false;
-        if (_kind == SourceKind.JoyAxis && other._kind == SourceKind.JoyAxis && JoyAxis == other.JoyAxis
-            && AxisRange != JoyAxisRange.Full && other.AxisRange != JoyAxisRange.Full && AxisRange != other.AxisRange)
-            return false;
-
         var mine = new List<SourceKey>();
         var theirs = new List<SourceKey>();
         CollectKeys(mine);
         other.CollectKeys(theirs);
+        return Overlaps(this, mine, other, theirs);
+    }
+
+    /// <summary>
+    /// <see cref="Overlaps(InputSource)"/> for two sources whose channels were collected already (<see cref="CollectKeys"/>),
+    /// so checking many pairs reads each source once.
+    /// </summary>
+    internal static bool Overlaps(InputSource a, List<SourceKey> aKeys, InputSource b, List<SourceKey> bKeys)
+    {
+        if (a == null || b == null || aKeys == null || bKeys == null) return false;
+        if (a._kind == SourceKind.JoyAxis && b._kind == SourceKind.JoyAxis && a.JoyAxis == b.JoyAxis
+            && a.AxisRange != JoyAxisRange.Full && b.AxisRange != JoyAxisRange.Full && a.AxisRange != b.AxisRange)
+            return false;   // opposite halves of one axis
         // Same channel on the same device (or finger); "any device" overlaps every device.
-        foreach (var a in mine)
-            foreach (var b in theirs)
-                if (a.WithoutDevice() == b.WithoutDevice()
-                    && (a.Device == SourceKey.AnyDevice || b.Device == SourceKey.AnyDevice || a.Device == b.Device))
+        foreach (var x in aKeys)
+            foreach (var y in bKeys)
+                if (x.WithoutDevice() == y.WithoutDevice()
+                    && (x.Device == SourceKey.AnyDevice || y.Device == SourceKey.AnyDevice || x.Device == y.Device))
                     return true;
         return false;
     }
@@ -572,7 +648,9 @@ public partial class InputSource : Resource
     }
 
     /// <summary>A short human-readable description, e.g. "Key Space" or "Joy LeftX".</summary>
-    public string Describe() => _kind switch
+    public string Describe() => Describe(0);
+
+    private string Describe(int depth) => _kind switch
     {
         SourceKind.None => "None",
         SourceKind.Key => $"Key {Key}",
@@ -598,7 +676,7 @@ public partial class InputSource : Resource
         SourceKind.Motion => MotionOfHandheld ? $"Device {MotionSensor}" : $"Joy {MotionSensor}",
         SourceKind.JoyTouchpad => $"Joy touchpad{(TouchpadIndex > 0 ? " " + TouchpadIndex : "")} {TouchpadChannel}",
         SourceKind.DeviceControl => $"{DeviceType} {ControlName}",
-        SourceKind.Composite => DescribeComposite(),
+        SourceKind.Composite => DescribeComposite(depth),
         _ => _kind.ToString(),
     };
 
@@ -653,7 +731,7 @@ public partial class InputSource : Resource
 
     private Vector4 ReadComposite(ISourceReader reader, int depth)
     {
-        if (depth > 8 || Parts.Count == 0) return Vector4.Zero;
+        if (depth >= MaxCompositeDepth || Parts.Count == 0) return Vector4.Zero;
         Vector4 Part(int i) => i < Parts.Count && Parts[i] != null
             ? (Parts[i].Kind == SourceKind.Composite ? Parts[i].ReadComposite(reader, depth + 1) : Parts[i].Read(reader))
             : Vector4.Zero;
@@ -693,10 +771,11 @@ public partial class InputSource : Resource
         }
     }
 
-    private string DescribeComposite()
+    private string DescribeComposite(int depth)
     {
+        if (depth >= MaxCompositeDepth) return "…";   // a composite holding itself (see FindPartCycle)
         var names = new System.Collections.Generic.List<string>();
-        foreach (var part in Parts) names.Add(part?.Describe() ?? "None");
+        foreach (var part in Parts) names.Add(part?.Describe(depth + 1) ?? "None");
         return CompositeMode switch
         {
             CompositeMode.WithModifiers => string.Join(" + ", names),

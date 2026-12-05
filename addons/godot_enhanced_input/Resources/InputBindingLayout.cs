@@ -56,13 +56,14 @@ public readonly struct ResolvedBinding
 /// <summary>A problem in a configuration's layouts (see <see cref="InputBindingLayout.Validate"/>).</summary>
 public sealed class LayoutIssue
 {
-    internal LayoutIssue(InputBindingLayout layout, bool isError, string message, string contextId = "", string bindingId = "")
+    internal LayoutIssue(InputBindingLayout layout, bool isError, string message, string contextId = "", string bindingId = "", ActionBinding binding = null)
     {
         Layout = layout;
         IsError = isError;
         Message = message;
         ContextId = contextId ?? string.Empty;
         BindingId = bindingId ?? string.Empty;
+        Binding = binding;
     }
 
     /// <summary>The layout it is about (null: the configuration's contexts).</summary>
@@ -79,6 +80,9 @@ public sealed class LayoutIssue
 
     /// <summary>The binding it is about, or empty.</summary>
     public string BindingId { get; }
+
+    /// <summary>The binding it is about, when known (a binding no layout has changed yet may have no id), or null.</summary>
+    public ActionBinding Binding { get; }
 
     /// <inheritdoc/>
     public override string ToString() => $"{(IsError ? "Error" : "Warning")}: {Message}";
@@ -150,14 +154,30 @@ public partial class InputBindingLayout : Resource
         return chain;
     }
 
-    /// <summary>Whether following the parents comes back to a layout already passed.</summary>
+    /// <summary>Whether following the parents comes back to a layout already passed (however long the way).</summary>
     public bool HasCycle
     {
         get
         {
             var seen = new HashSet<InputBindingLayout>();
             for (var layout = this; layout != null; layout = layout.Parent)
-                if (!seen.Add(layout) || seen.Count > MaxDepth) return true;
+                if (!seen.Add(layout)) return true;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether the parents, without a cycle, go further than <see cref="MaxDepth"/> layouts: inheritance stops there, so
+    /// the layouts beyond it are not used.
+    /// </summary>
+    public bool IsTooDeep
+    {
+        get
+        {
+            if (HasCycle) return false;
+            int depth = 0;
+            for (var layout = this; layout != null; layout = layout.Parent)
+                if (++depth > MaxDepth) return true;
             return false;
         }
     }
@@ -398,7 +418,7 @@ public partial class InputBindingLayout : Resource
     public BindingLayoutOverride GetOverride(EnhancedInputMappingContext context, ActionBinding binding, bool create)
     {
         if (binding == null) return null;
-        if (create) binding.EnsureId();
+        if (create) binding.EnsureId(context);
         var found = FindOverride(context, binding);
         if (found != null || !create) return found;
         var own = ContextOverride(context, true);
@@ -585,7 +605,7 @@ public partial class InputBindingLayout : Resource
         if (binding == null) return null;
         var own = ContextOverride(context, true);
         if (own == null) return null;
-        binding.EnsureId();
+        binding.EnsureId(context);
         if (!own.Added.Contains(binding)) own.Added.Add(binding);
         Version++;
         return binding;
@@ -669,6 +689,8 @@ public partial class InputBindingLayout : Resource
             if (string.IsNullOrEmpty(layout.Id)) issues.Add(new LayoutIssue(layout, true, $"Layout '{layout.Name}' has no id: players cannot switch to it by id."));
             else if (!ids.Add(layout.Id)) issues.Add(new LayoutIssue(layout, true, $"Two layouts have the id '{layout.Id}'."));
             if (layout.HasCycle) issues.Add(new LayoutIssue(layout, true, $"Layout '{layout.Name}' inherits from itself (through its parents)."));
+            else if (layout.IsTooDeep)
+                issues.Add(new LayoutIssue(layout, false, $"Layout '{layout.Name}' inherits through more than {MaxDepth} layouts: the parents beyond that are not used."));
             else if (layout.Parent != null && !layouts.Contains(layout.Parent))
                 issues.Add(new LayoutIssue(layout, false, $"Layout '{layout.Name}' inherits from '{layout.Parent.Name}', which is not in the configuration."));
 
@@ -697,7 +719,12 @@ public partial class InputBindingLayout : Resource
             foreach (var action in layout.Actions)
                 if (action != null && !action.IsEmpty && config.FindAction(action.ActionId) == null)
                     issues.Add(new LayoutIssue(layout, false, $"Layout '{layout.Name}' changes action '{action.ActionId}', which is not in the configuration."));
-            if (!layout.HasCycle) ValidateBindings(config, layout, issues);
+            if (!layout.HasCycle)
+            {
+                ValidateBindings(config, layout, issues);
+                ValidateEventLoops(config, layout, issues);
+                ValidateResolved(config, layout, issues);
+            }
         }
 
         // Overrides tell bindings apart by id: two bindings of a context with the same id would change together.
@@ -710,7 +737,7 @@ public partial class InputBindingLayout : Resource
                 {
                     string id = binding?.Id;
                     if (string.IsNullOrEmpty(id) || seen.Add(id)) continue;
-                    issues.Add(new LayoutIssue(null, false, $"Two bindings of '{context.Name}' share the id '{id}': a layout overriding one changes both.", context.Id, id));
+                    issues.Add(new LayoutIssue(null, false, $"Two bindings of '{context.Name}' share the id '{id}': a layout overriding one changes both. Give them ids of their own from the layout menu (Separate shared binding ids).", context.Id, id));
                 }
             }
         return issues;
@@ -731,9 +758,7 @@ public partial class InputBindingLayout : Resource
                 if (!resolved.Enabled || binding.Action == null) continue;
                 bool own = resolved.AddedBy == layout || (resolved.Overridden & BindingOverrideFields.Source) != 0;
                 bool readsNothing = resolved.Source == null || resolved.Source.Kind == SourceKind.None;
-                bool stepsFireIt = false;
-                foreach (var trigger in resolved.Triggers) if (trigger is SequenceTrigger) stepsFireIt = true;
-                if (own && readsNothing && !stepsFireIt)
+                if (own && readsNothing && !BindingValidator.FiresWithoutInput(resolved.Triggers))
                     issues.Add(new LayoutIssue(layout, false, $"In '{layout.Name}', a binding of '{binding.Action.Name}' in '{context.Name}' reads no input.", context.Id, binding.Id));
                 if (!resolved.IsRebindable) continue;
                 if (!slots.TryGetValue(resolved.RebindId, out var list)) slots[resolved.RebindId] = list = new();
@@ -753,16 +778,199 @@ public partial class InputBindingLayout : Resource
             }
     }
 
+    // The binding validator's checks on the bindings as the layout makes them (its overrides and added bindings, its
+    // parents' too): what the layout brings that the base does not have — an empty trigger slot, a combo step without
+    // an action, a Branch inside itself, an input that now drives two actions — reported on the binding it concerns.
+    private static void ValidateResolved(EnhancedInputConfig config, InputBindingLayout layout, List<LayoutIssue> issues)
+    {
+        var contexts = new List<EnhancedInputMappingContext>();
+        foreach (var context in config.Contexts) if (context != null && !contexts.Contains(context)) contexts.Add(context);
+        foreach (var context in config.StartupContexts) if (context != null && !contexts.Contains(context)) contexts.Add(context);
+        if (contexts.Count == 0) return;
+
+        static string KeyOf(BindingIssue issue, ActionBinding binding) => $"{issue.Context?.Name}|{issue.Rule}|{binding?.GetInstanceId()}|{issue.Subject}";
+        var inBase = new HashSet<string>();
+        foreach (var issue in BindingValidator.Validate(contexts))
+            if (issue.Binding != null) inBase.Add(KeyOf(issue, issue.Binding));
+
+        // Each context as the layout makes it, from copies of its bindings that read what the layout resolves.
+        var originals = new System.Collections.Generic.Dictionary<ActionBinding, ActionBinding>();
+        var resolvedContexts = new List<EnhancedInputMappingContext>();
+        foreach (var context in contexts)
+        {
+            var copy = new EnhancedInputMappingContext { Name = context.Name, Id = context.Id, IntentionalIssues = context.IntentionalIssues };
+            foreach (var binding in BindingsOf(layout, context))
+            {
+                var resolved = Resolve(layout, context, binding);
+                if (!resolved.Enabled) continue;
+                var shown = new ActionBinding
+                {
+                    Action = binding.Action, Id = binding.Id, Source = resolved.Source, Modifiers = resolved.Modifiers, Triggers = resolved.Triggers,
+                    Groups = resolved.Groups, Controllers = resolved.Controllers, RebindId = resolved.RebindId,
+                };
+                copy.Bindings.Add(shown);
+                originals[shown] = binding;
+            }
+            resolvedContexts.Add(copy);
+        }
+        foreach (var issue in BindingValidator.Validate(resolvedContexts))
+        {
+            // Issues about an action itself are the base validator's (a layout's action settings are checked above).
+            if (issue.IsIntentional || issue.Binding == null || !originals.TryGetValue(issue.Binding, out var binding)) continue;
+            if (issue.Rule is IssueRules.NoInput or IssueRules.SharedRebindId) continue;   // ValidateBindings says these in a layout's terms
+            if (inBase.Contains(KeyOf(issue, binding))) continue;   // the base has it already
+            var context = contexts.Find(c => c.Name == issue.Context?.Name);
+            issues.Add(new LayoutIssue(layout, issue.Severity == IssueSeverity.Error,
+                $"In '{layout.Name}', {(binding.Action == null ? "a binding" : $"a binding of '{binding.Action.Name}'")} in '{issue.Context?.Name}': {issue.Message}",
+                context?.Id ?? string.Empty, binding.Id, binding));
+        }
+    }
+
+    // Action events as the layout (and its parents) has them that fire their action again, directly or through others:
+    // a loop the layout makes. Loops the actions' own events make are the binding validator's.
+    private static void ValidateEventLoops(EnhancedInputConfig config, InputBindingLayout layout, List<LayoutIssue> issues)
+    {
+        var actions = new List<EnhancedInputAction>();
+        void Note(EnhancedInputAction action) { if (action != null && !actions.Contains(action)) actions.Add(action); }
+        foreach (var action in config.Actions) Note(action);
+        foreach (var context in config.Contexts)
+            foreach (var binding in BindingsOf(layout, context)) Note(binding?.Action);
+        foreach (var context in config.StartupContexts)
+            foreach (var binding in BindingsOf(layout, context)) Note(binding?.Action);
+
+        foreach (var action in actions)
+        {
+            var loops = BindingValidator.EventLoopsOf(action, a => ResolveAction(layout, a).Events);
+            if (loops.Count == 0 || BindingValidator.EventLoopsOf(action, a => a.Events).Count > 0) continue;
+            issues.Add(new LayoutIssue(layout, true,
+                $"In '{layout.Name}', the events of '{action.Name}' fire it again ({loops[0].Path}) when it starts, triggers or completes: it would fire on every frame without end (players skip the event that closes the loop)."));
+        }
+    }
+
+    /// <summary>
+    /// Gives the bindings that share an id within one context of the configuration ids of their own (each keeps its rebind
+    /// slot), so a layout can change each alone; the first keeps the id. Every layout's override that applied to them
+    /// together is copied for each one that gets a new id (with copies of what is inside it), so nothing plays
+    /// differently. Returns what changed, one line per binding; empty when no context has such bindings. The caller
+    /// saves the contexts and the configuration.
+    /// </summary>
+    public static List<string> SeparateSharedIds(EnhancedInputConfig config)
+    {
+        var changes = new List<string>();
+        if (config == null) return changes;
+        var contexts = new List<EnhancedInputMappingContext>();
+        foreach (var context in config.Contexts) if (context != null && !contexts.Contains(context)) contexts.Add(context);
+        foreach (var context in config.StartupContexts) if (context != null && !contexts.Contains(context)) contexts.Add(context);
+
+        foreach (var context in contexts)
+        {
+            var seen = new System.Collections.Generic.Dictionary<string, ActionBinding>();
+            foreach (var binding in context.Bindings)
+            {
+                string id = binding?.Id;
+                if (string.IsNullOrEmpty(id)) continue;
+                if (!seen.TryGetValue(id, out var first))
+                {
+                    seen[id] = binding;
+                    continue;
+                }
+                if (!first.HasOwnId) first.Id = id;   // the first keeps the id, now as its own
+                // What each layout did to it (found by the shared id), before it gets its new id.
+                var applied = new List<(InputBindingLayout Layout, BindingLayoutOverride Override)>();
+                foreach (var layout in config.Layouts)
+                    if (layout?.FindOverride(context, binding) is { IsEmpty: false } found) applied.Add((layout, found));
+                binding.Id = ActionBinding.NewId();
+                foreach (var (layout, found) in applied)
+                {
+                    layout.ContextOverride(context, true).Bindings.Add(CopyOverride(found, binding.Id));
+                    layout.NotifyChanged();
+                }
+                changes.Add($"{context.Name}: a binding of {binding.Action?.Name ?? "no action"} that shared '{id}' is now '{binding.Id}' ({applied.Count} layout override(s) copied).");
+            }
+        }
+        return changes;
+    }
+
+    // An override for another binding id, doing the same, with copies of the resources inside it.
+    private static BindingLayoutOverride CopyOverride(BindingLayoutOverride o, string bindingId)
+    {
+        var modifiers = new Array<InputModifier>();
+        foreach (var m in o.Modifiers) modifiers.Add(LayoutCopy.Of(m));
+        var triggers = new Array<InputTrigger>();
+        foreach (var t in o.Triggers) triggers.Add(LayoutCopy.Of(t));
+        return new BindingLayoutOverride
+        {
+            BindingId = bindingId, Fields = o.Fields, Source = LayoutCopy.Of(o.Source), Modifiers = modifiers, Triggers = triggers,
+            Enabled = o.Enabled, PromptGlyph = o.PromptGlyph, Groups = (string[])(o.Groups ?? System.Array.Empty<string>()).Clone(),
+            Controllers = o.Controllers, RebindId = o.RebindId,
+        };
+    }
+
     /// <summary>The issues about one binding in a layout (and those about the binding itself, such as a shared id).</summary>
     public static List<LayoutIssue> IssuesOf(IEnumerable<LayoutIssue> issues, InputBindingLayout layout, EnhancedInputMappingContext context, ActionBinding binding)
     {
         var found = new List<LayoutIssue>();
-        if (issues == null || context == null || binding == null || string.IsNullOrEmpty(binding.Id)) return found;
+        if (issues == null || context == null || binding == null) return found;
+        string id = binding.Id;
         foreach (var issue in issues)
-            if ((issue.Layout == layout || issue.Layout == null) && issue.BindingId == binding.Id && context.Matches(issue.ContextId)) found.Add(issue);
+        {
+            if (issue.Layout != layout && issue.Layout != null) continue;
+            bool same = issue.Binding != null ? ReferenceEquals(issue.Binding, binding) && context.Matches(issue.ContextId)
+                : !string.IsNullOrEmpty(id) && issue.BindingId == id && context.Matches(issue.ContextId);
+            if (same) found.Add(issue);
+        }
         return found;
     }
 
     /// <inheritdoc/>
     public override string ToString() => string.IsNullOrEmpty(Name) ? $"InputBindingLayout#{GetInstanceId()}" : Name;
+}
+
+/// <summary>Copy on write: what a layout overrides gets copies of its own, so editing them never changes the base.</summary>
+internal static class LayoutCopy
+{
+    /// <summary>
+    /// A copy of a modifier or trigger for a layout, with copies of everything inside it (conditions, sequences,
+    /// curves), so editing it never changes the original; actions, contexts, configs, textures and scripts are shared.
+    /// </summary>
+    public static T Of<T>(T resource) where T : Resource => (T)CopyResource(resource, new System.Collections.Generic.Dictionary<Resource, Resource>());
+
+    /// <summary>A copy as <see cref="Of{T}(T)"/>, noting every original and its copy in <paramref name="copies"/>.</summary>
+    public static T Of<T>(T resource, System.Collections.Generic.Dictionary<Resource, Resource> copies) where T : Resource
+        => (T)CopyResource(resource, copies ?? new System.Collections.Generic.Dictionary<Resource, Resource>());
+
+    private static Resource CopyResource(Resource resource, System.Collections.Generic.Dictionary<Resource, Resource> done)
+    {
+        if (resource == null || resource is EnhancedInputResource or Texture or Script) return resource;
+        if (done.TryGetValue(resource, out var already)) return already;
+        var copy = (Resource)resource.Duplicate(false);
+        done[resource] = copy;
+        foreach (var property in copy.GetPropertyList())
+        {
+            var usage = (PropertyUsageFlags)property["usage"].AsInt32();
+            var name = property["name"].AsStringName();
+            if ((usage & PropertyUsageFlags.Storage) == 0 || name == "script") continue;
+            var value = copy.Get(name);
+            switch (value.VariantType)
+            {
+                case Variant.Type.Object when value.AsGodotObject() is Resource inner:
+                    copy.Set(name, CopyResource(inner, done));
+                    break;
+                case Variant.Type.Array:
+                {
+                    // A shallow copy shares its lists: give the copy lists of its own.
+                    var list = value.AsGodotArray().Duplicate();
+                    for (int i = 0; i < list.Count; i++)
+                        if (list[i].AsGodotObject() is Resource item) list[i] = CopyResource(item, done);
+                    copy.Set(name, list);
+                    break;
+                }
+                case Variant.Type.Dictionary:
+                    copy.Set(name, value.AsGodotDictionary().Duplicate());
+                    break;
+            }
+        }
+        return copy;
+    }
+
 }

@@ -115,7 +115,7 @@ public partial class MotionNode : SequenceNode
         else
         {
             if (Input == null) return Vector2.Zero;
-            v = Modify(context, run, Input.Read(context.Player), ActionValueKind.Axis2D);
+            v = Modify(context, run, Input.Read(context.Player), ActionValueKind.Axis2D, Input.Nature);
         }
         return new Vector2(v.X, v.Y);
     }
@@ -210,6 +210,12 @@ public partial class MotionNode : SequenceNode
     {
         if (Source == StepSource.Action && Action != null) into.Add(Action);
         base.CollectActions(into);
+    }
+
+    /// <inheritdoc/>
+    internal override void CollectInputs(List<InputSource> into, HashSet<InputSequence> visiting)
+    {
+        if (Source == StepSource.Input && Input != null) into.Add(Input);
     }
 
     /// <inheritdoc/>

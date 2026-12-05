@@ -30,6 +30,8 @@ public partial class RotationOffsetModifier : InputModifier
                 (float)context.Player.GetSetting(SettingPrefix + "_y", degrees.Y),
                 (float)context.Player.GetSetting(SettingPrefix + "_z", degrees.Z));
         if (degrees == Vector3.Zero) return value;
+        // All zero is no rotation at all (nothing reported yet), not the identity (0, 0, 0, 1): there is nothing to turn.
+        if (value == Vector4.Zero) return value;
         var offset = Quaternion.FromEuler(new Vector3(Mathf.DegToRad(degrees.X), Mathf.DegToRad(degrees.Y), Mathf.DegToRad(degrees.Z)));
         var q = ActionValue.ToQuaternion(value);
         return ActionValue.FromQuaternion((Local ? q * offset : offset * q).Normalized());

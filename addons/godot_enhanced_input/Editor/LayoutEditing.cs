@@ -157,55 +157,6 @@ internal static class LayoutSnapshot
     }
 }
 
-/// <summary>Copy on write: what a layout overrides gets copies of its own, so editing them never changes the base.</summary>
-internal static class LayoutCopy
-{
-    /// <summary>
-    /// A copy of a modifier or trigger for a layout, with copies of everything inside it (conditions, sequences,
-    /// curves), so editing it never changes the original; actions, contexts, configs, textures and scripts are shared.
-    /// </summary>
-    public static T Of<T>(T resource) where T : Resource => (T)CopyResource(resource, new System.Collections.Generic.Dictionary<Resource, Resource>());
-
-    /// <summary>A copy as <see cref="Of{T}(T)"/>, noting every original and its copy in <paramref name="copies"/>.</summary>
-    public static T Of<T>(T resource, System.Collections.Generic.Dictionary<Resource, Resource> copies) where T : Resource
-        => (T)CopyResource(resource, copies ?? new System.Collections.Generic.Dictionary<Resource, Resource>());
-
-    private static Resource CopyResource(Resource resource, System.Collections.Generic.Dictionary<Resource, Resource> done)
-    {
-        if (resource == null || resource is EnhancedInputResource or Texture or Script) return resource;
-        if (done.TryGetValue(resource, out var already)) return already;
-        var copy = (Resource)resource.Duplicate(false);
-        done[resource] = copy;
-        foreach (var property in copy.GetPropertyList())
-        {
-            var usage = (PropertyUsageFlags)property["usage"].AsInt32();
-            var name = property["name"].AsStringName();
-            if ((usage & PropertyUsageFlags.Storage) == 0 || name == "script") continue;
-            var value = copy.Get(name);
-            switch (value.VariantType)
-            {
-                case Variant.Type.Object when value.AsGodotObject() is Resource inner:
-                    copy.Set(name, CopyResource(inner, done));
-                    break;
-                case Variant.Type.Array:
-                {
-                    // A shallow copy shares its lists: give the copy lists of its own.
-                    var list = value.AsGodotArray().Duplicate();
-                    for (int i = 0; i < list.Count; i++)
-                        if (list[i].AsGodotObject() is Resource item) list[i] = CopyResource(item, done);
-                    copy.Set(name, list);
-                    break;
-                }
-                case Variant.Type.Dictionary:
-                    copy.Set(name, value.AsGodotDictionary().Duplicate());
-                    break;
-            }
-        }
-        return copy;
-    }
-
-}
-
 /// <summary>Copying what one layout does to a binding into another layout ("Copy to another layout").</summary>
 internal static class LayoutTransfer
 {

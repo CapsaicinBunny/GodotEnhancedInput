@@ -178,6 +178,9 @@ public sealed class ActionState
     // The injected input gave the value last time and owns the action (structured kinds).
     internal bool OwnerIsInjection;
 
+    // Injected input reached the action at its last evaluation (its end, when it was the only input, is a release).
+    internal bool Injected;
+
     // The step (plus one) the injected input became actuated, 0 while it is not (BindingOwnership.Latest).
     internal ulong InjectionActuatedSince;
 
@@ -196,6 +199,9 @@ public sealed class ActionState
     internal ModifierMemory[] ModifierMemories = System.Array.Empty<ModifierMemory>();
     internal TriggerMemory[] TriggerMemories = System.Array.Empty<TriggerMemory>();
     internal object ModifierList, TriggerList;   // the lists the memories belong to (a layout may swap them)
+    internal InputModifier[] ModifierEntries;     // what each memory belongs to, by position (see InputPlayer.KeepActionMemories)
+    internal InputTrigger[] TriggerEntries;
+    internal int StackPlan = -1;                  // the plan compile the entries were last compared at
 
     /// <summary>
     /// Moves to the next phase and works out the events of the transition:
@@ -306,6 +312,7 @@ public sealed class ActionState
         _value = _rawValue = _inputValue = ActionValue.Zero(_kind);
         _valueRaw = _rawRaw = _inputRaw = Vector4.Zero;
         ConsumedActivation = TriggerCount;   // nothing from before the reset can be consumed
+        Injected = false;
         ResetMemories();
     }
 

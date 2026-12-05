@@ -57,10 +57,20 @@ public partial class TriggerNode : SequenceNode
     /// <inheritdoc/>
     public override ActionValueKind? StepValueKind => Source == StepSource.Action ? Action?.ValueKind : Input == null ? null : KindOf(Input);
 
+    // Whether the step has a trigger at all: a step without one is never done (the validator reports it).
+    private bool HasTrigger()
+    {
+        if (Triggers == null) return false;
+        foreach (var trigger in Triggers)
+            if (trigger != null) return true;
+        return false;
+    }
+
+    // The step's phase: its triggers combined exactly as a binding's are (TriggerSet), on the step's value.
     private TriggerPhase Evaluate(in SequenceContext context, NodeRun run, double delta)
     {
         int count = Triggers?.Count ?? 0;
-        if (count == 0 || ReadsUnsupportedValue) return TriggerPhase.Idle;
+        if (!HasTrigger() || ReadsUnsupportedValue) return TriggerPhase.Idle;
         Vector4 value;
         ActionValueKind kind;
         if (Source == StepSource.Action)
@@ -74,28 +84,14 @@ public partial class TriggerNode : SequenceNode
         {
             if (Input == null) return TriggerPhase.Idle;
             kind = KindOf(Input);
-            value = Modify(context, run, Input.Read(context.Player), kind);
+            value = Modify(context, run, Input.Read(context.Player), kind, Input.Nature);
         }
         if (run.TriggerMemories.Length < count)
         {
             System.Array.Resize(ref run.TriggerMemories, count);
             for (int i = 0; i < count; i++) run.TriggerMemories[i] ??= new TriggerMemory();
         }
-        bool hasExplicit = false, explicitDone = false, implicitDone = true, blocked = false;
-        for (int i = 0; i < count; i++)
-        {
-            var trigger = Triggers[i];
-            if (trigger == null) continue;
-            var phase = trigger.Evaluate(new TriggerContext(value, kind, delta, context.Player, run.TriggerMemories[i], context.Action));
-            switch (trigger.Role)
-            {
-                case TriggerRole.Implicit: implicitDone &= phase == TriggerPhase.Triggered; break;
-                case TriggerRole.Blocker: blocked |= phase == TriggerPhase.Triggered; break;
-                default: hasExplicit = true; explicitDone |= phase == TriggerPhase.Triggered; break;
-            }
-        }
-        bool explicitSatisfied = hasExplicit ? explicitDone : PushOf(value) >= 0.5f;
-        return explicitSatisfied && implicitDone && !blocked ? TriggerPhase.Triggered : TriggerPhase.Idle;
+        return TriggerSet.Evaluate(Triggers, run.TriggerMemories, value, kind, delta, context.Player, context.Action);
     }
 
     /// <inheritdoc/>
@@ -128,6 +124,14 @@ public partial class TriggerNode : SequenceNode
     {
         if (Source == StepSource.Action && Action != null) into.Add(Action);
         base.CollectActions(into);
+    }
+
+    /// <inheritdoc/>
+    internal override void CollectInputs(List<InputSource> into, HashSet<InputSequence> visiting)
+    {
+        if (Source == StepSource.Input && Input != null) into.Add(Input);
+        if (Triggers == null) return;
+        foreach (var trigger in Triggers) trigger?.CollectInputs(into, visiting);   // a macro nested as a trigger
     }
 
     /// <inheritdoc/>

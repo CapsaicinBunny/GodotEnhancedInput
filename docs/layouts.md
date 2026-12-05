@@ -54,6 +54,10 @@ all show and edit it; it never changes the layout a running game uses.
   another layout (it follows its parent and stores only its own changes) or **duplicates** one (an
   independent sibling with a copy of that layout's own changes).
 - The menu beside the picker renames, duplicates, resets, imports, exports and deletes the layout.
+  *Separate shared binding ids* gives bindings of one context that share an id (two actions on one rebind
+  slot, saved by an earlier version) ids of their own; every override that applied to both is copied, so
+  nothing plays differently, and each can then be changed alone. New overrides never pin an id another binding
+  of the context goes by.
   *Compare with parent* lists every change the layout makes, one row per property, with its parent's value
   next to the layout's; double-click a row to open its action.
 - **Actions & Layouts** is a matrix: every action, with its input in the base and in each layout,

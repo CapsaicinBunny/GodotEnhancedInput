@@ -22,7 +22,7 @@ public partial class EnhancedInputDock
     // The matrix's columns before the layouts: action, type, base bindings.
     private const int MatrixBaseColumn = 2;
 
-    private enum LayoutMenu { Properties, Duplicate, Compare, ResetAll, Import, Export, Delete }
+    private enum LayoutMenu { Properties, Duplicate, Compare, ResetAll, Import, Export, Delete, SeparateIds }
 
     // ------------------------------------------------------------------
     //  Which config, which layout
@@ -157,6 +157,9 @@ public partial class EnhancedInputDock
         popup.AddItem("Export layout…", (int)LayoutMenu.Export);
         popup.AddSeparator();
         popup.AddItem("Delete layout…", (int)LayoutMenu.Delete);
+        popup.AddSeparator();
+        popup.AddItem("Separate shared binding ids…", (int)LayoutMenu.SeparateIds);
+        popup.SetItemTooltip(popup.ItemCount - 1, "Bindings of one context that share an id (two actions on one rebind slot) get ids of their own, so a layout can change each alone. Overrides that applied to both are copied, so nothing plays differently.");
         popup.IdPressed += id => OnLayoutMenu((LayoutMenu)(int)id);
         row.AddChild(manage);
         var add = _ui.Button("Layout", () => ShowLayoutDialog(null), "Add", "Create an alternate layout of this config's bindings.");
@@ -834,7 +837,9 @@ public partial class EnhancedInputDock
     private void PinBindingId(ActionBinding binding)
     {
         if (binding == null || binding.HasOwnId) return;
-        binding.EnsureId();
+        // Never an id another binding of its context goes by (two actions on one rebind slot stay apart).
+        var (_, owner) = _contexts.FirstOrDefault(c => c.Context.Bindings.Contains(binding));
+        binding.EnsureId(owner);
         foreach (var (path, context) in _contexts)
             if (context.Bindings.Contains(binding)) SaveContext(path);
     }
@@ -1062,6 +1067,11 @@ public partial class EnhancedInputDock
     {
         var layout = EditingLayout;
         var config = LayoutConfig;
+        if (choice == LayoutMenu.SeparateIds)
+        {
+            if (config != null) ConfirmSeparateSharedIds(config);   // the whole config's, whichever layout is edited
+            return;
+        }
         if (layout == null || config == null) return;
         switch (choice)
         {
@@ -1236,6 +1246,73 @@ public partial class EnhancedInputDock
         ActionOverrideFields.Accumulation => action.Accumulation.ToString(),
         _ => string.Empty,
     };
+
+    // Separate shared binding ids: what it would change, then the change, undoable, with the contexts and config saved.
+    private void ConfirmSeparateSharedIds(EnhancedInputConfig config)
+    {
+        var shared = InputBindingLayout.Validate(config).Count(i => i.Layout == null && i.Message.Contains("share the id"));
+        if (shared == 0)
+        {
+            SetStatus("No two bindings of a context share an id.");
+            return;
+        }
+        Confirm("Separate shared binding ids?",
+            $"{Plural(shared, "binding")} share an id with another of its context. Each gets an id of its own (it keeps its rebind slot), and every layout override that applied to both is copied for it, so nothing plays differently. The contexts and the config are saved. Ctrl+Z undoes it.",
+            () => SeparateSharedIds(config));
+    }
+
+    private void SeparateSharedIds(EnhancedInputConfig config)
+    {
+        var (bindings, idsBefore) = BindingIdsOf(config);
+        var layoutsBefore = LayoutSnapshot.Capture(config);
+        var changes = InputBindingLayout.SeparateSharedIds(config);
+        if (changes.Count == 0) return;
+        var (_, idsAfter) = BindingIdsOf(config);
+        var layoutsAfter = LayoutSnapshot.Capture(config);
+        var undo = _plugin.GetUndoRedo();
+        undo.CreateAction("Separate shared binding ids");
+        undo.AddDoMethod(this, MethodName.RestoreBindingIds, config, bindings, idsAfter, layoutsAfter);
+        undo.AddUndoMethod(this, MethodName.RestoreBindingIds, config, bindings, idsBefore, layoutsBefore);
+        undo.CommitAction(false);
+        SaveContextsOf(config);
+        SaveLayouts(config);
+        SetStatus(string.Join(" ", changes));
+    }
+
+    // Every binding of the config's contexts with the id it has of its own ("" when it has none).
+    private static (Godot.Collections.Array Bindings, Godot.Collections.Array Ids) BindingIdsOf(EnhancedInputConfig config)
+    {
+        var bindings = new Godot.Collections.Array();
+        var ids = new Godot.Collections.Array();
+        foreach (var context in config.Contexts.Concat(config.StartupContexts).Where(c => c != null).Distinct())
+            foreach (var binding in context.Bindings)
+                if (binding != null && !bindings.Contains(binding))
+                {
+                    bindings.Add(binding);
+                    ids.Add(binding.HasOwnId ? binding.Id : string.Empty);
+                }
+        return (bindings, ids);
+    }
+
+    private void RestoreBindingIds(EnhancedInputConfig config, Godot.Collections.Array bindings, Godot.Collections.Array ids, Godot.Collections.Dictionary layouts)
+    {
+        for (int i = 0; i < bindings.Count && i < ids.Count; i++)
+            if (bindings[i].AsGodotObject() is ActionBinding binding) binding.Id = ids[i].AsString();
+        LayoutSnapshot.Restore(config, layouts);
+        SaveContextsOf(config);
+        SaveLayouts(config);
+    }
+
+    // Saves the context files of a config (after changing their bindings in place).
+    private void SaveContextsOf(EnhancedInputConfig config)
+    {
+        foreach (var (path, context) in _contexts)
+            if (config.Contexts.Contains(context) || config.StartupContexts.Contains(context))
+            {
+                context.NotifyBindingsChanged();
+                SaveContext(path);
+            }
+    }
 
     private void Confirm(string title, string text, Action confirmed)
     {

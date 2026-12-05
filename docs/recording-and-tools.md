@@ -241,8 +241,10 @@ axis, gravity at rest, the axis gravity points along), `Magnetometer` (handheld;
 hard-iron offset and soft-iron scale per axis) and `PenPressure` (hovering, the lightest touch that
 registers and the hardest press; it waits for `Finish()`). Triggers and pedals also give an
 `ActivationPoint` and a `ReleaseHysteresis`, pedals the raw end where they saturate, wheels their
-`Asymmetry`. Sensors and pens are calibrated on their bindings (`CreateModifiers()`: a `CalibrationModifier`,
-plus a `DeadzoneModifier` at a pen's activation point), not in device profiles.
+`Asymmetry`. Sensors and pens are calibrated on their bindings, not in device profiles (`CreateModifiers()`): an
+accelerometer or magnetometer gets a `RemapModifier` applying the offset and scale the wizard previews, keeping
+the sensor's unit (m/s² stays m/s²) and not limiting readings beyond the range turned through
+(`SensorCorrection()`); a pen a `CalibrationModifier` plus a `DeadzoneModifier` at its activation point.
 
 ```csharp
 var session = new CalibrationSession(CalibrationTarget.Pedal, device: 0, axes: 2);
@@ -495,7 +497,18 @@ errors, warnings or notes:
 - one input driving two plain actions in the same context;
 - a rebind id used by two different actions in one context;
 - actions without a name, or two different actions with the same name;
-- a one-axis input bound to a 2D or 3D action without a swizzle.
+- a one-axis input bound to a 2D or 3D action without a swizzle;
+- resources that hold themselves: a composite input among its own parts (`source-cycle`; it reads nothing), a
+  Branch modifier in its own chains (`modifier-cycle`; met inside itself it passes its value through), a macro
+  inside itself (`sequence-nested-cycle`), a condition inside itself (`condition-cycle`) — each with the path;
+- action events that fire their own action again (`action-event-loop`; players skip the event that closes the
+  loop). `InputBindingLayout.Validate` checks the same with each layout's own events, and runs these checks on
+  each layout's resolved bindings, reporting what the layout brings on the binding it concerns;
+- actions that read each other in a loop (`action-read-cycle`, a note): within the loop one sees the other as it
+  was at its previous evaluation.
+
+A binding fired by a combo or a macro needs no input of its own. Bindings are compared with the others of their
+context only where they read a common channel, so validating hundreds of bindings stays quick.
 
 Running it in a test keeps a project's contexts clean:
 
@@ -510,13 +523,17 @@ Assert.DoesNotContain(BindingValidator.Validate(contexts), i => i.Severity == Is
   channels the source reads, modifier and trigger lists — and reuses that until something changes:
   contexts added or removed, a priority change, rebinding, a mode switch, or bindings added to or
   removed from an active context. After changing a binding **in place** while its context is active
-  (its source, modifiers, triggers or groups), call `context.NotifyBindingsChanged()` or
-  `player.RefreshBindings()`.
+  (its source, modifiers, triggers or groups, or what its triggers and modifiers read: a combo's steps, a
+  macro's steps and their inputs, a condition's actions), call `context.NotifyBindingsChanged()` or
+  `player.RefreshBindings()`. The editor does this whenever it saves a context.
 - **No garbage per tick.** Steady-state ticks allocate nothing, including while actions fire their
   events. The test suite checks this with 1000 bindings over 500 actions (about 0.5 ms per tick in a
   debug build on a desktop machine).
-- **Busy frames.** Each input event re-evaluates only the actions that read its channels (plus those
-  whose triggers read other actions). The worst-case benchmark — 32 key events and mouse motion in
+- **Busy frames.** Each input event re-evaluates only the actions that read its channels — a macro's
+  steps' keys and sticks included — and the actions that read one of those (combos, macros, chords,
+  conditions, Combine, Latch and Branch modifiers), followed through. Actions whose reads cannot be known
+  (code predicates, cooldowns, the project's own triggers, modifiers, conditions or macro steps that read
+  other actions) are re-evaluated at every event, and every action at the frame's end. The worst-case benchmark — 32 key events and mouse motion in
   every frame over the same 1000 bindings — runs at about 2 ms per frame, with intake under 1 µs
   per event (debug build). A tick evaluates at most `MaxStepsPerTick` (128) events one by one; more
   wait for the next tick.

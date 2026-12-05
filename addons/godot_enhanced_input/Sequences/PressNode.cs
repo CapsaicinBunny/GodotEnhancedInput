@@ -104,7 +104,7 @@ public partial class PressNode : SequenceNode
                 ? player.GetState(Action).InputValue.IsNonZero
                 : phase == TriggerPhase.Triggered;
         }
-        return Input != null && PushOf(Modify(context, run, Input.Read(player), KindOf(Input))) >= 0.5f;
+        return Input != null && PushOf(Modify(context, run, Input.Read(player), KindOf(Input), Input.Nature)) >= 0.5f;
     }
 
     // Whether the input was taken away in this step rather than let go.
@@ -169,6 +169,12 @@ public partial class PressNode : SequenceNode
     {
         if (Source == StepSource.Action && Action != null) into.Add(Action);
         base.CollectActions(into);
+    }
+
+    /// <inheritdoc/>
+    internal override void CollectInputs(List<InputSource> into, HashSet<InputSequence> visiting)
+    {
+        if (Source == StepSource.Input && Input != null) into.Add(Input);
     }
 
     /// <inheritdoc/>

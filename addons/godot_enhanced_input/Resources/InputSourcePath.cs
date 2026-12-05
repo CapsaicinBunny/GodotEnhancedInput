@@ -321,7 +321,9 @@ public static class InputSourcePath
             case SourceKind.Composite:
             {
                 var parts = new List<string>();
-                foreach (var part in source.Parts) parts.Add(Format(part));
+                if (!InputSource.EnterParts()) return "none";   // a composite holding itself (see InputSource.FindPartCycle)
+                try { foreach (var part in source.Parts) parts.Add(Format(part)); }
+                finally { InputSource.LeaveParts(); }
                 return source.CompositeMode switch
                 {
                     CompositeMode.AnyOf => string.Join(" | ", parts),

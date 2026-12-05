@@ -19,11 +19,12 @@ public partial class ChangedTrigger : InputTrigger
         var memory = context.Memory;
         if (context.IsStructured)
         {
-            // A structured value changes when any field, flag or its phase does: a controller turned without
-            // moving, a contact that ends where it was, tracking that is lost.
+            // A structured value changes when any field, flag, its phase or its record does: a controller turned
+            // without moving, a contact that ends where it was, tracking that is lost, a new skeleton or device record
+            // with the same numbers. A sample that is only newer is no change.
             var sample = context.Sample;
             bool changedSample = memory.HasPreviousSample
-                ? !SameWithin(sample, memory.PreviousSample, Tolerance)
+                ? !sample.ContentEqualsWithin(memory.PreviousSample, Tolerance)
                 : sample.IsPresent;
             memory.PreviousSample = sample;
             memory.HasPreviousSample = true;
@@ -34,17 +35,5 @@ public partial class ChangedTrigger : InputTrigger
         memory.PreviousValue = context.Value;
         bool changed = Tolerance <= 0f ? delta != Vector4.Zero : delta.X > Tolerance || delta.Y > Tolerance || delta.Z > Tolerance || delta.W > Tolerance;
         return changed ? TriggerPhase.Triggered : TriggerPhase.Idle;
-    }
-
-    private static bool SameWithin(in ActionValue a, in ActionValue b, float tolerance)
-    {
-        if (a.Kind != b.Kind || a.Flags != b.Flags || a.Phase != b.Phase) return false;
-        return Near(a.Raw, b.Raw, tolerance) && Near(a.Lane1, b.Lane1, tolerance) && Near(a.Lane2, b.Lane2, tolerance) && Near(a.Lane3, b.Lane3, tolerance);
-    }
-
-    private static bool Near(Vector4 a, Vector4 b, float tolerance)
-    {
-        var d = (a - b).Abs();
-        return tolerance <= 0f ? d == Vector4.Zero : d.X <= tolerance && d.Y <= tolerance && d.Z <= tolerance && d.W <= tolerance;
     }
 }

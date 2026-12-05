@@ -249,8 +249,12 @@ public partial class InputPlayer : Node, ISourceReader
     {
         public bool Continuous;
         public ActionValue ContinuousValue;
+        // The batch the coming (or current) tick reads.
         public bool HasPeak;
         public ActionValue Peak;
+        // Injected during a tick (a callback, a fire-action event): for the next tick, never cleared with this one's.
+        public bool HasPending;
+        public ActionValue Pending;
 
         public bool TryRead(out ActionValue value)
         {
@@ -261,14 +265,36 @@ public partial class InputPlayer : Node, ISourceReader
         }
 
         /// <summary>Keeps the strongest numeric value of the tick, or the latest actuated structured sample.</summary>
-        public void AddPeak(in ActionValue value)
+        public void AddPeak(in ActionValue value) => Keep(ref HasPeak, ref Peak, value);
+
+        /// <summary>Like <see cref="AddPeak"/>, for the tick after the one under way.</summary>
+        public void AddPending(in ActionValue value) => Keep(ref HasPending, ref Pending, value);
+
+        /// <summary>The tick is over: its batch is spent, and what was injected during it is the next tick's.</summary>
+        public void EndTick()
         {
-            bool replace = !HasPeak
+            HasPeak = HasPending;
+            Peak = Pending;
+            HasPending = false;
+            Pending = default;
+        }
+
+        /// <summary>Forgets everything injected (cut off).</summary>
+        public void Clear()
+        {
+            Continuous = false;
+            HasPeak = HasPending = false;
+            Peak = Pending = default;
+        }
+
+        private static void Keep(ref bool has, ref ActionValue kept, in ActionValue value)
+        {
+            bool replace = !has
                 || (ValueFields.IsStructured(value.Kind)
-                    ? value.IsActuated || !Peak.IsActuated
-                    : value.Raw.LengthSquared() > Peak.Raw.LengthSquared());
-            if (replace) Peak = value;
-            HasPeak = true;
+                    ? value.IsActuated || !kept.IsActuated
+                    : value.Raw.LengthSquared() > kept.Raw.LengthSquared());
+            if (replace) kept = value;
+            has = true;
         }
     }
 
@@ -307,6 +333,8 @@ public partial class InputPlayer : Node, ISourceReader
     private ulong _step;
     private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsByName = new(StringComparer.Ordinal);
     private readonly System.Collections.Generic.Dictionary<SourceKey, int> _consumedBy = new();
+    // Channels consumed by mappings limited to some controllers: hidden below only on those controllers.
+    private readonly List<LimitedConsumption> _limitedConsumption = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, Injection> _injections = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, List<ActionSubscription>> _subscriptions = new();
     private readonly System.Collections.Generic.Dictionary<string, StringName> _inputMapNames = new(StringComparer.Ordinal);
@@ -361,16 +389,25 @@ public partial class InputPlayer : Node, ISourceReader
 
         if (options.IgnoreHeldSourcesUntilReleased)
         {
+            // What each binding reads: its source, and the raw inputs its triggers read themselves (a macro's steps).
+            var read = new List<InputSource>();
+            var visiting = new HashSet<InputSequence>();
             foreach (var binding in GetBindings(context))
             {
-                var source = GetEffectiveSource(binding);
-                if (source == null) continue;
-                _keyScratch.Clear();
-                source.CollectKeys(_keyScratch);
-                foreach (var key in _keyScratch)
+                read.Clear();
+                visiting.Clear();
+                if (GetEffectiveSource(binding) is { } source) read.Add(source);
+                if (GetEffectiveTriggers(binding) is { } triggers)
+                    foreach (var trigger in triggers) trigger?.CollectInputs(read, visiting);
+                foreach (var input in read)
                 {
-                    var channel = Raw.PhysicalOf(key);
-                    if (ReadRaw(channel, null) != Vector4.Zero) entry.Ignored.Add(channel);
+                    _keyScratch.Clear();
+                    input.CollectKeys(_keyScratch);
+                    foreach (var key in _keyScratch)
+                    {
+                        var channel = Raw.PhysicalOf(key);
+                        if (ReadRaw(channel, null) != Vector4.Zero) entry.Ignored.Add(channel);
+                    }
                 }
             }
         }
@@ -578,9 +615,8 @@ public partial class InputPlayer : Node, ISourceReader
         foreach (var pair in _injections)
         {
             // Injected input is cut off like any other: its action ends canceled, with the reason.
-            if (pair.Value.Continuous || pair.Value.HasPeak) _injectionCuts[pair.Key] = reason;
-            pair.Value.Continuous = false;
-            pair.Value.HasPeak = false;
+            if (pair.Value.Continuous || pair.Value.HasPeak || pair.Value.HasPending) _injectionCuts[pair.Key] = reason;
+            pair.Value.Clear();
         }
     }
 
