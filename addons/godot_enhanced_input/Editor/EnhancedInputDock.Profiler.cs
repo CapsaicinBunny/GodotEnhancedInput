@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -57,6 +58,10 @@ public partial class EnhancedInputDock
         T.LiveContexts.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
         T.LiveContexts.MultiSelected += (_, _) => { if (T.LivePlayer != null) RebuildLivePlayer(); };
         left.AddChild(T.LiveContexts);
+        left.AddChild(_ui.Subheading("Layout"));
+        var layoutPick = new OptionButton { Name = LiveLayoutName, ClipText = true, TooltipText = "The binding layout the profiled player uses: the one being edited, the base bindings, or any layout." };
+        layoutPick.ItemSelected += _ => ApplyLiveLayout();
+        left.AddChild(layoutPick);
 
         var cards = _ui.Row(10);
         T.LiveCards = new Label[4];
@@ -90,6 +95,53 @@ public partial class EnhancedInputDock
             T.LiveContexts.SetItemMetadata(i, path);
             if (selected.Contains(path)) T.LiveContexts.Select(i, false);
         }
+        RefreshLiveLayouts();
+    }
+
+    // The Profiler's layout picker: found by name (no state is kept on the dock).
+    private const string LiveLayoutName = "ToolsLiveLayout";
+    private const int LiveFollowsEditing = 0, LiveBase = 1;
+
+    /// <summary>Fills the Profiler's layout picker: follow the editing layout, the base, then every config's layouts.</summary>
+    private void RefreshLiveLayouts()
+    {
+        var picker = Named<OptionButton>(LiveLayoutName);
+        if (picker == null) return;
+        string kept = picker.Selected > LiveBase ? picker.GetItemMetadata(picker.Selected).AsString() : null;
+        int keptIndex = Math.Max(0, picker.Selected);
+        picker.Clear();
+        picker.AddItem($"Editing layout ({LayoutName(EditingLayout)})");
+        picker.AddItem("Base bindings");
+        int select = keptIndex <= LiveBase ? keptIndex : 0;
+        foreach (var (path, config) in _configs)
+            foreach (var layout in config.Layouts)
+            {
+                if (layout == null) continue;
+                picker.AddItem(_configs.Count > 1 ? $"{layout.Name}  ({config.Name})" : layout.Name);
+                string key = path + "|" + layout.Id;
+                picker.SetItemMetadata(picker.ItemCount - 1, key);
+                if (key == kept) select = picker.ItemCount - 1;
+            }
+        picker.Select(select);
+    }
+
+    /// <summary>The layout the profiled player uses, as picked.</summary>
+    private InputBindingLayout LiveLayout()
+    {
+        var picker = Named<OptionButton>(LiveLayoutName);
+        if (picker == null || picker.Selected <= LiveFollowsEditing) return EditingLayout;
+        if (picker.Selected == LiveBase) return null;
+        var key = picker.GetItemMetadata(picker.Selected).AsString().Split('|');
+        return key.Length == 2 ? _configs.FirstOrDefault(c => c.Path == key[0]).Config?.FindLayout(key[1]) : null;
+    }
+
+    /// <summary>Switches the profiled player to the picked layout (it keeps its contexts; changed bindings start afresh).</summary>
+    private void ApplyLiveLayout()
+    {
+        var player = T.LivePlayer;
+        if (player == null || !IsInstanceValid(player)) return;
+        player.SetLayout(LiveLayout());
+        T.LiveStats.Text = $"Profiling in {LayoutName(player.Layout)} — use any device.";
     }
 
     private void RebuildLivePlayer()
@@ -105,9 +157,10 @@ public partial class EnhancedInputDock
             player.AddContext(context, context.DefaultPriority);
             contexts++;
         }
+        player.SetLayout(LiveLayout());
         T.LivePlayer = player;
         T.LiveProfilerView.Profiler = player.StartProfiling(3000);
-        T.LiveStats.Text = contexts == 0 ? "No mapping context picked: nothing to evaluate." : "Profiling — use any device.";
+        T.LiveStats.Text = contexts == 0 ? "No mapping context picked: nothing to evaluate." : $"Profiling in {LayoutName(player.Layout)} — use any device.";
     }
 
     private void FreeLivePlayer()
@@ -159,7 +212,8 @@ public partial class EnhancedInputDock
             maxEvents = Math.Max(maxEvents, frame.Events.Count);
             worstDelay = Math.Max(worstDelay, frame.InputToActionUsec());
         }
-        T.LiveStats.Text = frames == 0 ? "Profiling — use any device." : "Profiling the editor's input · a running game: Debugger → Enhanced Input";
+        T.LiveStats.Text = frames == 0 ? $"Profiling in {LayoutName(player.Layout)} — use any device."
+            : $"Profiling the editor's input in {LayoutName(player.Layout)} · a running game: Debugger → Enhanced Input";
         if (T.LiveCards != null && frames > 0)
         {
             T.LiveCards[0].Text = frames.ToString(CultureInfo.InvariantCulture);

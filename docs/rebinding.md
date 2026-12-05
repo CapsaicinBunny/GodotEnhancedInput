@@ -116,7 +116,8 @@ looks like this:
   "overrides": [
     { "id": "jump_key", "source": { "kind": "Key", "key": "J", "keyMatch": "Physical" } },
     { "id": "jump_pad", "source": { "kind": "None" } }
-  ]
+  ],
+  "layout": "southpaw"
 }
 ```
 
@@ -125,6 +126,9 @@ looks like this:
 - An entry saved under one of a binding's `RebindFormerIds` moves to its current id.
 - Malformed entries are skipped with a warning; a file with a newer `format` is refused and the
   current profile kept.
+- `layout` is the [binding layout](layouts.md) the player chose with `player.SetLayout` (`""`: the base
+  bindings; left out when they never chose one). A player given the profile switches to it once its
+  configuration has that layout, and a preset that names one switches to it too.
 - Profiles are plain JSON, never Godot resources, so loading one cannot run code.
 
 Each player has its own profile (`player.Profile`, never null). Assign a different `InputProfile`

@@ -495,4 +495,47 @@ public class SequenceTests
         seen.Should().Contain(("started", ActionEventMoment.Started, SequenceBreak.None), "the action's own moment");
         special.Events[1].Describe().Should().Be("macro failed · event");
     }
+
+    [Fact]
+    public void LayOut_PlacesNodesWithoutOverlap_ModifierChainsUnderTheSteps()
+    {
+        var sequence = new InputSequence();
+        var start = sequence.Add(new StartNode());
+        var chord = sequence.Add(new TriggerNode { Input = Key(Godot.Key.C) });
+        var press = sequence.Add(new TriggerNode { Input = Key(Godot.Key.F) });
+        var hold = sequence.Add(new TriggerNode { Input = Key(Godot.Key.Y) });
+        var cooldown = sequence.Add(new TriggerNode { Input = Key(Godot.Key.G) });
+        var end = sequence.Add(new EndNode());
+        sequence.Link(start.Id, chord.Id);
+        sequence.Link(chord.Id, press.Id);
+        sequence.Link(press.Id, hold.Id);
+        sequence.Link(chord.Id, cooldown.Id);
+        sequence.Link(cooldown.Id, hold.Id);
+        sequence.Link(hold.Id, end.Id);
+        var hysteresis = sequence.Add(ModifierNode.Of(new ScaleModifier()));
+        var quantize = sequence.Add(ModifierNode.Of(new NegateModifier()));
+        var swizzle = sequence.Add(ModifierNode.Of(new ScaleModifier()));
+        var loose = sequence.Add(ModifierNode.Of(new NegateModifier()));
+        sequence.LinkValue(hysteresis.Id, quantize.Id);
+        sequence.LinkValue(quantize.Id, press.Id);
+        sequence.LinkValue(swizzle.Id, hold.Id);
+
+        // Sizes as drawn: a wide step, the others as the estimate.
+        Vector2 SizeOf(SequenceNode node) => node == press ? new Vector2(320, 120) : Vector2.Zero;
+        Rect2 Box(SequenceNode node) { var size = SizeOf(node); return new Rect2(node.GraphPosition, size == Vector2.Zero ? new Vector2(220, 90) : size); }
+        sequence.LayOut(SizeOf);
+
+        var nodes = sequence.Nodes.Where(n => n != null).ToList();
+        for (int a = 0; a < nodes.Count; a++)
+            for (int b = a + 1; b < nodes.Count; b++)
+                Box(nodes[a]).Intersects(Box(nodes[b])).Should().BeFalse($"{nodes[a].Describe()} and {nodes[b].Describe()} must not overlap");
+        chord.GraphPosition.X.Should().BeGreaterThan(start.GraphPosition.X);
+        press.GraphPosition.X.Should().Be(cooldown.GraphPosition.X, "both follow the chord");
+        hold.GraphPosition.X.Should().BeGreaterThanOrEqualTo(press.GraphPosition.X + 320, "a column is as wide as its widest step");
+        float stepsBottom = new SequenceNode[] { start, chord, press, hold, cooldown, end }.Max(n => Box(n).End.Y);
+        foreach (var modifier in new SequenceNode[] { hysteresis, quantize, swizzle, loose })
+            modifier.GraphPosition.Y.Should().BeGreaterThan(stepsBottom, "modifiers sit under the steps");
+        quantize.GraphPosition.X.Should().BeGreaterThan(hysteresis.GraphPosition.X, "a chain runs left to right, in its order");
+        Box(quantize).End.X.Should().BeLessThanOrEqualTo(press.GraphPosition.X, "and ends left of the step it feeds");
+    }
 }

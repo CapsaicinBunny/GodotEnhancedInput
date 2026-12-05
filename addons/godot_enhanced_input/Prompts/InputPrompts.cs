@@ -396,6 +396,16 @@ public readonly struct ActionPrompt
     /// <summary>See <see cref="InputPrompts.GetIconKey"/>.</summary>
     public string IconKey { get; }
 
+    /// <summary>
+    /// Whether the player's binding layout sets the glyph of this binding (<see cref="BindingOverrideFields.Glyph"/>):
+    /// then <see cref="LayoutGlyph"/> is shown (null: the automatic glyph of the source) instead of the binding's own.
+    /// False once the player rebinds it.
+    /// </summary>
+    public bool LayoutSetsGlyph { get; init; }
+
+    /// <summary>The glyph the player's layout gives the binding (see <see cref="LayoutSetsGlyph"/>), or null.</summary>
+    public Texture2D LayoutGlyph { get; init; }
+
     /// <inheritdoc/>
     public override string ToString() => Text;
 }

@@ -63,7 +63,7 @@ public partial class InputPlayer
                 anyEvaluated = true;
 
                 _readEntry = entry;
-                _readControllers = compiled.Binding.Controllers;
+                _readControllers = compiled.Controllers;
                 var input = isEnum ? ReadOptionSample(action, compiled) : ReadSampleOf(compiled, memory, kind);
                 _readEntry = null;
                 _readControllers = ControllerTypes.None;
@@ -199,8 +199,12 @@ public partial class InputPlayer
         state.SourceKeys = chosen.Compiled?.Keys;
         if (isEnum) chosenValue = SelectOption(action, state, chosen.Exists && chosenValue.IsActuated ? chosenValue : default);
 
-        EnsureArray(ref state.ModifierMemories, action.Modifiers?.Count ?? 0);
-        EnsureArray(ref state.TriggerMemories, action.Triggers?.Count ?? 0);
+        // The action's own modifiers and triggers as the layout has them (memories start afresh when it swaps them).
+        var actionModifiers = ActionModifiers(action);
+        var actionTriggers = ActionTriggers(action);
+        KeepActionMemories(state, actionModifiers, actionTriggers);
+        EnsureArray(ref state.ModifierMemories, actionModifiers?.Count ?? 0);
+        EnsureArray(ref state.TriggerMemories, actionTriggers?.Count ?? 0);
         state.IsTracked = tracked;
         if (wasTracked && !tracked && state.Phase != TriggerPhase.Idle) cut ??= InputEndReason.TrackingLost;
 
@@ -225,16 +229,16 @@ public partial class InputPlayer
             state.HadBindings = list != null && list.Count > 0;
             if (cut.HasValue && !chosenValue.IsActuated) state.ResetMemories();
             if (trace != null) trace.Combined = chosenValue.Raw;
-            var value = ApplyFieldModifiers(action.Modifiers, state.ModifierMemories, chosenValue, ValueNature.State, trace?.Modifiers);
+            var value = ApplyFieldModifiers(actionModifiers, state.ModifierMemories, chosenValue, ValueNature.State, trace?.Modifiers);
 
             TriggerPhase finalPhase;
-            if (HasTriggers(action.Triggers))
+            if (HasTriggers(actionTriggers))
             {
-                var phases = trace == null ? null : TracePhases(action.Triggers.Count);
+                var phases = trace == null ? null : TracePhases(actionTriggers.Count);
                 state.Box ??= new SampleBox();
                 state.Box.Value = value;
-                finalPhase = TriggerSet.EvaluateStructured(action.Triggers, state.TriggerMemories, state.Box, _delta, this, action, phases);
-                if (trace != null) CopyTriggerPhases(action.Triggers, trace.Triggers);
+                finalPhase = TriggerSet.EvaluateStructured(actionTriggers, state.TriggerMemories, state.Box, _delta, this, action, phases);
+                if (trace != null) CopyTriggerPhases(actionTriggers, trace.Triggers);
                 if (finalPhase == TriggerPhase.Idle && bindingPhase == TriggerPhase.Ongoing) finalPhase = TriggerPhase.Ongoing;
             }
             else finalPhase = bindingPhase;

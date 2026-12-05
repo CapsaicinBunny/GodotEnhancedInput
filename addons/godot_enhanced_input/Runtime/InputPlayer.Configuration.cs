@@ -31,6 +31,7 @@ public partial class InputPlayer
                     if (context != null) AddContext(context, context.DefaultPriority);
         }
         RebuildNameIndex();
+        ApplyProfileLayout();
     }
 
     /// <summary>

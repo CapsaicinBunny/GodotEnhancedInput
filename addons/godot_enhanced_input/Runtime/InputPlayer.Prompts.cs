@@ -176,23 +176,38 @@ public partial class InputPlayer
 
         foreach (var context in GetContexts())
         {
-            foreach (var binding in context.Bindings)
+            foreach (var binding in GetBindings(context))
             {
                 if (binding?.Action != action || !IsBindingActive(binding)) continue;
-                if (!FitsPrompts(binding.Controllers, style, out var ownStyle)) continue;
+                if (!FitsPrompts(GetEffectiveControllers(binding), style, out var ownStyle)) continue;
                 var source = GetEffectiveSource(binding);
                 if (source == null || source.Kind == SourceKind.None) continue;
                 // A chord ("Shift + Space") is shown in front of the source, using the chord action's prompt
                 // for the same kind of device.
                 string chord = null;
-                foreach (var trigger in binding.Triggers)
+                foreach (var trigger in GetEffectiveTriggers(binding))
                 {
                     if (trigger is not ConditionTrigger condition || condition.RequiredAction is not { } chordAction) continue;
                     var chordPrompts = GetPrompts(chordAction, InputPrompts.DeviceKindOf(source), joypadStyle, depth + 1);
                     if (chordPrompts.Count > 0) chord = chordPrompts[0].Text;
                     break;
                 }
-                var prompt = new ActionPrompt(action, binding, context, source, ownStyle ?? joypadStyle, chord, ProfileNameOf(source));
+                // The glyph the layout sets for the binding (unless the player rebound it to something else).
+                bool layoutGlyph = false;
+                Texture2D glyph = null;
+                if (_layout != null)
+                {
+                    var resolved = ResolveBinding(binding, context);
+                    if (((resolved.Overridden | resolved.Inherited) & BindingOverrideFields.Glyph) != 0 && ReferenceEquals(source, resolved.Source))
+                    {
+                        layoutGlyph = true;
+                        glyph = resolved.PromptGlyph;
+                    }
+                }
+                var prompt = new ActionPrompt(action, binding, context, source, ownStyle ?? joypadStyle, chord, ProfileNameOf(source))
+                {
+                    LayoutSetsGlyph = layoutGlyph, LayoutGlyph = glyph,
+                };
                 if (string.IsNullOrEmpty(prompt.Text) || !seen.Add(prompt.IconKey + "|" + prompt.Text)) continue;
                 all.Add(prompt);
             }

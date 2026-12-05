@@ -928,10 +928,13 @@ public static class IssueRules
     public const string ConditionCycle = "condition-cycle";
     public const string DynamicRuleAction = "rule-dynamic-action";
     public const string StatusKindMismatch = "condition-status-kind";
+    /// <summary>A problem in a config's binding layouts (<see cref="InputBindingLayout.Validate"/>): its Subject is the layout's id.</summary>
+    public const string Layout = "layout";
 #pragma warning restore CS1591
 
     private static readonly Dictionary<string, string> Titles = new()
     {
+        [Layout] = "Binding layout",
         [EmptyContext] = "Empty mapping context",
         [EmptySlot] = "Empty slot",
         [NoAction] = "Mapping without an action",

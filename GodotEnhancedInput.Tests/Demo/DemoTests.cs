@@ -36,6 +36,15 @@ public class DemoTests(EngineFixture fixture)
         root.Free();
     }
 
+    // A fresh load (sub-resources too): a cached instance the .NET finalizer is releasing on its own thread, after
+    // another test dropped it, can come back as nothing (an intermittent CI failure; see CodeGenTests).
+    private static T Fresh<T>(string path) where T : Resource
+    {
+        var loaded = ResourceLoader.Load(path, null, ResourceLoader.CacheMode.IgnoreDeep);
+        loaded.Should().BeOfType<T>($"{path} should load");
+        return (T)loaded;
+    }
+
     private static void Save(Resource resource, string path)
     {
         ResourceSaver.Save(resource, path).Should().Be(Error.Ok);
@@ -45,8 +54,8 @@ public class DemoTests(EngineFixture fixture)
     [Fact]
     public void SavedContexts_LoadWithTheirBindings()
     {
-        var gameplay = ResourceLoader.Load<EnhancedInputMappingContext>(Gameplay, cacheMode: ResourceLoader.CacheMode.Ignore);
-        var menu = ResourceLoader.Load<EnhancedInputMappingContext>(Menu, cacheMode: ResourceLoader.CacheMode.Ignore);
+        var gameplay = Fresh<EnhancedInputMappingContext>(Gameplay);
+        var menu = Fresh<EnhancedInputMappingContext>(Menu);
         var expected = new DemoContent();
 
         gameplay.Should().NotBeNull();
@@ -66,7 +75,7 @@ public class DemoTests(EngineFixture fixture)
     [Fact]
     public void SavedContexts_Drive_ChordTapHoldAndCombo()
     {
-        var gameplay = ResourceLoader.Load<EnhancedInputMappingContext>(Gameplay);
+        var gameplay = Fresh<EnhancedInputMappingContext>(Gameplay);
         EnhancedInputAction Find(string name) => gameplay.Bindings.First(b => b.Action.Name == name).Action;
         using var rig = new Rig().Add(gameplay);
 
@@ -90,8 +99,8 @@ public class DemoTests(EngineFixture fixture)
     [Fact]
     public void SavedContexts_SharedRebindIds_MoveTogether()
     {
-        var gameplay = ResourceLoader.Load<EnhancedInputMappingContext>(Gameplay);
-        var menu = ResourceLoader.Load<EnhancedInputMappingContext>(Menu);
+        var gameplay = Fresh<EnhancedInputMappingContext>(Gameplay);
+        var menu = Fresh<EnhancedInputMappingContext>(Menu);
         EnhancedInputAction Find(EnhancedInputMappingContext c, string name) => c.Bindings.First(b => b.Action.Name == name).Action;
         using var rig = new Rig().Add(gameplay);
         rig.Player.RegisterRebindContext(menu);
@@ -107,9 +116,7 @@ public class DemoTests(EngineFixture fixture)
     [Fact]
     public void DemoScene_Runs_AndOpensTheMenu()
     {
-        var packed = ResourceLoader.Load<PackedScene>(Scene);
-        packed.Should().NotBeNull();
-        var demo = packed.Instantiate<GodotEnhancedInput.Demo.Demo>();
+        var demo = Fresh<PackedScene>(Scene).Instantiate<GodotEnhancedInput.Demo.Demo>();
         demo.PersistBindings = false;
         fixture.Tree.Root.AddChild(demo);
         try
@@ -143,7 +150,7 @@ public class DemoTests(EngineFixture fixture)
     [Fact]
     public void DemoScene_SecondJoypadJoinsAsANewPlayer()
     {
-        var demo = ResourceLoader.Load<PackedScene>(Scene).Instantiate<GodotEnhancedInput.Demo.Demo>();
+        var demo = Fresh<PackedScene>(Scene).Instantiate<GodotEnhancedInput.Demo.Demo>();
         demo.PersistBindings = false;
         fixture.Tree.Root.AddChild(demo);
         var system = EnhancedInput.Instance ?? demo.GetNode<EnhancedInput>("EnhancedInput");

@@ -9,7 +9,8 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// One player's rebinding choices: for each rebind id, the source that replaces the binding's own.
 /// A null source means "cleared" (the binding reads nothing). Ids that no current binding uses are
-/// kept, so a profile survives contexts that are not loaded yet.
+/// kept, so a profile survives contexts that are not loaded yet. It also keeps the player's settings and
+/// the binding layout they chose (<see cref="Layout"/>).
 /// </summary>
 public sealed class InputProfile
 {
@@ -30,6 +31,24 @@ public sealed class InputProfile
     }
 
     private Action _changed;
+
+    /// <summary>
+    /// The binding layout the player chose, by id ("" : the base bindings), or null when the profile does not say
+    /// (the player keeps the layout it has). <see cref="InputPlayer.SetLayout(string)"/> records it here, and a player
+    /// given this profile switches to it once its configuration has that layout.
+    /// </summary>
+    public string Layout
+    {
+        get => _layout;
+        set
+        {
+            if (_layout == value) return;
+            _layout = value;
+            RaiseChanged();
+        }
+    }
+
+    private string _layout;
 
     /// <summary>The rebind ids that have an override.</summary>
     public IEnumerable<string> OverriddenIds => _overrides.Keys;
@@ -108,11 +127,12 @@ public sealed class InputProfile
         return true;
     }
 
-    /// <summary>Copies another profile's overrides and settings over this one's (a preset), as one change.</summary>
+    /// <summary>Copies another profile's overrides, settings and layout (when it has one) over this one's (a preset), as one change.</summary>
     public void Apply(InputProfile preset, bool replace = false)
     {
         if (preset == null) return;
         if (replace) { _overrides.Clear(); _settings.Clear(); }
+        if (preset._layout != null) _layout = preset._layout;
         foreach (var pair in preset._overrides) _overrides[pair.Key] = pair.Value == null ? null : (InputSource)pair.Value.Duplicate();
         foreach (var pair in preset._settings) _settings[pair.Key] = pair.Value;
         RaiseChanged();
@@ -176,6 +196,7 @@ public sealed class InputProfile
             ["overrides"] = overrides,
             ["settings"] = settings,
         };
+        if (_layout != null) root["layout"] = _layout;
         return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
 
@@ -202,6 +223,7 @@ public sealed class InputProfile
 
         var profile = new InputProfile();
         if (obj["name"] is JsonValue nameValue && nameValue.TryGetValue<string>(out var name)) profile.Name = name;
+        if (obj["layout"] is JsonValue layoutValue && layoutValue.TryGetValue<string>(out var layout)) profile._layout = layout;
 
         if (obj["overrides"] is JsonArray entries)
         {

@@ -286,6 +286,18 @@ public static class InputGlyphs
             var paths = prompt.Source == null ? new List<string>() : GetGlyphPaths(prompt.Source, prompt.Style, outline);
             return paths.Count == 0 ? null : RenderStrip(paths, height, tone, tint);
         }
+        if (prompt.LayoutSetsGlyph)
+        {
+            // The layout's glyph (or the automatic one of its source), with the mapping's tint and flair.
+            var glyph = prompt.LayoutGlyph;
+            var paths = glyph == null ? GetGlyphPaths(prompt.Source, prompt.Style, outline)
+                : new List<string> { HasFile(glyph) ? glyph.ResourcePath : EmbeddedPath(glyph) };
+            if (paths.Count == 0) return null;
+            var flair = FlairPathOf(binding) ?? (binding.PromptFlair != null ? EmbeddedPath(binding.PromptFlair) : null);
+            return binding.HasPromptTint
+                ? RenderStrip(paths, height, GlyphTone.Tinted, new Color(binding.PromptTint, 1f), flair: flair)
+                : RenderStrip(paths, height, tone, tint, flair: flair);
+        }
         bool rebound = !ReferenceEquals(prompt.Source, binding.Source);
         return RenderMapping(binding, rebound ? prompt.Source : null, prompt.Style, height, tone, tint, outline);
     }

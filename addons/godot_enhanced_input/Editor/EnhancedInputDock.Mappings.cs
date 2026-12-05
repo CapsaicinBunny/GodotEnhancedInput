@@ -211,6 +211,7 @@ public partial class EnhancedInputDock
         var bold = _ui.BoldFont;
         var tagsDraw = Callable.From<TreeItem, Rect2>(DrawTagsCell);
         var pathDraw = Callable.From<TreeItem, Rect2>(DrawPathCell);
+        var layout = EditingLayout;   // the mappings as this layout has them (null: the base)
         foreach (var (path, context) in FilteredContexts())
         {
             var contextItem = _bindings.CreateItem(root);
@@ -236,6 +237,10 @@ public partial class EnhancedInputDock
                 if (g < 0) groups.Add((action, new List<int> { i }));
                 else groups[g].Indices.Add(i);
             }
+            // Actions only the layout binds here get a row too.
+            var added = layout?.AddedBindings(context) ?? new List<ActionBinding>();
+            foreach (var binding in added)
+                if (BindingEditing.Matches(binding, _search.Text) && !groups.Any(x => x.Action == binding.Action)) groups.Add((binding.Action, new List<int>()));
             if (groups.Count == 0 && !string.IsNullOrWhiteSpace(_search.Text)) { contextItem.Free(); continue; }
             contextItem.SetText(1, groups.Count == 1 ? "1 action" : $"{groups.Count} actions");
             if (bold != null) contextItem.SetCustomFont(1, bold);
@@ -294,8 +299,11 @@ public partial class EnhancedInputDock
                         item.SetTooltipText(0, string.Join("\n", mine.Select(x => x.Message)));
                         if (worst > groupWorst) groupWorst = worst;
                     }
+                    if (layout != null) MarkLayoutRow(item, layout, context, binding);
                     if (path == _selectedPath && i == _selectedIndex) reselect = item;
                 }
+                foreach (var binding in added)
+                    if (binding.Action == action && BindingEditing.Matches(binding, _search.Text)) AddLayoutRow(group, layout, context, path, binding);
                 if (groupWorst >= IssueSeverity.Warning) group.SetCustomColor(0, groupWorst == IssueSeverity.Error ? _ui.Error : _ui.Warning);
             }
         }
@@ -392,6 +400,11 @@ public partial class EnhancedInputDock
         _detailPath = _ui.Mono(string.Empty, muted: true);
         body.AddChild(_detailPath);
         body.AddChild(_ui.Rule());
+        // The selected mapping in the editing layout (shown while a layout is edited).
+        var layoutCard = _ui.Column(6);
+        layoutCard.Name = "MappingLayoutCard";
+        layoutCard.Visible = false;
+        body.AddChild(layoutCard);
 
         _selectionSummary = _ui.Column(10);
         body.AddChild(_selectionSummary);
@@ -701,6 +714,7 @@ public partial class EnhancedInputDock
         var binding = SelectedBinding();
         var context = SelectedContext();
         _addBinding.Disabled = context == null;
+        ShowMappingLayoutCard(binding, context);
         SetDetailEnabled(binding != null);
         _updatingDetail = true;
         try

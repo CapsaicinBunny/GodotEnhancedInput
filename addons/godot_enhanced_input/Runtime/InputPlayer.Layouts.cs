@@ -1,0 +1,165 @@
+using System.Collections.Generic;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>Alternate binding layouts (<see cref="InputBindingLayout"/>): which one the player uses, and resolving bindings through it.</summary>
+public partial class InputPlayer
+{
+    /// <summary>Emitted when the player switches layouts (the new layout's id; empty for the base bindings).</summary>
+    [Signal] public delegate void LayoutChangedEventHandler(string layoutId);
+
+    private InputBindingLayout _layout;
+    private long _layoutSignature;
+
+    /// <summary>
+    /// The binding layout the player uses, or null for the base bindings (the default layout). Setting it is
+    /// <see cref="SetLayout(InputBindingLayout)"/>.
+    /// </summary>
+    public InputBindingLayout Layout
+    {
+        get => _layout;
+        set => SetLayout(value);
+    }
+
+    /// <summary>The id of the layout the player uses (empty: the base bindings).</summary>
+    public string LayoutId => _layout?.Id ?? string.Empty;
+
+    /// <summary>
+    /// Switches to a layout of the loaded configuration by id or display name (empty or null: the base
+    /// bindings). False, and nothing changes, when the configuration has no such layout.
+    /// </summary>
+    public bool SetLayout(string idOrName)
+    {
+        if (string.IsNullOrEmpty(idOrName))
+        {
+            SetLayout((InputBindingLayout)null);
+            return true;
+        }
+        var layout = Configuration?.FindLayout(idOrName);
+        if (layout == null) return false;
+        SetLayout(layout);
+        return true;
+    }
+
+    /// <summary>
+    /// Switches to a layout (null: the base bindings). The active contexts stay active; their bindings are compiled
+    /// again once, before the next tick. A binding whose input, modifiers and triggers are the same in both layouts
+    /// keeps its state (a hold under way goes on); one that changed starts afresh, ending as
+    /// <see cref="InputEndReason.LayoutChanged"/>. The player's own rebinds still apply on top of the layout.
+    /// </summary>
+    public void SetLayout(InputBindingLayout layout)
+    {
+        if (ReferenceEquals(_layout, layout)) return;
+        _layout = layout;
+        Profile.Layout = LayoutId;   // the player's choice is saved with their profile
+        _planDirty = true;
+        _planChangeReason = InputEndReason.LayoutChanged;
+        EmitSignal(SignalName.BindingsChanged);
+        EmitSignal(SignalName.LayoutChanged, LayoutId);
+    }
+
+    // The layout the profile names, once the configuration has it (a profile set before the config waits for it).
+    private void ApplyProfileLayout()
+    {
+        var id = _profile?.Layout;
+        if (id == null || id == LayoutId) return;
+        if (id.Length == 0) SetLayout((InputBindingLayout)null);
+        else if (Configuration?.FindLayout(id) is { } layout) SetLayout(layout);
+    }
+
+    /// <summary>Goes back to the base bindings (the default layout).</summary>
+    public void ResetLayout() => SetLayout((InputBindingLayout)null);
+
+    /// <summary>The layouts the player can switch to: the loaded configuration's.</summary>
+    public List<InputBindingLayout> GetLayouts()
+    {
+        var list = new List<InputBindingLayout>();
+        if (Configuration != null)
+            foreach (var layout in Configuration.Layouts)
+                if (layout != null) list.Add(layout);
+        return list;
+    }
+
+    /// <summary>
+    /// A binding as the player's layout resolves it (what it reads before the player's own rebinds, its modifiers,
+    /// triggers, whether it is used, its glyph). <paramref name="context"/> may be null.
+    /// </summary>
+    public ResolvedBinding ResolveBinding(ActionBinding binding, EnhancedInputMappingContext context = null)
+        => InputBindingLayout.Resolve(_layout, context, binding);
+
+    /// <summary>
+    /// The bindings a context has for this player in its layout: its own, without those the layout disables, then
+    /// those the layout adds.
+    /// </summary>
+    public List<ActionBinding> GetBindings(EnhancedInputMappingContext context)
+    {
+        var list = new List<ActionBinding>();
+        if (context == null) return list;
+        foreach (var binding in context.Bindings)
+            if (binding != null && (_layout == null || ResolveBinding(binding, context).Enabled)) list.Add(binding);
+        if (_layout != null)
+            foreach (var binding in _layout.AddedBindings(context))
+                if (ResolveBinding(binding, context).Enabled) list.Add(binding);
+        return list;
+    }
+
+    /// <summary>The triggers a binding has in the player's layout.</summary>
+    public Godot.Collections.Array<InputTrigger> GetEffectiveTriggers(ActionBinding binding)
+        => _layout == null || binding == null ? binding?.Triggers : ResolveBinding(binding).Triggers;
+
+    /// <summary>The glyph a binding's prompts show in the player's layout (null: automatic).</summary>
+    public Texture2D GetEffectivePromptGlyph(ActionBinding binding)
+        => _layout == null || binding == null ? binding?.PromptGlyph : ResolveBinding(binding).PromptGlyph;
+
+    /// <summary>What a binding reads in the player's layout, before the player's own rebinds.</summary>
+    private InputSource LayoutSource(ActionBinding binding)
+        => _layout == null || binding == null ? binding?.Source : ResolveBinding(binding).Source;
+
+    // Whether the layout (or one it inherits from) changed since the bindings were compiled.
+    private bool LayoutIsStale() => _layout != null && _layout.Signature != _layoutSignature;
+
+    // ------------------------------------------------------------------
+    //  What else the layout changes: a binding's groups, controllers and rebind id; an action's own settings
+    // ------------------------------------------------------------------
+
+    /// <summary>The slot a binding is rebound by in the player's layout (empty: not rebindable there).</summary>
+    public string GetEffectiveRebindId(ActionBinding binding)
+        => binding == null ? string.Empty : _layout == null ? binding.RebindId ?? string.Empty : InputBindingLayout.Resolve(_layout, null, binding).RebindId;
+
+    /// <summary>The input modes a binding belongs to in the player's layout (empty: every mode).</summary>
+    public string[] GetEffectiveGroups(ActionBinding binding)
+        => binding == null ? System.Array.Empty<string>() : _layout == null ? binding.Groups : InputBindingLayout.Resolve(_layout, null, binding).Groups;
+
+    /// <summary>The controllers a binding works on in the player's layout (none: every controller).</summary>
+    public ControllerTypes GetEffectiveControllers(ActionBinding binding)
+        => binding == null ? ControllerTypes.None : _layout == null ? binding.Controllers : InputBindingLayout.Resolve(_layout, null, binding).Controllers;
+
+    // An action's own settings as the player's layout has them, resolved once per plan (cleared when it compiles).
+    private readonly Dictionary<EnhancedInputAction, ResolvedAction> _actionSettings = new();
+
+    /// <summary>An action's own modifiers, triggers, events and accumulation as the player's layout has them.</summary>
+    public ResolvedAction GetEffectiveActionSettings(EnhancedInputAction action)
+    {
+        if (action == null) return default;
+        if (_layout == null) return InputBindingLayout.ResolveAction(null, action);
+        if (!_actionSettings.TryGetValue(action, out var settings)) _actionSettings[action] = settings = InputBindingLayout.ResolveAction(_layout, action);
+        return settings;
+    }
+
+    // The action's own lists and accumulation in the layout (the action's own when no layout is used: no lookup).
+    private Godot.Collections.Array<InputModifier> ActionModifiers(EnhancedInputAction action) => _layout == null ? action.Modifiers : GetEffectiveActionSettings(action).Modifiers;
+
+    private Godot.Collections.Array<InputTrigger> ActionTriggers(EnhancedInputAction action) => _layout == null ? action.Triggers : GetEffectiveActionSettings(action).Triggers;
+
+    private Godot.Collections.Array<ActionEvent> ActionEventsOf(EnhancedInputAction action) => _layout == null ? action.Events : GetEffectiveActionSettings(action).Events;
+
+    // A layout that swaps an action's modifiers or triggers: the old ones' memories are not carried over.
+    private static void KeepActionMemories(ActionState state, object modifiers, object triggers)
+    {
+        if (!ReferenceEquals(state.ModifierList, modifiers)) { state.ModifierList = modifiers; state.ModifierMemories = System.Array.Empty<ModifierMemory>(); }
+        if (!ReferenceEquals(state.TriggerList, triggers)) { state.TriggerList = triggers; state.TriggerMemories = System.Array.Empty<TriggerMemory>(); }
+    }
+
+    private ValueAccumulation ActionAccumulation(EnhancedInputAction action) => _layout == null ? action.Accumulation : GetEffectiveActionSettings(action).Accumulation;
+}

@@ -171,6 +171,7 @@ public partial class InputPlayer : Node, ISourceReader
         public EnhancedInputAction Action;
         public InputSource Source;
         public SourceKey[] Keys;
+        public ControllerTypes Controllers;   // the controllers it reads, as the layout has them
         public InputModifier[] Modifiers;
         public InputTrigger[] Triggers;
         public bool HasTriggers;
@@ -360,7 +361,7 @@ public partial class InputPlayer : Node, ISourceReader
 
         if (options.IgnoreHeldSourcesUntilReleased)
         {
-            foreach (var binding in context.Bindings)
+            foreach (var binding in GetBindings(context))
             {
                 var source = GetEffectiveSource(binding);
                 if (source == null) continue;
@@ -392,7 +393,7 @@ public partial class InputPlayer : Node, ISourceReader
         if (entry == null) return false;
         entry.Removed = true;
         _entries.Remove(entry);
-        foreach (var binding in context.Bindings) ForgetBuffered(binding?.Action);
+        foreach (var binding in GetBindings(context)) ForgetBuffered(binding?.Action);
         _planDirty = true;
         _planChangeReason = InputEndReason.ContextRemoved;
         RebuildNameIndex();
@@ -446,7 +447,7 @@ public partial class InputPlayer : Node, ISourceReader
     {
         _actionsByName.Clear();
         foreach (var entry in _entries)
-            foreach (var binding in entry.Context.Bindings)
+            foreach (var binding in GetBindings(entry.Context))
                 IndexAction(binding?.Action);
         if (Configuration != null)
             foreach (var action in Configuration.Actions) IndexAction(action);

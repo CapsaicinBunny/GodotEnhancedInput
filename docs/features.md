@@ -80,6 +80,7 @@ requirement IDs link the [design](design.md) to those tests).
 | Local multiplayer: joypad assignment, joining, per-player contexts and profiles | ✅ / 🔌 | PLR-* |
 | Touch sources, gestures, on-screen stick, buttons and drag zone, safe area, editable layouts | ✅ / 🔌 | Needs a real touchscreen |
 | Rebinding: slots, conflicts, capture, composite parts, named profiles, presets, safe writes | ✅ | MAP-* |
+| Binding layouts: sparse per-property overrides of bindings and actions, inheritance, added and disabled bindings, switching that keeps unchanged bindings' state, validation; the player's layout kept in their profile; edited in Actions & Layouts, Mappings and Graph | ✅ / 🔌 | LAY-1…10; the editor views not yet all checked by hand |
 | Input modes, player settings, hold-to-toggle, accessibility presets | ✅ | MDE-* |
 | Prompts: names in the layout's labels and pad styles; icon sets; glyphs (Kenney, CC0) | ✅ | PRM-6 |
 | Text dump and F3 debug overlay | ✅ | DBG-* |

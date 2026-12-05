@@ -90,11 +90,12 @@ public partial class InputPlayer
         if (modifier == null) return null;
         if (binding == null)
         {
-            if (action?.Modifiers == null) return null;
-            int at = action.Modifiers.IndexOf(modifier);
+            var modifiers = action == null ? null : ActionModifiers(action);
+            if (modifiers == null) return null;
+            int at = modifiers.IndexOf(modifier);
             if (at < 0) return null;
             var state = GetOrCreateState(action);
-            EnsureArray(ref state.ModifierMemories, action.Modifiers.Count);
+            EnsureArray(ref state.ModifierMemories, modifiers.Count);
             return state.ModifierMemories[at];
         }
         if (PlanIsStale()) CompilePlan();

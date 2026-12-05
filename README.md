@@ -106,7 +106,7 @@ tracked values, ownership by device identity). What is tested and what still nee
 
 ## Requirements
 
-- Godot 4.8 or later, **.NET edition** (tested with 4.8 rc1; 4.8 adds the joypad touchpad API the plugin uses)
+- Godot 4.8 or later, **.NET edition** (tested with 4.8 rc2; 4.8 adds the joypad touchpad API the plugin uses)
 - A C# project (the .NET SDK your Godot version asks for)
 
 ## Install
@@ -213,6 +213,7 @@ touch controls (F2 on desktop). Open `demo.tscn` and press F6.
 | [Sequences and macros](docs/sequences.md) | macros as graphs of presses, chords, stick motions, waits and events; the Graph tab, recording and testing |
 | [Conditions](docs/conditions.md) | conditions shared by triggers and modifiers: other actions, device, control scheme, context, time, settings, code; All of, Any of, Not |
 | [Rebinding](docs/rebinding.md) | rebindable bindings, slots, conflicts, capture, composite parts, named profiles and presets |
+| [Binding layouts](docs/layouts.md) | alternate layouts (southpaw, one-handed, accessibility): sparse overrides, inheritance, switching at runtime, editing them in the dock |
 | [Modes and accessibility](docs/modes-and-accessibility.md) | input modes, player settings, hold-to-toggle, accessibility presets |
 | [Players and touch](docs/players-and-touch.md) | local multiplayer, joypad assignment, joining, touch sources, gestures, on-screen controls, safe area, touch layouts |
 | [Prompts and debugging](docs/prompts-and-debugging.md) | button prompts, joypad styles, icon sets, text dump, F3 overlay |

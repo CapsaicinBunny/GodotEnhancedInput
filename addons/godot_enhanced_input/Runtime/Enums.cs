@@ -565,6 +565,8 @@ public enum InputEndReason
     SystemCanceled,
     /// <summary>A newer input took over (a touch contact with <see cref="ContactSelection.Latest"/> moving to a newer finger).</summary>
     TakenOver,
+    /// <summary>The player switched binding layouts and the binding changed in the new one (<see cref="InputPlayer.SetLayout(string)"/>).</summary>
+    LayoutChanged,
 }
 
 /// <summary>

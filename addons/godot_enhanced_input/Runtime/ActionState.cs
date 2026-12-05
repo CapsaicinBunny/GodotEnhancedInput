@@ -195,6 +195,7 @@ public sealed class ActionState
     internal bool Resolving;
     internal ModifierMemory[] ModifierMemories = System.Array.Empty<ModifierMemory>();
     internal TriggerMemory[] TriggerMemories = System.Array.Empty<TriggerMemory>();
+    internal object ModifierList, TriggerList;   // the lists the memories belong to (a layout may swap them)
 
     /// <summary>
     /// Moves to the next phase and works out the events of the transition:

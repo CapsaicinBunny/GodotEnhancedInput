@@ -297,7 +297,7 @@ public partial class InputPlayer
 
     private bool PlanIsStale()
     {
-        if (_planDirty) return true;
+        if (_planDirty || LayoutIsStale()) return true;
         foreach (var entry in _ordered)
         {
             var context = entry.Context;
@@ -310,11 +310,14 @@ public partial class InputPlayer
 
     /// <summary>
     /// Reads every active binding once — its action, effective source, the channels it reads, and its
-    /// modifier and trigger lists — in context order. Reused until something it depends on changes.
+    /// modifier and trigger lists, as the player's layout resolves them — in context order, then the bindings
+    /// the layout adds to each context. Reused until something it depends on changes.
     /// </summary>
     private void CompilePlan()
     {
         _planDirty = false;
+        _layoutSignature = _layout?.Signature ?? 0;
+        _actionSettings.Clear();
         PlanCompileCount++;
         OrderEntries();
         _plan.Clear();
@@ -329,35 +332,12 @@ public partial class InputPlayer
             int count = bindings.Count;
             entry.PlanCount = count;
 
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < count; i++) CompileBinding(entry, bindings[i], i);
+            // Bindings the layout adds: their memories follow the context's own.
+            if (_layout != null)
             {
-                var binding = bindings[i];
-                var action = binding?.Action;
-                if (action == null) continue;
-                if (!IsBindingActive(binding)) continue;   // not in the active mode's groups
-
-                var source = GetEffectiveSource(binding);
-                _keyScratch.Clear();
-                source?.CollectKeys(_keyScratch);
-                var compiled = new CompiledBinding
-                {
-                    Entry = entry,
-                    Index = i,
-                    Binding = binding,
-                    Action = action,
-                    Source = source,
-                    Keys = _keyScratch.ToArray(),
-                    Modifiers = ToArray(binding.Modifiers),
-                    Triggers = ToArray(binding.Triggers),
-                    PollsSensors = source != null && UsesSensors(source),
-                    PointerRay = PointerRayOf(action, source),
-                };
-                compiled.HasTriggers = HasTriggers(compiled.Triggers);
-                _plan.Add(compiled);
-
-                if (!_bindingsByAction.TryGetValue(action, out var list))
-                    _bindingsByAction[action] = list = new List<CompiledBinding>();
-                list.Add(compiled);
+                var added = _layout.AddedBindings(context);
+                for (int j = 0; j < added.Count; j++) CompileBinding(entry, added[j], count + j);
             }
         }
 
@@ -372,8 +352,8 @@ public partial class InputPlayer
                     _actionsByKey[compiled.Keys[k]] = actions = new List<EnhancedInputAction>(2);
                 if (!actions.Contains(compiled.Action)) actions.Add(compiled.Action);
             }
-            if (ReadsOtherActions(compiled.Triggers) || ReadsOtherActions(compiled.Action.Triggers)
-                || ModifiersReadOtherActions(compiled.Modifiers) || ModifiersReadOtherActions(compiled.Action.Modifiers))
+            if (ReadsOtherActions(compiled.Triggers) || ReadsOtherActions(ActionTriggers(compiled.Action))
+                || ModifiersReadOtherActions(compiled.Modifiers) || ModifiersReadOtherActions(ActionModifiers(compiled.Action)))
                 if (!_alwaysEvaluate.Contains(compiled.Action)) _alwaysEvaluate.Add(compiled.Action);
         }
 
@@ -385,6 +365,40 @@ public partial class InputPlayer
     }
 
     private readonly List<EnhancedInputAction> _keyActions = new();
+
+    // One binding into the plan, as the layout resolves it (skipped when disabled there or outside the mode's groups).
+    private void CompileBinding(ContextEntry entry, ActionBinding binding, int index)
+    {
+        var action = binding?.Action;
+        if (action == null) return;
+        var resolved = InputBindingLayout.Resolve(_layout, entry.Context, binding);
+        if (!resolved.Enabled) return;
+        if (_activeMode != null && !_activeMode.Allows(resolved.Groups)) return;   // not in the active mode's groups (as the layout has them)
+
+        var source = GetEffectiveSource(binding, resolved.Source);
+        _keyScratch.Clear();
+        source?.CollectKeys(_keyScratch);
+        var compiled = new CompiledBinding
+        {
+            Entry = entry,
+            Index = index,
+            Binding = binding,
+            Action = action,
+            Source = source,
+            Keys = _keyScratch.ToArray(),
+            Controllers = resolved.Controllers,
+            Modifiers = ToArray(resolved.Modifiers),
+            Triggers = ToArray(resolved.Triggers),
+            PollsSensors = source != null && UsesSensors(source),
+            PointerRay = PointerRayOf(action, source),
+        };
+        compiled.HasTriggers = HasTriggers(compiled.Triggers);
+        _plan.Add(compiled);
+
+        if (!_bindingsByAction.TryGetValue(action, out var list))
+            _bindingsByAction[action] = list = new List<CompiledBinding>();
+        list.Add(compiled);
+    }
 
     private static T[] ToArray<[MustBeVariant] T>(Godot.Collections.Array<T> array) where T : GodotObject
     {
@@ -598,7 +612,7 @@ public partial class InputPlayer
             ActionEvents.Completed => SignalName.ActionCompleted,
             _ => SignalName.ActionCanceled,
         };
-        if (action.Events is { Count: > 0 } && MomentOf(flag) is { } moment) QueueActionMoment(action, moment);   // the action's own events
+        if (ActionEventsOf(action) is { Count: > 0 } && MomentOf(flag) is { } moment) QueueActionMoment(action, moment);   // the action's own events
         if (!EmitActionSignals) return;
         // The argument list and the action's variant are reused, so emitting does not allocate.
         if (!state.SignalArgReady)

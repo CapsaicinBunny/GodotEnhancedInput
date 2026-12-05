@@ -52,6 +52,7 @@ public partial class InputPlayer
         _planDirty = true;
         _planChangeReason = InputEndReason.BindingChanged;
         EmitSignal(SignalName.BindingsChanged);
+        ApplyProfileLayout();
     }
 
     /// <summary>The default file for this player's profile.</summary>
@@ -83,23 +84,29 @@ public partial class InputPlayer
 
     /// <summary>
     /// The source a binding reads for this player: the profile's override for its rebind id (or for one
-    /// of its former ids, which is then moved to the current id), else the binding's own source.
+    /// of its former ids, which is then moved to the current id), else what it reads in the player's layout
+    /// (<see cref="Layout"/>), else the binding's own source.
     /// </summary>
-    public InputSource GetEffectiveSource(ActionBinding binding)
+    public InputSource GetEffectiveSource(ActionBinding binding) => GetEffectiveSource(binding, LayoutSource(binding));
+
+    // The profile's override, else the source the layout gives the binding.
+    private InputSource GetEffectiveSource(ActionBinding binding, InputSource layoutSource)
     {
         if (binding == null) return null;
-        if (!binding.IsRebindable) return binding.Source;
+        string rebindId = GetEffectiveRebindId(binding);   // a layout may rebind it by a slot of its own
+        if (string.IsNullOrEmpty(rebindId)) return layoutSource;
 
         var profile = Profile;
-        if (profile.TryGetOverride(binding.RebindId, out var source)) return source;
+        if (profile.TryGetOverride(rebindId, out var source)) return source;
 
+        // Former ids belong to the binding's own slot (not to one a layout gives it).
         var former = binding.RebindFormerIds;
-        if (former != null && former.Length > 0)
+        if (former != null && former.Length > 0 && rebindId == binding.RebindId)
         {
             foreach (var old in former)
-                if (profile.Migrate(old, binding.RebindId) && profile.TryGetOverride(binding.RebindId, out source)) return source;
+                if (profile.Migrate(old, rebindId) && profile.TryGetOverride(rebindId, out source)) return source;
         }
-        return binding.Source;
+        return layoutSource;
     }
 
     // ------------------------------------------------------------------
@@ -134,22 +141,23 @@ public partial class InputPlayer
         var byId = new System.Collections.Generic.Dictionary<string, RebindSlot>(StringComparer.Ordinal);
         foreach (var context in GetKnownContexts())
         {
-            foreach (var binding in context.Bindings)
+            foreach (var binding in GetBindings(context))
             {
-                if (binding == null || !binding.IsRebindable) continue;
-                if (!byId.TryGetValue(binding.RebindId, out var slot))
+                string rebindId = GetEffectiveRebindId(binding);
+                if (binding == null || string.IsNullOrEmpty(rebindId)) continue;
+                if (!byId.TryGetValue(rebindId, out var slot))
                 {
                     var current = GetEffectiveSource(binding);
-                    slot = new RebindSlot(binding.RebindId)
+                    slot = new RebindSlot(rebindId)
                     {
-                        DisplayName = string.IsNullOrEmpty(binding.RebindDisplayName) ? binding.Action?.GetDisplayName() ?? binding.RebindId : binding.RebindDisplayName,
+                        DisplayName = string.IsNullOrEmpty(binding.RebindDisplayName) ? binding.Action?.GetDisplayName() ?? rebindId : binding.RebindDisplayName,
                         Category = binding.RebindCategory ?? string.Empty,
                         Action = binding.Action,
-                        DefaultSource = binding.Source,
+                        DefaultSource = LayoutSource(binding),   // the layout's input: resetting a rebind goes back to it
                         CurrentSource = current,
-                        IsOverridden = Profile.HasOverride(binding.RebindId),
+                        IsOverridden = Profile.HasOverride(rebindId),
                     };
-                    byId[binding.RebindId] = slot;
+                    byId[rebindId] = slot;
                     slots.Add(slot);
                 }
                 slot._bindings.Add((context, binding));
@@ -185,21 +193,23 @@ public partial class InputPlayer
         {
             contexts = new List<EnhancedInputMappingContext>();
             foreach (var context in known)
-                foreach (var binding in context.Bindings)
-                    if (binding != null && binding.RebindId == id) { contexts.Add(context); break; }
+                foreach (var binding in GetBindings(context))
+                    if (binding != null && GetEffectiveRebindId(binding) == id) { contexts.Add(context); break; }
         }
 
         var reportedIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var context in contexts)
         {
-            foreach (var binding in context.Bindings)
+            foreach (var binding in GetBindings(context))
             {
                 if (binding == null || binding.Action == null) continue;
-                if (binding.IsRebindable && (binding.RebindId == id || reportedIds.Contains(binding.RebindId))) continue;
+                string rebindId = GetEffectiveRebindId(binding);
+                bool rebindable = !string.IsNullOrEmpty(rebindId);
+                if (rebindable && (rebindId == id || reportedIds.Contains(rebindId))) continue;
                 var current = GetEffectiveSource(binding);
                 if (current == null || !current.Overlaps(source)) continue;
-                if (binding.IsRebindable) reportedIds.Add(binding.RebindId);
-                conflicts.Add(new RebindConflict(context, binding, current));
+                if (rebindable) reportedIds.Add(rebindId);
+                conflicts.Add(new RebindConflict(context, binding, current, rebindId));
             }
         }
         return conflicts;
@@ -396,14 +406,15 @@ public partial class InputPlayer
     }
 
     /// <summary>The controllers a slot's mappings are limited to together (none when one of them takes any controller).</summary>
-    private static ControllerTypes ControllersOf(RebindSlot slot)
+    private ControllerTypes ControllersOf(RebindSlot slot)
     {
         var set = ControllerTypes.None;
         foreach (var (_, binding) in slot.Bindings)
         {
             if (binding == null) continue;
-            if (binding.Controllers == ControllerTypes.None) return ControllerTypes.None;
-            set |= binding.Controllers;
+            var controllers = GetEffectiveControllers(binding);
+            if (controllers == ControllerTypes.None) return ControllerTypes.None;
+            set |= controllers;
         }
         return set;
     }

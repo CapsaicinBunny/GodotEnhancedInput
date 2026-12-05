@@ -111,6 +111,21 @@ public partial class EnhancedInput
     /// <summary>The player with an index (null when there is none).</summary>
     public InputPlayer get_player(int index) => GetPlayer(index);
 
+    /// <summary>
+    /// Switches the first player to a binding layout of the loaded config, by id or name ("" goes back to the base
+    /// bindings). False, and nothing changes, when there is no such layout.
+    /// </summary>
+    public bool set_layout(string layout) => set_layout_for(layout, 0);
+
+    /// <summary>Switches a player to a binding layout by id or name ("" : the base bindings).</summary>
+    public bool set_layout_for(string layout, int player) => Player(player)?.SetLayout(layout) ?? false;
+
+    /// <summary>The id of the first player's binding layout ("" : the base bindings).</summary>
+    public string get_layout() => get_layout_for(0);
+
+    /// <summary>The id of a player's binding layout ("" : the base bindings).</summary>
+    public string get_layout_for(int player) => Player(player)?.LayoutId ?? string.Empty;
+
     // ------------------------------------------------------------------
     //  Structured values
     // ------------------------------------------------------------------

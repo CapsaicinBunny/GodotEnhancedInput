@@ -44,6 +44,63 @@ public partial class EnhancedInputDock : ISequenceHost
 
     string ISequenceHost.SelectedContextPath => _selectedPath;
 
+    InputBindingLayout ISequenceHost.EditingLayout => EditingLayout;
+
+    GodotObject ISequenceHost.LayoutOwner(string path, ActionBinding binding, BindingOverrideFields field, Dictionary<Resource, Resource> copies)
+        => LayoutOwnerOf(ContextAt(path), binding, field, copies);
+
+    ActionLayoutOverride ISequenceHost.ActionLayoutOwner(EnhancedInputAction action, ActionOverrideFields field, Dictionary<Resource, Resource> copies)
+        => ActionLayoutOwnerOf(action, field, copies);
+
+    Control ISequenceHost.ActionLayoutCard(EnhancedInputAction action)
+        => EditingLayout is { } layout && action != null ? ActionLayoutCard(layout, action) : null;
+
+    Control ISequenceHost.LayoutBindingCard(string path, ActionBinding binding)
+    {
+        var layout = EditingLayout;
+        var context = ContextAt(path);
+        if (layout == null || context == null || binding == null) return null;
+        return LayoutBindingSettings(layout, context, binding, layout.Resolve(context, binding));
+    }
+
+    IReadOnlyList<LayoutIssue> ISequenceHost.SequenceLayoutIssues()
+        => EditingLayout is { } layout ? InputBindingLayout.Validate(ConfigOfLayout(layout)) : System.Array.Empty<LayoutIssue>();
+
+    void ISequenceHost.EditLayout(string label, Action<EditorUndoRedoManager> fill)
+    {
+        if (EditingLayout is not { } layout || ConfigOfLayout(layout) is not { } config) return;
+        var undo = _plugin.GetUndoRedo();
+        undo.CreateAction(label);
+        fill(undo);
+        undo.AddDoMethod(this, MethodName.SaveLayouts, config);
+        undo.AddUndoMethod(this, MethodName.SaveLayouts, config);
+        undo.CommitAction();
+    }
+
+    void ISequenceHost.RemoveInLayout(string path, IReadOnlyList<ActionBinding> bindings)
+    {
+        var layout = EditingLayout;
+        var context = ContextAt(path);
+        if (layout == null || context == null || bindings.Count == 0) return;
+        EditLayouts(layout, bindings.Count == 1 ? $"Remove mapping in {layout.Name}" : $"Remove mappings in {layout.Name}", () =>
+        {
+            foreach (var binding in bindings)
+            {
+                if (layout.RemoveAddedBinding(context, binding)) continue;
+                PinBindingId(binding);
+                layout.SetEnabled(context, binding, false);
+            }
+        });
+    }
+
+    void ISequenceHost.AddInLayout(string path, ActionBinding binding)
+    {
+        var layout = EditingLayout;
+        var context = ContextAt(path);
+        if (layout == null || context == null || binding == null) return;
+        EditLayouts(layout, $"Map {binding.Action?.GetDisplayName()} in {layout.Name}", () => layout.AddBinding(context, binding));
+    }
+
     void ISequenceHost.EditContext(string path, string label, Action<EditorUndoRedoManager> fill)
     {
         var undo = _plugin.GetUndoRedo();
@@ -75,6 +132,18 @@ public partial class EnhancedInputDock : ISequenceHost
 
     void ISequenceHost.PickInput(string path, ActionBinding binding, Control anchor)
     {
+        // In a layout, the input goes to the layout (the binding itself when the layout added it).
+        if (EditingLayout is { } layout && ContextAt(path) is { } inLayout && binding != null)
+        {
+            var resolved = layout.Resolve(inLayout, binding);
+            OpenLayoutInputPicker($"Choose the input of {binding.Action?.Name} in {layout.Name} ({inLayout.Name}).", resolved.Source, source =>
+            {
+                if (source == null) return;
+                if (resolved.AddedBy == layout) EditLayouts(layout, $"Set input of {binding.Action?.Name} in {layout.Name}", () => binding.Source = source);
+                else EditLayouts(layout, $"Override input of {binding.Action?.Name} in {layout.Name}", () => { PinBindingId(binding); layout.SetSource(inLayout, binding, source); });
+            }, anchor);
+            return;
+        }
         // The input menu works on the selected binding: select it (without leaving the Graph tab), then open the menu.
         var context = ContextAt(path);
         if (context == null || binding == null) return;

@@ -299,6 +299,37 @@ public class GodotIntegrationTests(EngineFixture fixture)
         finally { system.Free(); }
     }
 
+    [Fact]
+    public void GDScript_SwitchesBindingLayouts()
+    {
+        var jump = EnhancedInputAction.Button("jump");
+        var gameplay = EnhancedInputMappingContext.Create("gameplay");
+        var key = gameplay.Add(jump, InputSource.ForKey(Key.Space));
+        var config = new EnhancedInputConfig();
+        config.Actions.Add(jump);
+        config.Contexts.Add(gameplay);
+        config.StartupContexts.Add(gameplay);
+        var southpaw = new InputBindingLayout { Id = "southpaw" };
+        southpaw.SetSource(gameplay, key, InputSource.ForKey(Key.J));
+        config.Layouts.Add(southpaw);
+        var system = new EnhancedInput();
+        try
+        {
+            var player = system.GetPlayer(0);
+            player.LoadConfiguration(config);
+            system.Call("set_layout", "southpaw").AsBool().Should().BeTrue();
+            system.Call("get_layout").AsString().Should().Be("southpaw");
+            player.FeedEvent(Rig.KeyEvent(Key.J, true));
+            system.Tick(Rig.Dt);
+            system.Call("is_triggered", "jump").AsBool().Should().BeTrue("J is jump in the layout");
+            system.Call("set_layout", "nope").AsBool().Should().BeFalse();
+            system.Call("get_layout_for", 0).AsString().Should().Be("southpaw", "an unknown layout changes nothing");
+            system.Call("set_layout_for", "", 0).AsBool().Should().BeTrue();
+            system.Call("get_layout").AsString().Should().BeEmpty("back on the base bindings");
+        }
+        finally { system.Free(); }
+    }
+
     // ------------------------------------------------------------------
     //  Review fixes
     // ------------------------------------------------------------------
