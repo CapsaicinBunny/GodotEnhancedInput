@@ -12,15 +12,17 @@ public class CodeGenTests
     private const string DemoConfig = "res://addons/godot_enhanced_input_demo/demo_input.tres";
     private const string DemoClassFile = "res://addons/godot_enhanced_input_demo/DemoInput.cs";
 
-    private static string DemoCode()
+    // A fresh load: other tests load the same config through the cache and drop it, and a cached instance the .NET
+    // finalizer is releasing on its own thread can come back as nothing (an intermittent CI failure, seen on macOS).
+    private static EnhancedInputConfig LoadDemoConfig()
     {
-        // A fresh load: other tests load the same config through the cache and drop it, and a cached instance the
-        // .NET finalizer is releasing on its own thread can come back as nothing (an intermittent CI failure).
         var loaded = ResourceLoader.Load(DemoConfig, null, ResourceLoader.CacheMode.IgnoreDeep);
         var config = loaded as EnhancedInputConfig;
         config.Should().NotBeNull($"{DemoConfig} should load as an input config (got {(loaded == null ? "nothing" : loaded.GetType().Name)})");
-        return InputCodeGenerator.Generate(config, "DemoInput", "GodotEnhancedInput.Demo", DemoConfig);
+        return config;
     }
+
+    private static string DemoCode() => InputCodeGenerator.Generate(LoadDemoConfig(), "DemoInput", "GodotEnhancedInput.Demo", DemoConfig);
 
     [Theory]
     [InlineData("move_left", "MoveLeft")]
@@ -82,7 +84,10 @@ public class CodeGenTests
     [Fact]
     public void GeneratedDemoClass_ResolvesEveryMember()
     {
-        var input = new GodotEnhancedInput.Demo.DemoInput();
+        // The parameterless constructor loads ConfigPath through the cache (see LoadDemoConfig): check the path, and
+        // resolve the members from a fresh load.
+        GodotEnhancedInput.Demo.DemoInput.ConfigPath.Should().Be(DemoConfig);
+        var input = new GodotEnhancedInput.Demo.DemoInput(LoadDemoConfig());
         input.Config.Should().NotBeNull();
         input.Gameplay.Context.Name.Should().Be("gameplay");
         input.Gameplay.Jump.Name.Should().Be("jump");
