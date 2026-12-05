@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Godot;
+using static GodotEnhancedInput.DiagnosticsUi;
 
 namespace GodotEnhancedInput;
 
@@ -113,7 +114,7 @@ public partial class InputScopeView : VBoxContainer
     {
         public Control Root;
         public AxisHistoryPlot Plot;
-        public StickVisualizer Stick;
+        public Label Range;
     }
 
     // State in a plain object: after the editor reloads the assembly it is made again and the view rebuilt.
@@ -122,6 +123,8 @@ public partial class InputScopeView : VBoxContainer
         public InputCapture Capture;
         public readonly PlotGroup Group = new();
         public readonly Dictionary<string, Lane> Lanes = new(StringComparer.Ordinal);
+        // Every stick's readings, for the inspector's stick plot (whichever stick is selected).
+        public readonly Dictionary<string, StickAnalyzer> Sticks = new(StringComparer.Ordinal);
         public readonly Dictionary<string, TreeItem> Items = new(StringComparer.Ordinal);
         public readonly HashSet<string> Unplotted = new(StringComparer.Ordinal);
         public readonly HashSet<string> Collapsed = new(StringComparer.Ordinal);
@@ -146,32 +149,38 @@ public partial class InputScopeView : VBoxContainer
     private ScopeState _s;
     private ScopeState S => _s ??= NewState();
 
-    private MenuButton CaptureMenu => GetNodeOrNull<MenuButton>("BarPanel/Bar/Capture");
-    private Label StateChip => GetNodeOrNull<Label>("BarPanel/Bar/State");
-    private Button FreezeButton => GetNodeOrNull<Button>("BarPanel/Bar/Freeze");
-    private OptionButton DeviceFilter => GetNodeOrNull<OptionButton>("BarPanel/Bar/Devices");
-    private OptionButton Window => GetNodeOrNull<OptionButton>("BarPanel/Bar/Window");
-    private OptionButton ScalePicker => GetNodeOrNull<OptionButton>("BarPanel/Bar/Scale");
-    private SpinBox ScaleMin => GetNodeOrNull<SpinBox>("BarPanel/Bar/ScaleMin");
-    private SpinBox ScaleMax => GetNodeOrNull<SpinBox>("BarPanel/Bar/ScaleMax");
-    private Label Status => GetNodeOrNull<Label>("Cards/Status");
+    // Where the parts are (node paths: they survive an assembly reload, fields would not).
+    private const string BarPath = "BarPanel/Row/Bar/", ToolsPath = "BarPanel/Row/Tools/", StatsPath = "Main/Panels/Right/Stats/Scroll/Box/";
+    private MenuButton CaptureMenu => GetNodeOrNull<MenuButton>(ToolsPath + "Capture");
+    private MenuButton ViewMenu => GetNodeOrNull<MenuButton>(ToolsPath + "View");
+    private Label StateChip => GetNodeOrNull<Label>(BarPath + "State");
+    private Button FreezeButton => GetNodeOrNull<Button>(ToolsPath + "Freeze");
+    private OptionButton DeviceFilter => GetNodeOrNull<OptionButton>(BarPath + "Devices");
+    private OptionButton Window => GetNodeOrNull<OptionButton>(BarPath + "Window");
+    private OptionButton ScalePicker => GetNodeOrNull<OptionButton>(BarPath + "Scale");
+    private SpinBox ScaleMin => GetNodeOrNull<SpinBox>(BarPath + "ScaleMin");
+    private SpinBox ScaleMax => GetNodeOrNull<SpinBox>(BarPath + "ScaleMax");
+    private Label Status => GetNodeOrNull<Label>(BarPath + "Status");
     private HBoxContainer Cards => GetNodeOrNull<HBoxContainer>("Cards");
     private Control ChannelPanel => GetNodeOrNull<Control>("Main/Panels/ChannelPanel");
-    private LineEdit ChannelFilter => GetNodeOrNull<LineEdit>("Main/Panels/ChannelPanel/Filter");
-    private Tree ChannelTree => GetNodeOrNull<Tree>("Main/Panels/ChannelPanel/Channels");
+    private LineEdit ChannelFilter => GetNodeOrNull<LineEdit>("Main/Panels/ChannelPanel/Box/Filter");
+    private Tree ChannelTree => GetNodeOrNull<Tree>("Main/Panels/ChannelPanel/Box/Channels");
     private Control GraphPanel => GetNodeOrNull<Control>("Main/Panels/Right/Graphs");
     private Control Hint => GetNodeOrNull<Control>("Main/Panels/Right/Graphs/Hint");
     private VBoxContainer LaneBox => GetNodeOrNull<VBoxContainer>("Main/Panels/Right/Graphs/Lanes/Box");
     private Control StatsPanel => GetNodeOrNull<Control>("Main/Panels/Right/Stats");
-    private Label StatsTitle => GetNodeOrNull<Label>("Main/Panels/Right/Stats/Title");
-    private GridContainer StatsGrid => GetNodeOrNull<GridContainer>("Main/Panels/Right/Stats/Grid");
-    private Button PinButton => GetNodeOrNull<Button>("Main/Panels/Right/Stats/Buttons/Pin");
-    private Button GraphButton => GetNodeOrNull<Button>("Main/Panels/Right/Stats/Buttons/Graph");
+    private Label StatsTitle => GetNodeOrNull<Label>(StatsPath + "Title");
+    private Label StatsKind => GetNodeOrNull<Label>(StatsPath + "Kind");
+    private StickVisualizer StatsStick => GetNodeOrNull<StickVisualizer>(StatsPath + "Stick");
+    private GridContainer StatsGrid => GetNodeOrNull<GridContainer>(StatsPath + "Grid");
+    private Button PinButton => GetNodeOrNull<Button>(StatsPath + "Buttons/Pin");
+    private Button GraphButton => GetNodeOrNull<Button>(StatsPath + "Buttons/Graph");
     private Control LogPanel => GetNodeOrNull<Control>("Main/LogPanel");
-    private Button LogToggle => GetNodeOrNull<Button>("Main/LogPanel/Head/Toggle");
-    private LineEdit Filter => GetNodeOrNull<LineEdit>("Main/LogPanel/Head/Filter");
-    private CheckBox Follow => GetNodeOrNull<CheckBox>("Main/LogPanel/Head/Follow");
-    private Tree LogTree => GetNodeOrNull<Tree>("Main/LogPanel/Log");
+    private Button LogToggle => GetNodeOrNull<Button>("Main/LogPanel/Box/Head/Toggle");
+    private Label LogCount => GetNodeOrNull<Label>("Main/LogPanel/Box/Head/Count");
+    private LineEdit Filter => GetNodeOrNull<LineEdit>("Main/LogPanel/Box/Head/Filter");
+    private CheckBox Follow => GetNodeOrNull<CheckBox>("Main/LogPanel/Box/Head/Follow");
+    private Tree LogTree => GetNodeOrNull<Tree>("Main/LogPanel/Box/Log");
 
     private static readonly double[] Windows = { 0.5, 1, 2, 5, 10, 30, 60 };
 
@@ -202,6 +211,7 @@ public partial class InputScopeView : VBoxContainer
         // their children (and get their references back): build only once.
         if (GetChildCount() > 0) return;
         Build();
+        ApplyPalette();
     }
 
     private ScopeState NewState()
@@ -228,57 +238,66 @@ public partial class InputScopeView : VBoxContainer
     //  Building
     // ------------------------------------------------------------------
 
+    // The layout this node was built with: a node built by an older version (kept across an assembly reload) is
+    // built again, since the parts it lacks would not be found.
+    private int _layout;
+    private const int LayoutVersion = 2;
+
+    // View menu items.
+    private const int ViewChannels = 0, ViewStatistics = 1, ViewLog = 2;
+
     private void Build()
     {
-        // Toolbar: state, what to show, how to scale, capture tools, export, panel toggles, status.
-        // Wraps onto a second line when the view is narrow rather than clipping its last buttons.
-        var bar = new HFlowContainer { Name = "Bar" };
-        bar.AddChild(new Label { Name = "State", Text = "● Recording", TooltipText = "Whether input is being captured, and whether the graphs are frozen", VerticalAlignment = VerticalAlignment.Center });
-        var devices = new OptionButton { Name = "Devices", TooltipText = "Show the channels of one device, or all", FitToLongestItem = false, CustomMinimumSize = new Vector2(170, 0), ClipText = true };
+        _layout = LayoutVersion;
+        Gap(this, 10);
+
+        // Toolbar: what is shown on the left (state, device, window, values, scale, notices); the tools on the right.
+        // The left part wraps onto a second line when the view is narrow rather than clipping.
+        var row = Gap(new HBoxContainer { Name = "Row" }, 8);
+        var bar = Gap(new HFlowContainer { Name = "Bar", SizeFlagsHorizontal = SizeFlags.ExpandFill }, 8);
+        bar.AddChild(As(new Label { Name = "State", Text = "● Recording", TooltipText = "Whether input is being captured, and whether the graphs are frozen", VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Pass }, "state"));
+        var devices = Min(new OptionButton { Name = "Devices", TooltipText = "Show the channels of one device, or all", FitToLongestItem = false, ClipText = true }, 170, 0);
         devices.AddItem("All devices");
         devices.SetItemMetadata(0, string.Empty);
         devices.ItemSelected += _ => { S.TreeShape = string.Empty; Refresh(); ApplyDeviceFilterToLanes(); };
         bar.AddChild(devices);
         var window = new OptionButton { Name = "Window", TooltipText = "How much time the graphs show (Ctrl + wheel on a graph zooms too)" };
-        foreach (var w in Windows) window.AddItem(w < 1 ? (w * 1000).ToString("0", CultureInfo.InvariantCulture) + " ms" : w.ToString(CultureInfo.InvariantCulture) + " s");
+        foreach (var w in Windows) window.AddItem(w < 1 ? (w * 1000).ToString("0", CultureInfo.InvariantCulture) + " ms" : w.ToString(CultureInfo.InvariantCulture) + (w == 1 ? " second" : " seconds"));
         window.Selected = 3;
         window.ItemSelected += OnWindowSelected;
         bar.AddChild(window);
-        var scale = new OptionButton { Name = "Scale", FitToLongestItem = false, CustomMinimumSize = new Vector2(130, 0), TooltipText = "Value scale: each control's own range (−1…1 sticks, 0…1 triggers), fitted to the data, or set by hand" };
-        scale.AddItem("Natural range", NaturalScale);
-        scale.AddItem("Fit to data", FitScale);
-        scale.AddItem("Manual range", ManualScale);
-        scale.ItemSelected += _ => ApplyScale();
-        bar.AddChild(scale);
-        var values = new OptionButton { Name = "Values", FitToLongestItem = false, CustomMinimumSize = new Vector2(120, 0), TooltipText = "Graph what the hardware reports, the readings after the device's calibration (its DeviceProfile), or both overlaid" };
+        var values = Min(new OptionButton { Name = "Values", FitToLongestItem = false, ClipText = true, TooltipText = "Graph what the hardware reports, the readings after the device's calibration (its DeviceProfile), or both in one graph (raw blue, calibrated green, the offset between them shaded)" }, 150, 0);
         values.AddItem("Raw", (int)ScopeValues.Raw);
         values.AddItem("Calibrated", (int)ScopeValues.Calibrated);
         values.AddItem("Raw + calibrated", (int)ScopeValues.Both);
         values.ItemSelected += i => Values = (ScopeValues)values.GetItemId((int)i);
         bar.AddChild(values);
+        var scale = Min(new OptionButton { Name = "Scale", FitToLongestItem = false, ClipText = true, TooltipText = "Value scale: each control's own range (−1…1 sticks, 0…1 triggers), fitted to the data, or set by hand" }, 130, 0);
+        scale.AddItem("Natural range", NaturalScale);
+        scale.AddItem("Fit to data", FitScale);
+        scale.AddItem("Manual range", ManualScale);
+        scale.ItemSelected += _ => ApplyScale();
+        bar.AddChild(scale);
         foreach (var (name, value) in new[] { ("ScaleMin", -1.0), ("ScaleMax", 1.0) })
         {
-            var spin = new SpinBox { Name = name, MinValue = -100000, MaxValue = 100000, Step = 0.01, Value = value, Visible = false, CustomMinimumSize = new Vector2(80, 0), TooltipText = name == "ScaleMin" ? "Bottom of the scale" : "Top of the scale" };
+            var spin = Min(new SpinBox { Name = name, MinValue = -100000, MaxValue = 100000, Step = 0.01, Value = value, Visible = false, TooltipText = name == "ScaleMin" ? "Bottom of the scale" : "Top of the scale" }, 80, 0);
             spin.ValueChanged += _ => ApplyScale();
             bar.AddChild(spin);
         }
-        var presets = new MenuButton { Text = "Presets", Flat = false, TooltipText = "Graph the channels for a kind of hardware (and the ones that appear later)" };
+        bar.AddChild(Min(As(new Label { Name = "Status", TooltipText = RatesNote, MouseFilter = MouseFilterEnum.Pass, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, VerticalAlignment = VerticalAlignment.Center }, "warning"), 160, 0));
+        row.AddChild(bar);
+
+        var tools = Gap(new HBoxContainer { Name = "Tools", SizeFlagsVertical = SizeFlags.ShrinkBegin }, 2);
+        var presets = As(new MenuButton { Name = "Presets", Text = "Presets", TooltipText = "Graph the channels for a kind of hardware (and the ones that appear later)" }, "tool");
         for (int i = 0; i < Presets.Count; i++) presets.GetPopup().AddItem(Presets[i].Name, i);
         presets.GetPopup().AddSeparator();
         presets.GetPopup().AddItem("Close every graph", 100);
         presets.GetPopup().IdPressed += id => ApplyPreset(id == 100 ? -2 : (int)id);
-        bar.AddChild(presets);
-        var trigger = new Button { Name = "Trigger", Text = "Trigger…", TooltipText = "Freeze the graphs when the selected channel crosses a threshold" };
+        tools.AddChild(presets);
+        var trigger = As(new Button { Name = "Trigger", Text = "Trigger…", TooltipText = "Freeze the graphs when the selected channel crosses a threshold" }, "tool");
         trigger.Pressed += ShowTriggerPopup;
-        bar.AddChild(trigger);
-        var freeze = new Button { Name = "Freeze", Text = "Freeze", ToggleMode = true, TooltipText = "Freeze the graphs to inspect them (capturing goes on; drag a graph to look back)" };
-        freeze.Toggled += on => SetFrozen(on);
-        bar.AddChild(freeze);
-        var clear = new Button { Text = "Clear", TooltipText = "Forget every channel and sample" };
-        clear.Pressed += ClearAll;
-        bar.AddChild(clear);
-
-        var capture = new MenuButton { Name = "Capture", Text = "Capture", Flat = false, TooltipText = "What to capture" };
+        tools.AddChild(trigger);
+        var capture = As(new MenuButton { Name = "Capture", Text = "Capture", TooltipText = "What to capture" }, "tool");
         var options = capture.GetPopup();
         options.HideOnCheckableItemSelection = false;
         options.AddCheckItem("Listen", ListenOption);
@@ -291,58 +310,70 @@ public partial class InputScopeView : VBoxContainer
         options.SetItemTooltip(options.GetItemIndex(XROption), "Poll XR trackers once a frame: poses, controller inputs, hand tracking (nothing without a running XR interface)");
         for (int i = 0; i < options.ItemCount; i++) options.SetItemChecked(i, true);
         options.IdPressed += OnCaptureOption;
-        bar.AddChild(capture);
-        var export = new MenuButton { Text = "Export", Flat = false, TooltipText = "Save or copy what was captured" };
+        tools.AddChild(capture);
+        var freeze = As(new Button { Name = "Freeze", Text = "Freeze", ToggleMode = true, TooltipText = "Freeze the graphs to inspect them (capturing goes on; drag a graph to look back)" }, "tool");
+        freeze.Toggled += on => SetFrozen(on);
+        tools.AddChild(freeze);
+        var clear = As(new Button { Name = "Clear", Text = "Clear", TooltipText = "Forget every channel and sample" }, "tool");
+        clear.Pressed += ClearAll;
+        tools.AddChild(clear);
+        var export = As(new MenuButton { Name = "Export", Text = "Export", TooltipText = "Save or copy what was captured" }, "tool");
         export.GetPopup().AddItem("Save log… (CSV or JSON)", 0);
         export.GetPopup().AddItem("Copy summary", 1);
         export.GetPopup().IdPressed += OnExport;
-        bar.AddChild(export);
-
-        bar.AddChild(new VSeparator());
-        bar.AddChild(ViewToggle("ShowChannelsToggle", "Channels", "Show the channel list", _showChannels, on => ShowChannels = on));
-        bar.AddChild(ViewToggle("ShowStatisticsToggle", "Statistics", "Show the statistics of the selected channel", _showStatistics, on => ShowStatistics = on));
-        var barPanel = new PanelContainer { Name = "BarPanel" };
-        barPanel.AddChild(bar);
+        tools.AddChild(export);
+        var view = As(new MenuButton { Name = "View", Text = "View", TooltipText = "Show or hide the channel list, the statistics and the event log" }, "tool");
+        var viewItems = view.GetPopup();
+        viewItems.HideOnCheckableItemSelection = false;
+        viewItems.AddCheckItem("Channels", ViewChannels);
+        viewItems.AddCheckItem("Statistics", ViewStatistics);
+        viewItems.AddCheckItem("Event log", ViewLog);
+        viewItems.IdPressed += id =>
+        {
+            switch (id)
+            {
+                case ViewChannels: ShowChannels = !_showChannels; break;
+                case ViewStatistics: ShowStatistics = !_showStatistics; break;
+                case ViewLog: ShowLog = !_showLog; break;
+            }
+        };
+        tools.AddChild(view);
+        row.AddChild(tools);
+        var barPanel = As(new PanelContainer { Name = "BarPanel" }, "bar_band");
+        barPanel.AddChild(row);
         AddChild(barPanel);
 
         // Summary cards.
-        var cards = new HBoxContainer { Name = "Cards" };
+        var cards = Gap(new HBoxContainer { Name = "Cards" }, 10);
         foreach (var (name, title, tip) in new[]
         {
             ("Devices", "Devices", "Devices that sent input"),
             ("Channels", "Channels", "Channels seen"),
             ("Samples", "Samples", "Samples in the log, how full it is, and how many the full log overwrote (statistics count every sample)"),
-            ("Time", "Capture", "Time since the first sample"),
+            ("Time", "Duration", "Time since the first sample"),
         })
             cards.AddChild(Card(name, title, tip));
-        cards.AddChild(new Label
-        {
-            Name = "Status",
-            Text = "",
-            TooltipText = RatesNote,
-            MouseFilter = MouseFilterEnum.Pass,
-            ClipText = true,
-            CustomMinimumSize = new Vector2(120, 0),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            VerticalAlignment = VerticalAlignment.Center,
-            Modulate = new Color(1f, 0.85f, 0.5f),
-        });
         AddChild(cards);
 
         // Main: the three panels above the log.
         var main = new VSplitContainer { Name = "Main", SizeFlagsVertical = SizeFlags.ExpandFill };
-        var panels = new HSplitContainer { Name = "Panels", SizeFlagsVertical = SizeFlags.ExpandFill, SplitOffsets = new[] { 330 } };
+        var panels = new HSplitContainer { Name = "Panels", SizeFlagsVertical = SizeFlags.ExpandFill, SplitOffsets = new[] { 300 } };
 
-        var channelPanel = new VBoxContainer { Name = "ChannelPanel", CustomMinimumSize = new Vector2(280, 0) };
+        var channelPanel = Min(As(new PanelContainer { Name = "ChannelPanel" }, "panel"), 240, 0);
+        var channelBox = Gap(new VBoxContainer { Name = "Box" }, 8);
+        var channelsTitle = Text("Channels", "panel_title");
+        channelsTitle.Name = "Title";
+        channelBox.AddChild(channelsTitle);
         var filter = new LineEdit { Name = "Filter", PlaceholderText = "Filter channels", ClearButtonEnabled = true };
         filter.TextChanged += _ => { S.TreeShape = string.Empty; Refresh(); };
-        channelPanel.AddChild(filter);
-        var channels = new Tree { Name = "Channels", Columns = 3, ColumnTitlesVisible = true, HideRoot = true, SizeFlagsVertical = SizeFlags.ExpandFill, SelectMode = Tree.SelectModeEnum.Row };
-        string[] titles = { "Channel (check to graph)", "Value", "Rate/s" };
-        int[] widths = { 0, 96, 56 };
+        channelBox.AddChild(filter);
+        var channels = As(new Tree { Name = "Channels", Columns = 3, ColumnTitlesVisible = true, HideRoot = true, SizeFlagsVertical = SizeFlags.ExpandFill, SelectMode = Tree.SelectModeEnum.Row, TooltipText = "Check a channel to graph it; click it to inspect it" }, "tree");
+        string[] titles = { "Channel", "Value", "Rate/s" };
+        int[] widths = { 0, 96, 52 };
         for (int i = 0; i < titles.Length; i++)
         {
             channels.SetColumnTitle(i, titles[i]);
+            channels.SetColumnTitleAlignment(i, i == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right);
             channels.SetColumnExpand(i, i == 0);
             channels.SetColumnClipContent(i, true);
             if (widths[i] > 0) channels.SetColumnCustomMinimumWidth(i, widths[i]);
@@ -350,14 +381,16 @@ public partial class InputScopeView : VBoxContainer
         channels.ItemEdited += OnChannelEdited;
         channels.ItemCollapsed += OnGroupCollapsed;
         channels.ItemSelected += OnChannelSelected;
-        channelPanel.AddChild(channels);
+        channelBox.AddChild(channels);
+        channelPanel.AddChild(channelBox);
         panels.AddChild(channelPanel);
 
         var right = new HSplitContainer { Name = "Right", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var graphs = new VBoxContainer { Name = "Graphs", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(320, 150) };
-        var hint = new VBoxContainer { Name = "Hint" };
-        hint.AddChild(new Label { Text = "Check a channel to graph it, or pick a preset (sticks, triggers and sensors open on their own when they first move):", AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        var presetRow = new HFlowContainer();
+        var graphs = Min(Gap(new VBoxContainer { Name = "Graphs", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill }, 10), 320, 150);
+        var hint = As(new PanelContainer { Name = "Hint" }, "panel");
+        var hintBox = Gap(new VBoxContainer(), 8);
+        hintBox.AddChild(Text("Check a channel to graph it, or pick a preset (sticks, triggers and sensors open on their own when they first move):", "hint", wrap: true));
+        var presetRow = Gap(new HFlowContainer(), 6);
         for (int i = 0; i < Presets.Count; i++)
         {
             int index = i;
@@ -365,46 +398,70 @@ public partial class InputScopeView : VBoxContainer
             button.Pressed += () => ApplyPreset(index);
             presetRow.AddChild(button);
         }
-        hint.AddChild(presetRow);
+        hintBox.AddChild(presetRow);
+        hint.AddChild(hintBox);
         graphs.AddChild(hint);
         var lanes = new ScrollContainer { Name = "Lanes", SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        lanes.AddChild(new VBoxContainer { Name = "Box", SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        lanes.AddChild(Gap(new VBoxContainer { Name = "Box", SizeFlagsHorizontal = SizeFlags.ExpandFill }, 10));
         graphs.AddChild(lanes);
         right.AddChild(graphs);
 
-        var stats = new VBoxContainer { Name = "Stats", CustomMinimumSize = new Vector2(280, 0) };
-        stats.AddChild(new Label { Name = "Title", Text = "Select a channel to see its statistics.", AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        stats.AddChild(new GridContainer { Name = "Grid", Columns = 2 });
-        var statButtons = new HBoxContainer { Name = "Buttons" };
-        var pin = new Button { Name = "Pin", Text = "Pin", ToggleMode = true, TooltipText = "Keep this channel at the top of the list and of the graphs", Disabled = true };
+        // The inspector: the selected channel, a stick's plot, its statistics.
+        var stats = Min(As(new PanelContainer { Name = "Stats" }, "panel"), 260, 0);
+        var statsScroll = new ScrollContainer { Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var statsBox = Gap(new VBoxContainer { Name = "Box", SizeFlagsHorizontal = SizeFlags.ExpandFill }, 8);
+        var statsTitle = Text("Select a channel to inspect it.", "panel_title", wrap: true);
+        statsTitle.Name = "Title";
+        statsBox.AddChild(statsTitle);
+        var kind = Text(string.Empty, "small", wrap: true);
+        kind.Name = "Kind";
+        statsBox.AddChild(kind);
+        statsBox.AddChild(Min(As(new StickVisualizer
+        {
+            Name = "Stick", Title = string.Empty, ShowTitle = false, ShowStats = false, ShowRate = false, ShowRestMarker = false,
+            DashedDeadzone = true, Deadzone = 0.15f, Visible = false, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        }, "live_stick"), 0, 220));
+        statsBox.AddChild(Gap(new GridContainer { Name = "Grid", Columns = 2 }, 10));
+        var statButtons = Gap(new HBoxContainer { Name = "Buttons" }, 6);
+        var pin = As(new Button { Name = "Pin", Text = "Pin", ToggleMode = true, TooltipText = "Keep this channel at the top of the list and of the graphs", Disabled = true }, "tool");
         pin.Toggled += on => { if (S.Selected != null) SetPinned(S.Selected, on); };
         statButtons.AddChild(pin);
-        var graph = new Button { Name = "Graph", Text = "Graph", ToggleMode = true, TooltipText = "Graph this channel", Disabled = true };
+        var graph = As(new Button { Name = "Graph", Text = "Graph", ToggleMode = true, TooltipText = "Graph this channel", Disabled = true }, "tool");
         graph.Toggled += on => { if (S.Selected != null) SetPlotted(S.Selected, on); };
         statButtons.AddChild(graph);
-        stats.AddChild(statButtons);
-        stats.AddChild(new Label { Text = RatesNote, AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 1, 1, 0.6f) });
+        statsBox.AddChild(statButtons);
+        var note = Text(RatesNote, "small", wrap: true);
+        note.Name = "Note";
+        statsBox.AddChild(note);
+        statsScroll.AddChild(statsBox);
+        stats.AddChild(statsScroll);
         right.AddChild(stats);
         panels.AddChild(right);
         main.AddChild(panels);
 
-        // The event log: a header that collapses it, then the table.
-        var logPanel = new VBoxContainer { Name = "LogPanel" };
-        var head = new HBoxContainer { Name = "Head" };
-        var toggle = new Button { Name = "Toggle", Text = "▾ Event log", Flat = true, ToggleMode = true, ButtonPressed = _showLog, TooltipText = "Show or hide the newest samples" };
+        // The event log: a header that folds it, then the table.
+        var logPanel = As(new PanelContainer { Name = "LogPanel" }, "panel");
+        var logBox = Gap(new VBoxContainer { Name = "Box" }, 6);
+        var head = Gap(new HBoxContainer { Name = "Head" }, 8);
+        var toggle = As(new Button { Name = "Toggle", Text = "▾ Event log", ToggleMode = true, ButtonPressed = _showLog, TooltipText = "Show or hide the newest samples" }, "tool");
         toggle.Toggled += on => ShowLog = on;
         head.AddChild(toggle);
+        var count = Text(string.Empty, "small");
+        count.Name = "Count";
+        head.AddChild(count);
         head.AddChild(new LineEdit { Name = "Filter", PlaceholderText = "Filter the log (pad0, gyro, mouse…)", ClearButtonEnabled = true, SizeFlagsHorizontal = SizeFlags.ExpandFill });
         head.AddChild(new CheckBox { Name = "Follow", Text = "Follow latest", ButtonPressed = true, TooltipText = "Keep showing the newest samples (off: the table stays still to read)" });
-        logPanel.AddChild(head);
-        var log = new Tree { Name = "Log", Columns = 4, ColumnTitlesVisible = true, HideRoot = true, SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 110) };
+        logBox.AddChild(head);
+        var log = Min(As(new Tree { Name = "Log", Columns = 4, ColumnTitlesVisible = true, HideRoot = true, SizeFlagsVertical = SizeFlags.ExpandFill }, "tree"), 0, 110);
         string[] logTitles = { "Time (s)", "Gap (ms)", "Channel", "Value" };
         for (int i = 0; i < logTitles.Length; i++)
         {
             log.SetColumnTitle(i, logTitles[i]);
+            log.SetColumnTitleAlignment(i, HorizontalAlignment.Left);
             log.SetColumnExpand(i, i >= 2);
         }
-        logPanel.AddChild(log);
+        logBox.AddChild(log);
+        logPanel.AddChild(logBox);
         main.AddChild(logPanel);
         AddChild(main);
         ApplyView();
@@ -412,37 +469,45 @@ public partial class InputScopeView : VBoxContainer
 
     private static PanelContainer Card(string name, string title, string tooltip)
     {
-        var panel = new PanelContainer { Name = name, SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = tooltip };
-        var style = new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.05f), CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4 };
-        style.SetContentMarginAll(5);
-        panel.AddThemeStyleboxOverride("panel", style);
-        // The caption over a large value.
-        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
-        column.AddChild(new Label { Text = title, Modulate = new Color(1, 1, 1, 0.65f), MouseFilter = MouseFilterEnum.Pass });
-        var value = new Label { Name = "Value", Text = "0", MouseFilter = MouseFilterEnum.Pass, ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        value.AddThemeFontSizeOverride("font_size", 20);
+        var panel = As(new PanelContainer { Name = name, SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = tooltip }, "stat");
+        // A caption over a large value, and a detail under it.
+        var column = Gap(new VBoxContainer { MouseFilter = MouseFilterEnum.Pass }, 2);
+        var caption = Text(title, "muted");
+        caption.MouseFilter = MouseFilterEnum.Pass;
+        column.AddChild(caption);
+        var value = Text("0", "stat_value");
+        value.Name = "Value";
+        value.MouseFilter = MouseFilterEnum.Pass;
+        value.ClipText = true;
+        value.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         column.AddChild(value);
+        var sub = Text(string.Empty, "small");
+        sub.Name = "Sub";
+        sub.MouseFilter = MouseFilterEnum.Pass;
+        sub.ClipText = true;
+        sub.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        sub.Visible = false;
+        column.AddChild(sub);
         panel.AddChild(column);
         return panel;
     }
 
-    private void SetCard(string name, string value)
+    private void SetCard(string name, string value, string sub = null)
     {
-        var label = Cards?.GetNodeOrNull<PanelContainer>(name)?.GetChild(0)?.GetNodeOrNull<Label>("Value");
-        if (label != null) label.Text = value;
+        var column = Cards?.GetNodeOrNull<PanelContainer>(name)?.GetChild(0);
+        if (column == null) return;
+        if (column.GetNodeOrNull<Label>("Value") is { } label) label.Text = value;
+        if (column.GetNodeOrNull<Label>("Sub") is { } detail)
+        {
+            detail.Text = sub ?? string.Empty;
+            detail.Visible = !string.IsNullOrEmpty(sub);
+        }
     }
 
-    private static Button ViewToggle(string name, string text, string tooltip, bool on, Action<bool> toggled)
-    {
-        var button = new Button { Name = name, Text = text, ToggleMode = true, ButtonPressed = on, TooltipText = tooltip };
-        button.Toggled += pressed => toggled(pressed);
-        return button;
-    }
+    /// <summary>Adds a control to the end of the toolbar's tools.</summary>
+    public void AddToolbarItem(Control control) => GetNodeOrNull<Container>(ToolsPath.TrimEnd('/'))?.AddChild(control);
 
-    /// <summary>Adds a control to the end of the toolbar.</summary>
-    public void AddToolbarItem(Control control) => GetNodeOrNull<Container>("BarPanel/Bar")?.AddChild(control);
-
-    /// <summary>Shows the parts that are switched on (and keeps the toolbar toggles in step).</summary>
+    /// <summary>Shows the parts that are switched on (and keeps the View menu in step).</summary>
     private void ApplyView()
     {
         var channels = ChannelPanel;
@@ -456,17 +521,111 @@ public partial class InputScopeView : VBoxContainer
         var toggle = LogToggle;
         toggle.Text = (_showLog ? "▾" : "▸") + " Event log";
         if (toggle.ButtonPressed != _showLog) toggle.SetPressedNoSignal(_showLog);
-        // A collapsed log keeps only its header; the panels take the room.
+        // A folded log keeps only its header; the panels take the room.
         LogPanel.SizeFlagsVertical = _showLog ? SizeFlags.Fill : SizeFlags.ShrinkEnd;
-        SetToggle("ShowChannelsToggle", _showChannels);
-        SetToggle("ShowStatisticsToggle", _showStatistics);
+        var menu = ViewMenu?.GetPopup();
+        if (menu != null)
+        {
+            menu.SetItemChecked(menu.GetItemIndex(ViewChannels), _showChannels);
+            menu.SetItemChecked(menu.GetItemIndex(ViewStatistics), _showStatistics);
+            menu.SetItemChecked(menu.GetItemIndex(ViewLog), _showLog);
+        }
         EmitSignal(SignalName.ViewChanged);
     }
 
-    private void SetToggle(string name, bool on)
+    // ------------------------------------------------------------------
+    //  Styling
+    // ------------------------------------------------------------------
+
+    private DiagnosticsPalette _palette;
+    private bool _paletteSet, _styling;
+    private Font _fallbackBold;
+    private StyleBoxFlat _laneBox, _laneSelectedBox;
+
+    /// <summary>
+    /// The colours, fonts and scale the view draws with. Unset, it takes the editor theme's colours in the editor and
+    /// dark defaults in a game.
+    /// </summary>
+    public DiagnosticsPalette Palette
     {
-        var button = GetNodeOrNull<Button>("BarPanel/Bar/" + name);
-        if (button != null && button.ButtonPressed != on) button.SetPressedNoSignal(on);
+        get => P;
+        set
+        {
+            _palette = value;
+            _paletteSet = value != null;
+            ApplyPalette();
+        }
+    }
+
+    private DiagnosticsPalette P => _palette ??= DiagnosticsPalette.FromTheme(this);
+
+    private int BaseSize => P.FontSize > 0 ? P.FontSize : GetThemeDefaultFontSize();
+
+    private Font Bold => P.BoldFont ?? (_fallbackBold ??= FallbackBold(this));
+
+    /// <summary>Styles every part from <see cref="Palette"/> (again after it changes).</summary>
+    private void ApplyPalette()
+    {
+        if (_styling || GetChildCount() == 0) return;
+        _styling = true;
+        try
+        {
+            var p = P;
+            _laneBox = DiagnosticsUi.Box(p, p.Panel, p.Line, radius: 6, padX: 12, padY: 8);
+            _laneSelectedBox = DiagnosticsUi.Box(p, p.Panel, p.Accent with { A = 0.7f }, radius: 6, padX: 12, padY: 8);
+            StyleTree(this);
+        }
+        finally { _styling = false; }
+        if (_s != null) Refresh();
+    }
+
+    private void StyleTree(Node node)
+    {
+        if (node is Control control) Style(control);
+        foreach (var child in node.GetChildren()) StyleTree(child);
+    }
+
+    private void Style(Control c)
+    {
+        var p = P;
+        if (DiagnosticsUi.Style(c, p, BaseSize, Bold, p.Wrap)) return;
+        switch (c.GetMeta(DiagnosticsUi.RoleKey).AsString())
+        {
+            case "lane":
+                SetBox(c, S.Selected != null && c.Name == LaneName(S.Selected) ? _laneSelectedBox : _laneBox);
+                break;
+            case "live_stick":
+            {
+                var view = (StickVisualizer)c;
+                view.TextColor = p.Text;
+                view.GridColor = p.Text with { A = 0.16f };
+                view.PlateColor = p.Text with { A = 0.035f };
+                view.CircleColor = p.Muted with { A = 0.5f };
+                view.TrailColor = p.Accent;
+                view.DotColor = p.Accent;
+                view.LineScale = p.Scale;
+                view.QueueRedraw();
+                break;
+            }
+        }
+    }
+
+    // Lanes are named after their channel; Godot names cannot hold "/", ":" or "@".
+    private static string LaneName(string id) => id.Replace('/', '|').Replace(':', ';').Replace('@', '#').Replace('.', ',');
+
+    // Built by an older version and kept across a reload: build again (the state is made again with it).
+    private bool EnsureLayout()
+    {
+        if (_layout == LayoutVersion || GetChildCount() == 0) return false;
+        foreach (var child in GetChildren())
+        {
+            RemoveChild(child);
+            child.QueueFree();
+        }
+        _s = null;
+        Build();
+        ApplyPalette();
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -550,6 +709,7 @@ public partial class InputScopeView : VBoxContainer
         {
             var channel = S.Capture.Get(id);
             if (channel != null) ScalePlot(lane.Plot, channel);
+            if (lane.Range != null) lane.Range.Text = RangeText(lane.Plot);
             lane.Plot.QueueRedraw();
         }
     }
@@ -591,6 +751,14 @@ public partial class InputScopeView : VBoxContainer
                 plot.AutoRange = true;
                 break;
         }
+    }
+
+    // What a lane's header says about its scale: "±1.0", "0 … 1", "auto".
+    private static string RangeText(AxisHistoryPlot plot)
+    {
+        if (plot.AutoRange) return "auto";
+        static string N(float v) => v.ToString("0.0##", CultureInfo.InvariantCulture);
+        return Mathf.Abs(plot.RangeMin + plot.RangeMax) < 1e-4f ? "±" + N(plot.RangeMax) : $"{N(plot.RangeMin)} … {N(plot.RangeMax)}";
     }
 
     /// <summary>
@@ -652,8 +820,6 @@ public partial class InputScopeView : VBoxContainer
             var c = S.Capture.Get(id);
             bool show = c == null || InDeviceFilter(c);
             lane.Root.Visible = show;
-            int index = lane.Root.GetIndex();
-            if (index + 1 < LaneBox.GetChildCount() && LaneBox.GetChild(index + 1) is HSeparator separator) separator.Visible = show;
         }
     }
 
@@ -674,7 +840,7 @@ public partial class InputScopeView : VBoxContainer
         {
             if (_values == value) return;
             _values = value;
-            var picker = GetNodeOrNull<OptionButton>("BarPanel/Bar/Values");
+            var picker = GetNodeOrNull<OptionButton>(BarPath + "Values");
             if (picker != null && picker.GetSelectedId() != (int)value) picker.Select(picker.GetItemIndex((int)value));
             ReopenLanes();
         }
@@ -882,7 +1048,7 @@ public partial class InputScopeView : VBoxContainer
         popup.AddChild(box);
         popup.PopupHide += popup.QueueFree;
         AddChild(popup);
-        var button = GetNodeOrNull<Control>("BarPanel/Bar/Trigger");
+        var button = GetNodeOrNull<Control>(ToolsPath + "Trigger");
         var at = button != null ? (Vector2I)(button.GetScreenPosition() + new Vector2(0, button.Size.Y)) : Vector2I.Zero;
         popup.Popup(new Rect2I(at, new Vector2I(320, 0)));
     }
@@ -916,6 +1082,13 @@ public partial class InputScopeView : VBoxContainer
     /// <inheritdoc/>
     public override void _Notification(int what)
     {
+        // Follow the editor theme when no palette was given.
+        if (what == NotificationThemeChanged && !_paletteSet && !_styling && GetChildCount() > 0)
+        {
+            _palette = null;
+            ApplyPalette();
+            return;
+        }
         // Releases while the window is not focused go elsewhere: do not leave keys and buttons reading held.
         if (what is (int)NotificationApplicationFocusOut or (int)NotificationWMWindowFocusOut && _s != null)
         {
@@ -927,7 +1100,7 @@ public partial class InputScopeView : VBoxContainer
     /// <inheritdoc/>
     public override void _Process(double delta)
     {
-        if (!IsVisibleInTree()) return;
+        if (!IsVisibleInTree() || EnsureLayout()) return;
         var s = S;
         ulong now = Time.GetTicksUsec();
         if (Option(ListenOption) && Option(SensorsOption)) s.Capture.PollMotionSensors(now);
@@ -941,11 +1114,10 @@ public partial class InputScopeView : VBoxContainer
             if (button != null) button.SetPressedNoSignal(true);
         }
         if (!s.Group.Frozen)
-            foreach (var lane in s.Lanes.Values)
-            {
-                lane.Plot.QueueRedraw();
-                lane.Stick?.QueueRedraw();
-            }
+        {
+            foreach (var lane in s.Lanes.Values) lane.Plot.QueueRedraw();
+            if (StatsStick is { Visible: true } stick) stick.QueueRedraw();
+        }
         s.SinceRefresh += delta;
         if (s.SinceRefresh >= 1.0 / 15.0)
         {
@@ -970,79 +1142,96 @@ public partial class InputScopeView : VBoxContainer
         if (s == null) return;
         double t = usec / 1_000_000.0;
         CheckTrigger(channel, value, t);
+        var calibrated = Calibrate(channel, value);
+        var shown = _values == ScopeValues.Calibrated && calibrated.HasValue ? calibrated.Value : value;
+        if (channel.Kind == CaptureKind.Stick) StickOf(channel.Id).Add(new Vector2(shown.X, shown.Y), usec);
         if (!s.Lanes.TryGetValue(channel.Id, out var lane))
         {
             if (channel.Count != 1 || !WantsLane(channel)) return;
             lane = OpenLane(channel);
             if (lane == null) return;
         }
-        var calibrated = Calibrate(channel, value);
-        var shown = _values == ScopeValues.Calibrated && calibrated.HasValue ? calibrated.Value : value;
-        if (_values == ScopeValues.Both && calibrated.HasValue && channel.Components <= 2)
-            lane.Plot.Add(channel.Components == 1 ? new Vector4(value.X, calibrated.Value.X, 0f, 0f) : new Vector4(value.X, value.Y, calibrated.Value.X, calibrated.Value.Y), t);
+        if (lane.Plot.Comparing && calibrated.HasValue)
+            lane.Plot.Add(new Vector4(value.X, value.Y, value.Z, 0f), new Vector4(calibrated.Value.X, calibrated.Value.Y, calibrated.Value.Z, 0f), t);
         else lane.Plot.Add(new Vector4(shown.X, shown.Y, shown.Z, 0f), t);
-        lane.Stick?.Analyzer.Add(new Vector2(shown.X, shown.Y), usec);
+    }
+
+    private StickAnalyzer StickOf(string id)
+    {
+        if (!S.Sticks.TryGetValue(id, out var analyzer)) S.Sticks[id] = analyzer = new StickAnalyzer();
+        return analyzer;
     }
 
     private Lane OpenLane(CaptureChannel channel)
     {
         var box = LaneBox;
         if (box == null) return null;
-        var plot = new AxisHistoryPlot
+        var plot = As(new AxisHistoryPlot
         {
-            Title = $"{channel.Id}{(channel.Unit.Length > 0 ? $" · {channel.Unit}" : "")}",
             Unit = channel.Unit,
             ShowStats = false,
             ShowValues = true,
             HistorySeconds = 60,
             Group = S.Group,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(300, channel.Components >= 3 ? 200 : channel.Components == 2 ? 180 : 150),
-        };
-        bool overlay = _values == ScopeValues.Both && CanCalibrate(channel);
-        switch (channel.Components)
-        {
-            case 1 when overlay: plot.SetChannels(channel.Control, channel.Control + " cal"); break;
-            case 1: plot.SetChannels(channel.Control); break;
-            case 2 when overlay: plot.SetChannels("X", "Y", "X cal", "Y cal"); break;
-            case 2: plot.SetChannels("X", "Y"); break;
-            default: plot.SetChannels("X", "Y", "Z"); break;
-        }
-        if (_values == ScopeValues.Calibrated && CanCalibrate(channel)) plot.Title += " · calibrated";
+        }, "history");
+        Min(plot, 280, channel.Components >= 3 ? 190 : channel.Components == 2 ? 170 : 140);
+        bool calibrates = CanCalibrate(channel);
+        string[] components = channel.Components switch { 1 => new[] { channel.Control }, 2 => new[] { "X", "Y" }, _ => new[] { "X", "Y", "Z" } };
+        // Raw and calibrated in one graph: raw blue, calibrated green, the offset between them shaded.
+        if (_values == ScopeValues.Both && calibrates) plot.SetComparison(components);
+        else plot.SetChannels(components);
         ScalePlot(plot, channel);
-        var lane = new Lane { Plot = plot };
-        if (channel.Kind == CaptureKind.Stick)
+
+        string id = channel.Id;
+        var card = As(new PanelContainer { Name = LaneName(id), SizeFlagsHorizontal = SizeFlags.ExpandFill }, "lane");
+        var column = Gap(new VBoxContainer(), 4);
+        var head = Gap(new HBoxContainer { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Click to inspect this channel" }, 8);
+        string name = channel.Control.Length > 0 ? char.ToUpperInvariant(channel.Control[0]) + channel.Control[1..] : channel.Id;
+        head.AddChild(Text(name, "panel_title"));
+        string note = _values switch
         {
-            var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            lane.Stick = new StickVisualizer { Title = channel.Id, ShowStats = false, CustomMinimumSize = new Vector2(180, 200) };
-            if (channel.Control.StartsWith("Right", StringComparison.Ordinal)) lane.Stick.TrailColor = new Color(0.95f, 0.55f, 0.15f);
-            row.AddChild(lane.Stick);
-            row.AddChild(plot);
-            lane.Root = row;
-        }
-        else lane.Root = plot;
-        box.AddChild(lane.Root);
-        box.AddChild(new HSeparator());
-        S.Lanes[channel.Id] = lane;
+            ScopeValues.Calibrated when calibrates => " · calibrated",
+            ScopeValues.Both when calibrates => " · raw + calibrated",
+            _ => "",
+        };
+        head.AddChild(Text(ShortDevice(channel.Device) + (channel.Unit.Length > 0 ? " · " + channel.Unit : "") + note, "small"));
+        head.AddChild(Spacer());
+        var range = Text(RangeText(plot), "small");
+        head.AddChild(range);
+        head.GuiInput += @event =>
+        {
+            if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) SelectChannel(id);
+        };
+        column.AddChild(head);
+        column.AddChild(plot);
+        card.AddChild(column);
+        StyleTree(card);
+        box.AddChild(card);
+        var lane = new Lane { Root = card, Plot = plot, Range = range };
+        S.Lanes[id] = lane;
         // Pinned channels' graphs come first.
-        int pinIndex = S.Pinned.IndexOf(channel.Id);
-        if (pinIndex >= 0) box.MoveChild(lane.Root, 0);
-        if (S.Items.TryGetValue(channel.Id, out var item)) item.SetChecked(0, true);
+        if (S.Pinned.Contains(id)) box.MoveChild(card, 0);
+        if (S.Items.TryGetValue(id, out var item)) item.SetChecked(0, true);
         return lane;
+    }
+
+    // A device's short name for a lane's header ("pad0 · DualShock 4").
+    private static string ShortDevice(string device)
+    {
+        if (!TryPad(device, out int pad) || !Input.GetConnectedJoypads().Contains(pad)) return device;
+        string label = CalibrationWizard.DeviceLabel(pad);
+        int dash = label.IndexOf(" — ", StringComparison.Ordinal);
+        if (dash > 0) label = label[..dash];
+        else if (label.LastIndexOf(" (#", StringComparison.Ordinal) is int hash and > 0) label = label[..hash];
+        return $"{device} · {label}";
     }
 
     private void CloseLane(string id)
     {
         if (!S.Lanes.Remove(id, out var lane)) return;
-        var box = LaneBox;
-        int index = lane.Root.GetIndex();
-        box.RemoveChild(lane.Root);
+        LaneBox.RemoveChild(lane.Root);
         lane.Root.Free();
-        if (index < box.GetChildCount() && box.GetChild(index) is HSeparator separator)
-        {
-            box.RemoveChild(separator);
-            separator.Free();
-        }
     }
 
     /// <summary>Opens or closes the lane of a channel by id (as the checkbox in the channel list does).</summary>
@@ -1109,7 +1298,16 @@ public partial class InputScopeView : VBoxContainer
     public void SelectChannel(string id)
     {
         S.Selected = S.Capture.Get(id) != null ? id : null;
+        if (S.Selected != null && S.Items.TryGetValue(S.Selected, out var item) && !item.IsSelected(0)) item.Select(0);
+        HighlightLanes();
         ShowStatisticsOf(S.Selected == null ? null : S.Capture.Get(S.Selected));
+    }
+
+    // The selected channel's lane is outlined in the accent.
+    private void HighlightLanes()
+    {
+        if (_laneBox == null) return;
+        foreach (var (laneId, lane) in S.Lanes) SetBox(lane.Root, laneId == S.Selected ? _laneSelectedBox : _laneBox);
     }
 
     private void OnGroupCollapsed(TreeItem item)
@@ -1157,8 +1355,9 @@ public partial class InputScopeView : VBoxContainer
             if (s.Pinned.Count > 0)
             {
                 var pins = tree.CreateItem(root);
-                pins.SetText(0, "Pinned");
+                pins.SetText(0, "PINNED");
                 pins.SetSelectable(0, false);
+                Caption(pins);
                 foreach (var id in s.Pinned)
                 {
                     var c = s.Capture.Get(id);
@@ -1179,19 +1378,21 @@ public partial class InputScopeView : VBoxContainer
                     group.SetMetadata(1, device);
                     group.SetSelectable(0, false);
                     group.Collapsed = s.Collapsed.Contains(device);
+                    Caption(group);
                 }
                 AddChannelItem(tree, group, c, c.Control);
             }
         }
         double clock = s.Group.Clock;
-        var dim = new Color(1, 1, 1, 0.45f);
+        var dim = P.Muted;
         foreach (var c in channels)
         {
             if (!s.Items.TryGetValue(c.Id, out var item)) continue;
             item.SetText(1, c.FormatCompact(c.Last));
             double age = clock - c.LastUsec / 1_000_000.0;
             bool stale = age > StaleSeconds && c.Kind != CaptureKind.Sensor;
-            item.SetCustomColor(1, stale ? dim : Colors.White);
+            item.SetCustomColor(1, stale ? dim : P.Text);
+            item.SetCustomColor(2, dim);
             item.SetTooltipText(1, stale ? $"Last sample {age.ToString("0", CultureInfo.InvariantCulture)} s ago" : c.Format(c.Last));
             item.SetText(2, c.Rate.ToString("0.#", CultureInfo.InvariantCulture));
             item.SetTooltipText(2, c.Polled ? "Polled once a frame (the frame rate, not an event rate)" : "Measured arrival rate of changed values (events reaching Godot)");
@@ -1202,13 +1403,15 @@ public partial class InputScopeView : VBoxContainer
         if (s.Selected != null) ShowStatisticsOf(s.Capture.Get(s.Selected));
         var hint = Hint;
         if (hint != null) hint.Visible = s.Lanes.Count == 0;
+        HighlightLanes();
 
         var devices = new HashSet<string>();
         foreach (var c in channels) devices.Add(c.Device);
         SetCard("Devices", devices.Count.ToString(CultureInfo.InvariantCulture));
         SetCard("Channels", channels.Count.ToString(CultureInfo.InvariantCulture));
         double fill = s.Capture.LogCapacity == 0 ? 0 : 100.0 * s.Capture.LogCount / s.Capture.LogCapacity;
-        SetCard("Samples", string.Create(CultureInfo.InvariantCulture, $"{s.Capture.LogTotal:N0}  ({fill:0}% of log{(s.Capture.Overwritten > 0 ? $", {s.Capture.Overwritten:N0} overwritten" : "")})"));
+        SetCard("Samples", s.Capture.LogTotal.ToString("N0", CultureInfo.InvariantCulture),
+            string.Create(CultureInfo.InvariantCulture, $"{fill:0}% of the log{(s.Capture.Overwritten > 0 ? $" · {s.Capture.Overwritten:N0} overwritten" : "")}"));
         double span = s.Capture.StartUsec == 0 ? 0 : clock - s.Capture.StartUsec / 1_000_000.0;
         SetCard("Time", span.ToString("0.0", CultureInfo.InvariantCulture) + " s");
 
@@ -1217,9 +1420,22 @@ public partial class InputScopeView : VBoxContainer
         {
             bool listening = Option(ListenOption);
             chip.Text = !listening ? "○ Not listening" : s.Group.Frozen ? "❚❚ Frozen" : s.TriggerArmed ? "◎ Armed" : "● Recording";
-            chip.Modulate = !listening ? new Color(0.6f, 0.6f, 0.6f) : s.Group.Frozen ? new Color(1f, 0.75f, 0.3f) : new Color(0.4f, 0.85f, 0.45f);
+            Paint(chip, !listening ? P.Muted : s.Group.Frozen ? P.Warning : s.TriggerArmed ? P.Accent : P.Success);
         }
-        if (Status != null) Status.Text = s.Notice;
+        if (Status != null)
+        {
+            Status.Text = s.Notice;
+            Status.Visible = s.Notice.Length > 0;
+        }
+        if (LogCount is { } count) count.Text = string.Create(CultureInfo.InvariantCulture, $"{s.Capture.LogCount:N0} events");
+    }
+
+    // A device's row in the channel list: a small muted caption.
+    private void Caption(TreeItem item)
+    {
+        item.SetCustomColor(0, P.Muted);
+        item.SetCustomFontSize(0, Mathf.RoundToInt(BaseSize * 0.85f));
+        if (P.BoldFont != null || _fallbackBold != null) item.SetCustomFont(0, Bold);
     }
 
     private void AddChannelItem(Tree tree, TreeItem parent, CaptureChannel c, string text)
@@ -1261,52 +1477,100 @@ public partial class InputScopeView : VBoxContainer
         if (grid == null) return;
         if (PinButton != null) { PinButton.Disabled = c == null; PinButton.SetPressedNoSignal(c != null && S.Pinned.Contains(c.Id)); }
         if (GraphButton != null) { GraphButton.Disabled = c == null; GraphButton.SetPressedNoSignal(c != null && S.Lanes.ContainsKey(c.Id)); }
+        var stick = StatsStick;
         if (c == null)
         {
-            StatsTitle.Text = "Select a channel to see its statistics.";
+            StatsTitle.Text = "Select a channel to inspect it.";
+            if (StatsKind != null) StatsKind.Text = string.Empty;
+            if (stick != null) stick.Visible = false;
             SetRows(grid, Array.Empty<(string, string)>());
             return;
         }
-        StatsTitle.Text = $"{c.Id}  ({c.Kind}{(c.Components > 1 ? ", " + c.Components + " axes" : "")})";
+        StatsTitle.Text = c.Control.Length > 0 ? char.ToUpperInvariant(c.Control[0]) + c.Control[1..] : c.Id;
+        if (StatsKind != null) StatsKind.Text = $"{c.Kind}{(c.Components > 1 ? " · " + c.Components + " axes" : "")} · {DeviceName(c.Device)}";
+        if (stick != null)
+        {
+            stick.Visible = c.Kind == CaptureKind.Stick;
+            if (stick.Visible && stick.Analyzer != StickOf(c.Id))
+            {
+                stick.Analyzer = StickOf(c.Id);
+                stick.QueueRedraw();
+            }
+        }
         var gaps = c.Gaps();
         double age = S.Group.Clock - c.LastUsec / 1_000_000.0;
         static string G(float ms) => ms.ToString("0.###", CultureInfo.InvariantCulture) + " ms";
-        SetRows(grid, new[]
+        string unit = c.Unit.Length > 0 ? " " + c.Unit : "";
+        string V(float v) => (v >= 0f ? "+" : "") + v.ToString(Mathf.Abs(v) >= 100f ? "0.#" : "0.000", CultureInfo.InvariantCulture) + unit;
+        var rows = new List<(string, string)> { ("#Now", "") };
+        if (c.Components > 1)
         {
-            ("Device", DeviceName(c.Device)),
-            ("Value now", c.Format(c.Last)),
-            ("Minimum", c.Format(c.Min)),
-            ("Maximum", c.Format(c.Max)),
-            ("Mean", c.Format(c.Mean)),
-            ("Std. dev.", c.Format(c.StdDev)),
-            ("RMS", c.Format(c.Rms)),
-            (c.Polled ? "Polling rate" : "Arrival rate", string.Create(CultureInfo.InvariantCulture, $"{c.Rate:0.#}/s {(c.Polled ? "(once a frame)" : "(events reaching Godot)")}")),
-            ("Samples", c.Count.ToString("N0", CultureInfo.InvariantCulture)),
-            ("Last sample", age < 0.05 ? "now" : age.ToString("0.0", CultureInfo.InvariantCulture) + " s ago"),
-            ("Gap min", gaps.Count == 0 ? "—" : G(gaps.Min)),
-            ("Gap median", gaps.Count == 0 ? "—" : G(gaps.Median)),
-            ("Gap P95", gaps.Count == 0 ? "—" : G(gaps.P95)),
-            ("Gap P99", gaps.Count == 0 ? "—" : G(gaps.P99)),
-            ("Gap max", gaps.Count == 0 ? "—" : G(gaps.Max) + $"  (last {gaps.Count})"),
-        });
+            string[] axes = { "X", "Y", "Z" };
+            for (int i = 0; i < c.Components && i < 3; i++) rows.Add((axes[i], V(c.Last[i])));
+        }
+        else rows.Add(("Value", c.Format(c.Last)));
+        rows.Add((c.Polled ? "Polling rate" : "Rate", string.Create(CultureInfo.InvariantCulture, $"{c.Rate:0.#}/s")));
+        rows.Add(("Noise", c.Format(c.StdDev)));
+        rows.Add(("Gap P95", gaps.Count == 0 ? "—" : G(gaps.P95)));
+        rows.Add(("#Range", ""));
+        rows.Add(("Minimum", c.Format(c.Min)));
+        rows.Add(("Maximum", c.Format(c.Max)));
+        rows.Add(("Mean", c.Format(c.Mean)));
+        rows.Add(("RMS", c.Format(c.Rms)));
+        rows.Add(("#Timing", ""));
+        rows.Add(("Samples", c.Count.ToString("N0", CultureInfo.InvariantCulture)));
+        rows.Add(("Last sample", age < 0.05 ? "now" : age.ToString("0.0", CultureInfo.InvariantCulture) + " s ago"));
+        rows.Add(("Arrivals", c.Polled ? "once a frame" : "events reaching Godot"));
+        rows.Add(("Gap min", gaps.Count == 0 ? "—" : G(gaps.Min)));
+        rows.Add(("Gap median", gaps.Count == 0 ? "—" : G(gaps.Median)));
+        rows.Add(("Gap P99", gaps.Count == 0 ? "—" : G(gaps.P99)));
+        rows.Add(("Gap max", gaps.Count == 0 ? "—" : G(gaps.Max) + $" (last {gaps.Count})"));
+        SetRows(grid, rows);
     }
 
-    private static void SetRows(GridContainer grid, IReadOnlyList<(string Key, string Value)> rows)
+    // Two labels per row: a muted key on the left, the value on the right; a key starting with "#" is a section
+    // caption ("NOW", "RANGE").
+    private void SetRows(GridContainer grid, IReadOnlyList<(string Key, string Value)> rows)
     {
-        // Reuse the labels: two per row.
         while (grid.GetChildCount() < rows.Count * 2)
         {
             bool key = grid.GetChildCount() % 2 == 0;
-            grid.AddChild(new Label { Modulate = key ? new Color(1, 1, 1, 0.65f) : Colors.White, ClipText = !key, SizeFlagsHorizontal = key ? SizeFlags.Fill : SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass });
+            var label = Text(string.Empty, key ? "key" : "value");
+            label.MouseFilter = MouseFilterEnum.Pass;
+            if (!key)
+            {
+                label.ClipText = true;
+                label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                label.HorizontalAlignment = HorizontalAlignment.Right;
+            }
+            grid.AddChild(label);
+            Style(label);
         }
+        var p = P;
         for (int i = 0; i < grid.GetChildCount(); i++)
         {
             var label = (Label)grid.GetChild(i);
             int row = i / 2;
             label.Visible = row < rows.Count;
             if (row >= rows.Count) continue;
-            label.Text = i % 2 == 0 ? rows[row].Key : rows[row].Value;
-            if (i % 2 == 1) label.TooltipText = rows[row].Value;
+            bool caption = rows[row].Key.StartsWith('#');
+            if (i % 2 == 1)
+            {
+                label.Text = rows[row].Value;
+                label.TooltipText = rows[row].Value;
+                continue;
+            }
+            label.Text = caption ? rows[row].Key[1..].ToUpperInvariant() : rows[row].Key;
+            // Captions are small and bold, with room above them; set only when a row changes kind.
+            string kind = caption ? "caption" : "key";
+            if (label.GetMeta("row_kind", "key").AsString() == kind) continue;
+            label.SetMeta("row_kind", kind);
+            label.AddThemeFontSizeOverride("font_size", Mathf.RoundToInt(BaseSize * (caption ? 0.8f : 0.92f)));
+            if (caption) label.AddThemeFontOverride("font", Bold);
+            else label.RemoveThemeFontOverride("font");
+            label.VerticalAlignment = caption ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+            label.CustomMinimumSize = new Vector2(0, caption ? p.Px(26) : 0);
+            Paint(label, p.Muted);
         }
     }
 
@@ -1333,7 +1597,6 @@ public partial class InputScopeView : VBoxContainer
             item.SetText(2, sample.Channel.Id);
             item.SetText(3, sample.Channel.Format(sample.Value));
         }
-        var toggle = LogToggle;
-        if (toggle != null) toggle.Text = $"{(_showLog ? "▾" : "▸")} Event log ({s.Capture.LogCount:N0})";
+        if (LogCount is { } count) count.Text = string.Create(CultureInfo.InvariantCulture, $"{s.Capture.LogCount:N0} events");
     }
 }

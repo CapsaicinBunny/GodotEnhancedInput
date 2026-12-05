@@ -107,6 +107,35 @@ public class VisualizationTests
     }
 
     [Fact]
+    public void HistoryPlot_ComparesRawAndCorrected_InOneGraph()
+    {
+        var plot = new AxisHistoryPlot { WindowSeconds = 5.0, RangeMin = 0f, RangeMax = 1f, ExpandRange = true };
+        try
+        {
+            plot.SetComparison("X", "Y");
+            plot.Comparing.Should().BeTrue();
+            plot.ChannelCount.Should().Be(2, "each component is one channel, shown raw and corrected");
+            plot.Add(new Vector4(0.1f, 0.2f, 0f, 0f), new Vector4(0f, 0.25f, 0f, 0f), 1.0);
+            plot.Add(new Vector4(0.9f, -0.4f, 0f, 0f), new Vector4(1f, 0f, 0f, 0f), 2.0);
+            plot.ValueAt(0, 1.5).Should().Be(0.1f, "the raw value holds until the next one");
+            plot.CorrectedAt(0, 1.5).Should().Be(0f);
+            plot.CorrectedAt(1, 2.0).Should().Be(0f);
+            plot.CorrectedAt(2, 2.0).Should().BeNull("there is no third component");
+            plot.VisibleRange().Max.Should().Be(1f);
+            plot.VisibleRange().Min.Should().Be(0f, "only the shown component (X) counts towards the range");
+            plot.SelectedComponent = 1;
+            plot.VisibleRange().Min.Should().BeLessThan(-0.4f, "Y's raw reading went below the fixed range, which grows to show it");
+            plot.SelectedComponent = 7;
+            plot.SelectedComponent.Should().Be(1, "clamped to the components there are");
+
+            plot.SetChannels("Left");
+            plot.Comparing.Should().BeFalse();
+            plot.ChannelCount.Should().Be(1);
+        }
+        finally { plot.Free(); }
+    }
+
+    [Fact]
     public void Wizard_ShowsTheStickPlotOrTheGraph_ForItsTarget()
     {
         var wizard = new CalibrationWizard { ReadDevice = false, Target = CalibrationTarget.Stick, RestSeconds = 0.2 };
