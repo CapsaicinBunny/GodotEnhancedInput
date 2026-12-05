@@ -244,6 +244,27 @@ public sealed class CalibrationSession
         }
     }
 
+    /// <summary>How many directions a stick's (or touchpad finger's) <see cref="Coverage"/> is counted in.</summary>
+    public int CoverageSectors => Sectors;
+
+    /// <summary>
+    /// Whether the range step reached the edge in one of the <see cref="CoverageSectors"/> directions (0 points
+    /// right, then clockwise on screen); sticks and touchpads only.
+    /// </summary>
+    public bool SectorCovered(int sector) => _sectors[(sector % Sectors + Sectors) % Sectors];
+
+    /// <summary>
+    /// The share of the range step's requirement that must be met before the range can be accepted as measured:
+    /// <see cref="CalibrationResult.MinimumCoverage"/> for sticks, every side for accelerometers, 90 % for
+    /// magnetometers and touchpads, the full travel otherwise.
+    /// </summary>
+    public static float RequiredCoverage(CalibrationTarget target) => target switch
+    {
+        CalibrationTarget.Stick => CalibrationResult.MinimumCoverage,
+        CalibrationTarget.Magnetometer or CalibrationTarget.Touchpad => 0.9f,
+        _ => 1f,
+    };
+
     /// <summary>Starts (or restarts) the calibration with the rest step.</summary>
     public void Start()
     {

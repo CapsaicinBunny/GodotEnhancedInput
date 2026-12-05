@@ -116,6 +116,9 @@ public partial class AxisHistoryPlot : Control
     }
 
     private readonly List<Channel> _channels = new();
+    private int _compare, _selected;   // comparing: the components (raw channels first, then the corrected ones)
+    private readonly List<(Rect2 Rect, int Component)> _chips = new();
+    private readonly List<double> _times = new();
     private float _hoverX = -1f;
     private double _pausedAt = double.NaN;
     private double _window = 5.0;
@@ -166,6 +169,44 @@ public partial class AxisHistoryPlot : Control
     /// <summary>When <see cref="ShowStats"/> is off: show each channel's name and current value next to the graph.</summary>
     [Export] public bool ShowValues { get; set; } = true;
 
+    /// <summary>
+    /// Keep the fixed range (<see cref="RangeMin"/> … <see cref="RangeMax"/>) but grow it to whatever the window
+    /// holds outside it (a trigger graphed 0…1 whose raw reading rests at −1).
+    /// </summary>
+    [Export] public bool ExpandRange { get; set; }
+
+    /// <summary>Colour of the text: the title, scales and readouts.</summary>
+    [Export] public Color TextColor { get; set; } = new(0.85f, 0.85f, 0.85f);
+
+    /// <summary>Colour of the grid lines.</summary>
+    [Export] public Color GridColor { get; set; } = new(0.6f, 0.6f, 0.6f, 0.35f);
+
+    /// <summary>Colour behind the graph.</summary>
+    [Export] public Color PlateColor { get; set; } = new(0f, 0f, 0f, 0.25f);
+
+    /// <summary>Comparing (see <see cref="SetComparison"/>): the raw reading's line.</summary>
+    [Export] public Color RawColor { get; set; } = new(0.2f, 0.6f, 1f);
+
+    /// <summary>Comparing: the corrected reading's line.</summary>
+    [Export] public Color CorrectedColor { get; set; } = new(0.3f, 0.8f, 0.4f);
+
+    /// <summary>Comparing: the shading between the two, which shows the correction's offset.</summary>
+    [Export] public Color OffsetColor { get; set; } = new(0.95f, 0.55f, 0.15f);
+
+    /// <summary>Whether the graph compares raw and corrected readings (see <see cref="SetComparison"/>).</summary>
+    public bool Comparing => _compare > 0;
+
+    /// <summary>Comparing several components: the one shown (the others are picked from the legend).</summary>
+    public int SelectedComponent
+    {
+        get => _selected;
+        set
+        {
+            _selected = Math.Clamp(value, 0, Math.Max(0, _compare - 1));
+            QueueRedraw();
+        }
+    }
+
     /// <summary>Graphs sharing a group share their clock, window, cursor and view (see <see cref="PlotGroup"/>).</summary>
     public PlotGroup Group
     {
@@ -205,8 +246,8 @@ public partial class AxisHistoryPlot : Control
         TooltipText = "Hover: values at that moment in every graph. Ctrl + wheel: zoom time. Drag: pan back (freezes). Double-click: back to live.";
     }
 
-    /// <summary>How many channels are shown.</summary>
-    public int ChannelCount => _channels.Count;
+    /// <summary>How many channels are shown (comparing: how many components, each raw and corrected).</summary>
+    public int ChannelCount => _compare > 0 ? _compare : _channels.Count;
 
     /// <summary>A channel's name.</summary>
     public string ChannelName(int channel) => channel >= 0 && channel < _channels.Count ? _channels[channel].Name : string.Empty;
@@ -215,9 +256,45 @@ public partial class AxisHistoryPlot : Control
     public void SetChannels(params string[] names)
     {
         _channels.Clear();
+        _compare = _selected = 0;
         for (int i = 0; i < names.Length && i < 4; i++) _channels.Add(new Channel { Name = names[i], Color = Palette[i] });
         QueueRedraw();
     }
+
+    /// <summary>
+    /// Compares a reading with its correction, in one graph per component: the raw line (<see cref="RawColor"/>),
+    /// the corrected line (<see cref="CorrectedColor"/>) and the offset between them shaded
+    /// (<see cref="OffsetColor"/>); hovering reads all three. With several components ("X", "Y", "Z"), one is shown
+    /// at a time and the legend picks it. Feed it with <see cref="Add(Vector4, Vector4, double)"/>. Forgets the history.
+    /// </summary>
+    public void SetComparison(params string[] components)
+    {
+        _channels.Clear();
+        int n = Math.Min(components.Length, 4);
+        for (int i = 0; i < n; i++) _channels.Add(new Channel { Name = components[i], Color = RawColor });
+        for (int i = 0; i < n; i++) _channels.Add(new Channel { Name = components[i] + " corrected", Color = CorrectedColor });
+        _compare = n;
+        _selected = 0;
+        QueueRedraw();
+    }
+
+    /// <summary>Comparing: adds a reading and its correction at a time (seconds), components in order.</summary>
+    public void Add(Vector4 raw, Vector4 corrected, double time)
+    {
+        if (_compare == 0)
+        {
+            Add(raw, time);
+            return;
+        }
+        for (int i = 0; i < _compare; i++)
+        {
+            Add(i, raw[i], time);
+            Add(_compare + i, corrected[i], time);
+        }
+    }
+
+    /// <summary>Comparing: a component's corrected value at a time, or null.</summary>
+    public float? CorrectedAt(int component, double time) => _compare > 0 && component >= 0 && component < _compare ? ValueAt(_compare + component, time) : null;
 
     /// <summary>Forgets the history and statistics (keeps the channels).</summary>
     public void Clear()
@@ -269,7 +346,7 @@ public partial class AxisHistoryPlot : Control
     /// <summary>Adds a value to every channel at once (components in channel order).</summary>
     public void Add(Vector4 values, double time)
     {
-        for (int i = 0; i < _channels.Count; i++) Add(i, values[i], time);
+        for (int i = 0; i < ChannelCount; i++) Add(i, values[i], time);
     }
 
     /// <summary>The smallest and largest value a channel showed since the last <see cref="Clear"/>.</summary>
@@ -322,19 +399,39 @@ public partial class AxisHistoryPlot : Control
     /// <summary>The value range the graph shows now (fixed, or fitted to the window with <see cref="AutoRange"/>).</summary>
     public (float Min, float Max) VisibleRange()
     {
-        if (!AutoRange) return (RangeMin, RangeMax);
+        if (!AutoRange && !ExpandRange) return (RangeMin, RangeMax);
         double now = Now(), from = now - WindowSeconds;
-        float lo = 0f, hi = 0f;
-        foreach (var c in _channels)
-            foreach (var p in c.Points)
+        float lo = AutoRange ? 0f : RangeMin, hi = AutoRange ? 0f : RangeMax;
+        for (int i = 0; i < _channels.Count; i++)
+        {
+            if (!Shown(i)) continue;
+            foreach (var p in _channels[i].Points)
                 if (p.Time >= from && p.Time <= now)
                 {
                     lo = Mathf.Min(lo, p.Value);
                     hi = Mathf.Max(hi, p.Value);
                 }
+        }
+        if (!AutoRange)
+        {
+            // Grown past the fixed range: a little room beyond what was reached.
+            float room = (hi - lo) * 0.05f;
+            return (lo < RangeMin ? lo - room : lo, hi > RangeMax ? hi + room : hi);
+        }
         if (hi - lo < 1e-3f) { lo -= 1f; hi += 1f; }
         float pad = (hi - lo) * 0.08f;
         return (lo < 0f ? lo - pad : lo, hi > 0f ? hi + pad : hi);
+    }
+
+    // Comparing several components, only the selected one is drawn.
+    private bool Shown(int channel) => _compare == 0 || channel % _compare == _selected;
+
+    // The legend's component button under a point, or -1.
+    private int ChipAt(Vector2 position)
+    {
+        foreach (var (rect, component) in _chips)
+            if (rect.HasPoint(position)) return component;
+        return -1;
     }
 
     // Layout: computed in _Draw and kept for mouse handling.
@@ -350,6 +447,10 @@ public partial class AxisHistoryPlot : Control
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true, CtrlPressed: true } wheel:
                 double max = Math.Max(WindowSeconds, HistorySeconds > 0 ? HistorySeconds : WindowSeconds * 4);
                 WindowSeconds = Math.Clamp(WindowSeconds * (wheel.ButtonIndex == MouseButton.WheelUp ? 0.8 : 1.25), 0.05, max);
+                AcceptEvent();
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press when ChipAt(press.Position) >= 0:
+                SelectedComponent = ChipAt(press.Position);
                 AcceptEvent();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, DoubleClick: true }:
@@ -414,9 +515,10 @@ public partial class AxisHistoryPlot : Control
         var font = GetThemeDefaultFont();
         int fontSize = Math.Max(10, GetThemeDefaultFontSize() - 2);
         var size = Size;
-        var text = new Color(0.85f, 0.85f, 0.85f);
-        var dim = new Color(0.6f, 0.6f, 0.6f, 0.35f);
-        float legendWidth = ShowStats ? 210f : ShowValues ? 118f : 0f;
+        var text = TextColor;
+        var dim = GridColor;
+        bool comparing = _compare > 0;
+        float legendWidth = comparing ? (ShowValues || _compare > 1 ? 150f : 0f) : ShowStats ? 210f : ShowValues ? 118f : 0f;
         const float scaleWidth = 52f;
         // A title row of its own, then room for the top scale label: the title never overlaps the scale.
         float titleRow = string.IsNullOrEmpty(Title) ? 0f : fontSize + 6f;
@@ -429,7 +531,7 @@ public partial class AxisHistoryPlot : Control
             string state = Paused ? (_group != null && _group.ViewEnd < _group.Clock - 1e-3 ? "  (frozen, panned back)" : "  (frozen)") : "";
             DrawString(font, new Vector2(4, fontSize + 1), Title + state, HorizontalAlignment.Left, size.X - 8, fontSize + 1, text);
         }
-        DrawRect(plot, new Color(0, 0, 0, 0.25f));
+        DrawRect(plot, PlateColor);
 
         var (lo, hi) = VisibleRange();
         float span = Mathf.Max(1e-6f, hi - lo);
@@ -442,10 +544,10 @@ public partial class AxisHistoryPlot : Control
         {
             float v = lo + span * i / 4f;
             float y = YOf(v);
-            DrawLine(new Vector2(plot.Position.X, y), new Vector2(plot.End.X, y), i is 0 or 4 ? dim : new Color(dim, 0.15f));
+            DrawLine(new Vector2(plot.Position.X, y), new Vector2(plot.End.X, y), i is 0 or 4 ? dim : new Color(dim, dim.A * 0.43f));
             DrawString(font, new Vector2(2, y + fontSize * 0.35f), F(v), HorizontalAlignment.Right, scaleWidth - 6, fontSize, text);
         }
-        if (lo < 0f && hi > 0f) DrawLine(new Vector2(plot.Position.X, YOf(0f)), new Vector2(plot.End.X, YOf(0f)), new Color(0.8f, 0.8f, 0.8f, 0.45f));
+        if (lo < 0f && hi > 0f) DrawLine(new Vector2(plot.Position.X, YOf(0f)), new Vector2(plot.End.X, YOf(0f)), new Color(text, 0.45f));
 
         // Time axis: time before the newest moment shown; labels centred on their tick and never overlapping.
         float lastRight = float.MinValue;
@@ -453,7 +555,7 @@ public partial class AxisHistoryPlot : Control
         {
             double back = window * (4 - i) / 4.0;
             float x = plot.Position.X + plot.Size.X * i / 4f;
-            DrawLine(new Vector2(x, plot.Position.Y), new Vector2(x, plot.End.Y), new Color(dim, 0.15f));
+            DrawLine(new Vector2(x, plot.Position.Y), new Vector2(x, plot.End.Y), new Color(dim, dim.A * 0.43f));
             string label = back == 0 ? (Paused ? "frozen" : "now") : "-" + Seconds(back);
             float w = font.GetStringSize(label, HorizontalAlignment.Left, -1, fontSize).X;
             float left = Mathf.Clamp(x - w / 2f, plot.Position.X, plot.End.X - w);
@@ -462,11 +564,22 @@ public partial class AxisHistoryPlot : Control
             lastRight = left + w;
         }
 
-        foreach (var c in _channels)
+        // Comparing: the offset between the raw and the corrected reading, shaded under the lines.
+        if (comparing) DrawOffset(_selected, _compare + _selected, now, window, XOf, YOf, plot);
+
+        for (int order = 0; order < _channels.Count; order++)
         {
+            // Comparing: the corrected line first, wider, then the raw line over it, so both show where they meet
+            // (before calibrating, the preview is the raw reading).
+            int index = comparing ? (order + _compare) % _channels.Count : order;
+            if (!Shown(index)) continue;
+            var c = _channels[index];
+            bool corrected = comparing && index >= _compare;
+            var colour = comparing ? (corrected ? CorrectedColor : RawColor) : c.Color;
+            float width = corrected ? 3.5f : 1.5f;
             if (c.Rest is float rest)
                 for (float x = plot.Position.X; x < plot.End.X; x += 10f)
-                    DrawLine(new Vector2(x, YOf(rest)), new Vector2(Mathf.Min(x + 5f, plot.End.X), YOf(rest)), new Color(c.Color, 0.5f), 1f);
+                    DrawLine(new Vector2(x, YOf(rest)), new Vector2(Mathf.Min(x + 5f, plot.End.X), YOf(rest)), new Color(colour, 0.5f), 1f);
             Point? previous = null;
             double from = now - window;
             foreach (var p in c.Points)
@@ -479,14 +592,14 @@ public partial class AxisHistoryPlot : Control
                     if (x1 >= plot.Position.X)
                     {
                         // A value holds until the next one (steps, not slopes: readings arrive as changes).
-                        DrawLine(new Vector2(x0, YOf(q.Value)), new Vector2(x1, YOf(q.Value)), c.Color, 1.5f);
-                        DrawLine(new Vector2(x1, YOf(q.Value)), new Vector2(x1, YOf(p.Value)), c.Color, 1.5f);
+                        DrawLine(new Vector2(x0, YOf(q.Value)), new Vector2(x1, YOf(q.Value)), colour, width);
+                        DrawLine(new Vector2(x1, YOf(q.Value)), new Vector2(x1, YOf(p.Value)), colour, width);
                     }
                 }
                 previous = p;
             }
             if (previous is { } last && XOf(last.Time) <= plot.End.X)
-                DrawLine(new Vector2(Mathf.Max(plot.Position.X, XOf(last.Time)), YOf(last.Value)), new Vector2(plot.End.X, YOf(last.Value)), c.Color, 1.5f);
+                DrawLine(new Vector2(Mathf.Max(plot.Position.X, XOf(last.Time)), YOf(last.Value)), new Vector2(plot.End.X, YOf(last.Value)), colour, width);
         }
 
         if (_group?.Marker is double mark && mark >= now - window && mark <= now)
@@ -501,22 +614,46 @@ public partial class AxisHistoryPlot : Control
         if (cursorTime is double t && t >= now - window && t <= now)
         {
             float cx = XOf(t);
-            DrawLine(new Vector2(cx, plot.Position.Y), new Vector2(cx, plot.End.Y), new Color(0.93f, 0.8f, 0.2f), 1f);
-            float y = plot.Position.Y + fontSize + 2;
-            float boxX = cx + 6 + 150 > plot.End.X ? cx - 156 : cx + 6;
-            DrawRect(new Rect2(boxX - 2, plot.Position.Y + 2, 152, fontSize * (_channels.Count + 1) + 8), new Color(0, 0, 0, 0.7f));
-            DrawString(font, new Vector2(boxX, y), "t = -" + Seconds(now - t), HorizontalAlignment.Left, 148, fontSize, text);
-            for (int index = 0; index < _channels.Count; index++)
+            DrawDashedLine(new Vector2(cx, plot.Position.Y), new Vector2(cx, plot.End.Y), new Color(0.93f, 0.8f, 0.2f), 1.5f, 4f);
+            var lines = new List<(string Text, Color Colour)> { ("t = -" + Seconds(now - t), text) };
+            if (comparing)
             {
+                float? raw = ValueAt(_selected, t), fixedValue = ValueAt(_compare + _selected, t);
+                string name = _compare > 1 ? _channels[_selected].Name + " " : "";
+                lines.Add(($"{name}raw  {(raw.HasValue ? F(raw.Value) : "—")}", RawColor));
+                lines.Add(($"{name}corrected  {(fixedValue.HasValue ? F(fixedValue.Value) : "—")}", CorrectedColor));
+                lines.Add(($"offset  {(raw.HasValue && fixedValue.HasValue ? Signed(fixedValue.Value - raw.Value) : "—")}", OffsetColor));
+                // Where the cursor crosses each line.
+                if (raw.HasValue) DrawCircle(new Vector2(cx, YOf(raw.Value)), 3.5f, RawColor);
+                if (fixedValue.HasValue) DrawCircle(new Vector2(cx, YOf(fixedValue.Value)), 3.5f, CorrectedColor);
+            }
+            else
+                for (int index = 0; index < _channels.Count; index++)
+                {
+                    var v = ValueAt(index, t);
+                    lines.Add(($"{_channels[index].Name} {(v.HasValue ? F(v.Value) : "—")}", _channels[index].Color));
+                }
+            const float boxWidth = 160f;
+            float boxX = cx + 6 + boxWidth > plot.End.X ? cx - boxWidth - 6 : cx + 6;
+            DrawRect(new Rect2(boxX - 2, plot.Position.Y + 2, boxWidth + 2, (fontSize + 1) * lines.Count + 8), new Color(0, 0, 0, 0.75f));
+            float y = plot.Position.Y + fontSize + 2;
+            foreach (var (line, colour) in lines)
+            {
+                // The readout's box is always dark: keep its text light whatever the theme.
+                DrawString(font, new Vector2(boxX, y), line, HorizontalAlignment.Left, boxWidth - 4, fontSize, colour == text ? new Color(0.9f, 0.9f, 0.9f) : colour.Lightened(0.15f));
                 y += fontSize + 1;
-                var v = ValueAt(index, t);
-                DrawString(font, new Vector2(boxX, y), $"{_channels[index].Name} {(v.HasValue ? F(v.Value) : "—")}", HorizontalAlignment.Left, 148, fontSize, _channels[index].Color);
             }
         }
 
+        _chips.Clear();
         if (legendWidth <= 0f) return;
         float legendX = plot.End.X + 8f, legendY = top + fontSize * 0.4f;
         string unit = Unit.Length > 0 ? " " + Unit : "";
+        if (comparing)
+        {
+            DrawComparisonLegend(font, fontSize, legendX, legendY, legendWidth, now);
+            return;
+        }
         for (int i = 0; i < _channels.Count; i++)
         {
             var c = _channels[i];
@@ -541,6 +678,74 @@ public partial class AxisHistoryPlot : Control
                 legendY += fontSize + 1;
             }
             legendY += 4;
+        }
+    }
+
+    private static string Signed(double v) => (v >= 0 ? "+" : "") + F(v);
+
+    // The raw and corrected readings over the window, with the space between them shaded at every moment either changed.
+    private void DrawOffset(int raw, int corrected, double now, double window, Func<double, float> xOf, Func<float, float> yOf, Rect2 plot)
+    {
+        double from = now - window;
+        _times.Clear();
+        _times.Add(from);
+        foreach (int channel in new[] { raw, corrected })
+            foreach (var p in _channels[channel].Points)
+            {
+                if (p.Time > now) break;
+                if (p.Time > from) _times.Add(p.Time);
+            }
+        _times.Sort();
+        var shade = new Color(OffsetColor, 0.3f);
+        for (int i = 0; i < _times.Count; i++)
+        {
+            double t0 = _times[i], t1 = i + 1 < _times.Count ? _times[i + 1] : now;
+            if (t1 <= t0) continue;
+            float? r = ValueAt(raw, t0), c = ValueAt(corrected, t0);
+            if (r is not float rv || c is not float cv) continue;
+            float y0 = yOf(rv), y1 = yOf(cv);
+            if (Mathf.Abs(y1 - y0) < 0.5f) continue;
+            float x0 = Mathf.Max(plot.Position.X, xOf(t0)), x1 = Mathf.Min(plot.End.X, xOf(t1));
+            if (x1 > x0) DrawRect(new Rect2(x0, Mathf.Min(y0, y1), x1 - x0, Mathf.Abs(y1 - y0)), shade);
+        }
+    }
+
+    // Comparing: the component buttons (several components), then raw, corrected and offset now.
+    private void DrawComparisonLegend(Font font, int fontSize, float x, float y, float width, double now)
+    {
+        if (_compare > 1)
+        {
+            float chipX = x, chipH = fontSize + 8f, chipY = y - fontSize * 0.4f;
+            for (int i = 0; i < _compare; i++)
+            {
+                string name = _channels[i].Name;
+                float w = font.GetStringSize(name, HorizontalAlignment.Left, -1, fontSize).X + 14f;
+                if (chipX + w > x + width && chipX > x)
+                {
+                    chipX = x;
+                    chipY += chipH + 4f;
+                }
+                var rect = new Rect2(chipX, chipY, w, chipH);
+                bool selected = i == _selected;
+                DrawRect(rect, selected ? new Color(RawColor, 0.3f) : new Color(TextColor, 0.06f));
+                DrawRect(rect, selected ? RawColor : new Color(TextColor, 0.2f), false, 1f);
+                DrawString(font, new Vector2(chipX + 7f, chipY + fontSize + 2f), name, HorizontalAlignment.Left, -1, fontSize, selected ? TextColor : new Color(TextColor, 0.7f));
+                _chips.Add((rect, i));
+                chipX += w + 4f;
+            }
+            y = chipY + chipH + fontSize + 6f;
+        }
+        float? raw = ValueAt(_selected, now), corrected = ValueAt(_compare + _selected, now);
+        string unit = Unit.Length > 0 ? " " + Unit : "";
+        DrawString(font, new Vector2(x, y), $"Raw  {(raw.HasValue ? F(raw.Value) : "—")}{unit}", HorizontalAlignment.Left, width, fontSize + 1, RawColor);
+        y += fontSize + 3;
+        DrawString(font, new Vector2(x, y), $"Corrected  {(corrected.HasValue ? F(corrected.Value) : "—")}{unit}", HorizontalAlignment.Left, width, fontSize + 1, CorrectedColor);
+        y += fontSize + 3;
+        DrawString(font, new Vector2(x, y), $"Offset  {(raw.HasValue && corrected.HasValue ? Signed(corrected.Value - raw.Value) : "—")}{unit}", HorizontalAlignment.Left, width, fontSize + 1, OffsetColor);
+        if (_channels[_selected].Rest is float rest)
+        {
+            y += fontSize + 3;
+            DrawString(font, new Vector2(x, y), $"rest {F(rest)}{unit}", HorizontalAlignment.Left, width, fontSize, new Color(TextColor, 0.7f));
         }
     }
 }

@@ -284,6 +284,28 @@ internal sealed class DockUi
         return panel;
     }
 
+    /// <summary>
+    /// A flat card: its title inside it (then <paramref name="extra"/> on the right) over the body, with no header band —
+    /// the diagnostics workspaces' panels (Calibration, Live Input, Devices). Put content in <paramref name="body"/>.
+    /// </summary>
+    public PanelContainer Card(string title, out VBoxContainer body, Control extra = null)
+    {
+        var panel = new PanelContainer();
+        panel.AddThemeStyleboxOverride("panel", Box(Pane, Line, radius: 6, padX: 14, padY: 12));
+        var column = Column(10);
+        panel.AddChild(column);
+        var head = Row();
+        var label = new Label { Text = title, VerticalAlignment = VerticalAlignment.Center };
+        if (BoldFont != null) label.AddThemeFontOverride("font", BoldFont);
+        head.AddChild(label);
+        head.AddChild(Spacer());
+        if (extra != null) head.AddChild(extra);
+        column.AddChild(head);
+        body = Column();
+        column.AddChild(body);
+        return panel;
+    }
+
     // Clicking the header shows or hides the body; folded, the header closes the panel off with its own corners.
     private void MakeFoldable(PanelContainer header, StyleBoxFlat headerBox, TextureRect chevron, Control content, string key)
     {
