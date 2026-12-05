@@ -108,4 +108,48 @@ public partial class InputPlayer
 
     // Whether the layout (or one it inherits from) changed since the bindings were compiled.
     private bool LayoutIsStale() => _layout != null && _layout.Signature != _layoutSignature;
+
+    // ------------------------------------------------------------------
+    //  What else the layout changes: a binding's groups, controllers and rebind id; an action's own settings
+    // ------------------------------------------------------------------
+
+    /// <summary>The slot a binding is rebound by in the player's layout (empty: not rebindable there).</summary>
+    public string GetEffectiveRebindId(ActionBinding binding)
+        => binding == null ? string.Empty : _layout == null ? binding.RebindId ?? string.Empty : InputBindingLayout.Resolve(_layout, null, binding).RebindId;
+
+    /// <summary>The input modes a binding belongs to in the player's layout (empty: every mode).</summary>
+    public string[] GetEffectiveGroups(ActionBinding binding)
+        => binding == null ? System.Array.Empty<string>() : _layout == null ? binding.Groups : InputBindingLayout.Resolve(_layout, null, binding).Groups;
+
+    /// <summary>The controllers a binding works on in the player's layout (none: every controller).</summary>
+    public ControllerTypes GetEffectiveControllers(ActionBinding binding)
+        => binding == null ? ControllerTypes.None : _layout == null ? binding.Controllers : InputBindingLayout.Resolve(_layout, null, binding).Controllers;
+
+    // An action's own settings as the player's layout has them, resolved once per plan (cleared when it compiles).
+    private readonly Dictionary<EnhancedInputAction, ResolvedAction> _actionSettings = new();
+
+    /// <summary>An action's own modifiers, triggers, events and accumulation as the player's layout has them.</summary>
+    public ResolvedAction GetEffectiveActionSettings(EnhancedInputAction action)
+    {
+        if (action == null) return default;
+        if (_layout == null) return InputBindingLayout.ResolveAction(null, action);
+        if (!_actionSettings.TryGetValue(action, out var settings)) _actionSettings[action] = settings = InputBindingLayout.ResolveAction(_layout, action);
+        return settings;
+    }
+
+    // The action's own lists and accumulation in the layout (the action's own when no layout is used: no lookup).
+    private Godot.Collections.Array<InputModifier> ActionModifiers(EnhancedInputAction action) => _layout == null ? action.Modifiers : GetEffectiveActionSettings(action).Modifiers;
+
+    private Godot.Collections.Array<InputTrigger> ActionTriggers(EnhancedInputAction action) => _layout == null ? action.Triggers : GetEffectiveActionSettings(action).Triggers;
+
+    private Godot.Collections.Array<ActionEvent> ActionEventsOf(EnhancedInputAction action) => _layout == null ? action.Events : GetEffectiveActionSettings(action).Events;
+
+    // A layout that swaps an action's modifiers or triggers: the old ones' memories are not carried over.
+    private static void KeepActionMemories(ActionState state, object modifiers, object triggers)
+    {
+        if (!ReferenceEquals(state.ModifierList, modifiers)) { state.ModifierList = modifiers; state.ModifierMemories = System.Array.Empty<ModifierMemory>(); }
+        if (!ReferenceEquals(state.TriggerList, triggers)) { state.TriggerList = triggers; state.TriggerMemories = System.Array.Empty<TriggerMemory>(); }
+    }
+
+    private ValueAccumulation ActionAccumulation(EnhancedInputAction action) => _layout == null ? action.Accumulation : GetEffectiveActionSettings(action).Accumulation;
 }

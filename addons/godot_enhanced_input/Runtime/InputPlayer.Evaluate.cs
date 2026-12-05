@@ -51,7 +51,7 @@ public partial class InputPlayer : IChannelMask
             var kind = action.ValueKind;
             bool disabled = IsDisabled(action);
             bool silenced = disabled || (IsTreePaused && !action.TriggerWhenPaused);
-            var mode = action.Accumulation;
+            var mode = ActionAccumulation(action);
             var firing = Vector4.Zero;
             var raw = Vector4.Zero;
             var input = Vector4.Zero;
@@ -102,7 +102,7 @@ public partial class InputPlayer : IChannelMask
                     nature = nature == null || nature == bindingNature ? bindingNature : ValueNature.State;
 
                     _readEntry = entry;
-                    _readControllers = compiled.Binding.Controllers;
+                    _readControllers = compiled.Controllers;
                     var value = source?.Read(this) ?? Vector4.Zero;
                     _readEntry = null;
                     _readControllers = ControllerTypes.None;
@@ -182,8 +182,12 @@ public partial class InputPlayer : IChannelMask
                 if (!ActionValue.IsZeroOf(kind, injectedRaw)) triggerlessNonZero = true;
             }
 
-            EnsureArray(ref state.ModifierMemories, action.Modifiers?.Count ?? 0);
-            EnsureArray(ref state.TriggerMemories, action.Triggers?.Count ?? 0);
+            // The action's own modifiers and triggers as the layout has them (memories start afresh when it swaps them).
+            var actionModifiers = ActionModifiers(action);
+            var actionTriggers = ActionTriggers(action);
+            KeepActionMemories(state, actionModifiers, actionTriggers);
+            EnsureArray(ref state.ModifierMemories, actionModifiers?.Count ?? 0);
+            EnsureArray(ref state.TriggerMemories, actionTriggers?.Count ?? 0);
 
             var origin = strongest ?? strongestAny;
             state.SourceBinding = origin?.Binding;
@@ -216,16 +220,16 @@ public partial class InputPlayer : IChannelMask
                 // Mixed natures count as held state; all-delta or all-absolute keep theirs.
                 if (trace != null) trace.Combined = firing;
                 var value = Trim(kind, trace == null
-                    ? ApplyModifiers(action.Modifiers, state.ModifierMemories, firing, kind, nature ?? ValueNature.State)
-                    : ApplyModifiersTraced(action.Modifiers, state.ModifierMemories, firing, kind, nature ?? ValueNature.State, trace.Modifiers));
+                    ? ApplyModifiers(actionModifiers, state.ModifierMemories, firing, kind, nature ?? ValueNature.State)
+                    : ApplyModifiersTraced(actionModifiers, state.ModifierMemories, firing, kind, nature ?? ValueNature.State, trace.Modifiers));
                 // Whole numbers are rounded (and limited) after the action's modifiers, the way the action says.
                 if (kind == ActionValueKind.Integer) value = new Vector4(action.ToInteger(value.X), 0f, 0f, 0f);
                 TriggerPhase finalPhase;
-                if (HasTriggers(action.Triggers))
+                if (HasTriggers(actionTriggers))
                 {
-                    var phases = trace == null ? null : TracePhases(action.Triggers.Count);
-                    finalPhase = TriggerSet.Evaluate(action.Triggers, state.TriggerMemories, value, kind, _delta, this, action, phases);
-                    if (trace != null) CopyTriggerPhases(action.Triggers, trace.Triggers);
+                    var phases = trace == null ? null : TracePhases(actionTriggers.Count);
+                    finalPhase = TriggerSet.Evaluate(actionTriggers, state.TriggerMemories, value, kind, _delta, this, action, phases);
+                    if (trace != null) CopyTriggerPhases(actionTriggers, trace.Triggers);
                     if (finalPhase == TriggerPhase.Idle && bindingPhase == TriggerPhase.Ongoing) finalPhase = TriggerPhase.Ongoing;
                 }
                 else

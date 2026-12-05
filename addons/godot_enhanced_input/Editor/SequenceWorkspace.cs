@@ -134,6 +134,7 @@ public partial class SequenceWorkspace : VBoxContainer
                 OpenModifierList(_graph.GetScreenPosition() + at, node.Id);
         };
         center.AddChild(_graph);
+        UseSharpText();
         _status = new Label { Name = "SeqStatus", ClipText = true };
         center.AddChild(_status);
 
@@ -161,6 +162,39 @@ public partial class SequenceWorkspace : VBoxContainer
         _layOut = FindChild("SeqLayOut", true, false) as Button;
         _addMapping = FindChild("SeqAddMapping", true, false) as MenuButton;
         if (ChangedOnlyToggle == null && _addMapping?.GetParent() is Control row) AddChangedOnlyToggle(row);
+        UseSharpText();
+    }
+
+    // The graph zooms by scaling its nodes, which stretches text drawn at its normal size (blurry when zoomed in).
+    // A distance-field copy of the editor's font draws sharp at any zoom; it is the graph's theme (kept on the node).
+    private void UseSharpText()
+    {
+        if (_graph == null || _graph.Theme != null) return;
+        var font = EditorInterface.Singleton?.GetEditorTheme()?.DefaultFont ?? GetThemeDefaultFont();
+        if (SharpFont(font) is { } sharp) _graph.Theme = new Theme { DefaultFont = sharp };
+    }
+
+    private static Font SharpFont(Font font)
+    {
+        switch (font)
+        {
+            case FontFile file:
+            {
+                var copy = (FontFile)file.Duplicate();
+                copy.MultichannelSignedDistanceField = true;
+                copy.MsdfPixelRange = 8;
+                copy.MsdfSize = 48;
+                return copy;
+            }
+            case FontVariation variation when SharpFont(variation.BaseFont) is { } sharpBase:
+            {
+                var copy = (FontVariation)variation.Duplicate();
+                copy.BaseFont = sharpBase;
+                return copy;
+            }
+            default:
+                return null;
+        }
     }
 
     // "Changed only": while a layout is edited, the graph shows only the bindings it changes. Found by name (no field).
@@ -205,11 +239,49 @@ public partial class SequenceWorkspace : VBoxContainer
     private EnhancedInputMappingContext Context
         => Host?.SequenceContexts().FirstOrDefault(c => c.Path == _path).Context;
 
-    private ActionBinding Binding
-        => Context is { } context && _binding >= 0 && _binding < context.Bindings.Count ? context.Bindings[_binding] : null;
+    // The layout the open macro belongs to (null: the base), kept as an id in the node's metadata: the macro was
+    // opened in it, and its edits are saved into that layout's config.
+    private const string MacroLayoutMeta = "macro_layout";
 
+    private InputBindingLayout MacroLayout
+    {
+        get
+        {
+            string id = HasMeta(MacroLayoutMeta) ? GetMeta(MacroLayoutMeta).AsString() : string.Empty;
+            return string.IsNullOrEmpty(id) ? null : Host?.SequenceLayouts().FirstOrDefault(l => l.Id == id);
+        }
+    }
+
+    private ActionBinding Binding
+    {
+        get
+        {
+            if (Context is not { } context) return null;
+            if (_binding >= 0) return _binding < context.Bindings.Count ? context.Bindings[_binding] : null;
+            // A binding the layout added: -100 - its place among the layout's bindings.
+            var added = MacroLayout?.AddedBindings(context);
+            int at = -100 - _binding;
+            return added != null && at >= 0 && at < added.Count ? added[at] : null;
+        }
+    }
+
+    // The macro's trigger: in a layout, among the binding's triggers as the layout has them (its own copies).
     private SequenceTrigger Trigger
-        => Binding is { } binding && _trigger >= 0 && _trigger < binding.Triggers.Count ? binding.Triggers[_trigger] as SequenceTrigger : null;
+    {
+        get
+        {
+            if (Binding is not { } binding) return null;
+            var triggers = MacroLayout is { } layout && Context is { } context ? layout.Resolve(context, binding).Triggers : binding.Triggers;
+            return _trigger >= 0 && _trigger < triggers.Count ? triggers[_trigger] as SequenceTrigger : null;
+        }
+    }
+
+    // One undoable edit of the open macro, saved where it lives: the layout's config, or the mapping context.
+    private void EditMacro(string label, Action<EditorUndoRedoManager> fill)
+    {
+        if (MacroLayout != null) Host?.EditLayout(label, fill);
+        else EditMacro(label, fill);
+    }
 
     private InputSequence Sequence => Trigger?.Sequence;
 
@@ -223,9 +295,10 @@ public partial class SequenceWorkspace : VBoxContainer
         _trigger = trigger;
         _selectedId = -1;
         _mode = SequenceMode;
+        SetMeta(MacroLayoutMeta, Host?.EditingLayout?.Id ?? string.Empty);
         if (Binding?.Action is { } owner) _actionName = string.IsNullOrEmpty(owner.Name) ? owner.Id : owner.Name;
         if (Trigger is { Sequence: null } empty)
-            Host?.EditContext(_path, "New sequence", u =>
+            EditMacro("New sequence", u =>
             {
                 u.AddDoProperty(empty, SequenceTrigger.PropertyName.Sequence, InputSequence.Chain());
                 u.AddUndoProperty(empty, SequenceTrigger.PropertyName.Sequence, default(Variant));
@@ -238,6 +311,9 @@ public partial class SequenceWorkspace : VBoxContainer
     {
         if (_list == null) return;
         if (_mode == SequenceMode && Sequence == null) _mode = ActionMode;   // the macro is gone (undo, removed)
+        // Another layout picked: the open macro is the previous layout's; back to the action's graph.
+        if (_mode == SequenceMode && (Host?.EditingLayout?.Id ?? string.Empty) != (HasMeta(MacroLayoutMeta) ? GetMeta(MacroLayoutMeta).AsString() : string.Empty))
+            _mode = ActionMode;
         FillActionList();
         UpdateToolbar();
         BuildGraph();
@@ -269,6 +345,12 @@ public partial class SequenceWorkspace : VBoxContainer
         var context = host?.SequenceContexts().FirstOrDefault(c => c.Path == path).Context;
         if (action == null || context == null) return;
         var binding = ActionBinding.Create(action, InputSource.Nothing(), new SequenceTrigger { Sequence = InputSequence.Chain() });
+        if (host.EditingLayout != null)
+        {
+            host.AddInLayout(path, binding);   // in a layout: a binding of the layout only
+            ShowAction(action, binding);
+            return;
+        }
         var bindings = new Godot.Collections.Array<ActionBinding>(context.Bindings) { binding };
         host.EditContext(path, $"New macro for {action.GetDisplayName()}", u =>
         {
@@ -325,7 +407,8 @@ public partial class SequenceWorkspace : VBoxContainer
             return;
         }
         var sequence = Sequence;
-        _title.Text = sequence == null ? "No macro open" : $"Macro steps  ·  {Binding?.Action?.GetDisplayName() ?? "(no action)"}  ·  {Context?.Name}";
+        _title.Text = sequence == null ? "No macro open" : $"Macro steps  ·  {Binding?.Action?.GetDisplayName() ?? "(no action)"}  ·  {Context?.Name}"
+            + (MacroLayout is { } inLayout ? $"  ·  {inLayout.Name}'s own copy" : string.Empty);
         if (sequence == null)
         {
             _status.Text = "Pick a macro on the left, or make one with New macro….";
@@ -338,7 +421,7 @@ public partial class SequenceWorkspace : VBoxContainer
             var colour = ColourOf(node);
             var graphNode = new GraphNode
             {
-                Name = NodeName(node.Id), Title = TitleOf(node), PositionOffset = node.GraphPosition,
+                Name = NodeName(node.Id), Title = TitleOf(node, suffix: false), PositionOffset = node.GraphPosition,
                 TooltipText = node switch
                 {
                     TriggerNode { Trigger: { } trigger } => StackEntryInfo.SummaryOf(trigger.GetType()),
@@ -346,12 +429,13 @@ public partial class SequenceWorkspace : VBoxContainer
                     _ => StackEntryInfo.SummaryOf(node.GetType()),
                 },
             };
-            graphNode.AddThemeStyleboxOverride("titlebar", ui.Box(colour.Darkened(0.55f), colour, radius: 4, padX: 8, padY: 4));
-            graphNode.AddThemeStyleboxOverride("titlebar_selected", ui.Box(colour.Darkened(0.35f), colour.Lightened(0.3f), radius: 4, padX: 8, padY: 4, borderWidth: 2));
-            graphNode.AddChild(new Label { Text = node.Describe(), CustomMinimumSize = new Vector2(ui.Px(150), 0) });
+            // The action graph's node style: dark body, outlined in the step's colour, a badge saying what it is.
+            StyleNode(graphNode, colour, badge: BadgeOf(node));
+            graphNode.AddThemeConstantOverride("separation", 6);
+            graphNode.AddChild(InfoRow(node.Describe(), colour));
             if (node.HasWindow && (node.MinSeconds > 0f || node.MaxSeconds > 0f))
-                graphNode.AddChild(ui.MutedLabel(node.MaxSeconds > 0f ? $"within {node.MinSeconds:0.##}–{node.MaxSeconds:0.##} s" : $"after {node.MinSeconds:0.##} s", small: true));
-            if (node.Only != null) graphNode.AddChild(ui.MutedLabel($"only if {node.Only.Describe()}", small: true));
+                graphNode.AddChild(InfoRow(node.MaxSeconds > 0f ? "within" : "after", ui.Muted, node.MaxSeconds > 0f ? $"{node.MinSeconds:0.##}–{node.MaxSeconds:0.##} s" : $"{node.MinSeconds:0.##} s", faint: true));
+            if (node.Only != null) graphNode.AddChild(InfoRow("only if", ui.Condition, node.Only.Describe(), faint: true));
             if (node is ModifierNode)
                 graphNode.SetSlot(0, true, ValuePort, ui.Modifier, true, ValuePort, ui.Modifier);   // value in, value out
             else
@@ -360,9 +444,8 @@ public partial class SequenceWorkspace : VBoxContainer
                 if (node.TakesValue)
                 {
                     // The value port: modifier nodes wire in here.
-                    var value = ui.MutedLabel("◂ value", small: true);
+                    var value = InfoRow("value", ui.Modifier, "◂ modifiers", faint: true);
                     value.TooltipText = "Wire modifier nodes in here: they change what this step reads.";
-                    value.MouseFilter = MouseFilterEnum.Pass;
                     graphNode.AddChild(value);
                     graphNode.SetSlot(graphNode.GetChildCount() - 1, true, ValuePort, ui.Modifier, false, ValuePort, ui.Modifier);
                 }
@@ -387,11 +470,24 @@ public partial class SequenceWorkspace : VBoxContainer
     // The value input's port index on a step: after the flow input (the start has none, but takes no value either).
     private static int ValueInPort(SequenceNode step) => step is StartNode ? 0 : 1;
 
-    private static string TitleOf(SequenceNode node) => node switch
+    private static string TitleOf(SequenceNode node, bool suffix = true) => node switch
     {
-        TriggerNode { Trigger: { } trigger } => $"{InspectorName(trigger.GetType())} (trigger)",
-        ModifierNode { Modifier: { } modifier } => $"{InspectorName(modifier.GetType())} (modifier)",
+        TriggerNode { Trigger: { } trigger } => suffix ? $"{InspectorName(trigger.GetType())} (trigger)" : InspectorName(trigger.GetType()),
+        ModifierNode { Modifier: { } modifier } => suffix ? $"{InspectorName(modifier.GetType())} (modifier)" : InspectorName(modifier.GetType()),
         _ => InspectorName(node.GetType()),
+    };
+
+    // What a macro node is, for its badge.
+    private static string BadgeOf(SequenceNode node) => node switch
+    {
+        StartNode => "start",
+        EndNode => "end",
+        TriggerNode => "trigger",
+        ModifierNode => "modifier",
+        EventNode => "event",
+        WaitNode => "wait",
+        ConditionNode => "condition",
+        _ => "step",
     };
 
     // What the Add list offers: the steps, every trigger (as a trigger step) and every modifier (as a modifier node).
@@ -523,7 +619,7 @@ public partial class SequenceWorkspace : VBoxContainer
         var links = new Godot.Collections.Array<SequenceLink>(sequence.Links);
         var values = new Godot.Collections.Array<SequenceLink>(sequence.ValueLinks);
         change(nodes, links, values);
-        Host?.EditContext(_path, label, u =>
+        EditMacro(label, u =>
         {
             u.AddDoProperty(sequence, InputSequence.PropertyName.Nodes, nodes);
             u.AddDoProperty(sequence, InputSequence.PropertyName.Links, links);
@@ -608,7 +704,7 @@ public partial class SequenceWorkspace : VBoxContainer
             if (child is GraphNode graphNode && sequence.Find(IdOf(graphNode.Name)) is { } node && node.GraphPosition != graphNode.PositionOffset)
                 moved.Add((node, graphNode.PositionOffset));
         if (moved.Count == 0) return;
-        Host?.EditContext(_path, "Move steps", u =>
+        EditMacro("Move steps", u =>
         {
             foreach (var (node, to) in moved)
             {
@@ -623,10 +719,13 @@ public partial class SequenceWorkspace : VBoxContainer
         var sequence = Sequence;
         if (sequence == null) return;
         var before = sequence.Nodes.Where(n => n != null).Select(n => (n, n.GraphPosition)).ToList();
-        sequence.LayOut();
+        // The nodes' drawn sizes, so none overlaps whatever it shows.
+        sequence.LayOut(node => _graph?.GetNodeOrNull<GraphNode>(NodeName(node.Id)) is { } drawn
+            ? new Vector2(Math.Max(drawn.Size.X, drawn.GetCombinedMinimumSize().X), Math.Max(drawn.Size.Y, drawn.GetCombinedMinimumSize().Y))
+            : Vector2.Zero);
         var after = before.Select(b => b.n.GraphPosition).ToList();
         for (int i = 0; i < before.Count; i++) before[i].n.GraphPosition = before[i].GraphPosition;
-        Host?.EditContext(_path, "Lay out steps", u =>
+        EditMacro("Lay out steps", u =>
         {
             for (int i = 0; i < before.Count; i++)
             {
@@ -651,7 +750,7 @@ public partial class SequenceWorkspace : VBoxContainer
         Ui = Ui,
         Actions = () => Host?.SequenceActions() ?? Array.Empty<EnhancedInputAction>(),
         Contexts = () => Host?.SequenceContexts().Select(c => c.Context).ToList() ?? new List<EnhancedInputMappingContext>(),
-        Set = (target, property, value, label) => Host?.EditContext(_path, label, u =>
+        Set = (target, property, value, label) => EditMacro(label, u =>
         {
             u.AddDoProperty(target, property, value);
             u.AddUndoProperty(target, property, target.Get(property));
@@ -831,7 +930,7 @@ public partial class SequenceWorkspace : VBoxContainer
         var recorded = SequenceBuilder.FromRecording(_presses.ToList());
         var sequence = Sequence;
         if (sequence == null) return;
-        Host?.EditContext(_path, "Record sequence", u =>
+        EditMacro("Record sequence", u =>
         {
             u.AddDoProperty(sequence, InputSequence.PropertyName.Nodes, recorded.Nodes);
             u.AddDoProperty(sequence, InputSequence.PropertyName.Links, recorded.Links);

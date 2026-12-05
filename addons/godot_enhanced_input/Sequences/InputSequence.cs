@@ -165,9 +165,21 @@ public partial class InputSequence : Resource
         return ids;
     }
 
-    /// <summary>Places the nodes left to right by their distance from the start (for sequences made in code).</summary>
-    public void LayOut()
+    /// <summary>
+    /// Places the nodes so none overlaps: the steps in columns, left to right by their distance from the start (steps
+    /// nothing leads to in a column after the rest), each column as wide as its widest node; under them, the modifier
+    /// nodes, each chain in a row ending under the step it feeds, chains that would touch in rows of their own.
+    /// <paramref name="sizeOf"/> gives each node's size (an editor passes the drawn sizes; null: an estimate).
+    /// </summary>
+    public void LayOut(Func<SequenceNode, Vector2> sizeOf = null, float gapX = 80f, float gapY = 40f)
     {
+        Vector2 Size(SequenceNode node)
+        {
+            var size = sizeOf?.Invoke(node) ?? Vector2.Zero;
+            return new Vector2(size.X > 0 ? size.X : 220f, size.Y > 0 ? size.Y : 90f);
+        }
+
+        // Columns: the shortest distance from the start.
         var depth = new System.Collections.Generic.Dictionary<int, int>();
         var queue = new Queue<int>();
         if (Start is { } start) { depth[start.Id] = 0; queue.Enqueue(start.Id); }
@@ -175,24 +187,104 @@ public partial class InputSequence : Resource
         {
             int id = queue.Dequeue();
             foreach (int next in NextIds(id))
-                if (!depth.ContainsKey(next)) { depth[next] = depth[id] + 1; queue.Enqueue(next); }
+                if (!depth.ContainsKey(next) && Find(next) is { IsStep: true }) { depth[next] = depth[id] + 1; queue.Enqueue(next); }
         }
-        var rows = new System.Collections.Generic.Dictionary<int, int>();
+        int unreached = 0;
+        foreach (int d in depth.Values) unreached = Math.Max(unreached, d + 1);
+        var columns = new SortedDictionary<int, List<SequenceNode>>();
         foreach (var node in Nodes)
         {
             if (node == null || !node.IsStep) continue;
-            int column = depth.TryGetValue(node.Id, out int d) ? d : 0;
-            rows.TryGetValue(column, out int row);
-            rows[column] = row + 1;
-            node.GraphPosition = new Vector2(column * 240, row * 140);
+            int column = depth.TryGetValue(node.Id, out int d) ? d : unreached;
+            if (!columns.TryGetValue(column, out var list)) columns[column] = list = new List<SequenceNode>();
+            list.Add(node);
         }
-        // Modifier nodes: below and to the left of the step they feed, in their order.
-        foreach (var node in Nodes)
+
+        // Each column: as wide as its widest node; its steps top to bottom, in the order of the steps before them.
+        var placed = new System.Collections.Generic.Dictionary<int, Vector2>();
+        float x = 0f, bottom = 0f;
+        foreach (var (_, steps) in columns)
         {
-            if (node == null || !node.TakesValue) continue;
-            var chain = ModifiersOf(node.Id);
-            for (int i = 0; i < chain.Count; i++)
-                chain[i].GraphPosition = node.GraphPosition + new Vector2(-200 * (chain.Count - i), 110);
+            float Before(SequenceNode node)
+            {
+                float best = float.MaxValue;
+                foreach (var link in Links)
+                    if (link != null && link.To == node.Id && placed.TryGetValue(link.From, out var from)) best = Math.Min(best, from.Y);
+                return best;
+            }
+            var order = new List<SequenceNode>(steps);
+            var rank = new System.Collections.Generic.Dictionary<SequenceNode, (float, int)>();
+            for (int i = 0; i < order.Count; i++) rank[order[i]] = (Before(order[i]), i);
+            order.Sort((p, q) => rank[p].CompareTo(rank[q]));
+            float width = 0f, y = 0f;
+            foreach (var step in order)
+            {
+                var size = Size(step);
+                step.GraphPosition = new Vector2(x, y);
+                placed[step.Id] = step.GraphPosition;
+                y += size.Y + gapY;
+                width = Math.Max(width, size.X);
+                bottom = Math.Max(bottom, step.GraphPosition.Y + size.Y);
+            }
+            x += width + gapX;
+        }
+
+        // The modifiers: each chain in a row under the steps, ending just left of the step it feeds; a chain that
+        // would touch another goes down a row. Modifiers in no chain come last, one by one.
+        var chains = new List<(List<ModifierNode> Chain, float Right)>();
+        var inChain = new HashSet<int>();
+        foreach (var (_, steps) in columns)
+            foreach (var step in steps)
+            {
+                if (!step.TakesValue) continue;
+                var chain = ModifiersOf(step.Id);
+                if (chain.Count == 0) continue;
+                foreach (var modifier in chain) inChain.Add(modifier.Id);
+                chains.Add((chain, step.GraphPosition.X - gapX * 0.5f));
+            }
+        float looseRight = 0f;
+        foreach (var node in Nodes)
+            if (node is ModifierNode loose && !inChain.Contains(loose.Id))
+            {
+                looseRight += Size(loose).X + gapX;
+                chains.Add((new List<ModifierNode> { loose }, looseRight - gapX));
+            }
+
+        var rows = new List<List<(float Left, float Right)>>();
+        var rowHeights = new List<float>();
+        var rowOf = new int[chains.Count];
+        var lefts = new float[chains.Count];
+        for (int c = 0; c < chains.Count; c++)
+        {
+            var (chain, right) = chains[c];
+            float span = -gapX * 0.5f, height = 0f;
+            foreach (var modifier in chain) { var size = Size(modifier); span += size.X + gapX * 0.5f; height = Math.Max(height, size.Y); }
+            float left = right - span;
+            int row = 0;
+            for (; row < rows.Count; row++)
+            {
+                bool free = true;
+                foreach (var (l, r) in rows[row])
+                    if (left < r + gapX * 0.5f && right > l - gapX * 0.5f) { free = false; break; }
+                if (free) break;
+            }
+            if (row == rows.Count) { rows.Add(new List<(float, float)>()); rowHeights.Add(0f); }
+            rows[row].Add((left, right));
+            rowHeights[row] = Math.Max(rowHeights[row], height);
+            rowOf[c] = row;
+            lefts[c] = left;
+        }
+        var rowY = new float[rows.Count];
+        float top = bottom + gapY * 2f;
+        for (int r = 0; r < rows.Count; r++) { rowY[r] = top; top += rowHeights[r] + gapY; }
+        for (int c = 0; c < chains.Count; c++)
+        {
+            float at = lefts[c];
+            foreach (var modifier in chains[c].Chain)
+            {
+                modifier.GraphPosition = new Vector2(at, rowY[rowOf[c]]);
+                at += Size(modifier).X + gapX * 0.5f;
+            }
         }
     }
 

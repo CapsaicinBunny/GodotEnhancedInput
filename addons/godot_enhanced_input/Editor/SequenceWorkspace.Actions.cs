@@ -23,6 +23,7 @@ public partial class SequenceWorkspace
 
     private Resource _selectAfterBuild;
     private readonly Dictionary<string, GraphItem> _items = new();
+    private List<LayoutIssue> _layoutIssues = new();   // the editing layout's problems, for the graph being built
     private readonly List<EnhancedInputAction> _actionEntries = new();
 
     /// <summary>What a node of the action graph stands for.</summary>
@@ -102,9 +103,20 @@ public partial class SequenceWorkspace
     // What the editing layout does to an action's bindings, for the graph's title.
     private string LayoutSummary(InputBindingLayout layout, EnhancedInputAction action)
     {
-        if (layout == null || action == null) return string.Empty;
-        int overridden = 0, disabled = 0, added = 0;
+        if (action == null) return string.Empty;
         var host = Host;
+        if (layout == null)
+        {
+            // The base: which layouts change this action's bindings.
+            var layouts = host?.SequenceLayouts() ?? Array.Empty<InputBindingLayout>();
+            if (layouts.Count == 0) return "  ·  Base bindings (no layouts yet: + Layout)";
+            int changed = 0;
+            foreach (var (_, context) in host.SequenceContexts())
+                foreach (var binding in context.Bindings)
+                    if (binding?.Action == action && layouts.Any(l => l.FindOverride(context, binding) != null)) changed++;
+            return $"  ·  Base bindings: {changed} overridden in layouts  ·  edits go to every layout that inherits them";
+        }
+        int overridden = 0, disabled = 0, added = 0;
         foreach (var (_, context) in host.SequenceContexts())
         {
             foreach (var binding in context.Bindings)
@@ -237,8 +249,17 @@ public partial class SequenceWorkspace
     // Node style: a flat dark context outlined in its colour, its title centred with a small badge on the right.
     private GraphNode Container(string name, string title, Color colour, Vector2 at, string key, bool master = false, string badge = null)
     {
-        var ui = Ui;
         var node = new GraphNode { Name = name, Title = title, PositionOffset = at };
+        StyleNode(node, colour, master, badge);
+        _nodeKeys[node.Name] = key;
+        return node;
+    }
+
+    // The graph's node style (the action graph's and the macro graph's): a flat dark body outlined in its colour,
+    // its title centred, a small badge on the right.
+    private void StyleNode(GraphNode node, Color colour, bool master = false, string badge = null)
+    {
+        var ui = Ui;
         node.AddThemeConstantOverride("separation", 4);
         int edge = master ? 3 : 2;
         StyleBoxFlat Part(Color border, int width, bool top)
@@ -290,8 +311,32 @@ public partial class SequenceWorkspace
             pill.AddChild(text);
             bar.AddChild(pill);
         }
-        _nodeKeys[node.Name] = key;
-        return node;
+    }
+
+    // A row inside a node that only shows something (a macro step's settings): the blocks' look, a dot in its colour.
+    private PanelContainer InfoRow(string text, Color colour, string value = null, bool faint = false)
+    {
+        var ui = Ui;
+        var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(ui.Px(240), ui.Px(28)) };
+        panel.AddThemeStyleboxOverride("panel", BlockStyle(colour, false));
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
+        row.AddThemeConstantOverride("separation", 8);
+        var dot = new Label { Text = "●", VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Pass };
+        dot.AddThemeColorOverride("font_color", colour);
+        dot.AddThemeFontSizeOverride("font_size", ui.Px(9));
+        row.AddChild(dot);
+        var name = new Label { Text = text, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Pass };
+        name.AddThemeColorOverride("font_color", faint ? Faint : Ink);
+        if (faint) name.AddThemeFontSizeOverride("font_size", ui.Px(11));
+        row.AddChild(name);
+        if (!string.IsNullOrEmpty(value))
+        {
+            var right = new Label { Text = value, ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Pass };
+            right.AddThemeColorOverride("font_color", Faint);
+            row.AddChild(right);
+        }
+        panel.AddChild(row);
+        return panel;
     }
 
     private static Color BindingColour(GraphNode node) => node.HasMeta("colour") ? node.GetMeta("colour").AsColor() : new Color(0.44f, 0.73f, 0.98f);
@@ -365,12 +410,19 @@ public partial class SequenceWorkspace
         {
             var resolved = layout.Resolve(context, binding);
             source = resolved.Source;
+            var problems = InputBindingLayout.IssuesOf(_layoutIssues, layout, context, binding);
             bool overridden = resolved.Overridden != BindingOverrideFields.None;
             bool added = resolved.AddedBy != null;
             colour = !resolved.Enabled ? Faint with { A = 0.45f } : added ? ui.Success : overridden ? ui.Accent : resolved.Inherited != BindingOverrideFields.None ? ui.Accent with { A = 0.6f } : Faint;
             badge = !resolved.Enabled ? $"off in {layout.Name}" : resolved.AddedBy == layout ? $"added in {layout.Name}" : added ? $"added in {resolved.AddedBy.Name}"
                 : overridden ? $"{layout.Name} override" : resolved.Inherited != BindingOverrideFields.None ? "inherited override" : "inherited";
             if (!macro) title = source == null || source.Kind == SourceKind.None ? "(no input)" : InputPrompts.GetName(source);
+            if (problems.Count > 0)
+            {
+                // An invalid override: a red outline, and the problem under the node (in its state line).
+                colour = ui.Error;
+                badge = "invalid override";
+            }
         }
         bool noShown = source == null || source.Kind == SourceKind.None;
         var node = Container(name, title, colour, at, inputItem.Key, badge: badge);
@@ -409,6 +461,8 @@ public partial class SequenceWorkspace
             if (triggers[t] is SequenceTrigger sequence)
                 AddSteps(node, new GraphItem($"t{key}|{t}", GraphKind.Trigger, path, binding, t, sequence), sequence, key, events);
 
+        node.AddChild(LayoutStateLine(layout, context, binding));
+
         var footer = new HBoxContainer();
         Button step = null;
         step = new Button { Text = macro || triggers.Any(t => t is SequenceTrigger) ? "+ Step" : "+ Macro step", Flat = true, FocusMode = FocusModeEnum.None,
@@ -419,6 +473,120 @@ public partial class SequenceWorkspace
         return node;
     }
 
+    // What the editing layout does to a binding, under its node: its local changes, what it inherits, or (in the
+    // base) which layouts override it. Right-click the node for the layout's operations.
+    private Label LayoutStateLine(InputBindingLayout layout, EnhancedInputMappingContext context, ActionBinding binding)
+    {
+        var ui = Ui;
+        string text;
+        var colour = Faint;
+        if (context == null || binding == null) text = string.Empty;
+        else if (layout == null)
+        {
+            var changedIn = (Host?.SequenceLayouts() ?? Array.Empty<InputBindingLayout>()).Where(l => l.FindOverride(context, binding) != null).Select(l => l.Name).ToList();
+            text = changedIn.Count == 0 ? "No layout changes" : $"Overridden in {string.Join(", ", changedIn)}";
+            if (changedIn.Count > 0) colour = ui.Accent;
+        }
+        else
+        {
+            var resolved = layout.Resolve(context, binding);
+            string parent = layout.Parent?.Name ?? "Base";
+            var problems = InputBindingLayout.IssuesOf(_layoutIssues, layout, context, binding);
+            if (problems.Count > 0)
+            {
+                text = string.Join(System.Environment.NewLine, problems.Select(p => p.Message));
+                colour = ui.Error;
+            }
+            else if (!resolved.Enabled)
+            {
+                text = (resolved.Overridden & BindingOverrideFields.Enabled) != 0 ? "Disabled in this layout" : $"Disabled by {parent}";
+                colour = ui.Warning;
+            }
+            else if (resolved.AddedBy == layout) { text = "Added in this layout"; colour = ui.Success; }
+            else if (resolved.AddedBy != null) { text = $"Added in {resolved.AddedBy.Name}"; colour = ui.Success; }
+            else if (resolved.Overridden != BindingOverrideFields.None)
+            {
+                text = "Local changes: " + FieldNames(resolved.Overridden);
+                if (resolved.Inherited != BindingOverrideFields.None) text += $"  ·  {FieldNames(resolved.Inherited)} from {parent}";
+                colour = ui.Accent;
+            }
+            else if (resolved.Inherited != BindingOverrideFields.None) text = $"No local changes  ·  {FieldNames(resolved.Inherited)} from {parent}";
+            else text = "No local changes";
+        }
+        var label = new Label { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(ui.Px(260), 0),
+            TooltipText = layout == null ? "Layouts that override this binding. Pick one in the action's layout button to edit it there." : "Right-click the node for this layout's operations: reset, disable, copy to another layout." };
+        label.AddThemeColorOverride("font_color", colour);
+        label.AddThemeFontSizeOverride("font_size", ui.Px(11));
+        return label;
+    }
+
+    private static string FieldNames(BindingOverrideFields fields)
+    {
+        var names = new List<string>();
+        if ((fields & BindingOverrideFields.Source) != 0) names.Add("input");
+        if ((fields & BindingOverrideFields.Modifiers) != 0) names.Add("modifiers");
+        if ((fields & BindingOverrideFields.Triggers) != 0) names.Add("triggers");
+        if ((fields & BindingOverrideFields.Enabled) != 0) names.Add("on/off");
+        if ((fields & BindingOverrideFields.Glyph) != 0) names.Add("glyph");
+        if ((fields & BindingOverrideFields.Groups) != 0) names.Add("modes");
+        if ((fields & BindingOverrideFields.Controllers) != 0) names.Add("controllers");
+        if ((fields & BindingOverrideFields.RebindId) != 0) names.Add("rebind id");
+        return string.Join(", ", names);
+    }
+
+    // The action node's layout button: which layout the graph shows and edits (shared with Actions & Layouts and
+    // Mappings), with every layout of the config to switch to and New layout….
+    private MenuButton LayoutSwitcher(InputBindingLayout layout)
+    {
+        var layouts = Host?.SequenceLayouts() ?? Array.Empty<InputBindingLayout>();
+        var button = new MenuButton
+        {
+            Text = layout == null ? "Base layout" : $"{layout.Name} layout", Flat = false,
+            TooltipText = "The layout this graph shows and edits; Actions & Layouts and Mappings follow it. Base: the bindings every layout inherits.",
+        };
+        button.AddThemeColorOverride("font_color", Ui.Accent);
+        var menu = button.GetPopup();
+        menu.AddRadioCheckItem("Base", 0);
+        menu.SetItemChecked(0, layout == null);
+        for (int i = 0; i < layouts.Count; i++)
+        {
+            var each = layouts[i];
+            string parent = each.Parent == null ? string.Empty : $"  (inherits {each.Parent.Name})";
+            menu.AddRadioCheckItem($"{each.Name}{parent}", i + 1);
+            menu.SetItemChecked(menu.GetItemIndex(i + 1), each == layout);
+        }
+        menu.AddSeparator();
+        menu.AddItem("New layout…", 1000);
+        menu.IdPressed += id =>
+        {
+            if (id == 1000) { Host?.NewLayout(); return; }
+            Host?.SelectLayout(id <= 0 || id > layouts.Count ? null : layouts[(int)id - 1]);
+        };
+        return button;
+    }
+
+    // Opens a binding's macro (its trigger at item.Index) as a free graph. In a layout, the layout's own triggers
+    // (copied from what it inherits, copy on write) so the graph never edits the base's macro; a binding the layout
+    // added is found by its place among the layout's bindings (-100 - n).
+    private void OpenAsGraph(GraphItem item)
+    {
+        var host = Host;
+        var context = host?.SequenceContexts().FirstOrDefault(c => c.Path == item.Path).Context;
+        if (context == null || item.Binding == null) return;
+        int bindingIndex = context.Bindings.IndexOf(item.Binding);
+        if (host.EditingLayout is { } layout)
+        {
+            host.LayoutOwner(item.Path, item.Binding, BindingOverrideFields.Triggers, null);
+            if (bindingIndex < 0)
+            {
+                int added = layout.AddedBindings(context).IndexOf(item.Binding);
+                if (added < 0) return;
+                bindingIndex = -100 - added;
+            }
+        }
+        Open(item.Path, bindingIndex, item.Index);
+    }
+
     // A macro's steps, in order: an input step is a box with its input, its triggers and its modifiers; conditions,
     // timers and events are single blocks (an event's row wires out to what it does).
     private void AddSteps(GraphNode node, GraphItem sequenceItem, SequenceTrigger trigger, string key, List<(int Row, GraphItem Item)> events)
@@ -427,13 +595,9 @@ public partial class SequenceWorkspace
         var sequence = trigger.Sequence;
         var stages = sequence == null ? new List<List<SequenceNode>>() : SequenceStages.Of(sequence);
         var openGraph = new Button { Text = "As graph", Flat = true, FocusMode = FocusModeEnum.None, TooltipText = "Edit the steps as a free graph (merges, skips, loops)" };
-        int bindingIndex = sequenceItem.Binding.Context(Host)?.Bindings.IndexOf(sequenceItem.Binding) ?? -1;
-        openGraph.Pressed += () => Open(sequenceItem.Path, bindingIndex, sequenceItem.Index);
+        openGraph.Pressed += () => OpenAsGraph(sequenceItem);
         if (Host?.EditingLayout is { } editing)
-        {
-            openGraph.Disabled = true;
-            openGraph.TooltipText = $"The free graph edits the base macro: switch the layout to Base for it. In {editing.Name}, edit the steps here.";
-        }
+            openGraph.TooltipText = $"Edit the steps as a free graph in {editing.Name} (it gets its own copy of the macro first; the base keeps its own).";
         int count = stages?.Sum(st => st.Count) ?? 0;
         node.AddChild(Block(sequenceItem, "Macro steps", stages == null ? "a free graph" : count == 0 ? "none yet: + Step" : $"{count}, top to bottom", ui.Macro,
             () => { _selectedKey = string.Empty; EditList(sequenceItem, true, "Remove macro", l => l.RemoveAt(sequenceItem.Index)); }, openGraph));
@@ -723,6 +887,7 @@ public partial class SequenceWorkspace
             return;
         }
         var ui = Ui;
+        _layoutIssues = layout == null ? new List<LayoutIssue>() : Host.SequenceLayoutIssues().ToList();
         var mappings = MappingsOf(action);
         if (layout != null)
             foreach (var (path, context) in Host.SequenceContexts())
@@ -733,8 +898,10 @@ public partial class SequenceWorkspace
         {
             hidden = mappings.RemoveAll(m => !layout.Resolve(m.Context, m.Binding).IsChanged);
         }
-        var ownModifiers = action.Modifiers ?? new Godot.Collections.Array<InputModifier>();
-        var ownTriggers = action.Triggers ?? new Godot.Collections.Array<InputTrigger>();
+        // The action's own settings as the editing layout has them (the action's, in the base).
+        var inLayout = ActionInLayout(action);
+        var ownModifiers = inLayout.Modifiers;
+        var ownTriggers = inLayout.Triggers;
         float masterHeight = 150 + 30 * (mappings.Count + ownModifiers.Count + ownTriggers.Count + 4);
         float rowY = masterHeight + 90;
         const float width = 340, gap = 70;
@@ -773,7 +940,17 @@ public partial class SequenceWorkspace
         var actionItem = new GraphItem("a", GraphKind.Action, null, null, -1, action);
         var master = Container("master", action.GetDisplayName(), ui.Accent, new Vector2(Math.Max(0, x / 2 - 170), 0), actionItem.Key, master: true, badge: action.ValueKind.ToString());
         _items[actionItem.Key] = actionItem;
-        master.AddChild(Header(actionItem, "Adds up", action.Accumulation.ToString(), ui.Accent));
+        master.AddChild(Header(actionItem, "Adds up", inLayout.Accumulation.ToString(), ui.Accent));
+        if (layout != null && inLayout.IsChanged)
+        {
+            var own = new List<string>();
+            foreach (var field in new[] { ActionOverrideFields.Accumulation, ActionOverrideFields.Modifiers, ActionOverrideFields.Triggers, ActionOverrideFields.Events })
+                if (((inLayout.Overridden | inLayout.Inherited) & field) != 0) own.Add(field.ToString().ToLowerInvariant());
+            var changed = ui.MutedLabel($"{(inLayout.Overridden != ActionOverrideFields.None ? layout.Name : "A parent layout")}'s own {string.Join(", ", own)}", small: true);
+            changed.AddThemeColorOverride("font_color", inLayout.Overridden != ActionOverrideFields.None ? ui.Accent : Faint);
+            changed.TooltipText = $"The action's {string.Join(", ", own)} differ in {layout.Name}: edits here change {layout.Name}'s copy, never the action's.";
+            master.AddChild(changed);
+        }
         if (containers.Count == 0) master.AddChild(ui.MutedLabel(hidden > 0 ? $"{layout.Name} changes none of its bindings" : "No bindings yet: + Binding", small: true));
 
         var eventsHead = new HBoxContainer();
@@ -785,7 +962,7 @@ public partial class SequenceWorkspace
         addEvent.Pressed += () => AddActionEvent(action);
         eventsHead.AddChild(addEvent);
         master.AddChild(eventsHead);
-        var ownEvents = action.Events ?? new Godot.Collections.Array<ActionEvent>();
+        var ownEvents = inLayout.Events;
         var eventPorts = new Dictionary<StringName, int>();
         for (int e = 0; e < ownEvents.Count; e++)
         {
@@ -824,6 +1001,7 @@ public partial class SequenceWorkspace
         addBinding.GetPopup().IndexPressed += index => AddMapping(addBinding.GetPopup().GetItemMetadata((int)index).AsString());
         master.AddChild(addBinding);
         master.AddChild(Block(new GraphItem("o", GraphKind.Output, null, null, -1, null), "Output", $"{action.ValueKind} · {action.Evaluation}", ui.Muted));
+        master.AddChild(LayoutSwitcher(layout));
         _graph.AddChild(master);
 
         var wires = _graph as ActionGraphEdit;
@@ -874,6 +1052,21 @@ public partial class SequenceWorkspace
             });
             return;
         }
+        if (onAction && CurrentAction != null && Host?.EditingLayout != null
+            && Host.ActionLayoutOwner(CurrentAction, triggers ? ActionOverrideFields.Triggers : ActionOverrideFields.Modifiers, null) is { } actionInLayout)
+        {
+            // In a layout: its own copy of the action's list (made on the first edit).
+            StringName name = triggers ? ActionLayoutOverride.PropertyName.Triggers : ActionLayoutOverride.PropertyName.Modifiers;
+            var was = actionInLayout.Get(name).AsGodotArray();
+            var edited = was.Duplicate();
+            change(edited);
+            Host.EditLayout(label, u =>
+            {
+                u.AddDoProperty(actionInLayout, name, edited);
+                u.AddUndoProperty(actionInLayout, name, was);
+            });
+            return;
+        }
         GodotObject owner = onAction ? CurrentAction : item.Binding;
         if (owner == null) return;
         StringName property = triggers ? ActionBinding.PropertyName.Triggers : ActionBinding.PropertyName.Modifiers;
@@ -919,7 +1112,43 @@ public partial class SequenceWorkspace
                     return;
                 }
             }
-            // The binding's other settings (its controllers, groups, rebind id) are shared by every layout: the base.
+            // The binding's other settings shown here (groups, rebinding) edit the base; the layout card overrides them.
+        }
+        if (onAction && CurrentAction is { } act && Host?.EditingLayout != null)
+        {
+            ActionLayoutOverride own = null;
+            GodotObject edited = target;
+            if (ReferenceEquals(target, act))
+            {
+                // How the bindings add up is the layout's to change; the action's other settings are the same everywhere.
+                if (property == EnhancedInputAction.PropertyName.Accumulation)
+                {
+                    own = Host.ActionLayoutOwner(act, ActionOverrideFields.Accumulation, null);
+                    edited = own;
+                    property = ActionLayoutOverride.PropertyName.Accumulation;
+                }
+            }
+            else if (item.Kind is GraphKind.ActionModifier or GraphKind.ActionTrigger or GraphKind.ActionEvent)
+            {
+                var field = item.Kind switch
+                {
+                    GraphKind.ActionModifier => ActionOverrideFields.Modifiers,
+                    GraphKind.ActionTrigger => ActionOverrideFields.Triggers,
+                    _ => ActionOverrideFields.Events,
+                };
+                var copies = new Dictionary<Resource, Resource>();
+                own = Host.ActionLayoutOwner(act, field, copies);
+                if (target is Resource original && copies.TryGetValue(original, out var copy)) edited = copy;
+            }
+            if (own != null && edited != null)
+            {
+                Host.EditLayout(label, u =>
+                {
+                    u.AddDoProperty(edited, property, value);
+                    u.AddUndoProperty(edited, property, edited.Get(property));
+                });
+                return;
+            }
         }
         void Fill(EditorUndoRedoManager u)
         {
@@ -1063,9 +1292,13 @@ public partial class SequenceWorkspace
                 inputRow.AddChild(new Label { Text = "Input" });
                 inputRow.AddChild(pick);
                 _form.AddChild(inputRow);
+                // In a layout: its modes, controllers and rebind slot there (the base's are its own fields, below in the base).
+                var layoutCard = Host?.LayoutBindingCard(item.Path, binding);
+                if (layoutCard != null) _form.AddChild(layoutCard);
                 // As in the Mappings tab: groups and rebinding; controllers, glyphs and the rest stay there.
                 _form.AddChild(PropertyForm.Build(binding, form, new[]
                 {
+                    layoutCard != null ? nameof(ActionBinding.Groups) : string.Empty, layoutCard != null ? nameof(ActionBinding.RebindId) : string.Empty,
                     nameof(ActionBinding.Action), nameof(ActionBinding.Modifiers), nameof(ActionBinding.Triggers), nameof(ActionBinding.Source),
                     nameof(ActionBinding.Id), nameof(ActionBinding.Controllers), nameof(ActionBinding.PromptGlyph), nameof(ActionBinding.PromptGlyphsByFamily),
                     nameof(ActionBinding.PromptTint), nameof(ActionBinding.PromptFlair), nameof(ActionBinding.RebindCategory), nameof(ActionBinding.RebindFormerIds),
@@ -1097,8 +1330,7 @@ public partial class SequenceWorkspace
                 Button add = null;
                 add = ui.Button("Add step…", () => OpenStepPicker(add, item, -1), "Add");
                 row.AddChild(add);
-                int bindingIndex = item.Binding.Context(Host)?.Bindings.IndexOf(item.Binding) ?? -1;
-                row.AddChild(ui.Button("As graph", () => Open(item.Path, bindingIndex, item.Index), "GraphEdit", "Edit the steps as a free graph"));
+                row.AddChild(ui.Button("As graph", () => OpenAsGraph(item), "GraphEdit", "Edit the steps as a free graph"));
                 _form.AddChild(row);
                 _form.AddChild(ui.Button("Remove macro", () => { _selectedKey = string.Empty; EditList(item, true, "Remove macro", l => l.RemoveAt(item.Index)); }, "Remove"));
                 break;
@@ -1110,19 +1342,20 @@ public partial class SequenceWorkspace
                 _form.AddChild(ui.Subheading($"Step {item.Stage + 1}{(item.Alt > 0 ? " (alternative)" : string.Empty)}: {StepTitle(step)}"));
                 string summary = StackEntryInfo.SummaryOf(step.GetType());
                 if (summary.Length > 0) _form.AddChild(ui.MutedLabel(summary, small: true, wrap: true));
-                if (step is EventNode eventStep && (action.Events?.Count ?? 0) > 0)
+                var actionEvents = ActionInLayout(action).Events;
+                if (step is EventNode eventStep && actionEvents.Count > 0)
                 {
                     var raises = new OptionButton { FitToLongestItem = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = "Raise one of the action's events (shared by every binding)" };
                     raises.AddItem("(its own)");
-                    for (int e = 0; e < action.Events.Count; e++)
+                    for (int e = 0; e < actionEvents.Count; e++)
                     {
-                        raises.AddItem(action.Events[e]?.Name.ToString() ?? "(empty)");
-                        if (action.Events[e] != null && action.Events[e].Name == eventStep.EventName && eventStep.Kind == SequenceEventKind.Event) raises.Selected = e + 1;
+                        raises.AddItem(actionEvents[e]?.Name.ToString() ?? "(empty)");
+                        if (actionEvents[e] != null && actionEvents[e].Name == eventStep.EventName && eventStep.Kind == SequenceEventKind.Event) raises.Selected = e + 1;
                     }
                     raises.ItemSelected += index =>
                     {
                         if (index <= 0) return;
-                        SetOn(item, eventStep, EventNode.PropertyName.EventName, action.Events[(int)index - 1].Name, "Raise event");
+                        SetOn(item, eventStep, EventNode.PropertyName.EventName, actionEvents[(int)index - 1].Name, "Raise event");
                     };
                     var raiseRow = ui.Row(6);
                     raiseRow.AddChild(new Label { Text = "Raises" });
@@ -1221,14 +1454,15 @@ public partial class SequenceWorkspace
                     _form.AddChild(PropertyForm.Build(target, form));
                 }
                 if (target is SequenceTrigger && item.Kind == GraphKind.Trigger)
-                    _form.AddChild(ui.Button("Edit the macro's steps…", () => Open(item.Path, item.Binding.Context(Host)?.Bindings.IndexOf(item.Binding) ?? -1, item.Index), "GraphEdit"));
-                var list = (item.Kind is GraphKind.ActionModifier or GraphKind.ActionTrigger ? (GodotObject)action : item.Binding)
-                    .Get(trigger ? ActionBinding.PropertyName.Triggers : ActionBinding.PropertyName.Modifiers).AsGodotArray();
+                    _form.AddChild(ui.Button("Edit the macro's steps…", () => OpenAsGraph(item), "GraphEdit"));
+                int listCount = item.Kind is GraphKind.ActionModifier or GraphKind.ActionTrigger
+                    ? (trigger ? ActionInLayout(action).Triggers.Count : ActionInLayout(action).Modifiers.Count)
+                    : item.Binding.Get(trigger ? ActionBinding.PropertyName.Triggers : ActionBinding.PropertyName.Modifiers).AsGodotArray().Count;
                 var row = ui.Row(6);
                 var earlier = ui.Button("Earlier", () => Move(item, trigger, -1), "MoveLeft", "Run it before the one before it");
                 earlier.Disabled = item.Index == 0;
                 var later = ui.Button("Later", () => Move(item, trigger, 1), "MoveRight", "Run it after the one after it");
-                later.Disabled = item.Index >= list.Count - 1;
+                later.Disabled = item.Index >= listCount - 1;
                 Button change = null;
                 change = ui.Button("Change…", () =>
                 {
@@ -1257,10 +1491,17 @@ public partial class SequenceWorkspace
             {
                 _form.AddChild(ui.Subheading(action.GetDisplayName()));
                 _form.AddChild(ui.MutedLabel("The action. Its mappings' values add up here; its own modifiers and triggers run after.", small: true, wrap: true));
+                if (Host?.ActionLayoutCard(action) is { } layoutCard)
+                {
+                    // In a layout: what it changes about the action; the fields under it edit the action itself (Adds up excepted).
+                    _form.AddChild(ui.Subheading($"In {Host.EditingLayout.Name}"));
+                    _form.AddChild(layoutCard);
+                    _form.AddChild(ui.MutedLabel($"The fields below are the action's own, the same in every layout; Adds up, and the modifiers, triggers and events on the node, change {Host.EditingLayout.Name}'s copy.", small: true, wrap: true));
+                }
                 _form.AddChild(PropertyForm.Build(action, form, new[] { nameof(EnhancedInputAction.Modifiers), nameof(EnhancedInputAction.Triggers) }));
                 var row = ui.Row(6);
                 Button addModifier = null, addTrigger = null;
-                addModifier = ui.Button("Add modifier…", () => OpenChainList(addModifier, null, item, action.Modifiers?.Count ?? 0, triggers: false), "Add");
+                addModifier = ui.Button("Add modifier…", () => OpenChainList(addModifier, null, item, ActionInLayout(action).Modifiers.Count, triggers: false), "Add");
                 addTrigger = ui.Button("Add trigger…", () => OpenChainList(addTrigger, null, item, -1, modifiers: false), "Add");
                 row.AddChild(addModifier);
                 row.AddChild(addTrigger);
@@ -1279,6 +1520,19 @@ public partial class SequenceWorkspace
 
     private void EditActionEvents(EnhancedInputAction action, Action<Godot.Collections.Array<ActionEvent>> change, string label)
     {
+        if (Host?.EditingLayout != null && Host.ActionLayoutOwner(action, ActionOverrideFields.Events, null) is { } inLayout)
+        {
+            // In a layout: its own copy of the events (made on the first edit).
+            var was = inLayout.Events;
+            var edited = new Godot.Collections.Array<ActionEvent>(was);
+            change(edited);
+            Host.EditLayout(label, u =>
+            {
+                u.AddDoProperty(inLayout, ActionLayoutOverride.PropertyName.Events, edited);
+                u.AddUndoProperty(inLayout, ActionLayoutOverride.PropertyName.Events, was);
+            });
+            return;
+        }
         var copy = new Godot.Collections.Array<ActionEvent>(action.Events ?? new Godot.Collections.Array<ActionEvent>());
         change(copy);
         Host?.EditAction(action, label, u =>
@@ -1290,11 +1544,14 @@ public partial class SequenceWorkspace
 
     private void AddActionEvent(EnhancedInputAction action)
     {
-        int n = (action.Events?.Count ?? 0) + 1;
+        int n = ActionInLayout(action).Events.Count + 1;
         var made = ActionEvent.Named($"{action.Name}_event{n}");
         _selectAfterBuild = made;
         EditActionEvents(action, l => l.Add(made), "Add event");
     }
+
+    // An action's own settings as the editing layout has them (the action's own in the base).
+    private ResolvedAction ActionInLayout(EnhancedInputAction action) => InputBindingLayout.ResolveAction(Host?.EditingLayout, action);
 
     // The binding's prompt glyphs as the game would show them (generic pad style), for the panel.
     private static Control GlyphPreview(ActionBinding binding)

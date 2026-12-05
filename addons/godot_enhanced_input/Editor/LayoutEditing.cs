@@ -80,14 +80,25 @@ internal static class LayoutSnapshot
                     ["o"] = o, ["id"] = o.BindingId, ["fields"] = (int)o.Fields, ["source"] = o.Source,
                     ["modifiers"] = new Array<InputModifier>(o.Modifiers), ["triggers"] = new Array<InputTrigger>(o.Triggers),
                     ["enabled"] = o.Enabled, ["glyph"] = o.PromptGlyph,
+                    ["groups"] = o.Groups ?? System.Array.Empty<string>(), ["controllers"] = (int)o.Controllers, ["rebind"] = o.RebindId,
                 });
             }
             contexts.Add(new Dictionary { ["c"] = context, ["id"] = context.ContextId, ["bindings"] = bindings, ["added"] = new Array<ActionBinding>(context.Added) });
         }
+        var actions = new Godot.Collections.Array();
+        foreach (var a in layout.Actions)
+        {
+            if (a == null) continue;
+            actions.Add(new Dictionary
+            {
+                ["o"] = a, ["id"] = a.ActionId, ["fields"] = (int)a.Fields, ["accumulation"] = (int)a.Accumulation,
+                ["modifiers"] = new Array<InputModifier>(a.Modifiers), ["triggers"] = new Array<InputTrigger>(a.Triggers), ["events"] = new Array<ActionEvent>(a.Events),
+            });
+        }
         return new Dictionary
         {
             ["layout"] = layout, ["id"] = layout.Id, ["name"] = layout.DisplayName, ["description"] = layout.Description,
-            ["parent"] = layout.Parent, ["contexts"] = contexts,
+            ["parent"] = layout.Parent, ["contexts"] = contexts, ["actions"] = actions,
         };
     }
 
@@ -117,6 +128,9 @@ internal static class LayoutSnapshot
                 o.Triggers = new Array<InputTrigger>(d["triggers"].AsGodotArray<InputTrigger>());
                 o.Enabled = d["enabled"].AsBool();
                 o.PromptGlyph = d["glyph"].As<Texture2D>();
+                if (d.ContainsKey("groups")) o.Groups = d["groups"].AsStringArray();
+                if (d.ContainsKey("controllers")) o.Controllers = (ControllerTypes)d["controllers"].AsInt32();
+                if (d.ContainsKey("rebind")) o.RebindId = d["rebind"].AsString();
                 bindings.Add(o);
             }
             context.Bindings = bindings;
@@ -124,6 +138,21 @@ internal static class LayoutSnapshot
             overrides.Add(context);
         }
         layout.Overrides = overrides;
+        var actions = new Array<ActionLayoutOverride>();
+        if (snapshot.ContainsKey("actions"))
+            foreach (var entry in snapshot["actions"].AsGodotArray())
+            {
+                var d = entry.AsGodotDictionary();
+                var a = d["o"].As<ActionLayoutOverride>();
+                a.ActionId = d["id"].AsString();
+                a.Fields = (ActionOverrideFields)d["fields"].AsInt32();
+                a.Accumulation = (ValueAccumulation)d["accumulation"].AsInt32();
+                a.Modifiers = new Array<InputModifier>(d["modifiers"].AsGodotArray<InputModifier>());
+                a.Triggers = new Array<InputTrigger>(d["triggers"].AsGodotArray<InputTrigger>());
+                a.Events = new Array<ActionEvent>(d["events"].AsGodotArray<ActionEvent>());
+                actions.Add(a);
+            }
+        layout.Actions = actions;
         layout.NotifyChanged();
     }
 }
@@ -205,6 +234,9 @@ internal static class LayoutTransfer
             copy.Modifiers = new Godot.Collections.Array<InputModifier>(resolved.Modifiers.Select(m => LayoutCopy.Of(m)));
             copy.Triggers = new Godot.Collections.Array<InputTrigger>(resolved.Triggers.Select(t => LayoutCopy.Of(t)));
             copy.PromptGlyph = resolved.PromptGlyph;
+            copy.Groups = (string[])resolved.Groups.Clone();
+            copy.Controllers = resolved.Controllers;
+            copy.RebindId = resolved.RebindId;
             to.AddBinding(context, copy);
             if (!resolved.Enabled) to.SetEnabled(context, copy, false);
             return copy;
@@ -216,6 +248,9 @@ internal static class LayoutTransfer
         if ((fields & BindingOverrideFields.Triggers) != 0) to.SetTriggers(context, binding, resolved.Triggers.Select(t => LayoutCopy.Of(t)));
         if ((fields & BindingOverrideFields.Enabled) != 0) to.SetEnabled(context, binding, resolved.Enabled);
         if ((fields & BindingOverrideFields.Glyph) != 0) to.SetGlyph(context, binding, resolved.PromptGlyph);
+        if ((fields & BindingOverrideFields.Groups) != 0) to.SetGroups(context, binding, (string[])resolved.Groups.Clone());
+        if ((fields & BindingOverrideFields.Controllers) != 0) to.SetControllers(context, binding, resolved.Controllers);
+        if ((fields & BindingOverrideFields.RebindId) != 0) to.SetRebindId(context, binding, resolved.RebindId);
         return binding;
     }
 }

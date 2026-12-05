@@ -399,4 +399,138 @@ public class LayoutTests(EngineFixture fixture)
         LayoutTransfer.HasChanges(new InputBindingLayout { Id = "empty" }, gameplay, jumpKey).Should().BeFalse();
         LayoutTransfer.Copy(new InputBindingLayout { Id = "empty" }, other, gameplay, jumpKey).Should().BeNull("nothing to copy");
     }
+
+    [Fact]
+    public void ModesControllersAndRebindIds_CanBeOverridden_PerLayout()
+    {
+        var (config, gameplay, jump, jumpKey) = Setup();
+        jumpKey.Rebindable("jump", "Jump");
+        var junior = new InputBindingLayout { Id = "junior" };
+        junior.SetGroups(gameplay, jumpKey, new[] { "pad" });
+        junior.SetControllers(gameplay, jumpKey, ControllerTypes.DualSense);
+        junior.SetRebindId(gameplay, jumpKey, "jump_junior");
+        config.Layouts.Add(junior);
+
+        var resolved = junior.Resolve(gameplay, jumpKey);
+        resolved.Overridden.Should().Be(BindingOverrideFields.Groups | BindingOverrideFields.Controllers | BindingOverrideFields.RebindId);
+        resolved.Groups.Should().Equal("pad");
+        resolved.Controllers.Should().Be(ControllerTypes.DualSense);
+        resolved.RebindId.Should().Be("jump_junior");
+        new InputBindingLayout { Id = "child", Parent = junior }.Resolve(gameplay, jumpKey).Inherited.Should().Be(resolved.Overridden, "a child inherits them");
+        jumpKey.Groups.Should().BeEmpty("the base binding is never changed");
+        jumpKey.RebindId.Should().Be("jump");
+
+        using var rig = Load(config);
+        var player = rig.Player;
+        player.SetLayout("junior");
+        player.GetEffectiveGroups(jumpKey).Should().Equal("pad");
+        player.GetEffectiveControllers(jumpKey).Should().Be(ControllerTypes.DualSense);
+        player.GetRebindSlot("jump_junior").Should().NotBeNull("the layout rebinds it by its own slot");
+        player.GetRebindSlot("jump").Should().BeNull("so the base's rebinds stay apart");
+        player.Rebind("jump_junior", InputSource.ForKey(Key.L)).Applied.Should().BeTrue();
+        player.LockMode(new InputMode { Groups = new[] { "keyboard" } });
+        player.IsBindingActive(jumpKey).Should().BeFalse("in the layout it belongs to the pad mode only");
+
+        player.ResetLayout();
+        player.IsBindingActive(jumpKey).Should().BeTrue("the base binding belongs to every mode");
+        player.GetRebindSlot("jump").Should().NotBeNull();
+        player.UnlockMode();
+        rig.Press(Key.Space).Tick();
+        jump.IsTriggered(player).Should().BeTrue("the layout's rebind does not reach the base");
+    }
+
+    [Fact]
+    public void ALayout_ChangesTheActionsOwnTriggers_AndHowItsBindingsAddUp()
+    {
+        var (config, gameplay, jump, _) = Setup();
+        var throttle = EnhancedInputAction.Create("throttle", ActionValueKind.Axis1D);
+        gameplay.Add(throttle, InputSource.ForKey(Key.W));
+        gameplay.Add(throttle, InputSource.ForKey(Key.Up));
+        config.Actions.Add(throttle);
+        var easy = new InputBindingLayout { Id = "easy" };
+        easy.SetActionTriggers(jump, new InputTrigger[] { new HoldTrigger { HoldSeconds = 0.3f } });
+        easy.SetActionAccumulation(throttle, ValueAccumulation.Sum);
+        easy.SetActionEvents(jump, new[] { ActionEvent.Named("jump_held") });
+        config.Layouts.Add(easy);
+
+        easy.ResolveAction(jump).Overridden.Should().Be(ActionOverrideFields.Triggers | ActionOverrideFields.Events);
+        var child = new InputBindingLayout { Id = "child", Parent = easy };
+        child.ResolveAction(throttle).Inherited.Should().Be(ActionOverrideFields.Accumulation);
+        child.ResolveAction(throttle).Accumulation.Should().Be(ValueAccumulation.Sum);
+        throttle.Accumulation.Should().Be(ValueAccumulation.Strongest, "the action itself is never changed");
+
+        using var rig = Load(config);
+        var player = rig.Player;
+        player.SetLayout("easy");
+        player.GetEffectiveActionSettings(jump).Events.Should().ContainSingle().Which.Name.ToString().Should().Be("jump_held");
+        rig.Press(Key.Space).Tick();
+        jump.IsTriggered(player).Should().BeFalse("the layout makes jump a hold");
+        rig.TickFor(0.4).Tick();
+        jump.IsTriggered(player).Should().BeTrue("held long enough");
+        rig.Release(Key.Space).Press(Key.W).Press(Key.Up).Tick();
+        throttle.ReadFloat(player).Should().Be(2f, "the layout sums the bindings");
+
+        player.ResetLayout();
+        rig.Tick();
+        throttle.ReadFloat(player).Should().Be(1f, "the base takes the strongest");
+        rig.Press(Key.Space).Tick();
+        jump.IsTriggered(player).Should().BeTrue("the base jump fires on press");
+        easy.ResetAction(jump).Should().BeTrue();
+        easy.ResetAction(throttle).Should().BeTrue();
+        easy.Actions.Should().BeEmpty("an action override with nothing left is removed");
+    }
+
+    [Fact]
+    public void EditorSnapshots_PutBackActionOverrides_AndBindingSettings()
+    {
+        var (config, gameplay, jump, jumpKey) = Setup();
+        var southpaw = new InputBindingLayout { Id = "southpaw" };
+        southpaw.SetSource(gameplay, jumpKey, InputSource.ForKey(Key.J));
+        config.Layouts.Add(southpaw);
+        var before = LayoutSnapshot.Capture(config);
+
+        southpaw.SetGroups(gameplay, jumpKey, new[] { "pad" });
+        southpaw.SetControllers(gameplay, jumpKey, ControllerTypes.SwitchPro);
+        southpaw.SetRebindId(gameplay, jumpKey, "jump_southpaw");
+        southpaw.SetActionAccumulation(jump, ValueAccumulation.Sum);
+        southpaw.SetActionTriggers(jump, new InputTrigger[] { new HoldTrigger() });
+        var after = LayoutSnapshot.Capture(config);
+
+        LayoutSnapshot.Restore(config, before);
+        southpaw.Resolve(gameplay, jumpKey).Overridden.Should().Be(BindingOverrideFields.Source);
+        southpaw.FindActionOverride(jump).Should().BeNull();
+
+        LayoutSnapshot.Restore(config, after);
+        var resolved = southpaw.Resolve(gameplay, jumpKey);
+        resolved.Groups.Should().Equal("pad");
+        resolved.Controllers.Should().Be(ControllerTypes.SwitchPro);
+        resolved.RebindId.Should().Be("jump_southpaw");
+        var action = southpaw.ResolveAction(jump);
+        action.Accumulation.Should().Be(ValueAccumulation.Sum);
+        action.Triggers.Should().ContainSingle().Which.Should().BeOfType<HoldTrigger>();
+    }
+
+    [Fact]
+    public void Validation_FlagsLayoutBindings_ThatReadNothing_OrTakeAnotherActionsRebindSlot()
+    {
+        var (config, gameplay, jump, jumpKey) = Setup();
+        var dash = EnhancedInputAction.Button("dash");
+        var dashKey = gameplay.Add(dash, InputSource.ForKey(Key.D));
+        dashKey.Rebindable("dash", "Dash");
+        config.Actions.Add(dash);
+        var bad = new InputBindingLayout { Id = "bad" };
+        bad.SetSource(gameplay, jumpKey, InputSource.Nothing());
+        var extra = bad.AddBinding(gameplay, ActionBinding.Create(jump, InputSource.ForKey(Key.K)));
+        bad.SetRebindId(gameplay, extra, "dash");
+        config.Layouts.Add(bad);
+
+        var issues = InputBindingLayout.Validate(config);
+        InputBindingLayout.IssuesOf(issues, bad, gameplay, jumpKey).Should().ContainSingle().Which.Message.Should().Contain("reads no input");
+        InputBindingLayout.IssuesOf(issues, bad, gameplay, extra).Should().ContainSingle().Which.Message.Should().Contain("slot 'dash'");
+        InputBindingLayout.IssuesOf(issues, bad, gameplay, dashKey).Should().BeEmpty("dash keeps its own slot; the layout gave jump's binding the same one");
+
+        bad.Reset(gameplay, jumpKey);
+        bad.Reset(gameplay, extra, BindingOverrideFields.RebindId);
+        InputBindingLayout.Validate(config).Should().BeEmpty();
+    }
 }

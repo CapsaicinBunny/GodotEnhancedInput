@@ -179,7 +179,7 @@ public partial class InputPlayer
             foreach (var binding in GetBindings(context))
             {
                 if (binding?.Action != action || !IsBindingActive(binding)) continue;
-                if (!FitsPrompts(binding.Controllers, style, out var ownStyle)) continue;
+                if (!FitsPrompts(GetEffectiveControllers(binding), style, out var ownStyle)) continue;
                 var source = GetEffectiveSource(binding);
                 if (source == null || source.Kind == SourceKind.None) continue;
                 // A chord ("Shift + Space") is shown in front of the source, using the chord action's prompt

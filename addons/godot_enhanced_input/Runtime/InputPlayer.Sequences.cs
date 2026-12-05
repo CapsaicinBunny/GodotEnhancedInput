@@ -74,16 +74,17 @@ public partial class InputPlayer
         if (node == null) return;
         // A step naming one of the action's events raises that event (shared by every binding).
         IEventEffect effect = node;
-        if (node.Kind == SequenceEventKind.Event && action?.Events != null)
-            for (int i = 0; i < action.Events.Count; i++)
-                if (action.Events[i] is { } shared && shared.Name == node.EventName) { effect = shared; break; }
+        var actionEvents = action == null ? null : ActionEventsOf(action);
+        if (node.Kind == SequenceEventKind.Event && actionEvents != null)
+            for (int i = 0; i < actionEvents.Count; i++)
+                if (actionEvents[i] is { } shared && shared.Name == node.EventName) { effect = shared; break; }
         _sequenceMarkers.Add(new SequenceEventArgs(this, action, node, effect));
     }
 
     /// <summary>Queues the action's events for a moment (its own, or one of its macros').</summary>
     internal void QueueActionMoment(EnhancedInputAction action, ActionEventMoment moment, SequenceBreak reason = SequenceBreak.None, int step = -1)
     {
-        var events = action?.Events;
+        var events = action == null ? null : ActionEventsOf(action);   // as the layout has them
         if (events == null || events.Count == 0) return;
         for (int i = 0; i < events.Count; i++)
             if (events[i] is { } shared && shared.When == moment)

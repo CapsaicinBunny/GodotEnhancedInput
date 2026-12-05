@@ -171,6 +171,7 @@ public partial class InputPlayer : Node, ISourceReader
         public EnhancedInputAction Action;
         public InputSource Source;
         public SourceKey[] Keys;
+        public ControllerTypes Controllers;   // the controllers it reads, as the layout has them
         public InputModifier[] Modifiers;
         public InputTrigger[] Triggers;
         public bool HasTriggers;

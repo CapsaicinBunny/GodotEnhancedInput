@@ -29,6 +29,7 @@ func _ready():
 | `activate_context(context)`, `deactivate_context(context)` | by id, name or resource |
 | `get_prompt(action)` | "Space / A" for the current device |
 | `find_action(id)`, `get_player(index)` | the resource, the player node |
+| `set_layout(id)`, `get_layout()` (each also `_for(…, player)`) | switch to a [binding layout](layouts.md) by id or name (`""`: the base bindings); false when there is none |
 
 `..._for(action, player)` takes a player index (`was_pressed_for("jump", 1)`). The players' signals
 (`ActionTriggered` and the others) can be connected from GDScript as usual, and every other public member is

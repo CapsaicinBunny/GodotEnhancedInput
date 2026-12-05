@@ -57,10 +57,35 @@ internal interface ISequenceHost
     /// <summary>Adds a binding that exists only in the editing layout.</summary>
     void AddInLayout(string path, ActionBinding binding);
 
+    /// <summary>The layouts of the shown config, in order (the editing layout is one of them, or null for the base).</summary>
+    IReadOnlyList<InputBindingLayout> SequenceLayouts();
+
+    /// <summary>Edits another layout (null: the base bindings): Actions &amp; Layouts, Mappings and Graph all follow.</summary>
+    void SelectLayout(InputBindingLayout layout);
+
+    /// <summary>Opens the Create Layout dialog.</summary>
+    void NewLayout();
+
     /// <summary>
     /// While a layout is edited: a binding's layout menu at a screen position — change its input, override it,
     /// view what it inherits, reset, disable, copy to another layout, delete it when the layout added it.
     /// </summary>
     void LayoutBindingMenu(string path, ActionBinding binding, Control anchor, Vector2 screen);
+
+    /// <summary>
+    /// While a layout is edited: the layout's override of an action's own <paramref name="field"/> (modifiers,
+    /// triggers, events or accumulation), made on the spot with copies when it inherits the field (copy on write).
+    /// Null without a layout.
+    /// </summary>
+    ActionLayoutOverride ActionLayoutOwner(EnhancedInputAction action, ActionOverrideFields field, Dictionary<Resource, Resource> copies);
+
+    /// <summary>The action's settings in the editing layout (its card: accumulation, modifiers, triggers, events), or null in the base.</summary>
+    Control ActionLayoutCard(EnhancedInputAction action);
+
+    /// <summary>A binding's input modes, controllers and rebind slot in the editing layout (overridden there), or null in the base.</summary>
+    Control LayoutBindingCard(string path, ActionBinding binding);
+
+    /// <summary>The problems of the shown config's layouts (see <see cref="InputBindingLayout.Validate"/>).</summary>
+    IReadOnlyList<LayoutIssue> SequenceLayoutIssues();
 }
 #endif

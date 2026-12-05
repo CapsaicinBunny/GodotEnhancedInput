@@ -49,6 +49,23 @@ public partial class EnhancedInputDock : ISequenceHost
     GodotObject ISequenceHost.LayoutOwner(string path, ActionBinding binding, BindingOverrideFields field, Dictionary<Resource, Resource> copies)
         => LayoutOwnerOf(ContextAt(path), binding, field, copies);
 
+    ActionLayoutOverride ISequenceHost.ActionLayoutOwner(EnhancedInputAction action, ActionOverrideFields field, Dictionary<Resource, Resource> copies)
+        => ActionLayoutOwnerOf(action, field, copies);
+
+    Control ISequenceHost.ActionLayoutCard(EnhancedInputAction action)
+        => EditingLayout is { } layout && action != null ? ActionLayoutCard(layout, action) : null;
+
+    Control ISequenceHost.LayoutBindingCard(string path, ActionBinding binding)
+    {
+        var layout = EditingLayout;
+        var context = ContextAt(path);
+        if (layout == null || context == null || binding == null) return null;
+        return LayoutBindingSettings(layout, context, binding, layout.Resolve(context, binding));
+    }
+
+    IReadOnlyList<LayoutIssue> ISequenceHost.SequenceLayoutIssues()
+        => EditingLayout is { } layout ? InputBindingLayout.Validate(ConfigOfLayout(layout)) : System.Array.Empty<LayoutIssue>();
+
     void ISequenceHost.EditLayout(string label, Action<EditorUndoRedoManager> fill)
     {
         var layout = EditingLayout;

@@ -28,6 +28,18 @@ public readonly struct ResolvedBinding
     /// <summary>The glyph its prompts show (null: automatic).</summary>
     public Texture2D PromptGlyph { get; init; }
 
+    /// <summary>The input modes it belongs to (empty: every mode).</summary>
+    public string[] Groups { get; init; }
+
+    /// <summary>The controllers it works on (none: every controller).</summary>
+    public ControllerTypes Controllers { get; init; }
+
+    /// <summary>The slot players rebind it by (empty: not rebindable).</summary>
+    public string RebindId { get; init; }
+
+    /// <summary>Whether players can rebind it (it has a rebind id).</summary>
+    public bool IsRebindable => !string.IsNullOrEmpty(RebindId);
+
     /// <summary>The properties the layout itself overrides.</summary>
     public BindingOverrideFields Overridden { get; init; }
 
@@ -75,10 +87,12 @@ public sealed class LayoutIssue
 /// <summary>
 /// An alternate binding layout ("Southpaw", "Bumper jumper", an accessibility layout): sparse overrides of the
 /// configuration's bindings, and bindings of its own, that a player switches to with
-/// <see cref="InputPlayer.SetLayout(string)"/>. Actions and contexts are shared by every layout; a layout only
-/// changes bindings — what they read, their modifiers and triggers (sequences included), whether they are used and
-/// their glyph — one property at a time, so whatever it does not override follows its <see cref="Parent"/> (or the
-/// bindings themselves): edit the base, and every layout that inherits the change gets it. The base bindings are
+/// <see cref="InputPlayer.SetLayout(string)"/>. Actions and contexts are shared by every layout; a layout changes
+/// bindings — what they read, their modifiers and triggers (sequences included), whether they are used, their
+/// glyph, input modes, controllers and rebind slot — and the actions' own settings (their modifiers, triggers,
+/// events and how their bindings add up, <see cref="Actions"/>), never what an action is or what gameplay code
+/// reads. It does so one property at a time, so whatever it does not override follows its <see cref="Parent"/> (or
+/// the bindings and actions themselves): edit the base, and every layout that inherits the change gets it. The base bindings are
 /// the default layout and need no resource. Layouts belong to an <see cref="EnhancedInputConfig"/>
 /// (<see cref="EnhancedInputConfig.Layouts"/>). Bindings are matched by <see cref="ActionBinding.Id"/>, which
 /// <see cref="ActionBinding.EnsureId"/> pins when a layout first overrides one.
@@ -108,6 +122,9 @@ public partial class InputBindingLayout : Resource
 
     /// <summary>What it changes, per context.</summary>
     [Export] public Array<ContextLayoutOverride> Overrides { get; set; } = new();
+
+    /// <summary>What it changes of actions themselves (their own modifiers, triggers, events, accumulation).</summary>
+    [Export] public Array<ActionLayoutOverride> Actions { get; set; } = new();
 
     /// <summary>Goes up whenever the layout is changed through its methods (players compile it again).</summary>
     public int Version { get; private set; }
@@ -173,6 +190,7 @@ public partial class InputBindingLayout : Resource
                 signature = signature * 31 + count;
                 for (int i = 0; i < count; i++)
                     if (overrides[i] is { } context) signature = signature * 31 + context.Bindings.Count * 1009 + context.Added.Count;
+                signature = signature * 31 + layout.Actions.Count;
             }
             return signature;
         }
@@ -224,6 +242,9 @@ public partial class InputBindingLayout : Resource
         var triggers = binding.Triggers;
         bool enabled = true;
         var glyph = binding.PromptGlyph;
+        var groups = binding.Groups ?? System.Array.Empty<string>();
+        var controllers = binding.Controllers;
+        var rebindId = binding.RebindId ?? string.Empty;
         var overridden = BindingOverrideFields.None;
         var inherited = BindingOverrideFields.None;
         InputBindingLayout addedBy = null;
@@ -242,6 +263,9 @@ public partial class InputBindingLayout : Resource
                     if ((take & BindingOverrideFields.Triggers) != 0) triggers = o.Triggers;
                     if ((take & BindingOverrideFields.Enabled) != 0) enabled = o.Enabled;
                     if ((take & BindingOverrideFields.Glyph) != 0) glyph = o.PromptGlyph;
+                    if ((take & BindingOverrideFields.Groups) != 0) groups = o.Groups ?? System.Array.Empty<string>();
+                    if ((take & BindingOverrideFields.Controllers) != 0) controllers = o.Controllers;
+                    if ((take & BindingOverrideFields.RebindId) != 0) rebindId = o.RebindId ?? string.Empty;
                     if (i == 0) overridden |= take;
                     else inherited |= take;
                     done |= take;
@@ -252,7 +276,51 @@ public partial class InputBindingLayout : Resource
         return new ResolvedBinding
         {
             Binding = binding, Source = source, Modifiers = modifiers ?? new Array<InputModifier>(), Triggers = triggers ?? new Array<InputTrigger>(),
-            Enabled = enabled, PromptGlyph = glyph, Overridden = overridden, Inherited = inherited, AddedBy = addedBy,
+            Enabled = enabled, PromptGlyph = glyph, Groups = groups, Controllers = controllers, RebindId = rebindId,
+            Overridden = overridden, Inherited = inherited, AddedBy = addedBy,
+        };
+    }
+
+    /// <summary>This layout's own override of an action (null when it does not change it).</summary>
+    public ActionLayoutOverride FindActionOverride(EnhancedInputAction action)
+    {
+        if (action == null) return null;
+        foreach (var o in Actions)
+            if (o != null && o.IsFor(action)) return o;
+        return null;
+    }
+
+    /// <summary>An action's own settings as this layout resolves them (each from the nearest layout that overrides it).</summary>
+    public ResolvedAction ResolveAction(EnhancedInputAction action) => ResolveAction(this, action);
+
+    /// <summary>An action's own settings as a layout resolves them; a null layout gives the action's own.</summary>
+    public static ResolvedAction ResolveAction(InputBindingLayout layout, EnhancedInputAction action)
+    {
+        if (action == null) return default;
+        var modifiers = action.Modifiers;
+        var triggers = action.Triggers;
+        var events = action.Events;
+        var accumulation = action.Accumulation;
+        var overridden = ActionOverrideFields.None;
+        var inherited = ActionOverrideFields.None;
+        var done = ActionOverrideFields.None;
+        for (int depth = 0; layout != null && depth < MaxDepth; depth++, layout = layout.Parent)
+        {
+            var o = layout.FindActionOverride(action);
+            if (o == null) continue;
+            var take = o.Fields & ~done;
+            if ((take & ActionOverrideFields.Modifiers) != 0) modifiers = o.Modifiers;
+            if ((take & ActionOverrideFields.Triggers) != 0) triggers = o.Triggers;
+            if ((take & ActionOverrideFields.Events) != 0) events = o.Events;
+            if ((take & ActionOverrideFields.Accumulation) != 0) accumulation = o.Accumulation;
+            if (depth == 0) overridden |= take;
+            else inherited |= take;
+            done |= take;
+        }
+        return new ResolvedAction
+        {
+            Action = action, Modifiers = modifiers ?? new Array<InputModifier>(), Triggers = triggers ?? new Array<InputTrigger>(),
+            Events = events ?? new Array<ActionEvent>(), Accumulation = accumulation, Overridden = overridden, Inherited = inherited,
         };
     }
 
@@ -302,6 +370,8 @@ public partial class InputBindingLayout : Resource
                     if (o != null && !o.IsEmpty) count++;
                 count += context.Added.Count;
             }
+            foreach (var action in Actions)
+                if (action != null && !action.IsEmpty) count++;
             return count;
         }
     }
@@ -389,6 +459,101 @@ public partial class InputBindingLayout : Resource
         Version++;
     }
 
+    /// <summary>Overrides the input modes a binding belongs to in this layout (empty: every mode).</summary>
+    public void SetGroups(EnhancedInputMappingContext context, ActionBinding binding, string[] groups)
+    {
+        var o = GetOverride(context, binding, true);
+        if (o == null) return;
+        o.Groups = groups ?? System.Array.Empty<string>();
+        o.Fields |= BindingOverrideFields.Groups;
+        Version++;
+    }
+
+    /// <summary>Overrides the controllers a binding works on in this layout (none: every controller).</summary>
+    public void SetControllers(EnhancedInputMappingContext context, ActionBinding binding, ControllerTypes controllers)
+    {
+        var o = GetOverride(context, binding, true);
+        if (o == null) return;
+        o.Controllers = controllers;
+        o.Fields |= BindingOverrideFields.Controllers;
+        Version++;
+    }
+
+    /// <summary>
+    /// Overrides the slot players rebind a binding by in this layout: another id keeps this layout's rebinds apart
+    /// from the base's; empty makes it not rebindable here.
+    /// </summary>
+    public void SetRebindId(EnhancedInputMappingContext context, ActionBinding binding, string rebindId)
+    {
+        var o = GetOverride(context, binding, true);
+        if (o == null) return;
+        o.RebindId = rebindId ?? string.Empty;
+        o.Fields |= BindingOverrideFields.RebindId;
+        Version++;
+    }
+
+    /// <summary>This layout's override of an action, made when <paramref name="create"/> and missing.</summary>
+    public ActionLayoutOverride GetActionOverride(EnhancedInputAction action, bool create)
+    {
+        var found = FindActionOverride(action);
+        if (found != null || !create || action == null) return found;
+        found = new ActionLayoutOverride { ActionId = action.Id };
+        Actions.Add(found);
+        Version++;
+        return found;
+    }
+
+    /// <summary>Overrides an action's own modifier chain in this layout (an empty chain is an override too).</summary>
+    public void SetActionModifiers(EnhancedInputAction action, IEnumerable<InputModifier> modifiers)
+    {
+        var o = GetActionOverride(action, true);
+        if (o == null) return;
+        o.Modifiers = new Array<InputModifier>(modifiers ?? System.Array.Empty<InputModifier>());
+        o.Fields |= ActionOverrideFields.Modifiers;
+        Version++;
+    }
+
+    /// <summary>Overrides an action's own triggers in this layout (Hold → Toggle for an accessibility layout, say).</summary>
+    public void SetActionTriggers(EnhancedInputAction action, IEnumerable<InputTrigger> triggers)
+    {
+        var o = GetActionOverride(action, true);
+        if (o == null) return;
+        o.Triggers = new Array<InputTrigger>(triggers ?? System.Array.Empty<InputTrigger>());
+        o.Fields |= ActionOverrideFields.Triggers;
+        Version++;
+    }
+
+    /// <summary>Overrides an action's events in this layout.</summary>
+    public void SetActionEvents(EnhancedInputAction action, IEnumerable<ActionEvent> events)
+    {
+        var o = GetActionOverride(action, true);
+        if (o == null) return;
+        o.Events = new Array<ActionEvent>(events ?? System.Array.Empty<ActionEvent>());
+        o.Fields |= ActionOverrideFields.Events;
+        Version++;
+    }
+
+    /// <summary>Overrides how an action's bindings add up in this layout.</summary>
+    public void SetActionAccumulation(EnhancedInputAction action, ValueAccumulation accumulation)
+    {
+        var o = GetActionOverride(action, true);
+        if (o == null) return;
+        o.Accumulation = accumulation;
+        o.Fields |= ActionOverrideFields.Accumulation;
+        Version++;
+    }
+
+    /// <summary>Inherits some (default: all) of an action's settings again. False when there was nothing to reset.</summary>
+    public bool ResetAction(EnhancedInputAction action, ActionOverrideFields fields = (ActionOverrideFields)~0)
+    {
+        var o = FindActionOverride(action);
+        if (o == null || (o.Fields & fields) == 0) return false;
+        o.Fields &= ~fields;
+        if (o.IsEmpty) Actions.Remove(o);
+        Version++;
+        return true;
+    }
+
     /// <summary>
     /// Inherits some (default: all) of a binding's properties again: this layout's override of them is removed,
     /// and the override itself when nothing is left of it. False when there was nothing to reset.
@@ -445,6 +610,7 @@ public partial class InputBindingLayout : Resource
     public void ResetAll()
     {
         Overrides.Clear();
+        Actions.Clear();
         Version++;
     }
 
@@ -466,11 +632,19 @@ public partial class InputBindingLayout : Resource
                     {
                         BindingId = o.BindingId, Fields = o.Fields, Source = o.Source, Enabled = o.Enabled, PromptGlyph = o.PromptGlyph,
                         Modifiers = new Array<InputModifier>(o.Modifiers), Triggers = new Array<InputTrigger>(o.Triggers),
+                        Groups = (string[])(o.Groups ?? System.Array.Empty<string>()).Clone(), Controllers = o.Controllers, RebindId = o.RebindId,
                     });
             foreach (var binding in context.Added)
                 if (binding != null) c.Added.Add(binding.CopyBinding());
             copy.Overrides.Add(c);
         }
+        foreach (var action in Actions)
+            if (action != null)
+                copy.Actions.Add(new ActionLayoutOverride
+                {
+                    ActionId = action.ActionId, Fields = action.Fields, Accumulation = action.Accumulation,
+                    Modifiers = new Array<InputModifier>(action.Modifiers), Triggers = new Array<InputTrigger>(action.Triggers), Events = new Array<ActionEvent>(action.Events),
+                });
         return copy;
     }
 
@@ -520,6 +694,10 @@ public partial class InputBindingLayout : Resource
                     if (binding?.Action == null)
                         issues.Add(new LayoutIssue(layout, true, $"Layout '{layout.Name}' adds a binding without an action to '{target.Name}'.", context.ContextId, binding?.Id));
             }
+            foreach (var action in layout.Actions)
+                if (action != null && !action.IsEmpty && config.FindAction(action.ActionId) == null)
+                    issues.Add(new LayoutIssue(layout, false, $"Layout '{layout.Name}' changes action '{action.ActionId}', which is not in the configuration."));
+            if (!layout.HasCycle) ValidateBindings(config, layout, issues);
         }
 
         // Overrides tell bindings apart by id: two bindings of a context with the same id would change together.
@@ -536,6 +714,53 @@ public partial class InputBindingLayout : Resource
                 }
             }
         return issues;
+    }
+
+    // What a layout makes of each binding: one that reads nothing (an input overridden with none, an added binding
+    // without one) and a rebind slot the layout gives a binding that another action's binding has in the layout.
+    private static void ValidateBindings(EnhancedInputConfig config, InputBindingLayout layout, List<LayoutIssue> issues)
+    {
+        var slots = new System.Collections.Generic.Dictionary<string, List<(EnhancedInputMappingContext Context, ResolvedBinding Resolved)>>();
+        var contexts = new List<EnhancedInputMappingContext>();
+        foreach (var context in config.Contexts) if (context != null && !contexts.Contains(context)) contexts.Add(context);
+        foreach (var context in config.StartupContexts) if (context != null && !contexts.Contains(context)) contexts.Add(context);
+        foreach (var context in contexts)
+            foreach (var binding in BindingsOf(layout, context))
+            {
+                var resolved = Resolve(layout, context, binding);
+                if (!resolved.Enabled || binding.Action == null) continue;
+                bool own = resolved.AddedBy == layout || (resolved.Overridden & BindingOverrideFields.Source) != 0;
+                bool readsNothing = resolved.Source == null || resolved.Source.Kind == SourceKind.None;
+                bool stepsFireIt = false;
+                foreach (var trigger in resolved.Triggers) if (trigger is SequenceTrigger) stepsFireIt = true;
+                if (own && readsNothing && !stepsFireIt)
+                    issues.Add(new LayoutIssue(layout, false, $"In '{layout.Name}', a binding of '{binding.Action.Name}' in '{context.Name}' reads no input.", context.Id, binding.Id));
+                if (!resolved.IsRebindable) continue;
+                if (!slots.TryGetValue(resolved.RebindId, out var list)) slots[resolved.RebindId] = list = new();
+                list.Add((context, resolved));
+            }
+        // Bindings of one action may share a slot (they move together); another action's may not.
+        foreach (var (id, list) in slots)
+            foreach (var (context, resolved) in list)
+            {
+                if ((resolved.Overridden & BindingOverrideFields.RebindId) == 0 && resolved.AddedBy != layout) continue;
+                foreach (var (_, other) in list)
+                    if (other.Binding.Action != resolved.Binding.Action)
+                    {
+                        issues.Add(new LayoutIssue(layout, false, $"In '{layout.Name}', '{resolved.Binding.Action.Name}' is rebound by slot '{id}', which '{other.Binding.Action.Name}' also uses.", context.Id, resolved.Binding.Id));
+                        break;
+                    }
+            }
+    }
+
+    /// <summary>The issues about one binding in a layout (and those about the binding itself, such as a shared id).</summary>
+    public static List<LayoutIssue> IssuesOf(IEnumerable<LayoutIssue> issues, InputBindingLayout layout, EnhancedInputMappingContext context, ActionBinding binding)
+    {
+        var found = new List<LayoutIssue>();
+        if (issues == null || context == null || binding == null || string.IsNullOrEmpty(binding.Id)) return found;
+        foreach (var issue in issues)
+            if ((issue.Layout == layout || issue.Layout == null) && issue.BindingId == binding.Id && context.Matches(issue.ContextId)) found.Add(issue);
+        return found;
     }
 
     /// <inheritdoc/>

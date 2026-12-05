@@ -317,6 +317,7 @@ public partial class InputPlayer
     {
         _planDirty = false;
         _layoutSignature = _layout?.Signature ?? 0;
+        _actionSettings.Clear();
         PlanCompileCount++;
         OrderEntries();
         _plan.Clear();
@@ -351,8 +352,8 @@ public partial class InputPlayer
                     _actionsByKey[compiled.Keys[k]] = actions = new List<EnhancedInputAction>(2);
                 if (!actions.Contains(compiled.Action)) actions.Add(compiled.Action);
             }
-            if (ReadsOtherActions(compiled.Triggers) || ReadsOtherActions(compiled.Action.Triggers)
-                || ModifiersReadOtherActions(compiled.Modifiers) || ModifiersReadOtherActions(compiled.Action.Modifiers))
+            if (ReadsOtherActions(compiled.Triggers) || ReadsOtherActions(ActionTriggers(compiled.Action))
+                || ModifiersReadOtherActions(compiled.Modifiers) || ModifiersReadOtherActions(ActionModifiers(compiled.Action)))
                 if (!_alwaysEvaluate.Contains(compiled.Action)) _alwaysEvaluate.Add(compiled.Action);
         }
 
@@ -370,9 +371,9 @@ public partial class InputPlayer
     {
         var action = binding?.Action;
         if (action == null) return;
-        if (!IsBindingActive(binding)) return;   // not in the active mode's groups
         var resolved = InputBindingLayout.Resolve(_layout, entry.Context, binding);
         if (!resolved.Enabled) return;
+        if (_activeMode != null && !_activeMode.Allows(resolved.Groups)) return;   // not in the active mode's groups (as the layout has them)
 
         var source = GetEffectiveSource(binding, resolved.Source);
         _keyScratch.Clear();
@@ -385,6 +386,7 @@ public partial class InputPlayer
             Action = action,
             Source = source,
             Keys = _keyScratch.ToArray(),
+            Controllers = resolved.Controllers,
             Modifiers = ToArray(resolved.Modifiers),
             Triggers = ToArray(resolved.Triggers),
             PollsSensors = source != null && UsesSensors(source),
@@ -610,7 +612,7 @@ public partial class InputPlayer
             ActionEvents.Completed => SignalName.ActionCompleted,
             _ => SignalName.ActionCanceled,
         };
-        if (action.Events is { Count: > 0 } && MomentOf(flag) is { } moment) QueueActionMoment(action, moment);   // the action's own events
+        if (ActionEventsOf(action) is { Count: > 0 } && MomentOf(flag) is { } moment) QueueActionMoment(action, moment);   // the action's own events
         if (!EmitActionSignals) return;
         // The argument list and the action's variant are reused, so emitting does not allocate.
         if (!state.SignalArgReady)

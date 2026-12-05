@@ -20,6 +20,12 @@ public enum BindingOverrideFields
     Enabled = 1 << 3,
     /// <summary>The glyph its prompts show (<see cref="ActionBinding.PromptGlyph"/>).</summary>
     Glyph = 1 << 4,
+    /// <summary>The input modes it belongs to (<see cref="ActionBinding.Groups"/>).</summary>
+    Groups = 1 << 5,
+    /// <summary>The controllers it works on (<see cref="ActionBinding.Controllers"/>).</summary>
+    Controllers = 1 << 6,
+    /// <summary>The slot players rebind it by (<see cref="ActionBinding.RebindId"/>): a layout can keep its rebinds apart.</summary>
+    RebindId = 1 << 7,
 }
 
 /// <summary>
@@ -52,6 +58,15 @@ public partial class BindingLayoutOverride : Resource
 
     /// <summary>The glyph its prompts show in the layout (when overridden; null: automatic).</summary>
     [Export] public Texture2D PromptGlyph { get; set; }
+
+    /// <summary>The input modes it belongs to in the layout (when overridden; empty: every mode).</summary>
+    [Export] public string[] Groups { get; set; } = System.Array.Empty<string>();
+
+    /// <summary>The controllers it works on in the layout (when overridden; none: every controller).</summary>
+    [Export] public ControllerTypes Controllers { get; set; } = ControllerTypes.None;
+
+    /// <summary>The slot players rebind it by in the layout (when overridden; empty: not rebindable there).</summary>
+    [Export] public string RebindId { get; set; } = string.Empty;
 
     /// <summary>Whether it overrides a property.</summary>
     public bool Overrides(BindingOverrideFields field) => (Fields & field) != 0;

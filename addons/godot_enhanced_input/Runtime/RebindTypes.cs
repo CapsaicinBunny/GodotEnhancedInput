@@ -43,10 +43,15 @@ public readonly struct RebindConflict
 {
     /// <summary>Creates a conflict record.</summary>
     public RebindConflict(EnhancedInputMappingContext context, ActionBinding binding, InputSource source)
+        : this(context, binding, source, binding != null && binding.IsRebindable ? binding.RebindId : null) { }
+
+    /// <summary>Creates a conflict record with the rebind id the binding has (in the player's layout; null when fixed).</summary>
+    public RebindConflict(EnhancedInputMappingContext context, ActionBinding binding, InputSource source, string rebindId)
     {
         Context = context;
         Binding = binding;
         Source = source;
+        RebindId = string.IsNullOrEmpty(rebindId) ? null : rebindId;
     }
 
     /// <summary>The context of the conflicting binding.</summary>
@@ -59,7 +64,7 @@ public readonly struct RebindConflict
     public InputSource Source { get; }
 
     /// <summary>The conflicting binding's rebind id, or null when it is fixed.</summary>
-    public string RebindId => Binding.IsRebindable ? Binding.RebindId : null;
+    public string RebindId { get; }
 
     /// <summary>The conflicting binding's action.</summary>
     public EnhancedInputAction Action => Binding.Action;
