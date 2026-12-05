@@ -61,14 +61,22 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
 
     /// <summary>
     /// The bindings in this context. Players compile active contexts once and reuse the result; adding
-    /// or removing bindings is noticed, but after changing a binding in place (its source, modifiers,
-    /// triggers or groups) while the context is active, call <see cref="NotifyBindingsChanged"/>.
+    /// or removing bindings is noticed, and so are changes made with a binding's shortcuts
+    /// (<see cref="ActionBinding.With"/>, <see cref="ActionBinding.Hold"/>, <see cref="ActionBinding.InGroups"/>…). After
+    /// setting a binding's properties or editing its lists directly while the context is active, call
+    /// <see cref="NotifyBindingsChanged"/>.
     /// </summary>
     [Export]
     public Array<ActionBinding> Bindings
     {
         get => _bindings;
-        set { _bindings = value ?? new(); Version++; }
+        set
+        {
+            _bindings = value ?? new();
+            foreach (var binding in _bindings)
+                if (binding != null) binding.ContextId = GetInstanceId();
+            Version++;
+        }
     }
 
     /// <summary>Goes up whenever the bindings are known to have changed.</summary>
@@ -101,9 +109,16 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     public ActionBinding Add(EnhancedInputAction action, InputSource source, params Resource[] modifiersAndTriggers)
     {
         var binding = ActionBinding.Create(action, source, modifiersAndTriggers);
-        Bindings.Add(binding);
+        Adopt(binding);
         Version++;
         return binding;
+    }
+
+    // Adds a binding that tells this context when its shortcuts change it.
+    private void Adopt(ActionBinding binding)
+    {
+        binding.ContextId = GetInstanceId();
+        Bindings.Add(binding);
     }
 
     /// <inheritdoc/>

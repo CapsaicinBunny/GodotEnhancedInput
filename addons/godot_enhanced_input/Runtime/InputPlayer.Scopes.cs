@@ -7,11 +7,18 @@ namespace GodotEnhancedInput;
 /// <summary>Shorter reads, contexts held for a scope, input scopes tied to a node, and turning single actions off.</summary>
 public partial class InputPlayer
 {
-    /// <summary>True on the frame the action's input went down (it started), whatever its triggers.</summary>
-    public bool WasPressed(EnhancedInputAction action) => (GetEvents(action) & ActionEvents.Started) != 0;
+    /// <summary>
+    /// True on the tick the action's input went down, whatever its triggers do (see <see cref="InputEdges"/>). For the
+    /// triggers' lifecycle read <see cref="WasStarted"/>.
+    /// </summary>
+    public bool WasPressed(EnhancedInputAction action) => (GetInputEdges(action) & InputEdges.Pressed) != 0;
 
-    /// <summary>True on the frame its input was let go after it fired (completed; not when cut off).</summary>
-    public bool WasReleased(EnhancedInputAction action) => (GetEvents(action) & ActionEvents.Completed) != 0;
+    /// <summary>
+    /// True on the tick the action's input was let go: all of its held bindings, not one of two; input taken away (a
+    /// context removed, a device lost) is not a release. A Pressed trigger completes while the key is still held: read
+    /// <see cref="WasCompleted"/> for the triggers' lifecycle.
+    /// </summary>
+    public bool WasReleased(EnhancedInputAction action) => (GetInputEdges(action) & InputEdges.Released) != 0;
 
     /// <summary>The value as on/off.</summary>
     public bool ReadBool(EnhancedInputAction action) => GetValue(action).AsBool();
@@ -131,11 +138,21 @@ public partial class InputPlayer
     /// _driving.Dispose();   // back on foot
     /// </code>
     /// Handles are counted: when several scopes push the same context, it stays active until the last
-    /// handle is disposed (and while <see cref="AddContext"/> also holds it). Pushing a context that is
+    /// handle is disposed (and while <see cref="AddContext(EnhancedInputMappingContext, int?, ContextOptions)"/> also holds it). Pushing a context that is
     /// already active shares it and keeps its priority and options. <see cref="RemoveContext"/>,
-    /// <see cref="SwitchContext"/> and <see cref="ClearContexts"/> still remove it at once, for every holder.
+    /// <see cref="SwitchContext(EnhancedInputMappingContext, EnhancedInputMappingContext, int?, ContextOptions)"/> and
+    /// <see cref="ClearContexts"/> still remove it at once, for every holder. Without a priority the context's
+    /// <see cref="EnhancedInputMappingContext.DefaultPriority"/> is used, as by name (an explicit 0 stays 0).
     /// </summary>
-    public ContextHandle PushContext(EnhancedInputMappingContext context, int priority = 0, ContextOptions options = default)
+    public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
+        => PushContextCore(context, PriorityOf(context, priority), options);
+
+    /// <summary>Kept for code compiled against the integer signature; see <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public ContextHandle PushContext(EnhancedInputMappingContext context, int priority, ContextOptions options)
+        => PushContextCore(context, priority, options);
+
+    private ContextHandle PushContextCore(EnhancedInputMappingContext context, int priority, ContextOptions options)
     {
         var entry = FindEntry(context) ?? AddContextCore(context, priority, options, direct: false);
         if (entry == null) return new ContextHandle(this, context, null);
@@ -156,13 +173,19 @@ public partial class InputPlayer
 
     /// <summary>
     /// Replaces one active context by another in a single change (no frame with both or neither).
-    /// <paramref name="from"/> is removed whoever holds it, like <see cref="RemoveContext"/>.
+    /// <paramref name="from"/> is removed whoever holds it, like <see cref="RemoveContext"/>. Without a priority,
+    /// <paramref name="to"/> gets its <see cref="EnhancedInputMappingContext.DefaultPriority"/>.
     /// </summary>
-    public void SwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int priority = 0, ContextOptions options = default)
+    public void SwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions options = default)
     {
         if (from != null) RemoveContext(from);
         if (to != null) AddContext(to, priority, options);
     }
+
+    /// <summary>Kept for code compiled against the integer signature; see <see cref="SwitchContext(EnhancedInputMappingContext, EnhancedInputMappingContext, int?, ContextOptions)"/>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public void SwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int priority, ContextOptions options)
+        => SwitchContext(from, to, (int?)priority, options);
 
     /// <summary>
     /// A set of subscriptions and contexts released together. With an owner node, it is released when the
@@ -203,7 +226,7 @@ public partial class InputPlayer
 }
 
 /// <summary>
-/// A hold on an active context, released when disposed (see <see cref="InputPlayer.PushContext"/>). The
+/// A hold on an active context, released when disposed (see <see cref="InputPlayer.PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/>). The
 /// context is removed when its last hold is released.
 /// </summary>
 public sealed class ContextHandle : IDisposable
@@ -226,7 +249,7 @@ public sealed class ContextHandle : IDisposable
 
     /// <summary>
     /// True while this handle holds the context: false once disposed, or once the context was removed
-    /// another way (<see cref="InputPlayer.RemoveContext"/>, <see cref="InputPlayer.SwitchContext"/>,
+    /// another way (<see cref="InputPlayer.RemoveContext"/>, <see cref="InputPlayer.SwitchContext(EnhancedInputMappingContext, EnhancedInputMappingContext, int?, ContextOptions)"/>,
     /// <see cref="InputPlayer.ClearContexts"/>).
     /// </summary>
     public bool IsActive => !_disposed && InputPlayer.IsHeld(_activation);
@@ -274,9 +297,14 @@ public sealed class InputScope : IDisposable
     /// <summary>Calls <paramref name="callback"/> when the action completes, until the scope ends.</summary>
     public InputPlayer.ActionSubscription OnCompleted(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Completed, _ => callback());
 
-    /// <summary>Activates a context until the scope ends.</summary>
-    public ContextHandle PushContext(EnhancedInputMappingContext context, int priority = 0, ContextOptions options = default)
+    /// <summary>Activates a context until the scope ends (without a priority, at the context's <see cref="EnhancedInputMappingContext.DefaultPriority"/>).</summary>
+    public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
         => Keep(Player.PushContext(context, priority, options));
+
+    /// <summary>Kept for code compiled against the integer signature; see <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public ContextHandle PushContext(EnhancedInputMappingContext context, int priority, ContextOptions options)
+        => Keep(Player.PushContext(context, (int?)priority, options));
 
     /// <summary>Adds anything disposable to the scope.</summary>
     public T Keep<T>(T item) where T : IDisposable

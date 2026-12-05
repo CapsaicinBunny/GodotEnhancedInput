@@ -28,8 +28,8 @@ public enum InputLoop
 /// </summary>
 public sealed class InputFrameView
 {
-    private Dictionary<EnhancedInputAction, ActionEvents> _pending = new();
-    private Dictionary<EnhancedInputAction, ActionEvents> _published = new();
+    private Dictionary<EnhancedInputAction, (ActionEvents Events, InputEdges Edges)> _pending = new();
+    private Dictionary<EnhancedInputAction, (ActionEvents Events, InputEdges Edges)> _published = new();
 
     internal InputFrameView(InputPlayer player, InputLoop loop)
     {
@@ -47,16 +47,16 @@ public sealed class InputFrameView
     public ulong Frame { get; private set; }
 
     // A view made after a tick starts by showing that tick's events (first use must not miss them).
-    internal void Seed(EnhancedInputAction action, ActionEvents events)
+    internal void Seed(EnhancedInputAction action, ActionEvents events, InputEdges edges)
     {
-        if (events != ActionEvents.None && action != null) _published[action] = events;
+        if ((events != ActionEvents.None || edges != InputEdges.None) && action != null) _published[action] = (events, edges);
     }
 
-    internal void Collect(EnhancedInputAction action, ActionEvents events)
+    internal void Collect(EnhancedInputAction action, ActionEvents events, InputEdges edges)
     {
-        if (events == ActionEvents.None || action == null) return;
+        if ((events == ActionEvents.None && edges == InputEdges.None) || action == null) return;
         _pending.TryGetValue(action, out var before);
-        _pending[action] = before | events;
+        _pending[action] = (before.Events | events, before.Edges | edges);
     }
 
     /// <summary>Starts a new frame of this loop: the events collected since the last call become visible, once.</summary>
@@ -69,16 +69,26 @@ public sealed class InputFrameView
 
     /// <summary>The events this frame of the loop sees for an action (every tick since the previous frame, together).</summary>
     public ActionEvents GetEvents(EnhancedInputAction action)
-        => action != null && _published.TryGetValue(action, out var events) ? events : ActionEvents.None;
+        => action != null && _published.TryGetValue(action, out var seen) ? seen.Events : ActionEvents.None;
 
-    /// <summary>The action's input went down since the previous frame of this loop.</summary>
-    public bool WasPressed(EnhancedInputAction action) => (GetEvents(action) & ActionEvents.Started) != 0;
+    /// <summary>The action's input edges this frame of the loop sees (every tick since the previous frame, together).</summary>
+    public InputEdges GetInputEdges(EnhancedInputAction action)
+        => action != null && _published.TryGetValue(action, out var seen) ? seen.Edges : InputEdges.None;
+
+    /// <summary>The action's input went down since the previous frame of this loop, whatever its triggers do.</summary>
+    public bool WasPressed(EnhancedInputAction action) => (GetInputEdges(action) & InputEdges.Pressed) != 0;
 
     /// <summary>The action fired since the previous frame of this loop.</summary>
     public bool WasTriggered(EnhancedInputAction action) => (GetEvents(action) & ActionEvents.Triggered) != 0;
 
-    /// <summary>The action was released after firing since the previous frame of this loop.</summary>
-    public bool WasReleased(EnhancedInputAction action) => (GetEvents(action) & ActionEvents.Completed) != 0;
+    /// <summary>The action's input was let go since the previous frame of this loop (see <see cref="InputPlayer.WasReleased"/>).</summary>
+    public bool WasReleased(EnhancedInputAction action) => (GetInputEdges(action) & InputEdges.Released) != 0;
+
+    /// <summary>The action started (left idle) since the previous frame of this loop.</summary>
+    public bool WasStarted(EnhancedInputAction action) => (GetEvents(action) & ActionEvents.Started) != 0;
+
+    /// <summary>The action completed (went idle after firing) since the previous frame of this loop.</summary>
+    public bool WasCompleted(EnhancedInputAction action) => (GetEvents(action) & ActionEvents.Completed) != 0;
 
     /// <summary>The action ended without firing, or was cut off, since the previous frame of this loop.</summary>
     public bool WasCanceled(EnhancedInputAction action) => (GetEvents(action) & ActionEvents.Canceled) != 0;

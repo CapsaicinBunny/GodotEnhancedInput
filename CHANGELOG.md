@@ -5,7 +5,37 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 
 ## [Unreleased] — code audit
 
+### Changed (API)
+- **`WasPressed` and `WasReleased` follow the input, not the triggers** (`InputPlayer`, `EnhancedInputAction`,
+  `InputFrameView`, GDScript `was_pressed` / `was_released`): pressed when the action's input goes down, released when
+  it is let go — all of it (releasing one of two held keys is not a release), never when taken away. Before, they read
+  Started and Completed, so a Pressed trigger reported "released" while the key was still held. The lifecycle keeps its
+  names: `WasStarted`, `WasCompleted` (now on actions, frame views and GDScript too). New: `InputEdges`,
+  `ActionState.IsInputDown` / `InputEdges`, `InputPlayer.GetInputEdges` / `IsInputDown`.
+- **A context added without a priority gets its `DefaultPriority`**: `AddContext(context)`, `PushContext(context)`,
+  `SwitchContext(from, to)` and a scope's `PushContext(context)` now match activating by name and the generated
+  class (they used 0). An explicit `0` stays 0; the integer signatures remain for code compiled against them.
+- Fluent binding edits (`Hold`, `Pressed`, `With`, `InGroups`, `Rebindable`…) tell the context the binding was added
+  to, so an active context plays the change from the next tick without `RefreshBindings()`.
+- An extra that is not a modifier or trigger (`ctx.Add(fire, "key:space", ActionHeldCondition.Of(aim))`) throws
+  `ArgumentException` naming it instead of being dropped; conditions go on with `.When(condition)` / `.Unless(condition)`.
+- `Bind(action, paths…)` reads every path before adding any: a bad path adds nothing.
+- Looking up a binding's source no longer moves the profile's override from a former rebind id: the move happens when
+  the profile and the context meet (the profile given to the player, the context activated or registered), raising
+  `Changed` once. Reading through a former id still works before that.
+- `InputSource.Axes`: how many axes an input gives, or null when only its samples tell. The validator checks more
+  inputs for too few axes (touch, gesture, pen and InputMap sources), and a macro step on a virtual or device control
+  hands its modifiers the shape of each sample instead of four axes.
+- Generated classes have a typed reader per action (`ReadMove()` is a `Vector2`, `ReadJump()` a `bool`).
+- GDScript: `was_released_in_physics_for`, `get_vector3_for`, `get_rotation_for`, `get_prompt_for`, `was_started(_for)`,
+  `was_completed(_for)`.
+
 ### Fixed
+- `RemovePlayer` refuses player 0 or a player the autoload does not have before changing anything: it no longer
+  releases that player's actions in Godot's InputMap or its pointer captures.
+- GDScript readers asked for a kind the action does not hold (`get_ray` on a button) return an absent value
+  (`present` and `valid` false), after logging the error, instead of a "valid" empty one.
+- `binding.Scale(f)` scales W of 4D values too.
 - A macro's steps no longer see an input a higher context consumes, or one held when their context opened; they read
   through their mapping's context like its own input.
 - A mapping limited to some controllers (PlayStation only…) consumes a pad's button only on those controllers, so

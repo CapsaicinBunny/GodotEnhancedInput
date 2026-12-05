@@ -21,17 +21,29 @@ public partial class EnhancedInput
     /// <summary><see cref="is_triggered"/> for a player.</summary>
     public bool is_triggered_for(Variant action, int player) => Player(player)?.IsTriggered(Resolve(action, player)) ?? false;
 
-    /// <summary>Whether the action's input went down this frame.</summary>
+    /// <summary>Whether the action's input went down this frame, whatever its triggers do.</summary>
     public bool was_pressed(Variant action) => was_pressed_for(action, 0);
 
     /// <summary><see cref="was_pressed"/> for a player.</summary>
     public bool was_pressed_for(Variant action, int player) => Player(player)?.WasPressed(Resolve(action, player)) ?? false;
 
-    /// <summary>Whether the action was released after firing this frame.</summary>
+    /// <summary>Whether the action's input was let go this frame (all of it; not when taken away).</summary>
     public bool was_released(Variant action) => was_released_for(action, 0);
 
     /// <summary><see cref="was_released"/> for a player.</summary>
     public bool was_released_for(Variant action, int player) => Player(player)?.WasReleased(Resolve(action, player)) ?? false;
+
+    /// <summary>Whether the action started (left idle) this frame: its triggers' lifecycle.</summary>
+    public bool was_started(Variant action) => was_started_for(action, 0);
+
+    /// <summary><see cref="was_started"/> for a player.</summary>
+    public bool was_started_for(Variant action, int player) => Player(player)?.WasStarted(Resolve(action, player)) ?? false;
+
+    /// <summary>Whether the action completed (went idle after firing) this frame: its triggers' lifecycle.</summary>
+    public bool was_completed(Variant action) => was_completed_for(action, 0);
+
+    /// <summary><see cref="was_completed"/> for a player.</summary>
+    public bool was_completed_for(Variant action, int player) => Player(player)?.WasCompleted(Resolve(action, player)) ?? false;
 
     /// <summary>Whether the action fired this frame.</summary>
     public bool was_triggered(Variant action) => was_triggered_for(action, 0);
@@ -45,8 +57,11 @@ public partial class EnhancedInput
     /// <summary><see cref="was_pressed_in_physics"/> for a player.</summary>
     public bool was_pressed_in_physics_for(Variant action, int player) => Player(player)?.PhysicsFrame.WasPressed(Resolve(action, player)) ?? false;
 
-    /// <summary>Whether the action was released since the previous physics step.</summary>
-    public bool was_released_in_physics(Variant action) => Player(0)?.PhysicsFrame.WasReleased(Resolve(action, 0)) ?? false;
+    /// <summary>Whether the action's input was let go since the previous physics step.</summary>
+    public bool was_released_in_physics(Variant action) => was_released_in_physics_for(action, 0);
+
+    /// <summary><see cref="was_released_in_physics"/> for a player.</summary>
+    public bool was_released_in_physics_for(Variant action, int player) => Player(player)?.PhysicsFrame.WasReleased(Resolve(action, player)) ?? false;
 
     /// <summary>The value's first axis (a trigger, a throttle, a 1D axis).</summary>
     public float get_axis(Variant action) => get_axis_for(action, 0);
@@ -61,14 +76,19 @@ public partial class EnhancedInput
     public Vector2 get_vector_for(Variant action, int player) => Player(player)?.ReadVector2(Resolve(action, player)) ?? Vector2.Zero;
 
     /// <summary>The value's first three axes.</summary>
-    public Vector3 get_vector3(Variant action) => Player(0)?.ReadVector3(Resolve(action, 0)) ?? Vector3.Zero;
+    public Vector3 get_vector3(Variant action) => get_vector3_for(action, 0);
 
-    /// <summary>The value as a rotation.</summary>
-    public Quaternion get_rotation(Variant action)
+    /// <summary><see cref="get_vector3"/> for a player.</summary>
+    public Vector3 get_vector3_for(Variant action, int player) => Player(player)?.ReadVector3(Resolve(action, player)) ?? Vector3.Zero;
+
+    /// <summary>The value as a rotation (identity when the action holds none).</summary>
+    public Quaternion get_rotation(Variant action) => get_rotation_for(action, 0);
+
+    /// <summary><see cref="get_rotation"/> for a player.</summary>
+    public Quaternion get_rotation_for(Variant action, int player)
     {
-        var value = Value(action, 0, ActionValue.HoldsRotation, "a rotation");
-        value.TryAsQuaternion(out var rotation);
-        return rotation;
+        var value = Value(action, player, ActionValue.HoldsRotation, "a rotation", ActionValueKind.Quaternion);
+        return value.TryAsQuaternion(out var rotation) ? rotation : Quaternion.Identity;
     }
 
     /// <summary>Input buffering: true once per activation within the window (see <see cref="InputPlayer.ConsumeTriggered"/>).</summary>
@@ -106,7 +126,10 @@ public partial class EnhancedInput
     }
 
     /// <summary>A prompt for the action ("Space / A") on the player's current device.</summary>
-    public string get_prompt(Variant action) => Player(0)?.GetPromptText(Resolve(action, 0)) ?? string.Empty;
+    public string get_prompt(Variant action) => get_prompt_for(action, 0);
+
+    /// <summary><see cref="get_prompt"/> for a player (on that player's current device).</summary>
+    public string get_prompt_for(Variant action, int player) => Player(player)?.GetPromptText(Resolve(action, player)) ?? string.Empty;
 
     /// <summary>The player with an index (null when there is none).</summary>
     public InputPlayer get_player(int index) => GetPlayer(index);
@@ -163,7 +186,7 @@ public partial class EnhancedInput
     /// <summary><see cref="get_pose"/> for a player.</summary>
     public Transform3D get_pose_for(Variant action, int player)
     {
-        Value(action, player, IsPose3D, "a pose").TryAsPose(out var pose);
+        Value(action, player, IsPose3D, "a pose", ActionValueKind.Pose3D).TryAsPose(out var pose);
         return pose.Transform;
     }
 
@@ -173,7 +196,7 @@ public partial class EnhancedInput
     /// <summary><see cref="get_pose_data"/> for a player.</summary>
     public Godot.Collections.Dictionary get_pose_data_for(Variant action, int player)
     {
-        var value = Value(action, player, IsPose3D, "a pose");
+        var value = Value(action, player, IsPose3D, "a pose", ActionValueKind.Pose3D);
         value.TryAsPose(out var pose);
         var data = Common(value);
         data["position"] = pose.Position;
@@ -191,7 +214,7 @@ public partial class EnhancedInput
     /// <summary><see cref="get_pose2d"/> for a player.</summary>
     public Transform2D get_pose2d_for(Variant action, int player)
     {
-        Value(action, player, IsPose, "a pose").TryAsPose2D(out var pose);
+        Value(action, player, IsPose, "a pose", ActionValueKind.Pose2D).TryAsPose2D(out var pose);
         return pose.Transform;
     }
 
@@ -201,7 +224,7 @@ public partial class EnhancedInput
     /// <summary><see cref="get_pose2d_data"/> for a player.</summary>
     public Godot.Collections.Dictionary get_pose2d_data_for(Variant action, int player)
     {
-        var value = Value(action, player, IsPose, "a pose");
+        var value = Value(action, player, IsPose, "a pose", ActionValueKind.Pose2D);
         value.TryAsPose2D(out var pose);
         var data = Common(value);
         data["position"] = pose.Position;
@@ -218,7 +241,7 @@ public partial class EnhancedInput
     /// <summary><see cref="get_ray"/> for a player.</summary>
     public Godot.Collections.Dictionary get_ray_for(Variant action, int player)
     {
-        var value = Value(action, player, k => k == ActionValueKind.Ray3D, "a ray");
+        var value = Value(action, player, k => k == ActionValueKind.Ray3D, "a ray", ActionValueKind.Ray3D);
         value.TryAsRay(out var ray);
         var data = Common(value);
         data["origin"] = ray.Origin;
@@ -232,7 +255,7 @@ public partial class EnhancedInput
     /// <summary><see cref="get_touch"/> for a player.</summary>
     public Godot.Collections.Dictionary get_touch_for(Variant action, int player)
     {
-        var value = Value(action, player, k => k == ActionValueKind.TouchContact, "a touch contact");
+        var value = Value(action, player, k => k == ActionValueKind.TouchContact, "a touch contact", ActionValueKind.TouchContact);
         value.TryAsTouch(out var touch);
         var data = Common(value);
         data["finger"] = touch.FingerId;
@@ -250,7 +273,7 @@ public partial class EnhancedInput
     /// <summary><see cref="get_pen"/> for a player.</summary>
     public Godot.Collections.Dictionary get_pen_for(Variant action, int player)
     {
-        var value = Value(action, player, k => k == ActionValueKind.PenSample, "a pen sample");
+        var value = Value(action, player, k => k == ActionValueKind.PenSample, "a pen sample", ActionValueKind.PenSample);
         value.TryAsPen(out var pen);
         var data = Common(value);
         data["position"] = pen.Position;
@@ -273,7 +296,7 @@ public partial class EnhancedInput
     /// <summary><see cref="get_skeleton"/> for a player.</summary>
     public Godot.Collections.Dictionary get_skeleton_for(Variant action, int player)
     {
-        var value = Value(action, player);
+        var value = Value(action, player, k => k == ActionValueKind.Skeleton, "a skeleton", ActionValueKind.Skeleton);
         var data = Common(value);
         var skeleton = value.AsSkeleton();
         var joints = new Godot.Collections.Array();
@@ -298,7 +321,7 @@ public partial class EnhancedInput
     /// <summary><see cref="get_joint"/> for a player.</summary>
     public Transform3D get_joint_for(Variant action, string joint, int player)
     {
-        var skeleton = Value(action, player).AsSkeleton();
+        var skeleton = Value(action, player, k => k == ActionValueKind.Skeleton, "a skeleton", ActionValueKind.Skeleton).AsSkeleton();
         return skeleton != null && skeleton.TryGetJoint(joint, out var j) && j.IsTracked ? j.Transform : Transform3D.Identity;
     }
 
@@ -308,7 +331,7 @@ public partial class EnhancedInput
     /// <summary><see cref="get_custom"/> for a player.</summary>
     public Godot.Collections.Dictionary get_custom_for(Variant action, int player)
     {
-        var value = Value(action, player);
+        var value = Value(action, player, k => k == ActionValueKind.Custom, "a custom record", ActionValueKind.Custom);
         var data = Common(value);
         var payload = value.AsCustom<ICustomInputPayload>();
         data["type"] = payload?.TypeId ?? string.Empty;
@@ -336,18 +359,25 @@ public partial class EnhancedInput
     private ActionValue Value(Variant action, int player)
     {
         var resolved = Resolve(action, player);
-        return Player(player)?.GetValue(resolved) ?? ActionValue.Zero(resolved?.ValueKind ?? ActionValueKind.Digital);
+        return ValueOf(resolved, player, resolved?.ValueKind ?? ActionValueKind.Digital);
     }
 
-    // A typed getter's value: an action of a kind that does not hold that kind of value is an error (reported, and the
-    // getter returns its empty value) rather than an exception thrown into the script.
-    private ActionValue Value(Variant action, int player, System.Func<ActionValueKind, bool> holds, string what)
+    // A typed getter's value, the action resolved once: an action of a kind that does not hold that kind of value is an
+    // error (reported, not an exception thrown into the script), and the getter gets an absent value of the kind it
+    // asked for — never a dictionary that says "present" and "valid" about nothing.
+    private ActionValue Value(Variant action, int player, System.Func<ActionValueKind, bool> holds, string what, ActionValueKind kind)
     {
         var resolved = Resolve(action, player);
         if (resolved != null && !holds(resolved.ValueKind))
+        {
             GD.PushError($"[GodotEnhancedInput] {resolved} is a {resolved.ValueKind} action, not {what}.");
-        return Value(action, player);
+            return ActionValue.Zero(kind);
+        }
+        return ValueOf(resolved, player, kind);
     }
+
+    private ActionValue ValueOf(EnhancedInputAction resolved, int player, ActionValueKind kindWhenNone)
+        => resolved == null ? ActionValue.Zero(kindWhenNone) : Player(player)?.GetValue(resolved) ?? ActionValue.Zero(resolved.ValueKind);
 
     // What AsPose reads (a rotation is a rotation-only pose), and what AsPose2D reads.
     private static bool IsPose3D(ActionValueKind kind) => kind is ActionValueKind.Pose3D or ActionValueKind.Pose2D || ActionValue.HoldsRotation(kind);

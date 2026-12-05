@@ -51,7 +51,8 @@ active from the start, control schemes (`InputMode`s) with the default one, defa
 effects, touch layouts, prompt icons and profile presets. `player.LoadConfiguration(config)` (or the
 autoload's `Configuration`, for every player) sets a player up; `ActivateContext("vehicle")`,
 `DeactivateContext` and `PushContext("vehicle")` switch contexts by id or name, at each context's
-`DefaultPriority`. It is optional — loose resources and code work the same.
+`DefaultPriority` — as `AddContext(context)`, `PushContext(context)` and `SwitchContext(from, to)` do with the resource
+when no priority is given (an explicit `0` stays 0). It is optional — loose resources and code work the same.
 
 ## Sources
 

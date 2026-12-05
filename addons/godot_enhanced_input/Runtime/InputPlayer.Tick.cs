@@ -343,7 +343,13 @@ public partial class InputPlayer
             int count = bindings.Count;
             entry.PlanCount = count;
 
-            for (int i = 0; i < count; i++) CompileBinding(entry, bindings[i], i);
+            ulong contextId = context.GetInstanceId();
+            for (int i = 0; i < count; i++)
+            {
+                var binding = bindings[i];
+                if (binding != null) binding.ContextId = contextId;   // its shortcuts tell this context when they change it
+                CompileBinding(entry, binding, i);
+            }
             // Bindings the layout adds: their memories follow the context's own.
             if (_layout != null)
             {

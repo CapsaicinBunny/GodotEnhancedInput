@@ -281,6 +281,75 @@ public partial class InputSource : Resource
         _ => ValueNature.State,
     };
 
+    /// <summary>
+    /// How many axes the input's value has — a button, trigger or pressure 1; a stick, a finger's position or a pen's
+    /// tilt 2; a motion sensor 3 — or null when nothing about the input says: a virtual control or device control (set
+    /// to any vector), a whole touch or pen sample, a pose or ray composite. Then only its samples tell. The validator
+    /// and macro steps both go by this.
+    /// </summary>
+    public int? Axes => AxesAt(0);
+
+    private int? AxesAt(int depth)
+    {
+        switch (_kind)
+        {
+            case SourceKind.None:
+                return null;
+            case SourceKind.KeyAxis2D:
+            case SourceKind.MouseMotion:
+            case SourceKind.MousePosition:
+            case SourceKind.MouseWheel:
+            case SourceKind.JoyStick:
+                return 2;
+            case SourceKind.Motion:
+                return 3;
+            case SourceKind.JoyTouchpad:
+                return TouchpadChannel is TouchpadChannel.Position or TouchpadChannel.SecondPosition ? 2 : 1;
+            case SourceKind.Touch:
+                return TouchChannel switch
+                {
+                    TouchChannel.Position or TouchChannel.Drag or TouchChannel.Velocity => 2,
+                    TouchChannel.Contact => null,
+                    _ => 1,
+                };
+            case SourceKind.Pen:
+                return PenChannel switch { PenChannel.Tilt => 2, PenChannel.Sample => null, _ => 1 };
+            case SourceKind.Gesture:
+                return GestureChannel is GestureChannel.TwoFingerDrag or GestureChannel.Swipe ? 2 : 1;
+            case SourceKind.InputMapAction:
+                return 1;   // the action's strength
+            case SourceKind.Virtual:
+            case SourceKind.DeviceControl:
+                return null;
+            case SourceKind.Composite:
+                switch (CompositeMode)
+                {
+                    case CompositeMode.Axis1D: return 1;
+                    case CompositeMode.Axis2D: return 2;
+                    case CompositeMode.Axis3D: return 3;
+                    case CompositeMode.Axis4D: return 4;
+                    case CompositeMode.WithModifiers:
+                        // The main input (the last part) gives the value.
+                        return depth < MaxCompositeDepth && Parts.Count > 0 && Parts[^1] != null ? Parts[^1].AxesAt(depth + 1) : null;
+                    case CompositeMode.AnyOf:
+                        // The strongest part: as wide as the widest, when every part says.
+                        int? widest = null;
+                        if (depth >= MaxCompositeDepth) return null;
+                        foreach (var part in Parts)
+                        {
+                            if (part == null) continue;
+                            if (part.AxesAt(depth + 1) is not int axes) return null;
+                            widest = System.Math.Max(widest ?? 0, axes);
+                        }
+                        return widest;
+                    default:
+                        return null;   // poses and rays are structured samples
+                }
+            default:
+                return 1;
+        }
+    }
+
     /// <summary>A touch channel of any finger or one finger.</summary>
     public static InputSource ForTouch(TouchChannel channel, int finger = SourceKey.AnyDevice)
         => new() { Kind = SourceKind.Touch, TouchChannel = channel, TouchIndex = finger };

@@ -43,7 +43,8 @@ public partial class InputPlayer
             if (_profile != null) _profile.Changed -= OnProfileChanged;
             _profile = value ?? new InputProfile();
             _profile.Changed += OnProfileChanged;
-            OnProfileChanged();
+            // Overrides saved under former rebind ids move to the current ids now (that raises Changed once).
+            if (!MigrateFormerRebindIds(GetKnownContexts())) OnProfileChanged();
         }
     }
 
@@ -84,8 +85,10 @@ public partial class InputPlayer
 
     /// <summary>
     /// The source a binding reads for this player: the profile's override for its rebind id (or for one
-    /// of its former ids, which is then moved to the current id), else what it reads in the player's layout
-    /// (<see cref="Layout"/>), else the binding's own source.
+    /// of its former ids), else what it reads in the player's layout (<see cref="Layout"/>), else the binding's own
+    /// source. Reading never changes the profile: an override saved under a former id is moved to the current id
+    /// when the profile and the binding's context meet (the profile given to the player, the context activated or
+    /// registered for rebinding), and the profile raises <see cref="InputProfile.Changed"/> then.
     /// </summary>
     public InputSource GetEffectiveSource(ActionBinding binding) => GetEffectiveSource(binding, LayoutSource(binding));
 
@@ -95,18 +98,44 @@ public partial class InputPlayer
         if (binding == null) return null;
         string rebindId = GetEffectiveRebindId(binding);   // a layout may rebind it by a slot of its own
         if (string.IsNullOrEmpty(rebindId)) return layoutSource;
+        return TryGetProfileOverride(binding, rebindId, out var source) ? source : layoutSource;
+    }
 
+    // The profile's override for the binding's slot, or for one of its former ids (they belong to the binding's own
+    // slot, not to one a layout gives it), read as it is.
+    private bool TryGetProfileOverride(ActionBinding binding, string rebindId, out InputSource source)
+    {
         var profile = Profile;
-        if (profile.TryGetOverride(rebindId, out var source)) return source;
-
-        // Former ids belong to the binding's own slot (not to one a layout gives it).
+        if (profile.TryGetOverride(rebindId, out source)) return true;
         var former = binding.RebindFormerIds;
         if (former != null && former.Length > 0 && rebindId == binding.RebindId)
-        {
             foreach (var old in former)
-                if (profile.Migrate(old, rebindId) && profile.TryGetOverride(rebindId, out source)) return source;
+                if (profile.TryGetOverride(old, out source)) return true;
+        source = null;
+        return false;
+    }
+
+    /// <summary>
+    /// Moves the profile's overrides saved under a binding's former rebind ids to its current id, for the bindings of
+    /// <paramref name="contexts"/>. True when something moved; the profile then raises <see cref="InputProfile.Changed"/>
+    /// once (and this player its <see cref="BindingsChanged"/>).
+    /// </summary>
+    private bool MigrateFormerRebindIds(IEnumerable<EnhancedInputMappingContext> contexts)
+    {
+        var profile = _profile;
+        if (profile == null || profile.Count == 0) return false;
+        bool moved = false;
+        foreach (var context in contexts)
+        {
+            if (context == null) continue;
+            foreach (var binding in context.Bindings)
+            {
+                if (binding == null || string.IsNullOrEmpty(binding.RebindId) || binding.RebindFormerIds is not { Length: > 0 } former) continue;
+                foreach (var old in former) moved |= profile.Migrate(old, binding.RebindId);
+            }
         }
-        return layoutSource;
+        if (moved) profile.NotifyChanged();
+        return moved;
     }
 
     // ------------------------------------------------------------------
@@ -119,7 +148,9 @@ public partial class InputPlayer
     /// </summary>
     public void RegisterRebindContext(EnhancedInputMappingContext context)
     {
-        if (context != null && !_rebindContexts.Contains(context)) _rebindContexts.Add(context);
+        if (context == null || _rebindContexts.Contains(context)) return;
+        _rebindContexts.Add(context);
+        MigrateFormerRebindIds(new[] { context });
     }
 
     /// <summary>Stops listing a context registered with <see cref="RegisterRebindContext"/>.</summary>
@@ -155,7 +186,7 @@ public partial class InputPlayer
                         Action = binding.Action,
                         DefaultSource = LayoutSource(binding),   // the layout's input: resetting a rebind goes back to it
                         CurrentSource = current,
-                        IsOverridden = Profile.HasOverride(rebindId),
+                        IsOverridden = TryGetProfileOverride(binding, rebindId, out _),
                     };
                     byId[rebindId] = slot;
                     slots.Add(slot);

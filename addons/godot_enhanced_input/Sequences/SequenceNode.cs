@@ -139,14 +139,30 @@ public abstract partial class SequenceNode : Resource
         return value;
     }
 
-    /// <summary>The kind of value an input gives (a button: one axis, a stick: two…).</summary>
-    protected static ActionValueKind KindOf(InputSource source) => BindingValidator.Dimensions(source) switch
+    /// <summary>
+    /// The kind of value an input gives, as the input says (<see cref="InputSource.Axes"/>: a button one axis, a stick
+    /// two…); for an input that does not say (a virtual or device control), the widest kind, as the editor shows it.
+    /// </summary>
+    protected static ActionValueKind KindOf(InputSource source) => KindOfAxes(source?.Axes ?? 4);
+
+    /// <summary>
+    /// The kind of value an input gives at this sample: what the input says, else what the sample holds (its last
+    /// non-zero axis), so a virtual control set to a number is never handed to modifiers as four axes.
+    /// </summary>
+    protected static ActionValueKind KindOf(InputSource source, Vector4 sample) => KindOfAxes(source?.Axes ?? AxesOf(sample));
+
+    private static int AxesOf(Vector4 sample) => sample.W != 0f ? 4 : sample.Z != 0f ? 3 : sample.Y != 0f ? 2 : 1;
+
+    private static ActionValueKind KindOfAxes(int axes) => axes switch
     {
         <= 1 => ActionValueKind.Axis1D,
         2 => ActionValueKind.Axis2D,
         3 => ActionValueKind.Axis3D,
         _ => ActionValueKind.Axis4D,
     };
+
+    /// <summary>A step whose input does not say its shape: the kind of its value comes from each sample (see <see cref="KindOf(InputSource, Vector4)"/>).</summary>
+    internal virtual bool StepKindFromSamples => false;
 
     /// <summary>How strongly a raw value is pushed: a button's press, a stick's length.</summary>
     protected static float PushOf(Vector4 value) => Mathf.Max(new Vector2(value.X, value.Y).Length(), Mathf.Max(Mathf.Abs(value.Z), Mathf.Abs(value.W)));

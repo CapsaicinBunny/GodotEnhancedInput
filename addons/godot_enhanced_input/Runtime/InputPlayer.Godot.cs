@@ -32,7 +32,7 @@ public partial class InputPlayer
     {
         var view = new InputFrameView(this, loop);
         foreach (var pair in _states)
-            if (pair.Value.LastTick == _tick && _tick > 0) view.Seed(pair.Key, pair.Value.Events);
+            if (pair.Value.LastTick == _tick && _tick > 0) view.Seed(pair.Key, pair.Value.Events, pair.Value.InputEdges);
         return view;
     }
 
@@ -111,9 +111,9 @@ public partial class InputPlayer
             foreach (var pair in _states)
             {
                 var state = pair.Value;
-                if (state.LastTick != _tick || state.Events == ActionEvents.None) continue;
-                _physicsFrame?.Collect(pair.Key, state.Events);
-                _processFrame?.Collect(pair.Key, state.Events);
+                if (state.LastTick != _tick || (state.Events == ActionEvents.None && state.InputEdges == InputEdges.None)) continue;
+                _physicsFrame?.Collect(pair.Key, state.Events, state.InputEdges);
+                _processFrame?.Collect(pair.Key, state.Events, state.InputEdges);
             }
         }
         UpdateMirrors();

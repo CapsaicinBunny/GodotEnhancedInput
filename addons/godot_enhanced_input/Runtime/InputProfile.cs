@@ -162,7 +162,10 @@ public sealed class InputProfile
     }
     private bool _batchDirty;
 
-    /// <summary>Moves an override saved under an old id to a new id (unless the new id has one).</summary>
+    /// <summary>Raises <see cref="Changed"/> (once, at the end of a batch) after quiet changes such as <see cref="Migrate"/>.</summary>
+    internal void NotifyChanged() => RaiseChanged();
+
+    /// <summary>Moves an override saved under an old id to a new id (unless the new id has one), quietly: see <see cref="NotifyChanged"/>.</summary>
     internal bool Migrate(string formerId, string id)
     {
         if (formerId == null || id == null || _overrides.ContainsKey(id) || !_overrides.TryGetValue(formerId, out var source)) return false;

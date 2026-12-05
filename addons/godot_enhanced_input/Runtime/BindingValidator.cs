@@ -148,8 +148,7 @@ public static class BindingValidator
             if (binding.Action != null && binding.Source != null && binding.Source.Kind != SourceKind.None)
             {
                 int needed = Dimensions(binding.Action.ValueKind);
-                int given = Dimensions(binding.Source);
-                if (given < needed && !HasSwizzle(binding.Modifiers))
+                if (binding.Source.Axes is int given && given < needed && !HasSwizzle(binding.Modifiers))
                     Add(IssueSeverity.Info, IssueRules.FewerAxes, $"{Describe(binding.Source)} gives {given} axis value(s) but {binding.Action.Name} is {binding.Action.ValueKind}; only the first axis moves (add a swizzle to use another).");
             }
 
@@ -582,7 +581,7 @@ public static class BindingValidator
                     if (wired.Modifier == null) continue;
                     if (kind == null)
                         add(IssueSeverity.Warning, IssueRules.SequenceModifierKind, $"{BindingEditing.ShortName(wired.Modifier)} is wired into a step that runs no modifiers (it waits for an action's input or events).", Where(node));
-                    else if (!wired.Modifier.SupportsValueKind(kind.Value))
+                    else if (!node.StepKindFromSamples && !wired.Modifier.SupportsValueKind(kind.Value))
                         add(IssueSeverity.Warning, IssueRules.SequenceModifierKind, $"{BindingEditing.ShortName(wired.Modifier)} cannot apply to this step's {kind.Value} value: it is skipped.", Where(node));
                 }
             }
@@ -943,42 +942,11 @@ public static class BindingValidator
         _ => 1,
     };
 
-    /// <summary>How many axes a source fills (1 for buttons and single axes).</summary>
-    public static int Dimensions(InputSource source)
-    {
-        if (source == null) return 0;
-        switch (source.Kind)
-        {
-            case SourceKind.KeyAxis2D:
-            case SourceKind.MouseMotion:
-            case SourceKind.MousePosition:
-            case SourceKind.MouseWheel:
-            case SourceKind.JoyStick:
-                return 2;
-            case SourceKind.Motion:
-                return 3;
-            case SourceKind.JoyTouchpad:
-                return source.TouchpadChannel is TouchpadChannel.Position or TouchpadChannel.SecondPosition ? 2 : 1;
-            case SourceKind.Composite when source.IsAxisComposite:
-                return source.CompositeMode switch
-                {
-                    CompositeMode.Axis1D => 1,
-                    CompositeMode.Axis2D => 2,
-                    CompositeMode.Axis3D => 3,
-                    _ => 4,
-                };
-            case SourceKind.Composite:
-            case SourceKind.Touch:
-            case SourceKind.Gesture:
-            case SourceKind.Virtual:
-            case SourceKind.DeviceControl:
-            case SourceKind.InputMapAction:
-            case SourceKind.Pen:
-                return 4;   // can carry any shape; not checked
-            default:
-                return 1;
-        }
-    }
+    /// <summary>
+    /// How many axes a source fills (1 for buttons and single axes; 0 without a source): its
+    /// <see cref="InputSource.Axes"/>, and 4 when the input does not say (it can carry any shape and is not checked).
+    /// </summary>
+    public static int Dimensions(InputSource source) => source == null ? 0 : source.Axes ?? 4;
 
     private static string Describe(InputSource source) => InputSourcePath.Format(source);
 

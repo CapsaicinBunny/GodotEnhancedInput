@@ -63,6 +63,54 @@ public sealed partial class DemoInput
     /// <summary>The mapping context <c>menu</c> and its actions.</summary>
     public MenuContext Menu { get; }
 
+    /// <summary>The value of <c>move</c> for a player (the default player when null).</summary>
+    public Vector2 ReadMove(InputPlayer player = null)
+        => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadVector2(Move) : Vector2.Zero;
+
+    /// <summary>The value of <c>sprint</c> for a player (the default player when null).</summary>
+    public bool ReadSprint(InputPlayer player = null)
+        => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Sprint) : false;
+
+    /// <summary>The value of <c>dash</c> for a player (the default player when null).</summary>
+    public bool ReadDash(InputPlayer player = null)
+        => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Dash) : false;
+
+    /// <summary>The value of <c>jump</c> for a player (the default player when null).</summary>
+    public bool ReadJump(InputPlayer player = null)
+        => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Jump) : false;
+
+    /// <summary>The value of <c>charge</c> for a player (the default player when null).</summary>
+    public bool ReadCharge(InputPlayer player = null)
+        => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Charge) : false;
+
+    /// <summary>The value of <c>spin</c> for a player (the default player when null).</summary>
+    public bool ReadSpin(InputPlayer player = null)
+        => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Spin) : false;
+
+    /// <summary>The value of <c>inspect</c> for a player (the default player when null).</summary>
+    public bool ReadInspect(InputPlayer player = null)
+        => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Inspect) : false;
+
+    /// <summary>The value of <c>pick_up</c> for a player (the default player when null).</summary>
+    public bool ReadPickUp(InputPlayer player = null)
+        => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(PickUp) : false;
+
+    /// <summary>The value of <c>fire</c> for a player (the default player when null).</summary>
+    public bool ReadFire(InputPlayer player = null)
+        => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Fire) : false;
+
+    /// <summary>The value of <c>pause</c> for a player (the default player when null).</summary>
+    public bool ReadPause(InputPlayer player = null)
+        => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Pause) : false;
+
+    /// <summary>The value of <c>toggle_touch</c> for a player (the default player when null).</summary>
+    public bool ReadToggleTouch(InputPlayer player = null)
+        => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(ToggleTouch) : false;
+
+    /// <summary>The value of <c>resume</c> for a player (the default player when null).</summary>
+    public bool ReadResume(InputPlayer player = null)
+        => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Resume) : false;
+
     /// <summary>Loads the config from <see cref="ConfigPath"/>.</summary>
     public DemoInput() : this(ResourceLoader.Load<EnhancedInputConfig>(ConfigPath)) { }
 
@@ -139,6 +187,50 @@ public sealed partial class DemoInput
         /// <summary>The action <c>toggle_touch</c> (Digital).</summary>
         public EnhancedInputAction ToggleTouch { get; }
 
+        /// <summary>The value of <c>move</c> for a player (the default player when null).</summary>
+        public Vector2 ReadMove(InputPlayer player = null)
+            => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadVector2(Move) : Vector2.Zero;
+
+        /// <summary>The value of <c>sprint</c> for a player (the default player when null).</summary>
+        public bool ReadSprint(InputPlayer player = null)
+            => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Sprint) : false;
+
+        /// <summary>The value of <c>dash</c> for a player (the default player when null).</summary>
+        public bool ReadDash(InputPlayer player = null)
+            => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Dash) : false;
+
+        /// <summary>The value of <c>jump</c> for a player (the default player when null).</summary>
+        public bool ReadJump(InputPlayer player = null)
+            => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Jump) : false;
+
+        /// <summary>The value of <c>charge</c> for a player (the default player when null).</summary>
+        public bool ReadCharge(InputPlayer player = null)
+            => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Charge) : false;
+
+        /// <summary>The value of <c>spin</c> for a player (the default player when null).</summary>
+        public bool ReadSpin(InputPlayer player = null)
+            => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Spin) : false;
+
+        /// <summary>The value of <c>inspect</c> for a player (the default player when null).</summary>
+        public bool ReadInspect(InputPlayer player = null)
+            => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Inspect) : false;
+
+        /// <summary>The value of <c>pick_up</c> for a player (the default player when null).</summary>
+        public bool ReadPickUp(InputPlayer player = null)
+            => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(PickUp) : false;
+
+        /// <summary>The value of <c>fire</c> for a player (the default player when null).</summary>
+        public bool ReadFire(InputPlayer player = null)
+            => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Fire) : false;
+
+        /// <summary>The value of <c>pause</c> for a player (the default player when null).</summary>
+        public bool ReadPause(InputPlayer player = null)
+            => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Pause) : false;
+
+        /// <summary>The value of <c>toggle_touch</c> for a player (the default player when null).</summary>
+        public bool ReadToggleTouch(InputPlayer player = null)
+            => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(ToggleTouch) : false;
+
         internal GameplayContext(EnhancedInputConfig config)
         {
             Context = ResolveContext(config, "gameplay");
@@ -175,6 +267,10 @@ public sealed partial class DemoInput
 
         /// <summary>The action <c>resume</c> (Digital).</summary>
         public EnhancedInputAction Resume { get; }
+
+        /// <summary>The value of <c>resume</c> for a player (the default player when null).</summary>
+        public bool ReadResume(InputPlayer player = null)
+            => (player ?? EnhancedInput.DefaultPlayer) is { } p ? p.ReadBool(Resume) : false;
 
         internal MenuContext(EnhancedInputConfig config)
         {

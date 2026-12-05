@@ -160,6 +160,7 @@ public partial class ActionBinding : Resource
     public ActionBinding Selects(string optionId)
     {
         OptionId = optionId ?? string.Empty;
+        Edited();
         return this;
     }
 
@@ -184,6 +185,7 @@ public partial class ActionBinding : Resource
     public ActionBinding InGroups(params string[] groups)
     {
         Groups = groups ?? System.Array.Empty<string>();
+        Edited();
         return this;
     }
 
@@ -212,21 +214,18 @@ public partial class ActionBinding : Resource
         RebindId = id ?? string.Empty;
         RebindDisplayName = displayName ?? string.Empty;
         RebindCategory = category ?? string.Empty;
+        Edited();
         return this;
     }
 
-    /// <summary>Creates a binding in code. Extra arguments may be modifiers and triggers, in order.</summary>
+    /// <summary>
+    /// Creates a binding in code. Extra arguments may be modifiers and triggers, in order; anything else (a condition:
+    /// use <see cref="When"/> or <see cref="Unless"/>) throws <see cref="System.ArgumentException"/> naming it.
+    /// </summary>
     public static ActionBinding Create(EnhancedInputAction action, InputSource source, params Resource[] modifiersAndTriggers)
     {
         var binding = new ActionBinding { Action = action, Source = source };
-        foreach (var extra in modifiersAndTriggers)
-        {
-            switch (extra)
-            {
-                case InputModifier modifier: binding.Modifiers.Add(modifier); break;
-                case InputTrigger trigger: binding.Triggers.Add(trigger); break;
-            }
-        }
+        binding.AddExtras(modifiersAndTriggers, nameof(modifiersAndTriggers));
         return binding;
     }
 

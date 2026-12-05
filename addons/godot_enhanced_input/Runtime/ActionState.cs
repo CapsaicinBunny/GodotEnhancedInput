@@ -91,6 +91,20 @@ public sealed class ActionState
     public ActionEvents StepEvents { get; private set; }
 
     /// <summary>
+    /// Whether the action's input is down: its bindings combined after their own modifiers (and injected input) are
+    /// non-zero, whatever its triggers do. See <see cref="InputEdges"/>.
+    /// </summary>
+    public bool IsInputDown { get; private set; }
+
+    /// <summary>
+    /// The input edges of the last tick: <see cref="GodotEnhancedInput.InputEdges.Pressed"/> when the input went down,
+    /// <see cref="GodotEnhancedInput.InputEdges.Released"/> when it was let go (both when a press and its release came
+    /// in one frame). Unlike <see cref="Events"/>, which follow the triggers (a Pressed trigger completes while the
+    /// key is still held), these follow the input itself.
+    /// </summary>
+    public InputEdges InputEdges { get; private set; }
+
+    /// <summary>
     /// Why the action last went idle: <see cref="InputEndReason.Released"/> for a genuine release, or the
     /// reason it was cut off (device lost, focus lost, context removed…). Cut-off actions raise
     /// <see cref="ActionEvents.Canceled"/>, never <see cref="ActionEvents.Completed"/>, and release-based
@@ -291,8 +305,18 @@ public sealed class ActionState
         }
 
         StepEvents = events;
-        if (tick == 0 || LastTick != tick) Events = events;
+        bool sameTick = tick != 0 && LastTick == tick;
+        if (!sameTick) Events = events;
         else Events |= events;
+
+        // The input's own edges: down while the bindings' combined value is non-zero; taken away is not let go.
+        bool down = _structured ? _rawValue.IsActuated : !ActionValue.IsZeroOf(_kind, _rawRaw);
+        var edges = InputEdges.None;
+        if (down && !IsInputDown) edges = InputEdges.Pressed;
+        else if (!down && IsInputDown && !cut.HasValue) edges = InputEdges.Released;
+        IsInputDown = down;
+        if (!sameTick) InputEdges = edges;
+        else InputEdges |= edges;
     }
 
     /// <summary>This evaluation only carried an earlier state to the frame's end: it raises no new events.</summary>
@@ -305,6 +329,8 @@ public sealed class ActionState
         PreviousPhase = TriggerPhase.Idle;
         Events = ActionEvents.None;
         StepEvents = ActionEvents.None;
+        IsInputDown = false;
+        InputEdges = InputEdges.None;
         ElapsedSeconds = 0;
         TriggeredSeconds = 0;
         _kind = Action?.ValueKind ?? ActionValueKind.Digital;

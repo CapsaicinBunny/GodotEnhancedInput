@@ -6,7 +6,7 @@ mapping context, so game code names them as members instead of strings or hand-a
 ```csharp
 var input = GameInput.Shared;                       // loads res://input/game_input.tres once
 if (input.Gameplay.Jump.WasPressed()) Jump();
-var move = input.Gameplay.Move.ReadVector2();
+var move = input.Gameplay.ReadMove();               // a Vector2: the reader has the action's own type
 using var driving = input.Vehicle.Push();           // activate a mapping context for a while
 ```
 
@@ -32,12 +32,14 @@ returns the source; `InputCodeGenerator.ClassNameFor(config)` and `Identifier(na
 | `new GameInput()` / `new GameInput(config)` | load it, or resolve against a config you loaded (a modded copy with the same ids) |
 | `Config` | the config |
 | one `EnhancedInputAction` per action | every action of the config and of its mapping contexts |
-| one property per mapping context | `Context`, the context's own actions, `Push(player, priority)`, `Activate(player, priority)`, `Deactivate(player)` |
+| one `Read…(player)` per action | the action's value with its own type: `ReadMove()` is a `Vector2`, `ReadJump()` a `bool`, `ReadAim()` an `InputRay`… (the default player when none is given), so reading a kind the action does not hold does not compile |
+| one property per mapping context | `Context`, the context's own actions and their readers, `Push(player, priority)`, `Activate(player, priority)`, `Deactivate(player)` |
 
 Members are resolved by **stable id** (`Id`, then `FormerIds`) when the instance is made, so changing a
 display name never breaks code, and renaming an id keeps working through its former ids. A member that
 cannot be found logs an error naming it. Property names are the names in PascalCase (`pick_up` →
-`PickUp`); clashes get a number (`Config2`). The output is deterministic, so it diffs cleanly.
+`PickUp`); clashes get a number (`Config2`); readers are named last (`Read` and the property), so adding them
+never renamed a property. The output is deterministic, so it diffs cleanly.
 
 The demo's `addons/godot_enhanced_input_demo/DemoInput.cs` is generated from `demo_input.tres`; a test
 checks that it is up to date.

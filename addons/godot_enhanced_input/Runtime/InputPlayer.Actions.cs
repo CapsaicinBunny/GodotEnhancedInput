@@ -151,6 +151,13 @@ public partial class InputPlayer
     public ActionEvents GetEvents(EnhancedInputAction action)
         => action != null && _states.TryGetValue(action, out var s) && s.LastTick == _tick ? s.Events : ActionEvents.None;
 
+    /// <summary>The action's input edges on the last tick (its input going down or up, whatever its triggers do).</summary>
+    public InputEdges GetInputEdges(EnhancedInputAction action)
+        => action != null && _states.TryGetValue(action, out var s) && s.LastTick == _tick ? s.InputEdges : InputEdges.None;
+
+    /// <summary>Whether the action's input is down now (see <see cref="ActionState.IsInputDown"/>).</summary>
+    public bool IsInputDown(EnhancedInputAction action) => action != null && _states.TryGetValue(action, out var s) && s.IsInputDown;
+
     /// <summary>Whether the action is triggered this tick.</summary>
     public bool IsTriggered(EnhancedInputAction action) => GetPhase(action) == TriggerPhase.Triggered;
 

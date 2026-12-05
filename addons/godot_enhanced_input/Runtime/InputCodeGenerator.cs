@@ -97,6 +97,9 @@ public static class InputCodeGenerator
             var type = top.Take(property + "Context");
             contextNames.Add((property, type));
         }
+        // Typed readers come after every other name, so adding them never renames a property.
+        var readerNames = new Dictionary<EnhancedInputAction, string>();
+        foreach (var action in actions) readerNames[action] = top.Take("Read" + actionNames[action]);
 
         var w = new Writer();
         w.Line(Marker + " from " + (string.IsNullOrEmpty(configPath) ? "a config" : configPath) + ".");
@@ -137,6 +140,7 @@ public static class InputCodeGenerator
             w.Line($"/// <summary>The mapping context {Doc(contexts[i].Name)} and its actions.</summary>");
             w.Line($"public {contextNames[i].Type} {contextNames[i].Property} {{ get; }}");
         }
+        foreach (var action in actions) WriteReader(w, action, actionNames[action], readerNames[action]);
         w.Line();
         w.Line("/// <summary>Loads the config from <see cref=\"ConfigPath\"/>.</summary>");
         w.Line($"public {className}() : this(ResourceLoader.Load<EnhancedInputConfig>(ConfigPath)) {{ }}");
@@ -170,6 +174,8 @@ public static class InputCodeGenerator
             var inner = new Names("Context", "Push", "Activate", "Deactivate", type);
             var names = new List<(EnhancedInputAction Action, string Name)>();
             foreach (var action in contextActions[i]) names.Add((action, inner.Take(Identifier(action.Name))));
+            var readers = new List<string>();
+            foreach (var (_, name) in names) readers.Add(inner.Take("Read" + name));
 
             w.Line();
             w.Line($"/// <summary>The mapping context {Doc(context.Name)} and the actions it maps.</summary>");
@@ -183,6 +189,7 @@ public static class InputCodeGenerator
                 w.Line($"/// <summary>The action {Doc(action.Name)} ({action.ValueKind}).</summary>");
                 w.Line($"public EnhancedInputAction {name} {{ get; }}");
             }
+            for (int r = 0; r < names.Count; r++) WriteReader(w, names[r].Action, names[r].Name, readers[r]);
             w.Line();
             w.Line($"internal {type}(EnhancedInputConfig config)");
             w.Open();
@@ -205,6 +212,37 @@ public static class InputCodeGenerator
         w.Close();
         return w.ToString();
     }
+
+    // A reader with the action's own type: ReadMove() is a Vector2, ReadJump() a bool, so reading a kind the action does
+    // not hold no longer compiles.
+    private static void WriteReader(Writer w, EnhancedInputAction action, string property, string reader)
+    {
+        var (type, read, none) = ReaderOf(action.ValueKind);
+        w.Line();
+        w.Line($"/// <summary>The value of {Doc(action.Name)} for a player (the default player when null).</summary>");
+        w.Line($"public {type} {reader}(InputPlayer player = null)");
+        w.Line($"    => (player ?? EnhancedInput.DefaultPlayer) is {{ }} p ? {string.Format(read, "p", property)} : {none};");
+    }
+
+    private static (string Type, string Read, string None) ReaderOf(ActionValueKind kind) => kind switch
+    {
+        ActionValueKind.Digital => ("bool", "{0}.ReadBool({1})", "false"),
+        ActionValueKind.Axis1D => ("float", "{0}.ReadFloat({1})", "0f"),
+        ActionValueKind.Axis2D => ("Vector2", "{0}.ReadVector2({1})", "Vector2.Zero"),
+        ActionValueKind.Axis3D => ("Vector3", "{0}.ReadVector3({1})", "Vector3.Zero"),
+        ActionValueKind.Axis4D => ("Vector4", "{0}.GetValue({1}).Raw", "Vector4.Zero"),
+        ActionValueKind.Quaternion => ("Quaternion", "{0}.ReadRotation({1})", "Quaternion.Identity"),
+        ActionValueKind.Euler => ("Vector3", "{0}.GetValue({1}).AsEuler()", "Vector3.Zero"),
+        ActionValueKind.Integer => ("int", "{0}.ReadInt({1})", "0"),
+        ActionValueKind.Enum => ("string", "{0}.ReadOptionId({1})", "string.Empty"),
+        ActionValueKind.Pose2D => ("InputPose2D", "{0}.ReadPose2D({1})", "default"),
+        ActionValueKind.Pose3D => ("InputPose", "{0}.ReadPose({1})", "default"),
+        ActionValueKind.Ray3D => ("InputRay", "{0}.ReadRay({1})", "default"),
+        ActionValueKind.TouchContact => ("TouchContact", "{0}.ReadTouch({1})", "default"),
+        ActionValueKind.PenSample => ("PenSample", "{0}.ReadPen({1})", "default"),
+        ActionValueKind.Skeleton => ("InputSkeleton", "{0}.ReadSkeleton({1})", "null"),
+        _ => ("ActionValue", "{0}.GetValue({1})", $"ActionValue.Zero(ActionValueKind.{kind})"),
+    };
 
     private static string Literal(string text)
     {

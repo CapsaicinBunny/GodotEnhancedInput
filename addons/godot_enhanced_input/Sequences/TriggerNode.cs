@@ -57,6 +57,9 @@ public partial class TriggerNode : SequenceNode
     /// <inheritdoc/>
     public override ActionValueKind? StepValueKind => Source == StepSource.Action ? Action?.ValueKind : Input == null ? null : KindOf(Input);
 
+    /// <inheritdoc/>
+    internal override bool StepKindFromSamples => Source != StepSource.Action && Input != null && Input.Axes == null;
+
     // Whether the step has a trigger at all: a step without one is never done (the validator reports it).
     private bool HasTrigger()
     {
@@ -83,8 +86,9 @@ public partial class TriggerNode : SequenceNode
         else
         {
             if (Input == null) return TriggerPhase.Idle;
-            kind = KindOf(Input);
-            value = Modify(context, run, Input.Read(context.Player), kind, Input.Nature);
+            var sample = Input.Read(context.Player);
+            kind = KindOf(Input, sample);
+            value = Modify(context, run, sample, kind, Input.Nature);
         }
         if (run.TriggerMemories.Length < count)
         {

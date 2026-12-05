@@ -167,14 +167,17 @@ public partial class EnhancedInput : Node
         return CreatePlayer();
     }
 
-    /// <summary>Removes a player other than player 0, releasing its joypads. The rest are re-indexed.</summary>
+    /// <summary>
+    /// Removes a player other than player 0, releasing its joypads. The rest are re-indexed. False, with nothing
+    /// changed (its pointer captures and the actions it holds down in Godot's InputMap stay), for player 0 and for a
+    /// player this autoload does not have.
+    /// </summary>
     public bool RemovePlayer(InputPlayer player)
     {
-        if (player != null)
-            foreach (var pair in new List<KeyValuePair<int, InputPlayer>>(_pointerCapture))
-                if (pair.Value == player) _pointerCapture.Remove(pair.Key);
-        if (player != null) InputMapBridge.Forget(player);
         if (player == null || _players.IndexOf(player) <= 0) return false;
+        foreach (var pair in new List<KeyValuePair<int, InputPlayer>>(_pointerCapture))
+            if (pair.Value == player) _pointerCapture.Remove(pair.Key);
+        InputMapBridge.Forget(player);
         player.ReleaseAllHapticOutputs();   // nothing the player started keeps running on its devices
         _players.Remove(player);
         foreach (var d in _devices)

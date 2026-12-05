@@ -360,12 +360,21 @@ public partial class InputPlayer : Node, ISourceReader
 
     /// <summary>
     /// Activates a context with a priority (higher is evaluated first; ties go to the most recently
-    /// added). Adding a context that is already active updates its priority and options. A context
-    /// added this way stays active until <see cref="RemoveContext"/>, even when handles from
-    /// <see cref="PushContext"/> that share it are disposed.
+    /// added); without one, at the context's <see cref="EnhancedInputMappingContext.DefaultPriority"/>, as
+    /// activating it by name does (an explicit 0 stays 0). Adding a context that is already active updates its
+    /// priority and options. A context added this way stays active until <see cref="RemoveContext"/>, even when
+    /// handles from <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/> that share it are disposed.
     /// </summary>
-    public void AddContext(EnhancedInputMappingContext context, int priority = 0, ContextOptions options = default)
+    public void AddContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
+        => AddContextCore(context, PriorityOf(context, priority), options, direct: true);
+
+    /// <summary>Kept for code compiled against the integer signature; see <see cref="AddContext(EnhancedInputMappingContext, int?, ContextOptions)"/>.</summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public void AddContext(EnhancedInputMappingContext context, int priority, ContextOptions options)
         => AddContextCore(context, priority, options, direct: true);
+
+    /// <summary>The priority a context is activated at: the one given, else the context's default.</summary>
+    internal static int PriorityOf(EnhancedInputMappingContext context, int? priority) => priority ?? context?.DefaultPriority ?? 0;
 
     private ContextEntry AddContextCore(EnhancedInputMappingContext context, int priority, ContextOptions options, bool direct)
     {
@@ -386,6 +395,7 @@ public partial class InputPlayer : Node, ISourceReader
         entry.Options = options;
         entry.Sequence = ++_sequence;
         if (direct) entry.Direct = true;
+        MigrateFormerRebindIds(new[] { context });   // the profile and the context meet: former rebind ids move now
 
         if (options.IgnoreHeldSourcesUntilReleased)
         {
@@ -420,7 +430,7 @@ public partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>
-    /// Deactivates a context, whoever activated it: handles from <see cref="PushContext"/> that held it
+    /// Deactivates a context, whoever activated it: handles from <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/> that held it
     /// become inactive (disposing them later does nothing). Its actions finish normally on the next
     /// tick. Returns false if it was not active.
     /// </summary>
