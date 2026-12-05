@@ -26,6 +26,39 @@ public partial class ActionBinding : Resource
 
     private string _id = string.Empty;
 
+    /// <summary>
+    /// Gives the binding a stable <see cref="Id"/> of its own when it has none, and returns it: its rebind id when
+    /// it has one, else a new unique one (<see cref="NewId"/>). Layouts (<see cref="InputBindingLayout"/>) match
+    /// bindings by this id, so it is pinned the first time a layout overrides the binding and never follows a later
+    /// change of the rebind id.
+    /// </summary>
+    public string EnsureId()
+    {
+        if (string.IsNullOrEmpty(_id)) _id = string.IsNullOrEmpty(RebindId) ? NewId() : RebindId;
+        return _id;
+    }
+
+    /// <summary>Whether the binding has an id of its own (not only its rebind id).</summary>
+    public bool HasOwnId => !string.IsNullOrEmpty(_id);
+
+    /// <summary>A new unique binding id ("b_3f9c2a71").</summary>
+    public static string NewId() => "b_" + System.Guid.NewGuid().ToString("N")[..8];
+
+    /// <summary>
+    /// A copy of the binding with lists of its own (the sources, modifiers and triggers in them are shared until
+    /// replaced); it keeps the id.
+    /// </summary>
+    public ActionBinding CopyBinding() => new()
+    {
+        Action = Action, _id = _id, Source = Source,
+        Modifiers = new Array<InputModifier>(Modifiers), Triggers = new Array<InputTrigger>(Triggers),
+        Groups = (string[])(Groups ?? System.Array.Empty<string>()).Clone(), Controllers = Controllers,
+        PromptGlyph = PromptGlyph, PromptGlyphsByFamily = new Godot.Collections.Dictionary<string, Texture2D>(PromptGlyphsByFamily),
+        PromptTint = PromptTint, PromptFlair = PromptFlair, OptionId = OptionId,
+        RebindId = RebindId, RebindDisplayName = RebindDisplayName, RebindCategory = RebindCategory,
+        RebindFormerIds = (string[])(RebindFormerIds ?? System.Array.Empty<string>()).Clone(),
+    };
+
     /// <summary>What it reads. A null source reads zero.</summary>
     [Export] public InputSource Source { get; set; }
 

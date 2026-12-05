@@ -37,5 +37,8 @@ internal interface ISequenceHost
 
     /// <summary>Shows a line in the dock's status bar.</summary>
     void SequenceStatus(string text);
+
+    /// <summary>The binding layout being edited (null: the base bindings): the graph shows the bindings as it has them.</summary>
+    InputBindingLayout EditingLayout { get; }
 }
 #endif

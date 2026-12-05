@@ -6,9 +6,11 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// The Actions workspace: the action library (every action with its type, mapping count, contexts and
-/// evaluation) and the action inspector, which edits the selected action's own settings and lists where it is
-/// mapped. Edits are undoable and saved to the action's file (or its mapping context, for an action kept inside one).
+/// The Actions &amp; Layouts workspace: the action library as a layout comparison matrix (every action with its type
+/// and its inputs in the base bindings and in each alternate layout of the config, overrides marked), the selected
+/// cell's bindings in that layout (see <c>EnhancedInputDock.Layouts.cs</c>), and the action inspector, which edits
+/// the selected action's own settings and lists where it is mapped. Edits are undoable and saved to the action's
+/// file (or its mapping context, for an action kept inside one), and layouts into their config.
 /// </summary>
 public partial class EnhancedInputDock
 {
@@ -55,30 +57,28 @@ public partial class EnhancedInputDock
         titleRow.AddChild(_ui.Title("Action library"));
         _actionCount = _ui.MutedLabel(string.Empty, small: true);
         titleRow.AddChild(_actionCount);
+        titleRow.AddChild(DockUi.Spacer());
+        titleRow.AddChild(BuildLayoutBar());
         center.AddChild(titleRow);
+        var issues = _ui.MutedLabel(string.Empty, small: true);
+        issues.Name = LayoutIssuesName;
+        issues.ClipText = true;
+        issues.MouseFilter = MouseFilterEnum.Pass;
+        issues.Visible = false;
+        center.AddChild(issues);
 
+        // The comparison matrix: one row per action, a column for the base bindings and one per layout.
         _actions = new Tree
         {
-            Columns = 5, ColumnTitlesVisible = true, HideRoot = true, SelectMode = Tree.SelectModeEnum.Row,
+            Columns = MatrixBaseColumn + 1, ColumnTitlesVisible = true, HideRoot = true, SelectMode = Tree.SelectModeEnum.Single,
             SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
-            TooltipText = "Double-click to open an action in the Inspector; drag it onto a mapping or a mapping context.",
+            TooltipText = "A layout's cell: that action's inputs in the layout (blue: changed by the layout; +: added; off: disabled). Click a cell to edit the action in that layout; double-click an action to open it in the Inspector; drag it onto a mapping or a mapping context.",
         };
-        string[] titles = { "Action", "Type", "Mappings", "Context", "Evaluation" };
-        for (int c = 0; c < titles.Length; c++)
-        {
-            _actions.SetColumnTitle(c, titles[c]);
-            _actions.SetColumnTitleAlignment(c, HorizontalAlignment.Left);
-        }
-        _actions.SetColumnExpandRatio(0, 2);
-        _actions.SetColumnExpandRatio(3, 2);
         _actions.AddThemeStyleboxOverride("panel", _ui.Box(_ui.Surface, _ui.Line, radius: 5));
         _actions.AddThemeStyleboxOverride("selected", _ui.Box(_ui.Selection, radius: 0));
         _actions.AddThemeStyleboxOverride("selected_focus", _ui.Box(_ui.Selection, _ui.Accent with { A = 0.5f }, radius: 0));
-        _actions.ItemSelected += () =>
-        {
-            _selectedAction = _actions.GetSelected()?.GetMetadata(0).AsGodotObject() as EnhancedInputAction;
-            UpdateActionInspector();
-        };
+        _actions.ItemSelected += OnMatrixCellSelected;
+        _actions.CellSelected += OnMatrixCellSelected;
         _actions.ItemActivated += () => { if (_selectedAction != null) EditInInspector(_selectedAction); };
         _actions.SetDragForwarding(
             Callable.From<Vector2, Variant>(at =>
@@ -90,6 +90,7 @@ public partial class EnhancedInputDock
             Callable.From<Vector2, Variant, bool>((_, _) => false),
             Callable.From<Vector2, Variant>((_, _) => { }));
         center.AddChild(_actions);
+        center.AddChild(BuildLayoutDetail());
 
         page.AddChild(_ui.ThreePane(null, margin, BuildActionInspector(), "actions", rightWidth: 315));
         page.GetChild<Control>(1).SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -163,6 +164,14 @@ public partial class EnhancedInputDock
             actions = actions.Where(a => (_shownConfig != null && _shownConfig.Actions.Contains(a) && _onlyContextPath == null) || shown.Any(c => c.Context.Bindings.Any(b => b?.Action == a))).ToList();
         var filter = _actionSearch?.Text.Trim() ?? string.Empty;
         if (filter.Length > 0) actions = actions.Where(a => a.Name.Contains(filter, System.StringComparison.OrdinalIgnoreCase) || a.GetDisplayName().Contains(filter, System.StringComparison.OrdinalIgnoreCase)).ToList();
+        RefreshLayoutBar();
+        var layouts = ConfigLayouts();
+        var editing = EditingLayout;
+        if (editing != null && Named<CheckBox>(LayoutChangedOnlyName) is { ButtonPressed: true })
+            actions = actions.Where(a => LayoutChangesAction(editing, a, shown)).ToList();
+        SetMatrixColumns(layouts, editing);
+        int editingColumn = editing == null ? MatrixBaseColumn : MatrixBaseColumn + 1 + layouts.IndexOf(editing);
+
         var icon = AssetIcon(ActionIconPath, "InputEventAction");
         TreeItem reselect = null;
         foreach (var action in actions)
@@ -174,22 +183,21 @@ public partial class EnhancedInputDock
             item.SetIcon(0, icon);
             item.SetIconModulate(0, _ui.Warning);
             LimitIcon(item, 0);
-            item.SetTooltipText(0, string.IsNullOrEmpty(action.ResourcePath) || action.ResourcePath.Contains("::") ? "(inside a mapping context)" : action.ResourcePath);
+            item.SetTooltipText(0, (string.IsNullOrEmpty(action.ResourcePath) || action.ResourcePath.Contains("::") ? "(inside a mapping context)" : action.ResourcePath)
+                + $"\n{Plural(count, "mapping")} in {(where.Count == 0 ? "no context yet" : string.Join(", ", where))} · evaluation {action.Evaluation}");
             item.SetText(1, TypeText(action));
             item.SetCustomColor(1, _ui.Accent);
-            item.SetText(2, count.ToString());
-            item.SetText(3, where.Count == 0 ? "not mapped yet" : string.Join(", ", where));
-            if (where.Count == 0) item.SetCustomColor(3, _ui.Muted);
-            item.SetText(4, action.Evaluation.ToString());
-            item.SetCustomColor(4, _ui.Muted);
+            FillMatrixCell(item, MatrixBaseColumn, action, null, shown);
+            for (int l = 0; l < layouts.Count; l++) FillMatrixCell(item, MatrixBaseColumn + 1 + l, action, layouts[l], shown);
             item.SetMetadata(0, action);
             item.CustomMinimumHeight = _ui.Px(28);
             if (action == _selectedAction) reselect = item;
         }
-        _actionCount.Text = actions.Count == 1 ? "1 resource" : $"{actions.Count} resources";
-        if (reselect != null) reselect.Select(0);
+        _actionCount.Text = (actions.Count == 1 ? "1 resource" : $"{actions.Count} resources") + (layouts.Count > 0 ? $"  ·  {Plural(layouts.Count, "layout")}" : string.Empty);
+        if (reselect != null) reselect.Select(_selectedAction != null && editingColumn >= MatrixBaseColumn ? editingColumn : 0);
         else _selectedAction = null;
         UpdateActionInspector();
+        ShowLayoutDetail();
     }
 
     private void UpdateActionInspector()

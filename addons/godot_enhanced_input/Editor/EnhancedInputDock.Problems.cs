@@ -203,7 +203,7 @@ public partial class EnhancedInputDock
         _ui.AddKeyValue(_issueFacts, "Action", issue.Action?.Name ?? "—");
         if (issue.Binding?.Source != null) _ui.AddKeyValue(_issueFacts, "Input", InputSourcePath.Format(issue.Binding.Source));
         _ui.AddKeyValue(_issueFacts, "Rule", issue.Rule);
-        _goToIssue.Text = issue.BindingIndex >= 0 ? "Go to mapping" : issue.Context != null ? "Go to mapping context" : "Go to action";
+        _goToIssue.Text = issue.Rule == IssueRules.Layout ? "Go to layout" : issue.BindingIndex >= 0 ? "Go to mapping" : issue.Context != null ? "Go to mapping context" : "Go to action";
         _markIssue.Text = issue.IsIntentional ? "Restore (not intentional)" : "Mark intentional";
     }
 
@@ -211,6 +211,11 @@ public partial class EnhancedInputDock
     {
         var issue = _selectedIssue;
         if (issue == null) return;
+        if (issue.Rule == IssueRules.Layout)
+        {
+            GoToLayout(issue.Subject);
+            return;
+        }
         if (issue.Context != null)
         {
             var entry = _contexts.FirstOrDefault(c => c.Context == issue.Context);

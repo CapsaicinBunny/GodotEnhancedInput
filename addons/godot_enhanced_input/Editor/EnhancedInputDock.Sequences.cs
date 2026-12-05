@@ -44,6 +44,8 @@ public partial class EnhancedInputDock : ISequenceHost
 
     string ISequenceHost.SelectedContextPath => _selectedPath;
 
+    InputBindingLayout ISequenceHost.EditingLayout => EditingLayout;
+
     void ISequenceHost.EditContext(string path, string label, Action<EditorUndoRedoManager> fill)
     {
         var undo = _plugin.GetUndoRedo();

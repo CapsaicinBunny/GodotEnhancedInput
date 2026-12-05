@@ -159,7 +159,7 @@ public partial class InputPlayer
         var links = new List<(EnhancedInputAction Action, string From, string To)>();
         var keys = new List<SourceKey>();
         foreach (var entry in _entries)
-            foreach (var binding in entry.Context.Bindings)
+            foreach (var binding in GetBindings(entry.Context))
             {
                 var action = binding?.Action;
                 if (action == null || string.IsNullOrEmpty(action.MirrorToInputMap)) continue;

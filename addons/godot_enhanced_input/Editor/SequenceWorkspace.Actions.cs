@@ -99,6 +99,29 @@ public partial class SequenceWorkspace
 
     private static string MacroType(ActionBinding binding) => BindingEditing.MacroType(binding);
 
+    // What the editing layout does to an action's bindings, for the graph's title.
+    private string LayoutSummary(InputBindingLayout layout, EnhancedInputAction action)
+    {
+        if (layout == null || action == null) return string.Empty;
+        int overridden = 0, disabled = 0, added = 0;
+        var host = Host;
+        foreach (var (_, context) in host.SequenceContexts())
+        {
+            foreach (var binding in context.Bindings)
+            {
+                if (binding?.Action != action) continue;
+                var resolved = layout.Resolve(context, binding);
+                if (!resolved.Enabled) disabled++;
+                else if (resolved.Overridden != BindingOverrideFields.None) overridden++;
+            }
+            added += layout.AddedBindings(context).Count(b => b.Action == action);
+        }
+        var parts = new List<string> { $"{overridden} overridden" };
+        if (disabled > 0) parts.Add($"{disabled} disabled");
+        if (added > 0) parts.Add($"{added} added (edited in Actions & Layouts)");
+        return $"  ·  {layout.Name}: {string.Join(", ", parts)}  ·  graph edits change the base";
+    }
+
     // The device an input belongs to, as an icon in a node's title bar (the input menu's icons).
     private void AddDeviceIcon(GraphNode node, InputSource source, bool macro)
     {
@@ -302,7 +325,8 @@ public partial class SequenceWorkspace
     }
 
     // One binding as a vertical node, top to bottom: its input, its triggers, its modifiers, then a macro's steps.
-    private GraphNode BindingContainer(string path, ActionBinding binding, int bindingIndex, string name, Vector2 at, out string title, List<(int Row, GraphItem Item)> events)
+    private GraphNode BindingContainer(string path, ActionBinding binding, int bindingIndex, string name, Vector2 at, out string title, List<(int Row, GraphItem Item)> events,
+        EnhancedInputMappingContext context = null)
     {
         var ui = Ui;
         string key = $"{path}|{bindingIndex}";
@@ -312,11 +336,27 @@ public partial class SequenceWorkspace
         bool macro = noInput && triggers.Any(t => t is SequenceTrigger);
         title = MappingTitle(binding, macro);
         var inputItem = new GraphItem("i" + key, GraphKind.Input, path, binding, bindingIndex, binding);
-        var node = Container(name, title, macro ? ui.Macro : ui.Accent, at, inputItem.Key,
-            badge: macro ? "macro" : noInput ? "no input" : InputDeviceIcons.GroupOf(binding.Source));
-        AddDeviceIcon(node, binding.Source, macro);
 
-        node.AddChild(Header(inputItem, "Input", noInput ? (macro ? "none: its steps fire it" : "none: pick one") : InputSourcePath.Format(binding.Source), ui.Accent));
+        // In a layout: the input the layout gives it, an outline by what the layout does (grey: inherited, blue:
+        // overridden, dimmed: disabled) and a badge saying so. The node's edits still change the base binding.
+        var layout = Host?.EditingLayout;
+        var colour = macro ? ui.Macro : ui.Accent;
+        string badge = macro ? "macro" : noInput ? "no input" : InputDeviceIcons.GroupOf(binding.Source);
+        var source = binding.Source;
+        if (layout != null && context != null)
+        {
+            var resolved = layout.Resolve(context, binding);
+            source = resolved.Source;
+            bool overridden = resolved.Overridden != BindingOverrideFields.None;
+            colour = !resolved.Enabled ? Faint with { A = 0.45f } : overridden ? ui.Accent : resolved.Inherited != BindingOverrideFields.None ? ui.Accent with { A = 0.6f } : Faint;
+            badge = !resolved.Enabled ? $"off in {layout.Name}" : overridden ? $"{layout.Name} override" : resolved.Inherited != BindingOverrideFields.None ? "inherited override" : "inherited";
+            if (!macro) title = source == null || source.Kind == SourceKind.None ? "(no input)" : InputPrompts.GetName(source);
+        }
+        bool noShown = source == null || source.Kind == SourceKind.None;
+        var node = Container(name, title, colour, at, inputItem.Key, badge: badge);
+        AddDeviceIcon(node, source, macro);
+
+        node.AddChild(Header(inputItem, "Input", noShown ? (macro ? "none: its steps fire it" : "none: pick one") : InputSourcePath.Format(source), ui.Accent));
 
         var triggerBlocks = new List<Control>();
         for (int t = 0; t < triggers.Count; t++)
@@ -620,7 +660,8 @@ public partial class SequenceWorkspace
         _blockLooks.Clear();
         _nodeKeys.Clear();
         var action = CurrentAction;
-        _title.Text = action == null ? "Pick an action" : $"{action.GetDisplayName()}  ·  {action.ValueKind}";
+        var layout = Host?.EditingLayout;
+        _title.Text = action == null ? "Pick an action" : $"{action.GetDisplayName()}  ·  {action.ValueKind}" + LayoutSummary(layout, action);
         if (action == null)
         {
             _status.Text = "Pick an action on the left: its bindings, triggers, modifiers and macros show as a graph.";
@@ -648,7 +689,7 @@ public partial class SequenceWorkspace
             {
                 int bindingIndex = context.Bindings.IndexOf(binding);
                 var events = new List<(int Row, GraphItem Item)>();
-                var node = BindingContainer(path, binding, bindingIndex, $"c{containers.Count}", new Vector2(x, rowY), out string title, events);
+                var node = BindingContainer(path, binding, bindingIndex, $"c{containers.Count}", new Vector2(x, rowY), out string title, events, context);
                 // A macro's event steps wire up to the action's event they raise.
                 for (int e = 0; e < events.Count; e++)
                 {

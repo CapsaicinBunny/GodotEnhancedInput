@@ -58,6 +58,21 @@ public partial class EnhancedInputConfig : EnhancedInputResource
     /// <summary>Icons for button prompts.</summary>
     [Export] public PromptIconSet PromptIcons { get; set; }
 
+    /// <summary>
+    /// Alternate binding layouts ("Southpaw", "Bumper jumper"…): sparse overrides of the contexts' bindings that a
+    /// player switches to with <see cref="InputPlayer.SetLayout(string)"/>. The bindings themselves are the default
+    /// layout. See <see cref="InputBindingLayout"/>.
+    /// </summary>
+    [Export] public Array<InputBindingLayout> Layouts { get; set; } = new();
+
+    /// <summary>A layout by id or display name, or null.</summary>
+    public InputBindingLayout FindLayout(string idOrName)
+    {
+        foreach (var layout in Layouts) if (layout != null && layout.Id == idOrName) return layout;
+        foreach (var layout in Layouts) if (layout != null && layout.Matches(idOrName)) return layout;
+        return null;
+    }
+
     /// <summary>Profile presets to offer (res:// paths of exported profiles: "default", "left-handed"…).</summary>
     [Export(PropertyHint.File, "*.json")] public string[] ProfilePresets { get; set; } = System.Array.Empty<string>();
 

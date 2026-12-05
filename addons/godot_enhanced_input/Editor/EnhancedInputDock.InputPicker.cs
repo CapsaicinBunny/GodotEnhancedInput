@@ -97,6 +97,7 @@ public partial class EnhancedInputDock
     private void OpenInputPicker(int part, Control anchor = null)
     {
         if (SelectedBinding() == null) return;
+        LayoutPick.End();   // for the mapping now, not a layout
         if (_listening) StopListening(null);
         if (_compoundNeeded > 0) StopCompound(null);
         EnsurePicker();
@@ -112,8 +113,12 @@ public partial class EnhancedInputDock
         _pickerSearch.Text = string.Empty;
         UpdatePickerTitle(null);
         FillPicker(string.Empty);
+        PopupPicker(anchor ?? _pathRow);
+    }
 
-        anchor ??= _pathRow;
+    /// <summary>Shows the list under <paramref name="anchor"/>, kept on screen, with the search focused.</summary>
+    private void PopupPicker(Control anchor)
+    {
         var size = new Vector2I(Math.Max(_ui.Px(380), (int)anchor.Size.X), _ui.Px(460));
         var top = (Vector2I)anchor.GetScreenPosition();
         var at = top + new Vector2I(0, (int)anchor.Size.Y + _ui.Px(2));
@@ -131,6 +136,12 @@ public partial class EnhancedInputDock
     private void UpdatePickerTitle(string warning)
     {
         if (_pickerTitle == null) return;
+        if (LayoutPick.Active)
+        {
+            _pickerTitle.Text = warning ?? LayoutPick.Title;
+            _pickerTitle.AddThemeColorOverride("font_color", warning != null ? _ui.Warning : _ui.Muted);
+            return;
+        }
         var binding = SelectedBinding();
         string action = binding?.Action?.Name ?? "this mapping";
         string text;
@@ -150,6 +161,7 @@ public partial class EnhancedInputDock
     /// <summary>The path the list marks as chosen now: the input, or the part being changed.</summary>
     private string CurrentPickerPath()
     {
+        if (LayoutPick.Active) return LayoutPick.CurrentPath;
         if (_pickNeeded > 0) return null;
         var binding = SelectedBinding();
         if (_pickerPart < 0) return BindingEditing.PathOf(binding?.Source);
@@ -216,7 +228,7 @@ public partial class EnhancedInputDock
             item.Collapsed = !searching;
             // The current input, where the mapping's controllers put it (a PlayStation mapping under PlayStation).
             if (current != null && string.Equals(entry.Path, current, StringComparison.OrdinalIgnoreCase)
-                && (partsOnly || entry.Controllers == (SelectedBinding()?.Controllers ?? ControllerTypes.None)))
+                && (partsOnly || LayoutPick.Active || entry.Controllers == (SelectedBinding()?.Controllers ?? ControllerTypes.None)))
             {
                 chosen ??= item;   // marked wherever it sits; the list opens on the first
                 item.SetCustomColor(0, _ui.Accent);
@@ -374,6 +386,15 @@ public partial class EnhancedInputDock
     /// </summary>
     private void PickPath(string path, ControllerTypes? controllers = null)
     {
+        if (LayoutPick.Active)
+        {
+            // Chosen for a layout override: the input goes there, the mapping is not touched.
+            var picked = InputSourcePath.TryParse(path);
+            if (picked == null) return;
+            LayoutPick.Deliver(picked);
+            _picker.Hide();
+            return;
+        }
         var source = InputSourcePath.TryParse(path);
         var binding = SelectedBinding();
         if (source == null || binding == null) return;
@@ -438,6 +459,7 @@ public partial class EnhancedInputDock
 
     private void OnPickerHidden()
     {
+        LayoutPick.End();
         // Closed (Esc, a click elsewhere) before every part of a new compound input was chosen.
         if (_pickNeeded == 0) return;
         EndPickSequence();

@@ -119,7 +119,14 @@ public partial class EnhancedInputDock : VBoxContainer
     // Edits made in the Inspector show up here at once.
     private void OnInspectorPropertyEdited(string property)
     {
-        if (IsOurs(EditorInterface.Singleton.GetInspector().GetEditedObject())) QueueRevalidate();
+        var edited = EditorInterface.Singleton.GetInspector().GetEditedObject();
+        if (ConfigOwningLayoutPart(edited) is { } config)
+        {
+            SaveLayouts(config);
+            QueueRevalidate();
+            return;
+        }
+        if (IsOurs(edited)) QueueRevalidate();
     }
 
     private void OnResourceSaved(Resource resource)
@@ -215,7 +222,7 @@ public partial class EnhancedInputDock : VBoxContainer
         _tabs = new WorkspaceTabs(_ui) { SizeFlagsVertical = SizeFlags.ExpandFill };
         AddChild(_tabs);
         _tabs.AddWorkspace(BuildMappingsWorkspace(), "Mappings", Icon("InputEventKey"));
-        _tabs.AddWorkspace(BuildActionsWorkspace(), "Actions", Icon("InputEventAction"));
+        _tabs.AddWorkspace(BuildActionsWorkspace(), "Actions & Layouts", Icon("InputEventAction"));
         _tabs.AddWorkspace(BuildProblemsWorkspace(), "Problems", Icon("StatusWarning"));
         _tabs.AddWorkspace(BuildDevicesTab(), "Devices", Icon("JoyButton") ?? Icon("InputEventJoypadButton"));
         _tabs.AddWorkspace(BuildLiveTab(), "Live Input", Icon("Signals") ?? Icon("Signal"));
@@ -262,6 +269,7 @@ public partial class EnhancedInputDock : VBoxContainer
         _generate.Flat = true;
         _generate.Visible = false;
         row.AddChild(_generate);
+        row.AddChild(BuildLayoutSelector());
 
         row.AddChild(DockUi.Spacer());
         _status = _ui.MutedLabel(string.Empty, small: true);
@@ -303,7 +311,7 @@ public partial class EnhancedInputDock : VBoxContainer
             Title = "Enhanced Input",
             DialogText =
                 "Mappings: every mapping context, its actions and their inputs; the inspector edits the selected mapping.\n" +
-                "Actions: the action library and each action's settings.\n" +
+                "Actions & Layouts: the action library, its inputs in the base bindings and in each alternate layout (+ Layout), and each action's settings.\n" +
                 "Problems: what the validator finds; mark an issue intentional to keep it out of the way.\n" +
                 "Devices: connected hardware, its layout, capabilities and output testing.\n" +
                 "Live Input: every channel as it arrives.\n" +
@@ -472,6 +480,7 @@ public partial class EnhancedInputDock : VBoxContainer
     {
         _issues.Clear();
         _issues.AddRange(BindingValidator.Validate(_contexts.Select(c => c.Context)));
+        _issues.AddRange(LayoutIssues());
         int errors = _issues.Count(i => i.Severity == IssueSeverity.Error && !i.IsIntentional);
         int warnings = _issues.Count(i => i.Severity == IssueSeverity.Warning && !i.IsIntentional);
         _errorsButton.Text = errors.ToString();
@@ -727,7 +736,7 @@ public partial class EnhancedInputDock : VBoxContainer
     private Variant GetMappingDragData(Vector2 at)
     {
         var item = _bindings.GetItemAtPosition(at);
-        if (item == null || RowKind(item) == RowContext) return default;
+        if (item == null || RowKind(item) is RowContext or RowLayoutAdded) return default;
         var path = item.GetMetadata(0).AsString();
         var context = ContextAt(path);
         if (context == null) return default;
@@ -762,7 +771,8 @@ public partial class EnhancedInputDock : VBoxContainer
 
     private bool CanDropOnMappings(Vector2 at, Variant data)
     {
-        if (data.VariantType != Variant.Type.Dictionary || _bindings.GetItemAtPosition(at) == null) return false;
+        if (data.VariantType != Variant.Type.Dictionary || _bindings.GetItemAtPosition(at) is not { } over) return false;
+        if (RowKind(over) == RowLayoutAdded) return false;   // a layout's own binding: edited in Actions & Layouts
         var dict = data.AsGodotDictionary();
         return dict.TryGetValue("type", out var t) && t.AsString() == "gei_mappings" || DroppedActions(dict).Count > 0;
     }
