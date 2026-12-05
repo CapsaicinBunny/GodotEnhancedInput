@@ -457,6 +457,24 @@ public partial class EnhancedInputDock
         }
         if (other.Count > 0) box.AddChild(_ui.MutedLabel(string.Join("  ·  ", other), small: true, wrap: true));
 
+        // The glyph its prompts show in the layout (presentation only).
+        var glyphRow = _ui.Row(6);
+        glyphRow.AddChild(_ui.MutedLabel("Glyph", small: true));
+        var glyph = new EditorResourcePicker { BaseType = "Texture2D", EditedResource = resolved.PromptGlyph, SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = $"The glyph prompts show for this binding in {layout.Name} (empty: automatic, from its input)." };
+        glyph.ResourceChanged += picked =>
+        {
+            var texture = picked as Texture2D;
+            if (resolved.AddedBy == layout)
+                EditLayouts(layout, $"Set glyph of {binding.Action?.Name} in {layout.Name}", () => binding.PromptGlyph = texture);
+            else
+                EditLayouts(layout, $"Override glyph of {binding.Action?.Name} in {layout.Name}", () => { PinBindingId(binding); layout.SetGlyph(context, binding, texture); });
+        };
+        glyphRow.AddChild(glyph);
+        if ((resolved.Overridden & BindingOverrideFields.Glyph) != 0)
+            glyphRow.AddChild(_ui.Button(string.Empty, () => EditLayouts(layout, $"Inherit glyph of {binding.Action?.Name} in {layout.Name}", () => layout.Reset(context, binding, BindingOverrideFields.Glyph)),
+                "Reload", "Inherit the glyph again (from the parent layout or the base)."));
+        box.AddChild(glyphRow);
+
         var buttons = new HFlowContainer();
         buttons.AddThemeConstantOverride("h_separation", _ui.Px(6));
         Button pick = null;
@@ -615,6 +633,32 @@ public partial class EnhancedInputDock
         SaveLayouts(config);
     }
 
+    /// <summary>
+    /// What holds a binding's input, modifiers or triggers in the editing layout: the binding when the layout added
+    /// it, the layout's override when it overrides the field, else a new override with copies (copy on write; the
+    /// originals and their copies go into <paramref name="copies"/>). Null without a layout or context.
+    /// </summary>
+    private GodotObject LayoutOwnerOf(EnhancedInputMappingContext context, ActionBinding binding, BindingOverrideFields field, Dictionary<Resource, Resource> copies)
+    {
+        var layout = EditingLayout;
+        if (layout == null || context == null || binding == null) return null;
+        var resolved = layout.Resolve(context, binding);
+        if (resolved.AddedBy == layout) return binding;
+        var own = layout.FindOverride(context, binding);
+        if (own != null && own.Overrides(field)) return own;
+        EditLayouts(layout, $"Override {field.ToString().ToLowerInvariant()} of {binding.Action?.Name} in {layout.Name}", () =>
+        {
+            PinBindingId(binding);
+            switch (field)
+            {
+                case BindingOverrideFields.Modifiers: layout.SetModifiers(context, binding, resolved.Modifiers.Select(m => LayoutCopy.Of(m, copies))); break;
+                case BindingOverrideFields.Triggers: layout.SetTriggers(context, binding, resolved.Triggers.Select(t => LayoutCopy.Of(t, copies))); break;
+                default: layout.SetSource(context, binding, resolved.Source); break;
+            }
+        });
+        return layout.FindOverride(context, binding);
+    }
+
     private void SaveLayouts(EnhancedInputConfig config)
     {
         foreach (var layout in config.Layouts) layout?.NotifyChanged();
@@ -625,6 +669,8 @@ public partial class EnhancedInputDock
             if (error != Error.Ok) SetStatus($"Could not save {path}: {error}");
         }
         RebuildActions();
+        RebuildBindings();
+        Sequences?.Refresh();
     }
 
     // ------------------------------------------------------------------

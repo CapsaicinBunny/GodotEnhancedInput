@@ -118,8 +118,8 @@ public partial class SequenceWorkspace
         }
         var parts = new List<string> { $"{overridden} overridden" };
         if (disabled > 0) parts.Add($"{disabled} disabled");
-        if (added > 0) parts.Add($"{added} added (edited in Actions & Layouts)");
-        return $"  ·  {layout.Name}: {string.Join(", ", parts)}  ·  graph edits change the base";
+        if (added > 0) parts.Add($"{added} added");
+        return $"  ·  {layout.Name}: {string.Join(", ", parts)}  ·  edits go to {layout.Name}";
     }
 
     // The device an input belongs to, as an icon in a node's title bar (the input menu's icons).
@@ -332,13 +332,20 @@ public partial class SequenceWorkspace
         string key = $"{path}|{bindingIndex}";
         var triggers = binding.Triggers ?? new Godot.Collections.Array<InputTrigger>();
         var modifiers = binding.Modifiers ?? new Godot.Collections.Array<InputModifier>();
+        if (Host?.EditingLayout is { } shownIn && context != null)
+        {
+            // The layout's own copies when it overrides them: what the blocks edit.
+            var lists = shownIn.Resolve(context, binding);
+            triggers = lists.Triggers;
+            modifiers = lists.Modifiers;
+        }
         bool noInput = binding.Source == null || binding.Source.Kind == SourceKind.None;
         bool macro = noInput && triggers.Any(t => t is SequenceTrigger);
         title = MappingTitle(binding, macro);
         var inputItem = new GraphItem("i" + key, GraphKind.Input, path, binding, bindingIndex, binding);
 
         // In a layout: the input the layout gives it, an outline by what the layout does (grey: inherited, blue:
-        // overridden, dimmed: disabled) and a badge saying so. The node's edits still change the base binding.
+        // overridden, green: added by the layout, dimmed: disabled) and a badge saying so. Its edits go to the layout.
         var layout = Host?.EditingLayout;
         var colour = macro ? ui.Macro : ui.Accent;
         string badge = macro ? "macro" : noInput ? "no input" : InputDeviceIcons.GroupOf(binding.Source);
@@ -348,8 +355,10 @@ public partial class SequenceWorkspace
             var resolved = layout.Resolve(context, binding);
             source = resolved.Source;
             bool overridden = resolved.Overridden != BindingOverrideFields.None;
-            colour = !resolved.Enabled ? Faint with { A = 0.45f } : overridden ? ui.Accent : resolved.Inherited != BindingOverrideFields.None ? ui.Accent with { A = 0.6f } : Faint;
-            badge = !resolved.Enabled ? $"off in {layout.Name}" : overridden ? $"{layout.Name} override" : resolved.Inherited != BindingOverrideFields.None ? "inherited override" : "inherited";
+            bool added = resolved.AddedBy != null;
+            colour = !resolved.Enabled ? Faint with { A = 0.45f } : added ? ui.Success : overridden ? ui.Accent : resolved.Inherited != BindingOverrideFields.None ? ui.Accent with { A = 0.6f } : Faint;
+            badge = !resolved.Enabled ? $"off in {layout.Name}" : resolved.AddedBy == layout ? $"added in {layout.Name}" : added ? $"added in {resolved.AddedBy.Name}"
+                : overridden ? $"{layout.Name} override" : resolved.Inherited != BindingOverrideFields.None ? "inherited override" : "inherited";
             if (!macro) title = source == null || source.Kind == SourceKind.None ? "(no input)" : InputPrompts.GetName(source);
         }
         bool noShown = source == null || source.Kind == SourceKind.None;
@@ -405,6 +414,11 @@ public partial class SequenceWorkspace
         var openGraph = new Button { Text = "As graph", Flat = true, FocusMode = FocusModeEnum.None, TooltipText = "Edit the steps as a free graph (merges, skips, loops)" };
         int bindingIndex = sequenceItem.Binding.Context(Host)?.Bindings.IndexOf(sequenceItem.Binding) ?? -1;
         openGraph.Pressed += () => Open(sequenceItem.Path, bindingIndex, sequenceItem.Index);
+        if (Host?.EditingLayout is { } editing)
+        {
+            openGraph.Disabled = true;
+            openGraph.TooltipText = $"The free graph edits the base macro: switch the layout to Base for it. In {editing.Name}, edit the steps here.";
+        }
         int count = stages?.Sum(st => st.Count) ?? 0;
         node.AddChild(Block(sequenceItem, "Macro steps", stages == null ? "a free graph" : count == 0 ? "none yet: + Step" : $"{count}, top to bottom", ui.Macro,
             () => { _selectedKey = string.Empty; EditList(sequenceItem, true, "Remove macro", l => l.RemoveAt(sequenceItem.Index)); }, openGraph));
@@ -547,13 +561,38 @@ public partial class SequenceWorkspace
     }
 
     private void EditSequenceShape(GraphItem item, InputSequence sequence, Godot.Collections.Array<SequenceNode> nodes, Godot.Collections.Array<SequenceLink> values, string label)
-        => Host?.EditContext(item.Path, label, u =>
+    {
+        if (MacroNeedsCopy(item)) return;
+        EditMacro(item, label, u =>
         {
             u.AddDoProperty(sequence, InputSequence.PropertyName.Nodes, nodes);
             u.AddDoProperty(sequence, InputSequence.PropertyName.ValueLinks, values);
             u.AddUndoProperty(sequence, InputSequence.PropertyName.Nodes, sequence.Nodes);
             u.AddUndoProperty(sequence, InputSequence.PropertyName.ValueLinks, sequence.ValueLinks);
         });
+    }
+
+    // A macro's edit: saved into the layout's config while a layout is edited, else into the context.
+    private void EditMacro(GraphItem item, string label, Action<EditorUndoRedoManager> fill)
+    {
+        if (Host?.EditingLayout != null && item.Binding != null) Host.EditLayout(label, fill);
+        else Host?.EditContext(item.Path, label, fill);
+    }
+
+    /// <summary>
+    /// While a layout is edited, a macro it inherits is copied into it first (copy on write), and the edit is made
+    /// again on the copy: the steps an edit holds belong to the original, which the base and other layouts share.
+    /// </summary>
+    private bool MacroNeedsCopy(GraphItem item)
+    {
+        var layout = Host?.EditingLayout;
+        if (layout == null || item.Binding == null) return false;
+        var copies = new Dictionary<Resource, Resource>();
+        Host.LayoutOwner(item.Path, item.Binding, BindingOverrideFields.Triggers, copies);
+        if (copies.Count == 0) return false;   // the layout's own already
+        _status.Text = $"Copied {item.Binding.Action?.GetDisplayName()}'s triggers and macro into {layout.Name}: make the change again, on the copy (the base keeps its macro).";
+        return true;
+    }
 
     private static string StepTitle(SequenceNode step) => step switch
     {
@@ -576,6 +615,7 @@ public partial class SequenceWorkspace
     // Changes a macro's steps as stages (with undo); empty stages drop out, and wires to removed steps go.
     private void EditStages(GraphItem sequenceItem, SequenceTrigger trigger, Action<List<List<SequenceNode>>> change, string label)
     {
+        if (MacroNeedsCopy(sequenceItem)) return;
         var sequence = trigger.Sequence;
         var stages = sequence == null ? null : SequenceStages.Of(sequence);
         if (stages == null) { _status.Text = "These steps form a free graph: edit them As graph."; return; }
@@ -584,7 +624,7 @@ public partial class SequenceWorkspace
         var (nodes, links) = SequenceStages.Write(sequence, stages);
         var ids = nodes.Select(n => n.Id).ToHashSet();
         var values = new Godot.Collections.Array<SequenceLink>(sequence.ValueLinks.Where(l => l != null && ids.Contains(l.From) && ids.Contains(l.To)));
-        Host?.EditContext(sequenceItem.Path, label, u =>
+        EditMacro(sequenceItem, label, u =>
         {
             u.AddDoProperty(sequence, InputSequence.PropertyName.Nodes, nodes);
             u.AddDoProperty(sequence, InputSequence.PropertyName.Links, links);
@@ -669,6 +709,10 @@ public partial class SequenceWorkspace
         }
         var ui = Ui;
         var mappings = MappingsOf(action);
+        if (layout != null)
+            foreach (var (path, context) in Host.SequenceContexts())
+                foreach (var binding in layout.AddedBindings(context))
+                    if (binding.Action == action) mappings.Add((path, context, binding));
         var ownModifiers = action.Modifiers ?? new Godot.Collections.Array<InputModifier>();
         var ownTriggers = action.Triggers ?? new Godot.Collections.Array<InputTrigger>();
         float masterHeight = 150 + 30 * (mappings.Count + ownModifiers.Count + ownTriggers.Count + 4);
@@ -688,6 +732,7 @@ public partial class SequenceWorkspace
             foreach (var (path, _, binding) in group)
             {
                 int bindingIndex = context.Bindings.IndexOf(binding);
+                if (bindingIndex < 0) bindingIndex = -100 - containers.Count;   // a layout's own binding: a key of its own
                 var events = new List<(int Row, GraphItem Item)>();
                 var node = BindingContainer(path, binding, bindingIndex, $"c{containers.Count}", new Vector2(x, rowY), out string title, events, context);
                 // A macro's event steps wire up to the action's event they raise.
@@ -793,6 +838,21 @@ public partial class SequenceWorkspace
     private void EditList(GraphItem item, bool triggers, string label, Action<Godot.Collections.Array> change)
     {
         bool onAction = item.Kind is GraphKind.Action or GraphKind.ActionModifier or GraphKind.ActionTrigger;
+        if (!onAction && item.Binding != null && Host?.EditingLayout != null
+            && Host.LayoutOwner(item.Path, item.Binding, triggers ? BindingOverrideFields.Triggers : BindingOverrideFields.Modifiers, null) is { } inLayout)
+        {
+            // In a layout: its own list (copied from what it inherits on the first edit).
+            StringName name = triggers ? ActionBinding.PropertyName.Triggers : ActionBinding.PropertyName.Modifiers;
+            var was = inLayout.Get(name).AsGodotArray();
+            var edited = was.Duplicate();
+            change(edited);
+            Host.EditLayout(label, u =>
+            {
+                u.AddDoProperty(inLayout, name, edited);
+                u.AddUndoProperty(inLayout, name, was);
+            });
+            return;
+        }
         GodotObject owner = onAction ? CurrentAction : item.Binding;
         if (owner == null) return;
         StringName property = triggers ? ActionBinding.PropertyName.Triggers : ActionBinding.PropertyName.Modifiers;
@@ -808,8 +868,38 @@ public partial class SequenceWorkspace
         else Host?.EditContext(item.Path, label, Fill);
     }
 
+    // Which property of a binding an item belongs to: its input, its modifiers, or its triggers (a macro's steps included).
+    private static BindingOverrideFields FieldOf(GraphKind kind) => kind switch
+    {
+        GraphKind.Input => BindingOverrideFields.Source,
+        GraphKind.Modifier => BindingOverrideFields.Modifiers,
+        _ => BindingOverrideFields.Triggers,
+    };
+
     private void SetOn(GraphItem item, GodotObject target, StringName property, Variant value, string label)
     {
+        bool onAction = item.Kind is GraphKind.Action or GraphKind.ActionModifier or GraphKind.ActionTrigger or GraphKind.ActionEvent;
+        if (!onAction && item.Binding != null && item.Path != null && Host?.EditingLayout != null)
+        {
+            bool sourceOfBinding = ReferenceEquals(target, item.Binding) && property == ActionBinding.PropertyName.Source;
+            if (!ReferenceEquals(target, item.Binding) || sourceOfBinding)
+            {
+                // In a layout: the layout's copy (made on the first edit) is changed, never what the base shares.
+                var copies = new Dictionary<Resource, Resource>();
+                var inLayout = Host.LayoutOwner(item.Path, item.Binding, sourceOfBinding ? BindingOverrideFields.Source : FieldOf(item.Kind), copies);
+                if (inLayout != null)
+                {
+                    var edited = sourceOfBinding ? inLayout : target is Resource original && copies.TryGetValue(original, out var copy) ? copy : target;
+                    Host.EditLayout(label, u =>
+                    {
+                        u.AddDoProperty(edited, property, value);
+                        u.AddUndoProperty(edited, property, edited.Get(property));
+                    });
+                    return;
+                }
+            }
+            // The binding's other settings (its controllers, groups, rebind id) are shared by every layout: the base.
+        }
         void Fill(EditorUndoRedoManager u)
         {
             u.AddDoProperty(target, property, value);
@@ -869,6 +959,12 @@ public partial class SequenceWorkspace
 
     private void RemoveMappings(string path, List<ActionBinding> bindings)
     {
+        if (Host?.EditingLayout != null)
+        {
+            // In a layout: its own bindings are deleted, the others disabled there (the base keeps them).
+            Host.RemoveInLayout(path, bindings);
+            return;
+        }
         var context = Host?.SequenceContexts().FirstOrDefault(c => c.Path == path).Context;
         if (context == null) return;
         var copy = new Godot.Collections.Array<ActionBinding>(context.Bindings.Where(b => !bindings.Contains(b)));
@@ -885,8 +981,13 @@ public partial class SequenceWorkspace
         var context = Host?.SequenceContexts().FirstOrDefault(c => c.Path == path).Context;
         if (action == null || context == null) return;
         var binding = ActionBinding.Create(action, InputSource.Nothing());
-        var bindings = new Godot.Collections.Array<ActionBinding>(context.Bindings) { binding };
         _selectAfterBuild = binding;
+        if (Host.EditingLayout != null)
+        {
+            Host.AddInLayout(path, binding);   // a binding of the layout only
+            return;
+        }
+        var bindings = new Godot.Collections.Array<ActionBinding>(context.Bindings) { binding };
         Host.EditContext(path, $"Map {action.GetDisplayName()}", u =>
         {
             u.AddDoProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, bindings);

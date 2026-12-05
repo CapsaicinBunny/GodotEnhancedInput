@@ -40,5 +40,21 @@ internal interface ISequenceHost
 
     /// <summary>The binding layout being edited (null: the base bindings): the graph shows the bindings as it has them.</summary>
     InputBindingLayout EditingLayout { get; }
+
+    /// <summary>
+    /// While a layout is edited: what holds a binding's <paramref name="field"/> (its input, modifiers or triggers) in
+    /// it — the binding itself when the layout added it, else the layout's override of it, made on the spot (copy on
+    /// write: the copies' originals are noted in <paramref name="copies"/>) when it inherits the field. Null without a layout.
+    /// </summary>
+    GodotObject LayoutOwner(string path, ActionBinding binding, BindingOverrideFields field, Dictionary<Resource, Resource> copies);
+
+    /// <summary>One undoable edit of the editing layout's resources, saved into its config after it (and after undo and redo).</summary>
+    void EditLayout(string label, Action<EditorUndoRedoManager> fill);
+
+    /// <summary>Removes bindings in the editing layout: deletes those it added, disables the others there (the base keeps them).</summary>
+    void RemoveInLayout(string path, IReadOnlyList<ActionBinding> bindings);
+
+    /// <summary>Adds a binding that exists only in the editing layout.</summary>
+    void AddInLayout(string path, ActionBinding binding);
 }
 #endif

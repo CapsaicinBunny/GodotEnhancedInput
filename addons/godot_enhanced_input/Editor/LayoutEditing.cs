@@ -136,6 +136,10 @@ internal static class LayoutCopy
     /// </summary>
     public static T Of<T>(T resource) where T : Resource => (T)CopyResource(resource, new System.Collections.Generic.Dictionary<Resource, Resource>());
 
+    /// <summary>A copy as <see cref="Of{T}(T)"/>, noting every original and its copy in <paramref name="copies"/>.</summary>
+    public static T Of<T>(T resource, System.Collections.Generic.Dictionary<Resource, Resource> copies) where T : Resource
+        => (T)CopyResource(resource, copies ?? new System.Collections.Generic.Dictionary<Resource, Resource>());
+
     private static Resource CopyResource(Resource resource, System.Collections.Generic.Dictionary<Resource, Resource> done)
     {
         if (resource == null || resource is EnhancedInputResource or Texture or Script) return resource;
