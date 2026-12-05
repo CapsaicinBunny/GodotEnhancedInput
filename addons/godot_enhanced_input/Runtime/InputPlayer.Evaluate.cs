@@ -49,6 +49,7 @@ public partial class InputPlayer : IChannelMask
         // The read mask of the binding that asked for this action (a chord, a macro step): put back when done.
         var outerReadEntry = _readEntry;
         var outerReadControllers = _readControllers;
+        var outerReadKeys = _readKeys;
         try
         {
             var kind = action.ValueKind;
@@ -262,6 +263,7 @@ public partial class InputPlayer : IChannelMask
             _delta = savedDelta;
             _readEntry = outerReadEntry;
             _readControllers = outerReadControllers;
+            _readKeys = outerReadKeys;
         }
     }
 
@@ -270,6 +272,7 @@ public partial class InputPlayer : IChannelMask
     {
         _readEntry = compiled.Entry;
         _readControllers = compiled.Controllers;
+        _readKeys = compiled.Keys;
     }
 
     /// <summary>Reads that follow are unmasked (the action's own stage, which belongs to no context).</summary>
@@ -277,6 +280,32 @@ public partial class InputPlayer : IChannelMask
     {
         _readEntry = null;
         _readControllers = ControllerTypes.None;
+        _readKeys = null;
+    }
+
+    /// <summary>
+    /// Where the pointer that supplied the press being evaluated is, in viewport pixels: a touch binding's own finger (on
+    /// any finger: the one that went down in this step, else the lowest one down); the mouse for everything else — a
+    /// mouse button, an action's own triggers, and a binding without a pointer of its own (a key or pad button).
+    /// </summary>
+    internal Vector2 PressPosition()
+    {
+        var keys = _readKeys;
+        if (keys == null) return Raw.MousePosition;
+        for (int i = 0; i < keys.Length; i++)
+        {
+            var key = keys[i];
+            if (key.Kind != RawKind.TouchPressed) continue;
+            int finger = key.Device;
+            for (int s = 0; finger < 0 && s < _stepKeys.Count; s++)
+            {
+                var changed = _stepKeys[s];
+                if (changed.Kind == RawKind.TouchPressed && changed.Device >= 0 && ReadRaw(changed, null) != Vector4.Zero) finger = changed.Device;
+            }
+            var at = ReadRaw(SourceKey.ForTouch(TouchChannel.Position, finger), null);
+            return new Vector2(at.X, at.Y);
+        }
+        return Raw.MousePosition;
     }
 
     // ------------------------------------------------------------------

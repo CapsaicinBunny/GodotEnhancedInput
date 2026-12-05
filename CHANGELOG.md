@@ -68,8 +68,24 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - A binding fired by a combo needs no input of its own (as one fired by a macro already did).
 - Bindings of one context that share a rebind slot get ids of their own when a layout first changes one, so a layout
   changes one without the other.
+- `DifferentiateModifier` with `PerSecond` stays in units per second when a change arrives as an input event (0.5 in
+  20 ms reads 25, not 0.5): changes where no time passes wait for the time that passes next. It differentiates W of 4D
+  values too.
+- A radial `CurveModifier` on a 4D value shapes its whole length, W included, so its direction stays.
+- `TapTrigger.MaxDistance` measures each press at the pointer that made it: a touch binding's finger, not the mouse.
+- `ReleaseVelocityTrigger` finds a fast move anywhere in its time window at any input rate (a fixed number of samples
+  lost it at 240 a second).
+- `DwellTrigger` dwells at the origin when the value says it is there (a finger down, a tracked pose); lifting it or
+  losing tracking starts over.
 
 ### Added
+- `InputTrigger.ReleaseThreshold`: a band below the actuation threshold where a pressed value stays pressed, so an
+  analog trigger hovering around its threshold presses once (Pressed, Hold, Tap, Toggle…). 0 keeps one threshold.
+- `TapTrigger.Exclusive`: fires only for exactly `Taps` taps, waiting the gap for another, so a single tap and a double
+  tap on one input never both fire.
+- `SmoothingModifier.ReturnRate`: RateLimit's rate back towards the centre, apart from the rise (keyboard steering).
+- `FlickTrigger.Direction` and `SectorDegrees` (flick right to dodge); a macro's Flick step gets `FlickRestRadius`,
+  `FlickRadius` and `FlickTowardsDirection`, and recognizes flicks exactly as the trigger does.
 - Combos are macros now: the editor converts every combo trigger it finds in the project's contexts, actions and
   layouts into the equivalent macro when the dock loads them (one undoable step, files saved), and *Add trigger* no
   longer offers Combo (`ComboTrigger` is `[Superseded]`; it still loads and works). A combo's tolerance and its restart
@@ -98,6 +114,9 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   their input is an amount per tick; numeric and structured actions share their end-of-evaluation bookkeeping (a
   cleared numeric value now updates its change time too).
 - The validator compares bindings only where they read a common channel (about 10 MB less garbage at 256 bindings).
+- A `FlickTrigger` or macro Flick step no longer fires for a stick already pushed when it starts watching (a context
+  opened mid-push): it must come back to rest first. A macro flick's time now starts at the first sample out of rest,
+  as the trigger's does.
 
 ## [Unreleased] — macros: sequences, the Graph tab, the condition builder
 

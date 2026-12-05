@@ -3,23 +3,49 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Absolute to relative: outputs how much the value changed since the previous tick — a pointer or
-/// tracked position into movement, a wheel angle into turning speed. With <see cref="PerSecond"/> the
-/// change is divided by delta time. The first tick outputs zero.
+/// Absolute to relative: outputs how much the value changed since the previous evaluation — a pointer or
+/// tracked position into movement, a wheel angle into turning speed (all four components of a 4D value). With
+/// <see cref="PerSecond"/> the output is a rate: the change divided by the time it took. Changes that arrive in
+/// evaluations where no time passes (input events within a tick) are added up and divided by the time that passes
+/// next, so every change counts once and the unit stays per second; meanwhile the last rate is kept. The first
+/// evaluation outputs zero (it sets the baseline).
 /// </summary>
 [Tool]
 public partial class DifferentiateModifier : InputModifier
 {
-    /// <summary>Divide the change by the tick's delta (a rate per second).</summary>
+    /// <summary>Divide the change by the time it took (a rate per second).</summary>
     [Export] public bool PerSecond { get; set; }
 
+    // PerSecond: the change not yet divided by time, the time it covers so far, and the last rate given.
+    private sealed class Pending
+    {
+        public Vector4 Change;
+        public double Seconds;
+        public Vector4 Rate;
+    }
+
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    public override Vector4 Apply(Vector4 value, in ModifierContext context)
     {
         var m = context.Memory;
-        var change = m.HasPrevious ? value - m.Previous : Vector3.Zero;
-        m.Previous = value;
-        m.HasPrevious = true;
-        return PerSecond && context.Delta > 0 ? change / (float)context.Delta : change;
+        if (!m.HasPrevious)
+        {
+            m.Previous4 = value;
+            m.HasPrevious = true;
+            m.Custom = null;
+            return Vector4.Zero;
+        }
+        var change = value - m.Previous4;
+        m.Previous4 = value;
+        if (!PerSecond) return change;
+
+        if (m.Custom is not Pending pending) m.Custom = pending = new Pending();
+        pending.Change += change;
+        pending.Seconds += System.Math.Max(0.0, context.Delta);
+        if (pending.Seconds <= 0) return pending.Rate;   // no time has passed yet: the change waits for it
+        pending.Rate = pending.Change / (float)pending.Seconds;
+        pending.Change = Vector4.Zero;
+        pending.Seconds = 0;
+        return pending.Rate;
     }
 }

@@ -7,8 +7,10 @@ namespace GodotEnhancedInput;
 /// of where it settled, triggered once it has stayed there for <see cref="DwellSeconds"/> (once, until it
 /// moves away). Made for eye-gaze control and head pointers; also works with any pointer or stick.
 /// The value is a position (e.g. "gaze" from <see cref="EyeTrackerBackend"/>). When the gaze is lost
-/// (blinking, looking away) the tracker clears it and the dwell starts over; an untracked zero counts as no gaze.
-/// Dwell time scales with the player's "hold_time_scale" setting.
+/// (blinking, looking away) the tracker clears it and the dwell starts over. A structured value (a touch contact, a
+/// pose, a ray…) says itself whether it is there: a finger down or a tracked pose dwells anywhere, the origin included,
+/// and lifting it or losing tracking starts over. A plain number has no such flag, so there an all-zero position
+/// counts as no position. Dwell time scales with the player's "hold_time_scale" setting.
 /// </summary>
 [Tool]
 public partial class DwellTrigger : InputTrigger
@@ -27,7 +29,9 @@ public partial class DwellTrigger : InputTrigger
     {
         var m = context.Memory;
         var position = context.Value;
-        if (position == Vector3.Zero)
+        // Structured values carry their presence (contact, tracking) in their flags; a plain number only its coordinates.
+        bool present = context.IsStructured ? actuated : position != Vector3.Zero;
+        if (!present)
         {
             m.Timer = 0;
             m.Flag = false;

@@ -99,7 +99,7 @@ Combos are macros: when the dock loads the project, every `ComboTrigger` in its 
 | `PressNode` | An input (a key, a button, an axis pushed past half): its press, its release, or a hold of a set time. Or another action, at the moment you pick (see below). A press must be fresh: an input already held when the step is reached doesn't count. A release counts only when the input is let go: one taken away (its context removed, its device lost, the mode changed) is not a release. | `Source`, `Input`, `Action`, `Moment`, `ActionMoment`, `HoldSeconds` |
 | `TriggerNode` | [Triggers](triggers.md) firing on an input or an action's value: hold A for 1 s, double-tap X, pulse while held, a throttle past 80 %, a flick, your own triggers. Several triggers combine as on a binding: explicit, implicit, blockers. They start afresh each time the step is reached, so an input already held then doesn't fire a press. | `Source`, `Input`, `Action`, `Triggers` |
 | `ChordNode` | Several inputs or actions pressed together, in any order, all within `WindowSeconds` of each other. An action counts while its input is held, not while it is triggered, so actions with one-shot triggers chord too. | `Inputs`, `Actions`, `WindowSeconds` |
-| `MotionNode` | A stick or 2D action motion (see below). Directions are as on screen: up is (0, −1). | `Source`, `Input`, `Action`, `Kind`, `Direction`, `SectorDegrees`, `Sense`, `Degrees`, `ReverseToleranceDegrees`, `MaxJumpDegrees`, `MinRadius`, `ChargeSeconds`, `FlickSeconds` |
+| `MotionNode` | A stick or 2D action motion (see below). Directions are as on screen: up is (0, −1). | `Source`, `Input`, `Action`, `Kind`, `Direction`, `SectorDegrees`, `Sense`, `Degrees`, `ReverseToleranceDegrees`, `MaxJumpDegrees`, `MinRadius`, `ChargeSeconds`, `FlickSeconds`, `FlickRestRadius`, `FlickRadius`, `FlickTowardsDirection` |
 | `WaitNode` | A time to pass. | `Seconds` |
 | `ConditionNode` | Until a [condition](conditions.md) holds. | `Condition` |
 | `EventNode` | Passes straight on, and does one of three things (see below). | `Kind`, `EventName`, `Action`, `Haptic`, `Strength` |
@@ -109,7 +109,9 @@ Combos are macros: when the dock loads the project, every `ComboTrigger` in its 
 - **Direction:** the stick points into a sector.
 - **Quarter circle** and **half circle:** a turn that ends at `Direction`.
 - **Rotation:** a turn of at least `Degrees`, clockwise or counter-clockwise, ending anywhere.
-- **Flick:** from rest to full travel quickly.
+- **Flick:** from rest (`FlickRestRadius`) to full travel (`FlickRadius`) within `FlickSeconds`; with
+  `FlickTowardsDirection`, only towards `Direction`, within `SectorDegrees`. Recognized exactly as by `FlickTrigger`: a
+  stick already pushed when the step is reached must come back to rest first.
 - **Charge:** held in a direction for `ChargeSeconds`.
 
 **How a turn is measured** (quarter circle, half circle, rotation):

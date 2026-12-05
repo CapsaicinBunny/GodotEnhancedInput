@@ -467,6 +467,20 @@ mapping contexts and combination recognition. They keep no state: time comes fro
 | AUD-23 | **Script readers**: a typed getter on an action of another kind returns an absent value of the kind asked for (`present`, `valid` false); every script method reading a player has a `_for` variant. | `ApiBoundaryTests.AScriptAskingAButtonForARay_*`, `ApiBoundaryTests.EveryScriptMethodThatReadsAPlayer_*` |
 | AUD-24 | **Value shapes**: an input says how many axes it gives (`InputSource.Axes`) or that only its samples tell; validation and macro steps both use it; generated classes have a reader of each action's own type. | `ApiBoundaryTests.AnInputSaysHowManyAxesItGives_*`, `ApiBoundaryTests.AGeneratedClass_*` |
 
+### 3.22 Analog input and gestures
+
+| ID | Requirement | Test |
+|---|---|---|
+| GES-1 | **Rates at input events**: `DifferentiateModifier` per second divides changes by the time they took; changes where no time passes wait for the next time that passes, each counting once; the first sample is the baseline; 4D values include W. | `AnalogAndGestureTests.DifferentiatePerSecond_*` |
+| GES-2 | **Radial curves keep direction** in 4D: the whole length, W included, is shaped. | `AnalogAndGestureTests.ARadialCurve_*` |
+| GES-3 | **Where a tap lands**: `TapTrigger.MaxDistance` measures each press at the pointer that made it (a touch binding's finger, on any finger the one that pressed; the mouse otherwise); 0 is anywhere. | `AnalogAndGestureTests.ADoubleTapOnTouch_*`, `AnalogAndGestureTests.ATapOnAnyFinger_*`, `AnalogAndGestureTests.ADoubleClick_*` |
+| GES-4 | **Release speed by time**: `ReleaseVelocityTrigger` keeps the fastest speed of its time window, whatever the input rate. | `AnalogAndGestureTests.AFastMoveInsideTheWindow_*` |
+| GES-5 | **Dwelling anywhere**: a structured value's presence (contact, tracking) decides whether `DwellTrigger` has a position; a plain number's zero is none. | `AnalogAndGestureTests.ATouchHeldStill_*` |
+| GES-6 | **Press and release thresholds**: `InputTrigger.ReleaseThreshold` keeps a pressed value pressed down to it; 0 is one threshold. | `AnalogAndGestureTests.AReleaseThreshold_*` |
+| GES-7 | **Single or double tap**: an `Exclusive` tap fires only for exactly its taps, after the gap; a canceled one forgets its pending tap; players and bindings keep their own. | `AnalogAndGestureTests.OneTap_Selects_*`, `AnalogAndGestureTests.APendingTap_*` |
+| GES-8 | **Rise and return**: `SmoothingModifier.ReturnRate` limits the way back to the centre apart from the rise; crossing over returns, then rises, within one step; 0 is one rate. | `AnalogAndGestureTests.KeyboardSteering_*` |
+| GES-9 | **Flicks**: `FlickTrigger` and a macro's Flick step share one recognizer — from rest within a time, optionally towards a direction; a stick already pushed must come back to rest first. | `AnalogAndGestureTests.AFlickRight_*`, `AnalogAndGestureTests.AMacroFlickStep_*` |
+
 ## 4. Architecture
 
 ```
@@ -559,4 +573,5 @@ All eight stages are done; the API is frozen for 0.1.0.
 | **Structured values** | Integer, Enum, Pose2D, Pose3D, Ray3D, TouchContact, PenSample, Skeleton and Custom with flags apart from numbers, coherent samples, ownership policies (by default owners hold until the final sample), release velocity, partial poses, strict typed conversions, field-targeted modifiers and triggers, enum options by id, recording format 3, grouped value-kind picker; numeric performance unchanged. | STV-* tests pass. |
 | **8 — API and review four** | Analog turning points, queued tracking changes, persistent outputs on transfer, implicit device recipients, backend id uniqueness; shortcuts, stable ids, input configurations, provenance, evaluation policies, scopes, device layouts. | ANA-1, TRK-2, HAP-3, DEV-10, BKD-2, API-* tests pass. |
 | **Code audit** | Consumption through macro steps and controller limits; event loops in layouts; injections during a tick; current-step action reads; action memories by resource; scheduling by what actions read; combos, spring, thresholds, Changed, macro trigger steps, adaptive smoothing, sensor calibration; resources holding themselves; layouts validated as resolved; separate ids for shared rebind slots; shared trigger reduction, modifier loop and action finalization; an indexed validator. Then the API: input edges, omitted priorities, player removal, all-or-nothing authoring, fluent edits reaching players, reads that never write, script readers, value shapes and typed generated readers. | AUD-* tests pass. |
+| **Analog input and gestures** | Rates at input events, radial curves in 4D, where a tap lands, release speed by time, dwelling at the origin, press and release thresholds, exclusive single and double taps, rise and return rates, one flick recognizer with directions. | GES-* tests pass. |
 | **Binding layouts** | Alternate layouts as sparse per-property overrides of bindings and actions with inheritance, added and disabled bindings, switching that keeps unchanged state, the player's choice in their profile, validation; edited in Actions & Layouts, Mappings and Graph. | LAY-* tests pass. |

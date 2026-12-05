@@ -89,6 +89,25 @@ public partial class MotionNode : SequenceNode
     [Help("With Flick: how quickly it must go from rest to full travel.")]
     [Export(PropertyHint.Range, "0.02,1,0.01,suffix:s")] public float FlickSeconds { get; set; } = 0.15f;
 
+    /// <summary>With Flick: below this the stick is at rest (as <see cref="FlickTrigger.RestRadius"/>).</summary>
+    [Help("With Flick: below this the stick is at rest.")]
+    [Export(PropertyHint.Range, "0,1,0.01")] public float FlickRestRadius { get; set; } = 0.25f;
+
+    /// <summary>With Flick: how far a flick must reach (as <see cref="FlickTrigger.FlickRadius"/>).</summary>
+    [Help("With Flick: how far the stick must get.")]
+    [Export(PropertyHint.Range, "0,1,0.01")] public float FlickRadius { get; set; } = 0.9f;
+
+    /// <summary>With Flick: only a flick towards <see cref="Direction"/>, within <see cref="SectorDegrees"/> (off: any way).</summary>
+    [Help("With Flick: only a flick towards Direction, within Sector Degrees.")]
+    [Export]
+    public bool FlickTowardsDirection
+    {
+        get => _flickTowardsDirection;
+        set { _flickTowardsDirection = value; NotifyPropertyListChanged(); }
+    }
+
+    private bool _flickTowardsDirection;
+
     /// <summary>A rotation of a stick.</summary>
     public static MotionNode Rotate(InputSource stick, float degrees, TurnSense sense)
         => new() { Input = stick, Kind = MotionKind.Rotation, Degrees = degrees, Sense = sense };
@@ -139,7 +158,9 @@ public partial class MotionNode : SequenceNode
     {
         if (Source == StepSource.Action && Action != null) context.Player.GetPhaseThisTick(Action);
         var v = Read(context, run);
-        run.Armed = v.Length() < 0.25f;   // a flick starts from rest
+        // A flick starts from rest: a stick already pushed when the step is reached must come back first.
+        run.Flick = v.Length() <= FlickRestRadius ? FlickRecognizer.Ready : FlickRecognizer.NeedsRest;
+        run.Timer = 0;
     }
 
     /// <inheritdoc/>
@@ -156,11 +177,10 @@ public partial class MotionNode : SequenceNode
                 run.Timer = length >= MinRadius && InSector(v) ? run.Timer + context.Delta : 0;
                 return run.Timer + 1e-6 >= ChargeSeconds && length >= MinRadius ? NodeResult.Done : NodeResult.Waiting;
             case MotionKind.Flick:
-                if (length < 0.25f) { run.Armed = true; run.Timer = 0; return NodeResult.Waiting; }
-                if (!run.Armed) return NodeResult.Waiting;
-                run.Timer += context.Delta;
-                if (length >= 0.9f) return run.Timer <= FlickSeconds + 1e-6 ? NodeResult.Done : Disarm(run);
-                return run.Timer > FlickSeconds + 1e-6 ? Disarm(run) : NodeResult.Waiting;
+                // The same recognizer as FlickTrigger.
+                return FlickRecognizer.Step(ref run.Flick, ref run.Timer, length, v, context.Delta, FlickRestRadius, FlickRadius,
+                        FlickSeconds, FlickTowardsDirection ? Direction : Vector2.Zero, SectorDegrees) == TriggerPhase.Triggered
+                    ? NodeResult.Done : NodeResult.Waiting;
         }
 
         // Turns: the net angle turned while the stick is pushed (back and forth cancels out). Back in the middle, or
@@ -194,12 +214,6 @@ public partial class MotionNode : SequenceNode
         bool turned = run.Swept + 0.5 >= Needed;   // half a degree of slack: a turn read in steps lands just short
         bool ends = Kind == MotionKind.Rotation || InSector(v);
         return turned && ends ? NodeResult.Done : NodeResult.Waiting;
-    }
-
-    private static NodeResult Disarm(NodeRun run)
-    {
-        run.Armed = false;
-        return NodeResult.Waiting;
     }
 
     /// <inheritdoc/>
@@ -252,7 +266,9 @@ public partial class MotionNode : SequenceNode
         {
             nameof(Input) => Source != StepSource.Input,
             nameof(Action) => Source != StepSource.Action,
-            nameof(Direction) or nameof(SectorDegrees) => Kind is MotionKind.Rotation or MotionKind.Flick,
+            nameof(Direction) or nameof(SectorDegrees) => Kind == MotionKind.Rotation || (Kind == MotionKind.Flick && !FlickTowardsDirection),
+            nameof(MinRadius) => Kind == MotionKind.Flick,
+            nameof(FlickRestRadius) or nameof(FlickRadius) or nameof(FlickTowardsDirection) => Kind != MotionKind.Flick,
             nameof(Sense) => !turns,
             nameof(Degrees) => Kind != MotionKind.Rotation,
             nameof(ReverseToleranceDegrees) or nameof(MaxJumpDegrees) => !turns,
