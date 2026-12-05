@@ -73,7 +73,7 @@ public class DemoTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void SavedContexts_Drive_ChordTapHoldAndCombo()
+    public void SavedContexts_Drive_ChordTapHoldAndMacro()
     {
         var gameplay = Fresh<EnhancedInputMappingContext>(Gameplay);
         EnhancedInputAction Find(string name) => gameplay.Bindings.First(b => b.Action.Name == name).Action;
@@ -85,7 +85,7 @@ public class DemoTests(EngineFixture fixture)
         rig.Press(Key.Shift).Press(Key.Space).Tick();
         rig.Player.WasTriggered(Find("dash")).Should().BeTrue();
         rig.Player.WasTriggered(Find("jump")).Should().BeFalse();
-        rig.Player.WasTriggered(Find("spin")).Should().BeTrue("jump then dash is the spin combo");
+        rig.Player.WasTriggered(Find("spin")).Should().BeTrue("jump then dash is the spin macro");
         rig.Release(Key.Space).Release(Key.Shift).Tick();
 
         rig.Press(Key.F).Tick(5).Release(Key.F).Tick();
@@ -97,15 +97,26 @@ public class DemoTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void TheSpinCombo_ConvertedToAMacro_FiresTheSame()
+    public void TheDemo_HasNoCombo_ForTheEditorToConvertAndSave()
     {
-        // What the editor does to a combo it finds (it converts them into macros): the demo still plays the same.
+        // The editor turns every ComboTrigger it loads into a macro and saves the file: a demo with one would change
+        // whenever the project is opened (and on every test run, which starts the editor).
+        foreach (var context in new[] { Fresh<EnhancedInputMappingContext>(Gameplay), Fresh<EnhancedInputMappingContext>(Menu) })
+            foreach (var binding in context.Bindings)
+                binding.Triggers.Should().NotContain(t => t is ComboTrigger, $"{context.Name}: {binding}");
+        foreach (var action in new DemoContent().AllActions)
+            Fresh<EnhancedInputAction>($"{DemoContent.Folder}/actions/{action.Name}.tres").Triggers.Should().NotContain(t => t is ComboTrigger, action.Name);
+    }
+
+    [Fact]
+    public void TheSpinMacro_IsSavedAsTheDemoBuildsIt_AndFiresForJumpThenDash()
+    {
         var gameplay = Fresh<EnhancedInputMappingContext>(Gameplay);
-        foreach (var binding in gameplay.Bindings)
-            for (int t = 0; t < binding.Triggers.Count; t++)
-                if (binding.Triggers[t] is ComboTrigger combo) binding.Triggers[t] = new SequenceTrigger { Sequence = SequenceBuilder.FromCombo(combo) };
         EnhancedInputAction Find(string name) => gameplay.Bindings.First(b => b.Action.Name == name).Action;
-        gameplay.Bindings.First(b => b.Action.Name == "spin").Triggers.Should().ContainSingle().Which.Should().BeOfType<SequenceTrigger>();
+        var saved = gameplay.Bindings.First(b => b.Action.Name == "spin").Triggers.Should().ContainSingle().Which.Should().BeOfType<SequenceTrigger>().Subject.Sequence;
+        var built = new DemoContent().Gameplay.Bindings.First(b => b.Action.Name == "spin").Triggers.OfType<SequenceTrigger>().Single().Sequence;
+        static string Steps(InputSequence sequence) => string.Join(" > ", sequence.Nodes.OfType<PressNode>().Select(n => $"{n.Action.Name}:{n.ActionMoment}:{n.MaxSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
+        Steps(saved).Should().Be(Steps(built)).And.Be("jump:Triggered:0 > dash:Triggered:0.6");
         using var rig = new Rig().Add(gameplay);
 
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();

@@ -90,10 +90,12 @@ public sealed class DemoContent
         Gameplay.Add(Fire, InputSource.ForJoyAxis(JoyAxis.TriggerRight), new PulseTrigger { IntervalSeconds = 0.15f, ActuationThreshold = 0.5f }).Rebindable("fire_pad", "Fire", "Gamepad");
         Gameplay.Add(Fire, InputSource.ForVirtual("touch_fire"), new PulseTrigger { IntervalSeconds = 0.15f });
 
-        var spin = new ComboTrigger();
-        spin.Steps.Add(ComboStep.Create(Jump));
-        spin.Steps.Add(ComboStep.Create(Dash, ActionEvents.Triggered, 0.6f));
-        Gameplay.Add(Spin, InputSource.Nothing(), spin);
+        // Spin is a macro: Jump fires, then Dash fires within 0.6 s. (Not a ComboTrigger: the editor converts those into
+        // macros when it loads them and saves the file, so the demo would change whenever the project is opened.)
+        var dashSoonAfter = PressNode.Of(Dash, ActionStepMoment.Triggered);
+        dashSoonAfter.MaxSeconds = 0.6f;
+        var spin = InputSequence.Chain(PressNode.Of(Jump, ActionStepMoment.Triggered), dashSoonAfter);
+        Gameplay.Add(Spin, InputSource.Nothing(), new SequenceTrigger { Sequence = spin });
 
         // Pause and Resume share an id across the two contexts.
         Gameplay.Add(Pause, InputSource.ForKey(Key.Escape), new PressedTrigger()).Rebindable("pause_key", "Pause", "Keyboard");
