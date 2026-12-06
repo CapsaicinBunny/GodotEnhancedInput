@@ -1,0 +1,9 @@
+/* Use the light palette for article callouts at every viewport width. */
+:root:not([data-bs-theme="dark"]) article .TIP.alert {
+  --bs-alert-bg: #e5faff;
+}
+
+:root:not([data-bs-theme="dark"]) article .IMPORTANT.alert {
+  --bs-alert-color: #c23131;
+  --bs-alert-bg: #ffe4e6;
+}

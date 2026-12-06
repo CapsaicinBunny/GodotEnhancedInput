@@ -16,10 +16,13 @@
       },
       { "files": ["api/*.yml"] }
     ],
+    "resource": [{ "files": ["assets/project-icon.png"] }],
     "output": "_site",
-    "template": ["default", "modern"],
+    "template": ["default", "modern", "theme"],
     "globalMetadata": {
       "_appTitle": "Godot Enhanced Input",
+      "_appLogoPath": "assets/project-icon.png",
+      "_appFaviconPath": "assets/project-icon.png",
       "_enableSearch": true
     }
   }
