@@ -161,10 +161,9 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
 
     private static readonly Dictionary<Type, List<Type>> Concrete = new();
 
-    // A type that can be made for the base type: concrete, with a plain constructor, and not superseded by another's mode.
+    // A type that can be made for the base type: concrete, with a plain constructor.
     private static bool Creatable(Type baseType, Type t)
-        => !t.IsAbstract && baseType.IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) != null
-           && t.GetCustomAttribute<SupersededAttribute>() == null;
+        => !t.IsAbstract && baseType.IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) != null;
 
     /// <summary>The concrete types that can be created for a base type (itself, if concrete).</summary>
     internal static List<Type> ConcreteTypes(Type baseType)

@@ -59,4 +59,61 @@ public static class Make
 
     public static ActionBinding Bind(EnhancedInputAction action, Key key, params Resource[] extras)
         => ActionBinding.Create(action, InputSource.ForKey(key), extras);
+
+    /// <summary>
+    /// A macro step on an action's events: Started, Completed or Canceled as that moment, anything else (Triggered,
+    /// several, Ongoing) as Any Of, counted at every step it happens in; within <paramref name="within"/> seconds of the
+    /// previous step (0: no limit).
+    /// </summary>
+    public static PressNode Step(EnhancedInputAction action, ActionEvents on = ActionEvents.Triggered, float within = 0.5f)
+    {
+        var node = on switch
+        {
+            ActionEvents.Started => PressNode.Of(action, ActionStepMoment.Started),
+            ActionEvents.Completed => PressNode.Of(action, ActionStepMoment.Completed),
+            ActionEvents.Canceled => PressNode.Of(action, ActionStepMoment.Canceled),
+            _ => new PressNode { Source = StepSource.Action, Action = action, ActionMoment = ActionStepMoment.AnyOf, AnyOfEvents = on },
+        };
+        node.MaxSeconds = within;
+        return node;
+    }
+
+    /// <summary>
+    /// A macro of action steps in order (the first without a time limit), as a trigger: a step's action out of turn
+    /// restarts it unless <paramref name="strictOrder"/> is off, steps up to <paramref name="tolerance"/> seconds early
+    /// still count, a first step's press as a run times out starts a new one, and <paramref name="cancel"/>'s actions
+    /// cancel it at the step they trigger.
+    /// </summary>
+    public static SequenceTrigger Macro(PressNode[] steps, float tolerance = 0f, bool strictOrder = true, EnhancedInputAction[] cancel = null)
+    {
+        if (steps.Length > 0) steps[0].MaxSeconds = 0f;
+        var sequence = InputSequence.Chain(steps);
+        sequence.StrictOrder = strictOrder;
+        sequence.ToleranceSeconds = tolerance;
+        sequence.RestartWithLatePress = true;
+        if (cancel is { Length: > 0 })
+        {
+            var any = new AnyOfCondition();
+            foreach (var action in cancel) any.Conditions.Add(ActionEventCondition.Of(action));
+            sequence.CancelWhen = any;
+        }
+        return new SequenceTrigger { Sequence = sequence };
+    }
+}
+
+/// <summary>
+/// A trigger of a project's own whose logic is code: it gets the whole context (value, magnitude, delta, player, memory)
+/// and returns any phase, with a role of its choosing. What to write when a rule needs more than a condition's true or
+/// false (a phase of its own, the binding's value).
+/// </summary>
+public partial class CodeTrigger : InputTrigger
+{
+    public Func<TriggerContext, TriggerPhase> Rule { get; set; }
+    public TriggerRole RoleOf { get; set; } = TriggerRole.Explicit;
+
+    public override TriggerRole Role => RoleOf;
+    public override bool ReadsOtherActions => true;
+
+    protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
+        => Rule != null ? Rule(context) : TriggerPhase.Idle;
 }

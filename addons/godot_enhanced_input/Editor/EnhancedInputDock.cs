@@ -333,7 +333,6 @@ public partial class EnhancedInputDock : VBoxContainer
         RefreshReplayContexts();
         RefreshLiveContexts();
         _counts.Text = $"{Plural(_contexts.Count, "context")} · {Plural(AllActions().Count, "action")} · {Plural(_configs.Count, "config")}";
-        UpdateConvertCombosButton();
     }
 
     private static string Plural(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
@@ -576,7 +575,7 @@ public partial class EnhancedInputDock : VBoxContainer
     private void AddStackItem(bool modifiers, string typeName)
     {
         var binding = SelectedBinding();
-        // From the list it was chosen in: a name both lists have (Hysteresis) is that list's.
+        // From the list it was chosen in: a name both lists have (a project's own types can share one) is that list's.
         Resource item = modifiers ? BindingEditing.CreateModifier(typeName) : BindingEditing.CreateTrigger(typeName);
         if (binding == null || item == null) return;
         if (modifiers)

@@ -61,12 +61,12 @@ public class TriggerTests
         => Run(new HoldTrigger { HoldSeconds = 0.5f }, 1, 1, 0).Should().Equal(Ongoing, Ongoing, Idle);
 
     [Fact]
-    public void HoldRelease_TriggersOnReleaseAfterHoldTime()
-        => Run(new HoldReleaseTrigger { HoldSeconds = 0.2f }, 1, 1, 1, 0, 0).Should().Equal(Ongoing, Ongoing, Ongoing, Triggered, Idle);
+    public void Hold_FireOnRelease_TriggersOnReleaseAfterHoldTime()
+        => Run(new HoldTrigger { FireOnRelease = true, HoldSeconds = 0.2f }, 1, 1, 1, 0, 0).Should().Equal(Ongoing, Ongoing, Ongoing, Triggered, Idle);
 
     [Fact]
-    public void HoldRelease_ReleasedTooEarly_IsIdle()
-        => Run(new HoldReleaseTrigger { HoldSeconds = 0.5f }, 1, 1, 0).Should().Equal(Ongoing, Ongoing, Idle);
+    public void Hold_FireOnRelease_ReleasedTooEarly_IsIdle()
+        => Run(new HoldTrigger { FireOnRelease = true, HoldSeconds = 0.5f }, 1, 1, 0).Should().Equal(Ongoing, Ongoing, Idle);
 
     [Fact]
     public void Tap_QuickRelease_Triggers()

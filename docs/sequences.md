@@ -91,7 +91,11 @@ steps (below), and **◂ action** returns.
      step's action out of turn with Strict Order).
    - Esc stops the test.
 
-Combos are macros: **Convert combos to macros…** in the Problems tab (shown while the project has combos) turns every `ComboTrigger` in its contexts, actions and layouts into the equivalent macro, one undoable step, after asking; a combo's card in the mapping editor has **Convert to macro** for one at a time. Nothing converts on its own. An incomplete combo's macro keeps its empty step, so it does not fire until that is filled in. The macro behaves exactly as the combo did: the steps' events (Started, Completed or Canceled as that moment; Triggered, several events, Ongoing or none as **Any Of**, which counts them at every step they happen in, as the combo did), their time limits, the cancel actions (as Cancel When, at the step they trigger), the tolerance (`ToleranceSeconds`) and the restart on a step out of turn (`StrictOrder`); a first step pressed as a run times out starts a new one (`RestartWithLatePress`).
+A combo of actions — jump, then dash within 0.6 s — is a macro whose steps wait for those actions' events: a Press
+step on an action (Started, Triggered, Completed, Canceled, or **Any Of** several events, counted at every step they
+happen in), each with its time limit, other actions that cancel it as **Cancel When** (an `ActionEventCondition`
+holds at the step the action triggers), and the order settings below (`StrictOrder`, `ToleranceSeconds`,
+`RestartWithLatePress`).
 
 ## Steps
 
@@ -210,8 +214,7 @@ Started, Triggered, Completed, Canceled, Any Of) must come in order. All are off
 - **Restart With Late Press:** when a run times out, a first step whose action fires at that same moment starts a new
   run at once, instead of the press being lost.
 
-With any of them on, the sequence reads every step's action at each step of a frame, waited for or not (a combo did
-the same).
+With any of them on, the sequence reads every step's action at each step of a frame, waited for or not.
 
 ## In code
 
@@ -229,7 +232,7 @@ player.SequenceEventRaised += e => { if (e.Name == "play_flares") PlayFlares(); 
 - `InputSequence.Add` adds a node with a fresh id.
 - `Link(from, to)` connects two nodes. Several links out of one node make alternatives.
 - `LayOut()` places the nodes left to right.
-- `SequenceBuilder.FromCombo(combo)` converts a combo, and `FromRecording(presses)` builds a sequence from recorded presses.
+- `SequenceBuilder.FromRecording(presses)` builds a sequence from recorded presses.
 
 Each player's progress is its own, and the resource is shared. Runs are evaluated at every step of a frame, so presses
 within one frame are seen in order. They allocate nothing per frame.

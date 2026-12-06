@@ -109,7 +109,7 @@ public class PipelineTests(EngineFixture fixture)
         var dash = Make.Action("Dash");
         using var rig = new Rig().Add(Make.Context("C",
             Make.Bind(shift, Key.Shift),
-            Make.Bind(dash, Key.Space, new ChordTrigger { ChordAction = shift })));
+            Make.Bind(dash, Key.Space, new ConditionTrigger { Condition = ActionTriggeredCondition.Of(shift) })));
 
         rig.Press(Key.Space).Tick();
         rig.Player.IsTriggered(dash).Should().BeFalse();
@@ -132,7 +132,7 @@ public class PipelineTests(EngineFixture fixture)
         var dash = Make.Action("Dash");
         // The dependent action comes first in the context.
         using var rig = new Rig().Add(Make.Context("C",
-            Make.Bind(dash, Key.Space, new ChordTrigger { ChordAction = shift }),
+            Make.Bind(dash, Key.Space, new ConditionTrigger { Condition = ActionTriggeredCondition.Of(shift) }),
             Make.Bind(shift, Key.Shift)));
 
         rig.Press(Key.Shift).Press(Key.Space).Tick();
@@ -140,15 +140,15 @@ public class PipelineTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void ChordBlocker_SilencesPlainAction()
+    public void Blocker_SilencesPlainAction()
     {
         var shift = Make.Action("Shift");
         var dash = Make.Action("Dash");
         var jump = Make.Action("Jump");
         using var rig = new Rig().Add(Make.Context("C",
             Make.Bind(shift, Key.Shift),
-            Make.Bind(dash, Key.Space, new ChordTrigger { ChordAction = shift }),
-            Make.Bind(jump, Key.Space, new ChordBlockerTrigger { BlockingAction = dash })));
+            Make.Bind(dash, Key.Space, new ConditionTrigger { Condition = ActionTriggeredCondition.Of(shift) }),
+            Make.Bind(jump, Key.Space, new ConditionTrigger { Mode = ConditionTriggerMode.Block, Condition = ActionTriggeredCondition.Of(dash) })));
 
         rig.Press(Key.Space).Tick();
         rig.Player.IsTriggered(jump).Should().BeTrue();
@@ -160,16 +160,14 @@ public class PipelineTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void Combo_FiresOnSequence()
+    public void ActionMacro_FiresOnSequence()
     {
         var a = Make.Action("A");
         var b = Make.Action("B");
         var special = Make.Action("Special");
-        var combo = new ComboTrigger();
-        combo.Steps.Add(ComboStep.Create(a));
-        combo.Steps.Add(ComboStep.Create(b, timeLimit: 0.5f));
+        var macro = Make.Macro(new[] { Make.Step(a), Make.Step(b, within: 0.5f) });
         using var rig = new Rig().Add(Make.Context("C",
-            Make.Bind(special, InputSource.Nothing(), combo),
+            Make.Bind(special, InputSource.Nothing(), macro),
             Make.Bind(a, Key.J, new PressedTrigger()),
             Make.Bind(b, Key.K, new PressedTrigger())));
 
@@ -183,16 +181,14 @@ public class PipelineTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void Combo_TimesOut()
+    public void ActionMacro_TimesOut()
     {
         var a = Make.Action("A");
         var b = Make.Action("B");
         var special = Make.Action("Special");
-        var combo = new ComboTrigger();
-        combo.Steps.Add(ComboStep.Create(a));
-        combo.Steps.Add(ComboStep.Create(b, timeLimit: 0.2f));
+        var macro = Make.Macro(new[] { Make.Step(a), Make.Step(b, within: 0.2f) });
         using var rig = new Rig().Add(Make.Context("C",
-            Make.Bind(special, InputSource.Nothing(), combo),
+            Make.Bind(special, InputSource.Nothing(), macro),
             Make.Bind(a, Key.J, new PressedTrigger()),
             Make.Bind(b, Key.K, new PressedTrigger())));
 
@@ -203,19 +199,15 @@ public class PipelineTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void Combo_WrongOrderAndCancelActions_Reset()
+    public void ActionMacro_WrongOrderAndCancelActions_Reset()
     {
         var a = Make.Action("A");
         var b = Make.Action("B");
         var c = Make.Action("C");
         var special = Make.Action("Special");
-        var combo = new ComboTrigger();
-        combo.Steps.Add(ComboStep.Create(a));
-        combo.Steps.Add(ComboStep.Create(b));
-        combo.Steps.Add(ComboStep.Create(c));
-        combo.CancelActions.Add(c);
+        var macro = Make.Macro(new[] { Make.Step(a), Make.Step(b), Make.Step(c) }, cancel: new[] { c });
         using var rig = new Rig().Add(Make.Context("Ctx",
-            Make.Bind(special, InputSource.Nothing(), combo),
+            Make.Bind(special, InputSource.Nothing(), macro),
             Make.Bind(a, Key.J, new PressedTrigger()),
             Make.Bind(b, Key.K, new PressedTrigger()),
             Make.Bind(c, Key.L, new PressedTrigger())));
@@ -224,7 +216,7 @@ public class PipelineTests(EngineFixture fixture)
         rig.Press(Key.K).Tick().Release(Key.K).Tick();
         rig.Player.GetPhase(special).Should().Be(TriggerPhase.Idle);
 
-        // A then C: C is a cancel action, so the combo resets.
+        // A then C: C is a cancel action, so the macro resets.
         rig.Press(Key.J).Tick().Release(Key.J).Tick();
         rig.Player.GetPhase(special).Should().Be(TriggerPhase.Ongoing);
         rig.Press(Key.L).Tick();

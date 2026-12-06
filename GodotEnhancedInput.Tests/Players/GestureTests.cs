@@ -93,7 +93,7 @@ public class GestureTests(EngineFixture fixture)
         var doubleTap = Make.Action("double_tap");
         using var rig = new Rig().Add(Make.Context("C",
             Make.Bind(longPress, InputSource.ForTouch(TouchChannel.Pressed), new HoldTrigger { HoldSeconds = 0.5f, OneShot = true }),
-            Make.Bind(doubleTap, InputSource.ForTouch(TouchChannel.Pressed), new MultiTapTrigger())));
+            Make.Bind(doubleTap, InputSource.ForTouch(TouchChannel.Pressed), new TapTrigger { Taps = 2 })));
         int longPresses = 0;
         rig.Player.Bind(longPress, ActionEvents.Triggered, _ => longPresses++);
         rig.Player.FeedEvent(Down(0, 10, 10));

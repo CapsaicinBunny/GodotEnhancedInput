@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput.Tests.Core;
 
 /// <summary>
-/// SEQ: how strictly a macro's steps on actions must come in order, on their own (not through combos):
+/// SEQ: how strictly a macro's steps on actions must come in order:
 /// <see cref="InputSequence.StrictOrder"/>, <see cref="InputSequence.ToleranceSeconds"/>,
 /// <see cref="InputSequence.RestartWithLatePress"/>, a Press step's <see cref="ActionStepMoment.AnyOf"/> moment and
 /// <see cref="ActionEventCondition"/>; and that a macro saved before them loads and behaves as it did.

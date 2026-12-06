@@ -39,11 +39,6 @@ public partial class EnhancedInputDock
             row.AddChild(button);
         }
         row.AddChild(DockUi.Spacer());
-        var convert = _ui.Button("Convert combos to macros…", ConfirmConvertCombos, "Reload",
-            "Combos are superseded by macros: turn every combo in the project into the macro it stands for (you are asked first).");
-        convert.Name = ConvertCombosName;
-        convert.Visible = false;
-        row.AddChild(convert);
         row.AddChild(_ui.Button("Revalidate", Revalidate, "Reload", "Check every mapping context again."));
         page.AddChild(bar);
 

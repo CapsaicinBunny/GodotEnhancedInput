@@ -184,7 +184,7 @@ public class CalibrationTests
         var result = session.Result;
 
         var look = Make.Action("look", ActionValueKind.Axis2D);
-        var adaptive = new AdaptiveDeadzoneModifier { MinDeadzone = 0.02f };
+        var adaptive = new DeadzoneModifier { Adaptive = true, MinDeadzone = 0.02f };
         var context = Make.Context("gameplay");
         var binding = context.Add(look, InputSource.ForVirtual("stick"), adaptive);
         using var rig = new Rig().Add(context);
@@ -192,7 +192,7 @@ public class CalibrationTests
         var memory = rig.Player.GetModifierMemory(binding, adaptive);
         result.ApplyTo(adaptive, memory);
         adaptive.FreezeLearning.Should().BeTrue();
-        AdaptiveDeadzoneModifier.LearnedCenter(memory).X.Should().BeApproximately(0.1f, 0.002f);
+        DeadzoneModifier.LearnedCenter(memory).X.Should().BeApproximately(0.1f, 0.002f);
 
         rig.Player.SetVirtualControl("stick", new Vector3(0.1f, -0.05f, 0f));
         rig.Tick();

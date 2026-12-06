@@ -26,7 +26,7 @@ player.ReplayFinished += () => GD.Print("done");
 - Recordings are JSON format 3: structured injections keep every field, flag, phase, sample and record,
   committed poses, skeletons and custom values are one entry each, each enum action's selection is stored at
   the start, and pointer rays are recorded as projected. Custom records need their reader registered
-  (`CustomPayloads.Register`); unknown ones are skipped with a warning. Formats 1 and 2 still load. Replayed
+  (`CustomPayloads.Register`); unknown ones are skipped with a warning. A recording of another format is refused with a warning. Replayed
   samples are stamped with their recorded moments.
 - During a replay the recorded time step replaces the one the player is ticked with, and live
   input (events, on-screen controls, injections from code, backend devices, and live cut-offs such
@@ -269,7 +269,7 @@ A `CalibrationResult` (rest, noise, min, max, coverage, drift, `SuggestedDeadzon
 | `DeviceProfile` | `result.ApplyTo(profile)`: per-axis calibration (and inversion), applied to every event from a matching device before anything else sees it |
 | `CalibrationModifier` | `result.ApplyTo(modifier)` or `result.CreateModifiers()` (plus a `NegateModifier` for pedals that read downwards) |
 | `DeadzoneModifier` | `result.ApplyTo(deadzone)`: `Lower` = drift + 4 × noise + a margin |
-| `AdaptiveDeadzoneModifier` | `result.ApplyTo(modifier, player.GetModifierMemory(binding, modifier))`: seeds the learned centre and jitter and sets `FreezeLearning` |
+| `DeadzoneModifier` with `Adaptive` | `result.ApplyTo(modifier, player.GetModifierMemory(binding, modifier))`: seeds the learned centre and jitter and sets `FreezeLearning` |
 | `GyroCalibrationModifier` | `result.ApplyTo(modifier, player.GetModifierMemory(binding, modifier))`: seeds the bias, so the first reading is already corrected |
 
 `player.GetModifierMemory(binding, modifier)` returns the memory of a modifier on an active binding (or,
@@ -493,7 +493,7 @@ The Debugger panel's **Enhanced Input** tab profiles the running game ([input pr
 errors, warnings or notes:
 
 - bindings without an action or input, empty modifier and trigger slots;
-- chord, chord-blocker and combo triggers that point to no action, or to actions bound nowhere;
+- condition triggers (chords, blockers) and macro steps that point to no action or condition, or to actions bound nowhere;
 - one input driving two plain actions in the same context;
 - a rebind id used by two different actions in one context;
 - actions without a name, or two different actions with the same name;
@@ -509,7 +509,7 @@ errors, warnings or notes:
 - actions that read each other in a loop (`action-read-cycle`, a note): within the loop one sees the other as it
   was at its previous evaluation.
 
-A binding fired by a combo or a macro needs no input of its own. Bindings are compared with the others of their
+A binding fired by a macro needs no input of its own. Bindings are compared with the others of their
 context only where they read a common channel, so validating hundreds of bindings stays quick.
 
 Running it in a test keeps a project's contexts clean:
@@ -525,14 +525,14 @@ Assert.DoesNotContain(BindingValidator.Validate(contexts), i => i.Severity == Is
   channels the source reads, modifier and trigger lists — and reuses that until something changes:
   contexts added or removed, a priority change, rebinding, a mode switch, or bindings added to or
   removed from an active context. After changing a binding **in place** while its context is active
-  (its source, modifiers, triggers or groups, or what its triggers and modifiers read: a combo's steps, a
+  (its source, modifiers, triggers or groups, or what its triggers and modifiers read: a
   macro's steps and their inputs, a condition's actions), call `context.NotifyBindingsChanged()` or
   `player.RefreshBindings()`. The editor does this whenever it saves a context.
 - **No garbage per tick.** Steady-state ticks allocate nothing, including while actions fire their
   events. The test suite checks this with 1000 bindings over 500 actions (about 0.5 ms per tick in a
   debug build on a desktop machine).
 - **Busy frames.** Each input event re-evaluates only the actions that read its channels — a macro's
-  steps' keys and sticks included — and the actions that read one of those (combos, macros, chords,
+  steps' keys and sticks included — and the actions that read one of those (macros, chords,
   conditions, Combine, Latch and Branch modifiers), followed through. Actions whose reads cannot be known
   (code predicates, cooldowns, the project's own triggers, modifiers, conditions or macro steps that read
   other actions) are re-evaluated at every event, and every action at the frame's end. The worst-case benchmark — 32 key events and mouse motion in

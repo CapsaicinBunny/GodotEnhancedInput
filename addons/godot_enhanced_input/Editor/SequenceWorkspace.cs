@@ -286,7 +286,7 @@ public partial class SequenceWorkspace : VBoxContainer
     private void EditMacro(string label, Action<EditorUndoRedoManager> fill)
     {
         if (MacroLayout != null) Host?.EditLayout(label, fill);
-        else EditMacro(label, fill);
+        else Host?.EditContext(_path, label, fill);
     }
 
     private InputSequence Sequence => Trigger?.Sequence;
@@ -430,7 +430,7 @@ public partial class SequenceWorkspace : VBoxContainer
                 Name = NodeName(node.Id), Title = TitleOf(node, suffix: false), PositionOffset = node.GraphPosition,
                 TooltipText = node switch
                 {
-                    TriggerNode { Trigger: { } trigger } => StackEntryInfo.SummaryOf(trigger.GetType()),
+                    TriggerNode { Triggers: [{ } trigger, ..] } => StackEntryInfo.SummaryOf(trigger.GetType()),
                     ModifierNode { Modifier: { } modifier } => StackEntryInfo.SummaryOf(modifier.GetType()),
                     _ => StackEntryInfo.SummaryOf(node.GetType()),
                 },
@@ -478,7 +478,7 @@ public partial class SequenceWorkspace : VBoxContainer
 
     private static string TitleOf(SequenceNode node, bool suffix = true) => node switch
     {
-        TriggerNode { Trigger: { } trigger } => suffix ? $"{InspectorName(trigger.GetType())} (trigger)" : InspectorName(trigger.GetType()),
+        TriggerNode { Triggers: [{ } trigger, ..] } => suffix ? $"{InspectorName(trigger.GetType())} (trigger)" : InspectorName(trigger.GetType()),
         ModifierNode { Modifier: { } modifier } => suffix ? $"{InspectorName(modifier.GetType())} (modifier)" : InspectorName(modifier.GetType()),
         _ => InspectorName(node.GetType()),
     };
@@ -559,7 +559,7 @@ public partial class SequenceWorkspace : VBoxContainer
                 return;
             }
             var node = typeof(InputTrigger).IsAssignableFrom(type)
-                ? new TriggerNode { Trigger = (InputTrigger)Activator.CreateInstance(type) }
+                ? new TriggerNode { Triggers = { (InputTrigger)Activator.CreateInstance(type) } }
                 : (SequenceNode)Activator.CreateInstance(type);
             AddStep(node, place, linkFrom);
         }
@@ -802,10 +802,10 @@ public partial class SequenceWorkspace : VBoxContainer
             return;
         }
         _form.AddChild(ui.Subheading(TitleOf(node)));
-        var inner = node switch { TriggerNode t => (Resource)t.Trigger, ModifierNode m => m.Modifier, _ => null };
+        var inner = node switch { TriggerNode { Triggers.Count: > 0 } t => (Resource)t.Triggers[0], ModifierNode m => m.Modifier, _ => null };
         string summary = StackEntryInfo.SummaryOf(inner?.GetType() ?? node.GetType());
         if (summary.Length > 0) _form.AddChild(ui.MutedLabel(summary, small: true, wrap: true));
-        _form.AddChild(PropertyForm.Build(node, Form, new[] { nameof(TriggerNode.Trigger), nameof(ModifierNode.Modifier) }));
+        _form.AddChild(PropertyForm.Build(node, Form, new[] { nameof(ModifierNode.Modifier) }));
         if (node is TriggerNode or ModifierNode)
         {
             // The trigger's or modifier's own settings, then a way to swap it for another kind.
@@ -819,8 +819,9 @@ public partial class SequenceWorkspace : VBoxContainer
                 Picker.Open(change, trigger ? "Pick the trigger this step waits for." : "Pick the modifier.", types,
                     trigger ? StackEntryInfo.TriggerCategories : StackEntryInfo.ModifierCategories, trigger ? ui.Trigger : ui.Modifier, type =>
                     {
-                        var made = Activator.CreateInstance(type);
-                        Form.Set(node, trigger ? TriggerNode.PropertyName.Trigger : ModifierNode.PropertyName.Modifier, (Resource)made, trigger ? "Change trigger" : "Change modifier");
+                        var made = (Resource)Activator.CreateInstance(type);
+                        if (trigger) Form.Set(node, TriggerNode.PropertyName.Triggers, new Godot.Collections.Array<InputTrigger> { (InputTrigger)made }, "Change trigger");
+                        else Form.Set(node, ModifierNode.PropertyName.Modifier, made, "Change modifier");
                     });
             }, "Reload", "Swap it for another kind");
             kindRow.AddChild(change);

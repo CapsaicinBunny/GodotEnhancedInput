@@ -5,8 +5,8 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// True at the step another action raises one of the chosen events: it starts, is ongoing, triggers, completes or is
-/// canceled there ("the moment Block triggers"). It holds only at the steps the events are raised in, which is how a
-/// combo's cancel actions counted (<see cref="SequenceBuilder.FromCombo"/> uses it for Cancel When). An action that stays
+/// canceled there ("the moment Block triggers"). It holds only at the steps the events are raised in, so as a macro's
+/// <see cref="InputSequence.CancelWhen"/> it cancels at the step the other action triggers. An action that stays
 /// triggered (no triggers, or Down, held) raises Triggered at every step, so there it holds as an
 /// <see cref="ActionTriggeredCondition"/> does; they differ for a one-shot trigger, whose action still reads as triggered
 /// in the later steps of the frame it fired in, with no new event there.

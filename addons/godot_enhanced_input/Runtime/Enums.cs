@@ -125,7 +125,7 @@ public enum ValueAccumulation
 /// <summary>What an <see cref="InputSource"/> reads.</summary>
 public enum SourceKind
 {
-    /// <summary>Reads nothing (always zero). Useful for bindings that only carry triggers, such as combos.</summary>
+    /// <summary>Reads nothing (always zero). Useful for bindings that only carry triggers, such as macros.</summary>
     None,
     /// <summary>One keyboard key (1 when held).</summary>
     Key,

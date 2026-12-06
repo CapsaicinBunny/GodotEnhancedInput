@@ -97,21 +97,20 @@ public class DemoTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void TheDemo_ShowsTheCurrentApi_WithoutSupersededModifiersOrTriggers()
+    public void TheDemo_LoadsEveryModifierAndTrigger()
     {
-        // The demo demonstrates the API: no type another one now covers (a combo is a macro, AdaptiveDeadzone a mode…).
-        static bool Superseded(Resource r) => r != null && System.Attribute.IsDefined(r.GetType(), typeof(SupersededAttribute), inherit: false);
+        // The demo's saved files load (Fresh fails on a file naming a script the plugin no longer has), every slot filled.
         foreach (var context in new[] { Fresh<EnhancedInputMappingContext>(Gameplay), Fresh<EnhancedInputMappingContext>(Menu) })
             foreach (var binding in context.Bindings)
             {
-                binding.Triggers.Where(Superseded).Should().BeEmpty($"{context.Name}: {binding}");
-                binding.Modifiers.Where(Superseded).Should().BeEmpty($"{context.Name}: {binding}");
+                binding.Triggers.Should().NotContainNulls($"{context.Name}: {binding}");
+                binding.Modifiers.Should().NotContainNulls($"{context.Name}: {binding}");
             }
         foreach (var name in new DemoContent().AllActions.Select(a => a.Name))
         {
             var action = Fresh<EnhancedInputAction>($"{DemoContent.Folder}/actions/{name}.tres");
-            action.Triggers.Where(Superseded).Should().BeEmpty(name);
-            action.Modifiers.Where(Superseded).Should().BeEmpty(name);
+            action.Triggers.Should().NotContainNulls(name);
+            action.Modifiers.Should().NotContainNulls(name);
         }
     }
 

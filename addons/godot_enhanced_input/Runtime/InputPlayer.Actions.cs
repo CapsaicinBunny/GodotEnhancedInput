@@ -216,7 +216,7 @@ public partial class InputPlayer
 
     /// <summary>
     /// Like <see cref="GetPhaseThisTick"/>, for the events the other action raises. During a tick these are
-    /// the events of the step being evaluated (so a combo sees its steps in the order they happened, even
+    /// the events of the step being evaluated (so a macro sees its steps in the order they happened, even
     /// within one frame); outside a tick, the last tick's.
     /// </summary>
     public ActionEvents GetEventsThisTick(EnhancedInputAction action)

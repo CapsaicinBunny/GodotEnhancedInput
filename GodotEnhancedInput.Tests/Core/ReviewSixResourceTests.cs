@@ -10,33 +10,32 @@ namespace GodotEnhancedInput.Tests.Core;
 public class ReviewSixResourceTests
 {
     // ------------------------------------------------------------------
-    //  AUD-9: combos — an empty step, and one completion per step
+    //  AUD-9: macros of actions — an empty step, and one completion per step
     // ------------------------------------------------------------------
 
     [Fact]
-    public void AComboWithAnEmptyStep_StaysIdle_TheTickGoesOn_AndFillingItMakesItWork()
+    public void AMacroWithAnEmptyStep_NeverFires_TheTickGoesOn_AndFillingItMakesItWork()
     {
         var a = Make.Action("a");
         var b = Make.Action("b");
         var other = Make.Action("other");
         var special = Make.Action("special");
-        var combo = new ComboTrigger();
-        combo.Steps.Add(ComboStep.Create(a));
-        combo.Steps.Add(null);
+        var empty = Make.Step(null);
+        var macro = Make.Macro(new[] { Make.Step(a), empty });
         using var rig = new Rig().Add(Make.Context("C",
             Make.Bind(a, Key.A, new PressedTrigger()),
             Make.Bind(b, Key.B, new PressedTrigger()),
             Make.Bind(other, Key.O),
-            Make.Bind(special, InputSource.Nothing(), combo)));
+            Make.Bind(special, InputSource.Nothing(), macro)));
 
         rig.Press(Key.A).Tick().Release(Key.A).Tick();
         rig.Press(Key.O).Tick();
         rig.Player.IsTriggered(other).Should().BeTrue("the tick was not aborted");
-        rig.Player.GetPhase(special).Should().Be(TriggerPhase.Idle, "a combo with an empty step never progresses");
+        rig.Player.WasTriggered(special).Should().BeFalse("a macro with an empty step never fires");
         rig.Release(Key.O).Tick();
 
-        combo.Steps[1] = ComboStep.Create(b);
-        rig.Player.RefreshBindings();   // changed in place while active: what the combo reads is compiled again
+        empty.Action = b;
+        rig.Player.RefreshBindings();   // changed in place while active: what the macro reads is compiled again
         int fired = 0;
         rig.Player.Bind(special, ActionEvents.Triggered, _ => fired++);
         rig.Press(Key.A).Tick().Release(Key.A).Tick();
@@ -51,12 +50,8 @@ public class ReviewSixResourceTests
         var b = Make.Action("b");
         var twice = Make.Action("twice");
         var either = Make.Action("either");
-        var aa = new ComboTrigger { ToleranceSeconds = 0.1f };
-        aa.Steps.Add(ComboStep.Create(a));
-        aa.Steps.Add(ComboStep.Create(a));
-        var ab = new ComboTrigger { ToleranceSeconds = 0.1f };
-        ab.Steps.Add(ComboStep.Create(a));
-        ab.Steps.Add(ComboStep.Create(b));
+        var aa = Make.Macro(new[] { Make.Step(a), Make.Step(a) }, tolerance: 0.1f);
+        var ab = Make.Macro(new[] { Make.Step(a), Make.Step(b) }, tolerance: 0.1f);
         using var rig = new Rig().Add(Make.Context("C",
             Make.Bind(a, Key.A, new PressedTrigger()),
             Make.Bind(b, Key.B, new PressedTrigger()),
@@ -298,10 +293,11 @@ public class ReviewSixResourceTests
         var never = Make.Action("never");
         var mapped = Make.Action("mapped");
         var macro = Make.Action("macro");
-        var step = TriggerNode.Of(InputSource.ForVirtual("t"), new ChordBlockerTrigger { BlockingAction = never });
+        ConditionTrigger Blocker() => new() { Mode = ConditionTriggerMode.Block, Condition = ActionTriggeredCondition.Of(never) };
+        var step = TriggerNode.Of(InputSource.ForVirtual("t"), Blocker());
         using var rig = new Rig().Add(Make.Context("C",
             Make.Bind(never, Key.N),
-            Make.Bind(mapped, InputSource.ForVirtual("t"), new ChordBlockerTrigger { BlockingAction = never }),
+            Make.Bind(mapped, InputSource.ForVirtual("t"), Blocker()),
             Make.Bind(macro, InputSource.Nothing(), new SequenceTrigger { Sequence = InputSequence.Chain(step) })));
         int macroFired = 0;
         rig.Player.Bind(macro, ActionEvents.Triggered, _ => macroFired++);
@@ -337,28 +333,24 @@ public class ReviewSixResourceTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public void AComboOrMacroBinding_NeedsNoInputOfItsOwn_InTheBaseOrALayout()
+    public void AMacroBinding_NeedsNoInputOfItsOwn_InTheBaseOrALayout()
     {
         var jump = Make.Action("jump");
         var dash = Make.Action("dash");
         var spin = Make.Action("spin");
-        var combo = new ComboTrigger();
-        combo.Steps.Add(ComboStep.Create(jump));
-        combo.Steps.Add(ComboStep.Create(dash));
-        var gameplay = Make.Context("gameplay", Make.Bind(jump, Key.Space), Make.Bind(dash, Key.Shift), Make.Bind(spin, InputSource.Nothing(), combo));
-        BindingValidator.Validate(new[] { gameplay }).Should().NotContain(i => i.Rule == IssueRules.NoInput, "the combo fires it");
+        var macro = Make.Macro(new[] { Make.Step(jump), Make.Step(dash) });
+        var gameplay = Make.Context("gameplay", Make.Bind(jump, Key.Space), Make.Bind(dash, Key.Shift), Make.Bind(spin, InputSource.Nothing(), macro));
+        BindingValidator.Validate(new[] { gameplay }).Should().NotContain(i => i.Rule == IssueRules.NoInput, "the macro fires it");
 
         var config = new EnhancedInputConfig { Name = "game" };
         config.Contexts.Add(gameplay);
         var layout = new InputBindingLayout { Id = "extra", DisplayName = "Extra" };
-        var twice = new ComboTrigger();
-        twice.Steps.Add(ComboStep.Create(dash));
-        twice.Steps.Add(ComboStep.Create(dash));
+        var twice = Make.Macro(new[] { Make.Step(dash), Make.Step(dash) });
         layout.AddBinding(gameplay, Make.Bind(spin, InputSource.Nothing(), twice));
         config.Layouts.Add(layout);
-        InputBindingLayout.Validate(config).Should().NotContain(i => i.Message.Contains("reads no input"), "a combo added by a layout is fired by its steps too");
+        InputBindingLayout.Validate(config).Should().NotContain(i => i.Message.Contains("reads no input"), "a macro added by a layout is fired by its steps too");
         BindingValidator.Validate(new[] { Make.Context("other", Make.Bind(spin, InputSource.Nothing())) })
-            .Should().Contain(i => i.Rule == IssueRules.NoInput, "without a combo or macro it does need one");
+            .Should().Contain(i => i.Rule == IssueRules.NoInput, "without a macro it does need one");
     }
 
     private static (EnhancedInputConfig Config, EnhancedInputMappingContext Gameplay, ActionBinding JumpSpace, ActionBinding DashSpace) SharedSlot(EnhancedInputAction jump, EnhancedInputAction dash)
@@ -468,9 +460,8 @@ public class ReviewSixResourceTests
         config.Actions.Add(sprint);
         config.Contexts.Add(gameplay);
         var broken = new InputBindingLayout { Id = "broken", DisplayName = "Broken" };
-        var emptyCombo = new ComboTrigger();
-        emptyCombo.Steps.Add(null);
-        broken.SetTriggers(gameplay, jumpSpace, new InputTrigger[] { emptyCombo });
+        var emptyMacro = Make.Macro(new[] { Make.Step(null) });
+        broken.SetTriggers(gameplay, jumpSpace, new InputTrigger[] { emptyMacro });
         var clash = new InputBindingLayout { Id = "clash", DisplayName = "Clash" };
         clash.SetSource(gameplay, jumpSpace, InputSource.ForKey(Key.Shift));
         config.Layouts.Add(broken);
@@ -478,7 +469,7 @@ public class ReviewSixResourceTests
 
         BindingValidator.Validate(new[] { gameplay }).Should().BeEmpty("the base is fine");
         var issues = InputBindingLayout.Validate(config);
-        issues.Should().Contain(i => i.Layout == broken && i.IsError && i.BindingId == jumpSpace.Id && i.Message.Contains("combo step has no action"));
+        issues.Should().Contain(i => i.Layout == broken && i.IsError && i.BindingId == jumpSpace.Id && i.Message.Contains("step has no input or action"));
         var sprintShift = gameplay.Bindings[1];
         issues.Should().Contain(i => i.Layout == clash && i.Message.Contains("drives both"), "Shift now drives jump and sprint");
         (InputBindingLayout.IssuesOf(issues, clash, gameplay, jumpSpace).Count + InputBindingLayout.IssuesOf(issues, clash, gameplay, sprintShift).Count)
@@ -493,9 +484,9 @@ public class ReviewSixResourceTests
         var dash = Make.Action("dash", ActionValueKind.Axis1D);
         var alone = Make.Action("alone");
         var context = Make.Context("C",
-            Make.Bind(jump, Key.Space, new ChordTrigger { ChordAction = dash }),
+            Make.Bind(jump, Key.Space, new ConditionTrigger { Condition = ActionTriggeredCondition.Of(dash) }),
             Make.Bind(dash, Key.Shift, new CombineModifier { Action = jump, Operation = CombineOperation.Gate }),
-            Make.Bind(alone, Key.A, new ChordTrigger { ChordAction = dash }));
+            Make.Bind(alone, Key.A, new ConditionTrigger { Condition = ActionTriggeredCondition.Of(dash) }));
         var issues = BindingValidator.Validate(new[] { context });
         issues.Should().Contain(i => i.Rule == IssueRules.ActionReadCycle && i.Action == jump && i.Message.Contains("jump → dash → jump"));
         issues.Should().Contain(i => i.Rule == IssueRules.ActionReadCycle && i.Action == dash);

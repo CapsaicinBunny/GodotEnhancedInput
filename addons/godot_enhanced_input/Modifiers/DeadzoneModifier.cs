@@ -32,7 +32,7 @@ public enum DeadzoneShape
 [Tool]
 public partial class DeadzoneModifier : InputModifier
 {
-    private protected bool _adaptive;
+    private bool _adaptive;
     private DeadzoneShape _shape = DeadzoneShape.Radial;
 
     /// <summary>Per component (axial) or on the vector's length (radial, keeps the direction).</summary>

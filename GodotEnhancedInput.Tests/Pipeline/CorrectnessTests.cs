@@ -101,7 +101,7 @@ public class CorrectnessTests
         int dashes = 0;
         using var rig = new Rig().Add(Make.Context("C",
             Make.Bind(shift, Key.Shift),
-            Make.Bind(dash, Key.Space, new PressedTrigger(), new ChordTrigger { ChordAction = shift })));
+            Make.Bind(dash, Key.Space, new PressedTrigger(), new ConditionTrigger { Condition = ActionTriggeredCondition.Of(shift) })));
         rig.Player.Bind(dash, ActionEvents.Triggered, _ => dashes++);
         rig.Press(Key.Shift).Press(Key.Space).Release(Key.Space).Release(Key.Shift).Tick();
         dashes.Should().Be(1);
@@ -112,7 +112,7 @@ public class CorrectnessTests
     {
         var roll = Make.Action("roll");
         int rolls = 0;
-        using var rig = new Rig().Add(Make.Context("C", Make.Bind(roll, Key.D, new MultiTapTrigger())));
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(roll, Key.D, new TapTrigger { Taps = 2 })));
         rig.Player.Bind(roll, ActionEvents.Triggered, _ => rolls++);
         rig.Press(Key.D).Release(Key.D).Press(Key.D).Release(Key.D).Tick();   // a 4 fps frame
         rolls.Should().Be(1);
@@ -181,7 +181,7 @@ public class CorrectnessTests
     public void ActionModifiers_SeeTheBindingsNature()
     {
         var look = Make.Action("look", ActionValueKind.Axis2D);
-        look.Modifiers.Add(new DeltaTimeScaleModifier());
+        look.Modifiers.Add(new ScaleModifier { ByDeltaTime = true });
         using var rig = new Rig().Add(Make.Context("C", Make.Bind(look, InputSource.ForMouseMotion())));
         rig.Player.FeedEvent(new InputEventMouseMotion { Relative = new Vector2(10, 0) });
         rig.Tick();

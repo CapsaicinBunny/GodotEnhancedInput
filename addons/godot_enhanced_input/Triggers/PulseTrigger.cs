@@ -31,9 +31,6 @@ public partial class PulseTrigger : InputTrigger
     [Help("Most pulses per press, the first included (0: no limit).")]
     [Export(PropertyHint.Range, "0,100,1,or_greater")] public int MaxPulses { get; set; }
 
-    /// <summary>The pulse limit in force (the superseded <see cref="RepeatTrigger"/> counts its own way).</summary>
-    protected virtual int PulseLimit => MaxPulses;
-
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
     {
@@ -59,8 +56,7 @@ public partial class PulseTrigger : InputTrigger
             return TriggerPhase.Ongoing;
         }
 
-        int limit = PulseLimit;
-        if (limit > 0 && memory.Count >= limit) return TriggerPhase.Idle;
+        if (MaxPulses > 0 && memory.Count >= MaxPulses) return TriggerPhase.Idle;
 
         memory.Timer += context.Delta;
         double wait = !memory.Flag && InitialDelaySeconds >= 0f

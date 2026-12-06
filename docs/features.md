@@ -21,7 +21,7 @@ requirement IDs link the [design](design.md) to those tests).
 | Binding contexts: priority, per-channel consumption, blocking, ignore-held-until-released | ✅ | CTX-* |
 | A key held while hidden counts as held when it returns (no fresh press) | ✅ | EVT-4 |
 | 28 modifiers incl. rotation conversion, offset and smoothing | ✅ | [Modifiers](modifiers.md) |
-| 20 triggers incl. chords, combos, tap/hold, multi-tap, toggle, dwell | ✅ | [Triggers](triggers.md) |
+| Triggers incl. chords, tap/hold, multi-tap, toggle, dwell; combos as macros | ✅ | [Triggers](triggers.md) |
 | Phases and events (started, ongoing, triggered, completed, canceled) with timings | ✅ | |
 | Every input event evaluated in order within its frame; time split at each change | ✅ | EVT-1, EVT-3 |
 | Held actions fire once per frame; one-shots stay triggered to the frame's end | ✅ | EVT-2 |
@@ -91,7 +91,7 @@ requirement IDs link the [design](design.md) to those tests).
 | Three creatable assets (action, mapping context, config); Inspector *Add …* menus and typed input paths for everything inside them | ✅ | The grouped *Create New Resource* entry checked by hand in Godot 4.8; the Inspector menus checked in a headless editor |
 | Installing the addon into another project | ✅ | Checked by hand in the Godot 4.8 editor |
 | Input buffering: `ConsumeTriggered`, `WasTriggeredWithin`, `BufferTrigger`, input time | ✅ | Tests |
-| Cooldown, direction-sector and release-velocity triggers; double-click distance; combo tolerance | ✅ | Tests |
+| Cooldown, direction-sector and release-velocity triggers; double-click distance; a macro's step tolerance | ✅ | Tests |
 | Opposing inputs (SOCD rules) on key axes and composites | ✅ | Tests |
 | Adaptive deadzone and spring-damper modifiers | ✅ | Tests |
 | Fused orientation (`pad:orientation`, `device:orientation`) | ✅ / 🔌 | The filter and the source are tested with fed sensor values; real pads and phones not yet tried (axis signs) |

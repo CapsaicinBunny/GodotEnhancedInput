@@ -57,7 +57,7 @@ gravity (pointing to the ground at rest).
 | `Virtual` | a named value set from code or an on-screen control | `virtual:touch_move` | state |
 | `DeviceControl` | a control of a device from a backend (wheels, XR, custom hardware) | `@wheel:steering`, `@xr1:trigger` | state |
 | `Composite` | other sources combined (below) | `key:ctrl + key:s`, `mouse:left \| pad:rt`, `axis1d(pad:lt, pad:rt)` | from its parts |
-| `None` | nothing — e.g. a binding that only carries a combo trigger | `none` | — |
+| `None` | nothing — e.g. a binding that only carries a macro (a Sequence trigger) | `none` | — |
 
 Joypad sources with device −1 (`pad:`) read any pad the player owns; `pad2:` reads pad 2 only.
 Button and axis names follow Godot's enum names, case- and underscore-insensitive, with position
@@ -76,7 +76,7 @@ shows them all, and a [device profile](#device-profiles) can name them for promp
 
 Each source has a nature: **state** (held buttons, stick positions), **delta** (an amount per tick:
 mouse motion, scrolling, drags) or **absolute** (positions). Modifiers use it:
-`DeltaTimeScaleModifier` leaves deltas alone (they are already per tick), `IntegrateModifier` adds
+`ScaleModifier` by delta time leaves deltas alone (they are already per tick), `IntegrateModifier` adds
 deltas as they are and treats states as rates, `DifferentiateModifier` turns absolutes into movement.
 
 ### Composites

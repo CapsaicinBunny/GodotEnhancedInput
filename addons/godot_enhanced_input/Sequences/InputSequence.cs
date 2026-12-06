@@ -79,7 +79,7 @@ public partial class InputSequence : Resource
 
     /// <summary>
     /// When a run times out, a step that begins the sequence and whose action's events happen at that same moment starts
-    /// a new run at once, as a combo does: the press that came too late for the next step is the first of a new try. Off:
+    /// a new run at once: the press that came too late for the next step is the first of a new try. Off:
     /// that press is lost, and the first step waits for a fresh one. Only steps waiting for an action's events count.
     /// </summary>
     [Help("When a run times out, a first step's action firing at that same moment starts a new run at once (off: that press is lost).")]
@@ -432,8 +432,8 @@ public partial class InputSequence : Resource
         }
         var conditions = new ConditionContext(context.Player, context.Action, context.Delta);
         // Strict Order, a tolerance and a late press watch every action step's events, waited for or not: each step's
-        // action is read at every step (as a combo reads its steps'), and with a tolerance the time since its events
-        // last happened is kept (before Cancel When, as a combo does).
+        // action is read at every step, and with a tolerance the time since its events last happened is kept (before
+        // Cancel When).
         bool tolerant = ToleranceSeconds > 0f;
         if (tolerant || StrictOrder || RestartWithLatePress) Watch(run, context, tolerant);
         else run.Watched = run.AgesKept = false;
@@ -480,8 +480,8 @@ public partial class InputSequence : Resource
         }
         if (StrictOrder && !canceled && run.Started && StrayThisStep(run))
         {
-            // A step out of turn: the run starts over, and that press may begin the new one; as in a combo restarted
-            // this way, no step after it comes early in the same step.
+            // A step out of turn: the run starts over, and that press may begin the new one; no step after it comes early
+            // in the same step.
             Break(run, SequenceBreak.OutOfTurn, -1, context);
             return StartAtOnce(run, context, conditions, early: false);
         }
@@ -536,7 +536,7 @@ public partial class InputSequence : Resource
     }
 
     // Reads every action step's action at this step (in the order of the nodes; the read itself evaluates the action at
-    // this step, as a combo's reads did) and keeps, for each, whether the events its step waits for happened now: for
+    // this step) and keeps, for each, whether the events its step waits for happened now: for
     // the Triggered moment a fresh trigger, as the step itself counts it. With ages on it also keeps the time since
     // they last happened (infinite: not recently, or used for a step already). What was kept while not watched (an
     // option turned on later) is stale: the ages start over, and an action already triggered then is not fresh.

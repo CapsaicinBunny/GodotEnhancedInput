@@ -41,8 +41,7 @@ public enum ActionStepMoment
     Canceled,
     /// <summary>
     /// Any of the action's events in <see cref="PressNode.AnyOfEvents"/> (several at once, Ongoing among them; none: never).
-    /// Each counts at every step it happens in, as a combo step's events do: a triggered action counts while it stays
-    /// triggered.
+    /// Each counts at every step it happens in: a triggered action counts while it stays triggered.
     /// </summary>
     AnyOf,
 }

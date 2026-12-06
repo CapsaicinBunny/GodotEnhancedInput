@@ -6,7 +6,7 @@ namespace GodotEnhancedInput.Tests.Core;
 
 /// <summary>
 /// MOD-14, MOD-15, MOD-16: the modifier audit — new modes on Smoothing, Quantize, ViewRelative, Scale, Curve and
-/// Deadzone; the superseded types as thin forms of them; the Combine, Branch, Latch and FieldMask modifiers; Branch's cases
+/// Deadzone; the Combine, Branch, Latch and FieldMask modifiers; Branch's cases
 /// and blend weights, Smoothing's prediction, and the radial curve, snap angle, stick gates and edge ramp.
 /// </summary>
 [Collection("Godot")]
@@ -78,27 +78,6 @@ public class ModifierModeTests(EngineFixture fixture)
         var turned = ActionValue.ToQuaternion(RunRotation(smoothing, memory, new Quaternion(Vector3.Up, Mathf.Pi / 2f)));
         turned.GetAngle().Should().BeApproximately(0.1f, 1e-3f, "1 radian per second for 0.1 s");
         turned.Length().Should().BeApproximately(1f, 1e-4f);
-    }
-
-    [Fact]
-    public void SupersededTypes_AreTheirNewForms()
-    {
-        new RotationSmoothingModifier().Should().BeAssignableTo<SmoothingModifier>().Which.Mode.Should().Be(SmoothingMode.Exponential);
-        new RotationSmoothingModifier().Rate.Should().Be(20f);
-        new AdaptiveDeadzoneModifier().Adaptive.Should().BeTrue();
-        new DpiScaleModifier().ByScreenDpi.Should().BeTrue();
-        new FovScaleModifier().ByFieldOfView.Should().BeTrue();
-        new DeltaTimeScaleModifier().ByDeltaTime.Should().BeTrue();
-        new ExponentCurveModifier().Shape.Should().Be(CurveShape.Exponent);
-
-        // The same results as the new form.
-        var old = new AdaptiveDeadzoneModifier { RestSeconds = 0f };
-        var now = new DeadzoneModifier { Adaptive = true, RestSeconds = 0f };
-        var m1 = new ModifierMemory();
-        var m2 = new ModifierMemory();
-        foreach (var v in new[] { new Vector3(0.1f, 0.05f, 0), new Vector3(0.12f, 0.04f, 0), new Vector3(0.6f, 0.2f, 0) })
-            Run(old, m1, v).Should().Be(Run(now, m2, v));
-        Run(new ExponentCurveModifier(), new ModifierMemory(), new Vector3(-0.5f, 0.5f, 1f)).Should().Be(new Vector3(-0.25f, 0.25f, 1f));
     }
 
     [Fact]

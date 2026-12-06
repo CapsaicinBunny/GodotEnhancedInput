@@ -68,7 +68,7 @@ public sealed class BindingIssue
 
 /// <summary>
 /// Looks for mistakes in binding contexts before the game runs: bindings without an action or input,
-/// empty modifier and trigger slots, chords and combos that point nowhere, inputs that drive two
+/// empty modifier and trigger slots, chords and macros that point nowhere, inputs that drive two
 /// unrelated actions in one context, ambiguous rebind ids, unnamed or same-named actions, and actions
 /// whose value kind cannot be filled by the input bound to them. Used by the editor dock; also handy
 /// in a test that keeps a project's contexts clean.
@@ -371,19 +371,8 @@ public static class BindingValidator
                 case null:
                     add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty trigger slot.", at);
                     break;
-                case ChordTrigger chord when chord.Condition == null && chord.ChordAction == null:
-                    add(IssueSeverity.Error, IssueRules.MissingTriggerAction, "A chord trigger has no action to wait for.", at);
-                    break;
-                case ChordTrigger chord when chord.Condition == null && !bound.Contains(chord.ChordAction):
-                    add(IssueSeverity.Warning, IssueRules.UnboundTriggerAction, $"Chord action {chord.ChordAction.Name} is not bound in any of these contexts.", at);
-                    break;
-                case ChordBlockerTrigger blocker when blocker.Condition == null && blocker.BlockingAction == null:
-                    add(IssueSeverity.Error, IssueRules.MissingTriggerAction, "A chord blocker has no action.", at);
-                    break;
-                case PredicateTrigger predicate when predicate.Evaluator != null || predicate.Condition == null:
-                    break;   // decided by code the validator cannot see
                 case ConditionTrigger condition:
-                    CheckCondition(condition.ActiveCondition, at, "A Condition trigger", self, bound, add);
+                    CheckCondition(condition.Condition, at, "A Condition trigger", self, bound, add);
                     break;
                 case HoldTrigger { FireOnRelease: true } hold when hold.MaxSeconds > 0f && hold.MaxSeconds < hold.HoldSeconds:
                     add(IssueSeverity.Warning, IssueRules.ReleaseWindowTooShort, $"A Hold trigger fires on release after {hold.HoldSeconds:0.###} s but only up to {hold.MaxSeconds:0.###} s (it never fires).", at);
@@ -393,15 +382,6 @@ public static class BindingValidator
                     break;
                 case SequenceTrigger sequence:
                     CheckSequence(sequence.Sequence, at, self, bound, add);
-                    break;
-                case ComboTrigger combo:
-                    if (combo.Steps.Count == 0) add(IssueSeverity.Error, IssueRules.EmptyCombo, "A combo trigger has no steps.", at);
-                    for (int s = 0; s < combo.Steps.Count; s++)
-                    {
-                        var step = combo.Steps[s];
-                        if (step?.Action == null) add(IssueSeverity.Error, IssueRules.MissingTriggerAction, "A combo step has no action.", $"{at} step {s + 1}");
-                        else if (!bound.Contains(step.Action)) add(IssueSeverity.Warning, IssueRules.UnboundTriggerAction, $"Combo step {step.Action.Name} is not bound in any of these contexts.", $"{at} step {s + 1}");
-                    }
                     break;
             }
         }
@@ -898,14 +878,14 @@ public static class BindingValidator
     }
 
     /// <summary>
-    /// Whether triggers fire their binding by themselves, without the binding's own input: a combo (it reads other
-    /// actions) or a macro (it reads its steps' inputs). Such a binding needs no input of its own.
+    /// Whether triggers fire their binding by themselves, without the binding's own input: a macro (it reads its steps'
+    /// inputs and actions). Such a binding needs no input of its own.
     /// </summary>
     public static bool FiresWithoutInput(IEnumerable<InputTrigger> triggers)
     {
         if (triggers == null) return false;
         foreach (var trigger in triggers)
-            if (trigger is SequenceTrigger or ComboTrigger) return true;
+            if (trigger is SequenceTrigger) return true;
         return false;
     }
 
@@ -1006,9 +986,7 @@ public static class IssueRules
     public const string IntegerRangeSwapped = "integer-range-swapped";
     public const string UnsupportedModifier = "unsupported-modifier";
     public const string MissingTriggerField = "missing-trigger-field";
-    public const string MissingTriggerAction = "missing-trigger-action";
     public const string UnboundTriggerAction = "unbound-trigger-action";
-    public const string EmptyCombo = "empty-combo";
     public const string ControllersWithoutPad = "controllers-without-pad";
     public const string MissingModifierAction = "missing-modifier-action";
     public const string UnboundModifierAction = "unbound-modifier-action";
@@ -1080,9 +1058,7 @@ public static class IssueRules
         [IntegerRangeSwapped] = "Integer range swapped",
         [UnsupportedModifier] = "Modifier cannot apply",
         [MissingTriggerField] = "Trigger field missing",
-        [MissingTriggerAction] = "Trigger without its action",
         [UnboundTriggerAction] = "Trigger action not mapped",
-        [EmptyCombo] = "Combo without steps",
         [ControllersWithoutPad] = "Controller limit on non-pad input",
         [MissingModifierAction] = "Modifier without its action",
         [UnboundModifierAction] = "Modifier action not mapped",

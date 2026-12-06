@@ -55,7 +55,7 @@ public partial class CurveView : Control
     /// </summary>
     public static CurveView Preview(InputModifier modifier, ActionValueKind kind, Color colour, float height)
     {
-        if (modifier is not (CurveModifier or ExponentCurveModifier or DeadzoneModifier or AntiDeadzoneModifier or RemapModifier or ClampModifier or QuantizeModifier))
+        if (modifier is not (CurveModifier or DeadzoneModifier or AntiDeadzoneModifier or RemapModifier or ClampModifier or QuantizeModifier))
             return null;
         int axes = kind switch { ActionValueKind.Axis2D => 2, ActionValueKind.Axis3D or ActionValueKind.Axis4D => 3, _ => 1 };
         var view = new CurveView { CustomMinimumSize = new Vector2(0, height), MouseFilter = MouseFilterEnum.Pass };

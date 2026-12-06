@@ -46,8 +46,8 @@ public class ModifierTests
         => Near(Run(new ScaleModifier { Scale = new Vector3(2, -1, 0.5f) }, new Vector3(1, 2, 4)), new Vector3(2, -2, 2));
 
     [Fact]
-    public void DeltaTimeScale_MultipliesByDelta()
-        => Near(Run(new DeltaTimeScaleModifier(), new Vector3(10, 0, 0), delta: 0.5), new Vector3(5, 0, 0));
+    public void Scale_ByDeltaTime_MultipliesByDelta()
+        => Near(Run(new ScaleModifier { ByDeltaTime = true }, new Vector3(10, 0, 0), delta: 0.5), new Vector3(5, 0, 0));
 
     [Fact]
     public void Negate_FlipsChosenComponents()
@@ -92,8 +92,8 @@ public class ModifierTests
     }
 
     [Fact]
-    public void ExponentCurve_KeepsSign()
-        => Near(Run(new ExponentCurveModifier { Exponent = new Vector3(2, 3, 1) }, new Vector3(-0.5f, 0.5f, -0.25f)),
+    public void Curve_Exponent_KeepsSign()
+        => Near(Run(new CurveModifier { Shape = CurveShape.Exponent, Exponent = new Vector3(2, 3, 1) }, new Vector3(-0.5f, 0.5f, -0.25f)),
             new Vector3(-0.25f, 0.125f, -0.25f));
 
     [Fact]
@@ -145,13 +145,13 @@ public class ModifierTests
     }
 
     [Fact]
-    public void FovScale_ScalesByFieldOfView()
+    public void Scale_ByFieldOfView_ScalesByTheView()
     {
         using var rig = new Rig();
         rig.Player.ViewFovOverride = 37.5f;
         float expected = Mathf.Tan(Mathf.DegToRad(18.75f)) / Mathf.Tan(Mathf.DegToRad(37.5f));
-        Near(Run(new FovScaleModifier { ReferenceFov = 75f }, new Vector3(1, 1, 0), player: rig.Player), new Vector3(expected, expected, 0));
-        Near(Run(new FovScaleModifier(), new Vector3(1, 1, 0)), new Vector3(1, 1, 0));
+        Near(Run(new ScaleModifier { ByFieldOfView = true, ReferenceFov = 75f }, new Vector3(1, 1, 0), player: rig.Player), new Vector3(expected, expected, 0));
+        Near(Run(new ScaleModifier { ByFieldOfView = true }, new Vector3(1, 1, 0)), new Vector3(1, 1, 0));
     }
 
     [Fact]

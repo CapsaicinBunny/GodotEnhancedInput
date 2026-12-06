@@ -350,7 +350,7 @@ public partial class InputPlayer : IChannelMask
     }
 
     /// <summary>
-    /// A one-shot that fired at an input event this frame (pressed, released, tap, combo…) stays triggered until the
+    /// A one-shot that fired at an input event this frame (pressed, released, tap, macro…) stays triggered until the
     /// frame ends, as frame-based code expects; it ends on the next frame. True when the phase is carried over (the
     /// caller keeps the value it fired with).
     /// </summary>

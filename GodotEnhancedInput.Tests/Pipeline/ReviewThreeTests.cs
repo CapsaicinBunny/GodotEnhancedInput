@@ -74,17 +74,15 @@ public class ReviewThreeTests
     }
 
     [Fact]
-    public void ACombo_SeesItsStepsInOrder_WithinOneFrame()
+    public void AnActionMacro_SeesItsStepsInOrder_WithinOneFrame()
     {
         var a = Make.Action("a");
         var b = Make.Action("b");
         var special = Make.Action("special");
-        var combo = new ComboTrigger();
-        combo.Steps.Add(ComboStep.Create(a));
-        combo.Steps.Add(ComboStep.Create(b, timeLimit: 0.5f));
+        var macro = Make.Macro(new[] { Make.Step(a), Make.Step(b, within: 0.5f) });
         int fired = 0;
         using var rig = new Rig().Add(Make.Context("C",
-            Make.Bind(special, InputSource.Nothing(), combo),
+            Make.Bind(special, InputSource.Nothing(), macro),
             Make.Bind(a, Key.J, new PressedTrigger()),
             Make.Bind(b, Key.K, new PressedTrigger())));
         rig.Player.Bind(special, ActionEvents.Triggered, _ => fired++);

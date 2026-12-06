@@ -59,7 +59,7 @@ public class StressTests
         InputPlayer player = null;
         using var rig = new Rig().Add(Make.Context("C",
             Make.Bind(jump, Key.Space),
-            Make.Bind(probe, Key.P, new PredicateTrigger { Evaluator = _ => { player.Tick(1.0); return TriggerPhase.Triggered; } })));
+            Make.Bind(probe, Key.P, new CodeTrigger { Rule = _ => { player.Tick(1.0); return TriggerPhase.Triggered; } })));
         player = rig.Player;
         int triggered = 0;
         rig.Player.Bind(jump, ActionEvents.Triggered, _ => { triggered++; rig.Player.Tick(1.0); });
@@ -78,8 +78,8 @@ public class StressTests
         var a = Make.Action("a");
         var b = Make.Action("b");
         using var rig = new Rig().Add(Make.Context("C",
-            Make.Bind(a, Key.A, new ChordTrigger { ChordAction = b }),
-            Make.Bind(b, Key.B, new ChordTrigger { ChordAction = a })));
+            Make.Bind(a, Key.A, new ConditionTrigger { Condition = ActionTriggeredCondition.Of(b) }),
+            Make.Bind(b, Key.B, new ConditionTrigger { Condition = ActionTriggeredCondition.Of(a) })));
         var act = () => rig.Press(Key.A).Press(Key.B).Tick(10).Release(Key.A).Tick(3);
         act.Should().NotThrow();
         rig.Player.GetPhase(a).Should().NotBe(TriggerPhase.Triggered, "a cycle can never be satisfied");

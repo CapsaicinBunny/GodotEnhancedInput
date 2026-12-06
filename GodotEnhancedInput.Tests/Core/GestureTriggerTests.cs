@@ -6,7 +6,7 @@ using static GodotEnhancedInput.TriggerPhase;
 
 namespace GodotEnhancedInput.Tests.Core;
 
-/// <summary>Direction sectors, release velocity, double-click distance and combo tolerance.</summary>
+/// <summary>Direction sectors, release velocity, double-click distance and a macro's tolerance.</summary>
 [Collection("Godot")]
 public class GestureTriggerTests
 {
@@ -75,10 +75,10 @@ public class GestureTriggerTests
     }
 
     [Fact]
-    public void MultiTap_MaxDistance_RequiresTheSameSpot()
+    public void DoubleTap_MaxDistance_RequiresTheSameSpot()
     {
         using var rig = new Rig();
-        var doubleClick = new MultiTapTrigger { Taps = 2, MaxDistance = 8f };
+        var doubleClick = new TapTrigger { Taps = 2, MaxDistance = 8f };
         var memory = new TriggerMemory();
         TriggerPhase Tap(float value, Vector2 at)
         {
@@ -94,18 +94,15 @@ public class GestureTriggerTests
         Tap(0, new Vector2(103, 101)).Should().Be(Triggered, "close enough to the first tap");
     }
 
-    private static (Rig Rig, EnhancedInputAction Special) ComboRig(float tolerance, bool ignoreOutOfOrder = false)
+    private static (Rig Rig, EnhancedInputAction Special) MacroRig(float tolerance, bool strictOrder = true)
     {
         var down = Make.Action("down");
         var forward = Make.Action("forward");
         var punch = Make.Action("punch");
         var special = Make.Action("special");
-        var combo = new ComboTrigger { ToleranceSeconds = tolerance, IgnoreOutOfOrder = ignoreOutOfOrder };
-        combo.Steps.Add(ComboStep.Create(down));
-        combo.Steps.Add(ComboStep.Create(forward, timeLimit: 0.5f));
-        combo.Steps.Add(ComboStep.Create(punch, timeLimit: 0.5f));
+        var macro = Make.Macro(new[] { Make.Step(down), Make.Step(forward, within: 0.5f), Make.Step(punch, within: 0.5f) }, tolerance, strictOrder);
         var rig = new Rig().Add(Make.Context("C",
-            Make.Bind(special, InputSource.Nothing(), combo),
+            Make.Bind(special, InputSource.Nothing(), macro),
             Make.Bind(down, Key.S, new PressedTrigger()),
             Make.Bind(forward, Key.D, new PressedTrigger()),
             Make.Bind(punch, Key.J, new PressedTrigger())));
@@ -113,9 +110,9 @@ public class GestureTriggerTests
     }
 
     [Fact]
-    public void Combo_Tolerance_AcceptsTheButtonAMomentEarly()
+    public void Macro_Tolerance_AcceptsTheButtonAMomentEarly()
     {
-        var (rig, special) = ComboRig(tolerance: 0.05f);
+        var (rig, special) = MacroRig(tolerance: 0.05f);
         using var _ = rig;
         rig.Press(Key.S).Tick().Release(Key.S).Tick();
         rig.Press(Key.J).Tick();       // the punch comes 2 frames before the last direction
@@ -124,9 +121,9 @@ public class GestureTriggerTests
     }
 
     [Fact]
-    public void Combo_Strict_RejectsTheSameInput()
+    public void Macro_InOrder_RejectsTheSameInput()
     {
-        var (rig, special) = ComboRig(tolerance: 0f);
+        var (rig, special) = MacroRig(tolerance: 0f);
         using var _ = rig;
         rig.Press(Key.S).Tick().Release(Key.S).Tick();
         rig.Press(Key.J).Tick();
@@ -135,9 +132,9 @@ public class GestureTriggerTests
     }
 
     [Fact]
-    public void Combo_Tolerance_DoesNotReachBackTooFar()
+    public void Macro_Tolerance_DoesNotReachBackTooFar()
     {
-        var (rig, special) = ComboRig(tolerance: 0.05f);
+        var (rig, special) = MacroRig(tolerance: 0.05f);
         using var _ = rig;
         rig.Press(Key.S).Tick().Release(Key.S).Tick();
         rig.Press(Key.J).Tick().Release(Key.J).TickFor(0.2);
@@ -146,9 +143,9 @@ public class GestureTriggerTests
     }
 
     [Fact]
-    public void Combo_IgnoreOutOfOrder_SurvivesAStrayStep()
+    public void Macro_WithoutStrictOrder_SurvivesAStrayStep()
     {
-        var (rig, special) = ComboRig(tolerance: 0f, ignoreOutOfOrder: true);
+        var (rig, special) = MacroRig(tolerance: 0f, strictOrder: false);
         using var _ = rig;
         rig.Press(Key.S).Tick().Release(Key.S).Tick();
         rig.Press(Key.J).Tick().Release(Key.J).Tick();   // stray

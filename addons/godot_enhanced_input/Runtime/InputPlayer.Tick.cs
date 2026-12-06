@@ -424,7 +424,7 @@ public partial class InputPlayer
 
     /// <summary>
     /// For every bound action whose triggers or modifiers (its bindings' or its own, as the layout has them) read other
-    /// actions or raw inputs of their own (combos, macros, chords, conditions, Combine, Latch, Branch): what they read,
+    /// actions or raw inputs of their own (macros, chords, conditions, Combine, Latch, Branch): what they read,
     /// so an input event evaluates them only when it touches one of those — the raw inputs join the channel index, the
     /// actions the readers index. An action whose reads cannot all be known (code predicates, a custom trigger,
     /// modifier, condition or macro step, a cooldown's own timing) is evaluated at every step instead, as before. Every
@@ -821,16 +821,9 @@ internal sealed class ReadCollector
     {
         if (trigger == null || !trigger.ReadsOtherActions) return;
         var type = trigger.GetType();
-        if (type == typeof(ComboTrigger))
-        {
-            var combo = (ComboTrigger)trigger;
-            foreach (var step in combo.Steps) if (step?.Action != null) Actions.Add(step.Action);
-            foreach (var cancel in combo.CancelActions) if (cancel != null) Actions.Add(cancel);
-        }
-        else if (type == typeof(SequenceTrigger)) Sequence(((SequenceTrigger)trigger).Sequence);
-        else if (type == typeof(ConditionTrigger) || type == typeof(ChordTrigger) || type == typeof(ChordBlockerTrigger))
-            Condition(((ConditionTrigger)trigger).ActiveCondition);
-        else Known = false;   // code (Predicate), a cooldown's own timing, or a trigger of the project's own
+        if (type == typeof(SequenceTrigger)) Sequence(((SequenceTrigger)trigger).Sequence);
+        else if (type == typeof(ConditionTrigger)) Condition(((ConditionTrigger)trigger).Condition);
+        else Known = false;   // a cooldown's own timing, or a trigger of the project's own
     }
 
     public void Modifier(InputModifier modifier)

@@ -861,7 +861,7 @@ public partial class InputBindingLayout : Resource
     }
 
     // The binding validator's checks on the bindings as the layout makes them (its overrides and added bindings, its
-    // parents' too): what the layout brings that the base does not have — an empty trigger slot, a combo step without
+    // parents' too): what the layout brings that the base does not have — an empty trigger slot, a macro step without
     // an action, a Branch inside itself, an input that now drives two actions — reported on the binding it concerns.
     private static void ValidateResolved(EnhancedInputConfig config, InputBindingLayout layout, List<LayoutIssue> issues)
     {

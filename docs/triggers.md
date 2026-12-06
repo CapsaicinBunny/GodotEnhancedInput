@@ -25,7 +25,6 @@ on the lower crossing. Structured values are actuated by their flags and ignore 
 | `TapTrigger` | explicit | Ongoing while held; triggered on release if released within `TapSeconds`; held longer → canceled. With `Taps` above 1, triggered on the release that completes that many taps (2: a double tap); each press must be released within `TapSeconds` and the next must start within `GapSeconds`, otherwise it starts over; with `MaxDistance`, every tap must land within that many pixels of the first (a double-click on one spot), measured at the pointer that made it: a touch binding's finger, the mouse for a mouse button or an input without a pointer. `TapSeconds` 0 accepts presses of any length: with several taps, that counts mashing. With **`Exclusive`** it fires only for exactly `Taps` taps: after the last release it waits `GapSeconds` for another (see [single and double tap](#single-and-double-tap-on-one-key)). | `TapSeconds`, `Taps`, `GapSeconds`, `MaxDistance`, `Exclusive` |
 | `PulseTrigger` | explicit | While held: triggered on the first tick (`TriggerOnStart`), then every `IntervalSeconds`, ongoing in between; after `MaxPulses` (0 = unlimited, the start pulse counts) idle until released. With `InitialDelaySeconds` (−1: the interval) the second pulse waits longer — a held key in a text field: the press, a pause, then quick repeats. | `IntervalSeconds`, `TriggerOnStart`, `InitialDelaySeconds`, `MaxPulses` |
 | `ConditionTrigger` | by `Mode` | Asks an [`InputCondition`](conditions.md): **Require** (implicit) — the binding fires only while it holds (chords: "requires Sprint triggered"); **Block** (blocker) — quiet while it holds ("not while aiming"); **Fire** (explicit) — fires while it holds, whatever its own input. `CheckAt` **AtPress** asks once, when the binding's input goes down, and keeps the answer until release: modifier-first chords. | `Condition`, `Mode`, `CheckAt` |
-| `ComboTrigger` | explicit | Steps of other actions, in order, each within its time limit. Ongoing while partway; triggered when the last step completes. Starts over on timeout, on a step action completing out of order, or when a cancel action triggers. `ToleranceSeconds` lets near-simultaneous steps arrive in either order; `IgnoreOutOfOrder` keeps stray steps from breaking it. | `Steps` (`ComboStep`: action, completing events, time limit), `CancelActions`, `ToleranceSeconds`, `IgnoreOutOfOrder` |
 | `BufferTrigger` | explicit | Input buffering in data: a press stays triggered for `BufferSeconds`, held or not; a new press restarts it. Read it with `ConsumeTriggered` so one press is used once (see [buffering](#input-buffering)). | `BufferSeconds` |
 | `CooldownTrigger` | blocker | After the action fired, it cannot fire again for `CooldownSeconds`. Shared by all the action's bindings; never cuts an activation short. `Remaining(player, action)` for a cooldown display. | `CooldownSeconds` |
 | `DirectionTrigger` | explicit | Triggered while a 2D value points into a sector (`Direction` ± `SectorDegrees`/2) and is actuated — directional attacks, 4/8-way gestures, radial menus. `Once` fires on entering the sector. Up is (0, −1). | `Direction`, `SectorDegrees`, `Once` |
@@ -97,21 +96,21 @@ plain A that was already held is not turned into the special. Both in the same s
 
 ## Combos
 
-A combo is a trigger on a binding of its own — usually with source `None`:
+A combo — jump, then dash within 0.6 s — is a [macro](sequences.md): a binding of its own with no input, whose
+`SequenceTrigger` waits for the other actions' events in order:
 
 ```csharp
-var spin = new ComboTrigger();
-spin.Steps.Add(ComboStep.Create(jump));                                   // first step: no time limit
-spin.Steps.Add(ComboStep.Create(dash, ActionEvents.Triggered, 0.6f));    // within 0.6 s
-gameplay.Add(spinAction, InputSource.Nothing(), spin);
+var spin = InputSequence.Chain(
+    PressNode.Of(jump),                                  // first step: no time limit
+    new PressNode { Source = StepSource.Action, Action = dash, MaxSeconds = 0.6f });   // within 0.6 s
+gameplay.Add(spinAction, InputSource.Nothing(), new SequenceTrigger { Sequence = spin });
 ```
 
-Give step actions a `PressedTrigger` (or complete steps on `Started`): an action without triggers
-is triggered on *every* tick it is held, which would complete several steps at once.
-
-For fighting-game motions, `ToleranceSeconds` (e.g. 0.05) accepts steps that arrive within that time of
-each other in either order — the punch a frame before the last direction — and `IgnoreOutOfOrder`
-keeps an extra step action (a rolled diagonal) from restarting the combo.
+A step on an action waits for it to become triggered (or started, completed, canceled, or **Any Of** several
+events). For fighting-game motions, the sequence's `ToleranceSeconds` (e.g. 0.05) accepts steps that arrive within
+that time of each other in either order — the punch a frame before the last direction — and `StrictOrder` restarts
+it when a step's action fires out of turn (off, a stray step action is ignored). See
+[how strictly steps come in order](sequences.md).
 
 ## Input buffering
 
@@ -143,22 +142,6 @@ the same `GapSeconds`. One tap selects, once the gap has passed with no second t
 not fire. Exactly one of them fires. The price is the wait: the single tap fires a gap after its release. Each
 binding and each player keeps its own count, so two players' taps never mix.
 
-## Superseded triggers
-
-These are now a mode of the trigger that covers them. They still load and behave as before — saved
-mappings keep their property names — but *Add trigger* and the Inspector no longer offer them:
-
-| Type | Now |
-|---|---|
-| `HysteresisTrigger` (`PressThreshold`, `ReleaseThreshold`) | `ThresholdTrigger`, `Direction` **WhileAbove** (threshold halfway, band the difference) |
-| `HoldReleaseTrigger` | `HoldTrigger`, `FireOnRelease` |
-| `MultiTapTrigger` | `TapTrigger`, `Taps` 2 or more |
-| `RepeatTrigger` (`TriggerOnPress`, `MaxRepeats` not counting the press) | `PulseTrigger`, `InitialDelaySeconds` (`TriggerOnStart`, `MaxPulses` counting it) |
-| `ChordTrigger` (`ChordAction`) | `ConditionTrigger`, **Require**, `ActionTriggeredCondition` |
-| `ChordBlockerTrigger` (`BlockingAction`) | `ConditionTrigger`, **Block**, `ActionTriggeredCondition` |
-| `PredicateTrigger` (`Evaluator`, `TriggerRole`) | `ConditionTrigger` with a `PredicateCondition`; a C# `Evaluator` that returns a phase still works |
-| `ComboTrigger` (`Steps`, `CancelActions`) | a macro: `SequenceTrigger` (`SequenceBuilder.FromCombo`). *Convert combos to macros…* in the Problems tab converts the project's combos when asked (undoable), and a combo's card has *Convert to macro*. The macro behaves exactly as the combo: `ToleranceSeconds` becomes the sequence's `ToleranceSeconds`, the restart on a step out of turn its `StrictOrder` (`IgnoreOutOfOrder` off), and a step on Triggered or on several events a step's **Any Of**. |
-
 ## Writing your own
 
 ```csharp
@@ -181,4 +164,7 @@ Mark it `[Tool]` and it appears in the Inspector's *Add Trigger…* menu (no `[G
 Override `Role` to make a trigger implicit or a blocker. Use `context.Player.GetPhaseThisTick(action)`
 or `GetEventsThisTick(action)` to depend on other actions, and override `ReadsOtherActions` so the action
 is evaluated at every step. A rule that is true or false rather than a phase is better written as an
-[`InputCondition`](conditions.md): triggers, the Branch modifier and later layers and macros can share it.
+[`InputCondition`](conditions.md) on a `ConditionTrigger` (a `PredicateCondition` for code): triggers, the Branch
+modifier and later layers and macros can share it. Code that decides a phase of its own — ongoing while it charges,
+then triggered — or reads the binding's value is a trigger of your own, as above: `Update` gets the whole context
+(value, magnitude, delta, player, memory) and returns any phase.

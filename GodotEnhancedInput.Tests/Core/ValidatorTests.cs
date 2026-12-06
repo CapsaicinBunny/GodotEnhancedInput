@@ -34,8 +34,8 @@ public class ValidatorTests
             Make.Bind(null, Key.Q),                           // no action
             Make.Bind(other, (InputSource)null),             // no input
             Make.Bind(move, Key.D),                           // 1 axis for a 2D action
-            Make.Bind(nameless, Key.N, new ChordTrigger()),   // chord to nothing
-            Make.Bind(jump, Key.J, new ChordTrigger { ChordAction = Make.Action("unbound") }));
+            Make.Bind(nameless, Key.N, new ConditionTrigger()),   // chord to nothing
+            Make.Bind(jump, Key.J, new ConditionTrigger { Condition = ActionTriggeredCondition.Of(Make.Action("unbound")) }));
         context.Bindings[0].Rebindable("same");
         context.Bindings[1].Rebindable("same");
         context.Bindings[0].Modifiers.Add(null);
@@ -47,7 +47,7 @@ public class ValidatorTests
         issues.Should().Contain(i => i.Message.Contains("drives both"), all);
         issues.Should().Contain(i => i.Message.Contains("has no input"), all);
         issues.Should().Contain(i => i.Message.Contains("only the first axis"), all);
-        issues.Should().Contain(i => i.Severity == IssueSeverity.Error && i.Message.Contains("chord trigger has no action"), all);
+        issues.Should().Contain(i => i.Severity == IssueSeverity.Error && i.Message.Contains("Condition trigger has no condition"), all);
         issues.Should().Contain(i => i.Message.Contains("not bound in any"), all);
         issues.Should().Contain(i => i.Message.Contains("Rebind id \"same\""), all);
         issues.Should().Contain(i => i.Message.Contains("Empty modifier slot"), all);
@@ -64,7 +64,7 @@ public class ValidatorTests
         var a = Make.Context("A", Make.Bind(modifier, Key.Shift));
         var b = Make.Context("B",
             Make.Bind(walk, Key.W),
-            Make.Bind(dash, Key.W, new ChordTrigger { ChordAction = modifier }));
+            Make.Bind(dash, Key.W, new ConditionTrigger { Condition = ActionTriggeredCondition.Of(modifier) }));
         BindingValidator.Validate(new[] { a, b }).Should().NotContain(i => i.Severity >= IssueSeverity.Warning);
     }
 
@@ -73,7 +73,7 @@ public class ValidatorTests
     {
         // One binding, two empty slots and two chords to nothing: four issues, four keys.
         var jump = Make.Action("jump");
-        var binding = Make.Bind(jump, Key.Space, new ChordTrigger(), new ChordTrigger());
+        var binding = Make.Bind(jump, Key.Space, new ConditionTrigger(), new ConditionTrigger());
         binding.Modifiers.Add(null);
         binding.Triggers.Add(null);
         var context = Make.Context("Game", binding);
@@ -81,9 +81,9 @@ public class ValidatorTests
         issues.Select(i => i.Key).Should().OnlyHaveUniqueItems();
         issues.Single(i => i.Message == "Empty modifier slot.").Key.Should().Be("empty-slot|jump|key:space|modifier 1");
 
-        var firstChord = issues.First(i => i.Rule == IssueRules.MissingTriggerAction);
+        var firstChord = issues.First(i => i.Rule == IssueRules.MissingCondition);
         context.IntentionalIssues = new[] { firstChord.Key };
-        var again = BindingValidator.Validate(new[] { context }).Where(i => i.Rule == IssueRules.MissingTriggerAction).ToList();
+        var again = BindingValidator.Validate(new[] { context }).Where(i => i.Rule == IssueRules.MissingCondition).ToList();
         again.Should().HaveCount(2);
         again.Count(i => i.IsIntentional).Should().Be(1, "only the chord that was marked");
     }
@@ -97,7 +97,7 @@ public class ValidatorTests
             Make.Bind(jump, Key.Space),
             Make.Bind(fire, Key.Space),
             Make.Bind(null, Key.Q),
-            Make.Bind(jump, Key.J, new ChordTrigger()));
+            Make.Bind(jump, Key.J, new ConditionTrigger()));
         context.Bindings[0].Rebindable("same");
         context.Bindings[1].Rebindable("same");
         var issues = BindingValidator.Validate(new[] { context });

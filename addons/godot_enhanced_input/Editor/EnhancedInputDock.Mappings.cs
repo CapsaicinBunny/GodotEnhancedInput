@@ -540,17 +540,6 @@ public partial class EnhancedInputDock
             text.AddChild(name);
             var summary = item == null ? string.Empty : Describe(item);
             if (summary.Length > 0) text.AddChild(_ui.MutedLabel(summary, small: true, wrap: true));
-            if (!modifiers && item is ComboTrigger)
-            {
-                // Under the summary, not beside it: beside it, the summary would be squeezed to a word a line.
-                var convert = new Button
-                {
-                    Text = "Convert to macro", SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
-                    TooltipText = "Replace this combo with the macro it stands for, and open it in the Graph tab (undo puts the combo back). Combos are converted only when asked: here, or for the whole project with Convert combos to macros… in the Problems tab.",
-                };
-                convert.Pressed += () => ConvertToSequence(index);
-                text.AddChild(convert);
-            }
             row.AddChild(text);
             var up = new Button { Icon = _ui.Icon("MoveUp"), Flat = true, TooltipText = "Move up", Disabled = i == 0 };
             up.Pressed += () => MoveStackItem(modifiers, index, -1);
@@ -580,7 +569,7 @@ public partial class EnhancedInputDock
         if (item is ConditionTrigger condition)
         {
             string mode = condition.Role switch { TriggerRole.Blocker => "Block", TriggerRole.Explicit => "Fire", _ => "Require" };
-            string text = $"{mode}: {condition.ActiveCondition?.Describe() ?? "(no condition)"}";
+            string text = $"{mode}: {condition.Condition?.Describe() ?? "(no condition)"}";
             return condition.CheckAt == ConditionCheck.AtPress ? text + " · checked at press" : text;
         }
         Resource fresh = null;

@@ -62,7 +62,7 @@ debug overlay (`InputDebugOverlay`) open. Tick a box only after seeing the behav
 
 - [ ] **Non-QWERTY layouts** (AZERTY, QWERTZ, Dvorak): physical bindings stay in place; label bindings follow the printed key; prompts show the printed key.
 - [ ] **Modifier chords** (Ctrl/Shift/Alt + key) and key repeat (echo events ignored).
-- [ ] **Mouse**: extra buttons, wheel notches and smooth scrolling, high-DPI mice with `DpiScale` / sensitivity settings, raw motion vs pointer position.
+- [ ] **Mouse**: extra buttons, wheel notches and smooth scrolling, high-DPI mice with `Scale` by screen DPI / sensitivity settings, raw motion vs pointer position.
 - [ ] **Focus loss**: alt-tab while holding a key — the action is canceled (a release-to-throw does not throw), nothing stays stuck.
 - [ ] **Stuck keys**: hold a key, click another window, release, come back — `ReleaseStuckInput` lets go of it within a frame.
 - [ ] **Low frame rate**: at 5–10 fps, quick taps, double taps and chords pressed in order still register in the frame they happened.
