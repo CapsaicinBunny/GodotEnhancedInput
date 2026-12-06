@@ -75,13 +75,25 @@ public static class InputGlyphs
         if (binding == null) return new List<string>();
         var before = _xr;
         _xr = binding.Controllers;   // an XR mapping for one controller draws that controller's glyphs
-        try
-        {
-            var own = binding.PromptGlyphFor(FamilyOf(binding.Source, style));
-            if (HasFile(own)) return new List<string> { own.ResourcePath };
-            return GetGlyphPaths(binding.Source, style, outline);
-        }
+        try { return GlyphPathsIn(binding, style, outline); }
         finally { _xr = before; }
+    }
+
+    // A source's glyph files for a mapping limited to some controllers (an XR control draws that controller's glyphs).
+    private static List<string> GetGlyphPaths(InputSource source, JoypadStyle style, ControllerTypes controllers, bool outline)
+    {
+        var before = _xr;
+        _xr = controllers;
+        try { return GetGlyphPaths(source, style, outline); }
+        finally { _xr = before; }
+    }
+
+    // A binding's glyph files for the controllers already set in _xr.
+    private static List<string> GlyphPathsIn(ActionBinding binding, JoypadStyle style, bool outline)
+    {
+        var own = binding.PromptGlyphFor(FamilyOf(binding.Source, style));
+        if (HasFile(own)) return new List<string> { own.ResourcePath };
+        return GetGlyphPaths(binding.Source, style, outline);
     }
 
     // The XR controllers the glyphs being looked up are for (a mapping's ActionBinding.Controllers); see DeviceControlGlyph.
@@ -270,13 +282,14 @@ public static class InputGlyphs
     /// <paramref name="tint"/>. Null when it has no glyphs or one cannot be read.
     /// </summary>
     public static ImageTexture RenderStrip(ActionBinding binding, JoypadStyle style, int height, GlyphTone tone, Color tint, bool outline = false)
-        => binding == null ? null : RenderMapping(binding, null, style, height, tone, tint, outline);
+        => binding == null ? null : RenderMapping(binding, binding.Controllers, null, style, height, tone, tint, outline);
 
     /// <summary>
     /// A prompt's glyphs as one strip, for what is bound <b>now</b>: the source in use (rebinds applied) in the prompt's
     /// controller family (<see cref="ActionPrompt.Style"/>). The binding's own <see cref="ActionBinding.PromptGlyph"/>
     /// shows while it is not rebound (it pictures the original input); its <see cref="ActionBinding.PromptTint"/> and
-    /// <see cref="ActionBinding.PromptFlair"/> belong to the mapping and stay. Null when there are no glyphs.
+    /// <see cref="ActionBinding.PromptFlair"/> belong to the mapping and stay. An XR mapping is drawn for the controllers
+    /// the player's layout limits it to (<see cref="ActionPrompt.Controllers"/>). Null when there are no glyphs.
     /// </summary>
     public static ImageTexture RenderStrip(ActionPrompt prompt, int height, GlyphTone tone, Color tint, bool outline = false)
     {
@@ -290,7 +303,7 @@ public static class InputGlyphs
         {
             // The layout's glyph (or the automatic one of its source), with the mapping's tint and flair.
             var glyph = prompt.LayoutGlyph;
-            var paths = glyph == null ? GetGlyphPaths(prompt.Source, prompt.Style, outline)
+            var paths = glyph == null ? GetGlyphPaths(prompt.Source, prompt.Style, prompt.Controllers, outline)
                 : new List<string> { HasFile(glyph) ? glyph.ResourcePath : EmbeddedPath(glyph) };
             if (paths.Count == 0) return null;
             var flair = FlairPathOf(binding) ?? (binding.PromptFlair != null ? EmbeddedPath(binding.PromptFlair) : null);
@@ -299,14 +312,15 @@ public static class InputGlyphs
                 : RenderStrip(paths, height, tone, tint, flair: flair);
         }
         bool rebound = !ReferenceEquals(prompt.Source, binding.Source);
-        return RenderMapping(binding, rebound ? prompt.Source : null, prompt.Style, height, tone, tint, outline);
+        return RenderMapping(binding, prompt.Controllers, rebound ? prompt.Source : null, prompt.Style, height, tone, tint, outline);
     }
 
-    // A mapping's strip: its own glyph (unless rebound to another source), else the source's glyphs; its tint and flair.
-    private static ImageTexture RenderMapping(ActionBinding binding, InputSource reboundTo, JoypadStyle style, int height, GlyphTone tone, Color tint, bool outline)
+    // A mapping's strip for the controllers it is limited to: its own glyph (unless rebound to another source), else the
+    // source's glyphs; its tint and flair.
+    private static ImageTexture RenderMapping(ActionBinding binding, ControllerTypes controllers, InputSource reboundTo, JoypadStyle style, int height, GlyphTone tone, Color tint, bool outline)
     {
         var before = _xr;
-        _xr = binding.Controllers;
+        _xr = controllers;
         try { return RenderMappingIn(binding, reboundTo, style, height, tone, tint, outline); }
         finally { _xr = before; }
     }
@@ -316,7 +330,7 @@ public static class InputGlyphs
         List<string> paths;
         if (reboundTo != null) paths = GetGlyphPaths(reboundTo, style, outline);
         else if (binding.PromptGlyphFor(FamilyOf(binding.Source, style)) is { } own && !HasFile(own)) paths = new List<string> { EmbeddedPath(own) };
-        else paths = GetGlyphPaths(binding, style, outline);
+        else paths = GlyphPathsIn(binding, style, outline);
         if (paths.Count == 0) return null;
         var flair = FlairPathOf(binding) ?? (binding.PromptFlair != null ? EmbeddedPath(binding.PromptFlair) : null);
         return binding.HasPromptTint

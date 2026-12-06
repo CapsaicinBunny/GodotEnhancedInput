@@ -48,6 +48,13 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   (RTV-9).
 - A held binding that a layout switch changes ends as `LayoutChanged`, as documented, instead of
   `BindingChanged` (RTV-10).
+- Prompt glyphs and icons are drawn for the controllers the player's layout limits a binding to in the prompt's
+  context, not the binding's own: `ActionPrompt.Controllers` (new) carries them (RTV-11).
+- Structured actions (poses, rays, contacts, pens, options, skeletons, custom values): hiding the owning binding cuts
+  the action off (`Blocked`, or `Paused`) instead of ending it as released or losing track of where it came from.
+  A contact taken away gives its final sample as `Canceled`; another contact or pen takes over with an activation of
+  its own instead of continuing the stroke; an option keeps or resets its selection by its policy without a Released
+  edge; ends name the binding the input came from (RTV-12).
 - The Graph tab no longer recurses forever (crashing the editor) when editing a macro that lives in a mapping
   context rather than a layout: the edit goes to the context.
 - A config's `PromptIcons` and `ProfilePresets` now do something: the player draws prompts with the config's icons
@@ -56,6 +63,8 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - The dock and the prompts agree on every input's device kind (an InputMap action is *Other* in both).
 
 ### Removed
+- `RebindConflict`'s three-argument constructor, which took the binding's own rebind id whatever the layout and the
+  context; pass the effective rebind id to the four-argument one (`InputPlayer.GetEffectiveRebindId(binding, context)`).
 - Dead editor and runtime leftovers (unused colours, icon and badge helpers in the dock, an unused flag and a
   cached name in the runtime).
 - **The fourteen superseded modifier and trigger types**, kept until now so older saves loaded. Nothing was ever

@@ -29,6 +29,7 @@ public partial class InputPlayer
         // is one more candidate, after the bound ones in priority order.
         OwnerCandidate owner = default, actuated = default, present = default;
         InputEndReason? ownerCut = null;   // the current owner was cut off (canceled, replaced) in this step
+        InputEndReason? hiddenOwnerCut = null;   // the current owner's binding was hidden in this step
         ulong actuatedOrder = 0;
         float actuatedStrength = 0f;
 
@@ -53,6 +54,10 @@ public partial class InputPlayer
 
                 if (silenced || entry.Rank > _blockRank || IsFullySuppressed(entry, compiled.Source, compiled.Keys))
                 {
+                    // The owner hidden: its activation is taken away, never let go (RTV-8, judged by ownership, not by a
+                    // non-zero value). Hiding a binding that does not own the action changes nothing.
+                    if (isOwner && state.Phase != TriggerPhase.Idle)
+                        hiddenOwnerCut ??= silenced && !disabled ? InputEndReason.Paused : InputEndReason.Blocked;
                     memory.Reset();
                     memory.Structured?.Reset();
                     memory.Suppressed = true;
@@ -181,7 +186,21 @@ public partial class InputPlayer
         else if (present.Exists) chosen = present;
         else chosen = default;
 
-        var chosenValue = chosen.Exists ? chosen.Value : ActionValue.Zero(kind);
+        // The owner hidden (RTV-8). With no other candidate the activation ends as cut off. A contact or a pen stroke
+        // never goes on with another finger or pen: the owner's activation ends, and the other starts its own from the
+        // next step. Other kinds hand over without a break, as when the owner's device is lost.
+        if (hiddenOwnerCut != null)
+        {
+            if (chosen.Exists && kind is ActionValueKind.TouchContact or ActionValueKind.PenSample) chosen = default;
+            if (!chosen.Exists) ownerCut ??= hiddenOwnerCut;
+        }
+        // A contact taken away still gives its final sample, as Canceled (never lost, never a release).
+        ActionValue? terminal = null;
+        if (hiddenOwnerCut != null && !chosen.Exists && kind == ActionValueKind.TouchContact
+            && state.Value.Kind == kind && state.Value.TryAsTouch(out var lastContact) && lastContact.IsDown)
+            terminal = ActionValue.FromTouch(lastContact with { Phase = ContactPhase.Canceled, Delta = Vector2.Zero });
+
+        var chosenValue = terminal ?? (chosen.Exists ? chosen.Value : ActionValue.Zero(kind));
         var chosenInput = chosen.Exists ? chosen.Input : chosenValue;
         var bindingPhase = chosen.Exists ? chosen.Phase : TriggerPhase.Idle;
         // The activation follows its owner: the chosen candidate's cut-off, else (the owner changed or is gone) the
@@ -195,9 +214,14 @@ public partial class InputPlayer
 
         state.Owner = chosen.Compiled != null && chosenValue.IsPresent ? chosen.Compiled.Binding : null;
         state.OwnerIsInjection = chosen.IsInjection && chosenValue.IsPresent;
-        state.SourceBinding = chosen.Compiled?.Binding;
-        state.SourceKeys = chosen.Compiled?.Keys;
-        _actionKeys = chosen.Compiled?.Keys;
+        // Where the input came from: the chosen binding. With none (an end), the binding it last came from while that one
+        // is still bound, so the end names the input that was let go or taken away (RTV-9); injected input has none.
+        if (chosen.Exists || StillBound(list, state.SourceBinding) == null)
+        {
+            state.SourceBinding = chosen.Compiled?.Binding;
+            state.SourceKeys = chosen.Compiled?.Keys;
+        }
+        _actionKeys = state.SourceKeys;
         if (isEnum) chosenValue = SelectOption(action, state, chosen.Exists && chosenValue.IsActuated ? chosenValue : default);
 
         // The action's own modifiers and triggers as the layout has them (memories start afresh when it swaps them).
@@ -213,14 +237,15 @@ public partial class InputPlayer
         if (!anyEvaluated)
         {
             state.Owner = null;
-            FinishWithoutInput(action, state, list, disabled, silenced, cut, isEnum ? SelectOption(action, state, default) : ActionValue.Zero(kind));
+            FinishWithoutInput(action, state, list, disabled, silenced, cut, terminal ?? (isEnum ? SelectOption(action, state, default) : ActionValue.Zero(kind)));
         }
         else
         {
             state.HadBindings = list != null && list.Count > 0;
             if (cut.HasValue && !chosenValue.IsActuated) state.ResetMemories();
             if (trace != null) trace.Combined = chosenValue.Raw;
-            var value = ApplyFieldModifiers(actionModifiers, state.ModifierMemories, chosenValue, ValueNature.State, trace?.Modifiers);
+            // A terminal contact sample is the last value as it was given, the action's modifiers already applied.
+            var value = terminal ?? ApplyFieldModifiers(actionModifiers, state.ModifierMemories, chosenValue, ValueNature.State, trace?.Modifiers);
 
             TriggerPhase finalPhase;
             if (HasTriggers(actionTriggers))

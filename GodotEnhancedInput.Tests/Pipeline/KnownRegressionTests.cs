@@ -3,7 +3,7 @@ using Godot;
 namespace GodotEnhancedInput.Tests.Pipeline;
 
 /// <summary>
-/// RTV-1 … RTV-3, RTV-8 … RTV-10: expected results for the regressions the PR #18 follow-up found (architecture.md §7.1), pinned before
+/// RTV-1 … RTV-3, RTV-8 … RTV-11: expected results for the regressions the PR #18 follow-up found (architecture.md §7.1), pinned before
 /// the runtime is rebuilt. Each case states what the contract says, independently of how the current runtime gets there.
 /// </summary>
 [Collection("Godot")]
@@ -394,5 +394,70 @@ public sealed class KnownRegressionTests
         else rig.Player.Rebind("jump", InputSource.ForKey(Key.J));
         rig.Tick();
         Assert.Equal(new InputEndReason?[] { layout ? InputEndReason.LayoutChanged : InputEndReason.BindingChanged }, ends);
+    }
+
+    // ------------------------------------------------------------------
+    //  RTV-11: prompts draw the controllers the layout gives a binding (one effective binding, api-proposal §2.7)
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void RTV11_PromptGlyphs_FollowTheControllersTheLayoutGivesTheBindingInItsContext()
+    {
+        // An XR trigger mapping for any controller draws the Quest set. The layout limits it to the Valve Index in one
+        // context and keeps it for any controller in the other: each prompt's strip and icon follow its own context.
+        var grab = Make.Action("grab");
+        var binding = Make.Bind(grab, InputSource.ForDeviceControl("xr", "trigger"));
+        binding.EnsureId();
+        var game = Make.Context("game", binding);
+        var menu = Make.Context("menu", binding);
+        var layout = new InputBindingLayout { Id = "index" };
+        layout.SetControllers(game, binding, ControllerTypes.ValveIndex);
+        // SetControllers on a shared binding edits the override it already has; the menu's own override is made apart.
+        layout.ContextOverride(menu, true).Bindings.Add(new BindingLayoutOverride
+            { BindingId = binding.Id, Fields = BindingOverrideFields.Controllers, Controllers = ControllerTypes.None });
+        using var rig = new Rig().Add(game);
+        rig.Player.SetLayout(layout);
+
+        var prompt = Assert.Single(rig.Player.GetPrompts(grab));
+        Assert.Equal(ControllerTypes.ValveIndex, prompt.Controllers);
+        var index = InputGlyphs.RenderStrip(new List<string> { InputGlyphs.PathOf("valve_index/index_rt") }, 24, GlyphTone.Light, Colors.White);
+        Assert.NotNull(index);
+        Assert.Same(index, InputGlyphs.RenderStrip(prompt, 24, GlyphTone.Light, Colors.White));
+
+        // The binding's own glyph for the Index family wins in the icon set, as for any family.
+        var own = InputGlyphs.LoadGlyph(InputGlyphs.PathOf("xbox/xbox_button_y"));
+        binding.PromptGlyphsByFamily["valve_index"] = own;
+        Assert.Same(own, new PromptIconSet().GetIcon(Assert.Single(rig.Player.GetPrompts(grab))));
+
+        // In the other context the layout keeps it for any controller: the Quest set, and no Index glyph.
+        rig.Player.RemoveContext(game);
+        rig.Add(menu);
+        var plain = Assert.Single(rig.Player.GetPrompts(grab));
+        Assert.Equal(ControllerTypes.None, plain.Controllers);
+        Assert.Null(new PromptIconSet().GetIcon(plain));
+    }
+
+    [Fact]
+    public void RTV11_ALayoutsAutomaticGlyph_IsDrawnForTheControllersItGives()
+    {
+        // The layout sets the glyph to automatic (none of its own) and limits the mapping to the Valve Index.
+        var grab = Make.Action("grab");
+        var binding = Make.Bind(grab, InputSource.ForDeviceControl("xr", "trigger"));
+        binding.EnsureId();
+        binding.PromptGlyph = InputGlyphs.LoadGlyph(InputGlyphs.PathOf("xbox/xbox_button_y"));
+        var game = Make.Context("game", binding);
+        var layout = new InputBindingLayout { Id = "index" };
+        layout.ContextOverride(game, true).Bindings.Add(new BindingLayoutOverride
+        {
+            BindingId = binding.Id, Fields = BindingOverrideFields.Glyph | BindingOverrideFields.Controllers,
+            PromptGlyph = null, Controllers = ControllerTypes.ValveIndex,
+        });
+        using var rig = new Rig().Add(game);
+        rig.Player.SetLayout(layout);
+
+        var prompt = Assert.Single(rig.Player.GetPrompts(grab));
+        Assert.True(prompt.LayoutSetsGlyph);
+        var index = InputGlyphs.RenderStrip(new List<string> { InputGlyphs.PathOf("valve_index/index_rt") }, 24, GlyphTone.Light, Colors.White);
+        Assert.Same(index, InputGlyphs.RenderStrip(prompt, 24, GlyphTone.Light, Colors.White));
     }
 }

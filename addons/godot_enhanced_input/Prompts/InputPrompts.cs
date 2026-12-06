@@ -368,6 +368,7 @@ public readonly struct ActionPrompt
         ChordText = chordText ?? string.Empty;
         Text = string.IsNullOrEmpty(ChordText) ? SourceText : $"{ChordText} + {SourceText}";
         IconKey = InputPrompts.GetIconKey(source);
+        Controllers = binding?.Controllers ?? ControllerTypes.None;
     }
 
     /// <summary>The source's own name, without a chord.</summary>
@@ -397,6 +398,13 @@ public readonly struct ActionPrompt
 
     /// <summary>See <see cref="InputPrompts.GetIconKey"/>.</summary>
     public string IconKey { get; }
+
+    /// <summary>
+    /// The controllers the binding is limited to, as the player's layout has them in <see cref="Context"/>
+    /// (<see cref="InputPlayer.GetEffectiveControllers"/>); an XR mapping's glyphs are drawn for them. A prompt built by
+    /// hand starts with the binding's own <see cref="ActionBinding.Controllers"/>.
+    /// </summary>
+    public ControllerTypes Controllers { get; init; }
 
     /// <summary>
     /// Whether the player's binding layout sets the glyph of this binding (<see cref="BindingOverrideFields.Glyph"/>):

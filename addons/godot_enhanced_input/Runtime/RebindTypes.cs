@@ -41,10 +41,6 @@ public sealed class RebindSlot
 /// <summary>Another binding that reads the same input as a source being assigned to a slot.</summary>
 public readonly struct RebindConflict
 {
-    /// <summary>Creates a conflict record.</summary>
-    public RebindConflict(EnhancedInputMappingContext context, ActionBinding binding, InputSource source)
-        : this(context, binding, source, binding != null && binding.IsRebindable ? binding.RebindId : null) { }
-
     /// <summary>Creates a conflict record with the rebind id the binding has (in the player's layout; null when fixed).</summary>
     public RebindConflict(EnhancedInputMappingContext context, ActionBinding binding, InputSource source, string rebindId)
     {

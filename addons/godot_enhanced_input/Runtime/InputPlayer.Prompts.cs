@@ -179,7 +179,8 @@ public partial class InputPlayer
             foreach (var binding in GetBindings(context))
             {
                 if (binding?.Action != action || !IsBindingActive(binding, context)) continue;
-                if (!FitsPrompts(GetEffectiveControllers(binding, context), style, out var ownStyle)) continue;
+                var controllers = GetEffectiveControllers(binding, context);
+                if (!FitsPrompts(controllers, style, out var ownStyle)) continue;
                 var source = GetEffectiveSource(binding, context);
                 if (source == null || source.Kind == SourceKind.None) continue;
                 // A chord ("Shift + Space") is shown in front of the source, using the chord action's prompt
@@ -206,7 +207,7 @@ public partial class InputPlayer
                 }
                 var prompt = new ActionPrompt(action, binding, context, source, ownStyle ?? joypadStyle, chord, ProfileNameOf(source))
                 {
-                    LayoutSetsGlyph = layoutGlyph, LayoutGlyph = glyph,
+                    LayoutSetsGlyph = layoutGlyph, LayoutGlyph = glyph, Controllers = controllers,
                 };
                 if (string.IsNullOrEmpty(prompt.Text) || !seen.Add(prompt.IconKey + "|" + prompt.Text)) continue;
                 all.Add(prompt);
