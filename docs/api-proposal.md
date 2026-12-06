@@ -1,12 +1,12 @@
-# Public input API: proposal for review
+# Public input API: proposal
 
-**Status: proposal (phase 0 of [architecture.md](architecture.md) §11).** Nothing here is implemented yet.
-Phase 3 starts once this is reviewed. Names and signatures are open to change, and section 9 lists the open
-questions.
+**Status: reviewed (phase 0 of [architecture.md](architecture.md) §11).** The architectural direction was
+approved in the review of 2026-12-06 on PR 21. Section 9 records the review's decisions, and sections 2 and 3
+now pin the contracts it asked for. Nothing here is implemented yet. Phase 3 starts once the checks in §8 pass.
 
 Pre-1.0 policy (architecture §6.3): the new API replaces the old one, with no compatibility wrappers,
 deprecated aliases or migration of old saved formats. The demo, generated code, docs and tests move to it in
-the same change.
+the same change. No new features are added while the API is being stabilized.
 
 ## 1. Summary
 
@@ -14,43 +14,42 @@ the same change.
 |---|---|
 | `InputPlayer`: a `Node` per player, owned by the autoload, addressed by index | `InputUser`: a handle to one independent consumer of input. It has no index and is not a scene node. The internal `InputWorld` owns its state. |
 | Player 0 always exists, and action shortcuts, generated readers, context nodes and GDScript calls default to it | The explicit API starts with **zero users**. Every read names its user. Optional adapters (§6) do the setup for common scenes. |
-| Device ownership through player fields (`AcceptKeyboardMouse`, `JoypadDevices`, `AcceptTouch`, …) and `AttachWindow(window, players)` | One **route** per user: `InputRoute.ForWindow`, `ForDevices` or `Manual`, combinable, with an explicit sharing policy |
+| Device ownership through player fields (`AcceptKeyboardMouse`, `JoypadDevices`, `AcceptTouch`, …) and `AttachWindow(window, players)` | One **route** per user: `InputRoute.ForWindow`, `ForDevices` or `Manual`, combinable. Conflicting claims are rejected; sharing and transfer are explicit (§2.2). |
+| Users are created through a static entry point or a player list | Users are created on a host instance: `host.CreateUser(route)`. The autoload is the usual host, and standalone hosts use the same path. |
 | The same queries on `InputPlayer`, on the action resource (`jump.WasPressed()`), on frame views, and twice in GDScript (`was_pressed`, `was_pressed_for`) | **One vocabulary** on `InputUser` and its two frame views. GDScript uses the same names in snake_case on the same objects. |
 | About 200 public members on one class (rebinding, profiles, haptics, prompts, recording, modes, sensors, profiler…) | Core queries and contexts on `InputUser`. Each feature is a sub-object (`user.Rebinding`, `user.Haptics`, …), following the feature modules of phase 2 (§2.3). |
+| Each consumer of a binding (runtime, prompts, rebind conflicts, editor, profiler) resolves layouts and overrides on its own | **One effective-binding resolver** that every consumer reads (§2.7) |
 
 ## 2. Types
 
-### 2.1 `EnhancedInput` (autoload): users and routing
+### 2.1 `EnhancedInput`: the host
 
 ```csharp
 public partial class EnhancedInput : Node
 {
-    // C# entry points. Static, they use the main host (the autoload) and throw InvalidOperationException
-    // when there is none.
-    public static InputUser CreateUser(InputRoute route, InputUserOptions options = null);
-    public static IReadOnlyList<InputUser> Users { get; }
-    public static IReadOnlyList<InputUser> GetDeviceUsers(InputDeviceInfo device);
+    // The main host (the autoload), or null. Only a host with IsMainHost sets it. A convenient reference to the
+    // usual host, not a second way to create users: every member below is an instance member.
+    public static EnhancedInput Instance { get; }
+    [Export] public bool IsMainHost { get; set; } = true;   // false for an editor plugin's, a tool's or a test's own host
 
-    // Events are Godot signals on the host instance (C#: EnhancedInput.Instance.UserCreated += …).
+    // Users. Every host, main or not, creates and lists users the same way.
+    public InputUser CreateUser(InputRoute route, InputUserOptions options = null);   // throws InputRouteConflictException (§2.2)
+    public IReadOnlyList<InputUser> Users { get; }                                    // open users, in creation order
+    public IReadOnlyList<InputUser> GetDeviceUsers(InputDeviceInfo device);           // the users the device reaches
+    public void TransferDevice(InputDeviceInfo device, InputUser to);                 // an intentional move (§2.2)
+    public EnhancedInputAction FindAction(string idOrName);                           // in the host's configuration
+
     [Signal] public delegate void UserCreatedEventHandler(InputUser user);
     [Signal] public delegate void UserClosedEventHandler(InputUser user);
     [Signal] public delegate void UnclaimedDeviceUsedEventHandler(InputDeviceInfo device, InputEvent @event);
     [Signal] public delegate void DeviceConnectionChangedEventHandler(InputDeviceInfo device, bool connected);
     [Signal] public delegate void JoypadReconnectAmbiguousEventHandler(InputDeviceInfo device, Godot.Collections.Array<InputUser> candidates, InputUser chosen);
 
-    // The same lists for any host, the main one included (an editor plugin's or a test's own host).
-    public IReadOnlyList<InputUser> HostedUsers { get; }
-    public IReadOnlyList<InputUser> GetHostedDeviceUsers(InputDeviceInfo device);
     public int MaxStepsPerTick { get; set; }   // the world's per-tick step limit (today InputPlayer.MaxStepsPerTick, a constant)
-
-    // Whether this node is the main host. Only the main host sets Instance and serves the static entry points.
-    // A second host (an editor plugin, a test, an InputUserNode with OwnHost) sets it false and is passed in
-    // InputUserOptions.Host.
-    [Export] public bool IsMainHost { get; set; } = true;
 
     // Reconnecting stays a world policy (architecture §4; design DEV-5, DEV-7, DEV-8):
     public ReconnectPolicy ReconnectWithoutSerial { get; set; }
-    public List<InputUser> GetReconnectCandidates(InputDeviceInfo device);
+    public IReadOnlyList<InputUser> GetReconnectCandidates(InputDeviceInfo device);
     public bool IsJoypadReconnectPending(InputDeviceInfo device);
     public bool ResolveJoypadReconnect(InputDeviceInfo device, InputUser user);
 
@@ -63,85 +62,139 @@ public partial class EnhancedInput : Node
 }
 ```
 
-The static C# entry points and the GDScript methods (§5) have different names (`CreateUser` and
-`create_user`), so they do not clash.
+There is no static `CreateUser` and no `Host` in `InputUserOptions`, so a user's host is never named twice. The
+usual C# call is `EnhancedInput.Instance.CreateUser(route)`; a test or a tool calls `CreateUser` on its own
+host. GDScript calls `EnhancedInput.create_user(route)`: there `EnhancedInput` is the autoload, the same
+instance.
 
-`InputDeviceInfo` becomes a `RefCounted`, so it can travel in signals and GDScript. For example, GDScript
-reads `device.IsJoypad` under its C# name, as it reads the rest of the type. `IsJoypad` is new, a
+**Several hosts.** Each host has its own world: its own users, claims and ticks. A host that listens to
+Godot's input (the main host, or an `InputUserNode` with `OwnHost` and `ListenToInput`) routes every event it
+receives within its own claims, so two listening hosts both see the same physical event. That is the game's
+choice of running two listening hosts. A host that does not listen receives only what is fed to it, and
+never polls global input (`InputMap`, `Input`): InputMap polling is a main-host feature (§2.2).
+
+**Main thread.** Hosts, users, routes, frames and feature objects are used from the main thread. Debug builds
+check this and throw `InvalidOperationException`.
+
+`InputDeviceInfo` becomes a `RefCounted`, so it can travel in signals and GDScript. `IsJoypad` is new, a
 shortcut for `Kind == InputDeviceKind.Joypad`.
 
 ### 2.2 `InputRoute`: how events reach a user
 
 ```csharp
 [GlobalClass]
-public sealed partial class InputRoute : RefCounted   // immutable
+public sealed partial class InputRoute : RefCounted   // immutable: every With… returns a new route
 {
     public static InputRoute ForWindow(Window window);               // that window's keyboard, mouse, touch and InputEventAction
-    public static InputRoute ForDevices(params InputDeviceInfo[] devices);
-    public static InputRoute ForDevices(DeviceFilter filter);
+    public static InputRoute ForDevices(params InputDeviceInfo[] devices);   // explicit claims
+    public static InputRoute ForDevices(DeviceFilter filter);        // a live selection rule
     public static InputRoute Manual();                               // only Feed, Inject and virtual controls on the handle
 
     public InputRoute WithDevices(params InputDeviceInfo[] devices); // a window plus a pad, for example
     public InputRoute WithoutDevices(params InputDeviceInfo[] devices);
     public InputRoute Replace(InputDeviceInfo from, InputDeviceInfo to);
     public InputRoute WithPointerRegion(Control region);             // split screen: pointer events inside the region
-    public InputRoute WithInputMap();                                // poll Godot's InputMap (off by default, one user at a time)
-    public InputRoute Shared();                                      // let other users route the same devices
+    public InputRoute WithInputMap();                                // poll Godot's InputMap (main host only, one route at a time)
+    public InputRoute Shared();                                      // this route's claims may overlap other Shared claims
 }
 
 public enum DeviceFilter { AnyJoypad, UnclaimedJoypads, AnyXR, AnyBackendDevice }
+
+public sealed class InputRouteConflictException : InvalidOperationException
+{
+    public IReadOnlyList<InputRouteConflict> Conflicts { get; }      // each: the device or window, the user holding it, why
+}
 ```
 
-Rules (architecture §6.2):
+On `InputUser`:
 
-- Routing happens before context consumption. A device that two routes claim reaches both users only when
-  both routes are `Shared()`. Otherwise the user that claimed it last owns it, and the other user's held
-  input on it ends as cut off with `InputEndReason.DeviceReassigned`.
-- `ForWindow` installs the relay that `AttachWindow` installs today. It respects `GuiPolicy` and the
-  window's focus. Window-independent devices (pads, XR, sensors, backends) are never implied. Add them with
-  `WithDevices` or `ForDevices`.
-- InputMap polling is opt-in (`WithInputMap`). It reads global state that bypasses routes and the GUI. Today
-  only player 0 polls (design ROB-2). A second route asking for it is refused with an error.
-- `Manual()` receives nothing from Godot. Replay users, bots and tool users use it.
-- Closing a user, or changing its route, cuts off the input it held on the devices it loses with the
-  matching reason (`DeviceReassigned`, `FocusLost` or `Cleared`). That end is never a release.
+```csharp
+public InputRoute Route { get; }
+public void SetRoute(InputRoute route);                                  // throws InputRouteConflictException
+public bool TrySetRoute(InputRoute route, out IReadOnlyList<InputRouteConflict> conflicts);
+```
+
+**Claims.** A route claims what it names. `ForWindow` claims the window's keyboard, mouse, touch and
+`InputEventAction` events, as the window receives them (its focus, `GuiPolicy`). `ForDevices(devices)` and
+`WithDevices` claim those devices **explicitly**. `ForDevices(filter)` **selects** devices by a rule. A route is
+exclusive unless it is `Shared()`.
+
+**Rules.** Routing happens before context consumption.
+
+1. **No silent stealing.** An explicit claim on a device or window that another user claims exclusively is a
+   conflict. `CreateUser`, `SetRoute` and `TrySetRoute` are transactional: on a conflict nothing changes (no
+   user is created, the route stays as it was), and the conflict names the device or window and the user
+   holding it.
+2. **Sharing is mutual.** A device or window reaches several users only when every route claiming it is
+   `Shared()`. An exclusive claim on a shared device, or a shared claim on an exclusive one, is a conflict.
+   Each user evaluates its own contexts and consumption (architecture §6.2).
+3. **Transfer is intentional.** `host.TransferDevice(device, to)` moves an explicit claim: the device leaves
+   its owner's route and joins `to`'s. The old owner's held input on it ends as cut off with
+   `InputEndReason.DeviceReassigned`, and both users raise `RouteChanged`. A `Manual` route cannot take
+   devices (`ArgumentException`).
+4. **Explicit claims take precedence over filters.** A filter is a live selection rule, re-evaluated when a
+   device connects or disconnects and when claims change, never a claim made every tick. `AnyJoypad`
+   selects every joypad that no other route claims explicitly; `UnclaimedJoypads` also yields to other
+   filters. When an explicit claim takes a device a filter had selected, the filter's user loses it like a
+   transfer (cut off with `DeviceReassigned`); that holds for a `Shared()` explicit claim too, since sharing
+   is only between routes that are both shared. Two exclusive routes whose filters can select the same devices
+   (two `AnyJoypad` routes, say) are a conflict when the second is made; `UnclaimedJoypads` never conflicts.
+5. **Hotplug.** A connecting device first goes back to the user that claimed it explicitly before it was lost
+   (the reconnect policy of §2.1, design DEV-5 to DEV-8), then to the filters. A device that no route claims
+   or selects raises `UnclaimedDeviceUsed` when it is used.
+6. **The join event is consumed.** The event that raised `UnclaimedDeviceUsed` reaches no user. A handler that
+   creates a user for the device may deliver it with `user.Feed(@event)`, once. `InputJoinAdapter` does that
+   when `ConsumeJoinPress` is false.
+7. **Pointers.** `WithPointerRegion` routes pointer events inside the region. A press, drag or touch contact
+   that starts inside a user's region stays with that user until it is released, even outside the region.
+8. **Routing changes from callbacks commit after the step.** A route change, a transfer or a user created
+   from an action callback is checked at once, against the committed claims and the claims still pending in
+   that step, so two `CreateUser` calls for the same pad in one callback make the second throw. The call
+   returns at once (the user is open, `Route` is the new route), and routing follows it when the current
+   step's dispatch ends (§2.5). The step in progress is never re-routed.
+9. **Losing a device is never a release.** Closing a user, changing its route or a transfer cuts off the
+   input it held on what it loses, with `DeviceReassigned`, `FocusLost` or `Cleared`.
+10. **InputMap polling is opt-in.** `WithInputMap` reads global state that bypasses routes and the GUI. Only a
+    route of the main host can ask for it, and only one route at a time (design ROB-2); a second is a
+    conflict. `Manual()` receives nothing from Godot.
+
+Per-device signals on the user: `DeviceLost(device)` and `DeviceRegained(device)` for each routed device, and
+`HasDevices` with `DevicesAvailableChanged(bool)` for "none of its devices is left".
 
 ### 2.3 `InputUser`: one independent consumer
-
-`InputUser` is a `[GlobalClass]` `RefCounted`, so GDScript can hold it, call it and connect to its
-signals. The world creates **exactly one handle object per user** and holds it until `Close`, so
-connections and equality behave as expected. Dropping every reference does not close the user. The
-adapters in §6 call `Close` for the user. The handle reaches its state through a generation-checked id,
-so a closed handle never reads a user that later reuses its storage (architecture §4). Because the world
-shares that one handle, game code must not dispose it: `InputUser` overrides `Dispose(bool)` so that a
-`Dispose()` or `using` on an open user does nothing (with a warning in debug builds), and the world releases
-the wrapper itself when the user closes. `Close` is the only way to end a user.
 
 ```csharp
 [GlobalClass]
 public sealed partial class InputUser : RefCounted
 {
-    // Identity and lifetime
-    public InputUserId Id { get; }            // readonly struct: dense index + generation; stable until Close
-    public string Name { get; set; }          // for diagnostics and pickers
-    public EnhancedInput Host { get; }
+    // Identity and lifetime (below)
+    public InputUserId Id { get; }            // kept after Close
+    public string Name { get; set; }          // a label for diagnostics and pickers; settable after Close too
+    public EnhancedInput Host { get; }        // null once the host is gone
     public bool IsOpen { get; }
-    public InputRoute Route { get; set; }     // replace to move devices
-    public void Close();
+    public void Close();                      // idempotent
     [Signal] public delegate void ClosedEventHandler();
-    [Signal] public delegate void RouteChangedEventHandler(InputRoute route);
-    [Signal] public delegate void DeviceLostEventHandler(InputDeviceInfo device);      // a routed device disconnected and none is left
-    [Signal] public delegate void DeviceRegainedEventHandler(InputDeviceInfo device);
 
-    // Configuration and contexts
-    public EnhancedInputConfig Configuration { get; set; }
+    // Routing (§2.2)
+    public InputRoute Route { get; }
+    public void SetRoute(InputRoute route);
+    public bool TrySetRoute(InputRoute route, out IReadOnlyList<InputRouteConflict> conflicts);
+    public bool HasDevices { get; }
+    [Signal] public delegate void RouteChangedEventHandler(InputRoute route);
+    [Signal] public delegate void DeviceLostEventHandler(InputDeviceInfo device);
+    [Signal] public delegate void DeviceRegainedEventHandler(InputDeviceInfo device);
+    [Signal] public delegate void DevicesAvailableChangedEventHandler(bool available);
+
+    // Configuration and contexts (below)
+    public EnhancedInputConfig Configuration { get; }
     public void LoadConfiguration(EnhancedInputConfig config, bool activateStartupContexts = true);
     public EnhancedInputMappingContext FindContext(string idOrName);
     public EnhancedInputAction FindAction(string idOrName);
     public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default);
     public ContextHandle PushContext(string idOrName, int? priority = null, ContextOptions options = default);
-    public void SwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions options = default);
-    public bool RemoveContext(EnhancedInputMappingContext context);  // releases every hold on it
+    public ContextHandle SwitchContext(ContextHandle from, EnhancedInputMappingContext to, int? priority = null, ContextOptions options = default);
+    public ContextHandle SwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions options = default);
+    public bool RemoveContext(EnhancedInputMappingContext context);  // ends the activation for every holder
     public void ClearContexts();
     public IReadOnlyList<EnhancedInputMappingContext> Contexts { get; }   // by priority
     public int? GetContextPriority(EnhancedInputMappingContext context);
@@ -149,7 +202,7 @@ public sealed partial class InputUser : RefCounted
     public InputScope CreateScope(Node owner = null);                     // subscriptions and contexts released together
     public void RefreshBindings();                                        // after editing an active binding in place
 
-    // The one action-query vocabulary. "This frame" is the latest tick; the frame views cover a process or physics frame.
+    // The one action-query vocabulary, for the latest tick. The frame views (§2.5) cover a process or physics frame.
     public bool IsTriggered(EnhancedInputAction action);
     public bool IsInputDown(EnhancedInputAction action);
     public bool WasPressed(EnhancedInputAction action);    // input edges, whatever the triggers do
@@ -160,22 +213,20 @@ public sealed partial class InputUser : RefCounted
     public bool WasCanceled(EnhancedInputAction action);
     public bool WasTriggeredWithin(EnhancedInputAction action, double seconds);
     public bool ConsumeTriggered(EnhancedInputAction action, double withinSeconds = 0.0);
-    public ActionValue Read(EnhancedInputAction action);
-    public T Read<T>(EnhancedInputAction action);          // §2.4
-    public int ReadOption(EnhancedInputAction action);
-    public string ReadOptionId(EnhancedInputAction action);
-    public InputSample ReadSample(EnhancedInputAction action);
+    public ActionValue Read(EnhancedInputAction action);                       // §2.4
+    public T Read<T>(EnhancedInputAction action);
+    public bool TryRead<T>(EnhancedInputAction action, out T value);
     public TriggerPhase GetPhase(EnhancedInputAction action);
-    public ActionSnapshot GetState(EnhancedInputAction action);   // a read-only copy (phase, events, edges, value, times, provenance, explicit owner)
-    public IEnumerable<ActionSnapshot> GetAllStates();
+    public ActionSnapshot GetState(EnhancedInputAction action);                // an immutable copy (§2.9)
+    public IReadOnlyList<ActionSnapshot> GetAllStates();
 
-    // Frame views: the same vocabulary over what happened since the previous process or physics frame.
-    public InputFrame Process { get; }
+    public InputFrame Process { get; }                                         // §2.5
     public InputFrame Physics { get; }
 
     // Events
     public ActionSubscription On(EnhancedInputAction action, ActionEvents events, Action<ActionEventArgs> callback);
     public ActionSubscription OnTriggered(EnhancedInputAction action, Action callback);   // and OnStarted, OnCompleted, OnCanceled
+    public void UnbindAll(EnhancedInputAction action);                        // every subscription to one action
     public event Action<ActionEventArgs> ActionEvent;
     [Signal] public delegate void ActionStartedEventHandler(EnhancedInputAction action);  // and Ongoing, Triggered, Completed, Canceled
     [Signal] public delegate void SequenceEventEventHandler(EnhancedInputAction action, StringName name);
@@ -191,12 +242,8 @@ public sealed partial class InputUser : RefCounted
     public void SetVirtualControl(string name, Vector4 value);                     // with today's overloads, AddToVirtualControl, CancelVirtualControl
     public void ClearInput(InputEndReason reason = InputEndReason.Cleared);
 
-    // Per-user switches and the two most frequent feature calls, kept here so C# and GDScript match (§5)
     public void SetActionEnabled(EnhancedInputAction action, bool enabled);
     public bool IsActionEnabled(EnhancedInputAction action);
-    public string GetPrompt(EnhancedInputAction action);                      // = Prompts.Text(action)
-    public bool SetLayout(string idOrName);                                    // = Layouts.Set(idOrName)
-    public string LayoutId { get; }
 
     // Feature sub-objects, one per feature module of phase 2. Each holds the existing API, moved (§7.1).
     public InputUserLayouts Layouts { get; }         // module "Layouts"
@@ -208,67 +255,319 @@ public sealed partial class InputUser : RefCounted
     public InputUserSensors Sensors { get; }         // module "Sensors"
     public InputUserRecording Recording { get; }     // module "Recording & replay"
     public InputUserView View { get; }               // the view half of module "Godot output"
-    public InputUserDiagnostics Diagnostics { get; } // module "Profiler & debug"
+    public InputUserOwnership Ownership { get; }     // module "Structured values": explicit owners (§2.6)
+    public InputUserDiagnostics Diagnostics { get; } // module "Profiler & debug": observes, never steers
 }
 ```
 
-The other modules of architecture §5.4 have no sub-object of their own. **Scopes** are `CreateScope` and
-the context handles. **Sequences** are the sequence events above. **Structured values** are read with
-`Read<T>`. InputMap mirroring, the other half of **Godot output**, is a user option.
+Operations live in one place. `InputUser` has no shortcuts into its feature objects (no `GetPrompt` or
+`SetLayout`): those are `user.Prompts.Text(action)` and `user.Layouts.Set(idOrName)`, in C# and GDScript.
+The other modules of architecture §5.4 have no sub-object of their own. **Scopes** are `CreateScope` and the
+context handles. **Sequences** are the sequence events above. **Structured values** are read with `Read<T>`.
+InputMap mirroring, the other half of **Godot output**, is a user option.
 
-`InputUserOptions` holds what is fixed when a user is created: `Host` (null: the main host), `Name`,
-`ProfileId`, `Configuration` (null: the host's), `ActivateStartupContexts` (default true),
-`MirrorsToInputMap`, `RouteGameActionEvents` and `AnalogSampling`. By default `CreateUser` loads the
-host's configuration and activates its startup contexts, as player 0 does today, so id and name lookups
-work at once.
+Each feature sub-object keeps today's members with `InputPlayer` replaced by `InputUser` (§7.1). Their exact
+signatures are written out in the API snapshot (§8) before phase 3, not frozen here.
 
-`InputFrame` replaces `InputFrameView`. It has these members of `InputUser`: `IsTriggered`, `IsInputDown`,
-`WasPressed` through `WasCanceled`, `Read`, `Read<T>`, `ReadOption`, `ReadOptionId`, `GetPhase` and
-`GetState`. Consuming a buffered press (`ConsumeTriggered`) stays on the user, because it changes state. The
-frame also has `User`, `Loop` and `Frame`. `GetEvents` and `GetInputEdges` move into `GetState`. Polling, frame views and the GDScript
-bridge share one lookup and conversion path (architecture §6.1).
+`InputUserOptions` holds what is fixed when a user is created: `Name`, `ProfileId`, `Configuration` (null: the
+host's), `ActivateStartupContexts` (default true), `MirrorsToInputMap`, `RouteGameActionEvents` and
+`AnalogSampling`. By default `CreateUser` loads the host's configuration and activates its startup contexts,
+as player 0 does today, so id and name lookups work at once.
 
-### 2.4 One way to read a value
+#### Identity
 
-`Read(action)` returns the `ActionValue`. `Read<T>(action)` converts it with the rules of today's
-`ReadFloat`, `ReadVector2` and the other typed readers. `T` can be `bool`, `float`, `int`, `Vector2`,
-`Vector3`, `Quaternion`, `InputPose`, `InputPose2D`, `InputRay`, `TouchContact`, `PenSample`,
-`InputSkeleton`, or a reference type for custom payloads. Other types throw `NotSupportedException`, naming
-the action and its kind. An action of another kind gives the absent value of the type asked for, as
-GDScript does today. Options keep two readers, `ReadOption` (the index) and `ReadOptionId`.
+`InputUserId` is an opaque `readonly struct` made of the host world's identity, a storage slot and a
+generation. Two users are equal only when all three match, so users of two hosts never compare equal even when
+their slots and generations do. It is stable for the user's life and kept after `Close`. It is not a player
+number, a profile id or a network peer id, and it is not saved: a game that needs a lasting identity keeps its
+own. `ToString()` gives a short form for logs.
 
-`Read<T>` replaces 13 typed readers, `ReadBool` through `ReadCustom<T>`, which exist today on
-`InputPlayer` and on the action resource. Section 9 asks whether to keep them anyway.
+#### Lifetime
 
-### 2.5 Extension hooks see the user
+Two lifetimes are separate: the **runtime state** (world storage, routing, contexts, subscriptions) and the
+**handle object** that C# and GDScript hold.
+
+- **One handle per user.** The world creates exactly one `InputUser` object per user, and every API that
+  returns the user returns that object, so equality, signal connections and dictionary keys behave in both
+  languages. Its feature sub-objects are created once and are stable too.
+- **Close ends the runtime state, once.** `Close()` is idempotent. The first call raises `Closed` (handlers
+  can still read the final state), cuts off held input (`Cleared`), removes the user's claims and routing,
+  disposes its context handles, scopes and subscriptions, releases its world state, and raises the host's
+  `UserClosed`. Its slot gets a new generation, so the handle never reaches a later user of that slot.
+- **The handle outlives Close as a tombstone.** It stays a valid object for as long as anything holds it.
+  `IsOpen` is false; `Id`, `Name` and `Route` stay readable; reads return the idle or absent answer (§2.4);
+  mutations throw `ObjectDisposedException` in C#. In GDScript a mutation reports an error (`push_error`)
+  and returns `false`, `null` or the neutral value of its return type. Feature sub-objects follow the same
+  contract through their user. `Close()` again does nothing.
+- **Reads never touch a freed Godot object.** A tombstone answers from managed state only. When the host is
+  freed, its users close first; their handles then read as closed with `Host == null`.
+- **Dropping every reference does not close a user.** The world holds an open user. Adapters (§6) call
+  `Close` for the user they made.
+- **Disposing is not closing, and never releases the handle.** `InputUser` (and each feature object)
+  overrides `Dispose(bool)` so that an explicit `Dispose()` or `using` does nothing (with a warning in debug
+  builds), before or after `Close`. The native object is released by the engine once nothing holds it.
+  Why, measured in Godot 4.8 (§8):
+  - disposing a scripted `RefCounted` that a script still holds strips the script from the script's
+    reference (its calls fail, and it comes back to C# as a plain `RefCounted`) and leaks it, so a tombstone
+    a script holds must never be disposed;
+  - `GodotObject.Dispose()` calls `GC.SuppressFinalize` after `Dispose(true)` returns, so an ignored dispose
+    leaves the object with no finalizer, and it leaks once nothing holds it. The override cannot undo that
+    itself: the handle re-registers for finalization after the call returns (a deferred call on the main
+    thread). Re-registering inside the override happens to work today only through a runtime detail, so
+    the design does not rely on it.
+
+  The engine's own disposal at shutdown must still go through; §8 checks it.
+
+#### Configuration and contexts
+
+- `Configuration` is read-only. `LoadConfiguration` is the only way to change it, so assigning and loading
+  can never differ.
+- **Startup holds.** `LoadConfiguration(config, activateStartupContexts: true)` pushes the configuration's
+  startup contexts as holds owned by the configuration. Loading another configuration releases those holds
+  and only those: contexts the game pushed stay, as long as the new configuration still contains them.
+- **Holds are counted.** Pushing an active context adds a hold on the existing activation and keeps its
+  priority and options (today's behavior). The context stays active until every hold is released.
+- **A handle releases one hold.** `ContextHandle.Dispose()` releases its own hold, once; disposing it again,
+  or after the context was removed another way, does nothing. `RemoveContext` and `ClearContexts` end the
+  activation for every holder: their handles report `IsActive == false`.
+- **SwitchContext is atomic and returns the new handle.** `SwitchContext(handle, to)` releases that handle's
+  hold and pushes `to` in one change: no step sees both or neither. If other holds keep the old context
+  active, it stays. `SwitchContext(context, to)` removes the old context for every holder, as today.
+- **Handles and scopes belong to their user.** Passing another user's handle, or a handle of a closed user,
+  throws `ArgumentException` (GDScript: an error and a null result). An `InputScope` owns the handles and
+  subscriptions made through it and releases them on `Dispose`, or when its owner node leaves the tree.
+  `ActionSubscription.Dispose()` is idempotent. Closing the user disposes them all.
+
+**Lookups by id or name.** `FindAction`, `FindContext` and the GDScript calls that take a string search the
+user's active contexts, then its configuration: an exact id first, then a name. A name that matches several
+different actions or contexts is an error (`ArgumentException`; GDScript: an error and null), and the
+configuration validator reports duplicate names.
+
+### 2.4 Reading values
+
+```csharp
+public ActionValue Read(EnhancedInputAction action);
+public T Read<T>(EnhancedInputAction action);
+public bool TryRead<T>(EnhancedInputAction action, out T value);
+```
+
+`Read` gives the `ActionValue`. `Read<T>` converts it strictly and throws when the conversion makes no sense.
+`TryRead<T>` never throws for a conversion: it returns `false` when there is no usable value.
+
+| `T` | Action kinds it reads | Notes |
+|---|---|---|
+| `bool` | `Digital`, `Axis1D` … `Axis4D`, `Integer` | Non-zero |
+| `float` | `Digital` (0 or 1), `Axis1D`, `Integer` | |
+| `int` | `Integer`, `Enum` | An `Enum` reads its option index: the selected one (held or latched), else the default option. `TryRead` is `false` while only the default stands in. |
+| `string` | `Enum` | The option id |
+| `Vector2` | `Axis1D`, `Axis2D` | Narrower kinds widen with zeros; wider kinds are incompatible |
+| `Vector3` | `Axis1D` … `Axis3D`, `Euler` | An `Euler` action reads its angles in radians (YXZ) |
+| `Vector4` | `Axis1D` … `Axis4D` | |
+| `Quaternion` | `Quaternion`, `Euler` | Positions are never read as rotations |
+| `InputPose`, `InputPose2D`, `InputRay`, `TouchContact`, `PenSample`, `InputSkeleton` | their own kind | |
+| a reference type `T` | `Custom` whose payload is a `T` | Payloads are immutable reference types (`ICustomInputPayload`), read by reference |
+| `InputSample` | every kind | The value with its tracked, valid and timestamp flags (§2.9) |
+
+Rules:
+
+| Situation | `Read<T>` | `TryRead<T>` |
+|---|---|---|
+| A value, zero included (a stick at rest, an idle button) | the value | `true` |
+| A structured or option value that is not there (not present, not valid, not tracked) | the absent value of `T` | `false` |
+| A closed user, or an action this user has no source for | the neutral value of `T` | `false` |
+| `T` not in the table | `NotSupportedException` naming `T` | `false` |
+| The action's kind does not convert to `T` | `InvalidCastException` naming the action and its kind | `false` |
+
+Neutral values: `false`, zero, `Quaternion.Identity`, the default option index or id, the absent structured
+value (`present = false`), `null` for custom payloads. The same table and rules serve the frame views and the
+GDScript getters (§5): one lookup and one conversion implementation (architecture §6.1).
+
+`Read<T>` and `TryRead<T>` replace `GetValue`, `GetSample` and the 15 typed readers (`ReadBool` …
+`ReadCustom<T>`, `ReadOption`, `ReadOptionId`) on `InputPlayer` and on the action resource. There are no
+`ReadVector2`-style members.
+
+### 2.5 Frames, snapshots and callback visibility
+
+| Object | What it is |
+|---|---|
+| `InputUser` | The live handle. Its queries answer for the latest tick. |
+| `InputFrame` (`user.Process`, `user.Physics`) | A reusable live view of the **latest publication** of its loop. Holding it does not freeze it. |
+| `ActionSnapshot` | An immutable copy of one action's state, made by `GetState` |
+| `InputSample` | An immutable value with its flags |
+| `ActionEventArgs` | An immutable record of one dispatched event |
+
+**Publications.** A frame view shows what happened between two publications of its loop. The host publishes
+`Process` once per rendered frame, after it ticks and before gameplay's `_process` (it processes first), and
+`Physics` at the start of every physics step. A frame with no physics step publishes no physics frame; the
+next physics step sees everything since the last one, so a short press is never lost. A frame with several
+physics steps publishes several times, so a press is seen by one step only. With manual ticking the game
+publishes. `InputFrame.Epoch` counts publications: a view read after three physics steps shows the third.
+
+**What a view distinguishes.**
+
+- **Tick edges**: the user's own queries (`user.WasPressed`) answer for the latest tick.
+- **Frame-accumulated edges and events**: `frame.WasPressed` and the other queries are true when it happened
+  at least once since the previous publication.
+- **Counts and order**: `frame.GetState(action)` gives the counts since the previous publication
+  (`PressCount`, `ReleaseCount`, `StartedCount`, `TriggeredCount`, `CompletedCount`, `CanceledCount`) and the
+  ordered `EventLog` (event, time, end reason, provenance); `Events` holds the same events as flags. Three taps in one frame read as `WasPressed`,
+  `PressCount == 3`, and the final `IsInputDown == false`. Today's frame views keep flags only.
+- **Latest value**: `frame.Read<T>` reads the value at the publication.
+
+**Creation and consumption.** A user created mid-frame has empty views (epoch 0) until its first publication.
+`ConsumeTriggered` belongs to the user, not to a loop: a buffered activation consumed in physics is gone for
+process too.
+
+**Snapshots own their data.** `GetState` copies the state, including structured payloads (a skeleton's joints,
+a custom payload's reference as it was) and provenance, so a retained snapshot never changes. Copying
+allocates: hot-path queries (`WasPressed`, `Read<T>`) do not.
+
+**Callback visibility and commit points.** Callbacks keep today's order. Inside a tick:
+
+- A context, binding, layout or rebind change made from a callback applies for the rest of the tick (design
+  EVT-11; phase 3 pins bindings, layouts and rebinds with tests).
+- An injection made from a callback applies from the next tick (design AUD-4).
+- A route change, a device transfer or a user created from a callback is checked and returns at once, and its
+  routing commits when the current step's dispatch ends (§2.2 rule 8). A new user receives input from the
+  next step.
+- `Close()` from a callback takes effect at once: `Closed` is raised, the user's held input is cut off, the
+  handle reads as closed, and the user receives no further callbacks after the current one. Its claims are
+  released when the step's dispatch ends. The dispatch in progress iterates a stable list, so no iteration is
+  invalidated.
+- Extension hooks keep their current-step reads (§2.8).
+
+### 2.6 Explicit ownership
+
+Choosing which binding owns a structured action is production behavior, not a diagnostic: it is how a game
+says which hand holds the tool or which pen draws.
+
+```csharp
+public sealed partial class InputUserOwnership : RefCounted
+{
+    public void SelectBinding(EnhancedInputAction action, BindingAddress binding);
+    public void SelectInjection(EnhancedInputAction action);
+    public void Clear(EnhancedInputAction action);
+    public ExplicitOwner Get(EnhancedInputAction action);     // None, Binding (with its address) or Injection
+}
+
+public readonly struct BindingAddress   // a binding as one context of one configuration has it
+{
+    public BindingAddress(EnhancedInputMappingContext context, string bindingId);
+    public static BindingAddress Of(EnhancedInputMappingContext context, ActionBinding binding);   // uses binding.Id
+}
+```
+
+- **The address is context-qualified.** One `ActionBinding` resource can be listed by several contexts and
+  resolved differently in each under a layout, so the address is the context plus the binding's stable `Id`,
+  never the resource or its rebind id alone.
+- **Validation.** `SelectBinding` throws `InvalidOperationException` when the action's ownership policy is
+  not `BindingOwnership.Explicit` (today a warning), and `ArgumentException` when the address is not a
+  binding of that action in the user's configuration. A binding of an inactive context is accepted: the
+  selection waits for it.
+- **When the owner goes away**, the selection stays: it is the game's decision. While the selected binding
+  is not effective for the user (its context removed or outranked, a layout or rebind changed it, its device
+  left the route), the action has no value. Its activation ends with the reason that took the binding away
+  (`Blocked`, `LayoutChanged`, `BindingChanged`, `DeviceReassigned`), never as a release. When the binding is
+  effective again it owns again, starting a new activation.
+- Selections are not recorded, as today: a replay sets them again. `ActionSnapshot.ExplicitOwner` shows the
+  selection, and `user.Diagnostics` only observes it.
+
+### 2.7 One effective-binding resolver
+
+The runtime, rebind conflicts, prompts and glyphs, diagnostics, the profiler and the editor must agree on what
+a binding is for a user. One resolver produces the **effective binding**, and every consumer reads it:
+
+```
+base binding (the resource in its context)
+  → the selected layout's overrides for that context (child layouts before parents; a layout with its own
+    override for the context never mixes in another context's fields)
+  → the user's profile overrides (rebinds by rebind id)
+  → effective binding: source, rebind id, modifiers, triggers, conditions, groups, controllers, prompt glyph,
+    enabled
+```
+
+It is keyed by the context-qualified address of §2.6. Consumers may cache or present the result differently,
+but none resolves on its own. Phase 1 routes the runtime, rebind slots, conflicts and prompts through one
+internal resolver (the layout- and context-aware `GetEffective*` path of `InputPlayer`); the editor and the
+profiler follow in phase 3, which must not add a second resolver.
+
+### 2.8 Extension hooks see the user
 
 `TriggerContext`, `ModifierContext`, `ConditionContext`, `SequenceContext`, `RuleScope`, `ActionEventArgs`
 and `SequenceEventArgs` carry `InputUser User` instead of `InputPlayer Player`.
 
-A custom trigger, modifier or condition must read other actions **as of the step being evaluated**, or same-step
-chords and macros break (architecture §5.2). The user's queries above answer for the latest tick, so the
-extension contexts (`TriggerContext`, `ModifierContext`, `ConditionContext`, `SequenceContext` and `RuleScope`)
-get the current-step reads: `GetPhaseThisStep`, `GetStateThisStep` and `GetEventsThisStep`. Today these
-are `InputPlayer.GetPhaseThisTick`, `GetStateThisTick` and `GetEventsThisTick`, which the conditions,
-`RuleScope`, Combine, Latch, Branch and macro steps call. No other hook changes in this proposal. The extension signatures are finalized for 1.0 in phase 6 (architecture §6.3, §11).
+A custom trigger, modifier or condition must read other actions **as of the step being evaluated**, or
+same-step chords and macros break (architecture §5.2). The user's queries answer for the latest tick, so the
+extension contexts get the current-step reads: `GetPhaseThisStep`, `GetStateThisStep` and
+`GetEventsThisStep`. Today these are `InputPlayer.GetPhaseThisTick`, `GetStateThisTick` and
+`GetEventsThisTick`, which the conditions, `RuleScope`, Combine, Latch, Branch and macro steps call. No other
+hook changes in this proposal. The extension signatures are finalized for 1.0 in phase 6 (architecture §6.3,
+§11).
+
+### 2.9 Core value types
+
+```csharp
+public readonly struct InputUserId : IEquatable<InputUserId> { /* opaque: world, slot, generation */ }
+
+public sealed class ActionSnapshot   // immutable
+{
+    public EnhancedInputAction Action { get; }
+    public TriggerPhase Phase { get; }
+    public TriggerPhase PreviousPhase { get; }
+    public ActionValue Value { get; }                  // structured payloads copied
+    public bool IsInputDown { get; }
+    public InputEdges InputEdges { get; }
+    public ActionEvents Events { get; }                // as flags
+    public IReadOnlyList<ActionEventRecord> EventLog { get; }   // ordered: event, time, end reason, provenance
+    public int PressCount { get; }                     // and ReleaseCount, StartedCount, TriggeredCount, CompletedCount, CanceledCount
+    public InputEndReason EndReason { get; }
+    public double ElapsedSeconds { get; }
+    public double TriggeredSeconds { get; }
+    public double LastTriggeredTime { get; }
+    public ulong ActivationCount { get; }              // today's TriggerCount
+    public InputProvenance Provenance { get; }         // binding address, source, device, pass-through
+    public bool IsTracked { get; }
+    public ExplicitOwner ExplicitOwner { get; }
+}
+
+public readonly struct InputSample { ActionValue Value; bool IsTracked; bool IsValid; double Timestamp; }
+```
+
+For the user's own `GetState`, counts and the event log cover the latest tick; for a frame view's, the frame.
+
+`ActionEventArgs` keeps its fields (`User`, `Action`, `Event`, `Value`, `Phase`, `ElapsedSeconds`,
+`TriggeredSeconds`, `EndReason`, `Binding`, `Source`, `Device`, `Timestamp`) and gains the binding's
+`BindingAddress`. It is immutable and valid after the callback returns.
+
+`InputFrame` has the query vocabulary of `InputUser` except what changes state (`ConsumeTriggered`):
+`IsTriggered`, `IsInputDown`, `WasPressed` through `WasCanceled`, `Read`, `Read<T>`, `TryRead<T>`,
+`GetPhase`, `GetState`, and `User`, `Loop` and `Epoch`.
+
+**Errors.** C# throws: `ArgumentNullException` for a null action, `ArgumentException` for another user's
+handle, an unknown or ambiguous name or an invalid address, `ObjectDisposedException` for a mutation on a
+closed user, `InputRouteConflictException` for a route conflict, `NotSupportedException` and
+`InvalidCastException` for reads (§2.4). GDScript never throws: it reports the same errors with `push_error`
+and returns a neutral result.
+
+**Mutability.** Routes, snapshots, samples, event args and binding addresses are immutable. Action, context,
+binding and layout resources can be edited; an edit to a binding of an active context takes effect after
+`RefreshBindings` (or the next recompile).
 
 ## 3. Behavior the API must keep
 
 The behavior comes from [design.md](design.md). Phase 3 rewrites the tests that cover it through the new
 API.
 
-- **Same-tick publication.** In `TickMode.Auto` the autoload processes before gameplay code. An event
-  admitted before the cutoff is readable in the first update that can process it (architecture §5.5, §7.3).
+- **Same-tick publication.** In `TickMode.Auto` the host processes before gameplay code. An event admitted
+  before the cutoff is readable in the first update that can process it (architecture §5.5, §7.3).
 - **Evaluation.** Steps stay event-accurate. Consumption is decided before evaluation. Acyclic same-step
   reads keep working.
-- **Callbacks.** They keep today's order and visibility. A context or binding change made from a callback
-  applies for the rest of the tick (design EVT-11 for contexts; bindings, layouts and rebinds made from a callback
-  follow the same rule, which phase 3 pins with a test). An injection made from a callback applies from the
-  next tick (design AUD-4).
-- **Cut-offs.** Focus loss, window detach, user close and device reassignment end held input as cut off,
-  with their reasons. None of them counts as a release.
-- **A closed `InputUser`.** Queries return the absent or idle answer, and `IsOpen` is false. Calls that
-  change state throw `ObjectDisposedException`. A handle never reaches another user.
+- **Callbacks.** They keep today's order, with the visibility and commit points of §2.5.
+- **Cut-offs.** Focus loss, window detach, user close, device reassignment and a hidden binding end held
+  input as cut off, with their reasons. None of them counts as a release (design RTV-8 for numeric values,
+  RTV-12 for structured ones).
+- **A closed `InputUser`.** The tombstone contract of §2.3: reads idle, mutations rejected, `Close`
+  idempotent, `Id` and `IsOpen` readable, and a handle never reaches another user.
 
 ## 4. The three phase-0 scenarios
 
@@ -290,7 +589,7 @@ public partial class DocumentWindow : Window
 
     public override void _Ready()
     {
-        _input = EnhancedInput.CreateUser(InputRoute.ForWindow(this));
+        _input = EnhancedInput.Instance.CreateUser(InputRoute.ForWindow(this));
         _input.PushContext(EditorCommands);   // the handle can be ignored: the context lives as long as the user
     }
 
@@ -350,18 +649,18 @@ public partial class Match : Node
     {
         // Keyboard and mouse for the first side, from the main window.
         Add(InputRoute.ForWindow(GetWindow()));
-        // Every other side joins with a pad it presses.
+        // Every other side joins with a pad it presses. The joining press reaches no one.
         EnhancedInput.Instance.UnclaimedDeviceUsed += OnUnclaimed;
     }
 
     private void OnUnclaimed(InputDeviceInfo device, InputEvent @event)
     {
-        if (device.IsJoypad && _sides.Count < 4) Add(InputRoute.ForDevices(device));
+        if (device.IsJoypad && _sides.Count < 4) Add(InputRoute.ForDevices(device));   // the joining press is not delivered
     }
 
     private void Add(InputRoute route)
     {
-        var input = EnhancedInput.CreateUser(route);
+        var input = EnhancedInput.Instance.CreateUser(route);
         input.PushContext(Gameplay);
         _sides.Add((input, SpawnFighter()));
     }
@@ -384,8 +683,8 @@ public partial class Match : Node
 ```
 
 Two users can share one keyboard if both routes say so: each uses
-`InputRoute.ForWindow(GetWindow()).Shared()`, and each user's context binds its own keys. Each user
-evaluates its own contexts and consumption (architecture §6.2).
+`InputRoute.ForWindow(GetWindow()).Shared()`, and each user's context binds its own keys. Without `Shared()`
+on both, the second `CreateUser` throws `InputRouteConflictException` and creates nothing.
 
 GDScript:
 
@@ -403,7 +702,7 @@ func _ready() -> void:
     EnhancedInput.UnclaimedDeviceUsed.connect(_on_unclaimed)
 
 func _on_unclaimed(device: InputDeviceInfo, _event: InputEvent) -> void:
-    if device.IsJoypad and sides.size() < 4:
+    if device.is_joypad() and sides.size() < 4:
         add_side(EnhancedInput.device_route([device]))
 
 func add_side(route: InputRoute) -> void:
@@ -424,31 +723,33 @@ func _exit_tree() -> void:
         side[0].close()
 ```
 
-Godot keeps a C# signal's name in GDScript, so the signal is `UnclaimedDeviceUsed` there too.
+Godot keeps a C# signal's declared name in GDScript, so the signal is `UnclaimedDeviceUsed` there too (§5).
 
 ### 4.3 Manual input: a replay, a bot or a test
 
 A manual user receives no Godot events. The host feeds the user, injects input into it or replays a
-recording, and ticks the world in manual tick mode, or lets the autoload tick it.
+recording, and ticks the world in manual tick mode, or lets the host tick it.
 
 C#:
 
 ```csharp
-var ghost = EnhancedInput.CreateUser(InputRoute.Manual(), new InputUserOptions { Name = "ghost" });
+var host = EnhancedInput.Instance;
+var ghost = host.CreateUser(InputRoute.Manual(), new InputUserOptions { Name = "ghost" });
 ghost.PushContext(gameplay);
 ghost.Recording.StartReplay(InputRecording.Load("user://best_lap.json"));
 
 // A bot drives the same actions by injection.
-var bot = EnhancedInput.CreateUser(InputRoute.Manual());
+var bot = host.CreateUser(InputRoute.Manual());
 bot.PushContext(gameplay);
 bot.StartInjecting(move, new Vector2(1, 0));
 bot.Inject(jump, true);
 
-// A test, with the autoload in TickMode.Manual.
-var probe = EnhancedInput.CreateUser(InputRoute.Manual());
+// A test on a host of its own, in TickMode.Manual: the same calls as on the autoload.
+var testHost = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+var probe = testHost.CreateUser(InputRoute.Manual());
 probe.PushContext(gameplay);
 probe.Feed(new InputEventKey { PhysicalKeycode = Key.Space, Pressed = true });
-EnhancedInput.Instance.Tick(1.0 / 60.0);
+testHost.Tick(1.0 / 60.0);
 Debug.Assert(probe.WasStarted(jump));
 ```
 
@@ -457,20 +758,22 @@ GDScript:
 ```gdscript
 var ghost: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route())
 ghost.push_context(gameplay)
-ghost.replay_file("user://best_lap.json")
+ghost.recording.replay_file("user://best_lap.json")
 
 var bot: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route())
 bot.push_context(gameplay)
 bot.start_injecting(move, Vector2(1, 0))
 bot.inject(jump, true)
 
+# A test, with the autoload set to TickMode.Manual (GDScript cannot make a host of its own: the autoload's
+# name hides the class).
 var probe: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route())
 probe.push_context(gameplay)
 var space := InputEventKey.new()
 space.physical_keycode = KEY_SPACE
 space.pressed = true
 probe.feed(space)
-EnhancedInput.Tick(1.0 / 60.0)
+EnhancedInput.tick(1.0 / 60.0)
 assert(probe.was_started(jump))
 ```
 
@@ -479,46 +782,53 @@ An editor plugin or `@tool` script has no autoload. It uses an `InputUserNode` w
 
 ## 5. GDScript bridge
 
-GDScript gets the same vocabulary in snake_case on the same objects. No method takes a player index, and
-no method reads a default user. Each snake_case method is declared explicitly in a partial
-`*.Scripting.cs` file of its type and delegates to the C# member. Godot exposes C# members under their C#
-names and does not rename them.
+GDScript gets the same vocabulary in snake_case on the same objects, for the core and for every supported
+feature module. No method takes a player index, and no method reads a default user. Each snake_case member is
+declared explicitly in a partial `*.Scripting.cs` file of its type and delegates to the C# member. Godot also
+exposes the C# members under their C# names; those are not a second supported API.
 
 | On | snake_case members |
 |---|---|
-| `EnhancedInput` (autoload) | `create_user(route)`, `get_users()`, `window_route(window)`, `device_route(devices)`, `manual_route()`, `find_action(id)`. Route constructors are instance methods because GDScript cannot call a C# class's static methods. |
-| `InputRoute` | `with_devices(devices)`, `without_devices(devices)`, `replace(from, to)`, `with_pointer_region(control)`, `with_input_map()`, `shared()`; the autoload's `device_route` also takes a filter name (`"any_joypad"`, …) |
-| `InputUser` | `is_triggered`, `is_input_down`, `was_pressed`, `was_released`, `was_started`, `was_triggered`, `was_completed`, `was_canceled`, `consume_triggered`, `get_phase`; the value getters `get_axis`, `get_vector`, `get_vector3`, `get_rotation`, `get_int`, `get_option`, `get_option_id`, `get_pose`, `get_pose_data`, `get_pose2d`, `get_pose2d_data`, `get_ray`, `get_touch`, `get_pen`, `get_skeleton`, `get_joint`, `get_custom`, `is_present`, `is_value_valid`; `push_context`, `remove_context`, `switch_context`, `clear_contexts`, `set_action_enabled`, `is_action_enabled`, `on(action, events, callable)`, `inject`, `start_injecting`, `stop_injecting`, `feed`, `get_prompt`, `set_layout`, `get_layout`, `replay_file(path)`, `close`; properties `process`, `physics` |
+| `EnhancedInput` (the host) | `create_user(route, options = null)`, `get_users()`, `get_device_users(device)`, `transfer_device(device, user)`, `window_route(window)`, `device_route(devices_or_filter)`, `manual_route()`, `find_action(id)`, `feed_event(event)`, `tick(delta)`. Route constructors are host methods because GDScript cannot call a C# class's static methods. |
+| `InputRoute` | `with_devices(devices)`, `without_devices(devices)`, `replace(from, to)`, `with_pointer_region(control)`, `with_input_map()`, `shared()`; `device_route` takes a filter name (`"any_joypad"`, …) |
+| `InputUser` | `is_open`, `get_id`, `get_name`, `set_name`, `get_host`, `close`; `get_route`, `set_route`, `try_set_route` (returns the conflicts, empty on success); `is_triggered`, `is_input_down`, `was_pressed`, `was_released`, `was_started`, `was_triggered`, `was_completed`, `was_canceled`, `was_triggered_within`, `consume_triggered`, `get_phase`, `get_state` and `get_all_states` (`Dictionary` values); the value getters `get_bool`, `get_axis`, `get_int`, `get_option_id`, `get_vector`, `get_vector3`, `get_vector4`, `get_rotation`, `get_pose`, `get_pose2d`, `get_ray`, `get_touch`, `get_pen`, `get_skeleton`, `get_custom`, `get_sample`, `has_value`, `read` (the `ActionValue` as a `Dictionary`); `load_configuration`, `find_action`, `find_context`, `push_context`, `switch_context`, `remove_context`, `clear_contexts`, `get_contexts`, `get_context_priority`, `create_scope`, `refresh_bindings`, `set_action_enabled`, `is_action_enabled`; `on(action, events, callable)`, `on_triggered`, `on_started`, `on_completed`, `on_canceled`, `unbind_all`; `inject`, `start_injecting`, `stop_injecting`, `set_virtual_control`, `add_to_virtual_control`, `cancel_virtual_control`, `feed`, `clear_input`; `has_devices`; properties `process`, `physics`, `layouts`, `rebinding`, `profiles`, `modes`, `prompts`, `haptics`, `sensors`, `recording`, `view`, `ownership`, `diagnostics` |
 | `InputFrame` | the query methods and value getters above, except `consume_triggered` |
+| Feature objects | their C# members in snake_case (`user.layouts.set("left_handed")`, `user.prompts.text(jump)`, `user.recording.replay_file(path)`) |
+| `InputDeviceInfo` | its members in snake_case (`is_joypad()`, `get_kind()`, `get_name()`, `get_guid()`, …) |
+
+Every public C# member of §2 has its snake_case form; the table names them for the core types and gives the rule
+for the others. Godot keeps exposing the C# names too, but only the snake_case forms are the supported GDScript API.
 
 Rules:
 
-- An action argument can be the resource, its id or its name. Lookups use the user's active contexts,
-  then its configuration.
-- GDScript has no generics. Most value getters are the GDScript form of one `Read<T>`: `get_axis` is
-  `Read<float>`, `get_vector` is `Read<Vector2>`, and so on. `get_option` and `get_option_id` are `ReadOption`
-  and `ReadOptionId`, `get_joint` reads one joint of `Read<InputSkeleton>`, and `is_present` and `is_value_valid`
-  read flags of the value. The getters keep today's return types and the
-  absent-value rule (a getter for another kind returns `present = false`).
-- C# and GDScript share one lookup and one conversion implementation. A parity test calls every
-  snake_case method and its C# counterpart on the same user and trace.
-- Feature sub-objects (`user.Rebinding`, `user.Haptics`, …), `InputDeviceInfo` and the other types are
-  used from GDScript under their C# names, as `InputPlayer`'s members are today. Section 9 asks whether
-  they should get snake_case too.
+- An action argument can be the resource, its id or its name, with the lookup rule of §2.3.
+- GDScript has no generics, so the value getters are the GDScript form of `Read<T>`, one per `T` of §2.4:
+  `get_axis` is `Read<float>`, `get_int` is `Read<int>` (an option index for an `Enum` action),
+  `get_option_id` is `Read<string>`, and so on. `has_value` is `TryRead`'s answer. They are documented as
+  the language's equivalents, not a second runtime: they call the same conversion.
+- An incompatible kind or an unsupported type reports an error and returns the neutral value (§2.4).
+- Types are Variant-compatible: `InputUser`, `InputRoute`, `InputDeviceInfo`, the feature objects and the
+  structured values travel as objects or `Dictionary`, lists as `Array`, callbacks as `Callable`.
+- **Signals keep their declared names in both languages.** Godot does not rename a C# signal, and declaring
+  each twice would make two signals, so `Closed`, `RouteChanged`, `UnclaimedDeviceUsed` and the rest are
+  PascalCase in GDScript too. This is the one naming exception.
+- A parity test runs real GDScript on the engine: every snake_case member and its C# counterpart on the same
+  user and trace, including feature objects, signals, closed handles and structured values (§8).
 
 ## 6. Optional adapters
 
 Adapters keep host and player policies out of the action API (architecture §6.3). Each is a node with
-Inspector properties, built only on the public API above.
+Inspector properties, built only on the public API above. They are the convenience layer, not a different
+runtime.
 
 | Adapter | Replaces | Does |
 |---|---|---|
-| `InputUserNode` | `EnhancedInput.DefaultPlayer`, `ToolInputPlayer` (`Contexts`, `TickInProcess`, `ListenToInput`) | Creates a user on enter and closes it on exit. Exported: route kind (`MainWindow`, `ParentWindow`, `Devices`, `Manual`), startup contexts and configuration. Exposes `User` and forwards the action signals. With `OwnHost = true` it runs its own host (`IsMainHost = false`, ticking in `_Process`, listening to `_Input` when asked), for `@tool` scripts and editor plugins. |
+| `InputUserNode` | `EnhancedInput.DefaultPlayer`, `ToolInputPlayer` (`Contexts`, `TickInProcess`, `ListenToInput`) | Creates a user on enter and closes it on exit. Exported: route kind (`MainWindow`, `ParentWindow`, `Devices`, `Manual`), `Shared`, startup contexts and configuration. Exposes `User` and forwards the action signals. With `OwnHost = true` it runs its own host (`IsMainHost = false`, ticking in `_Process`, listening to `_Input` when `ListenToInput` is set), for `@tool` scripts and editor plugins. A single-player game puts one in its main scene; the docs show that minimal setup. |
 | `EnhancedInputContextNode` | its `PlayerIndex` and `Player` | Holds a context on the `InputUserNode` it points to (a `NodePath`), or on a `User` set in code |
-| `InputJoinAdapter` | `JoinMode`, `MaxPlayers`, `ConsumeJoinPress`, `PlayerJoined` | Listens to `UnclaimedDeviceUsed` and creates users, up to a limit. It only handles joining: reconnecting stays in the world (§2.1). |
+| `InputJoinAdapter` | `JoinMode`, `MaxPlayers`, `ConsumeJoinPress`, `PlayerJoined` | Listens to `UnclaimedDeviceUsed` and creates users, up to a limit. With `ConsumeJoinPress = false` it feeds the joining event to the new user, once. It only handles joining: reconnecting stays in the world (§2.1). |
 | `TouchControl` | its `PlayerIndex` and `TargetPlayer` | Targets an `InputUserNode` or a `User` |
-| `InputDebugOverlay` | its `PlayerIndex` (−1 means all players) | Shows one `User`, or every user when none is set |
-| Calibration wizard, profiler view, recording playback, output tester, diagnostics report | `CalibrationWizard.Player`, `InputProfilerView.Player`, `RecordingPlayback.Player`, `OutputTester.Play(player, …)`, `DiagnosticsReport` player entries | Take an `InputUser`; pickers list `EnhancedInput.Users` |
+| `InputDebugOverlay` | its `PlayerIndex` (−1 means all players) | Shows one `User`, or every user of a host when none is set |
+| Calibration wizard, profiler view, recording playback, output tester, diagnostics report | `CalibrationWizard.Player`, `InputProfilerView.Player`, `RecordingPlayback.Player`, `OutputTester.Play(player, …)`, `DiagnosticsReport` player entries | Take an `InputUser`; pickers list `host.Users` |
 
 Generated input classes take the user explicitly, for example `GameInput.Shared.Gameplay.Push(user)` and
 `GameInput.Shared.ReadMove(user)` (a `Vector2`). Nothing in generated code defaults to a user.
@@ -531,52 +841,56 @@ Generated input classes take the user explicitly, for example `GameInput.Shared.
 |---|---|
 | `InputPlayer` | `InputUser` (a handle, not a `Node`) |
 | `InputPlayer.ActionSubscription` (nested type) | `ActionSubscription` (top level) |
-| `InputPlayer.Configuration`, `LoadConfiguration`, `FindContext`, `FindAction` | the same on `InputUser` |
-| `AddContext(ctx, priority, options)` | `PushContext(ctx, priority, options)`. For a context that lives as long as the user, ignore the handle. |
+| `InputPlayer.Configuration` (settable), `LoadConfiguration` | `Configuration` (read-only), `LoadConfiguration` |
+| `FindContext`, `FindAction` | the same on `InputUser` |
+| `AddContext(ctx, priority, options)` | `PushContext(ctx, priority, options)`. For a context that lives as long as the user, ignore the handle. **Not the same behavior on an active context:** `AddContext` changed its priority and options and held it until `RemoveContext`, while `PushContext` adds a hold and keeps them. To re-prioritize, `RemoveContext` then `PushContext`. |
 | `ActivateContext(idOrName, …)`, `DeactivateContext(idOrName)` | `PushContext(idOrName, …)`, `RemoveContext(FindContext(idOrName))` |
+| `SwitchContext(from, to, …)` (returns nothing) | `SwitchContext(from, to, …)` returning the new handle, plus `SwitchContext(handle, to, …)` |
 | `GetContexts()`, `HasContext(ctx)` | `Contexts`, `Contexts.Contains(ctx)` |
 | Signals `ContextAdded`, `ContextRemoved` | `ContextsChanged` (one event for pushes, removals and switches) |
 | `GetValue(action)` | `Read(action)` |
-| `ReadBool` … `ReadCustom<T>` on `InputPlayer` | `Read<T>(action)`. `ReadOption` and `ReadOptionId` stay. |
-| `GetSample(action)` | `ReadSample(action)` |
-| `GetState(action)`, `GetAllStates()` (the mutable `ActionState` class) | `GetState`, `GetAllStates` returning the read-only `ActionSnapshot` |
-| `GetEvents(action)`, `GetInputEdges(action)` | `GetState(action).Events`, `.InputEdges` |
-| `GetFrame(loop)`, `ProcessFrame`, `PhysicsFrame`, `InputFrameView` (`GetEvents`, `GetInputEdges`, `Player`) | `Process`, `Physics`, `InputFrame` (`GetState`, `User`) |
+| `ReadBool` … `ReadCustom<T>`, `ReadOption`, `ReadOptionId` on `InputPlayer` | `Read<T>(action)` and `TryRead<T>` (`Read<int>` and `Read<string>` for options) |
+| `GetSample(action)` | `Read<InputSample>(action)` |
+| `GetState(action)`, `GetAllStates()` (the mutable `ActionState` class) | `GetState`, `GetAllStates` returning the immutable `ActionSnapshot` |
+| `GetEvents(action)`, `GetInputEdges(action)` | `GetState(action).Events`, `.InputEdges`, `.EventLog` |
+| `ActionState.TriggerCount` | `ActionSnapshot.ActivationCount` |
+| `GetFrame(loop)`, `ProcessFrame`, `PhysicsFrame`, `InputFrameView` (`GetEvents`, `GetInputEdges`, `Player`) | `Process`, `Physics`, `InputFrame` (`GetState` with counts and the event log, `User`, `Epoch`) |
 | `InputFrameView.Publish()` | internal (the host publishes frames) |
-| `Bind(action, events, callback)`, `Unbind`, `UnbindAll(action)` | `On(action, events, callback)`, `subscription.Dispose()`, `UnbindAll(action)` (kept: it drops every subscription to one action, which a scope does not) |
+| `Bind(action, events, callback)`, `Unbind`, `UnbindAll(action)` | `On(action, events, callback)`, `subscription.Dispose()`, `UnbindAll(action)` |
 | `ActionEventRaised` | `ActionEvent` |
 | `InjectInput(action, …)` | `Inject(action, …)` |
 | `FeedEvent(event)`, `FeedEvent(event, stage)` on a player | `user.Feed(event, stage)` |
 | `ClearRawInput(reason)` | `ClearInput(reason)` |
-| `RefreshBindings`, `SetActionEnabled`, `IsActionEnabled`, `CreateScope`, `SwitchContext`, `ClearContexts`, `GetContextPriority`, `SequenceEvent`, `SequenceEventRaised`, `EmitActionSignals` | the same on `InputUser` |
-| `GetPromptText(action, …)`, `SetLayout(string)`, `LayoutId` | `InputUser.GetPrompt`, `SetLayout`, `LayoutId` (shortcuts, also in `Prompts` and `Layouts`) |
-| Layouts: `Layout`, `SetLayout(InputBindingLayout)`, `ResetLayout`, `GetLayouts`, `ResolveBinding`, `GetBindings`, `GetEffectiveTriggers`, `GetEffectivePromptGlyph`, `GetEffectiveRebindId`, `GetEffectiveGroups`, `GetEffectiveControllers`, `GetEffectiveActionSettings`, signal `LayoutChanged` | `user.Layouts.*` |
+| `RefreshBindings`, `SetActionEnabled`, `IsActionEnabled`, `CreateScope`, `ClearContexts`, `GetContextPriority`, `SequenceEvent`, `SequenceEventRaised`, `EmitActionSignals` | the same on `InputUser` |
+| `SetBindingOwner(action, binding)`, `SetInjectedInputOwner(action)`, `ActionState.ExplicitOwner`, `ExplicitOwnerIsInjection` | `user.Ownership.SelectBinding(action, address)`, `SelectInjection(action)`, `Clear(action)`, `Get(action)`, `ActionSnapshot.ExplicitOwner` (§2.6) |
+| Layouts: `Layout`, `SetLayout(InputBindingLayout)`, `SetLayout(string)`, `LayoutId` (no longer also on the user), `ResetLayout`, `GetLayouts`, `ResolveBinding`, `GetBindings`, `GetEffectiveTriggers`, `GetEffectivePromptGlyph`, `GetEffectiveRebindId`, `GetEffectiveGroups`, `GetEffectiveControllers`, `GetEffectiveActionSettings`, signal `LayoutChanged` | `user.Layouts.*` (`Set`, `Id`, …); the effective-binding reads take a context (§2.7) |
 | Rebinding: `GetRebindSlots`, `GetRebindSlot`, `FindConflicts`, `Rebind`, `RebindPart`, `ClearRebind`, `ResetRebind`, `ResetAllRebinds`, `RegisterRebindContext`, `UnregisterRebindContext`, `GetKnownContexts`, `GetEffectiveSource`, `StartCapture`, `CancelCapture`, `IsCapturing`, `CaptureId`, `CapturePart`, `LastCaptureTimedOut`, `RebindCompleted`, signals `RebindCaptured`, `RebindCaptureCanceled`, `BindingsChanged` | `user.Rebinding.*` |
 | Profiles: `Profile`, `ProfileId`, `DefaultProfilePath`, `SaveProfile`, `LoadProfile`, `ProfileFolder`, `ListProfiles`, `SaveProfileAs`, `LoadProfileNamed`, `DeleteProfile`, `ImportPreset`, `GetPresets`, `ApplyPreset`, `ExportProfile` | `user.Profiles.*`; the initial `ProfileId` comes from `InputUserOptions` |
 | Modes: `Modes` (the list of modes), `ActiveMode`, `AutoSwitchModes`, `LockMode`, `UnlockMode`, `IsModeLocked`, `IsBindingActive`, `GetOwnedDevices`, `OwnedDeviceIds`, `GetUsableDevices`, `RequiredDevicesAvailable`, `GetSetting`, `GetFlag`, `SetHoldToToggle`, `IsHoldToToggle`, signal `ModeChanged` | `user.Modes.*` (the list becomes `user.Modes.Available`) |
 | `InputPlayer.ToggleSettingName` (static) | `AccessibilityPresets.ToggleSettingName`, beside `RelaxedTiming`, `NoVibration` and `HoldToToggle`, which stay where they are |
-| Prompts: `GetPrompts`, `GetPromptText`, `GetPromptIcon`, `GetPromptBBCode`, `PromptIcons`, `LastDeviceKind`, `LastJoypad`, `CurrentDevice`, `DeviceSwitched`, `JoypadStyle`, `JoypadStyleOverride`, `HasOtherJoypad`, `MouseMotionThreshold`, `JoyAxisThreshold`, signal `InputDeviceChanged` | `user.Prompts.*` |
+| Prompts: `GetPrompts`, `GetPromptText` (no longer also on the user), `GetPromptIcon`, `GetPromptBBCode`, `PromptIcons`, `LastDeviceKind`, `LastJoypad`, `CurrentDevice`, `DeviceSwitched`, `JoypadStyle`, `JoypadStyleOverride`, `HasOtherJoypad`, `MouseMotionThreshold`, `JoyAxisThreshold`, signal `InputDeviceChanged` | `user.Prompts.*` (`Text`, `Icon`, `BBCode`, …) |
 | Haptics: `Haptics` (`PlayerHaptics`), `PlayHaptic`, `PlayHapticOn`, `BindHaptic`, `StopHaptic`, `StopAllHaptics`, `Rumble`, `StopRumble`, `StopRumbleOn`, `SetJoypadLight`, `SetTriggerResistance`, `VibrateHandheld`, `HapticsOutput`, `PlayingHaptics`, `VibrationStrengthSetting`, `HapticRefreshSeconds`, `OwnedCustomDevices`, `UpdateHaptics`, `ReleaseAllHapticOutputs`, `SetForceFeedback`, `ForceFeedbackStrengthSetting` | `user.Haptics.*`; `UpdateHaptics` becomes internal (the host updates outputs) |
 | Sensors: `PollMotionSensors`, `ResetOrientation`, `GetOrientation`, `OrientationGravityRate`, `MayUseJoypad` | `user.Sensors.*` (`FuseStep` stays a static helper) |
 | Recording: `StartRecording`, `StopRecording`, `StartReplay`, `StopReplay`, `IsRecording`, `IsReplaying`, `ReplayPosition`, signal `ReplayFinished` | `user.Recording.*`; `InputRecording.ReplayInto(player)` becomes `ReplayInto(user)` |
 | View: `ViewCamera`, `ViewBasisOverride`, `ViewFovOverride`, `ScreenDpiOverride`, `PointerViewport`, `ViewportSizeOverride`, `CanvasTransformOverride`, `PointerRayProjector`, `GetViewCamera`, `GetViewBasis`, `GetViewFov`, `GetViewportSize`, `GetCanvasTransform` | `user.View.*` |
 | Diagnostics: `DescribeState`, `Profiler`, `IsProfiling`, `StartProfiling`, `StopProfiling`, `HardwareMonitor`, `StartHardwareMonitor`, `StopHardwareMonitor`, `GetModifierMemory`, `TickCount`, `LastDelta`, `LastTickSteps`, `PlanCompileCount`, `ReentrantTicksIgnored`, `InputTime`, `IsTreePaused`, `Raw` (read-only view) | `user.Diagnostics.*` |
-| `MaxStepsPerTick` | `EnhancedInput.MaxStepsPerTick` (the world's limit) |
-| `GetPhaseThisTick`, `GetStateThisTick`, `GetEventsThisTick` | `GetPhaseThisStep`, `GetStateThisStep`, `GetEventsThisStep` on the extension contexts (§2.5) |
+| `MaxStepsPerTick` | `host.MaxStepsPerTick` (the world's limit) |
+| `GetPhaseThisTick`, `GetStateThisTick`, `GetEventsThisTick` | `GetPhaseThisStep`, `GetStateThisStep`, `GetEventsThisStep` on the extension contexts (§2.8) |
 | `PointerRegion`, `HasPointerRegion`, `TryLocalizePointer`, `ToRegion` | `InputRoute.WithPointerRegion(control)` (localizing becomes internal) |
 | `MirrorsToInputMap`, `RouteGameActionEvents`, `AnalogSampling` | `InputUserOptions` |
 | `.Player` on `ContextHandle`, `InputScope`, `ActionEventArgs`, `SequenceEventArgs`, `TriggerContext`, `ModifierContext`, `ConditionContext`, `SequenceContext`, `RuleScope` | `.User` |
-| `InputDeviceInfo.Owner` | `EnhancedInput.GetDeviceUsers(device)` (a route may share a device) |
+| `InputDeviceInfo.Owner` | `host.GetDeviceUsers(device)` (a route may share a device) |
 | `EnhancedInput.AttachWindow(window, players)`, `DetachWindow`, `AttachedWindows` | `InputRoute.ForWindow(window)`. Closing the user or changing its route detaches the window. |
-| `EnhancedInput.AssignDevice(player, device)`, `AssignJoypad(player, device[, guid])` | `user.Route = user.Route.WithDevices(device)` |
-| `EnhancedInput.UnassignJoypad(device)` | `user.Route = user.Route.WithoutDevices(device)` |
-| `EnhancedInput.GetDeviceOwner`, `GetJoypadOwner` | `EnhancedInput.GetDeviceUsers(device)` |
+| `EnhancedInput.AssignDevice(player, device)`, `AssignJoypad(player, device[, guid])` | `user.SetRoute(user.Route.WithDevices(device))`, or `host.TransferDevice(device, user)` to move a claimed device |
+| `EnhancedInput.UnassignJoypad(device)` | `user.SetRoute(user.Route.WithoutDevices(device))` |
+| `EnhancedInput.GetDeviceOwner`, `GetJoypadOwner` | `host.GetDeviceUsers(device)` |
+| `EnhancedInput.Players`, `GetPlayer(index)`, `AddPlayer()`, `RemovePlayer(player)` | `host.Users`, `host.CreateUser(route)`, `user.Close()` (no numeric lookup; any user can be closed, and none is special) |
 | `EnhancedInput.PlayerAdded`, `PlayerRemoved` | `UserCreated`, `UserClosed` |
 | `EnhancedInput.JoypadAssigned`, `JoypadUnassigned` | `InputUser.RouteChanged` |
-| `EnhancedInput.PlayerDeviceLost`, `PlayerDeviceRegained` | `InputUser.DeviceLost`, `DeviceRegained` |
-| `EnhancedInput.JoypadConnectionChanged` (a signal with a device index), `DeviceConnected`, `DeviceDisconnected` (C# events) | `DeviceConnectionChanged` (one signal with the device) |
+| `EnhancedInput.PlayerDeviceLost`, `PlayerDeviceRegained` | `InputUser.DeviceLost`, `DeviceRegained` (per device), `DevicesAvailableChanged` |
+| `EnhancedInput.JoypadConnectionChanged` (a signal with a device index), `DeviceConnected`, `DeviceDisconnected` (C# events), `DeviceConnectionChanged(string deviceId, bool)` | `DeviceConnectionChanged(InputDeviceInfo device, bool connected)`: the same name, with the device instead of its id |
 | `EnhancedInput.JoypadReconnectAmbiguous`, `GetReconnectCandidates`, `IsJoypadReconnectPending`, `ResolveJoypadReconnect` (with players and device indices) | the same, with users and `InputDeviceInfo` |
-| `EnhancedInput.FeedEvent(event, stage, onlyPlayers)` | `EnhancedInput.FeedEvent(event, stage)` (routing decides) or `user.Feed(event, stage)` |
+| `EnhancedInput.FeedEvent(event, stage, onlyPlayers)` | `host.FeedEvent(event, stage)` (routing decides) or `user.Feed(event, stage)` |
 | `WindowInputRelay` and its `Players` | internal |
 | `CalibrationSession.UpdateFromPlayer`, `ReadPlayer`, `BranchModifier.Holds`, `CaseIndex`, `BlendWeight`, `CooldownTrigger.Remaining`, `InputCondition.Evaluate`, `TriggerSet.Evaluate` (the overloads with a player), `InputSequence.Stepped` | the same members taking or reporting an `InputUser` |
 | `InputProfiler.Player` (an index), `DiagnosticsReport.PlayerReportEntry.Index`, `FromPlayer`, `DeviceReportEntry.Owner` (an index) | the user's `Id` and `Name` |
@@ -585,61 +899,87 @@ Generated input classes take the user explicitly, for example `GameInput.Shared.
 
 | Removed | Use instead | Why |
 |---|---|---|
-| `EnhancedInput.DefaultPlayer` and the always-present player 0 | `InputUserNode`, or a user the game creates | No implicit target (architecture §6.3) |
-| `EnhancedInput.Players`, `GetPlayer(index)`, `AddPlayer()`, `RemovePlayer(player)` | `EnhancedInput.Users`, `CreateUser`, `user.Close()` | No numeric lookup. Any user can be closed, and none is special. |
+| `EnhancedInput.DefaultPlayer` and the always-present player 0 | `InputUserNode`, or a user the game creates | No implicit target (architecture §6.3), and no setting that creates one |
 | `InputPlayer.PlayerIndex` | `user.Id`, or the game's own list | An index changed when another player left |
 | `InputPlayer.AcceptKeyboardMouse`, `JoypadDevices`, `AcceptTouch`, `ReceivesUnownedJoypads`, `AcceptActionEvents`, `PollInputMap`, `Accepts(event)` | the user's `InputRoute` (`WithInputMap` for polling) | One routing model |
 | `EnhancedInput.JoinMode`, `MaxPlayers`, `ConsumeJoinPress`, `PlayerJoined`, and the project settings `enhanced_input/players/join_mode` and `enhanced_input/players/max_players` | `InputJoinAdapter`, or `UnclaimedDeviceUsed` in game code | Joining is a game policy. Reconnecting is not (§2.1). |
 | Action shortcuts on `EnhancedInputAction`: `IsTriggered`, `WasTriggered`, `WasPressed`, `WasReleased`, `WasStarted`, `WasCompleted`, `WasCanceled` (with and without `InputLoop`), `ConsumeTriggered`, `WasTriggeredWithin`, `Read`, `ReadBool` … `ReadCustom<T>`, `ReadOption`, `ReadOptionId`, `ReadSample`, `On`, `OnTriggered`, `OnStarted`, `OnCompleted`, `OnCanceled` | the same query on a user | One vocabulary, and nothing defaults to player 0. The factories `Button`, `Axis`, `Axis2D` and the rest stay. |
-| `InputPlayer.WasOngoing` | `GetPhase(action) == TriggerPhase.Ongoing` | Not part of the event vocabulary the other queries use |
+| `InputPlayer.WasOngoing` | `GetPhase(action) == TriggerPhase.Ongoing` | `Ongoing` is a phase, read as one; the event vocabulary keeps `Started` … `Canceled` |
 | `InputPlayer.EnableFrameViews` | always on | Frame views are part of the vocabulary |
-| `InputPlayer.Tick(delta)` on a player, `UseEventTimes`, `Clock` | `EnhancedInput.Tick` in manual mode. The clock and event timing belong to the host or the test adapter. | The world ticks its users together |
-| `InputPlayer()` constructor and the `Node` lifecycle of a player | `EnhancedInput.CreateUser` | A user is not a node |
+| `InputPlayer.Tick(delta)` on a player, `UseEventTimes`, `Clock` | `host.Tick` in manual mode. The clock and event timing belong to the host or the test adapter. | The world ticks its users together |
+| `InputPlayer()` constructor and the `Node` lifecycle of a player | `host.CreateUser` | A user is not a node |
 | `ToolInputPlayer` | `InputUserNode` with `OwnHost = true` | One adapter |
-| Every GDScript `*_for` method on the autoload: `is_triggered_for`, `was_pressed_for`, `was_released_for`, `was_started_for`, `was_completed_for`, `was_triggered_for`, `was_pressed_in_physics_for`, `was_released_in_physics_for`, `get_axis_for`, `get_vector_for`, `get_vector3_for`, `get_rotation_for`, `consume_triggered_for`, `activate_context_for`, `deactivate_context_for`, `get_prompt_for`, `set_layout_for`, `get_layout_for`, `get_int_for`, `get_option_for`, `get_option_id_for`, `get_pose_for`, `get_pose_data_for`, `get_pose2d_for`, `get_pose2d_data_for`, `get_ray_for`, `get_touch_for`, `get_pen_for`, `get_skeleton_for`, `get_joint_for`, `get_custom_for`, `is_present_for`, `is_value_valid_for` | the method with the same base name on an `InputUser` | No index |
-| The player-0 GDScript methods on the autoload: `is_triggered` … `is_value_valid`, `activate_context`, `deactivate_context`, `get_prompt`, `set_layout`, `get_layout`, `was_pressed_in_physics`, `was_released_in_physics`, `get_player` | the same methods on an `InputUser`; `user.physics.was_pressed(…)` for the physics variants | No default user. `find_action` stays on the autoload. |
+| Every GDScript `*_for` method on the autoload: `is_triggered_for`, `was_pressed_for`, `was_released_for`, `was_started_for`, `was_completed_for`, `was_triggered_for`, `was_pressed_in_physics_for`, `was_released_in_physics_for`, `get_axis_for`, `get_vector_for`, `get_vector3_for`, `get_rotation_for`, `consume_triggered_for`, `activate_context_for`, `deactivate_context_for`, `get_prompt_for`, `set_layout_for`, `get_layout_for`, `get_int_for`, `get_option_for`, `get_option_id_for`, `get_pose_for`, `get_pose_data_for`, `get_pose2d_for`, `get_pose2d_data_for`, `get_ray_for`, `get_touch_for`, `get_pen_for`, `get_skeleton_for`, `get_joint_for`, `get_custom_for`, `is_present_for`, `is_value_valid_for` | the getter of §5 with the same meaning on an `InputUser` (`get_option` → `get_int`, `get_pose_data` → `get_pose`, `is_present` and `is_value_valid` → `has_value` or `get_sample`, `get_joint` → `get_skeleton(…).get_joint(…)`) | No index, one getter per `Read<T>` |
+| The player-0 GDScript methods on the autoload: `is_triggered` … `is_value_valid`, `activate_context`, `deactivate_context`, `get_prompt`, `set_layout`, `get_layout`, `was_pressed_in_physics`, `was_released_in_physics`, `get_player` | the same methods on an `InputUser` or its feature objects; `user.physics.was_pressed(…)` for the physics variants | No default user. `find_action` stays on the host. |
 | `EnhancedInputContextNode.PlayerIndex`, `TouchControl.PlayerIndex`, `InputDebugOverlay.PlayerIndex` | a `NodePath` to an `InputUserNode`, or `User` in code | No index |
 | Generated `Push(InputPlayer player = null, …)`, `Activate(InputPlayer player = null, …)`, `Deactivate(InputPlayer player = null)`, `Read…(InputPlayer player = null)` | the same members with a required `InputUser` | No default |
 
-### 7.3 Undecided
-
-`InputPlayer.SetBindingOwner` and `SetInjectedInputOwner` have no counterpart yet. Section 9, question 5,
-asks what to do with them. Until that is answered, `ActionSnapshot.ExplicitOwner` and
-`ExplicitOwnerIsInjection` stay readable.
-
-### 7.4 Unchanged
+### 7.3 Unchanged
 
 These stay as they are:
 
 - Action, context, binding, source, layout, profile, recording and config resources, and their saved
   formats.
-- Triggers, modifiers, conditions and sequences, except for the `User` property in §2.5.
+- Triggers, modifiers, conditions and sequences, except for the `User` property in §2.8.
 - Backends, and the haptics, adaptive-trigger and force-feedback output interfaces.
 - `TickMode`, `GuiPolicy`, `IntakeStage` and `InputEndReason`. No new reasons are added.
 - The diagnostics docks.
 
 ## 8. Before phase 3
 
-- Check, in Godot 4.8, that `[GlobalClass]` C# `RefCounted` types (`InputUser`, `InputRoute`,
-  `InputDeviceInfo`) work as typed GDScript variables, signal arguments and array elements. Also check that
-  typing a variable with a C# autoload method's result (`var input: InputUser = …`) behaves.
-- Check that overriding `GodotObject.Dispose(bool)` on `InputUser` keeps the shared wrapper usable after game
-  code disposes it, and that Godot's own release of the wrapper still works when the user closes.
-- Write the parity test (§5) and the public API fixtures of architecture §7.2 against this surface first.
+Done in phase 1 (`GodotEnhancedInput.Tests/Spikes/HandleLifetimeSpikeTests.cs`, Godot 4.8 RC2), with a
+scripted C# `RefCounted` of the plugin assembly standing in for `InputUser`:
 
-## 9. Open questions for the review
+- A handle passed to GDScript and back is the same managed object.
+- A handle held only by a script survives managed collection with its state, and comes back as the same
+  object.
+- A signal emitted before release reaches GDScript, which can still read the handle.
+- A handle that outlives its host answers reads that touch managed state only.
+- Disposing a scripted handle while a script holds it strips the script from the script's reference and
+  leaks the object (pinned as an opt-in test).
+- An overridden `Dispose(bool)` that skips the base keeps the native object usable. `GodotObject.Dispose()`
+  suppresses finalization after `Dispose(true)` returns, so such an object leaks once nothing holds it,
+  unless finalization is re-registered after `Dispose()` returns; then the engine frees it. Counted with
+  Godot's object count over 100 objects: all left without the re-registration, none with it.
+  `InstanceFromId` and the leak report at exit do not show this leak reliably. Measured on an unscripted
+  subclass (the test assembly has no Godot source generators).
 
-1. **Typed readers.** Keep only `Read<T>` (proposed), or keep `ReadVector2`-style members as well?
-   Generated classes already give a typed reader per action.
-2. **GDScript for feature sub-objects.** Should `user.Rebinding`, `user.Haptics` and the rest get
-   snake_case members too (consistent, but a larger surface), or stay under their C# names (proposed)?
-3. **Reads on a closed handle.** Return idle (proposed, safe in the frame a window closes), or throw like
-   writes do?
-4. **A startup user.** Should a project setting make the autoload create one main-window user for quick
-   prototypes? The proposal says no: use `InputUserNode`, so nothing is implicit.
-5. **Explicit owners.** Keep `SetBindingOwner` and `SetInjectedInputOwner` on the user, move them to
-   `user.Diagnostics`, or remove them?
-6. **Entry points.** Static `EnhancedInput.CreateUser` for the main host plus `InputUserOptions.Host` for
-   other hosts (proposed, matching architecture §6.2), or instance methods only?
-7. **Sub-objects or a flat surface.** `user.Rebinding.Rebind(…)` (proposed) or flat `user.Rebind(…)`?
-   Sub-objects follow the module boundaries of phase 2 and keep the core surface small.
+To check before phase 3:
+
+- **The override on the real type.** Repeat the override facts on `InputUser` itself (scripted, with signals),
+  with Godot's object count as the check: the deferred re-registration, retained feature objects, signals
+  raised during `Close` and during host teardown, slot reuse, and the engine's disposal of every tracked
+  object at shutdown (which the override must let through, or the handles leak at exit). If the override
+  cannot keep the tombstone contract, change the wrapper design (for example a plain C# handle with a
+  separate script wrapper) rather than depend on it.
+- **Godot interop.** `[GlobalClass]` C# `RefCounted` types (`InputUser`, `InputRoute`, `InputDeviceInfo`, the
+  feature objects) as typed GDScript variables, signal arguments and array elements; typing a variable with a
+  host method's result (`var input: InputUser = …`).
+- **The API snapshot.** Write every public signature of §2 and §7, feature modules included, as a compiled API
+  fixture, with the GDScript parity test of §5 against it.
+- **Expected-result tests for the contracts**, written against today's runtime where they apply and kept for
+  the comparison of both runtimes: two hosts with reused slots, closing a user and transferring a device from
+  a callback, shared and filter ownership, retained frames and handles, counts within one frame, GDScript
+  parity on real engine execution. Structured cancellation is done (design RTV-12: ownership decides, a pose
+  hands over without a break, a contact or pen stroke ends and the other starts its own activation).
+- **The effective-binding resolver.** Prompts, glyphs and rebind conflicts read the layout- and
+  context-aware path (done in phase 1, §2.7); the editor and the profiler follow in phase 3.
+
+Phase 3 stays a semantic and API cutover. Dense storage and other optimization belong to phase 4, compared on
+warmed, optimized builds under the same conditions as the phase 1 baseline (architecture §9.1).
+
+## 9. Decisions (review of 2026-12-06)
+
+| Question | Decision | Where |
+|---|---|---|
+| 1. Typed readers | `Read`, `Read<T>` and `TryRead<T>` only, with strict conversion and `Vector4`; no `ReadVector2`-style members | §2.4 |
+| 2. GDScript for feature objects | snake_case for every supported feature module; typed getters are GDScript's form of `Read<T>`; signals keep their declared names | §5 |
+| 3. Reads on a closed handle | Reads return idle or absent, mutations throw (GDScript: an error and a neutral result), `Close` is idempotent, `Id` and `IsOpen` stay readable, on a tombstone wrapper | §2.3 |
+| 4. A startup user | None, and no setting that creates one; `InputUserNode` and a minimal single-player example | §6 |
+| 5. Explicit owners | Production behavior on `user.Ownership`, addressed by a context-qualified binding id; diagnostics only observes | §2.6 |
+| 6. Entry points | Host-instance methods only; no static `CreateUser`, no `Host` option | §2.1 |
+| 7. Sub-objects or a flat surface | Sub-objects, stable per user, with the user's lifetime contract and no duplicate shortcuts on `InputUser` | §2.3 |
+
+The review also changed the routing default (conflicting exclusive claims are rejected instead of the latest
+claimant winning, §2.2), asked for the frame and snapshot contract (§2.5) and for one effective-binding
+resolver (§2.7), and set the merge order of the open pull requests (#19, then #20, then this one).

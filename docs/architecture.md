@@ -229,7 +229,7 @@ These signatures illustrate the proposal. Set up routing and mappings once for t
 lifetime with the window owner.
 
 ```csharp
-var input = EnhancedInput.CreateUser(InputRoute.ForWindow(window));
+var input = EnhancedInput.Instance.CreateUser(InputRoute.ForWindow(window));
 var shortcuts = input.PushContext(editorCommands);
 ```
 
