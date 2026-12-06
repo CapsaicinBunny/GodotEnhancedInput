@@ -232,7 +232,7 @@ article .IMPORTANT.alert li + li {
 
 /* High-contrast code palettes shared by the manual and API reference. */
 pre:has(> code:is(.lang-csharp, .lang-cs, .lang-gdscript)) {
-  --code-background: #eeefeb;
+  --code-background: #fff;
   --code-foreground: #1f2328;
   --code-keyword: #a01124;
   --code-type: #005a63;
