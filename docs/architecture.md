@@ -403,6 +403,67 @@ per signal event. Evaluation is the first optimization target on that evidence.
 The targets are design goals from the original proposal. Use the comparable benchmark runs and the
 behavioral requirements in §7 to decide readiness.
 
+### 9.1 Reproduced with reused events (phase 1)
+
+The same fixtures on this branch (phase 1, which includes the RTV fixes), on the same machine class: AMD Ryzen 5
+8500G, Windows 11 Pro (Insider Preview), headless Godot 4.8 RC2 through 2dog, .NET SDK 11.0.100 building
+`net10.0`, Debug with `-p:Optimize=true`. Every input event is made once and fed again, and each case runs once
+untimed before its seven timed runs of 400 ticks. Times are the medians of three separate processes, with their
+range where all three ran the case; rows without a range (held actions, recording) and the press-to-triggered row
+come from runs 1 and 2 only. Runs 1 and 2 agreed within about 10% for most cases, but up to 28% (structured values).
+Run 3 was slower in some cases, up to about 40% (several input users, the context switch), and close to the others
+in the rest, so the machine's own run-to-run noise is at least that large. Without the untimed run, the first case of a process measured up to seven
+times slower.
+
+| Case | Original | Reproduced: time per tick | Allocated per tick |
+|---|---|---|---|
+| 100 bindings, one key held, no events | 25.5 µs | 26.0 µs (25.4–26.1) | 0 B |
+| 1,000 bindings, one key held, no events | 298 µs | 300 µs (300–321) | 0 B |
+| 4,000 bindings, one key held, no events | 2,255 µs | 1,869 µs (1,635–1,938) | 0 B |
+| 1,000 bindings, one key event per tick | 359 µs, 122 B | 349 µs (347–388) | **0 B** |
+| 600 bindings (200 actions, 8 contexts), mouse motion | 107 µs, 114 B | 82 µs (71–87) | **0 B** |
+| Same, 16 keys down and up per frame (32 steps) | 565 µs, 3,372 B | 460 µs (457–522) | **0 B** |
+| 1 / 4 / 8 input users with 600 bindings each | 71 / 287 / 621 µs, 111 B | 71 / 282 / 642 µs (67–96 / 279–429 / 629–944) | 7 B |
+| 100 held actions: no listeners / C# callback each / signal connected | 48 / 51 / 56 µs | 46 / 51 / 54 µs | 0 B |
+| Context added or removed every tick (600 + 20 bindings) | 366 µs, 180,151 B | 341 µs (336–493) | 180,100 B |
+| Press to triggered, 620 bindings | same tick 400/400; 74 µs median, 138 µs p99 | same tick 400/400; 67 µs median, 114 µs p99 (runs 1–2) | 0 B |
+| 200 structured actions steady | 198 µs, 176 B | 180 µs (158–201) | 176 B |
+| Touch: 16 drags per frame | 203 µs, 10 B | 175 µs (165–183) | 0 B |
+| XR: 8 poses committed at 1 kHz (feed + tick) | 222 µs | 158 µs (156–204) | 0 B |
+| Recording on / replay | 113 / 91 µs, 1,562 / 0 B | 114 / 80 µs | 1,354 / 0 B |
+| Profiling on | 273 µs, 310,661 B | 257 µs (255–289) | 310,518 B |
+
+What this changes:
+
+- **The event allocations were the benchmark's.** Every event case allocates 0 B per tick once events are reused.
+  The plugin-owned allocations left are structured values (176 B), the system tick (7 B), recording (1,354 B),
+  recompiling on a context switch (180 KB) and profiling (310 KB). These are the allocation targets for the new core.
+- **Times reproduce within noise.** The two steady runs agree with the original to within 2% for 100 and 1,000
+  bindings. The 4,000-binding case came in 17% faster, inside the noise measured above. A comparison of runtimes must
+  interleave old and new runs in the same session and repeat them; it cannot be judged against this table alone.
+
+**Latency (architecture §7.3).** `LatencyTests` checks the tick-level requirements on every run. Through Godot's input
+path and real frames, an event admitted before a frame is readable in that frame's process and physics callbacks, and
+one that arrives after the autoload ticked is readable in the next frame. When the game ticks manually before reading,
+the event is still readable in the same frame. A probe behind 40 events is readable in the same frame. Behind more
+events than the step limit (128), it waits exactly one frame.
+
+The opt-in wall-clock matrix (`LatencyTests.Latency_WallClock`, 620 bindings, events reused, 200 untimed ticks, 400
+samples, two runs) times intake, evaluation with dispatch, and publication separately:
+
+| Workload | Intake (median) | Event to Started callback: median / p95 / p99 / worst | Tick: median / p99 | Publication | Missed | Allocated per tick |
+|---|---|---|---|---|---|---|
+| Idle | 0.8 µs | 21 / 26 / 35 / 41 µs | 86–94 / 139 µs | 0.1 µs | 0 | 0 B |
+| Steady mouse motion | 1.2 µs | 22–23 / 30–32 / 36–38 / 46 µs | 115–124 / 180–206 µs | 0.1–0.2 µs | 0 | 0 B |
+| Burst of 32 key events | 9–10 µs | 601–615 / 706–781 / 818–985 / 1,126 µs | 688–697 / 897–1,113 µs | 0.1–0.2 µs | 0 | 0 B |
+| Context switch every tick | 0.8 µs | 254–269 / 493–498 / 976–1,106 / 15,159 µs | 408–427 / 1,137–1,280 µs | 0.1 µs | 0 | 186,520 B |
+
+The event-to-callback time grows with the burst, because the probe is evaluated after the 32 events queued before
+it. The context-switch worst cases (about 15 ms) are garbage collections of the recompile's allocations. In the burst
+case, the intake worst case (22–32 ms) is a single outlier in each run and was not investigated. Missing: fixed 30,
+60 and 120 Hz real-time schedules, irregular cadence and a deliberate long frame through real frames; physics-loop
+timing; and device-to-display latency (which needs hardware).
+
 ## 10. Decisions before cutover
 
 | Area | Decision |

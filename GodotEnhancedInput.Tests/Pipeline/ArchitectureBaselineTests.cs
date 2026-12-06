@@ -40,7 +40,7 @@ public class ArchitectureBaselineTests
             using var rig = BindingRig(bindings);
             var steady = PerformanceTests.Measure(rig);
             PerformanceTests.Report($"scaling: {bindings} bindings, one key held, no events ({steady.Us * 1000.0 / bindings:F1} ns per binding)", steady);
-            var events = PerformanceTests.Measure(rig, t => rig.Player.FeedEvent(Rig.KeyEvent(Key.B, (t & 1) == 0)));
+            var events = PerformanceTests.Measure(rig, t => rig.Player.FeedEvent(PerformanceTests.KeyEvent(Key.B, (t & 1) == 0)));
             PerformanceTests.Report($"scaling: {bindings} bindings, one key event per tick", events);
         }
     }
@@ -70,7 +70,7 @@ public class ArchitectureBaselineTests
                     var watch = Stopwatch.StartNew();
                     for (int t = 0; t < ticks; t++)
                     {
-                        system.FeedEvent(new InputEventMouseMotion { Relative = new Vector2(1f, (t & 1) == 0 ? 1f : -1f) });
+                        system.FeedEvent(PerformanceTests.Motion[t & 1]);
                         system.Tick(Rig.Dt);
                     }
                     watch.Stop();
@@ -166,13 +166,13 @@ public class ArchitectureBaselineTests
             var key = (s & 1) == 0 ? Key.F12 : Key.F11;
             var action = key == Key.F12 ? probe : pressed;
             var watch = Stopwatch.StartNew();
-            rig.Player.FeedEvent(Rig.KeyEvent(key, true));
+            rig.Player.FeedEvent(PerformanceTests.KeyEvent(key, true));
             rig.Player.Tick(Rig.Dt);
             bool visible = rig.Player.IsTriggered(action);
             watch.Stop();
             if (visible) sameTick++;
             times[s] = watch.Elapsed.TotalMilliseconds * 1000.0;
-            rig.Player.FeedEvent(Rig.KeyEvent(key, false));
+            rig.Player.FeedEvent(PerformanceTests.KeyEvent(key, false));
             rig.Player.Tick(Rig.Dt);
         }
         Array.Sort(times);

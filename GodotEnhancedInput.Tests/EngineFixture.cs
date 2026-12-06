@@ -12,6 +12,12 @@ public sealed class EngineFixture : IDisposable
 
     public SceneTree Tree => _engine.Tree;
 
+    /// <summary>
+    /// Runs one engine frame of <paramref name="seconds"/>: input flushed, physics steps, process. Only tests that need
+    /// Godot's own input path and loop order call it (latency); the rest drive players directly.
+    /// </summary>
+    public bool Frame(double seconds) => _engine.Update(seconds);
+
     public EngineFixture()
     {
         var projectDir = Assembly
