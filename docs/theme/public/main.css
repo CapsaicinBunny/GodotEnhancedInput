@@ -12,6 +12,8 @@
   --docs-tab-surface: #e8edef;
   --docs-tab-border: #cbd5db;
   --docs-tab-accent: #4c7569;
+  --docs-table-stripe: #f0f4f5;
+  --docs-table-header: #e8edef;
 }
 
 :root[data-bs-theme="dark"] {
@@ -27,6 +29,8 @@
   --docs-tab-surface: #2b353d;
   --docs-tab-border: #485763;
   --docs-tab-accent: #93c7b3;
+  --docs-table-stripe: #272f37;
+  --docs-table-header: #303b44;
 }
 
 #autocollapse .navbar-brand #logo {
@@ -59,6 +63,43 @@ article :not(pre) > code {
   background-color: var(--docs-inline-bg);
   color: var(--docs-inline-color);
   overflow-wrap: anywhere;
+}
+
+article table {
+  --bs-table-color: var(--bs-body-color);
+  --bs-table-bg: var(--bs-body-bg);
+  --bs-table-border-color: var(--docs-tab-border);
+  --bs-table-striped-bg: var(--docs-table-stripe);
+  --bs-table-striped-color: var(--bs-body-color);
+}
+
+article table > :is(thead, tbody) > tr > :is(th, td) {
+  border: 1px solid var(--docs-tab-border);
+}
+
+article table > tbody > tr:nth-of-type(odd) > * {
+  --bs-table-bg: var(--docs-table-stripe);
+}
+
+article table > thead > tr > th {
+  --bs-table-bg: var(--docs-table-header);
+  color: var(--bs-emphasis-color);
+  font-weight: 650;
+}
+
+article .property-index {
+  margin-block: 1rem 2rem;
+  overflow-wrap: anywhere;
+}
+
+article[data-uid] > h3[data-uid] {
+  margin-top: 2rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--docs-tab-border);
+}
+
+article[data-uid] > h3[data-uid] + .summary {
+  margin-top: 0.6rem;
 }
 
 .tabGroup > .nav-tabs {

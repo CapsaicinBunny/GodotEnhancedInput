@@ -36,8 +36,55 @@ function gdscript(hljs) {
   };
 }
 
+function addPropertyIndex() {
+  const properties = document.querySelector("article[data-uid] > h2#properties");
+  if (!properties) return;
+
+  const table = document.createElement("table");
+  table.className = "property-index";
+  table.setAttribute("aria-label", "Property index");
+  const header = table.createTHead().insertRow();
+  for (const label of ["Type", "Property", "Description"]) {
+    const column = document.createElement("th");
+    column.scope = "col";
+    column.textContent = label;
+    header.append(column);
+  }
+
+  const rows = table.createTBody();
+  for (let member = properties.nextElementSibling; member && member.tagName !== "H2"; member = member.nextElementSibling) {
+    const name = member.matches("h3[data-uid][id]") && member.querySelector(":scope > span");
+    if (!name) continue;
+
+    const link = document.createElement("a");
+    link.href = "#" + encodeURIComponent(member.id);
+    link.textContent = name.textContent.trim();
+    const row = rows.insertRow();
+    const typeCell = row.insertCell();
+    row.insertCell().append(link);
+    const descriptionCell = row.insertCell();
+
+    for (let detail = member.nextElementSibling; detail && !detail.matches("h2, h3, a[data-overload]"); detail = detail.nextElementSibling) {
+      if (detail.matches(".summary")) {
+        const paragraph = detail.querySelector("p");
+        descriptionCell.textContent = (paragraph ?? detail).textContent.trim();
+      }
+      if (detail.matches("dl.parameters")) {
+        const terms = detail.querySelectorAll("dt");
+        const type = terms.length === 1 ? terms[0] : terms[terms.length - 1];
+        if (type) {
+          typeCell.replaceChildren(...Array.from(type.childNodes, node => node.cloneNode(true)));
+        }
+      }
+    }
+  }
+
+  if (rows.rows.length) properties.after(table);
+}
+
 export default {
   configureHljs(hljs) {
     hljs.registerLanguage("gdscript", gdscript);
   },
+  start: addPropertyIndex,
 };
