@@ -383,8 +383,9 @@ public class ReviewSixResourceTests
         var dash = Make.Action("dash");
         var (config, gameplay, jumpSpace, dashSpace) = SharedSlot(jump, dash);
         var southpaw = new InputBindingLayout { Id = "southpaw", DisplayName = "Southpaw" };
-        southpaw.SetSource(gameplay, jumpSpace, InputSource.ForKey(Key.J));
         config.Layouts.Add(southpaw);
+        InputBindingLayout.PinId(gameplay, jumpSpace, config.Layouts);
+        southpaw.SetSource(gameplay, jumpSpace, InputSource.ForKey(Key.J));
 
         jumpSpace.Id.Should().NotBe(dashSpace.Id, "pinned apart from the binding that shares its slot");
         jumpSpace.RebindId.Should().Be("jump_key", "the rebind slot is kept");
@@ -421,7 +422,7 @@ public class ReviewSixResourceTests
         InputBindingLayout.Validate(config).Should().Contain(i => i.Message.Contains("share the id"));
         layout.Resolve(gameplay, dashSpace).Overridden.Should().HaveFlag(BindingOverrideFields.Modifiers, "the old override reached both");
 
-        var changes = InputBindingLayout.SeparateSharedIds(config);
+        var changes = InputBindingLayout.SeparateSharedIds(config, Array.Empty<InputBindingLayout>());
         changes.Should().ContainSingle();
         jumpSpace.Id.Should().Be("jump_key");
         dashSpace.Id.Should().NotBe("jump_key");

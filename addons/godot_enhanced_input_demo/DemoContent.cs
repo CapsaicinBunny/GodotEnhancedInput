@@ -102,6 +102,7 @@ public sealed class DemoContent
         Gameplay.Add(ToggleTouch, InputSource.ForKey(Key.F2), new PressedTrigger());
 
         Menu = EnhancedInputMappingContext.Create("menu");
+        Menu.DefaultPriority = 100;
         Menu.Description = "Pause menu: blocks everything below it.";
         Menu.BlockLowerPriority = true;
         Menu.Add(Resume, InputSource.ForKey(Key.Escape), new PressedTrigger()).Rebindable("pause_key", "Pause", "Keyboard");

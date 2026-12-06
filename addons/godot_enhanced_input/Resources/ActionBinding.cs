@@ -44,14 +44,16 @@ public partial class ActionBinding : Resource
     {
         if (!string.IsNullOrEmpty(_id)) return _id;
         string id = RebindId;
-        if (string.IsNullOrEmpty(id) || (context != null && IsTakenIn(context, id))) id = NewId();
+        if (string.IsNullOrEmpty(id) || SharesIdIn(context)) id = NewId();
         _id = id;
         return _id;
     }
 
     // Whether another binding of the context goes by an id (its own, or its rebind id when it has none).
-    private bool IsTakenIn(EnhancedInputMappingContext context, string id)
+    internal bool SharesIdIn(EnhancedInputMappingContext context)
     {
+        string id = Id;
+        if (context == null || string.IsNullOrEmpty(id)) return false;
         foreach (var other in context.Bindings)
             if (other != null && !ReferenceEquals(other, this) && other.Id == id) return true;
         return false;

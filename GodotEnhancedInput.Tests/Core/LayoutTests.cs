@@ -596,8 +596,17 @@ public class LayoutTests(EngineFixture fixture)
         var parent = new InputBindingLayout { Id = "parent" };
         DisableByShared(parent, context);
         var child = new InputBindingLayout { Id = "child", Parent = parent };
+        var sibling = new InputBindingLayout { Id = "sibling" };
+        DisableByShared(sibling, context);
         child.Resolve(context, jump).Enabled.Should().BeFalse();
 
+        var edit = () => child.SetSource(context, jump, InputSource.ForKey(Key.J));
+        edit.Should().Throw<InvalidOperationException>().WithMessage("*PinId*");
+        jump.HasOwnId.Should().BeFalse();
+        child.Overrides.Should().BeEmpty();
+        sibling.Resolve(context, jump).Enabled.Should().BeFalse();
+
+        InputBindingLayout.PinId(context, jump, new[] { child, sibling });
         child.SetSource(context, jump, InputSource.ForKey(Key.J));
         jump.HasOwnId.Should().BeTrue();
         jump.Id.Should().NotBe("jump_key", "dash goes by the slot");
@@ -606,6 +615,8 @@ public class LayoutTests(EngineFixture fixture)
         InputSourcePath.Format(resolved.Source).Should().Be(InputSourcePath.Format(InputSource.ForKey(Key.J)));
         child.Resolve(context, dash).Enabled.Should().BeFalse();
         parent.Resolve(context, jump).Enabled.Should().BeFalse("the parent keeps it disabled under its new id too");
+        sibling.Resolve(context, jump).Enabled.Should().BeFalse("editing the child leaves the sibling's override in force");
+        sibling.Resolve(context, jump).Source.Key.Should().Be(Key.Space);
     }
 
     [Fact]
@@ -619,6 +630,11 @@ public class LayoutTests(EngineFixture fixture)
         var handheld = new InputBindingLayout { Id = "handheld" };
         DisableByShared(handheld, context);
         other.Layouts.Add(handheld);
+
+        var unscoped = () => InputBindingLayout.SeparateSharedIds(config);
+        unscoped.Should().Throw<InvalidOperationException>().WithMessage("*other configs*");
+        dash.Id.Should().Be("jump_key");
+        handheld.Resolve(context, dash).Enabled.Should().BeFalse();
 
         InputBindingLayout.SeparateSharedIds(config, other.Layouts).Should().NotBeEmpty();
         jump.Id.Should().Be("jump_key", "the first keeps the id");

@@ -250,52 +250,58 @@ public partial class InputPlayer
     /// Gives slot <paramref name="id"/> a new source (null or a <see cref="SourceKind.None"/> source clears it),
     /// handling conflicts by <paramref name="policy"/>. Assigning the slot's default source removes the
     /// override. All changes (including a swap or clearing other slots) reach listeners as one change.
-    /// Takes effect from the next tick.
+    /// If a source cannot be stored, returns a failed result before changing any slot. Takes effect from the next tick.
     /// </summary>
     public RebindResult Rebind(string id, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Allow, ConflictScope scope = ConflictScope.SameContext)
     {
         var result = new RebindResult(id) { Source = source };
         var slot = GetRebindSlot(id);
         if (slot == null)
-        {
-            result.FailureReason = $"no rebindable binding with id '{id}' in the player's contexts";
-            RebindCompleted?.Invoke(result);
-            return result;
-        }
+            return FailRebind(result, $"no rebindable binding with id '{id}' in the player's contexts");
 
         result.PreviousSource = slot.CurrentSource;
+        if (InputSource.WhyUnsaveable(source) is { } reason)
+            return FailRebind(result, $"cannot rebind '{id}': {reason}");
+
         result.Conflicts.AddRange(FindConflicts(id, source, scope));
 
         if (policy == RebindConflictPolicy.Reject && result.Conflicts.Count > 0)
+            return FailRebind(result, "the input is already used");
+
+        RebindSlot swapTarget = null;
+        if (policy == RebindConflictPolicy.Swap)
         {
-            result.FailureReason = "the input is already used";
-            RebindCompleted?.Invoke(result);
-            return result;
+            var conflict = result.Conflicts.Find(candidate => candidate.RebindId != null);
+            if (conflict.RebindId != null) swapTarget = GetRebindSlot(conflict.RebindId);
+            if (swapTarget != null && InputSource.WhyUnsaveable(result.PreviousSource) is { } swapReason)
+                return FailRebind(result, $"cannot move the old input to '{swapTarget.Id}': {swapReason}");
         }
 
         Profile.Batch(() =>
         {
             SetSlotSource(slot, source);
-            bool swapped = false;
-            foreach (var conflict in result.Conflicts)
+            if (swapTarget != null)
             {
-                if (conflict.RebindId == null) continue;
-                if (policy == RebindConflictPolicy.Swap && !swapped)
+                SetSlotSource(swapTarget, result.PreviousSource);
+                result.ChangedSlots.Add(swapTarget.Id);
+            }
+            if (policy == RebindConflictPolicy.ClearOthers)
+                foreach (var conflict in result.Conflicts)
                 {
-                    var other = GetRebindSlot(conflict.RebindId);
-                    if (other != null) SetSlotSource(other, result.PreviousSource);
-                    result.ChangedSlots.Add(conflict.RebindId);
-                    swapped = true;
-                }
-                else if (policy == RebindConflictPolicy.ClearOthers)
-                {
+                    if (conflict.RebindId == null) continue;
                     Profile.SetOverride(conflict.RebindId, null);
                     result.ChangedSlots.Add(conflict.RebindId);
                 }
-            }
         });
 
         result.Applied = true;
+        RebindCompleted?.Invoke(result);
+        return result;
+    }
+
+    private RebindResult FailRebind(RebindResult result, string reason)
+    {
+        result.FailureReason = reason;
         RebindCompleted?.Invoke(result);
         return result;
     }

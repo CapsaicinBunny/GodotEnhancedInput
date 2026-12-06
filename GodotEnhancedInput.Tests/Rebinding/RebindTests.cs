@@ -97,6 +97,38 @@ public class RebindTests
         result.FailureReason.Should().Contain("nope");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Rebind_WithAnUnsaveableSource_ReportsFailureWithoutChangingEitherSlot(bool swap)
+    {
+        using var s = new Setup();
+        var jump = s.Gameplay.Bindings[0];
+        var fire = s.Gameplay.Bindings[2];
+        var deep = InputSource.ForKey(Key.J);
+        for (int depth = 0; depth <= InputSource.MaxCompositeDepth; depth++)
+            deep = InputSource.Composite(CompositeMode.AnyOf, deep);
+        if (swap) jump.Source = deep;
+        var previous = s.Player.GetEffectiveSource(jump);
+        int changes = 0;
+        s.Player.BindingsChanged += () => changes++;
+        var completed = new List<RebindResult>();
+        s.Player.RebindCompleted += completed.Add;
+
+        var result = s.Player.Rebind("jump_key", swap ? fire.Source : deep,
+            swap ? RebindConflictPolicy.Swap : RebindConflictPolicy.Allow);
+
+        result.Applied.Should().BeFalse();
+        result.FailureReason.Should().Contain("deep");
+        if (swap) result.FailureReason.Should().Contain("fire_key");
+        result.ChangedSlots.Should().BeEmpty();
+        s.Player.GetEffectiveSource(jump).Should().BeSameAs(previous);
+        s.Player.GetEffectiveSource(fire).Should().BeSameAs(fire.Source);
+        s.Player.Profile.Count.Should().Be(0);
+        changes.Should().Be(0);
+        completed.Should().Equal(result);
+    }
+
     [Fact]
     public void Rebind_ToDefault_RemovesTheOverride()
     {

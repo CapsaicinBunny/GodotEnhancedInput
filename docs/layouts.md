@@ -93,6 +93,13 @@ config.Layouts.Add(southpaw);
 config.Layouts.Add(junior);
 ```
 
+If a binding shares an unpinned ID with another binding in its context, call
+`InputBindingLayout.PinId(context, binding, affectedLayouts)` before editing it. Include the layouts
+of every config that uses the context. The method copies applicable overrides to the new ID so other
+layouts keep their behavior. For a batch repair, call `InputBindingLayout.SeparateSharedIds(config, otherLayouts)`.
+Pass an empty sequence when only that config uses the contexts. Editing or repairing a shared ID without
+the required scope throws before changing the binding.
+
 `Reset(context, binding, fields)`, `ResetAction(action, fields)` and `ResetAll()` inherit again;
 `Resolve(context, binding)` and `ResolveAction(action)` say what a layout makes of something and where each
 property comes from.

@@ -163,11 +163,20 @@ public class DemoTests(EngineFixture fixture)
         {
             var player = EnhancedInput.Instance?.GetPlayer(0) ?? demo.GetNode<EnhancedInput>("EnhancedInput").GetPlayer(0);
             player.HasContext(demo.Gameplay).Should().BeTrue();
+            var avatar = demo.GetChildren().OfType<Node2D>().Single();
+            var start = avatar.Position;
+            player.FeedEvent(Rig.KeyEvent(Key.W, true));
+            player.Tick(Rig.Dt);
+            demo._Process(Rig.Dt);
+            avatar.Position.Y.Should().BeLessThan(start.Y, "the scene reads movement through the generated API");
+            player.FeedEvent(Rig.KeyEvent(Key.W, false));
+            player.Tick(Rig.Dt);
 
             player.FeedEvent(Rig.KeyEvent(Key.Escape, true));
             player.Tick(Rig.Dt);
             demo._Process(Rig.Dt);
             player.HasContext(demo.Menu).Should().BeTrue();
+            player.GetContextPriority(demo.Menu).Should().Be(demo.Menu.DefaultPriority);
 
             player.Tick(Rig.Dt);
             player.HasContext(demo.Menu).Should().BeTrue("the held Escape is ignored by the menu until released");

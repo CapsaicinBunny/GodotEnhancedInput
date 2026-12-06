@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using Godot.Collections;
@@ -412,13 +413,14 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>
-    /// This layout's override of a binding, made when <paramref name="create"/> and missing (the binding is
-    /// then given a stable id, see <see cref="PinId"/>: this layout and its parents keep doing what they did to it).
+    /// This layout's override of a binding, made when <paramref name="create"/> and missing. Creating an override
+    /// may pin the binding's id. If that would change a shared id, call <see cref="PinId"/> with the full layout scope first.
     /// </summary>
+    /// <exception cref="InvalidOperationException">Creating the override would change an unpinned, shared binding id.</exception>
     public BindingLayoutOverride GetOverride(EnhancedInputMappingContext context, ActionBinding binding, bool create)
     {
         if (binding == null) return null;
-        if (create) PinId(context, binding, Chain());
+        if (create) PinId(context, binding, null);
         var found = FindOverride(context, binding);
         if (found != null || !create) return found;
         var own = ContextOverride(context, true);
@@ -434,20 +436,23 @@ public partial class InputBindingLayout : Resource
     /// changing what <paramref name="layouts"/> do to it. A binding that went by a rebind slot it shares with another
     /// binding of its context gets a new id, and the overrides that applied to both by the shared id (a disabled binding,
     /// another input) would no longer reach it: each layout's override for that id is copied for the new one. Pass every
-    /// layout that may use the context — those of other configs too — to keep them all as they were. Returns the id.
+    /// layout that may use the context, including layouts of other configs. Their inherited layouts are included.
+    /// Returns the id. A null scope is allowed only when the shared id does not need to change.
     /// </summary>
+    /// <exception cref="InvalidOperationException">Changing a shared id requires an explicit layout scope.</exception>
     public static string PinId(EnhancedInputMappingContext context, ActionBinding binding, IEnumerable<InputBindingLayout> layouts)
     {
         if (binding == null) return null;
         if (binding.HasOwnId) return binding.Id;
-        string before = binding.Id;
+        if (!binding.SharesIdIn(context)) return binding.EnsureId(context);
+        if (layouts == null)
+            throw new InvalidOperationException($"Binding '{binding.Id}' shares its id in '{context.Name}'. Call PinId with all affected layouts before editing it.");
+
         var applied = new List<(InputBindingLayout Layout, BindingLayoutOverride Override)>();
-        if (!string.IsNullOrEmpty(before) && layouts != null)
-            foreach (var layout in layouts)
-                if (layout != null && !applied.Exists(a => a.Layout == layout) && layout.FindOverride(context, binding) is { IsEmpty: false } found)
-                    applied.Add((layout, found));   // found as resolving finds it, by the id it goes by now
+        foreach (var layout in LayoutsWithParents(layouts))
+            if (layout.FindOverride(context, binding) is { IsEmpty: false } found)
+                applied.Add((layout, found));
         string id = binding.EnsureId(context);
-        if (id == before) return id;
         foreach (var (layout, found) in applied)
         {
             var own = layout.ContextOverride(context, true);
@@ -456,6 +461,14 @@ public partial class InputBindingLayout : Resource
             layout.Version++;
         }
         return id;
+    }
+
+    private static HashSet<InputBindingLayout> LayoutsWithParents(IEnumerable<InputBindingLayout> layouts)
+    {
+        var scope = new HashSet<InputBindingLayout>();
+        foreach (var layout in layouts)
+            for (var current = layout; current != null && scope.Add(current); current = current.Parent) { }
+        return scope;
     }
 
     /// <summary>Overrides what a binding reads in this layout.</summary>
@@ -877,18 +890,15 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>
-    /// Gives the bindings that share an id within one context of the configuration ids of their own (each keeps its rebind
-    /// slot), so a layout can change each alone; the first keeps the id. Every layout's override that applied to them
-    /// together is copied for each one that gets a new id (with copies of what is inside it), so nothing plays
-    /// differently. Returns what changed, one line per binding; empty when no context has such bindings. The caller
-    /// saves the contexts and the configuration.
+    /// Checks for shared ids. When repair is needed, call the overload with the other layouts that use these contexts.
     /// </summary>
+    /// <exception cref="InvalidOperationException">Shared ids require repair with an explicit layout scope.</exception>
     public static List<string> SeparateSharedIds(EnhancedInputConfig config) => SeparateSharedIds(config, null);
 
     /// <summary>
-    /// <see cref="SeparateSharedIds(EnhancedInputConfig)"/>, also keeping <paramref name="otherLayouts"/> as they were: the
-    /// layouts of other configs that use the same contexts (a context's bindings get their new ids for every config). The
-    /// caller saves those configs too.
+    /// Gives each binding sharing an id within a context its own id, keeping its rebind slot. Copies the matching
+    /// overrides in the config and in <paramref name="otherLayouts"/>, including inherited layouts. Pass an empty
+    /// sequence when no other config uses these contexts. Returns what changed. The caller saves the contexts and configs.
     /// </summary>
     public static List<string> SeparateSharedIds(EnhancedInputConfig config, IEnumerable<InputBindingLayout> otherLayouts)
     {
@@ -897,6 +907,7 @@ public partial class InputBindingLayout : Resource
         var contexts = new List<EnhancedInputMappingContext>();
         foreach (var context in config.Contexts) if (context != null && !contexts.Contains(context)) contexts.Add(context);
         foreach (var context in config.StartupContexts) if (context != null && !contexts.Contains(context)) contexts.Add(context);
+        var layouts = otherLayouts == null ? null : LayoutsWithParents(System.Linq.Enumerable.Concat(config.Layouts, otherLayouts));
 
         foreach (var context in contexts)
         {
@@ -910,11 +921,14 @@ public partial class InputBindingLayout : Resource
                     seen[id] = binding;
                     continue;
                 }
+                if (ReferenceEquals(first, binding)) continue;
+                if (layouts == null)
+                    throw new InvalidOperationException($"Bindings share the id '{id}' in '{context.Name}'. Supply the layouts of other configs before separating shared ids.");
                 if (!first.HasOwnId) first.Id = id;   // the first keeps the id, now as its own
                 // What each layout did to it (found by the shared id), before it gets its new id.
                 var applied = new List<(InputBindingLayout Layout, BindingLayoutOverride Override)>();
-                foreach (var layout in otherLayouts == null ? config.Layouts : System.Linq.Enumerable.Concat(config.Layouts, otherLayouts))
-                    if (layout != null && !applied.Exists(a => a.Layout == layout) && layout.FindOverride(context, binding) is { IsEmpty: false } found)
+                foreach (var layout in layouts)
+                    if (layout.FindOverride(context, binding) is { IsEmpty: false } found)
                         applied.Add((layout, found));
                 binding.Id = ActionBinding.NewId();
                 foreach (var (layout, found) in applied)

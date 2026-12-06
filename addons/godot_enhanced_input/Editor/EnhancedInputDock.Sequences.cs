@@ -227,12 +227,12 @@ public partial class EnhancedInputDock : ISequenceHost
         var layout = EditingLayout;
         var context = ContextAt(path);
         if (layout == null || context == null || bindings.Count == 0) return;
+        foreach (var binding in bindings) PinBindingId(binding);
         EditLayouts(layout, bindings.Count == 1 ? $"Remove mapping in {layout.Name}" : $"Remove mappings in {layout.Name}", () =>
         {
             foreach (var binding in bindings)
             {
                 if (layout.RemoveAddedBinding(context, binding)) continue;
-                PinBindingId(binding);
                 layout.SetEnabled(context, binding, false);
             }
         });
@@ -285,7 +285,7 @@ public partial class EnhancedInputDock : ISequenceHost
             {
                 if (source == null) return;
                 if (resolved.AddedBy == layout) EditLayouts(layout, $"Set input of {binding.Action?.Name} in {layout.Name}", () => binding.Source = source);
-                else EditLayouts(layout, $"Override input of {binding.Action?.Name} in {layout.Name}", () => { PinBindingId(binding); layout.SetSource(inLayout, binding, source); });
+                else EditLayouts(layout, $"Override input of {binding.Action?.Name} in {layout.Name}", () => layout.SetSource(inLayout, binding, source), pin: binding);
             }, anchor);
             return;
         }

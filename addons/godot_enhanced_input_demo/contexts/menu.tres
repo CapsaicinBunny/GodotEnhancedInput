@@ -43,6 +43,7 @@ Triggers = Array[ExtResource("5")]([SubResource("Resource_l5ggj")])
 script = ExtResource("7")
 Name = "menu"
 Id = "menu"
+DefaultPriority = 100
 Bindings = Array[ExtResource("1")]([SubResource("Resource_y8jde"), SubResource("Resource_pnu8x")])
 BlockLowerPriority = true
 Description = "Pause menu: blocks everything below it."
