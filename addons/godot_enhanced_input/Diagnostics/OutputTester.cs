@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -74,20 +73,18 @@ public sealed class OutputTester
         while (Log.Count > LogLimit) Log.RemoveAt(0);
     }
 
-    private static string F(float v) => v.ToString("0.00", CultureInfo.InvariantCulture);
-
     /// <summary>Runs a pad's motors at fixed levels for a time.</summary>
     public void Rumble(int device, float weak, float strong, float seconds)
     {
         Output.StartJoypad(device, Mathf.Clamp(weak, 0f, 1f), Mathf.Clamp(strong, 0f, 1f), Mathf.Max(0f, seconds));
-        Write($"rumble pad {device}: weak {F(weak)} strong {F(strong)} for {F(seconds)} s");
+        Write($"rumble pad {device}: weak {Fmt.Num(weak, Fmt.Fixed2)} strong {Fmt.Num(strong, Fmt.Fixed2)} for {Fmt.Num(seconds, Fmt.Fixed2)} s");
     }
 
     /// <summary>Runs a pad's trigger motors (impulse triggers; Godot's own output has none and ignores this).</summary>
     public void TriggerRumble(int device, float left, float right, float seconds)
     {
         Output.StartTriggers(device, Mathf.Clamp(left, 0f, 1f), Mathf.Clamp(right, 0f, 1f), Mathf.Max(0f, seconds));
-        Write($"trigger motors pad {device}: left {F(left)} right {F(right)} for {F(seconds)} s");
+        Write($"trigger motors pad {device}: left {Fmt.Num(left, Fmt.Fixed2)} right {Fmt.Num(right, Fmt.Fixed2)} for {Fmt.Num(seconds, Fmt.Fixed2)} s");
     }
 
     /// <summary>Sets an adaptive trigger's resistance; false when the output cannot (it is not an <see cref="IAdaptiveTriggerOutput"/>).</summary>
@@ -99,7 +96,7 @@ public sealed class OutputTester
             return false;
         }
         adaptive.SetTriggerResistance(device, side, resistance);
-        Write($"trigger resistance pad {device} {side}: {resistance.Mode} from {F(resistance.Start)} strength {F(resistance.Strength)}");
+        Write($"trigger resistance pad {device} {side}: {resistance.Mode} from {Fmt.Num(resistance.Start, Fmt.Fixed2)} strength {Fmt.Num(resistance.Strength, Fmt.Fixed2)}");
         return true;
     }
 
@@ -125,7 +122,7 @@ public sealed class OutputTester
     public void Handheld(int milliseconds = 300, float amplitude = -1f)
     {
         Output.VibrateHandheld(milliseconds, amplitude);
-        Write($"handheld vibration: {milliseconds} ms{(amplitude >= 0f ? $" at {F(amplitude)}" : "")}");
+        Write($"handheld vibration: {milliseconds} ms{(amplitude >= 0f ? $" at {Fmt.Num(amplitude, Fmt.Fixed2)}" : "")}");
     }
 
     /// <summary>Stops a pad's motors, an effect playing on it, and its light cycle.</summary>
@@ -144,7 +141,7 @@ public sealed class OutputTester
         _effectDevice = device;
         _effectTime = 0;
         _sinceRefresh = double.MaxValue;
-        if (effect != null) Write($"play {(string.IsNullOrEmpty(effect.ResourceName) ? "effect" : effect.ResourceName)} on pad {device} ({F((float)effect.TotalSeconds)} s)");
+        if (effect != null) Write($"play {(string.IsNullOrEmpty(effect.ResourceName) ? "effect" : effect.ResourceName)} on pad {device} ({Fmt.Num((float)effect.TotalSeconds, Fmt.Fixed2)} s)");
     }
 
     /// <summary>Plays an effect through a player's haptics (its vibration strength and device routing apply).</summary>

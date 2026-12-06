@@ -54,6 +54,40 @@ Superseded types (14: 6 modifiers, 8 triggers incl. Combo) are not dead: they lo
 | Macro undo snapshot | Nodes/Links/ValueLinks do/undo block in `SequenceWorkspace.cs:630` and `SequenceWorkspace.Actions.cs:813` | One `AddSequenceUndo(u, sequence, nodes, links, values)`. |
 | Macro step boilerplate | `ReadsOtherActions`/`CollectActions`/`CollectInputs` identical in `PressNode` and `MotionNode` (and almost in `TriggerNode`) | A base `InputStepNode` (Source/Input/Action) for the three. |
 
+### Status of §3
+
+Done on `fix/health-audit`, behaviour unchanged, each batch built, tested and reviewed:
+
+- **Number formatting**: `Diagnostics/Fmt.cs`, with named formats (`Brief` "0.###", `Brief2`, `Brief1`, `Fixed2/3/4`)
+  used at every former `F`/`V`/`Percent` site; invariant culture in one place. JSON `V(...)` helpers in
+  `DiagnosticsReport`/`InputProfiler` build arrays, not text, and stay.
+- **Name helpers**: `Runtime/NameStyle.cs` (`Snake`, `SnakeSeparateNumbers`, `TitleWords`, `SentenceWords`). The copies
+  were not identical, so each difference is a named method. Not merged, because they share a name but not a job:
+  `Friendly` ×2 (`ConditionGraph` strips a "Condition" suffix; the inspector maps three asset classes to nouns) and
+  `ButtonName`/`AxisName` ×2 (`DeviceProfile` looks up user-set names; `InputCapture` gives the enum name or "button N").
+- **Strongest**: `ActionValue.StrongerPerComponent`; the deciding binding is `ProfiledAction.DecidingBinding()`
+  (`InputPipelineView.Deciding` forwards to it).
+- **Cycle searches**: `Runtime/ResourceGraph.cs` (`FindCycle`, `Reaches`, `WouldCycle`, by identity).
+- **Dock vs DockUi**: the dock's `Icon`, `EditorColor`, `Accent`, `Heading` removed; `DimColor` stays (raw theme
+  colour, unlike `DockUi.Muted`).
+- **Picker helpers**: `Editor/Ui/TreeChoices.cs`, parameterised by the metadata type each list uses.
+- **Save dialogs**: one `SaveDialog(...)` for New context/action, report, calibration, capture and layout export.
+  Open-file dialogs are a different job and stay.
+- **Macro undo snapshot**: `SequenceWorkspace.AddSequenceUndo`. The modifier-removal and recording undo blocks set
+  different lists and stay.
+- **Styling passes**: `DiagnosticsUi.StyleTree` and `ClearStaleLayout`. `ApplyPalette`, the screen-specific `Style`
+  roles and the rebuild half of `EnsureLayout` differ per screen and stay.
+- **Identity block**: `EnhancedInputResource.FallbackName` and `MatchesIdentity`. The exported `Name`/`Id`/`FormerIds`
+  stay on each type: Godot lists a base script's exported properties *after* the derived type's, so moving them would
+  reorder the Inspector and every re-saved file. Config (no name fallback, no former ids) and `InputBindingLayout`
+  (computed name, different matching) keep their own.
+- **Macro step boilerplate**: abstract `Sequences/InputStepNode.cs` (what a step reads, the Input/Action hide rule)
+  for press, motion and trigger steps; their exported `Source`/`Input`/`Action` stay on each node for the same reason.
+- **Not done**: making `DockUi` build on `DiagnosticsPalette` (the split is justified, above).
+
+Found while reviewing, not fixed (outside this refactor): after a C# assembly reload the dock's `_ui` is null, and
+`Refresh` throws (`Revalidate` already did before this work; dock helpers now reach `_ui` sooner).
+
 Thin facades are **not** duplication and should stay: `action.WasPressed()` etc. (`EnhancedInputAction.Shortcuts.cs`)
 over `InputPlayer`, `InputFrameView`, and `SourceKey.ForX` beside `InputSource.ForX` (key vs resource).
 

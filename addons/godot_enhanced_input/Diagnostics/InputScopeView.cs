@@ -573,16 +573,10 @@ public partial class InputScopeView : VBoxContainer
             var p = P;
             _laneBox = DiagnosticsUi.Box(p, p.Panel, p.Line, radius: 6, padX: 12, padY: 8);
             _laneSelectedBox = DiagnosticsUi.Box(p, p.Panel, p.Accent with { A = 0.7f }, radius: 6, padX: 12, padY: 8);
-            StyleTree(this);
+            DiagnosticsUi.StyleTree(this, Style);
         }
         finally { _styling = false; }
         if (_s != null) Refresh();
-    }
-
-    private void StyleTree(Node node)
-    {
-        if (node is Control control) Style(control);
-        foreach (var child in node.GetChildren()) StyleTree(child);
     }
 
     private void Style(Control c)
@@ -616,12 +610,7 @@ public partial class InputScopeView : VBoxContainer
     // Built by an older version and kept across a reload: build again (the state is made again with it).
     private bool EnsureLayout()
     {
-        if (_layout == LayoutVersion || GetChildCount() == 0) return false;
-        foreach (var child in GetChildren())
-        {
-            RemoveChild(child);
-            child.QueueFree();
-        }
+        if (!DiagnosticsUi.ClearStaleLayout(this, _layout, LayoutVersion)) return false;
         _s = null;
         Build();
         ApplyPalette();
@@ -1206,7 +1195,7 @@ public partial class InputScopeView : VBoxContainer
         column.AddChild(head);
         column.AddChild(plot);
         card.AddChild(column);
-        StyleTree(card);
+        DiagnosticsUi.StyleTree(card, Style);
         box.AddChild(card);
         var lane = new Lane { Root = card, Plot = plot, Range = range };
         S.Lanes[id] = lane;
@@ -1499,9 +1488,9 @@ public partial class InputScopeView : VBoxContainer
         }
         var gaps = c.Gaps();
         double age = S.Group.Clock - c.LastUsec / 1_000_000.0;
-        static string G(float ms) => ms.ToString("0.###", CultureInfo.InvariantCulture) + " ms";
+        static string G(float ms) => Fmt.Num(ms, Fmt.Brief) + " ms";
         string unit = c.Unit.Length > 0 ? " " + c.Unit : "";
-        string V(float v) => (v >= 0f ? "+" : "") + v.ToString(Mathf.Abs(v) >= 100f ? "0.#" : "0.000", CultureInfo.InvariantCulture) + unit;
+        string V(float v) => Fmt.Plus(v) + Fmt.Num(v, Mathf.Abs(v) >= 100f ? Fmt.Brief1 : Fmt.Fixed3) + unit;
         var rows = new List<(string, string)> { ("#Now", "") };
         if (c.Components > 1)
         {

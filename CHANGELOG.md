@@ -17,6 +17,17 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - Dead editor and runtime leftovers (unused colours, icon and badge helpers in the dock, an unused flag and a
   cached name in the runtime).
 
+### Changed (internal)
+- Helpers written several times now exist once; behaviour, output text, public API and saved files are unchanged:
+  number formatting (`Fmt`, with named formats), name styles (`NameStyle`), the per-component "stronger value" rule,
+  the deciding binding of a profiled action, cycle searches (`ResourceGraph`, behind `ConditionGraph`,
+  `BranchModifier`, `InputSource` and `InputSequence`), the dock's icon and colour helpers (now only on `DockUi`),
+  search-list choices (`TreeChoices`), save dialogs, the macro undo snapshot, and the diagnostics screens' styling
+  walk and layout reset.
+- Actions and contexts share their name fallback and id matching through `EnhancedInputResource`; press, motion and
+  trigger steps share what they read through a new abstract `InputStepNode`. Exported properties stay declared on
+  each type, so the Inspector and saved files keep their order.
+
 ## [Unreleased] — code audit
 
 ### Changed (API)

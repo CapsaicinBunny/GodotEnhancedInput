@@ -146,9 +146,9 @@ public partial class EnhancedInputDock
             var item = _problems.CreateItem(root);
             var (icon, colour) = issue.Severity switch
             {
-                IssueSeverity.Error => (Icon("StatusError"), _ui.Error),
-                IssueSeverity.Warning => (Icon("StatusWarning"), _ui.Warning),
-                _ => (Icon("NodeInfo"), _ui.Muted),
+                IssueSeverity.Error => (_ui.Icon("StatusError"), _ui.Error),
+                IssueSeverity.Warning => (_ui.Icon("StatusWarning"), _ui.Warning),
+                _ => (_ui.Icon("NodeInfo"), _ui.Muted),
             };
             item.SetIcon(0, icon);
             LimitIcon(item, 0);
@@ -167,7 +167,7 @@ public partial class EnhancedInputDock
         {
             var none = _problems.CreateItem(root);
             none.SetText(0, _problemFilter == ProblemFilter.Intentional ? "Nothing is marked intentional." : "No problems found.");
-            none.SetIcon(0, Icon("StatusSuccess"));
+            none.SetIcon(0, _ui.Icon("StatusSuccess"));
             LimitIcon(none, 0);
             none.SetMetadata(0, -1);
             none.SetSelectable(0, false);

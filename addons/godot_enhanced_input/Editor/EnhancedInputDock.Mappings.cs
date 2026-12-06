@@ -95,7 +95,7 @@ public partial class EnhancedInputDock
     private Control MappingsToolbar()
     {
         var (bar, row) = _ui.Toolbar();
-        _search = new LineEdit { PlaceholderText = "Search actions, inputs, groups…", ClearButtonEnabled = true, CustomMinimumSize = new Vector2(_ui.Px(250), 0), RightIcon = Icon("Search") };
+        _search = new LineEdit { PlaceholderText = "Search actions, inputs, groups…", ClearButtonEnabled = true, CustomMinimumSize = new Vector2(_ui.Px(250), 0), RightIcon = _ui.Icon("Search") };
         _search.TextChanged += text =>
         {
             if (_actionSearch != null && _actionSearch.Text != text) _actionSearch.Text = text;
@@ -459,7 +459,7 @@ public partial class EnhancedInputDock
         inputHead.AddChild(split);
         _clearInput = _ui.Button(string.Empty, ConfirmClearInput, null,
             "Remove this mapping's input (asks first; Ctrl+Z undoes it). The mapping stays, with no input; its triggers and modifiers can go too.");
-        _clearInput.Icon = Icon("Clear") ?? Icon("Remove");
+        _clearInput.Icon = _ui.Icon("Clear") ?? _ui.Icon("Remove");
         inputHead.AddChild(_clearInput);
         _pathRow = _ui.Row(6);
         _pathEdit = new LineEdit { PlaceholderText = "key:space · pad:a · pad:left_stick · @xr:trigger", SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -552,11 +552,11 @@ public partial class EnhancedInputDock
                 text.AddChild(convert);
             }
             row.AddChild(text);
-            var up = new Button { Icon = Icon("MoveUp"), Flat = true, TooltipText = "Move up", Disabled = i == 0 };
+            var up = new Button { Icon = _ui.Icon("MoveUp"), Flat = true, TooltipText = "Move up", Disabled = i == 0 };
             up.Pressed += () => MoveStackItem(modifiers, index, -1);
-            var down = new Button { Icon = Icon("MoveDown"), Flat = true, TooltipText = "Move down", Disabled = i == total - 1 };
+            var down = new Button { Icon = _ui.Icon("MoveDown"), Flat = true, TooltipText = "Move down", Disabled = i == total - 1 };
             down.Pressed += () => MoveStackItem(modifiers, index, 1);
-            var remove = new Button { Icon = Icon("Remove"), Flat = true, TooltipText = "Remove" };
+            var remove = new Button { Icon = _ui.Icon("Remove"), Flat = true, TooltipText = "Remove" };
             remove.Pressed += () => RemoveStackItem(modifiers, index);
             row.AddChild(up);
             row.AddChild(down);
@@ -831,7 +831,7 @@ public partial class EnhancedInputDock
         bool none = binding?.Source == null || binding.Source.Kind == SourceKind.None;
         if (Named<Label>("MappingInputName") is { } name) name.Text = none ? (binding == null ? string.Empty : "none") : InputPrompts.GetName(binding.Source);
         if (Named<TextureRect>("MappingInputIcon") is { } icon)
-            icon.Texture = none ? null : Icon(InputDeviceIcons.IconName(InputDeviceIcons.GroupOf(binding.Source)));
+            icon.Texture = none ? null : _ui.Icon(InputDeviceIcons.IconName(InputDeviceIcons.GroupOf(binding.Source)));
     }
 
     private void ApplyBindingName(string text)

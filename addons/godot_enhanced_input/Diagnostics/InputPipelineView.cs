@@ -30,18 +30,6 @@ public partial class InputPipelineView : VBoxContainer
         AddThemeConstantOverride("separation", 2);
     }
 
-    private static string V(Vector4 v, int components)
-    {
-        static string F(float x) => x.ToString("0.000", CultureInfo.InvariantCulture);
-        return components switch
-        {
-            1 => F(v.X),
-            2 => $"({F(v.X)}, {F(v.Y)})",
-            3 => $"({F(v.X)}, {F(v.Y)}, {F(v.Z)})",
-            _ => $"({F(v.X)}, {F(v.Y)}, {F(v.Z)}, {F(v.W)})",
-        };
-    }
-
     private static int Components(ActionValueKind kind) => kind switch
     {
         ActionValueKind.Digital or ActionValueKind.Axis1D => 1,
@@ -53,19 +41,7 @@ public partial class InputPipelineView : VBoxContainer
     private static string Short(string modifier) => modifier.EndsWith("Modifier", StringComparison.Ordinal) ? modifier[..^"Modifier".Length] : modifier.EndsWith("Trigger", StringComparison.Ordinal) ? modifier[..^"Trigger".Length] : modifier;
 
     /// <summary>The binding that decided the value: the strongest firing one, else the strongest evaluated one.</summary>
-    public static ProfiledBinding Deciding(ProfiledAction a)
-    {
-        ProfiledBinding best = null, any = null;
-        float bestMagnitude = -1f, anyMagnitude = -1f;
-        foreach (var b in a.Bindings)
-        {
-            if (b.Status != BindingTraceStatus.Evaluated) continue;
-            float m = b.Value.Length();
-            if (b.Fires && m > bestMagnitude) { best = b; bestMagnitude = m; }
-            if (m > anyMagnitude) { any = b; anyMagnitude = m; }
-        }
-        return best ?? any ?? (a.Bindings.Count > 0 ? a.Bindings[0] : null);
-    }
+    public static ProfiledBinding Deciding(ProfiledAction a) => a.DecidingBinding();
 
     /// <summary>Shows an evaluation (null clears the view).</summary>
     public void Show(ProfiledFrame frame, ProfiledAction a)
@@ -82,8 +58,8 @@ public partial class InputPipelineView : VBoxContainer
         var b = Deciding(a);
         if (b != null)
         {
-            Stage("Raw source", b.Source + "  (after the device profile, if any)", V(b.RawValue, n), ValueColor);
-            foreach (var m in b.Modifiers) Stage(Short(m.Modifier), "binding modifier", V(m.Output, n), ValueColor);
+            Stage("Raw source", b.Source + "  (after the device profile, if any)", Fmt.Vec(b.RawValue, n, Fmt.Fixed3), ValueColor);
+            foreach (var m in b.Modifiers) Stage(Short(m.Modifier), "binding modifier", Fmt.Vec(m.Output, n, Fmt.Fixed3), ValueColor);
             foreach (var t in b.Triggers) Stage(Short(t.Trigger), "binding trigger", t.Phase.ToString(), t.Phase == TriggerPhase.Triggered ? GoodColor : WarnColor);
             var left = new List<string>();
             foreach (var other in a.Bindings)
@@ -93,11 +69,11 @@ public partial class InputPipelineView : VBoxContainer
                 b.Status == BindingTraceStatus.Evaluated ? "Accepted" : b.Status.ToString(), b.Status == BindingTraceStatus.Evaluated ? GoodColor : WarnColor);
         }
         else Stage("No binding", a.Injected ? "injected value" : "no binding evaluated", "", WarnColor);
-        if (a.Bindings.Count > 1) Stage("Combined", $"{a.Bindings.Count} bindings", V(a.Combined, n), ValueColor);
-        foreach (var m in a.Modifiers) Stage(Short(m.Modifier), "action modifier", V(m.Output, n), ValueColor);
+        if (a.Bindings.Count > 1) Stage("Combined", $"{a.Bindings.Count} bindings", Fmt.Vec(a.Combined, n, Fmt.Fixed3), ValueColor);
+        foreach (var m in a.Modifiers) Stage(Short(m.Modifier), "action modifier", Fmt.Vec(m.Output, n, Fmt.Fixed3), ValueColor);
         foreach (var t in a.Triggers) Stage(Short(t.Trigger), "action trigger", t.Phase.ToString(), t.Phase == TriggerPhase.Triggered ? GoodColor : WarnColor);
         Stage("Action", $"{a.Action} · {a.Kind} · {a.Phase}{(a.Events != ActionEvents.None ? " · " + a.Events : "")}{(a.EndReason.HasValue ? " · ended: " + a.EndReason : "")}",
-            V(a.Value, n), a.Phase == TriggerPhase.Triggered ? GoodColor : ValueColor);
+            Fmt.Vec(a.Value, n, Fmt.Fixed3), a.Phase == TriggerPhase.Triggered ? GoodColor : ValueColor);
         if (frame != null)
         {
             double delay = frame.InputToActionUsec();

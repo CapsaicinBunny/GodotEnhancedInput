@@ -146,7 +146,7 @@ public partial class EnhancedInputDock
             SetEditingLayout(i <= 0 || i - 1 >= layouts.Count ? null : layouts[(int)i - 1]);
         };
         row.AddChild(picker);
-        var manage = new MenuButton { Name = LayoutManageName, Icon = Icon("GuiTabMenuHl") ?? Icon("Tools"), Flat = true, TooltipText = "Manage the layout: properties, duplicate, compare, reset, import, export, delete." };
+        var manage = new MenuButton { Name = LayoutManageName, Icon = _ui.Icon("GuiTabMenuHl") ?? _ui.Icon("Tools"), Flat = true, TooltipText = "Manage the layout: properties, duplicate, compare, reset, import, export, delete." };
         var popup = manage.GetPopup();
         popup.AddItem("Rename / edit properties…", (int)LayoutMenu.Properties);
         popup.AddItem("Duplicate layout", (int)LayoutMenu.Duplicate);
@@ -1349,22 +1349,16 @@ public partial class EnhancedInputDock
 
     /// <summary>Saves a copy of the layout's own overrides as a resource of its own (its parent is noted, not kept).</summary>
     private void ExportLayout(InputBindingLayout layout)
-    {
-        var dialog = new EditorFileDialog { FileMode = EditorFileDialog.FileModeEnum.SaveFile, Access = EditorFileDialog.AccessEnum.Resources, Title = $"Export layout {layout.Name}", CurrentFile = $"{layout.Id}_layout.tres" };
-        dialog.AddFilter("*.tres", "Input layout");
-        dialog.FileSelected += path =>
-        {
-            var copy = layout.DuplicateLayout(layout.Id, layout.DisplayName);
-            copy.Parent = null;
-            copy.SetMeta("parent_id", layout.Parent?.Id ?? string.Empty);
-            var error = ResourceSaver.Save(copy, path);
-            SetStatus(error == Error.Ok ? $"Exported {layout.Name} to {path}." : $"Could not save {path}: {error}");
-            dialog.QueueFree();
-        };
-        dialog.Canceled += dialog.QueueFree;
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(_ui.Px(800), _ui.Px(500)));
-    }
+        => SaveDialog($"Export layout {layout.Name}", $"{layout.Id}_layout.tres", EditorFileDialog.AccessEnum.Resources,
+            new[] { ("*.tres", "Input layout") }, path =>
+            {
+                var copy = layout.DuplicateLayout(layout.Id, layout.DisplayName);
+                copy.Parent = null;
+                copy.SetMeta("parent_id", layout.Parent?.Id ?? string.Empty);
+                var error = ResourceSaver.Save(copy, path);
+                SetStatus(error == Error.Ok ? $"Exported {layout.Name} to {path}." : $"Could not save {path}: {error}");
+            },
+            size: new Vector2I(_ui.Px(800), _ui.Px(500)));
 
     /// <summary>Copies an exported layout's overrides and bindings into a layout (replacing its overrides of the same bindings).</summary>
     private void ImportLayoutOverrides(InputBindingLayout layout, EnhancedInputConfig config)

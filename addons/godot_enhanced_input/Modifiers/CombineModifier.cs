@@ -74,15 +74,13 @@ public partial class CombineModifier : InputModifier
             }
             case CombineOperation.Strongest:
                 if (rotation) return ActionValue.MagnitudeOf(context.Kind, theirs) > ActionValue.MagnitudeOf(context.Kind, value) ? theirs : value;
-                return new Vector4(Stronger(value.X, theirs.X), Stronger(value.Y, theirs.Y), Stronger(value.Z, theirs.Z), Stronger(value.W, theirs.W));
+                return ActionValue.StrongerPerComponent(value, theirs);
             case CombineOperation.Gate:
                 return triggered ? value : Vector4.Zero;
             default:
                 return triggered ? Vector4.Zero : value;
         }
     }
-
-    private static float Stronger(float a, float b) => Mathf.Abs(b) > Mathf.Abs(a) ? b : a;
 
     /// <inheritdoc/>
     public override void _ValidateProperty(Godot.Collections.Dictionary property)

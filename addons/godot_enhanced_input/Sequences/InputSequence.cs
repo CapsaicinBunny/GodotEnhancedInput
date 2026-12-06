@@ -349,23 +349,15 @@ public partial class InputSequence : Resource
     /// (<c>sequence-nested-cycle</c>). A sequence that loops back to an earlier step in its own graph is not this: that
     /// waits for new input.
     /// </summary>
-    public List<InputSequence> FindNestedCycle()
-    {
-        var path = new List<InputSequence>();
-        return Walk(this, path) ? path : null;
+    public List<InputSequence> FindNestedCycle() => ResourceGraph.FindCycle(this, Nested);
 
-        static bool Walk(InputSequence sequence, List<InputSequence> path)
-        {
-            bool repeat = path.Contains(sequence);
-            path.Add(sequence);
-            if (repeat) return true;
-            foreach (var node in sequence.Nodes)
-                if (node is TriggerNode step && step.Triggers != null)
-                    foreach (var trigger in step.Triggers)
-                        if (trigger is SequenceTrigger { Sequence: { } inner } && Walk(inner, path)) return true;
-            path.RemoveAt(path.Count - 1);
-            return false;
-        }
+    // The sequences a sequence holds directly: those of the Sequence triggers on its Trigger steps, in order.
+    private static IEnumerable<InputSequence> Nested(InputSequence sequence)
+    {
+        foreach (var node in sequence.Nodes)
+            if (node is TriggerNode step && step.Triggers != null)
+                foreach (var trigger in step.Triggers)
+                    if (trigger is SequenceTrigger { Sequence: { } inner }) yield return inner;
     }
 
     /// <summary>The raw inputs the sequence's steps read (keys, buttons, sticks), those of macros nested in it included.</summary>

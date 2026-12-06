@@ -123,10 +123,10 @@ public sealed class InputDeviceLayout
             JoyButton.LeftStick, JoyButton.RightStick, JoyButton.Back, JoyButton.Start, JoyButton.Guide,
             JoyButton.DpadUp, JoyButton.DpadDown, JoyButton.DpadLeft, JoyButton.DpadRight,
         })
-            controls.Add(Button(InputSourcePath.Format(InputSource.ForJoyButton(button)), Snake(button.ToString()), InputPrompts.JoyButtonName(button, style)));
+            controls.Add(Button(InputSourcePath.Format(InputSource.ForJoyButton(button)), NameStyle.SnakeSeparateNumbers(button.ToString()), InputPrompts.JoyButtonName(button, style)));
         if ((features & ControllerFeatures.BackButtons) != 0)
             foreach (var paddle in new[] { JoyButton.Paddle1, JoyButton.Paddle2, JoyButton.Paddle3, JoyButton.Paddle4 })
-                controls.Add(Button($"pad:{Snake(paddle.ToString())}", Snake(paddle.ToString()), InputPrompts.JoyButtonName(paddle, style)));
+                controls.Add(Button($"pad:{NameStyle.SnakeSeparateNumbers(paddle.ToString())}", NameStyle.SnakeSeparateNumbers(paddle.ToString()), InputPrompts.JoyButtonName(paddle, style)));
         if ((features & (ControllerFeatures.Touchpad | ControllerFeatures.Trackpads)) != 0)
             controls.Add(Button("pad:touchpad", "touchpad", InputPrompts.JoyButtonName(JoyButton.Touchpad, style)));
         if ((features & ControllerFeatures.Touchpad) != 0)
@@ -168,7 +168,7 @@ public sealed class InputDeviceLayout
         foreach (Key key in Enum.GetValues(typeof(Key)))
         {
             if (key == Key.None || key == Key.Unknown || key == Key.Special) continue;
-            string name = Snake(key.ToString());
+            string name = NameStyle.SnakeSeparateNumbers(key.ToString());
             controls.Add(Button($"key:{name}", name, OS.GetKeycodeString(key)));
         }
         return new InputDeviceLayout("Keyboard and mouse", controls);
@@ -197,18 +197,4 @@ public sealed class InputDeviceLayout
         new InputControlDescriptor("pen:tilt", "tilt", "Pen Tilt", ActionValueKind.Axis2D, ValueNature.State, -1f, 1f, isRebindable: false),
         new InputControlDescriptor("pen:eraser", "eraser", "Eraser", ActionValueKind.Digital, ValueNature.State, 0f, 1f),
     });
-
-    /// <summary>"DpadUp" → "dpad_up".</summary>
-    internal static string Snake(string name)
-    {
-        var text = new System.Text.StringBuilder(name.Length + 4);
-        for (int i = 0; i < name.Length; i++)
-        {
-            char c = name[i];
-            if (char.IsUpper(c) && i > 0 && !char.IsUpper(name[i - 1])) text.Append('_');
-            else if (char.IsDigit(c) && i > 0 && !char.IsDigit(name[i - 1])) text.Append('_');
-            text.Append(char.ToLowerInvariant(c));
-        }
-        return text.ToString();
-    }
 }

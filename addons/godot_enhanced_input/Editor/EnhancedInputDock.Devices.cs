@@ -30,7 +30,7 @@ public partial class EnhancedInputDock
         row.AddChild(T.MonitorOn);
         row.AddChild(ToolButton(_ui.Button("Clear measurements", ClearMeasurements, "Clear", "Forget what was measured")));
         row.AddChild(DockUi.Spacer());
-        var report = ToolButton(new MenuButton { Text = "Export report", Icon = Icon("Save"), TooltipText = "The diagnostics report: devices, controls, measurements, calibrations" });
+        var report = ToolButton(new MenuButton { Text = "Export report", Icon = _ui.Icon("Save"), TooltipText = "The diagnostics report: devices, controls, measurements, calibrations" });
         report.GetPopup().AddItem("Export report…", 0);
         report.GetPopup().AddItem("Copy report", 1);
         report.GetPopup().IdPressed += OnReportMenu;
@@ -279,7 +279,7 @@ public partial class EnhancedInputDock
         int groupFilter = T.DeviceGroupFilter == null || T.DeviceGroupFilter.Selected < 0 ? AllGroups : T.DeviceGroupFilter.GetItemId(T.DeviceGroupFilter.Selected);
         if (groupFilter == AllGroups) groupFilter = -1;
         bool Match(string name) => search.Length == 0 || name.Contains(search, StringComparison.OrdinalIgnoreCase);
-        var padIcon = Icon("JoyButton") ?? Icon("InputEventJoypadButton");
+        var padIcon = _ui.Icon("JoyButton") ?? _ui.Icon("InputEventJoypadButton");
 
         var connectedFamilies = new HashSet<ControllerFamily>();
         var connected = pads.Where(p => Match(CalibrationWizard.DeviceLabel(p))).ToList();
@@ -311,10 +311,10 @@ public partial class EnhancedInputDock
                 item.SetText(0, model.Name);
                 item.SetIcon(0, model.View switch
                 {
-                    DeviceView.KeyboardMouse => Icon("Keyboard") ?? Icon("InputEventKey"),
-                    DeviceView.Touch => Icon("InputEventScreenTouch"),
-                    DeviceView.Pen => Icon("Edit"),
-                    DeviceView.XR => Icon("XRController3D") ?? padIcon,
+                    DeviceView.KeyboardMouse => _ui.Icon("Keyboard") ?? _ui.Icon("InputEventKey"),
+                    DeviceView.Touch => _ui.Icon("InputEventScreenTouch"),
+                    DeviceView.Pen => _ui.Icon("Edit"),
+                    DeviceView.XR => _ui.Icon("XRController3D") ?? padIcon,
                     _ => padIcon,
                 });
                 LimitIcon(item, 0);
@@ -510,7 +510,7 @@ public partial class EnhancedInputDock
             if (f == ControllerFeatures.None) continue;
             bool has = (hardware & f) != 0, use = (usable & f) != 0;
             if (!has && !use) continue;
-            AddCapability(grid, Spaced(f.ToString()), has, use);
+            AddCapability(grid, NameStyle.SentenceWords(f.ToString()), has, use);
         }
         box.AddChild(grid);
         if (model != null)
@@ -553,25 +553,6 @@ public partial class EnhancedInputDock
             mark.AddThemeColorOverride("font_color", on ? _ui.Success : _ui.Muted);
             grid.AddChild(mark);
         }
-    }
-
-    /// <summary>"TriggerRumble" → "Trigger rumble", "HDHaptics" → "HD haptics".</summary>
-    private static string Spaced(string name)
-    {
-        var words = new List<string>();
-        int start = 0;
-        for (int i = 1; i < name.Length; i++)
-        {
-            bool lowerToUpper = char.IsLower(name[i - 1]) && char.IsUpper(name[i]);
-            bool acronymEnd = char.IsUpper(name[i - 1]) && char.IsUpper(name[i]) && i + 1 < name.Length && char.IsLower(name[i + 1]);
-            if (!lowerToUpper && !acronymEnd) continue;
-            words.Add(name[start..i]);
-            start = i;
-        }
-        words.Add(name[start..]);
-        for (int i = 1; i < words.Count; i++)
-            if (words[i].Length > 1 && !char.IsUpper(words[i][1])) words[i] = char.ToLowerInvariant(words[i][0]) + words[i][1..];
-        return string.Join(" ", words);
     }
 
     /// <summary>A family's glyphs (filled or outlined as set in Mappings), in the dock's tone; null keeps the chosen family.</summary>
@@ -620,8 +601,6 @@ public partial class EnhancedInputDock
         UpdateMeasured();
     }
 
-    private static string Percent(float fraction) => (fraction * 100f).ToString("0.##", CultureInfo.InvariantCulture) + "%";
-
     /// <summary>The measured cards: stick drift, circularity and estimated resolution for pads; rollover for the keyboard.</summary>
     private void UpdateMeasured()
     {
@@ -633,11 +612,11 @@ public partial class EnhancedInputDock
         {
             foreach (var (name, stick) in new[] { ("Left stick", v.LeftStick), ("Right stick", v.RightStick) })
             {
-                items.Add(($"{name} drift", stick.RestSamples < 10 ? "—" : Percent(stick.Drift), stick.RestSamples < 10 ? "let the stick rest" : "stationary estimate",
+                items.Add(($"{name} drift", stick.RestSamples < 10 ? "—" : Fmt.Percent(stick.Drift, Fmt.Brief2), stick.RestSamples < 10 ? "let the stick rest" : "stationary estimate",
                     "How far the stick rests from the centre, as a share of its full travel (measured while it rests)."));
                 float coverage = stick.EdgeCoverage;
                 bool measured = stick.CircularityError >= 0f && coverage >= 0.95f;
-                items.Add(($"{name} circularity", measured ? Percent(stick.CircularityError) : "—", measured ? "full turn measured" : $"{coverage:P0} of the edge covered",
+                items.Add(($"{name} circularity", measured ? Fmt.Percent(stick.CircularityError, Fmt.Brief2) : "—", measured ? "full turn measured" : $"{coverage:P0} of the edge covered",
                     $"How far the outline the stick reaches is from a circle. Rotate it around its edge: it is measured once 95 % of the directions are reached ({coverage:P0} so far)."));
             }
             int bits = Math.Max(v.LeftStick.ResolutionBits, v.RightStick.ResolutionBits);

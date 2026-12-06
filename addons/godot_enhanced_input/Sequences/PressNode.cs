@@ -1,9 +1,8 @@
-using System.Collections.Generic;
 using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>What a <see cref="PressNode"/> or <see cref="MotionNode"/> reads.</summary>
+/// <summary>What an <see cref="InputStepNode"/> (a press, motion or trigger step) reads.</summary>
 public enum StepSource
 {
     /// <summary>A physical input (a key, a button, a stick), as Listen captures it.</summary>
@@ -49,7 +48,7 @@ public enum ActionStepMoment
 /// away (its context removed, its device lost, the mode changed) is not a release.
 /// </summary>
 [Tool]
-public partial class PressNode : SequenceNode
+public partial class PressNode : InputStepNode
 {
     /// <summary>What is read.</summary>
     [Help("Input: a key, a button or an axis (Listen captures it). Action: another action, with its own triggers.")]
@@ -63,6 +62,15 @@ public partial class PressNode : SequenceNode
     [Help("The action to wait for.")]
     [Export] public EnhancedInputAction Action { get; set; }
 
+    /// <inheritdoc/>
+    protected override StepSource GetSource() => Source;
+
+    /// <inheritdoc/>
+    protected override InputSource GetInput() => Input;
+
+    /// <inheritdoc/>
+    protected override EnhancedInputAction GetAction() => Action;
+
     /// <summary>Which moment of the input counts (<see cref="StepSource.Input"/>).</summary>
     [Help("Press: it goes down. Release: it is let go. Hold: it is held for Hold Seconds.")]
     [Export] public PressMoment Moment { get; set; } = PressMoment.Press;
@@ -74,9 +82,6 @@ public partial class PressNode : SequenceNode
     /// <summary>How long it must be held (<see cref="PressMoment.Hold"/>, <see cref="ActionStepMoment.InputHeld"/>).</summary>
     [Help("With Hold: how long it must be held.")]
     [Export(PropertyHint.Range, "0,10,0.01,or_greater,suffix:s")] public float HoldSeconds { get; set; } = 0.5f;
-
-    /// <inheritdoc/>
-    public override bool TakesValue => true;
 
     /// <summary>A press of an input.</summary>
     public static PressNode Of(InputSource input, PressMoment moment = PressMoment.Press) => new() { Input = input, Moment = moment };
@@ -167,22 +172,6 @@ public partial class PressNode : SequenceNode
     }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => (Source == StepSource.Action && Action != null) || base.ReadsOtherActions;
-
-    /// <inheritdoc/>
-    public override void CollectActions(List<EnhancedInputAction> into)
-    {
-        if (Source == StepSource.Action && Action != null) into.Add(Action);
-        base.CollectActions(into);
-    }
-
-    /// <inheritdoc/>
-    internal override void CollectInputs(List<InputSource> into, HashSet<InputSequence> visiting)
-    {
-        if (Source == StepSource.Input && Input != null) into.Add(Input);
-    }
-
-    /// <inheritdoc/>
     public override string Describe()
     {
         if (Source == StepSource.Action)
@@ -214,8 +203,6 @@ public partial class PressNode : SequenceNode
         base._ValidateProperty(property);
         bool hidden = property["name"].AsString() switch
         {
-            nameof(Input) => Source != StepSource.Input,
-            nameof(Action) => Source != StepSource.Action,
             nameof(Moment) => Source != StepSource.Input,
             nameof(ActionMoment) => Source != StepSource.Action,
             nameof(HoldSeconds) => Source == StepSource.Action ? ActionMoment != ActionStepMoment.InputHeld : Moment != PressMoment.Hold,

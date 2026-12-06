@@ -176,19 +176,9 @@ public partial class EnhancedInputDock : VBoxContainer
     //  Look
     // ------------------------------------------------------------------
 
-    private Texture2D Icon(string name) => _theme != null && _theme.HasIcon(name, "EditorIcons") ? _theme.GetIcon(name, "EditorIcons") : null;
-
-    private Color EditorColor(string name, Color fallback) => _theme != null && _theme.HasColor(name, "Editor") ? _theme.GetColor(name, "Editor") : fallback;
-
-    private Color Accent => EditorColor("accent_color", new Color(0.44f, 0.73f, 0.98f));
-    private Color DimColor => EditorColor("font_disabled_color", new Color(1, 1, 1, 0.45f));
-
-    private Label Heading(string text)
-    {
-        var label = new Label { Text = text };
-        label.AddThemeColorOverride("font_color", Accent);
-        return label;
-    }
+    // Icons, colours and headings come from _ui (DockUi). This one stays here: the status line's idle colour is the
+    // theme's disabled font colour as it is, not DockUi.Muted (which lowers its alpha to 0.75).
+    private Color DimColor => _ui.EditorColor("font_disabled_color", new Color(1, 1, 1, 0.45f));
 
     // ------------------------------------------------------------------
     //  Layout
@@ -202,15 +192,15 @@ public partial class EnhancedInputDock : VBoxContainer
 
         _tabs = new WorkspaceTabs(_ui) { SizeFlagsVertical = SizeFlags.ExpandFill };
         AddChild(_tabs);
-        _tabs.AddWorkspace(BuildMappingsWorkspace(), "Mappings", Icon("InputEventKey"));
-        _tabs.AddWorkspace(BuildActionsWorkspace(), "Actions & Layouts", Icon("InputEventAction"));
-        _tabs.AddWorkspace(BuildProblemsWorkspace(), "Problems", Icon("StatusWarning"));
-        _tabs.AddWorkspace(BuildDevicesTab(), "Devices", Icon("JoyButton") ?? Icon("InputEventJoypadButton"));
-        _tabs.AddWorkspace(BuildLiveTab(), "Live Input", Icon("Signals") ?? Icon("Signal"));
-        _tabs.AddWorkspace(BuildCalibrationTab(), "Calibration", Icon("JoyAxis") ?? Icon("InputEventJoypadMotion"));
-        _tabs.AddWorkspace(BuildProfilerTab(), "Profiler", Icon("Profiler") ?? Icon("Time"));
-        _tabs.AddWorkspace(BuildRecordingsTab(), "Recordings", Icon("Animation"));
-        _tabs.AddWorkspace(BuildSequencesTab(), "Graph", Icon("GraphEdit") ?? Icon("VisualShader"));
+        _tabs.AddWorkspace(BuildMappingsWorkspace(), "Mappings", _ui.Icon("InputEventKey"));
+        _tabs.AddWorkspace(BuildActionsWorkspace(), "Actions & Layouts", _ui.Icon("InputEventAction"));
+        _tabs.AddWorkspace(BuildProblemsWorkspace(), "Problems", _ui.Icon("StatusWarning"));
+        _tabs.AddWorkspace(BuildDevicesTab(), "Devices", _ui.Icon("JoyButton") ?? _ui.Icon("InputEventJoypadButton"));
+        _tabs.AddWorkspace(BuildLiveTab(), "Live Input", _ui.Icon("Signals") ?? _ui.Icon("Signal"));
+        _tabs.AddWorkspace(BuildCalibrationTab(), "Calibration", _ui.Icon("JoyAxis") ?? _ui.Icon("InputEventJoypadMotion"));
+        _tabs.AddWorkspace(BuildProfilerTab(), "Profiler", _ui.Icon("Profiler") ?? _ui.Icon("Time"));
+        _tabs.AddWorkspace(BuildRecordingsTab(), "Recordings", _ui.Icon("Animation"));
+        _tabs.AddWorkspace(BuildSequencesTab(), "Graph", _ui.Icon("GraphEdit") ?? _ui.Icon("VisualShader"));
     }
 
     /// <summary>The bar above the workspaces: the plugin, the config shown, project counts, problem counters, help.</summary>
@@ -262,16 +252,16 @@ public partial class EnhancedInputDock : VBoxContainer
         _counts = _ui.MutedLabel(string.Empty, small: true);
         row.AddChild(_counts);
         row.AddChild(new VSeparator());
-        _errorsButton = new Button { Text = "0", Icon = Icon("StatusError"), Flat = true, TooltipText = "Errors: open Problems" };
+        _errorsButton = new Button { Text = "0", Icon = _ui.Icon("StatusError"), Flat = true, TooltipText = "Errors: open Problems" };
         _errorsButton.Pressed += () => ShowProblems(ProblemFilter.Errors);
         row.AddChild(_errorsButton);
-        _warningsButton = new Button { Text = "0", Icon = Icon("StatusWarning"), Flat = true, TooltipText = "Warnings: open Problems" };
+        _warningsButton = new Button { Text = "0", Icon = _ui.Icon("StatusWarning"), Flat = true, TooltipText = "Warnings: open Problems" };
         _warningsButton.Pressed += () => ShowProblems(ProblemFilter.Warnings);
         row.AddChild(_warningsButton);
-        var reload = new Button { Icon = Icon("Reload"), Flat = true, TooltipText = "Rescan the project for actions, mapping contexts and configs." };
+        var reload = new Button { Icon = _ui.Icon("Reload"), Flat = true, TooltipText = "Rescan the project for actions, mapping contexts and configs." };
         reload.Pressed += Refresh;
         row.AddChild(reload);
-        var help = new Button { Text = "Help", Icon = Icon("Help"), Flat = true };
+        var help = new Button { Text = "Help", Icon = _ui.Icon("Help"), Flat = true };
         help.Pressed += ShowHelp;
         row.AddChild(help);
         return panel;
@@ -311,7 +301,7 @@ public partial class EnhancedInputDock : VBoxContainer
 
     private Button ToolButton(string icon, string tooltip, Action pressed, string text = null)
     {
-        var button = new Button { Icon = Icon(icon), TooltipText = tooltip, Flat = true, Text = text ?? string.Empty };
+        var button = new Button { Icon = _ui.Icon(icon), TooltipText = tooltip, Flat = true, Text = text ?? string.Empty };
         button.Pressed += pressed;
         return button;
     }
@@ -480,7 +470,7 @@ public partial class EnhancedInputDock : VBoxContainer
     private const string ContextIconPath = "res://addons/godot_enhanced_input/Icons/EnhancedInputMappingContext.svg";
 
     private Texture2D AssetIcon(string path, string fallback)
-        => ResourceLoader.Exists(path) ? ResourceLoader.Load<Texture2D>(path) : Icon(fallback);
+        => ResourceLoader.Exists(path) ? ResourceLoader.Load<Texture2D>(path) : _ui.Icon(fallback);
 
     // ------------------------------------------------------------------
     //  Selection and the detail panel
@@ -877,31 +867,48 @@ public partial class EnhancedInputDock : VBoxContainer
         _selectedIndex = Math.Min(_selectedIndex, list.Count - 1);
     }
 
-    private void NewContext()
+    /// <summary>
+    /// Asks where to save a file: a save dialog titled <paramref name="title"/> that offers <paramref name="file"/> and
+    /// the <paramref name="filters"/> (pattern and description), inside the project (<see cref="EditorFileDialog.AccessEnum.Resources"/>)
+    /// or anywhere on disk (<see cref="EditorFileDialog.AccessEnum.Filesystem"/>). <paramref name="setUp"/>, when given,
+    /// adds to the dialog before its filters are set and it opens. The dialog is a child of the dock while it is open,
+    /// and is freed when it is cancelled or once <paramref name="onPicked"/> has run with the chosen path. It opens
+    /// centred at <paramref name="size"/>, or at 800 × 500 pixels (not scaled with the editor) when none is given.
+    /// </summary>
+    private void SaveDialog(string title, string file, EditorFileDialog.AccessEnum access, (string Pattern, string Description)[] filters,
+        Action<string> onPicked, Action<EditorFileDialog> setUp = null, Vector2I? size = null)
     {
         var dialog = new EditorFileDialog
         {
             FileMode = EditorFileDialog.FileModeEnum.SaveFile,
-            Access = EditorFileDialog.AccessEnum.Resources,
-            Title = "New input mapping context",
-            CurrentFile = "new_mapping_context.tres",
+            Access = access,
+            Title = title,
+            CurrentFile = file,
         };
-        dialog.AddFilter("*.tres", "Input mapping context");
+        setUp?.Invoke(dialog);
+        foreach (var (pattern, description) in filters) dialog.AddFilter(pattern, description);
         dialog.FileSelected += path =>
         {
-            var context = EnhancedInputMappingContext.Create(path.GetFile().GetBaseName());
-            var error = ResourceSaver.Save(context, path);
-            SetStatus(error == Error.Ok ? $"Created {path}" : $"Could not save {path}: {error}");
-            EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(path);
-            _selectedPath = path;
-            _selectedIndex = -1;
-            Refresh();
+            onPicked(path);
             dialog.QueueFree();
         };
-        dialog.Canceled += () => dialog.QueueFree();
+        dialog.Canceled += dialog.QueueFree;
         AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(800, 500));
+        dialog.PopupCentered(size ?? new Vector2I(800, 500));
     }
+
+    private void NewContext()
+        => SaveDialog("New input mapping context", "new_mapping_context.tres", EditorFileDialog.AccessEnum.Resources,
+            new[] { ("*.tres", "Input mapping context") }, path =>
+            {
+                var context = EnhancedInputMappingContext.Create(path.GetFile().GetBaseName());
+                var error = ResourceSaver.Save(context, path);
+                SetStatus(error == Error.Ok ? $"Created {path}" : $"Could not save {path}: {error}");
+                EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(path);
+                _selectedPath = path;
+                _selectedIndex = -1;
+                Refresh();
+            });
 
     private void ImportInputMap()
     {
@@ -968,34 +975,21 @@ public partial class EnhancedInputDock : VBoxContainer
     }
 
     private void NewAction()
-    {
-        var dialog = new EditorFileDialog
-        {
-            FileMode = EditorFileDialog.FileModeEnum.SaveFile,
-            Access = EditorFileDialog.AccessEnum.Resources,
-            Title = "New input action",
-            CurrentFile = "new_action.tres",
-        };
-        if (!string.IsNullOrEmpty(_selectedPath)) dialog.CurrentDir = _selectedPath.GetBaseDir();
-        dialog.AddFilter("*.tres", "Input action");
-        dialog.FileSelected += path =>
-        {
-            var action = EnhancedInputAction.Create(path.GetFile().GetBaseName(), ActionValueKind.Digital);
-            var error = ResourceSaver.Save(action, path);
-            SetStatus(error == Error.Ok ? $"Created {path}. Drag it from the Actions tab onto a mapping context." : $"Could not save {path}: {error}");
-            EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(path);
-            Refresh();
-            if (error == Error.Ok && ResourceLoader.Load(path) is EnhancedInputAction saved)
+        => SaveDialog("New input action", "new_action.tres", EditorFileDialog.AccessEnum.Resources,
+            new[] { ("*.tres", "Input action") }, path =>
             {
-                Reveal(saved);
-                EditorInterface.Singleton.EditResource(saved);
-            }
-            dialog.QueueFree();
-        };
-        dialog.Canceled += () => dialog.QueueFree();
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(800, 500));
-    }
+                var action = EnhancedInputAction.Create(path.GetFile().GetBaseName(), ActionValueKind.Digital);
+                var error = ResourceSaver.Save(action, path);
+                SetStatus(error == Error.Ok ? $"Created {path}. Drag it from the Actions tab onto a mapping context." : $"Could not save {path}: {error}");
+                EditorInterface.Singleton.GetResourceFilesystem().UpdateFile(path);
+                Refresh();
+                if (error == Error.Ok && ResourceLoader.Load(path) is EnhancedInputAction saved)
+                {
+                    Reveal(saved);
+                    EditorInterface.Singleton.EditResource(saved);
+                }
+            },
+            dialog => { if (!string.IsNullOrEmpty(_selectedPath)) dialog.CurrentDir = _selectedPath.GetBaseDir(); });
 
     private void SaveContext(string path)
     {
@@ -1019,7 +1013,7 @@ public partial class EnhancedInputDock : VBoxContainer
         _listenPart = -1;
         _listenStartedMs = Time.GetTicksMsec();
         SetStatus("Listening… press a key or button, or move a stick (Esc cancels).");
-        _status.AddThemeColorOverride("font_color", Accent);
+        _status.AddThemeColorOverride("font_color", _ui.Accent);
         ShowInputHint("Press a key or button, or move a stick. Esc cancels.");
         if (_listen != null) _listen.Text = "Listening…";
     }

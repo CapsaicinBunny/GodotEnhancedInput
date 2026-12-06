@@ -147,6 +147,24 @@ public sealed class ProfiledAction
     }
 
     private SampleBox _sample;   // only structured actions pay for a whole sample
+
+    /// <summary>
+    /// The binding that decided the value: the strongest firing one (by value length), else the strongest evaluated
+    /// one, else the first listed; null when there are none. Ties keep the earlier binding.
+    /// </summary>
+    internal ProfiledBinding DecidingBinding()
+    {
+        ProfiledBinding best = null, any = null;
+        float bestMagnitude = -1f, anyMagnitude = -1f;
+        foreach (var b in Bindings)
+        {
+            if (b.Status != BindingTraceStatus.Evaluated) continue;
+            float m = b.Value.Length();
+            if (b.Fires && m > bestMagnitude) { best = b; bestMagnitude = m; }
+            if (m > anyMagnitude) { any = b; anyMagnitude = m; }
+        }
+        return best ?? any ?? (Bindings.Count > 0 ? Bindings[0] : null);
+    }
 }
 
 /// <summary>An input event evaluated on its own within a profiled tick.</summary>
@@ -467,16 +485,14 @@ public sealed class InputProfiler
     //  Text and JSON
     // ------------------------------------------------------------------
 
-    private static string F(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
-
     /// <summary>A value as text, with as many components as its kind has.</summary>
-    public static string FormatValue(ActionValueKind kind, Vector4 v) => kind switch
+    public static string FormatValue(ActionValueKind kind, Vector4 v) => Fmt.Vec(v, kind switch
     {
-        ActionValueKind.Digital or ActionValueKind.Axis1D => F(v.X),
-        ActionValueKind.Axis2D => $"({F(v.X)}, {F(v.Y)})",
-        ActionValueKind.Axis3D or ActionValueKind.Euler => $"({F(v.X)}, {F(v.Y)}, {F(v.Z)})",
-        _ => $"({F(v.X)}, {F(v.Y)}, {F(v.Z)}, {F(v.W)})",
-    };
+        ActionValueKind.Digital or ActionValueKind.Axis1D => 1,
+        ActionValueKind.Axis2D => 2,
+        ActionValueKind.Axis3D or ActionValueKind.Euler => 3,
+        _ => 4,
+    }, Fmt.Brief);
 
     /// <summary>
     /// A structured value as text: its fields by name, its flags, a contact's phase and the sample's time,
@@ -498,13 +514,7 @@ public sealed class InputProfiler
             var v = value.GetField(field);
             if (!first) text.Append(' ');
             first = false;
-            text.Append(field.ToString().ToLowerInvariant()).Append('=').Append(count switch
-            {
-                1 => F(v.X),
-                2 => $"({F(v.X)}, {F(v.Y)})",
-                3 => $"({F(v.X)}, {F(v.Y)}, {F(v.Z)})",
-                _ => $"({F(v.X)}, {F(v.Y)}, {F(v.Z)}, {F(v.W)})",
-            });
+            text.Append(field.ToString().ToLowerInvariant()).Append('=').Append(Fmt.Vec(v, count, Fmt.Brief));
         }
         if (value.Kind == ActionValueKind.Enum) text.Append("option=").Append(value.AsOptionIndex());
         if (value.Kind == ActionValueKind.Custom)

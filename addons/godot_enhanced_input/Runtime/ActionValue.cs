@@ -134,6 +134,16 @@ public readonly struct ActionValue : IEquatable<ActionValue>
         => raw == Vector4.Zero || (kind == ActionValueKind.Quaternion && raw.X == 0f && raw.Y == 0f && raw.Z == 0f);
 
     /// <summary>
+    /// Per component, whichever of the two is further from zero; a tie keeps <paramref name="a"/>'s. How bindings add up
+    /// under <see cref="ValueAccumulation.Strongest"/> and how <see cref="CombineOperation.Strongest"/> mixes two vectors.
+    /// </summary>
+    internal static Vector4 StrongerPerComponent(Vector4 a, Vector4 b)
+        => new(Stronger(a.X, b.X), Stronger(a.Y, b.Y), Stronger(a.Z, b.Z), Stronger(a.W, b.W));
+
+    // Whichever is further from zero; a tie (or NaN) keeps a.
+    private static float Stronger(float a, float b) => Mathf.Abs(b) > Mathf.Abs(a) ? b : a;
+
+    /// <summary>
     /// True when the value means input: for numeric kinds any component non-zero (a quaternion other than the
     /// identity); for structured kinds <see cref="IsActuated"/>.
     /// </summary>

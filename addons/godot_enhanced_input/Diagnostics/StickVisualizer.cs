@@ -125,15 +125,13 @@ public partial class StickVisualizer : Control
         ClipContents = true;
     }
 
-    private static string F(float v) => v.ToString("0.0000", CultureInfo.InvariantCulture);
-
     /// <summary>The measurement lines shown under the plot.</summary>
     public List<string> StatLines()
     {
         var a = Analyzer;
         var lines = new List<string>
         {
-            $"X {F(a.Current.X)}    Y {F(a.Current.Y)}",
+            $"X {Fmt.Num(a.Current.X, Fmt.Fixed4)}    Y {Fmt.Num(a.Current.Y, Fmt.Fixed4)}",
         };
         float circle = a.CircularityError;
         // A circularity figure from part of the circle is not a measurement: say it is incomplete until 95 %.
