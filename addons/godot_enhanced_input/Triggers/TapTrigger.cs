@@ -13,9 +13,10 @@ namespace GodotEnhancedInput;
 /// land on the same spot.</para>
 /// <para>With <see cref="Exclusive"/> it fires only when exactly <see cref="Taps"/> taps are made: after the last
 /// release it waits <see cref="GapSeconds"/> for another tap, and one that comes makes the sequence too long for it. A
-/// single tap and a double tap on the same input then never both fire: give the single tap Exclusive and the double
-/// tap's <see cref="GapSeconds"/>. The single tap fires once that gap has passed, which is the price of telling them
-/// apart. A press after the taps that is held too long to be a tap is not another tap: the single tap fires then.</para>
+/// single tap and a double tap on the same input can share a sequence. Give them matching press durations, gaps,
+/// thresholds and distances. For simple digital mouse or touch bindings in the same context, a single tap with no
+/// distance takes the matching double tap's distance. The single tap fires when the gap passes or the next press
+/// is outside its distance or is held too long to count as a tap.</para>
 /// <para>A <see cref="TapSeconds"/> of 0 accepts presses of any length: with several taps, that counts mashing
 /// ("press 5 times within the gaps").</para>
 /// </summary>
@@ -39,14 +40,14 @@ public partial class TapTrigger : InputTrigger
     /// press is measured at the pointer that made it: a touch binding's finger, the mouse for a mouse button and for an
     /// input with no pointer of its own.
     /// </summary>
-    [Help("With several taps: how far a press may be from the first tap, in pixels, at the pointer that made it (0: anywhere).")]
+    [Help("With several taps or Exclusive: how far a press may be from the first tap, in pixels. A simple exclusive single tap at 0 can inherit its matching double tap's distance.")]
     [Export(PropertyHint.Range, "0,200,1,or_greater,suffix:px")] public float MaxDistance { get; set; }
 
     /// <summary>
     /// Fire only when exactly <see cref="Taps"/> taps are made: wait <see cref="GapSeconds"/> after the last release, and
-    /// stay quiet if another tap comes. A single tap with this and a double tap on the same input never both fire.
+    /// stay quiet if another tap in the sequence comes.
     /// </summary>
-    [Help("Fire only for exactly this many taps: wait the gap after the last release in case another tap follows. A single tap with this never fires with a double tap on the same input.")]
+    [Help("Fire only for exactly this many taps: wait the gap after the last release in case another tap in the sequence follows.")]
     [Export] public bool Exclusive { get; set; }
 
     private double TapWindow(in TriggerContext context)
@@ -77,6 +78,7 @@ public partial class TapTrigger : InputTrigger
     {
         int taps = System.Math.Max(1, Taps);
         double tapSeconds = TapWindow(context), gapSeconds = Scaled(context, GapSeconds, TapTimeScaleSetting);
+        float maxDistance = MaxDistance > 0f ? MaxDistance : context.PairedTapDistance;
         // Count: taps done (above Taps: too many, for Exclusive) · Timer: time since last release · Timer2: press length
         var m = context.Memory;
         var result = TriggerPhase.Ongoing;
@@ -85,10 +87,10 @@ public partial class TapTrigger : InputTrigger
             if (!wasActuated)
             {
                 if (m.Count > 0 && m.Timer > gapSeconds + TimeEpsilon) m.Count = 0;
-                if (MaxDistance > 0f)
+                if (maxDistance > 0f)
                 {
                     var at = Pointer(context);
-                    if (m.Count > 0 && at.DistanceTo(new Vector2(m.PreviousValue.X, m.PreviousValue.Y)) > MaxDistance)
+                    if (m.Count > 0 && at.DistanceTo(new Vector2(m.PreviousValue.X, m.PreviousValue.Y)) > maxDistance)
                     {
                         // Somewhere else: a new sequence. One that had exactly its taps is complete now.
                         if (Exclusive && m.Count == taps) result = TriggerPhase.Triggered;

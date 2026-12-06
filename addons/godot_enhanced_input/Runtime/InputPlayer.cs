@@ -175,6 +175,7 @@ public partial class InputPlayer : Node, ISourceReader
         public InputModifier[] Modifiers;
         public InputTrigger[] Triggers;
         public bool HasTriggers;
+        public float PairedTapDistance;
         public bool PollsSensors;
         public int PointerRay;   // 0: none, 1: mouse ray, 2: finger ray (written by the player each tick)
     }

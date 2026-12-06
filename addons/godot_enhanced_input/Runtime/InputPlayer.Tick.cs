@@ -357,6 +357,8 @@ public partial class InputPlayer
             }
         }
 
+        PairPointerTaps();
+
         // Which actions each channel drives, and which actions look at other actions.
         _actionsByKey.Clear();
         _alwaysEvaluate.Clear();
@@ -374,6 +376,37 @@ public partial class InputPlayer
 
     private readonly List<EnhancedInputAction> _keyActions = new();
     private readonly HashSet<InputSource> _warnedSourceCycles = new();
+
+    private void PairPointerTaps()
+    {
+        Dictionary<(ContextEntry, SourceKey, ControllerTypes, float, float, float, float, bool), float> distances = null;
+        foreach (var binding in _plan)
+        {
+            if (!SimplePointerTap(binding, out var tap) || tap.Taps != 2 || tap.Exclusive) continue;
+            distances ??= new();
+            var key = TapPairKey(binding, tap);
+            // Several double-tap rules for one pointer are ambiguous if their distances differ.
+            if (distances.TryGetValue(key, out float distance) && distance != tap.MaxDistance) distances[key] = 0f;
+            else distances[key] = tap.MaxDistance;
+        }
+        if (distances == null) return;
+        foreach (var binding in _plan)
+            if (SimplePointerTap(binding, out var tap) && tap.Taps == 1 && tap.Exclusive && tap.MaxDistance <= 0f
+                && distances.TryGetValue(TapPairKey(binding, tap), out float distance))
+                binding.PairedTapDistance = distance;
+    }
+
+    private bool SimplePointerTap(CompiledBinding binding, out TapTrigger tap)
+    {
+        tap = binding.Triggers.Length == 1 ? binding.Triggers[0] as TapTrigger : null;
+        return tap != null && binding.Keys.Length == 1 && binding.Keys[0].Kind is RawKind.MouseButton or RawKind.TouchPressed
+            && binding.Action.ValueKind == ActionValueKind.Digital && binding.Modifiers.Length == 0
+            && !HasTriggers(ActionTriggers(binding.Action)) && (ActionModifiers(binding.Action)?.Count ?? 0) == 0;
+    }
+
+    private static (ContextEntry, SourceKey, ControllerTypes, float, float, float, float, bool) TapPairKey(CompiledBinding binding, TapTrigger tap)
+        => (binding.Entry, binding.Keys[0], binding.Controllers, tap.TapSeconds, tap.GapSeconds,
+            tap.ActuationThreshold, tap.ReleaseThreshold, binding.Action.TriggerWhenPaused);
 
     private void AddKeyAction(in SourceKey key, EnhancedInputAction action)
     {
@@ -448,6 +481,7 @@ public partial class InputPlayer
         var action = binding?.Action;
         if (action == null) return;
         var resolved = InputBindingLayout.Resolve(_layout, entry.Context, binding);
+        binding.BelongsTo(resolved.AddedBy);   // also covers layout resources loaded from disk
         if (!resolved.Enabled) return;
         if (_activeMode != null && !_activeMode.Allows(resolved.Groups)) return;   // not in the active mode's groups (as the layout has them)
 

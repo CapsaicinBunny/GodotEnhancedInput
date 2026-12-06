@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Godot.Collections;
 
@@ -440,25 +441,58 @@ public partial class InputBindingLayout : Resource
     /// </summary>
     /// <exception cref="InvalidOperationException">Changing a shared id requires an explicit layout scope.</exception>
     public static string PinId(EnhancedInputMappingContext context, ActionBinding binding, IEnumerable<InputBindingLayout> layouts)
+        => PinId(context, binding, layouts, null);
+
+    /// <summary>
+    /// Pins the id while preserving layout overrides in every context that holds the same binding resource.
+    /// Supply all contexts that can hold the binding, including those of other configurations.
+    /// </summary>
+    public static string PinId(EnhancedInputMappingContext context, ActionBinding binding, IEnumerable<InputBindingLayout> layouts,
+        IEnumerable<EnhancedInputMappingContext> contexts)
     {
         if (binding == null) return null;
-        if (!binding.SharesIdIn(context)) return binding.EnsureId(context);
+        var scope = ContextScope(new[] { context }, contexts);
+        if (!binding.SharesIdIn(context) && !scope.Any(c => c.Bindings.Contains(binding) && binding.SharesIdIn(c)))
+            return binding.EnsureId(context);
         if (layouts == null)
-            throw new InvalidOperationException($"Binding '{binding.Id}' shares its id in '{context.Name}'. Call PinId with all affected layouts before editing it.");
+            throw new InvalidOperationException($"Binding '{binding.Id}' shares its id in a context. Call PinId with all affected layouts before editing it.");
 
-        var applied = new List<(InputBindingLayout Layout, BindingLayoutOverride Override)>();
-        foreach (var layout in LayoutsWithParents(layouts))
-            if (layout.FindOverride(context, binding) is { IsEmpty: false } found)
-                applied.Add((layout, found));
-        string id = binding.Id = ActionBinding.NewId();
-        foreach (var (layout, found) in applied)
+        var copies = CopiesForNewId(context, binding, LayoutsWithParents(layouts), scope);
+        ReplaceBindingId(binding, ActionBinding.NewId(), copies);
+        return binding.Id;
+    }
+
+    private static EnhancedInputMappingContext[] ContextScope(IEnumerable<EnhancedInputMappingContext> primary,
+        IEnumerable<EnhancedInputMappingContext> others)
+        => primary.Concat(others ?? System.Array.Empty<EnhancedInputMappingContext>()).Where(c => c != null).Distinct().ToArray();
+
+    private static List<(InputBindingLayout Layout, EnhancedInputMappingContext Context, BindingLayoutOverride Override)> CopiesForNewId(
+        EnhancedInputMappingContext context, ActionBinding binding, IEnumerable<InputBindingLayout> layouts, EnhancedInputMappingContext[] scope)
+    {
+        var copies = new List<(InputBindingLayout, EnhancedInputMappingContext, BindingLayoutOverride)>();
+        foreach (var layout in layouts)
         {
-            var own = layout.ContextOverride(context, true);
-            if (own == null || own.Find(id) != null) continue;
-            own.Bindings.Add(CopyOverride(found, id));
-            layout.Version++;
+            foreach (var entry in layout.Overrides)
+                if (entry?.Find(binding.Id) != null && !scope.Any(entry.IsFor))
+                    throw new InvalidOperationException($"Layout '{layout.Name}' overrides '{binding.Id}' in context '{entry.ContextId}'. Supply all affected contexts before changing the id.");
+            foreach (var owner in scope)
+                if ((owner == context || owner.Bindings.Contains(binding) || layout.AddedBindings(owner).Contains(binding))
+                    && layout.FindOverride(owner, binding) is { } found)
+                    copies.Add((layout, owner, found));
         }
-        return id;
+        return copies;
+    }
+
+    private static void ReplaceBindingId(ActionBinding binding, string id,
+        List<(InputBindingLayout Layout, EnhancedInputMappingContext Context, BindingLayoutOverride Override)> copies)
+    {
+        binding.Id = id;
+        foreach (var (layout, owner, found) in copies)
+        {
+            var own = layout.ContextOverride(owner, true);
+            own.Bindings.Add(CopyOverride(found, id));
+            layout.NotifyChanged();
+        }
     }
 
     private static HashSet<InputBindingLayout> LayoutsWithParents(IEnumerable<InputBindingLayout> layouts)
@@ -647,8 +681,16 @@ public partial class InputBindingLayout : Resource
         if (own == null) return null;
         binding.EnsureId(context);
         if (!own.Added.Contains(binding)) own.Added.Add(binding);
+        binding.BelongsTo(this);
         Version++;
         return binding;
+    }
+
+    internal bool ContainsAddedBinding(ActionBinding binding)
+    {
+        foreach (var entry in Overrides)
+            if (entry != null && entry.Added.Contains(binding)) return true;
+        return false;
     }
 
     /// <summary>
@@ -899,13 +941,20 @@ public partial class InputBindingLayout : Resource
     /// sequence when no other config uses these contexts. Returns what changed. The caller saves the contexts and configs.
     /// </summary>
     public static List<string> SeparateSharedIds(EnhancedInputConfig config, IEnumerable<InputBindingLayout> otherLayouts)
+        => SeparateSharedIds(config, otherLayouts, null);
+
+    /// <summary>Separates shared ids, including overrides of the same binding resource in the supplied contexts.</summary>
+    public static List<string> SeparateSharedIds(EnhancedInputConfig config, IEnumerable<InputBindingLayout> otherLayouts,
+        IEnumerable<EnhancedInputMappingContext> otherContexts)
     {
         var changes = new List<string>();
         if (config == null) return changes;
-        var contexts = new List<EnhancedInputMappingContext>();
-        foreach (var context in config.Contexts) if (context != null && !contexts.Contains(context)) contexts.Add(context);
-        foreach (var context in config.StartupContexts) if (context != null && !contexts.Contains(context)) contexts.Add(context);
-        var layouts = otherLayouts == null ? null : LayoutsWithParents(System.Linq.Enumerable.Concat(config.Layouts, otherLayouts));
+        var contexts = ContextScope(config.Contexts, config.StartupContexts);
+        var scope = ContextScope(contexts, otherContexts);
+        var layouts = otherLayouts == null ? null : LayoutsWithParents(config.Layouts.Concat(otherLayouts));
+        var retained = new HashSet<ActionBinding>();
+        var split = new HashSet<ActionBinding>();
+        var repairs = new List<Action>();
 
         foreach (var context in contexts)
         {
@@ -913,7 +962,7 @@ public partial class InputBindingLayout : Resource
             foreach (var binding in context.Bindings)
             {
                 string id = binding?.Id;
-                if (string.IsNullOrEmpty(id)) continue;
+                if (string.IsNullOrEmpty(id) || split.Contains(binding)) continue;
                 if (!seen.TryGetValue(id, out var first))
                 {
                     seen[id] = binding;
@@ -922,21 +971,16 @@ public partial class InputBindingLayout : Resource
                 if (ReferenceEquals(first, binding)) continue;
                 if (layouts == null)
                     throw new InvalidOperationException($"Bindings share the id '{id}' in '{context.Name}'. Supply the layouts of other configs before separating shared ids.");
-                if (!first.HasOwnId) first.Id = id;   // the first keeps the id, now as its own
-                // What each layout did to it (found by the shared id), before it gets its new id.
-                var applied = new List<(InputBindingLayout Layout, BindingLayoutOverride Override)>();
-                foreach (var layout in layouts)
-                    if (layout.FindOverride(context, binding) is { IsEmpty: false } found)
-                        applied.Add((layout, found));
-                binding.Id = ActionBinding.NewId();
-                foreach (var (layout, found) in applied)
-                {
-                    layout.ContextOverride(context, true).Bindings.Add(CopyOverride(found, binding.Id));
-                    layout.NotifyChanged();
-                }
-                changes.Add($"{context.Name}: a binding of {binding.Action?.Name ?? "no action"} that shared '{id}' is now '{binding.Id}' ({applied.Count} layout override(s) copied).");
+                retained.Add(first);
+                split.Add(binding);
+                var copies = CopiesForNewId(context, binding, layouts, scope);
+                string newId = ActionBinding.NewId();
+                repairs.Add(() => ReplaceBindingId(binding, newId, copies));
+                changes.Add($"{context.Name}: a binding of {binding.Action?.Name ?? "no action"} that shared '{id}' is now '{newId}' ({copies.Count} layout override(s) copied).");
             }
         }
+        foreach (var first in retained) first.EnsureId();
+        foreach (var repair in repairs) repair();
         return changes;
     }
 

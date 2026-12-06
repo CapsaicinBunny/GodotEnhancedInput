@@ -136,7 +136,7 @@ public partial class InputPlayer : IChannelMask
                     if (compiled.HasTriggers)
                     {
                         var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
-                        var phase = TriggerSet.Evaluate(compiled.Triggers, memory.Triggers, value, kind, _delta, this, action, phases);
+                        var phase = TriggerSet.Evaluate(compiled.Triggers, memory.Triggers, value, kind, _delta, this, action, phases, compiled.PairedTapDistance);
                         if (phase > bindingPhase) bindingPhase = phase;
                         fires = phase == TriggerPhase.Triggered;
                         if (fires) firing = Accumulate(kind, firing, value, mode);

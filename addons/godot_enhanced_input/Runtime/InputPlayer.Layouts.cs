@@ -52,7 +52,12 @@ public partial class InputPlayer
     {
         if (ReferenceEquals(_layout, layout)) return;
         _layout = layout;
-        Profile.Layout = LayoutId;   // the player's choice is saved with their profile
+        var profile = Profile;
+        profile.Batch(() =>
+        {
+            profile.Layout = LayoutId;   // the player's choice is saved with their profile
+            MigrateFormerRebindIds(GetKnownContexts());
+        });
         _planDirty = true;
         _planChangeReason = InputEndReason.LayoutChanged;
         EmitSignal(SignalName.BindingsChanged);

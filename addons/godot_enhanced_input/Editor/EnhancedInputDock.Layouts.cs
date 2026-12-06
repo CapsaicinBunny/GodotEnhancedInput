@@ -840,15 +840,16 @@ public partial class EnhancedInputDock
     private void PinBindingId(ActionBinding binding)
     {
         if (binding == null) return;
-        var (_, owner) = _contexts.FirstOrDefault(c => c.Context.Bindings.Contains(binding));
+        var owners = _contexts.Select(c => c.Context).Where(c => c.Bindings.Contains(binding)).ToList();
+        var owner = owners.FirstOrDefault(binding.SharesIdIn) ?? owners.FirstOrDefault();
         if (binding.HasOwnId && !binding.SharesIdIn(owner)) return;
         var layouts = _configs.SelectMany(c => c.Config.Layouts.Where(l => l != null).Select(l => (c.Config, Layout: l))).ToList();
-        var versions = layouts.Select(l => l.Layout.Version).ToList();
-        InputBindingLayout.PinId(owner, binding, layouts.Select(l => l.Layout));
+        var versions = layouts.Select(l => l.Layout.Signature).ToList();
+        InputBindingLayout.PinId(owner, binding, layouts.Select(l => l.Layout), _contexts.Select(c => c.Context));
         foreach (var (path, context) in _contexts)
             if (context.Bindings.Contains(binding)) SaveContext(path);
         for (int i = 0; i < layouts.Count; i++)
-            if (layouts[i].Layout.Version != versions[i]) SaveLayouts(layouts[i].Config);
+            if (layouts[i].Layout.Signature != versions[i]) SaveLayouts(layouts[i].Config);
     }
 
     // ------------------------------------------------------------------
@@ -1280,7 +1281,7 @@ public partial class EnhancedInputDock
         // Layouts of other configs that use the same contexts keep doing what they did, too.
         var others = _configs.Select(c => c.Config).Where(c => c != null && c != config).ToList();
         var othersBefore = others.Select(LayoutSnapshot.Capture).ToList();
-        var changes = InputBindingLayout.SeparateSharedIds(config, others.SelectMany(c => c.Layouts));
+        var changes = InputBindingLayout.SeparateSharedIds(config, others.SelectMany(c => c.Layouts), _contexts.Select(c => c.Context));
         if (changes.Count == 0) return;
         var (_, idsAfter) = BindingIdsOf(config);
         var layoutsAfter = LayoutSnapshot.Capture(config);

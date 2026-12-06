@@ -76,13 +76,16 @@ public readonly struct TriggerContext
     public TriggerContext(in ActionValue sample, Vector4 value, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action = null)
         : this(value, sample.Kind, delta, player, memory, action, new SampleBox { Value = sample }) { }
 
-    internal TriggerContext(Vector4 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action, SampleBox sample)
+    internal TriggerContext(Vector4 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action,
+        SampleBox sample, float pairedTapDistance = 0f)
         : this(value, kind, delta, player, memory, action)
     {
         _sample = sample;
+        PairedTapDistance = pairedTapDistance;
     }
 
     private readonly SampleBox _sample;
+    internal float PairedTapDistance { get; }
 
     /// <summary>True when the action's value is structured: actuation then comes from <see cref="Sample"/>'s flags, never from a magnitude.</summary>
     public bool IsStructured => _sample != null;
@@ -94,6 +97,7 @@ public readonly struct TriggerContext
     public TriggerContext(Vector4 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action)
     {
         _sample = null;
+        PairedTapDistance = 0f;
         Action = action;
         Value4 = value;
         Value = new Vector3(value.X, value.Y, value.Z);

@@ -84,7 +84,8 @@ public static class TriggerSet
         double delta,
         InputPlayer player,
         EnhancedInputAction action,
-        TriggerPhase[] phases)
+        TriggerPhase[] phases,
+        float pairedTapDistance = 0f)
     {
         int count = triggers?.Count ?? 0;
         var reduction = new TriggerReduction();
@@ -92,7 +93,7 @@ public static class TriggerSet
         {
             var trigger = triggers[i];
             if (trigger == null) continue;
-            var phase = trigger.Evaluate(new TriggerContext(value, kind, delta, player, memories[i], action));
+            var phase = trigger.Evaluate(new TriggerContext(value, kind, delta, player, memories[i], action, null, pairedTapDistance));
             if (phases != null) phases[i] = phase;
             reduction.Add(trigger.Role, phase);
         }
