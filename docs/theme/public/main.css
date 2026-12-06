@@ -234,12 +234,12 @@ article .IMPORTANT.alert li + li {
 pre:has(> code:is(.lang-csharp, .lang-cs, .lang-gdscript)) {
   --code-background: #fff;
   --code-foreground: #1f2328;
-  --code-keyword: #a01124;
-  --code-type: #005a63;
-  --code-function: #6639ba;
-  --code-string: #0a3d70;
-  --code-number: #914107;
-  --code-operator: #07539c;
+  --code-keyword: #c2185b;
+  --code-type: #00796b;
+  --code-function: #6d28d9;
+  --code-string: #187633;
+  --code-number: #b54708;
+  --code-operator: #0057c2;
   --code-comment: #4b5563;
 
   background-color: var(--code-background);
