@@ -11,8 +11,19 @@ namespace GodotEnhancedInput;
 /// </summary>
 public static class InputSourceJson
 {
-    /// <summary>A source as JSON (enums by name), for profiles and tools.</summary>
+    /// <summary>
+    /// A source as JSON (enums by name), for profiles and tools. A composite that holds itself, or nests composites deeper
+    /// than players read (<see cref="InputSource.MaxCompositeDepth"/>), is refused with
+    /// <see cref="InvalidOperationException"/> rather than saved without its deepest parts.
+    /// </summary>
     public static JsonObject ToJson(InputSource source)
+    {
+        if (source != null && source.Kind == SourceKind.Composite && InputSource.WhyUnsaveable(source) is { } why)
+            throw new InvalidOperationException($"{InputSourcePath.Format(source)} cannot be saved: {why}.");
+        return Write(source);
+    }
+
+    private static JsonObject Write(InputSource source)
     {
         var json = new JsonObject { ["kind"] = (source?.Kind ?? SourceKind.None).ToString() };
         if (source == null) return json;
@@ -91,9 +102,9 @@ public static class InputSourceJson
             {
                 json["mode"] = source.CompositeMode.ToString();
                 var parts = new JsonArray();
-                if (InputSource.EnterParts())   // a composite holding itself is saved down to the depth limit
+                if (InputSource.EnterParts())   // bounded (ToJson refuses what this would cut)
                 {
-                    try { foreach (var part in source.Parts) parts.Add(ToJson(part)); }
+                    try { foreach (var part in source.Parts) parts.Add(Write(part)); }
                     finally { InputSource.LeaveParts(); }
                 }
                 json["parts"] = parts;
@@ -104,8 +115,13 @@ public static class InputSourceJson
         return json;
     }
 
-    /// <summary>Reads a source; returns null (with <paramref name="error"/>) when the object is malformed.</summary>
-    public static InputSource FromJson(JsonNode node, out string error)
+    /// <summary>
+    /// Reads a source; returns null (with <paramref name="error"/>) when the object is malformed, or nests composites
+    /// deeper than players read.
+    /// </summary>
+    public static InputSource FromJson(JsonNode node, out string error) => FromJson(node, 0, out error);
+
+    private static InputSource FromJson(JsonNode node, int depth, out string error)
     {
         error = null;
         try
@@ -185,10 +201,12 @@ public static class InputSourceJson
                 case SourceKind.Composite:
                 {
                     source.CompositeMode = ReadEnum<CompositeMode>(json, "mode");
+                    if (depth >= InputSource.MaxCompositeDepth)
+                        throw new FormatException($"composites nested more than {InputSource.MaxCompositeDepth} deep (players would not read the deepest parts)");
                     if (json["parts"] is not JsonArray parts) throw new FormatException("missing parts");
                     foreach (var partNode in parts)
                     {
-                        var part = FromJson(partNode, out var partError);
+                        var part = FromJson(partNode, depth + 1, out var partError);
                         if (part == null) throw new FormatException($"bad part: {partError}");
                         source.Parts.Add(part);
                     }
@@ -207,7 +225,7 @@ public static class InputSourceJson
 
     /// <summary>Whether two sources describe the same input.</summary>
     public static bool SameInput(InputSource a, InputSource b)
-        => ToJson(a).ToJsonString() == ToJson(b).ToJsonString();
+        => Write(a).ToJsonString() == Write(b).ToJsonString();
 
     private static void WriteOpposing(JsonObject json, InputSource source)
     {

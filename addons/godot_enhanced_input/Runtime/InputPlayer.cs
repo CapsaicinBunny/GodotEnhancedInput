@@ -353,6 +353,7 @@ public partial class InputPlayer : Node, ISourceReader
     private ContextEntry _readEntry;
     private ControllerTypes _readControllers;
     private SourceKey[] _readKeys;   // the channels of the binding being evaluated (where its press came from)
+    private SourceKey[] _actionKeys; // at an action's own stage: the channels of the binding its input came from
     private bool _readSilenced;
 
     // ------------------------------------------------------------------

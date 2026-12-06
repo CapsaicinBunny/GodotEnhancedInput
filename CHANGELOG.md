@@ -36,8 +36,21 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - GDScript readers asked for a kind the action does not hold (`get_ray` on a button) return an absent value
   (`present` and `valid` false), after logging the error, instead of a "valid" empty one.
 - `binding.Scale(f)` scales W of 4D values too.
-- A headless editor (a test run, a CI import) no longer converts combos on load: it has nobody to see or undo the
-  conversion, so it leaves the project's files alone. An editor you open still converts them.
+- The editor no longer converts combos into macros on its own when it loads the project (it saved files nobody asked
+  to change, and a conversion loses a combo's tolerance): the Problems tab's *Convert combos to macros…* does it when
+  asked, after saying what a macro cannot keep. An incomplete combo's macro keeps its empty step, so it stays inert.
+- An action whose canceled event fires it again (a hold the injection never finishes) is a loop like the others:
+  reported, and skipped at runtime.
+- Giving a binding that shared an id (a rebind slot) an id of its own keeps what every layout did to it: a layout's
+  edit copies the shared id's overrides in the layout and its parents (in the editor, in every config's layouts, and
+  undoably), and *Separate shared binding ids* keeps other configs' layouts too. Changing the input of a disabled
+  binding no longer enables it.
+- A composite input nested deeper than players read is reported (`source-too-deep`), and saving it, rebinding to it
+  or loading one is refused with the reason instead of cutting its deepest parts.
+- `DifferentiateModifier`'s three-component `Apply` differentiates again (called directly, it returned its input).
+- A tap's `MaxDistance` on the action itself measures at the finger of the binding its input came from.
+- An `Exclusive` tap followed by a press too long to be a tap fires (that press is no second tap).
+- A fluent edit of a binding shared by several contexts reaches every one of them.
 - The demo's Spin is a macro, as combos now are (it was a superseded `ComboTrigger`).
 - A macro's steps no longer see an input a higher context consumes, or one held when their context opened; they read
   through their mapping's context like its own input.
@@ -86,10 +99,10 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - `SmoothingModifier.ReturnRate`: RateLimit's rate back towards the centre, apart from the rise (keyboard steering).
 - `FlickTrigger.Direction` and `SectorDegrees` (flick right to dodge); a macro's Flick step gets `FlickRestRadius`,
   `FlickRadius` and `FlickTowardsDirection`, and recognizes flicks exactly as the trigger does.
-- Combos are macros now: the editor converts every combo trigger it finds in the project's contexts, actions and
-  layouts into the equivalent macro when the dock loads them (one undoable step, files saved), and *Add trigger* no
-  longer offers Combo (`ComboTrigger` is `[Superseded]`; it still loads and works). A combo's tolerance and its restart
-  on a step out of turn have no macro form.
+- Combos are macros now: *Convert combos to macros…* in the Problems tab turns every combo trigger in the project's
+  contexts, actions and layouts into the equivalent macro (one undoable step, files saved), a combo's card has
+  *Convert to macro*, and *Add trigger* no longer offers Combo (`ComboTrigger` is `[Superseded]`; it still loads and
+  works). A combo's tolerance and its restart on a step out of turn have no macro form.
 - *Lay out* in the Graph tab's action view too: it puts the blocks back by their drawn sizes and fits the view (the
   macro view's *Lay out* fits the view as well).
 - *Separate shared binding ids* in the layout menu (`InputBindingLayout.SeparateSharedIds`): bindings saved with a

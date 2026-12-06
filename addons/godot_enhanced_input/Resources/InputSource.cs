@@ -154,8 +154,35 @@ public partial class InputSource : Resource
         return false;
     }
 
-    /// <summary>How deep composites inside composites are followed; deeper parts are left out (only a composite holding itself goes that deep).</summary>
+    /// <summary>
+    /// How deep composites inside composites are followed: players read parts down to this many composites. Deeper parts
+    /// are left out, so a source nesting deeper (<see cref="CompositeDepth"/>) is invalid: the validator reports it and
+    /// saving refuses it.
+    /// </summary>
     public const int MaxCompositeDepth = 8;
+
+    /// <summary>
+    /// How many composites deep this source goes (0: not a composite; 1: a composite of plain inputs), or null when it
+    /// holds itself (<see cref="FindPartCycle"/>). Above <see cref="MaxCompositeDepth"/> its deepest parts are never read.
+    /// </summary>
+    public int? CompositeDepth => FindPartCycle() != null ? null : DepthOf(this);
+
+    private static int DepthOf(InputSource source)
+    {
+        if (source == null || source._kind != SourceKind.Composite || source.Parts == null) return 0;
+        int deepest = 0;
+        foreach (var part in source.Parts) deepest = System.Math.Max(deepest, DepthOf(part));
+        return deepest + 1;
+    }
+
+    /// <summary>Why a source cannot be saved or used whole (it holds itself, or nests too deep), or null when it can.</summary>
+    internal static string WhyUnsaveable(InputSource source)
+    {
+        if (source?.FindPartCycle() is { } cycle) return $"it contains itself through its parts ({cycle.Count} deep)";
+        return source?.CompositeDepth is int depth && depth > MaxCompositeDepth
+            ? $"it nests composites {depth} deep, and only {MaxCompositeDepth} are read"
+            : null;
+    }
 
     [System.ThreadStatic] private static int _partWalkDepth;
 

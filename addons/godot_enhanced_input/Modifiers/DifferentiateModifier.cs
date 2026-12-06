@@ -25,6 +25,14 @@ public partial class DifferentiateModifier : InputModifier
     }
 
     /// <inheritdoc/>
+    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    {
+        // The same differentiation as for four components (called directly, the three-component form must not skip it).
+        var result = Apply(new Vector4(value.X, value.Y, value.Z, 0f), context);
+        return new Vector3(result.X, result.Y, result.Z);
+    }
+
+    /// <inheritdoc/>
     public override Vector4 Apply(Vector4 value, in ModifierContext context)
     {
         var m = context.Memory;

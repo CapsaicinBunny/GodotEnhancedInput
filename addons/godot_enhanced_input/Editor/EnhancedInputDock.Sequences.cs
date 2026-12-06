@@ -43,15 +43,15 @@ public partial class EnhancedInputDock : ISequenceHost
     /// <summary>
     /// Every combo trigger in the project's mapping contexts, actions and layouts becomes the macro it stands for
     /// (<see cref="SequenceBuilder.FromCombo"/>: its steps in order with their time limits, its cancel actions as Cancel
-    /// When), so it shows and is edited in the Graph like any macro. Runs whenever the dock loads the project, as one
-    /// undoable step, and saves the files; a headless editor (a test run, a CI import), where nobody would see or undo
-    /// it, converts nothing. A combo's tolerance (steps in either order) and its restarting on a step out of turn have
-    /// no macro form: in the macro a stray press is ignored and the steps come in order.
+    /// When), so it shows and is edited in the Graph like any macro: one undoable step, and the files are saved. Only when
+    /// asked (the Problems tab's *Convert combos to macros…*, after a confirmation saying what a macro cannot keep): a
+    /// combo's tolerance (steps in either order) and its restarting on a step out of turn have no macro form. With
+    /// <paramref name="apply"/> off it only counts: the combos, those with a tolerance, and incomplete ones (their macro
+    /// keeps the empty step, so it does not fire either).
     /// </summary>
-    private void ConvertCombosToMacros()
+    private int ConvertCombosToMacros(bool apply, out int tolerant, out int incomplete)
     {
-        // A headless editor (a test run, a CI import) has nobody to see the conversion or undo it: it saves nothing.
-        if (DisplayServer.GetName() is "headless" or "dummy" or "") return;
+        int withTolerance = 0, unfinished = 0;
         var changes = new List<(GodotObject Owner, StringName Property, Godot.Collections.Array<InputTrigger> Before, Godot.Collections.Array<InputTrigger> After)>();
         var contextPaths = new List<string>();
         var actionPaths = new List<string>();
@@ -68,6 +68,8 @@ public partial class EnhancedInputDock : ISequenceHost
                 {
                     after.Add(new SequenceTrigger { Sequence = SequenceBuilder.FromCombo(combo) });
                     combos++;
+                    if (combo.ToleranceSeconds > 0f) withTolerance++;
+                    if (combo.Steps.Count == 0 || combo.Steps.Any(step => step?.Action == null)) unfinished++;
                 }
                 else after.Add(trigger);
             }
@@ -118,7 +120,9 @@ public partial class EnhancedInputDock : ISequenceHost
                         Note(configPaths, path);
                     }
             }
-        if (changes.Count == 0) return;
+        tolerant = withTolerance;
+        incomplete = unfinished;
+        if (!apply || changes.Count == 0) return combos;
 
         string label = $"Convert {Plural(combos, "combo")} to macros";
         var undo = _plugin.GetUndoRedo();
@@ -133,7 +137,33 @@ public partial class EnhancedInputDock : ISequenceHost
         undo.AddUndoMethod(this, MethodName.SaveConvertedFiles, files[0], files[1], files[2]);
         undo.CommitAction();
         SetStatus($"{label}: edit them in the Graph tab. Ctrl+Z puts the combos back. (A combo's tolerance and its restart on a step out of turn have no macro form.)");
+        return combos;
     }
+
+    /// <summary>The Problems tab's *Convert combos to macros…*: says what changes and what a macro cannot keep, then converts.</summary>
+    private void ConfirmConvertCombos()
+    {
+        int combos = ConvertCombosToMacros(apply: false, out int tolerant, out int incomplete);
+        if (combos == 0)
+        {
+            SetStatus("No combos to convert.");
+            return;
+        }
+        var text = $"{Plural(combos, "combo")} in the project's mapping contexts, actions and layouts become macros, edited in the Graph tab. The files are saved; Ctrl+Z puts the combos back.\n\n"
+            + "A macro has no tolerance (steps in either order) and ignores a stray press instead of starting over.";
+        if (tolerant > 0) text += $" {Plural(tolerant, "combo")} {(tolerant == 1 ? "uses" : "use")} a tolerance and will need the steps in order.";
+        if (incomplete > 0) text += $" {Plural(incomplete, "combo")} {(incomplete == 1 ? "has" : "have")} an empty step: the macro keeps it empty, so it does not fire until it is filled in.";
+        Confirm("Convert combos to macros?", text, () => ConvertCombosToMacros(apply: true, out _, out _));
+    }
+
+    /// <summary>Shows *Convert combos to macros…* in the Problems tab only while the project has combos.</summary>
+    private void UpdateConvertCombosButton()
+    {
+        if (FindChild(ConvertCombosName, true, false) is Button button)
+            button.Visible = ConvertCombosToMacros(apply: false, out _, out _) > 0;
+    }
+
+    private const string ConvertCombosName = "ConvertCombos";
 
     // Saves what a combo conversion (or its undo) changed: contexts, action files and configs (layouts).
     private void SaveConvertedFiles(string[] contexts, string[] actions, string[] configs)

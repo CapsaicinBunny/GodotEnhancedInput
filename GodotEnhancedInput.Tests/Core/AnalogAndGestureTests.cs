@@ -342,4 +342,52 @@ public class AnalogAndGestureTests
         rig.Tick();
         rig.Player.WasTriggered(dodge).Should().Be(fires);
     }
+
+    [Fact]
+    public void DifferentiatesThreeComponents_CalledDirectly()
+    {
+        var differentiate = new DifferentiateModifier();
+        var memory = new ModifierMemory();
+        var context = new ModifierContext(ActionValueKind.Axis3D, 0.02, null, memory);
+        differentiate.Apply(new Vector3(1, 2, 3), context).Should().Be(Vector3.Zero, "the baseline");
+        differentiate.Apply(new Vector3(1.5f, 2, 2), context).Should().Be(new Vector3(0.5f, 0, -1));
+        var perSecond = new DifferentiateModifier { PerSecond = true };
+        var rates = new ModifierMemory();
+        perSecond.Apply(Vector3.Zero, new ModifierContext(ActionValueKind.Axis3D, 0.02, null, rates));
+        perSecond.Apply(new Vector3(0.5f, 0, 0), new ModifierContext(ActionValueKind.Axis3D, 0.02, null, rates)).X.Should().BeApproximately(25f, 1e-3f);
+    }
+
+    [Theory]
+    [InlineData(5f, true)]
+    [InlineData(500f, false)]
+    public void AnActionsOwnTap_IsMeasuredAtTheFingerOfItsBinding(float apart, bool counts)
+    {
+        var open = Make.Action("open");
+        open.Triggers.Add(new TapTrigger { Taps = 2, MaxDistance = 10f });
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(open, InputSource.ForTouch(TouchChannel.Pressed, 0))));
+        rig.Player.FeedEvent(Touch(0, true, new Vector2(100, 100)));
+        rig.Tick();
+        rig.Player.FeedEvent(Touch(0, false, new Vector2(100, 100)));
+        rig.Tick();
+        rig.Player.FeedEvent(Touch(0, true, new Vector2(100 + apart, 100)));
+        rig.Tick();
+        rig.Player.FeedEvent(Touch(0, false, new Vector2(100 + apart, 100)));
+        rig.Tick();
+        rig.Player.WasTriggered(open).Should().Be(counts, $"{apart} px apart, a 10 px limit on the action itself");
+    }
+
+    [Fact]
+    public void ATapThenAHold_Selects_ForTheHoldIsNoSecondTap()
+    {
+        var (rig, select, open, _) = TapPair();
+        using (rig)
+        {
+            var counts = Count(rig, select, open, 40, i =>
+            {
+                if (i == 0 || i == 5) rig.Press(Key.Space);
+                if (i == 3 || i == 30) rig.Release(Key.Space);
+            });
+            counts.Should().Be((1, 0), "one tap, then a press too long to be a tap");
+        }
+    }
 }

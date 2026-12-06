@@ -50,6 +50,7 @@ public partial class InputPlayer : IChannelMask
         var outerReadEntry = _readEntry;
         var outerReadControllers = _readControllers;
         var outerReadKeys = _readKeys;
+        var outerActionKeys = _actionKeys;
         try
         {
             var kind = action.ValueKind;
@@ -195,6 +196,7 @@ public partial class InputPlayer : IChannelMask
             var origin = strongest ?? strongestAny;
             state.SourceBinding = origin?.Binding;
             state.SourceKeys = origin?.Keys;
+            _actionKeys = origin?.Keys;   // the action's own triggers measure presses where this binding's came from
             state.IsTracked = tracked;
             if (wasTracked && !tracked && state.Phase != TriggerPhase.Idle) cut ??= InputEndReason.TrackingLost;
             if (_injectionCuts.Count > 0 && _injectionCuts.Remove(action, out var injectionCut)) cut ??= injectionCut;
@@ -264,6 +266,7 @@ public partial class InputPlayer : IChannelMask
             _readEntry = outerReadEntry;
             _readControllers = outerReadControllers;
             _readKeys = outerReadKeys;
+            _actionKeys = outerActionKeys;
         }
     }
 
@@ -285,12 +288,13 @@ public partial class InputPlayer : IChannelMask
 
     /// <summary>
     /// Where the pointer that supplied the press being evaluated is, in viewport pixels: a touch binding's own finger (on
-    /// any finger: the one that went down in this step, else the lowest one down); the mouse for everything else — a
-    /// mouse button, an action's own triggers, and a binding without a pointer of its own (a key or pad button).
+    /// any finger: the one that went down in this step, else the lowest one down); at an action's own stage, the finger of
+    /// the binding its input came from; the mouse for everything else — a mouse button, and an input without a pointer of
+    /// its own (a key or pad button).
     /// </summary>
     internal Vector2 PressPosition()
     {
-        var keys = _readKeys;
+        var keys = _readKeys ?? _actionKeys;
         if (keys == null) return Raw.MousePosition;
         for (int i = 0; i < keys.Length; i++)
         {

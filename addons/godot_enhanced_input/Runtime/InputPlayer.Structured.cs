@@ -197,6 +197,7 @@ public partial class InputPlayer
         state.OwnerIsInjection = chosen.IsInjection && chosenValue.IsPresent;
         state.SourceBinding = chosen.Compiled?.Binding;
         state.SourceKeys = chosen.Compiled?.Keys;
+        _actionKeys = chosen.Compiled?.Keys;
         if (isEnum) chosenValue = SelectOption(action, state, chosen.Exists && chosenValue.IsActuated ? chosenValue : default);
 
         // The action's own modifiers and triggers as the layout has them (memories start afresh when it swaps them).

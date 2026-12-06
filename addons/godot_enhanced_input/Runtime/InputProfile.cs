@@ -70,6 +70,9 @@ public sealed class InputProfile
     public void SetOverride(string id, InputSource source)
     {
         if (string.IsNullOrEmpty(id)) throw new ArgumentException("A rebind id is required.", nameof(id));
+        // A source the profile could not save whole is refused now, not cut when the profile is written.
+        if (source != null && InputSource.WhyUnsaveable(source) is { } why)
+            throw new ArgumentException($"{InputSourcePath.Format(source)} cannot be a rebind: {why}.", nameof(source));
         _overrides[id] = source == null || source.Kind == SourceKind.None ? null : (InputSource)source.Duplicate();
         RaiseChanged();
     }

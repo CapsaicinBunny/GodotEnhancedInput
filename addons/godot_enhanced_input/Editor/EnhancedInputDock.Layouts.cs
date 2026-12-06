@@ -478,7 +478,7 @@ public partial class EnhancedInputDock
             if (resolved.AddedBy == layout)
                 EditAddedBinding(layout, binding, $"Set glyph of {binding.Action?.Name} in {layout.Name}", ActionBinding.PropertyName.PromptGlyph, texture);
             else
-                EditLayouts(layout, $"Override glyph of {binding.Action?.Name} in {layout.Name}", () => { PinBindingId(binding); layout.SetGlyph(context, binding, texture); });
+                EditLayouts(layout, $"Override glyph of {binding.Action?.Name} in {layout.Name}", () => { layout.SetGlyph(context, binding, texture); }, pin: binding);
         };
         glyphRow.AddChild(glyph);
         if ((resolved.Overridden & BindingOverrideFields.Glyph) != 0)
@@ -496,14 +496,14 @@ public partial class EnhancedInputDock
             if (resolved.AddedBy == layout)
                 EditAddedBinding(layout, binding, $"Set input of {binding.Action?.Name} in {layout.Name}", ActionBinding.PropertyName.Source, source);
             else
-                EditLayouts(layout, $"Override input of {binding.Action?.Name} in {layout.Name}", () => { PinBindingId(binding); layout.SetSource(context, binding, source); });
+                EditLayouts(layout, $"Override input of {binding.Action?.Name} in {layout.Name}", () => { layout.SetSource(context, binding, source); }, pin: binding);
         }, pick), "Edit", resolved.AddedBy == layout ? "Change this layout's own binding." : "Override what this binding reads in this layout (the base binding is not changed).");
         buttons.AddChild(pick);
         if (resolved.Enabled)
-            buttons.AddChild(_ui.Button("Disable in layout", () => EditLayouts(layout, $"Disable {binding.Action?.Name} binding in {layout.Name}", () => { PinBindingId(binding); layout.SetEnabled(context, binding, false); }),
+            buttons.AddChild(_ui.Button("Disable in layout", () => EditLayouts(layout, $"Disable {binding.Action?.Name} binding in {layout.Name}", () => { layout.SetEnabled(context, binding, false); }, pin: binding),
                 "GuiVisibilityHidden", "Stop using this binding in this layout (it stays in the base and in other layouts)."));
         else
-            buttons.AddChild(_ui.Button("Enable in layout", () => EditLayouts(layout, $"Enable {binding.Action?.Name} binding in {layout.Name}", () => { PinBindingId(binding); layout.SetEnabled(context, binding, true); }),
+            buttons.AddChild(_ui.Button("Enable in layout", () => EditLayouts(layout, $"Enable {binding.Action?.Name} binding in {layout.Name}", () => { layout.SetEnabled(context, binding, true); }, pin: binding),
                 "GuiVisibilityVisible", "Use this binding again in this layout."));
         if (resolved.AddedBy == layout)
             buttons.AddChild(_ui.Button("Edit in Inspector", () => EditInInspector(binding), "Edit",
@@ -519,10 +519,9 @@ public partial class EnhancedInputDock
                     // Copy on write: the layout gets copies of the chain, so editing them never touches the base's.
                     EditLayouts(layout, $"Override {name} of {binding.Action?.Name} in {layout.Name}", () =>
                     {
-                        PinBindingId(binding);
                         if (f == BindingOverrideFields.Modifiers) layout.SetModifiers(context, binding, resolved.Modifiers.Select(m => LayoutCopy.Of(m)));
                         else layout.SetTriggers(context, binding, resolved.Triggers.Select(t => LayoutCopy.Of(t)));
-                    });
+                    }, pin: binding);
                     if (layout.FindOverride(context, binding) is { } made) EditInInspector(made);
                 }, "Duplicate", $"Give this layout its own copy of the binding's {name} and edit it in the Inspector (the base and other layouts keep theirs)."));
             }
@@ -583,7 +582,7 @@ public partial class EnhancedInputDock
             var parsed = BindingEditing.ParseGroups(text);
             if (parsed.SequenceEqual(groups)) return;
             if (local) EditAddedBinding(layout, binding, $"Set modes of {name} in {layout.Name}", ActionBinding.PropertyName.Groups, parsed);
-            else EditLayouts(layout, $"Override modes of {name} in {layout.Name}", () => { PinBindingId(binding); layout.SetGroups(context, binding, parsed); });
+            else EditLayouts(layout, $"Override modes of {name} in {layout.Name}", () => { layout.SetGroups(context, binding, parsed); }, pin: binding);
         }));
         grid.AddChild(ResetButton(BindingOverrideFields.Groups, "modes"));
 
@@ -613,7 +612,7 @@ public partial class EnhancedInputDock
             if (set == resolved.Controllers) return;
             popup.Hide();
             if (local) EditAddedBinding(layout, binding, $"Set controllers of {name} in {layout.Name}", ActionBinding.PropertyName.Controllers, (int)set);
-            else EditLayouts(layout, $"Override controllers of {name} in {layout.Name}", () => { PinBindingId(binding); layout.SetControllers(context, binding, set); });
+            else EditLayouts(layout, $"Override controllers of {name} in {layout.Name}", () => { layout.SetControllers(context, binding, set); }, pin: binding);
         };
         grid.AddChild(controllers);
         grid.AddChild(ResetButton(BindingOverrideFields.Controllers, "controllers"));
@@ -626,7 +625,7 @@ public partial class EnhancedInputDock
             var id = (text ?? string.Empty).Trim();
             if (id == (resolved.RebindId ?? string.Empty)) return;
             if (local) EditAddedBinding(layout, binding, $"Set rebind id of {name} in {layout.Name}", ActionBinding.PropertyName.RebindId, id);
-            else EditLayouts(layout, $"Override rebind id of {name} in {layout.Name}", () => { PinBindingId(binding); layout.SetRebindId(context, binding, id); });
+            else EditLayouts(layout, $"Override rebind id of {name} in {layout.Name}", () => { layout.SetRebindId(context, binding, id); }, pin: binding);
         });
         if (_ui.MonoFont != null) rebind.AddThemeFontOverride("font", _ui.MonoFont);
         grid.AddChild(rebind);
@@ -834,16 +833,21 @@ public partial class EnhancedInputDock
 
     /// <summary>
     /// Gives a binding an id of its own before a layout overrides it, and saves its context so the id is in the file
-    /// (an override saved without it would point at nothing after a reload).
+    /// (an override saved without it would point at nothing after a reload). Never an id another binding of its context
+    /// goes by (two actions on one rebind slot stay apart); when that means a new id, every layout of every config keeps
+    /// doing to it what it did by the id it shared (<see cref="InputBindingLayout.PinId"/>), and those configs are saved.
     /// </summary>
     private void PinBindingId(ActionBinding binding)
     {
         if (binding == null || binding.HasOwnId) return;
-        // Never an id another binding of its context goes by (two actions on one rebind slot stay apart).
         var (_, owner) = _contexts.FirstOrDefault(c => c.Context.Bindings.Contains(binding));
-        binding.EnsureId(owner);
+        var layouts = _configs.SelectMany(c => c.Config.Layouts.Where(l => l != null).Select(l => (c.Config, Layout: l))).ToList();
+        var versions = layouts.Select(l => l.Layout.Version).ToList();
+        InputBindingLayout.PinId(owner, binding, layouts.Select(l => l.Layout));
         foreach (var (path, context) in _contexts)
             if (context.Bindings.Contains(binding)) SaveContext(path);
+        for (int i = 0; i < layouts.Count; i++)
+            if (layouts[i].Layout.Version != versions[i]) SaveLayouts(layouts[i].Config);
     }
 
     // ------------------------------------------------------------------
@@ -851,11 +855,17 @@ public partial class EnhancedInputDock
     // ------------------------------------------------------------------
 
     /// <summary>One undoable change of a config's layouts (of <paramref name="layout"/>'s config), saved after it and after undo and redo.</summary>
-    private void EditLayouts(InputBindingLayout layout, string label, Action change) => EditLayouts(ConfigOfLayout(layout), label, change);
+    /// <remarks>
+    /// <paramref name="pin"/>: a binding the change overrides. It gets an id of its own first, outside the undoable step and
+    /// with every layout's override for the id it went by copied (see <see cref="PinBindingId"/>), so undoing the change
+    /// leaves it as it was, not re-enabled or reset.
+    /// </remarks>
+    private void EditLayouts(InputBindingLayout layout, string label, Action change, ActionBinding pin = null) => EditLayouts(ConfigOfLayout(layout), label, change, pin);
 
-    private void EditLayouts(EnhancedInputConfig config, string label, Action change)
+    private void EditLayouts(EnhancedInputConfig config, string label, Action change, ActionBinding pin = null)
     {
         if (config == null) return;
+        if (pin != null) PinBindingId(pin);
         var before = LayoutSnapshot.Capture(config);
         change();
         foreach (var layout in config.Layouts) layout?.NotifyChanged();
@@ -890,14 +900,13 @@ public partial class EnhancedInputDock
         if (own != null && own.Overrides(field)) return own;
         EditLayouts(layout, $"Override {field.ToString().ToLowerInvariant()} of {binding.Action?.Name} in {layout.Name}", () =>
         {
-            PinBindingId(binding);
             switch (field)
             {
                 case BindingOverrideFields.Modifiers: layout.SetModifiers(context, binding, resolved.Modifiers.Select(m => LayoutCopy.Of(m, copies))); break;
                 case BindingOverrideFields.Triggers: layout.SetTriggers(context, binding, resolved.Triggers.Select(t => LayoutCopy.Of(t, copies))); break;
                 default: layout.SetSource(context, binding, resolved.Source); break;
             }
-        });
+        }, pin: binding);
         return layout.FindOverride(context, binding);
     }
 
@@ -1267,7 +1276,10 @@ public partial class EnhancedInputDock
     {
         var (bindings, idsBefore) = BindingIdsOf(config);
         var layoutsBefore = LayoutSnapshot.Capture(config);
-        var changes = InputBindingLayout.SeparateSharedIds(config);
+        // Layouts of other configs that use the same contexts keep doing what they did, too.
+        var others = _configs.Select(c => c.Config).Where(c => c != null && c != config).ToList();
+        var othersBefore = others.Select(LayoutSnapshot.Capture).ToList();
+        var changes = InputBindingLayout.SeparateSharedIds(config, others.SelectMany(c => c.Layouts));
         if (changes.Count == 0) return;
         var (_, idsAfter) = BindingIdsOf(config);
         var layoutsAfter = LayoutSnapshot.Capture(config);
@@ -1275,6 +1287,14 @@ public partial class EnhancedInputDock
         undo.CreateAction("Separate shared binding ids");
         undo.AddDoMethod(this, MethodName.RestoreBindingIds, config, bindings, idsAfter, layoutsAfter);
         undo.AddUndoMethod(this, MethodName.RestoreBindingIds, config, bindings, idsBefore, layoutsBefore);
+        for (int i = 0; i < others.Count; i++)
+        {
+            var after = LayoutSnapshot.Capture(others[i]);
+            if (after.RecursiveEqual(othersBefore[i])) continue;
+            undo.AddDoMethod(this, MethodName.RestoreLayouts, others[i], after);
+            undo.AddUndoMethod(this, MethodName.RestoreLayouts, others[i], othersBefore[i]);
+            SaveLayouts(others[i]);
+        }
         undo.CommitAction(false);
         SaveContextsOf(config);
         SaveLayouts(config);
@@ -1455,7 +1475,7 @@ public partial class EnhancedInputDock
             int at = (int)id - (int)BindingLayoutMenu.CopyTo;
             if (at < 0 || at >= others.Count) return;
             var target = others[at];
-            EditLayouts(layout, $"Copy {action} binding to {target.Name}", () => { PinBindingId(binding); LayoutTransfer.Copy(layout, target, context, binding); });
+            EditLayouts(layout, $"Copy {action} binding to {target.Name}", () => { LayoutTransfer.Copy(layout, target, context, binding); }, pin: binding);
         };
         menu.AddSubmenuNodeItem("Copy to another layout", copyTo);
         int copyIndex = menu.ItemCount - 1;
@@ -1480,11 +1500,10 @@ public partial class EnhancedInputDock
                     // Copy on write: the layout gets copies of what it inherits, so editing them never touches the base.
                     EditLayouts(layout, $"Override {action} binding in {layout.Name}", () =>
                     {
-                        PinBindingId(binding);
                         if ((resolved.Overridden & BindingOverrideFields.Source) == 0) layout.SetSource(context, binding, resolved.Source);
                         if ((resolved.Overridden & BindingOverrideFields.Modifiers) == 0) layout.SetModifiers(context, binding, resolved.Modifiers.Select(m => LayoutCopy.Of(m)));
                         if ((resolved.Overridden & BindingOverrideFields.Triggers) == 0) layout.SetTriggers(context, binding, resolved.Triggers.Select(t => LayoutCopy.Of(t)));
-                    });
+                    }, pin: binding);
                     if (layout.FindOverride(context, binding) is { } made) EditInInspector(made);
                     break;
                 case BindingLayoutMenu.ViewInherited:
@@ -1497,7 +1516,7 @@ public partial class EnhancedInputDock
                     EditLayouts(layout, $"Reset {action} binding in {layout.Name}", () => layout.Reset(context, binding));
                     break;
                 case BindingLayoutMenu.ToggleEnabled:
-                    EditLayouts(layout, $"{(resolved.Enabled ? "Disable" : "Enable")} {action} binding in {layout.Name}", () => { PinBindingId(binding); layout.SetEnabled(context, binding, !resolved.Enabled); });
+                    EditLayouts(layout, $"{(resolved.Enabled ? "Disable" : "Enable")} {action} binding in {layout.Name}", () => layout.SetEnabled(context, binding, !resolved.Enabled), pin: binding);
                     break;
                 case BindingLayoutMenu.Delete:
                     EditLayouts(layout, $"Delete {action} binding of {layout.Name}", () => layout.RemoveAddedBinding(context, binding));

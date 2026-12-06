@@ -138,6 +138,8 @@ public static class BindingValidator
             if (binding.Action == null) Add(IssueSeverity.Error, IssueRules.NoAction, "The binding has no action.");
             if (binding.Source?.FindPartCycle() is { } sourceCycle)
                 Add(IssueSeverity.Error, IssueRules.SourceCycle, $"The input contains itself through its parts ({DescribeCycle(sourceCycle)}): it reads nothing.");
+            else if (binding.Source?.CompositeDepth is int depth && depth > InputSource.MaxCompositeDepth)
+                Add(IssueSeverity.Error, IssueRules.SourceTooDeep, $"The input nests composites {depth} deep: players read {InputSource.MaxCompositeDepth}, so its deepest parts are never read (and it cannot be saved in a profile).");
             if ((binding.Source == null || binding.Source.Kind == SourceKind.None) && !FiresWithoutInput(binding.Triggers))
                 Add(binding.IsRebindable ? IssueSeverity.Info : IssueSeverity.Warning, IssueRules.NoInput,
                     binding.IsRebindable ? "No default input (left for the player to choose)." : "The binding has no input.");
@@ -213,7 +215,7 @@ public static class BindingValidator
             CheckLists(action.Modifiers, action.Triggers, action, bound, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
             CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
             if (EventLoopsOf(action, a => a.Events) is { Count: > 0 } loops)
-                Add(IssueSeverity.Error, IssueRules.ActionEventLoop, $"{action.Name}: its events fire it again ({loops[0].Path}) when it starts, triggers or completes: it would fire on every frame without end (players skip the event that closes the loop).");
+                Add(IssueSeverity.Error, IssueRules.ActionEventLoop, $"{action.Name}: its events fire it again ({loops[0].Path}) when it starts, triggers, completes or is canceled: it would fire on every frame without end (players skip the event that closes the loop).");
             if (inputs.TryGetValue(action, out var mixed) && mixed.Delta != null && mixed.Other != null)
                 CheckDeltaTime(action, mixed.Delta, mixed.Other, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
         }
@@ -625,8 +627,8 @@ public static class BindingValidator
     }
 
     /// <summary>
-    /// The events of an action that fire an action leading back to it — fire-action events at its start, trigger or
-    /// completion, followed through the events of the actions they fire — each with its path ("jump → dash → jump").
+    /// The events of an action that fire an action leading back to it — fire-action events at its start, trigger,
+    /// completion or cancellation, followed through the events of the actions they fire — each with its path ("jump → dash → jump").
     /// Each firing would raise the event again on the next frame, without end. <paramref name="eventsOf"/> gives an
     /// action's events as they apply: its own, or as a layout has them. Self-loops and loops through others alike.
     /// </summary>
@@ -655,8 +657,14 @@ public static class BindingValidator
 
     // A fire-action event at a moment of its action's own phases (which a fired action goes through again).
     private static bool FiresOnItsMoments(ActionEvent e)
-        => e != null && e.Kind == SequenceEventKind.FireAction && e.Action != null
-           && e.When is ActionEventMoment.Started or ActionEventMoment.Triggered or ActionEventMoment.Completed;
+        => e != null && e.Kind == SequenceEventKind.FireAction && e.Action != null && IsPhaseMoment(e.When);
+
+    /// <summary>
+    /// A moment of an action's phases — started, triggered, completed or canceled. Injected input takes a fired action
+    /// through them again (a hold it does not finish cancels), so an event at one of them that fires its own action loops.
+    /// </summary>
+    internal static bool IsPhaseMoment(ActionEventMoment moment)
+        => moment is ActionEventMoment.Started or ActionEventMoment.Triggered or ActionEventMoment.Completed or ActionEventMoment.Canceled;
 
     // A condition must be filled in, and the actions it reads bound somewhere; combinations are checked through.
     private static void CheckCondition(InputCondition condition, string at, string owner, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
@@ -1027,6 +1035,9 @@ public static class IssueRules
     public const string DynamicRuleAction = "rule-dynamic-action";
     public const string StatusKindMismatch = "condition-status-kind";
     public const string SourceCycle = "source-cycle";
+
+    /// <summary>A composite input nests composites deeper than <see cref="InputSource.MaxCompositeDepth"/>.</summary>
+    public const string SourceTooDeep = "source-too-deep";
     public const string ModifierCycle = "modifier-cycle";
     public const string SequenceNestedCycle = "sequence-nested-cycle";
     public const string ActionReadCycle = "action-read-cycle";
@@ -1096,6 +1107,7 @@ public static class IssueRules
         [DynamicRuleAction] = "Rule names an action at run time",
         [StatusKindMismatch] = "Status the action's kind never has",
         [SourceCycle] = "Input holds itself",
+        [SourceTooDeep] = "Input nested too deep",
         [ModifierCycle] = "Branch holds itself",
         [SequenceNestedCycle] = "Macro holds itself",
         [ActionReadCycle] = "Actions read each other",

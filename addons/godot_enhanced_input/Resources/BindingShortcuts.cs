@@ -81,14 +81,29 @@ public partial class ActionBinding
         }
     }
 
-    // The context this binding was last added to or compiled in, by instance id (a reference back would keep the
-    // context and its bindings alive in a cycle). Edits made through the shortcuts tell it.
-    internal ulong ContextId;
+    // The contexts this binding was added to or compiled in, by instance id (a reference back would keep the contexts
+    // and their bindings alive in a cycle). Edits made through the shortcuts tell every one that still holds it.
+    private System.Collections.Generic.List<ulong> _contextIds;
 
-    /// <summary>Tells the context the binding belongs to that it changed in place (players compile it again).</summary>
+    /// <summary>Notes a context that holds this binding (a binding resource may be shared by several).</summary>
+    internal void BelongsTo(EnhancedInputMappingContext context)
+    {
+        if (context == null) return;
+        ulong id = context.GetInstanceId();
+        _contextIds ??= new System.Collections.Generic.List<ulong>(1);
+        if (!_contextIds.Contains(id)) _contextIds.Add(id);
+    }
+
+    /// <summary>Tells every context holding the binding that it changed in place (players compile them again).</summary>
     internal void Edited()
     {
-        if (ContextId != 0 && GodotObject.InstanceFromId(ContextId) is EnhancedInputMappingContext context) context.NotifyBindingsChanged();
+        if (_contextIds == null) return;
+        for (int i = _contextIds.Count - 1; i >= 0; i--)
+        {
+            if (GodotObject.InstanceFromId(_contextIds[i]) is EnhancedInputMappingContext context && context.Bindings.Contains(this))
+                context.NotifyBindingsChanged();
+            else _contextIds.RemoveAt(i);   // freed, or no longer holding it
+        }
     }
 
     /// <summary>Fires once when the input goes down (<see cref="PressedTrigger"/>).</summary>

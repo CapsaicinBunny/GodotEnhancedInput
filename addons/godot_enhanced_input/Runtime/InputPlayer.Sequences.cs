@@ -97,13 +97,13 @@ public partial class InputPlayer
 
     /// <summary>
     /// Whether a fire-action event of <paramref name="owner"/> closes a loop: the action it fires leads back to
-    /// <paramref name="owner"/> through fire-action events at their actions' start, trigger or completion, so it would
-    /// fire on every frame without end. Such an event is skipped. Macro steps never close one (they need the macro again).
+    /// <paramref name="owner"/> through fire-action events at their actions' start, trigger, completion or cancellation (a
+    /// hold the injection does not finish cancels), so it would fire on every frame without end. Such an event is skipped.
+    /// Macro steps never close one (they need the macro again).
     /// </summary>
     private bool IsLoopingFire(EnhancedInputAction owner, IEventEffect effect)
     {
-        if (owner == null || effect is not ActionEvent e || e.When is not (ActionEventMoment.Started or ActionEventMoment.Triggered or ActionEventMoment.Completed))
-            return false;
+        if (owner == null || effect is not ActionEvent e || !BindingValidator.IsPhaseMoment(e.When)) return false;
         if (!_eventLoops.TryGetValue(owner, out var looping))
         {
             _eventLoops[owner] = looping = new HashSet<ActionEvent>();

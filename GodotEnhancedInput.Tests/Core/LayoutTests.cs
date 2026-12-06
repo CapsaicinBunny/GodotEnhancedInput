@@ -570,4 +570,60 @@ public class LayoutTests(EngineFixture fixture)
         other.Player.Profile.Layout = "no such layout";
         other.Player.LayoutId.Should().Be("southpaw", "a layout the configuration lacks changes nothing");
     }
+
+    // ------------------------------------------------------------------
+    //  A binding that shared an id keeps what every layout did to it
+    // ------------------------------------------------------------------
+
+    private static (EnhancedInputMappingContext Context, ActionBinding Jump, ActionBinding Dash) SharedSlot()
+    {
+        var jump = EnhancedInputAction.Button("jump");
+        var dash = EnhancedInputAction.Button("dash");
+        var context = EnhancedInputMappingContext.Create("gameplay");
+        var jumpKey = context.Add(jump, InputSource.ForKey(Key.Space)).Rebindable("jump_key");
+        var dashKey = context.Add(dash, InputSource.ForKey(Key.Space)).Rebindable("jump_key");
+        return (context, jumpKey, dashKey);
+    }
+
+    // An override saved while both bindings went by the shared slot: it disables both.
+    private static void DisableByShared(InputBindingLayout layout, EnhancedInputMappingContext context)
+        => layout.ContextOverride(context, true).Bindings.Add(new BindingLayoutOverride { BindingId = "jump_key", Enabled = false, Fields = BindingOverrideFields.Enabled });
+
+    [Fact]
+    public void EditingTheSourceOfADisabledSharedBinding_LeavesItDisabled_HereAndThroughItsParents()
+    {
+        var (context, jump, dash) = SharedSlot();
+        var parent = new InputBindingLayout { Id = "parent" };
+        DisableByShared(parent, context);
+        var child = new InputBindingLayout { Id = "child", Parent = parent };
+        child.Resolve(context, jump).Enabled.Should().BeFalse();
+
+        child.SetSource(context, jump, InputSource.ForKey(Key.J));
+        jump.HasOwnId.Should().BeTrue();
+        jump.Id.Should().NotBe("jump_key", "dash goes by the slot");
+        var resolved = child.Resolve(context, jump);
+        resolved.Enabled.Should().BeFalse("only the input was changed");
+        InputSourcePath.Format(resolved.Source).Should().Be(InputSourcePath.Format(InputSource.ForKey(Key.J)));
+        child.Resolve(context, dash).Enabled.Should().BeFalse();
+        parent.Resolve(context, jump).Enabled.Should().BeFalse("the parent keeps it disabled under its new id too");
+    }
+
+    [Fact]
+    public void SeparatingSharedIds_KeepsWhatAnotherConfigsLayoutsDid()
+    {
+        var (context, jump, dash) = SharedSlot();
+        var config = new EnhancedInputConfig { Name = "pc" };
+        config.Contexts.Add(context);
+        var other = new EnhancedInputConfig { Name = "console" };
+        other.Contexts.Add(context);
+        var handheld = new InputBindingLayout { Id = "handheld" };
+        DisableByShared(handheld, context);
+        other.Layouts.Add(handheld);
+
+        InputBindingLayout.SeparateSharedIds(config, other.Layouts).Should().NotBeEmpty();
+        jump.Id.Should().Be("jump_key", "the first keeps the id");
+        dash.Id.Should().NotBe("jump_key");
+        handheld.Resolve(context, dash).Enabled.Should().BeFalse("the other config's layout still disables it under its new id");
+        handheld.Resolve(context, jump).Enabled.Should().BeFalse();
+    }
 }

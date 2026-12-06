@@ -498,10 +498,12 @@ errors, warnings or notes:
 - a rebind id used by two different actions in one context;
 - actions without a name, or two different actions with the same name;
 - a one-axis input bound to a 2D or 3D action without a swizzle;
+- a composite input nesting composites deeper than players read (`source-too-deep`; it cannot be saved either);
 - resources that hold themselves: a composite input among its own parts (`source-cycle`; it reads nothing), a
   Branch modifier in its own chains (`modifier-cycle`; met inside itself it passes its value through), a macro
   inside itself (`sequence-nested-cycle`), a condition inside itself (`condition-cycle`) — each with the path;
-- action events that fire their own action again (`action-event-loop`; players skip the event that closes the
+- action events that fire their own action again when it starts, triggers, completes or is canceled
+  (`action-event-loop`; players skip the event that closes the
   loop). `InputBindingLayout.Validate` checks the same with each layout's own events, and runs these checks on
   each layout's resolved bindings, reporting what the layout brings on the binding it concerns;
 - actions that read each other in a loop (`action-read-cycle`, a note): within the loop one sees the other as it

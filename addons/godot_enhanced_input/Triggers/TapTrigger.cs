@@ -15,7 +15,7 @@ namespace GodotEnhancedInput;
 /// release it waits <see cref="GapSeconds"/> for another tap, and one that comes makes the sequence too long for it. A
 /// single tap and a double tap on the same input then never both fire: give the single tap Exclusive and the double
 /// tap's <see cref="GapSeconds"/>. The single tap fires once that gap has passed, which is the price of telling them
-/// apart.</para>
+/// apart. A press after the taps that is held too long to be a tap is not another tap: the single tap fires then.</para>
 /// <para>A <see cref="TapSeconds"/> of 0 accepts presses of any length: with several taps, that counts mashing
 /// ("press 5 times within the gaps").</para>
 /// </summary>
@@ -103,9 +103,11 @@ public partial class TapTrigger : InputTrigger
             m.Timer2 += context.Delta;
             if (m.Timer2 > tapSeconds + TimeEpsilon)
             {
+                // Held too long: not a tap. A sequence that already had exactly its taps (Exclusive) was complete: it fires.
+                bool complete = Exclusive && m.Count == taps;
                 m.Count = 0;
                 m.Flag = false;
-                return result == TriggerPhase.Triggered ? result : TriggerPhase.Idle;
+                return complete || result == TriggerPhase.Triggered ? TriggerPhase.Triggered : TriggerPhase.Idle;
             }
             return result;
         }

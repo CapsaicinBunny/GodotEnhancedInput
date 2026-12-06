@@ -74,7 +74,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
         {
             _bindings = value ?? new();
             foreach (var binding in _bindings)
-                if (binding != null) binding.ContextId = GetInstanceId();
+                binding?.BelongsTo(this);
             Version++;
         }
     }
@@ -117,7 +117,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     // Adds a binding that tells this context when its shortcuts change it.
     private void Adopt(ActionBinding binding)
     {
-        binding.ContextId = GetInstanceId();
+        binding.BelongsTo(this);
         Bindings.Add(binding);
     }
 

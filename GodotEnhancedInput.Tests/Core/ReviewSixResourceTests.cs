@@ -148,7 +148,7 @@ public class ReviewSixResourceTests
         InputPrompts.GetName(loop).Should().NotBeNull();
         InputPrompts.GetIconKey(loop).Should().NotBeNull();
         InputPrompts.DeviceKindOf(loop).Should().BeDefined();
-        InputSourceJson.ToJson(loop).Should().NotBeNull();
+        FluentActions.Invoking(() => InputSourceJson.ToJson(loop)).Should().Throw<InvalidOperationException>("saving refuses it rather than writing part of it");
         InputGlyphs.GetGlyphPaths(loop).Should().NotBeNull();
         var keys = new List<SourceKey>();
         loop.CollectKeys(keys);

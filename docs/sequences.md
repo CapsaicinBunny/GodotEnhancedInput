@@ -90,7 +90,7 @@ steps (below), and **◂ action** returns.
    - The status line says when it fired, which event markers were passed, or why it broke (too late, or cancelled).
    - Esc stops the test.
 
-Combos are macros: when the dock loads the project, every `ComboTrigger` in its contexts, actions and layouts becomes the equivalent macro (one undoable step; a headless editor, such as a test run or a CI import, leaves the files alone), and a combo's card in the mapping editor has **Convert to macro** for one met later. A combo's tolerance and its restart on a step out of turn have no macro form: in the macro a stray press is ignored and the steps come in order.
+Combos are macros: **Convert combos to macros…** in the Problems tab (shown while the project has combos) turns every `ComboTrigger` in its contexts, actions and layouts into the equivalent macro, one undoable step, after saying what a macro cannot keep; a combo's card in the mapping editor has **Convert to macro** for one at a time. Nothing converts on its own. An incomplete combo's macro keeps its empty step, so it does not fire until that is filled in. A combo's tolerance and its restart on a step out of turn have no macro form: in the macro a stray press is ignored and the steps come in order.
 
 ## Steps
 
@@ -222,7 +222,7 @@ within one frame are seen in order. They allocate nothing per frame.
 | `sequence-instant-cycle` | Error | Markers are linked in a loop with no step in it. |
 | `sequence-value-cycle` | Error | Modifier nodes are wired in a loop. |
 | `sequence-structured-value` | Error | A Trigger or Motion step reads a structured value (see above). |
-| `action-event-loop` | Error | An action's events fire it again, directly or through other actions, when it starts, triggers or completes: it would fire every frame. |
+| `action-event-loop` | Error | An action's events fire it again, directly or through other actions, when it starts, triggers, completes or is canceled: it would fire every frame. |
 | `sequence-dead-end` | Warning | A step reached from the start can never reach an end: a run that goes that way always breaks. |
 | `sequence-modifier-kind` | Warning | A wired modifier can't apply to its step's value, or the step runs no modifiers (it waits for an action's input or events). |
 | `sequence-chord-duplicate` | Warning | A chord lists the same input or action twice. |

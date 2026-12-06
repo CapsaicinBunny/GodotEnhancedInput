@@ -13,8 +13,9 @@ namespace GodotEnhancedInput;
 /// each other arrive in either order (the button a moment before the last direction, two directions of a
 /// rolled motion), and <see cref="IgnoreOutOfOrder"/> keeps a stray step action from breaking the combo.</para>
 /// <para>Superseded by macros (a <see cref="SequenceTrigger"/>, edited in the dock's Graph tab): combos still load and
-/// work, the editor converts those in the project's files into macros (<see cref="SequenceBuilder.FromCombo"/>), and
-/// *Add trigger* no longer offers them.</para>
+/// work, a combo's card has *Convert to macro* and the Problems tab *Convert combos to macros…* for the whole project
+/// (<see cref="SequenceBuilder.FromCombo"/>; never on their own, since tolerance and restarting on a step out of turn have
+/// no macro form), and *Add trigger* no longer offers them.</para>
 /// </summary>
 [Tool]
 [Superseded(typeof(SequenceTrigger))]

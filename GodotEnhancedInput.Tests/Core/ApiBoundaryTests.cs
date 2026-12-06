@@ -363,4 +363,21 @@ public class ApiBoundaryTests
         code.Should().Contain("public bool ReadJump(InputPlayer player = null)");
         code.Should().Contain("ReadVector2(Move)");
     }
+
+    [Fact]
+    public void AFluentEditOfABindingSharedByTwoContexts_ReachesBoth()
+    {
+        var jump = Make.Action("jump");
+        var binding = Make.Bind(jump, Key.Space);
+        using var first = new Rig().Add(Make.Context("A", binding));
+        using var second = new Rig().Add(Make.Context("B", binding));
+        first.Tick();
+        second.Tick();
+
+        binding.Hold(2f);
+        first.Press(Key.Space).Tick();
+        second.Press(Key.Space).Tick();
+        first.Player.IsTriggered(jump).Should().BeFalse();
+        second.Player.IsTriggered(jump).Should().BeFalse("the other context sharing the binding is told too");
+    }
 }
