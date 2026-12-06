@@ -5,6 +5,28 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 
 ## [Unreleased] — project health
 
+### Added
+- Macros can do everything a combo did: `InputSequence.StrictOrder` (a step's action firing out of turn starts the run
+  over, from that press if it is the first step's; actions the step waited for reads, as a Trigger or Chord step on
+  them, are not strays), `InputSequence.ToleranceSeconds` (a step done shortly before its turn still counts),
+  `InputSequence.RestartWithLatePress` (a first step's press at the moment a run times out starts a new one), and a
+  Press step's **Any Of** moment (`ActionStepMoment.AnyOf` with `AnyOfEvents`: any of several events, Ongoing included,
+  counted at every step they happen in). All default off; saved macros load and behave as before.
+  `SequenceBuilder.FromCombo` sets them from the combo and turns a step on Triggered into Any Of Triggered, so the
+  macro behaves exactly as the combo did, tick by tick.
+- `ActionEventCondition`: true at the step another action raises one of the chosen events. A converted combo's
+  cancel actions use it, so they cancel at the step they trigger, as in the combo.
+- Validator rules `sequence-no-events` (a Press step on Any Of with no event picked) and `condition-no-events` (an
+  Action Event condition with no event picked), both warnings: such a step is never done, such a condition never holds.
+
+### Changed
+- A macro with no step to wait for (`sequence-no-steps`) is an error, as an empty combo is.
+- The dock's card for a Condition trigger says what it does with which condition ("Require: Shift triggered"), and a
+  condition made in place shows what it asks wherever a card lists it.
+- The *Convert combos to macros…* confirmation no longer lists differences that are gone (tolerance, restarting on a
+  stray step); the *Convert to macro* tooltip says combos convert only when asked.
+- The Graph tab's test view says why a run broke (too late, cancelled, out of turn) also when a new run began at once.
+
 ### Fixed
 - `HysteresisTrigger.ReleaseThreshold` no longer hides the trigger's own `ReleaseThreshold`: it is one property,
   saved once under the same name.

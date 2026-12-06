@@ -54,6 +54,37 @@ public partial class InputSequence : Resource
     [Help("While this holds, the sequence starts over: hit, knocked down, a menu open…")]
     [Export] public InputCondition CancelWhen { get; set; }
 
+    /// <summary>
+    /// When the events one of the sequence's action steps waits for happen out of turn, the run starts over, and if that
+    /// step begins the sequence, that press begins the new run: in "A, B, C", a C before B breaks the run; in "A, B", a
+    /// second A before B starts the run again from it. Off: a stray press is ignored and the run goes on. An action that a
+    /// step waited for now reads (a Press, Trigger, Chord or Motion step on it, or its Only) is never a stray. With
+    /// <see cref="ToleranceSeconds"/>, steps further on are remembered instead of breaking the run. Only steps waiting for
+    /// an action's events (Started, Triggered, Completed, Canceled, Any Of) count: the Triggered moment when the action
+    /// becomes triggered (as the step itself counts it), the others at every step of a frame they happen in.
+    /// </summary>
+    [Help("A step's action firing out of turn starts the run over (and starts a new one if it is the first step's). Off: a stray press is ignored.")]
+    [Export] public bool StrictOrder { get; set; }
+
+    /// <summary>
+    /// A step done up to this long before its turn still counts when its turn comes, so steps close together may come in
+    /// either order (the button a moment before the last direction). 0: in order. Each done step's action is used once:
+    /// one press never counts for two steps. Only steps waiting for an action's events (Started, Triggered, Completed,
+    /// Canceled, Any Of) are remembered, and only ones with no <see cref="SequenceNode.MinSeconds"/> come early. With
+    /// <see cref="StrictOrder"/>, a step further on (one a step waited for now leads to) is remembered instead of breaking
+    /// the run; in a macro whose links loop back to an earlier step, every step is further on, so no stray breaks it.
+    /// </summary>
+    [Help("A step done up to this long before its turn still counts when its turn comes (steps close together in either order). 0: in order. With Strict Order, steps further on are remembered instead of breaking the run (in a macro that loops back: every step).")]
+    [Export(PropertyHint.Range, "0,0.5,0.005,suffix:s")] public float ToleranceSeconds { get; set; }
+
+    /// <summary>
+    /// When a run times out, a step that begins the sequence and whose action's events happen at that same moment starts
+    /// a new run at once, as a combo does: the press that came too late for the next step is the first of a new try. Off:
+    /// that press is lost, and the first step waits for a fresh one. Only steps waiting for an action's events count.
+    /// </summary>
+    [Help("When a run times out, a first step's action firing at that same moment starts a new run at once (off: that press is lost).")]
+    [Export] public bool RestartWithLatePress { get; set; }
+
     /// <summary>Called after each step a player takes in this sequence (the editor's test view listens).</summary>
     public event Action<InputPlayer, SequenceRun> Stepped;
 
@@ -62,6 +93,7 @@ public partial class InputSequence : Resource
     private readonly List<List<int>> _next = new();
     private SequenceNode[] _nodeList = System.Array.Empty<SequenceNode>();
     private ModifierNode[][] _chains = System.Array.Empty<ModifierNode[]>();
+    private bool[][] _reach;   // what each node leads to by links; null until needed
     private int _start = -1, _nodeCount, _linkCount, _valueLinkCount, _shapeVersion;
     private bool _indexed;
 
@@ -318,6 +350,7 @@ public partial class InputSequence : Resource
             if (link == null || !_indexById.TryGetValue(link.From, out int from) || !_indexById.TryGetValue(link.To, out int to)) continue;
             if (!_next[from].Contains(to)) _next[from].Add(to);
         }
+        _reach = null;   // worked out when Strict Order with a tolerance first asks
         _chains = new ModifierNode[_nodeCount][];
         for (int i = 0; i < _nodeCount; i++)
             _chains[i] = _nodeList[i] is { TakesValue: true } step ? ModifiersOf(step.Id).ToArray() : System.Array.Empty<ModifierNode>();
@@ -389,10 +422,21 @@ public partial class InputSequence : Resource
         {
             // A new run: what is down now was pressed in this very step (nothing came before), so it counts as fresh.
             run.ShapeVersion = _shapeVersion;
+            run.Ages = System.Array.Empty<double>();   // a new shape forgets what came early
+            run.Happened = System.Array.Empty<bool>();
+            run.WasTriggered = System.Array.Empty<bool>();
+            run.Watched = true;   // as if watched before: an action triggered now became so in this very step
+            run.AgesKept = false;
             Restart(run, context);
             foreach (int index in run.Frontier) run.Nodes[index].Fresh();
         }
         var conditions = new ConditionContext(context.Player, context.Action, context.Delta);
+        // Strict Order, a tolerance and a late press watch every action step's events, waited for or not: each step's
+        // action is read at every step (as a combo reads its steps'), and with a tolerance the time since its events
+        // last happened is kept (before Cancel When, as a combo does).
+        bool tolerant = ToleranceSeconds > 0f;
+        if (tolerant || StrictOrder || RestartWithLatePress) Watch(run, context, tolerant);
+        else run.Watched = run.AgesKept = false;
         // Cancel When ends a run under way, and keeps one from starting while it holds (the steps still watch their
         // inputs, so a press made meanwhile is not taken as fresh later).
         bool canceled = CancelWhen != null && CancelWhen.Evaluate(conditions);
@@ -425,27 +469,189 @@ public partial class InputSequence : Resource
         {
             run.Started = true;
             // The markers waiting for this step (it won its alternatives) run first, then the step's moment.
-            var markers = run.Nodes[done].Markers;
-            for (int m = 0; m < markers.Count; m++)
-                if (_nodeList[markers[m]] is EventNode marker) context.Player.QueueSequenceMarker(context.Action, marker);
-            markers.Clear();
+            RunMarkers(run, done, context);
+            return Pass(run, done, context, conditions, early: tolerant) ? TriggerPhase.Triggered : TriggerPhase.Ongoing;
+        }
+        if (run.Frontier.Count == 0 && run.Started)
+        {
+            Break(run, SequenceBreak.TimedOut, timedOut, context);
+            // The late press may be the first of a new try (steps after it may then come early, as after any step).
+            return RestartWithLatePress ? StartAtOnce(run, context, conditions, early: tolerant) : TriggerPhase.Idle;
+        }
+        if (StrictOrder && !canceled && run.Started && StrayThisStep(run))
+        {
+            // A step out of turn: the run starts over, and that press may begin the new one; as in a combo restarted
+            // this way, no step after it comes early in the same step.
+            Break(run, SequenceBreak.OutOfTurn, -1, context);
+            return StartAtOnce(run, context, conditions, early: false);
+        }
+        return run.Started ? TriggerPhase.Ongoing : TriggerPhase.Idle;
+    }
+
+    // Right after a run broke: a first step whose action's events happened in this very step begins a new run (the
+    // fresh press a step normally waits for is not asked again: the step was reached in this step).
+    private TriggerPhase StartAtOnce(SequenceRun run, in SequenceContext context, in ConditionContext conditions, bool early)
+    {
+        for (int i = 0; i < run.Frontier.Count; i++)
+        {
+            int index = run.Frontier[i];
+            if (!run.Happened[index]) continue;
+            if (_nodeList[index].Only is { } only && !only.Evaluate(conditions)) continue;
+            run.Started = true;
+            RunMarkers(run, index, context);
+            return Pass(run, index, context, conditions, early) ? TriggerPhase.Triggered : TriggerPhase.Ongoing;
+        }
+        return TriggerPhase.Idle;
+    }
+
+    // The markers waiting for a node the run passes (it won its alternatives) run, in the order they were reached.
+    private void RunMarkers(SequenceRun run, int index, in SequenceContext context)
+    {
+        var markers = run.Nodes[index].Markers;
+        for (int m = 0; m < markers.Count; m++)
+            if (_nodeList[markers[m]] is EventNode marker) context.Player.QueueSequenceMarker(context.Action, marker);
+        markers.Clear();
+    }
+
+    // Moves the run past a step it has done (its markers already run): the step's moment, then the nodes after it; with
+    // early on, steps after it done within the tolerance before their turn are passed too. True when the run completed.
+    private bool Pass(SequenceRun run, int done, in SequenceContext context, in ConditionContext conditions, bool early)
+    {
+        while (true)
+        {
             context.Player.QueueActionMoment(context.Action, ActionEventMoment.MacroStep, step: _nodeList[done].Id);
+            if (ToleranceSeconds > 0f && _nodeList[done] is PressNode { IsEventStep: true } passed) Consume(run, passed.Action);
             if (Advance(run, done, context, fire: true))
             {
                 run.Completions++;
                 context.Player.QueueActionMoment(context.Action, ActionEventMoment.MacroDone);
                 run.LastBreak = SequenceBreak.None;
+                if (ToleranceSeconds > 0f) System.Array.Fill(run.Ages, double.PositiveInfinity);
                 Restart(run, context);
-                return TriggerPhase.Triggered;
+                return true;
             }
-            return TriggerPhase.Ongoing;
+            if (!early || (done = EarlyStep(run, conditions)) < 0) return false;
+            RunMarkers(run, done, context);
         }
-        if (run.Frontier.Count == 0 && run.Started)
+    }
+
+    // Reads every action step's action at this step (in the order of the nodes; the read itself evaluates the action at
+    // this step, as a combo's reads did) and keeps, for each, whether the events its step waits for happened now: for
+    // the Triggered moment a fresh trigger, as the step itself counts it. With ages on it also keeps the time since
+    // they last happened (infinite: not recently, or used for a step already). What was kept while not watched (an
+    // option turned on later) is stale: the ages start over, and an action already triggered then is not fresh.
+    private void Watch(SequenceRun run, in SequenceContext context, bool ages)
+    {
+        bool resume = !run.Watched;
+        if (run.Happened.Length != _nodeCount)
         {
-            Break(run, SequenceBreak.TimedOut, timedOut, context);
-            return TriggerPhase.Idle;
+            run.Happened = new bool[_nodeCount];
+            run.WasTriggered = new bool[_nodeCount];
         }
-        return run.Started ? TriggerPhase.Ongoing : TriggerPhase.Idle;
+        if (ages && (!run.AgesKept || run.Ages.Length != _nodeCount))
+        {
+            if (run.Ages.Length != _nodeCount) run.Ages = new double[_nodeCount];
+            System.Array.Fill(run.Ages, double.PositiveInfinity);
+        }
+        run.Watched = true;
+        run.AgesKept = ages;
+        for (int i = 0; i < _nodeCount; i++)
+        {
+            if (_nodeList[i] is not PressNode { IsEventStep: true } step)
+            {
+                run.Happened[i] = false;
+                continue;
+            }
+            bool happened = step.EventThisStep(context.Player);
+            if (step.ActionMoment == ActionStepMoment.Triggered)
+            {
+                // Triggered at every step it stays so; the step counts the one it becomes so.
+                bool was = resume ? happened : run.WasTriggered[i];
+                run.WasTriggered[i] = happened;
+                happened &= !was;
+            }
+            run.Happened[i] = happened;
+            if (ages) run.Ages[i] = happened ? 0.0 : run.Ages[i] + context.Delta;
+        }
+    }
+
+    // One happening counts for one step only: every step waiting for that action forgets it.
+    private void Consume(SequenceRun run, EnhancedInputAction action)
+    {
+        if (run.Ages.Length != _nodeCount) return;
+        for (int i = 0; i < _nodeCount; i++)
+            if (_nodeList[i] is PressNode { IsEventStep: true } step && step.Action == action) run.Ages[i] = double.PositiveInfinity;
+    }
+
+    // A step now waited for whose events came within the tolerance before its turn (one with a minimum time cannot come
+    // early; its Only must hold), or -1.
+    private int EarlyStep(SequenceRun run, in ConditionContext conditions)
+    {
+        if (run.Ages.Length != _nodeCount) return -1;
+        for (int i = 0; i < run.Frontier.Count; i++)
+        {
+            int index = run.Frontier[i];
+            if (_nodeList[index] is not PressNode { IsEventStep: true } step || step.MinSeconds > 0f) continue;
+            if (run.Ages[index] > ToleranceSeconds + Epsilon) continue;
+            if (step.Only != null && !step.Only.Evaluate(conditions)) continue;
+            return index;
+        }
+        return -1;
+    }
+
+    // Whether, in this step, a step waiting for an action's events saw them out of turn: not a step waited for now, nor
+    // one on an action a step waited for now reads (a Trigger or Chord step on it too), nor (with a tolerance) one
+    // further on, which is remembered instead.
+    private bool StrayThisStep(SequenceRun run)
+    {
+        bool gathered = false;
+        for (int i = 0; i < _nodeCount; i++)
+        {
+            if (!run.Happened[i] || run.Frontier.Contains(i)) continue;
+            if (ToleranceSeconds > 0f && IsAhead(run, i)) continue;
+            if (!gathered)
+            {
+                // Only now, when something happened out of turn: what the nodes waited for read.
+                run.WaitedActions.Clear();
+                for (int f = 0; f < run.Frontier.Count; f++) _nodeList[run.Frontier[f]].CollectActions(run.WaitedActions);
+                gathered = true;
+            }
+            if (run.WaitedActions.Contains(((PressNode)_nodeList[i]).Action)) continue;
+            return true;
+        }
+        return false;
+    }
+
+    // Whether a node lies further on from a node waited for now (reached from it by links). In a graph that loops back
+    // to an earlier step, every node is further on.
+    private bool IsAhead(SequenceRun run, int index)
+    {
+        var reach = Reach();
+        for (int f = 0; f < run.Frontier.Count; f++)
+            if (reach[run.Frontier[f]][index]) return true;
+        return false;
+    }
+
+    // What each node leads to by links, worked out once per shape (only Strict Order with a tolerance asks).
+    private bool[][] Reach()
+    {
+        if (_reach != null) return _reach;
+        var all = new bool[_nodeCount][];
+        var walk = new Queue<int>();
+        for (int i = 0; i < _nodeCount; i++)
+        {
+            var reach = all[i] = new bool[_nodeCount];
+            walk.Clear();
+            walk.Enqueue(i);
+            while (walk.Count > 0)
+                foreach (int next in _next[walk.Dequeue()])
+                    if (!reach[next])
+                    {
+                        reach[next] = true;
+                        walk.Enqueue(next);
+                    }
+        }
+        return _reach = all;
     }
 
     private void Break(SequenceRun run, SequenceBreak why, int node, in SequenceContext context)

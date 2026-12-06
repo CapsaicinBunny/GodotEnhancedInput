@@ -1011,10 +1011,16 @@ public partial class SequenceWorkspace : VBoxContainer
             _completions = run.Completions;
             _status.Text = $"✓ Fired ({_completions}). Do it again, or press Esc to stop.";
         }
-        else if (run.LastBreak != SequenceBreak.None && !run.Started)
+        else if (run.LastBreak != SequenceBreak.None)
         {
+            // Shown whether or not a new run began at once (a step out of turn, or a late press, may start one).
             string where = _observed.Find(run.LastBreakNode)?.Describe() ?? "a step";
-            _status.Text = run.LastBreak == SequenceBreak.Canceled ? "Broke: Cancel When held." : $"Broke: too late for {where}.";
+            _status.Text = run.LastBreak switch
+            {
+                SequenceBreak.Canceled => "Broke: Cancel When held.",
+                SequenceBreak.OutOfTurn => "Broke: a step's action out of turn (Strict Order).",
+                _ => $"Broke: too late for {where}.",
+            };
             run.LastBreak = SequenceBreak.None;
         }
     }

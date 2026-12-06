@@ -546,7 +546,7 @@ public partial class EnhancedInputDock
                 var convert = new Button
                 {
                     Text = "Convert to macro", SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
-                    TooltipText = "Replace this combo with the macro it stands for, and open it in the Graph tab (undo puts the combo back). Combos found in the project are converted when the dock loads them.",
+                    TooltipText = "Replace this combo with the macro it stands for, and open it in the Graph tab (undo puts the combo back). Combos are converted only when asked: here, or for the whole project with Convert combos to macros… in the Problems tab.",
                 };
                 convert.Pressed += () => ConvertToSequence(index);
                 text.AddChild(convert);
@@ -576,6 +576,13 @@ public partial class EnhancedInputDock
     /// </summary>
     private static string Describe(Resource item)
     {
+        // A condition trigger by what it does with which condition: "Require: shift triggered".
+        if (item is ConditionTrigger condition)
+        {
+            string mode = condition.Role switch { TriggerRole.Blocker => "Block", TriggerRole.Explicit => "Fire", _ => "Require" };
+            string text = $"{mode}: {condition.ActiveCondition?.Describe() ?? "(no condition)"}";
+            return condition.CheckAt == ConditionCheck.AtPress ? text + " · checked at press" : text;
+        }
         Resource fresh = null;
         try { fresh = Activator.CreateInstance(item.GetType()) as Resource; }
         catch (Exception) { /* a type that cannot be created fresh: every setting counts as its own */ }
@@ -623,7 +630,13 @@ public partial class EnhancedInputDock
     private static string Format(Variant value) => value.VariantType switch
     {
         Variant.Type.Float => value.AsSingle().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
-        Variant.Type.Object => value.AsGodotObject() is EnhancedInputAction a ? a.Name : value.AsGodotObject() is Resource r ? r.ResourceName : "…",
+        Variant.Type.Object => value.AsGodotObject() switch
+        {
+            EnhancedInputAction a => a.Name,
+            InputCondition c when string.IsNullOrEmpty(c.ResourceName) => c.Describe(),   // a condition made in place: what it asks
+            Resource r => r.ResourceName,
+            _ => "…",
+        },
         Variant.Type.Array => $"[{value.AsGodotArray().Count}]",
         _ => value.ToString(),
     };

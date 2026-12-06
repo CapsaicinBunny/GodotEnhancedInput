@@ -220,10 +220,11 @@ public class SavedFormatTests
             "IntentionalIssues" } },
         { nameof(EnhancedInputConfig), new[] { "Id", "Name", "Actions", "Contexts", "StartupContexts", "Modes", "DefaultMode", "DefaultSettings",
             "HapticEffects", "TouchLayouts", "PromptIcons", "Layouts", "ProfilePresets", "Description" } },
-        { nameof(PressNode), new[] { "Source", "Input", "Action", "Moment", "ActionMoment", "HoldSeconds" } },
+        { nameof(PressNode), new[] { "Source", "Input", "Action", "Moment", "ActionMoment", "HoldSeconds", "AnyOfEvents" } },
         { nameof(MotionNode), new[] { "Source", "Input", "Action", "Kind", "Direction", "SectorDegrees", "Sense", "Degrees", "ReverseToleranceDegrees",
             "MaxJumpDegrees", "MinRadius", "ChargeSeconds", "FlickSeconds", "FlickRestRadius", "FlickRadius", "FlickTowardsDirection" } },
         { nameof(TriggerNode), new[] { "Source", "Input", "Action", "Triggers" } },
+        { nameof(InputSequence), new[] { "Nodes", "Links", "ValueLinks", "CancelWhen", "StrictOrder", "ToleranceSeconds", "RestartWithLatePress" } },
     };
 
     private static GodotObject Create(string type) => type switch
@@ -233,6 +234,7 @@ public class SavedFormatTests
         nameof(EnhancedInputConfig) => new EnhancedInputConfig(),
         nameof(PressNode) => new PressNode(),
         nameof(MotionNode) => new MotionNode(),
+        nameof(InputSequence) => new InputSequence(),
         _ => new TriggerNode(),
     };
 

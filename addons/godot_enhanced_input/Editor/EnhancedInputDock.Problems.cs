@@ -40,7 +40,7 @@ public partial class EnhancedInputDock
         }
         row.AddChild(DockUi.Spacer());
         var convert = _ui.Button("Convert combos to macros…", ConfirmConvertCombos, "Reload",
-            "Combos are superseded by macros: turn every combo in the project into the macro it stands for (you are told first what a macro cannot keep).");
+            "Combos are superseded by macros: turn every combo in the project into the macro it stands for (you are asked first).");
         convert.Name = ConvertCombosName;
         convert.Visible = false;
         row.AddChild(convert);

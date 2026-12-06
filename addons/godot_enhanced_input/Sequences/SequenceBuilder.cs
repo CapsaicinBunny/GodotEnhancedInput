@@ -28,10 +28,14 @@ public readonly struct RecordedPress
 public static class SequenceBuilder
 {
     /// <summary>
-    /// The sequence a combo stands for: each step a press of its action (a release when it completes on
-    /// <see cref="ActionEvents.Completed"/>), within its time limit; the cancel actions cancel it. Tolerance and
-    /// out-of-order settings have no equivalent and are dropped. An empty step (no step, or one without an action) stays
-    /// an empty step, with no action to wait for: an incomplete combo never fired, and neither does its macro.
+    /// The sequence a combo stands for: each step a step on its action, waiting for the event it completes on (Started,
+    /// Completed or Canceled as that moment; Triggered, several, Ongoing or none as Any Of, which counts its events at
+    /// every step they happen in as the combo did, a held action's Triggered included), within its time limit; the
+    /// cancel actions cancel it (Cancel When); its tolerance becomes <see cref="InputSequence.ToleranceSeconds"/>, and
+    /// restarting on a step out of turn (<see cref="ComboTrigger.IgnoreOutOfOrder"/> off) <see cref="InputSequence.StrictOrder"/>;
+    /// a first step on the moment a run times out starts a new one (<see cref="InputSequence.RestartWithLatePress"/>).
+    /// An empty step (no step, or one without an action) stays an empty step, with no action to wait for: an incomplete
+    /// combo never fired, and neither does its macro.
     /// </summary>
     public static InputSequence FromCombo(ComboTrigger combo)
     {
@@ -47,23 +51,31 @@ public static class SequenceBuilder
                     steps.Add(empty);
                     continue;
                 }
-                // The combo step's event, as the step's moment (a combo counts the first of its events).
+                // The combo step's event as the step's moment; Triggered (counted by the combo at every step the action
+                // stays triggered, where the Triggered moment waits for a fresh trigger), several, Ongoing or none as Any Of.
                 var on = step.CompletesOn;
-                var moment = (on & ActionEvents.Triggered) != 0 ? ActionStepMoment.Triggered
-                    : (on & ActionEvents.Completed) != 0 ? ActionStepMoment.Completed
-                    : (on & ActionEvents.Started) != 0 ? ActionStepMoment.Started
-                    : (on & ActionEvents.Canceled) != 0 ? ActionStepMoment.Canceled
-                    : ActionStepMoment.Triggered;
-                var node = PressNode.Of(step.Action, moment);
+                var node = on switch
+                {
+                    ActionEvents.Completed => PressNode.Of(step.Action, ActionStepMoment.Completed),
+                    ActionEvents.Started => PressNode.Of(step.Action, ActionStepMoment.Started),
+                    ActionEvents.Canceled => PressNode.Of(step.Action, ActionStepMoment.Canceled),
+                    _ => new PressNode { Source = StepSource.Action, Action = step.Action, ActionMoment = ActionStepMoment.AnyOf, AnyOfEvents = on },
+                };
                 if (steps.Count > 0) node.MaxSeconds = step.TimeLimit;
                 steps.Add(node);
             }
         var sequence = InputSequence.Chain(steps.ToArray());
+        if (combo != null)
+        {
+            sequence.StrictOrder = !combo.IgnoreOutOfOrder;
+            sequence.ToleranceSeconds = combo.ToleranceSeconds;
+            sequence.RestartWithLatePress = true;   // a combo timing out counts that moment's first step
+        }
         if (combo?.CancelActions != null && combo.CancelActions.Count > 0)
         {
             var any = new AnyOfCondition();
             foreach (var action in combo.CancelActions)
-                if (action != null) any.Conditions.Add(ActionTriggeredCondition.Of(action));
+                if (action != null) any.Conditions.Add(ActionEventCondition.Of(action));   // at the step it triggers, as a combo cancels
             if (any.Conditions.Count > 0) sequence.CancelWhen = any;
         }
         return sequence;

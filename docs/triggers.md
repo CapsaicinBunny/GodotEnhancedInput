@@ -157,7 +157,7 @@ mappings keep their property names — but *Add trigger* and the Inspector no lo
 | `ChordTrigger` (`ChordAction`) | `ConditionTrigger`, **Require**, `ActionTriggeredCondition` |
 | `ChordBlockerTrigger` (`BlockingAction`) | `ConditionTrigger`, **Block**, `ActionTriggeredCondition` |
 | `PredicateTrigger` (`Evaluator`, `TriggerRole`) | `ConditionTrigger` with a `PredicateCondition`; a C# `Evaluator` that returns a phase still works |
-| `ComboTrigger` (`Steps`, `CancelActions`) | a macro: `SequenceTrigger` (`SequenceBuilder.FromCombo`). *Convert combos to macros…* in the Problems tab converts the project's combos when asked (undoable), and a combo's card has *Convert to macro*. A combo's `ToleranceSeconds` and its restart on a step out of turn have no macro form: in the macro a stray press is ignored and the steps come in order. |
+| `ComboTrigger` (`Steps`, `CancelActions`) | a macro: `SequenceTrigger` (`SequenceBuilder.FromCombo`). *Convert combos to macros…* in the Problems tab converts the project's combos when asked (undoable), and a combo's card has *Convert to macro*. The macro behaves exactly as the combo: `ToleranceSeconds` becomes the sequence's `ToleranceSeconds`, the restart on a step out of turn its `StrictOrder` (`IgnoreOutOfOrder` off), and a step on Triggered or on several events a step's **Any Of**. |
 
 ## Writing your own
 

@@ -787,7 +787,7 @@ internal sealed class ReadCollector
 {
     private static readonly HashSet<System.Type> KnownConditions = new()
     {
-        typeof(ActionHeldCondition), typeof(ActionStatusCondition), typeof(ActionTriggeredCondition), typeof(ActionValueCondition),
+        typeof(ActionHeldCondition), typeof(ActionStatusCondition), typeof(ActionTriggeredCondition), typeof(ActionEventCondition), typeof(ActionValueCondition),
         typeof(AllOfCondition), typeof(AnyOfCondition), typeof(NotCondition), typeof(OptionCondition), typeof(TimeCondition),
         typeof(RuleCondition),
     };

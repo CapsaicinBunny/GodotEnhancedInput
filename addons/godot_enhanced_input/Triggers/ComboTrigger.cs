@@ -14,8 +14,10 @@ namespace GodotEnhancedInput;
 /// rolled motion), and <see cref="IgnoreOutOfOrder"/> keeps a stray step action from breaking the combo.</para>
 /// <para>Superseded by macros (a <see cref="SequenceTrigger"/>, edited in the dock's Graph tab): combos still load and
 /// work, a combo's card has *Convert to macro* and the Problems tab *Convert combos to macros…* for the whole project
-/// (<see cref="SequenceBuilder.FromCombo"/>; never on their own, since tolerance and restarting on a step out of turn have
-/// no macro form), and *Add trigger* no longer offers them.</para>
+/// (<see cref="SequenceBuilder.FromCombo"/>, whose macro behaves exactly as the combo: the tolerance as
+/// <see cref="InputSequence.ToleranceSeconds"/>, the restart on a step out of turn as <see cref="InputSequence.StrictOrder"/>,
+/// a step on Triggered or on several events as a step's Any Of; never on their own), and *Add trigger* no longer offers
+/// them.</para>
 /// </summary>
 [Tool]
 [Superseded(typeof(SequenceTrigger))]

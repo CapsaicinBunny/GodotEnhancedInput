@@ -461,6 +461,9 @@ public static class BindingValidator
                 case ChordNode chord when chord.Parts == 0:
                     add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This chord has nothing to press.", where);
                     break;
+                case PressNode { Source: StepSource.Action, ActionMoment: ActionStepMoment.AnyOf, AnyOfEvents: ActionEvents.None }:
+                    add(IssueSeverity.Warning, IssueRules.SequenceNoEvents, "This step waits for Any Of no event: it is never done. Pick the events in Any Of Events.", where);
+                    break;
                 case EventNode marker when marker.Kind switch
                 {
                     SequenceEventKind.FireAction => marker.Action == null,
@@ -568,7 +571,7 @@ public static class BindingValidator
 
         // A sequence that waits for nothing never starts, so it never fires.
         if (anyEnd && !byId.Values.Any(n => reached.Contains(n.Id) && n.IsStep && !n.IsInstant))
-            add(IssueSeverity.Warning, IssueRules.SequenceNoSteps, "The sequence has no step to wait for (only markers): a run never starts, so it never fires.", at);
+            add(IssueSeverity.Error, IssueRules.SequenceNoSteps, "The sequence has no step to wait for (only markers): a run never starts, so it never fires.", at);
 
         foreach (var node in byId.Values)
         {
@@ -722,6 +725,9 @@ public static class BindingValidator
                 else if (status.Status == ActionStatus.JointTracked && string.IsNullOrWhiteSpace(status.Joint))
                     add(IssueSeverity.Error, IssueRules.IncompleteCondition, "A Status condition asks about a joint but names none.", at);
                 break;
+            case ActionEventCondition { Events: ActionEvents.None }:
+                add(IssueSeverity.Warning, IssueRules.ConditionNoEvents, "An Action Event condition has no event picked: it never holds.", at);
+                break;
             case OptionCondition { Action: { } enumAction } option:
                 if (enumAction.ValueKind != ActionValueKind.Enum)
                     add(IssueSeverity.Warning, IssueRules.UnknownOption, $"An Option condition asks for an option of {enumAction.Name}, which is not an Enum action (it has none).", at);
@@ -732,7 +738,7 @@ public static class BindingValidator
 
         var actions = new List<EnhancedInputAction>();
         condition.CollectActions(actions);
-        bool needsAction = condition is ActionHeldCondition or ActionTriggeredCondition or ActionValueCondition or ActionStatusCondition or OptionCondition;
+        bool needsAction = condition is ActionHeldCondition or ActionTriggeredCondition or ActionEventCondition or ActionValueCondition or ActionStatusCondition or OptionCondition;
         string name = condition.GetType().Name;
         if (needsAction && actions.Count == 0)
             add(IssueSeverity.Error, IssueRules.IncompleteCondition, $"{name} has no action.", at);
@@ -1031,6 +1037,8 @@ public static class IssueRules
     public const string SequenceChordDuplicate = "sequence-chord-duplicate";
     public const string SequenceAmbiguousAlternatives = "sequence-ambiguous-alternatives";
     public const string SequenceNoSteps = "sequence-no-steps";
+    public const string SequenceNoEvents = "sequence-no-events";
+    public const string ConditionNoEvents = "condition-no-events";
     public const string ConditionCycle = "condition-cycle";
     public const string DynamicRuleAction = "rule-dynamic-action";
     public const string StatusKindMismatch = "condition-status-kind";
@@ -1103,6 +1111,8 @@ public static class IssueRules
         [SequenceChordDuplicate] = "Chord presses one input twice",
         [SequenceAmbiguousAlternatives] = "Sequence alternatives wait for the same thing",
         [SequenceNoSteps] = "Sequence has no step to wait for",
+        [SequenceNoEvents] = "Sequence step waits for no event",
+        [ConditionNoEvents] = "Condition waits for no event",
         [ConditionCycle] = "Condition holds itself",
         [DynamicRuleAction] = "Rule names an action at run time",
         [StatusKindMismatch] = "Status the action's kind never has",
