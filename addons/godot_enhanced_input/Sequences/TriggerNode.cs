@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// does not fire a press.
 /// </summary>
 [Tool]
-public partial class TriggerNode : SequenceNode
+public partial class TriggerNode : InputStepNode
 {
     /// <summary>What is read.</summary>
     [Help("Input: a key, a button, an axis or a stick (Listen captures it). Action: another action's value.")]
@@ -24,6 +24,15 @@ public partial class TriggerNode : SequenceNode
     /// <summary>The action (with <see cref="StepSource.Action"/>).</summary>
     [Help("The action whose value the trigger watches.")]
     [Export] public EnhancedInputAction Action { get; set; }
+
+    /// <inheritdoc/>
+    protected override StepSource GetSource() => Source;
+
+    /// <inheritdoc/>
+    protected override InputSource GetInput() => Input;
+
+    /// <inheritdoc/>
+    protected override EnhancedInputAction GetAction() => Action;
 
     /// <summary>
     /// The triggers, combined as on a binding: the step is done when the explicit ones are satisfied (any of them; with
@@ -47,9 +56,6 @@ public partial class TriggerNode : SequenceNode
         foreach (var trigger in triggers) node.Triggers.Add(trigger);
         return node;
     }
-
-    /// <inheritdoc/>
-    public override bool TakesValue => true;
 
     /// <inheritdoc/>
     public override bool ReadsUnsupportedValue => Source == StepSource.Action ? IsStructured(Action) : IsStructured(Input);
@@ -115,7 +121,7 @@ public partial class TriggerNode : SequenceNode
     {
         get
         {
-            if ((Source == StepSource.Action && Action != null) || base.ReadsOtherActions) return true;
+            if (base.ReadsOtherActions) return true;   // its action or its condition
             if (Triggers != null)
                 foreach (var trigger in Triggers)
                     if (trigger != null && trigger.ReadsOtherActions) return true;
@@ -124,16 +130,9 @@ public partial class TriggerNode : SequenceNode
     }
 
     /// <inheritdoc/>
-    public override void CollectActions(List<EnhancedInputAction> into)
-    {
-        if (Source == StepSource.Action && Action != null) into.Add(Action);
-        base.CollectActions(into);
-    }
-
-    /// <inheritdoc/>
     internal override void CollectInputs(List<InputSource> into, HashSet<InputSequence> visiting)
     {
-        if (Source == StepSource.Input && Input != null) into.Add(Input);
+        base.CollectInputs(into, visiting);   // its input
         if (Triggers == null) return;
         foreach (var trigger in Triggers) trigger?.CollectInputs(into, visiting);   // a macro nested as a trigger
     }
@@ -152,8 +151,6 @@ public partial class TriggerNode : SequenceNode
         base._ValidateProperty(property);
         bool hidden = property["name"].AsString() switch
         {
-            nameof(Input) => Source != StepSource.Input,
-            nameof(Action) => Source != StepSource.Action,
             nameof(Trigger) => true,   // loads older saves; Triggers holds them now
             _ => false,
         };

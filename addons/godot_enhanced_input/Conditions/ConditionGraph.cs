@@ -18,60 +18,19 @@ public static class ConditionGraph
     /// </summary>
     public static List<InputCondition> FindCycle(InputCondition root)
     {
-        if (root == null) return null;
-        var path = new List<InputCondition>();
-        var onPath = new HashSet<InputCondition>(ReferenceComparer.Instance);
-        var done = new HashSet<InputCondition>(ReferenceComparer.Instance);
-        return Visit(root, path, onPath, done);
-    }
-
-    private static List<InputCondition> Visit(InputCondition node, List<InputCondition> path, HashSet<InputCondition> onPath, HashSet<InputCondition> done)
-    {
-        if (onPath.Contains(node))
-        {
-            var cycle = path.GetRange(path.IndexOf(node), path.Count - path.IndexOf(node));
-            cycle.Add(node);
-            return cycle;
-        }
-        if (!done.Add(node)) return null;   // shared, and already walked without a cycle
-        path.Add(node);
-        onPath.Add(node);
-        var children = new List<InputCondition>();
-        node.CollectConditions(children);
-        foreach (var child in children)
-        {
-            if (child == null) continue;
-            var found = Visit(child, path, onPath, done);
-            if (found != null) return found;
-        }
-        path.RemoveAt(path.Count - 1);
-        onPath.Remove(node);
-        return null;
+        // The walk gives the way from the root; the cycle is the part from the repeated condition's first visit on.
+        var path = ResourceGraph.FindCycle(root, ChildrenOf);
+        if (path == null) return null;
+        var repeated = path[^1];
+        int start = path.FindIndex(node => ReferenceEquals(node, repeated));
+        return path.GetRange(start, path.Count - start);
     }
 
     /// <summary>Whether <paramref name="target"/> is <paramref name="root"/> or held by it, at any depth (safe on cycles).</summary>
-    public static bool Contains(InputCondition root, InputCondition target)
-    {
-        if (root == null || target == null) return false;
-        var seen = new HashSet<InputCondition>(ReferenceComparer.Instance);
-        var pending = new Stack<InputCondition>();
-        pending.Push(root);
-        var children = new List<InputCondition>();
-        while (pending.Count > 0)
-        {
-            var node = pending.Pop();
-            if (ReferenceEquals(node, target)) return true;
-            if (!seen.Add(node)) continue;
-            children.Clear();
-            node.CollectConditions(children);
-            foreach (var child in children)
-                if (child != null) pending.Push(child);
-        }
-        return false;
-    }
+    public static bool Contains(InputCondition root, InputCondition target) => ResourceGraph.Reaches(root, target, ChildrenOf);
 
     /// <summary>Whether putting <paramref name="child"/> inside <paramref name="parent"/> would make a cycle.</summary>
-    public static bool WouldCycle(InputCondition parent, InputCondition child) => parent != null && child != null && Contains(child, parent);
+    public static bool WouldCycle(InputCondition parent, InputCondition child) => ResourceGraph.WouldCycle(parent, child, ChildrenOf);
 
     /// <summary>A cycle in words: "All of → Not → All of".</summary>
     public static string Describe(List<InputCondition> cycle)
@@ -83,11 +42,12 @@ public static class ConditionGraph
 
     private static string Friendly(string typeName) => typeName.EndsWith("Condition", StringComparison.Ordinal) ? typeName[..^"Condition".Length] : typeName;
 
-    private sealed class ReferenceComparer : IEqualityComparer<InputCondition>
+    // The conditions a condition holds directly, in its own order.
+    private static List<InputCondition> ChildrenOf(InputCondition condition)
     {
-        public static readonly ReferenceComparer Instance = new();
-        public bool Equals(InputCondition a, InputCondition b) => ReferenceEquals(a, b);
-        public int GetHashCode(InputCondition c) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(c);
+        var children = new List<InputCondition>();
+        condition.CollectConditions(children);
+        return children;
     }
 }
 

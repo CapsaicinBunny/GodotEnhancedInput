@@ -215,21 +215,12 @@ public sealed class CaptureChannel
     public bool IsOnOff => Kind == CaptureKind.Button;
 
     /// <summary>A value as short text for narrow columns (fewer decimals for larger numbers, no unit).</summary>
-    public string FormatCompact(Vector3 v)
-    {
-        static string F(float x)
-        {
-            float a = Math.Abs(x);
-            return x.ToString(a >= 1000f ? "0" : a >= 100f ? "0.0" : a >= 10f ? "0.00" : "0.000", CultureInfo.InvariantCulture);
-        }
-        return Components switch { 1 => F(v.X), 2 => $"{F(v.X)}, {F(v.Y)}", _ => $"{F(v.X)}, {F(v.Y)}, {F(v.Z)}" };
-    }
+    public string FormatCompact(Vector3 v) => Fmt.CompactComponents(v, Components);
 
     /// <summary>A value as text with this channel's components and unit.</summary>
     public string Format(Vector3 v)
     {
-        static string F(float x) => x.ToString("0.0000", CultureInfo.InvariantCulture);
-        string text = Components switch { 1 => F(v.X), 2 => $"{F(v.X)}, {F(v.Y)}", _ => $"{F(v.X)}, {F(v.Y)}, {F(v.Z)}" };
+        string text = Fmt.Components(v, Components, Fmt.Fixed4);
         return Unit.Length > 0 ? $"{text} {Unit}" : text;
     }
 

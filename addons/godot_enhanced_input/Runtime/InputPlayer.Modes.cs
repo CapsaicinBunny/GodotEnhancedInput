@@ -57,6 +57,8 @@ public partial class InputPlayer
     private void SwitchModeFor(InputDeviceKind kind)
     {
         if (!AutoSwitchModes || IsModeLocked || Modes.Count == 0) return;
+        // A device kind the active mode can also use (its OptionalDevices: a pen beside the mouse) keeps the mode.
+        if (_activeMode != null && _activeMode.OptionalDevices.Has(kind)) return;
         foreach (var mode in Modes)
         {
             if (mode == null || !mode.SwitchOn.Has(kind)) continue;

@@ -261,4 +261,37 @@ public partial class InputPlayer
     /// <summary>The prompt texts for an action joined with <paramref name="separator"/> (see <see cref="GetPrompts(EnhancedInputAction, InputDeviceKind?, JoypadStyle?)"/>).</summary>
     public string GetPromptText(EnhancedInputAction action, InputDeviceKind? kind = null, string separator = " / ")
         => string.Join(separator, GetPrompts(action, kind).ConvertAll(p => p.Text));
+
+    private PromptIconSet _promptIcons;
+
+    /// <summary>
+    /// The icons this player's prompts are drawn with: set here, else the loaded configuration's
+    /// (<see cref="EnhancedInputConfig.PromptIcons"/>), else none.
+    /// </summary>
+    public PromptIconSet PromptIcons
+    {
+        get => _promptIcons ?? Configuration?.PromptIcons;
+        set => _promptIcons = value;
+    }
+
+    /// <summary>The icon of an action's first prompt from <see cref="PromptIcons"/> (null without icons, prompts or a match).</summary>
+    public Texture2D GetPromptIcon(EnhancedInputAction action, InputDeviceKind? kind = null)
+    {
+        var icons = PromptIcons;
+        if (icons == null) return null;
+        var prompts = GetPrompts(action, kind);
+        return prompts.Count == 0 ? null : icons.GetIcon(prompts[0]);
+    }
+
+    /// <summary>
+    /// An action's prompts as BBCode for a <see cref="RichTextLabel"/>: icons from <see cref="PromptIcons"/> where it has
+    /// them, the prompt text in bold otherwise (and for every prompt when there are no icons).
+    /// </summary>
+    public string GetPromptBBCode(EnhancedInputAction action, InputDeviceKind? kind = null, string separator = " / ", int height = 0)
+    {
+        var prompts = GetPrompts(action, kind);
+        var icons = PromptIcons;
+        if (icons != null) return icons.ToBBCode(prompts, separator, height);
+        return string.Join(separator, prompts.ConvertAll(p => $"[b]{PromptIconSet.Escape(p.Text)}[/b]"));
+    }
 }

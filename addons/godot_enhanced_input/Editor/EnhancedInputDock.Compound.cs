@@ -59,7 +59,7 @@ public partial class EnhancedInputDock
     {
         _compound = new MenuButton
         {
-            Text = string.Empty, Flat = false, Icon = Icon("KeyboardPhysical") ?? Icon("Keyboard"),
+            Text = string.Empty, Flat = false, Icon = _ui.Icon("KeyboardPhysical") ?? _ui.Icon("Keyboard"),
             TooltipText = "Compound: one input made of several, one per part of the control type (−X and +X for each axis; pitch, yaw and roll for a "
                           + "rotation; a pose's position and orientation): pick a preset, or take the parts one after another, by listening or from the input list.",
         };
@@ -167,7 +167,7 @@ public partial class EnhancedInputDock
         string prompt = $"Press the key or button (or push the stick) for {CompoundPart(index)} ({index + 1} of {_compoundNeeded}).";
         string sofar = index == 0 ? string.Empty : $" So far: {string.Join(", ", _compoundParts.Select(p => InputPrompts.GetName(p)))}.";
         SetStatus($"{prompt} Esc cancels.");
-        _status.AddThemeColorOverride("font_color", Accent);
+        _status.AddThemeColorOverride("font_color", _ui.Accent);
         ShowInputHint($"{prompt}{sofar} Esc cancels.");
         _compound.Text = $"{index + 1} / {_compoundNeeded}…";
     }

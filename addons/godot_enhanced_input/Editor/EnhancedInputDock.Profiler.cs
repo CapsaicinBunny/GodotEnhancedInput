@@ -25,12 +25,12 @@ public partial class EnhancedInputDock
         T.LiveProfilerView = new InputProfilerView { Name = "ToolsLiveProfilerView", SizeFlagsHorizontal = SizeFlags.ExpandFill };
 
         var (bar, row) = _ui.Toolbar();
-        var run = new Button { Name = "ToolsLiveProfile", Text = "Profile live input", ToggleMode = true, Icon = Icon("Play"), TooltipText = "Run the chosen mapping contexts on the editor's input and record every tick (off by default: it records a lot)" };
+        var run = new Button { Name = "ToolsLiveProfile", Text = "Profile live input", ToggleMode = true, Icon = _ui.Icon("Play"), TooltipText = "Run the chosen mapping contexts on the editor's input and record every tick (off by default: it records a lot)" };
         run.Toggled += on =>
         {
             if (on) RebuildLivePlayer();
             else FreeLivePlayer();
-            run.Icon = Icon(on ? "Stop" : "Play");
+            run.Icon = _ui.Icon(on ? "Stop" : "Play");
             run.Text = on ? "Stop profiling" : "Profile live input";
         };
         row.AddChild(run);

@@ -135,7 +135,7 @@ public partial class EnhancedInputDock
             item.SetText(1, action);
             item.SetText(2, s.Phase.ToString());
             item.SetCustomColor(2, s.Phase switch { TriggerPhase.Triggered => _ui.Success, TriggerPhase.Ongoing => _ui.Accent, _ => _ui.Muted });
-            item.SetText(3, FormatValue(s.Value));
+            item.SetText(3, Fmt.VecTrimmed(s.Value, Fmt.Brief));
             if (_ui.MonoFont != null) item.SetCustomFont(3, _ui.MonoFont);
             item.SetText(4, s.Events.ToString());
             item.SetCustomColor(4, _ui.Muted);
@@ -146,14 +146,6 @@ public partial class EnhancedInputDock
             none.SetText(0, "No events yet.");
             none.SetCustomColor(0, _ui.Muted);
         }
-    }
-
-    private static string FormatValue(Vector4 v)
-    {
-        static string F(float x) => x.ToString("0.###", CultureInfo.InvariantCulture);
-        if (v.Y == 0f && v.Z == 0f && v.W == 0f) return F(v.X);
-        if (v.Z == 0f && v.W == 0f) return $"({F(v.X)}, {F(v.Y)})";
-        return v.W == 0f ? $"({F(v.X)}, {F(v.Y)}, {F(v.Z)})" : $"({F(v.X)}, {F(v.Y)}, {F(v.Z)}, {F(v.W)})";
     }
 }
 #endif

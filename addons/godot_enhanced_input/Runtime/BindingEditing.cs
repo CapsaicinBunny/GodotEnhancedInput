@@ -154,27 +154,11 @@ public static class BindingEditing
         catch (FormatException e) { error = e.Message; return null; }
     }
 
-    /// <summary>Which device family a source belongs to, for icons and filters.</summary>
-    public static InputDeviceKind DeviceKindOf(InputSource source) => source?.Kind switch
-    {
-        SourceKind.JoyButton or SourceKind.JoyAxis or SourceKind.JoyStick or SourceKind.JoyTouchpad => InputDeviceKind.Joypad,
-        SourceKind.Motion when !source.MotionOfHandheld => InputDeviceKind.Joypad,
-        SourceKind.Touch or SourceKind.Gesture or SourceKind.Virtual => InputDeviceKind.Touch,
-        SourceKind.Motion => InputDeviceKind.Touch,
-        SourceKind.Pen => InputDeviceKind.Pen,
-        SourceKind.DeviceControl => InputDeviceKind.Custom,
-        SourceKind.Composite => LastPartKind(source),
-        SourceKind.None or null => InputDeviceKind.Other,
-        _ => InputDeviceKind.KeyboardMouse,
-    };
-
-    // A composite's family: its last part's (the input that does the work); none for a composite holding itself.
-    private static InputDeviceKind LastPartKind(InputSource source)
-    {
-        if (source.Parts.Count == 0 || !InputSource.EnterParts()) return InputDeviceKind.Other;
-        try { return DeviceKindOf(source.Parts[^1]); }
-        finally { InputSource.LeaveParts(); }
-    }
+    /// <summary>
+    /// Which device family a source belongs to, for icons and filters: the same answer prompts give
+    /// (<see cref="InputPrompts.DeviceKindOf"/>), so the dock and the game never disagree.
+    /// </summary>
+    public static InputDeviceKind DeviceKindOf(InputSource source) => InputPrompts.DeviceKindOf(source);
 
     /// <summary>"Hold · Deadzone · groups: pad · rebind: jump".</summary>
     public static string Summary(ActionBinding binding)

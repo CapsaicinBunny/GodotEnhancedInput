@@ -158,6 +158,10 @@ they are tried before the plain key, then the set's `Fallback`. For a `RichTextL
 richLabel.Text = $"Press {icons.ToBBCode(player.GetPrompts(jump), height: 28)} to jump";
 ```
 
+Put the set on the config (`EnhancedInputConfig.PromptIcons`) and every player that loads it uses it
+(`player.PromptIcons`, which a set given to the player overrides): `player.GetPromptIcon(jump)` is the first prompt's
+icon, and `player.GetPromptBBCode(jump, height: 28)` the whole prompt as BBCode (bold text where there is no icon).
+
 `ToBBCode` writes an `[img]` for prompts that have an icon and bold text for the rest.
 
 ## Debugging

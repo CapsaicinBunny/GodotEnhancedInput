@@ -341,7 +341,7 @@ public static class InputControlCatalog
         Add("Gamepad/Generic/Touchpad", "Second Finger Pressure", InputSource.ForJoyTouchpad(TouchpadChannel.SecondPressure), ActionValueKind.Axis1D);
         Add("Gamepad/Generic/Touchpad", "Fingers Down", InputSource.ForJoyTouchpad(TouchpadChannel.Fingers), ActionValueKind.Axis1D, "count");
         foreach (var sensor in Enum.GetValues<MotionSensor>())
-            Add("Gamepad/Generic/Motion sensors", Spaced(sensor.ToString()), InputSource.ForMotion(sensor, SourceKey.AnyDevice), SensorKind(sensor), "gyro tilt imu");
+            Add("Gamepad/Generic/Motion sensors", NameStyle.TitleWords(sensor.ToString()), InputSource.ForMotion(sensor, SourceKey.AnyDevice), SensorKind(sensor), "gyro tilt imu");
 
         // Joysticks, wheels and pedals: joypads to Godot, read by axis and button number (pad:axis0 is pad:left_x).
         // Which control is which depends on the hardware; these are the usual layouts, then every axis and button.
@@ -440,7 +440,7 @@ public static class InputControlCatalog
             // Every make's newest controller has motion sensors, except Xbox's.
             if (style != JoypadStyle.Xbox)
                 foreach (var sensor in new[] { MotionSensor.Gyroscope, MotionSensor.Accelerometer, MotionSensor.Gravity, MotionSensor.Orientation })
-                    Control(Spaced(sensor.ToString()), InputSource.ForMotion(sensor, SourceKey.AnyDevice), SensorKind(sensor), "gyro tilt motion");
+                    Control(NameStyle.TitleWords(sensor.ToString()), InputSource.ForMotion(sensor, SourceKey.AnyDevice), SensorKind(sensor), "gyro tilt motion");
         }
 
         // MIDI, through MidiInputBackend: notes by octave (middle C is C4), controllers, drums on channel 10, the rest.
@@ -485,7 +485,7 @@ public static class InputControlCatalog
 
         // The handheld device's own sensors (phones, tablets, handheld PCs).
         foreach (var sensor in Enum.GetValues<MotionSensor>())
-            Add("Device sensors", Spaced(sensor.ToString()), InputSource.ForMotion(sensor), SensorKind(sensor), "phone tablet handheld tilt");
+            Add("Device sensors", NameStyle.TitleWords(sensor.ToString()), InputSource.ForMotion(sensor), SensorKind(sensor), "phone tablet handheld tilt");
 
         // XR, by the names XR runtimes use.
         foreach (var (control, label, kind) in new[]
@@ -498,9 +498,9 @@ public static class InputControlCatalog
             Add("XR/Generic/Controllers", label, InputSource.ForDeviceControl(XRInputBackend.DeviceType, control), kind, "vr ar controller");
         foreach (var pose in new[] { "aim", "grip", "palm" })
         {
-            AddPath("XR/Generic/Poses", $"{Spaced(pose)} pose", $"pose(@{XRInputBackend.DeviceType}:{pose})", ActionValueKind.Pose3D, "vr ar tracking");
-            AddPath("XR/Generic/Poses", $"{Spaced(pose)} orientation", $"@{XRInputBackend.DeviceType}:{pose}/orientation", ActionValueKind.Quaternion, "vr ar rotation");
-            AddPath("XR/Generic/Poses", $"{Spaced(pose)} position", $"@{XRInputBackend.DeviceType}:{pose}/position", ActionValueKind.Axis3D, "vr ar");
+            AddPath("XR/Generic/Poses", $"{NameStyle.TitleWords(pose)} pose", $"pose(@{XRInputBackend.DeviceType}:{pose})", ActionValueKind.Pose3D, "vr ar tracking");
+            AddPath("XR/Generic/Poses", $"{NameStyle.TitleWords(pose)} orientation", $"@{XRInputBackend.DeviceType}:{pose}/orientation", ActionValueKind.Quaternion, "vr ar rotation");
+            AddPath("XR/Generic/Poses", $"{NameStyle.TitleWords(pose)} position", $"@{XRInputBackend.DeviceType}:{pose}/position", ActionValueKind.Axis3D, "vr ar");
         }
         AddPath("XR/Generic/Poses", "Aim ray", $"ray(@{XRInputBackend.DeviceType}:aim)", ActionValueKind.Ray3D, "vr ar pointer laser");
         AddPath("XR/Generic/Hands and body", "Hand (skeleton)", $"@{XRInputBackend.DeviceType}:hand", ActionValueKind.Skeleton, "vr ar hand tracking");
@@ -549,18 +549,4 @@ public static class InputControlCatalog
 
     private static ActionValueKind SensorKind(MotionSensor sensor)
         => sensor == MotionSensor.Orientation ? ActionValueKind.Quaternion : ActionValueKind.Axis3D;
-
-    /// <summary>"TwoFingerDrag" → "Two Finger Drag", "aim" → "Aim".</summary>
-    private static string Spaced(string name)
-    {
-        var text = new System.Text.StringBuilder(name.Length + 4);
-        for (int i = 0; i < name.Length; i++)
-        {
-            char c = name[i];
-            if (i == 0) { text.Append(char.ToUpperInvariant(c)); continue; }
-            if (char.IsUpper(c) && !char.IsUpper(name[i - 1])) text.Append(' ');
-            text.Append(c);
-        }
-        return text.ToString();
-    }
 }

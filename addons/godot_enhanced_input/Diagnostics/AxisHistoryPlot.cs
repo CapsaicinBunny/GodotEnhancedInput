@@ -496,13 +496,6 @@ public partial class AxisHistoryPlot : Control
         }
     }
 
-    private static string F(double v)
-    {
-        double a = Math.Abs(v);
-        string format = a >= 1000 ? "0" : a >= 100 ? "0.0" : a >= 10 ? "0.00" : "0.000";
-        return v.ToString(format, CultureInfo.InvariantCulture);
-    }
-
     private static string Seconds(double s)
     {
         double a = Math.Abs(s);
@@ -545,7 +538,7 @@ public partial class AxisHistoryPlot : Control
             float v = lo + span * i / 4f;
             float y = YOf(v);
             DrawLine(new Vector2(plot.Position.X, y), new Vector2(plot.End.X, y), i is 0 or 4 ? dim : new Color(dim, dim.A * 0.43f));
-            DrawString(font, new Vector2(2, y + fontSize * 0.35f), F(v), HorizontalAlignment.Right, scaleWidth - 6, fontSize, text);
+            DrawString(font, new Vector2(2, y + fontSize * 0.35f), Fmt.Compact(v), HorizontalAlignment.Right, scaleWidth - 6, fontSize, text);
         }
         if (lo < 0f && hi > 0f) DrawLine(new Vector2(plot.Position.X, YOf(0f)), new Vector2(plot.End.X, YOf(0f)), new Color(text, 0.45f));
 
@@ -620,9 +613,9 @@ public partial class AxisHistoryPlot : Control
             {
                 float? raw = ValueAt(_selected, t), fixedValue = ValueAt(_compare + _selected, t);
                 string name = _compare > 1 ? _channels[_selected].Name + " " : "";
-                lines.Add(($"{name}raw  {(raw.HasValue ? F(raw.Value) : "—")}", RawColor));
-                lines.Add(($"{name}corrected  {(fixedValue.HasValue ? F(fixedValue.Value) : "—")}", CorrectedColor));
-                lines.Add(($"offset  {(raw.HasValue && fixedValue.HasValue ? Signed(fixedValue.Value - raw.Value) : "—")}", OffsetColor));
+                lines.Add(($"{name}raw  {(raw.HasValue ? Fmt.Compact(raw.Value) : "—")}", RawColor));
+                lines.Add(($"{name}corrected  {(fixedValue.HasValue ? Fmt.Compact(fixedValue.Value) : "—")}", CorrectedColor));
+                lines.Add(($"offset  {(raw.HasValue && fixedValue.HasValue ? Fmt.SignedCompact(fixedValue.Value - raw.Value) : "—")}", OffsetColor));
                 // Where the cursor crosses each line.
                 if (raw.HasValue) DrawCircle(new Vector2(cx, YOf(raw.Value)), 3.5f, RawColor);
                 if (fixedValue.HasValue) DrawCircle(new Vector2(cx, YOf(fixedValue.Value)), 3.5f, CorrectedColor);
@@ -631,7 +624,7 @@ public partial class AxisHistoryPlot : Control
                 for (int index = 0; index < _channels.Count; index++)
                 {
                     var v = ValueAt(index, t);
-                    lines.Add(($"{_channels[index].Name} {(v.HasValue ? F(v.Value) : "—")}", _channels[index].Color));
+                    lines.Add(($"{_channels[index].Name} {(v.HasValue ? Fmt.Compact(v.Value) : "—")}", _channels[index].Color));
                 }
             const float boxWidth = 160f;
             float boxX = cx + 6 + boxWidth > plot.End.X ? cx - boxWidth - 6 : cx + 6;
@@ -658,30 +651,28 @@ public partial class AxisHistoryPlot : Control
         {
             var c = _channels[i];
             float? shown = ValueAt(i, now);
-            string current = shown.HasValue ? F(shown.Value) : "—";
+            string current = shown.HasValue ? Fmt.Compact(shown.Value) : "—";
             DrawString(font, new Vector2(legendX, legendY), $"{c.Name}  {current}{(ShowStats ? unit : "")}", HorizontalAlignment.Left, legendWidth, fontSize + 1, c.Color);
             legendY += fontSize + 2;
             if (!ShowStats) continue;
             var (mean, sd, count, rate) = StatsOf(i);
             if (c.Min <= c.Max)
             {
-                DrawString(font, new Vector2(legendX, legendY), $"  range {F(c.Min)} … {F(c.Max)}", HorizontalAlignment.Left, legendWidth, fontSize, text);
+                DrawString(font, new Vector2(legendX, legendY), $"  range {Fmt.Compact(c.Min)} … {Fmt.Compact(c.Max)}", HorizontalAlignment.Left, legendWidth, fontSize, text);
                 legendY += fontSize + 1;
-                DrawString(font, new Vector2(legendX, legendY), $"  mean {F(mean)}  σ {F(sd)}", HorizontalAlignment.Left, legendWidth, fontSize, text);
+                DrawString(font, new Vector2(legendX, legendY), $"  mean {Fmt.Compact(mean)}  σ {Fmt.Compact(sd)}", HorizontalAlignment.Left, legendWidth, fontSize, text);
                 legendY += fontSize + 1;
                 DrawString(font, new Vector2(legendX, legendY), string.Create(CultureInfo.InvariantCulture, $"  {count} samples, {rate:0.#}/s arrived"), HorizontalAlignment.Left, legendWidth, fontSize, text);
                 legendY += fontSize + 1;
             }
             if (c.Rest is float restValue)
             {
-                DrawString(font, new Vector2(legendX, legendY), $"  rest {F(restValue)}", HorizontalAlignment.Left, legendWidth, fontSize, text);
+                DrawString(font, new Vector2(legendX, legendY), $"  rest {Fmt.Compact(restValue)}", HorizontalAlignment.Left, legendWidth, fontSize, text);
                 legendY += fontSize + 1;
             }
             legendY += 4;
         }
     }
-
-    private static string Signed(double v) => (v >= 0 ? "+" : "") + F(v);
 
     // The raw and corrected readings over the window, with the space between them shaded at every moment either changed.
     private void DrawOffset(int raw, int corrected, double now, double window, Func<double, float> xOf, Func<float, float> yOf, Rect2 plot)
@@ -737,15 +728,15 @@ public partial class AxisHistoryPlot : Control
         }
         float? raw = ValueAt(_selected, now), corrected = ValueAt(_compare + _selected, now);
         string unit = Unit.Length > 0 ? " " + Unit : "";
-        DrawString(font, new Vector2(x, y), $"Raw  {(raw.HasValue ? F(raw.Value) : "—")}{unit}", HorizontalAlignment.Left, width, fontSize + 1, RawColor);
+        DrawString(font, new Vector2(x, y), $"Raw  {(raw.HasValue ? Fmt.Compact(raw.Value) : "—")}{unit}", HorizontalAlignment.Left, width, fontSize + 1, RawColor);
         y += fontSize + 3;
-        DrawString(font, new Vector2(x, y), $"Corrected  {(corrected.HasValue ? F(corrected.Value) : "—")}{unit}", HorizontalAlignment.Left, width, fontSize + 1, CorrectedColor);
+        DrawString(font, new Vector2(x, y), $"Corrected  {(corrected.HasValue ? Fmt.Compact(corrected.Value) : "—")}{unit}", HorizontalAlignment.Left, width, fontSize + 1, CorrectedColor);
         y += fontSize + 3;
-        DrawString(font, new Vector2(x, y), $"Offset  {(raw.HasValue && corrected.HasValue ? Signed(corrected.Value - raw.Value) : "—")}{unit}", HorizontalAlignment.Left, width, fontSize + 1, OffsetColor);
+        DrawString(font, new Vector2(x, y), $"Offset  {(raw.HasValue && corrected.HasValue ? Fmt.SignedCompact(corrected.Value - raw.Value) : "—")}{unit}", HorizontalAlignment.Left, width, fontSize + 1, OffsetColor);
         if (_channels[_selected].Rest is float rest)
         {
             y += fontSize + 3;
-            DrawString(font, new Vector2(x, y), $"rest {F(rest)}{unit}", HorizontalAlignment.Left, width, fontSize, new Color(TextColor, 0.7f));
+            DrawString(font, new Vector2(x, y), $"rest {Fmt.Compact(rest)}{unit}", HorizontalAlignment.Left, width, fontSize, new Color(TextColor, 0.7f));
         }
     }
 }

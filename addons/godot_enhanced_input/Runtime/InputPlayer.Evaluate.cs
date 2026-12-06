@@ -506,10 +506,8 @@ public partial class InputPlayer : IChannelMask
             return ActionValue.MagnitudeOf(kind, value) > ActionValue.MagnitudeOf(kind, accumulated) ? value : accumulated;
         }
         if (mode == ValueAccumulation.Sum) return accumulated + value;
-        return new Vector4(Strongest(accumulated.X, value.X), Strongest(accumulated.Y, value.Y), Strongest(accumulated.Z, value.Z), Strongest(accumulated.W, value.W));
+        return ActionValue.StrongerPerComponent(accumulated, value);
     }
-
-    private static float Strongest(float a, float b) => Mathf.Abs(b) > Mathf.Abs(a) ? b : a;
 
     private static Vector4 Trim(ActionValueKind kind, Vector4 value) => kind switch
     {

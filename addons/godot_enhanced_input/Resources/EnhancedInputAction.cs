@@ -45,13 +45,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     [Export] public string[] FormerIds { get; set; } = System.Array.Empty<string>();
 
     /// <summary>Whether a text is this action's id, name or a former id.</summary>
-    public bool Matches(string idOrName)
-    {
-        if (string.IsNullOrEmpty(idOrName)) return false;
-        if (idOrName == Id || idOrName == Name) return true;
-        foreach (var former in FormerIds) if (former == idOrName) return true;
-        return false;
-    }
+    public bool Matches(string idOrName) => MatchesIdentity(idOrName, Id, Name, FormerIds);
 
     /// <summary>Text for menus and prompts. Falls back to <see cref="Name"/>.</summary>
     [Export] public string DisplayName { get; set; } = string.Empty;
@@ -250,13 +244,6 @@ public partial class EnhancedInputAction : EnhancedInputResource
 
     /// <summary>Text for menus and prompts.</summary>
     public string GetDisplayName() => string.IsNullOrEmpty(DisplayName) ? Name : DisplayName;
-
-    private string FallbackName()
-    {
-        if (!string.IsNullOrEmpty(ResourceName)) return ResourceName;
-        if (!string.IsNullOrEmpty(ResourcePath)) return ResourcePath.GetFile().GetBaseName();
-        return string.Empty;
-    }
 
     /// <inheritdoc/>
     public override string ToString() => string.IsNullOrEmpty(Name) ? $"EnhancedInputAction#{GetInstanceId()}" : Name;

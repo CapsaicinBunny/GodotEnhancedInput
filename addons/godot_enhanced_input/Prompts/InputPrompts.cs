@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -350,26 +349,7 @@ public static class InputPrompts
     }
 
     /// <summary>Lower-case words joined with underscores: "LeftShoulder" → "left_shoulder", "Page Up" → "page_up".</summary>
-    public static string Snake(string text)
-    {
-        if (string.IsNullOrEmpty(text)) return string.Empty;
-        var result = new StringBuilder(text.Length + 4);
-        for (int i = 0; i < text.Length; i++)
-        {
-            char c = text[i];
-            if (char.IsLetterOrDigit(c))
-            {
-                if (char.IsUpper(c) && i > 0 && result.Length > 0 && result[^1] != '_' && (char.IsLower(text[i - 1]) || char.IsDigit(text[i - 1])))
-                    result.Append('_');
-                result.Append(char.ToLowerInvariant(c));
-            }
-            else if (result.Length > 0 && result[^1] != '_')
-            {
-                result.Append('_');
-            }
-        }
-        return result.ToString().Trim('_');
-    }
+    public static string Snake(string text) => NameStyle.Snake(text);
 }
 
 /// <summary>One prompt for an action: a source that currently drives it, with its text and icon key.</summary>
