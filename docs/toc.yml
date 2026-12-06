@@ -1,0 +1,49 @@
+- name: Home
+  href: index.md
+- name: Manual
+  items:
+    - name: Getting started
+      href: getting-started.md
+    - name: Concepts
+      href: concepts.md
+    - name: Actions and bindings
+      items:
+        - name: Sources and devices
+          href: sources-and-devices.md
+        - name: Structured values
+          href: structured-values.md
+        - name: Modifiers
+          href: modifiers.md
+        - name: Triggers
+          href: triggers.md
+        - name: Conditions
+          href: conditions.md
+        - name: Sequences
+          href: sequences.md
+    - name: Player input
+      items:
+        - name: Rebinding
+          href: rebinding.md
+        - name: Layouts
+          href: layouts.md
+        - name: Modes and accessibility
+          href: modes-and-accessibility.md
+        - name: Players and touch
+          href: players-and-touch.md
+        - name: Prompts and debugging
+          href: prompts-and-debugging.md
+    - name: Integration and tools
+      items:
+        - name: Godot integration
+          href: godot-integration.md
+        - name: Code generation
+          href: code-generation.md
+        - name: Recording and tools
+          href: recording-and-tools.md
+        - name: Platforms and hardware
+          href: platforms-and-hardware.md
+        - name: Supported features
+          href: features.md
+- name: API reference
+  href: api/toc.yml
+  topicHref: api/GodotEnhancedInput.EnhancedInput.yml

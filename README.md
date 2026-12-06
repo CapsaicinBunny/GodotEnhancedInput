@@ -203,10 +203,13 @@ touch controls (F2 on desktop). Open `demo.tscn` and press F6.
 
 ## Documentation
 
+[Build and preview the documentation site](docs/docfx-setup.md) locally to see the language tabs
+and generated API reference.
+
 | Guide | Covers |
 |---|---|
 | [Supported features](docs/features.md) | everything the plugin does, what is tested, what needs hardware or a platform plug-in |
-| [Getting started](docs/getting-started.md) | install, first actions and context, using them, a menu on top |
+| [Getting started](docs/getting-started.md) | installation, first actions and context, and reading input in GDScript or C# |
 | [Structured values](docs/structured-values.md) | integers, enum options, poses, rays, touch contacts, pen samples, skeletons, custom records: fields, flags, owners, modifiers and triggers on fields |
 | [Concepts](docs/concepts.md) | actions and values (incl. rotations), sources, contexts, the tick and event timing, phases and events, cut-off input, injected input |
 | [Sources and devices](docs/sources-and-devices.md) | every source kind and its text form, composites, the device registry, identity and reconnection, controller families, device profiles, backends, XR, eye trackers, tracked values, haptics, force feedback |

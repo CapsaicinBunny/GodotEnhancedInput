@@ -1,0 +1,26 @@
+{
+  "metadata": [
+    {
+      "src": [{ "files": ["obj/api-input/GodotEnhancedInput.dll"] }],
+      "dest": "api",
+      "namespaceLayout": "flattened",
+      "memberLayout": "samePage",
+      "filter": "api-filter.yml"
+    }
+  ],
+  "build": {
+    "content": [
+      {
+        "files": ["*.md", "toc.yml"],
+        "exclude": ["*-audit.md", "runtime-architecture.md", "architecture.md", "api-proposal.md", "docfx-setup.md"]
+      },
+      { "files": ["api/*.yml"] }
+    ],
+    "output": "_site",
+    "template": ["default", "modern"],
+    "globalMetadata": {
+      "_appTitle": "Godot Enhanced Input",
+      "_enableSearch": true
+    }
+  }
+}

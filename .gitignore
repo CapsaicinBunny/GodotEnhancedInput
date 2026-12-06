@@ -5,6 +5,8 @@
 # .NET build output
 bin/
 obj/
+/docs/_site/
+/docs/api/
 
 # Rider
 .idea/

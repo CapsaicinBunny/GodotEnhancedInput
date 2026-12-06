@@ -1,0 +1,5 @@
+apiRules:
+  - exclude:
+      uidRegex: '^GodotEnhancedInput\.Demo($|\.)'
+  - exclude:
+      uidRegex: '^GodotEnhancedInput\..+\.(GodotInternal|MethodName|PropertyName|SignalName)($|\.)'

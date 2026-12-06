@@ -1,0 +1,17 @@
+# Build the documentation
+
+Run these commands from the repository root with the .NET 10 SDK installed:
+
+```shell
+dotnet tool restore
+dotnet build GodotEnhancedInput.csproj --configuration ExportRelease --output docs/obj/api-input -p:GenerateDocumentationFile=true -p:NoWarn=1591
+dotnet docfx docs/docfx.json --serve
+```
+
+Open http://localhost:8080 to preview the generated site. Rebuild the assembly and the site after
+API changes. The build writes the assembly to `docs/obj/`, the reference metadata to `docs/api/`,
+and the HTML site to `docs/_site/`.
+
+In the GitHub repository, set **Settings → Pages → Build and deployment → Source** to **GitHub
+Actions**. The Documentation workflow builds on pull requests to `main`. It publishes when a
+new version tag such as `v0.2.0` is pushed, using both the guides and assembly from that tag.

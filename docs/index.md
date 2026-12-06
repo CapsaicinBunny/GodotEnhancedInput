@@ -1,0 +1,13 @@
+# Godot Enhanced Input
+
+Set up actions such as Move and Jump once, then map keyboard, gamepad, and other inputs to those
+actions through binding contexts. Use the add-on from C# or GDScript in a Godot .NET project.
+
+- [Getting started](getting-started.md) walks through installing the add-on, making your first
+  bindings, and reading input in either language.
+- [Concepts](concepts.md) explains how actions, modifiers, triggers, and contexts work together.
+- The [API reference](xref:GodotEnhancedInput.EnhancedInput) is generated from the add-on's C# code.
+
+> [!NOTE]
+> Each published site is built from a version tag. The guides and API reference describe the
+> add-on at that version.
