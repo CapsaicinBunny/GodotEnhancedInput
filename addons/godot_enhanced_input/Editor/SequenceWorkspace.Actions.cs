@@ -189,7 +189,12 @@ public partial class SequenceWorkspace
         var name = new Label { Text = title, VerticalAlignment = VerticalAlignment.Center };
         name.AddThemeColorOverride("font_color", Ink);
         row.AddChild(name);
-        var value = new Label { Text = summary, ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        // Too long for the block: cut at its end with an ellipsis (the block's tooltip has it whole), never at its start.
+        var value = new Label
+        {
+            Text = summary, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
+        };
         value.AddThemeColorOverride("font_color", Faint);
         row.AddChild(value);
         if (extra != null) row.AddChild(extra);
@@ -870,6 +875,55 @@ public partial class SequenceWorkspace
             if (to < 0 || to >= stages.Count) return;
             (stages[item.Stage], stages[to]) = (stages[to], stages[item.Stage]);
         }, by < 0 ? "Move step earlier" : "Move step later");
+    }
+
+    /// <summary>
+    /// Lay out for the action's graph: the blocks go back in place by their drawn sizes — the bindings in a row, framed by
+    /// context, the action centred above them, nothing overlapping — and the view fits them. Nothing is saved: the action's
+    /// graph is always placed this way when drawn; this undoes dragging.
+    /// </summary>
+    private void LayOutActionGraph()
+    {
+        if (_graph?.GetNodeOrNull<GraphNode>("master") is not { } master) return;
+        static Vector2 SizeOf(Control node) => new(Math.Max(node.Size.X, node.GetCombinedMinimumSize().X), Math.Max(node.Size.Y, node.GetCombinedMinimumSize().Y));
+        const float gap = 70, frameGap = 40, below = 110, frameTitle = 56, framePad = 24;
+        float rowY = SizeOf(master).Y + below;
+        float x = 0;
+        var containers = _graph.GetChildren().OfType<GraphNode>().Where(n => n.Name.ToString().StartsWith('c')).ToList();
+        for (int f = 0; _graph.GetNodeOrNull<GraphFrame>($"f{f}") is { } frame; f++)
+        {
+            float start = x;
+            foreach (var node in containers.Where(n => _graph.GetElementFrame(n.Name) == frame))
+            {
+                node.PositionOffset = new Vector2(x, rowY);
+                x += SizeOf(node).X + gap;
+            }
+            frame.PositionOffset = new Vector2(start - framePad, rowY - frameTitle);
+            x += frameGap;
+        }
+        float row = Math.Max(0, x - gap - frameGap);
+        master.PositionOffset = new Vector2(Math.Max(0, row / 2 - SizeOf(master).X / 2), 0);
+        _graph.QueueRedraw();
+        Callable.From(FitView).CallDeferred();
+        _status.Text = "Laid out: the bindings in a row under the action.";
+    }
+
+    /// <summary>Zooms and scrolls so every block shows (zooming in no further than 100 %).</summary>
+    private void FitView()
+    {
+        if (_graph == null || !IsInstanceValid(_graph) || _graph.Size.X <= 0 || _graph.Size.Y <= 0) return;
+        Rect2? bounds = null;
+        foreach (var child in _graph.GetChildren())
+            if (child is GraphElement { Visible: true } element)
+            {
+                var rect = new Rect2(element.PositionOffset, element.Size);
+                bounds = bounds?.Merge(rect) ?? rect;
+            }
+        if (bounds is not { } area) return;
+        const float margin = 60;
+        float fit = Math.Min(_graph.Size.X / (area.Size.X + margin * 2), _graph.Size.Y / (area.Size.Y + margin * 2));
+        _graph.Zoom = Mathf.Clamp(fit, Math.Max(_graph.ZoomMin, 0.35f), 1f);
+        _graph.ScrollOffset = area.GetCenter() * _graph.Zoom - _graph.Size / 2;
     }
 
     private void BuildActionGraph()

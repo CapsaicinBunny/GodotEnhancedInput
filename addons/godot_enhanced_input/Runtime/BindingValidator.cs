@@ -107,6 +107,7 @@ public static class BindingValidator
 
         foreach (var context in list) CheckContext(context, bound, issues);
         CheckActions(actions, bound, inputs, issues);
+        CheckReadCycles(list, actions, issues);
         foreach (var issue in issues)
         {
             var marks = issue.Context != null ? issue.Context.IntentionalIssues : issue.Action?.IntentionalIssues;
@@ -122,6 +123,11 @@ public static class BindingValidator
             issues.Add(new BindingIssue { Severity = IssueSeverity.Info, Context = context, Rule = IssueRules.EmptyContext, Message = "The context has no bindings." });
 
         var rebindIds = new Dictionary<string, int>();
+        // Each binding's channels, read once; a binding is compared only with the earlier ones that read one of its
+        // channels (on any device), not with every earlier one.
+        var keysOf = new List<SourceKey>[bindings.Count];
+        var byChannel = new Dictionary<SourceKey, List<int>>();
+        var candidates = new SortedSet<int>();
         for (int i = 0; i < bindings.Count; i++)
         {
             var binding = bindings[i];
@@ -130,7 +136,11 @@ public static class BindingValidator
 
             if (binding == null) { Add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty binding slot.", $"slot {i}"); continue; }
             if (binding.Action == null) Add(IssueSeverity.Error, IssueRules.NoAction, "The binding has no action.");
-            if (binding.Source == null || binding.Source.Kind == SourceKind.None)
+            if (binding.Source?.FindPartCycle() is { } sourceCycle)
+                Add(IssueSeverity.Error, IssueRules.SourceCycle, $"The input contains itself through its parts ({DescribeCycle(sourceCycle)}): it reads nothing.");
+            else if (binding.Source?.CompositeDepth is int depth && depth > InputSource.MaxCompositeDepth)
+                Add(IssueSeverity.Error, IssueRules.SourceTooDeep, $"The input nests composites {depth} deep: players read {InputSource.MaxCompositeDepth}, so its deepest parts are never read (and it cannot be saved in a profile).");
+            if ((binding.Source == null || binding.Source.Kind == SourceKind.None) && !FiresWithoutInput(binding.Triggers))
                 Add(binding.IsRebindable ? IssueSeverity.Info : IssueSeverity.Warning, IssueRules.NoInput,
                     binding.IsRebindable ? "No default input (left for the player to choose)." : "The binding has no input.");
 
@@ -140,8 +150,7 @@ public static class BindingValidator
             if (binding.Action != null && binding.Source != null && binding.Source.Kind != SourceKind.None)
             {
                 int needed = Dimensions(binding.Action.ValueKind);
-                int given = Dimensions(binding.Source);
-                if (given < needed && !HasSwizzle(binding.Modifiers))
+                if (binding.Source.Axes is int given && given < needed && !HasSwizzle(binding.Modifiers))
                     Add(IssueSeverity.Info, IssueRules.FewerAxes, $"{Describe(binding.Source)} gives {given} axis value(s) but {binding.Action.Name} is {binding.Action.ValueKind}; only the first axis moves (add a swizzle to use another).");
             }
 
@@ -157,13 +166,24 @@ public static class BindingValidator
             }
 
             // Two plain bindings of one input to different actions in the same context both fire.
-            for (int j = 0; j < i; j++)
+            if (binding.Source == null) continue;
+            var keys = keysOf[i] = new List<SourceKey>();
+            binding.Source.CollectKeys(keys);
+            candidates.Clear();
+            foreach (var key in keys)
+            {
+                var channel = key.WithoutDevice();
+                if (byChannel.TryGetValue(channel, out var earlier)) candidates.UnionWith(earlier);
+                else byChannel[channel] = earlier = new List<int>();
+                if (earlier.Count == 0 || earlier[^1] != i) earlier.Add(i);
+            }
+            foreach (int j in candidates)
             {
                 var other = bindings[j];
-                if (other?.Action == null || binding.Action == null || other.Source == null || binding.Source == null) continue;
+                if (other?.Action == null || binding.Action == null || other.Source == null) continue;
                 // An Xbox mapping and a PlayStation mapping of one button never fire together.
                 if (!ControllerTypeSets.Overlap(binding.Controllers, other.Controllers)) continue;
-                if (!binding.Source.Overlaps(other.Source)) continue;
+                if (!InputSource.Overlaps(binding.Source, keys, other.Source, keysOf[j])) continue;
                 if (other.Action == binding.Action)
                 {
                     if (InputSourceJson.SameInput(other.Source, binding.Source))
@@ -194,8 +214,8 @@ public static class BindingValidator
 
             CheckLists(action.Modifiers, action.Triggers, action, bound, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
             CheckStructuredAction(action, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
-            CheckActionEventLoops(new List<EnhancedInputAction> { action }, (_, path) =>
-                Add(IssueSeverity.Error, IssueRules.ActionEventLoop, $"{action.Name}: its events fire it again ({path}) when it starts, triggers or completes: it would fire on every frame without end."));
+            if (EventLoopsOf(action, a => a.Events) is { Count: > 0 } loops)
+                Add(IssueSeverity.Error, IssueRules.ActionEventLoop, $"{action.Name}: its events fire it again ({loops[0].Path}) when it starts, triggers, completes or is canceled: it would fire on every frame without end (players skip the event that closes the loop).");
             if (inputs.TryGetValue(action, out var mixed) && mixed.Delta != null && mixed.Other != null)
                 CheckDeltaTime(action, mixed.Delta, mixed.Other, (severity, rule, message, subject) => Add(severity, rule, $"{action.Name}: {message}", subject));
         }
@@ -395,6 +415,8 @@ public static class BindingValidator
             add(IssueSeverity.Error, IssueRules.MissingSequence, "A Sequence trigger has no sequence.", at);
             return;
         }
+        if (sequence.FindNestedCycle() is { } nested)
+            add(IssueSeverity.Error, IssueRules.SequenceNestedCycle, $"The macro contains itself through a Trigger step's Sequence trigger ({DescribeCycle(nested)}): that step never fires.", at);
         var start = sequence.Start;
         if (start == null)
         {
@@ -561,7 +583,7 @@ public static class BindingValidator
                     if (wired.Modifier == null) continue;
                     if (kind == null)
                         add(IssueSeverity.Warning, IssueRules.SequenceModifierKind, $"{BindingEditing.ShortName(wired.Modifier)} is wired into a step that runs no modifiers (it waits for an action's input or events).", Where(node));
-                    else if (!wired.Modifier.SupportsValueKind(kind.Value))
+                    else if (!node.StepKindFromSamples && !wired.Modifier.SupportsValueKind(kind.Value))
                         add(IssueSeverity.Warning, IssueRules.SequenceModifierKind, $"{BindingEditing.ShortName(wired.Modifier)} cannot apply to this step's {kind.Value} value: it is skipped.", Where(node));
                 }
             }
@@ -604,32 +626,45 @@ public static class BindingValidator
         }
     }
 
-    // Action events that fire their own action again (directly or through others) when it starts, triggers or completes:
-    // each firing raises the event again on the next frame, without end.
-    private static void CheckActionEventLoops(List<EnhancedInputAction> actions, System.Action<EnhancedInputAction, string> report)
+    /// <summary>
+    /// The events of an action that fire an action leading back to it — fire-action events at its start, trigger,
+    /// completion or cancellation, followed through the events of the actions they fire — each with its path ("jump → dash → jump").
+    /// Each firing would raise the event again on the next frame, without end. <paramref name="eventsOf"/> gives an
+    /// action's events as they apply: its own, or as a layout has them. Self-loops and loops through others alike.
+    /// </summary>
+    internal static List<(ActionEvent Event, string Path)> EventLoopsOf(EnhancedInputAction action, System.Func<EnhancedInputAction, IList<ActionEvent>> eventsOf)
     {
-        static IEnumerable<EnhancedInputAction> Fires(EnhancedInputAction action)
+        var loops = new List<(ActionEvent, string)>();
+        var own = action == null ? null : eventsOf(action);
+        if (own == null) return loops;
+        foreach (var e in own)
         {
-            if (action.Events == null) yield break;
-            foreach (var e in action.Events)
-                if (e != null && e.Kind == SequenceEventKind.FireAction && e.Action != null
-                    && e.When is ActionEventMoment.Started or ActionEventMoment.Triggered or ActionEventMoment.Completed)
-                    yield return e.Action;
-        }
-        foreach (var action in actions)
-        {
+            if (!FiresOnItsMoments(e)) continue;
             var seen = new HashSet<EnhancedInputAction>();
             var pending = new Stack<(EnhancedInputAction Action, string Path)>();
-            foreach (var fired in Fires(action)) pending.Push((fired, $"{action.Name} → {fired.Name}"));
+            pending.Push((e.Action, $"{action.Name} → {e.Action.Name}"));
             while (pending.Count > 0)
             {
                 var (current, path) = pending.Pop();
-                if (current == action) { report(action, path); break; }
-                if (!seen.Add(current)) continue;
-                foreach (var fired in Fires(current)) pending.Push((fired, $"{path} → {fired.Name}"));
+                if (current == action) { loops.Add((e, path)); break; }
+                if (!seen.Add(current) || eventsOf(current) is not { } next) continue;
+                foreach (var n in next)
+                    if (FiresOnItsMoments(n)) pending.Push((n.Action, $"{path} → {n.Action.Name}"));
             }
         }
+        return loops;
     }
+
+    // A fire-action event at a moment of its action's own phases (which a fired action goes through again).
+    private static bool FiresOnItsMoments(ActionEvent e)
+        => e != null && e.Kind == SequenceEventKind.FireAction && e.Action != null && IsPhaseMoment(e.When);
+
+    /// <summary>
+    /// A moment of an action's phases — started, triggered, completed or canceled. Injected input takes a fired action
+    /// through them again (a hold it does not finish cancels), so an event at one of them that fires its own action loops.
+    /// </summary>
+    internal static bool IsPhaseMoment(ActionEventMoment moment)
+        => moment is ActionEventMoment.Started or ActionEventMoment.Triggered or ActionEventMoment.Completed or ActionEventMoment.Canceled;
 
     // A condition must be filled in, and the actions it reads bound somewhere; combinations are checked through.
     private static void CheckCondition(InputCondition condition, string at, string owner, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
@@ -739,6 +774,10 @@ public static class BindingValidator
             case LatchModifier { Mode: LatchMode.Sample } latch:
                 (needs, needed, what) = (true, latch.Action, "A Latch modifier in Sample mode");
                 break;
+            case BranchModifier branch when BranchModifier.FindCycle(branch) is { } cycle:
+                // Not walked further: its chains would lead back to it without end.
+                add(IssueSeverity.Error, IssueRules.ModifierCycle, $"A Branch modifier holds itself ({DescribeCycle(cycle)}): there it passes its value through.", at);
+                return;
             case BranchModifier branch:
                 CheckBranch(branch, at, self, bound, add);
                 if (branch.UsesAction) (needs, needed, what) = (true, branch.Action, "A Branch modifier");
@@ -786,6 +825,104 @@ public static class BindingValidator
         for (int i = 0; i < branch.Else.Count; i++) CheckModifier(branch.Else[i], $"{at} else {i + 1}", self, bound, add);
     }
 
+    // Actions that read each other in a loop (a chord on one reads the other, whose Combine modifier reads it back…): a
+    // player evaluates each when the other asks, so in the loop one of them sees the other as it was at its previous
+    // evaluation. Not an error — just an order to know about. Unconditional fire-action feedback is action-event-loop.
+    private static void CheckReadCycles(List<EnhancedInputMappingContext> contexts, List<EnhancedInputAction> actions, List<BindingIssue> issues)
+    {
+        var names = new Dictionary<string, EnhancedInputAction>();
+        foreach (var action in actions)
+            if (!string.IsNullOrEmpty(action.Name)) names.TryAdd(action.Name, action);
+        var collector = new ReadCollector(name => names.TryGetValue(name, out var found) ? found : null);
+        var reads = new Dictionary<EnhancedInputAction, HashSet<EnhancedInputAction>>();
+        HashSet<EnhancedInputAction> ReadsOf(EnhancedInputAction action)
+        {
+            if (!reads.TryGetValue(action, out var set)) reads[action] = set = new HashSet<EnhancedInputAction>();
+            return set;
+        }
+        void Note(EnhancedInputAction action)
+        {
+            foreach (var read in collector.Actions)
+                if (read != null && read != action) ReadsOf(action).Add(read);   // reading itself is self-condition's
+            collector.Clear();
+        }
+        foreach (var context in contexts)
+            foreach (var binding in context.Bindings)
+            {
+                if (binding?.Action == null) continue;
+                foreach (var trigger in binding.Triggers) collector.Trigger(trigger);
+                foreach (var modifier in binding.Modifiers) collector.Modifier(modifier);
+                Note(binding.Action);
+            }
+        foreach (var action in actions)
+        {
+            foreach (var trigger in action.Triggers) collector.Trigger(trigger);
+            foreach (var modifier in action.Modifiers) collector.Modifier(modifier);
+            Note(action);
+        }
+
+        foreach (var action in actions)
+        {
+            if (!reads.ContainsKey(action)) continue;
+            // The shortest way back to it, if any.
+            var from = new Dictionary<EnhancedInputAction, EnhancedInputAction>();
+            var queue = new Queue<EnhancedInputAction>();
+            queue.Enqueue(action);
+            EnhancedInputAction last = null;
+            while (queue.Count > 0 && last == null)
+            {
+                var current = queue.Dequeue();
+                if (!reads.TryGetValue(current, out var next)) continue;
+                foreach (var read in next)
+                {
+                    if (read == action) { last = current; break; }
+                    if (from.TryAdd(read, current)) queue.Enqueue(read);
+                }
+            }
+            if (last == null) continue;
+            var path = new List<string> { action.Name };
+            for (var step = last; step != action && step != null; step = from.GetValueOrDefault(step)) path.Insert(1, step.Name);
+            path.Add(action.Name);
+            issues.Add(new BindingIssue
+            {
+                Severity = IssueSeverity.Info, Action = action, Rule = IssueRules.ActionReadCycle,
+                Message = $"{action.Name} reads actions that read it back ({string.Join(" → ", path)}): within that loop one of them sees the other as it was at its previous evaluation.",
+            });
+        }
+    }
+
+    /// <summary>
+    /// Whether triggers fire their binding by themselves, without the binding's own input: a combo (it reads other
+    /// actions) or a macro (it reads its steps' inputs). Such a binding needs no input of its own.
+    /// </summary>
+    public static bool FiresWithoutInput(IEnumerable<InputTrigger> triggers)
+    {
+        if (triggers == null) return false;
+        foreach (var trigger in triggers)
+            if (trigger is SequenceTrigger or ComboTrigger) return true;
+        return false;
+    }
+
+    /// <summary>A cycle of resources in words, by their names or types: "Composite → Composite", "Branch → Branch".</summary>
+    internal static string DescribeCycle<T>(IEnumerable<T> cycle) where T : Godot.Resource
+    {
+        var names = new List<string>();
+        foreach (var item in cycle)
+        {
+            string name = item switch
+            {
+                null => "none",
+                _ when !string.IsNullOrEmpty(item.ResourceName) => item.ResourceName,
+                InputSource source => source.Kind == SourceKind.Composite ? $"{source.CompositeMode} composite" : source.Describe(),
+                InputModifier modifier => InputProfiler.NameOf(modifier),
+                _ when !string.IsNullOrEmpty(item.ResourcePath) => System.IO.Path.GetFileNameWithoutExtension(item.ResourcePath),
+                _ => item.GetType().Name,
+            };
+            names.Add(name);
+        }
+        return string.Join(" → ", names);
+    }
+
     private static bool IsPlain(ActionBinding binding)
         => !HasAny(binding.Triggers) && !HasAny(binding.Action.Triggers);
 
@@ -813,42 +950,11 @@ public static class BindingValidator
         _ => 1,
     };
 
-    /// <summary>How many axes a source fills (1 for buttons and single axes).</summary>
-    public static int Dimensions(InputSource source)
-    {
-        if (source == null) return 0;
-        switch (source.Kind)
-        {
-            case SourceKind.KeyAxis2D:
-            case SourceKind.MouseMotion:
-            case SourceKind.MousePosition:
-            case SourceKind.MouseWheel:
-            case SourceKind.JoyStick:
-                return 2;
-            case SourceKind.Motion:
-                return 3;
-            case SourceKind.JoyTouchpad:
-                return source.TouchpadChannel is TouchpadChannel.Position or TouchpadChannel.SecondPosition ? 2 : 1;
-            case SourceKind.Composite when source.IsAxisComposite:
-                return source.CompositeMode switch
-                {
-                    CompositeMode.Axis1D => 1,
-                    CompositeMode.Axis2D => 2,
-                    CompositeMode.Axis3D => 3,
-                    _ => 4,
-                };
-            case SourceKind.Composite:
-            case SourceKind.Touch:
-            case SourceKind.Gesture:
-            case SourceKind.Virtual:
-            case SourceKind.DeviceControl:
-            case SourceKind.InputMapAction:
-            case SourceKind.Pen:
-                return 4;   // can carry any shape; not checked
-            default:
-                return 1;
-        }
-    }
+    /// <summary>
+    /// How many axes a source fills (1 for buttons and single axes; 0 without a source): its
+    /// <see cref="InputSource.Axes"/>, and 4 when the input does not say (it can carry any shape and is not checked).
+    /// </summary>
+    public static int Dimensions(InputSource source) => source == null ? 0 : source.Axes ?? 4;
 
     private static string Describe(InputSource source) => InputSourcePath.Format(source);
 
@@ -928,6 +1034,13 @@ public static class IssueRules
     public const string ConditionCycle = "condition-cycle";
     public const string DynamicRuleAction = "rule-dynamic-action";
     public const string StatusKindMismatch = "condition-status-kind";
+    public const string SourceCycle = "source-cycle";
+
+    /// <summary>A composite input nests composites deeper than <see cref="InputSource.MaxCompositeDepth"/>.</summary>
+    public const string SourceTooDeep = "source-too-deep";
+    public const string ModifierCycle = "modifier-cycle";
+    public const string SequenceNestedCycle = "sequence-nested-cycle";
+    public const string ActionReadCycle = "action-read-cycle";
     /// <summary>A problem in a config's binding layouts (<see cref="InputBindingLayout.Validate"/>): its Subject is the layout's id.</summary>
     public const string Layout = "layout";
 #pragma warning restore CS1591
@@ -993,6 +1106,11 @@ public static class IssueRules
         [ConditionCycle] = "Condition holds itself",
         [DynamicRuleAction] = "Rule names an action at run time",
         [StatusKindMismatch] = "Status the action's kind never has",
+        [SourceCycle] = "Input holds itself",
+        [SourceTooDeep] = "Input nested too deep",
+        [ModifierCycle] = "Branch holds itself",
+        [SequenceNestedCycle] = "Macro holds itself",
+        [ActionReadCycle] = "Actions read each other",
     };
 
     /// <summary>A rule's name for people; the code itself for a rule this version does not know.</summary>

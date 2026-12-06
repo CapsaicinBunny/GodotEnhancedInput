@@ -49,22 +49,37 @@ public readonly struct ModifierContext
 {
     /// <summary>Creates a context (the player does this; tests and tools can too).</summary>
     public ModifierContext(ActionValueKind kind, double delta, InputPlayer player, ModifierMemory memory, ValueNature nature = ValueNature.State)
+        : this(kind, delta, player, memory, nature, delta, true) { }
+
+    internal ModifierContext(ActionValueKind kind, double delta, InputPlayer player, ModifierMemory memory,
+        ValueNature nature, double frameDelta, bool isFrameSample)
     {
         Kind = kind;
         Delta = delta;
         Player = player;
         Memory = memory ?? new ModifierMemory();
         Nature = nature;
+        FrameDelta = frameDelta;
+        IsFrameSample = isFrameSample;
     }
 
-    /// <summary>What the value is: a held state, a per-tick delta, or an absolute position (action-level modifiers see State).</summary>
+    internal ModifierContext WithMemory(ModifierMemory memory)
+        => new(Kind, Delta, Player, memory, Nature, FrameDelta, IsFrameSample);
+
+    /// <summary>What the value is: a held state, a per-tick delta, or an absolute position.</summary>
     public ValueNature Nature { get; }
 
     /// <summary>The kind of the action being evaluated.</summary>
     public ActionValueKind Kind { get; }
 
-    /// <summary>Seconds since the previous tick.</summary>
+    /// <summary>Seconds since the previous evaluation. Several evaluations may occur during a single tick.</summary>
     public double Delta { get; }
+
+    /// <summary>Seconds covered by this tick's final sample and accumulated per-tick input.</summary>
+    public double FrameDelta { get; }
+
+    /// <summary>True during the tick's final sample, or when the context is constructed directly.</summary>
+    public bool IsFrameSample { get; }
 
     /// <summary>The player being ticked (may be null in isolated tests).</summary>
     public InputPlayer Player { get; }

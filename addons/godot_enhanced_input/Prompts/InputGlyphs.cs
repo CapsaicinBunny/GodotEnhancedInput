@@ -442,6 +442,7 @@ public static class InputGlyphs
             case SourceKind.MouseButton:
                 return Add(names, MouseGlyph(source.MouseButton));
             case SourceKind.MouseMotion:
+            case SourceKind.MouseScreenMotion:
                 return Add(names, Keyboard + "mouse_move");
             case SourceKind.MousePosition:
                 return Add(names, Keyboard + "mouse");
@@ -475,30 +476,37 @@ public static class InputGlyphs
                     _ => "touch_swipe_move",
                 });
             case SourceKind.Composite:
-                if (source.Parts == null || source.Parts.Count == 0) return false;
-                if (source.CompositeMode is CompositeMode.Pose or CompositeMode.Pose2D or CompositeMode.Ray)
-                {
-                    // One sample from one device: its glyph once, from whichever parts have one.
-                    int before = names.Count;
-                    foreach (var part in source.Parts)
-                    {
-                        var partNames = new List<string>();
-                        if (!Collect(part, style, partNames)) continue;
-                        foreach (var name in partNames)
-                            if (!names.GetRange(before, names.Count - before).Contains(name)) names.Add(name);
-                    }
-                    return names.Count > before;
-                }
-                int first = names.Count;
-                foreach (var part in source.Parts)
-                {
-                    if (source.IsAxisComposite && (part == null || part.Kind == SourceKind.None)) continue;   // a part not set yet
-                    if (!Collect(part, style, names)) return false;
-                }
-                return names.Count > first;
+                if (source.Parts == null || source.Parts.Count == 0 || !InputSource.EnterParts()) return false;   // none, or a composite holding itself
+                try { return CollectComposite(source, style, names); }
+                finally { InputSource.LeaveParts(); }
             default:
                 return false;
         }
+    }
+
+    // A composite's glyphs: a sample's once, from whichever parts have one; an axis or chord part by part.
+    private static bool CollectComposite(InputSource source, JoypadStyle style, List<string> names)
+    {
+        if (source.CompositeMode is CompositeMode.Pose or CompositeMode.Pose2D or CompositeMode.Ray)
+        {
+            // One sample from one device: its glyph once, from whichever parts have one.
+            int before = names.Count;
+            foreach (var part in source.Parts)
+            {
+                var partNames = new List<string>();
+                if (!Collect(part, style, partNames)) continue;
+                foreach (var name in partNames)
+                    if (!names.GetRange(before, names.Count - before).Contains(name)) names.Add(name);
+            }
+            return names.Count > before;
+        }
+        int first = names.Count;
+        foreach (var part in source.Parts)
+        {
+            if (source.IsAxisComposite && (part == null || part.Kind == SourceKind.None)) continue;   // a part not set yet
+            if (!Collect(part, style, names)) return false;
+        }
+        return names.Count > first;
     }
 
     private static bool Add(List<string> names, string glyph)

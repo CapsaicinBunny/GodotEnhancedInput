@@ -52,9 +52,11 @@ public partial class CombineModifier : InputModifier
     {
         var player = context.Player;
         bool rotation = context.Kind == ActionValueKind.Quaternion;
-        // No other action (or no player): it gives nothing and is never triggered.
-        var other = Action != null && player != null ? player.GetValue(Action) : ActionValue.Zero(ActionValueKind.Axis1D);
-        bool triggered = Action != null && player != null && player.IsTriggered(Action);
+        // No other action (or no player): it gives nothing and is never triggered. The other action as of this step,
+        // whichever is listed first.
+        var state = Action != null ? player?.GetStateThisTick(Action) : null;
+        var other = state?.Value ?? ActionValue.Zero(ActionValueKind.Axis1D);
+        bool triggered = state != null && state.IsTriggered;
         var theirs = ActionValue.Shape(context.Kind, other.Raw);
         switch (_operation)
         {

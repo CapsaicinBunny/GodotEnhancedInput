@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -11,36 +12,106 @@ namespace GodotEnhancedInput;
 /// gameplay.Add(fire, "mouse:left").Pressed();
 /// gameplay.Add(charge, "key:f").Hold(0.8f);
 /// gameplay.Add(look, "pad:right_stick").Deadzone(0.15f).Scale(3f);
+/// gameplay.Add(fire, "key:space").When(ActionHeldCondition.Of(aim));
 /// </code>
+/// A binding's shortcuts change it in place and tell the context it was added to, so players using that context pick
+/// the change up at their next tick. Conditions go on with <see cref="ActionBinding.When"/> and
+/// <see cref="ActionBinding.Unless"/>; anything that is not a modifier or trigger among the extras is refused before
+/// anything is added.
 /// </summary>
 public partial class EnhancedInputMappingContext
 {
-    /// <summary>Adds a binding read from a source path (see <see cref="InputSourcePath"/>) and returns it.</summary>
+    /// <summary>
+    /// Adds a binding read from a source path (see <see cref="InputSourcePath"/>) and returns it. A path that is not
+    /// one (<see cref="FormatException"/>) or an extra that is not a modifier or trigger (<see cref="ArgumentException"/>)
+    /// adds nothing.
+    /// </summary>
     public ActionBinding Add(EnhancedInputAction action, string path, params Resource[] modifiersAndTriggers)
         => Add(action, InputSourcePath.Parse(path), modifiersAndTriggers);
 
-    /// <summary>Binds an action to one or more source paths ("key:space", "pad:a", "wasd") and returns the context.</summary>
+    /// <summary>
+    /// Binds an action to one or more source paths ("key:space", "pad:a", "wasd") and returns the context. Every path is
+    /// read first: when one is not a path (<see cref="FormatException"/>), none is added, so a corrected retry adds
+    /// each once.
+    /// </summary>
     public EnhancedInputMappingContext Bind(EnhancedInputAction action, params string[] paths)
     {
-        foreach (var path in paths) Add(action, path);
+        if (paths == null || paths.Length == 0) return this;
+        var sources = new InputSource[paths.Length];
+        for (int i = 0; i < paths.Length; i++) sources[i] = InputSourcePath.Parse(paths[i]);
+        foreach (var source in sources) Adopt(ActionBinding.Create(action, source));
+        NotifyBindingsChanged();
         return this;
     }
 }
 
 public partial class ActionBinding
 {
-    /// <summary>Adds modifiers and triggers (in order) and returns the binding.</summary>
+    /// <summary>
+    /// Adds modifiers and triggers (in order) and returns the binding. Every extra is checked first: a condition
+    /// (use <see cref="When"/> or <see cref="Unless"/>), a null or any other resource throws
+    /// <see cref="ArgumentException"/> naming it, and nothing is added.
+    /// </summary>
     public ActionBinding With(params Resource[] modifiersAndTriggers)
     {
-        foreach (var extra in modifiersAndTriggers)
+        AddExtras(modifiersAndTriggers, nameof(modifiersAndTriggers));
+        Edited();
+        return this;
+    }
+
+    // Puts modifiers and triggers on the binding in order, once every one is known to be one.
+    internal void AddExtras(Resource[] extras, string parameter)
+    {
+        if (extras == null || extras.Length == 0) return;
+        for (int i = 0; i < extras.Length; i++)
         {
+            var extra = extras[i];
             switch (extra)
             {
-                case InputModifier modifier: Modifiers.Add(modifier); break;
-                case InputTrigger trigger: Triggers.Add(trigger); break;
+                case InputModifier or InputTrigger: break;
+                case null: throw new ArgumentException($"Extra {i} is null: a binding takes modifiers and triggers.", parameter);
+                case InputCondition: throw new ArgumentException($"Extra {i} is a condition ({extra.GetType().Name}): put it on the binding with .When(condition) or .Unless(condition).", parameter);
+                default: throw new ArgumentException($"Extra {i} is a {extra.GetType().Name}, not a modifier or trigger.", parameter);
             }
         }
-        return this;
+        foreach (var extra in extras)
+        {
+            if (extra is InputModifier modifier) Modifiers.Add(modifier);
+            else Triggers.Add((InputTrigger)extra);
+        }
+    }
+
+    // Instance ids avoid retaining owners that already hold a reference to this binding.
+    private System.Collections.Generic.List<ulong> _ownerIds;
+
+    /// <summary>Notes a context that holds this binding (a binding resource may be shared by several).</summary>
+    internal void BelongsTo(Resource owner)
+    {
+        if (owner == null) return;
+        ulong id = owner.GetInstanceId();
+        _ownerIds ??= new System.Collections.Generic.List<ulong>(1);
+        if (!_ownerIds.Contains(id)) _ownerIds.Add(id);
+    }
+
+    /// <summary>Invalidates the plans of players using a context or layout that still holds the binding.</summary>
+    internal void Edited()
+    {
+        if (_ownerIds == null) return;
+        for (int i = _ownerIds.Count - 1; i >= 0; i--)
+        {
+            switch (GodotObject.InstanceFromId(_ownerIds[i]))
+            {
+                case EnhancedInputMappingContext context when context.Bindings.Contains(this):
+                    context.NotifyBindingsChanged();
+                    break;
+                case InputBindingLayout layout when layout.ContainsAddedBinding(this):
+                    layout.NotifyChanged();
+                    break;
+                default:
+                    _ownerIds.RemoveAt(i);
+                    break;
+            }
+        }
     }
 
     /// <summary>Fires once when the input goes down (<see cref="PressedTrigger"/>).</summary>
@@ -72,8 +143,8 @@ public partial class ActionBinding
     /// <summary>Ignores small movement (<see cref="DeadzoneModifier"/>, radial).</summary>
     public ActionBinding Deadzone(float lower = 0.2f, float upper = 1f) => With(new DeadzoneModifier { Lower = lower, Upper = upper });
 
-    /// <summary>Multiplies the value (<see cref="ScaleModifier"/>).</summary>
-    public ActionBinding Scale(float factor) => With(new ScaleModifier { Scale = new Vector3(factor, factor, factor) });
+    /// <summary>Multiplies the value, every component of it (<see cref="ScaleModifier"/>, W of 4D values too).</summary>
+    public ActionBinding Scale(float factor) => With(new ScaleModifier { Scale = new Vector3(factor, factor, factor), ScaleW = factor });
 
     /// <summary>Flips the value (<see cref="NegateModifier"/>).</summary>
     public ActionBinding Negate() => With(new NegateModifier());

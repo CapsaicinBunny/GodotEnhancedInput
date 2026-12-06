@@ -19,8 +19,13 @@ public partial class InputPlayer
     {
         if (source.Kind == SourceKind.Composite)
         {
-            foreach (var part in source.Parts)
-                if (part != null) PollSensors(part);
+            if (!InputSource.EnterParts()) return;   // a composite holding itself (compiled as none anyway)
+            try
+            {
+                foreach (var part in source.Parts)
+                    if (part != null) PollSensors(part);
+            }
+            finally { InputSource.LeaveParts(); }
             return;
         }
         if (source.Kind == SourceKind.JoyTouchpad)

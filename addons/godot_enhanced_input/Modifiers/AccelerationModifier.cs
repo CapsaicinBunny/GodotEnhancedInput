@@ -65,8 +65,15 @@ public partial class AccelerationModifier : InputModifier
             float ramp = RampTime <= 0f ? 1f : Mathf.Min(1f, held / RampTime);
             return value * (1f + (MaxGain - 1f) * ramp);
         }
-        if (context.Delta <= 0) return value;
-        float speed = value.Length() / (float)context.Delta;
+        double seconds = context.Delta;
+        if (context.Nature == ValueNature.Delta)
+        {
+            // A delta source returns the whole tick's motion in its final sample.
+            if (!context.IsFrameSample) return value;
+            seconds = context.FrameDelta;
+        }
+        if (seconds <= 0) return value;
+        float speed = value.Length() / (float)seconds;
         float gain = Mathf.Min(1f + Acceleration * Mathf.Pow(speed, Exponent), MaxGain);
         return value * gain;
     }

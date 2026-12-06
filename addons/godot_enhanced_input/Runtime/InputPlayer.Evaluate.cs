@@ -46,6 +46,11 @@ public partial class InputPlayer : IChannelMask
         _delta = Math.Max(0.0, _frameTime - state.EvalTime);
         bool wasTracked = state.IsTracked;
         bool tracked = false;
+        // The read mask of the binding that asked for this action (a chord, a macro step): put back when done.
+        var outerReadEntry = _readEntry;
+        var outerReadControllers = _readControllers;
+        var outerReadKeys = _readKeys;
+        var outerActionKeys = _actionKeys;
         try
         {
             var kind = action.ValueKind;
@@ -101,11 +106,10 @@ public partial class InputPlayer : IChannelMask
                     var bindingNature = source?.Nature ?? ValueNature.State;
                     nature = nature == null || nature == bindingNature ? bindingNature : ValueNature.State;
 
-                    _readEntry = entry;
-                    _readControllers = compiled.Controllers;
+                    // The binding reads through its context's mask (consumption, ignore-until-release, its
+                    // controllers) — its source, and the raw inputs its triggers read (macro steps) as well.
+                    BeginBindingRead(compiled);
                     var value = source?.Read(this) ?? Vector4.Zero;
-                    _readEntry = null;
-                    _readControllers = ControllerTypes.None;
                     ProfiledBinding bindingTrace = null;
                     if (trace != null)
                     {
@@ -124,9 +128,7 @@ public partial class InputPlayer : IChannelMask
                     var shaped = ActionValue.Shape(kind, value);
                     input = Accumulate(kind, input, shaped, mode);
                     if (kind != ActionValueKind.Euler) value = shaped;
-                    value = bindingTrace == null
-                        ? ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State)
-                        : ApplyModifiersTraced(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State, bindingTrace.Modifiers);
+                    value = ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State, bindingTrace?.Modifiers);
                     if (kind == ActionValueKind.Euler) value = ActionValue.Shape(kind, value);
                     raw = Accumulate(kind, raw, value, mode);
 
@@ -134,7 +136,7 @@ public partial class InputPlayer : IChannelMask
                     if (compiled.HasTriggers)
                     {
                         var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
-                        var phase = TriggerSet.Evaluate(compiled.Triggers, memory.Triggers, value, kind, _delta, this, action, phases);
+                        var phase = TriggerSet.Evaluate(compiled.Triggers, memory.Triggers, value, kind, _delta, this, action, phases, compiled.PairedTapDistance);
                         if (phase > bindingPhase) bindingPhase = phase;
                         fires = phase == TriggerPhase.Triggered;
                         if (fires) firing = Accumulate(kind, firing, value, mode);
@@ -170,10 +172,12 @@ public partial class InputPlayer : IChannelMask
                     }
                 }
             }
+            EndBindingRead();   // the action's own modifiers and triggers belong to no context
 
+            bool injectedNow = false;
             if (!silenced && _injections.TryGetValue(action, out var injection) && injection.TryRead(out var injected))
             {
-                anyEvaluated = true;
+                anyEvaluated = injectedNow = true;
                 if (trace != null) trace.Injected = true;
                 var injectedRaw = ActionValue.Shape(kind, injected.Raw);
                 firing = Accumulate(kind, firing, injectedRaw, mode);
@@ -192,26 +196,17 @@ public partial class InputPlayer : IChannelMask
             var origin = strongest ?? strongestAny;
             state.SourceBinding = origin?.Binding;
             state.SourceKeys = origin?.Keys;
+            _actionKeys = origin?.Keys;   // the action's own triggers measure presses where this binding's came from
             state.IsTracked = tracked;
             if (wasTracked && !tracked && state.Phase != TriggerPhase.Idle) cut ??= InputEndReason.TrackingLost;
             if (_injectionCuts.Count > 0 && _injectionCuts.Remove(action, out var injectionCut)) cut ??= injectionCut;
+            if (InjectionJustEnded(state, injectedNow, anyEvaluated, silenced, list, cut)) anyEvaluated = true;   // its triggers see the zero once
 
             if (!anyEvaluated)
             {
-                state.ResetMemories();
                 state.ToggleOn = false;
                 state.TogglePressed = false;
-                state.SetInputRaw(Vector4.Zero);
-                // Nothing left to evaluate is never a release: the input was taken away.
-                InputEndReason? why = cut ?? (disabled ? InputEndReason.Blocked : silenced ? InputEndReason.Paused
-                    : list != null && list.Count > 0 ? InputEndReason.Blocked
-                    : state.HadBindings ? _planChangeReason
-                    : null);   // only injected input drove it: its end is a genuine release
-                state.HadBindings = false;
-                state.Advance(TriggerPhase.Idle, kind, Vector4.Zero, _delta, Vector4.Zero, _tick, why);
-                // Taken away (context removed, disabled, paused…): a buffered press is not used later.
-                if (why.HasValue && why.Value != InputEndReason.Released && !action.KeepBufferedWhenCanceled)
-                    state.ConsumedActivation = state.TriggerCount;
+                FinishWithoutInput(action, state, list, disabled, silenced, cut, ActionValue.Zero(kind));
             }
             else
             {
@@ -219,9 +214,7 @@ public partial class InputPlayer : IChannelMask
                 if (cut.HasValue && ActionValue.IsZeroOf(kind, firing)) state.ResetMemories();
                 // Mixed natures count as held state; all-delta or all-absolute keep theirs.
                 if (trace != null) trace.Combined = firing;
-                var value = Trim(kind, trace == null
-                    ? ApplyModifiers(actionModifiers, state.ModifierMemories, firing, kind, nature ?? ValueNature.State)
-                    : ApplyModifiersTraced(actionModifiers, state.ModifierMemories, firing, kind, nature ?? ValueNature.State, trace.Modifiers));
+                var value = Trim(kind, ApplyModifiers(actionModifiers, state.ModifierMemories, firing, kind, nature ?? ValueNature.State, trace?.Modifiers));
                 // Whole numbers are rounded (and limited) after the action's modifiers, the way the action says.
                 if (kind == ActionValueKind.Integer) value = new Vector4(action.ToInteger(value.X), 0f, 0f, 0f);
                 TriggerPhase finalPhase;
@@ -252,26 +245,12 @@ public partial class InputPlayer : IChannelMask
                     finalPhase = state.ToggleOn ? TriggerPhase.Triggered : TriggerPhase.Idle;
                     value = state.ToggleOn ? state.ToggleValue : Vector4.Zero;
                 }
-                // A one-shot that fired at an input event this frame (pressed, released, tap, combo…) stays
-                // triggered until the frame ends, as frame-based code expects; it ends on the next frame.
-                bool latched = false;
-                if (_finalStep && evaluatedThisFrame && state.Phase == TriggerPhase.Triggered && finalPhase != TriggerPhase.Triggered && !cut.HasValue)
-                {
-                    finalPhase = TriggerPhase.Triggered;
-                    value = state.ValueRaw;
-                    latched = true;
-                }
+                bool latched = LatchToFrameEnd(state, ref finalPhase, cut, evaluatedThisFrame);
+                if (latched) value = state.ValueRaw;
                 state.SetInputRaw(Trim(kind, input));
                 if (state.ValueRaw != value) state.LastChangeTime = StepClock;
                 state.Advance(finalPhase, kind, value, _delta, Trim(kind, raw), _tick, cut);
-                if (latched) state.HoldOver();   // carried to the frame's end: nothing new happened
-                else if (cut.HasValue && state.Phase == TriggerPhase.Idle && !action.KeepBufferedWhenCanceled)
-                    state.ConsumedActivation = state.TriggerCount;   // cut off: a buffered press is forgotten
-                else if (state.Phase == TriggerPhase.Triggered && state.PreviousPhase != TriggerPhase.Triggered)
-                {
-                    state.TriggerCount++;
-                    state.LastTriggeredTime = StepInputTime;
-                }
+                AfterAdvance(action, state, latched, cut);
             }
 
             state.LastTick = _tick;
@@ -284,6 +263,114 @@ public partial class InputPlayer : IChannelMask
             state.Resolving = false;
             state.EvalTime = _frameTime;
             _delta = savedDelta;
+            _readEntry = outerReadEntry;
+            _readControllers = outerReadControllers;
+            _readKeys = outerReadKeys;
+            _actionKeys = outerActionKeys;
+        }
+    }
+
+    /// <summary>Reads that follow go through this binding's mask: its context's consumption and ignored channels, and its controllers.</summary>
+    private void BeginBindingRead(CompiledBinding compiled)
+    {
+        _readEntry = compiled.Entry;
+        _readControllers = compiled.Controllers;
+        _readKeys = compiled.Keys;
+    }
+
+    /// <summary>Reads that follow are unmasked (the action's own stage, which belongs to no context).</summary>
+    private void EndBindingRead()
+    {
+        _readEntry = null;
+        _readControllers = ControllerTypes.None;
+        _readKeys = null;
+    }
+
+    /// <summary>
+    /// Where the pointer that supplied the press being evaluated is, in viewport pixels: a touch binding's own finger (on
+    /// any finger: the one that went down in this step, else the lowest one down); at an action's own stage, the finger of
+    /// the binding its input came from; the mouse for everything else — a mouse button, and an input without a pointer of
+    /// its own (a key or pad button).
+    /// </summary>
+    internal Vector2 PressPosition()
+    {
+        var keys = _readKeys ?? _actionKeys;
+        if (keys == null) return Raw.MousePosition;
+        for (int i = 0; i < keys.Length; i++)
+        {
+            var key = keys[i];
+            if (key.Kind != RawKind.TouchPressed) continue;
+            int finger = key.Device;
+            for (int s = 0; finger < 0 && s < _stepKeys.Count; s++)
+            {
+                var changed = _stepKeys[s];
+                if (changed.Kind == RawKind.TouchPressed && changed.Device >= 0 && ReadRaw(changed, null) != Vector4.Zero) finger = changed.Device;
+            }
+            var at = ReadRaw(SourceKey.ForTouch(TouchChannel.Position, finger), null);
+            return new Vector2(at.X, at.Y);
+        }
+        return Raw.MousePosition;
+    }
+
+    // ------------------------------------------------------------------
+    //  Finishing an evaluation: shared by numbers and structured samples
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Whether injected input that was the action's only input ended with this evaluation (no cut-off, never bound, not
+    /// paused): a genuine release, which the action's triggers see once as a zero value so release, tap and charge
+    /// triggers fire for it. Remembers whether the injection gave input now.
+    /// </summary>
+    private static bool InjectionJustEnded(ActionState state, bool injectedNow, bool anyEvaluated, bool silenced, List<CompiledBinding> list, InputEndReason? cut)
+    {
+        bool ended = state.Injected && !injectedNow && !anyEvaluated && !silenced && cut == null
+            && (list == null || list.Count == 0) && !state.HadBindings;
+        state.Injected = injectedNow;
+        return ended;
+    }
+
+    /// <summary>
+    /// Nothing was left to evaluate (every binding suppressed, none bound, no injection): the action goes idle with its
+    /// memories reset. That is never a release — the input was taken away — unless only injected input drove it.
+    /// </summary>
+    private void FinishWithoutInput(EnhancedInputAction action, ActionState state, List<CompiledBinding> list, bool disabled, bool silenced, InputEndReason? cut, in ActionValue none)
+    {
+        state.ResetMemories();
+        state.InputValue = none;
+        InputEndReason? why = cut ?? (disabled ? InputEndReason.Blocked : silenced ? InputEndReason.Paused
+            : list != null && list.Count > 0 ? InputEndReason.Blocked
+            : state.HadBindings ? _planChangeReason
+            : null);   // only injected input drove it: its end is a genuine release
+        state.HadBindings = false;
+        if (!state.ValueContentEquals(none)) state.LastChangeTime = StepClock;
+        state.Advance(TriggerPhase.Idle, none, _delta, none, _tick, why);
+        // Taken away (context removed, disabled, paused…): a buffered press is not used later.
+        if (why.HasValue && why.Value != InputEndReason.Released && !action.KeepBufferedWhenCanceled)
+            state.ConsumedActivation = state.TriggerCount;
+    }
+
+    /// <summary>
+    /// A one-shot that fired at an input event this frame (pressed, released, tap, combo…) stays triggered until the
+    /// frame ends, as frame-based code expects; it ends on the next frame. True when the phase is carried over (the
+    /// caller keeps the value it fired with).
+    /// </summary>
+    private bool LatchToFrameEnd(ActionState state, ref TriggerPhase phase, InputEndReason? cut, bool evaluatedThisFrame)
+    {
+        if (!_finalStep || !evaluatedThisFrame || state.Phase != TriggerPhase.Triggered || phase == TriggerPhase.Triggered || cut.HasValue) return false;
+        phase = TriggerPhase.Triggered;
+        return true;
+    }
+
+    /// <summary>After the transition: a carried-over phase raises nothing new; a cut-off forgets a buffered press; a new activation is counted.</summary>
+    private void AfterAdvance(EnhancedInputAction action, ActionState state, bool latched, InputEndReason? cut)
+    {
+        if (latched) state.HoldOver();
+        else if (cut.HasValue && state.Phase == TriggerPhase.Idle && !action.KeepBufferedWhenCanceled)
+            state.ConsumedActivation = state.TriggerCount;
+        else if (state.Phase == TriggerPhase.Triggered && state.PreviousPhase != TriggerPhase.Triggered)
+        {
+            state.TriggerCount++;
+            state.LastTriggeredTime = StepInputTime;
         }
     }
 
@@ -331,7 +418,7 @@ public partial class InputPlayer : IChannelMask
     private bool IsFullySuppressed(ContextEntry entry, InputSource source, SourceKey[] keys)
     {
         if (source == null || source.Kind == SourceKind.None || keys.Length == 0) return false;
-        if (_consumedBy.Count == 0 && entry.Ignored.Count == 0) return false;
+        if (_consumedBy.Count == 0 && _limitedConsumption.Count == 0 && entry.Ignored.Count == 0) return false;
         for (int i = 0; i < keys.Length; i++)
             if (!ChannelHidden(entry, Raw.PhysicalOf(keys[i]))) return false;
         return true;
@@ -345,25 +432,64 @@ public partial class InputPlayer : IChannelMask
     /// </summary>
     private bool ChannelHidden(ContextEntry entry, in SourceKey key)
     {
-        if (_consumedBy.TryGetValue(key, out var rank) && rank < entry.Rank) return true;
-        var wildcard = key with { Device = SourceKey.AnyDevice };
-        if (key.Device != SourceKey.AnyDevice && _consumedBy.TryGetValue(wildcard, out rank) && rank < entry.Rank) return true;
-        if (entry.Ignored.Count > 0 && (entry.Ignored.Contains(key) || entry.Ignored.Contains(wildcard))) return true;
+        if (ConsumingRank(entry, key) >= 0) return true;
+        if (entry.Ignored.Count > 0 && (entry.Ignored.Contains(key) || entry.Ignored.Contains(key with { Device = SourceKey.AnyDevice }))) return true;
         return false;
     }
 
-    private Vector4 ApplyModifiers(IList<InputModifier> modifiers, ModifierMemory[] memories, Vector4 value, ActionValueKind kind, ValueNature nature)
+    /// <summary>
+    /// The rank of a higher-priority context that consumes a channel from this one, or −1. A consumption by a
+    /// mapping limited to some controllers (<see cref="ActionBinding.Controllers"/>) counts only on an exact pad or
+    /// XR controller of those kinds: it never hides the channel from "any device" as a whole, so the other
+    /// controllers still reach lower contexts.
+    /// </summary>
+    private int ConsumingRank(ContextEntry entry, in SourceKey key)
+    {
+        if (_consumedBy.TryGetValue(key, out var rank) && rank < entry.Rank) return rank;
+        if (key.Device == SourceKey.AnyDevice) return -1;
+        var wildcard = key with { Device = SourceKey.AnyDevice };
+        if (_consumedBy.TryGetValue(wildcard, out rank) && rank < entry.Rank) return rank;
+        for (int i = 0; i < _limitedConsumption.Count; i++)
+        {
+            var limited = _limitedConsumption[i];
+            if (limited.Rank >= entry.Rank || (limited.Key != key && limited.Key != wildcard)) continue;
+            if (ControllerTypeSets.Allows(limited.Controllers, ControllerFamilyOf(key))) return limited.Rank;
+        }
+        return -1;
+    }
+
+    /// <summary>A pad's or an XR controller's channel (the kinds a mapping's <see cref="ActionBinding.Controllers"/> limit).</summary>
+    private static bool IsControllerKey(in SourceKey key) => key.IsJoypad || IsXRKey(key);
+
+    private ControllerFamily ControllerFamilyOf(in SourceKey key) => key.IsJoypad ? PadFamily(key.Device) : XRFamily(key.Device);
+
+    /// <summary>A channel consumed by a mapping limited to some controllers.</summary>
+    private readonly record struct LimitedConsumption(SourceKey Key, int Rank, ControllerTypes Controllers);
+
+    /// <summary>
+    /// Runs a modifier chain on a numeric value, in order (an Integer action skips the modifiers that cannot take
+    /// whole numbers). With <paramref name="stages"/> (profiling), each step's output is recorded there too.
+    /// </summary>
+    private Vector4 ApplyModifiers(IList<InputModifier> modifiers, ModifierMemory[] memories, Vector4 value, ActionValueKind kind, ValueNature nature, List<ProfiledModifierStage> stages = null)
     {
         if (modifiers == null) return value;
         for (int i = 0; i < modifiers.Count; i++)
         {
             var modifier = modifiers[i];
             if (modifier == null) continue;
-            if (kind == ActionValueKind.Integer && !modifier.SupportsValueKind(kind)) continue;
-            value = modifier.Run(value, new ModifierContext(kind, _delta, this, memories[i], nature));
+            if (kind == ActionValueKind.Integer && !modifier.SupportsValueKind(kind))
+            {
+                stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value, Skipped = true });
+                continue;
+            }
+            value = modifier.Run(value, ModifierEvaluation(kind, memories[i], nature));
+            stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value });
         }
         return value;
     }
+
+    private ModifierContext ModifierEvaluation(ActionValueKind kind, ModifierMemory memory, ValueNature nature)
+        => new(kind, _delta, this, memory, nature, _frameDelta, _finalStep);
 
     /// <summary>
     /// Combines the values of several bindings. Vectors: the strongest per component, or the sum.

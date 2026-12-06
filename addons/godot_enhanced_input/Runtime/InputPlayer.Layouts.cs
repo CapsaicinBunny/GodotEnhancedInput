@@ -52,7 +52,12 @@ public partial class InputPlayer
     {
         if (ReferenceEquals(_layout, layout)) return;
         _layout = layout;
-        Profile.Layout = LayoutId;   // the player's choice is saved with their profile
+        var profile = Profile;
+        profile.Batch(() =>
+        {
+            profile.Layout = LayoutId;   // the player's choice is saved with their profile
+            MigrateFormerRebindIds(GetKnownContexts());
+        });
         _planDirty = true;
         _planChangeReason = InputEndReason.LayoutChanged;
         EmitSignal(SignalName.BindingsChanged);
@@ -154,11 +159,51 @@ public partial class InputPlayer
 
     private Godot.Collections.Array<ActionEvent> ActionEventsOf(EnhancedInputAction action) => _layout == null ? action.Events : GetEffectiveActionSettings(action).Events;
 
-    // A layout that swaps an action's modifiers or triggers: the old ones' memories are not carried over.
-    private static void KeepActionMemories(ActionState state, object modifiers, object triggers)
+    /// <summary>
+    /// The memories of an action's own modifiers and triggers follow their resources: when the lists are swapped (a
+    /// layout) or the bindings are compiled again (<see cref="RefreshBindings"/>), each entry still there keeps its
+    /// memory, wherever it moved, and an entry that is new — added, or put in another's place — starts afresh. Between
+    /// those moments only the lists' identity is compared, so ticks stay cheap.
+    /// </summary>
+    private void KeepActionMemories(ActionState state, Godot.Collections.Array<InputModifier> modifiers, Godot.Collections.Array<InputTrigger> triggers)
     {
-        if (!ReferenceEquals(state.ModifierList, modifiers)) { state.ModifierList = modifiers; state.ModifierMemories = System.Array.Empty<ModifierMemory>(); }
-        if (!ReferenceEquals(state.TriggerList, triggers)) { state.TriggerList = triggers; state.TriggerMemories = System.Array.Empty<TriggerMemory>(); }
+        if (ReferenceEquals(state.ModifierList, modifiers) && ReferenceEquals(state.TriggerList, triggers) && state.StackPlan == PlanCompileCount) return;
+        state.ModifierList = modifiers;
+        state.TriggerList = triggers;
+        state.StackPlan = PlanCompileCount;
+        Follow(ref state.ModifierEntries, ref state.ModifierMemories, modifiers);
+        Follow(ref state.TriggerEntries, ref state.TriggerMemories, triggers);
+    }
+
+    // Lines memories up with a list's entries by identity: kept for an entry still there, fresh for a new one.
+    private static void Follow<[MustBeVariant] TEntry, TMemory>(ref TEntry[] entries, ref TMemory[] memories, Godot.Collections.Array<TEntry> list)
+        where TEntry : GodotObject
+        where TMemory : class, new()
+    {
+        int count = list?.Count ?? 0;
+        var current = new TEntry[count];
+        for (int i = 0; i < count; i++) current[i] = list[i];
+        var before = entries ?? System.Array.Empty<TEntry>();
+        bool same = before.Length == count && memories.Length >= count;
+        for (int i = 0; same && i < count; i++) same = ReferenceEquals(before[i], current[i]);
+        entries = current;
+        if (same) return;
+
+        var kept = new TMemory[count];
+        var taken = new bool[before.Length];
+        for (int i = 0; i < count; i++)
+        {
+            if (current[i] == null) continue;
+            for (int j = 0; j < before.Length && j < memories.Length; j++)
+            {
+                if (taken[j] || !ReferenceEquals(before[j], current[i])) continue;
+                kept[i] = memories[j];
+                taken[j] = true;
+                break;
+            }
+        }
+        for (int i = 0; i < count; i++) kept[i] ??= new TMemory();
+        memories = kept;
     }
 
     private ValueAccumulation ActionAccumulation(EnhancedInputAction action) => _layout == null ? action.Accumulation : GetEffectiveActionSettings(action).Accumulation;

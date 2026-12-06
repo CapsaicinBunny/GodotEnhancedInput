@@ -20,7 +20,7 @@ internal static class InputDeviceIcons
         return source.Kind switch
         {
             SourceKind.Key or SourceKind.KeyAxis1D or SourceKind.KeyAxis2D => "Keyboard",
-            SourceKind.MouseButton or SourceKind.MouseMotion or SourceKind.MousePosition or SourceKind.MouseWheel => "Mouse",
+            SourceKind.MouseButton or SourceKind.MouseMotion or SourceKind.MouseScreenMotion or SourceKind.MousePosition or SourceKind.MouseWheel => "Mouse",
             SourceKind.JoyButton or SourceKind.JoyAxis or SourceKind.JoyStick => "Gamepad",
             SourceKind.Touch or SourceKind.Gesture or SourceKind.Virtual => "Touchscreen",
             SourceKind.Pen => "Pen",

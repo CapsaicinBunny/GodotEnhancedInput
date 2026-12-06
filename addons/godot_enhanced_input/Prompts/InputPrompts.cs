@@ -21,7 +21,7 @@ public static class InputPrompts
     public static InputDeviceKind DeviceKindOf(InputSource source) => source?.Kind switch
     {
         SourceKind.Key or SourceKind.KeyAxis1D or SourceKind.KeyAxis2D or SourceKind.MouseButton
-            or SourceKind.MouseMotion or SourceKind.MousePosition => InputDeviceKind.KeyboardMouse,
+            or SourceKind.MouseMotion or SourceKind.MouseScreenMotion or SourceKind.MousePosition => InputDeviceKind.KeyboardMouse,
         SourceKind.JoyButton or SourceKind.JoyAxis or SourceKind.JoyStick or SourceKind.JoyTouchpad => InputDeviceKind.Joypad,
         SourceKind.Touch or SourceKind.Virtual => InputDeviceKind.Touch,
         SourceKind.MouseWheel => InputDeviceKind.KeyboardMouse,
@@ -29,9 +29,17 @@ public static class InputPrompts
         SourceKind.Pen => InputDeviceKind.Pen,
         SourceKind.Motion => source.MotionOfHandheld ? InputDeviceKind.Touch : InputDeviceKind.Joypad,
         SourceKind.DeviceControl => InputDeviceKind.Custom,
-        SourceKind.Composite => source.Parts.Count > 0 ? DeviceKindOf(source.Parts[^1]) : InputDeviceKind.Other,
+        SourceKind.Composite => CompositeDeviceKind(source),
         _ => InputDeviceKind.Other,
     };
+
+    // A composite's device family: its last part's (the input that does the work).
+    private static InputDeviceKind CompositeDeviceKind(InputSource source)
+    {
+        if (source.Parts.Count == 0 || !InputSource.EnterParts()) return InputDeviceKind.Other;
+        try { return DeviceKindOf(source.Parts[^1]); }
+        finally { InputSource.LeaveParts(); }
+    }
 
     /// <summary>Guesses a joypad's style from its name (as reported by <c>Input.GetJoyName</c>).</summary>
     public static JoypadStyle DetectStyle(string joypadName)
@@ -63,6 +71,7 @@ public static class InputPrompts
             case SourceKind.MouseButton:
                 return MouseButtonName(source.MouseButton);
             case SourceKind.MouseMotion:
+            case SourceKind.MouseScreenMotion:
                 return "Mouse";
             case SourceKind.MousePosition:
                 return "Pointer";
@@ -103,8 +112,13 @@ public static class InputPrompts
             case SourceKind.Composite:
             {
                 var names = new List<string>();
-                foreach (var part in source.Parts)
-                    if (part != null && part.Kind != SourceKind.None) names.Add(GetName(part, style));   // a part not set yet says nothing
+                if (!InputSource.EnterParts()) return "?";   // a composite holding itself (see InputSource.FindPartCycle)
+                try
+                {
+                    foreach (var part in source.Parts)
+                        if (part != null && part.Kind != SourceKind.None) names.Add(GetName(part, style));   // a part not set yet says nothing
+                }
+                finally { InputSource.LeaveParts(); }
                 return source.CompositeMode switch
                 {
                     CompositeMode.WithModifiers => string.Join(" + ", names),
@@ -287,6 +301,14 @@ public static class InputPrompts
     //  Icon keys
     // ------------------------------------------------------------------
 
+    // A composite's icon key: its parts' keys joined with "+".
+    private static string CompositeIconKey(InputSource source)
+    {
+        if (!InputSource.EnterParts()) return string.Empty;   // a composite holding itself
+        try { return string.Join("+", source.Parts.Select(GetIconKey)); }
+        finally { InputSource.LeaveParts(); }
+    }
+
     /// <summary>
     /// A stable icon key for a source: <c>key_space</c>, <c>keys_w_a_s_d</c>, <c>mouse_left</c>,
     /// <c>mouse_motion</c>, <c>joy_a</c>, <c>joy_trigger_left</c>, <c>joy_left_x_positive</c>,
@@ -303,7 +325,7 @@ public static class InputPrompts
             SourceKind.KeyAxis2D => $"keys_{Snake(KeyName(source.UpKey, source.KeyMatch))}_{Snake(KeyName(source.NegativeKey, source.KeyMatch))}_"
                                     + $"{Snake(KeyName(source.DownKey, source.KeyMatch))}_{Snake(KeyName(source.PositiveKey, source.KeyMatch))}",
             SourceKind.MouseButton => "mouse_" + Snake(source.MouseButton.ToString()),
-            SourceKind.MouseMotion => "mouse_motion",
+            SourceKind.MouseMotion or SourceKind.MouseScreenMotion => "mouse_motion",
             SourceKind.MousePosition => "mouse_position",
             SourceKind.JoyButton => "joy_" + Snake(source.JoyButton.ToString()),
             SourceKind.JoyAxis => "joy_" + Snake(source.JoyAxis.ToString()) + source.AxisRange switch
@@ -322,7 +344,7 @@ public static class InputPrompts
             SourceKind.Motion => (source.MotionOfHandheld ? "device_" : "joy_") + Snake(source.MotionSensor.ToString()),
             SourceKind.JoyTouchpad => "joy_touchpad",
             SourceKind.DeviceControl => Snake(source.DeviceType) + "_" + Snake(source.ControlName),
-            SourceKind.Composite => string.Join("+", source.Parts.Select(GetIconKey)),
+            SourceKind.Composite => CompositeIconKey(source),
             _ => string.Empty,
         };
     }

@@ -124,14 +124,16 @@ tracked values, ownership by device identity). What is tested and what still nee
 |---|---|
 | a stick, mouse look or movement vector | `move.ReadVector2()` |
 | a trigger or throttle amount | `throttle.ReadFloat()` |
-| "pressed this frame" | `jump.WasPressed()` |
+| "pressed this frame" (the input went down, whatever the triggers) | `jump.WasPressed()` |
 | "held" | `sprint.IsTriggered()` |
-| "released this frame" | `sprint.WasReleased()` |
+| "released this frame" (the input was let go) | `sprint.WasReleased()` |
+| the triggers' lifecycle: started, completed (a Pressed trigger completes while the key is held) | `charge.WasStarted()`, `charge.WasCompleted()` |
 | hold for N seconds, tap, double-press, pulse while held | `.Hold(0.5f)`, `.Tap()`, `.Tap(0.2f, taps: 2)`, `PulseTrigger` |
 | only while another action is held, not with a gamepad, only in a context | `.When(ActionHeldCondition.Of(aim))`, `.Unless(new DeviceCondition())` ([conditions](docs/conditions.md)) |
-| a callback instead of polling | `jump.OnTriggered(Jump)` |
+| a callback instead of polling, for as long as a node exists | `player.CreateScope(this).OnTriggered(jump, Jump)` (give Jump a Pressed trigger to fire once per press: Triggered repeats while a continuous action is held) |
 | which device or binding did it | `e.Device`, `e.Binding`, `e.Source` in the callback |
-| a context for as long as something lasts | `using var _ = player.PushContext(vehicle)` |
+| a context for as long as something lasts | `using var _ = player.PushContext(vehicle)` (at its default priority unless given one) |
+| a value with its own type from a generated class | `input.Gameplay.ReadMove()` is a `Vector2`, `input.Gameplay.ReadJump()` a `bool` |
 | a press kept for a moment (jump buffering) | `if (IsOnFloor() && jump.ConsumeTriggered(0.15)) Jump();` |
 | a cooldown, a direction, a throw | `CooldownTrigger`, `DirectionTrigger`, `ReleaseVelocityTrigger` |
 | "pressed" in `_PhysicsProcess` without missing or doubling it | `jump.WasPressed(InputLoop.Physics)` |

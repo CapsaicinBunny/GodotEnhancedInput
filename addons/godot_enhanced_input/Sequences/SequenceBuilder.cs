@@ -30,7 +30,8 @@ public static class SequenceBuilder
     /// <summary>
     /// The sequence a combo stands for: each step a press of its action (a release when it completes on
     /// <see cref="ActionEvents.Completed"/>), within its time limit; the cancel actions cancel it. Tolerance and
-    /// out-of-order settings have no equivalent and are dropped.
+    /// out-of-order settings have no equivalent and are dropped. An empty step (no step, or one without an action) stays
+    /// an empty step, with no action to wait for: an incomplete combo never fired, and neither does its macro.
     /// </summary>
     public static InputSequence FromCombo(ComboTrigger combo)
     {
@@ -38,7 +39,14 @@ public static class SequenceBuilder
         if (combo?.Steps != null)
             foreach (var step in combo.Steps)
             {
-                if (step == null) continue;
+                if (step?.Action == null)
+                {
+                    // Left to fill in, as in the combo: the macro waits here, so it never fires until it is.
+                    var empty = PressNode.Of((EnhancedInputAction)null);
+                    if (steps.Count > 0 && step != null) empty.MaxSeconds = step.TimeLimit;
+                    steps.Add(empty);
+                    continue;
+                }
                 // The combo step's event, as the step's moment (a combo counts the first of its events).
                 var on = step.CompletesOn;
                 var moment = (on & ActionEvents.Triggered) != 0 ? ActionStepMoment.Triggered

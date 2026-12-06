@@ -6,7 +6,7 @@ namespace GodotEnhancedInput;
 /// A mapping context with a scene lifetime: active while this node is in the tree (and, with
 /// <see cref="OnlyWhileParentVisible"/>, while its parent is visible) — put one in a vehicle, a menu or a
 /// level, and its controls come and go with it, without code. Several nodes may hold the same context
-/// (handles are counted, see <see cref="InputPlayer.PushContext"/>).
+/// (handles are counted, see <see cref="InputPlayer.PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/>).
 /// </summary>
 [GlobalClass]
 [Icon("res://addons/godot_enhanced_input/Icons/EnhancedInputMappingContext.svg")]

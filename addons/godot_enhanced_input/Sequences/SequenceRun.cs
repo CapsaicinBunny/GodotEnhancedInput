@@ -26,8 +26,11 @@ public sealed class NodeRun
     /// <summary>Whether the input was down at the last step (a press needs a fresh press).</summary>
     public bool WasDown;
 
-    /// <summary>A general flag (a flick is armed).</summary>
+    /// <summary>A general flag for custom steps (set by <see cref="Fresh"/> on a run's first step).</summary>
     public bool Armed;
+
+    // A Flick step's recognizer state (see FlickRecognizer).
+    internal int Flick;
 
     /// <summary>The modifier nodes wired into the node's value, in the order they run.</summary>
     public ModifierNode[] Chain = Array.Empty<ModifierNode>();
@@ -67,6 +70,7 @@ public sealed class NodeRun
         HasLast = false;
         WasDown = false;
         Armed = false;
+        Flick = 0;
         Markers.Clear();
         if (PartTimes.Length < parts) PartTimes = new double[parts];
         for (int i = 0; i < PartTimes.Length; i++) PartTimes[i] = -1;

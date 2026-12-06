@@ -298,9 +298,15 @@ public partial class EnhancedInputDock
     private static void CollectVirtual(InputSource source, ActionValueKind kind, IDictionary<string, ActionValueKind> into)
     {
         if (source.Kind == SourceKind.Virtual && !string.IsNullOrEmpty(source.VirtualName)) into.TryAdd(source.VirtualName, kind);
-        else if (source.Kind == SourceKind.Composite)
-            foreach (var part in source.Parts)
-                if (part != null) CollectVirtual(part, ActionValueKind.Axis1D, into);
+        else if (source.Kind == SourceKind.Composite && InputSource.EnterParts())   // not into a composite holding itself
+        {
+            try
+            {
+                foreach (var part in source.Parts)
+                    if (part != null) CollectVirtual(part, ActionValueKind.Axis1D, into);
+            }
+            finally { InputSource.LeaveParts(); }
+        }
     }
 
     /// <summary>The tree item of a group ("Gamepad/Triggers"), made on first use with its device above it.</summary>

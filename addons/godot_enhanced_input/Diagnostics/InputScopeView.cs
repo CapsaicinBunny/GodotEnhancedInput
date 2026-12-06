@@ -95,7 +95,7 @@ public partial class InputScopeView : VBoxContainer
     public static readonly IReadOnlyList<(string Name, Func<CaptureChannel, bool> Matches)> Presets = new (string, Func<CaptureChannel, bool>)[]
     {
         ("Controller", c => c.Device.StartsWith("pad", StringComparison.Ordinal) && (c.Kind == CaptureKind.Stick || c.Control is "TriggerLeft" or "TriggerRight" || (c.Kind == CaptureKind.Touchpad && c.Components == 2))),
-        ("Mouse", c => c.Device == "mouse" && c.Control is "motion" or "velocity" or "wheel"),
+        ("Mouse", c => c.Device == "mouse" && c.Control is "motion" or "screen_motion" or "velocity" or "wheel"),
         ("Keyboard", c => c.Device == "keyboard"),
         ("Motion sensors", c => c.Kind == CaptureKind.Sensor && !c.Device.StartsWith("xr:", StringComparison.Ordinal)),
         ("Racing", c => c.Device.StartsWith("pad", StringComparison.Ordinal) && c.Kind == CaptureKind.Axis && c.Control is not ("LeftY" or "RightX" or "RightY")),

@@ -85,6 +85,23 @@ public enum ActionEvents
     All = Started | Ongoing | Triggered | Completed | Canceled,
 }
 
+/// <summary>
+/// An action's input going down or coming back up, whatever its triggers do (see <see cref="ActionState.InputEdges"/>).
+/// The input is the action's bindings combined after their own modifiers (a deadzone decides where an analog input
+/// counts as down), with injected input; it is down while that is non-zero. Letting go of one of two held bindings is
+/// no edge, and input taken away (a context removed, a device lost) is not a release.
+/// </summary>
+[Flags]
+public enum InputEdges
+{
+    /// <summary>No edge.</summary>
+    None = 0,
+    /// <summary>The input went down.</summary>
+    Pressed = 1 << 0,
+    /// <summary>The input was let go.</summary>
+    Released = 1 << 1,
+}
+
 /// <summary>How a trigger takes part in deciding the phase of the set it belongs to.</summary>
 public enum TriggerRole
 {
@@ -151,6 +168,8 @@ public enum SourceKind
     /// Godot 4.8 reports it on Windows, Linux, macOS and iOS; the touchpad's click is a <see cref="JoyButton"/>.
     /// </summary>
     JoyTouchpad,
+    /// <summary>Mouse movement in unscaled screen coordinates, summed over the tick.</summary>
+    MouseScreenMotion,
 }
 
 /// <summary>What a <see cref="SourceKind.Gesture"/> source reads, per tick.</summary>

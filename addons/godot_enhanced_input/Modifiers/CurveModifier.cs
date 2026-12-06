@@ -48,7 +48,8 @@ public partial class CurveModifier : InputModifier
 
     /// <summary>
     /// Shape the vector's length instead of each component (with <see cref="CurveX"/> or <c>Exponent.X</c>); the direction
-    /// stays. For sticks: a per-axis curve bends diagonals towards the axes.
+    /// stays. For sticks: a per-axis curve bends diagonals towards the axes. On a 4D value the length is of all four
+    /// components.
     /// </summary>
     [Export]
     public bool Radial
@@ -60,19 +61,29 @@ public partial class CurveModifier : InputModifier
     private bool _radial;
 
     /// <inheritdoc/>
+    public override Vector4 Apply(Vector4 value, in ModifierContext context)
+    {
+        // A 4D vector keeps its direction too: its whole length is shaped, W included.
+        if (!Radial || context.Kind != ActionValueKind.Axis4D) return base.Apply(value, context);
+        float length = value.Length();
+        return length == 0f ? value : value / length * ShapeLength(length);
+    }
+
+    /// <inheritdoc/>
     public override Vector3 Apply(Vector3 v, in ModifierContext context)
     {
         if (Radial)
         {
             float length = v.Length();
             if (length == 0f) return v;
-            float shaped = _shape == CurveShape.Exponent ? Bend(length, Exponent.X) : CurveX == null ? length : CurveX.Sample(length);
-            return v / length * shaped;
+            return v / length * ShapeLength(length);
         }
         return _shape == CurveShape.Exponent
             ? new Vector3(Bend(v.X, Exponent.X), Bend(v.Y, Exponent.Y), Bend(v.Z, Exponent.Z))
             : new Vector3(Map(CurveX, v.X), Map(CurveY, v.Y), Map(CurveZ, v.Z));
     }
+
+    private float ShapeLength(float length) => _shape == CurveShape.Exponent ? Bend(length, Exponent.X) : CurveX == null ? length : CurveX.Sample(length);
 
     private float Map(Curve curve, float v)
     {

@@ -54,7 +54,6 @@ public partial class InputPlayer
     public event Action<SequenceEventArgs> SequenceEventRaised;
 
     private readonly List<SequenceEventArgs> _sequenceMarkers = new();
-    private readonly List<EnhancedInputAction> _sequenceInjections = new();
 
     /// <summary>Queues a macro's event step reached during a step; it runs once the step's events have been dispatched.</summary>
     /// <summary>
@@ -91,6 +90,33 @@ public partial class InputPlayer
                 _sequenceMarkers.Add(new SequenceEventArgs(this, action, null, shared, moment, reason, step));
     }
 
+    // Per action, its fire-action events (as the layout has them) that would fire it again, directly or through others:
+    // found once per plan, skipped with a warning (the validator reports them as errors).
+    private readonly Dictionary<EnhancedInputAction, HashSet<ActionEvent>> _eventLoops = new();
+    private readonly HashSet<ActionEvent> _warnedEventLoops = new();
+
+    /// <summary>
+    /// Whether a fire-action event of <paramref name="owner"/> closes a loop: the action it fires leads back to
+    /// <paramref name="owner"/> through fire-action events at their actions' start, trigger, completion or cancellation (a
+    /// hold the injection does not finish cancels), so it would fire on every frame without end. Such an event is skipped.
+    /// Macro steps never close one (they need the macro again).
+    /// </summary>
+    private bool IsLoopingFire(EnhancedInputAction owner, IEventEffect effect)
+    {
+        if (owner == null || effect is not ActionEvent e || !BindingValidator.IsPhaseMoment(e.When)) return false;
+        if (!_eventLoops.TryGetValue(owner, out var looping))
+        {
+            _eventLoops[owner] = looping = new HashSet<ActionEvent>();
+            foreach (var (loop, path) in BindingValidator.EventLoopsOf(owner, a => ActionEventsOf(a)))
+            {
+                looping.Add(loop);
+                if (_warnedEventLoops.Add(loop))
+                    GD.PushWarning($"[GodotEnhancedInput] {owner}'s event \"{loop.Name}\" fires it again ({path}): it would fire on every frame, so it is skipped.");
+            }
+        }
+        return looping.Contains(e);
+    }
+
     private static ActionEventMoment? MomentOf(ActionEvents flag) => flag switch
     {
         ActionEvents.Started => ActionEventMoment.Started,
@@ -99,13 +125,6 @@ public partial class InputPlayer
         ActionEvents.Canceled => ActionEventMoment.Canceled,
         _ => null,
     };
-
-    private void ApplySequenceInjections()
-    {
-        if (_sequenceInjections.Count == 0) return;
-        foreach (var action in _sequenceInjections) InjectInput(action, true);
-        _sequenceInjections.Clear();
-    }
 
     private void FlushSequenceMarkers()
     {
@@ -120,7 +139,8 @@ public partial class InputPlayer
                 switch (effect.Kind)
                 {
                     case SequenceEventKind.FireAction:
-                        if (effect.Action != null) _sequenceInjections.Add(effect.Action);
+                        // Injected while the tick runs: seen on the next tick (see InjectInput), unless it would fire a loop.
+                        if (effect.Action != null && !IsLoopingFire(args.Action, effect)) InjectInput(effect.Action, true);
                         break;
                     case SequenceEventKind.SetVariable:
                         if (!string.IsNullOrEmpty(effect.Variable)) Profile.SetSetting(effect.Variable, effect.Value);

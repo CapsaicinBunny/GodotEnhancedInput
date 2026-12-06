@@ -89,8 +89,21 @@ public partial class EnhancedInputDock
             }),
             Callable.From<Vector2, Variant, bool>((_, _) => false),
             Callable.From<Vector2, Variant>((_, _) => { }));
-        center.AddChild(_actions);
-        center.AddChild(BuildLayoutDetail());
+        // The matrix over the selected cell's bindings, in a split the user can drag: the detail scrolls on its own, so
+        // a long one (a layout's binding cards) never squeezes the matrix down to its header.
+        var split = new VSplitContainer { Name = "LayoutSplit", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+        _actions.CustomMinimumSize = new Vector2(0, _ui.Px(150));
+        split.AddChild(_actions);
+        var detailScroll = new ScrollContainer
+        {
+            Name = LayoutDetailScrollName, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, Visible = false,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, _ui.Px(160)),
+        };
+        var detail = BuildLayoutDetail();
+        detail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        detailScroll.AddChild(detail);
+        split.AddChild(detailScroll);
+        center.AddChild(split);
 
         page.AddChild(_ui.ThreePane(null, margin, BuildActionInspector(), "actions", rightWidth: 315));
         page.GetChild<Control>(1).SizeFlagsVertical = SizeFlags.ExpandFill;

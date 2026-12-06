@@ -78,10 +78,14 @@ public sealed partial class RawInputState
     private readonly Dictionary<SourceKey, SourceKey> _physicalOf = new();
     private readonly List<SourceKey> _scratch = new();
     private Vector2 _motion;
+    private Vector2 _screenMotion;
     private Vector2 _position;
 
     /// <summary>Mouse movement summed since the last tick.</summary>
     public Vector2 MouseMotion => _motion;
+
+    /// <summary>Mouse movement in unscaled screen coordinates summed since the last tick.</summary>
+    public Vector2 MouseScreenMotion => _screenMotion;
 
     /// <summary>Last known mouse position in viewport pixels.</summary>
     public Vector2 MousePosition => _position;
@@ -390,10 +394,11 @@ public sealed partial class RawInputState
     /// <summary>
     /// The physical key behind a logical or label key, as learned from the key events received (so
     /// that consuming "Space" means the same key whichever way a binding names it). A side is dropped:
-    /// consuming Left Shift consumes Shift. Other channels are returned unchanged.
+    /// consuming Left Shift consumes Shift. Both mouse motion channels refer to the same physical input.
     /// </summary>
     public SourceKey PhysicalOf(in SourceKey key)
-        => (key.Kind is RawKind.LogicalKey or RawKind.KeyLabel && _physicalOf.TryGetValue(key, out var physical) ? physical : key).WithoutSide();
+        => (key.Kind is RawKind.LogicalKey or RawKind.KeyLabel && _physicalOf.TryGetValue(key, out var physical) ? physical : key)
+            .WithoutMouseCoordinateSpace().WithoutSide();
 
     /// <summary>The value a channel has for this tick (see the class summary). Nothing is masked.</summary>
     public Vector4 Read(in SourceKey key) => Read(key, null);
@@ -408,6 +413,8 @@ public sealed partial class RawInputState
         {
             case RawKind.MouseMotion:
                 return !_frameStep || Masked(mask, key) ? Vector4.Zero : V4(_motion.X, _motion.Y, 0f);
+            case RawKind.MouseScreenMotion:
+                return !_frameStep || Masked(mask, key) ? Vector4.Zero : V4(_screenMotion.X, _screenMotion.Y, 0f);
             case RawKind.MouseWheel:
                 return !_frameStep || Masked(mask, key) ? Vector4.Zero : V4(_wheel.X, _wheel.Y, 0f);
             case RawKind.Gesture:
@@ -501,7 +508,7 @@ public sealed partial class RawInputState
     {
         foreach (var queue in _pending.Values) queue.BaseFresh = false;   // the next frame's samples start a new run
         _frameStep = true;
-        _motion = Vector2.Zero;
+        _motion = _screenMotion = Vector2.Zero;
         _wheel = Vector2.Zero;
         _touchDrag.Clear();
         _virtualDelta.Clear();
@@ -546,7 +553,7 @@ public sealed partial class RawInputState
         _twoFingerDrag = _swipe = Vector2.Zero;
         _touchDrag.Clear();
         _virtualDelta.Clear();
-        _motion = Vector2.Zero;
+        _motion = _screenMotion = Vector2.Zero;
     }
 
     /// <summary>Forgets all channels of one joypad (e.g. when it disconnects). Held channels are cut off, not released.</summary>
@@ -597,7 +604,7 @@ public sealed partial class RawInputState
             if (key.Kind is RawKind.PhysicalKey or RawKind.LogicalKey or RawKind.KeyLabel or RawKind.MouseButton or RawKind.PenPressure or RawKind.PenTilt or RawKind.PenEraser)
                 _scratch.Add(key);
         foreach (var key in _scratch) Cancel(key, reason);
-        _motion = Vector2.Zero;
+        _motion = _screenMotion = Vector2.Zero;
         _wheel = Vector2.Zero;
     }
 

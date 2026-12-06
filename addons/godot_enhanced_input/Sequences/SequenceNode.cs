@@ -98,6 +98,13 @@ public abstract partial class SequenceNode : Resource
     /// <summary>Adds the actions the node reads.</summary>
     public virtual void CollectActions(List<EnhancedInputAction> into) => Only?.CollectActions(into);
 
+    /// <summary>
+    /// Adds the raw inputs the node reads itself (keys, buttons, sticks; not the inputs of actions it reads), so its
+    /// mapping's context can ignore those held when it opens. <paramref name="visiting"/> holds the sequences being
+    /// walked (a sequence nested in itself is walked once).
+    /// </summary>
+    internal virtual void CollectInputs(List<InputSource> into, HashSet<InputSequence> visiting) { }
+
     /// <summary>Called when the node is reached (the run's state is already reset).</summary>
     public virtual void Enter(in SequenceContext context, NodeRun run) { }
 
@@ -115,27 +122,47 @@ public abstract partial class SequenceNode : Resource
         if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
     }
 
-    /// <summary>The value after the modifier nodes wired into this step (in order; ones that cannot apply are skipped).</summary>
-    protected static Vector4 Modify(in SequenceContext context, NodeRun run, Vector4 value, ActionValueKind kind)
+    /// <summary>
+    /// The value after the modifier nodes wired into this step (in order; ones that cannot apply are skipped).
+    /// <paramref name="nature"/> is what the value is — an input's own (<see cref="InputSource.Nature"/>: mouse motion is
+    /// an amount per tick) — so delta-time modifiers treat it as a binding's modifiers would.
+    /// </summary>
+    protected static Vector4 Modify(in SequenceContext context, NodeRun run, Vector4 value, ActionValueKind kind, ValueNature nature = ValueNature.State)
     {
         var chain = run.Chain;
         for (int i = 0; i < chain.Length; i++)
         {
             var modifier = chain[i].Modifier;
             if (modifier == null || !modifier.SupportsValueKind(kind)) continue;
-            value = modifier.Run(value, new ModifierContext(kind, context.Delta, context.Player, run.Memories[i]));
+            value = modifier.Run(value, new ModifierContext(kind, context.Delta, context.Player, run.Memories[i], nature));
         }
         return value;
     }
 
-    /// <summary>The kind of value an input gives (a button: one axis, a stick: two…).</summary>
-    protected static ActionValueKind KindOf(InputSource source) => BindingValidator.Dimensions(source) switch
+    /// <summary>
+    /// The kind of value an input gives, as the input says (<see cref="InputSource.Axes"/>: a button one axis, a stick
+    /// two…); for an input that does not say (a virtual or device control), the widest kind, as the editor shows it.
+    /// </summary>
+    protected static ActionValueKind KindOf(InputSource source) => KindOfAxes(source?.Axes ?? 4);
+
+    /// <summary>
+    /// The kind of value an input gives at this sample: what the input says, else what the sample holds (its last
+    /// non-zero axis), so a virtual control set to a number is never handed to modifiers as four axes.
+    /// </summary>
+    protected static ActionValueKind KindOf(InputSource source, Vector4 sample) => KindOfAxes(source?.Axes ?? AxesOf(sample));
+
+    private static int AxesOf(Vector4 sample) => sample.W != 0f ? 4 : sample.Z != 0f ? 3 : sample.Y != 0f ? 2 : 1;
+
+    private static ActionValueKind KindOfAxes(int axes) => axes switch
     {
         <= 1 => ActionValueKind.Axis1D,
         2 => ActionValueKind.Axis2D,
         3 => ActionValueKind.Axis3D,
         _ => ActionValueKind.Axis4D,
     };
+
+    /// <summary>A step whose input does not say its shape: the kind of its value comes from each sample (see <see cref="KindOf(InputSource, Vector4)"/>).</summary>
+    internal virtual bool StepKindFromSamples => false;
 
     /// <summary>How strongly a raw value is pushed: a button's press, a stick's length.</summary>
     protected static float PushOf(Vector4 value) => Mathf.Max(new Vector2(value.X, value.Y).Length(), Mathf.Max(Mathf.Abs(value.Z), Mathf.Abs(value.W)));

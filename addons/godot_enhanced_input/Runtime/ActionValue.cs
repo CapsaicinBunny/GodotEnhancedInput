@@ -346,6 +346,24 @@ public readonly struct ActionValue : IEquatable<ActionValue>
         => Kind == other.Kind && Raw == other.Raw && Lane1 == other.Lane1 && Lane2 == other.Lane2 && Lane3 == other.Lane3 && Flags == other.Flags
            && Phase == other.Phase && ReferenceEquals(Payload, other.Payload);
 
+    /// <summary>
+    /// Like <see cref="ContentEquals"/>, with each number allowed to differ by up to <paramref name="tolerance"/>; the
+    /// kind, flags, phase and payload (a new record: a new skeleton, a new device record) must still be the same. A sample
+    /// that only has a newer time is the same content.
+    /// </summary>
+    public bool ContentEqualsWithin(in ActionValue other, float tolerance)
+    {
+        if (tolerance <= 0f) return ContentEquals(other);
+        return Kind == other.Kind && Flags == other.Flags && Phase == other.Phase && ReferenceEquals(Payload, other.Payload)
+               && Near(Raw, other.Raw, tolerance) && Near(Lane1, other.Lane1, tolerance) && Near(Lane2, other.Lane2, tolerance) && Near(Lane3, other.Lane3, tolerance);
+
+        static bool Near(Vector4 a, Vector4 b, float tolerance)
+        {
+            var d = (a - b).Abs();
+            return d.X <= tolerance && d.Y <= tolerance && d.Z <= tolerance && d.W <= tolerance;
+        }
+    }
+
     // ------------------------------------------------------------------
     //  Structured readings
     // ------------------------------------------------------------------

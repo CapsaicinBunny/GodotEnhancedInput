@@ -538,4 +538,26 @@ public class SequenceTests
         quantize.GraphPosition.X.Should().BeGreaterThan(hysteresis.GraphPosition.X, "a chain runs left to right, in its order");
         Box(quantize).End.X.Should().BeLessThanOrEqualTo(press.GraphPosition.X, "and ends left of the step it feeds");
     }
+
+    [Fact]
+    public void AnIncompleteCombo_BecomesAMacroThatStaysInert()
+    {
+        var jump = EnhancedInputAction.Button("jump");
+        var spin = EnhancedInputAction.Button("spin");
+        var combo = new ComboTrigger();
+        combo.Steps.Add(ComboStep.Create(jump));
+        combo.Steps.Add(null);
+        var sequence = SequenceBuilder.FromCombo(combo);
+        sequence.Nodes.OfType<PressNode>().Should().HaveCount(2, "the empty step is kept, to fill in");
+
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, Godot.Key.Space),
+            Make.Bind(spin, InputSource.Nothing(), new SequenceTrigger { Sequence = sequence })));
+        bool fired = false;
+        for (int i = 0; i < 4; i++)
+        {
+            rig.Press(Godot.Key.Space).Tick().Release(Godot.Key.Space).Tick();
+            fired |= rig.Player.WasTriggered(spin);
+        }
+        fired.Should().BeFalse("the combo never fired with a step missing, and neither does its macro");
+    }
 }

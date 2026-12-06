@@ -117,7 +117,7 @@ public class TriggerModeTests
         var superseded = new[]
         {
             typeof(HysteresisTrigger), typeof(HoldReleaseTrigger), typeof(MultiTapTrigger), typeof(RepeatTrigger),
-            typeof(ChordTrigger), typeof(ChordBlockerTrigger), typeof(PredicateTrigger),
+            typeof(ChordTrigger), typeof(ChordBlockerTrigger), typeof(PredicateTrigger), typeof(ComboTrigger),
         };
         BindingEditing.TriggerTypes.Should().NotContain(superseded);
         BindingEditing.TriggerTypes.Should().Contain(typeof(ConditionTrigger));
@@ -126,6 +126,7 @@ public class TriggerModeTests
         BindingEditing.SupersededBy(typeof(HysteresisTrigger)).Should().Be(typeof(ThresholdTrigger));
         BindingEditing.SupersededBy(typeof(HoldReleaseTrigger)).Should().Be(typeof(HoldTrigger));
         BindingEditing.SupersededBy(typeof(ChordTrigger)).Should().Be(typeof(ConditionTrigger));
+        BindingEditing.SupersededBy(typeof(ComboTrigger)).Should().Be(typeof(SequenceTrigger), "combos are macros now");
         BindingEditing.CreateTrigger("MultiTap").Should().BeOfType<MultiTapTrigger>("code that names them still works");
         BindingEditing.CreateTrigger("Chord").Should().BeOfType<ChordTrigger>();
     }

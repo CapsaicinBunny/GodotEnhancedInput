@@ -92,7 +92,11 @@ public sealed partial class RawInputState
                         Set(SourceKey.ForPen(PenChannel.Eraser), motion.PenInverted && motion.Pressure > 0f ? 1f : 0f);
                     }
                 }
-                if (StageAllows(stage, raising: true)) _motion += motion.Relative;
+                if (StageAllows(stage, raising: true))
+                {
+                    _motion += motion.Relative;
+                    _screenMotion += motion.ScreenRelative;
+                }
                 return true;
             }
             case InputEventPanGesture pan:

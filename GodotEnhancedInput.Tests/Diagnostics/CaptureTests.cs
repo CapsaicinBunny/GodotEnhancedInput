@@ -25,7 +25,11 @@ public class CaptureTests
         capture.Observe(Axis(7, 0.9f, device: 1), t += 1000);
         capture.Observe(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = 0 }, t += 1000);
         // Mouse, wheel, key, touch, sensors.
-        capture.Observe(new InputEventMouseMotion { Relative = new Vector2(3, -2), Velocity = new Vector2(300, -200), Position = new Vector2(10, 20) }, t += 1000).Should().Be(3);
+        capture.Observe(new InputEventMouseMotion
+        {
+            Relative = new Vector2(3, -2), ScreenRelative = new Vector2(6, -4),
+            Velocity = new Vector2(300, -200), Position = new Vector2(10, 20),
+        }, t += 1000).Should().Be(4);
         capture.Observe(new InputEventMouseButton { ButtonIndex = MouseButton.WheelDown, Pressed = true, Factor = 1f }, t += 1000);
         capture.Observe(new InputEventKey { PhysicalKeycode = Key.W, Pressed = true }, t += 1000);
         capture.Observe(new InputEventKey { PhysicalKeycode = Key.W, Pressed = true, Echo = true }, t += 1000).Should().Be(0, "repeats are not input");
@@ -42,6 +46,8 @@ public class CaptureTests
         capture.Get("pad1/axis 7").Should().NotBeNull("axes past the standard six (pedals, throttles) are captured by index");
         capture.Get("pad0/A").Kind.Should().Be(CaptureKind.Button);
         capture.Get("mouse/motion").Unit.Should().Be("px");
+        capture.Get("mouse/motion").Last.Should().Be(new Vector3(3, -2, 0));
+        capture.Get("mouse/screen_motion").Last.Should().Be(new Vector3(6, -4, 0));
         capture.Get("mouse/velocity").Last.Should().Be(new Vector3(300, -200, 0));
         capture.Get("mouse/wheel").Last.Y.Should().Be(-1f);
         capture.Get("keyboard/W").Count.Should().Be(1);

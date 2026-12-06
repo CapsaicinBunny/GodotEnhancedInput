@@ -100,6 +100,43 @@ public class PerformanceTests
         Report("numeric event bursts", result);
     }
 
+    /// <summary>
+    /// AUD (scheduling): an input-heavy frame (16 keys down and up: 32 steps) with and without 100 macros that read none
+    /// of those keys. Every step evaluates every action that reads other actions or its own inputs, so the macros cost
+    /// at each step; this measures how much before scheduling them by what they read.
+    /// </summary>
+    [Fact(Explicit = true)]
+    public void Macros_BesideAnEventBurst()
+    {
+        static Rig Burst(int macros)
+        {
+            var rig = new Rig();
+            var plain = EnhancedInputMappingContext.Create("plain");
+            foreach (var key in Keys) plain.Add(Make.Action($"k{key}"), InputSource.ForKey(key));
+            rig.Add(plain);
+            var unrelated = new[] { Key.F1, Key.F2, Key.F3, Key.F4, Key.F5, Key.F6, Key.F7, Key.F8, Key.F9, Key.F10, Key.F11, Key.F12 };
+            var special = EnhancedInputMappingContext.Create("macros");
+            for (int m = 0; m < macros; m++)
+            {
+                var sequence = InputSequence.Chain(
+                    PressNode.Of(InputSource.ForKey(unrelated[m % unrelated.Length])),
+                    new PressNode { Input = InputSource.ForKey(unrelated[(m + 1) % unrelated.Length]), MaxSeconds = 0.3f },
+                    new PressNode { Input = InputSource.ForKey(unrelated[(m + 2) % unrelated.Length]), MaxSeconds = 0.3f });
+                special.Add(Make.Action($"macro{m}"), InputSource.Nothing(), new SequenceTrigger { Sequence = sequence });
+            }
+            rig.Add(special);
+            rig.Tick(30);
+            return rig;
+        }
+        void Feed(Rig rig)
+        {
+            for (int k = 0; k < Keys.Length; k++) rig.Player.FeedEvent(Rig.KeyEvent(Keys[k], true));
+            for (int k = 0; k < Keys.Length; k++) rig.Player.FeedEvent(Rig.KeyEvent(Keys[k], false));
+        }
+        using (var without = Burst(0)) Report("event burst, no macros", Measure(without, _ => Feed(without)));
+        using (var with = Burst(100)) Report("event burst, 100 unrelated macros", Measure(with, _ => Feed(with)));
+    }
+
     [Fact(Explicit = true)]
     public void Numeric_Profiling()
     {

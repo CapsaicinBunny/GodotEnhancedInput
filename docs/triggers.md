@@ -7,7 +7,10 @@ combined value of the firing bindings and decide the action's phase). Timers adv
 completes and a pulse repeats while no new events arrive.
 
 Every trigger has an **actuation threshold** (default 0.5): the magnitude at which a value counts
-as actuated. Zero is never actuated.
+as actuated. Zero is never actuated. A **release threshold** below it (`ReleaseThreshold`; 0, the default,
+releases where it presses) makes a band: pressed at 0.55, an analog trigger stays pressed until it falls below
+0.45, so noise around 0.5 does not press twice. A Pressed trigger fires once, a Hold keeps its progress, a Tap ends
+on the lower crossing. Structured values are actuated by their flags and ignore both.
 
 ## Built-in triggers
 
@@ -19,19 +22,19 @@ as actuated. Zero is never actuated.
 | `PressedTrigger` | explicit | Triggered on the tick the value becomes actuated, then idle while held. | — |
 | `ReleasedTrigger` | explicit | Ongoing while actuated; triggered on the tick it is released. | — |
 | `HoldTrigger` | explicit | Ongoing until held for `HoldSeconds`, then triggered (every tick, or once with `OneShot`). Released early → idle → the action is canceled. With `FireOnRelease` it is a charge: ongoing while held, triggered for one tick on release if held at least `HoldSeconds` — and, with `MaxSeconds`, no longer than that (held too long, the charge fizzles: idle until released). | `HoldSeconds`, `OneShot`, `FireOnRelease`, `MaxSeconds` |
-| `TapTrigger` | explicit | Ongoing while held; triggered on release if released within `TapSeconds`; held longer → canceled. With `Taps` above 1, triggered on the release that completes that many taps (2: a double tap); each press must be released within `TapSeconds` and the next must start within `GapSeconds`, otherwise it starts over; with `MaxDistance`, every tap must land within that many pixels of the first (a double-click on one spot). `TapSeconds` 0 accepts presses of any length: with several taps, that counts mashing. | `TapSeconds`, `Taps`, `GapSeconds`, `MaxDistance` |
+| `TapTrigger` | explicit | Ongoing while held; triggered on release if released within `TapSeconds`; held longer → canceled. With `Taps` above 1, triggered on the release that completes that many taps (2: a double tap); each press must be released within `TapSeconds` and the next must start within `GapSeconds`, otherwise it starts over; with `MaxDistance`, every tap must land within that many pixels of the first (a double-click on one spot), measured at the pointer that made it: a touch binding's finger, the mouse for a mouse button or an input without a pointer. `TapSeconds` 0 accepts presses of any length: with several taps, that counts mashing. With **`Exclusive`** it fires only for exactly `Taps` taps: after the last release it waits `GapSeconds` for another (see [single and double tap](#single-and-double-tap-on-one-key)). | `TapSeconds`, `Taps`, `GapSeconds`, `MaxDistance`, `Exclusive` |
 | `PulseTrigger` | explicit | While held: triggered on the first tick (`TriggerOnStart`), then every `IntervalSeconds`, ongoing in between; after `MaxPulses` (0 = unlimited, the start pulse counts) idle until released. With `InitialDelaySeconds` (−1: the interval) the second pulse waits longer — a held key in a text field: the press, a pause, then quick repeats. | `IntervalSeconds`, `TriggerOnStart`, `InitialDelaySeconds`, `MaxPulses` |
 | `ConditionTrigger` | by `Mode` | Asks an [`InputCondition`](conditions.md): **Require** (implicit) — the binding fires only while it holds (chords: "requires Sprint triggered"); **Block** (blocker) — quiet while it holds ("not while aiming"); **Fire** (explicit) — fires while it holds, whatever its own input. `CheckAt` **AtPress** asks once, when the binding's input goes down, and keeps the answer until release: modifier-first chords. | `Condition`, `Mode`, `CheckAt` |
 | `ComboTrigger` | explicit | Steps of other actions, in order, each within its time limit. Ongoing while partway; triggered when the last step completes. Starts over on timeout, on a step action completing out of order, or when a cancel action triggers. `ToleranceSeconds` lets near-simultaneous steps arrive in either order; `IgnoreOutOfOrder` keeps stray steps from breaking it. | `Steps` (`ComboStep`: action, completing events, time limit), `CancelActions`, `ToleranceSeconds`, `IgnoreOutOfOrder` |
 | `BufferTrigger` | explicit | Input buffering in data: a press stays triggered for `BufferSeconds`, held or not; a new press restarts it. Read it with `ConsumeTriggered` so one press is used once (see [buffering](#input-buffering)). | `BufferSeconds` |
 | `CooldownTrigger` | blocker | After the action fired, it cannot fire again for `CooldownSeconds`. Shared by all the action's bindings; never cuts an activation short. `Remaining(player, action)` for a cooldown display. | `CooldownSeconds` |
 | `DirectionTrigger` | explicit | Triggered while a 2D value points into a sector (`Direction` ± `SectorDegrees`/2) and is actuated — directional attacks, 4/8-way gestures, radial menus. `Once` fires on entering the sector. Up is (0, −1). | `Direction`, `SectorDegrees`, `Once` |
-| `ReleaseVelocityTrigger` | explicit | Ongoing while actuated; on release, triggered for one tick if the value moved at least `MinSpeed` per second during the last `WindowSeconds` — throws, flings, quick swipes. `Measure`: a position (stick, pointer) or per-tick motion (mouse motion, drags). | `MinSpeed`, `WindowSeconds`, `Measure` |
+| `ReleaseVelocityTrigger` | explicit | Ongoing while actuated; on release, triggered for one tick if the value moved at least `MinSpeed` per second during the last `WindowSeconds` — throws, flings, quick swipes. The window is time, whatever the input rate: a fast move inside it counts at 60 and at 240 samples a second. `Measure`: a position (stick, pointer) or per-tick motion (mouse motion, drags). | `MinSpeed`, `WindowSeconds`, `Measure` |
 | `ToggleTrigger` | explicit | Each press flips it on or off; triggered while on (toggle crouch, toggle aim). Starts off again when the binding is suppressed. | — |
-| `ThresholdTrigger` | explicit | Triggered for one tick when the magnitude crosses `Threshold` rising, falling or either way; or, with **WhileAbove**, for as long as it is above — on at `Threshold + Band/2`, off only at `Threshold − Band/2` or zero, for analog triggers resting near a threshold. `Band` stops a noisy value from flickering across. | `Threshold`, `Band`, `Direction` |
-| `FlickTrigger` | explicit | Triggered for one tick when a stick goes from rest to nearly full travel within `MaxSeconds`. Read the direction from the value on that tick. | `RestRadius`, `FlickRadius`, `MaxSeconds` |
+| `ThresholdTrigger` | explicit | Triggered for one tick when the magnitude crosses `Threshold` rising, falling or either way; or, with **WhileAbove**, for as long as it is above — on at `Threshold + Band/2` (the edge counts as above), off only below `Threshold − Band/2` or at zero, for analog triggers resting near a threshold; a value resting exactly on a threshold without a band crosses once. A value at rest (zero) never crosses up. `Band` stops a noisy value from flickering across. | `Threshold`, `Band`, `Direction` |
+| `FlickTrigger` | explicit | Triggered for one tick when a stick goes from rest to nearly full travel within `MaxSeconds`; with a `Direction`, only a flick that way, within `SectorDegrees` (flick right to dodge). Read the direction from the value on that tick. A stick already pushed when the trigger starts watching must come back to rest first. A macro's Flick step recognizes flicks the same way. | `RestRadius`, `FlickRadius`, `MaxSeconds`, `Direction`, `SectorDegrees` |
 | `DistanceTrigger` | explicit | For movement (mouse motion, drags): triggered once the movement since it started adds up to `Distance` — "drag 20 px before it counts". | `Distance`, `ResetSeconds`, `OneShot` |
-| `DwellTrigger` | explicit | Look (or point) and hold still to select: ongoing while a position stays within `Radius` of where it settled, triggered once after `DwellSeconds` (again only after it moves away, or every `DwellSeconds` with `Repeat`). Zero counts as "no gaze". For eye trackers, head pointers, accessibility. | `Radius`, `DwellSeconds`, `Repeat` |
+| `DwellTrigger` | explicit | Look (or point) and hold still to select: ongoing while a position stays within `Radius` of where it settled, triggered once after `DwellSeconds` (again only after it moves away, or every `DwellSeconds` with `Repeat`). A structured value (a touch contact, a pose) says itself whether it is there, so a finger down dwells at the origin too and lifting it starts over; for a plain number, zero counts as "no gaze". For eye trackers, head pointers, accessibility. | `Radius`, `DwellSeconds`, `Repeat` |
 
 On [structured actions](structured-values.md), actuation comes from the value's flags, not from a
 threshold: Pressed fires when a contact begins or a pose becomes tracked, Released when the finger lifts,
@@ -133,6 +136,13 @@ Two bindings on F in the same context: Inspect with `TapTrigger` and Pick up wit
 (`OneShot`). A quick tap triggers Inspect on release and cancels Pick up; a long press triggers
 Pick up and cancels Inspect.
 
+## Single and double tap on one key
+
+Select with a `TapTrigger` (`Exclusive`) and Open with a `TapTrigger` (`Taps` 2), on the same input and with
+the same `GapSeconds`. One tap selects, once the gap has passed with no second tap; two taps open, and select does
+not fire. Exactly one of them fires. The price is the wait: the single tap fires a gap after its release. Each
+binding and each player keeps its own count, so two players' taps never mix.
+
 ## Superseded triggers
 
 These are now a mode of the trigger that covers them. They still load and behave as before — saved
@@ -147,6 +157,7 @@ mappings keep their property names — but *Add trigger* and the Inspector no lo
 | `ChordTrigger` (`ChordAction`) | `ConditionTrigger`, **Require**, `ActionTriggeredCondition` |
 | `ChordBlockerTrigger` (`BlockingAction`) | `ConditionTrigger`, **Block**, `ActionTriggeredCondition` |
 | `PredicateTrigger` (`Evaluator`, `TriggerRole`) | `ConditionTrigger` with a `PredicateCondition`; a C# `Evaluator` that returns a phase still works |
+| `ComboTrigger` (`Steps`, `CancelActions`) | a macro: `SequenceTrigger` (`SequenceBuilder.FromCombo`). *Convert combos to macros…* in the Problems tab converts the project's combos when asked (undoable), and a combo's card has *Convert to macro*. A combo's `ToleranceSeconds` and its restart on a step out of turn have no macro form: in the macro a stray press is ignored and the steps come in order. |
 
 ## Writing your own
 

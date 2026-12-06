@@ -71,11 +71,17 @@ public partial class EnhancedInputAction
     /// <summary>True on the frame the action fired (its triggers were met).</summary>
     public bool WasTriggered(InputPlayer player = null) => PlayerOr(player)?.WasTriggered(this) ?? false;
 
-    /// <summary>True on the frame its input went down (the action started), whatever its triggers.</summary>
+    /// <summary>True on the frame its input went down, whatever its triggers do (see <see cref="InputEdges"/>).</summary>
     public bool WasPressed(InputPlayer player = null) => PlayerOr(player)?.WasPressed(this) ?? false;
 
-    /// <summary>True on the frame its input was let go after the action fired (completed; not when cut off).</summary>
+    /// <summary>True on the frame its input was let go (all of it; not when taken away). See <see cref="InputPlayer.WasReleased"/>.</summary>
     public bool WasReleased(InputPlayer player = null) => PlayerOr(player)?.WasReleased(this) ?? false;
+
+    /// <summary>True on the frame the action started: left idle (its triggers' lifecycle).</summary>
+    public bool WasStarted(InputPlayer player = null) => PlayerOr(player)?.WasStarted(this) ?? false;
+
+    /// <summary>True on the frame the action completed: went idle after firing (its triggers' lifecycle; not when cut off).</summary>
+    public bool WasCompleted(InputPlayer player = null) => PlayerOr(player)?.WasCompleted(this) ?? false;
 
     /// <summary>True on the frame the action ended without firing, or was cut off (see <see cref="ActionState.EndReason"/>).</summary>
     public bool WasCanceled(InputPlayer player = null) => PlayerOr(player)?.WasCanceled(this) ?? false;
@@ -99,8 +105,14 @@ public partial class EnhancedInputAction
     /// <summary>True if the action fired since the previous frame of a loop.</summary>
     public bool WasTriggered(InputLoop loop, InputPlayer player = null) => PlayerOr(player)?.GetFrame(loop).WasTriggered(this) ?? false;
 
-    /// <summary>True if the action was released after firing since the previous frame of a loop.</summary>
+    /// <summary>True if the action's input was let go since the previous frame of a loop.</summary>
     public bool WasReleased(InputLoop loop, InputPlayer player = null) => PlayerOr(player)?.GetFrame(loop).WasReleased(this) ?? false;
+
+    /// <summary>True if the action started (left idle) since the previous frame of a loop.</summary>
+    public bool WasStarted(InputLoop loop, InputPlayer player = null) => PlayerOr(player)?.GetFrame(loop).WasStarted(this) ?? false;
+
+    /// <summary>True if the action completed (went idle after firing) since the previous frame of a loop.</summary>
+    public bool WasCompleted(InputLoop loop, InputPlayer player = null) => PlayerOr(player)?.GetFrame(loop).WasCompleted(this) ?? false;
 
     /// <summary>True if the action ended without firing, or was cut off, since the previous frame of a loop.</summary>
     public bool WasCanceled(InputLoop loop, InputPlayer player = null) => PlayerOr(player)?.GetFrame(loop).WasCanceled(this) ?? false;

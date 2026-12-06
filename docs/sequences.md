@@ -90,7 +90,7 @@ steps (below), and **◂ action** returns.
    - The status line says when it fired, which event markers were passed, or why it broke (too late, or cancelled).
    - Esc stops the test.
 
-A combo's card in the mapping editor has **Convert to sequence**, which turns a `ComboTrigger` into the equivalent graph.
+Combos are macros: **Convert combos to macros…** in the Problems tab (shown while the project has combos) turns every `ComboTrigger` in its contexts, actions and layouts into the equivalent macro, one undoable step, after saying what a macro cannot keep; a combo's card in the mapping editor has **Convert to macro** for one at a time. Nothing converts on its own. An incomplete combo's macro keeps its empty step, so it does not fire until that is filled in. A combo's tolerance and its restart on a step out of turn have no macro form: in the macro a stray press is ignored and the steps come in order.
 
 ## Steps
 
@@ -99,7 +99,7 @@ A combo's card in the mapping editor has **Convert to sequence**, which turns a 
 | `PressNode` | An input (a key, a button, an axis pushed past half): its press, its release, or a hold of a set time. Or another action, at the moment you pick (see below). A press must be fresh: an input already held when the step is reached doesn't count. A release counts only when the input is let go: one taken away (its context removed, its device lost, the mode changed) is not a release. | `Source`, `Input`, `Action`, `Moment`, `ActionMoment`, `HoldSeconds` |
 | `TriggerNode` | [Triggers](triggers.md) firing on an input or an action's value: hold A for 1 s, double-tap X, pulse while held, a throttle past 80 %, a flick, your own triggers. Several triggers combine as on a binding: explicit, implicit, blockers. They start afresh each time the step is reached, so an input already held then doesn't fire a press. | `Source`, `Input`, `Action`, `Triggers` |
 | `ChordNode` | Several inputs or actions pressed together, in any order, all within `WindowSeconds` of each other. An action counts while its input is held, not while it is triggered, so actions with one-shot triggers chord too. | `Inputs`, `Actions`, `WindowSeconds` |
-| `MotionNode` | A stick or 2D action motion (see below). Directions are as on screen: up is (0, −1). | `Source`, `Input`, `Action`, `Kind`, `Direction`, `SectorDegrees`, `Sense`, `Degrees`, `ReverseToleranceDegrees`, `MaxJumpDegrees`, `MinRadius`, `ChargeSeconds`, `FlickSeconds` |
+| `MotionNode` | A stick or 2D action motion (see below). Directions are as on screen: up is (0, −1). | `Source`, `Input`, `Action`, `Kind`, `Direction`, `SectorDegrees`, `Sense`, `Degrees`, `ReverseToleranceDegrees`, `MaxJumpDegrees`, `MinRadius`, `ChargeSeconds`, `FlickSeconds`, `FlickRestRadius`, `FlickRadius`, `FlickTowardsDirection` |
 | `WaitNode` | A time to pass. | `Seconds` |
 | `ConditionNode` | Until a [condition](conditions.md) holds. | `Condition` |
 | `EventNode` | Passes straight on, and does one of three things (see below). | `Kind`, `EventName`, `Action`, `Haptic`, `Strength` |
@@ -109,7 +109,9 @@ A combo's card in the mapping editor has **Convert to sequence**, which turns a 
 - **Direction:** the stick points into a sector.
 - **Quarter circle** and **half circle:** a turn that ends at `Direction`.
 - **Rotation:** a turn of at least `Degrees`, clockwise or counter-clockwise, ending anywhere.
-- **Flick:** from rest to full travel quickly.
+- **Flick:** from rest (`FlickRestRadius`) to full travel (`FlickRadius`) within `FlickSeconds`; with
+  `FlickTowardsDirection`, only towards `Direction`, within `SectorDegrees`. Recognized exactly as by `FlickTrigger`: a
+  stick already pushed when the step is reached must come back to rest first.
 - **Charge:** held in a direction for `ChargeSeconds`.
 
 **How a turn is measured** (quarter circle, half circle, rotation):
@@ -165,6 +167,12 @@ axis, or a scale.
 - **Adding one:** drag from a value port into empty space, or pick a modifier from **Add step…** while a step is
   selected.
 - **Skipped modifiers:** a modifier that can't apply to the step's kind of value is skipped.
+- **Per-tick inputs:** a step's modifiers know what its input is (mouse motion is an amount per tick), so a
+  delta-time scale treats it as a binding's would.
+
+A Trigger step combines its triggers exactly as a mapping does (explicit, implicit and blocker roles; with no
+explicit trigger, any non-zero value counts), so a step and the equivalent mapping fire together. A step with no
+trigger at all never does.
 
 In code, call `sequence.LinkValue(modifierNode.Id, step.Id)`. `ModifiersOf(step.Id)` lists the chain.
 
@@ -214,12 +222,13 @@ within one frame are seen in order. They allocate nothing per frame.
 | `sequence-instant-cycle` | Error | Markers are linked in a loop with no step in it. |
 | `sequence-value-cycle` | Error | Modifier nodes are wired in a loop. |
 | `sequence-structured-value` | Error | A Trigger or Motion step reads a structured value (see above). |
-| `action-event-loop` | Error | An action's events fire it again, directly or through other actions, when it starts, triggers or completes: it would fire every frame. |
+| `action-event-loop` | Error | An action's events fire it again, directly or through other actions, when it starts, triggers, completes or is canceled: it would fire every frame. |
 | `sequence-dead-end` | Warning | A step reached from the start can never reach an end: a run that goes that way always breaks. |
 | `sequence-modifier-kind` | Warning | A wired modifier can't apply to its step's value, or the step runs no modifiers (it waits for an action's input or events). |
 | `sequence-chord-duplicate` | Warning | A chord lists the same input or action twice. |
 | `sequence-ambiguous-alternatives` | Warning | Two alternatives after a step wait for the same thing: the first always wins. |
 | `sequence-no-steps` | Warning | The sequence has only markers: a run never starts, so it never fires. |
+| `sequence-nested-cycle` | Error | The macro contains itself through a Trigger step's Sequence trigger, directly or through other macros. The nested copy never fires (a player refuses to step a macro inside itself). Loops back to an earlier step in the macro's own graph are not this: they wait for new input. |
 
 A step that waits for an action that no checked context binds is reported as `unbound-trigger-action`. Conditions in
 steps are checked as [conditions](conditions.md#validation).

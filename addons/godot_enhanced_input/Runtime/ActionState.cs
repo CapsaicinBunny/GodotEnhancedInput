@@ -91,6 +91,20 @@ public sealed class ActionState
     public ActionEvents StepEvents { get; private set; }
 
     /// <summary>
+    /// Whether the action's input is down: its bindings combined after their own modifiers (and injected input) are
+    /// non-zero, whatever its triggers do. See <see cref="InputEdges"/>.
+    /// </summary>
+    public bool IsInputDown { get; private set; }
+
+    /// <summary>
+    /// The input edges of the last tick: <see cref="GodotEnhancedInput.InputEdges.Pressed"/> when the input went down,
+    /// <see cref="GodotEnhancedInput.InputEdges.Released"/> when it was let go (both when a press and its release came
+    /// in one frame). Unlike <see cref="Events"/>, which follow the triggers (a Pressed trigger completes while the
+    /// key is still held), these follow the input itself.
+    /// </summary>
+    public InputEdges InputEdges { get; private set; }
+
+    /// <summary>
     /// Why the action last went idle: <see cref="InputEndReason.Released"/> for a genuine release, or the
     /// reason it was cut off (device lost, focus lost, context removed…). Cut-off actions raise
     /// <see cref="ActionEvents.Canceled"/>, never <see cref="ActionEvents.Completed"/>, and release-based
@@ -178,6 +192,9 @@ public sealed class ActionState
     // The injected input gave the value last time and owns the action (structured kinds).
     internal bool OwnerIsInjection;
 
+    // Injected input reached the action at its last evaluation (its end, when it was the only input, is a release).
+    internal bool Injected;
+
     // The step (plus one) the injected input became actuated, 0 while it is not (BindingOwnership.Latest).
     internal ulong InjectionActuatedSince;
 
@@ -196,6 +213,9 @@ public sealed class ActionState
     internal ModifierMemory[] ModifierMemories = System.Array.Empty<ModifierMemory>();
     internal TriggerMemory[] TriggerMemories = System.Array.Empty<TriggerMemory>();
     internal object ModifierList, TriggerList;   // the lists the memories belong to (a layout may swap them)
+    internal InputModifier[] ModifierEntries;     // what each memory belongs to, by position (see InputPlayer.KeepActionMemories)
+    internal InputTrigger[] TriggerEntries;
+    internal int StackPlan = -1;                  // the plan compile the entries were last compared at
 
     /// <summary>
     /// Moves to the next phase and works out the events of the transition:
@@ -285,8 +305,18 @@ public sealed class ActionState
         }
 
         StepEvents = events;
-        if (tick == 0 || LastTick != tick) Events = events;
+        bool sameTick = tick != 0 && LastTick == tick;
+        if (!sameTick) Events = events;
         else Events |= events;
+
+        // The input's own edges: down while the bindings' combined value is non-zero; taken away is not let go.
+        bool down = _structured ? _rawValue.IsActuated : !ActionValue.IsZeroOf(_kind, _rawRaw);
+        var edges = InputEdges.None;
+        if (down && !IsInputDown) edges = InputEdges.Pressed;
+        else if (!down && IsInputDown && !cut.HasValue) edges = InputEdges.Released;
+        IsInputDown = down;
+        if (!sameTick) InputEdges = edges;
+        else InputEdges |= edges;
     }
 
     /// <summary>This evaluation only carried an earlier state to the frame's end: it raises no new events.</summary>
@@ -299,6 +329,8 @@ public sealed class ActionState
         PreviousPhase = TriggerPhase.Idle;
         Events = ActionEvents.None;
         StepEvents = ActionEvents.None;
+        IsInputDown = false;
+        InputEdges = InputEdges.None;
         ElapsedSeconds = 0;
         TriggeredSeconds = 0;
         _kind = Action?.ValueKind ?? ActionValueKind.Digital;
@@ -306,6 +338,7 @@ public sealed class ActionState
         _value = _rawValue = _inputValue = ActionValue.Zero(_kind);
         _valueRaw = _rawRaw = _inputRaw = Vector4.Zero;
         ConsumedActivation = TriggerCount;   // nothing from before the reset can be consumed
+        Injected = false;
         ResetMemories();
     }
 

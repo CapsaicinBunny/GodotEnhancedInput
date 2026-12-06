@@ -73,7 +73,7 @@ public class DemoTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void SavedContexts_Drive_ChordTapHoldAndCombo()
+    public void SavedContexts_Drive_ChordTapHoldAndMacro()
     {
         var gameplay = Fresh<EnhancedInputMappingContext>(Gameplay);
         EnhancedInputAction Find(string name) => gameplay.Bindings.First(b => b.Action.Name == name).Action;
@@ -85,7 +85,7 @@ public class DemoTests(EngineFixture fixture)
         rig.Press(Key.Shift).Press(Key.Space).Tick();
         rig.Player.WasTriggered(Find("dash")).Should().BeTrue();
         rig.Player.WasTriggered(Find("jump")).Should().BeFalse();
-        rig.Player.WasTriggered(Find("spin")).Should().BeTrue("jump then dash is the spin combo");
+        rig.Player.WasTriggered(Find("spin")).Should().BeTrue("jump then dash is the spin macro");
         rig.Release(Key.Space).Release(Key.Shift).Tick();
 
         rig.Press(Key.F).Tick(5).Release(Key.F).Tick();
@@ -94,6 +94,46 @@ public class DemoTests(EngineFixture fixture)
         rig.Press(Key.F).TickFor(0.6);
         rig.Player.IsTriggered(Find("pick_up")).Should().BeFalse("one shot");
         rig.Player.GetState(Find("inspect")).Phase.Should().Be(TriggerPhase.Idle, "held too long for a tap");
+    }
+
+    [Fact]
+    public void TheDemo_ShowsTheCurrentApi_WithoutSupersededModifiersOrTriggers()
+    {
+        // The demo demonstrates the API: no type another one now covers (a combo is a macro, AdaptiveDeadzone a mode…).
+        static bool Superseded(Resource r) => r != null && System.Attribute.IsDefined(r.GetType(), typeof(SupersededAttribute), inherit: false);
+        foreach (var context in new[] { Fresh<EnhancedInputMappingContext>(Gameplay), Fresh<EnhancedInputMappingContext>(Menu) })
+            foreach (var binding in context.Bindings)
+            {
+                binding.Triggers.Where(Superseded).Should().BeEmpty($"{context.Name}: {binding}");
+                binding.Modifiers.Where(Superseded).Should().BeEmpty($"{context.Name}: {binding}");
+            }
+        foreach (var name in new DemoContent().AllActions.Select(a => a.Name))
+        {
+            var action = Fresh<EnhancedInputAction>($"{DemoContent.Folder}/actions/{name}.tres");
+            action.Triggers.Where(Superseded).Should().BeEmpty(name);
+            action.Modifiers.Where(Superseded).Should().BeEmpty(name);
+        }
+    }
+
+    [Fact]
+    public void TheSpinMacro_IsSavedAsTheDemoBuildsIt_AndFiresForJumpThenDash()
+    {
+        var gameplay = Fresh<EnhancedInputMappingContext>(Gameplay);
+        EnhancedInputAction Find(string name) => gameplay.Bindings.First(b => b.Action.Name == name).Action;
+        var saved = gameplay.Bindings.First(b => b.Action.Name == "spin").Triggers.Should().ContainSingle().Which.Should().BeOfType<SequenceTrigger>().Subject.Sequence;
+        var built = new DemoContent().Gameplay.Bindings.First(b => b.Action.Name == "spin").Triggers.OfType<SequenceTrigger>().Single().Sequence;
+        static string Steps(InputSequence sequence) => string.Join(" > ", sequence.Nodes.OfType<PressNode>().Select(n => $"{n.Action.Name}:{n.ActionMoment}:{n.MaxSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
+        Steps(saved).Should().Be(Steps(built)).And.Be("jump:Triggered:0 > dash:Triggered:0.6");
+        using var rig = new Rig().Add(gameplay);
+
+        rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
+        rig.Press(Key.Shift).Press(Key.Space).Tick();
+        rig.Player.WasTriggered(Find("spin")).Should().BeTrue("jump then dash");
+        rig.Release(Key.Space).Release(Key.Shift).Tick(60);
+
+        rig.Press(Key.Space).Tick().Release(Key.Space).TickFor(1.0);
+        rig.Press(Key.Shift).Press(Key.Space).Tick();
+        rig.Player.WasTriggered(Find("spin")).Should().BeFalse("dash came after the 0.6 s limit");
     }
 
     [Fact]
@@ -123,11 +163,20 @@ public class DemoTests(EngineFixture fixture)
         {
             var player = EnhancedInput.Instance?.GetPlayer(0) ?? demo.GetNode<EnhancedInput>("EnhancedInput").GetPlayer(0);
             player.HasContext(demo.Gameplay).Should().BeTrue();
+            var avatar = demo.GetChildren().OfType<Node2D>().Single();
+            var start = avatar.Position;
+            player.FeedEvent(Rig.KeyEvent(Key.W, true));
+            player.Tick(Rig.Dt);
+            demo._Process(Rig.Dt);
+            avatar.Position.Y.Should().BeLessThan(start.Y, "the scene reads movement through the generated API");
+            player.FeedEvent(Rig.KeyEvent(Key.W, false));
+            player.Tick(Rig.Dt);
 
             player.FeedEvent(Rig.KeyEvent(Key.Escape, true));
             player.Tick(Rig.Dt);
             demo._Process(Rig.Dt);
             player.HasContext(demo.Menu).Should().BeTrue();
+            player.GetContextPriority(demo.Menu).Should().Be(demo.Menu.DefaultPriority);
 
             player.Tick(Rig.Dt);
             player.HasContext(demo.Menu).Should().BeTrue("the held Escape is ignored by the menu until released");

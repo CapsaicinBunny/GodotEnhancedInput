@@ -23,12 +23,14 @@ public partial class InputPlayer
     /// <summary>
     /// Feeds a whole value to an action for the next tick only — for structured kinds (a pose, a ray, a touch
     /// contact, a pen sample, an option) with every field, its flags, phase and sample, as from one more binding.
+    /// Injected while a tick runs (from an event callback, a trigger, a fire-action event), it is for the tick after.
     /// </summary>
     public void InjectInput(EnhancedInputAction action, ActionValue value)
     {
         if (action == null || LiveInputBlocked) return;
         Record(RecordedInput.Injection(RecordedInputKind.Inject, action.Id, value));
-        GetInjection(action).AddPeak(value);
+        if (_ticking) GetInjection(action).AddPending(value);
+        else GetInjection(action).AddPeak(value);
     }
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
@@ -149,6 +151,13 @@ public partial class InputPlayer
     public ActionEvents GetEvents(EnhancedInputAction action)
         => action != null && _states.TryGetValue(action, out var s) && s.LastTick == _tick ? s.Events : ActionEvents.None;
 
+    /// <summary>The action's input edges on the last tick (its input going down or up, whatever its triggers do).</summary>
+    public InputEdges GetInputEdges(EnhancedInputAction action)
+        => action != null && _states.TryGetValue(action, out var s) && s.LastTick == _tick ? s.InputEdges : InputEdges.None;
+
+    /// <summary>Whether the action's input is down now (see <see cref="ActionState.IsInputDown"/>).</summary>
+    public bool IsInputDown(EnhancedInputAction action) => action != null && _states.TryGetValue(action, out var s) && s.IsInputDown;
+
     /// <summary>Whether the action is triggered this tick.</summary>
     public bool IsTriggered(EnhancedInputAction action) => GetPhase(action) == TriggerPhase.Triggered;
 
@@ -190,6 +199,19 @@ public partial class InputPlayer
         if (action == null) return TriggerPhase.Idle;
         if (_ticking) Resolve(action);
         return GetPhase(action);
+    }
+
+    /// <summary>
+    /// For modifiers, triggers and conditions that read another action: its whole state as of the step being evaluated
+    /// (it is evaluated first if it has not been in this step), so the order bindings are listed in never matters.
+    /// In a dependency cycle — the action is being evaluated and is asked for again on the way — its state from its last
+    /// evaluation is given. Outside a tick: the last tick's state.
+    /// </summary>
+    public ActionState GetStateThisTick(EnhancedInputAction action)
+    {
+        if (action == null) return null;
+        if (_ticking) Resolve(action);
+        return GetOrCreateState(action);
     }
 
     /// <summary>

@@ -362,6 +362,7 @@ public partial class EnhancedInputDock : VBoxContainer
         RefreshReplayContexts();
         RefreshLiveContexts();
         _counts.Text = $"{Plural(_contexts.Count, "context")} · {Plural(AllActions().Count, "action")} · {Plural(_configs.Count, "config")}";
+        UpdateConvertCombosButton();
     }
 
     private static string Plural(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";

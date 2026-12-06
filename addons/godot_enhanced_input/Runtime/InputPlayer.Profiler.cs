@@ -169,9 +169,8 @@ public partial class InputPlayer
             var keys = compiled.Keys;
             for (int i = 0; i < keys.Length; i++)
             {
-                var key = Raw.PhysicalOf(keys[i]);
-                if ((_consumedBy.TryGetValue(key, out int rank) && rank < entry.Rank)
-                    || (key.Device != SourceKey.AnyDevice && _consumedBy.TryGetValue(key with { Device = SourceKey.AnyDevice }, out rank) && rank < entry.Rank))
+                int rank = ConsumingRank(entry, Raw.PhysicalOf(keys[i]));
+                if (rank >= 0)
                 {
                     trace.Status = BindingTraceStatus.Consumed;
                     if (rank >= 0 && rank < _ordered.Count) trace.SuppressedBy = InputProfiler.ContextName(_ordered[rank].Context);
@@ -180,19 +179,6 @@ public partial class InputPlayer
             }
         }
         return trace;
-    }
-
-    private Vector4 ApplyModifiersTraced(IList<InputModifier> modifiers, ModifierMemory[] memories, Vector4 value, ActionValueKind kind, ValueNature nature, List<ProfiledModifierStage> stages)
-    {
-        if (modifiers == null) return value;
-        for (int i = 0; i < modifiers.Count; i++)
-        {
-            var modifier = modifiers[i];
-            if (modifier == null) continue;
-            value = modifier.Run(value, new ModifierContext(kind, _delta, this, memories[i], nature));
-            stages.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value });
-        }
-        return value;
     }
 
     /// <summary>Scratch space for each trigger's own phase while tracing (null when not tracing).</summary>

@@ -16,6 +16,7 @@ public enum DeadzoneShape
 /// <see cref="Lower"/> and <see cref="Upper"/> it is stretched to 0…1; above <see cref="Upper"/> it is 1.
 /// <see cref="DeadzoneShape.Axial"/> does this per component (keeping each sign);
 /// <see cref="DeadzoneShape.Radial"/> does it on the vector's length (keeping its direction).
+/// Turn off <see cref="RescaleRadial"/> to preserve the length across the active range and cap it at <see cref="Upper"/>.
 /// <para>
 /// <see cref="Adaptive"/> makes it a radial deadzone that adapts to the stick: it learns where a drifting stick rests and
 /// how much it jitters there, and centres the deadzone on that rest point with a radius just above the jitter — so a worn
@@ -32,14 +33,24 @@ public enum DeadzoneShape
 public partial class DeadzoneModifier : InputModifier
 {
     private protected bool _adaptive;
+    private DeadzoneShape _shape = DeadzoneShape.Radial;
 
     /// <summary>Per component (axial) or on the vector's length (radial, keeps the direction).</summary>
-    [Export] public DeadzoneShape Shape { get; set; } = DeadzoneShape.Radial;
+    [Export]
+    public DeadzoneShape Shape
+    {
+        get => _shape;
+        set { _shape = value; NotifyPropertyListChanged(); }
+    }
+
+    /// <summary>Stretch radial values above the deadzone to 0…1. Off: preserve their length and cap it at Upper.</summary>
+    [Help("Stretch radial values above Lower to 0…1. Off: keep the original magnitude above Lower and cap it at Upper.")]
+    [Export] public bool RescaleRadial { get; set; } = true;
 
     /// <summary>Below this the output is zero (for rotations: a fraction of half a turn).</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float Lower { get; set; } = 0.2f;
 
-    /// <summary>Above this the output is full.</summary>
+    /// <summary>Above this the output is full, or capped at this value when radial rescaling is off.</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float Upper { get; set; } = 1f;
 
     /// <summary>Optional player setting that replaces <see cref="Lower"/> (e.g. "stick_deadzone"), so players can tune it.</summary>
@@ -129,6 +140,7 @@ public partial class DeadzoneModifier : InputModifier
     {
         float magnitude = Mathf.Abs(v);
         if (magnitude == 0f || magnitude < lower) return 0f;
+        if (Shape == DeadzoneShape.Radial && !RescaleRadial) return Mathf.Sign(v) * Mathf.Clamp(magnitude, 0f, Mathf.Max(0f, Upper));
         float range = Upper - lower;
         float scaled = range <= 0f ? 1f : Mathf.Clamp((magnitude - lower) / range, 0f, 1f);
         return Mathf.Sign(v) * scaled;
@@ -186,6 +198,7 @@ public partial class DeadzoneModifier : InputModifier
         bool shown = property["name"].AsString() switch
         {
             nameof(Shape) or nameof(Lower) or nameof(LowerSetting) => !_adaptive,
+            nameof(RescaleRadial) => !_adaptive && Shape == DeadzoneShape.Radial,
             nameof(MinDeadzone) or nameof(MaxDeadzone) or nameof(LearnRadius) or nameof(LearnRate) or nameof(Margin)
                 or nameof(RestSeconds) or nameof(StillThreshold) or nameof(MaxCenterOffset) or nameof(FreezeLearning) => _adaptive,
             _ => true,

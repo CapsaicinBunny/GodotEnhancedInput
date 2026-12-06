@@ -76,13 +76,16 @@ public readonly struct TriggerContext
     public TriggerContext(in ActionValue sample, Vector4 value, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action = null)
         : this(value, sample.Kind, delta, player, memory, action, new SampleBox { Value = sample }) { }
 
-    internal TriggerContext(Vector4 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action, SampleBox sample)
+    internal TriggerContext(Vector4 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action,
+        SampleBox sample, float pairedTapDistance = 0f)
         : this(value, kind, delta, player, memory, action)
     {
         _sample = sample;
+        PairedTapDistance = pairedTapDistance;
     }
 
     private readonly SampleBox _sample;
+    internal float PairedTapDistance { get; }
 
     /// <summary>True when the action's value is structured: actuation then comes from <see cref="Sample"/>'s flags, never from a magnitude.</summary>
     public bool IsStructured => _sample != null;
@@ -94,6 +97,7 @@ public readonly struct TriggerContext
     public TriggerContext(Vector4 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action)
     {
         _sample = null;
+        PairedTapDistance = 0f;
         Action = action;
         Value4 = value;
         Value = new Vector3(value.X, value.Y, value.Z);
@@ -147,6 +151,15 @@ public abstract partial class InputTrigger : Resource
     [Export(PropertyHint.Range, "0,1,0.01,or_greater")] public float ActuationThreshold { get; set; } = 0.5f;
 
     /// <summary>
+    /// Where a pressed value counts as let go again, below <see cref="ActuationThreshold"/> (0: at the actuation
+    /// threshold, the same both ways). Press at 0.55 and release at 0.45, and an analog trigger hovering around 0.5 stays
+    /// pressed: a Pressed trigger fires once, a Hold keeps its progress, a Tap ends on the lower crossing. Structured
+    /// values are actuated by their flags and ignore it.
+    /// </summary>
+    [Help("Where a pressed input counts as let go (below the actuation threshold): a band that keeps a noisy analog input from pressing twice. 0: the actuation threshold.")]
+    [Export(PropertyHint.Range, "0,1,0.01")] public float ReleaseThreshold { get; set; }
+
+    /// <summary>
     /// For structured actions: the field this trigger looks at (<see cref="ValueField.Primary"/>: the kind's first
     /// field) — a contact's pressure for a threshold, a pose's velocity for a flick. Only triggers that measure a
     /// quantity (<see cref="SupportsFieldTargeting"/>) use it; actuation always comes from the value's flags.
@@ -187,13 +200,19 @@ public abstract partial class InputTrigger : Resource
     public virtual bool ReadsOtherActions => false;
 
     /// <summary>
+    /// Adds the raw inputs the trigger reads itself, apart from the value it is given (a macro's keys and sticks), so the
+    /// mapping's context can ignore those already held when it opens. Most triggers read none.
+    /// </summary>
+    internal virtual void CollectInputs(System.Collections.Generic.List<InputSource> into, System.Collections.Generic.HashSet<InputSequence> visiting) { }
+
+    /// <summary>
     /// Evaluates this trigger for one tick. Keeps <see cref="TriggerMemory.WasActuated"/> and
     /// <see cref="TriggerMemory.LastPhase"/> up to date around <see cref="Update"/>.
     /// </summary>
     public TriggerPhase Evaluate(in TriggerContext context)
     {
         // Structured values are actuated by their own flags (a contact down, a pose tracked), never by a magnitude.
-        bool actuated = context.IsStructured ? context.Sample.IsActuated : IsActuated(context.Magnitude);
+        bool actuated = context.IsStructured ? context.Sample.IsActuated : IsActuated(context.Magnitude, context.Memory.WasActuated);
         var phase = Update(context, actuated, context.Memory.WasActuated);
         context.Memory.WasActuated = actuated;
         context.Memory.LastPhase = phase;
@@ -211,6 +230,17 @@ public abstract partial class InputTrigger : Resource
 
     /// <summary>Whether a magnitude reaches <see cref="ActuationThreshold"/> (and is non-zero).</summary>
     public bool IsActuated(float magnitude) => magnitude > 0f && magnitude >= ActuationThreshold;
+
+    /// <summary>
+    /// Whether a magnitude counts as actuated, given whether it was: a pressed value stays pressed down to
+    /// <see cref="ReleaseThreshold"/> when that is set below <see cref="ActuationThreshold"/>.
+    /// </summary>
+    public bool IsActuated(float magnitude, bool wasActuated)
+    {
+        if (magnitude <= 0f) return false;
+        float threshold = wasActuated && ReleaseThreshold > 0f && ReleaseThreshold < ActuationThreshold ? ReleaseThreshold : ActuationThreshold;
+        return magnitude >= threshold;
+    }
 }
 
 /// <summary>Holds a structured value for trigger contexts (one per binding or action, reused every tick).</summary>

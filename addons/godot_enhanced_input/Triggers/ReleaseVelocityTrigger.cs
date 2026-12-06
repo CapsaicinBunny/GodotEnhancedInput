@@ -31,14 +31,13 @@ public partial class ReleaseVelocityTrigger : InputTrigger
     /// <summary>Whether the value is a position or per-tick movement.</summary>
     [Export] public VelocityMeasure Measure { get; set; } = VelocityMeasure.Position;
 
-    private const int Capacity = 32;
-
-    // Timestamped speed samples: each covers [Time - Span, Time].
+    // The fastest speeds of the last WindowSeconds, each sample covering [Time - span, Time]. The queue keeps only samples
+    // no later one beats, so speeds fall from its front to its back and the first one still inside the window is the
+    // fastest there; its length follows the window and the movement, never the input rate.
     private sealed class Samples
     {
-        public readonly double[] Time = new double[Capacity];
-        public readonly double[] Speed = new double[Capacity];
-        public int Count, Head;
+        private readonly System.Collections.Generic.List<(double Time, double Speed)> _queue = new();
+        private int _start;
         public double Clock;           // seconds since the press
         public double PendingSpan;     // time since the last sample
         public Vector3 PendingMotion;  // motion values seen since the last sample
@@ -46,29 +45,33 @@ public partial class ReleaseVelocityTrigger : InputTrigger
 
         public void Clear()
         {
-            Count = Head = 0;
+            _queue.Clear();
+            _start = 0;
             Clock = PendingSpan = 0;
             PendingMotion = Vector3.Zero;
         }
 
-        public void Add(double time, double speed)
+        public void Add(double time, double speed, double since)
         {
-            Time[Head] = time;
-            Speed[Head] = speed;
-            Head = (Head + 1) % Capacity;
-            if (Count < Capacity) Count++;
+            while (_queue.Count > _start && _queue[^1].Speed <= speed) _queue.RemoveAt(_queue.Count - 1);
+            _queue.Add((time, speed));
+            Expire(since);
         }
 
         public double FastestSince(double since)
         {
-            double best = 0;
-            for (int i = 0; i < Count; i++)
+            Expire(since);
+            return _start < _queue.Count ? _queue[_start].Speed : 0;
+        }
+
+        private void Expire(double since)
+        {
+            while (_start < _queue.Count && _queue[_start].Time < since) _start++;
+            if (_start >= 32 && _start * 2 >= _queue.Count)
             {
-                int k = (Head - 1 - i + Capacity) % Capacity;
-                if (Time[k] < since) break;
-                if (Speed[k] > best) best = Speed[k];
+                _queue.RemoveRange(0, _start);
+                _start = 0;
             }
-            return best;
         }
     }
 
@@ -96,7 +99,7 @@ public partial class ReleaseVelocityTrigger : InputTrigger
                 double distance = Measure == VelocityMeasure.Motion
                     ? s.PendingMotion.Length()
                     : (context.Value - s.LastPosition).Length();
-                s.Add(s.Clock, distance / s.PendingSpan);
+                s.Add(s.Clock, distance / s.PendingSpan, s.Clock - WindowSeconds - TimeEpsilon);
                 s.PendingSpan = 0;
                 s.PendingMotion = Vector3.Zero;
                 s.LastPosition = context.Value;

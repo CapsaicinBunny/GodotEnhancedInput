@@ -104,7 +104,7 @@ public partial class SequenceWorkspace : VBoxContainer
         _test = ui.Button("Test", ToggleTest, "Play", "Perform the macro: the steps it waits for light up, and you see when it fires or why it broke.");
         _test.Name = "SeqTest";
         row.AddChild(_test);
-        _layOut = ui.Button("Lay out", LayOut, "GridLayout", "Place the steps left to right by their order.");
+        _layOut = ui.Button("Lay out", LayOut, "GridLayout", "Place the blocks so none overlaps, then fit the view.");
         _layOut.Name = "SeqLayOut";
         row.AddChild(_layOut);
         center.AddChild(bar);
@@ -223,7 +223,13 @@ public partial class SequenceWorkspace : VBoxContainer
         if (_addStep != null) _addStep.Visible = steps;
         if (_record != null) _record.Visible = steps;
         if (_test != null) _test.Visible = steps;
-        if (_layOut != null) _layOut.Visible = steps;
+        if (_layOut != null)
+        {
+            _layOut.Visible = true;   // the action's graph and a macro's steps alike
+            _layOut.TooltipText = steps
+                ? "Place the steps left to right by their order, then fit the view."
+                : "Put the blocks back in place — the bindings in a row under the action, none overlapping — then fit the view.";
+        }
     }
 
     private void BackToAction()
@@ -716,6 +722,11 @@ public partial class SequenceWorkspace : VBoxContainer
 
     private void LayOut()
     {
+        if (_mode == ActionMode)
+        {
+            LayOutActionGraph();
+            return;
+        }
         var sequence = Sequence;
         if (sequence == null) return;
         var before = sequence.Nodes.Where(n => n != null).Select(n => (n, n.GraphPosition)).ToList();
@@ -733,6 +744,7 @@ public partial class SequenceWorkspace : VBoxContainer
                 u.AddUndoProperty(before[i].n, SequenceNode.PropertyName.GraphPosition, before[i].GraphPosition);
             }
         });
+        Callable.From(FitView).CallDeferred();   // once the moved steps are drawn
     }
 
     // ------------------------------------------------------------------

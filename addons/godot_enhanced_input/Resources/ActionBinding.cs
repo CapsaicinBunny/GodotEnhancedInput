@@ -32,10 +32,31 @@ public partial class ActionBinding : Resource
     /// bindings by this id, so it is pinned the first time a layout overrides the binding and never follows a later
     /// change of the rebind id.
     /// </summary>
-    public string EnsureId()
+    public string EnsureId() => EnsureId(null);
+
+    /// <summary>
+    /// Like <see cref="EnsureId()"/>, but never taking an id another binding of <paramref name="context"/> already goes by:
+    /// two bindings of one context that share a rebind slot (rebound together, like a Jump and a Dash on one key) still
+    /// get ids of their own, so a layout can change each alone. Bindings in different contexts that share a slot keep
+    /// sharing their id, so a layout changes them together.
+    /// </summary>
+    public string EnsureId(EnhancedInputMappingContext context)
     {
-        if (string.IsNullOrEmpty(_id)) _id = string.IsNullOrEmpty(RebindId) ? NewId() : RebindId;
+        if (!string.IsNullOrEmpty(_id)) return _id;
+        string id = RebindId;
+        if (string.IsNullOrEmpty(id) || SharesIdIn(context)) id = NewId();
+        _id = id;
         return _id;
+    }
+
+    // Whether another binding of the context goes by an id (its own, or its rebind id when it has none).
+    internal bool SharesIdIn(EnhancedInputMappingContext context)
+    {
+        string id = Id;
+        if (context == null || string.IsNullOrEmpty(id)) return false;
+        foreach (var other in context.Bindings)
+            if (other != null && !ReferenceEquals(other, this) && other.Id == id) return true;
+        return false;
     }
 
     /// <summary>Whether the binding has an id of its own (not only its rebind id).</summary>
@@ -141,6 +162,7 @@ public partial class ActionBinding : Resource
     public ActionBinding Selects(string optionId)
     {
         OptionId = optionId ?? string.Empty;
+        Edited();
         return this;
     }
 
@@ -165,6 +187,7 @@ public partial class ActionBinding : Resource
     public ActionBinding InGroups(params string[] groups)
     {
         Groups = groups ?? System.Array.Empty<string>();
+        Edited();
         return this;
     }
 
@@ -193,21 +216,18 @@ public partial class ActionBinding : Resource
         RebindId = id ?? string.Empty;
         RebindDisplayName = displayName ?? string.Empty;
         RebindCategory = category ?? string.Empty;
+        Edited();
         return this;
     }
 
-    /// <summary>Creates a binding in code. Extra arguments may be modifiers and triggers, in order.</summary>
+    /// <summary>
+    /// Creates a binding in code. Extra arguments may be modifiers and triggers, in order; anything else (a condition:
+    /// use <see cref="When"/> or <see cref="Unless"/>) throws <see cref="System.ArgumentException"/> naming it.
+    /// </summary>
     public static ActionBinding Create(EnhancedInputAction action, InputSource source, params Resource[] modifiersAndTriggers)
     {
         var binding = new ActionBinding { Action = action, Source = source };
-        foreach (var extra in modifiersAndTriggers)
-        {
-            switch (extra)
-            {
-                case InputModifier modifier: binding.Modifiers.Add(modifier); break;
-                case InputTrigger trigger: binding.Triggers.Add(trigger); break;
-            }
-        }
+        binding.AddExtras(modifiersAndTriggers, nameof(modifiersAndTriggers));
         return binding;
     }
 

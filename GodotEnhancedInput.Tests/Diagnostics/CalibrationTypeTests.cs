@@ -36,7 +36,16 @@ public class CalibrationTypeTests
         r.SensorOffset.Y.Should().BeApproximately(-0.1f, 1e-4f);
         r.SensorScale.X.Should().BeApproximately(1f / 1.05f, 1e-4f);
         r.DownAxis.Should().Be(2);
-        r.CreateModifiers().Should().ContainSingle(m => m is CalibrationModifier);
+        // AUD-14: the binding's modifier is the preview's offset and gain, in m/s², beyond the sweep too.
+        var correction = r.CreateModifiers().Should().ContainSingle().Which.Should().BeOfType<RemapModifier>().Subject;
+        Vector3 Corrected(Vector3 truth)
+        {
+            var raw = Raw(truth);
+            return correction.Run(new Vector3(raw.X, raw.Y, raw.Z), new ModifierContext(ActionValueKind.Axis3D, Dt, null, new ModifierMemory()));
+        }
+        Corrected(new Vector3(G, 0, 0)).X.Should().BeApproximately(G, 1e-3f, "a side facing down reads gravity, not 1");
+        Corrected(new Vector3(0, -G, 0)).Y.Should().BeApproximately(-G, 1e-3f);
+        Corrected(new Vector3(0, 0, 3f * G)).Z.Should().BeApproximately(3f * G, 1e-2f, "a shake beyond the sweep is not cut off");
         r.ApplyTo(new DeviceProfile());   // nothing to write into a profile: it is calibrated on the binding
 
         var wizard = new CalibrationWizard { ReadDevice = false, Target = CalibrationTarget.Accelerometer, AutoApply = false };
@@ -49,7 +58,7 @@ public class CalibrationTypeTests
                 wizard.Feed(Raw(face), Dt);
             var corrected = wizard.Correct(Raw(new Vector3(0, G, 0)));
             new Vector3(corrected.X, corrected.Y, corrected.Z).Length().Should().BeApproximately(G, 1e-3f, "the corrected reading is gravity, in m/s²");
-            wizard.ResultText().Should().Contain("CalibrationModifier");
+            wizard.ResultText().Should().Contain("RemapModifier");
         }
         finally { wizard.Free(); }
     }
@@ -80,6 +89,11 @@ public class CalibrationTypeTests
         r.SensorOffset.Y.Should().BeApproximately(-3f, 1e-3f);
         r.SensorScale.X.Should().BeApproximately(1f, 1e-3f, "every axis spanned the same");
         r.RestMagnitude.Should().BeGreaterThan(30f);
+        // AUD-14: the binding's correction keeps the field's unit (here µT-like numbers), not ±1.
+        var correction = r.CreateModifiers().Should().ContainSingle().Which.Should().BeOfType<RemapModifier>().Subject;
+        var corrected = correction.Run(new Vector3(30f + hard.X, hard.Y, hard.Z), new ModifierContext(ActionValueKind.Axis3D, Dt, null, new ModifierMemory()));
+        corrected.X.Should().BeApproximately(30f, 1e-3f);
+        corrected.Y.Should().BeApproximately(0f, 1e-3f);
     }
 
     [Fact]

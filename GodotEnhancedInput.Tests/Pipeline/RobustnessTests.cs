@@ -457,4 +457,62 @@ public class RobustnessTests(EngineFixture fixture)
         Run(new PointerSpaceModifier { Space = PointerSpace.RectNormalized, Rect = new Rect2(0, 0, 100, 100) }).Should().Be(new Vector3(0.5f, 0.5f, 0));
         Run(new PointerSpaceModifier { Space = PointerSpace.World2D }).Should().Be(new Vector3(150, 50, 0));
     }
+
+    // ------------------------------------------------------------------
+    //  An action that fires itself when canceled, and composites nested too deep
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void AHoldThatFiresItselfWhenCanceled_IsALoop_AndStops()
+    {
+        var charge = Make.Action("charge");
+        charge.Events.Add(new ActionEvent { Kind = SequenceEventKind.FireAction, Action = charge, When = ActionEventMoment.Canceled });
+        var context = Make.Context("C", Make.Bind(charge, Key.Space, new HoldTrigger { HoldSeconds = 1f }));
+        BindingValidator.Validate(new[] { context }).Should().Contain(i => i.Rule == IssueRules.ActionEventLoop, "an injected press cancels the hold again");
+
+        using var rig = new Rig().Add(context);
+        int canceled = 0;
+        rig.Player.Bind(charge, ActionEvents.Canceled, _ => canceled++);
+        rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
+        rig.Tick(20);
+        canceled.Should().Be(1, "the canceled event that would fire it again is skipped");
+    }
+
+    private static InputSource Nested(int composites)
+    {
+        InputSource source = InputSource.ForKey(Key.A);
+        for (int i = 0; i < composites; i++) source = InputSource.Composite(CompositeMode.AnyOf, source);
+        return source;
+    }
+
+    [Fact]
+    public void ACompositeNestedTooDeep_IsReported_AndRefusedBeforeSaving()
+    {
+        var deepest = Nested(InputSource.MaxCompositeDepth);
+        var tooDeep = Nested(InputSource.MaxCompositeDepth + 1);
+        tooDeep.CompositeDepth.Should().Be(InputSource.MaxCompositeDepth + 1);
+        var a = Make.Action("a");
+        BindingValidator.Validate(new[] { Make.Context("C", Make.Bind(a, tooDeep)) }).Should().Contain(i => i.Rule == IssueRules.SourceTooDeep);
+        BindingValidator.Validate(new[] { Make.Context("C", Make.Bind(a, deepest)) }).Should().NotContain(i => i.Rule == IssueRules.SourceTooDeep);
+
+        Action save = () => InputSourceJson.ToJson(tooDeep);
+        save.Should().Throw<InvalidOperationException>().WithMessage("*cannot be saved*");
+        Action rebind = () => new InputProfile().SetOverride("a", tooDeep);
+        rebind.Should().Throw<ArgumentException>();
+
+        // The deepest valid one goes through JSON whole, and still answers.
+        var back = InputSourceJson.FromJson(System.Text.Json.Nodes.JsonNode.Parse(InputSourceJson.ToJson(deepest).ToJsonString()), out var error);
+        error.Should().BeNull();
+        back.CompositeDepth.Should().Be(InputSource.MaxCompositeDepth);
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(a, back)));
+        rig.Press(Key.A).Tick();
+        rig.Player.IsTriggered(a).Should().BeTrue();
+
+        // A file nesting deeper is refused when read, not cut.
+        var json = new System.Text.Json.Nodes.JsonObject { ["kind"] = "Key", ["key"] = "A" };
+        for (int i = 0; i <= InputSource.MaxCompositeDepth; i++)
+            json = new System.Text.Json.Nodes.JsonObject { ["kind"] = "Composite", ["mode"] = "AnyOf", ["parts"] = new System.Text.Json.Nodes.JsonArray(json) };
+        InputSourceJson.FromJson(json, out error).Should().BeNull();
+        error.Should().Contain("deep");
+    }
 }

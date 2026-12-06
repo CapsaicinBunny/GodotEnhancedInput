@@ -51,7 +51,8 @@ active from the start, control schemes (`InputMode`s) with the default one, defa
 effects, touch layouts, prompt icons and profile presets. `player.LoadConfiguration(config)` (or the
 autoload's `Configuration`, for every player) sets a player up; `ActivateContext("vehicle")`,
 `DeactivateContext` and `PushContext("vehicle")` switch contexts by id or name, at each context's
-`DefaultPriority`. It is optional — loose resources and code work the same.
+`DefaultPriority` — as `AddContext(context)`, `PushContext(context)` and `SwitchContext(from, to)` do with the resource
+when no priority is given (an explicit `0` stays 0). It is optional — loose resources and code work the same.
 
 ## Sources
 
@@ -82,7 +83,10 @@ player.RemoveContext(menu);
 - **Consumption.** When an action has *Consume input* on (the default), the sources its bindings
   read are hidden from every *lower-priority* context while this context is active — pressed or
   not. Bindings in the same context all see the source. Consumption is per channel: a context that
-  binds W hides W from the WASD composite below it, but not A, S or D.
+  binds W hides W from the WASD composite below it, but not A, S or D. A mapping limited to some
+  controllers (*Controllers*: PlayStation only…) consumes a pad's button only on those controllers, so an
+  Xbox pad's press still reaches lower contexts. A macro's steps read their keys and sticks through their
+  mapping's context too: a key consumed above, or held when the context opened, is not seen by them.
 - **Blocking.** A context with *Block lower priority* hides *all* sources from lower contexts.
 - **Ignore held sources until released.** Sources that are down when the context is added read as
   zero in it until released once — the key that opened a menu does not also act inside it.
@@ -213,7 +217,10 @@ above for every action.
 `InjectInput(action, value)` feeds a value for the next tick; `StartInjecting` / `StopInjecting`
 feed it every tick. Injected values skip binding modifiers and triggers but go through the action's
 own. They work whether or not the action is in an active context — useful for AI, replays, tutorials
-and tests.
+and tests. Injected while a tick runs — from an event callback, a fire-action event — the value is for the
+tick after, whichever step of the frame raised it. When injected input that was an action's only input ends,
+that is a release: Released, Tap and charge (hold on release) triggers fire for it; input cut off with
+`ClearRawInput` is not.
 
 ## Rebinding
 

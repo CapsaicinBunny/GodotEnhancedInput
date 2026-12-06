@@ -136,7 +136,9 @@ steps does not see it twice. The autoload starts a new physics frame at each phy
 frame each rendered frame; a `ToolInputPlayer` does the same for itself. Values and `IsTriggered` are states
 and read the same in every loop. A view made after input already happened starts with the latest tick's
 events; `player.EnableFrameViews()` makes both up front. Two presses between frames read as one
-`WasPressed` (`ActionState.TriggerCount` counts them).
+`WasPressed` (`ActionState.TriggerCount` counts them). `WasPressed` and `WasReleased` are the input's own edges
+(`InputEdges`: it went down, it was let go, whatever the triggers do); `WasStarted`, `WasTriggered`, `WasCompleted` and
+`WasCanceled` are the triggers' lifecycle.
 
 ## Scene-local mapping contexts
 

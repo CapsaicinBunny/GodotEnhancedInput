@@ -162,6 +162,7 @@ public static class InputSourcePath
                 return Normalize(control) switch
                 {
                     "motion" => InputSource.ForMouseMotion(),
+                    "screenmotion" => InputSource.ForMouseScreenMotion(),
                     "position" => InputSource.ForMousePosition(),
                     "wheel" => InputSource.ForMouseWheel(),
                     _ => InputSource.ForMouseButton(ParseEnum<MouseButton>(control)),
@@ -292,6 +293,7 @@ public static class InputSourcePath
             case SourceKind.KeyAxis2D: return $"keys:{Name(source.UpKey)}/{Name(source.DownKey)}/{Name(source.NegativeKey)}/{Name(source.PositiveKey)}";
             case SourceKind.MouseButton: return "mouse:" + Name(source.MouseButton);
             case SourceKind.MouseMotion: return "mouse:motion";
+            case SourceKind.MouseScreenMotion: return "mouse:screen_motion";
             case SourceKind.MousePosition: return "mouse:position";
             case SourceKind.MouseWheel: return "mouse:wheel";
             case SourceKind.JoyButton:
@@ -321,7 +323,9 @@ public static class InputSourcePath
             case SourceKind.Composite:
             {
                 var parts = new List<string>();
-                foreach (var part in source.Parts) parts.Add(Format(part));
+                if (!InputSource.EnterParts()) return "none";   // a composite holding itself (see InputSource.FindPartCycle)
+                try { foreach (var part in source.Parts) parts.Add(Format(part)); }
+                finally { InputSource.LeaveParts(); }
                 return source.CompositeMode switch
                 {
                     CompositeMode.AnyOf => string.Join(" | ", parts),

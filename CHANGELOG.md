@@ -3,6 +3,134 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — code audit
+
+### Changed (API)
+- **`WasPressed` and `WasReleased` follow the input, not the triggers** (`InputPlayer`, `EnhancedInputAction`,
+  `InputFrameView`, GDScript `was_pressed` / `was_released`): pressed when the action's input goes down, released when
+  it is let go — all of it (releasing one of two held keys is not a release), never when taken away. Before, they read
+  Started and Completed, so a Pressed trigger reported "released" while the key was still held. The lifecycle keeps its
+  names: `WasStarted`, `WasCompleted` (now on actions, frame views and GDScript too). New: `InputEdges`,
+  `ActionState.IsInputDown` / `InputEdges`, `InputPlayer.GetInputEdges` / `IsInputDown`.
+- **A context added without a priority gets its `DefaultPriority`**: `AddContext(context)`, `PushContext(context)`,
+  `SwitchContext(from, to)` and a scope's `PushContext(context)` now match activating by name and the generated
+  class (they used 0). An explicit `0` stays 0; the integer signatures remain for code compiled against them.
+- Fluent binding edits (`Hold`, `Pressed`, `With`, `InGroups`, `Rebindable`…) tell the context the binding was added
+  to, so an active context plays the change from the next tick without `RefreshBindings()`.
+- An extra that is not a modifier or trigger (`ctx.Add(fire, "key:space", ActionHeldCondition.Of(aim))`) throws
+  `ArgumentException` naming it instead of being dropped; conditions go on with `.When(condition)` / `.Unless(condition)`.
+- `Bind(action, paths…)` reads every path before adding any: a bad path adds nothing.
+- Looking up a binding's source no longer moves the profile's override from a former rebind id: the move happens when
+  the profile and the context meet (the profile given to the player, the context activated or registered), raising
+  `Changed` once. Reading through a former id still works before that.
+- `InputSource.Axes`: how many axes an input gives, or null when only its samples tell. The validator checks more
+  inputs for too few axes (touch, gesture, pen and InputMap sources), and a macro step on a virtual or device control
+  hands its modifiers the shape of each sample instead of four axes.
+- Generated classes have a typed reader per action (`ReadMove()` is a `Vector2`, `ReadJump()` a `bool`).
+- GDScript: `was_released_in_physics_for`, `get_vector3_for`, `get_rotation_for`, `get_prompt_for`, `was_started(_for)`,
+  `was_completed(_for)`.
+
+### Fixed
+- `RemovePlayer` refuses player 0 or a player the autoload does not have before changing anything: it no longer
+  releases that player's actions in Godot's InputMap or its pointer captures.
+- GDScript readers asked for a kind the action does not hold (`get_ray` on a button) return an absent value
+  (`present` and `valid` false), after logging the error, instead of a "valid" empty one.
+- `binding.Scale(f)` scales W of 4D values too.
+- The editor no longer converts combos into macros on its own when it loads the project (it saved files nobody asked
+  to change, and a conversion loses a combo's tolerance): the Problems tab's *Convert combos to macros…* does it when
+  asked, after saying what a macro cannot keep. An incomplete combo's macro keeps its empty step, so it stays inert.
+- An action whose canceled event fires it again (a hold the injection never finishes) is a loop like the others:
+  reported, and skipped at runtime.
+- Giving a binding that shared an id (a rebind slot) an id of its own keeps what every layout did to it: a layout's
+  edit copies the shared id's overrides in the layout and its parents (in the editor, in every config's layouts, and
+  undoably), and *Separate shared binding ids* keeps other configs' layouts too. Changing the input of a disabled
+  binding no longer enables it.
+- A composite input nested deeper than players read is reported (`source-too-deep`), and saving it, rebinding to it
+  or loading one is refused with the reason instead of cutting its deepest parts.
+- `DifferentiateModifier`'s three-component `Apply` differentiates again (called directly, it returned its input).
+- A tap's `MaxDistance` on the action itself measures at the finger of the binding its input came from.
+- An `Exclusive` tap followed by a press too long to be a tap fires (that press is no second tap).
+- A fluent edit of a binding shared by several contexts reaches every one of them.
+- The demo's Spin is a macro, as combos now are (it was a superseded `ComboTrigger`).
+- A macro's steps no longer see an input a higher context consumes, or one held when their context opened; they read
+  through their mapping's context like its own input.
+- A mapping limited to some controllers (PlayStation only…) consumes a pad's button only on those controllers, so
+  another make's press still reaches lower contexts.
+- An action whose events fire it again (directly or through others) no longer loops for ever: layouts are validated
+  with their own events, and players skip the event that closes the loop.
+- A combo with an empty step no longer aborts the tick; a changed step list starts progress over; one press no
+  longer completes two steps of the same action.
+- The spring-damper follows its exact motion: no NaN at high frequency and damping, and the same result at any frame
+  rate.
+- An injection from an event callback made at the frame's end is no longer lost (injections made during a tick are
+  for the next tick); injected input that ends is a release for Released, Tap and charge triggers.
+- Combine, Latch and Branch modifiers read the other action as of this step, whichever binding comes first.
+- A threshold without a band reports one crossing at its edge, not one per sample, and never crosses up from zero.
+- Changed hears a new record (a skeleton, a device record) with the same numbers.
+- A macro Trigger step combines its triggers exactly as a mapping does (any non-zero value counts without an explicit
+  trigger).
+- Adaptive smoothing smooths a change that arrives as an input event instead of passing it through.
+- Accelerometer and magnetometer calibrations keep their unit on the binding (m/s² stays m/s²), as the wizard's
+  preview shows, readings beyond the sweep included.
+- A rotation offset no longer turns "no rotation reported yet" into a rotation.
+- Replacing an action's own modifier or trigger in place starts its memory afresh after `RefreshBindings()`; one that
+  only moved keeps it.
+- A composite input, a Branch modifier or a macro that contains itself no longer recurses without end: it is reported
+  with its path and reads nothing, passes its value through, or never fires. A long chain of layouts is reported as
+  too deep, not as a cycle.
+- A binding fired by a combo needs no input of its own (as one fired by a macro already did).
+- Bindings of one context that share a rebind slot get ids of their own when a layout first changes one, so a layout
+  changes one without the other.
+- `DifferentiateModifier` with `PerSecond` stays in units per second when a change arrives as an input event (0.5 in
+  20 ms reads 25, not 0.5): changes where no time passes wait for the time that passes next. It differentiates W of 4D
+  values too.
+- A radial `CurveModifier` on a 4D value shapes its whole length, W included, so its direction stays.
+- `TapTrigger.MaxDistance` measures each press at the pointer that made it: a touch binding's finger, not the mouse.
+- `ReleaseVelocityTrigger` finds a fast move anywhere in its time window at any input rate (a fixed number of samples
+  lost it at 240 a second).
+- `DwellTrigger` dwells at the origin when the value says it is there (a finger down, a tracked pose); lifting it or
+  losing tracking starts over.
+
+### Added
+- `InputTrigger.ReleaseThreshold`: a band below the actuation threshold where a pressed value stays pressed, so an
+  analog trigger hovering around its threshold presses once (Pressed, Hold, Tap, Toggle…). 0 keeps one threshold.
+- `TapTrigger.Exclusive`: fires only for exactly `Taps` taps, waiting the gap for another, so a single tap and a double
+  tap on one input never both fire.
+- `SmoothingModifier.ReturnRate`: RateLimit's rate back towards the centre, apart from the rise (keyboard steering).
+- `FlickTrigger.Direction` and `SectorDegrees` (flick right to dodge); a macro's Flick step gets `FlickRestRadius`,
+  `FlickRadius` and `FlickTowardsDirection`, and recognizes flicks exactly as the trigger does.
+- Combos are macros now: *Convert combos to macros…* in the Problems tab turns every combo trigger in the project's
+  contexts, actions and layouts into the equivalent macro (one undoable step, files saved), a combo's card has
+  *Convert to macro*, and *Add trigger* no longer offers Combo (`ComboTrigger` is `[Superseded]`; it still loads and
+  works). A combo's tolerance and its restart on a step out of turn have no macro form.
+- *Lay out* in the Graph tab's action view too: it puts the blocks back by their drawn sizes and fits the view (the
+  macro view's *Lay out* fits the view as well).
+- *Separate shared binding ids* in the layout menu (`InputBindingLayout.SeparateSharedIds`): bindings saved with a
+  shared id get ids of their own; the overrides that applied to both are copied, so nothing plays differently.
+- Validator rules `source-cycle`, `modifier-cycle`, `sequence-nested-cycle` and `action-read-cycle`; layouts are also
+  validated as they resolve each binding, with the problem shown on that binding.
+- `InputPlayer.GetStateThisTick`, `InputSequence.CollectInputs`, `InputSequence.FindNestedCycle`,
+  `InputSource.FindPartCycle`, `BranchModifier.FindCycle`, `CalibrationResult.SensorCorrection`,
+  `ActionValue.ContentEqualsWithin`, `ActionBinding.EnsureId(context)`, `LayoutIssue.Binding`.
+
+### Changed
+- Actions & Layouts: the matrix and the selected cell's bindings are in a split you can drag, and the bindings
+  scroll on their own, so a long layout card (opened from a problem) no longer squeezes the matrix to its header.
+- A trigger card's *Convert to macro* button sits under its summary (the summary was squeezed to a word a line), and
+  graph blocks end a long summary with an ellipsis instead of cutting its start.
+- An input event evaluates only the actions that read its channels (a macro's steps' inputs included) and those that
+  read them in turn; actions whose reads cannot be known still run at every event. A frame of 32 key events beside
+  100 unrelated macros went from about 4.9 ms to 0.3 ms (debug build). After changing in place what a trigger reads
+  (a combo's steps, a macro's steps) while its context is active, call `RefreshBindings()`; the editor does.
+- Trigger roles are combined by one reducer for bindings, actions and macro steps; one modifier loop serves
+  evaluation and profiling (the profiler now shows modifiers an Integer action skips); macro modifier steps know when
+  their input is an amount per tick; numeric and structured actions share their end-of-evaluation bookkeeping (a
+  cleared numeric value now updates its change time too).
+- The validator compares bindings only where they read a common channel (about 10 MB less garbage at 256 bindings).
+- A `FlickTrigger` or macro Flick step no longer fires for a stick already pushed when it starts watching (a context
+  opened mid-push): it must come back to rest first. A macro flick's time now starts at the first sample out of rest,
+  as the trigger's does.
+
 ## [Unreleased] — macros: sequences, the Graph tab, the condition builder
 
 ### Added

@@ -47,7 +47,7 @@ public partial class SmoothingModifier : InputModifier
         set { _mode = value; NotifyPropertyListChanged(); }
     }
 
-    /// <summary>Number of ticks averaged, or whose median is taken (Average, Median).</summary>
+    /// <summary>Number of final tick samples averaged, or whose median is taken (Average, Median).</summary>
     [Export(PropertyHint.Range, "1,60,1")] public int Samples { get; set; } = 4;
 
     /// <summary>
@@ -58,6 +58,14 @@ public partial class SmoothingModifier : InputModifier
 
     /// <summary>The most the output changes per second (RateLimit): units for values, radians for rotations.</summary>
     [Export(PropertyHint.Range, "0,100,0.01,or_greater")] public float MaxRate { get; set; } = 2f;
+
+    /// <summary>
+    /// RateLimit, values: the most the output changes per second on its way back towards the centre (0: <see cref="MaxRate"/>,
+    /// the same both ways). <see cref="MaxRate"/> is then the rise. Keyboard steering: rise 3.33 (full lock in 0.3 s),
+    /// return 10 (centred in 0.1 s). Going straight from one side to the other, the output first returns to the centre at
+    /// this rate, then rises on the other side at <see cref="MaxRate"/>, within the same step.
+    /// </summary>
+    [Export(PropertyHint.Range, "0,100,0.01,or_greater")] public float ReturnRate { get; set; }
 
     /// <summary>How much an input at rest is smoothed (Adaptive): its cutoff, in Hz. Lower is steadier and slower.</summary>
     [Export(PropertyHint.Range, "0.01,30,0.01,or_greater,suffix:Hz")] public float MinCutoff { get; set; } = 1f;
@@ -89,15 +97,25 @@ public partial class SmoothingModifier : InputModifier
     /// <inheritdoc/>
     public override Vector3 Apply(Vector3 value, in ModifierContext context)
     {
-        var smoothed = Smooth(value, context.Memory, (float)context.Delta);
-        if (Predict <= 0f || _mode == SmoothingMode.HighPass) return smoothed;
-        // The output's velocity, smoothed so jitter does not throw the prediction about; the output moves on by it.
-        var state = StateOf(context.Memory);
-        float dt = (float)context.Delta;
-        if (state.HasOutput && dt > 0f) state.Velocity = state.Velocity.Lerp((smoothed - state.LastOutput) / dt, Alpha(2f, dt));
-        state.LastOutput = smoothed;
-        state.HasOutput = true;
-        return smoothed + state.Velocity * Predict;
+        var memory = context.Memory;
+        bool sampled = _mode is SmoothingMode.Average or SmoothingMode.Median;
+        if (sampled && !context.IsFrameSample)
+            return memory.SampleCount == 0 ? Vector3.Zero : new Vector3(memory.Previous4.X, memory.Previous4.Y, memory.Previous4.Z);
+
+        float dt = (float)(sampled ? context.FrameDelta : context.Delta);
+        var smoothed = Smooth(value, memory, dt);
+        if (Predict > 0f && _mode != SmoothingMode.HighPass)
+        {
+            // Smooth the output velocity before using it to predict the next value.
+            var state = StateOf(memory);
+            if (state.HasOutput && dt > 0f) state.Velocity = state.Velocity.Lerp((smoothed - state.LastOutput) / dt, Alpha(2f, dt));
+            state.LastOutput = smoothed;
+            state.HasOutput = true;
+            smoothed += state.Velocity * Predict;
+        }
+
+        if (sampled) memory.Previous4 = new Vector4(smoothed.X, smoothed.Y, smoothed.Z, 0f);
+        return smoothed;
     }
 
     private Vector3 Smooth(Vector3 value, ModifierMemory memory, float dt)
@@ -123,7 +141,7 @@ public partial class SmoothingModifier : InputModifier
                     memory.HasPrevious = true;
                     return value;
                 }
-                memory.Previous = memory.Previous.MoveToward(value, Mathf.Max(0f, MaxRate) * dt);
+                memory.Previous = Slew(memory.Previous, value, dt);
                 return memory.Previous;
             case SmoothingMode.Adaptive:
                 return Adaptive(value, memory, dt);
@@ -163,13 +181,16 @@ public partial class SmoothingModifier : InputModifier
     // The 1€ filter: an exponential follow whose cutoff rises with the (smoothed) speed of the input.
     private Vector3 Adaptive(Vector3 value, ModifierMemory memory, float dt)
     {
-        if (!memory.HasPrevious || dt <= 0f)
+        if (!memory.HasPrevious)
         {
-            if (!memory.HasPrevious) memory.Previous4 = Vector4.Zero;
+            // Starts where the input is, at rest.
+            memory.Previous4 = Vector4.Zero;
             memory.Previous = value;
             memory.HasPrevious = true;
             return value;
         }
+        // No time passed (an input event within the frame): the output stays; it follows once time passes.
+        if (dt <= 0f) return memory.Previous;
         var speed = (value - memory.Previous) / dt;
         var smoothedSpeed = new Vector3(memory.Previous4.X, memory.Previous4.Y, memory.Previous4.Z).Lerp(speed, Alpha(1f, dt));
         memory.Previous4 = new Vector4(smoothedSpeed.X, smoothedSpeed.Y, smoothedSpeed.Z, 0f);
@@ -212,6 +233,25 @@ public partial class SmoothingModifier : InputModifier
         return memory.Previous4;
     }
 
+    // RateLimit: towards the target at MaxRate, or at ReturnRate while heading back to the centre (crossing it: back to the
+    // centre first, then out on the other side with the time left).
+    private Vector3 Slew(Vector3 current, Vector3 target, float dt)
+    {
+        float rise = Mathf.Max(0f, MaxRate);
+        float back = ReturnRate > 0f ? ReturnRate : rise;
+        if (back == rise || dt <= 0f) return current.MoveToward(target, rise * dt);
+        float time = dt;
+        if (current != Vector3.Zero && current.Dot(target) < 0f)
+        {
+            float toCentre = current.Length();
+            if (back * time < toCentre) return current.MoveToward(Vector3.Zero, back * time);
+            time -= toCentre / back;
+            current = Vector3.Zero;
+        }
+        float rate = target.LengthSquared() < current.LengthSquared() ? back : rise;
+        return current.MoveToward(target, rate * time);
+    }
+
     /// <inheritdoc/>
     public override ValueField SupportedFieldsFor(ActionValueKind kind) => kind switch
     {
@@ -237,7 +277,7 @@ public partial class SmoothingModifier : InputModifier
         {
             nameof(Samples) => _mode is SmoothingMode.Average or SmoothingMode.Median,
             nameof(Rate) => _mode is SmoothingMode.Exponential or SmoothingMode.HighPass,
-            nameof(MaxRate) => _mode == SmoothingMode.RateLimit,
+            nameof(MaxRate) or nameof(ReturnRate) => _mode == SmoothingMode.RateLimit,
             nameof(MinCutoff) or nameof(SpeedResponse) => _mode == SmoothingMode.Adaptive,
             nameof(Predict) => _mode != SmoothingMode.HighPass,
             _ => true,

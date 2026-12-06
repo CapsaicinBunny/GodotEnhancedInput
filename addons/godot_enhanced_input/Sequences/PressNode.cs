@@ -91,6 +91,9 @@ public partial class PressNode : SequenceNode
     /// <inheritdoc/>
     public override ActionValueKind? StepValueKind => Source == StepSource.Input && Input != null ? KindOf(Input) : null;
 
+    /// <inheritdoc/>
+    internal override bool StepKindFromSamples => Source == StepSource.Input && Input != null && Input.Axes == null;
+
     // What "down" is: the input pushed, the action's input held (actuated, for structured actions), or the action triggered.
     private bool IsDown(in SequenceContext context, NodeRun run)
     {
@@ -104,7 +107,9 @@ public partial class PressNode : SequenceNode
                 ? player.GetState(Action).InputValue.IsNonZero
                 : phase == TriggerPhase.Triggered;
         }
-        return Input != null && PushOf(Modify(context, run, Input.Read(player), KindOf(Input))) >= 0.5f;
+        if (Input == null) return false;
+        var sample = Input.Read(player);
+        return PushOf(Modify(context, run, sample, KindOf(Input, sample), Input.Nature)) >= 0.5f;
     }
 
     // Whether the input was taken away in this step rather than let go.
@@ -169,6 +174,12 @@ public partial class PressNode : SequenceNode
     {
         if (Source == StepSource.Action && Action != null) into.Add(Action);
         base.CollectActions(into);
+    }
+
+    /// <inheritdoc/>
+    internal override void CollectInputs(List<InputSource> into, HashSet<InputSequence> visiting)
+    {
+        if (Source == StepSource.Input && Input != null) into.Add(Input);
     }
 
     /// <inheritdoc/>

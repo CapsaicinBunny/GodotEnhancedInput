@@ -540,13 +540,18 @@ public partial class EnhancedInputDock
             text.AddChild(name);
             var summary = item == null ? string.Empty : Describe(item);
             if (summary.Length > 0) text.AddChild(_ui.MutedLabel(summary, small: true, wrap: true));
-            row.AddChild(text);
             if (!modifiers && item is ComboTrigger)
             {
-                var convert = new Button { Text = "Convert to sequence", TooltipText = "Replace this combo with the sequence it stands for, and open it in the Graph tab (undo puts the combo back)" };
+                // Under the summary, not beside it: beside it, the summary would be squeezed to a word a line.
+                var convert = new Button
+                {
+                    Text = "Convert to macro", SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
+                    TooltipText = "Replace this combo with the macro it stands for, and open it in the Graph tab (undo puts the combo back). Combos found in the project are converted when the dock loads them.",
+                };
                 convert.Pressed += () => ConvertToSequence(index);
-                row.AddChild(convert);
+                text.AddChild(convert);
             }
+            row.AddChild(text);
             var up = new Button { Icon = Icon("MoveUp"), Flat = true, TooltipText = "Move up", Disabled = i == 0 };
             up.Pressed += () => MoveStackItem(modifiers, index, -1);
             var down = new Button { Icon = Icon("MoveDown"), Flat = true, TooltipText = "Move down", Disabled = i == total - 1 };

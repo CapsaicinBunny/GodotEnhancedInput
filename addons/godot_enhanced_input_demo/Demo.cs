@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Godot;
 
@@ -40,14 +41,17 @@ public partial class Demo : Node2D
         public Vector2 Facing = Vector2.Right;
         public Vector2 DashVelocity;
         public System.Action<ActionEventArgs> Handler;
+        public ContextHandle GameplayActivation;
     }
 
     private EnhancedInput _system;
     private bool _ownSystem;
     private JoinMode _previousJoinMode;
     private InputPlayer _player;
+    private DemoInput _input;
+    private ContextHandle _menuActivation;
     private readonly List<Avatar> _avatars = new();
-    private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actions = new();
+    private EnhancedInputAction[] _actions;
     private readonly List<string> _log = new();
     private readonly List<(Node2D Node, Vector2 Velocity, double Life)> _shots = new();
 
@@ -61,10 +65,14 @@ public partial class Demo : Node2D
     /// <inheritdoc/>
     public override void _Ready()
     {
-        Gameplay ??= GD.Load<EnhancedInputMappingContext>($"{DemoContent.Folder}/contexts/gameplay.tres");
-        Menu ??= GD.Load<EnhancedInputMappingContext>($"{DemoContent.Folder}/contexts/menu.tres");
-        CollectActions(Gameplay);
-        CollectActions(Menu);
+        var defaults = DemoInput.Shared;
+        Gameplay ??= defaults.Gameplay.Context;
+        Menu ??= defaults.Menu.Context;
+        _input = Gameplay == defaults.Gameplay.Context && Menu == defaults.Menu.Context
+            ? defaults
+            : new DemoInput(new EnhancedInputConfig { Contexts = { Gameplay, Menu } });
+        _actions = Gameplay.Bindings.Concat(Menu.Bindings)
+            .Select(binding => binding?.Action).Where(action => action != null).Distinct().ToArray();
 
         // Use the autoload when the plugin is enabled; otherwise run a private instance.
         _system = EnhancedInput.Instance;
@@ -103,11 +111,11 @@ public partial class Demo : Node2D
     private void UpdateHelp()
     {
         if (_help == null) return;
-        string P(string action) => _player.GetPromptText(A(action), separator: " or ") is { Length: > 0 } text ? text : "—";
+        string P(EnhancedInputAction action) => _player.GetPromptText(action, separator: " or ") is { Length: > 0 } text ? text : "—";
         _help.Text =
-            $"Move: {P("move")} · Sprint: {P("sprint")} · Jump: {P("jump")} · Dash: {P("dash")} · Spin: Jump, then Dash\n" +
-            $"Charge: hold {P("charge")} · Inspect: tap {P("inspect")} · Pick up: hold {P("pick_up")} · Fire: {P("fire")} · " +
-            $"Pause & rebind: {P("pause")} · F2: touch controls · F3: debug overlay";
+            $"Move: {P(_input.Move)} · Sprint: {P(_input.Sprint)} · Jump: {P(_input.Jump)} · Dash: {P(_input.Dash)} · Spin: Jump, then Dash\n" +
+            $"Charge: hold {P(_input.Charge)} · Inspect: tap {P(_input.Inspect)} · Pick up: hold {P(_input.PickUp)} · Fire: {P(_input.Fire)} · " +
+            $"Pause & rebind: {P(_input.Pause)} · F2: touch controls · F3: debug overlay";
     }
 
     /// <inheritdoc/>
@@ -122,26 +130,18 @@ public partial class Demo : Node2D
         _player.InputDeviceChanged -= OnInputDeviceChanged;
         _player.CancelCapture();
         _player.UnregisterRebindContext(Gameplay);
-        _player.RemoveContext(Menu);
+        _menuActivation?.Dispose();
+        _menuActivation = null;
 
         foreach (var avatar in _avatars)
         {
             if (!IsInstanceValid(avatar.Player)) continue;
             avatar.Player.ActionEventRaised -= avatar.Handler;
-            avatar.Player.RemoveContext(Gameplay);
+            avatar.GameplayActivation.Dispose();
             if (avatar.Player != _player && !_ownSystem) _system.RemovePlayer(avatar.Player);
         }
         _avatars.Clear();
     }
-
-    private void CollectActions(EnhancedInputMappingContext context)
-    {
-        if (context == null) return;
-        foreach (var binding in context.Bindings)
-            if (binding?.Action != null) _actions.TryAdd(binding.Action.Name, binding.Action);
-    }
-
-    private EnhancedInputAction A(string name) => _actions.TryGetValue(name, out var action) ? action : null;
 
     // ------------------------------------------------------------------
     //  Players
@@ -176,7 +176,7 @@ public partial class Demo : Node2D
 
         avatar.Handler = e => OnActionEvent(avatar, e);
         player.ActionEventRaised += avatar.Handler;
-        player.AddContext(Gameplay, priority: 0);
+        avatar.GameplayActivation = _input.Gameplay.Push(player);
         _avatars.Add(avatar);
     }
 
@@ -191,26 +191,25 @@ public partial class Demo : Node2D
                    + (e.Event is ActionEvents.Completed or ActionEvents.Canceled ? $" after {e.ElapsedSeconds:0.00}s" : ""));
 
         if (e.Event != ActionEvents.Triggered) return;
-        switch (e.Action.Name)
-        {
-            case "jump": Bounce(avatar, 1.35f); break;
-            case "dash": avatar.DashVelocity = avatar.Facing * 900f; break;
-            case "charge": Bounce(avatar, 1.8f); break;
-            case "inspect": Flash(avatar, new Color("60a5fa")); break;
-            case "pick_up": Flash(avatar, new Color("facc15")); break;
-            case "fire": Shoot(avatar); break;
-            case "spin": Spin(avatar); break;
-            case "toggle_touch": _touchControls.Visible = !_touchControls.Visible; break;
-            // The pause menu belongs to player 0.
-            case "pause" when avatar.Player == _player: OpenMenu(); break;
-            case "resume" when avatar.Player == _player: CloseMenu(); break;
-        }
+        var action = e.Action;
+        if (action == _input.Jump) Bounce(avatar, 1.35f);
+        else if (action == _input.Dash) avatar.DashVelocity = avatar.Facing * 900f;
+        else if (action == _input.Charge) Bounce(avatar, 1.8f);
+        else if (action == _input.Inspect) Flash(avatar, new Color("60a5fa"));
+        else if (action == _input.PickUp) Flash(avatar, new Color("facc15"));
+        else if (action == _input.Fire) Shoot(avatar);
+        else if (action == _input.Spin) Spin(avatar);
+        else if (action == _input.ToggleTouch) _touchControls.Visible = !_touchControls.Visible;
+        // The pause menu belongs to player 0.
+        else if (action == _input.Pause && avatar.Player == _player) OpenMenu();
+        else if (action == _input.Resume && avatar.Player == _player) CloseMenu();
     }
 
     private void OpenMenu()
     {
         // The Escape press that opened the menu is still held: the menu ignores it until released.
-        _player.AddContext(Menu, priority: 100, new ContextOptions { IgnoreHeldSourcesUntilReleased = true });
+        if (_menuActivation?.IsActive == true) return;
+        _menuActivation = _player.PushContext(_input.Menu.Context, options: new ContextOptions { IgnoreHeldSourcesUntilReleased = true });
         RefreshMenu();
         _menu.Visible = true;
     }
@@ -218,7 +217,8 @@ public partial class Demo : Node2D
     private void CloseMenu()
     {
         _player.CancelCapture();
-        _player.RemoveContext(Menu);
+        _menuActivation?.Dispose();
+        _menuActivation = null;
         _menu.Visible = false;
     }
 
@@ -275,15 +275,22 @@ public partial class Demo : Node2D
         {
             var input = avatar.Player;
             // Polling works as well as events: read the value every frame.
-            var move = input.GetValue(A("move")).AsVector2();
+            var move = _input.ReadMove(input);
             if (move != Vector2.Zero) avatar.Facing = move.Normalized();
-            float speed = Speed * (input.IsTriggered(A("sprint")) ? SprintFactor : 1f);
+            float speed = Speed * (_input.Sprint.IsTriggered(input) ? SprintFactor : 1f);
             avatar.Root.Position = (avatar.Root.Position + (move * speed + avatar.DashVelocity) * (float)delta).Clamp(Vector2.Zero, bounds);
             avatar.DashVelocity = avatar.DashVelocity.MoveToward(Vector2.Zero, 3000f * (float)delta);
             avatar.Body.Rotation = Mathf.LerpAngle(avatar.Body.Rotation, avatar.Facing.Angle(), 0.3f);
 
-            var charge = input.GetState(A("charge"));
-            avatar.ChargeBar.Size = new Vector2(charge.Phase == TriggerPhase.Ongoing ? (float)(charge.ElapsedSeconds / 0.6) * 60f : 0f, 6f);
+            var charge = input.GetState(_input.Charge);
+            float progress = 0f;
+            if (charge?.Phase == TriggerPhase.Ongoing && charge.SourceBinding != null)
+            {
+                var hold = input.GetEffectiveTriggers(charge.SourceBinding)?.OfType<HoldTrigger>().FirstOrDefault();
+                double duration = (hold?.HoldSeconds ?? 0f) * input.GetSetting(InputTrigger.HoldTimeScaleSetting, 1.0);
+                if (duration > 0) progress = Mathf.Clamp((float)(charge.ElapsedSeconds / duration), 0f, 1f);
+            }
+            avatar.ChargeBar.Size = new Vector2(progress * 60f, 6f);
         }
 
         for (int i = _shots.Count - 1; i >= 0; i--)
@@ -304,7 +311,7 @@ public partial class Demo : Node2D
         text.AppendLine($"Players: {_avatars.Count}   (another joypad: press a button to join)");
         text.AppendLine("Player 1 contexts: " + string.Join(", ", _player.GetContexts().ConvertAll(c => c.Name)));
         text.AppendLine();
-        foreach (var action in _actions.Values)
+        foreach (var action in _actions)
         {
             var state = _player.GetState(action);
             text.Append($"{action.GetDisplayName(),-12} {state.Phase,-9} {state.Value,-16}");

@@ -163,10 +163,18 @@ public static class BindingEditing
         SourceKind.Motion => InputDeviceKind.Touch,
         SourceKind.Pen => InputDeviceKind.Pen,
         SourceKind.DeviceControl => InputDeviceKind.Custom,
-        SourceKind.Composite => source.Parts.Count > 0 ? DeviceKindOf(source.Parts[source.Parts.Count - 1]) : InputDeviceKind.Other,
+        SourceKind.Composite => LastPartKind(source),
         SourceKind.None or null => InputDeviceKind.Other,
         _ => InputDeviceKind.KeyboardMouse,
     };
+
+    // A composite's family: its last part's (the input that does the work); none for a composite holding itself.
+    private static InputDeviceKind LastPartKind(InputSource source)
+    {
+        if (source.Parts.Count == 0 || !InputSource.EnterParts()) return InputDeviceKind.Other;
+        try { return DeviceKindOf(source.Parts[^1]); }
+        finally { InputSource.LeaveParts(); }
+    }
 
     /// <summary>"Hold · Deadzone · groups: pad · rebind: jump".</summary>
     public static string Summary(ActionBinding binding)

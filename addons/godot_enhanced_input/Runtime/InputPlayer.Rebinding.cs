@@ -43,7 +43,8 @@ public partial class InputPlayer
             if (_profile != null) _profile.Changed -= OnProfileChanged;
             _profile = value ?? new InputProfile();
             _profile.Changed += OnProfileChanged;
-            OnProfileChanged();
+            // Overrides saved under former rebind ids move to the current ids now (that raises Changed once).
+            if (!MigrateFormerRebindIds(GetKnownContexts())) OnProfileChanged();
         }
     }
 
@@ -84,8 +85,10 @@ public partial class InputPlayer
 
     /// <summary>
     /// The source a binding reads for this player: the profile's override for its rebind id (or for one
-    /// of its former ids, which is then moved to the current id), else what it reads in the player's layout
-    /// (<see cref="Layout"/>), else the binding's own source.
+    /// of its former ids), else what it reads in the player's layout (<see cref="Layout"/>), else the binding's own
+    /// source. Reading never changes the profile: an override saved under a former id is moved to the current id
+    /// when the profile and the binding's context meet (the profile given to the player, the context activated or
+    /// registered for rebinding, or its layout selected), and the profile raises <see cref="InputProfile.Changed"/> then.
     /// </summary>
     public InputSource GetEffectiveSource(ActionBinding binding) => GetEffectiveSource(binding, LayoutSource(binding));
 
@@ -95,18 +98,48 @@ public partial class InputPlayer
         if (binding == null) return null;
         string rebindId = GetEffectiveRebindId(binding);   // a layout may rebind it by a slot of its own
         if (string.IsNullOrEmpty(rebindId)) return layoutSource;
+        return TryGetProfileOverride(binding, rebindId, out var source) ? source : layoutSource;
+    }
 
+    // The profile's override for the binding's slot, or for one of its former ids (they belong to the binding's own
+    // slot, not to one a layout gives it), read as it is.
+    private bool TryGetProfileOverride(ActionBinding binding, string rebindId, out InputSource source)
+    {
         var profile = Profile;
-        if (profile.TryGetOverride(rebindId, out var source)) return source;
-
-        // Former ids belong to the binding's own slot (not to one a layout gives it).
+        if (profile.TryGetOverride(rebindId, out source)) return true;
         var former = binding.RebindFormerIds;
         if (former != null && former.Length > 0 && rebindId == binding.RebindId)
-        {
             foreach (var old in former)
-                if (profile.Migrate(old, rebindId) && profile.TryGetOverride(rebindId, out source)) return source;
+                if (profile.TryGetOverride(old, out source)) return true;
+        source = null;
+        return false;
+    }
+
+    /// <summary>
+    /// Moves the profile's overrides saved under a binding's former rebind ids to its current id, for the bindings of
+    /// <paramref name="contexts"/>. True when something moved; the profile then raises <see cref="InputProfile.Changed"/>
+    /// once (and this player its <see cref="BindingsChanged"/>).
+    /// </summary>
+    private bool MigrateFormerRebindIds(IEnumerable<EnhancedInputMappingContext> contexts)
+    {
+        var profile = _profile;
+        if (profile == null || profile.Count == 0) return false;
+        bool moved = false;
+        foreach (var context in contexts)
+        {
+            if (context == null) continue;
+            foreach (var binding in context.Bindings) Move(binding);
+            if (_layout != null)
+                foreach (var binding in _layout.AddedBindings(context)) Move(binding);
         }
-        return layoutSource;
+        if (moved) profile.NotifyChanged();
+        return moved;
+
+        void Move(ActionBinding binding)
+        {
+            if (binding == null || string.IsNullOrEmpty(binding.RebindId) || binding.RebindFormerIds is not { Length: > 0 } former) return;
+            foreach (var old in former) moved |= profile.Migrate(old, binding.RebindId);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -119,7 +152,9 @@ public partial class InputPlayer
     /// </summary>
     public void RegisterRebindContext(EnhancedInputMappingContext context)
     {
-        if (context != null && !_rebindContexts.Contains(context)) _rebindContexts.Add(context);
+        if (context == null || _rebindContexts.Contains(context)) return;
+        _rebindContexts.Add(context);
+        MigrateFormerRebindIds(new[] { context });
     }
 
     /// <summary>Stops listing a context registered with <see cref="RegisterRebindContext"/>.</summary>
@@ -155,7 +190,7 @@ public partial class InputPlayer
                         Action = binding.Action,
                         DefaultSource = LayoutSource(binding),   // the layout's input: resetting a rebind goes back to it
                         CurrentSource = current,
-                        IsOverridden = Profile.HasOverride(rebindId),
+                        IsOverridden = TryGetProfileOverride(binding, rebindId, out _),
                     };
                     byId[rebindId] = slot;
                     slots.Add(slot);
@@ -219,52 +254,58 @@ public partial class InputPlayer
     /// Gives slot <paramref name="id"/> a new source (null or a <see cref="SourceKind.None"/> source clears it),
     /// handling conflicts by <paramref name="policy"/>. Assigning the slot's default source removes the
     /// override. All changes (including a swap or clearing other slots) reach listeners as one change.
-    /// Takes effect from the next tick.
+    /// If a source cannot be stored, returns a failed result before changing any slot. Takes effect from the next tick.
     /// </summary>
     public RebindResult Rebind(string id, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Allow, ConflictScope scope = ConflictScope.SameContext)
     {
         var result = new RebindResult(id) { Source = source };
         var slot = GetRebindSlot(id);
         if (slot == null)
-        {
-            result.FailureReason = $"no rebindable binding with id '{id}' in the player's contexts";
-            RebindCompleted?.Invoke(result);
-            return result;
-        }
+            return FailRebind(result, $"no rebindable binding with id '{id}' in the player's contexts");
 
         result.PreviousSource = slot.CurrentSource;
+        if (InputSource.WhyUnsaveable(source) is { } reason)
+            return FailRebind(result, $"cannot rebind '{id}': {reason}");
+
         result.Conflicts.AddRange(FindConflicts(id, source, scope));
 
         if (policy == RebindConflictPolicy.Reject && result.Conflicts.Count > 0)
+            return FailRebind(result, "the input is already used");
+
+        RebindSlot swapTarget = null;
+        if (policy == RebindConflictPolicy.Swap)
         {
-            result.FailureReason = "the input is already used";
-            RebindCompleted?.Invoke(result);
-            return result;
+            var conflict = result.Conflicts.Find(candidate => candidate.RebindId != null);
+            if (conflict.RebindId != null) swapTarget = GetRebindSlot(conflict.RebindId);
+            if (swapTarget != null && InputSource.WhyUnsaveable(result.PreviousSource) is { } swapReason)
+                return FailRebind(result, $"cannot move the old input to '{swapTarget.Id}': {swapReason}");
         }
 
         Profile.Batch(() =>
         {
             SetSlotSource(slot, source);
-            bool swapped = false;
-            foreach (var conflict in result.Conflicts)
+            if (swapTarget != null)
             {
-                if (conflict.RebindId == null) continue;
-                if (policy == RebindConflictPolicy.Swap && !swapped)
+                SetSlotSource(swapTarget, result.PreviousSource);
+                result.ChangedSlots.Add(swapTarget.Id);
+            }
+            if (policy == RebindConflictPolicy.ClearOthers)
+                foreach (var conflict in result.Conflicts)
                 {
-                    var other = GetRebindSlot(conflict.RebindId);
-                    if (other != null) SetSlotSource(other, result.PreviousSource);
-                    result.ChangedSlots.Add(conflict.RebindId);
-                    swapped = true;
-                }
-                else if (policy == RebindConflictPolicy.ClearOthers)
-                {
+                    if (conflict.RebindId == null) continue;
                     Profile.SetOverride(conflict.RebindId, null);
                     result.ChangedSlots.Add(conflict.RebindId);
                 }
-            }
         });
 
         result.Applied = true;
+        RebindCompleted?.Invoke(result);
+        return result;
+    }
+
+    private RebindResult FailRebind(RebindResult result, string reason)
+    {
+        result.FailureReason = reason;
         RebindCompleted?.Invoke(result);
         return result;
     }
@@ -290,7 +331,30 @@ public partial class InputPlayer
     public RebindResult ClearRebind(string id) => Rebind(id, null);
 
     /// <summary>Returns a slot to its default source.</summary>
-    public bool ResetRebind(string id) => Profile.RemoveOverride(id);
+    public bool ResetRebind(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return false;
+        var profile = Profile;
+        bool removed = false;
+        profile.Batch(() =>
+        {
+            removed = profile.RemoveOverride(id);
+            foreach (var context in GetKnownContexts())
+            {
+                foreach (var binding in context.Bindings) RemoveFormerIds(binding, context);
+                if (_layout != null)
+                    foreach (var binding in _layout.AddedBindings(context)) RemoveFormerIds(binding, context);
+            }
+        });
+        return removed;
+
+        void RemoveFormerIds(ActionBinding binding, EnhancedInputMappingContext context)
+        {
+            if (binding?.RebindId != id || binding.RebindFormerIds is not { Length: > 0 } former
+                || ResolveBinding(binding, context).RebindId != id) return;
+            foreach (var old in former) removed |= profile.RemoveOverride(old);
+        }
+    }
 
     /// <summary>Returns every slot to its default source.</summary>
     public void ResetAllRebinds() => Profile.Clear();
@@ -300,7 +364,7 @@ public partial class InputPlayer
         bool isDefault = source == null
             ? slot.DefaultSource == null || slot.DefaultSource.Kind == SourceKind.None
             : slot.DefaultSource != null && InputSourceJson.SameInput(source, slot.DefaultSource);
-        if (isDefault) Profile.RemoveOverride(slot.Id);
+        if (isDefault) ResetRebind(slot.Id);
         else Profile.SetOverride(slot.Id, source);
     }
 

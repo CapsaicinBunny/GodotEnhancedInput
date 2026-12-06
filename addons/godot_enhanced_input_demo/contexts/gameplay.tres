@@ -16,13 +16,17 @@
 [ext_resource type="Script" uid="uid://dlxnype04joaw" path="res://addons/godot_enhanced_input/Triggers/HoldTrigger.cs" id="14"]
 [ext_resource type="Resource" uid="uid://c0ypb63y23m6" path="res://addons/godot_enhanced_input_demo/actions/inspect.tres" id="15"]
 [ext_resource type="Script" uid="uid://c433hnuwghxcw" path="res://addons/godot_enhanced_input/Triggers/TapTrigger.cs" id="16"]
+[ext_resource type="Script" uid="uid://dk2kkjuaivpk3" path="res://addons/godot_enhanced_input/Sequences/SequenceLink.cs" id="16_vd4cs"]
 [ext_resource type="Resource" uid="uid://c7lndgjuln08j" path="res://addons/godot_enhanced_input_demo/actions/pick_up.tres" id="17"]
+[ext_resource type="Script" uid="uid://bix2omh8drptn" path="res://addons/godot_enhanced_input/Sequences/SequenceNode.cs" id="17_3lhsy"]
 [ext_resource type="Resource" uid="uid://ctdaoalu55dvn" path="res://addons/godot_enhanced_input_demo/actions/fire.tres" id="18"]
+[ext_resource type="Script" uid="uid://cyvo5xudmqidm" path="res://addons/godot_enhanced_input/Sequences/StartNode.cs" id="18_dnau2"]
 [ext_resource type="Script" uid="uid://dd820hmipnxkk" path="res://addons/godot_enhanced_input/Triggers/PulseTrigger.cs" id="19"]
+[ext_resource type="Script" uid="uid://8f11v1nxrvu3" path="res://addons/godot_enhanced_input/Sequences/PressNode.cs" id="19_h78wa"]
 [ext_resource type="Resource" uid="uid://c3rw60m3yciru" path="res://addons/godot_enhanced_input_demo/actions/spin.tres" id="20"]
-[ext_resource type="Script" uid="uid://cii7yxmlttapg" path="res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs" id="21"]
-[ext_resource type="Script" uid="uid://dl3g8fj1pevt4" path="res://addons/godot_enhanced_input/Triggers/ComboStep.cs" id="22"]
-[ext_resource type="Script" uid="uid://ds1phm6p5rn8s" path="res://addons/godot_enhanced_input/Triggers/ComboTrigger.cs" id="23"]
+[ext_resource type="Script" uid="uid://ds4nolwp2b6ql" path="res://addons/godot_enhanced_input/Sequences/EndNode.cs" id="20_t1lxu"]
+[ext_resource type="Script" uid="uid://cw5g3q7cvlvoy" path="res://addons/godot_enhanced_input/Sequences/InputSequence.cs" id="21_ht28f"]
+[ext_resource type="Script" uid="uid://cqpfnmucab1of" path="res://addons/godot_enhanced_input/Sequences/SequenceTrigger.cs" id="22_wm4t3"]
 [ext_resource type="Resource" uid="uid://cj0dnate6u64w" path="res://addons/godot_enhanced_input_demo/actions/pause.tres" id="24"]
 [ext_resource type="Resource" uid="uid://djsryli26tx4a" path="res://addons/godot_enhanced_input_demo/actions/toggle_touch.tres" id="25"]
 [ext_resource type="Script" uid="uid://dhx6nm02j5k0w" path="res://addons/godot_enhanced_input/Resources/EnhancedInputMappingContext.cs" id="26"]
@@ -244,23 +248,58 @@ script = ExtResource("4")
 Kind = 0
 
 [sub_resource type="Resource" id="Resource_ub856"]
-script = ExtResource("22")
-Action = ExtResource("11")
+script = ExtResource("16_vd4cs")
+From = 1
+To = 2
 
 [sub_resource type="Resource" id="Resource_fhbp2"]
-script = ExtResource("22")
-Action = ExtResource("8")
-TimeLimit = 0.6
+script = ExtResource("16_vd4cs")
+From = 2
+To = 3
 
 [sub_resource type="Resource" id="Resource_kuy6h"]
-script = ExtResource("23")
-Steps = Array[ExtResource("22")]([SubResource("Resource_ub856"), SubResource("Resource_fhbp2")])
+script = ExtResource("16_vd4cs")
+From = 3
+To = 4
+
+[sub_resource type="Resource" id="Resource_50v1l"]
+script = ExtResource("18_dnau2")
+Id = 1
+
+[sub_resource type="Resource" id="Resource_ukd02"]
+script = ExtResource("19_h78wa")
+Source = 1
+Action = ExtResource("11")
+Id = 2
+GraphPosition = Vector2(300, 0)
+
+[sub_resource type="Resource" id="Resource_443lg"]
+script = ExtResource("19_h78wa")
+Source = 1
+Action = ExtResource("8")
+Id = 3
+GraphPosition = Vector2(600, 0)
+MaxSeconds = 0.6
+
+[sub_resource type="Resource" id="Resource_mamgj"]
+script = ExtResource("20_t1lxu")
+Id = 4
+GraphPosition = Vector2(900, 0)
+
+[sub_resource type="Resource" id="Resource_4t2uh"]
+script = ExtResource("21_ht28f")
+Nodes = Array[ExtResource("17_3lhsy")]([SubResource("Resource_50v1l"), SubResource("Resource_ukd02"), SubResource("Resource_443lg"), SubResource("Resource_mamgj")])
+Links = Array[ExtResource("16_vd4cs")]([SubResource("Resource_ub856"), SubResource("Resource_fhbp2"), SubResource("Resource_kuy6h")])
+
+[sub_resource type="Resource" id="Resource_yu811"]
+script = ExtResource("22_wm4t3")
+Sequence = SubResource("Resource_4t2uh")
 
 [sub_resource type="Resource" id="Resource_u1h2g"]
 script = ExtResource("1")
 Action = ExtResource("20")
 Source = SubResource("Resource_1mon7")
-Triggers = Array[ExtResource("5")]([SubResource("Resource_kuy6h")])
+Triggers = Array[ExtResource("5")]([SubResource("Resource_yu811")])
 
 [sub_resource type="Resource" id="Resource_vaxqe"]
 script = ExtResource("4")
