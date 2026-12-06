@@ -24,9 +24,9 @@ In the **FileSystem** dock, right-click and choose **New Resource**. Create two
 | `jump.tres` | `jump` | **Digital** |
 
 Create an [EnhancedInputMappingContext](xref:GodotEnhancedInput.EnhancedInputMappingContext),
-save it as `gameplay.tres`, and set its **Id** to `gameplay`. In the Inspector, use **Add Mapping**
-under **Bindings** for each row. Assign the corresponding action resource, then type the input
-path in the **Input** box and press Enter.
+save it as `gameplay.tres`, and set its `Id` to `gameplay`. In the Inspector, use **Add Mapping**
+under `Bindings` for each row. Assign the corresponding action resource, then type the input
+path in the `Input` box and press Enter.
 
 | Action | Input path |
 |---|---|
@@ -39,20 +39,21 @@ path in the **Input** box and press Enter.
 > Add a radial [DeadzoneModifier](xref:GodotEnhancedInput.DeadzoneModifier) to the stick binding if
 > the character drifts when the stick is centered. For keyboard diagonals, add a
 > [NormalizeModifier](xref:GodotEnhancedInput.NormalizeModifier) to the Move action with
-> **Only If Longer** enabled.
+> `Only If Longer` enabled.
 
 ## 3. Activate the context at startup
 
 Create an [EnhancedInputConfig](xref:GodotEnhancedInput.EnhancedInputConfig) and save it as
-`game_input.tres`. Add Move and Jump to **Actions**, then add `gameplay.tres` to both **Contexts**
-and **Startup Contexts**. In **Project Settings**, assign the configuration to
+`game_input.tres`. Add Move and Jump to `Actions`, then add `gameplay.tres` to both `Contexts`
+and `Startup Contexts`. In **Project Settings**, assign the configuration to
 `enhanced_input/general/config` so the autoload loads it when the game starts.
 
 ## 4. Read input
 
 Create a scene with a **Node2D** named **Player** and attach the script for your preferred
 language. Add a visible child, such as a **Sprite2D** with a texture, so you can see it move.
-In the C# example, assign `move.tres` and `jump.tres` to the exported properties in the Inspector.
+In the C# example, assign `move.tres` and `jump.tres` to the exported `Move` and `Jump`
+properties in the Inspector.
 
 # [GDScript](#tab/gdscript)
 
@@ -96,7 +97,7 @@ one message per press. The jump check uses the input edge for the current physic
 
 > [!IMPORTANT]
 > If input stays idle, check that the add-on is enabled and that `gameplay.tres` is in
-> **Startup Contexts**. Check the action IDs in GDScript or the exported resources in C#.
+> `Startup Contexts`. Check the action IDs in GDScript or the exported resources in C#.
 
 ## Next
 

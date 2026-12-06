@@ -1,7 +1,95 @@
+:root {
+  --bs-body-font-family: "Segoe UI", system-ui, sans-serif;
+  --bs-body-bg: #fafbfc;
+  --bs-body-color: #3c444c;
+  --bs-body-color-rgb: 60, 68, 76;
+  --bs-emphasis-color: #303941;
+  --bs-emphasis-color-rgb: 48, 57, 65;
+  --bs-link-color-rgb: 41, 97, 143;
+  --bs-link-hover-color-rgb: 29, 70, 110;
+  --docs-inline-bg: #e9edef;
+  --docs-inline-color: #8b2635;
+  --docs-tab-surface: #e8edef;
+  --docs-tab-border: #cbd5db;
+  --docs-tab-accent: #4c7569;
+}
+
+:root[data-bs-theme="dark"] {
+  --bs-body-bg: #20252b;
+  --bs-body-color: #cbd4dd;
+  --bs-body-color-rgb: 203, 212, 221;
+  --bs-emphasis-color: #e2e9f1;
+  --bs-emphasis-color-rgb: 226, 233, 241;
+  --bs-link-color-rgb: 151, 195, 229;
+  --bs-link-hover-color-rgb: 190, 222, 247;
+  --docs-inline-bg: #303943;
+  --docs-inline-color: #ffc0c7;
+  --docs-tab-surface: #2b353d;
+  --docs-tab-border: #485763;
+  --docs-tab-accent: #93c7b3;
+}
+
 #autocollapse .navbar-brand #logo {
   width: 2.5rem;
   height: 2.5rem;
   object-fit: contain;
+}
+
+article {
+  line-height: 1.65;
+}
+
+article :is(h1, h2, h3, h4, h5, h6, strong, b) {
+  color: var(--bs-emphasis-color);
+  font-weight: 650;
+}
+
+:is(header, main, footer) a[href]:not(.nav-link, .btn) {
+  text-decoration: none;
+}
+
+:is(header, main, footer) a[href]:not(.nav-link, .btn):is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+article :not(pre) > code {
+  padding: 0.12em 0.32em;
+  border-radius: 0.25rem;
+  background-color: var(--docs-inline-bg);
+  color: var(--docs-inline-color);
+  overflow-wrap: anywhere;
+}
+
+.tabGroup > .nav-tabs {
+  --bs-nav-tabs-border-color: var(--docs-tab-border);
+  --bs-nav-tabs-link-active-bg: var(--docs-tab-surface);
+  --bs-nav-tabs-link-active-color: rgb(var(--bs-link-color-rgb));
+  --bs-nav-tabs-link-active-border-color: var(--docs-tab-accent) var(--docs-tab-border) var(--docs-tab-surface);
+  --bs-nav-tabs-link-hover-border-color: transparent;
+  --bs-nav-tabs-border-radius: 0.25rem;
+}
+
+.tabGroup > .nav-tabs .nav-link {
+  border-top-width: 3px;
+}
+
+.tabGroup > .nav-tabs .nav-link:not(.active):hover {
+  background-color: var(--docs-inline-bg);
+}
+
+.tabGroup > .nav-tabs .nav-link.active {
+  font-weight: 650;
+}
+
+.tabGroup > section {
+  padding: 0.625rem;
+  border-color: var(--docs-tab-border);
+  background-color: var(--docs-tab-surface);
+}
+
+.tabGroup > section > pre:last-child {
+  margin-bottom: 0;
 }
 
 article .alert:is(.NOTE, .TIP, .WARNING, .IMPORTANT) {
@@ -14,7 +102,7 @@ article .alert:is(.NOTE, .TIP, .WARNING, .IMPORTANT) :is(h5, a) {
   color: var(--callout-accent);
 }
 
-article .alert:is(.NOTE, .TIP, .WARNING, .IMPORTANT) code {
+article .alert:is(.NOTE, .TIP, .WARNING, .IMPORTANT) :is(strong, b) {
   color: inherit;
 }
 
