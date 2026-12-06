@@ -60,6 +60,7 @@ public partial class InputPlayer
         });
         _planDirty = true;
         _planChangeReason = InputEndReason.LayoutChanged;
+        _layoutSwitched = true;
         EmitSignal(SignalName.BindingsChanged);
         EmitSignal(SignalName.LayoutChanged, LayoutId);
     }

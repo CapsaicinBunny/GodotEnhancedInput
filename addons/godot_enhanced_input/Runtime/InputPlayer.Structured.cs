@@ -40,7 +40,7 @@ public partial class InputPlayer
                 var entry = compiled.Entry;
                 var memory = entry.GetMemory(compiled, out bool replaced);
                 bool isOwner = !ownerIsInjection && ownerBinding != null && ReferenceEquals(compiled.Binding, ownerBinding);
-                InputEndReason? bindingCut = replaced && state.Phase != TriggerPhase.Idle ? InputEndReason.BindingChanged : null;
+                InputEndReason? bindingCut = replaced && state.Phase != TriggerPhase.Idle ? _replacedReason : null;
                 if (Raw.AnyCanceled && AnyCanceled(compiled.Keys, out var reason))
                 {
                     // Cut off, not released: timers and smoothing start over. The reading itself keeps what it

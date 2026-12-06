@@ -3,7 +3,7 @@ using Godot;
 namespace GodotEnhancedInput.Tests.Pipeline;
 
 /// <summary>
-/// RTV-1 … RTV-3: expected results for the regressions the PR #18 follow-up found (architecture.md §7.1), pinned before
+/// RTV-1 … RTV-3, RTV-8 … RTV-10: expected results for the regressions the PR #18 follow-up found (architecture.md §7.1), pinned before
 /// the runtime is rebuilt. Each case states what the contract says, independently of how the current runtime gets there.
 /// </summary>
 [Collection("Godot")]
@@ -287,5 +287,112 @@ public sealed class KnownRegressionTests
         rig.Player.FeedEvent(new InputEventMouseMotion { Relative = new Vector2(0.2f, 0f), ScreenRelative = new Vector2(0.2f, 0f) });
         rig.Tick(1, 0.02);
         Assert.False(rig.Player.WasTriggered(special));
+    }
+
+    // ------------------------------------------------------------------
+    //  Found by the trace harness (RTV-8 … RTV-10)
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void RTV8_ABindingTakenAwayWhileAnotherIsStillRead_IsCutOff_NotReleased()
+    {
+        // Jump on Space and on a pad button; a menu that takes Space opens while Space is held. The pad binding is still
+        // read, but the action's input was taken away: canceled as Blocked, with no Released edge (AUD-17).
+        var jump = Make.Action("jump");
+        var confirm = Make.Action("confirm");
+        var menu = Make.Context("menu", Make.Bind(confirm, Key.Space));
+        using var rig = new Rig().Add(Make.Context("game", Make.Bind(jump, Key.Space), Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A))));
+        var events = new List<(ActionEvents Event, InputEndReason? Reason)>();
+        rig.Player.Bind(jump, ActionEvents.Completed | ActionEvents.Canceled, e => events.Add((e.Event, e.EndReason)));
+        rig.Press(Key.Space).Tick();
+        Assert.True(rig.Player.IsTriggered(jump));
+
+        rig.Add(menu, priority: 10).Tick();
+        Assert.Equal(new[] { (ActionEvents.Canceled, (InputEndReason?)InputEndReason.Blocked) }, events);
+        Assert.False(rig.Player.WasReleased(jump));
+        Assert.Equal(TriggerPhase.Idle, rig.Player.GetPhase(jump));
+    }
+
+    [Fact]
+    public void RTV8_ABindingThatGaveNothing_IsNotACut_WhenHidden()
+    {
+        // Jump on Space and on a trigger axis with a deadzone. The trigger rests inside its deadzone (it adds nothing) while
+        // Space is held; a menu that takes the trigger opens, and Space is let go in the same step: a release, not a cut.
+        var jump = Make.Action("jump");
+        var confirm = Make.Action("confirm");
+        var trigger = InputSource.ForJoyAxis(JoyAxis.TriggerRight);
+        var menu = Make.Context("menu", Make.Bind(confirm, trigger));
+        using var rig = new Rig().Add(Make.Context("game", Make.Bind(jump, Key.Space),
+            Make.Bind(jump, trigger, new DeadzoneModifier { Shape = DeadzoneShape.Axial, Lower = 0.2f, Upper = 1f })));
+        var events = new List<(ActionEvents Event, InputEndReason? Reason)>();
+        rig.Player.Bind(jump, ActionEvents.Completed | ActionEvents.Canceled, e => events.Add((e.Event, e.EndReason)));
+        rig.Player.FeedEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = 0.1f });
+        rig.Press(Key.Space).Tick();
+        Assert.True(rig.Player.IsTriggered(jump));
+
+        rig.Add(menu, priority: 10).Release(Key.Space).Tick();
+        Assert.Equal(new[] { (ActionEvents.Completed, (InputEndReason?)InputEndReason.Released) }, events);
+        Assert.True(rig.Player.WasReleased(jump));
+    }
+
+    [Fact]
+    public void RTV8_ABindingTakenAwayWhileAnotherStillGivesInput_LeavesTheActionHeld_WithoutACut()
+    {
+        // Jump on Space and on a pad button, both held; a menu takes Space. The pad still holds jump: no event, no cut.
+        var jump = Make.Action("jump");
+        var confirm = Make.Action("confirm");
+        var menu = Make.Context("menu", Make.Bind(confirm, Key.Space));
+        using var rig = new Rig().Add(Make.Context("game", Make.Bind(jump, Key.Space), Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A))));
+        var events = new List<ActionEvents>();
+        rig.Player.Bind(jump, ActionEvents.Completed | ActionEvents.Canceled, e => events.Add(e.Event));
+        rig.Player.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true });
+        rig.Press(Key.Space).Tick();
+
+        rig.Add(menu, priority: 10).Tick();
+        Assert.Empty(events);
+        Assert.True(rig.Player.IsTriggered(jump));
+        Assert.True(rig.Player.TryPeekState(jump, out var state));
+        Assert.Null(state.InputCut);
+    }
+
+    [Fact]
+    public void RTV9_AnEndNamesTheBindingThatWasLetGo()
+    {
+        // Two bindings; the second (a pad button) is pressed and let go. Its Completed names it, not the first one listed.
+        var jump = Make.Action("jump");
+        var key = Make.Bind(jump, Key.Space);
+        var pad = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A));
+        using var rig = new Rig().Add(Make.Context("game", key, pad));
+        var ends = new List<ActionBinding>();
+        rig.Player.Bind(jump, ActionEvents.Completed, e => ends.Add(e.Binding));
+        rig.Player.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true });
+        rig.Tick();
+        rig.Player.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = false });
+        rig.Tick();
+        Assert.Equal(new[] { pad }, ends);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RTV10_AHeldBindingChangedByALayoutSwitch_EndsAsLayoutChanged_AndByARebindAsBindingChanged(bool layout)
+    {
+        var jump = Make.Action("jump");
+        var binding = Make.Bind(jump, Key.Space);
+        binding.RebindId = "jump";
+        binding.EnsureId();
+        var game = Make.Context("game", binding);
+        var alt = new InputBindingLayout { Id = "alt" };
+        alt.SetSource(game, binding, InputSource.ForKey(Key.J));
+        using var rig = new Rig().Add(game);
+        var ends = new List<InputEndReason?>();
+        rig.Player.Bind(jump, ActionEvents.Completed | ActionEvents.Canceled, e => ends.Add(e.EndReason));
+        rig.Press(Key.Space).Tick();
+
+        // Both change the held binding's input to J: a cut, with the reason of what changed it.
+        if (layout) rig.Player.SetLayout(alt);
+        else rig.Player.Rebind("jump", InputSource.ForKey(Key.J));
+        rig.Tick();
+        Assert.Equal(new InputEndReason?[] { layout ? InputEndReason.LayoutChanged : InputEndReason.BindingChanged }, ends);
     }
 }

@@ -26,14 +26,28 @@ vstest.console) does not work with 2dog on .NET 10. Filter with xUnit's options 
 | `Players/` | joypad assignment and joining, devices, backends, XR, haptics, modes and settings, touch sources, gestures, on-screen controls, safe area, touch layouts |
 | `Prompts/` | prompt names, joypad styles, last used device, icon sets, the debug dump and overlay |
 | `Demo/` | the demo's saved resources and scene (pause menu, rebinding ids, joining) |
+| `Harness/` | the trace harness (docs/architecture.md §7): trace format and builder, scenarios, the runner and step recorder, the comparer, golden traces (`Golden/`), seeded property traces with shrinking, and pinned regression traces (`Regressions/`) |
 
 Each test class names the requirement IDs from [docs/design.md](../docs/design.md) it covers.
 
 ## How the tests drive input
 
-No frames run in the shared engine. Tests use a standalone `InputPlayer` (`Rig` in
+No frames run in the shared engine, except in `LatencyTests`, which step real frames. Tests use a standalone `InputPlayer` (`Rig` in
 `TestHelpers.cs`), feed it events with `FeedEvent` (key events set `PhysicalKeycode`), and call
 `Tick` with a fixed delta. Nodes are freed synchronously at the end of each test.
+
+## Traces, goldens and seeds
+
+- **Golden traces** live in `Harness/Golden`. After an approved behavior change, rewrite them with
+  `$env:GEI_WRITE_GOLDEN = "1"` and the `*GoldenTrace_MatchesItsLog` filter, and review the diff.
+- **A failing trace** (a golden mismatch or a property failure) is saved with both logs to `GEI_TRACE_OUT` (default:
+  `gei-traces` in the temporary folder); the failure message has the replay command
+  (`$env:GEI_TRACE = "<dir>	race.json"`, then `-- --explicit only --filter-method "*TraceReplayTests.ReplayTraceFile"`).
+  Pin a shrunk property failure by copying its `trace.json` into `Harness/Regressions` (create the folder; it is empty until a trace is pinned).
+- **Longer property runs**: `-- --explicit only --filter-method "*RotatingSeeds_KeepEveryProperty"`, with
+  `GEI_FUZZ_RUNS` (default 200) and `GEI_FUZZ_START` (default: today's date as a number).
+- **Latency**: `LatencyTests` run real engine frames (`EngineFixture.Frame`) with a GDScript consumer made at run
+  time; the wall-clock matrix is opt-in (`-- --explicit only --filter-method "*Latency_WallClock"`).
 
 ## Regenerating the demo resources
 

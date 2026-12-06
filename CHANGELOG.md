@@ -6,6 +6,9 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 ## [Unreleased] — project health, legacy removed
 
 ### Added
+- A validation harness for the runtime work (docs/architecture.md §7): trace files and a recorder of every
+  evaluation step, a comparer that reports the first divergent step with a replay command, golden traces, seeded
+  property traces with shrinking, and latency tests through Godot's input path and real frames (RTV-4 … RTV-7).
 - Macros can do everything a combo did: `InputSequence.StrictOrder` (a step's action firing out of turn starts the run
   over, from that press if it is the first step's; actions the step waited for reads, as a Trigger or Chord step on
   them, are not strays), `InputSequence.ToleranceSeconds` (a step done shortly before its turn still counts),
@@ -37,6 +40,14 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   Put such a modifier on each binding when the two inputs must be treated apart.
 - Modifiers wired into a macro step sample once per tick and measure delta inputs over the tick, as a binding's
   modifiers do, so a smoothed or accelerated step no longer depends on how many input events the tick had (RTV-3).
+- A binding hidden by a higher context while it gave its action input now cuts the action off (`Blocked`, or
+  `Paused`) even when another binding of the action is still read but gives nothing: before, the action completed as
+  if released and reported a Released input edge (RTV-8). While another binding still gives input, the action goes on
+  uncut.
+- When an action's input ends, its events name the binding the input came from, not the first binding listed
+  (RTV-9).
+- A held binding that a layout switch changes ends as `LayoutChanged`, as documented, instead of
+  `BindingChanged` (RTV-10).
 - The Graph tab no longer recurses forever (crashing the editor) when editing a macro that lives in a mapping
   context rather than a layout: the edit goes to the context.
 - A config's `PromptIcons` and `ProfilePresets` now do something: the player draws prompts with the config's icons

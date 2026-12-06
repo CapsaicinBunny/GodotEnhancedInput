@@ -64,6 +64,7 @@ public partial class InputPlayer : IChannelMask
             bool triggerlessNonZero = false;
             bool anyEvaluated = false;
             InputEndReason? cut = null;
+            InputEndReason? hiddenCut = null;   // a binding that gave input was hidden: a cut unless another still gives it
             ValueNature? nature = null;          // of every binding evaluated
             ValueNature? firingNature = null;    // of the bindings that gave the action a value: what its own modifiers see
             CompiledBinding strongest = null, strongestAny = null;
@@ -88,7 +89,7 @@ public partial class InputPlayer : IChannelMask
                     var entry = compiled.Entry;
                     var memory = entry.GetMemory(compiled, out bool replaced);
                     var source = compiled.Source;
-                    if (replaced && state.Phase != TriggerPhase.Idle) cut ??= InputEndReason.BindingChanged;
+                    if (replaced && state.Phase != TriggerPhase.Idle) cut ??= _replacedReason;
                     if (Raw.AnyCanceled && AnyCanceled(compiled.Keys, out var reason))
                     {
                         // Cut off, not released: forget trigger and modifier history so nothing fires on it.
@@ -98,6 +99,11 @@ public partial class InputPlayer : IChannelMask
 
                     if (silenced || entry.Rank > _blockRank || IsFullySuppressed(entry, source, compiled.Keys))
                     {
+                        // Hidden while it gave the action input: taken away, never a release — also when another of the
+                        // action's bindings is still read and the action goes on evaluating (applied after the loop).
+                        if (!memory.Suppressed && memory.Held && state.Phase != TriggerPhase.Idle)
+                            hiddenCut ??= silenced && !disabled ? InputEndReason.Paused : InputEndReason.Blocked;
+                        memory.Held = false;
                         memory.Reset();
                         memory.Suppressed = true;
                         if (trace != null && _profiler.IncludeSuppressedBindings) trace.Bindings.Add(SuppressedTrace(compiled, disabled, silenced));
@@ -132,6 +138,7 @@ public partial class InputPlayer : IChannelMask
                     value = ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State, bindingTrace?.Modifiers);
                     if (kind == ActionValueKind.Euler) value = ActionValue.Shape(kind, value);
                     raw = Accumulate(kind, raw, value, mode);
+                    memory.Held = !ActionValue.IsZeroOf(kind, value);   // after its modifiers: a stick inside its deadzone gives nothing
 
                     bool fires;
                     if (compiled.HasTriggers)
@@ -189,6 +196,9 @@ public partial class InputPlayer : IChannelMask
                 input = Accumulate(kind, input, injectedRaw, mode);
                 if (!ActionValue.IsZeroOf(kind, injectedRaw)) triggerlessNonZero = true;
             }
+            // Input taken away by hiding a binding cuts the action only when nothing else still gives it input: an action
+            // still held through another binding goes on without a cut.
+            if (hiddenCut.HasValue && ActionValue.IsZeroOf(kind, firing)) cut ??= hiddenCut;
 
             // The action's own modifiers and triggers as the layout has them (memories start afresh when it swaps them).
             var actionModifiers = ActionModifiers(action);
@@ -197,7 +207,9 @@ public partial class InputPlayer : IChannelMask
             EnsureArray(ref state.ModifierMemories, actionModifiers?.Count ?? 0);
             EnsureArray(ref state.TriggerMemories, actionTriggers?.Count ?? 0);
 
-            var origin = strongest ?? strongestAny;
+            // Where the input came from: the strongest binding giving one. With none (a release), the binding it last came
+            // from while that one is still bound, so an end names the input that was let go (API-4).
+            var origin = strongest ?? (strongestAnyMagnitude > 0f ? strongestAny : StillBound(list, state.SourceBinding) ?? strongestAny);
             state.SourceBinding = origin?.Binding;
             state.SourceKeys = origin?.Keys;
             _actionKeys = origin?.Keys;   // the action's own triggers measure presses where this binding's came from
@@ -273,6 +285,15 @@ public partial class InputPlayer : IChannelMask
             _readKeys = outerReadKeys;
             _actionKeys = outerActionKeys;
         }
+    }
+
+    // The compiled binding of a binding resource among an action's bindings, or null.
+    private static CompiledBinding StillBound(List<CompiledBinding> list, ActionBinding binding)
+    {
+        if (list == null || binding == null) return null;
+        for (int i = 0; i < list.Count; i++)
+            if (ReferenceEquals(list[i].Binding, binding)) return list[i];
+        return null;
     }
 
     /// <summary>Reads that follow go through this binding's mask: its context's consumption and ignored channels, and its controllers.</summary>
