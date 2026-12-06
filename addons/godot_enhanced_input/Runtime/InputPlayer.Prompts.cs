@@ -178,14 +178,14 @@ public partial class InputPlayer
         {
             foreach (var binding in GetBindings(context))
             {
-                if (binding?.Action != action || !IsBindingActive(binding)) continue;
-                if (!FitsPrompts(GetEffectiveControllers(binding), style, out var ownStyle)) continue;
-                var source = GetEffectiveSource(binding);
+                if (binding?.Action != action || !IsBindingActive(binding, context)) continue;
+                if (!FitsPrompts(GetEffectiveControllers(binding, context), style, out var ownStyle)) continue;
+                var source = GetEffectiveSource(binding, context);
                 if (source == null || source.Kind == SourceKind.None) continue;
                 // A chord ("Shift + Space") is shown in front of the source, using the chord action's prompt
                 // for the same kind of device.
                 string chord = null;
-                foreach (var trigger in GetEffectiveTriggers(binding))
+                foreach (var trigger in GetEffectiveTriggers(binding, context))
                 {
                     if (trigger is not ConditionTrigger condition || condition.RequiredAction is not { } chordAction) continue;
                     var chordPrompts = GetPrompts(chordAction, InputPrompts.DeviceKindOf(source), joypadStyle, depth + 1);

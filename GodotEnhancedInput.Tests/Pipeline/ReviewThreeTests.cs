@@ -3,7 +3,7 @@ using Godot;
 
 namespace GodotEnhancedInput.Tests.Pipeline;
 
-/// <summary>EVT-1 … EVT-4, CUT-3, REC-2, TRK-1, HAP-2, BKD-1: the third review's findings.</summary>
+/// <summary>EVT-8 … EVT-11, CUT-3, REC-2, TRK-1, HAP-2, BKD-1: the third review's findings.</summary>
 [Collection("Godot")]
 public class ReviewThreeTests
 {

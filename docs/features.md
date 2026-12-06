@@ -19,12 +19,12 @@ requirement IDs link the [design](design.md) to those tests).
 | Structured actions: integer, enum, 2D and 3D poses, rays, touch contacts, pen samples, skeletons (XR hands and bodies), custom device records — flags apart from numbers, one coherent sample per reading, ownership policies (owners held until the final sample by default), release velocity, partial poses, strict typed conversions, field-targeted modifiers and triggers | ✅ / 🔌 | STV-1…36, [structured values](structured-values.md); real XR, pen and touch-pressure hardware is on the [checklist](platforms-and-hardware.md#hardware-checklist) |
 | Accumulation of several bindings (strongest, sum; rotations composed) | ✅ | |
 | Binding contexts: priority, per-channel consumption, blocking, ignore-held-until-released | ✅ | CTX-* |
-| A key held while hidden counts as held when it returns (no fresh press) | ✅ | EVT-4 |
+| A key held while hidden counts as held when it returns (no fresh press) | ✅ | EVT-11 |
 | 28 modifiers incl. rotation conversion, offset and smoothing | ✅ | [Modifiers](modifiers.md) |
 | Triggers incl. chords, tap/hold, multi-tap, toggle, dwell; combos as macros | ✅ | [Triggers](triggers.md) |
 | Phases and events (started, ongoing, triggered, completed, canceled) with timings | ✅ | |
-| Every input event evaluated in order within its frame; time split at each change | ✅ | EVT-1, EVT-3 |
-| Held actions fire once per frame; one-shots stay triggered to the frame's end | ✅ | EVT-2 |
+| Every input event evaluated in order within its frame; time split at each change | ✅ | EVT-8, EVT-10 |
+| Held actions fire once per frame; one-shots stay triggered to the frame's end | ✅ | EVT-9 |
 | Evaluation policies: continuous, on change, event-driven, pass-through, tracked | ✅ | API-5 |
 | Analog turning points within a frame (thresholds crossed and recrossed) | ✅ | ANA-1 |
 | Events carry binding, exact channel, device, timestamp, end reason | ✅ | API-4 |

@@ -24,6 +24,19 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - The Graph tab's test view says why a run broke (too late, cancelled, out of turn) also when a new run began at once.
 
 ### Fixed
+- A layout can give one binding a rebind slot of its own in each context that has it: slots, conflicts, prompts and
+  the compiled bindings now resolve the slot, and the profile override it reads, in that context. Rebinding the slot
+  in one context no longer changes the other. `GetEffectiveSource`, `GetEffectiveRebindId`, `GetEffectiveGroups`,
+  `GetEffectiveControllers`, `GetEffectiveTriggers`, `GetEffectivePromptGlyph` and `IsBindingActive` take an optional
+  context (RTV-1).
+- An action's own modifiers see the nature of the bindings that gave its value: mouse acceleration on the action no
+  longer changes when an idle alternate binding (a key) has an event in the same tick (RTV-2). **Behaviour change**
+  for every action-level modifier that reads the nature: a `ScaleModifier` by delta time or a per-second
+  `IntegrateModifier` on an action bound to mouse motion and a stick used to scale the motion too (the idle stick
+  made the value held state); it now leaves motion alone and scales the value only while the stick also gives one.
+  Put such a modifier on each binding when the two inputs must be treated apart.
+- Modifiers wired into a macro step sample once per tick and measure delta inputs over the tick, as a binding's
+  modifiers do, so a smoothed or accelerated step no longer depends on how many input events the tick had (RTV-3).
 - The Graph tab no longer recurses forever (crashing the editor) when editing a macro that lives in a mapping
   context rather than a layout: the edit goes to the context.
 - A config's `PromptIcons` and `ProfilePresets` now do something: the player draws prompts with the config's icons

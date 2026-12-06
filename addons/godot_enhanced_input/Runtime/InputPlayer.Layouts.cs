@@ -109,17 +109,17 @@ public partial class InputPlayer
         return list;
     }
 
-    /// <summary>The triggers a binding has in the player's layout.</summary>
-    public Godot.Collections.Array<InputTrigger> GetEffectiveTriggers(ActionBinding binding)
-        => _layout == null || binding == null ? binding?.Triggers : ResolveBinding(binding).Triggers;
+    /// <summary>The triggers a binding has in the player's layout. <paramref name="context"/> is the context the binding is read in: the layout's override for that context wins; without one there (or with a null context), the binding is matched by id in the layout's other contexts, as bindings that share an id change together.</summary>
+    public Godot.Collections.Array<InputTrigger> GetEffectiveTriggers(ActionBinding binding, EnhancedInputMappingContext context = null)
+        => _layout == null || binding == null ? binding?.Triggers : ResolveBinding(binding, context).Triggers;
 
-    /// <summary>The glyph a binding's prompts show in the player's layout (null: automatic).</summary>
-    public Texture2D GetEffectivePromptGlyph(ActionBinding binding)
-        => _layout == null || binding == null ? binding?.PromptGlyph : ResolveBinding(binding).PromptGlyph;
+    /// <summary>The glyph a binding's prompts show in the player's layout (null: automatic). <paramref name="context"/> is the context the binding is read in: the layout's override for that context wins; without one there (or with a null context), the binding is matched by id in the layout's other contexts, as bindings that share an id change together.</summary>
+    public Texture2D GetEffectivePromptGlyph(ActionBinding binding, EnhancedInputMappingContext context = null)
+        => _layout == null || binding == null ? binding?.PromptGlyph : ResolveBinding(binding, context).PromptGlyph;
 
-    /// <summary>What a binding reads in the player's layout, before the player's own rebinds.</summary>
-    private InputSource LayoutSource(ActionBinding binding)
-        => _layout == null || binding == null ? binding?.Source : ResolveBinding(binding).Source;
+    /// <summary>What a binding reads in the player's layout, in a context, before the player's own rebinds.</summary>
+    private InputSource LayoutSource(ActionBinding binding, EnhancedInputMappingContext context)
+        => _layout == null || binding == null ? binding?.Source : ResolveBinding(binding, context).Source;
 
     // Whether the layout (or one it inherits from) changed since the bindings were compiled.
     private bool LayoutIsStale() => _layout != null && _layout.Signature != _layoutSignature;
@@ -128,17 +128,17 @@ public partial class InputPlayer
     //  What else the layout changes: a binding's groups, controllers and rebind id; an action's own settings
     // ------------------------------------------------------------------
 
-    /// <summary>The slot a binding is rebound by in the player's layout (empty: not rebindable there).</summary>
-    public string GetEffectiveRebindId(ActionBinding binding)
-        => binding == null ? string.Empty : _layout == null ? binding.RebindId ?? string.Empty : InputBindingLayout.Resolve(_layout, null, binding).RebindId;
+    /// <summary>The slot a binding is rebound by in the player's layout (empty: not rebindable there). <paramref name="context"/> is the context the binding is read in: the layout's override for that context wins; without one there (or with a null context), the binding is matched by id in the layout's other contexts, as bindings that share an id change together.</summary>
+    public string GetEffectiveRebindId(ActionBinding binding, EnhancedInputMappingContext context = null)
+        => binding == null ? string.Empty : _layout == null ? binding.RebindId ?? string.Empty : InputBindingLayout.Resolve(_layout, context, binding).RebindId;
 
-    /// <summary>The input modes a binding belongs to in the player's layout (empty: every mode).</summary>
-    public string[] GetEffectiveGroups(ActionBinding binding)
-        => binding == null ? System.Array.Empty<string>() : _layout == null ? binding.Groups : InputBindingLayout.Resolve(_layout, null, binding).Groups;
+    /// <summary>The input modes a binding belongs to in the player's layout (empty: every mode). <paramref name="context"/> is the context the binding is read in: the layout's override for that context wins; without one there (or with a null context), the binding is matched by id in the layout's other contexts, as bindings that share an id change together.</summary>
+    public string[] GetEffectiveGroups(ActionBinding binding, EnhancedInputMappingContext context = null)
+        => binding == null ? System.Array.Empty<string>() : _layout == null ? binding.Groups : InputBindingLayout.Resolve(_layout, context, binding).Groups;
 
-    /// <summary>The controllers a binding works on in the player's layout (none: every controller).</summary>
-    public ControllerTypes GetEffectiveControllers(ActionBinding binding)
-        => binding == null ? ControllerTypes.None : _layout == null ? binding.Controllers : InputBindingLayout.Resolve(_layout, null, binding).Controllers;
+    /// <summary>The controllers a binding works on in the player's layout (none: every controller). <paramref name="context"/> is the context the binding is read in: the layout's override for that context wins; without one there (or with a null context), the binding is matched by id in the layout's other contexts, as bindings that share an id change together.</summary>
+    public ControllerTypes GetEffectiveControllers(ActionBinding binding, EnhancedInputMappingContext context = null)
+        => binding == null ? ControllerTypes.None : _layout == null ? binding.Controllers : InputBindingLayout.Resolve(_layout, context, binding).Controllers;
 
     // An action's own settings as the player's layout has them, resolved once per plan (cleared when it compiles).
     private readonly Dictionary<EnhancedInputAction, ResolvedAction> _actionSettings = new();

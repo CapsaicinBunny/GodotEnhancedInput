@@ -125,7 +125,8 @@ public abstract partial class SequenceNode : Resource
     /// <summary>
     /// The value after the modifier nodes wired into this step (in order; ones that cannot apply are skipped).
     /// <paramref name="nature"/> is what the value is — an input's own (<see cref="InputSource.Nature"/>: mouse motion is
-    /// an amount per tick) — so delta-time modifiers treat it as a binding's modifiers would.
+    /// an amount per tick) — so delta-time modifiers treat it as a binding's modifiers would. During a tick they also get the
+    /// tick's timing, as a binding's modifiers do: sample windows count one sample per tick, and deltas are measured over it.
     /// </summary>
     protected static Vector4 Modify(in SequenceContext context, NodeRun run, Vector4 value, ActionValueKind kind, ValueNature nature = ValueNature.State)
     {
@@ -134,7 +135,10 @@ public abstract partial class SequenceNode : Resource
         {
             var modifier = chain[i].Modifier;
             if (modifier == null || !modifier.SupportsValueKind(kind)) continue;
-            value = modifier.Run(value, new ModifierContext(kind, context.Delta, context.Player, run.Memories[i], nature));
+            var memory = run.Memories[i];
+            value = modifier.Run(value, context.Player != null
+                ? context.Player.NestedModifierContext(kind, context.Delta, memory, nature)
+                : new ModifierContext(kind, context.Delta, null, memory, nature));
         }
         return value;
     }

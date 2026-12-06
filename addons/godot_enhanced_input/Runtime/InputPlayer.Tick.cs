@@ -485,7 +485,7 @@ public partial class InputPlayer
         if (!resolved.Enabled) return;
         if (_activeMode != null && !_activeMode.Allows(resolved.Groups)) return;   // not in the active mode's groups (as the layout has them)
 
-        var source = GetEffectiveSource(binding, resolved.Source);
+        var source = EffectiveSource(binding, resolved.RebindId, resolved.Source);
         if (source != null && source.Kind == SourceKind.Composite && source.FindPartCycle() is { } cycle)
         {
             // A composite holding itself would never finish reading: the binding reads nothing (the validator reports it).

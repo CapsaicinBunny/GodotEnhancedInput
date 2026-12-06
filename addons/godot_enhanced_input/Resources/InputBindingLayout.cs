@@ -239,19 +239,30 @@ public partial class InputBindingLayout : Resource
     {
         string id = binding?.Id;
         if (string.IsNullOrEmpty(id)) return null;
-        var own = ForContext(context)?.Find(id);
-        if (own != null) return own;
+        return ForContext(context)?.Find(id) ?? FindOtherOverride(context, binding);
+    }
+
+    // This layout's override for the binding's id in a context other than its own (the first one listed).
+    internal BindingLayoutOverride FindOtherOverride(EnhancedInputMappingContext context, ActionBinding binding)
+    {
+        string id = binding?.Id;
+        if (string.IsNullOrEmpty(id)) return null;
+        var own = ForContext(context);
         foreach (var o in Overrides)
         {
-            var found = o?.Find(id);
+            if (o == null || ReferenceEquals(o, own)) continue;
+            var found = o.Find(id);
             if (found != null) return found;
         }
         return null;
     }
 
     /// <summary>
-    /// A binding as this layout resolves it: each property from the nearest layout of the chain that overrides
-    /// it, else from the binding. <paramref name="context"/> may be null (the binding is then matched by id alone).
+    /// A binding as this layout resolves it: each property from the nearest layout of the chain whose override for
+    /// <paramref name="context"/> sets it, else from the nearest layout with no override of the binding in that context
+    /// whose override of the same binding id in another context sets it (bindings that share an id change together),
+    /// else from the binding. <paramref name="context"/> may be null (the
+    /// binding is then matched by id alone).
     /// </summary>
     public ResolvedBinding Resolve(EnhancedInputMappingContext context, ActionBinding binding) => Resolve(this, context, binding);
 
@@ -274,9 +285,21 @@ public partial class InputBindingLayout : Resource
         {
             var chain = layout.Chain();
             var done = BindingOverrideFields.None;
-            for (int i = 0; i < chain.Count; i++)
+            // The context's own overrides through the whole chain first; only then, from each layout that has none of its
+            // own for this binding there, the same id in another context — so a child's change to another context never
+            // hides what a parent sets for this one, and one layout's override is never mixed with another of its own.
+            var ownFound = 0UL;   // one bit per layout of the chain (at most MaxDepth, 32)
+            for (int i = 0; i < 2 * chain.Count; i++)
             {
-                var o = chain[i].FindOverride(context, binding);
+                bool own = i < chain.Count;
+                int at = own ? i : i - chain.Count;
+                BindingLayoutOverride o;
+                if (own)
+                {
+                    o = chain[at].ForContext(context)?.Find(binding.Id);
+                    if (o != null) ownFound |= 1UL << at;
+                }
+                else o = (ownFound & (1UL << at)) != 0 ? null : chain[at].FindOtherOverride(context, binding);
                 if (o != null)
                 {
                     var take = o.Fields & ~done;
@@ -288,11 +311,11 @@ public partial class InputBindingLayout : Resource
                     if ((take & BindingOverrideFields.Groups) != 0) groups = o.Groups ?? System.Array.Empty<string>();
                     if ((take & BindingOverrideFields.Controllers) != 0) controllers = o.Controllers;
                     if ((take & BindingOverrideFields.RebindId) != 0) rebindId = o.RebindId ?? string.Empty;
-                    if (i == 0) overridden |= take;
+                    if (at == 0) overridden |= take;
                     else inherited |= take;
                     done |= take;
                 }
-                if (addedBy == null && context != null && chain[i].ForContext(context) is { } own && own.Added.Contains(binding)) addedBy = chain[i];
+                if (own && addedBy == null && context != null && chain[at].ForContext(context) is { } ownContext && ownContext.Added.Contains(binding)) addedBy = chain[at];
             }
         }
         return new ResolvedBinding

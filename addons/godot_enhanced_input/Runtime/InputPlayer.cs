@@ -403,8 +403,8 @@ public partial class InputPlayer : Node, ISourceReader
             {
                 read.Clear();
                 visiting.Clear();
-                if (GetEffectiveSource(binding) is { } source) read.Add(source);
-                if (GetEffectiveTriggers(binding) is { } triggers)
+                if (GetEffectiveSource(binding, context) is { } source) read.Add(source);
+                if (GetEffectiveTriggers(binding, context) is { } triggers)
                     foreach (var trigger in triggers) trigger?.CollectInputs(read, visiting);
                 foreach (var input in read)
                 {
