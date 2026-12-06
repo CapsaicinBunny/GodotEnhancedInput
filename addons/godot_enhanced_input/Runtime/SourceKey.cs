@@ -57,6 +57,8 @@ public enum RawKind
     PointerRayOrigin,
     /// <summary>The direction of the pointer's ray through the view camera (written once per tick, recorded).</summary>
     PointerRayDirection,
+    /// <summary>Mouse movement in unscaled screen coordinates this tick.</summary>
+    MouseScreenMotion,
 }
 
 /// <summary>
@@ -103,6 +105,10 @@ public readonly record struct SourceKey(RawKind Kind, long Code, int Device, str
     public static SourceKey ForMouseButton(MouseButton button) => new(RawKind.MouseButton, (long)button, AnyDevice, null);
     /// <summary>The mouse motion channel.</summary>
     public static SourceKey MouseMotion => new(RawKind.MouseMotion, 0, AnyDevice, null);
+    /// <summary>The mouse motion channel in unscaled screen coordinates.</summary>
+    public static SourceKey MouseScreenMotion => new(RawKind.MouseScreenMotion, 0, AnyDevice, null);
+
+    internal SourceKey WithoutMouseCoordinateSpace() => Kind == RawKind.MouseScreenMotion ? MouseMotion : this;
     /// <summary>The mouse position channel.</summary>
     public static SourceKey MousePosition => new(RawKind.MousePosition, 0, AnyDevice, null);
     /// <summary>The channel of a joypad button.</summary>

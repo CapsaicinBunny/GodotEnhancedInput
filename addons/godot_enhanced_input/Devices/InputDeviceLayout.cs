@@ -161,6 +161,7 @@ public sealed class InputDeviceLayout
             Button("mouse:xbutton1", "mouse_back", "Mouse Back"),
             Button("mouse:xbutton2", "mouse_forward", "Mouse Forward"),
             new("mouse:motion", "mouse_motion", "Mouse Movement", ActionValueKind.Axis2D, ValueNature.Delta, float.MinValue, float.MaxValue, isRebindable: false, unit: "px"),
+            new("mouse:screen_motion", "mouse_screen_motion", "Mouse Movement (Screen)", ActionValueKind.Axis2D, ValueNature.Delta, float.MinValue, float.MaxValue, isRebindable: false, unit: "px"),
             new("mouse:position", "mouse_position", "Mouse Position", ActionValueKind.Axis2D, ValueNature.Absolute, 0f, float.MaxValue, isRebindable: false, unit: "px"),
             new("mouse:wheel", "mouse_wheel", "Mouse Wheel", ActionValueKind.Axis2D, ValueNature.Delta, float.MinValue, float.MaxValue),
         };

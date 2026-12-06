@@ -293,7 +293,8 @@ public static class InputControlCatalog
         foreach (var button in new[] { MouseButton.Left, MouseButton.Right, MouseButton.Middle, MouseButton.Xbutton1, MouseButton.Xbutton2 })
             Add("Mouse/Buttons", InputPrompts.MouseButtonName(button), InputSource.ForMouseButton(button), ActionValueKind.Digital,
                 button switch { MouseButton.Xbutton1 => "back thumb", MouseButton.Xbutton2 => "forward thumb", _ => "click" });
-        Add("Mouse/Movement and wheel", "Mouse Movement", InputSource.ForMouseMotion(), ActionValueKind.Axis2D, "motion delta look");
+        Add("Mouse/Movement and wheel", "Mouse Movement", InputSource.ForMouseMotion(), ActionValueKind.Axis2D, "viewport motion delta");
+        Add("Mouse/Movement and wheel", "Mouse Movement (Screen)", InputSource.ForMouseScreenMotion(), ActionValueKind.Axis2D, "unscaled motion delta aim look");
         Add("Mouse/Movement and wheel", "Mouse Position", InputSource.ForMousePosition(), ActionValueKind.Axis2D, "pointer cursor");
         Add("Mouse/Movement and wheel", "Wheel (2D, per frame)", InputSource.ForMouseWheel(), ActionValueKind.Axis2D, "scroll");
         foreach (var (notch, name) in new[] { (MouseButton.WheelUp, "Up"), (MouseButton.WheelDown, "Down"), (MouseButton.WheelLeft, "Left"), (MouseButton.WheelRight, "Right") })

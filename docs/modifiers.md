@@ -95,7 +95,10 @@ as position-only. It is offered for structured actions only.
 **Camera-relative movement on a 3D action:** stick → `DeadzoneModifier` (radial) on the binding;
 `WorldAxesModifier` then `ViewRelativeModifier` on the action.
 
-**Mouse look:** `MouseMotion` → `SensitivityModifier` (`mouse_sensitivity`, `invert_look_y`), optionally
+To preserve analog strength outside a radial deadzone, set `DeadzoneModifier.RescaleRadial = false`.
+Magnitudes below `Lower` become zero. Magnitudes at or above it keep their original length up to `Upper`.
+
+For captured mouse look, use `mouse:screen_motion` → `SensitivityModifier` (`mouse_sensitivity`, `invert_look_y`), optionally
 `DpiScaleModifier`, `AccelerationModifier` and `FovScaleModifier`. Stick look: `JoyStick` Right → radial deadzone → `ExponentCurveModifier` →
 `DeltaTimeScaleModifier` → `SensitivityModifier` (`stick_sensitivity`, degrees per second as `Scale`).
 

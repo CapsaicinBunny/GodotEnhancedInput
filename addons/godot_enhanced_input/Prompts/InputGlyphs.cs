@@ -442,6 +442,7 @@ public static class InputGlyphs
             case SourceKind.MouseButton:
                 return Add(names, MouseGlyph(source.MouseButton));
             case SourceKind.MouseMotion:
+            case SourceKind.MouseScreenMotion:
                 return Add(names, Keyboard + "mouse_move");
             case SourceKind.MousePosition:
                 return Add(names, Keyboard + "mouse");

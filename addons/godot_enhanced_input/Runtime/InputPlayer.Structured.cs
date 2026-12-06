@@ -401,14 +401,14 @@ public partial class InputPlayer
                 stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value.Raw, Field = field, Skipped = true });
                 continue;
             }
-            value = ApplyFieldModifier(modifier, memories[i], value, field, nature, _delta, this);
+            value = ApplyFieldModifier(modifier, memories[i], value, field, nature);
             stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value.Raw, Field = field });
         }
         return value;
     }
 
     /// <summary>Runs one modifier on one field of a structured value (rotation modifiers see directions and headings as rotations).</summary>
-    internal static ActionValue ApplyFieldModifier(InputModifier modifier, ModifierMemory memory, ActionValue value, ValueField field, ValueNature nature, double delta, InputPlayer player)
+    private ActionValue ApplyFieldModifier(InputModifier modifier, ModifierMemory memory, ActionValue value, ValueField field, ValueNature nature)
     {
         var kind = value.Kind;
         var v = value.GetField(field);
@@ -425,7 +425,8 @@ public partial class InputPlayer
                 ValueField.Heading => new Quaternion(Vector3.Back, v.X),
                 _ => length > 1e-6f ? new Quaternion(Vector3.Forward, direction / length) : Quaternion.Identity,
             };
-            var result = ActionValue.ToQuaternion(modifier.Run(ActionValue.FromQuaternion(rotation), new ModifierContext(ActionValueKind.Quaternion, delta, player, memory, ValueNature.Absolute)));
+            var result = ActionValue.ToQuaternion(modifier.Run(ActionValue.FromQuaternion(rotation),
+                ModifierEvaluation(ActionValueKind.Quaternion, memory, ValueNature.Absolute)));
             v = field switch
             {
                 _ when field == ValueField.Rotation || kind == ActionValueKind.Custom => ActionValue.FromQuaternion(result),
@@ -436,7 +437,7 @@ public partial class InputPlayer
         else
         {
             var fieldKind = count switch { 1 => ActionValueKind.Axis1D, 2 => ActionValueKind.Axis2D, 4 => ActionValueKind.Axis4D, _ => ActionValueKind.Axis3D };
-            v = modifier.Run(v, new ModifierContext(fieldKind, delta, player, memory, NatureOf(field, nature)));
+            v = modifier.Run(v, ModifierEvaluation(fieldKind, memory, NatureOf(field, nature)));
         }
         if (field == ValueField.Direction)
         {

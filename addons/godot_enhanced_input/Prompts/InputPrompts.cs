@@ -21,7 +21,7 @@ public static class InputPrompts
     public static InputDeviceKind DeviceKindOf(InputSource source) => source?.Kind switch
     {
         SourceKind.Key or SourceKind.KeyAxis1D or SourceKind.KeyAxis2D or SourceKind.MouseButton
-            or SourceKind.MouseMotion or SourceKind.MousePosition => InputDeviceKind.KeyboardMouse,
+            or SourceKind.MouseMotion or SourceKind.MouseScreenMotion or SourceKind.MousePosition => InputDeviceKind.KeyboardMouse,
         SourceKind.JoyButton or SourceKind.JoyAxis or SourceKind.JoyStick or SourceKind.JoyTouchpad => InputDeviceKind.Joypad,
         SourceKind.Touch or SourceKind.Virtual => InputDeviceKind.Touch,
         SourceKind.MouseWheel => InputDeviceKind.KeyboardMouse,
@@ -71,6 +71,7 @@ public static class InputPrompts
             case SourceKind.MouseButton:
                 return MouseButtonName(source.MouseButton);
             case SourceKind.MouseMotion:
+            case SourceKind.MouseScreenMotion:
                 return "Mouse";
             case SourceKind.MousePosition:
                 return "Pointer";
@@ -324,7 +325,7 @@ public static class InputPrompts
             SourceKind.KeyAxis2D => $"keys_{Snake(KeyName(source.UpKey, source.KeyMatch))}_{Snake(KeyName(source.NegativeKey, source.KeyMatch))}_"
                                     + $"{Snake(KeyName(source.DownKey, source.KeyMatch))}_{Snake(KeyName(source.PositiveKey, source.KeyMatch))}",
             SourceKind.MouseButton => "mouse_" + Snake(source.MouseButton.ToString()),
-            SourceKind.MouseMotion => "mouse_motion",
+            SourceKind.MouseMotion or SourceKind.MouseScreenMotion => "mouse_motion",
             SourceKind.MousePosition => "mouse_position",
             SourceKind.JoyButton => "joy_" + Snake(source.JoyButton.ToString()),
             SourceKind.JoyAxis => "joy_" + Snake(source.JoyAxis.ToString()) + source.AxisRange switch

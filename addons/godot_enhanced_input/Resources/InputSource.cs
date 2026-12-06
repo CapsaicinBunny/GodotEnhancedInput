@@ -266,8 +266,10 @@ public partial class InputSource : Resource
 
     /// <summary>A mouse button (wheel directions included).</summary>
     public static InputSource ForMouseButton(MouseButton button) => new() { Kind = SourceKind.MouseButton, MouseButton = button };
-    /// <summary>Mouse movement in pixels, summed over the tick.</summary>
+    /// <summary>Mouse movement in viewport pixels, summed over the tick.</summary>
     public static InputSource ForMouseMotion() => new() { Kind = SourceKind.MouseMotion };
+    /// <summary>Mouse movement in unscaled screen coordinates, summed over the tick. Suitable for captured mouse aim.</summary>
+    public static InputSource ForMouseScreenMotion() => new() { Kind = SourceKind.MouseScreenMotion };
     /// <summary>The mouse position in viewport pixels.</summary>
     public static InputSource ForMousePosition() => new() { Kind = SourceKind.MousePosition };
 
@@ -295,7 +297,7 @@ public partial class InputSource : Resource
 
     private ValueNature NatureAt(int depth) => _kind switch
     {
-        SourceKind.MouseMotion or SourceKind.MouseWheel or SourceKind.Gesture => ValueNature.Delta,
+        SourceKind.MouseMotion or SourceKind.MouseScreenMotion or SourceKind.MouseWheel or SourceKind.Gesture => ValueNature.Delta,
         SourceKind.Composite => depth < MaxCompositeDepth && Parts.Count > 0 && Parts[^1] != null ? Parts[^1].NatureAt(depth + 1) : ValueNature.State,
         SourceKind.MousePosition => ValueNature.Absolute,
         SourceKind.JoyTouchpad => TouchpadChannel is TouchpadChannel.Position or TouchpadChannel.SecondPosition ? ValueNature.Absolute : ValueNature.State,
@@ -324,6 +326,7 @@ public partial class InputSource : Resource
                 return null;
             case SourceKind.KeyAxis2D:
             case SourceKind.MouseMotion:
+            case SourceKind.MouseScreenMotion:
             case SourceKind.MousePosition:
             case SourceKind.MouseWheel:
             case SourceKind.JoyStick:
@@ -455,6 +458,9 @@ public partial class InputSource : Resource
             case SourceKind.MouseMotion:
                 return reader.Read(SourceKey.MouseMotion);
 
+            case SourceKind.MouseScreenMotion:
+                return reader.Read(SourceKey.MouseScreenMotion);
+
             case SourceKind.MousePosition:
                 return reader.Read(SourceKey.MousePosition);
 
@@ -540,6 +546,9 @@ public partial class InputSource : Resource
                 break;
             case SourceKind.MouseMotion:
                 keys.Add(SourceKey.MouseMotion);
+                break;
+            case SourceKind.MouseScreenMotion:
+                keys.Add(SourceKey.MouseScreenMotion);
                 break;
             case SourceKind.MousePosition:
                 keys.Add(SourceKey.MousePosition);
@@ -665,7 +674,7 @@ public partial class InputSource : Resource
         // Same channel on the same device (or finger); "any device" overlaps every device.
         foreach (var x in aKeys)
             foreach (var y in bKeys)
-                if (x.WithoutDevice() == y.WithoutDevice()
+                if (x.WithoutMouseCoordinateSpace().WithoutDevice() == y.WithoutMouseCoordinateSpace().WithoutDevice()
                     && (x.Device == SourceKey.AnyDevice || y.Device == SourceKey.AnyDevice || x.Device == y.Device))
                     return true;
         return false;
@@ -754,6 +763,7 @@ public partial class InputSource : Resource
         SourceKind.KeyAxis2D => $"Keys {UpKey}/{NegativeKey}/{DownKey}/{PositiveKey}",
         SourceKind.MouseButton => $"Mouse {MouseButton}",
         SourceKind.MouseMotion => "Mouse motion",
+        SourceKind.MouseScreenMotion => "Mouse screen motion",
         SourceKind.MousePosition => "Mouse position",
         SourceKind.JoyButton => $"Joy {JoyButton}",
         SourceKind.JoyAxis => AxisRange switch

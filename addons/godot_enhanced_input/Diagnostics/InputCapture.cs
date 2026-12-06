@@ -394,9 +394,10 @@ public sealed class InputCapture
                     n += 2;
                 }
                 Record("mouse", "motion", CaptureKind.Mouse, 2, "px", new Vector3(mm.Relative.X, mm.Relative.Y, 0f), usec);
+                Record("mouse", "screen_motion", CaptureKind.Mouse, 2, "px", new Vector3(mm.ScreenRelative.X, mm.ScreenRelative.Y, 0f), usec);
                 Record("mouse", "velocity", CaptureKind.Mouse, 2, "px/s", new Vector3(mm.Velocity.X, mm.Velocity.Y, 0f), usec);
                 Record("mouse", "position", CaptureKind.Mouse, 2, "px", new Vector3(mm.Position.X, mm.Position.Y, 0f), usec);
-                return n + 3;
+                return n + 4;
             }
             case InputEventMouseButton mb:
                 if (mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight)

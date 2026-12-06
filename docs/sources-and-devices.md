@@ -41,7 +41,8 @@ gravity (pointing to the ground at rest).
 | `Key` | one key — physical (default), by key code or by printed label; Shift, Ctrl, Alt and Meta either side or one side (*Key Side*) | `key:space`, `keycode:a`, `keylabel:a`, `key:shift`, `key:left_shift`, `key:right_ctrl` | state |
 | `KeyAxis1D` / `KeyAxis2D` | two or four keys as one axis or vector (in the dock: **Compound** next to Listen, which also builds `axis1d` to `axis4d` composites from mouse buttons, pad buttons and stick directions; **Parts** shows the parts of the action's control type and changes one at a time) | `keys:a/d`, `keys:w/s/a/d` | state |
 | `MouseButton` | a mouse button, or a wheel notch as a one-tick press | `mouse:left`, `mouse:wheel_up` | state |
-| `MouseMotion` | mouse movement summed over the tick | `mouse:motion` | delta |
+| `MouseMotion` | mouse movement in viewport pixels summed over the tick | `mouse:motion` | delta |
+| `MouseScreenMotion` | unscaled mouse movement summed over the tick, for captured aim independent of viewport stretch | `mouse:screen_motion` | delta |
 | `MousePosition` | pointer position in viewport pixels | `mouse:position` | absolute |
 | `MouseWheel` | scrolling summed over the tick (notches and trackpad two-finger pans), down/right positive | `mouse:wheel` | delta |
 | `JoyButton` | a joypad button by name or by raw index | `pad:a`, `pad2:south`, `pad:button12` | state |

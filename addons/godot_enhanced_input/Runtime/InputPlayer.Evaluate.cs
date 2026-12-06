@@ -482,11 +482,14 @@ public partial class InputPlayer : IChannelMask
                 stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value, Skipped = true });
                 continue;
             }
-            value = modifier.Run(value, new ModifierContext(kind, _delta, this, memories[i], nature));
+            value = modifier.Run(value, ModifierEvaluation(kind, memories[i], nature));
             stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value });
         }
         return value;
     }
+
+    private ModifierContext ModifierEvaluation(ActionValueKind kind, ModifierMemory memory, ValueNature nature)
+        => new(kind, _delta, this, memory, nature, _frameDelta, _finalStep);
 
     /// <summary>
     /// Combines the values of several bindings. Vectors: the strongest per component, or the sum.

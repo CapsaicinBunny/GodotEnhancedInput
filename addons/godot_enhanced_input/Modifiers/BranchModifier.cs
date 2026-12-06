@@ -320,7 +320,7 @@ public partial class BranchModifier : InputModifier
         {
             var modifier = chain[i];
             if (modifier == null || !modifier.SupportsValueKind(context.Kind)) continue;
-            value = modifier.Run(value, new ModifierContext(context.Kind, context.Delta, context.Player, memories[i], context.Nature));
+            value = modifier.Run(value, context.WithMemory(memories[i]));
         }
         return value;
     }

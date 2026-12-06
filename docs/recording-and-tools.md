@@ -179,7 +179,7 @@ with their arrival times:
 |---|---|
 | Joypads, wheels, pedals, flight sticks | `pad0/LeftX`… and `pad1/axis 7` for axes past the standard six; both sticks as pairs (`pad0/Left Stick`, `pad0/Right Stick`); every button |
 | Motion sensors | `pad0/gyroscope` (rad/s), `pad0/accelerometer` (m/s²) of pads that have them; `device/gyroscope`, `accelerometer`, `gravity`, `magnetometer` of a phone or handheld |
-| Mouse and touchpad | `mouse/motion` and `velocity` (px, px/s), `position`, `wheel`, buttons; touchpad pan and magnify |
+| Mouse and touchpad | `mouse/motion` (viewport px), `mouse/screen_motion` (unscaled px), `velocity` (px/s), `position`, `wheel`, buttons, touchpad pan and magnify |
 | Keyboard, touch, pen | `keyboard/W`…; `touch/finger 1`, `touch/drag 1`; `pen/pressure`, `pen/tilt` |
 
 Each channel keeps its last value, range, mean, standard deviation, sample count and rate. For event

@@ -169,6 +169,7 @@ public partial class EnhancedInput
             case RawKind.KeyLabel:
             case RawKind.MouseButton:
             case RawKind.MouseMotion:
+            case RawKind.MouseScreenMotion:
             case RawKind.MousePosition:
             case RawKind.MouseWheel:
                 return GetDevice("keyboard_mouse");

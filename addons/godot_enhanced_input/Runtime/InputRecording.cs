@@ -525,6 +525,7 @@ public sealed class InputRecording
                 node = new JsonObject
                 {
                     ["t"] = "mouse_motion", ["pos"] = V2(m.Position), ["rel"] = V2(m.Relative), ["vel"] = V2(m.Velocity),
+                    ["screenRel"] = V2(m.ScreenRelative),
                     ["pressure"] = m.Pressure, ["tilt"] = V2(m.Tilt), ["eraser"] = m.PenInverted, ["mask"] = (long)m.ButtonMask,
                 };
                 WriteMods(node, m);
@@ -609,6 +610,7 @@ public sealed class InputRecording
                 var m = new InputEventMouseMotion
                 {
                     Position = ToV2(n["pos"]), Relative = ToV2(n["rel"]), Velocity = ToV2(n["vel"]), Pressure = (float?)n["pressure"] ?? 0f,
+                    ScreenRelative = ToV2(n["screenRel"]),
                     Tilt = ToV2(n["tilt"]), PenInverted = (bool?)n["eraser"] ?? false, ButtonMask = (MouseButtonMask)((long?)n["mask"] ?? 0),
                 };
                 ReadMods(n, m);

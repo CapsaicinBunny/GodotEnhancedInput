@@ -47,7 +47,7 @@ public partial class SmoothingModifier : InputModifier
         set { _mode = value; NotifyPropertyListChanged(); }
     }
 
-    /// <summary>Number of ticks averaged, or whose median is taken (Average, Median).</summary>
+    /// <summary>Number of final tick samples averaged, or whose median is taken (Average, Median).</summary>
     [Export(PropertyHint.Range, "1,60,1")] public int Samples { get; set; } = 4;
 
     /// <summary>
@@ -97,15 +97,25 @@ public partial class SmoothingModifier : InputModifier
     /// <inheritdoc/>
     public override Vector3 Apply(Vector3 value, in ModifierContext context)
     {
-        var smoothed = Smooth(value, context.Memory, (float)context.Delta);
-        if (Predict <= 0f || _mode == SmoothingMode.HighPass) return smoothed;
-        // The output's velocity, smoothed so jitter does not throw the prediction about; the output moves on by it.
-        var state = StateOf(context.Memory);
-        float dt = (float)context.Delta;
-        if (state.HasOutput && dt > 0f) state.Velocity = state.Velocity.Lerp((smoothed - state.LastOutput) / dt, Alpha(2f, dt));
-        state.LastOutput = smoothed;
-        state.HasOutput = true;
-        return smoothed + state.Velocity * Predict;
+        var memory = context.Memory;
+        bool sampled = _mode is SmoothingMode.Average or SmoothingMode.Median;
+        if (sampled && !context.IsFrameSample)
+            return memory.SampleCount == 0 ? Vector3.Zero : new Vector3(memory.Previous4.X, memory.Previous4.Y, memory.Previous4.Z);
+
+        float dt = (float)(sampled ? context.FrameDelta : context.Delta);
+        var smoothed = Smooth(value, memory, dt);
+        if (Predict > 0f && _mode != SmoothingMode.HighPass)
+        {
+            // Smooth the output velocity before using it to predict the next value.
+            var state = StateOf(memory);
+            if (state.HasOutput && dt > 0f) state.Velocity = state.Velocity.Lerp((smoothed - state.LastOutput) / dt, Alpha(2f, dt));
+            state.LastOutput = smoothed;
+            state.HasOutput = true;
+            smoothed += state.Velocity * Predict;
+        }
+
+        if (sampled) memory.Previous4 = new Vector4(smoothed.X, smoothed.Y, smoothed.Z, 0f);
+        return smoothed;
     }
 
     private Vector3 Smooth(Vector3 value, ModifierMemory memory, float dt)

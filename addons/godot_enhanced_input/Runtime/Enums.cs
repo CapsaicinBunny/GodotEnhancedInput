@@ -168,6 +168,8 @@ public enum SourceKind
     /// Godot 4.8 reports it on Windows, Linux, macOS and iOS; the touchpad's click is a <see cref="JoyButton"/>.
     /// </summary>
     JoyTouchpad,
+    /// <summary>Mouse movement in unscaled screen coordinates, summed over the tick.</summary>
+    MouseScreenMotion,
 }
 
 /// <summary>What a <see cref="SourceKind.Gesture"/> source reads, per tick.</summary>
