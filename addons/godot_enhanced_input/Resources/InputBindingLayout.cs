@@ -416,7 +416,7 @@ public partial class InputBindingLayout : Resource
     /// This layout's override of a binding, made when <paramref name="create"/> and missing. Creating an override
     /// may pin the binding's id. If that would change a shared id, call <see cref="PinId"/> with the full layout scope first.
     /// </summary>
-    /// <exception cref="InvalidOperationException">Creating the override would change an unpinned, shared binding id.</exception>
+    /// <exception cref="InvalidOperationException">Creating the override would change a shared binding id.</exception>
     public BindingLayoutOverride GetOverride(EnhancedInputMappingContext context, ActionBinding binding, bool create)
     {
         if (binding == null) return null;
@@ -432,10 +432,9 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>
-    /// Gives a binding an id of its own (<see cref="ActionBinding.EnsureId(EnhancedInputMappingContext)"/>) without
-    /// changing what <paramref name="layouts"/> do to it. A binding that went by a rebind slot it shares with another
-    /// binding of its context gets a new id, and the overrides that applied to both by the shared id (a disabled binding,
-    /// another input) would no longer reach it: each layout's override for that id is copied for the new one. Pass every
+    /// Gives a binding an id of its own without changing what <paramref name="layouts"/> do to it. A binding that
+    /// shares an id with another binding of its context gets a new id, including when older resources saved that id
+    /// explicitly on both bindings. Each layout's override for the shared id is copied for the new one. Pass every
     /// layout that may use the context, including layouts of other configs. Their inherited layouts are included.
     /// Returns the id. A null scope is allowed only when the shared id does not need to change.
     /// </summary>
@@ -443,7 +442,6 @@ public partial class InputBindingLayout : Resource
     public static string PinId(EnhancedInputMappingContext context, ActionBinding binding, IEnumerable<InputBindingLayout> layouts)
     {
         if (binding == null) return null;
-        if (binding.HasOwnId) return binding.Id;
         if (!binding.SharesIdIn(context)) return binding.EnsureId(context);
         if (layouts == null)
             throw new InvalidOperationException($"Binding '{binding.Id}' shares its id in '{context.Name}'. Call PinId with all affected layouts before editing it.");
@@ -452,7 +450,7 @@ public partial class InputBindingLayout : Resource
         foreach (var layout in LayoutsWithParents(layouts))
             if (layout.FindOverride(context, binding) is { IsEmpty: false } found)
                 applied.Add((layout, found));
-        string id = binding.EnsureId(context);
+        string id = binding.Id = ActionBinding.NewId();
         foreach (var (layout, found) in applied)
         {
             var own = layout.ContextOverride(context, true);

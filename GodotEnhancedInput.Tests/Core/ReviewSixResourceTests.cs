@@ -417,7 +417,12 @@ public class ReviewSixResourceTests
         jumpSpace.Id = "jump_key";   // saved by an earlier version: both pinned to the shared slot
         dashSpace.Id = "jump_key";
         var layout = new InputBindingLayout { Id = "slow", DisplayName = "Slow" };
-        layout.SetModifiers(gameplay, jumpSpace, new InputModifier[] { new ScaleModifier { Scale = new Vector3(0.5f, 0.5f, 0.5f) } });
+        layout.ContextOverride(gameplay, true).Bindings.Add(new BindingLayoutOverride
+        {
+            BindingId = "jump_key",
+            Fields = BindingOverrideFields.Modifiers,
+            Modifiers = { new ScaleModifier { Scale = new Vector3(0.5f, 0.5f, 0.5f) } },
+        });
         config.Layouts.Add(layout);
         InputBindingLayout.Validate(config).Should().Contain(i => i.Message.Contains("share the id"));
         layout.Resolve(gameplay, dashSpace).Overridden.Should().HaveFlag(BindingOverrideFields.Modifiers, "the old override reached both");

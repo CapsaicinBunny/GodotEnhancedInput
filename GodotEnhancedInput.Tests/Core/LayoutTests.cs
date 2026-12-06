@@ -589,10 +589,13 @@ public class LayoutTests(EngineFixture fixture)
     private static void DisableByShared(InputBindingLayout layout, EnhancedInputMappingContext context)
         => layout.ContextOverride(context, true).Bindings.Add(new BindingLayoutOverride { BindingId = "jump_key", Enabled = false, Fields = BindingOverrideFields.Enabled });
 
-    [Fact]
-    public void EditingTheSourceOfADisabledSharedBinding_LeavesItDisabled_HereAndThroughItsParents()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EditingTheSourceOfADisabledSharedBinding_LeavesItDisabled_HereAndThroughItsParents(bool idsSaved)
     {
         var (context, jump, dash) = SharedSlot();
+        if (idsSaved) jump.Id = dash.Id = "jump_key";
         var parent = new InputBindingLayout { Id = "parent" };
         DisableByShared(parent, context);
         var child = new InputBindingLayout { Id = "child", Parent = parent };
@@ -602,7 +605,8 @@ public class LayoutTests(EngineFixture fixture)
 
         var edit = () => child.SetSource(context, jump, InputSource.ForKey(Key.J));
         edit.Should().Throw<InvalidOperationException>().WithMessage("*PinId*");
-        jump.HasOwnId.Should().BeFalse();
+        jump.HasOwnId.Should().Be(idsSaved);
+        jump.Id.Should().Be("jump_key");
         child.Overrides.Should().BeEmpty();
         sibling.Resolve(context, jump).Enabled.Should().BeFalse();
 

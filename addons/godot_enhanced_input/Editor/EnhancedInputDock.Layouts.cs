@@ -839,8 +839,9 @@ public partial class EnhancedInputDock
     /// </summary>
     private void PinBindingId(ActionBinding binding)
     {
-        if (binding == null || binding.HasOwnId) return;
+        if (binding == null) return;
         var (_, owner) = _contexts.FirstOrDefault(c => c.Context.Bindings.Contains(binding));
+        if (binding.HasOwnId && !binding.SharesIdIn(owner)) return;
         var layouts = _configs.SelectMany(c => c.Config.Layouts.Where(l => l != null).Select(l => (c.Config, Layout: l))).ToList();
         var versions = layouts.Select(l => l.Layout.Version).ToList();
         InputBindingLayout.PinId(owner, binding, layouts.Select(l => l.Layout));
