@@ -1,3 +1,9 @@
+#autocollapse .navbar-brand #logo {
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
+}
+
 /* Use the light palette for article callouts at every viewport width. */
 :root:not([data-bs-theme="dark"]) article .TIP.alert {
   --bs-alert-bg: #e5faff;
@@ -7,3 +13,45 @@
   --bs-alert-color: #c23131;
   --bs-alert-bg: #ffe4e6;
 }
+
+/* Godot documentation colors, mapped to Highlight.js token scopes. */
+code.lang-gdscript {
+  --gd-keyword: #e62282;
+  --gd-control-flow: #bd1fcc;
+  --gd-type: #1c8c66;
+  --gd-operator: #00009c;
+  --gd-number: #008c47;
+  --gd-string: #996b00;
+  --gd-declaration: #009999;
+  --gd-call: #0039e6;
+  --gd-built-in: #5c2eb8;
+  --gd-annotation: #cc5e00;
+  --gd-node: #2e8c00;
+}
+
+[data-bs-theme="dark"] code.lang-gdscript {
+  --gd-keyword: #ff7085;
+  --gd-control-flow: #ff8ccc;
+  --gd-type: #8fffdb;
+  --gd-operator: #abc8ff;
+  --gd-number: #a1ffe0;
+  --gd-string: #ffeca1;
+  --gd-declaration: #66e6ff;
+  --gd-call: #57b3ff;
+  --gd-built-in: #a3a3f5;
+  --gd-annotation: #ffb373;
+  --gd-node: #63c259;
+}
+
+.lang-gdscript .hljs-keyword,
+.lang-gdscript .hljs-literal { color: var(--gd-keyword); }
+.lang-gdscript .hljs-control-flow { color: var(--gd-control-flow); }
+.lang-gdscript .hljs-type { color: var(--gd-type); }
+.lang-gdscript .hljs-operator { color: var(--gd-operator); }
+.lang-gdscript .hljs-number { color: var(--gd-number); }
+.lang-gdscript .hljs-string { color: var(--gd-string); }
+.lang-gdscript .hljs-function-declaration { color: var(--gd-declaration); }
+.lang-gdscript .hljs-function-call { color: var(--gd-call); }
+.lang-gdscript .hljs-built_in { color: var(--gd-built-in); }
+.lang-gdscript .hljs-meta { color: var(--gd-annotation); }
+.lang-gdscript .hljs-node-reference { color: var(--gd-node); }
