@@ -4,50 +4,98 @@
   object-fit: contain;
 }
 
-/* Use the light palette for article callouts at every viewport width. */
-:root:not([data-bs-theme="dark"]) article .TIP.alert {
-  --bs-alert-bg: #e5faff;
+article .alert:is(.NOTE, .TIP, .WARNING, .IMPORTANT) {
+  --bs-alert-color: #1f2328;
+  --bs-alert-bg: var(--callout-background);
+  --bs-alert-border-color: var(--callout-accent);
 }
 
-:root:not([data-bs-theme="dark"]) article .IMPORTANT.alert {
-  --bs-alert-color: #c23131;
-  --bs-alert-bg: #ffe4e6;
+article .alert:is(.NOTE, .TIP, .WARNING, .IMPORTANT) :is(h5, a) {
+  color: var(--callout-accent);
 }
 
-/* Material-inspired code palettes shared by the manual and API reference. */
+article .alert:is(.NOTE, .TIP, .WARNING, .IMPORTANT) code {
+  color: inherit;
+}
+
+article .NOTE.alert {
+  --callout-background: #eef5ff;
+  --callout-accent: #174a91;
+}
+
+article .TIP.alert {
+  --callout-background: #eaf7ef;
+  --callout-accent: #1a623b;
+}
+
+article .WARNING.alert {
+  --callout-background: #fff5dc;
+  --callout-accent: #774400;
+}
+
+article .IMPORTANT.alert {
+  --callout-background: #ffe4e6;
+  --callout-accent: #a62936;
+}
+
+[data-bs-theme="dark"] article .alert:is(.NOTE, .TIP, .WARNING, .IMPORTANT) {
+  --bs-alert-color: #e6edf3;
+}
+
+[data-bs-theme="dark"] article .NOTE.alert {
+  --callout-background: #17283e;
+  --callout-accent: #a5d6ff;
+}
+
+[data-bs-theme="dark"] article .TIP.alert {
+  --callout-background: #172c25;
+  --callout-accent: #9be9b1;
+}
+
+[data-bs-theme="dark"] article .WARNING.alert {
+  --callout-background: #352915;
+  --callout-accent: #ffcf77;
+}
+
+[data-bs-theme="dark"] article .IMPORTANT.alert {
+  --callout-background: #3a2028;
+  --callout-accent: #ffa4ae;
+}
+
+/* High-contrast code palettes shared by the manual and API reference. */
 pre:has(> code:is(.lang-csharp, .lang-cs, .lang-gdscript)) {
-  --code-background: #f7f8fc;
-  --code-foreground: #263238;
-  --code-keyword: #7b1fa2;
-  --code-type: #00766c;
-  --code-function: #1565c0;
-  --code-string: #386641;
-  --code-number: #a23b00;
-  --code-operator: #006978;
-  --code-comment: #546e7a;
+  --code-background: #f6f8fa;
+  --code-foreground: #1f2328;
+  --code-keyword: #a01124;
+  --code-type: #005a63;
+  --code-function: #6639ba;
+  --code-string: #0a3d70;
+  --code-number: #914107;
+  --code-operator: #07539c;
+  --code-comment: #4b5563;
 
   background-color: var(--code-background);
   color: var(--code-foreground);
 }
 
 [data-bs-theme="dark"] pre:has(> code:is(.lang-csharp, .lang-cs, .lang-gdscript)) {
-  --code-background: #292d3e;
-  --code-foreground: #d0d6ec;
-  --code-keyword: #c792ea;
-  --code-type: #ffcb6b;
-  --code-function: #82aaff;
-  --code-string: #c3e88d;
-  --code-number: #f78c6c;
-  --code-operator: #89ddff;
-  --code-comment: #a0acc5;
+  --code-background: #161b22;
+  --code-foreground: #e6edf3;
+  --code-keyword: #ffa198;
+  --code-type: #8ee4d7;
+  --code-function: #d2a8ff;
+  --code-string: #a5d6ff;
+  --code-number: #ffc98b;
+  --code-operator: #a9c7fa;
+  --code-comment: #a8b3c1;
 }
 
-pre > code:is(.lang-csharp, .lang-cs, .lang-gdscript) {
-  background-color: transparent;
-  color: inherit;
-}
+pre > code.hljs:is(.lang-csharp, .lang-cs, .lang-gdscript) {
+  background-color: var(--code-background);
+  color: var(--code-foreground);
+  font-size: 0.9375rem;
+  line-height: 1.6;
 
-pre > code:is(.lang-csharp, .lang-cs, .lang-gdscript) {
   :is(.hljs-keyword, .hljs-control-flow) { color: var(--code-keyword); }
   :is(.hljs-type, .hljs-title.class_, .hljs-built_in) { color: var(--code-type); }
   :is(.hljs-title.function_, .hljs-function-declaration, .hljs-function-call) { color: var(--code-function); }
