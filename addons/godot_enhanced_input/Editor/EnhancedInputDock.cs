@@ -181,31 +181,12 @@ public partial class EnhancedInputDock : VBoxContainer
     private Color EditorColor(string name, Color fallback) => _theme != null && _theme.HasColor(name, "Editor") ? _theme.GetColor(name, "Editor") : fallback;
 
     private Color Accent => EditorColor("accent_color", new Color(0.44f, 0.73f, 0.98f));
-    private Color ErrorColor => EditorColor("error_color", new Color(1f, 0.47f, 0.42f));
-    private Color WarningColor => EditorColor("warning_color", new Color(1f, 0.87f, 0.4f));
     private Color DimColor => EditorColor("font_disabled_color", new Color(1, 1, 1, 0.45f));
-
-    private Texture2D IconFor(InputDeviceKind kind) => kind switch
-    {
-        InputDeviceKind.Joypad => Icon("JoyButton") ?? Icon("InputEventJoypadButton"),
-        InputDeviceKind.Touch => Icon("InputEventScreenTouch"),
-        InputDeviceKind.Pen => Icon("InputEventMouseMotion"),
-        InputDeviceKind.Custom => Icon("XRController3D") ?? Icon("Joypad"),
-        InputDeviceKind.KeyboardMouse => Icon("Keyboard") ?? Icon("InputEventKey"),
-        _ => Icon("GuiRadioUnchecked"),
-    };
 
     private Label Heading(string text)
     {
         var label = new Label { Text = text };
         label.AddThemeColorOverride("font_color", Accent);
-        return label;
-    }
-
-    private Label Badge(Color color)
-    {
-        var label = new Label { Text = "0", TooltipText = "", VerticalAlignment = VerticalAlignment.Center };
-        label.AddThemeColorOverride("font_color", color);
         return label;
     }
 

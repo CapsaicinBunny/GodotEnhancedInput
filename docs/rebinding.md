@@ -175,6 +175,8 @@ player.DeleteProfile("couch");
 player.ExportProfile("user://shared/my_layout.json");            // share it
 player.ImportPreset("res://input/presets/southpaw.json");         // apply on top of the current one
 player.ImportPreset("res://input/presets/southpaw.json", replace: true);
+player.GetPresets();                                               // the config's ProfilePresets, by name: ["southpaw", …]
+player.ApplyPreset("southpaw");                                    // one of them by name (or any preset by path)
 ```
 
 Profiles hold player settings as well as rebinding choices ([modes and accessibility](modes-and-accessibility.md)).

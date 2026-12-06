@@ -38,7 +38,10 @@ public partial class InputMode : Resource
     /// <summary>Capabilities at least one usable device must offer (e.g. motion sensors for gyro aiming).</summary>
     [Export] public ControllerFeatures RequiredFeatures { get; set; }
 
-    /// <summary>Device kinds the mode can also use (motion sensors, a pen…).</summary>
+    /// <summary>
+    /// Device kinds the mode can also use (a pen beside the mouse, motion sensors): using one of them while this mode is
+    /// active keeps it, instead of switching to a mode that <see cref="SwitchOn"/> lists that kind.
+    /// </summary>
     [Export] public DeviceKinds OptionalDevices { get; set; }
 
     /// <summary>

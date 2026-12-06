@@ -17,7 +17,7 @@ player.Modes.Add(gamepad);
 | `InputMode` field | Meaning |
 |---|---|
 | `Groups` | binding groups evaluated in this mode |
-| `RequiredDevices`, `OptionalDevices` | device kinds the mode needs / can use |
+| `RequiredDevices`, `OptionalDevices` | device kinds the mode needs / can also use (using an optional kind keeps the mode instead of switching away) |
 | `RequiredRoles` | roles that must each be a separate device, e.g. `Wheel` and `Pedals`, or `FlightStick` and `Throttle` |
 | `RequiredFeatures` | capabilities some usable device must have, e.g. `MotionSensors` for gyro aiming |
 

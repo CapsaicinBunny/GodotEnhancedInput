@@ -15,7 +15,6 @@ public partial class InputSource : Resource
 {
     private SourceKind _kind = SourceKind.Key;
     private string _inputMapAction = string.Empty;
-    private StringName _inputMapActionName;
 
     /// <summary>What this source reads. The Inspector only shows the fields that apply.</summary>
     [Export]
@@ -97,7 +96,7 @@ public partial class InputSource : Resource
     public string InputMapAction
     {
         get => _inputMapAction;
-        set { _inputMapAction = value ?? string.Empty; _inputMapActionName = null; }
+        set => _inputMapAction = value ?? string.Empty;
     }
 
     /// <summary>The control name for <see cref="SourceKind.Virtual"/>.</summary>
@@ -241,8 +240,6 @@ public partial class InputSource : Resource
     public JoyAxis EffectiveJoyAxis => RawIndex >= 0 ? (JoyAxis)RawIndex : JoyAxis;
 
     private int MotionDevice => MotionOfHandheld ? SourceKey.Handheld : Device;
-
-    internal StringName InputMapActionName => _inputMapActionName ??= new StringName(_inputMapAction);
 
     // ------------------------------------------------------------------
     //  Factories for code-built bindings

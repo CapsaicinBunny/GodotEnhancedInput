@@ -3,6 +3,20 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — project health
+
+### Fixed
+- `HysteresisTrigger.ReleaseThreshold` no longer hides the trigger's own `ReleaseThreshold`: it is one property,
+  saved once under the same name.
+- A config's `PromptIcons` and `ProfilePresets` now do something: the player draws prompts with the config's icons
+  (`PromptIcons`, `GetPromptIcon`, `GetPromptBBCode`) and offers its presets (`GetPresets`, `ApplyPreset`).
+- `InputMode.OptionalDevices` now keeps a mode active when one of those device kinds is used.
+- The dock and the prompts agree on every input's device kind (an InputMap action is *Other* in both).
+
+### Removed
+- Dead editor and runtime leftovers (unused colours, icon and badge helpers in the dock, an unused flag and a
+  cached name in the runtime).
+
 ## [Unreleased] — code audit
 
 ### Changed (API)
