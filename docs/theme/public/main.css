@@ -729,7 +729,6 @@ article pre code.hljs .hljs-strong {
   font-weight: 700;
 }
 
-
 /* Diff highlighting */
 
 article pre code.hljs .hljs-addition {
@@ -840,8 +839,7 @@ article pre code.hljs .hljs-deletion {
 }
 
 /* ============================================================
-   15. CODE COPY BUTTONS
-   Styles existing copy controls if present
+   15. CODE BLOCK TOOLS
    ============================================================ */
 
 article :is(pre, .tabGroup) .btn {
@@ -856,6 +854,100 @@ article :is(pre, .tabGroup) .btn {
 article :is(pre, .tabGroup) .btn:hover {
   color: var(--docs-heading);
   background-color: var(--docs-surface-hover);
+}
+.gei-member-controls {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.gei-member-controls input {
+  flex: 1 1 14rem;
+  width: auto;
+  min-width: 0;
+}
+.gei-member-controls select {
+  flex: 0 1 13rem;
+  width: auto;
+}
+.gei-member-scroll {
+  max-height: 30rem;
+  overflow: auto;
+}
+.gei-member-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.gei-member-table td:first-child {
+  width: 7rem;
+  color: var(--docs-text-secondary);
+}
+.gei-member-table td:nth-child(2) {
+  width: 35%;
+  overflow-wrap: anywhere;
+}
+.gei-member-browser [hidden],
+article pre[hidden] {
+  display: none !important;
+}
+.gei-code-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--docs-border);
+  border-bottom: 0;
+  border-radius: var(--docs-radius) var(--docs-radius) 0 0;
+  background: var(--docs-surface-secondary);
+  color: var(--docs-text-secondary);
+  font-size: 0.78rem;
+  margin-top: 1rem;
+}
+.gei-code-language {
+  margin-inline-end: auto;
+}
+.gei-code-button {
+  font: inherit;
+  color: var(--docs-accent);
+  background: transparent;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius-sm);
+  padding: 0.2rem 0.55rem;
+  cursor: pointer;
+}
+.gei-code-button:hover {
+  background: var(--docs-surface-hover);
+}
+.gei-code-status {
+  font-size: 0.75rem;
+}
+:root article .gei-code-tools + pre,
+:root[data-bs-theme="dark"] article .gei-code-tools + pre {
+  margin-top: 0;
+  border-radius: 0 0 var(--docs-radius) var(--docs-radius);
+}
+.tabGroup > section > .gei-code-tools {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--docs-border);
+  border-radius: 0;
+  background: var(--code-background);
+}
+:root article .tabGroup > section > .gei-code-tools + pre,
+:root[data-bs-theme="dark"] article .tabGroup > section > .gei-code-tools + pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0 0 var(--docs-radius-lg) var(--docs-radius-lg);
+}
+@media print {
+  .gei-code-tools,
+  .gei-member-browser {
+    display: none !important;
+  }
+  article pre[data-gei-tools][hidden] {
+    display: block !important;
+  }
 }
 
 /* ============================================================
@@ -909,9 +1001,7 @@ article table > tbody > tr:nth-of-type(even) > * {
 }
 /* Give dense three-column manual reference tables room for identifiers. */
 @media (min-width: 992px) {
-  article:not([data-uid])
-  table:has(> thead > tr > th:nth-child(3):last-child)
-  > tbody > tr > td:first-child {
+  article:not([data-uid]) table:has(> thead > tr > th:nth-child(3):last-child) > tbody > tr > td:first-child {
     min-width: 12rem;
   }
 }
@@ -1092,8 +1182,7 @@ article[data-uid] pre {
   overflow-x: auto;
 }
 /* ============================================================
-   19. GENERATED PROPERTY INDEX
-   Preserves the existing main.js implementation
+   19.API MEMBER BROWSER
    ============================================================ */
 
 article .property-index {
@@ -1118,6 +1207,30 @@ article .property-index td:nth-child(2) a {
 
 article .property-index td:last-child {
   color: var(--docs-text-secondary);
+}
+
+article .gei-member-browser {
+  margin-block: 1.5rem 2rem;
+  padding: 1rem;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius-lg);
+  background: var(--docs-surface);
+}
+article .gei-member-browser .gei-member-title {
+  font-size: 1.2rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+article .gei-member-status {
+  margin: 0.75rem 0;
+  font-size: 0.85rem;
+  color: var(--docs-text-secondary);
+}
+article table.gei-member-table {
+  margin: 0;
+  display: table;
+  width: 100%;
 }
 
 /* ============================================================
@@ -1398,7 +1511,7 @@ pre::-webkit-scrollbar-thumb,
   :root article pre,
   :root[data-bs-theme="dark"] article pre {
     white-space: pre-wrap;
-  overflow-wrap: anywhere;
+    overflow-wrap: anywhere;
   }
 
   article :is(pre, table, .alert) {
@@ -1407,5 +1520,114 @@ pre::-webkit-scrollbar-thumb,
 
   article :is(h1, h2, h3, h4) {
     break-after: avoid;
+  }
+}
+
+/* ============================================================
+   27. MEMBER AND CODE TOOL REFINEMENTS
+   ============================================================ */
+.gei-member-disclosure > summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--docs-heading);
+}
+.gei-member-disclosure[open] > summary {
+  margin-bottom: 1rem;
+}
+article .gei-member-table td:nth-child(2) {
+  width: 18%;
+  font-family: var(--docs-font-mono);
+  font-size: 0.82rem;
+  color: var(--code-type);
+}
+article .gei-member-table td:nth-child(3) {
+  width: 28%;
+  overflow-wrap: anywhere;
+}
+article .gei-member-table {
+  min-width: 42rem;
+}
+.gei-member-controls select {
+  flex: 0 1 10rem;
+}
+article a.gei-back-index {
+  float: inline-end;
+  font-size: 0.75rem;
+  font-weight: 400;
+  margin-inline: 0.75rem;
+}
+.gei-tab-tools {
+  margin-inline-start: auto;
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+  list-style: none;
+}
+.gei-signature {
+  position: relative;
+  min-width: 0;
+}
+:root article .gei-signature > pre,
+:root[data-bs-theme="dark"] article .gei-signature > pre {
+  padding-inline-end: 5.5rem;
+}
+.gei-signature-tools {
+  position: absolute;
+  inset-inline-end: 0.5rem;
+  top: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.gei-signature-tools .gei-code-status,
+.gei-tab-tools .gei-code-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+article table.gei-parameter-table {
+  font-size: 0.875rem;
+}
+article .gei-parameter-table td:first-child {
+  width: 20%;
+}
+article .gei-parameter-table td:nth-child(2) {
+  width: 24%;
+}
+article .gei-parameter-table td > p {
+  margin-bottom: 0.25rem;
+}
+/* Keep native search ranking and pagination; style results only. */
+.search-results {
+  max-width: 1100px;
+  margin-inline: auto;
+}
+.search-results a {
+  color: var(--docs-accent);
+  text-decoration: none;
+}
+.search-results a:hover {
+  text-decoration: underline;
+}
+.search-results h2,
+.search-results h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+.search-results p {
+  line-height: 1.55;
+}
+.search-results .text-success {
+  color: var(--docs-text-muted) !important;
+}
+@media print {
+  .gei-tab-tools,
+  .gei-signature-tools,
+  .gei-back-index {
+    display: none !important;
   }
 }

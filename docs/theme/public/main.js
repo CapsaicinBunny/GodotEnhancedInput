@@ -1,18 +1,19 @@
+/** @format */
+
 import baseGdscript from "./vendor/gdscript.js";
 
-// Token distinctions follow the Godot documentation's Sphinx lexer.
-// https://github.com/godotengine/godot-docs/blob/master/_extensions/gdscript.py
-function gdscript(hljs) {
-  const language = baseGdscript(hljs);
-  const controlFlow = ["break", "continue", "elif", "else", "for", "if", "match", "pass", "return", "when", "while"];
+// Preserve the existing GDScript grammar extension.
+function gdscript ( hljs )
+{
+  const language = baseGdscript( hljs );
+  const controlFlow = [ "break", "continue", "elif", "else", "for", "if", "match", "pass", "return", "when", "while" ];
   const { keyword, literal, built_in: builtIn, types } = language.keywords;
-  const reserved = [...keyword, ...literal, ...builtIn, ...types].join("|");
-  const call = new RegExp("\\b(?!(?:" + reserved + ")\\b)[A-Za-z_]\\w*(?=[ \\t]*\\()");
-
+  const reserved = [ ...keyword, ...literal, ...builtIn, ...types ].join( "|" );
+  const call = new RegExp( "\\b(?!(?:" + reserved + ")\\b)[A-Za-z_]\\w*(?=[ \\t]*\\()" );
   return {
     ...language,
     keywords: {
-      keyword: keyword.filter(word => !controlFlow.includes(word)),
+      keyword: keyword.filter( ( word ) => !controlFlow.includes( word ) ),
       "control-flow": controlFlow,
       literal,
       built_in: builtIn,
@@ -20,13 +21,13 @@ function gdscript(hljs) {
     },
     contains: [
       {
-        begin: [/\bfunc/, /[ \t]+/, /[A-Za-z_]\w*(?=[ \t]*\()/],
+        begin: [ /\bfunc/, /[ \t]+/, /[A-Za-z_]\w*(?=[ \t]*\()/ ],
         beginScope: { 1: "keyword", 3: "function-declaration" },
       },
       { scope: "meta", match: /@[A-Za-z_]\w*/ },
       { scope: "node-reference", match: /[$%](?:"[^"\r\n]*"|'[^'\r\n]*'|[A-Za-z_][\w/]*)/ },
-      { scope: "string", begin: /"""/, end: /"""/, contains: [hljs.BACKSLASH_ESCAPE] },
-      { scope: "string", begin: /'''/, end: /'''/, contains: [hljs.BACKSLASH_ESCAPE] },
+      { scope: "string", begin: /"""/, end: /"""/, contains: [ hljs.BACKSLASH_ESCAPE ] },
+      { scope: "string", begin: /'''/, end: /'''/, contains: [ hljs.BACKSLASH_ESCAPE ] },
       hljs.APOS_STRING_MODE,
       ...language.contains,
       { scope: "function-call", match: call },
@@ -36,55 +37,343 @@ function gdscript(hljs) {
   };
 }
 
-function addPropertyIndex() {
-  const properties = document.querySelector("article[data-uid] > h2#properties");
-  if (!properties) return;
-
-  const table = document.createElement("table");
-  table.className = "property-index";
-  table.setAttribute("aria-label", "Property index");
-  const header = table.createTHead().insertRow();
-  for (const label of ["Type", "Property", "Description"]) {
-    const column = document.createElement("th");
-    column.scope = "col";
-    column.textContent = label;
-    header.append(column);
+const flow = new Set(
+  "if else switch case default for foreach while do break continue return throw try catch finally goto yield when".split(
+    " ",
+  ),
+);
+function enhanceCSharp ( { el, result } )
+{
+  if (
+    !el ||
+    ( ![ "cs", "csharp", "c#" ].includes( result?.language?.toLowerCase() ) &&
+      !el.matches( ".lang-cs,.lang-csharp,.language-cs,.language-csharp" ) )
+  )
+    return;
+  for ( const span of el.querySelectorAll( ".hljs-keyword" ) )
+  {
+    if ( !span.closest( ".hljs-meta" ) && flow.has( span.textContent ) ) span.classList.add( "hljs-control-flow" );
   }
-
-  const rows = table.createTBody();
-  for (let member = properties.nextElementSibling; member && member.tagName !== "H2"; member = member.nextElementSibling) {
-    const name = member.matches("h3[data-uid][id]") && member.querySelector(":scope > span");
-    if (!name) continue;
-
-    const link = document.createElement("a");
-    link.href = "#" + encodeURIComponent(member.id);
-    link.textContent = name.textContent.trim();
-    const row = rows.insertRow();
-    const typeCell = row.insertCell();
-    row.insertCell().append(link);
-    const descriptionCell = row.insertCell();
-
-    for (let detail = member.nextElementSibling; detail && !detail.matches("h2, h3, a[data-overload]"); detail = detail.nextElementSibling) {
-      if (detail.matches(".summary")) {
-        const paragraph = detail.querySelector("p");
-        descriptionCell.textContent = (paragraph ?? detail).textContent.trim();
-      }
-      if (detail.matches("dl.parameters")) {
-        const terms = detail.querySelectorAll("dt");
-        const type = terms.length === 1 ? terms[0] : terms[terms.length - 1];
-        if (type) {
-          typeCell.replaceChildren(...Array.from(type.childNodes, node => node.cloneNode(true)));
-        }
-      }
+  // Supplement only unclassified, top-level text. Never rewrite strings/comments.
+  // These are lexical hints, not semantic C# analysis.
+  const pattern = /\b([A-Za-z_]\w*)(?=[ \t]*\()|(?:\+=|-=|\*=|\/=|=>|==|!=|&&|\|\||[+*/%=!<>-])/g;
+  for ( const node of [ ...el.childNodes ] )
+  {
+    if ( node.nodeType !== Node.TEXT_NODE ) continue;
+    const source = node.data;
+    const fragment = document.createDocumentFragment();
+    let end = 0;
+    for ( const match of source.matchAll( pattern ) )
+    {
+      fragment.append( source.slice( end, match.index ) );
+      const span = document.createElement( "span" );
+      span.className = match[ 1 ] ? "hljs-function-call" : "hljs-operator";
+      span.textContent = match[ 0 ];
+      fragment.append( span );
+      end = match.index + match[ 0 ].length;
+    }
+    if ( end )
+    {
+      fragment.append( source.slice( end ) );
+      node.replaceWith( fragment );
     }
   }
+}
 
-  if (rows.rows.length) properties.after(table);
+const sections = new Map( [
+  [ "constructors", "Constructor" ],
+  [ "fields", "Field" ],
+  [ "properties", "Property" ],
+  [ "methods", "Method" ],
+  [ "events", "Event" ],
+  [ "operators", "Operator" ],
+  [ "extension-methods", "Extension method" ],
+  [ "extensionmethods", "Extension method" ],
+] );
+function element ( tag, className, value )
+{
+  const node = document.createElement( tag );
+  if ( className ) node.className = className;
+  if ( value !== undefined ) node.textContent = value;
+  return node;
+}
+function memberIndex ()
+{
+  const article = document.querySelector( "article[data-uid]" );
+  if ( !article || article.querySelector( ".gei-member-browser" ) ) return;
+  const members = [];
+  let first;
+  for ( const heading of article.querySelectorAll( ":scope > h2[id]" ) )
+  {
+    const kind = sections.get( heading.id.toLowerCase() );
+    if ( !kind ) continue;
+    for (
+      let member = heading.nextElementSibling;
+      member && member.tagName !== "H2";
+      member = member.nextElementSibling
+    )
+    {
+      if ( !member.matches( "h3[data-uid][id]" ) ) continue;
+      const name = ( member.querySelector( ":scope > span" ) || member ).textContent.trim();
+      let summary = "", signature = "", type = null;
+      for (
+        let detail = member.nextElementSibling;
+        detail && !detail.matches( "h2,h3,a[data-overload]" );
+        detail = detail.nextElementSibling
+      )
+      {
+        if ( detail.matches( ".summary" ) && !summary ) summary = ( detail.querySelector( "p" ) || detail ).textContent.trim();
+        if ( !type && detail.matches( "dl.returns, dl.fieldValue, dl.propertyValue, dl.eventType, dl.field-value, dl.property-value, dl.event-type" ) )
+        {
+          type = detail.querySelector( "dt" );
+        }
+        if ( !signature )
+          signature = ( detail.matches( "pre" ) ? detail : detail.querySelector( "pre" ) )?.textContent.trim() || "";
+      }
+      members.push( { kind, name, summary, signature, type, id: member.id } );
+      first ||= heading;
+    }
+  }
+  if ( !members.length ) return;
+  const panel = element( "section", "gei-member-browser" );
+  panel.setAttribute( "aria-label", "API member browser" );
+  panel.id = "gei-member-index";
+  const disclosure = element( "details", "gei-member-disclosure" );
+  disclosure.open = true;
+  disclosure.append( element( "summary", "gei-member-title", `Member index (${ members.length })` ) );
+  panel.append( disclosure );
+  const controls = element( 'div', 'gei-member-controls' );
+
+  // Member search
+  const search = element( 'input', 'form-control' );
+
+  search.type = 'search';
+  search.id = 'gei-member-search';
+  search.name = 'member-search';
+  search.placeholder = 'Filter members…';
+  search.autocomplete = 'off';
+  search.spellcheck = false;
+
+  search.setAttribute( 'aria-label', 'Filter API members' );
+
+  // Member type filter
+  const select = element( 'select', 'form-select' );
+
+  select.id = 'gei-member-kind';
+  select.name = 'member-kind';
+
+  select.setAttribute( 'aria-label', 'Member type' );
+  for ( const kind of [ "All", ...new Set( members.map( ( m ) => m.kind ) ) ] )
+  {
+    const option = element(
+      "option",
+      "",
+      kind === "All" ? `All (${ members.length })` : `${ kind } (${ members.filter( ( m ) => m.kind === kind ).length })`,
+    );
+    option.value = kind;
+    select.append( option );
+  }
+  const sort = element( "select", "form-select" );
+  sort.id = "gei-member-sort"; sort.name = "member-sort";
+  sort.setAttribute( "aria-label", "Sort members" );
+  for ( const [ value, label ] of [ [ "original", "By kind" ], [ "asc", "Name A–Z" ], [ "desc", "Name Z–A" ] ] )
+  {
+    const option = element( "option", "", label ); option.value = value; sort.append( option );
+  }
+  const clear = element( "button", "gei-code-button", "Clear" ); clear.type = "button";
+  controls.append( search, select, sort, clear );
+  disclosure.append( controls );
+  const status = element( "p", "gei-member-status" );
+  status.setAttribute( "role", "status" );
+  disclosure.append( status );
+  const scroll = element( "div", "gei-member-scroll" );
+  const table = element( "table", "gei-member-table" );
+  const head = table.createTHead().insertRow();
+  for ( const title of [ "Kind", "Type / Returns", "Member", "Description" ] )
+  {
+    const th = element( "th", "", title );
+    th.scope = "col";
+    head.append( th );
+  }
+  const tbody = table.createTBody();
+  scroll.append( table );
+  disclosure.append( scroll );
+  for ( const m of members )
+  {
+    const row = tbody.insertRow();
+    row.insertCell().textContent = m.kind;
+    const typeCell = row.insertCell();
+    const type = m.type;
+    if ( type )
+    {
+      for ( const child of type.childNodes ) typeCell.append( child.cloneNode( true ) );
+      for ( const child of typeCell.querySelectorAll( "[id]" ) ) child.removeAttribute( "id" );
+    } else
+    {
+      typeCell.textContent = inferType( m ) || "—";
+    }
+    const link = element( "a", "", m.name );
+    link.href = "#" + encodeURIComponent( m.id );
+    if ( m.signature ) link.title = m.signature;
+    row.insertCell().append( link );
+    row.insertCell().textContent = m.summary || "—";
+    m.row = row;
+  }
+  function update ()
+  {
+    const query = search.value.trim().toLowerCase();
+    const ordered = [ ...members ];
+    if ( sort.value !== "original" ) ordered.sort( ( a, b ) => a.name.localeCompare( b.name, undefined, { numeric: true } ) * ( sort.value === "desc" ? -1 : 1 ) );
+    for ( const m of ordered ) tbody.append( m.row );
+    scroll.scrollTop = 0;
+    let count = 0;
+    for ( const m of members )
+    {
+      const visible =
+        ( select.value === "All" || select.value === m.kind ) &&
+        `${ m.name } ${ m.summary } ${ m.signature }`.toLowerCase().includes( query );
+      m.row.hidden = !visible;
+      if ( visible ) count++;
+    }
+    status.textContent = `${ count } of ${ members.length } members`;
+    table.hidden = !count;
+  }
+  search.addEventListener( "input", update );
+  select.addEventListener( "change", update );
+  sort.addEventListener( "change", update );
+  clear.addEventListener( "click", () => { search.value = ""; select.value = "All"; sort.value = "original"; update(); search.focus(); } );
+  for ( const heading of new Set( members.map( m => document.getElementById( m.id ) ).filter( Boolean ) ) )
+  {
+    // A compact return link on each member, outside the signature itself.
+    const back = element( "a", "gei-back-index", "↑ Index" ); back.href = "#gei-member-index";
+    heading.append( back );
+  }
+  first.before( panel );
+  update();
+}
+
+// Conservative fallback: do not pretend to parse arbitrary C# declarations.
+function inferType ( m )
+{
+  if ( m.kind === "Constructor" ) return "";
+  const name = m.name.split( "(" )[ 0 ].trim().split( "<" )[ 0 ];
+  if ( !/^[A-Za-z_][\w]*$/.test( name ) ) return "";
+  const signature = m.signature.replace( /^\s*(?:\[[^\n]*\]\s*)+/g, "" );
+  const pattern = new RegExp( "^(?:(?:public|private|protected|internal|static|virtual|override|abstract|sealed|readonly|const|new|unsafe|extern|async|required|event)\\s+)*(.+?)\\s+" + name + "(?=\\s*(?:[({=;<]|$))" );
+  const type = signature.match( pattern )?.[ 1 ]?.trim();
+  return type && !/[{};=()]/.test( type ) && !/\b(?:public|private|protected|internal)\b/.test( type ) ? type : "";
+}
+
+function button ( label, action )
+{
+  const btn = element( "button", "gei-code-button", label );
+  btn.type = "button"; btn.addEventListener( "click", action ); return btn;
+}
+function copyControl ( getCode )
+{
+  let timer;
+  const status = element( "span", "gei-code-status" ); status.setAttribute( "role", "status" );
+  const copy = button( "Copy", async () =>
+  {
+    const code = getCode(); if ( !code ) return;
+    try { await navigator.clipboard.writeText( code.textContent ); copy.textContent = "Copied"; status.textContent = "Code copied."; }
+    catch { status.textContent = "Copy failed. Select the code manually."; }
+    clearTimeout( timer ); timer = setTimeout( () => { copy.textContent = "Copy"; status.textContent = ""; }, 2200 );
+  } );
+  copy.setAttribute( "aria-label", "Copy code" );
+  return [ status, copy ];
+}
+function eligible ( pre )
+{
+  return pre.querySelector( ":scope > code" ) && !pre.dataset.geiTools && !pre.querySelector( "button" ) && !pre.parentElement.querySelector( ":scope > .copy-button, :scope > .code-copy-button" );
+}
+function codeTools ()
+{
+  // DocFX may render several alternate navigation lists, so attach controls to each.
+  // Hidden lists remain hidden. Never change DocFX tab state ourselves.
+  for ( const group of document.querySelectorAll( "article .tabGroup" ) )
+  {
+    const panels = [ ...group.querySelectorAll( ":scope > section" ) ];
+    if ( !panels.length || !panels.every( p => p.querySelectorAll( ":scope > pre" ).length === 1 && eligible( p.querySelector( ":scope > pre" ) ) ) ) continue;
+    const navs = [ ...group.querySelectorAll( ":scope > .nav-tabs" ) ];
+    if ( !navs.length || group.dataset.geiTabs ) continue;
+    group.dataset.geiTabs = "true";
+    const current = () => panels.find( p => !p.hidden && getComputedStyle( p ).display !== "none" )?.querySelector( ":scope > pre > code" );
+    for ( const nav of navs )
+    {
+      const item = element( nav.matches( "ul,ol" ) ? "li" : "div", "gei-tab-tools" );
+      item.append( ...copyControl( current ) ); nav.append( item );
+    }
+    for ( const panel of panels ) panel.querySelector( ":scope > pre" ).dataset.geiTools = "tab";
+  }
+  for ( const pre of document.querySelectorAll( "article pre" ) )
+  {
+    if ( !eligible( pre ) ) continue;
+    const code = pre.querySelector( ":scope > code" );
+    const lines = code.textContent.trimEnd().split( "\n" ).length;
+    pre.dataset.geiTools = "true";
+    if ( lines === 1 )
+    {
+      const wrap = element( "div", "gei-signature" );
+      const actions = element( "div", "gei-signature-tools" );
+      actions.append( ...copyControl( () => code ) );
+      pre.before( wrap ); wrap.append( pre, actions );
+      continue;
+    }
+    const bar = element( "div", "gei-code-tools" );
+    const lang = [ ...code.classList ].find( c => /^(lang|language)-/.test( c ) )?.replace( /^(lang|language)-/, "" );
+    bar.append( element( "span", "gei-code-language", ( { cs: "C#", csharp: "C#", gdscript: "GDScript", sh: "Shell", bash: "Bash", powershell: "PowerShell" } )[ lang ] || lang || "Code" ) );
+    bar.append( ...copyControl( () => code ) );
+    if ( lines > 30 )
+    {
+      const collapse = button( "Collapse", () => { pre.hidden = !pre.hidden; collapse.textContent = pre.hidden ? "Expand" : "Collapse"; collapse.setAttribute( "aria-expanded", String( !pre.hidden ) ); } );
+      collapse.setAttribute( "aria-expanded", "true" ); bar.append( collapse );
+    }
+    pre.before( bar );
+  }
+}
+
+// Preserve the original linked parameter types and descriptions by moving nodes.
+function parameterTables ()
+{
+  for ( const dl of document.querySelectorAll( "article[data-uid] dl.parameters" ) )
+  {
+    const children = [ ...dl.children ];
+    if ( !children.length || !children.every( n => n.matches( "dt,dd" ) ) || !children[ 0 ].matches( "dt" ) ) continue;
+    const entries = [];
+    for ( const node of children )
+    {
+      if ( node.matches( "dt" ) ) entries.push( { term: node, descriptions: [] } );
+      else entries.at( -1 ).descriptions.push( node );
+    }
+    if ( !entries.every( e => e.term.querySelector( "code" ) ) ) continue;
+    const table = element( "table", "gei-parameter-table" );
+    const header = table.createTHead().insertRow();
+    for ( const label of [ "Parameter", "Type", "Description" ] ) { const th = element( "th", "", label ); th.scope = "col"; header.append( th ); }
+    const body = table.createTBody();
+    for ( const entry of entries )
+    {
+      const row = body.insertRow(); const name = entry.term.querySelector( "code" );
+      const nameCell = row.insertCell(); nameCell.append( name );
+      const typeCell = row.insertCell(); typeCell.append( ...entry.term.childNodes );
+      const desc = row.insertCell(); for ( const dd of entry.descriptions ) desc.append( ...dd.childNodes );
+      if ( !desc.textContent.trim() && !desc.children.length ) desc.textContent = "—";
+    }
+    if ( dl.id ) table.id = dl.id;
+    dl.replaceWith( table );
+  }
 }
 
 export default {
-  configureHljs(hljs) {
-    hljs.registerLanguage("gdscript", gdscript);
+  configureHljs ( hljs )
+  {
+    hljs.registerLanguage( "gdscript", gdscript );
+    hljs.addPlugin( { "after:highlightElement": enhanceCSharp } );
   },
-  start: addPropertyIndex,
+  start ()
+  {
+    memberIndex();
+    parameterTables();
+    codeTools();
+  },
 };
