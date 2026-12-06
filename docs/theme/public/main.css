@@ -1,42 +1,55 @@
 :root {
   --bs-body-font-family: "Segoe UI", system-ui, sans-serif;
-  --bs-body-bg: #fafbfc;
+  --bs-body-bg: #f8fbff;
   --bs-body-color: #3c444c;
   --bs-body-color-rgb: 60, 68, 76;
   --bs-emphasis-color: #303941;
   --bs-emphasis-color-rgb: 48, 57, 65;
-  --bs-link-color-rgb: 41, 97, 143;
-  --bs-link-hover-color-rgb: 29, 70, 110;
-  --docs-inline-bg: #e9edef;
-  --docs-inline-color: #8b2635;
-  --docs-tab-surface: #e8edef;
-  --docs-tab-border: #cbd5db;
-  --docs-tab-accent: #4c7569;
-  --docs-table-stripe: #f0f4f5;
-  --docs-table-header: #e8edef;
+  --bs-link-color-rgb: 7, 93, 184;
+  --bs-link-hover-color-rgb: 4, 71, 151;
+  --docs-header-start: #deeeff;
+  --docs-header-end: #e4f7f2;
+  --docs-heading-color: #173d65;
+  --docs-heading-accent: #168577;
+  --docs-inline-bg: #fde9ef;
+  --docs-inline-color: #a4264b;
+  --docs-tab-surface: #e5f3f6;
+  --docs-tab-border: #b8cddc;
+  --docs-tab-accent: #168577;
+  --docs-table-stripe: #eef6fc;
+  --docs-table-header: #dfeefa;
 }
 
 :root[data-bs-theme="dark"] {
-  --bs-body-bg: #20252b;
+  --bs-body-bg: #19232f;
   --bs-body-color: #cbd4dd;
   --bs-body-color-rgb: 203, 212, 221;
   --bs-emphasis-color: #e2e9f1;
   --bs-emphasis-color-rgb: 226, 233, 241;
-  --bs-link-color-rgb: 151, 195, 229;
-  --bs-link-hover-color-rgb: 190, 222, 247;
-  --docs-inline-bg: #303943;
-  --docs-inline-color: #ffc0c7;
-  --docs-tab-surface: #2b353d;
-  --docs-tab-border: #485763;
-  --docs-tab-accent: #93c7b3;
-  --docs-table-stripe: #272f37;
-  --docs-table-header: #303b44;
+  --bs-link-color-rgb: 113, 197, 255;
+  --bs-link-hover-color-rgb: 172, 221, 255;
+  --docs-header-start: #17334f;
+  --docs-header-end: #183e44;
+  --docs-heading-color: #d3eaff;
+  --docs-heading-accent: #51d6bd;
+  --docs-inline-bg: #462d3e;
+  --docs-inline-color: #ffadc8;
+  --docs-tab-surface: #223c45;
+  --docs-tab-border: #476478;
+  --docs-tab-accent: #51d6bd;
+  --docs-table-stripe: #22303e;
+  --docs-table-header: #293e52;
 }
 
 #autocollapse .navbar-brand #logo {
   width: 2.5rem;
   height: 2.5rem;
   object-fit: contain;
+}
+
+#autocollapse.navbar {
+  background: linear-gradient(105deg, var(--docs-header-start), var(--docs-header-end));
+  border-bottom: 1px solid var(--docs-tab-border);
 }
 
 article {
@@ -46,6 +59,15 @@ article {
 article :is(h1, h2, h3, h4, h5, h6, strong, b) {
   color: var(--bs-emphasis-color);
   font-weight: 650;
+}
+
+article > h1 {
+  color: var(--docs-heading-color);
+}
+
+article > h2 {
+  border-inline-start: 3px solid var(--docs-heading-accent);
+  padding-inline-start: 0.55em;
 }
 
 :is(header, main, footer) a[href]:not(.nav-link, .btn) {
@@ -148,23 +170,23 @@ article .alert:is(.NOTE, .TIP, .WARNING, .IMPORTANT) :is(strong, b) {
 }
 
 article .NOTE.alert {
-  --callout-background: #eef5ff;
-  --callout-accent: #174a91;
+  --callout-background: #dceeff;
+  --callout-accent: #0756a6;
 }
 
 article .TIP.alert {
-  --callout-background: #eaf7ef;
-  --callout-accent: #1a623b;
+  --callout-background: #ddf5e7;
+  --callout-accent: #096534;
 }
 
 article .WARNING.alert {
-  --callout-background: #fff5dc;
-  --callout-accent: #774400;
+  --callout-background: #ffebbb;
+  --callout-accent: #824500;
 }
 
 article .IMPORTANT.alert {
-  --callout-background: #ffe4e6;
-  --callout-accent: #a62936;
+  --callout-background: #ffdde4;
+  --callout-accent: #a51847;
 }
 
 [data-bs-theme="dark"] article .alert:is(.NOTE, .TIP, .WARNING, .IMPORTANT) {
@@ -172,23 +194,23 @@ article .IMPORTANT.alert {
 }
 
 [data-bs-theme="dark"] article .NOTE.alert {
-  --callout-background: #17283e;
-  --callout-accent: #a5d6ff;
+  --callout-background: #163450;
+  --callout-accent: #81cbff;
 }
 
 [data-bs-theme="dark"] article .TIP.alert {
-  --callout-background: #172c25;
-  --callout-accent: #9be9b1;
+  --callout-background: #153a2c;
+  --callout-accent: #80edab;
 }
 
 [data-bs-theme="dark"] article .WARNING.alert {
-  --callout-background: #352915;
-  --callout-accent: #ffcf77;
+  --callout-background: #48321b;
+  --callout-accent: #ffd166;
 }
 
 [data-bs-theme="dark"] article .IMPORTANT.alert {
-  --callout-background: #3a2028;
-  --callout-accent: #ffa4ae;
+  --callout-background: #4a2333;
+  --callout-accent: #ffa7bc;
 }
 
 /* High-contrast code palettes shared by the manual and API reference. */
