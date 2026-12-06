@@ -22,10 +22,20 @@ public class PerformanceTests
     /// <summary>200 actions (digital and 2D) over 8 contexts, 600 bindings with a mix of triggers and modifiers.</summary>
     internal static Rig NumericRig(out EnhancedInputAction[] actions)
     {
+        var contexts = NumericContexts(out actions);
+        var rig = new Rig();
+        for (int c = 0; c < contexts.Length; c++) rig.Add(contexts[c], c);
+        rig.Press(Key.A).Press(Key.E).Tick(30);   // warm up and compile
+        return rig;
+    }
+
+    /// <summary>The <see cref="NumericRig"/> configuration on its own: 8 contexts (add each at its index as priority).</summary>
+    internal static EnhancedInputMappingContext[] NumericContexts(out EnhancedInputAction[] actions)
+    {
         actions = new EnhancedInputAction[200];
         for (int i = 0; i < actions.Length; i++)
             actions[i] = Make.Action($"n{i}", i % 4 == 0 ? ActionValueKind.Axis2D : ActionValueKind.Digital);
-        var rig = new Rig();
+        var contexts = new EnhancedInputMappingContext[8];
         for (int c = 0; c < 8; c++)
         {
             var context = EnhancedInputMappingContext.Create($"nc{c}");
@@ -41,10 +51,9 @@ public class PerformanceTests
                 if (action.ValueKind == ActionValueKind.Axis2D) binding.Modifiers.Add(new DeadzoneModifier());
                 if (b % 7 == 0) binding.Modifiers.Add(new ScaleModifier { Scale = new Vector3(2f, 2f, 1f) });
             }
-            rig.Add(context, c);
+            contexts[c] = context;
         }
-        rig.Press(Key.A).Press(Key.E).Tick(30);   // warm up and compile
-        return rig;
+        return contexts;
     }
 
     internal static (double Us, long Bytes) Measure(Rig rig, Action<int> beforeTick = null)
