@@ -1,5 +1,7 @@
 # Godot Enhanced Input
 
+<img src="docs/assets/project-icon-transparent.png" alt="Godot Enhanced Input icon" width="96" height="96">
+
 An action-based input add-on for Godot. Define actions like Move, Jump, and Interact, then use
 mapping contexts to change their bindings for gameplay, vehicles, or menus. Configure input in
 the Godot Inspector and read actions from GDScript or C#.
