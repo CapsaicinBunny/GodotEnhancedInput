@@ -96,8 +96,11 @@ Run the scene. WASD or the left stick moves the sprite. Space or the gamepad's A
 one message per press. The jump check uses the input edge for the current physics step.
 
 > [!IMPORTANT]
-> If input stays idle, check that the add-on is enabled and that `gameplay.tres` is in
-> `Startup Contexts`. Check the action IDs in GDScript or the exported resources in C#.
+> If input stays idle, check these settings:
+>
+> - Enable **Godot Enhanced Input** in the project’s **Plugins** tab.
+> - Add `gameplay.tres` to `Startup Contexts` in your input configuration.
+> - In GDScript, check the action IDs. In C#, check the exported `Move` and `Jump` resources.
 
 ## Next
 
