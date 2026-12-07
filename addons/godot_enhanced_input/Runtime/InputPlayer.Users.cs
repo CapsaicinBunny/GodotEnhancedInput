@@ -34,6 +34,23 @@ public partial class InputPlayer
     internal ActionFacts ValueFactsOf(EnhancedInputAction action)
         => action != null && _states.TryGetValue(action, out var state) ? new ActionFacts(state, null) : ActionFacts.None(action);
 
+    /// <summary>A user's explicit owner: a binding address, the injected input, or none (api-proposal.md §2.6).</summary>
+    internal void SetExplicitOwner(EnhancedInputAction action, BindingAddress address, bool injection)
+    {
+        var state = GetOrCreateState(action);
+        state.ExplicitOwner = null;
+        state.ExplicitOwnerAddress = address;
+        state.ExplicitOwnerIsInjection = injection;
+    }
+
+    /// <summary>A user's explicit owner of an action, as a value.</summary>
+    internal ExplicitOwner ExplicitOwnerOf(EnhancedInputAction action)
+    {
+        if (action == null || !_states.TryGetValue(action, out var state)) return default;
+        if (state.ExplicitOwnerIsInjection) return ExplicitOwner.Injection;
+        return state.ExplicitOwnerAddress.IsValid ? ExplicitOwner.Of(state.ExplicitOwnerAddress) : default;
+    }
+
     /// <summary>Ends every subscription (a user closing): none is called again, and script callables are let go at once.</summary>
     internal void ReleaseAllSubscriptions()
     {

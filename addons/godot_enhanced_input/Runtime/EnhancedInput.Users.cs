@@ -139,6 +139,7 @@ public partial class EnhancedInput
         // The feature objects' signals end with the user's (api-proposal.md §2.3, one lifecycle contract).
         EndFeatureConnections(state);
         state.DeviceSwitched = null;
+        state.RebindCompleted = null;
         // The host's listeners hear every close, also of a user whose only handle was disposed.
         var closedView = user ?? state.View();
         if (IsInstanceValid(this)) EmitSignal(SignalName.UserClosed, closedView);

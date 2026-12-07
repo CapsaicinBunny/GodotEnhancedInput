@@ -40,7 +40,10 @@ public partial class InputPlayer
                 var compiled = list[i];
                 var entry = compiled.Entry;
                 var memory = entry.GetMemory(compiled, out bool replaced);
-                bool isOwner = !ownerIsInjection && ownerBinding != null && ReferenceEquals(compiled.Binding, ownerBinding);
+                // A user's explicit owner is an address: one binding as one context has it (api-proposal.md §2.6).
+                bool isOwner = !ownerIsInjection && (policy == BindingOwnership.Explicit && state.ExplicitOwnerAddress.IsValid
+                    ? ReferenceEquals(entry.Context, state.ExplicitOwnerAddress.Context) && compiled.Binding?.Id == state.ExplicitOwnerAddress.BindingId
+                    : ownerBinding != null && ReferenceEquals(compiled.Binding, ownerBinding));
                 InputEndReason? bindingCut = replaced && state.Phase != TriggerPhase.Idle ? _replacedReason : null;
                 if (Raw.AnyCanceled && AnyCanceled(compiled.Keys, out var reason))
                 {

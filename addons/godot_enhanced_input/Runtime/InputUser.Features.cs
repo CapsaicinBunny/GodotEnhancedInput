@@ -21,12 +21,22 @@ public sealed partial class InputUser
     /// <summary>The user's motion sensors (module "Sensors").</summary>
     public InputUserSensors Sensors => Live.Feature(static s => new InputUserSensors(s));
 
+    /// <summary>The user's rebind slots, conflicts and capture (module "Rebinding &amp; profiles").</summary>
+    public InputUserRebinding Rebinding => Live.Feature(static s => new InputUserRebinding(s));
+
+    /// <summary>The user's profile, its files and presets (module "Rebinding &amp; profiles").</summary>
+    public InputUserProfiles Profiles => Live.Feature(static s => new InputUserProfiles(s));
+
+    /// <summary>The user's explicit owners of structured actions (module "Structured values", §2.6).</summary>
+    public InputUserOwnership Ownership => Live.Feature(static s => new InputUserOwnership(s));
+
     /// <summary>Wires a new user's runtime to its feature objects' signals (raised on the feature handle a script holds).</summary>
     internal static void ForwardFeatureSignals(InputPlayer runtime, UserState state)
     {
         InputUserLayouts.Forward(runtime, state);
         InputUserPrompts.Forward(runtime, state);
         InputUserModes.Forward(runtime, state);
+        InputUserRebinding.Forward(runtime, state);
     }
 
     /// <summary>GDScript: the layouts (<see cref="Layouts"/>).</summary>
@@ -43,4 +53,13 @@ public sealed partial class InputUser
 
     /// <summary>GDScript: the sensors (<see cref="Sensors"/>).</summary>
     public InputUserSensors sensors => Sensors;
+
+    /// <summary>GDScript: the rebinding (<see cref="Rebinding"/>).</summary>
+    public InputUserRebinding rebinding => Rebinding;
+
+    /// <summary>GDScript: the profiles (<see cref="Profiles"/>).</summary>
+    public InputUserProfiles profiles => Profiles;
+
+    /// <summary>GDScript: the explicit owners (<see cref="Ownership"/>).</summary>
+    public InputUserOwnership ownership => Ownership;
 }

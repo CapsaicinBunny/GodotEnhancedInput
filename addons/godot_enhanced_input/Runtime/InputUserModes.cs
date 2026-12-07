@@ -99,6 +99,30 @@ public sealed partial class InputUserModes : RefCounted, IUserFeature
     [UserRead]
     public bool GetFlag(string name, bool fallback = false) => _a.Reading?.GetFlag(name, fallback) ?? fallback;
 
+    /// <summary>Sets a user setting in its profile (sensitivity, a deadzone…): it wins over the mode's default.</summary>
+    [UserChange]
+    public void SetSetting(string name, double value)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        _a.Changing().Profile.SetSetting(name, value);
+    }
+
+    /// <summary>Sets a user flag (a setting of 0 or 1) in its profile.</summary>
+    [UserChange]
+    public void SetFlag(string name, bool value)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        _a.Changing().Profile.SetFlag(name, value);
+    }
+
+    /// <summary>Removes a user setting from its profile, so the mode's default applies again. False when it had none.</summary>
+    [UserChange]
+    public bool RemoveSetting(string name)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        return _a.Changing().Profile.RemoveSetting(name);
+    }
+
     /// <summary>Makes a hold action toggle instead (accessibility): pressing it once holds it, pressing again lets go.</summary>
     [UserChange]
     public void SetHoldToToggle(EnhancedInputAction action, bool toggle)
@@ -194,6 +218,26 @@ public sealed partial class InputUserModes : RefCounted, IUserFeature
     /// <summary>GDScript: a user flag, else <paramref name="fallback"/>.</summary>
     [UserRead]
     public bool get_flag(string name, bool fallback) => GetFlag(name, fallback);
+
+    /// <summary>GDScript: sets a user setting. False, with an error, on a closed user or an empty name.</summary>
+    [UserChange]
+    public bool set_setting(string name, double value) => Named("set_setting", name) && Change("set_setting", () => SetSetting(name, value));
+
+    /// <summary>GDScript: sets a user flag.</summary>
+    [UserChange]
+    public bool set_flag(string name, bool value) => Named("set_flag", name) && Change("set_flag", () => SetFlag(name, value));
+
+    /// <summary>GDScript: removes a user setting. False when it had none (or on a closed user, with an error).</summary>
+    [UserChange]
+    public bool remove_setting(string name) => Named("remove_setting", name) && _a.Open("remove_setting") && RemoveSetting(name);
+
+    private bool Named(string method, string name)
+    {
+        _ = _a.Live;
+        if (!string.IsNullOrEmpty(name)) return true;
+        GD.PushError($"[GodotEnhancedInput] modes.{method}: no setting name.");
+        return false;
+    }
 
     /// <summary>GDScript: makes a hold action toggle (or not).</summary>
     [UserChange]

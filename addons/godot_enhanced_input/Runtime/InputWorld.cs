@@ -71,6 +71,9 @@ internal sealed class UserState
     /// <summary>C# handlers of the prompts' DeviceSwitched, kept with the state so a fresh feature handle has them.</summary>
     public Action<InputDeviceInfo, InputDeviceInfo> DeviceSwitched;
 
+    /// <summary>C# handlers of the rebinding's RebindCompleted, kept with the state the same way.</summary>
+    public Action<RebindResult> RebindCompleted;
+
     /// <summary>A feature object: the same one while it is valid, a fresh one over this state once it was disposed.</summary>
     public T Feature<T>(Func<UserState, T> make) where T : GodotObject, IUserFeature
     {

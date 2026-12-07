@@ -104,7 +104,7 @@ public sealed class GdscriptParityTests
         // The user API's objects: users, routes, devices, route conflicts, frames, holds, scopes and subscriptions.
         var objectNames = UserApiTypes.SelectMany(SnakeCase).ToHashSet();
         Assert.True(Documented("process") && Documented("physics"), "the user's frame properties are on the page");
-        foreach (var feature in new[] { "layouts", "prompts", "modes", "view", "sensors" })
+        foreach (var feature in new[] { "layouts", "prompts", "modes", "view", "sensors", "rebinding", "profiles", "ownership" })
             Assert.True(Documented(feature), $"user.{feature} is on the page");
         Assert.DoesNotContain(named, n => !names.Contains(n) && !objectNames.Contains(n));
         Assert.DoesNotContain(objectNames, n => !Documented(n));   // and every method of theirs is on the page
@@ -122,6 +122,7 @@ public sealed class GdscriptParityTests
         typeof(InputUser), typeof(InputRoute), typeof(InputDeviceInfo), typeof(InputRouteConflict), typeof(InputFrame),
         typeof(ContextHandle), typeof(InputScope), typeof(ActionSubscription),
         typeof(InputUserLayouts), typeof(InputUserPrompts), typeof(InputUserModes), typeof(InputUserView), typeof(InputUserSensors),
+        typeof(InputUserRebinding), typeof(InputUserProfiles), typeof(InputUserOwnership),
     };
 
     // Each object's snake_case methods are callable on a real instance: its class is a script Godot knows (a C# class
@@ -138,7 +139,7 @@ public sealed class GdscriptParityTests
             {
                 user, user.Route, host.GetDevice("keyboard_mouse"), null, user.Process,
                 user.PushContext(Make.Context("game")), user.CreateScope(), user.On(jump, ActionEvents.Triggered, _ => { }),
-                user.Layouts, user.Prompts, user.Modes, user.View, user.Sensors,
+                user.Layouts, user.Prompts, user.Modes, user.View, user.Sensors, user.Rebinding, user.Profiles, user.Ownership,
             };
             var reader = Reader();
             for (int i = 0; i < UserApiTypes.Length; i++)
@@ -151,7 +152,7 @@ public sealed class GdscriptParityTests
             }
             Assert.IsType<InputFrame>(user.Get("physics").AsGodotObject());
             Assert.Same(user.Process, user.Get("process").AsGodotObject());
-            foreach (var feature in new[] { "layouts", "prompts", "modes", "view", "sensors" })
+            foreach (var feature in new[] { "layouts", "prompts", "modes", "view", "sensors", "rebinding", "profiles", "ownership" })
                 Assert.IsAssignableFrom<IUserFeature>(user.Get(feature).AsGodotObject());
         }
         finally { host.Free(); }

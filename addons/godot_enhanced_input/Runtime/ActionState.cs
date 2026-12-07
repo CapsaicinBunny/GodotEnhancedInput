@@ -196,6 +196,9 @@ public sealed class ActionState
     /// </summary>
     public bool ExplicitOwnerIsInjection { get; internal set; }
 
+    /// <summary>A user's explicit owner, by address (context and binding id): set through <see cref="InputUserOwnership"/>.</summary>
+    internal BindingAddress ExplicitOwnerAddress;
+
     // The injected input gave the value last time and owns the action (structured kinds).
     internal bool OwnerIsInjection;
 

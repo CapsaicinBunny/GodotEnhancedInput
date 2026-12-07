@@ -70,6 +70,7 @@ public sealed class ActionSnapshot
         ActivationCount = facts.ActivationCount;
         Provenance = provenance;
         IsTracked = facts.IsTracked;
+        ExplicitOwner = facts.ExplicitOwner;
     }
 
     /// <summary>The action.</summary>
@@ -135,6 +136,9 @@ public sealed class ActionSnapshot
     /// <summary>True while a tracked quantity it reads has a value.</summary>
     public bool IsTracked { get; }
 
+    /// <summary>The user's selection for an explicitly owned action (<see cref="InputUserOwnership"/>); none otherwise.</summary>
+    public ExplicitOwner ExplicitOwner { get; }
+
     public override string ToString() => $"{Action} {Phase} {Value}{(Events != ActionEvents.None ? $" [{Events}]" : "")}";
 }
 
@@ -158,6 +162,8 @@ internal readonly struct ActionFacts
     /// <summary>The device of <see cref="Source"/>, resolved when the facts were taken (a later reconnect never changes it).</summary>
     public readonly InputDeviceInfo Device;
 
+    public readonly ExplicitOwner ExplicitOwner;
+
     public ActionFacts(ActionState state, SourceKey? source, InputDeviceInfo device = null)
     {
         Exists = true;
@@ -176,6 +182,8 @@ internal readonly struct ActionFacts
         Context = state.SourceContext;
         Source = source;
         Device = device;
+        ExplicitOwner = state.ExplicitOwnerIsInjection ? ExplicitOwner.Injection
+            : state.ExplicitOwnerAddress.IsValid ? ExplicitOwner.Of(state.ExplicitOwnerAddress) : default;
     }
 
     /// <summary>An action with no state: idle, with the zero value of its kind.</summary>

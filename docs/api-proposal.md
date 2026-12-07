@@ -419,6 +419,21 @@ the overrides, `ResolveCamera`, `ResolveBasis`, `ResolveFov`, `ResolveViewportSi
 Godot's own `Object.set(property, value)` from statically typed code. `View.PointerRayProjector` (a delegate) and
 `Prompts.DeviceSwitched` (a C# event; GDScript has the `InputDeviceChanged` signal) are C# only.
 
+**As built (phase 3, slice 4, second batch).** `Rebinding`, `Profiles` and `Ownership`, on the same `FeatureAccess`
+and held by the same fixture. Names settled: `Rebinding.GetSlots`, `GetSlot`, `FindConflicts`, `Rebind`, `RebindPart`,
+`Clear`, `Reset`, `ResetAll`, `RegisterContext`, `UnregisterContext`, `GetKnownContexts`, `GetEffectiveSource` (a
+context is required, §2.7), `StartCapture`, `CancelCapture`, `IsCapturing`, `CaptureId`, `CapturePart`,
+`LastCaptureTimedOut`, the `RebindCompleted` event and the signals `BindingsChanged`, `RebindCaptured`,
+`RebindCaptureCanceled`; `Profiles.Current` (C# only: an `InputProfile` is not a Godot object; a user's settings are
+written through `Modes.SetSetting`, `SetFlag` and `RemoveSetting`, in GDScript too), `Id`, `DefaultPath`,
+`Folder`, `Save`, `Load`, `List`, `SaveAs`, `LoadNamed`, `Delete`, `ImportPreset`, `GetPresets`, `ApplyPreset`,
+`Export`; `Ownership.SelectBinding`, `SelectInjection`, `Clear` and `Get`, which returns an `ExplicitOwner` (`Kind`:
+`None`, `Binding` or `Injection`, and the `BindingAddress`), also on `ActionSnapshot.ExplicitOwner`. The runtime
+matches a user's explicit owner by its address: the same binding resource listed by two contexts owns only as the
+selected context has it; a binding a layout of the configuration adds to a context can be selected too, before its
+layout is chosen. GDScript: `ownership.get_owner(action)`, not `get` (it would hide `Object.get` from typed
+code); sources are an `InputSource`, its text path or null.
+
 #### Configuration and contexts
 
 - `Configuration` is read-only. `LoadConfiguration` is the only way to change it, so assigning and loading

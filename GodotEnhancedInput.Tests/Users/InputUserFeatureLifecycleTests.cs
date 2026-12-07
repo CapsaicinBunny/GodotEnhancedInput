@@ -74,7 +74,8 @@ public sealed class InputUserFeatureLifecycleTests
     [Fact]
     public void TheFeatureObjects_AreFound_AndEveryMethodIsAReadOrAChange()
     {
-        Assert.Superset(new HashSet<string> { "Layouts", "Prompts", "Modes", "View", "Sensors" }, FeatureProperties.Select(p => p.Name).ToHashSet());
+        Assert.Superset(new HashSet<string> { "Layouts", "Prompts", "Modes", "View", "Sensors", "Rebinding", "Profiles", "Ownership" },
+            FeatureProperties.Select(p => p.Name).ToHashSet());
         foreach (var property in FeatureProperties)
         {
             var type = property.PropertyType;
@@ -95,6 +96,9 @@ public sealed class InputUserFeatureLifecycleTests
         ["InputUserView.PointerRayProjector"] = "",          // a C# delegate
         ["InputUserModes.Lock"] = "lock",
         ["InputUserLayouts.Set"] = "set_layout",                // `set` would hide Object.set from typed GDScript
+        ["InputUserOwnership.Get"] = "get_owner",              // `get` would hide Object.get from typed GDScript
+        ["InputUserRebinding.RebindCompleted"] = "",           // a C# event: GDScript has the result of rebind()
+        ["InputUserProfiles.Current"] = "",                     // an InputProfile is a plain C# object, not a Godot one
     };
 
     // A Godot signal's C# event: generated code, and GDScript keeps the signal's own name (api-proposal.md §5).
@@ -171,7 +175,9 @@ public sealed class InputUserFeatureLifecycleTests
                     else if (char.IsUpper(m.Name[0]))
                         Assert.True(error is ObjectDisposedException, $"{Name(feature, m)}, a change, on a closed user: {error?.GetType().Name ?? "no error"}");
                     else
-                        Assert.True(error == null && result is null or false, $"{Name(feature, m)}, a GDScript change, on a closed user gave {result} / {error}");
+                        // The neutral result: false, null, or ERR_UNAVAILABLE (a GDScript save returns Godot's Error).
+                        Assert.True(error == null && (result is null or false || result is int code && code == (int)Error.Unavailable),
+                            $"{Name(feature, m)}, a GDScript change, on a closed user gave {result} / {error}");
                 }
                 foreach (var p in Properties(feature.GetType()))
                 {

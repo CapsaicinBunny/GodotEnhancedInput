@@ -43,6 +43,11 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   `Sensors`, each a handle under the user's lifecycle (a closed user's feature reads idle and rejects changes, a
   disposed one throws, its signals end when the user closes), with a GDScript form for every member
   (`user.layouts.set_layout("alt")`, `user.prompts.text("jump")`…).
+- Feature objects, second part: `user.Rebinding` (slots, conflicts, rebinding, capture), `user.Profiles` (save, load,
+  named profiles, presets) and `user.Ownership` (`SelectBinding` by a `BindingAddress`, `SelectInjection`, `Clear`,
+  `Get` returning an `ExplicitOwner`, also on `ActionSnapshot`), with their GDScript forms. A user's explicit owner
+  is matched by its address: the same binding resource in two contexts owns only in the one selected.
+  `user.Modes.SetSetting`, `SetFlag` and `RemoveSetting` write the user's settings (GDScript: `set_setting`…).
 - Routes and handles, from the review of the third step: a pressed pointer is captured per window, device and id (the
   same touch index in two windows is two pointers), and a pointer held in a region that went away is cut off
   (`FocusLost`) instead of waiting for a release; a frame's snapshot takes its provenance at the publication, with

@@ -180,6 +180,7 @@ sealed class GodotEnhancedInput.ActionSnapshot
   public GodotEnhancedInput.ActionEvents Events { get; }
   public GodotEnhancedInput.ActionValue Value { get; }
   public GodotEnhancedInput.EnhancedInputAction Action { get; }
+  public GodotEnhancedInput.ExplicitOwner ExplicitOwner { get; }
   public GodotEnhancedInput.InputEdges InputEdges { get; }
   public GodotEnhancedInput.InputEndReason EndReason { get; }
   public GodotEnhancedInput.InputProvenance Provenance { get; }
@@ -1911,6 +1912,19 @@ class GodotEnhancedInput.EventNode : GodotEnhancedInput.SequenceNode, GodotEnhan
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
   public static GodotEnhancedInput.EventNode Named(string name)
   public string Variable { get; set; }
+readonly struct GodotEnhancedInput.ExplicitOwner : System.IEquatable<GodotEnhancedInput.ExplicitOwner>
+  public GodotEnhancedInput.BindingAddress Binding { get; }
+  public GodotEnhancedInput.ExplicitOwnerKind Kind { get; }
+  public bool Equals(GodotEnhancedInput.ExplicitOwner other)
+  public override bool Equals(object obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(GodotEnhancedInput.ExplicitOwner a, GodotEnhancedInput.ExplicitOwner b)
+  public static bool op_Inequality(GodotEnhancedInput.ExplicitOwner a, GodotEnhancedInput.ExplicitOwner b)
+enum GodotEnhancedInput.ExplicitOwnerKind : int
+  None = 0
+  Binding = 1
+  Injection = 2
 sealed class GodotEnhancedInput.EyeTrackerBackend : GodotEnhancedInput.InputBackend
   public .ctor(GodotEnhancedInput.IEyeTracker tracker, int index = 0)
   public Godot.Viewport Viewport { get; set; }
@@ -3330,8 +3344,14 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public GodotEnhancedInput.InputUserLayouts layouts { get; }
   public GodotEnhancedInput.InputUserModes Modes { get; }
   public GodotEnhancedInput.InputUserModes modes { get; }
+  public GodotEnhancedInput.InputUserOwnership Ownership { get; }
+  public GodotEnhancedInput.InputUserOwnership ownership { get; }
+  public GodotEnhancedInput.InputUserProfiles Profiles { get; }
+  public GodotEnhancedInput.InputUserProfiles profiles { get; }
   public GodotEnhancedInput.InputUserPrompts Prompts { get; }
   public GodotEnhancedInput.InputUserPrompts prompts { get; }
+  public GodotEnhancedInput.InputUserRebinding Rebinding { get; }
+  public GodotEnhancedInput.InputUserRebinding rebinding { get; }
   public GodotEnhancedInput.InputUserSensors Sensors { get; }
   public GodotEnhancedInput.InputUserSensors sensors { get; }
   public GodotEnhancedInput.InputUserView View { get; }
@@ -3518,6 +3538,7 @@ sealed class GodotEnhancedInput.InputUserModes : Godot.RefCounted
   public bool IsBindingActive(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
   public bool IsHoldToToggle(GodotEnhancedInput.EnhancedInputAction action)
   public bool IsLocked { get; }
+  public bool RemoveSetting(string name)
   public bool RequiredDevicesAvailable(GodotEnhancedInput.InputMode mode)
   public bool get_auto_switch()
   public bool get_flag(string name, bool fallback)
@@ -3525,17 +3546,22 @@ sealed class GodotEnhancedInput.InputUserModes : Godot.RefCounted
   public bool is_hold_to_toggle(Godot.Variant action)
   public bool is_locked()
   public bool lock(GodotEnhancedInput.InputMode mode)
+  public bool remove_setting(string name)
   public bool required_devices_available(GodotEnhancedInput.InputMode mode)
   public bool set_active(GodotEnhancedInput.InputMode mode)
   public bool set_auto_switch(bool on)
+  public bool set_flag(string name, bool value)
   public bool set_hold_to_toggle(Godot.Variant action, bool toggle)
+  public bool set_setting(string name, double value)
   public bool unlock()
   public double GetSetting(string name, double fallback = 0)
   public double get_setting(string name, double fallback)
   public event GodotEnhancedInput.InputUserModes.ModeChangedEventHandler ModeChanged
   public string[] get_owned_device_ids()
   public void Lock(GodotEnhancedInput.InputMode mode)
+  public void SetFlag(string name, bool value)
   public void SetHoldToToggle(GodotEnhancedInput.EnhancedInputAction action, bool toggle)
+  public void SetSetting(string name, double value)
   public void Unlock()
 delegate GodotEnhancedInput.InputUserModes.ModeChangedEventHandler(GodotEnhancedInput.InputMode mode) -> void
 sealed class GodotEnhancedInput.InputUserOptions : Godot.RefCounted
@@ -3544,6 +3570,49 @@ sealed class GodotEnhancedInput.InputUserOptions : Godot.RefCounted
   public bool ActivateStartupContexts { get; set; }
   public string Name { get; set; }
   public string ProfileId { get; set; }
+sealed class GodotEnhancedInput.InputUserOwnership : Godot.RefCounted
+  public .ctor()
+  public Godot.Collections.Dictionary get_owner(Godot.Variant action)
+  public GodotEnhancedInput.ExplicitOwner Get(GodotEnhancedInput.EnhancedInputAction action)
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public bool clear(Godot.Variant action)
+  public bool select_binding(Godot.Variant action, Godot.Variant context, string binding_id)
+  public bool select_injection(Godot.Variant action)
+  public void Clear(GodotEnhancedInput.EnhancedInputAction action)
+  public void SelectBinding(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.BindingAddress binding)
+  public void SelectInjection(GodotEnhancedInput.EnhancedInputAction action)
+sealed class GodotEnhancedInput.InputUserProfiles : Godot.RefCounted
+  public .ctor()
+  public Godot.Error Export(string path)
+  public Godot.Error Save(string path = null)
+  public Godot.Error SaveAs(string name)
+  public GodotEnhancedInput.InputProfile Current { get; set; }
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public System.Collections.Generic.IReadOnlyList<string> GetPresets()
+  public System.Collections.Generic.IReadOnlyList<string> List()
+  public bool ApplyPreset(string nameOrPath, bool replace = false)
+  public bool Delete(string name)
+  public bool ImportPreset(string path, bool replace = false)
+  public bool Load(string path = null)
+  public bool LoadNamed(string name)
+  public bool apply_preset(string name_or_path, bool replace)
+  public bool delete(string name)
+  public bool import_preset(string path, bool replace)
+  public bool load(string path)
+  public bool load_named(string name)
+  public int export(string path)
+  public int save(string path)
+  public int save_as(string name)
+  public string DefaultPath { get; }
+  public string Folder { get; }
+  public string Id { get; }
+  public string get_default_path()
+  public string get_folder()
+  public string get_id()
+  public string[] get_presets()
+  public string[] list()
 sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public .ctor()
   public Godot.Collections.Array<Godot.Collections.Dictionary> list(Godot.Variant action, int kind)
@@ -3581,6 +3650,53 @@ sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public string bbcode(Godot.Variant action, int height)
   public string text(Godot.Variant action)
 delegate GodotEnhancedInput.InputUserPrompts.InputDeviceChangedEventHandler(GodotEnhancedInput.InputDeviceKind kind, int joypad) -> void
+sealed class GodotEnhancedInput.InputUserRebinding : Godot.RefCounted
+  public .ctor()
+  public Godot.Collections.Array<Godot.Collections.Dictionary> find_conflicts(string id, Godot.Variant source, int scope)
+  public Godot.Collections.Array<Godot.Collections.Dictionary> get_slots()
+  public Godot.Collections.Array<GodotEnhancedInput.EnhancedInputMappingContext> get_known_contexts()
+  public Godot.Collections.Dictionary clear(string id)
+  public Godot.Collections.Dictionary get_slot(string id)
+  public Godot.Collections.Dictionary rebind(string id, Godot.Variant source, int policy, int scope)
+  public Godot.Collections.Dictionary rebind_part(string id, int part, Godot.Variant source, int policy, int scope)
+  public GodotEnhancedInput.InputSource GetEffectiveSource(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
+  public GodotEnhancedInput.InputSource get_effective_source(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public GodotEnhancedInput.RebindResult Clear(string id)
+  public GodotEnhancedInput.RebindResult Rebind(string id, GodotEnhancedInput.InputSource source, GodotEnhancedInput.RebindConflictPolicy policy = 0, GodotEnhancedInput.ConflictScope scope = 0)
+  public GodotEnhancedInput.RebindResult RebindPart(string id, int part, GodotEnhancedInput.InputSource source, GodotEnhancedInput.RebindConflictPolicy policy = 0, GodotEnhancedInput.ConflictScope scope = 0)
+  public GodotEnhancedInput.RebindSlot GetSlot(string id)
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.EnhancedInputMappingContext> GetKnownContexts()
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.RebindConflict> FindConflicts(string id, GodotEnhancedInput.InputSource source, GodotEnhancedInput.ConflictScope scope = 0)
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.RebindSlot> GetSlots()
+  public bool IsCapturing { get; }
+  public bool LastCaptureTimedOut { get; }
+  public bool Reset(string id)
+  public bool StartCapture(string id, GodotEnhancedInput.CaptureOptions options = null, int part = -1)
+  public bool cancel_capture()
+  public bool get_last_capture_timed_out()
+  public bool is_capturing()
+  public bool register_context(Godot.Variant context)
+  public bool reset(string id)
+  public bool reset_all()
+  public bool start_capture(string id, Godot.Variant options, int part)
+  public bool unregister_context(Godot.Variant context)
+  public event GodotEnhancedInput.InputUserRebinding.BindingsChangedEventHandler BindingsChanged
+  public event GodotEnhancedInput.InputUserRebinding.RebindCaptureCanceledEventHandler RebindCaptureCanceled
+  public event GodotEnhancedInput.InputUserRebinding.RebindCapturedEventHandler RebindCaptured
+  public event System.Action<GodotEnhancedInput.RebindResult> RebindCompleted
+  public int CapturePart { get; }
+  public int get_capture_part()
+  public string CaptureId { get; }
+  public string get_capture_id()
+  public void CancelCapture()
+  public void RegisterContext(GodotEnhancedInput.EnhancedInputMappingContext context)
+  public void ResetAll()
+  public void UnregisterContext(GodotEnhancedInput.EnhancedInputMappingContext context)
+delegate GodotEnhancedInput.InputUserRebinding.BindingsChangedEventHandler() -> void
+delegate GodotEnhancedInput.InputUserRebinding.RebindCaptureCanceledEventHandler(string rebindId) -> void
+delegate GodotEnhancedInput.InputUserRebinding.RebindCapturedEventHandler(string rebindId, GodotEnhancedInput.InputSource source) -> void
 sealed class GodotEnhancedInput.InputUserSensors : Godot.RefCounted
   public .ctor()
   public Godot.Quaternion GetOrientation(int device)

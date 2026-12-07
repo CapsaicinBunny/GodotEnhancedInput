@@ -279,4 +279,51 @@ public sealed class InputUserScriptTests
         }
         finally { host.Free(); }
     }
+
+    private const string ProfileSource = """
+        extends RefCounted
+        func run(user, path: String) -> Dictionary:
+            var out := {}
+            user.modes.set_setting("sensitivity", 2.5)
+            out["setting"] = user.modes.get_setting("sensitivity", 1.0)
+            out["export"] = user.profiles.export(path)
+            out["removed"] = user.modes.remove_setting("sensitivity")
+            out["after_remove"] = user.modes.get_setting("sensitivity", 1.0)
+            out["load"] = user.profiles.load(path)
+            out["loaded"] = user.modes.get_setting("sensitivity", 1.0)
+            var typed: InputUserProfiles = user.profiles
+            out["typed_save"] = typed.save(path)
+            out["typed_load"] = typed.load(path)
+            out["delete_missing"] = typed.delete("never_saved")
+            out["untyped_delete"] = user.profiles.delete("never_saved")
+            return out
+        """;
+
+    [Fact]
+    public void GDScript_WritesSettings_AndSavesLoadsAndExportsProfiles()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        string id = "test_gd_profiles_" + Guid.NewGuid().ToString("N");
+        string path = $"user://input/{id}_export.json";
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual(), new InputUserOptions { ProfileId = id });
+            var r = Runner(ProfileSource).Call("run", user, path).AsGodotDictionary();
+            Assert.Equal(2.5, r["setting"].AsDouble());
+            Assert.Equal((int)Error.Ok, r["export"].AsInt32());
+            Assert.True(r["removed"].AsBool());
+            Assert.Equal(1.0, r["after_remove"].AsDouble());
+            Assert.True(r["load"].AsBool());
+            Assert.Equal(2.5, r["loaded"].AsDouble());
+            Assert.Equal((int)Error.Ok, r["typed_save"].AsInt32());
+            Assert.True(r["typed_load"].AsBool());
+            Assert.False(r["delete_missing"].AsBool());
+            Assert.False(r["untyped_delete"].AsBool());
+        }
+        finally
+        {
+            host.Free();
+            DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path));
+        }
+    }
 }
