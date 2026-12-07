@@ -12,7 +12,7 @@ namespace GodotEnhancedInput;
 public partial class EnhancedInput
 {
     private readonly List<UserState> _routeTargets = new();
-    private readonly Dictionary<Window, (WindowInputRelay Relay, System.Action Exiting)> _userWindowRelays = new();
+    private readonly Dictionary<Window, (WindowInputRelay Relay, System.Action Exiting, System.Action Entered)> _userWindowRelays = new();
 
     /// <summary>Whether the host has open users (checked before anything is allocated for them on a hot path).</summary>
     private bool HasUsers => _world.Open.Count > 0;
@@ -33,6 +33,8 @@ public partial class EnhancedInput
         EnsureBuiltinDevices();
         foreach (var device in route.Devices)
             if (!_devices.Contains(device)) throw new ArgumentException($"{device.Id} is not a device of this host.", nameof(route));
+        if (route.PollsInputMap && Instance != this)
+            throw new ArgumentException("Only a route of the main host (EnhancedInput.Instance) can poll Godot's InputMap.", nameof(route));
     }
 
     /// <summary>The conflicts of a route with every other open user's claims (rules 1, 2 and 4).</summary>
@@ -53,6 +55,8 @@ public partial class EnhancedInput
                     conflicts.Add(new InputRouteConflict(reason, other.View(), device, null, null));
             if (route.Filter is { } mine && theirs.Filter is { } their && InputRoute.FiltersOverlap(mine, their) && !bothShared)
                 conflicts.Add(new InputRouteConflict(InputRouteConflictReason.FiltersOverlap, other.View(), null, null, their));
+            if (route.PollsInputMap && theirs.PollsInputMap)   // one at a time, shared or not (design ROB-2)
+                conflicts.Add(new InputRouteConflict(InputRouteConflictReason.InputMapPolled, other.View(), null, null, null));
         }
         return conflicts;
     }
@@ -98,12 +102,44 @@ public partial class EnhancedInput
         return users;
     }
 
-    /// <summary>Hands an event of a window, a joypad or a device to the users its routes give it to.</summary>
+    /// <summary>Raised when a device that no route claims or selects is used: a joypad's button pressed or stick pushed,
+    /// a backend device's control set (the event is null for those). The event reaches no user (§2.2 rule 6); a handler
+    /// that creates a user for the device may give it to that user with <see cref="InputUser.Feed"/>, once.</summary>
+    [Signal] public delegate void UnclaimedDeviceUsedEventHandler(InputDeviceInfo device, InputEvent @event);
+
+    // The event that raised UnclaimedDeviceUsed at the early stage: it comes back from _UnhandledInput, and is dropped there.
+    private InputEvent _joinEvent;
+
+    // Pointers pressed in a user's region stay with that user until released (rule 7): pointer id → user.
+    private readonly Dictionary<int, UserState> _userPointerCapture = new();
+
+    /// <summary>Hands an event of a window or a joypad to the users its routes give it to.</summary>
     private bool RouteToUsers(InputEvent @event, IntakeStage stage, Window window)
     {
-        if (_world.Open.Count == 0) return false;
-        if (@event is InputEventJoypadButton or InputEventJoypadMotion) DeviceTargets(GetJoypadDevice(@event.Device), _routeTargets);
-        else WindowTargets(window, _routeTargets);
+        if (@event is InputEventJoypadButton or InputEventJoypadMotion)
+        {
+            if (_joinEvent != null && ReferenceEquals(@event, _joinEvent))
+            {
+                if (stage == IntakeStage.Unhandled) _joinEvent = null;
+                return false;
+            }
+            var device = GetJoypadDevice(@event.Device);
+            DeviceTargets(device, _routeTargets);
+            if (_routeTargets.Count == 0)
+            {
+                if (device != null && device.IsDeviceConnected && stage != IntakeStage.Unhandled && IsUse(device, @event))
+                {
+                    _joinEvent = stage == IntakeStage.Early ? @event : null;
+                    EmitSignal(SignalName.UnclaimedDeviceUsed, device, @event);
+                }
+                return false;
+            }
+        }
+        else
+        {
+            if (!HasUsers) return false;
+            WindowTargets(window, _routeTargets);
+        }
         int count = _routeTargets.Count;
         if (count == 0) return false;
         var targets = ArrayPool<UserState>.Shared.Rent(count);   // a copy without garbage: a handler may change routes
@@ -111,11 +147,72 @@ public partial class EnhancedInput
         bool captured = false;
         try
         {
+            int pointer = PointerId(@event);
+            UserState holder = null, pressedFor = null;
+            if (pointer != NoPointer && _userPointerCapture.TryGetValue(pointer, out holder)
+                && (!holder.IsOpen || holder.Route.PointerRegion == null || holder.Route.Window != window))
+            {
+                _userPointerCapture.Remove(pointer);
+                holder = null;
+            }
             for (int i = 0; i < count; i++)
-                if (targets[i].IsOpen && targets[i].Runtime.FeedEvent(@event, stage)) captured = true;
+            {
+                var state = targets[i];
+                if (!state.IsOpen) continue;
+                var runtime = state.Runtime;
+                var local = @event;
+                if (pointer != NoPointer && state.Route.PointerRegion != null)
+                {
+                    // A region that is gone or out of the tree takes no pointer events (never the whole window).
+                    if (!runtime.HasPointerRegion) continue;
+                    // Split screen: a pressed pointer stays with the user it was pressed for until it is released,
+                    // wherever it moves; otherwise it goes to the user whose region it is in.
+                    if (holder != null)
+                    {
+                        if (holder != state) continue;
+                        local = runtime.ToRegion(@event);
+                    }
+                    else if (!runtime.TryLocalizePointer(@event, out local)) continue;
+                    else if (IsPointerPress(@event)) pressedFor = state;
+                }
+                if (runtime.FeedEvent(local, stage)) captured = true;
+            }
+            if (pressedFor != null) _userPointerCapture[pointer] = pressedFor;
+            if (pointer != NoPointer && IsPointerRelease(@event)) _userPointerCapture.Remove(pointer);
         }
         finally { ArrayPool<UserState>.Shared.Return(targets, clearArray: true); }
         return captured;
+    }
+
+    // The unclaimed controls pushed past half now: a held stick or trigger is one use, not one per sample.
+    private readonly HashSet<(InputDeviceInfo Device, string Control, int Axis)> _unclaimedPushed = new();
+
+    /// <summary>Whether a pad event is a use worth a join: a button pressed, or a stick or trigger pushed past half.</summary>
+    private bool IsUse(InputDeviceInfo device, InputEvent @event) => @event switch
+    {
+        InputEventJoypadButton button => button.Pressed,
+        InputEventJoypadMotion motion => Pushed((device, null, (int)motion.Axis), Mathf.Abs(motion.AxisValue) >= 0.5f),
+        _ => false,
+    };
+
+    /// <summary>True when a control goes past half (once until it comes back under).</summary>
+    private bool Pushed((InputDeviceInfo, string, int) control, bool past) => past ? _unclaimedPushed.Add(control) : _unclaimedPushed.Remove(control) && false;
+
+    /// <summary>
+    /// A backend device's control was set while no route claims or selects the device: raises
+    /// <see cref="UnclaimedDeviceUsed"/> (with no event) for a value past half, and says the sample reaches no user.
+    /// Streams of tracked values (poses, tracked controls) are never a use.
+    /// </summary>
+    private bool UnclaimedBackendUse(string deviceType, int runtime, string control, Vector4 value, bool tracked, bool clear)
+    {
+        if (tracked) return false;
+        var device = GetCustomDevice(deviceType, runtime);
+        if (device == null) return false;
+        DeviceTargets(device, _routeTargets);
+        if (_routeTargets.Count > 0) return false;
+        if (Pushed((device, control, -1), !clear && value.LengthSquared() >= 0.25f))
+            EmitSignal(SignalName.UnclaimedDeviceUsed, device, default(Variant));
+        return true;   // a sample of an unclaimed device reaches no user
     }
 
     /// <summary>Hands a backend device's sample to the users its routes give it to.</summary>
@@ -197,22 +294,36 @@ public partial class EnhancedInput
             foreach (var lost in had)
                 if (has == null || !has.Contains(lost)) CutOff(state, lost, InputEndReason.DeviceReassigned);
         }
+        foreach (var (state, route) in changes)
+        {
+            if (!state.IsOpen || state.Route != route) continue;
+            state.Runtime.PointerRegion = route.PointerRegion;
+            if (route.PollsInputMap) state.Runtime.PollInputMap = true;   // turned off by its cut, when lost
+        }
+        foreach (var state in _world.Open)
+            state.Missing?.RemoveWhere(device => !Reaches(device, state));   // no longer routed: no longer missed
+        if (_unclaimedPushed.Count > 0) _unclaimedPushed.RemoveWhere(e => GetDeviceUsers(e.Device).Count > 0);   // claimed: no longer pushed unclaimed
         SyncUserWindowRelays();
         foreach (var (state, route) in changes)
             if (state.IsOpen && state.Route == route) state.ExistingView?.EmitSignal(InputUser.SignalName.RouteChanged, route);
+        RefreshAvailability();
     }
 
     /// <summary>What every open user is reached by now: its window, and the connected devices that reach it.</summary>
-    private Dictionary<UserState, HashSet<GodotObject>> Reached()
+    private Dictionary<UserState, HashSet<object>> Reached()
     {
-        var reached = new Dictionary<UserState, HashSet<GodotObject>>();
-        HashSet<GodotObject> Of(UserState state)
+        var reached = new Dictionary<UserState, HashSet<object>>();
+        HashSet<object> Of(UserState state)
         {
-            if (!reached.TryGetValue(state, out var set)) reached[state] = set = new HashSet<GodotObject>();
+            if (!reached.TryGetValue(state, out var set)) reached[state] = set = new HashSet<object>();
             return set;
         }
         foreach (var state in _world.Open)
-            if (state.IsOpen && state.Route.Window is { } window) Of(state).Add(window);
+        {
+            if (!state.IsOpen) continue;
+            if (state.Route.Window is { } window) Of(state).Add(window);
+            if (state.Route.PollsInputMap) Of(state).Add(InputMapClaim);
+        }
         var targets = new List<UserState>();
         foreach (var device in _devices)
         {
@@ -223,55 +334,154 @@ public partial class EnhancedInput
         return reached;
     }
 
-    /// <summary>Ends a user's held input from a window or a device as cut off (deferred while the user ticks).</summary>
-    private void CutOff(UserState state, GodotObject lost, InputEndReason reason)
+    /// <summary>Stands for "polls Godot's InputMap" among what reaches a user.</summary>
+    private static readonly object InputMapClaim = new();
+
+    /// <summary>
+    /// Ends what a user held from a window, a device or the InputMap as cut off. From the user's own callback it
+    /// happens when the current step ends (rule 8): the step in progress is never re-routed, and the next one sees the
+    /// cut. A lost claim (<see cref="InputEndReason.DeviceReassigned"/>) also drops what was queued for the user on it
+    /// and not evaluated yet, so stale events start nothing more for the previous owner (and reach no one else); a
+    /// claim given back within the same step is not cut at all. A physical loss (a disconnect, a window leaving the
+    /// tree) is always cut, and its queued events, which really happened, are evaluated first. The device's index is
+    /// taken now: a pad that reconnects elsewhere before the step ends keeps its new input.
+    /// </summary>
+    private void CutOff(UserState state, object lost, InputEndReason reason)
     {
-        if (state.Runtime.IsBusy)
-        {
-            (state.PendingCuts ??= new()).Add((lost, reason));
-            return;
-        }
+        bool reassigned = reason == InputEndReason.DeviceReassigned;
+        int index = lost is InputDeviceInfo device ? device.Index : -1;
         var runtime = state.Runtime;
+        bool deferred = runtime.IsBusy;
+        runtime.AfterStep(() =>
+        {
+            if (!state.IsOpen || state.Runtime != runtime) return;
+            if (reassigned && deferred && StillReaches(state, lost)) return;   // given back before the step ended
+            CutOffNow(runtime, lost, index, reason, discardQueued: reassigned);
+        });
+    }
+
+    private static void CutOffNow(InputPlayer runtime, object lost, int index, InputEndReason reason, bool discardQueued)
+    {
         switch (lost)
         {
             case Window:
+                if (discardQueued) runtime.Raw.DiscardPending(key => RawInputState.IsWindowChannel(key));
                 runtime.ClearWindowInput(reason);
+                break;
+            case not null when lost == InputMapClaim:
+                runtime.StopPollingInputMap(reason);
                 break;
             case InputDeviceInfo { Kind: InputDeviceKind.Joypad } pad:
                 runtime.ReleaseHapticDevice(pad);
-                runtime.Raw.ClearDevice(pad.Index, reason);
+                if (discardQueued) runtime.Raw.DiscardPending(key => key.IsJoypad && key.Device == index);
+                runtime.Raw.ClearDevice(index, reason);
                 break;
             case InputDeviceInfo device:
                 runtime.ReleaseHapticDevice(device);
-                runtime.Raw.ClearCustomDevice(device.DeviceType, device.Index, reason);
+                var prefix = device.DeviceType + "/";
+                if (discardQueued) runtime.Raw.DiscardPending(key => key.Kind == RawKind.DeviceControl && key.Device == index
+                    && key.Name != null && key.Name.StartsWith(prefix, StringComparison.Ordinal));
+                runtime.Raw.ClearCustomDevice(device.DeviceType, index, reason);
                 break;
         }
     }
 
-    /// <summary>The cuts asked for while the user was in its own tick, now that the tick is over.</summary>
-    private void ApplyPendingCuts(UserState state)
-    {
-        if (state.PendingCuts is not { Count: > 0 } cuts || !state.IsOpen) return;
-        state.PendingCuts = null;
-        foreach (var (lost, reason) in cuts)
-            if (!StillReaches(state, lost)) CutOff(state, lost, reason);   // re-routed back within the tick: nothing was lost
-    }
-
-    private bool StillReaches(UserState state, GodotObject lost)
+    private bool StillReaches(UserState state, object lost)
     {
         if (lost is Window window) return state.Route.Window == window;
+        if (lost == InputMapClaim) return state.Route.PollsInputMap;
+        return Reaches(lost as InputDeviceInfo, state);
+    }
+
+    private bool Reaches(InputDeviceInfo device, UserState state)
+    {
         var targets = new List<UserState>();
-        DeviceTargets(lost as InputDeviceInfo, targets);
+        DeviceTargets(device, targets);
         return targets.Contains(state);
     }
 
-    /// <summary>A device disconnected or was replaced: the users it reached lose what they held on it.</summary>
-    private void CutDevice(InputDeviceInfo device, InputEndReason reason)
+    /// <summary>
+    /// A device is going (disconnected, or replaced by another pad at its index): the users it reaches lose what they
+    /// held on it. Returns them, for <see cref="DeviceGone"/> once the device is marked disconnected.
+    /// </summary>
+    private List<UserState> DeviceGoing(InputDeviceInfo device, InputEndReason reason)
+    {
+        if (device == null) return null;
+        if (_unclaimedPushed.Count > 0) _unclaimedPushed.RemoveWhere(e => e.Device == device);
+        if (!HasUsers) return null;
+        var targets = new List<UserState>();
+        DeviceTargets(device, targets);
+        foreach (var state in targets) CutOff(state, device, reason);
+        return targets;
+    }
+
+    /// <summary>The device is gone: each user it reached misses it and raises DeviceLost.</summary>
+    private void DeviceGone(InputDeviceInfo device, List<UserState> targets)
+    {
+        if (device == null || targets == null || targets.Count == 0) return;
+        foreach (var state in targets)
+        {
+            if (!state.IsOpen) continue;
+            (state.Missing ??= new()).Add(device);
+            state.ExistingView?.EmitSignal(InputUser.SignalName.DeviceLost, device);
+        }
+        RefreshAvailability();
+    }
+
+    /// <summary>A device (re)connected: each user that missed it and that it reaches again raises DeviceRegained.</summary>
+    private void DeviceCame(InputDeviceInfo device)
     {
         if (device == null || !HasUsers) return;
         var targets = new List<UserState>();
         DeviceTargets(device, targets);
-        foreach (var state in targets) CutOff(state, device, reason);
+        foreach (var state in targets)
+            if (state.IsOpen && state.Missing != null && state.Missing.Remove(device))
+                state.ExistingView?.EmitSignal(InputUser.SignalName.DeviceRegained, device);
+        RefreshAvailability();
+    }
+
+    /// <summary>Whether anything still gives the user input from Godot: its window, the InputMap, or a connected device.</summary>
+    internal bool ComputeHasDevices(UserState state)
+    {
+        var route = state.Route;
+        if (route == null || route.IsManual) return false;
+        if (route.Window != null && IsInstanceValid(route.Window) && route.Window != _leavingWindow
+            && (route.Window.IsInsideTree() || route.Window == MainWindow)) return true;
+        if (route.PollsInputMap) return true;
+        var targets = new List<UserState>();
+        foreach (var device in _devices)
+        {
+            if (!device.IsDeviceConnected || device.Kind is not (InputDeviceKind.Joypad or InputDeviceKind.Custom)) continue;
+            if (!route.ClaimsDevice(device) && route.Filter == null) continue;
+            DeviceTargets(device, targets);
+            if (targets.Contains(state)) return true;
+        }
+        return false;
+    }
+
+    // A claimed window on its way out of the tree (still in it while TreeExiting is raised): it gives nothing more.
+    private Window _leavingWindow;
+
+    /// <summary>Raises DevicesAvailableChanged on every open user whose <see cref="InputUser.HasDevices"/> flipped.</summary>
+    private void RefreshAvailability()
+    {
+        if (!HasUsers) return;
+        foreach (var state in new List<UserState>(_world.Open))
+        {
+            if (!state.IsOpen) continue;
+            bool has = ComputeHasDevices(state);
+            if (has == state.HasDevices) continue;
+            state.HasDevices = has;
+            state.ExistingView?.EmitSignal(InputUser.SignalName.DevicesAvailableChanged, has);
+        }
+    }
+
+    /// <summary>A joypad record claimed explicitly by an open user (it goes back to that user when it returns).</summary>
+    private bool ClaimedByAUser(InputDeviceInfo device)
+    {
+        foreach (var state in _world.Open)
+            if (state.IsOpen && state.Route.ClaimsDevice(device)) return true;
+        return false;
     }
 
     // ------------------------------------------------------------------
@@ -294,8 +504,10 @@ public partial class EnhancedInput
             if (_userWindowRelays.ContainsKey(window)) continue;
             var relay = new WindowInputRelay { System = this, UsersOnly = true, Name = "EnhancedInputUserRelay" };
             System.Action exiting = () => OnUserWindowExiting(window);
-            _userWindowRelays.Add(window, (relay, exiting));
+            System.Action entered = RefreshAvailability;
+            _userWindowRelays.Add(window, (relay, exiting, entered));
             window.TreeExiting += exiting;
+            window.TreeEntered += entered;
             // A window still setting up its children (a route made in a child's _Ready or _EnterTree) refuses a new
             // child: it gets the relay once it is done.
             if (window.IsInsideTree() && !window.IsNodeReady())
@@ -312,7 +524,11 @@ public partial class EnhancedInput
     private void RemoveUserWindowRelay(Window window)
     {
         if (!_userWindowRelays.Remove(window, out var registration)) return;
-        if (IsInstanceValid(window)) window.TreeExiting -= registration.Exiting;
+        if (IsInstanceValid(window))
+        {
+            window.TreeExiting -= registration.Exiting;
+            window.TreeEntered -= registration.Entered;
+        }
         if (!IsInstanceValid(registration.Relay)) return;
         registration.Relay.System = null;
         registration.Relay.QueueFree();
@@ -324,6 +540,9 @@ public partial class EnhancedInput
     {
         foreach (var state in _world.Open)
             if (state.IsOpen && state.Route.Window == window) CutOff(state, window, InputEndReason.FocusLost);
+        _leavingWindow = window;
+        try { RefreshAvailability(); }
+        finally { _leavingWindow = null; }
     }
 
     /// <summary>Whether players have a relay in this window (it then hands the window's events to users too).</summary>

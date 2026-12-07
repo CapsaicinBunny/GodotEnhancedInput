@@ -162,27 +162,45 @@ exclusive unless it is `Shared()`.
 Per-device signals on the user: `DeviceLost(device)` and `DeviceRegained(device)` for each routed device, and
 `HasDevices` with `DevicesAvailableChanged(bool)` for "none of its devices is left".
 
-**As built (phase 3, slice 2).** Window, device and filter routes, claims and conflicts (rules 1, 2, 4), transfer
-(rule 3), cuts on losing a window or a device (rule 9, `DeviceReassigned`; a disconnect cuts with
-`DeviceDisconnected`) and the commit after the step (rule 8: a user re-routed from its own callback has its cut
-applied when its tick ends; claims change at once, so a second conflicting call in the same callback throws).
-Details settled while building:
-- `ForDevices` takes joypads and backend devices only. The keyboard, mouse, touch and pen come with a window.
-- Every `UnclaimedJoypads` route receives the pads nothing else claims or selects (it never conflicts).
-- `AnyXR` and `AnyBackendDevice` overlap (an XR device is a backend device), so two exclusive routes with them
-  conflict like two `AnyJoypad` routes.
-- A window claim on a window other than the host's own adds a relay node to it; a window attached for players
-  already hands its events to users. A claimed window that leaves the tree cuts its users' held input with
-  `FocusLost` and keeps the claim.
+**As built (phase 3, slices 2 and 2b).** Every rule above. Details settled while building:
+- **Claims.** `ForDevices` takes joypads and backend devices only; the keyboard, mouse, touch and pen come with a
+  window. `AnyXR` and `AnyBackendDevice` overlap (an XR device is a backend device). `UnclaimedJoypads` yields to
+  every other filter, so it overlaps only another `UnclaimedJoypads` route, and two of those share the leftover
+  pads only when both are shared: sharing stays mutual for fallback routes too.
+- **The commit point (rule 8).** Claims change at once: a second conflicting call in the same callback throws,
+  and the next event is routed by the new claims. What a user loses is cut when the current evaluation step
+  ends: the step in progress is never re-routed, and the next step sees the cut. Losing a claim also drops what
+  was queued for the user on it and not evaluated yet, so stale events start nothing more for the previous
+  owner, and they are not handed to the new one either. A claim given back before the step ends is not cut. A
+  physical loss (a disconnect, a claimed window leaving the tree) is always cut, after the events that really
+  happened before it; the device's index is taken when it is lost, so a pad that comes back elsewhere before
+  the step ends keeps its new input. A change made while time passes before an event (the first part of a step)
+  commits after that event: the event belongs to the step in progress.
+- **Windows.** A window other than the host's own gets a relay node; a window attached for players already hands
+  its events to users. Through a relay, users get only that window's events (keyboard, mouse, touch, pen,
+  gestures) and its game action events: Godot gives pad and MIDI events to every window, and those reach users
+  through the host only. Losing a window cuts what it gave, raw or injected. A claimed window that leaves the
+  tree cuts with `FocusLost` and keeps the claim.
+- **Hotplug (rule 5).** `DeviceLost` and `DeviceRegained` are raised for devices that reach the user, claimed or
+  selected. `HasDevices` is true while the user's window, the InputMap or a connected device it claims or selects
+  gives it input (a window while it is in the tree); `DevicesAvailableChanged` is raised when that flips. A returning pad without a serial goes, among
+  the missing pads of its model that players own or users claim, to the one lost first. The question form of
+  that choice (`GetReconnectCandidates`, `ResolveJoypadReconnect`, `JoypadReconnectAmbiguous` with users) comes
+  with the player API's retirement in slice 4; until then it asks only about players' pads.
+- **Joining (rule 6).** `UnclaimedDeviceUsed` is raised for a joypad button press or a stick or trigger pushed past
+  half (once until it comes back), and for a backend device's control set past half (with a null event; tracked
+  streams such as poses never count). The event reaches no user, at either of Godot's input stages. It is a
+  host-wide signal: it is raised for a pad the players own too (players are not routes), and with the players'
+  `JoinMode.OnButtonPress` the same press also makes a player join.
+- **Pointer regions (rule 7).** A region narrows only its window's pointer events. Two users splitting one window
+  share it: both routes are `Shared()`. A region that is freed or out of the tree takes no pointer events. A
+  pressed pointer stays with its user within the window it was pressed in.
+- **InputMap (rule 10).** The main host is `EnhancedInput.Instance` until `IsMainHost` lands. Losing the InputMap
+  is a cut like any other loss. Polled actions and a window's game action events share their channels, so a user
+  that has both and loses one has those actions cut either way.
 - Until slice 4 retires the player entry points, players keep receiving as before: routes exclude other users,
   not players. With the players' `JoinMode.OnButtonPress`, a joining press is consumed before routing, so a user
   that claims the pad does not get that press.
-- A window's relay hands users only that window's events (keyboard, mouse, touch, pen, gestures) and its game
-  action events: Godot gives pad and MIDI events to every window, and those reach users through the host only.
-- Losing a window cuts what it gave: keys, mouse, pen, touch and game action events, raw or injected.
-Still to come (slice 2b): hotplug signals (`DeviceLost`, `DeviceRegained`, `HasDevices`), reconnecting to users,
-`UnclaimedDeviceUsed` and the consumed join event (rules 5, 6), pointer regions (rule 7) and InputMap polling
-(rule 10).
 
 ### 2.3 `InputUser`: one independent consumer
 
@@ -321,7 +339,9 @@ Three layers, each with its own lifetime:
   sub-objects are created once and are stable too. Comparing `Id` is always safe.
 - **Disposing is Godot's, not the user's.** `InputUser` does not override `Dispose`. Disposing a handle ends
   that wrapper only: the user stays open, and the next API that returns it (`host.GetUser(id)`, a signal)
-  makes a fresh wrapper over the same state. Signal connections belong to the disposed wrapper and go with
+  makes a fresh wrapper over the same state. A disposed handle is no way to the user: every member throws
+  `ObjectDisposedException`, reads included. So there are three cases: a valid handle of an open user, a valid
+  handle of a closed user (the tombstone below), and a disposed handle, which supports nothing. Signal connections belong to the disposed wrapper and go with
   it. A handle a script may hold must not be disposed: Godot then strips the script's reference (§8). Nothing
   in the API asks for `Dispose`; `Close()` is the supported way to end a user.
 - **Dropping every reference does not close a user.** The world holds the state of an open user. Adapters
@@ -354,6 +374,25 @@ false; `Id`, `Name` and `Route` stay readable; reads return the idle or absent a
 `null` or the neutral value of its return type. Feature sub-objects follow the same contract through their
 user. A tombstone answers from managed state only, never through a freed Godot object. When the host is
 freed, its users close first (each through `Closing`); their handles then read as closed with `Host == null`.
+
+**One lifecycle contract for every feature object.** Before slice 4 adds `Layouts`, `Rebinding`, `Profiles`,
+`Modes`, `Prompts`, `Haptics`, `Sensors`, `Recording`, `View`, `Ownership` and `Diagnostics`, each is held to the
+contract `InputUser` follows, so the lifetime problem is solved once:
+- **A handle over the user's state.** A feature object holds the user's internal state, never the runtime or
+  another Godot object of the user's, so keeping one past close keeps nothing alive and never reaches a later
+  user of the slot.
+- **Closed user.** Reads give the idle or absent answer; changes throw `ObjectDisposedException` (GDScript: an
+  error and the neutral value).
+- **Disposed handle.** A disposed feature object, like a disposed `InputUser`, throws on every member; the user
+  hands out a fresh one.
+- **Host destroyed.** Its users close first, so its feature objects read as closed.
+- **Signals.** Every signal a feature object declares has its connections ended when the user closes, with every
+  engine copy released at once (a GDScript lambda left to the .NET finalizer crashes the process at exit). One
+  test ties that list to the signals each type declares.
+- **Outputs.** Rumble, force feedback, lights and other device outputs stop when a user closes or loses the
+  device, through the world's ownership of the device, not because a feature object remembered to.
+- **One test fixture for all.** A shared lifecycle test runs over every feature type: closed user, disposed handle,
+  freed host, signal cleanup, a reference kept past close, and a GDScript lambda on each signal.
 
 #### Configuration and contexts
 
@@ -1021,6 +1060,13 @@ To check before phase 3:
   rejected; held input ends with `Canceled`/`Cleared` before `Closed` is raised; a user closed from a
   callback evaluates nothing after that step (a release later in the same tick is never heard) and raises
   `Closed` when its tick's evaluation ends; host teardown closes every user the same way.
+- **Lifecycle cases carried forward.** The device and window lifecycle regressions pinned before phase 3
+  (`RuntimeLifecycleTests`: backends removed and their instances released, a window's relay closed and reattached,
+  `TreeExiting` disconnected, XR tracker signals removed, virtual controls canceled, reused and cut past the step
+  limit) are rewritten through users in slice 4, and the feature-object lifecycle fixture of §2.3 runs for every
+  feature type.
+- **GDScript parity grows with each slice.** The frame-by-frame fixture moves to the user API as reads land
+  (slice 3) and covers every feature object's snake_case members as they land (slice 4).
 - **Godot interop.** `[GlobalClass]` C# `RefCounted` types (`InputUser`, `InputRoute`, `InputDeviceInfo`, the
   feature objects) as typed GDScript variables, signal arguments and array elements; typing a variable with a
   host method's result (`var input: InputUser = …`).

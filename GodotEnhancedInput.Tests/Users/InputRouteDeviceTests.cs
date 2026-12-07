@@ -1,0 +1,439 @@
+using Godot;
+
+namespace GodotEnhancedInput.Tests.Users;
+
+/// <summary>
+/// Phase 3, slice 2b (api-proposal.md §2.2 rules 5, 6, 7 and 10): devices coming and going, unclaimed devices and the
+/// consumed join event, pointer regions on a shared window, and InputMap polling.
+/// </summary>
+[Collection("Godot")]
+public sealed class InputRouteDeviceTests(EngineFixture fixture)
+{
+    private sealed record Seen(string What, InputEndReason? Reason = null);
+
+    private static readonly EnhancedInputAction Jump = Make.Action("device_jump");
+
+    // An SDL-style GUID (a common pad model), so identical pads without serials have a model to be matched by.
+    private const string SameModel = "030000005e0400008e02000000007200";
+
+    private static InputUser User(EnhancedInput host, InputRoute route, List<Seen> seen = null, params ActionBinding[] bindings)
+    {
+        var user = host.CreateUser(route);
+        var runtime = user.State.Runtime;
+        runtime.AddContext(Make.Context("game", bindings.Length > 0 ? bindings : new[] { Make.Bind(Jump, InputSource.ForJoyButton(JoyButton.A)) }));
+        if (seen != null)
+            runtime.Bind(Jump, ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled,
+                e => seen.Add(new Seen(e.Event.ToString(), e.Event is ActionEvents.Started ? null : e.EndReason)));
+        return user;
+    }
+
+    private static InputEventJoypadButton PadA(int device, bool pressed) => new() { Device = device, ButtonIndex = JoyButton.A, Pressed = pressed };
+
+    [Fact]
+    public void APadGoingAndComingBack_RaisesDeviceLostAndRegained_AndAvailability()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-d0", "serial-d0", "Pad");
+            var pad = host.GetJoypadDevice(0);
+            var seen = new List<Seen>();
+            var user = User(host, InputRoute.ForDevices(pad), seen);
+            var events = new List<string>();
+            user.DeviceLost += d => events.Add($"lost {d.Id}");
+            user.DeviceRegained += d => events.Add($"regained {d.Id}");
+            user.DevicesAvailableChanged += available => events.Add($"available {available}");
+            Assert.True(user.HasDevices);
+            host.FeedEvent(PadA(0, true));
+            host.Tick(Rig.Dt);
+
+            host.NotifyJoypadConnection(0, false);
+            Assert.Equal(new[] { $"lost {pad.Id}", "available False" }, events);
+            Assert.False(user.HasDevices);
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started"), new Seen("Canceled", InputEndReason.DeviceDisconnected) }, seen);
+
+            events.Clear();
+            host.NotifyJoypadConnection(3, true, "guid-d0", "serial-d0", "Pad");   // back, under another index
+            Assert.Same(pad, host.GetJoypadDevice(3));
+            Assert.Equal(new[] { $"regained {pad.Id}", "available True" }, events);
+            host.FeedEvent(PadA(3, true));
+            host.Tick(Rig.Dt);
+            Assert.Equal(new Seen("Started"), seen[^1]);
+
+            Assert.False(host.CreateUser(InputRoute.Manual()).HasDevices);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void AReturningPadWithoutASerial_GoesBackToTheUserWhoLostOneFirst()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, SameModel, "", "Pad");
+            host.NotifyJoypadConnection(1, true, SameModel, "", "Pad");
+            var first = host.GetJoypadDevice(0);
+            var second = host.GetJoypadDevice(1);
+            var a = host.CreateUser(InputRoute.ForDevices(first));
+            var b = host.CreateUser(InputRoute.ForDevices(second));
+            var regained = new List<InputUser>();
+            a.DeviceRegained += _ => regained.Add(a);
+            b.DeviceRegained += _ => regained.Add(b);
+            host.NotifyJoypadConnection(0, false);   // a's pad is lost first
+            host.NotifyJoypadConnection(1, false);
+            host.NotifyJoypadConnection(1, true, SameModel, "", "Pad");   // one comes back, at b's old index
+            Assert.Equal(new[] { a }, regained);
+            Assert.Same(first, host.GetJoypadDevice(1));
+            Assert.Equal(new[] { a }, host.GetDeviceUsers(host.GetJoypadDevice(1)));
+            Assert.False(b.HasDevices);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void AnUnclaimedPad_RaisesUnclaimedDeviceUsed_AndItsJoiningPressReachesNoUser()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-u0", "serial-u0", "Pad");
+            var pad = host.GetJoypadDevice(0);
+            var joins = new List<(InputDeviceInfo Device, InputEvent Event)>();
+            var seen = new List<Seen>();
+            InputUser joined = null;
+            host.UnclaimedDeviceUsed += (device, ev) =>
+            {
+                joins.Add((device, ev));
+                joined ??= User(host, InputRoute.ForDevices(device), seen);
+            };
+
+            var press = PadA(0, true);
+            host.FeedEvent(press, IntakeStage.Early);
+            host.FeedEvent(press, IntakeStage.Unhandled);   // the same event, later in Godot's propagation
+            host.Tick(Rig.Dt);
+            Assert.Single(joins);
+            Assert.Same(pad, joins[0].Device);
+            Assert.Same(press, joins[0].Event);
+            Assert.Empty(seen);                              // the joining press reached no user
+            host.FeedEvent(PadA(0, false));
+            host.FeedEvent(PadA(0, true));
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started") }, seen);
+            Assert.Single(joins);                            // a claimed pad raises nothing
+
+            // A stick pushed and held is one use; a pad that the handler does not take raises again on the next use.
+            host.NotifyJoypadConnection(1, true, "guid-u1", "serial-u1", "Pad 2");
+            joined = host.CreateUser(InputRoute.Manual());   // the handler takes nothing now
+            foreach (var v in new[] { 0.7f, 0.9f, 0.8f }) host.FeedEvent(new InputEventJoypadMotion { Device = 1, Axis = JoyAxis.LeftX, AxisValue = v });
+            Assert.Equal(2, joins.Count);
+            host.FeedEvent(new InputEventJoypadMotion { Device = 1, Axis = JoyAxis.LeftX, AxisValue = 0f });
+            host.FeedEvent(new InputEventJoypadMotion { Device = 1, Axis = JoyAxis.LeftX, AxisValue = -0.6f });
+            Assert.Equal(3, joins.Count);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void AHandlerMayFeedTheJoiningPress_Once()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-u2", "serial-u2", "Pad");
+            var seen = new List<Seen>();
+            host.UnclaimedDeviceUsed += (device, ev) => User(host, InputRoute.ForDevices(device), seen).Feed(ev);
+            var press = PadA(0, true);
+            host.FeedEvent(press, IntakeStage.Early);
+            host.FeedEvent(press, IntakeStage.Unhandled);
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started") }, seen);
+        }
+        finally { host.Free(); }
+    }
+
+    private sealed class Knob : InputBackend
+    {
+        public override string Name => "knob_rig";
+        public override void Attached() => AddDevice("knob", 0, "Knob", "knob-0");
+        public void Turn(float value) => SetControl("knob", 0, "dial", value);
+    }
+
+    [Fact]
+    public void AnUnclaimedBackendDevice_RaisesUnclaimedDeviceUsed_WithNoEvent()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var knob = new Knob();
+            host.AddBackend(knob);
+            var device = host.GetCustomDevice("knob", 0);
+            var joins = new List<InputDeviceInfo>();
+            var seen = new List<Seen>();
+            host.UnclaimedDeviceUsed += (d, ev) =>
+            {
+                Assert.Null(ev);
+                joins.Add(d);
+                if (joins.Count == 1) User(host, InputRoute.ForDevices(d), seen, Make.Bind(Jump, InputSource.ForDeviceControl("knob", "dial")));
+            };
+            knob.Turn(1f);
+            knob.Turn(0.9f);
+            Assert.Equal(new[] { device }, joins);
+            knob.Turn(0f);
+            knob.Turn(1f);
+            host.Tick(Rig.Dt);
+            Assert.Single(joins);
+            // The joining sample (1) reached no user; the ones after it did.
+            Assert.Equal(new[] { new Seen("Started"), new Seen("Completed", InputEndReason.Released), new Seen("Started") }, seen);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void PointerRegions_SplitASharedWindow_AndAPressStaysWithItsUser()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var window = new Window { Size = new Vector2I(400, 200) };
+        var left = new Control { Position = Vector2.Zero, Size = new Vector2(200, 200) };
+        var right = new Control { Position = new Vector2(200, 0), Size = new Vector2(200, 200) };
+        window.AddChild(left);
+        window.AddChild(right);
+        fixture.Tree.Root.AddChild(window);
+        try
+        {
+            var click = Make.Bind(Jump, InputSource.ForMouseButton(MouseButton.Left));
+            var leftSeen = new List<Seen>();
+            var rightSeen = new List<Seen>();
+            User(host, InputRoute.ForWindow(window).Shared().WithPointerRegion(left), leftSeen, click);
+            var r = User(host, InputRoute.ForWindow(window).Shared().WithPointerRegion(right), rightSeen, click);
+            Assert.Same(right, r.Route.PointerRegion);
+            var relay = window.GetChildren(includeInternal: true).OfType<WindowInputRelay>().Single(x => x.UsersOnly);
+            void Mouse(InputEvent ev)
+            {
+                relay._Input(ev);
+                relay._UnhandledInput(ev);
+            }
+
+            Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, ButtonMask = MouseButtonMask.Left, Position = new Vector2(50, 50) });
+            Mouse(new InputEventMouseMotion { ButtonMask = MouseButtonMask.Left, Position = new Vector2(300, 50) });   // dragged over to the right
+            Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = new Vector2(300, 50) });
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started"), new Seen("Completed", InputEndReason.Released) }, leftSeen);
+            Assert.Empty(rightSeen);
+
+            Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, ButtonMask = MouseButtonMask.Left, Position = new Vector2(300, 50) });
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started") }, rightSeen);
+            Assert.Equal(2, leftSeen.Count);
+
+            // A region out of the tree takes nothing: never the whole window.
+            window.RemoveChild(right);
+            Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = new Vector2(300, 50) });
+            host.Tick(Rig.Dt);
+            Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, ButtonMask = MouseButtonMask.Left, Position = new Vector2(50, 50) });
+            host.Tick(Rig.Dt);
+            Assert.Equal(new Seen("Started"), leftSeen[^1]);
+            Assert.Equal(new[] { new Seen("Started") }, rightSeen);
+            window.AddChild(right);
+
+            Assert.Throws<ArgumentException>(() => InputRoute.ForDevices(DeviceFilter.AnyJoypad).WithPointerRegion(left));
+        }
+        finally { host.Free(); window.Free(); }
+    }
+
+    [Fact]
+    public void InputMapPolling_IsTheMainHostsAndOneRoutesAtATime_AndLosingItIsACut()
+    {
+        var instance = EnhancedInput.Instance;
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var setInstance = typeof(EnhancedInput).GetProperty(nameof(EnhancedInput.Instance))!.GetSetMethod(nonPublic: true)!;
+        const string polled = "device_polled";
+        InputMap.AddAction(polled);
+        try
+        {
+            var route = InputRoute.ForDevices(DeviceFilter.UnclaimedJoypads).WithInputMap();
+            Assert.Throws<ArgumentException>(() => host.CreateUser(route));   // not the main host
+            Assert.Throws<ArgumentException>(() => InputRoute.Manual().WithInputMap());
+            setInstance.Invoke(null, new object[] { host });
+
+            var seen = new List<Seen>();
+            var user = User(host, route, seen, Make.Bind(Jump, InputSource.ForInputMapAction(polled)));
+            Assert.True(user.State.Runtime.PollInputMap);
+            var e = Assert.Throws<InputRouteConflictException>(() => host.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyXR).WithInputMap()));
+            Assert.Equal(InputRouteConflictReason.InputMapPolled, Assert.Single(e.Conflicts).Reason);
+
+            Input.ActionPress(polled);
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started") }, seen);
+            user.SetRoute(InputRoute.ForDevices(DeviceFilter.UnclaimedJoypads));
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started"), new Seen("Canceled", InputEndReason.DeviceReassigned) }, seen);
+            Assert.False(user.State.Runtime.PollInputMap);
+        }
+        finally
+        {
+            Input.ActionRelease(polled);
+            InputMap.EraseAction(polled);
+            host.Free();
+            setInstance.Invoke(null, new object[] { instance });
+        }
+    }
+
+    [Fact]
+    public void AFilterSelectedPad_IsLostAndRegainedToo_AndAWindowCountsWhileInTheTree()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var window = new Window();
+        fixture.Tree.Root.AddChild(window);
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-f0", "serial-f0", "Pad");
+            var pad = host.GetJoypadDevice(0);
+            var any = host.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyJoypad));
+            var events = new List<string>();
+            any.DeviceLost += _ => events.Add("lost");
+            any.DeviceRegained += _ => events.Add("regained");
+            any.DevicesAvailableChanged += a => events.Add($"available {a}");
+            host.NotifyJoypadConnection(0, false);
+            host.NotifyJoypadConnection(0, true, "guid-f0", "serial-f0", "Pad");
+            Assert.Equal(new[] { "lost", "available False", "regained", "available True" }, events);
+            Assert.Same(pad, host.GetJoypadDevice(0));
+
+            var windowed = host.CreateUser(InputRoute.ForWindow(window));
+            var available = new List<bool>();
+            windowed.DevicesAvailableChanged += a => available.Add(a);
+            Assert.True(windowed.HasDevices);
+            fixture.Tree.Root.RemoveChild(window);
+            Assert.False(windowed.HasDevices);
+            host.CreateUser(InputRoute.Manual());   // any later change re-checks: the window is still out of the tree
+            Assert.False(windowed.HasDevices);
+            fixture.Tree.Root.AddChild(window);
+            Assert.True(windowed.HasDevices);
+            Assert.Equal(new[] { false, true }, available);
+        }
+        finally { host.Free(); window.Free(); }
+    }
+
+    [Fact]
+    public void AReassignmentOutsideATick_DropsTheInputQueuedForTheOldOwner()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-q0", "serial-q0", "Pad");
+            var pad = host.GetJoypadDevice(0);
+            var oldSeen = new List<Seen>();
+            var newSeen = new List<Seen>();
+            var from = User(host, InputRoute.ForDevices(pad), oldSeen);
+            var to = User(host, InputRoute.ForDevices(DeviceFilter.UnclaimedJoypads), newSeen);
+            host.FeedEvent(PadA(0, true));      // queued for `from`, not evaluated yet
+            host.TransferDevice(pad, to);
+            host.Tick(Rig.Dt);
+            Assert.Empty(oldSeen);              // the stale press starts nothing for the old owner
+            Assert.Empty(newSeen);              // and is not handed to the new one
+            host.FeedEvent(PadA(0, false));
+            host.FeedEvent(PadA(0, true));
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started") }, newSeen);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void APadIsUnclaimedAgain_WhenItsUserCloses()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-r0", "serial-r0", "Pad");
+            var joins = 0;
+            InputUser user = null;
+            host.UnclaimedDeviceUsed += (device, _) => { joins++; user = host.CreateUser(InputRoute.ForDevices(device)); };
+            host.FeedEvent(new InputEventJoypadMotion { Device = 0, Axis = JoyAxis.TriggerRight, AxisValue = 1f });   // joins while pushed
+            Assert.Equal(1, joins);
+            user.Close();
+            host.FeedEvent(new InputEventJoypadMotion { Device = 0, Axis = JoyAxis.TriggerRight, AxisValue = 1f });   // still pushed: a new use
+            Assert.Equal(2, joins);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void APadThatWentBackToAUser_RaisesNoPlayersQuestion()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual, ReconnectWithoutSerial = ReconnectPolicy.Automatic };
+        try
+        {
+            for (int i = 0; i < 3; i++) host.NotifyJoypadConnection(i, true, SameModel, "", "Pad");
+            var p0 = host.GetPlayer(0);
+            var p1 = host.AddPlayer();
+            host.AssignJoypad(p0, 0);
+            host.AssignJoypad(p1, 1);
+            var userPad = host.GetJoypadDevice(2);
+            var user = host.CreateUser(InputRoute.ForDevices(userPad));
+            int questions = 0;
+            host.JoypadReconnectAmbiguous += (_, _, _) => questions++;
+            host.NotifyJoypadConnection(2, false);   // the user's pad is lost first
+            host.NotifyJoypadConnection(0, false);
+            host.NotifyJoypadConnection(1, false);
+            host.NotifyJoypadConnection(5, true, SameModel, "", "Pad");
+            Assert.Same(userPad, host.GetJoypadDevice(5));
+            Assert.True(user.HasDevices);
+            Assert.Equal(0, questions);
+            Assert.Empty(host.GetReconnectCandidates(5));
+            Assert.False(host.ResolveJoypadReconnect(5, p0));
+            Assert.Equal(5, userPad.Index);
+        }
+        finally { host.Free(); }
+    }
+
+    private const string ScriptSource = """
+        extends RefCounted
+        var joined := 0
+        func run(host, window: Window, region: Control) -> Dictionary:
+            host.UnclaimedDeviceUsed.connect(_on_unclaimed)
+            var out := {}
+            var route = host.window_route(window).shared().with_pointer_region(region)
+            out["region"] = route.get_pointer_region() == region
+            out["polls"] = route.polls_input_map()
+            out["map_route"] = host.window_route(window).with_input_map().polls_input_map()
+            var user = host.create_user(route, null)
+            out["has"] = user.has_devices()
+            out["manual_has"] = host.create_user(host.manual_route(), null).has_devices()
+            return out
+        func finish(host) -> int:
+            host.UnclaimedDeviceUsed.disconnect(_on_unclaimed)
+            return joined
+        func _on_unclaimed(_device, _event) -> void:
+            joined += 1
+        """;
+
+    [Fact]
+    public void GDScript_SeesRegionsInputMapAvailabilityAndUnclaimedDevices()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var window = new Window();
+        var region = new Control();
+        window.AddChild(region);
+        fixture.Tree.Root.AddChild(window);
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-g0", "serial-g0", "Pad");
+            var script = new GDScript { SourceCode = ScriptSource };
+            Assert.Equal(Error.Ok, script.Reload());
+            var runner = new RefCounted();
+            runner.SetScript(script);
+            var r = runner.Call("run", host, window, region).AsGodotDictionary();
+            host.FeedEvent(PadA(0, true));   // GDScript's feed_event comes with the host facade's user forms
+            Assert.Equal(1, runner.Call("finish", host).AsInt32());
+            Assert.True(r["region"].AsBool());
+            Assert.False(r["polls"].AsBool());
+            Assert.True(r["map_route"].AsBool());
+            Assert.True(r["has"].AsBool());
+            Assert.False(r["manual_has"].AsBool());
+            runner.Dispose();
+        }
+        finally { host.Free(); window.Free(); }
+    }
+}

@@ -313,6 +313,17 @@ public sealed class InputUserLifecycleTests
             Assert.True(again.IsOpen);
             Assert.Equal("kept", again.Name);
             Assert.Same(again, host.Users.Single());
+
+            // The disposed handle is no way to the user: neither changes nor reads go through it.
+            Assert.Throws<ObjectDisposedException>(() => user.Feed(Rig.KeyEvent(Key.Space, true)));
+            Assert.Throws<ObjectDisposedException>(() => user.Close());
+            Assert.Throws<ObjectDisposedException>(() => user.SetRoute(InputRoute.Manual()));
+            Assert.Throws<ObjectDisposedException>(() => user.IsOpen);
+            Assert.Throws<ObjectDisposedException>(() => user.Id);
+            Assert.Throws<ObjectDisposedException>(() => user.Name = "changed");
+            Assert.Contains("disposed handle", user.ToString());
+            Assert.True(again.IsOpen);
+            Assert.Equal("kept", again.Name);
         }
         finally { host.Free(); }
     }

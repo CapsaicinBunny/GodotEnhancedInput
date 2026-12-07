@@ -1442,6 +1442,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   protected void EmitSignalPlayerDeviceRegained(GodotEnhancedInput.InputPlayer player, string deviceId)
   protected void EmitSignalPlayerJoined(GodotEnhancedInput.InputPlayer player, int device)
   protected void EmitSignalPlayerRemoved(GodotEnhancedInput.InputPlayer player)
+  protected void EmitSignalUnclaimedDeviceUsed(GodotEnhancedInput.InputDeviceInfo device, Godot.InputEvent event)
   protected void EmitSignalUserClosed(GodotEnhancedInput.InputUser user)
   protected void EmitSignalUserCreated(GodotEnhancedInput.InputUser user)
   public .ctor()
@@ -1557,6 +1558,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public event GodotEnhancedInput.EnhancedInput.PlayerDeviceRegainedEventHandler PlayerDeviceRegained
   public event GodotEnhancedInput.EnhancedInput.PlayerJoinedEventHandler PlayerJoined
   public event GodotEnhancedInput.EnhancedInput.PlayerRemovedEventHandler PlayerRemoved
+  public event GodotEnhancedInput.EnhancedInput.UnclaimedDeviceUsedEventHandler UnclaimedDeviceUsed
   public event GodotEnhancedInput.EnhancedInput.UserClosedEventHandler UserClosed
   public event GodotEnhancedInput.EnhancedInput.UserCreatedEventHandler UserCreated
   public event System.Action<GodotEnhancedInput.InputDeviceInfo> DeviceConnected
@@ -1615,6 +1617,7 @@ delegate GodotEnhancedInput.EnhancedInput.PlayerDeviceLostEventHandler(GodotEnha
 delegate GodotEnhancedInput.EnhancedInput.PlayerDeviceRegainedEventHandler(GodotEnhancedInput.InputPlayer player, string deviceId) -> void
 delegate GodotEnhancedInput.EnhancedInput.PlayerJoinedEventHandler(GodotEnhancedInput.InputPlayer player, int device) -> void
 delegate GodotEnhancedInput.EnhancedInput.PlayerRemovedEventHandler(GodotEnhancedInput.InputPlayer player) -> void
+delegate GodotEnhancedInput.EnhancedInput.UnclaimedDeviceUsedEventHandler(GodotEnhancedInput.InputDeviceInfo device, Godot.InputEvent event) -> void
 delegate GodotEnhancedInput.EnhancedInput.UserClosedEventHandler(GodotEnhancedInput.InputUser user) -> void
 delegate GodotEnhancedInput.EnhancedInput.UserCreatedEventHandler(GodotEnhancedInput.InputUser user) -> void
 class GodotEnhancedInput.EnhancedInputAction : GodotEnhancedInput.EnhancedInputResource
@@ -2850,22 +2853,30 @@ sealed class GodotEnhancedInput.InputRecording
 sealed class GodotEnhancedInput.InputRoute : Godot.RefCounted
   public .ctor()
   public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_devices()
+  public Godot.Control PointerRegion { get; }
+  public Godot.Control get_pointer_region()
   public Godot.Window Window { get; }
   public Godot.Window get_window()
   public GodotEnhancedInput.DeviceFilter? Filter { get; }
   public GodotEnhancedInput.InputRoute Replace(GodotEnhancedInput.InputDeviceInfo from, GodotEnhancedInput.InputDeviceInfo to)
   public GodotEnhancedInput.InputRoute Shared()
   public GodotEnhancedInput.InputRoute WithDevices(params GodotEnhancedInput.InputDeviceInfo[] devices)
+  public GodotEnhancedInput.InputRoute WithInputMap()
+  public GodotEnhancedInput.InputRoute WithPointerRegion(Godot.Control region)
   public GodotEnhancedInput.InputRoute WithoutDevices(params GodotEnhancedInput.InputDeviceInfo[] devices)
   public GodotEnhancedInput.InputRoute replace(GodotEnhancedInput.InputDeviceInfo from, GodotEnhancedInput.InputDeviceInfo to)
   public GodotEnhancedInput.InputRoute shared()
   public GodotEnhancedInput.InputRoute with_devices(Godot.Collections.Array devices)
+  public GodotEnhancedInput.InputRoute with_input_map()
+  public GodotEnhancedInput.InputRoute with_pointer_region(Godot.Control region)
   public GodotEnhancedInput.InputRoute without_devices(Godot.Collections.Array devices)
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputDeviceInfo> Devices { get; }
   public bool IsManual { get; }
   public bool IsShared { get; }
+  public bool PollsInputMap { get; }
   public bool is_manual()
   public bool is_shared()
+  public bool polls_input_map()
   public override string ToString()
   public static GodotEnhancedInput.InputRoute ForDevices(GodotEnhancedInput.DeviceFilter filter)
   public static GodotEnhancedInput.InputRoute ForDevices(params GodotEnhancedInput.InputDeviceInfo[] devices)
@@ -2893,6 +2904,7 @@ enum GodotEnhancedInput.InputRouteConflictReason : int
   ClaimedExclusively = 0
   NotShared = 1
   FiltersOverlap = 2
+  InputMapPolled = 3
 readonly struct GodotEnhancedInput.InputSample
   public .ctor(GodotEnhancedInput.ActionValue value, bool isTracked, bool isValid, double timestamp)
   public GodotEnhancedInput.ActionValue Value { get; }
@@ -3147,12 +3159,17 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public GodotEnhancedInput.InputRoute Route { get; }
   public GodotEnhancedInput.InputRoute get_route()
   public GodotEnhancedInput.InputUserId Id { get; }
+  public bool HasDevices { get; }
   public bool IsOpen { get; }
   public bool TrySetRoute(GodotEnhancedInput.InputRoute route, out System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputRouteConflict> conflicts)
   public bool feed(Godot.InputEvent event)
+  public bool has_devices()
   public bool is_open()
   public bool set_route(GodotEnhancedInput.InputRoute route)
   public event GodotEnhancedInput.InputUser.ClosedEventHandler Closed
+  public event GodotEnhancedInput.InputUser.DeviceLostEventHandler DeviceLost
+  public event GodotEnhancedInput.InputUser.DeviceRegainedEventHandler DeviceRegained
+  public event GodotEnhancedInput.InputUser.DevicesAvailableChangedEventHandler DevicesAvailableChanged
   public event GodotEnhancedInput.InputUser.RouteChangedEventHandler RouteChanged
   public override string ToString()
   public string Name { get; set; }
@@ -3164,6 +3181,9 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public void close()
   public void set_name(string name)
 delegate GodotEnhancedInput.InputUser.ClosedEventHandler() -> void
+delegate GodotEnhancedInput.InputUser.DeviceLostEventHandler(GodotEnhancedInput.InputDeviceInfo device) -> void
+delegate GodotEnhancedInput.InputUser.DeviceRegainedEventHandler(GodotEnhancedInput.InputDeviceInfo device) -> void
+delegate GodotEnhancedInput.InputUser.DevicesAvailableChangedEventHandler(bool available) -> void
 delegate GodotEnhancedInput.InputUser.RouteChangedEventHandler(GodotEnhancedInput.InputRoute route) -> void
 readonly struct GodotEnhancedInput.InputUserId : System.IEquatable<GodotEnhancedInput.InputUserId>
   public bool Equals(GodotEnhancedInput.InputUserId other)

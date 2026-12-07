@@ -34,8 +34,11 @@ internal sealed class UserState
     /// <summary>Close was asked while the runtime was in its own tick: the teardown runs when that tick ends.</summary>
     public bool CloseDeferred;
 
-    /// <summary>Windows and devices the user lost while in its own tick: their input is cut off when the tick ends.</summary>
-    public List<(GodotObject Lost, InputEndReason Reason)> PendingCuts;
+    /// <summary>Devices routed to the user that are disconnected now (DeviceLost was raised for each).</summary>
+    public HashSet<InputDeviceInfo> Missing;
+
+    /// <summary>What <see cref="InputUser.HasDevices"/> last said (DevicesAvailableChanged is raised when it flips).</summary>
+    public bool HasDevices;
 
     private InputUser _view;
 

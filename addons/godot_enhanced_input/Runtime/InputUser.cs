@@ -8,8 +8,10 @@ namespace GodotEnhancedInput;
 /// One independent consumer of input (api-proposal.md §2.3): made by <see cref="EnhancedInput.CreateUser"/>, ended by
 /// <see cref="Close"/>. This object is a handle: the user's state belongs to its host's world, so disposing the handle
 /// ends that handle only (the user stays open, and the host hands out a fresh handle for it); <see cref="Close"/> is
-/// how a user ends. A closed user's handle stays valid as long as anything holds it: <see cref="IsOpen"/> is false, its
-/// id, name and route stay readable, and every change throws <see cref="ObjectDisposedException"/>.
+/// how a user ends. Three cases: a valid handle of an open user does everything; a valid handle of a closed user is a
+/// tombstone (<see cref="IsOpen"/> is false, its id, name and route stay readable, every change throws
+/// <see cref="ObjectDisposedException"/>), and stays valid as long as anything holds it; a disposed handle is no way to
+/// the user at all: every member throws <see cref="ObjectDisposedException"/>, and the host gives out a fresh handle.
 /// </summary>
 [GlobalClass]
 public sealed partial class InputUser : RefCounted
@@ -24,32 +26,58 @@ public sealed partial class InputUser : RefCounted
     internal UserState State => _state;
 
     /// <summary>
+    /// The user's state, through a handle that is still valid. A disposed handle is not a way to the user, open or
+    /// closed (a closed user's tombstone is read through a valid handle): every member throws.
+    /// </summary>
+    private UserState Live => IsInstanceValid(this)
+        ? _state
+        : throw new ObjectDisposedException(nameof(InputUser), "This handle was disposed: get the user again from its host (GetUser, Users).");
+
+    /// <summary>
     /// Raised once, when the user has closed: its input was cut off and its runtime released. Handlers see it closed.
     /// Every connection ends with it.
     /// </summary>
     [Signal] public delegate void ClosedEventHandler();
 
     /// <summary>Who the user is; kept after <see cref="Close"/>.</summary>
-    public InputUserId Id => _state?.Id ?? default;
+    public InputUserId Id => Live?.Id ?? default;
 
     /// <summary>A label for diagnostics and pickers. Settable after <see cref="Close"/> too.</summary>
     public string Name
     {
-        get => _state?.Name ?? string.Empty;
-        set { if (_state != null) _state.Name = value ?? string.Empty; }
+        get => Live?.Name ?? string.Empty;
+        set { if (Live != null) Live.Name = value ?? string.Empty; }
     }
 
     /// <summary>The host the user belongs to; null once the user is closed or the host is gone.</summary>
-    public EnhancedInput Host => _state?.Host is { } host && IsInstanceValid(host) ? host : null;
+    public EnhancedInput Host => Live?.Host is { } host && IsInstanceValid(host) ? host : null;
 
     /// <summary>False from the moment <see cref="Close"/> starts.</summary>
-    public bool IsOpen => _state?.IsOpen ?? false;
+    public bool IsOpen => Live?.IsOpen ?? false;
 
     /// <summary>How events reach the user; kept after <see cref="Close"/>.</summary>
-    public InputRoute Route => _state?.Route;
+    public InputRoute Route => Live?.Route;
 
     /// <summary>Raised when the user's route changed (<see cref="SetRoute"/>, <see cref="EnhancedInput.TransferDevice"/>), after the change.</summary>
     [Signal] public delegate void RouteChangedEventHandler(InputRoute route);
+
+    /// <summary>
+    /// Raised when a device routed to the user (claimed or selected) disconnects. Its held input is cut off: already,
+    /// or, when the disconnect happens in the user's own callback, when the current step ends.
+    /// </summary>
+    [Signal] public delegate void DeviceLostEventHandler(InputDeviceInfo device);
+
+    /// <summary>Raised when a device the user lost comes back to it.</summary>
+    [Signal] public delegate void DeviceRegainedEventHandler(InputDeviceInfo device);
+
+    /// <summary>Raised when <see cref="HasDevices"/> changes: false when nothing is left to give the user input.</summary>
+    [Signal] public delegate void DevicesAvailableChangedEventHandler(bool available);
+
+    /// <summary>
+    /// Whether anything gives the user input from Godot: its window, the InputMap, or at least one connected device its
+    /// route claims or selects. False for a manual route and for a closed user.
+    /// </summary>
+    public bool HasDevices => Live is { IsOpen: true } state && state.HasDevices;
 
     /// <summary>
     /// Takes a new route (api-proposal.md §2.2). Transactional: on a conflict with another user's claims nothing
@@ -70,7 +98,7 @@ public sealed partial class InputUser : RefCounted
     public bool TrySetRoute(InputRoute route, out IReadOnlyList<InputRouteConflict> conflicts)
     {
         ThrowIfNotOpen();
-        bool ok = _state.Host.TrySetRoute(_state, route, out var found);
+        bool ok = Live.Host.TrySetRoute(Live, route, out var found);
         conflicts = found;
         return ok;
     }
@@ -83,22 +111,28 @@ public sealed partial class InputUser : RefCounted
     /// the user's own action callback, the user evaluates nothing after that step and raises no other callback; the
     /// teardown runs when its tick ends.
     /// </summary>
-    public void Close() => _state?.Host?.CloseUser(_state);
+    public void Close() => Live?.Host?.CloseUser(Live);
 
     /// <summary>Gives the user an event, as if its route had delivered it (the way a <see cref="InputRoute.Manual"/> user gets input).</summary>
     /// <exception cref="ObjectDisposedException">The user is closing or closed.</exception>
     public void Feed(InputEvent @event)
     {
         ThrowIfNotOpen();
-        if (@event != null) _state.Runtime.FeedEvent(@event);
+        if (@event != null) Live.Runtime.FeedEvent(@event);
     }
 
     /// <summary>Rejects a change once the user is closing or closed.</summary>
     internal void ThrowIfNotOpen()
     {
-        if (_state is not { IsOpen: true })
-            throw new ObjectDisposedException(nameof(InputUser), $"{Id} is {(_state?.Lifecycle == UserLifecycle.Closing ? "closing" : "closed")}: it takes no more changes.");
+        if (Live is not { IsOpen: true })
+            throw new ObjectDisposedException(nameof(InputUser), $"{Id} is {(Live?.Lifecycle == UserLifecycle.Closing ? "closing" : "closed")}: it takes no more changes.");
     }
 
-    public override string ToString() => string.IsNullOrEmpty(Name) ? Id.ToString() : $"{Name} ({Id})";
+    public override string ToString()
+    {
+        var id = _state?.Id ?? default;
+        var name = _state?.Name;
+        var text = string.IsNullOrEmpty(name) ? id.ToString() : $"{name} ({id})";
+        return IsInstanceValid(this) ? text : text + " (disposed handle)";
+    }
 }

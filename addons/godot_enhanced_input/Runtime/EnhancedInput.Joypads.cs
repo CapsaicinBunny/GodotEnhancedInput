@@ -106,8 +106,10 @@ public partial class EnhancedInput
         if (!connected)
         {
             foreach (var player in _players) player.Raw.ClearDevice(device);
-            CutDevice(ConnectedJoypadAt(device), InputEndReason.DeviceDisconnected);
+            var losing = ConnectedJoypadAt(device);
+            var losers = DeviceGoing(losing, InputEndReason.DeviceDisconnected);
             var gone = DisconnectJoypadRecord(device);
+            DeviceGone(losing, losers);
             bool wasPending = _ambiguous.Remove(device, out var pending) && pending.Pending == gone && gone != null;
             if (gone != null && !wasPending)
                 foreach (var player in _players)
@@ -130,7 +132,9 @@ public partial class EnhancedInput
                 var owner = returning ? AliveOwner(info) : null;
                 int oldIndex = info.PreviousIndex >= 0 ? info.PreviousIndex : device;
                 info.Owner = owner;
-                bool ambiguous = !bySerial && (_owned.Count >= 2 || (ReconnectWithoutSerial == ReconnectPolicy.Ask && _owned.Count >= 1));
+                // A pad that went back to a user who claims it is no players' question.
+                bool ambiguous = !bySerial && !ClaimedByAUser(info)
+                    && (_owned.Count >= 2 || (ReconnectWithoutSerial == ReconnectPolicy.Ask && _owned.Count >= 1));
                 var candidates = ambiguous ? new List<(InputDeviceInfo, InputPlayer, int)>(_owned) : null;
 
                 // Nobody keeps a claim on this index for some other pad that is still missing, and a pad
@@ -239,7 +243,8 @@ public partial class EnhancedInput
         if (current == target.Identity) return true;
 
         foreach (var p in _players) p.Raw.ClearDevice(device, InputEndReason.DeviceReassigned);
-        CutDevice(current, InputEndReason.DeviceReassigned);
+        // The pad now is another identity: for the users of the one it was, that is a physical loss.
+        var losers = DeviceGoing(current, InputEndReason.DeviceDisconnected);
         if (current != null)
         {
             current.IsDeviceConnected = false;
@@ -251,8 +256,11 @@ public partial class EnhancedInput
             else
             {
                 var back = a.Entries.Find(x => x.Identity == current);
-                current.Index = back.OldIndex;
-                current.Owner = back.Owner;
+                if (back.Identity != null)   // a candidate's own record (a record outside the list keeps its index and owner)
+                {
+                    current.Index = back.OldIndex;
+                    current.Owner = back.Owner;
+                }
                 current.LostOrder = ++_lostCounter;
                 if (back.Owner != null)
                 {
@@ -262,6 +270,7 @@ public partial class EnhancedInput
             }
             DeviceDisconnected?.Invoke(current);
             EmitSignal(SignalName.DeviceConnectionChanged, current.Id, false);
+            DeviceGone(current, losers);
             if (current.Owner != null && IsPlayer(current.Owner))
             {
                 current.Owner.OnDeviceLost(current);
@@ -322,6 +331,7 @@ public partial class EnhancedInput
     {
         bySerial = false;
         _owned.Clear();
+        var userClaimed = new List<InputDeviceInfo>();
         InputDeviceInfo unowned = null;
         foreach (var d in _devices)
         {
@@ -336,11 +346,18 @@ public partial class EnhancedInput
             if (r.Model.Length == 0 && d.Index != index) continue;   // nothing to go by but the index
             var owner = AliveOwner(d);
             if (owner != null) _owned.Add((d, owner, d.Index));
+            else if (ClaimedByAUser(d)) userClaimed.Add(d);
             else if (unowned == null || d.Index == index) unowned = d;
         }
-        if (_owned.Count == 0) return unowned;
+        if (_owned.Count == 0 && userClaimed.Count == 0) return unowned;
         _owned.Sort((x, y) => x.Identity.LostOrder.CompareTo(y.Identity.LostOrder));
-        return ReconnectWithoutSerial == ReconnectPolicy.Automatic ? _owned[0].Identity : null;
+        if (_owned.Count > 0 && ReconnectWithoutSerial != ReconnectPolicy.Automatic) return null;   // the players' question
+        // Lost first, among the pads players own and the pads users claim. (Users are not asked yet: the user forms
+        // of GetReconnectCandidates and ResolveJoypadReconnect come with the player API's retirement.)
+        InputDeviceInfo first = _owned.Count > 0 ? _owned[0].Identity : null;
+        foreach (var d in userClaimed)
+            if (first == null || d.LostOrder < first.LostOrder) first = d;
+        return first;
     }
 
     /// <summary>
@@ -363,8 +380,9 @@ public partial class EnhancedInput
         }
         if (existing != null)
         {
-            CutDevice(existing, InputEndReason.DeviceDisconnected);
+            var losers = DeviceGoing(existing, InputEndReason.DeviceDisconnected);
             existing.IsDeviceConnected = false;   // replaced without a disconnect notice
+            DeviceGone(existing, losers);
         }
 
         var device = FindReturningJoypad(index, r, out bySerial);
@@ -387,6 +405,7 @@ public partial class EnhancedInput
         RefreshJoypad(device, index, r);
         DeviceConnected?.Invoke(device);
         EmitSignal(SignalName.DeviceConnectionChanged, device.Id, true);
+        DeviceCame(device);
     }
 
     private void RefreshJoypad(InputDeviceInfo device, int index, in JoypadReading r)

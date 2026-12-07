@@ -362,6 +362,32 @@ public partial class InputPlayer : Node, ISourceReader
 
     /// <summary>No action callbacks are raised (an <see cref="InputUser"/> closing from its own callback).</summary>
     internal bool CallbacksSuspended;
+
+    private List<Action> _afterStep;
+
+    /// <summary>
+    /// Runs work when the current evaluation step ends (at once when the runtime is not in a tick): a routing change
+    /// made from a callback commits there, so the step in progress is never re-routed and the next step already sees it.
+    /// </summary>
+    internal void AfterStep(Action work)
+    {
+        if (!IsBusy)
+        {
+            work();
+            return;
+        }
+        (_afterStep ??= new()).Add(work);
+    }
+
+    private void RunAfterStep()
+    {
+        while (_afterStep is { Count: > 0 })
+        {
+            var work = _afterStep.ToArray();
+            _afterStep.Clear();
+            foreach (var item in work) item();
+        }
+    }
     private bool _dispatching;
     private int _blockRank = int.MaxValue;
 
@@ -657,8 +683,30 @@ public partial class InputPlayer : Node, ISourceReader
     private readonly System.Collections.Generic.HashSet<EnhancedInputAction> _heldByActionEvents = new();
 
     /// <summary>
+    /// Cuts off what is held through polling Godot's InputMap, then stops polling (a user whose route no longer
+    /// polls it).
+    /// </summary>
+    internal void StopPollingInputMap(InputEndReason reason)
+    {
+        // A polled action is not in the raw state: put each one held now there, then cut it, so the action ends
+        // canceled rather than released when polling stops.
+        foreach (var (key, name) in _inputMapNames)
+        {
+            if (!InputMap.HasAction(name)) continue;
+            float held = Input.GetActionRawStrength(name);
+            if (held <= 0f) continue;
+            var channel = SourceKey.ForInputMapAction(key);
+            if (Raw.GetCurrent(channel).X < held) Raw.Set(channel, held);
+            Raw.Cancel(channel, reason);
+        }
+        PollInputMap = false;
+    }
+
+    /// <summary>
     /// Cuts off what a window gave: keyboard, mouse, pen, touch and its game action events (raw and injected), as for
     /// <see cref="ClearRawInput"/> but leaving joypads, backend devices, virtual controls and the game's own injections.
+    /// Game action channels are shared with InputMap polling, so a user that loses its window while polling the
+    /// InputMap has polled actions cut too.
     /// </summary>
     internal void ClearWindowInput(InputEndReason reason)
     {

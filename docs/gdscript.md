@@ -59,6 +59,12 @@ user.close()                # idempotent; the handle stays readable: is_open() i
 Read and change these objects through the methods below. Godot also lets a script write a C# property or field
 by name (`device.Index = 7`); that is not supported and can break the host's bookkeeping.
 
+A pad or backend device that no route claims or selects raises the host's `UnclaimedDeviceUsed(device, event)`
+when it is used (the event is null for a backend device); that event reaches no user, and a handler that creates a
+user for the device may `feed` it to that user once. Split screen: two users share one window
+(`window_route(w).shared().with_pointer_region(left)` and `…(right)`), and a press stays with the user whose region
+it started in.
+
 Claims are exclusive unless every route claiming the same window or device is `shared()`. A conflict creates no
 user and changes no route; `try_set_route(route)` returns the conflicts instead (empty on success). A user that
 loses a window or a device has what it held there end as cut off, never released. Until the player API is retired,
@@ -69,8 +75,8 @@ the host's players keep receiving as before: routes exclude other users, not pla
 | `create_user(route, options)`, `get_users()`, `get_device_users(device)`, `transfer_device(device, user)` | on the host: a new user (null on a conflict), the open users, the users a device reaches, whether the device moved |
 | `manual_route()`, `window_route(window)`, `device_route(devices_or_filter)` | on the host: routes. `device_route` takes an array of devices or a filter name: `"any_joypad"`, `"unclaimed_joypads"`, `"any_xr"`, `"any_backend_device"` |
 | `get_devices()`, `get_device(id)` | on the host: the known devices, one by its id |
-| `is_open()`, `get_id()`, `get_name()`, `set_name(name)`, `get_host()`, `get_route()`, `set_route(route)`, `try_set_route(route)`, `feed(event)`, `close()` | on a user |
-| `with_devices(devices)`, `without_devices(devices)`, `replace(from, to)`, `shared()`, `is_manual()`, `is_shared()`, `get_window()`, `get_devices()`, `get_filter()` | on a route (each change returns a new route) |
+| `is_open()`, `get_id()`, `get_name()`, `set_name(name)`, `get_host()`, `get_route()`, `set_route(route)`, `try_set_route(route)`, `has_devices()`, `feed(event)`, `close()` | on a user; signals `Closed`, `RouteChanged`, `DeviceLost`, `DeviceRegained`, `DevicesAvailableChanged` |
+| `with_devices(devices)`, `without_devices(devices)`, `replace(from, to)`, `shared()`, `with_pointer_region(control)`, `with_input_map()`, `is_manual()`, `is_shared()`, `get_window()`, `get_devices()`, `get_filter()`, `get_pointer_region()`, `polls_input_map()` | on a route (each change returns a new route) |
 | `get_id()`, `get_kind()`, `is_joypad()`, `get_index()`, `get_name()`, `get_display_name()`, `get_guid()`, `get_serial()`, `get_device_type()`, `get_role()`, `is_device_connected()` | on a device (`is_connected` is Godot's signal query, hence `is_device_connected`) |
 | `get_reason()`, `get_holder()`, `get_device()`, `get_window()`, `get_filter()`, `get_message()` | on a route conflict |
 

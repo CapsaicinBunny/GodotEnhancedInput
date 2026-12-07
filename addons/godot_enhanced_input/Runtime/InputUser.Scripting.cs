@@ -60,6 +60,9 @@ public sealed partial class InputUser
         }
     }
 
+    /// <summary>GDScript: whether anything gives the user input from Godot (<see cref="HasDevices"/>).</summary>
+    public bool has_devices() => HasDevices;
+
     /// <summary>GDScript: ends the user (idempotent).</summary>
     public void close() => Close();
 

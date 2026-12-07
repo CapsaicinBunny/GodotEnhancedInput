@@ -189,10 +189,13 @@ public sealed class InputRouteTests(EngineFixture fixture)
         Assert.Equal(new[] { claimer }, rig.Host.GetDeviceUsers(rig.Pad0));
         Assert.Equal(new[] { any }, rig.Host.GetDeviceUsers(rig.Pad1));
 
-        // Two exclusive filters that select the same pads conflict; UnclaimedJoypads never does, and gets only leftovers.
+        // Two exclusive filters that select the same pads conflict. UnclaimedJoypads yields to AnyJoypad, so it does not
+        // conflict with it and gets only leftovers; two UnclaimedJoypads routes share the leftovers only when both are shared.
         var e = Assert.Throws<InputRouteConflictException>(() => rig.Host.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyJoypad)));
         Assert.Equal(InputRouteConflictReason.FiltersOverlap, Assert.Single(e.Conflicts).Reason);
         var leftovers = rig.User(InputRoute.ForDevices(DeviceFilter.UnclaimedJoypads));
+        var second = Assert.Throws<InputRouteConflictException>(() => rig.Host.CreateUser(InputRoute.ForDevices(DeviceFilter.UnclaimedJoypads).Shared()));
+        Assert.Equal(InputRouteConflictReason.FiltersOverlap, Assert.Single(second.Conflicts).Reason);
         Assert.DoesNotContain(leftovers, rig.Host.GetDeviceUsers(rig.Pad1));
         any.Close();
         Assert.Equal(new[] { leftovers }, rig.Host.GetDeviceUsers(rig.Pad1));
@@ -239,20 +242,77 @@ public sealed class InputRouteTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void ARouteChangeFromItsOwnCallback_CutsWhenItsTickEnds()
+    public void ARouteChangeFromItsOwnCallback_CommitsWhenTheStepEnds_AndItsQueuedEventsStartNothingMore()
     {
         using var rig = new Rig2();
         var user = rig.User(InputRoute.ForDevices(rig.Pad0));
+        var other = rig.User(InputRoute.ForDevices(rig.Pad1));
         var seen = new List<Seen>();
+        var otherSeen = new List<Seen>();
         var runtime = user.State.Runtime;
-        runtime.Bind(rig.Jump, ActionEvents.Started, _ => { seen.Add(new Seen("Started")); user.SetRoute(InputRoute.ForDevices(rig.Pad1)); });
+        runtime.Bind(rig.Jump, ActionEvents.Started, _ =>
+        {
+            seen.Add(new Seen("Started"));
+            if (seen.Count == 1) rig.Host.TransferDevice(rig.Pad0, other);
+        });
         runtime.Bind(rig.Jump, ActionEvents.Canceled | ActionEvents.Completed, e => seen.Add(new Seen(e.Event.ToString(), e.EndReason)));
+        other.State.Runtime.Bind(rig.Jump, ActionEvents.Started | ActionEvents.Canceled | ActionEvents.Completed, e => otherSeen.Add(new Seen(e.Event.ToString())));
+
+        // Press, release, press, all queued for the user before the tick: the first press's callback hands the pad on.
+        rig.Press(0, true);
+        rig.Press(0, false);
         rig.Press(0, true);
         rig.Tick();
-        Assert.Equal(new[] { new Seen("Started") }, seen);   // the step in progress is not re-routed
-        Assert.Null(user.State.PendingCuts);                 // applied when the tick ended, for the next tick to see
-        rig.Tick();
+        // The step in progress is not re-routed; the cut lands when it ends; the queued release and second press are
+        // the old owner's no more, and are not given to the new one either.
         Assert.Equal(new[] { new Seen("Started"), new Seen("Canceled", InputEndReason.DeviceReassigned) }, seen);
+        Assert.Empty(otherSeen);
+        rig.Press(0, false);
+        rig.Press(0, true);
+        rig.Tick();
+        Assert.Equal(new[] { new Seen("Started") }, otherSeen);
+        Assert.Equal(2, seen.Count);
+    }
+
+    [Fact]
+    public void AClaimGivenBackWithinTheSameStep_IsNotCut()
+    {
+        using var rig = new Rig2();
+        var seen = new List<Seen>();
+        var user = rig.User(InputRoute.ForDevices(rig.Pad0), seen);
+        user.State.Runtime.Bind(rig.Jump, ActionEvents.Started, _ =>
+        {
+            user.SetRoute(InputRoute.ForDevices());              // gives pad 0 up
+            user.SetRoute(InputRoute.ForDevices(rig.Pad0));      // and takes it back
+        });
+        rig.Press(0, true);
+        rig.Tick();
+        rig.Tick();
+        Assert.Equal(new[] { new Seen("Started") }, seen);
+        Assert.True(rig.Held(user));
+    }
+
+    [Fact]
+    public void APadDisconnectedInACallback_IsCutWhenTheStepEnds_EvenIfItCameBackMeanwhile()
+    {
+        using var rig = new Rig2();
+        var seen = new List<Seen>();
+        var user = rig.User(InputRoute.ForDevices(rig.Pad0), seen);
+        int callbacks = 0;
+        user.State.Runtime.Bind(rig.Jump, ActionEvents.Started, _ =>
+        {
+            if (callbacks++ > 0) return;
+            rig.Host.NotifyJoypadConnection(0, false);                                  // the route still claims the pad
+            rig.Host.NotifyJoypadConnection(2, true, "guid-0", "serial-0", "Pad 0");     // and it is back, elsewhere
+        });
+        rig.Press(0, true);
+        rig.Tick();
+        Assert.Equal(new[] { new Seen("Started"), new Seen("Canceled", InputEndReason.DeviceDisconnected) }, seen);
+        Assert.Same(rig.Pad0, rig.Host.GetJoypadDevice(2));
+        rig.Host.FeedEvent(new InputEventJoypadButton { Device = 2, ButtonIndex = JoyButton.A, Pressed = true });
+        rig.Tick();
+        Assert.Equal(new Seen("Started"), seen[^1]);
+        Assert.True(rig.Held(user));
     }
 
     [Fact]
@@ -275,6 +335,8 @@ public sealed class InputRouteTests(EngineFixture fixture)
         using var rig = new Rig2();
         var route = InputRoute.ForDevices(rig.Pad0);
         var wider = route.WithDevices(rig.Pad1);
+        Assert.IsNotType<InputDeviceInfo[]>(route.Devices);   // no cast back to an array changes a route
+        Assert.Throws<NotSupportedException>(() => ((IList<InputDeviceInfo>)route.Devices)[0] = rig.Pad1);
         Assert.Equal(new[] { rig.Pad0 }, route.Devices);
         Assert.Equal(new[] { rig.Pad0, rig.Pad1 }, wider.Devices);
         Assert.Equal(new[] { rig.Pad1, rig.Pad1 }.Distinct(), wider.Replace(rig.Pad0, rig.Pad1).Devices);

@@ -20,6 +20,15 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   a user that loses a window or a device has its held input there cut off (`DeviceReassigned`, `DeviceDisconnected`),
   never released. GDScript: `window_route`, `device_route`, `get_device_users`, `transfer_device`, `get_devices`,
   `get_device`, the route's and the device's snake_case members, `set_route` and `try_set_route`.
+- Routes, second part: `DeviceLost`, `DeviceRegained`, `HasDevices` and `DevicesAvailableChanged` on users;
+  `EnhancedInput.UnclaimedDeviceUsed` (the joining event reaches no user; a handler may feed it once);
+  `InputRoute.WithPointerRegion` (split screen: a press stays with the user it started with) and `WithInputMap`
+  (main host only, one route at a time); a returning pad without a serial goes back to the user who lost one of
+  its model first. A route change from a callback commits when the step ends and drops the old owner's queued,
+  unevaluated input on what it lost; a disconnect is always cut. A disposed `InputUser` handle throws on every
+  member. `InputRoute.Devices` is a read-only collection. Two `UnclaimedJoypads` routes conflict unless both are
+  shared. GDScript: `has_devices`, `with_pointer_region`, `with_input_map`, `get_pointer_region`,
+  `polls_input_map`, and `get_filter` on a conflict.
 - A validation harness for the runtime work (docs/architecture.md §7): trace files and a recorder of every
   evaluation step, a comparer that reports the first divergent step with a replay command, golden traces, seeded
   property traces with shrinking, and latency tests through Godot's input path and real frames (RTV-4 … RTV-7).

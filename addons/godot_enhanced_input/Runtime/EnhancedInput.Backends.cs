@@ -126,6 +126,7 @@ public partial class EnhancedInput
         device.Role = device.Profile?.Role ?? GuessCustomRole(deviceType, name);
         DeviceConnected?.Invoke(device);
         EmitSignal(SignalName.DeviceConnectionChanged, device.Id, true);
+        if (reconnect) DeviceCame(device);
         return device;
     }
 
@@ -156,11 +157,12 @@ public partial class EnhancedInput
             try { player.ReleaseHapticDevice(device); }
             catch (Exception e) { GD.PushError($"[GodotEnhancedInput] device {device.Id} failed to stop haptic output: {e}"); }
         }
-        CutDevice(device, InputEndReason.DeviceDisconnected);
+        var losers = DeviceGoing(device, InputEndReason.DeviceDisconnected);
         device.IsDeviceConnected = false;
         foreach (var player in _players) player.Raw.ClearCustomDevice(device.DeviceType, device.Index);
         DeviceDisconnected?.Invoke(device);
         EmitSignal(SignalName.DeviceConnectionChanged, device.Id, false);
+        DeviceGone(device, losers);
     }
 
     /// <summary>Marks a backend device disconnected by its type and runtime index.</summary>
@@ -286,7 +288,8 @@ public partial class EnhancedInput
     {
         EnsureDefaultPlayer();
         var key = SourceKey.ForDeviceControl(deviceType, control, runtime);
-        if (HasUsers) RouteDeviceToUsers(deviceType, runtime, r =>
+        if (UnclaimedBackendUse(deviceType, runtime, control, value, tracked, clear)) { }   // reaches no user; players as before
+        else if (HasUsers) RouteDeviceToUsers(deviceType, runtime, r =>
         {
             if (clear) r.ClearDeviceControl(key);
             else r.ReceiveDeviceControl(key, value, tracked);

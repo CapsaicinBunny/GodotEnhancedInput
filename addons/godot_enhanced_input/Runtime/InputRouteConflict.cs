@@ -13,6 +13,8 @@ public enum InputRouteConflictReason
     NotShared,
     /// <summary>Another user's exclusive filter can select the same devices (two AnyJoypad routes, say).</summary>
     FiltersOverlap,
+    /// <summary>Another user polls Godot's InputMap: only one route at a time can (§2.2 rule 10).</summary>
+    InputMapPolled,
 }
 
 /// <summary>One conflict between a route and the claims of another user of the same host.</summary>
@@ -49,12 +51,14 @@ public sealed partial class InputRouteConflict : RefCounted
     /// <summary>What is in conflict, for messages: a device id, a window name or a filter.</summary>
     public string What => Device != null ? Device.Id
         : Window != null ? (IsInstanceValid(Window) ? $"window {Window.Name}" : "a freed window")
+        : Reason == InputRouteConflictReason.InputMapPolled ? "the InputMap"
         : $"filter {Filter}";
 
     public override string ToString() => Reason switch
     {
         InputRouteConflictReason.ClaimedExclusively => $"{What} is claimed exclusively by {Holder}",
         InputRouteConflictReason.NotShared => $"{What} is shared by {Holder}; only a shared route may claim it too",
+        InputRouteConflictReason.InputMapPolled => $"{What} is already polled by {Holder}; only one route at a time can poll it",
         _ => $"{What} of {Holder} selects the same devices",
     };
 

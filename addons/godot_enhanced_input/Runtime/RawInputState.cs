@@ -601,6 +601,16 @@ public sealed partial class RawInputState
         _gestureTracks.Clear();
     }
 
+    /// <summary>
+    /// The channels a window gives: keys, mouse buttons, pen, touch (with the handheld's sensors, which go with the
+    /// touchscreen) and game actions; what <see cref="ClearKeyboardMouse"/>, <see cref="ClearTouch"/> and
+    /// <see cref="ClearInputMapActions"/> cut together.
+    /// </summary>
+    internal static bool IsWindowChannel(in SourceKey key)
+        => key.Kind is RawKind.PhysicalKey or RawKind.LogicalKey or RawKind.KeyLabel or RawKind.MouseButton
+               or RawKind.PenPressure or RawKind.PenTilt or RawKind.PenEraser or RawKind.InputMapAction
+           || key.IsTouch || (key.Kind == RawKind.Motion && key.Device == SourceKey.Handheld);
+
     /// <summary>Cuts off every game action channel (InputEventAction input of a window that is no longer the player's).</summary>
     public void ClearInputMapActions(InputEndReason reason = InputEndReason.DeviceReassigned)
     {

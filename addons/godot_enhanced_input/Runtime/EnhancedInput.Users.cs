@@ -113,9 +113,10 @@ public partial class EnhancedInput
             runtime.Free();
         }
         _world.Release(state);
-        state.PendingCuts = null;
+        state.Missing = null;
         state.Lifecycle = UserLifecycle.Closed;
         SyncUserWindowRelays();   // its claims are gone
+        RefreshAvailability();    // filters of others may select its devices now
         state.Host = null;   // handlers see the tombstone: closed, no host
         var user = state.ExistingView;
         if (user != null)
@@ -134,7 +135,11 @@ public partial class EnhancedInput
     // GDScript down ends the process. So the connections are dropped here, and every engine copy this makes (the
     // list, its dictionaries, the callables) is released at once too. The handle's own entry is the bridge to its C#
     // event handlers, which are managed and go with the handle. Every signal InputUser declares is listed here.
-    internal static readonly StringName[] UserSignals = { InputUser.SignalName.Closed, InputUser.SignalName.RouteChanged };
+    internal static readonly StringName[] UserSignals =
+    {
+        InputUser.SignalName.Closed, InputUser.SignalName.RouteChanged, InputUser.SignalName.DeviceLost,
+        InputUser.SignalName.DeviceRegained, InputUser.SignalName.DevicesAvailableChanged,
+    };
 
     private static void EndConnections(InputUser user)
     {
@@ -169,7 +174,6 @@ public partial class EnhancedInput
             if (!state.IsOpen) continue;
             state.Runtime.Tick(delta);
             if (state.CloseDeferred) FinishClose(state);
-            else ApplyPendingCuts(state);
         }
     }
 

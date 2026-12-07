@@ -100,6 +100,7 @@ public partial class InputPlayer
                 Dispatch(final: false);
                 Raw.EndStep();
                 ReplanIfChanged();
+                RunAfterStep();
             }
 
             // The frame: every action, with the frame's per-frame amounts.
@@ -113,6 +114,7 @@ public partial class InputPlayer
             Dispatch(final: true);
             Raw.EndStep();
             _finalStep = false;
+            RunAfterStep();
             LastTickSteps = steps + 1;
         }
         finally
@@ -128,6 +130,7 @@ public partial class InputPlayer
         _delta = frameDelta;
         _inputTime += frameDelta;
 
+        RunAfterStep();   // anything asked for outside the steps (a failed tick, a callback of the outputs)
         AfterTickOutputs();
         EndTick();   // injections made during the tick (fire-action markers included) become the next tick's
         EndTickRecording();

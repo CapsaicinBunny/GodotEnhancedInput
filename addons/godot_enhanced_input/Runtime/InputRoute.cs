@@ -9,7 +9,7 @@ public enum DeviceFilter
 {
     /// <summary>Every joypad that no route claims explicitly.</summary>
     AnyJoypad,
-    /// <summary>Every joypad that no route claims explicitly and no other filter selects. Never conflicts.</summary>
+    /// <summary>Every joypad that no route claims explicitly and no other filter selects. Two such routes conflict unless both are shared.</summary>
     UnclaimedJoypads,
     /// <summary>Every XR device (the XR backend's) that no route claims explicitly.</summary>
     AnyXR,
@@ -21,7 +21,8 @@ public enum DeviceFilter
 /// How events reach an <see cref="InputUser"/> (api-proposal.md §2.2). Immutable: every With… returns a new route.
 /// A route claims a window (its keyboard, mouse, touch, pen and InputEventAction events), joypads and backend
 /// devices named explicitly, and devices selected by a filter. It is exclusive unless it is <see cref="Shared"/>.
-/// A <see cref="Manual"/> route receives nothing from Godot. Pointer regions and InputMap polling come later.
+/// A <see cref="Manual"/> route receives nothing from Godot. A window route can narrow its pointer events to a
+/// region (split screen), and one route of the main host can poll Godot's InputMap.
 /// </summary>
 [GlobalClass]
 public sealed partial class InputRoute : RefCounted
@@ -58,14 +59,48 @@ public sealed partial class InputRoute : RefCounted
     /// <summary>The window whose events the route claims, or null.</summary>
     public Window Window { get; private init; }
 
-    /// <summary>The devices the route claims explicitly, in the order they were added.</summary>
-    public IReadOnlyList<InputDeviceInfo> Devices => _devices;
+    private System.Collections.ObjectModel.ReadOnlyCollection<InputDeviceInfo> _devicesView;
+
+    /// <summary>The devices the route claims explicitly, in the order they were added (read-only: no cast changes a route).</summary>
+    public IReadOnlyList<InputDeviceInfo> Devices => _devicesView ??= Array.AsReadOnly(_devices);
 
     /// <summary>The filter that selects more devices, or null.</summary>
     public DeviceFilter? Filter { get; private init; }
 
     /// <summary>Whether the route's claims may overlap other shared claims (sharing is mutual, §2.2 rule 2).</summary>
     public bool IsShared { get; private init; }
+
+    /// <summary>The region its window's pointer events must start in to reach the user, or null (the whole window).</summary>
+    public Control PointerRegion { get; private init; }
+
+    /// <summary>Whether the user polls Godot's InputMap (<see cref="WithInputMap"/>).</summary>
+    public bool PollsInputMap { get; private init; }
+
+    /// <summary>
+    /// This route with its window's pointer events (mouse, touch, pen) narrowed to a region: an event inside the region
+    /// reaches the user, and a press, drag or touch that starts inside stays with the user until it is released, even
+    /// outside (§2.2 rule 7). The window's other events are not narrowed. Two users that split one window share it:
+    /// both routes are <see cref="Shared"/>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No region.</exception>
+    /// <exception cref="ArgumentException">The route claims no window.</exception>
+    public InputRoute WithPointerRegion(Control region)
+    {
+        ArgumentNullException.ThrowIfNull(region);
+        if (Window == null) throw new ArgumentException("A pointer region narrows a window route: make one with InputRoute.ForWindow.", nameof(region));
+        return Copy(_devices, region, PollsInputMap);
+    }
+
+    /// <summary>
+    /// This route plus Godot's InputMap, polled: global state that bypasses routes and the GUI (§2.2 rule 10). Only a
+    /// route of the main host (<see cref="EnhancedInput.Instance"/>) can ask for it, and only one route at a time.
+    /// </summary>
+    /// <exception cref="ArgumentException">A manual route, which receives nothing from Godot.</exception>
+    public InputRoute WithInputMap()
+    {
+        if (IsManual) throw new ArgumentException("A manual route receives nothing from Godot, InputMap included.");
+        return Copy(_devices, PointerRegion, true);
+    }
 
     /// <summary>This route plus more devices, claimed explicitly.</summary>
     /// <exception cref="ArgumentException">A manual route, or a device that cannot be claimed (see <see cref="ForDevices(InputDeviceInfo[])"/>).</exception>
@@ -75,7 +110,7 @@ public sealed partial class InputRoute : RefCounted
         var added = new List<InputDeviceInfo>(_devices);
         foreach (var device in Checked(devices))
             if (!added.Contains(device)) added.Add(device);
-        return Copy(added.ToArray());
+        return Copy(added.ToArray(), PointerRegion, PollsInputMap);
     }
 
     /// <summary>This route without these devices (a device it does not claim is ignored).</summary>
@@ -83,7 +118,7 @@ public sealed partial class InputRoute : RefCounted
     {
         var kept = new List<InputDeviceInfo>(_devices);
         foreach (var device in devices ?? NoDevices) kept.Remove(device);
-        return Copy(kept.ToArray());
+        return Copy(kept.ToArray(), PointerRegion, PollsInputMap);
     }
 
     /// <summary>This route with one device in place of another (the new one at the old one's place).</summary>
@@ -96,13 +131,14 @@ public sealed partial class InputRoute : RefCounted
         devices.RemoveAt(at);
         var replacement = Checked(new[] { to })[0];
         if (!devices.Contains(replacement)) devices.Insert(at, replacement);
-        return Copy(devices.ToArray());
+        return Copy(devices.ToArray(), PointerRegion, PollsInputMap);
     }
 
     /// <summary>This route, with claims that may overlap other shared claims.</summary>
     public InputRoute Shared() => new()
     {
         IsManual = IsManual, Window = Window, _devices = _devices, Filter = Filter, IsShared = true, _built = _built,
+        PointerRegion = PointerRegion, PollsInputMap = PollsInputMap,
     };
 
     /// <summary>Whether the route was made by one of its factories (Godot's parameterless constructor makes an empty one).</summary>
@@ -119,17 +155,21 @@ public sealed partial class InputRoute : RefCounted
         _ => false,
     };
 
-    /// <summary>Whether two filters can select the same device (UnclaimedJoypads yields to every other filter).</summary>
+    /// <summary>
+    /// Whether two filters can select the same device. UnclaimedJoypads yields to every other filter, so it overlaps
+    /// only another UnclaimedJoypads route: those share the leftover pads only when both are shared, like any claim.
+    /// </summary>
     internal static bool FiltersOverlap(DeviceFilter a, DeviceFilter b)
     {
-        if (a == DeviceFilter.UnclaimedJoypads || b == DeviceFilter.UnclaimedJoypads) return false;
         if (a == b) return true;
+        if (a == DeviceFilter.UnclaimedJoypads || b == DeviceFilter.UnclaimedJoypads) return false;
         return (a, b) is (DeviceFilter.AnyXR, DeviceFilter.AnyBackendDevice) or (DeviceFilter.AnyBackendDevice, DeviceFilter.AnyXR);
     }
 
-    private InputRoute Copy(InputDeviceInfo[] devices) => new()
+    private InputRoute Copy(InputDeviceInfo[] devices, Control region, bool pollsInputMap) => new()
     {
         IsManual = IsManual, Window = Window, _devices = devices, Filter = Filter, IsShared = IsShared, _built = _built,
+        PointerRegion = region, PollsInputMap = pollsInputMap,
     };
 
     private static InputDeviceInfo[] Checked(InputDeviceInfo[] devices)
@@ -159,6 +199,18 @@ public sealed partial class InputRoute : RefCounted
 
     /// <summary>GDScript: this route with one device in place of another (<see cref="Replace"/>).</summary>
     public InputRoute replace(InputDeviceInfo from, InputDeviceInfo to) => Scripted(() => Replace(from, to), "replace");
+
+    /// <summary>GDScript: this route with its pointer events narrowed to a region (<see cref="WithPointerRegion"/>).</summary>
+    public InputRoute with_pointer_region(Control region) => Scripted(() => WithPointerRegion(region), "with_pointer_region");
+
+    /// <summary>GDScript: this route plus Godot's InputMap, polled (<see cref="WithInputMap"/>).</summary>
+    public InputRoute with_input_map() => Scripted(WithInputMap, "with_input_map");
+
+    /// <summary>GDScript: the pointer region, or null.</summary>
+    public Control get_pointer_region() => PointerRegion;
+
+    /// <summary>GDScript: whether the route polls Godot's InputMap.</summary>
+    public bool polls_input_map() => PollsInputMap;
 
     /// <summary>GDScript: this route, shared (<see cref="Shared"/>).</summary>
     public InputRoute shared() => Shared();
@@ -203,6 +255,8 @@ public sealed partial class InputRoute : RefCounted
         if (Window != null) parts.Add(IsInstanceValid(Window) ? $"window {Window.Name}" : "window (freed)");
         foreach (var device in _devices) parts.Add(device.Id);
         if (Filter is { } filter) parts.Add(filter.ToString());
+        if (PointerRegion != null) parts.Add(IsInstanceValid(PointerRegion) ? $"region {PointerRegion.Name}" : "region (freed)");
+        if (PollsInputMap) parts.Add("InputMap");
         var text = parts.Count == 0 ? "no devices" : string.Join(", ", parts);
         return IsShared ? text + " (shared)" : text;
     }
