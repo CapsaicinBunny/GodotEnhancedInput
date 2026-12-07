@@ -200,7 +200,7 @@ Per-device signals on the user: `DeviceLost(device)` and `DeviceRegained(device)
   pressed pointer stays with its user within the window it was pressed in: a pointer is its window, device and id,
   so the same touch index in two windows is two pointers. A pointer held in a region that is freed or leaves the
   tree is cut off (`FocusLost`) at its next event, never left waiting for a release that will not reach its user.
-- **InputMap (rule 10).** The main host is `EnhancedInput.Instance` until `IsMainHost` lands. Losing the InputMap
+- **InputMap (rule 10).** The main host is the one with `IsMainHost` that is `EnhancedInput.Instance`. Losing the InputMap
   is a cut like any other loss. Polled actions and a window's game action events share their channels, so a user
   that has both and loses one has those actions cut either way.
 - Until slice 4 retires the player entry points, players keep receiving as before: routes exclude other users,
@@ -1032,6 +1032,25 @@ runtime.
 
 Generated input classes take the user explicitly, for example `GameInput.Shared.Gameplay.Push(user)` and
 `GameInput.Shared.ReadMove(user)` (a `Vector2`). Nothing in generated code defaults to a user.
+
+**As built (phase 3, slice 4d, first part).** `EnhancedInput.IsMainHost` (on by default): only a main host becomes
+`Instance` when it enters the tree, takes the project settings and answers the debugger, and only its routes can poll
+the InputMap; turning it off while it is `Instance` gives that up. Until players are retired (4e), the player a host
+still makes for itself neither polls nor mirrors the InputMap on a host that is not the main host, and takes no pad
+nobody gave it. `InputUserNode` creates its user when it enters the
+tree and closes it when it leaves (a re-entered node has a new user). Exported: `Route` (`InputUserNodeRoute`:
+`MainWindow`, `ParentWindow`, `Devices`, `Manual`), `Devices` (the filter of a `Devices` route), `Shared`,
+`Configuration` (null: the host's; its startup contexts are pushed), `Contexts` (pushed after them), `ProfileId`,
+`OwnHost`, `TickInProcess`, `ListenToInput`; the user is named after the node. It exposes `User` and `Host`, raises
+`UserCreated`, and forwards `ActionStarted` … `ActionCanceled`. A route the host refuses (a conflict) or a missing
+main host leaves the node without a user and says so with an error. Its own host (`IsMainHost` off) is an internal
+child that the node ticks in `_Process`, publishes frames for, and feeds from `_Input`/`_UnhandledInput` by the host's
+`GuiPolicy` as the main host does: the host's own callbacks are off, so the same code runs in the editor, where only
+tool scripts get callbacks. `InputJoinAdapter` listens to its host's `UnclaimedDeviceUsed` while in the tree (`Host`,
+else `Instance`); a button pressed on an unclaimed joypad creates a user with `InputRoute.ForDevices(pad)` while fewer
+than `MaxUsers` of its users are open, then raises `UserJoined(user, device)`. With `ConsumeJoinPress` off the new user
+is fed the press, once, before `UserJoined`. `JoinMode.Manual` turns joining off. A stick, or a backend device, joins
+nobody: a press does. The users are the game's: leaving the tree does not close them.
 
 ## 7. Mapping from today's API
 

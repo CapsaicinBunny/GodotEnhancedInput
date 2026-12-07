@@ -11,8 +11,33 @@ namespace GodotEnhancedInput;
 /// </summary>
 public partial class EnhancedInput : Node
 {
-    /// <summary>The active instance (normally the autoload).</summary>
+    /// <summary>
+    /// The main host (normally the autoload), or null. Only a host with <see cref="IsMainHost"/> sets it, when it
+    /// enters the tree. A convenient reference to the usual host, not a second way to create users: every member
+    /// of a host is an instance member.
+    /// </summary>
     public static EnhancedInput Instance { get; private set; }
+
+    private bool _isMainHost = true;
+
+    /// <summary>
+    /// Whether this is the game's main host (default): it becomes <see cref="Instance"/> when it enters the tree, takes
+    /// the project settings, answers the debugger and is the one host whose routes can poll Godot's InputMap
+    /// (<see cref="InputRoute.WithInputMap"/>). Off for an editor plugin's, a tool's or a test's own host. Turned off
+    /// while it is <see cref="Instance"/>, it stops being it; turned on, it becomes it the next time it enters the
+    /// tree. With two main hosts in the tree, the one that entered last is <see cref="Instance"/>, and none is once it
+    /// leaves.
+    /// </summary>
+    [Export]
+    public bool IsMainHost
+    {
+        get => _isMainHost;
+        set
+        {
+            _isMainHost = value;
+            if (!value && Instance == this) Instance = null;
+        }
+    }
 
     /// <summary>Player 0 of the active instance, or null when there is none.</summary>
     public static InputPlayer DefaultPlayer => Instance?.GetPlayer(0);
@@ -212,6 +237,14 @@ public partial class EnhancedInput : Node
             player.ReceivesUnownedJoypads = false;
             player.PollInputMap = false;   // the InputMap is global state: one player reads it
         }
+        if (!IsMainHost)
+        {
+            // The InputMap is the main host's (§2.1): a tool's or a test's own host neither reads nor writes it, and
+            // its player takes no pad that nobody gave it.
+            player.PollInputMap = false;
+            player.MirrorsToInputMap = false;
+            player.ReceivesUnownedJoypads = false;
+        }
         _players.Add(player);
         AddChild(player);
         if (_configuration != null) player.LoadConfiguration(_configuration);
@@ -297,15 +330,18 @@ public partial class EnhancedInput : Node
     /// <inheritdoc/>
     public override void _EnterTree()
     {
-        Instance = this;
-        if (!Engine.IsEditorHint()) EnhancedInputSettings.ApplyTo(this);
+        if (IsMainHost)
+        {
+            Instance = this;
+            if (!Engine.IsEditorHint()) EnhancedInputSettings.ApplyTo(this);
+        }
         EnsureDefaultPlayer();
         if (!_joySignalConnected)
         {
             Input.Singleton.JoyConnectionChanged += OnJoyConnectionChanged;
             _joySignalConnected = true;
         }
-        RegisterDebuggerCapture();
+        if (IsMainHost) RegisterDebuggerCapture();
     }
 
     /// <inheritdoc/>

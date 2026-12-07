@@ -93,7 +93,8 @@ public sealed partial class InputRoute : RefCounted
 
     /// <summary>
     /// This route plus Godot's InputMap, polled: global state that bypasses routes and the GUI (§2.2 rule 10). Only a
-    /// route of the main host (<see cref="EnhancedInput.Instance"/>) can ask for it, and only one route at a time.
+    /// route of the main host (<see cref="EnhancedInput.IsMainHost"/>, <see cref="EnhancedInput.Instance"/>) can ask for it, and only one
+    /// route at a time.
     /// </summary>
     /// <exception cref="ArgumentException">A manual route, which receives nothing from Godot.</exception>
     public InputRoute WithInputMap()

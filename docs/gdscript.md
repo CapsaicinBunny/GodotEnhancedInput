@@ -134,5 +134,7 @@ scopes and subscriptions end when it closes.
 | `with_devices(devices)`, `without_devices(devices)`, `replace(from, to)`, `shared()`, `with_pointer_region(control)`, `with_input_map()`, `is_manual()`, `is_shared()`, `get_window()`, `get_devices()`, `get_filter()`, `get_pointer_region()`, `polls_input_map()` | on a route (each change returns a new route) |
 | `get_id()`, `get_kind()`, `is_joypad()`, `get_index()`, `get_name()`, `get_display_name()`, `get_guid()`, `get_serial()`, `get_device_type()`, `get_role()`, `is_device_connected()` | on a device (`is_connected` is Godot's signal query, hence `is_device_connected`) |
 | `get_reason()`, `get_holder()`, `get_device()`, `get_window()`, `get_filter()`, `get_message()` | on a route conflict |
+| `get_user()`, `get_host()` | on an `InputUserNode`: the user it made (null while it is out of the tree), and the host the user belongs to |
+| `get_users()`, `get_host()`, `set_host(host)` | on an `InputJoinAdapter`: the users it made that are still open; the host it listens to (set it before the node enters the tree; null: the autoload) |
 
 Signals keep their C# names (`Closed`, `ActionTriggered`): Godot does not rename them.

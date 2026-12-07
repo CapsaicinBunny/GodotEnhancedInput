@@ -33,8 +33,8 @@ public partial class EnhancedInput
         EnsureBuiltinDevices();
         foreach (var device in route.Devices)
             if (!_devices.Contains(device)) throw new ArgumentException($"{device.Id} is not a device of this host.", nameof(route));
-        if (route.PollsInputMap && Instance != this)
-            throw new ArgumentException("Only a route of the main host (EnhancedInput.Instance) can poll Godot's InputMap.", nameof(route));
+        if (route.PollsInputMap && (!IsMainHost || Instance != this))
+            throw new ArgumentException("Only a route of the main host (IsMainHost, EnhancedInput.Instance) can poll Godot's InputMap.", nameof(route));
     }
 
     /// <summary>The conflicts of a route with every other open user's claims (rules 1, 2 and 4).</summary>

@@ -322,12 +322,12 @@ public enum TouchChannel
     Velocity,
 }
 
-/// <summary>How joypads that nobody owns become a player's.</summary>
+/// <summary>Whether a button press on a joypad nobody has makes someone join (<see cref="InputJoinAdapter.JoinMode"/>).</summary>
 public enum JoinMode
 {
-    /// <summary>Only <see cref="EnhancedInput.AssignJoypad(InputPlayer, int)"/> assigns joypads.</summary>
+    /// <summary>A press joins nobody: the game creates users itself (or assigns joypads with <see cref="EnhancedInput.AssignJoypad(InputPlayer, int)"/>).</summary>
     Manual,
-    /// <summary>A button press on an unowned joypad assigns it (creating a player if needed).</summary>
+    /// <summary>A button press on a joypad nobody has makes a user for it (a player, for the host's own players).</summary>
     OnButtonPress,
 }
 

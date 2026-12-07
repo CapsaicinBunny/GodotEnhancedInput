@@ -1576,6 +1576,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public bool FeedEvent(Godot.InputEvent event, GodotEnhancedInput.IntakeStage stage = 0)
   public bool FeedEvent(Godot.InputEvent event, GodotEnhancedInput.IntakeStage stage, System.Collections.Generic.IReadOnlyCollection<GodotEnhancedInput.InputPlayer> onlyPlayers)
   public bool IsJoypadReconnectPending(int device)
+  public bool IsMainHost { get; set; }
   public bool ReleaseStuckInput { get; set; }
   public bool RemovePlayer(GodotEnhancedInput.InputPlayer player)
   public bool ResetInputOnFocusLoss { get; set; }
@@ -2464,6 +2465,21 @@ static class GodotEnhancedInput.InputGlyphs
   public static string NameOf(string path)
   public static string PathOf(string glyph)
   public static void ClearCache()
+class GodotEnhancedInput.InputJoinAdapter : Godot.Node
+  protected void EmitSignalUserJoined(GodotEnhancedInput.InputUser user, GodotEnhancedInput.InputDeviceInfo device)
+  public .ctor()
+  public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_users()
+  public GodotEnhancedInput.EnhancedInput Host { get; set; }
+  public GodotEnhancedInput.EnhancedInput get_host()
+  public GodotEnhancedInput.JoinMode JoinMode { get; set; }
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputUser> Users { get; }
+  public bool ConsumeJoinPress { get; set; }
+  public event GodotEnhancedInput.InputJoinAdapter.UserJoinedEventHandler UserJoined
+  public int MaxUsers { get; set; }
+  public override void _EnterTree()
+  public override void _ExitTree()
+  public void set_host(GodotEnhancedInput.EnhancedInput host)
+delegate GodotEnhancedInput.InputJoinAdapter.UserJoinedEventHandler(GodotEnhancedInput.InputUser user, GodotEnhancedInput.InputDeviceInfo device) -> void
 readonly struct GodotEnhancedInput.InputJoint
   public Godot.Quaternion Rotation { get; init; }
   public Godot.Transform3D Transform { get; }
@@ -3648,6 +3664,50 @@ sealed class GodotEnhancedInput.InputUserModes : Godot.RefCounted
   public void SetSetting(string name, double value)
   public void Unlock()
 delegate GodotEnhancedInput.InputUserModes.ModeChangedEventHandler(GodotEnhancedInput.InputMode mode) -> void
+class GodotEnhancedInput.InputUserNode : Godot.Node
+  protected void EmitSignalActionCanceled(GodotEnhancedInput.EnhancedInputAction action)
+  protected void EmitSignalActionCompleted(GodotEnhancedInput.EnhancedInputAction action)
+  protected void EmitSignalActionOngoing(GodotEnhancedInput.EnhancedInputAction action)
+  protected void EmitSignalActionStarted(GodotEnhancedInput.EnhancedInputAction action)
+  protected void EmitSignalActionTriggered(GodotEnhancedInput.EnhancedInputAction action)
+  protected void EmitSignalUserCreated(GodotEnhancedInput.InputUser user)
+  public .ctor()
+  public Godot.Collections.Array<GodotEnhancedInput.EnhancedInputMappingContext> Contexts { get; set; }
+  public GodotEnhancedInput.DeviceFilter Devices { get; set; }
+  public GodotEnhancedInput.EnhancedInput Host { get; }
+  public GodotEnhancedInput.EnhancedInput get_host()
+  public GodotEnhancedInput.EnhancedInputConfig Configuration { get; set; }
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public GodotEnhancedInput.InputUserNodeRoute Route { get; set; }
+  public bool ListenToInput { get; set; }
+  public bool OwnHost { get; set; }
+  public bool Shared { get; set; }
+  public bool TickInProcess { get; set; }
+  public event GodotEnhancedInput.InputUserNode.ActionCanceledEventHandler ActionCanceled
+  public event GodotEnhancedInput.InputUserNode.ActionCompletedEventHandler ActionCompleted
+  public event GodotEnhancedInput.InputUserNode.ActionOngoingEventHandler ActionOngoing
+  public event GodotEnhancedInput.InputUserNode.ActionStartedEventHandler ActionStarted
+  public event GodotEnhancedInput.InputUserNode.ActionTriggeredEventHandler ActionTriggered
+  public event GodotEnhancedInput.InputUserNode.UserCreatedEventHandler UserCreated
+  public override void _EnterTree()
+  public override void _ExitTree()
+  public override void _Input(Godot.InputEvent event)
+  public override void _PhysicsProcess(double delta)
+  public override void _Process(double delta)
+  public override void _UnhandledInput(Godot.InputEvent event)
+  public string ProfileId { get; set; }
+delegate GodotEnhancedInput.InputUserNode.ActionCanceledEventHandler(GodotEnhancedInput.EnhancedInputAction action) -> void
+delegate GodotEnhancedInput.InputUserNode.ActionCompletedEventHandler(GodotEnhancedInput.EnhancedInputAction action) -> void
+delegate GodotEnhancedInput.InputUserNode.ActionOngoingEventHandler(GodotEnhancedInput.EnhancedInputAction action) -> void
+delegate GodotEnhancedInput.InputUserNode.ActionStartedEventHandler(GodotEnhancedInput.EnhancedInputAction action) -> void
+delegate GodotEnhancedInput.InputUserNode.ActionTriggeredEventHandler(GodotEnhancedInput.EnhancedInputAction action) -> void
+delegate GodotEnhancedInput.InputUserNode.UserCreatedEventHandler(GodotEnhancedInput.InputUser user) -> void
+enum GodotEnhancedInput.InputUserNodeRoute : int
+  MainWindow = 0
+  ParentWindow = 1
+  Devices = 2
+  Manual = 3
 sealed class GodotEnhancedInput.InputUserOptions : Godot.RefCounted
   public .ctor()
   public GodotEnhancedInput.EnhancedInputConfig Configuration { get; set; }

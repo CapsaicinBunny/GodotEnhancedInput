@@ -53,6 +53,12 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   `Modes` and `Sensors` now see its pads too.
 - `user.Recording` (record, replay, `InputRecording.ReplayInto(user)`; GDScript through files) and `user.Diagnostics`
   (state text, profiler, hardware monitor, modifier memory, counters, `ReadRaw`), completing the feature objects.
+- Adapters (phase 3, fourth step, 4d): `EnhancedInput.IsMainHost` (only a main host becomes `Instance`, takes the
+  project settings and polls the InputMap); `InputUserNode`, a node that creates a user on entering the tree and closes
+  it on leaving (route kind, `Shared`, configuration, contexts, profile id; forwards the action signals), with
+  `OwnHost` for tools and editor plugins (it ticks and feeds a host of its own); `InputJoinAdapter`, joining as a game
+  policy: a press on an unclaimed joypad creates a user for it, up to `MaxUsers`, consumed or fed once
+  (`ConsumeJoinPress`), raising `UserJoined`.
 - Routes and handles, from the review of the third step: a pressed pointer is captured per window, device and id (the
   same touch index in two windows is two pointers), and a pointer held in a region that went away is cut off
   (`FocusLost`) instead of waiting for a release; a frame's snapshot takes its provenance at the publication, with

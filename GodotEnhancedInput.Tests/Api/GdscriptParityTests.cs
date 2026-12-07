@@ -123,7 +123,7 @@ public sealed class GdscriptParityTests
         typeof(ContextHandle), typeof(InputScope), typeof(ActionSubscription),
         typeof(InputUserLayouts), typeof(InputUserPrompts), typeof(InputUserModes), typeof(InputUserView), typeof(InputUserSensors),
         typeof(InputUserRebinding), typeof(InputUserProfiles), typeof(InputUserOwnership), typeof(InputUserHaptics),
-        typeof(InputUserRecording), typeof(InputUserDiagnostics),
+        typeof(InputUserRecording), typeof(InputUserDiagnostics), typeof(InputUserNode), typeof(InputJoinAdapter),
     };
 
     // Each object's snake_case methods are callable on a real instance: its class is a script Godot knows (a C# class
@@ -133,6 +133,8 @@ public sealed class GdscriptParityTests
     {
         var jump = Make.Action("jump");
         var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var node = new InputUserNode();
+        var joining = new InputJoinAdapter();
         try
         {
             var user = host.CreateUser(InputRoute.Manual());
@@ -141,6 +143,7 @@ public sealed class GdscriptParityTests
                 user, user.Route, host.GetDevice("keyboard_mouse"), null, user.Process,
                 user.PushContext(Make.Context("game")), user.CreateScope(), user.On(jump, ActionEvents.Triggered, _ => { }),
                 user.Layouts, user.Prompts, user.Modes, user.View, user.Sensors, user.Rebinding, user.Profiles, user.Ownership, user.Haptics, user.Recording, user.Diagnostics,
+                node, joining,
             };
             var reader = Reader();
             for (int i = 0; i < UserApiTypes.Length; i++)
@@ -156,7 +159,7 @@ public sealed class GdscriptParityTests
             foreach (var feature in new[] { "layouts", "prompts", "modes", "view", "sensors", "rebinding", "profiles", "ownership", "haptics", "recording", "diagnostics" })
                 Assert.IsAssignableFrom<IUserFeature>(user.Get(feature).AsGodotObject());
         }
-        finally { host.Free(); }
+        finally { host.Free(); node.Free(); joining.Free(); }
     }
 
     [Fact]

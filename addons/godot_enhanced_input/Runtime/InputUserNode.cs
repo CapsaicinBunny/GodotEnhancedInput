@@ -1,0 +1,226 @@
+using System;
+using Godot;
+using Godot.Collections;
+
+namespace GodotEnhancedInput;
+
+/// <summary>Where the events of an <see cref="InputUserNode"/>'s user come from.</summary>
+public enum InputUserNodeRoute
+{
+    /// <summary>The host's window: keyboard, mouse and touch of the game window (<see cref="InputRoute.ForWindow"/>).</summary>
+    MainWindow,
+    /// <summary>The window the node is in (a sub-window of its own, say).</summary>
+    ParentWindow,
+    /// <summary>The devices <see cref="InputUserNode.Devices"/> selects (<see cref="InputRoute.ForDevices(DeviceFilter)"/>).</summary>
+    Devices,
+    /// <summary>Nothing from Godot: the user is fed, injected or replayed (<see cref="InputRoute.Manual"/>).</summary>
+    Manual,
+}
+
+/// <summary>
+/// An optional adapter (api-proposal.md §6): a node that creates an <see cref="InputUser"/> when it enters the tree and
+/// closes it when it leaves. A single-player game puts one in its main scene and reads <see cref="User"/>; the action
+/// signals of the user are forwarded by the node. Built only on the public API: the same as
+/// <c>EnhancedInput.Instance.CreateUser(route)</c> and <see cref="InputUser.Close"/>.
+/// <para>
+/// With <see cref="OwnHost"/> it runs a host of its own (<see cref="EnhancedInput.IsMainHost"/> off) for <c>@tool</c>
+/// scripts and editor plugins, where the autoload does not run: the node ticks it in <c>_Process</c>
+/// (<see cref="TickInProcess"/>) and gives it the events the node receives (<see cref="ListenToInput"/>). An editor
+/// plugin feeds it the viewport's events instead:
+/// <code>
+/// public override int _Forward3DGuiInput(Camera3D camera, InputEvent e)
+/// {
+///     _input.User.Feed(e);
+///     return _input.User.WasPressed(snap) ? (int)AfterGuiInput.Stop : (int)AfterGuiInput.Pass;
+/// }
+/// </code>
+/// </para>
+/// </summary>
+[Tool]
+[GlobalClass]
+public partial class InputUserNode : Node
+{
+    private EnhancedInput _ownHost;
+    private InputUser _user;
+
+    /// <summary>Where the user's events come from (read when the node enters the tree).</summary>
+    [Export] public InputUserNodeRoute Route { get; set; } = InputUserNodeRoute.MainWindow;
+
+    /// <summary>The devices of a <see cref="InputUserNodeRoute.Devices"/> route.</summary>
+    [Export] public DeviceFilter Devices { get; set; } = DeviceFilter.AnyJoypad;
+
+    /// <summary>Whether the route is shared with other shared routes (<see cref="InputRoute.Shared"/>).</summary>
+    [Export] public bool Shared { get; set; }
+
+    /// <summary>The configuration the user loads (null: its host's). Its startup contexts are pushed.</summary>
+    [Export] public EnhancedInputConfig Configuration { get; set; }
+
+    /// <summary>Contexts pushed on the user when it is created, after the configuration's startup contexts.</summary>
+    [Export] public Array<EnhancedInputMappingContext> Contexts { get; set; } = new();
+
+    /// <summary>The profile the user's rebinds are saved under (empty: one made from its id, which does not last).</summary>
+    [Export] public string ProfileId { get; set; } = string.Empty;
+
+    /// <summary>Run a host of its own instead of using <see cref="EnhancedInput.Instance"/> (read when the node enters the tree).</summary>
+    [Export] public bool OwnHost { get; set; }
+
+    /// <summary>With <see cref="OwnHost"/>: tick the host in <c>_Process</c> (default). Off: call <see cref="EnhancedInput.Tick"/> yourself.</summary>
+    [Export] public bool TickInProcess { get; set; } = true;
+
+    /// <summary>With <see cref="OwnHost"/>: give the host the events this node receives. Editor plugins feed events instead.</summary>
+    [Export] public bool ListenToInput { get; set; } = true;
+
+    /// <summary>Raised when the node created its user (on entering the tree).</summary>
+    [Signal] public delegate void UserCreatedEventHandler(InputUser user);
+
+    /// <summary>Forwarded from the user: <see cref="InputUser.ActionStarted"/>.</summary>
+    [Signal] public delegate void ActionStartedEventHandler(EnhancedInputAction action);
+
+    /// <summary>Forwarded from the user: <see cref="InputUser.ActionOngoing"/>.</summary>
+    [Signal] public delegate void ActionOngoingEventHandler(EnhancedInputAction action);
+
+    /// <summary>Forwarded from the user: <see cref="InputUser.ActionTriggered"/>.</summary>
+    [Signal] public delegate void ActionTriggeredEventHandler(EnhancedInputAction action);
+
+    /// <summary>Forwarded from the user: <see cref="InputUser.ActionCompleted"/>.</summary>
+    [Signal] public delegate void ActionCompletedEventHandler(EnhancedInputAction action);
+
+    /// <summary>Forwarded from the user: <see cref="InputUser.ActionCanceled"/>.</summary>
+    [Signal] public delegate void ActionCanceledEventHandler(EnhancedInputAction action);
+
+    /// <summary>Creates the node.</summary>
+    public InputUserNode()
+    {
+        ProcessMode = ProcessModeEnum.Always;
+        // Tick an own host before gameplay nodes read input, as the main host does.
+        ProcessPriority = int.MinValue;
+        ProcessPhysicsPriority = int.MinValue;
+    }
+
+    /// <summary>The user, while the node is in the tree and the user is open; null otherwise.</summary>
+    public InputUser User => _user != null && IsInstanceValid(_user) && _user.IsOpen ? _user : null;
+
+    /// <summary>The host the user belongs to: the node's own (<see cref="OwnHost"/>) or the main host.</summary>
+    public EnhancedInput Host => _ownHost != null && IsInstanceValid(_ownHost) ? _ownHost : _user?.Host;
+
+    /// <inheritdoc/>
+    public override void _EnterTree()
+    {
+        EnhancedInput host;
+        if (OwnHost)
+        {
+            if (_ownHost == null || !IsInstanceValid(_ownHost))
+            {
+                // Ticked and fed by this node, so it also runs in the editor, where the host's own callbacks do not.
+                _ownHost = new EnhancedInput
+                {
+                    Name = "Host",
+                    IsMainHost = false,
+                    TickMode = TickMode.Manual,
+                    ProcessMode = ProcessModeEnum.Disabled,
+                };
+                AddChild(_ownHost, false, InternalMode.Front);
+            }
+            host = _ownHost;
+        }
+        else
+        {
+            host = EnhancedInput.Instance;
+            if (host == null)
+            {
+                // The editor runs no autoload: a scene open there gets its user when it runs.
+                if (!Engine.IsEditorHint())
+                    GD.PushError($"[GodotEnhancedInput] InputUserNode {Name}: no main host (EnhancedInput.Instance). Add the autoload, or turn on OwnHost.");
+                return;
+            }
+        }
+
+        try { _user = host.CreateUser(MakeRoute(host), new InputUserOptions { Name = Name, ProfileId = ProfileId ?? string.Empty, Configuration = Configuration }); }
+        catch (Exception e) when (e is InputRouteConflictException or ArgumentException)
+        {
+            GD.PushError($"[GodotEnhancedInput] InputUserNode {Name}: no user: {e.Message}");
+            return;
+        }
+        foreach (var context in Contexts)
+            if (context != null) _user.PushContext(context);
+        _user.ActionStarted += OnStarted;
+        _user.ActionOngoing += OnOngoing;
+        _user.ActionTriggered += OnTriggered;
+        _user.ActionCompleted += OnCompleted;
+        _user.ActionCanceled += OnCanceled;
+        EmitSignal(SignalName.UserCreated, _user);
+    }
+
+    /// <inheritdoc/>
+    public override void _ExitTree()
+    {
+        var user = _user;
+        _user = null;
+        if (user == null || !IsInstanceValid(user)) return;
+        // Ends the forwarding here: a closed user's handle that someone keeps must not keep the node reachable.
+        user.ActionStarted -= OnStarted;
+        user.ActionOngoing -= OnOngoing;
+        user.ActionTriggered -= OnTriggered;
+        user.ActionCompleted -= OnCompleted;
+        user.ActionCanceled -= OnCanceled;
+        user.Close();
+    }
+
+    private InputRoute MakeRoute(EnhancedInput host)
+    {
+        var route = Route switch
+        {
+            InputUserNodeRoute.MainWindow => InputRoute.ForWindow(host.IsInsideTree() ? host.GetWindow() : GetWindow()),
+            InputUserNodeRoute.ParentWindow => InputRoute.ForWindow(GetWindow()),
+            InputUserNodeRoute.Devices => InputRoute.ForDevices(Devices),
+            _ => InputRoute.Manual(),
+        };
+        return Shared && Route != InputUserNodeRoute.Manual ? route.Shared() : route;
+    }
+
+    private void OnStarted(EnhancedInputAction action) => EmitSignal(SignalName.ActionStarted, action);
+    private void OnOngoing(EnhancedInputAction action) => EmitSignal(SignalName.ActionOngoing, action);
+    private void OnTriggered(EnhancedInputAction action) => EmitSignal(SignalName.ActionTriggered, action);
+    private void OnCompleted(EnhancedInputAction action) => EmitSignal(SignalName.ActionCompleted, action);
+    private void OnCanceled(EnhancedInputAction action) => EmitSignal(SignalName.ActionCanceled, action);
+
+    /// <inheritdoc/>
+    public override void _Process(double delta)
+    {
+        if (_ownHost == null || !IsInstanceValid(_ownHost)) return;
+        if (TickInProcess) _ownHost.Tick(delta);
+        _ownHost.PublishFrames(InputLoop.Process);
+    }
+
+    /// <inheritdoc/>
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_ownHost != null && IsInstanceValid(_ownHost)) _ownHost.PublishFrames(InputLoop.Physics);
+    }
+
+    /// <inheritdoc/>
+    public override void _Input(InputEvent @event)
+    {
+        if (!ListenToInput || _ownHost == null || !IsInstanceValid(_ownHost)) return;
+        bool captured = _ownHost.FeedEvent(@event, _ownHost.GuiPolicy == GuiPolicy.ReadEverything ? IntakeStage.Direct : IntakeStage.Early);
+        // As the main host: a press captured for rebinding does not also reach the GUI.
+        if (captured && IsInsideTree()) GetViewport()?.SetInputAsHandled();
+    }
+
+    /// <inheritdoc/>
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (ListenToInput && _ownHost != null && IsInstanceValid(_ownHost) && _ownHost.GuiPolicy == GuiPolicy.RespectGui)
+            _ownHost.FeedEvent(@event, IntakeStage.Unhandled);
+    }
+
+    // ------------------------------------------------------------------
+    //  GDScript
+    // ------------------------------------------------------------------
+
+    /// <summary>GDScript: the user, or null.</summary>
+    public InputUser get_user() => User;
+
+    /// <summary>GDScript: the host the user belongs to, or null.</summary>
+    public EnhancedInput get_host() => Host;
+}
