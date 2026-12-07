@@ -506,6 +506,8 @@ public sealed partial class RawInputState
     /// <summary>Called by the player after each tick: clears per-frame data (mouse motion, scrolling, drags, gestures).</summary>
     public void EndTick()
     {
+        // A tick can leave queued edges behind. Reclaim a canceled control after its last edge is observed.
+        if (_retiredVirtualControls.Count > 0) _retiredVirtualControls.RemoveWhere(ReclaimVirtualControl);
         foreach (var queue in _pending.Values) queue.BaseFresh = false;   // the next frame's samples start a new run
         _frameStep = true;
         _motion = _screenMotion = Vector2.Zero;

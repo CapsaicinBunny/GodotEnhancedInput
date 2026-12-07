@@ -447,10 +447,19 @@ public partial class InputPlayer
     {
         if (device == null) return;
         if (device.Kind == InputDeviceKind.Joypad) { ReleaseHapticDevice(device.Index); return; }
-        if (_customSent.Remove(device.Id) && device.Backend != null && device.IsConnected) device.Backend.Rumble(device, 0f, 0f, 0f, 0f);
+        bool hadRumble = _customSent.Remove(device.Id);
+        bool hadForce = _deviceForces.Remove(device.Id);
         for (int i = _haptics.Count - 1; i >= 0; i--)
             if (_haptics[i].DeviceId == device.Id) { _haptics[i].IsPlaying = false; _haptics.RemoveAt(i); }
-        if (_deviceForces.Remove(device.Id) && device.Backend != null && device.IsConnected) device.Backend.SetForceFeedback(device, ForceFeedback.None);
+        if (!device.IsConnected || device.Backend is not { } backend) return;
+        try
+        {
+            if (hadRumble) backend.Rumble(device, 0f, 0f, 0f, 0f);
+        }
+        finally
+        {
+            if (hadForce) backend.SetForceFeedback(device, ForceFeedback.None);
+        }
     }
 
     /// <summary>
