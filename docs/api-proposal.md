@@ -1087,10 +1087,22 @@ the handheld device is not owned: every user whose window gives it touch may. St
 never thrown out of a close, a route change or a hotplug: a failure is reported with `push_error`. **Closing never
 stops halfway:** every teardown step runs and `Closed` and `UserClosed` are raised
 even when an output or backend throws (also in the cut-off tick); the failures are reported after the close, with
-`push_error`. Releasing a device's outputs tries every command and forgets them all even when one throws. **A host
+`push_error`. Releasing a device's outputs follows the host teardown of #26: every stop is tried, a failed one is reported and retried on the same connection only, never on a device that took its index since. **A host
 that stops being the main host** cuts off the InputMap polling of its routes (`DeviceReassigned`, the route kept) and
 polls again if made the main host again (with two main hosts in the tree, as with `Instance`, the game keeps one). **A window leaving the tree** forgets its held pointers, so back in the tree
 its first press goes by region.
+
+**As built (phase 3, rebased on #26 and #27).** A host that leaves the tree or is deleted releases what its users
+started on their devices, as it does for its players, and a closing user retries a failed stop once more before its
+runtime goes. The output owner of a shared device (the review of 2026-12-07) gates #26's commands and retries: a stop
+is retried only by the user that still drives the device. The runtime retires the state of an action no active
+context binds (#27) and keeps it, weakly, while the action resource is held: a user's snapshot, typed read, frame and
+explicit owner read the retired state as they read a live one (`WasTriggeredWithin`, `LastTriggeredTime`,
+`ActivationCount`, the selected binding address), a frame publication captures it, and a context that comes back finds
+the action's history. Reading a retired state leaves it retired. **Touch controls end a press as it ended:** a finger
+lifted or the mouse let go is a release; a contact the system cancels is cut off with `SystemCanceled` (unless another
+finger still holds the control), and a control hidden or removed from the tree is cut off with `Cleared`, as are
+`DeviceReassigned` (target changed), `FocusLost` and `ApplicationSuspended`.
 
 ## 7. Mapping from today's API
 

@@ -174,7 +174,7 @@ public class TouchControlTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void HiddenControls_IgnoreInput_AndReleaseWhenHidden()
+    public void HiddenControls_IgnoreInput_AndLetGoWhenHidden()
     {
         using var rig = new UserRig();
         var button = Place(new VirtualButton { ControlName = "b" }, rig, Vector2.Zero, new Vector2(100, 100));
@@ -182,9 +182,58 @@ public class TouchControlTests(EngineFixture fixture)
         {
             button.HandlePointerEvent(Touch(0, 50, 50));
             button.Hide();
-            button.IsPressed.Should().BeFalse("hiding releases held fingers");
-            rig.User.Diagnostics.ReadRaw(SourceKey.ForVirtual("b")).X.Should().Be(0f, "a press and release within one tick still reads once, but the current value is 0");
+            button.IsPressed.Should().BeFalse("hiding lets go of held fingers");
+            rig.User.Diagnostics.ReadRaw(SourceKey.ForVirtual("b")).X.Should().Be(0f, "what the control held is cut off: the current value is 0");
             button.HandlePointerEvent(Touch(1, 50, 50)).Should().BeFalse();
+        }
+        finally { Free(button); }
+    }
+
+    // A finger lifted or the mouse let go is a release; a contact the system cancels, a control hidden or removed is
+    // not: what the control held is cut off, with the reason (api-proposal.md: losing input is never a release).
+    [Fact]
+    public void OnlyALiftedFingerIsARelease_TheOtherEndsAreCutOffs()
+    {
+        var jump = Make.Action("touch_end");
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(jump, InputSource.ForVirtual("touch_jump"))));
+        var ends = new List<string>();
+        rig.User.On(jump, ActionEvents.Completed | ActionEvents.Canceled, e => ends.Add($"{e.Event} {e.EndReason}"));
+        var button = Place(new VirtualButton { ControlName = "touch_jump" }, rig, Vector2.Zero, new Vector2(100, 100));
+        try
+        {
+            void Press(int finger) { button.HandlePointerEvent(Touch(finger, 50, 50)); rig.Tick(); }
+
+            Press(0);
+            button.HandlePointerEvent(Touch(0, 50, 50, pressed: false));
+            rig.Tick();
+            ends.Should().Equal($"{ActionEvents.Completed} {InputEndReason.Released}");
+
+            Press(0);
+            button.HandlePointerEvent(new InputEventScreenTouch { Index = 0, Position = new Vector2(50, 50), Canceled = true });
+            rig.Tick();
+            ends[^1].Should().Be($"{ActionEvents.Canceled} {InputEndReason.SystemCanceled}");
+
+            Press(0);
+            Press(1);
+            button.HandlePointerEvent(new InputEventScreenTouch { Index = 0, Position = new Vector2(50, 50), Canceled = true });
+            rig.Tick();
+            button.IsPressed.Should().BeTrue("another finger still holds it");
+            ends.Should().HaveCount(2);
+            button.HandlePointerEvent(Touch(1, 50, 50, pressed: false));
+            rig.Tick();
+            ends[^1].Should().Be($"{ActionEvents.Completed} {InputEndReason.Released}");
+
+            Press(0);
+            button.Hide();
+            rig.Tick();
+            ends[^1].Should().Be($"{ActionEvents.Canceled} {InputEndReason.Cleared}");
+            button.Show();
+
+            Press(0);
+            fixture.Tree.Root.RemoveChild(button);
+            rig.Tick();
+            ends[^1].Should().Be($"{ActionEvents.Canceled} {InputEndReason.Cleared}");
+            ends.Should().HaveCount(5);
         }
         finally { Free(button); }
     }

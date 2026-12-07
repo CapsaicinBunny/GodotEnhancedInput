@@ -9,7 +9,8 @@ public partial class InputPlayer
     /// <summary>An immutable copy of an action's state, with the counts and event log of the latest tick.</summary>
     internal ActionSnapshot SnapshotOf(EnhancedInputAction action)
     {
-        if (action == null || !_states.TryGetValue(action, out var state))
+        // A retired state (an action no active context binds) still answers: its history is kept while the action is.
+        if (action == null || !TryPeekState(action, out var state))
             return new ActionSnapshot(action, ActionFacts.None(action), ActionEvents.None, InputEdges.None, 0, 0, null, default);
         bool latest = state.LastTick == _tick;
         var facts = FactsOf(state);
@@ -26,13 +27,13 @@ public partial class InputPlayer
     internal List<ActionSnapshot> AllSnapshots()
     {
         var all = new List<ActionSnapshot>(_states.Count);
-        foreach (var action in _states.Keys) all.Add(SnapshotOf(action));
+        foreach (var state in GetAllStates()) all.Add(SnapshotOf(state.Action));
         return all;
     }
 
     /// <summary>The value facts of an action, without looking up where its input came from (the hot read path).</summary>
     internal ActionFacts ValueFactsOf(EnhancedInputAction action)
-        => action != null && _states.TryGetValue(action, out var state) ? new ActionFacts(state, null) : ActionFacts.None(action);
+        => action != null && TryPeekState(action, out var state) ? new ActionFacts(state, null) : ActionFacts.None(action);
 
     /// <summary>
     /// The devices a user's route gives it (claimed, connected or not, and those its filter selects), kept by the host;
@@ -52,7 +53,7 @@ public partial class InputPlayer
     /// <summary>A user's explicit owner of an action, as a value.</summary>
     internal ExplicitOwner ExplicitOwnerOf(EnhancedInputAction action)
     {
-        if (action == null || !_states.TryGetValue(action, out var state)) return default;
+        if (action == null || !TryPeekState(action, out var state)) return default;
         if (state.ExplicitOwnerIsInjection) return ExplicitOwner.Injection;
         return state.ExplicitOwnerAddress.IsValid ? ExplicitOwner.Of(state.ExplicitOwnerAddress) : default;
     }

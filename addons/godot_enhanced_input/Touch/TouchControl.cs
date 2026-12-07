@@ -148,9 +148,10 @@ public abstract partial class TouchControl : Control
     /// <inheritdoc/>
     public override void _Notification(int what)
     {
-        // Hidden, removed, or the app lost focus / was suspended: fingers may never send their release.
+        // Hidden, removed, or the app lost focus / was suspended: fingers may never send their release. None of these is
+        // a release: what the control held is cut off.
         if (what == NotificationVisibilityChanged && !IsVisibleInTree() || what == NotificationExitTree)
-            ReleaseAll();
+            CutOff(InputEndReason.Cleared);
         else if (what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut || what == NotificationApplicationPaused)
         {
             // Fingers lost to focus loss or suspension were not lifted: cut the control off, do not release it.
@@ -168,8 +169,10 @@ public abstract partial class TouchControl : Control
 
         switch (@event)
         {
+            case InputEventScreenTouch { Canceled: true } touch:
+                return CancelPointer(touch.Index, InputEndReason.SystemCanceled);   // the system took the contact away
             case InputEventScreenTouch touch:
-                return Pointer(touch.Index, touch.Position, touch.Pressed && !touch.Canceled, isPress: true, Vector2.Zero);
+                return Pointer(touch.Index, touch.Position, touch.Pressed, isPress: true, Vector2.Zero);
             case InputEventScreenDrag drag:
                 return Pointer(drag.Index, drag.Position, true, isPress: false, drag.Relative);
             case InputEventMouseButton mouse when AcceptMouse && mouse.ButtonIndex == MouseButton.Left && mouse.Device != InputEvent.DeviceIdEmulation:
@@ -211,6 +214,25 @@ public abstract partial class TouchControl : Control
         {
             OnPointerMove(id, local, relative);
         }
+        QueueRedraw();
+        return true;
+    }
+
+    // A contact the system canceled: never a release. The last one held cuts the control off; one of several is let go
+    // without a write (the others still hold the control).
+    private bool CancelPointer(int id, InputEndReason reason)
+    {
+        if (!Pointers.Contains(id)) return false;
+        if (Pointers.Count == 1)
+        {
+            CutOff(reason);
+            return true;
+        }
+        var writer = _writer;
+        _writer = default;   // this pointer's end writes nothing
+        Pointers.Remove(id);
+        OnPointerUp(id);
+        _writer = writer;
         QueueRedraw();
         return true;
     }

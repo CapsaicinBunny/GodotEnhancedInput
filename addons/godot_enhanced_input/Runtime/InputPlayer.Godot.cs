@@ -67,7 +67,7 @@ public partial class InputPlayer
 
     /// <summary>The live state of an action as facts (none when the action has no state).</summary>
     internal ActionFacts FactsOf(EnhancedInputAction action)
-        => action != null && _states.TryGetValue(action, out var state) ? FactsOf(state) : ActionFacts.None(action);
+        => action != null && TryPeekState(action, out var state) ? FactsOf(state) : ActionFacts.None(action);
 
     // Views are made on first use, so players nobody reads this way do no extra work per tick.
     internal void PublishFrameIfUsed(InputLoop loop)
@@ -75,7 +75,8 @@ public partial class InputPlayer
         var data = loop == InputLoop.Physics ? _physicsData : _processData;
         if (data == null) return;
         data.BeginPublish();
-        foreach (var pair in _states) data.Capture(pair.Key, FactsOf(pair.Value));
+        // Retired states too: a frame reads an action's history (its last activation, its counts) as the user does.
+        foreach (var state in GetAllStates()) data.Capture(state.Action, FactsOf(state));
     }
 
     /// <summary>
