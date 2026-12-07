@@ -7,6 +7,8 @@ This guide targets [the InputUser preview](users-getting-started.md).
 Use `InputUserNode` when the scene should own the user's lifetime. When a lobby or
 session owns the lifetime, create the user on the host and close it when the session ends.
 
+# [C#](#tab/csharp)
+
 ```csharp
 var host = EnhancedInput.Instance;
 var user = host.CreateUser(InputRoute.ForWindow(GetWindow()), new InputUserOptions
@@ -19,6 +21,18 @@ var user = host.CreateUser(InputRoute.ForWindow(GetWindow()), new InputUserOptio
 // When the session ends:
 user.Close();
 ```
+
+# [GDScript](#tab/gdscript)
+
+Use an `InputUserNode` when you want to set **Profile Id** and **Configuration** in the Inspector. For a session-owned user, pass a configured `InputUserOptions` resource as the second argument. With the host defaults, create and close it as follows:
+
+```gdscript
+var user := EnhancedInput.create_user(EnhancedInput.window_route(get_window()), null)
+# When the session ends:
+user.close()
+```
+
+---
 
 A user has a host-scoped `Id`, an independent context stack and action state, and an
 `IsOpen` property. Keep the user or its ID with the game session. Choose a persistent

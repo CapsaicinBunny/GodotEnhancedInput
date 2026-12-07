@@ -72,11 +72,27 @@ An `InputSource` says what to read. Kinds: `Key`, `KeyAxis1D` (two keys), `KeyAx
 An `EnhancedInputMappingContext` is a list of `ActionBinding`s that are switched on and off together. Add it to a
 player with a priority:
 
+# [C#](#tab/csharp)
+
 ```csharp
 player.AddContext(gameplay, priority: 0);
 player.AddContext(menu, priority: 100, new ContextOptions { IgnoreHeldSourcesUntilReleased = true });
 player.RemoveContext(menu);
 ```
+
+# [GDScript](#tab/gdscript)
+
+On main, set the priorities on the mapping context resources before activating them. In the PR #23 preview, pass the priority and held-input option to the user explicitly.
+
+```gdscript
+user.push_context_at(gameplay, 0, null)
+var menu_handle := user.push_context_at(menu, 100, {
+    "ignore_held_sources_until_released": true,
+})
+menu_handle.release()
+```
+
+---
 
 - Higher priority is evaluated first; equal priorities go to the most recently added. Adding an
   active context again updates its priority and options.
@@ -185,8 +201,10 @@ canceling tick and reset afterwards.
 
 ## Reading actions
 
+# [C#](#tab/csharp)
+
 ```csharp
-// subscribe (callbacks run after the whole tick is evaluated)
+// Subscribe to events raised during input evaluation.
 var handle = player.Bind(jump, ActionEvents.Triggered, e => Jump(e.Value));
 handle.Dispose();                       // unsubscribe
 
@@ -204,6 +222,22 @@ player.ActionEventRaised += e => GD.Print($"{e.Action.Name} {e.Event}");
 // ContextAdded, ContextRemoved
 player.ActionTriggered += action => GD.Print(action.Name);
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+var player := EnhancedInput.get_player(0)
+player.ActionTriggered.connect(func(action):
+    if action == jump:
+        do_jump()
+)
+var direction := EnhancedInput.get_vector(move)
+var sprinting := EnhancedInput.is_triggered(sprint)
+var charging := EnhancedInput.was_started(charge)
+var finished := EnhancedInput.was_completed(fire)
+```
+
+---
 
 Typical mappings: a "pressed" flag is `WasTriggered` on an action with a `PressedTrigger`; a "held"
 flag is `IsTriggered` on an action with no trigger (or a `DownTrigger`); a release is `WasCompleted`.

@@ -7,12 +7,29 @@
 An `EnhancedInputConfig` can generate a C# class with one property per action and one nested class per
 mapping context, so game code names them as members instead of strings or hand-assigned resources:
 
+# [C#](#tab/csharp)
+
 ```csharp
 var input = GameInput.Shared;                       // loads res://input/game_input.tres once
 if (input.Gameplay.Jump.WasPressed()) Jump();
 var move = input.Gameplay.ReadMove();               // a Vector2: the reader has the action's own type
 using var driving = input.Vehicle.Push();           // activate a mapping context for a while
 ```
+
+# [GDScript](#tab/gdscript)
+
+The generator emits C# classes. In GDScript, access the same config by action and context ID:
+
+```gdscript
+if EnhancedInput.was_pressed("jump"):
+    jump()
+var move := EnhancedInput.get_vector("move")
+EnhancedInput.activate_context("vehicle")
+# When leaving the vehicle:
+EnhancedInput.deactivate_context("vehicle")
+```
+
+---
 
 ## Generating
 

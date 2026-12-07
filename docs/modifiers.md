@@ -119,6 +119,8 @@ see [opposing inputs](sources-and-devices.md#opposing-inputs).
 
 ## Writing your own
 
+# [C#](#tab/csharp)
+
 ```csharp
 [Tool]
 public partial class SnapToEightModifier : InputModifier
@@ -132,6 +134,12 @@ public partial class SnapToEightModifier : InputModifier
     }
 }
 ```
+
+# [GDScript](#tab/gdscript)
+
+Use the built-in Quantize modifier in **Directions** mode with eight directions for this behavior. Add it to the same binding in the Inspector. Implement a new `InputModifier` override in C# when the built-in modes are insufficient.
+
+---
 
 Mark it `[Tool]` and it appears in the Inspector's *Add Modifier…* menu. Leave out `[GlobalClass]`
 unless you also want it in *Create New Resource*.

@@ -14,6 +14,8 @@ belongs to the user whose bindings, settings and devices it operates on.
 4. Save the user's profile after confirming changes. Set a stable `ProfileId` when
    creating the user so you can load it again in a later session.
 
+# [C#](#tab/csharp)
+
 ```csharp
 user.Profiles.Load();
 var slots = user.Rebinding.GetSlots();
@@ -21,6 +23,18 @@ string jumpPrompt = user.Prompts.Text(jump);
 // After confirming a successful edit:
 Error saveResult = user.Profiles.Save();
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+user.profiles.load("")
+var slots := user.rebinding.get_slots()
+var jump_prompt := user.prompts.text(jump)
+# After confirming a successful edit:
+var save_result := user.profiles.save("")
+```
+
+---
 
 Layout overrides apply to a context and binding together. Pass both to
 `user.Layouts.ResolveBinding(binding, context)` or

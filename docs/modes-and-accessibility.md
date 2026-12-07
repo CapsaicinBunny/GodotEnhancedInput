@@ -11,12 +11,20 @@ bindings that belong to it. Give bindings **groups** (`ActionBinding.Groups`, or
 `binding.InGroups("pad")`) and give each mode the groups it uses; a binding without groups works in
 every mode.
 
+# [C#](#tab/csharp)
+
 ```csharp
 var keyboard = InputMode.Create("keyboard", DeviceKinds.KeyboardMouse, new[] { "kbm" }, switchOn: DeviceKinds.KeyboardMouse);
 var gamepad  = InputMode.Create("gamepad",  DeviceKinds.Joypad,        new[] { "pad" }, switchOn: DeviceKinds.Joypad);
 player.Modes.Add(keyboard);
 player.Modes.Add(gamepad);
 ```
+
+# [GDScript](#tab/gdscript)
+
+Create the Keyboard and Gamepad `InputMode` resources in the Inspector. Set their device kinds, binding groups and auto-switch devices, then add them to the config's **Modes** list.
+
+---
 
 | `InputMode` field | Meaning |
 |---|---|
@@ -41,11 +49,25 @@ last. With no `ActiveMode`, every binding is evaluated.
 Settings are named numbers and yes/no flags stored in the player's profile, so they are saved and
 loaded with the rebinding choices:
 
+# [C#](#tab/csharp)
+
 ```csharp
 player.Profile.SetSetting("mouse_sensitivity", 1.4);
 player.Profile.SetFlag("invert_look_y", true);
 double s = player.GetSetting("mouse_sensitivity", 1.0);   // profile → active mode's default → fallback
 ```
+
+# [GDScript](#tab/gdscript)
+
+In the PR #23 preview, use the user's modes object:
+
+```gdscript
+user.modes.set_setting("mouse_sensitivity", 1.4)
+user.modes.set_flag("invert_look_y", true)
+var sensitivity := user.modes.get_setting("mouse_sensitivity", 1.0)
+```
+
+---
 
 Built-in pieces that read settings:
 
@@ -70,10 +92,18 @@ Built-in pieces that read settings:
 
 Ready-made presets to apply to a profile:
 
+# [C#](#tab/csharp)
+
 ```csharp
 player.Profile.Apply(AccessibilityPresets.RelaxedTiming());        // taps ×2, holds ×0.5, repeats slower
 player.Profile.Apply(AccessibilityPresets.NoVibration());
 player.Profile.Apply(AccessibilityPresets.HoldToToggle(aim, sprint));
 ```
+
+# [GDScript](#tab/gdscript)
+
+Assign the prepared accessibility profile or preset in the addon's controls interface. In the PR #23 preview, a settings UI can toggle a specific action with `user.modes.set_hold_to_toggle(aim, true)`. The C# preset factory methods create the whole profile.
+
+---
 
 `Apply(preset, replace: true)` replaces the profile's settings instead of merging them.

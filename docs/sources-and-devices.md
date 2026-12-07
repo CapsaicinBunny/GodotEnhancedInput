@@ -111,10 +111,18 @@ yaw and roll for `Euler` and `Quaternion`; a pose's or ray's fields), with their
 for rebinding menus that label each part. Touch and pens also read whole samples: `touch:contact`, `touch2:contact`,
 `touch:count` (fingers down) and `pen:sample` — see [structured values](structured-values.md).
 
+# [C#](#tab/csharp)
+
 ```csharp
 var save = InputSource.WithModifiers(Key.S, Key.Ctrl);
 var gas  = InputSource.Composite(CompositeMode.Axis1D, InputSource.ForJoyAxis(JoyAxis.TriggerLeft), InputSource.ForJoyAxis(JoyAxis.TriggerRight));
 ```
+
+# [GDScript](#tab/gdscript)
+
+Use `key:ctrl + key:s` for Save. Use an Axis1D composite with the left trigger as the negative part and the right trigger as the positive part. Enter the sources on the mapping resources, then poll the actions from GDScript.
+
+---
 
 Rebinding can replace a single part (`RebindPart`, see [rebinding](rebinding.md#composite-parts)).
 
@@ -219,10 +227,18 @@ A `pad:` input reads any pad: `pad:a` is the bottom face button of an Xbox pad, 
 alike. To give each make its own mapping (an Xbox profile and a PlayStation profile that put different
 actions on the same button), limit the mapping with `ActionBinding.Controllers`:
 
+# [C#](#tab/csharp)
+
 ```csharp
 var jump = new ActionBinding { Action = jumpAction, Source = InputSourcePath.Parse("pad:a"), Controllers = ControllerTypeSets.PlayStation };
 var dodge = new ActionBinding { Action = dodgeAction, Source = InputSourcePath.Parse("pad:a"), Controllers = ControllerTypeSets.Xbox };
 ```
+
+# [GDScript](#tab/gdscript)
+
+Set both bindings' source to `pad:a` in the Inspector. Set the Jump binding's controller filter to PlayStation and Dodge's to Xbox.
+
+---
 
 - `ControllerTypes` has one flag per recognised model (`DualSense`, `DualShock4`, `XboxSeries`, `SwitchPro`,
   `JoyConLeft`, `SteamDeck`…), `SteamInput` for Steam Input's virtual pad and `OtherPads` for the rest; `None`
@@ -283,11 +299,23 @@ type `xr`:
 | Hands (hand tracking) | `hand/tracked`, `hand/<joint>/position` and `/orientation` for wrist, palm and fingertips, `hand/pinch` and `hand/grab` (0…1; ranges in `PinchRange`, `GrabRange`) |
 | Face | `eyes/gaze` (−1…1, right and down positive), `eyes/closed_left`, `eyes/closed_right`, `eyes/wide`, `jaw_open` |
 
+# [C#](#tab/csharp)
+
 ```csharp
 EnhancedInput.Instance.AddBackend(new XRInputBackend());
 // aim: a Quaternion action bound to @xr:aim/orientation
 var rotation = player.GetValue(aim).AsQuaternion();
 ```
+
+# [GDScript](#tab/gdscript)
+
+Register the XR backend from the project's C# integration, then read the bound Quaternion from GDScript:
+
+```gdscript
+var rotation := EnhancedInput.get_rotation(aim)
+```
+
+---
 
 Haptics played on an XR controller go to that hand only, at the effect's `Frequency`.
 
@@ -306,9 +334,17 @@ similar) implement `IEyeTracker` (`IsAvailable`, `TryGetGaze`, `IsUserPresent`, 
 `MidiInputBackend` opens Godot's MIDI inputs (`OS.OpenMidiInputs`; set `OpenInputs = false` when the game opens
 them itself) and makes each a device of type `midi`:
 
+# [C#](#tab/csharp)
+
 ```csharp
 EnhancedInput.Instance.AddBackend(new MidiInputBackend());
 ```
+
+# [GDScript](#tab/gdscript)
+
+Have the project's C# integration register the MIDI backend on startup. GDScript reads the configured MIDI-backed actions through the same getters as other actions.
+
+---
 
 | Control | Value |
 |---|---|
@@ -334,12 +370,25 @@ rather than "zero". Backends set them with `SetTrackedControl` and remove them w
 (`ActionState.IsTracked`), ends canceled with `InputEndReason.TrackingLost` when tracking is lost,
 and `player.GetSample(action)` gives its value with `IsTracked`, `IsValid` and when it last changed:
 
+# [C#](#tab/csharp)
+
 ```csharp
 var sample = player.GetSample(aim);
 if (sample.IsValid) hand.Quaternion = sample.Value.AsQuaternion();   // identity is a real reading
 ```
 
+# [GDScript](#tab/gdscript)
+
+```gdscript
+if EnhancedInput.is_value_valid(aim):
+    hand.quaternion = EnhancedInput.get_rotation(aim)
+```
+
+---
+
 ### Haptics and lights
+
+# [C#](#tab/csharp)
 
 ```csharp
 player.Rumble(weak: 0.3f, strong: 0.8f, seconds: 0.25f);   // every pad the player owns
@@ -353,6 +402,17 @@ engine.Strength = 0.8f;                                    // follow the revs
 player.Haptics.Stop(engine);
 player.BindHaptic(fire, ActionEvents.Triggered, HapticEffect.Click());
 ```
+
+# [GDScript](#tab/gdscript)
+
+In the PR #23 preview, use the user's haptics object for direct feedback. Author effect resources in the Inspector if the game should also play a reusable effect.
+
+```gdscript
+user.haptics.rumble(0.3, 0.8, 0.25, device_index)
+user.haptics.vibrate_handheld(200, -1.0)
+```
+
+---
 
 A `HapticEffect` resource describes a pattern: `Weak` and `Strong` motor strengths, `Duration`,
 `Attack` and `Release`, an optional `Envelope` curve, `Repeats` with a `Gap`, `Loop`, a `Frequency`

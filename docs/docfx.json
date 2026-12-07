@@ -12,10 +12,11 @@
     "content": [
       {
         "files": ["*.md", "toc.yml"],
-        "exclude": ["*-audit.md", "runtime-architecture.md", "architecture.md", "api-proposal.md", "docfx-setup.md"]
+        "exclude": ["*-audit.md", "runtime-architecture.md", "architecture.md", "api-proposal.md", "docfx-setup.md", "enhanced-input-reference.md"]
       },
       { "files": ["api/*.yml"] }
     ],
+    "overwrite": [{ "files": ["enhanced-input-reference.md"] }],
     "resource": [{ "files": ["assets/project-icon-transparent.png"] }],
     "output": "_site",
     "template": ["default", "modern", "theme"],

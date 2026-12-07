@@ -89,6 +89,8 @@ resource that several contexts hold is overridden in each context on its own, an
 changes another. To change several contexts, edit each. To share a player's rebind across them, give the
 bindings the same rebind ID.
 
+# [C#](#tab/csharp)
+
 ```csharp
 var southpaw = new InputBindingLayout { Id = "southpaw", DisplayName = "Southpaw" };
 southpaw.SetSource(gameplay, moveStick, InputSource.ForJoyAxis(JoyAxis.RightX));   // and the others: SetModifiers, SetTriggers,
@@ -99,6 +101,12 @@ junior.SetActionTriggers(charge, new InputTrigger[] { new ToggleTrigger() });   
 config.Layouts.Add(southpaw);
 config.Layouts.Add(junior);
 ```
+
+# [GDScript](#tab/gdscript)
+
+Create a Southpaw layout resource in the dock and override the stick source. Disable the sprint-click binding and add a shoulder-button binding in the same context. Create a Junior layout with Southpaw as its parent, add the Toggle trigger override for Charge, and register both layouts in the config. GDScript selects these resources by ID.
+
+---
 
 If a binding shares an ID with another binding in its context, call
 `InputBindingLayout.PinId(context, binding, affectedLayouts)` before editing it. Include the layouts
@@ -111,11 +119,23 @@ the required scope throws before changing the binding.
 `Resolve(context, binding)` and `ResolveAction(action)` say what a layout makes of something and where each
 property comes from.
 
+# [C#](#tab/csharp)
+
 ```csharp
 player.SetLayout("southpaw");      // by id or display name; false when there is none
 player.ResetLayout();              // the base bindings
 player.LayoutChanged += id => SaveSetting("layout", id);
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+EnhancedInput.set_layout("southpaw")
+# Return to the base bindings:
+EnhancedInput.set_layout("")
+```
+
+---
 
 The layout a player chooses is kept in their profile (`player.Profile.Layout`) and saved with their rebinds
 (`player.SaveProfile()`; see [Rebinding](rebinding.md#5-save-and-load)). Loading the profile, or giving it

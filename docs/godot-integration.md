@@ -47,11 +47,27 @@ Two independent paths connect Godot's own action system:
    active context injects input into that game action while pressed. Tests and tools can press
    game actions without knowing their keys:
 
+# [C#](#tab/csharp)
+
 ```csharp
 player.FeedEvent(new InputEventAction { Action = "jump", Pressed = true, Strength = 1f });
 player.Tick(1.0 / 60.0);
 Assert.True(player.WasTriggered(jump));
 ```
+
+# [GDScript](#tab/gdscript)
+
+To send a Godot action event from GDScript, parse it through Godot, then read the result after the host ticks.
+
+```gdscript
+var event := InputEventAction.new()
+event.action = &"jump"
+event.pressed = true
+event.strength = 1.0
+Input.parse_input_event(event)
+```
+
+---
 
 No press is lost between ticks. Polling reads Godot's global input state, which ignores device
 filters and what the GUI accepted; turn `PollInputMap` off to use only the events a player receives.
@@ -127,12 +143,24 @@ full `ActionEventArgs`.
 The players tick at one rate (see `TickMode`), but game code reads input in two loops at different rates.
 Read edges ("pressed this frame") through the view of the loop you are in:
 
+# [C#](#tab/csharp)
+
 ```csharp
 public override void _PhysicsProcess(double delta)
 {
     if (jump.WasPressed(InputLoop.Physics)) Jump();          // or player.PhysicsFrame.WasPressed(jump)
 }
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+func _physics_process(_delta: float) -> void:
+    if EnhancedInput.was_pressed_in_physics("jump"):
+        jump()
+```
+
+---
 
 A view collects the events of every tick and shows them for exactly one frame of its loop. A short press in a
 rendered frame without a physics step is still seen by the next physics step, and a frame with two physics
@@ -193,9 +221,19 @@ In any script, a property typed as `EnhancedInputAction`, `EnhancedInputMappingC
 `EnhancedInputConfig` gets a dropdown of the project's files of that kind next to the resource picker. A
 string property that holds an id gets a dropdown of ids with a hint:
 
+# [C#](#tab/csharp)
+
 ```csharp
 [Export(PropertyHint.PlaceholderText, EnhancedInputHints.ActionId)] public string InteractAction { get; set; } = "interact";
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+@export_placeholder("interact") var interact_action: String
+```
+
+---
 
 ## Split screen and SubViewports
 
@@ -219,6 +257,8 @@ The autoload does not run in the editor. For editor plugins, `@tool` scripts, or
 depend on the autoload, use a `ToolInputPlayer`: it activates its *Contexts* when ready, ticks itself in
 `_Process`, and takes the events it receives (or that you feed it):
 
+# [C#](#tab/csharp)
+
 ```csharp
 public override int _Forward3DGuiInput(Camera3D camera, InputEvent e)
 {
@@ -226,4 +266,17 @@ public override int _Forward3DGuiInput(Camera3D camera, InputEvent e)
     return _input.WasPressed(snap) ? (int)AfterGuiInput.Stop : (int)AfterGuiInput.Pass;
 }
 ```
+
+# [GDScript](#tab/gdscript)
+
+For an editor plugin using the PR #23 user adapter, configure its `InputUserNode` as described in [Editor and headless input](users-routing.md#editor-and-headless-input). The forwarding callback feeds the event and uses the last published input state:
+
+```gdscript
+func _forward_3d_gui_input(_camera: Camera3D, event: InputEvent) -> int:
+    var user := input_node.get_user()
+    user.feed(event)
+    return EditorPlugin.AFTER_GUI_INPUT_STOP if user.was_pressed(snap) else EditorPlugin.AFTER_GUI_INPUT_PASS
+```
+
+---
 

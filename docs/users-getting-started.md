@@ -15,6 +15,8 @@ during the transition. The [migration guide](users-migration.md) tracks the rema
 3. Give your gameplay script a reference to the node. Assign the Move and Jump action
    resources to the exported fields.
 
+# [C#](#tab/csharp)
+
 ```csharp
 using Godot;
 using GodotEnhancedInput;
@@ -35,6 +37,8 @@ public partial class CharacterInput : Node
 }
 ```
 
+# [GDScript](#tab/gdscript)
+
 ```gdscript
 extends Node
 
@@ -49,6 +53,8 @@ func _physics_process(_delta: float) -> void:
     # Pass direction and jump_pressed to your character controller.
 ```
 
+---
+
 The node creates the user as it enters the tree and closes it on exit. A window route
 alone covers keyboard, mouse and touch. To include a gamepad, add it to the user's route
 or give the pad its own user. See [device routing](users-routing.md).
@@ -58,12 +64,26 @@ or give the pad its own user. See [device routing](users-routing.md).
 Keep a context handle while a menu is open. This example gives the menu a higher
 priority than Gameplay and ignores the press that opened it if the key is still held:
 
+# [C#](#tab/csharp)
+
 ```csharp
 var menu = user.PushContext(menuContext, priority: 100,
     options: new ContextOptions { IgnoreHeldSourcesUntilReleased = true });
 // When the menu closes:
 menu.Dispose();
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+var menu := user.push_context_at(menu_context, 100, {
+    "ignore_held_sources_until_released": true,
+})
+# When the menu closes:
+menu.release()
+```
+
+---
 
 Set the menu context to block lower contexts when it should cut off gameplay input.
 Read more about [binding contexts](concepts.md#binding-contexts) and

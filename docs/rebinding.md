@@ -25,15 +25,25 @@ both use Space and share `jump_key`; Pause (gameplay context) and Resume (menu c
 
 In code:
 
+# [C#](#tab/csharp)
+
 ```csharp
 gameplay.Add(jump, InputSource.ForKey(Key.Space), new PressedTrigger()).Rebindable("jump_key", "Jump", "Keyboard");
 gameplay.Add(jump, InputSource.ForJoyButton(JoyButton.A), new PressedTrigger()).Rebindable("jump_pad", "Jump", "Gamepad");
 ```
 
+# [GDScript](#tab/gdscript)
+
+Set the two bindings' rebind IDs to `jump_key` and `jump_pad` in the Inspector. Set the display name to Jump and the categories to Keyboard and Gamepad.
+
+---
+
 For a "secondary key" slot, add a second binding whose source has kind *None*: it does nothing until
 the player binds it.
 
 ## 2. List the slots
+
+# [C#](#tab/csharp)
 
 ```csharp
 player.RegisterRebindContext(gameplay);   // list it even while a menu context is on top or it is inactive
@@ -41,11 +51,24 @@ foreach (RebindSlot slot in player.GetRebindSlots())
     GD.Print($"{slot.Category} {slot.DisplayName}: {slot.CurrentSource?.Describe() ?? "—"} {(slot.IsOverridden ? "*" : "")}");
 ```
 
+# [GDScript](#tab/gdscript)
+
+In the PR #23 preview:
+
+```gdscript
+user.rebinding.register_context(gameplay)
+var slots := user.rebinding.get_slots()
+```
+
+---
+
 A slot has its id, display name, category, action, default source, current source, whether it is
 overridden, and every binding (with its context) that shares the id. Slots come from the active
 contexts (by priority) and the registered ones.
 
 ## 3. Rebind
+
+# [C#](#tab/csharp)
 
 ```csharp
 RebindResult r = player.Rebind("jump_key", InputSource.ForKey(Key.J), RebindConflictPolicy.Swap);
@@ -53,6 +76,12 @@ player.ClearRebind("jump_pad");      // no source
 player.ResetRebind("jump_key");      // back to the default
 player.ResetAllRebinds();
 ```
+
+# [GDScript](#tab/gdscript)
+
+Use the PR #23 user's `rebind`, `clear`, `reset` and `reset_all` methods. `rebind` takes the slot ID, a source resource or input path, the conflict policy value, and the scope value.
+
+---
 
 Changes apply from the next tick, to every binding with the id. If the slot's input is held at that
 moment, its action is canceled (`EndReason` `BindingChanged`, no release), and half-done holds or
@@ -81,6 +110,8 @@ Fixed bindings are reported but never changed.
 
 ## 4. Capture the next press
 
+# [C#](#tab/csharp)
+
 ```csharp
 player.StartCapture("jump_key", new CaptureOptions
 {
@@ -91,6 +122,20 @@ player.RebindCaptured += (id, source) => GD.Print($"{id} = {source.Describe()}")
 player.RebindCaptureCanceled += id => GD.Print("canceled");
 player.RebindCompleted += result => UpdateMenu(result);   // C# event with the full result
 ```
+
+# [GDScript](#tab/gdscript)
+
+In PR #23, use `-1` for the whole binding. The capture dictionary controls
+device filtering and axis threshold. Handle the result through the feature
+object's signals.
+
+```gdscript
+user.rebinding.RebindCaptured.connect(func(id, source): update_menu(id, source))
+user.rebinding.RebindCaptureCanceled.connect(func(id): show_canceled(id))
+user.rebinding.start_capture("jump_key", {"joypad": false}, -1)
+```
+
+---
 
 The next press the player receives becomes the slot's source: a key (physical position by default),
 a mouse button or wheel notch, a joypad button, or a joypad axis pushed past `AxisThreshold` (bound as
@@ -104,10 +149,23 @@ conversion if you capture input yourself.
 
 ## 5. Save and load
 
+# [C#](#tab/csharp)
+
 ```csharp
 player.LoadProfile();          // user://input/<ProfileId>.json, if it exists
 player.BindingsChanged += () => player.SaveProfile();
 ```
+
+# [GDScript](#tab/gdscript)
+
+In the PR #23 preview:
+
+```gdscript
+user.profiles.load("")
+user.rebinding.BindingsChanged.connect(func(): user.profiles.save(""))
+```
+
+---
 
 `SaveProfile(path)` / `LoadProfile(path)` accept any path; `InputProfile.ToJson()` /
 `InputProfile.FromJson(text, warnings)` work with strings (cloud saves, settings files). A file
@@ -156,10 +214,18 @@ only those pads' input: another make's press is ignored, and keys and mouse are 
 A slot whose source is made of parts — four movement keys, a two-key axis, "Ctrl + S" — can be
 rebound one part at a time, keeping the others:
 
+# [C#](#tab/csharp)
+
 ```csharp
 player.RebindPart("move", part: 0, InputSource.ForKey(Key.I));   // up of keys:w/s/a/d
 player.StartCapture("move", part: 2);                              // capture "left"
 ```
+
+# [GDScript](#tab/gdscript)
+
+In the PR #23 preview, use `user.rebinding.rebind_part` for a known source. Use `user.rebinding.start_capture("move", null, 2)` to capture the left part.
+
+---
 
 `InputSource.GetParts()` lists the parts in order (for a four-key source: up, down, left, right);
 `CapturePart` reports the part being captured. To label them in a menu, `CompoundLayout.Of(source)` names each
@@ -169,6 +235,8 @@ part (`Slots[i].Name`: "−X (left)") and where the source keeps it (`Stored`).
 
 Each player can keep several profiles — "default", "left-handed", "couch" — in
 `ProfileFolder` (`user://input/<ProfileId>/`):
+
+# [C#](#tab/csharp)
 
 ```csharp
 player.SaveProfileAs("left-handed");
@@ -182,6 +250,21 @@ player.ImportPreset("res://input/presets/southpaw.json", replace: true);
 player.GetPresets();                                               // the config's ProfilePresets, by name: ["southpaw", …]
 player.ApplyPreset("southpaw");                                    // one of them by name (or any preset by path)
 ```
+
+# [GDScript](#tab/gdscript)
+
+In the PR #23 preview:
+
+```gdscript
+user.profiles.save_as("left-handed")
+var names := user.profiles.list()
+user.profiles.load_named("left-handed")
+user.profiles.delete("couch")
+user.profiles.export("user://shared/my_layout.json")
+user.profiles.import_preset("res://input/presets/southpaw.json", false)
+```
+
+---
 
 Profiles hold player settings as well as rebinding choices ([modes and accessibility](modes-and-accessibility.md)).
 Several changes made inside `player.Profile.Batch(() => { … })` raise `BindingsChanged` once.

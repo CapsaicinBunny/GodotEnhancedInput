@@ -17,6 +17,8 @@ Nine value kinds cover them:
 | `Skeleton` | A tracked hand or body: every joint, as one snapshot | `@xr:hand`, `@xr:body`, a backend's `SetSkeleton` |
 | `Custom` | A third-party device's own record, with four numeric lanes and its own flags | a backend's `SetCustom` |
 
+# [C#](#tab/csharp)
+
 ```csharp
 var hand   = EnhancedInputAction.Pose("hand");
 var point  = EnhancedInputAction.Ray("point");
@@ -36,6 +38,19 @@ InputRay ray = point.ReadRay();            // Origin, Direction, IsValid, PointA
 TouchContact touch = finger.ReadTouch();   // FingerId, Position, Delta, Velocity, Pressure, Phase
 string selected = gear.ReadOptionId();     // "neutral" until a selector is held
 ```
+
+# [GDScript](#tab/gdscript)
+
+Create the Hand, Point, Finger and Gear resources and the matching bindings in the Inspector. Then read them from main's facade:
+
+```gdscript
+var pose := EnhancedInput.get_pose_data("hand")
+var ray := EnhancedInput.get_ray("point")
+var touch := EnhancedInput.get_touch("finger")
+var gear := EnhancedInput.get_option_id("gear")
+```
+
+---
 
 ## Numbers, flags and samples are kept apart
 
@@ -183,6 +198,8 @@ joint (a hand's wrist, a body's hips) is the value's own position and rotation, 
 field triggers see it. A skeleton is not read as a pose or a rotation (`AsPose`, `AsEuler` throw): pick the
 joint you mean — `value.AsSkeleton().Root`, or `TryGetJoint("wrist", out var wrist)` and `wrist.Rotation`.
 
+# [C#](#tab/csharp)
+
 ```csharp
 var hand = EnhancedInputAction.Skeleton("hand");
 context.Bind(hand, "@xr:hand");            // every joint of the XR hand
@@ -190,6 +207,16 @@ InputSkeleton s = hand.ReadSkeleton();     // null while the hand is not tracked
 float pinch = s?.Distance("thumb_tip", "index_finger_tip") ?? -1f;
 if (s != null && s.TryGetJoint("index_finger_tip", out var tip) && tip.IsTracked) Point(tip.Transform);
 ```
+
+# [GDScript](#tab/gdscript)
+
+Assign `@xr:hand` to the Skeleton action in the Inspector. To read one joint from GDScript on main:
+
+```gdscript
+var tip := EnhancedInput.get_joint("hand", "index_finger_tip")
+```
+
+---
 
 - `XRInputBackend` commits every hand tracker as `@xr:hand` (all 26 joints of `SkeletonLayout.XRHand`, with
   radius and velocities) and every body tracker as `@xr:body` (`SkeletonLayout.XRBody`, rooted at the hips) when
@@ -212,6 +239,8 @@ if (s != null && s.TryGetJoint("index_finger_tip", out var tip) && tip.IsTracked
 A `Custom` value carries a third-party device's own record — an `ICustomInputPayload` you write — next to four
 numeric lanes and flags the device chooses:
 
+# [C#](#tab/csharp)
+
 ```csharp
 sealed class GloveBends : ICustomInputPayload
 {
@@ -231,6 +260,12 @@ var glove = EnhancedInputAction.Custom("glove");
 context.Bind(glove, "@glove:bends");
 GloveBends bends = glove.ReadCustom<GloveBends>();
 ```
+
+# [GDScript](#tab/gdscript)
+
+Implement and register the custom payload in the C# backend. `ToVariant()` defines the data passed to GDScript. The caller reads the configured Glove action with `EnhancedInput.get_custom("glove")`.
+
+---
 
 - Triggers take actuation from the device's `Actuated` flag; field-targeted triggers and the numeric modifiers
   work on its lanes (`Field = ValueField.Lane1`…).

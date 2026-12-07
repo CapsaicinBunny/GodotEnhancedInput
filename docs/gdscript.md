@@ -9,6 +9,24 @@ autoload. Actions are given by id or name (or as the resource); they are looked 
 active mapping contexts and its config. Each method reads player 0 and has a `_for` variant taking the player
 index (GDScript cannot use C# overloads or default arguments).
 
+# [C#](#tab/csharp)
+
+```csharp
+public override void _PhysicsProcess(double delta)
+{
+    var player = EnhancedInput.DefaultPlayer;
+    Velocity = new Vector3(player.ReadVector2(Move).X * Speed, Velocity.Y, Velocity.Z);
+    if (IsOnFloor() && player.ConsumeTriggered(Jump, 0.15))
+        Velocity = new Vector3(Velocity.X, JumpSpeed, Velocity.Z);
+    if (player.PhysicsFrame.WasPressed(DashAction))
+        Dash();
+}
+
+public override void _Ready() => EnhancedInput.DefaultPlayer.AddContext(Gameplay);
+```
+
+# [GDScript](#tab/gdscript)
+
 ```gdscript
 func _physics_process(delta):
     var move: Vector2 = EnhancedInput.get_vector("move")
@@ -21,6 +39,8 @@ func _physics_process(delta):
 func _ready():
     EnhancedInput.activate_context("gameplay")
 ```
+
+---
 
 | Method | Returns |
 |---|---|
@@ -36,7 +56,6 @@ func _ready():
 | `find_action(id)`, `get_player(index)` | the resource, the player node |
 | `set_layout(id)`, `get_layout()` (each also `_for(…, player)`) | switch to a [binding layout](layouts.md) by id or name (`""`: the base bindings); false when there is none |
 
-Every method that reads a player has a `_for` variant taking the player index as its last argument
-(`was_pressed_for("jump", 1)`, `get_prompt_for("jump", 1)`). The players' signals
-(`ActionTriggered` and the others) can be connected from GDScript as usual, and every other public member is
-callable on the player nodes under its C# name.
+Use a `_for` variant where available to pass the player index as its last argument
+(`was_pressed_for("jump", 1)`, `get_prompt_for("jump", 1)`). Connect the player nodes'
+Godot signals, such as `ActionTriggered`, from GDScript.

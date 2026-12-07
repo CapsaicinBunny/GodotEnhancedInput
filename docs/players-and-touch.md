@@ -10,11 +10,24 @@ The `EnhancedInput` autoload holds one `InputPlayer` per local player. Each play
 contexts, raw input, action states and rebinding profile. Player 0 always exists
 (`EnhancedInput.DefaultPlayer`).
 
+# [C#](#tab/csharp)
+
 ```csharp
 var system = EnhancedInput.Instance;
 InputPlayer second = system.AddPlayer();
 second.AddContext(gameplay);
 ```
+
+# [GDScript](#tab/gdscript)
+
+For explicit users in PR #23, route the second user's pad and apply the mapping context:
+
+```gdscript
+var second := EnhancedInput.create_user(EnhancedInput.device_route([pad]), null)
+second.push_context(gameplay)
+```
+
+---
 
 | Player setting | Player 0 | Players added later |
 |---|---|---|
@@ -32,11 +45,24 @@ one keyboard with different contexts).
 
 A joypad belongs to at most one player:
 
+# [C#](#tab/csharp)
+
 ```csharp
 system.AssignJoypad(second, device: 1);   // takes it from anyone else
 system.UnassignJoypad(1);
 InputPlayer owner = system.GetJoypadOwner(1);
 ```
+
+# [GDScript](#tab/gdscript)
+
+For explicit users in PR #23, hand off a device record or list its currently routed users:
+
+```gdscript
+EnhancedInput.transfer_device(pad, second)
+var owners := EnhancedInput.get_device_users(pad)
+```
+
+---
 
 - A joypad that a player owns reaches only that player.
 - A joypad nobody owns reaches players whose `JoypadDevices` list is empty and that accept unowned
@@ -53,11 +79,19 @@ player.
 
 ### Joining
 
+# [C#](#tab/csharp)
+
 ```csharp
 system.JoinMode = JoinMode.OnButtonPress;
 system.MaxPlayers = 4;
 system.PlayerJoined += (player, device) => SpawnCharacterFor(player);
 ```
+
+# [GDScript](#tab/gdscript)
+
+For press-to-join in PR #23, add an `InputJoinAdapter` to the lobby scene and set **Max Users** to 4. Connect its `UserJoined` signal from your GDScript lobby to spawn a character for the user.
+
+---
 
 When a button is pressed on a joypad nobody owns, it is given to the first player without joypads
 (player 0 at first), otherwise to a new player, up to `MaxPlayers`. `PlayerJoined` is raised either
@@ -115,11 +149,19 @@ inside it, so several work at once. They read `_Input` and mark the events they 
 so a finger on the stick is not also a gameplay touch or a mouse click; touches elsewhere pass
 through. Hiding a control releases whatever it was holding.
 
+# [C#](#tab/csharp)
+
 ```csharp
 gameplay.Add(move, InputSource.ForVirtual("touch_move"));
 gameplay.Add(look, InputSource.ForVirtual("touch_look"), new ScaleModifier { Scale = new Vector3(0.2f, 0.2f, 1f) });
 gameplay.Add(jump, InputSource.ForVirtual("touch_jump"), new PressedTrigger());
 ```
+
+# [GDScript](#tab/gdscript)
+
+In the Inspector, assign `virtual:touch_move`, `virtual:touch_look` and `virtual:touch_jump` as input paths. Add a Scale modifier to Look and a Pressed trigger to Jump. Read the Move, Look and Jump actions as usual from GDScript.
+
+---
 
 Your own widgets can do the same with `player.SetVirtualControl(name, value)` (held values) and
 `player.AddToVirtualControl(name, delta)` (values for the next tick only), or by deriving from
@@ -152,6 +194,8 @@ pixels, and `SafeAreaOverride` sets it by hand (tests, custom frames).
 
 Put on-screen controls under a `TouchLayoutRoot` to let players move, resize and fade them:
 
+# [C#](#tab/csharp)
+
 ```csharp
 var root = GetNode<TouchLayoutRoot>("TouchControls");
 root.Layout = TouchLayout.LoadJson("user://input/touch_layout.json") ?? root.Capture();
@@ -162,6 +206,12 @@ root.EditMode = true;          // controls stop acting; drag them with a finger 
 root.EditMode = false;
 root.Capture().SaveJson("user://input/touch_layout.json");
 ```
+
+# [GDScript](#tab/gdscript)
+
+Configure a `TouchLayoutRoot` and its saved layout in the scene. Use the editor's touch layout controls to arrange it. The C# example covers the programmatic JSON workflow.
+
+---
 
 A `TouchLayout` stores each control's rect by node name as fractions of the screen, so it survives
 resolution and orientation changes, plus a `Scale` for every control (bigger buttons) and an

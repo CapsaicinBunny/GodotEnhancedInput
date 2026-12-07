@@ -1656,3 +1656,11 @@ article pre[data-gei-tools] .code-action {
     display: none !important;
   }
 }
+/* The host guide precedes the generated member reference. */
+article[data-uid="GodotEnhancedInput.EnhancedInput"] > .markdown.conceptual + .codewrapper,
+article[data-uid="GodotEnhancedInput.EnhancedInput"] > .typelist.inheritance,
+article[data-uid="GodotEnhancedInput.EnhancedInput"] > .typelist.implements,
+article[data-uid="GodotEnhancedInput.EnhancedInput"] > .typelist.inheritedMembers,
+article[data-uid="GodotEnhancedInput.EnhancedInput"] > h1 > .header-action {
+  display: none;
+}

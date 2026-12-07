@@ -220,6 +220,8 @@ With any of them on, the sequence reads every step's action at each step of a fr
 
 ## In code
 
+# [C#](#tab/csharp)
+
 ```csharp
 var flares = InputSequence.Chain(
     PressNode.Of(InputSource.ForKey(Key.A)),
@@ -230,6 +232,12 @@ gameplay.Add(special, InputSource.Nothing(), new SequenceTrigger { Sequence = fl
 
 player.SequenceEventRaised += e => { if (e.Name == "play_flares") PlayFlares(); };
 ```
+
+# [GDScript](#tab/gdscript)
+
+Create the same sequence in the **Graph** tab. Add a Press step for A, an Event marker named `play_flares`, a three-second Wait and a Press step for the pad's X button with a half-second limit. Assign the sequence to a Sequence trigger, and handle its marker in the game. In PR #23, connect `user.SequenceEvent` when action signals are enabled.
+
+---
 
 - `InputSequence.Add` adds a node with a fresh id.
 - `Link(from, to)` connects two nodes. Several links out of one node make alternatives.

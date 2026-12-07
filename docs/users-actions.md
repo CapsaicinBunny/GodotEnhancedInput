@@ -37,10 +37,21 @@ and contexts.
 
 In C#, use a scope to tie subscriptions and temporary contexts to a scene node:
 
+# [C#](#tab/csharp)
+
 ```csharp
 var scope = user.CreateScope(this);
 scope.On(jump, ActionEvents.Triggered, args => OnJump());
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+var scope := user.create_scope(self)
+scope.on_triggered(jump, _on_jump)
+```
+
+---
 
 For an individual callback, store the subscription returned by `user.OnTriggered(jump, OnJump)`
 and dispose it when the listener leaves. In GDScript, connect the `ActionTriggered` signal

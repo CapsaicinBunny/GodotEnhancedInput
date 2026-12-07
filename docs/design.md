@@ -566,6 +566,8 @@ Key decisions:
 
 The proposed replacement, with `InputUser` handles and input routes, is in [api-proposal.md](api-proposal.md).
 
+# [C#](#tab/csharp)
+
 ```csharp
 // setup
 var player = EnhancedInput.Instance.GetPlayer(0);      // player 0 always exists
@@ -577,13 +579,32 @@ using var handle = player.Bind(jump, ActionEvents.Triggered, e => Jump());
 player.Bind(move, ActionEvents.Triggered | ActionEvents.Completed, e => _move = e.Value.AsVector2());
 
 // poll
-Vector2 look = player.GetValue(look).AsVector2();
+Vector2 lookValue = player.GetValue(look).AsVector2();
 if (player.WasTriggered(jump)) Jump();
 
 // tests
 player.FeedEvent(new InputEventKey { PhysicalKeycode = Key.Space, Pressed = true });
 player.Tick(1.0 / 60.0);
 ```
+
+# [GDScript](#tab/gdscript)
+
+Set context priorities in the resources. Connect the player signal and filter it
+on the action resource. For tests that need to control the tick directly, use the
+C# harness.
+
+```gdscript
+EnhancedInput.activate_context(gameplay_context)
+EnhancedInput.activate_context(menu_context)
+var player := EnhancedInput.get_player(0)
+player.ActionTriggered.connect(func(action):
+    if action == jump_action:
+        jump()
+)
+var look_value := EnhancedInput.get_vector(look_action)
+```
+
+---
 
 ## 6. Staged plan
 
