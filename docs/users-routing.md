@@ -7,16 +7,13 @@ This guide targets [the InputUser preview](users-getting-started.md).
 Use `InputUserNode` when the scene should own the user's lifetime. When a lobby or
 session owns the lifetime, create the user on the host and close it when the session ends.
 
+Both examples use the host's default configuration. For a saved profile, set **Profile Id** on an `InputUserNode`, or provide a persistent ID through `InputUserOptions` when creating a session-owned user.
+
 # [C#](#tab/csharp)
 
 ```csharp
 var host = EnhancedInput.Instance;
-var user = host.CreateUser(InputRoute.ForWindow(GetWindow()), new InputUserOptions
-{
-    Name = "Local player",
-    ProfileId = "local-1",
-    Configuration = config,
-});
+var user = host.CreateUser(InputRoute.ForWindow(GetWindow()));
 
 // When the session ends:
 user.Close();
@@ -24,10 +21,10 @@ user.Close();
 
 # [GDScript](#tab/gdscript)
 
-Use an `InputUserNode` when you want to set **Profile Id** and **Configuration** in the Inspector. For a session-owned user, pass a configured `InputUserOptions` resource as the second argument. With the host defaults, create and close it as follows:
-
 ```gdscript
-var user := EnhancedInput.create_user(EnhancedInput.window_route(get_window()), null)
+var host = EnhancedInput
+var user := host.create_user(host.window_route(get_window()), null)
+
 # When the session ends:
 user.close()
 ```
@@ -38,9 +35,6 @@ A user has a host-scoped `Id`, an independent context stack and action state, an
 `IsOpen` property. Keep the user or its ID with the game session. Choose a persistent
 `ProfileId` for saved settings. Call `Close()` to end the session. It is safe to call
 again. Reads on a closed user give neutral results and mutations are rejected.
-
-In GDScript, use `EnhancedInput.create_user(EnhancedInput.window_route(get_window()), null)`
-and `user.close()` for the same lifecycle.
 
 ## Routes and ownership
 

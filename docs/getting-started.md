@@ -56,7 +56,7 @@ and `Startup Contexts`. In **Project Settings**, assign the configuration to
 
 Create a scene with a **Node2D** named **Player** and attach the script for your preferred
 language. Add a visible child, such as a **Sprite2D** with a texture, so you can see it move.
-In the C# example, assign `move.tres` and `jump.tres` to the exported `Move` and `Jump`
+In either language, assign `move.tres` and `jump.tres` to the exported **Move** and **Jump**
 properties in the Inspector.
 
 # [GDScript](#tab/gdscript)
@@ -64,11 +64,14 @@ properties in the Inspector.
 ```gdscript
 extends Node2D
 
-func _physics_process(delta: float) -> void:
-    var move: Vector2 = EnhancedInput.get_vector("move")
-    position += move * 200.0 * delta
+@export var move: EnhancedInputAction
+@export var jump: EnhancedInputAction
 
-    if EnhancedInput.was_pressed_in_physics("jump"):
+func _physics_process(delta: float) -> void:
+    var direction: Vector2 = EnhancedInput.get_vector(move)
+    position += direction * 200.0 * delta
+
+    if EnhancedInput.was_pressed_in_physics(jump):
         print("Jump pressed")
 ```
 
@@ -86,10 +89,13 @@ public partial class Player : Node2D
     public override void _PhysicsProcess(double delta)
     {
         var input = EnhancedInput.DefaultPlayer;
-        Position += input.ReadVector2(Move) * 200f * (float)delta;
+        Vector2 direction = input.ReadVector2(Move);
+        Position += direction * 200f * (float)delta;
 
         if (input.PhysicsFrame.WasPressed(Jump))
+        {
             GD.Print("Jump pressed");
+        }
     }
 }
 ```
@@ -104,7 +110,7 @@ one message per press. The jump check uses the input edge for the current physic
 >
 > - Enable **Godot Enhanced Input** in the project’s **Plugins** tab.
 > - Add `gameplay.tres` to `Startup Contexts` in your input configuration.
-> - In GDScript, check the action IDs. In C#, check the exported `Move` and `Jump` resources.
+> - Assign the **Move** and **Jump** action resources on the Player node.
 
 ## Next
 

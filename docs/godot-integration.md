@@ -47,17 +47,20 @@ Two independent paths connect Godot's own action system:
    active context injects input into that game action while pressed. Tests and tools can press
    game actions without knowing their keys:
 
+Send a Godot action event and read the result after the host ticks in either language. A C# headless test can instead feed and tick a standalone player directly.
+
 # [C#](#tab/csharp)
 
 ```csharp
-player.FeedEvent(new InputEventAction { Action = "jump", Pressed = true, Strength = 1f });
-player.Tick(1.0 / 60.0);
-Assert.True(player.WasTriggered(jump));
+Input.ParseInputEvent(new InputEventAction
+{
+    Action = "jump",
+    Pressed = true,
+    Strength = 1f,
+});
 ```
 
 # [GDScript](#tab/gdscript)
-
-To send a Godot action event from GDScript, parse it through Godot, then read the result after the host ticks.
 
 ```gdscript
 var event := InputEventAction.new()
@@ -143,12 +146,15 @@ full `ActionEventArgs`.
 The players tick at one rate (see `TickMode`), but game code reads input in two loops at different rates.
 Read edges ("pressed this frame") through the view of the loop you are in:
 
+Both callbacks use the Jump action resource.
+
 # [C#](#tab/csharp)
 
 ```csharp
 public override void _PhysicsProcess(double delta)
 {
-    if (jump.WasPressed(InputLoop.Physics)) Jump();          // or player.PhysicsFrame.WasPressed(jump)
+    if (EnhancedInput.DefaultPlayer.PhysicsFrame.WasPressed(JumpAction))
+        Jump();
 }
 ```
 
@@ -156,7 +162,7 @@ public override void _PhysicsProcess(double delta)
 
 ```gdscript
 func _physics_process(_delta: float) -> void:
-    if EnhancedInput.was_pressed_in_physics("jump"):
+    if EnhancedInput.was_pressed_in_physics(jump_action):
         jump()
 ```
 
@@ -221,19 +227,7 @@ In any script, a property typed as `EnhancedInputAction`, `EnhancedInputMappingC
 `EnhancedInputConfig` gets a dropdown of the project's files of that kind next to the resource picker. A
 string property that holds an id gets a dropdown of ids with a hint:
 
-# [C#](#tab/csharp)
-
-```csharp
-[Export(PropertyHint.PlaceholderText, EnhancedInputHints.ActionId)] public string InteractAction { get; set; } = "interact";
-```
-
-# [GDScript](#tab/gdscript)
-
-```gdscript
-@export_placeholder("interact") var interact_action: String
-```
-
----
+Export a string field and use `interact` as its initial action ID in either language. C# can also set the Inspector placeholder to `EnhancedInputHints.ActionId`. The exported field stores the ID used to resolve the action at runtime.
 
 ## Split screen and SubViewports
 
@@ -257,25 +251,24 @@ The autoload does not run in the editor. For editor plugins, `@tool` scripts, or
 depend on the autoload, use a `ToolInputPlayer`: it activates its *Contexts* when ready, ticks itself in
 `_Process`, and takes the events it receives (or that you feed it):
 
+In the PR #23 preview, configure the plugin's user node as described in [Editor and headless input](users-routing.md#editor-and-headless-input). Both callbacks forward the event and pass it along. Read evaluated input after the host ticks.
+
 # [C#](#tab/csharp)
 
 ```csharp
-public override int _Forward3DGuiInput(Camera3D camera, InputEvent e)
+public override int _Forward3DGuiInput(Camera3D camera, InputEvent inputEvent)
 {
-    _input.FeedEvent(e);
-    return _input.WasPressed(snap) ? (int)AfterGuiInput.Stop : (int)AfterGuiInput.Pass;
+    InputNode.User.Feed(inputEvent);
+    return (int)AfterGuiInput.Pass;
 }
 ```
 
 # [GDScript](#tab/gdscript)
 
-For an editor plugin using the PR #23 user adapter, configure its `InputUserNode` as described in [Editor and headless input](users-routing.md#editor-and-headless-input). The forwarding callback feeds the event and uses the last published input state:
-
 ```gdscript
-func _forward_3d_gui_input(_camera: Camera3D, event: InputEvent) -> int:
-    var user := input_node.get_user()
-    user.feed(event)
-    return EditorPlugin.AFTER_GUI_INPUT_STOP if user.was_pressed(snap) else EditorPlugin.AFTER_GUI_INPUT_PASS
+func _forward_3d_gui_input(_camera: Camera3D, input_event: InputEvent) -> int:
+    input_node.get_user().feed(input_event)
+    return EditorPlugin.AFTER_GUI_INPUT_PASS
 ```
 
 ---

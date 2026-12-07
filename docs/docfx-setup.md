@@ -12,6 +12,13 @@ Open http://localhost:8080 to preview the generated site. Rebuild the assembly a
 API changes. The build writes the assembly to `docs/obj/`, the reference metadata to `docs/api/`,
 and the HTML site to `docs/_site/`.
 
+## Writing examples
+
+Pair C# and GDScript examples in DocFX language tabs. Use the same scene setup, resources,
+input values and observable result in both tabs. Label preview APIs so both snippets
+target the same revision. Describe editor workflows and language-specific extension
+points in prose when the same operation cannot be shown in both languages.
+
 In the GitHub repository, set **Settings → Pages → Build and deployment → Source** to **GitHub
 Actions**. The Documentation workflow builds on pull requests to `main`. It publishes when a
 new version tag such as `v0.2.0` is pushed, using both the guides and assembly from that tag.

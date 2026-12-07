@@ -41,7 +41,7 @@ In C#, use a scope to tie subscriptions and temporary contexts to a scene node:
 
 ```csharp
 var scope = user.CreateScope(this);
-scope.On(jump, ActionEvents.Triggered, args => OnJump());
+scope.OnTriggered(jump, OnJump);
 ```
 
 # [GDScript](#tab/gdscript)

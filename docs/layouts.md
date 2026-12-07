@@ -89,24 +89,7 @@ resource that several contexts hold is overridden in each context on its own, an
 changes another. To change several contexts, edit each. To share a player's rebind across them, give the
 bindings the same rebind ID.
 
-# [C#](#tab/csharp)
-
-```csharp
-var southpaw = new InputBindingLayout { Id = "southpaw", DisplayName = "Southpaw" };
-southpaw.SetSource(gameplay, moveStick, InputSource.ForJoyAxis(JoyAxis.RightX));   // and the others: SetModifiers, SetTriggers,
-southpaw.SetEnabled(gameplay, sprintClick, false);                                 // SetGlyph, SetGroups, SetControllers, SetRebindId
-southpaw.AddBinding(gameplay, ActionBinding.Create(sprint, InputSource.ForJoyButton(JoyButton.LeftShoulder)));
-var junior = new InputBindingLayout { Id = "junior", Parent = southpaw };
-junior.SetActionTriggers(charge, new InputTrigger[] { new ToggleTrigger() });       // SetActionModifiers, SetActionEvents, SetActionAccumulation
-config.Layouts.Add(southpaw);
-config.Layouts.Add(junior);
-```
-
-# [GDScript](#tab/gdscript)
-
-Create a Southpaw layout resource in the dock and override the stick source. Disable the sprint-click binding and add a shoulder-button binding in the same context. Create a Junior layout with Southpaw as its parent, add the Toggle trigger override for Charge, and register both layouts in the config. GDScript selects these resources by ID.
-
----
+Create Southpaw, override the Move stick source to Right X, disable the Sprint click binding, and add a shoulder-button binding in Gameplay. Create Junior with Southpaw as its parent, override Charge with a Toggle trigger, and register both layouts in the config. The C# layout-building methods for these edits are `SetSource`, `SetEnabled`, `AddBinding`, and `SetActionTriggers`.
 
 If a binding shares an ID with another binding in its context, call
 `InputBindingLayout.PinId(context, binding, affectedLayouts)` before editing it. Include the layouts
@@ -122,9 +105,10 @@ property comes from.
 # [C#](#tab/csharp)
 
 ```csharp
-player.SetLayout("southpaw");      // by id or display name; false when there is none
-player.ResetLayout();              // the base bindings
-player.LayoutChanged += id => SaveSetting("layout", id);
+var player = EnhancedInput.DefaultPlayer;
+player.SetLayout("southpaw");
+// Return to the base bindings:
+player.ResetLayout();
 ```
 
 # [GDScript](#tab/gdscript)

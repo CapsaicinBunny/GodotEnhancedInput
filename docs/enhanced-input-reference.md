@@ -11,9 +11,9 @@ them.
 ## Read input on main
 
 Assign a configuration with a Gameplay startup context. The example reads the
-Move and Jump actions during a physics callback. In C#, assign the exported
-action resources referenced by the callback. In GDScript, the host resolves the
-IDs from the configuration and active contexts.
+Move and Jump actions during a physics callback. Both snippets assume the
+script has references to the Move and Jump action resources. See
+[Getting started](getting-started.md#4-read-input) for the full scripts.
 
 # [C#](#tab/csharp)
 
@@ -30,8 +30,8 @@ public override void _PhysicsProcess(double delta)
 
 ```gdscript
 func _physics_process(_delta: float) -> void:
-    var direction := EnhancedInput.get_vector("move")
-    var jump_pressed := EnhancedInput.was_pressed_in_physics("jump")
+    var direction := EnhancedInput.get_vector(move)
+    var jump_pressed := EnhancedInput.was_pressed_in_physics(jump)
 ```
 
 ***

@@ -22,28 +22,7 @@ condition resource can be shared by any number of bindings and players.
   condition holds, else `Else`. For example, look slower "while aiming and on a gamepad".
 - **In code**: `condition.Evaluate(player)`.
 
-# [C#](#tab/csharp)
-
-```csharp
-// Shortcuts on a binding:
-gameplay.Add(dash, InputSource.ForKey(Key.Space)).When(ActionTriggeredCondition.Of(sprint));
-gameplay.Add(jump, InputSource.ForKey(Key.Space)).Unless(ActionTriggeredCondition.Of(dash));
-gameplay.Add(special, InputSource.ForJoyButton(JoyButton.A)).When(ActionHeldCondition.Of(lb), atPress: true);
-
-// Branch a modifier by a condition:
-var slowWhileAiming = new BranchModifier
-{
-    Condition = BranchCondition.Condition,
-    When = AllOfCondition.Of(ActionHeldCondition.Of(aim), new DeviceCondition { Kind = InputDeviceKind.Joypad }),
-};
-slowWhileAiming.Then.Add(new ScaleModifier { Scale = new Vector3(0.5f, 0.5f, 0.5f) });
-```
-
-# [GDScript](#tab/gdscript)
-
-In the Inspector, add a **Condition** trigger to each binding. Set it to require Sprint's **Action Triggered** condition on Dash, block Jump while Dash triggers, and require **Action Held** for LB at the input press on Special. For the aiming branch, require both **Action Held** for Aim and **Device** set to Joypad, then add a Scale modifier to the **Then** chain. The same resources apply to GDScript callers.
-
----
+In the Inspector, add a **Condition** trigger to each binding. Require Sprint's **Action Triggered** condition on Dash, block Jump while Dash triggers, and require **Action Held** for LB at the input press on Special. For the aiming branch, use an **All Of** condition with **Action Held** for Aim and **Device** set to Joypad, then set **Then** to a Scale modifier with factors of 0.5. In C#, the binding helpers are `When` and `Unless`, with `atPress: true` for the press-time check.
 
 In the Inspector, a condition is edited as rows, not as nested inspectors.
 - Each condition is one row with its kind (click to change it), what it checks, **Not** and **✕**, and its settings
@@ -170,24 +149,7 @@ combinations, on bindings and actions:
 
 ## Writing your own
 
-# [C#](#tab/csharp)
-
-```csharp
-[Tool]
-public partial class GroundedCondition : InputCondition
-{
-    public override bool Evaluate(in ConditionContext context)
-        => context.Player?.GetParent<CharacterBody3D>()?.IsOnFloor() ?? false;
-
-    public override string Describe() => "on the ground";
-}
-```
-
-# [GDScript](#tab/gdscript)
-
-For a game-state predicate in GDScript, use the `PredicateCondition` callable shown above. Author an `InputCondition` override in C# when you need the full condition context, then assign the resulting resource in the Inspector.
-
----
+For a game-state predicate, use the `PredicateCondition` shown above. When you need the full `ConditionContext`, implement an `InputCondition` in C# and override `Evaluate` and `Describe`. For example, evaluate the grounded state of the `CharacterBody3D` that owns the input, and describe it as “on the ground.” Assign the resulting resource to the binding in the Inspector.
 
 A condition that reads other actions should:
 - override `ReadsOtherActions` to return true;

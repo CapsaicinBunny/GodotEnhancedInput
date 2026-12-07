@@ -11,20 +11,7 @@ bindings that belong to it. Give bindings **groups** (`ActionBinding.Groups`, or
 `binding.InGroups("pad")`) and give each mode the groups it uses; a binding without groups works in
 every mode.
 
-# [C#](#tab/csharp)
-
-```csharp
-var keyboard = InputMode.Create("keyboard", DeviceKinds.KeyboardMouse, new[] { "kbm" }, switchOn: DeviceKinds.KeyboardMouse);
-var gamepad  = InputMode.Create("gamepad",  DeviceKinds.Joypad,        new[] { "pad" }, switchOn: DeviceKinds.Joypad);
-player.Modes.Add(keyboard);
-player.Modes.Add(gamepad);
-```
-
-# [GDScript](#tab/gdscript)
-
-Create the Keyboard and Gamepad `InputMode` resources in the Inspector. Set their device kinds, binding groups and auto-switch devices, then add them to the config's **Modes** list.
-
----
+Create Keyboard and Gamepad `InputMode` resources. Set the appropriate device kinds, the `kbm` and `pad` groups, and the devices that trigger auto-switching. Add both to the config's **Modes** list. C# can build the same resources with `InputMode.Create`.
 
 | `InputMode` field | Meaning |
 |---|---|
@@ -49,17 +36,17 @@ last. With no `ActiveMode`, every binding is evaluated.
 Settings are named numbers and yes/no flags stored in the player's profile, so they are saved and
 loaded with the rebinding choices:
 
+In the PR #23 preview, both examples update the same two settings and read sensitivity with a fallback of 1.0.
+
 # [C#](#tab/csharp)
 
 ```csharp
-player.Profile.SetSetting("mouse_sensitivity", 1.4);
-player.Profile.SetFlag("invert_look_y", true);
-double s = player.GetSetting("mouse_sensitivity", 1.0);   // profile → active mode's default → fallback
+user.Modes.SetSetting("mouse_sensitivity", 1.4);
+user.Modes.SetFlag("invert_look_y", true);
+double sensitivity = user.Modes.GetSetting("mouse_sensitivity", 1.0);
 ```
 
 # [GDScript](#tab/gdscript)
-
-In the PR #23 preview, use the user's modes object:
 
 ```gdscript
 user.modes.set_setting("mouse_sensitivity", 1.4)
@@ -92,18 +79,6 @@ Built-in pieces that read settings:
 
 Ready-made presets to apply to a profile:
 
-# [C#](#tab/csharp)
-
-```csharp
-player.Profile.Apply(AccessibilityPresets.RelaxedTiming());        // taps ×2, holds ×0.5, repeats slower
-player.Profile.Apply(AccessibilityPresets.NoVibration());
-player.Profile.Apply(AccessibilityPresets.HoldToToggle(aim, sprint));
-```
-
-# [GDScript](#tab/gdscript)
-
-Assign the prepared accessibility profile or preset in the addon's controls interface. In the PR #23 preview, a settings UI can toggle a specific action with `user.modes.set_hold_to_toggle(aim, true)`. The C# preset factory methods create the whole profile.
-
----
+Apply the relevant accessibility preset to the profile. `RelaxedTiming` doubles tap windows, halves hold durations and slows repeats. `NoVibration` turns off vibration, and `HoldToToggle` selects the actions that switch to toggle behavior. These C# factories produce profile data. In the user preview, a settings UI can also call `user.modes.set_hold_to_toggle(action, true)` to select a single action.
 
 `Apply(preset, replace: true)` replaces the profile's settings instead of merging them.

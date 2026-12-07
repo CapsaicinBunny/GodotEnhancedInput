@@ -16,28 +16,26 @@ A player can record everything it receives — events, virtual controls, injecti
 each tick's time step, and play it back so the same action values, phases and events happen on the
 same ticks. Use it for bug reports, automated tests of gameplay code, demos and attract modes.
 
+In the PR #23 preview, both versions record the same scenario, save it to the same path, and replay that file. C# exposes the recording object. GDScript's recording facade saves and loads the file directly.
+
 # [C#](#tab/csharp)
 
 ```csharp
-player.StartRecording(notes: "level 3, seed 42");
-// … play …
-InputRecording recording = player.StopRecording();
-recording.Save("user://replays/bug_1234.json");
-
-var loaded = InputRecording.Load("user://replays/bug_1234.json");
-player.StartReplay(loaded);                 // each tick now plays one recorded tick
-player.ReplayFinished += () => GD.Print("done");
+const string Path = "user://replays/bug_1234.json";
+user.Recording.Start("level 3, seed 42");
+// Play the scenario, then stop and save:
+user.Recording.Stop().Save(Path);
+user.Recording.StartReplay(InputRecording.Load(Path));
 ```
 
 # [GDScript](#tab/gdscript)
 
-In the PR #23 preview:
-
 ```gdscript
+const PATH = "user://replays/bug_1234.json"
 user.recording.start("level 3, seed 42")
 # Play the scenario, then stop and save:
-user.recording.stop("user://replays/bug_1234.json")
-user.recording.replay_file("user://replays/bug_1234.json")
+user.recording.stop(PATH)
+user.recording.replay_file(PATH)
 ```
 
 ---
@@ -70,21 +68,7 @@ The file is compact JSON: one entry per tick with its time step and inputs.
 
 `RecordingInspector` reads a recording without playing it:
 
-# [C#](#tab/csharp)
-
-```csharp
-RecordingSummary summary = RecordingInspector.Summarize(recording);
-GD.Print(summary);                                  // ticks, duration, inputs, per device, dt range
-GD.Print(RecordingInspector.ToText(recording));     // every tick with input: "key Space down", "joypad 1 LeftX 0.5"…
-var bug = RecordingInspector.Slice(recording, 120, 240);    // ticks 120…240 as a new recording
-var tight = RecordingInspector.Trim(recording, margin: 10); // drop the empty ticks before and after
-```
-
-# [GDScript](#tab/gdscript)
-
-Use the **Recordings** tab to inspect, slice or trim a recording captured by your GDScript game. The static inspector helpers in the C# tab are for programmatic inspection.
-
----
+Use the **Recordings** tab to inspect, slice or trim a captured session. In C#, `RecordingInspector.Summarize` reports duration, event counts, devices and delta range, `ToText` prints the ordered input, `Slice` keeps an interval such as ticks 120–240, and `Trim` removes leading and trailing idle ticks with an optional margin.
 
 Cut where nothing is held: input held before the first kept tick is not in a slice.
 
@@ -109,27 +93,7 @@ The profiler records a player's **whole pipeline**, tick by tick, not just the r
 - the action's own modifiers and triggers, whether it consumes its input, injected input, the final value,
   phase, the events raised, and the end reason of input that was cut off.
 
-# [C#](#tab/csharp)
-
-```csharp
-InputProfiler profiler = player.StartProfiling(capacity: 600);   // keeps the last 600 ticks
-profiler.Actions = new HashSet<string> { "move", "jump" };        // optional: only these
-// … play …
-ProfiledFrame tick = profiler.Latest;
-ProfiledAction move = tick.Final("move");
-foreach (var binding in move.Bindings)
-    GD.Print(binding.Source, " raw ", binding.RawValue, " → ", string.Join(" → ", binding.Modifiers.Select(m => m.Output)));
-List<ProfilerSample> timeline = profiler.GetTimeline("jump");     // input, value and phase over input time
-GD.Print(profiler.ToText("jump"));                                // readable, one tick after another
-string trace = profiler.ToJson();                                 // a shareable trace (InputProfiler.FromJson reads it)
-player.StopProfiling();
-```
-
-# [GDScript](#tab/gdscript)
-
-Use the **Profiler** tab for live per-action values and binding traces from a GDScript game. The C# tab shows how to read the profiler's typed frame models programmatically.
-
----
+Use the **Profiler** tab to inspect final action values and each binding's raw value and modifier output. In C#, `StartProfiling(capacity: 600)` keeps the last 600 ticks. Set the profiler's `Actions` filter to Move and Jump, inspect `Latest` or `GetTimeline`, export with `ToJson`, and finish with `StopProfiling`.
 
 Profiling is **opt-in**. While no profiler is attached (the default) the pipeline does no tracing work and
 allocates nothing for it: the tracing hooks are skipped behind a null check, and the allocation benchmark
@@ -169,21 +133,7 @@ labelled as a measured arrival rate.
 
 `InputChannelMonitor` watches every value a player's devices write and keeps statistics per control:
 
-# [C#](#tab/csharp)
-
-```csharp
-InputChannelMonitor monitor = player.StartHardwareMonitor();
-// … let the player use the pad …
-ControlStatistics x = monitor.Get(SourceKey.ForJoyAxis(JoyAxis.LeftX, 0));
-GD.Print(x.Drift, " ", x.Noise, " ", x.Min.X, "…", x.Max.X, " ", x.SampleRate, "/s measured");
-foreach (var finding in monitor.Findings()) GD.Print(finding);   // "joypad #0 axis LeftX drifts: rests at 0.08…"
-```
-
-# [GDScript](#tab/gdscript)
-
-Use the device diagnostics view to watch the stick's center, range, noise and sample rate. Open the findings for drift or other flagged channels.
-
----
+Use the device diagnostics view to watch a control's center, range, noise and sample rate. In C#, start with `StartHardwareMonitor`, select a source such as the left stick's X axis with `Get`, and use `Findings()` to report anomalies across channels.
 
 - **Range**: the smallest and largest value per component.
 - **Drift**: the average value while at rest (near zero, within `RestRadius`, and still, moving no more
@@ -229,22 +179,7 @@ Each channel keeps its last value, range, mean, standard deviation, sample count
 channels that rate is the measured arrival rate; sensors are polled once a frame, so theirs is the polling
 rate and is marked "polled".
 
-# [C#](#tab/csharp)
-
-```csharp
-var capture = new InputCapture();
-public override void _Input(InputEvent e) => capture.Observe(e, Time.GetTicksUsec());
-public override void _Process(double delta) => capture.PollMotionSensors(Time.GetTicksUsec());
-// …
-GD.Print(capture.Summary());
-capture.Save("user://input_capture.csv");   // one row per sample: time, gap since the channel's previous sample, device, control, x, y, z, unit
-```
-
-# [GDScript](#tab/gdscript)
-
-Use the addon's **Live Input Capture** tool to record events and sensors and save CSV. The C# example is for integrating the capture object into a custom tool.
-
----
+Use the **Live input** tab to record events and sensors and save CSV. In a C# tool, call `InputCapture.Observe` for events and `PollMotionSensors` each frame, passing `Time.GetTicksUsec()` to both. Each exported row includes time, channel interval, device, control, components and unit.
 
 `InputScopeView` shows it live, in a game's debug screen and in the dock's **Live input** tab, in three
 resizable panels above a collapsible event log:
@@ -297,28 +232,7 @@ accelerometer or magnetometer gets a `RemapModifier` applying the offset and sca
 the sensor's unit (m/s² stays m/s²) and not limiting readings beyond the range turned through
 (`SensorCorrection()`); a pen a `CalibrationModifier` plus a `DeadzoneModifier` at its activation point.
 
-# [C#](#tab/csharp)
-
-```csharp
-var session = new CalibrationSession(CalibrationTarget.Pedal, device: 0, axes: 2);
-session.Start();
-// every frame:
-session.UpdateFromJoypad(delta);             // or UpdateFromPlayer(player, delta), or Update(reading, delta)
-label.Text = session.Instructions;           // "Take your foot off the pedal." …
-bar.Value = session.Progress;
-if (session.Stage == CalibrationStage.Done)
-{
-    CalibrationResult result = session.Result;
-    result.ApplyTo(deviceProfile);           // per-axis (min, centre, max); pedals that read downwards are inverted
-    ResourceSaver.Save(deviceProfile, "user://input/pedals.tres");
-}
-```
-
-# [GDScript](#tab/gdscript)
-
-Run the calibration wizard for the target device, follow the instructions through the range of travel and save the resulting device profile. The saved profile works with a GDScript game.
-
----
+Run the calibration wizard for a pedal on device 0 with two axes. Read the instructions and progress while sweeping the pedal, then apply the finished result to the device profile and save it as a resource. C# tools can drive the same session using `CalibrationSession.Start`, `UpdateFromJoypad`, and `Result.ApplyTo`.
 
 A `CalibrationResult` (rest, noise, min, max, coverage, drift, `SuggestedDeadzone`, `Inverted`,
 `GyroBias`) writes into the existing calibration pieces:
@@ -373,23 +287,7 @@ correcting twice — else Godot's `Input`).
 
 `OutputTester` exercises a device's outputs and logs every command it sends:
 
-# [C#](#tab/csharp)
-
-```csharp
-var tester = new OutputTester();                         // to Godot's Input (or any IHapticsOutput)
-tester.Rumble(0, weak: 1f, strong: 0f, seconds: 0.5f);  // one motor at a time
-tester.PlayDirect(OutputTester.Pattern("Ramp up"), 0);  // patterns: each motor, both, ramp, pulses, the presets
-tester.CycleLight(0);                                    // the light around the colour wheel
-// every frame: tester.Update(delta);
-tester.SetTriggerResistance(0, TriggerSide.Right, TriggerResistance.Weapon(0.2f, 0.5f, 1f)); // false without adaptive triggers
-tester.Play(player, HapticEffect.Thud());                // through a player: its strength setting and routing apply
-```
-
-# [GDScript](#tab/gdscript)
-
-Use **Output Testing** to select the device and try each motor, pattern, light color or supported trigger effect. A GDScript game can use `user.haptics.rumble(1.0, 0.0, 0.5, device_index)` in PR #23 to run the first example through a user.
-
----
+Use **Output Testing** to exercise each motor, reusable pattern, light color, or supported adaptive trigger effect. In C#, `OutputTester.Rumble` can run the weak motor by itself, `PlayDirect` runs a pattern without applying player settings, and `Play` goes through the player's strength and routing.
 
 Trigger motors and adaptive triggers reach only outputs that implement them (`IHapticsOutput.StartTriggers`,
 `IAdaptiveTriggerOutput`); Godot's own output has neither, and the tester says so in its log. Wheel force
@@ -403,21 +301,7 @@ motion sensors, owner, profile, and every control of its layout with value kind,
 players with their contexts and priorities; and, when attached, hardware statistics and findings,
 calibration results and measured event arrival rates.
 
-# [C#](#tab/csharp)
-
-```csharp
-var report = DiagnosticsReport.Capture();       // the running EnhancedInput (in the editor: Godot's joypads)
-report.Notes = "Stick drifts after an hour of play";
-report.Hardware = player.HardwareMonitor;
-report.Save("user://input_report.json");        // JSON; any other extension saves text
-GD.Print(report.ToText());
-```
-
-# [GDScript](#tab/gdscript)
-
-Use **Diagnostics Report** to capture the current devices and hardware statistics, add notes and export the report.
-
----
+Use **Diagnostics Report** to capture the current devices and optional hardware statistics, add notes, and export the report. C# tools can create the same report with `DiagnosticsReport.Capture`, assign `Notes` and `Hardware`, and call `Save` or `ToText`.
 
 Serial numbers identify a person's unit and are left out (also from device ids) unless
 `Capture(includeSerials: true)`. The dock's Devices tab exports the same report (**Export report…**,
@@ -589,18 +473,7 @@ context only where they read a common channel, so validating hundreds of binding
 
 Running it in a test keeps a project's contexts clean:
 
-# [C#](#tab/csharp)
-
-```csharp
-var contexts = new[] { GD.Load<EnhancedInputMappingContext>("res://input/gameplay.tres"), GD.Load<EnhancedInputMappingContext>("res://input/menu.tres") };
-Assert.DoesNotContain(BindingValidator.Validate(contexts), i => i.Severity == IssueSeverity.Error);
-```
-
-# [GDScript](#tab/gdscript)
-
-Run the dock's **Problems** validation on the Gameplay and Menu resources and fix error entries. The assertion in the C# tab implements the same gate in a C# test suite.
-
----
+Run the dock's **Problems** validation on the Gameplay and Menu resources and fix error entries. The equivalent C# test calls `BindingValidator.Validate` with both resources and asserts that none of the issues have severity `IssueSeverity.Error`.
 
 ## Performance
 

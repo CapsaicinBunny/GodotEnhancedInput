@@ -119,27 +119,7 @@ see [opposing inputs](sources-and-devices.md#opposing-inputs).
 
 ## Writing your own
 
-# [C#](#tab/csharp)
-
-```csharp
-[Tool]
-public partial class SnapToEightModifier : InputModifier
-{
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
-    {
-        var v = new Vector2(value.X, value.Y);
-        if (v == Vector2.Zero) return value;
-        float angle = Mathf.Snapped(v.Angle(), Mathf.Pi / 4f);
-        return new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * v.Length();
-    }
-}
-```
-
-# [GDScript](#tab/gdscript)
-
-Use the built-in Quantize modifier in **Directions** mode with eight directions for this behavior. Add it to the same binding in the Inspector. Implement a new `InputModifier` override in C# when the built-in modes are insufficient.
-
----
+To snap a stick to eight directions, add a Quantize modifier in **Directions** mode and set **Directions** to 8. For custom C# behavior, override `InputModifier.Apply`. Preserve the zero vector, snap the input angle in increments of π/4, and return a vector at that angle with the original magnitude.
 
 Mark it `[Tool]` and it appears in the Inspector's *Add Modifier…* menu. Leave out `[GlobalClass]`
 unless you also want it in *Create New Resource*.
