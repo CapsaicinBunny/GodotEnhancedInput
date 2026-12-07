@@ -43,6 +43,7 @@ public partial class InputPlayer
             if (_tick > 0)
                 foreach (var pair in _states)
                     if (pair.Value.LastTick == _tick) data.Seed(pair.Key, pair.Value, _tick, FactsOf(pair.Value));
+            foreach (var pair in _dormantStates) data.Retire(pair.Key, FactsOf(pair.Value));   // once, when the view is made
             if (physics) _physicsData = data;
             else _processData = data;
         }
@@ -65,6 +66,15 @@ public partial class InputPlayer
 
     internal FrameData FrameDataOf(InputLoop loop) => loop == InputLoop.Physics ? _physicsData : _processData;
 
+    /// <summary>A state the runtime retires: the loop views keep its facts (its history) from now on.</summary>
+    private void RetireIntoFrames(EnhancedInputAction action, ActionState state)
+    {
+        if (_physicsData == null && _processData == null) return;
+        var facts = FactsOf(state);
+        _physicsData?.Retire(action, facts);
+        _processData?.Retire(action, facts);
+    }
+
     /// <summary>The live state of an action as facts (none when the action has no state).</summary>
     internal ActionFacts FactsOf(EnhancedInputAction action)
         => action != null && TryPeekState(action, out var state) ? FactsOf(state) : ActionFacts.None(action);
@@ -75,8 +85,8 @@ public partial class InputPlayer
         var data = loop == InputLoop.Physics ? _physicsData : _processData;
         if (data == null) return;
         data.BeginPublish();
-        // Retired states too: a frame reads an action's history (its last activation, its counts) as the user does.
-        foreach (var state in GetAllStates()) data.Capture(state.Action, FactsOf(state));
+        // Live states only: a retired one was handed to the frame once, when it retired (RetireIntoFrames).
+        foreach (var pair in _states) data.Capture(pair.Key, FactsOf(pair.Value));
     }
 
     /// <summary>

@@ -124,6 +124,7 @@ public partial class EnhancedInput
         if (reconnect) device.ConnectionCount++;
         device.Profile = FindProfile(name, guid);
         device.Role = device.Profile?.Role ?? GuessCustomRole(deviceType, name);
+        if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: a handler finds the device its users'
         DeviceConnected?.Invoke(device);
         EmitSignal(SignalName.DeviceConnectionChanged, device.Id, true);
         if (reconnect) DeviceCame(device);
@@ -160,6 +161,7 @@ public partial class EnhancedInput
         var losers = DeviceGoing(device, InputEndReason.DeviceDisconnected);
         device.IsDeviceConnected = false;
         foreach (var player in _players) player.Raw.ClearCustomDevice(device.DeviceType, device.Index);
+        if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: no user drives the device any more
         DeviceDisconnected?.Invoke(device);
         EmitSignal(SignalName.DeviceConnectionChanged, device.Id, false);
         DeviceGone(device, losers);

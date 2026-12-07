@@ -329,4 +329,22 @@ public sealed class InputUserHapticsTests
             host.Free();
         }
     }
+
+    // The host's connection signal is raised after the users' devices follow the change: a handler finds a pad that
+    // just connected its user's, and one that just went no one's.
+    [Fact]
+    public void AConnectionHandler_FindsTheUsersDevicesUpToDate()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var user = host.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyJoypad));
+            var seen = new List<string>();
+            host.DeviceConnectionChanged += (id, connected) => seen.Add($"{connected} {user.Sensors.MayUseJoypad(0)}");
+            host.NotifyJoypadConnection(0, true, "guid-c", "serial-c", "Pad");
+            host.NotifyJoypadConnection(0, false);
+            Assert.Equal(new[] { "True True", "False False" }, seen);
+        }
+        finally { host.Free(); }
+    }
 }

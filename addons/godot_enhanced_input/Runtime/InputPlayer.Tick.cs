@@ -622,7 +622,11 @@ public partial class InputPlayer
             else if (state.LastTick != _tick && !_tickActionSet.Contains(action)) _retiredActions.Add(action);
         }
         foreach (var action in _retiredActions)
-            if (_states.Remove(action, out var state)) _dormantStates.Add(action, state);
+            if (_states.Remove(action, out var state))
+            {
+                _dormantStates.Add(action, state);
+                RetireIntoFrames(action, state);
+            }
         _retiredActions.Clear();
     }
 

@@ -95,10 +95,10 @@ public sealed partial class InputFrame : RefCounted
     public bool IsTriggered(EnhancedInputAction action) => GetPhase(action) == TriggerPhase.Triggered;
 
     /// <summary>The action's input was down at the publication.</summary>
-    public bool IsInputDown(EnhancedInputAction action) => Entry(action) is { } entry && entry.Facts.IsInputDown;
+    public bool IsInputDown(EnhancedInputAction action) => Facts(action).IsInputDown;
 
     /// <summary>The action's phase at the publication.</summary>
-    public TriggerPhase GetPhase(EnhancedInputAction action) => Entry(action) is { } entry ? entry.Facts.Phase : TriggerPhase.Idle;
+    public TriggerPhase GetPhase(EnhancedInputAction action) => Facts(action).Phase;
 
     /// <summary>The action's value at the publication (the zero value of its kind when there is none).</summary>
     public ActionValue Read(EnhancedInputAction action) => Facts(action).Value;
@@ -115,7 +115,12 @@ public sealed partial class InputFrame : RefCounted
     public bool TryRead<T>(EnhancedInputAction action, out T value)
         => ValueReads.TryConvert(action, Facts(action), out value, out _);
 
-    private ActionFacts Facts(EnhancedInputAction action) => Entry(action) is { Facts.Exists: true } entry ? entry.Facts : ActionFacts.None(action);
+    private ActionFacts Facts(EnhancedInputAction action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        var data = Live;
+        return Reads ? data.FactsOf(action) : ActionFacts.None(action);
+    }
 
     /// <summary>
     /// An immutable copy of the action's state at the publication, with the counts (presses, releases, starts…) and the
@@ -126,7 +131,7 @@ public sealed partial class InputFrame : RefCounted
         var entry = Entry(action);
         if (entry == null) return new ActionSnapshot(action, ActionFacts.None(action), ActionEvents.None, InputEdges.None, 0, 0, null, default);
         // Every field, provenance included, is as it was at the publication: nothing is resolved again now.
-        var facts = entry.Facts.Exists ? entry.Facts : ActionFacts.None(action);
+        var facts = Facts(action);
         return new ActionSnapshot(action, facts, entry.Events, entry.Edges, entry.Presses, entry.Releases, entry.Log, facts.Provenance);
     }
 
@@ -272,7 +277,26 @@ internal sealed class FrameData
 
     public ulong Epoch { get; private set; }
 
-    public Entry Find(EnhancedInputAction action) => _published.TryGetValue(action, out var entry) ? entry : null;
+    // The facts of actions whose state the runtime retired (#27), taken once when they retired: a retired state is idle
+    // and is never evaluated, so its facts stay as they were until it is brought back, and then a publication captures
+    // it again (and shadows this). Kept weakly, as the runtime keeps the retired state.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EnhancedInputAction, Entry> _retired = new();
+
+    public Entry Find(EnhancedInputAction action)
+        => _published.TryGetValue(action, out var entry) ? entry : _retired.TryGetValue(action, out entry) ? entry : null;
+
+    /// <summary>
+    /// The action's facts at the publication: captured if it was live then, else as it was when it retired (a
+    /// publication may hold its last events without facts, collected before it retired).
+    /// </summary>
+    public ActionFacts FactsOf(EnhancedInputAction action)
+    {
+        if (_published.TryGetValue(action, out var entry) && entry.Facts.Exists) return entry.Facts;
+        return _retired.TryGetValue(action, out entry) && entry.Facts.Exists ? entry.Facts : ActionFacts.None(action);
+    }
+
+    /// <summary>Keeps the facts of an action whose state was retired, for every publication until it is captured again.</summary>
+    public void Retire(EnhancedInputAction action, in ActionFacts facts) => _retired.AddOrUpdate(action, new Entry { Facts = facts });
 
     private Entry Rent(Dictionary<EnhancedInputAction, Entry> into, EnhancedInputAction action)
     {

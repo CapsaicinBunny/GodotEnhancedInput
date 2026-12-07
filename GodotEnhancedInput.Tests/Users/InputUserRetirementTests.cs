@@ -135,4 +135,46 @@ public sealed class InputUserRetirementTests
         }
         finally { host.Free(); }
     }
+
+    // Publishing a user's frames does not walk the retired states: in steady state it allocates nothing, however many
+    // actions have retired.
+    [Fact]
+    public void PublishingFrames_AllocatesNothing_WithManyRetiredActions()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            _ = user.Process;
+            _ = user.Physics;
+            var actions = new List<EnhancedInputAction>();
+            for (int i = 0; i < 50; i++)
+            {
+                var action = Make.Action($"many_{i}");
+                actions.Add(action);
+                var hold = user.PushContext(Make.Context($"c{i}", Make.Bind(action, Key.A)));
+                host.Tick(Rig.Dt);
+                hold.Release();
+            }
+            user.PushContext(Make.Context("live", Make.Bind(Make.Action("live"), Key.Space)));
+            for (int i = 0; i < 5; i++)
+            {
+                host.Tick(Rig.Dt);
+                host.PublishFrames(InputLoop.Process);
+                host.PublishFrames(InputLoop.Physics);
+            }
+            Assert.True(IsRetired(user, actions[0]));
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 100; i++)
+            {
+                host.PublishFrames(InputLoop.Process);
+                host.PublishFrames(InputLoop.Physics);
+            }
+            Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            Assert.Equal(0ul, user.Process.GetState(actions[7]).ActivationCount);   // read from what it was when it retired
+            GC.KeepAlive(actions);
+        }
+        finally { host.Free(); }
+    }
 }

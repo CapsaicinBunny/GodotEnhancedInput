@@ -583,6 +583,9 @@ public partial class EnhancedInput : Node
     public void PublishFrames(InputLoop loop)
     {
         foreach (var player in _players) player.PublishFrameIfUsed(loop);
-        foreach (var runtime in UserRuntimes()) runtime.PublishFrameIfUsed(loop);
+        // Every frame, so by index and without a copy: publishing allocates nothing in steady state.
+        var open = _world.Open;
+        for (int i = 0; i < open.Count; i++)
+            if (open[i].Runtime is { } runtime) runtime.PublishFrameIfUsed(loop);
     }
 }

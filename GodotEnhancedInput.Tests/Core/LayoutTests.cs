@@ -5,7 +5,7 @@ namespace GodotEnhancedInput.Tests.Core;
 
 /// <summary>Alternate binding layouts: sparse overrides, inheritance, added and disabled bindings, switching, rebinds on top, validation.</summary>
 [Collection("Godot")]
-public class LayoutTests(EngineFixture fixture)
+public class LayoutTests
 {
     private static (EnhancedInputConfig Config, EnhancedInputMappingContext Gameplay, EnhancedInputAction Jump, ActionBinding JumpKey) Setup()
     {

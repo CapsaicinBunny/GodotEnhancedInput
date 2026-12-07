@@ -1099,7 +1099,11 @@ is retried only by the user that still drives the device. The runtime retires th
 context binds (#27) and keeps it, weakly, while the action resource is held: a user's snapshot, typed read, frame and
 explicit owner read the retired state as they read a live one (`WasTriggeredWithin`, `LastTriggeredTime`,
 `ActivationCount`, the selected binding address), a frame publication captures it, and a context that comes back finds
-the action's history. Reading a retired state leaves it retired. **Touch controls end a press as it ended:** a finger
+the action's history. Reading a retired state leaves it retired. A frame keeps a retired action's facts from the
+moment it retired (they cannot change until the state comes back, and then a publication captures it again), so
+publishing walks the live states only and allocates nothing in steady state, however many actions have retired. The
+host's `DeviceConnected`, `DeviceDisconnected` and `DeviceConnectionChanged` are raised after the users' devices follow
+the change. **Touch controls end a press as it ended:** a finger
 lifted or the mouse let go is a release; a contact the system cancels is cut off with `SystemCanceled` (unless another
 finger still holds the control), and a control hidden or removed from the tree is cut off with `Cleared`, as are
 `DeviceReassigned` (target changed), `FocusLost` and `ApplicationSuspended`.
