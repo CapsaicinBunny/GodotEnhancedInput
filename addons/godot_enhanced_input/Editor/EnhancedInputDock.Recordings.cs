@@ -200,7 +200,7 @@ public partial class EnhancedInputDock
         T.Seeking = false;
         T.ReplayPosition.Text = $"tick {T.Playback.Position} / {T.Playback.Length}";
         T.PlayPause.Text = T.Playback.IsPlaying ? "Pause" : "Play";
-        T.PlayPause.Icon = Icon(T.Playback.IsPlaying ? "Pause" : "Play");
+        T.PlayPause.Icon = _ui.Icon(T.Playback.IsPlaying ? "Pause" : "Play");
         T.ReplayView.Refresh();
         if (T.ReplayCards != null && T.Recording != null)
         {

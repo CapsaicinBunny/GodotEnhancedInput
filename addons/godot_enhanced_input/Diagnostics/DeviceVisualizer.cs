@@ -337,8 +337,6 @@ public partial class DeviceVisualizer : Control
         DrawRect(rect, Edge, false, 1f);
     }
 
-    private static string F(float v) => v.ToString("0.000", CultureInfo.InvariantCulture);
-
     private bool Pressed(JoyButton button) => _joypad >= 0 && Input.IsJoyButtonPressed(_joypad, button);
     private float Axis(JoyAxis axis) => _joypad >= 0 ? Input.GetJoyAxis(_joypad, axis) : 0f;
     private float Axis(int axis) => _joypad >= 0 ? Input.GetJoyAxis(_joypad, (JoyAxis)axis) : 0f;
@@ -462,8 +460,8 @@ public partial class DeviceVisualizer : Control
         var rightStick = new Vector2(Axis(JoyAxis.RightX), Axis(JoyAxis.RightY));
         DrawStick(P(0.36f, y0 + 0.44f), L(0.075f), leftStick, Pressed(JoyButton.LeftStick), readout: false);
         DrawStick(P(0.64f, y0 + 0.44f), L(0.075f), rightStick, Pressed(JoyButton.RightStick), readout: false);
-        Label(P(0.36f, y0 + 0.6f) + new Vector2(0, _fontSize + 2), $"L  {F(leftStick.X)}, {F(leftStick.Y)}", Muted, HorizontalAlignment.Center, L(0.2f));
-        Label(P(0.64f, y0 + 0.6f) + new Vector2(0, _fontSize + 2), $"R  {F(rightStick.X)}, {F(rightStick.Y)}", Muted, HorizontalAlignment.Center, L(0.2f));
+        Label(P(0.36f, y0 + 0.6f) + new Vector2(0, _fontSize + 2), $"L  {Fmt.Num(leftStick.X, Fmt.Fixed3)}, {Fmt.Num(leftStick.Y, Fmt.Fixed3)}", Muted, HorizontalAlignment.Center, L(0.2f));
+        Label(P(0.64f, y0 + 0.6f) + new Vector2(0, _fontSize + 2), $"R  {Fmt.Num(rightStick.X, Fmt.Fixed3)}, {Fmt.Num(rightStick.Y, Fmt.Fixed3)}", Muted, HorizontalAlignment.Center, L(0.2f));
 
         // Back buttons, when the layout has them.
         if (Has("pad:paddle1"))
@@ -478,7 +476,7 @@ public partial class DeviceVisualizer : Control
     private void TriggerLabel(Vector2 at, float width, string name, float value)
     {
         Label(at, name, Muted, HorizontalAlignment.Left, width);
-        Label(at + new Vector2(width, 0), F(value), Text, HorizontalAlignment.Right, width);
+        Label(at + new Vector2(width, 0), Fmt.Num(value, Fmt.Fixed3), Text, HorizontalAlignment.Right, width);
     }
 
     private void DrawStick(Vector2 center, float radius, Vector2 value, bool pressed, bool readout = true)
@@ -488,7 +486,7 @@ public partial class DeviceVisualizer : Control
         DrawLine(center - new Vector2(radius, 0), center + new Vector2(radius, 0), new Color(Edge, 0.35f));
         DrawLine(center - new Vector2(0, radius), center + new Vector2(0, radius), new Color(Edge, 0.35f));
         DrawCircle(center + value.LimitLength(1.5f) * radius, Mathf.Max(3f, radius * 0.14f), Lit);
-        if (readout) Label(center + new Vector2(0, radius * 1.15f + _fontSize + 2), $"{F(value.X)}, {F(value.Y)}", Muted, HorizontalAlignment.Center, radius * 4);
+        if (readout) Label(center + new Vector2(0, radius * 1.15f + _fontSize + 2), $"{Fmt.Num(value.X, Fmt.Fixed3)}, {Fmt.Num(value.Y, Fmt.Fixed3)}", Muted, HorizontalAlignment.Center, radius * 4);
     }
 
     private void FaceButton(Vector2 center, float radius, JoyButton button, JoypadStyle style)
@@ -707,7 +705,7 @@ public partial class DeviceVisualizer : Control
             DrawLine(c, c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r, Edge, L(0.015f));
         }
         DrawLine(c, c + new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle)) * r, Lit, L(0.01f));
-        Label(c + new Vector2(0, r + _fontSize + 6), $"Steering (axis 0): {F(steer)}", Text, HorizontalAlignment.Center, L(0.5f));
+        Label(c + new Vector2(0, r + _fontSize + 6), $"Steering (axis 0): {Fmt.Num(steer, Fmt.Fixed3)}", Text, HorizontalAlignment.Center, L(0.5f));
 
         // Pedals and other axes seen move: every axis but steering.
         var axes = new List<int>();
@@ -722,7 +720,7 @@ public partial class DeviceVisualizer : Control
             // Pedals rest at −1 or 1 on many devices: show the travel from −1.
             Bar(new Rect2(P(x, 0.06f), new Vector2(L(0.06f), L(0.38f))), (v + 1f) / 2f, Lit, true);
             Label(P(x + 0.03f, 0.5f), $"axis {a}", Muted);
-            Label(P(x + 0.03f, 0.55f), F(v), Text);
+            Label(P(x + 0.03f, 0.55f), Fmt.Num(v, Fmt.Fixed3), Text);
             x += 0.09f;
         }
         DrawButtonsRow(P(0.02f, 0.58f).Y);
@@ -739,10 +737,10 @@ public partial class DeviceVisualizer : Control
         DrawLine(new Vector2(square.Position.X, square.GetCenter().Y), new Vector2(square.End.X, square.GetCenter().Y), new Color(Edge, 0.35f));
         var v = new Vector2(Axis(0), Axis(1));
         DrawCircle(square.GetCenter() + v.Clamp(-Vector2.One, Vector2.One) * square.Size / 2f, L(0.015f), Lit);
-        Label(P(0.24f, 0.49f), $"Stick (axes 0, 1): {F(v.X)}, {F(v.Y)}", Text, HorizontalAlignment.Center, L(0.45f));
+        Label(P(0.24f, 0.49f), $"Stick (axes 0, 1): {Fmt.Num(v.X, Fmt.Fixed3)}, {Fmt.Num(v.Y, Fmt.Fixed3)}", Text, HorizontalAlignment.Center, L(0.45f));
         // Twist (axis 2) and throttle (axis 3): common, not universal — the labels say which axis.
         CenteredBar(new Rect2(P(0.5f, 0.08f), new Vector2(L(0.3f), L(0.04f))), Axis(2), Lit);
-        Label(P(0.65f, 0.06f), $"Twist / rudder (axis 2): {F(Axis(2))}", Text, HorizontalAlignment.Center, L(0.45f));
+        Label(P(0.65f, 0.06f), $"Twist / rudder (axis 2): {Fmt.Num(Axis(2), Fmt.Fixed3)}", Text, HorizontalAlignment.Center, L(0.45f));
         Bar(new Rect2(P(0.86f, 0.04f), new Vector2(L(0.06f), L(0.4f))), (1f - Axis(3)) / 2f, Lit, true);
         Label(P(0.89f, 0.49f), $"Throttle (axis 3)", Text, HorizontalAlignment.Center, L(0.25f));
         // Hat: the d-pad buttons.
@@ -769,7 +767,7 @@ public partial class DeviceVisualizer : Control
             float v = Axis(a);
             Label(P(0.02f, y + rowH * 0.75f), CaptureNameOf(a), Muted, HorizontalAlignment.Left, L(0.2f));
             CenteredBar(new Rect2(P(0.22f, y + rowH * 0.15f), new Vector2(L(0.6f), L(rowH * 0.7f))), v, Lit);
-            Label(P(0.84f, y + rowH * 0.75f), F(v), Text, HorizontalAlignment.Left, L(0.15f));
+            Label(P(0.84f, y + rowH * 0.75f), Fmt.Num(v, Fmt.Fixed3), Text, HorizontalAlignment.Left, L(0.15f));
         }
         DrawButtonsRow(P(0.02f, 0.52f).Y);
     }
@@ -860,12 +858,12 @@ public partial class DeviceVisualizer : Control
             return;
         }
         Bar(new Rect2(P(0.08f, 0.05f), new Vector2(L(0.08f), L(0.4f))), _pressure, Lit, true);
-        Label(P(0.12f, 0.5f), $"Pressure {F(_pressure)}", Text, HorizontalAlignment.Center, L(0.25f));
+        Label(P(0.12f, 0.5f), $"Pressure {Fmt.Num(_pressure, Fmt.Fixed3)}", Text, HorizontalAlignment.Center, L(0.25f));
         var c = P(0.5f, 0.25f);
         float r = L(0.2f);
         DrawArc(c, r, 0, Mathf.Tau, 48, Edge, 1.2f, true);
         DrawLine(c, c + _tilt.LimitLength(1f) * r, Lit, 3f);
-        Label(c + new Vector2(0, r + _fontSize + 4), $"Tilt {F(_tilt.X)}, {F(_tilt.Y)}", Text, HorizontalAlignment.Center, L(0.4f));
+        Label(c + new Vector2(0, r + _fontSize + 4), $"Tilt {Fmt.Num(_tilt.X, Fmt.Fixed3)}, {Fmt.Num(_tilt.Y, Fmt.Fixed3)}", Text, HorizontalAlignment.Center, L(0.4f));
         string state = _penAge > 1.0 ? "no signal" : _penTouching ? "touching" : "hovering";
         Label(P(0.82f, 0.2f), _eraser ? "Eraser end" : "Tip", _eraser ? Lit : Text, HorizontalAlignment.Center, L(0.3f));
         Label(P(0.82f, 0.28f), state, Muted, HorizontalAlignment.Center, L(0.3f));

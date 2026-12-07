@@ -310,6 +310,32 @@ internal static class DiagnosticsUi
         return true;
     }
 
+    /// <summary>
+    /// Runs a screen's <paramref name="style"/> on <paramref name="root"/> (when it is a control) and on every control
+    /// under it, a parent before its children, children in order. Internal children are left out.
+    /// </summary>
+    public static void StyleTree(Node root, Action<Control> style)
+    {
+        if (root is Control control) style(control);
+        foreach (var child in root.GetChildren()) StyleTree(child, style);
+    }
+
+    /// <summary>
+    /// For a screen kept across an assembly reload: when it holds controls built by another version of its layout
+    /// (<paramref name="built"/> is not <paramref name="current"/>), takes every child out and frees it, so the screen
+    /// can build again. Returns whether it did (false when the layout is current or nothing is built yet).
+    /// </summary>
+    public static bool ClearStaleLayout(Node screen, int built, int current)
+    {
+        if (built == current || screen.GetChildCount() == 0) return false;
+        foreach (var child in screen.GetChildren())
+        {
+            screen.RemoveChild(child);
+            child.QueueFree();
+        }
+        return true;
+    }
+
     /// <summary>Sets a font colour only when it changes (theme overrides re-lay out the control).</summary>
     public static void Paint(Control control, Color colour)
     {

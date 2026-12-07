@@ -15,7 +15,6 @@ public partial class InputSource : Resource
 {
     private SourceKind _kind = SourceKind.Key;
     private string _inputMapAction = string.Empty;
-    private StringName _inputMapActionName;
 
     /// <summary>What this source reads. The Inspector only shows the fields that apply.</summary>
     [Export]
@@ -97,7 +96,7 @@ public partial class InputSource : Resource
     public string InputMapAction
     {
         get => _inputMapAction;
-        set { _inputMapAction = value ?? string.Empty; _inputMapActionName = null; }
+        set => _inputMapAction = value ?? string.Empty;
     }
 
     /// <summary>The control name for <see cref="SourceKind.Virtual"/>.</summary>
@@ -137,22 +136,10 @@ public partial class InputSource : Resource
     [Export] public Godot.Collections.Array<InputSource> Parts { get; set; } = new();
 
     /// <summary>Whether putting <paramref name="child"/> among <paramref name="parent"/>'s parts would make it hold itself.</summary>
-    public static bool WouldCycle(InputSource parent, InputSource child)
-    {
-        if (parent == null || child == null) return false;
-        var seen = new HashSet<InputSource>();
-        var pending = new Stack<InputSource>();
-        pending.Push(child);
-        while (pending.Count > 0)
-        {
-            var current = pending.Pop();
-            if (ReferenceEquals(current, parent)) return true;
-            if (!seen.Add(current) || current._kind != SourceKind.Composite || current.Parts == null) continue;
-            foreach (var part in current.Parts)
-                if (part != null) pending.Push(part);
-        }
-        return false;
-    }
+    public static bool WouldCycle(InputSource parent, InputSource child) => ResourceGraph.WouldCycle(parent, child, PartsOf);
+
+    // The parts a source holds directly: a composite's, in order; other sources hold none.
+    private static IEnumerable<InputSource> PartsOf(InputSource source) => source._kind == SourceKind.Composite ? source.Parts : null;
 
     /// <summary>
     /// How deep composites inside composites are followed: players read parts down to this many composites. Deeper parts
@@ -207,23 +194,7 @@ public partial class InputSource : Resource
     /// composites is not a cycle. Such a source is invalid: players read nothing from it, and the validator reports it
     /// (<c>source-cycle</c>).
     /// </summary>
-    public List<InputSource> FindPartCycle()
-    {
-        var path = new List<InputSource>();
-        return Walk(this, path) ? path : null;
-
-        static bool Walk(InputSource source, List<InputSource> path)
-        {
-            bool repeat = path.Contains(source);
-            path.Add(source);
-            if (repeat) return true;
-            if (source._kind == SourceKind.Composite && source.Parts != null)
-                foreach (var part in source.Parts)
-                    if (part != null && Walk(part, path)) return true;
-            path.RemoveAt(path.Count - 1);
-            return false;
-        }
-    }
+    public List<InputSource> FindPartCycle() => ResourceGraph.FindCycle(this, PartsOf);
 
     /// <summary>The device type of a <see cref="SourceKind.DeviceControl"/> source, as its backend registers it (e.g. "wheel", "xr").</summary>
     [Export] public string DeviceType { get; set; } = string.Empty;
@@ -241,8 +212,6 @@ public partial class InputSource : Resource
     public JoyAxis EffectiveJoyAxis => RawIndex >= 0 ? (JoyAxis)RawIndex : JoyAxis;
 
     private int MotionDevice => MotionOfHandheld ? SourceKey.Handheld : Device;
-
-    internal StringName InputMapActionName => _inputMapActionName ??= new StringName(_inputMapAction);
 
     // ------------------------------------------------------------------
     //  Factories for code-built bindings

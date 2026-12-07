@@ -223,8 +223,6 @@ public sealed class DiagnosticsReport
         return entry;
     }
 
-    private static string F(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
-
     /// <summary>The report as readable text.</summary>
     public string ToText()
     {

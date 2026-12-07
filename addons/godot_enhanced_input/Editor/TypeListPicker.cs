@@ -188,12 +188,7 @@ public partial class TypeListPicker : PopupPanel
         if (!string.IsNullOrWhiteSpace(search)) FirstChoice(root)?.Select(0);
     }
 
-    private void PickSelectedOrFirst()
-    {
-        var item = _tree.GetSelected();
-        if (!IsChoice(item)) item = FirstChoice(_tree.GetRoot());
-        Pick(item);
-    }
+    private void PickSelectedOrFirst() => Pick(TreeChoices.SelectedOrFirst(_tree, Choice));
 
     /// <summary>A choice picks it; a category opens or folds.</summary>
     private void Pick(TreeItem item)
@@ -208,17 +203,13 @@ public partial class TypeListPicker : PopupPanel
         _picked?.Invoke(_types[item.GetMetadata(0).AsInt32()]);
     }
 
-    private static bool IsChoice(TreeItem item) => item != null && item.GetMetadata(0).VariantType == Variant.Type.Int;
+    // A type's row carries its index in the list (an int), as against a category.
+    private const Variant.Type Choice = Variant.Type.Int;
 
-    private static TreeItem FirstChoice(TreeItem item)
-    {
-        for (var child = item?.GetFirstChild(); child != null; child = child.GetNext())
-        {
-            if (IsChoice(child)) return child;
-            var inside = FirstChoice(child);
-            if (inside != null) return inside;
-        }
-        return null;
-    }
+    /// <summary>A row that picks a type (it carries the type's index), as against a category.</summary>
+    private static bool IsChoice(TreeItem item) => TreeChoices.IsChoice(item, Choice);
+
+    /// <summary>The first type in list order.</summary>
+    private static TreeItem FirstChoice(TreeItem item) => TreeChoices.First(item, Choice);
 }
 #endif

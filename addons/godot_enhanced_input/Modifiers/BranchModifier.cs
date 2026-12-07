@@ -180,45 +180,19 @@ public partial class BranchModifier : InputModifier
     /// identity, so a modifier reused by two chains is not a cycle. Such a branch passes its value through when it meets
     /// itself, and the validator reports it (<c>modifier-cycle</c>).
     /// </summary>
-    public static System.Collections.Generic.List<InputModifier> FindCycle(InputModifier modifier)
-    {
-        var path = new System.Collections.Generic.List<InputModifier>();
-        return modifier != null && Walk(modifier, path) ? path : null;
-
-        static bool Walk(InputModifier current, System.Collections.Generic.List<InputModifier> path)
-        {
-            bool repeat = path.Contains(current);
-            path.Add(current);
-            if (repeat) return true;
-            if (current is BranchModifier branch)
-                foreach (var chain in branch.Chains())
-                    if (chain != null)
-                        foreach (var inner in chain)
-                            if (inner != null && Walk(inner, path)) return true;
-            path.RemoveAt(path.Count - 1);
-            return false;
-        }
-    }
+    public static System.Collections.Generic.List<InputModifier> FindCycle(InputModifier modifier) => ResourceGraph.FindCycle(modifier, Inner);
 
     /// <summary>Whether putting <paramref name="child"/> into one of <paramref name="parent"/>'s chains would make a cycle.</summary>
-    public static bool WouldCycle(InputModifier parent, InputModifier child)
+    public static bool WouldCycle(InputModifier parent, InputModifier child) => ResourceGraph.WouldCycle(parent, child, Inner);
+
+    // The modifiers a branch holds directly: each of its chains' (see Chains), in order. Other modifiers hold none.
+    private static System.Collections.Generic.IEnumerable<InputModifier> Inner(InputModifier modifier)
     {
-        if (parent == null || child == null) return false;
-        if (ReferenceEquals(parent, child)) return true;
-        var seen = new System.Collections.Generic.HashSet<InputModifier>();
-        var pending = new System.Collections.Generic.Stack<InputModifier>();
-        pending.Push(child);
-        while (pending.Count > 0)
-        {
-            var current = pending.Pop();
-            if (ReferenceEquals(current, parent)) return true;
-            if (!seen.Add(current) || current is not BranchModifier branch) continue;
-            foreach (var chain in branch.Chains())
-                if (chain != null)
-                    foreach (var inner in chain)
-                        if (inner != null) pending.Push(inner);
-        }
-        return false;
+        if (modifier is not BranchModifier branch) yield break;
+        foreach (var chain in branch.Chains())
+            if (chain != null)
+                foreach (var inner in chain)
+                    yield return inner;
     }
 
     /// <summary>Whether the Then/Else condition holds for a player now (false without a player; OptionCases: whether a case is for the option).</summary>

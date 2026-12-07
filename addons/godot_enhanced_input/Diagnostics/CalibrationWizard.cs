@@ -439,16 +439,10 @@ public partial class CalibrationWizard : PanelContainer
             _stepNow = Box(p.Accent with { A = 0.3f }, p.Accent with { A = 0.7f }, padX: 6, padY: 6);
             _stepLater = Box(p.Raised with { A = p.Raised.A * 0.6f }, padX: 6, padY: 6);
             _wrapped = null;
-            StyleTree(this);
+            DiagnosticsUi.StyleTree(this, Style);
         }
         finally { _styling = false; }
         UpdateUi();
-    }
-
-    private void StyleTree(Node node)
-    {
-        if (node is Control control) Style(control);
-        foreach (var child in node.GetChildren()) StyleTree(child);
     }
 
     private void Style(Control c)
@@ -682,12 +676,7 @@ public partial class CalibrationWizard : PanelContainer
     /// </summary>
     private bool EnsureLayout()
     {
-        if (_layout == LayoutVersion || GetChildCount() == 0) return false;
-        foreach (var child in GetChildren())
-        {
-            RemoveChild(child);
-            child.QueueFree();
-        }
+        if (!DiagnosticsUi.ClearStaleLayout(this, _layout, LayoutVersion)) return false;
         Build();
         ApplyPalette();
         ConfigureView();
@@ -1115,14 +1104,6 @@ public partial class CalibrationWizard : PanelContainer
     //  Status, steps, results
     // ------------------------------------------------------------------
 
-    private static string F(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
-    private static string F2(float v) => v.ToString("0.00", CultureInfo.InvariantCulture);
-    private static string F3(float v) => v.ToString("0.000", CultureInfo.InvariantCulture);
-    private static string Pct(float v) => (v * 100f).ToString("0.##", CultureInfo.InvariantCulture) + "%";
-
-    // A share as a whole percentage, never rounded up to what it has not reached ("93%", not "94%").
-    private static string Percent(float v) => Mathf.FloorToInt(Mathf.Clamp(v, 0f, 1f) * 100f + 1e-3f).ToString(CultureInfo.InvariantCulture) + "%";
-
     private static string TargetName(CalibrationTarget target) => target == CalibrationTarget.PenPressure ? "Pen pressure" : target.ToString();
 
     private string ControlName => _controlPicker != null && _controlPicker.ItemCount > 0 ? _controlPicker.GetItemText(_controlPicker.Selected) : TargetName(_target);
@@ -1219,7 +1200,7 @@ public partial class CalibrationWizard : PanelContainer
         switch (stage)
         {
             case CalibrationStage.Rest:
-                return ("Rest measurement", Percent(Session.Progress), Session.Progress);
+                return ("Rest measurement", Fmt.WholePercent(Session.Progress), Session.Progress);
             case CalibrationStage.Range:
             {
                 float covered = Session.Coverage, required = CalibrationSession.RequiredCoverage(_target);
@@ -1234,7 +1215,7 @@ public partial class CalibrationWizard : PanelContainer
                 };
                 string value = _target == CalibrationTarget.Accelerometer
                     ? $"{Mathf.RoundToInt(covered * 6)} / 6 required"
-                    : required < 1f ? $"{Percent(covered)} / {Percent(required)} required" : $"{Percent(covered)} of the full range";
+                    : required < 1f ? $"{Fmt.WholePercent(covered)} / {Fmt.WholePercent(required)} required" : $"{Fmt.WholePercent(covered)} of the full range";
                 return (caption, value, covered);
             }
             case CalibrationStage.Done when result != null:
@@ -1242,7 +1223,7 @@ public partial class CalibrationWizard : PanelContainer
                 if (result.Target == CalibrationTarget.Gyroscope) return ("Bias", result.Rejected ? "Rejected — it moved" : "Measured", result.Rejected ? 0f : 1f);
                 if (Validated) return ("Validation", "Passed", 1f);
                 if (result.Target == CalibrationTarget.Stick)
-                    return ("Validation coverage", $"{Percent(_validator.EdgeCoverage)} / {Percent(CalibrationResult.MinimumCoverage)} required", _validator.EdgeCoverage);
+                    return ("Validation coverage", $"{Fmt.WholePercent(_validator.EdgeCoverage)} / {Fmt.WholePercent(CalibrationResult.MinimumCoverage)} required", _validator.EdgeCoverage);
                 return ("Validation", "Pending", 0f);
             case CalibrationStage.Canceled:
                 return ("Progress", "Canceled", 0f);
@@ -1338,8 +1319,8 @@ public partial class CalibrationWizard : PanelContainer
         }
         float measured = stage == CalibrationStage.Range ? Session.Coverage : result != null ? result.Coverage : _stick.Analyzer.EdgeCoverage;
         string measuredText = stick || _target == CalibrationTarget.Touchpad
-            ? $"Measured · {Percent(measured)} directional coverage"
-            : stage == CalibrationStage.Range ? $"Measured · {Percent(measured)} of the range covered" : "Measured · live reading";
+            ? $"Measured · {Fmt.WholePercent(measured)} directional coverage"
+            : stage == CalibrationStage.Range ? $"Measured · {Fmt.WholePercent(measured)} of the range covered" : "Measured · live reading";
         _correctedCaption.Text = result == null ? "Preview · not calibrated yet"
             : result.Rejected ? "Preview · rejected"
             : Applied == result ? (Validated ? "Preview · validated · applied" : "Preview · applied")
@@ -1392,13 +1373,13 @@ public partial class CalibrationWizard : PanelContainer
     {
         var checks = new List<(bool Done, string Text)>();
         bool restDone = stage is CalibrationStage.Range or CalibrationStage.Done;
-        checks.Add((restDone, restDone && Session != null && result == null ? "Rest position captured" : result != null ? $"Rest position captured ({F(result.Rest.X)}{(result.Axes.Length > 1 ? $", {F(result.Rest.Y)}" : "")})" : "Rest position"));
+        checks.Add((restDone, restDone && Session != null && result == null ? "Rest position captured" : result != null ? $"Rest position captured ({Fmt.Num(result.Rest.X, Fmt.Brief)}{(result.Axes.Length > 1 ? $", {Fmt.Num(result.Rest.Y, Fmt.Brief)}" : "")})" : "Rest position"));
         if (_target != CalibrationTarget.Gyroscope)
         {
             checks.Add((stage == CalibrationStage.Done || (stage == CalibrationStage.Range && (Session?.Progress ?? 0f) > 0.05f), "Movement detected"));
             checks.Add((result != null && result.RangeMeasured, _target switch
             {
-                CalibrationTarget.Stick => $"Full 360° coverage (≥ {Percent(CalibrationResult.MinimumCoverage)})",
+                CalibrationTarget.Stick => $"Full 360° coverage (≥ {Fmt.WholePercent(CalibrationResult.MinimumCoverage)})",
                 CalibrationTarget.Accelerometer => "All six sides faced down",
                 CalibrationTarget.Magnetometer => "Every axis covered",
                 CalibrationTarget.PenPressure => "Light touch and hard press",
@@ -1437,7 +1418,7 @@ public partial class CalibrationWizard : PanelContainer
             sum += r;
             n++;
         }
-        return n == 0 ? "—" : F2(sum / n);
+        return n == 0 ? "—" : Fmt.Num(sum / n, Fmt.Fixed2);
     }
 
     private readonly record struct Row(string Metric, string Measured, string Proposed, string Tip = null);
@@ -1451,7 +1432,7 @@ public partial class CalibrationWizard : PanelContainer
         void Add(string metric, string measured, string proposed, string tip = null) => rows.Add(new Row(metric, measured, proposed, tip));
         var raw = _stick.Analyzer;
         bool stick = _target == CalibrationTarget.Stick;
-        static string Circularity(StickAnalyzer a) => a.EdgeCoverage >= CalibrationResult.MinimumCoverage && a.CircularityError >= 0f ? Pct(a.CircularityError) : "Incomplete";
+        static string Circularity(StickAnalyzer a) => a.EdgeCoverage >= CalibrationResult.MinimumCoverage && a.CircularityError >= 0f ? Fmt.Percent(a.CircularityError, Fmt.Brief2) : "Incomplete";
         const string NoiseTip = "How much the reading jitters at rest; the inner deadzone hides it.";
         const string ResolutionTip = "The smallest step between readings, as bits.";
         if (result == null)
@@ -1459,9 +1440,9 @@ public partial class CalibrationWizard : PanelContainer
             if (stick)
             {
                 bool rested = raw.RestSamples >= 10;
-                Add("Center offset (drift)", rested ? $"{F3(raw.Drift)} · ({F3(raw.RestMean.X)}, {F3(raw.RestMean.Y)})" : "—", rested ? "0.000" : "step 2",
+                Add("Center offset (drift)", rested ? $"{Fmt.Num(raw.Drift, Fmt.Fixed3)} · ({Fmt.Num(raw.RestMean.X, Fmt.Fixed3)}, {Fmt.Num(raw.RestMean.Y, Fmt.Fixed3)})" : "—", rested ? "0.000" : "step 2",
                     "How far from the centre the stick rests, and where (its rest position); the calibration moves it to the centre.");
-                Add("Noise", rested ? "±" + F3(raw.Noise) : "—", "—", NoiseTip);
+                Add("Noise", rested ? "±" + Fmt.Num(raw.Noise, Fmt.Fixed3) : "—", "—", NoiseTip);
                 Add("Inner deadzone", "0.00", "after range", "Raw input has none; one is suggested from the drift and noise.");
                 Add("Outer endpoint", Endpoint(raw), "after range", "How far the stick reaches at its edge (the mean over the directions it reached).");
                 Add("Circularity", Circularity(raw), "Pending", "How far the edge is from a circle, once it was reached in 95% of the directions.");
@@ -1480,70 +1461,70 @@ public partial class CalibrationWizard : PanelContainer
             var k = result.SensorScale;
             string[] axisNames = { "X", "Y", "Z" };
             for (int i = 0; i < 3; i++)
-                Add($"Axis {axisNames[i]}", $"{F(result.Min[i])} … {F(result.Max[i])}", result.RangeMeasured ? $"offset {F(-o[i])}, ×{F(k[i])}" : "incomplete");
-            Add("At rest", F(result.RestMagnitude) + (result.Target == CalibrationTarget.Accelerometer ? " m/s²" : ""), result.Target == CalibrationTarget.Accelerometer ? "9.81 m/s²" : "same everywhere");
+                Add($"Axis {axisNames[i]}", $"{Fmt.Num(result.Min[i], Fmt.Brief)} … {Fmt.Num(result.Max[i], Fmt.Brief)}", result.RangeMeasured ? $"offset {Fmt.Num(-o[i], Fmt.Brief)}, ×{Fmt.Num(k[i], Fmt.Brief)}" : "incomplete");
+            Add("At rest", Fmt.Num(result.RestMagnitude, Fmt.Brief) + (result.Target == CalibrationTarget.Accelerometer ? " m/s²" : ""), result.Target == CalibrationTarget.Accelerometer ? "9.81 m/s²" : "same everywhere");
             if (result.Target == CalibrationTarget.Accelerometer) Add("Down axis", "XYZ"[Math.Max(0, result.DownAxis)].ToString(), "orientation");
-            Add("Coverage", Percent(result.Coverage), result.RangeMeasured ? "enough" : "turn it more");
-            Add("Noise", F(result.MaxNoise), "at rest");
+            Add("Coverage", Fmt.WholePercent(result.Coverage), result.RangeMeasured ? "enough" : "turn it more");
+            Add("Noise", Fmt.Num(result.MaxNoise, Fmt.Brief), "at rest");
         }
         else if (result.Target == CalibrationTarget.Touchpad)
         {
-            Add("Edges X", result.RangeMeasured ? $"{F(result.Min.X)} … {F(result.Max.X)}" : "—", "map to 0 … 1");
-            Add("Edges Y", result.RangeMeasured ? $"{F(result.Min.Y)} … {F(result.Max.Y)}" : "—", "map to 0 … 1");
+            Add("Edges X", result.RangeMeasured ? $"{Fmt.Num(result.Min.X, Fmt.Brief)} … {Fmt.Num(result.Max.X, Fmt.Brief)}" : "—", "map to 0 … 1");
+            Add("Edges Y", result.RangeMeasured ? $"{Fmt.Num(result.Min.Y, Fmt.Brief)} … {Fmt.Num(result.Max.Y, Fmt.Brief)}" : "—", "map to 0 … 1");
             if (result.RangeMeasured)
-                Add("Dead border", $"{Pct(result.Min.X)} / {Pct(1f - result.Max.X)} / {Pct(result.Min.Y)} / {Pct(1f - result.Max.Y)}", "left / right / top / bottom");
-            Add("Coverage", Percent(result.Coverage), result.RangeMeasured ? "enough" : "needs 90%");
+                Add("Dead border", $"{Fmt.Percent(result.Min.X, Fmt.Brief2)} / {Fmt.Percent(1f - result.Max.X, Fmt.Brief2)} / {Fmt.Percent(result.Min.Y, Fmt.Brief2)} / {Fmt.Percent(1f - result.Max.Y, Fmt.Brief2)}", "left / right / top / bottom");
+            Add("Coverage", Fmt.WholePercent(result.Coverage), result.RangeMeasured ? "enough" : "needs 90%");
             Add("Orientation", "(0, 0) is top-left", Validated ? "checked" : "touch the corners");
         }
         else if (result.Target == CalibrationTarget.PenPressure)
         {
-            Add("Lightest touch", result.LightestPress > 0f ? F(result.LightestPress) : "—", $"activation {Pct(result.ActivationPoint)}");
-            Add("Hardest press", F(result.Max.X), "scale to 1");
-            Add("Hover", F(result.Rest.X), "reads 0");
-            Add("Deadzone", "", $"{Pct(_inner)} – {Pct(_outer)}");
+            Add("Lightest touch", result.LightestPress > 0f ? Fmt.Num(result.LightestPress, Fmt.Brief) : "—", $"activation {Fmt.Percent(result.ActivationPoint, Fmt.Brief2)}");
+            Add("Hardest press", Fmt.Num(result.Max.X, Fmt.Brief), "scale to 1");
+            Add("Hover", Fmt.Num(result.Rest.X, Fmt.Brief), "reads 0");
+            Add("Deadzone", "", $"{Fmt.Percent(_inner, Fmt.Brief2)} – {Fmt.Percent(_outer, Fmt.Brief2)}");
         }
         else if (result.Target == CalibrationTarget.Gyroscope)
         {
-            Add("Bias X", F(result.Rest.X) + " rad/s", "subtract");
-            Add("Bias Y", F(result.Rest.Y) + " rad/s", "subtract");
-            Add("Bias Z", F(result.Rest.Z) + " rad/s", "subtract");
-            Add("Noise", F(result.MaxNoise) + " rad/s", result.Rejected ? "rejected: moved" : $"still threshold {F(Mathf.Max(0.01f, result.MaxNoise * 4f))}");
+            Add("Bias X", Fmt.Num(result.Rest.X, Fmt.Brief) + " rad/s", "subtract");
+            Add("Bias Y", Fmt.Num(result.Rest.Y, Fmt.Brief) + " rad/s", "subtract");
+            Add("Bias Z", Fmt.Num(result.Rest.Z, Fmt.Brief) + " rad/s", "subtract");
+            Add("Noise", Fmt.Num(result.MaxNoise, Fmt.Brief) + " rad/s", result.Rejected ? "rejected: moved" : $"still threshold {Fmt.Num(Mathf.Max(0.01f, result.MaxNoise * 4f), Fmt.Brief)}");
             if (result.EngineCalibrates)
-                Add("Godot", $"offset ({F(result.EngineGyroOffset.X)}, {F(result.EngineGyroOffset.Y)}, {F(result.EngineGyroOffset.Z)})", "calibrates it already");
+                Add("Godot", $"offset ({Fmt.Num(result.EngineGyroOffset.X, Fmt.Brief)}, {Fmt.Num(result.EngineGyroOffset.Y, Fmt.Brief)}, {Fmt.Num(result.EngineGyroOffset.Z, Fmt.Brief)})", "calibrates it already");
         }
         else
         {
             // Joypad axes: sticks, triggers, wheels, pedals.
             bool twoAxes = result.Axes.Length > 1;
             bool drifts = result.Target is CalibrationTarget.Stick or CalibrationTarget.Wheel or CalibrationTarget.Axis;
-            string restText = twoAxes ? $"({F3(result.Rest.X)}, {F3(result.Rest.Y)})" : F3(result.Rest.X);
+            string restText = twoAxes ? $"({Fmt.Num(result.Rest.X, Fmt.Fixed3)}, {Fmt.Num(result.Rest.Y, Fmt.Fixed3)})" : Fmt.Num(result.Rest.X, Fmt.Fixed3);
             float offset = twoAxes ? new Vector2(result.Rest.X, result.Rest.Y).Length() : Mathf.Abs(result.Rest.X);
             if (drifts)
-                Add("Center offset (drift)", $"{F3(offset)} · {restText}", "0.000",
-                    $"Drift {Pct(result.Drift)}: how far from the centre it rests, and where (its rest position); the calibration moves it to the centre.");
+                Add("Center offset (drift)", $"{Fmt.Num(offset, Fmt.Fixed3)} · {restText}", "0.000",
+                    $"Drift {Fmt.Percent(result.Drift, Fmt.Brief2)}: how far from the centre it rests, and where (its rest position); the calibration moves it to the centre.");
             else Add("Rest offset", restText, "0.000", "Where it rests when let go; the calibration maps it to 0.");
-            Add("Noise", "±" + F3(result.MaxNoise), "—", NoiseTip);
+            Add("Noise", "±" + Fmt.Num(result.MaxNoise, Fmt.Fixed3), "—", NoiseTip);
             string[] axis = { "X", "Y", "Z", "W" };
             for (int i = 0; i < result.Axes.Length && i < 2; i++)
-                Add(twoAxes ? $"Range {axis[i]}" : "Range", $"{F(result.Min[i])} … {F(result.Max[i])}", result.RangeMeasured ? "scale to ±1" : "nominal (incomplete)");
-            Add("Inner deadzone", "0.00", F2(_inner), $"Raw input has none; {F2(result.SuggestedDeadzone)} is suggested from the drift and noise (the Inner slider previews it).");
-            Add("Outer endpoint", stick ? Endpoint(raw) : "1.00", F2(_outer), "How far it reaches at its end; readings past the proposed endpoint read full (the Outer slider previews it).");
+                Add(twoAxes ? $"Range {axis[i]}" : "Range", $"{Fmt.Num(result.Min[i], Fmt.Brief)} … {Fmt.Num(result.Max[i], Fmt.Brief)}", result.RangeMeasured ? "scale to ±1" : "nominal (incomplete)");
+            Add("Inner deadzone", "0.00", Fmt.Num(_inner, Fmt.Fixed2), $"Raw input has none; {Fmt.Num(result.SuggestedDeadzone, Fmt.Fixed2)} is suggested from the drift and noise (the Inner slider previews it).");
+            Add("Outer endpoint", stick ? Endpoint(raw) : "1.00", Fmt.Num(_outer, Fmt.Fixed2), "How far it reaches at its end; readings past the proposed endpoint read full (the Outer slider previews it).");
             if (stick)
             {
                 string proposed = Validated ? "validated" : _validator.EdgeCoverage >= CalibrationResult.MinimumCoverage ? Circularity(_validator) : "Pending";
                 Add("Circularity", Circularity(raw), proposed, "How far the edge is from a circle; the proposed figure is measured on the corrected preview while validating.");
-                Add("Coverage", Percent(result.Coverage), result.RangeMeasured ? "enough" : $"needs {Percent(CalibrationResult.MinimumCoverage)}");
+                Add("Coverage", Fmt.WholePercent(result.Coverage), result.RangeMeasured ? "enough" : $"needs {Fmt.WholePercent(CalibrationResult.MinimumCoverage)}");
                 Add("Resolution", raw.ResolutionBits > 0 ? $"≈ {raw.ResolutionBits} bits" : "—", "estimated", ResolutionTip);
             }
             if (result.Inverted) Add("Direction", "reads down when pressed", "inverted");
             if (result.Target is CalibrationTarget.Trigger or CalibrationTarget.Pedal)
             {
-                Add("Activation", "", $"at {Pct(result.ActivationPoint)} of the travel");
-                Add("Release", "", $"{Pct(result.ReleaseHysteresis)} below it");
-                if (result.Target == CalibrationTarget.Pedal) Add("Saturation", $"raw end {F(result.Inverted ? result.Min.X : result.Max.X)}", "maps to full");
+                Add("Activation", "", $"at {Fmt.Percent(result.ActivationPoint, Fmt.Brief2)} of the travel");
+                Add("Release", "", $"{Fmt.Percent(result.ReleaseHysteresis, Fmt.Brief2)} below it");
+                if (result.Target == CalibrationTarget.Pedal) Add("Saturation", $"raw end {Fmt.Num(result.Inverted ? result.Min.X : result.Max.X, Fmt.Brief)}", "maps to full");
             }
             if (result.Target == CalibrationTarget.Wheel)
-                Add("Asymmetry", F(result.Asymmetry), Mathf.Abs(result.Asymmetry - 1f) < 0.05f ? "symmetric" : "each side scaled");
+                Add("Asymmetry", Fmt.Num(result.Asymmetry, Fmt.Brief), Mathf.Abs(result.Asymmetry - 1f) < 0.05f ? "symmetric" : "each side scaled");
         }
         SetTable(rows);
     }
@@ -1565,7 +1546,7 @@ public partial class CalibrationWizard : PanelContainer
                 MouseFilter = MouseFilterEnum.Pass,
             }, header ? "row_head" : "cell"));
         row.AddChild(cells);
-        StyleTree(row);
+        DiagnosticsUi.StyleTree(row, Style);
         return row;
     }
 

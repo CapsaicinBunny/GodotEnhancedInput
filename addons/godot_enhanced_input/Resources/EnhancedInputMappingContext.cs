@@ -19,12 +19,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     [Export]
     public string Name
     {
-        get
-        {
-            if (!string.IsNullOrEmpty(_name)) return _name;
-            if (!string.IsNullOrEmpty(ResourceName)) return ResourceName;
-            return string.IsNullOrEmpty(ResourcePath) ? string.Empty : ResourcePath.GetFile().GetBaseName();
-        }
+        get => string.IsNullOrEmpty(_name) ? FallbackName() : _name;
         set => _name = value ?? string.Empty;
     }
 
@@ -49,13 +44,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     [Export] public int DefaultPriority { get; set; }
 
     /// <summary>Whether a text is this context's id, name or a former id.</summary>
-    public bool Matches(string idOrName)
-    {
-        if (string.IsNullOrEmpty(idOrName)) return false;
-        if (idOrName == Id || idOrName == Name) return true;
-        foreach (var former in FormerIds) if (former == idOrName) return true;
-        return false;
-    }
+    public bool Matches(string idOrName) => MatchesIdentity(idOrName, Id, Name, FormerIds);
 
     private Array<ActionBinding> _bindings = new();
 

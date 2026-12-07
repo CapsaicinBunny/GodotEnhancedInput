@@ -83,8 +83,8 @@ public partial class EnhancedInputDock
     {
         get
         {
-            var value = EditorInterface.Singleton.GetEditorSettings()?.GetProjectMetadata(SettingsSection, "glyph_tint", Accent) ?? Accent;
-            return value.VariantType == Variant.Type.Color ? value.AsColor() : Accent;
+            var value = EditorInterface.Singleton.GetEditorSettings()?.GetProjectMetadata(SettingsSection, "glyph_tint", _ui.Accent) ?? _ui.Accent;
+            return value.VariantType == Variant.Type.Color ? value.AsColor() : _ui.Accent;
         }
         set => EditorInterface.Singleton.GetEditorSettings()?.SetProjectMetadata(SettingsSection, "glyph_tint", value);
     }

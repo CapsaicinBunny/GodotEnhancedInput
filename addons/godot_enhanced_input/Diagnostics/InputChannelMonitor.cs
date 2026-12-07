@@ -136,8 +136,6 @@ public sealed class ControlStatistics
         };
     }
 
-    private static string F(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
-
     /// <inheritdoc/>
     public override string ToString()
     {
@@ -145,9 +143,9 @@ public sealed class ControlStatistics
         text.Append(CultureInfo.InvariantCulture, $": {Samples} values, {SampleRate:0.#}/s measured");
         if (IsAnalog && Samples > 0)
         {
-            text.Append($", range x {F(Min.X)}…{F(Max.X)}");
-            if (Max.Y > Min.Y || Min.Y != 0f) text.Append($", y {F(Min.Y)}…{F(Max.Y)}");
-            if (RestSamples > 0) text.Append($", rest {F(RestMean.X)}/{F(RestMean.Y)} (drift {F(Drift)}, noise {F(Noise)})");
+            text.Append($", range x {Fmt.Num(Min.X, Fmt.Brief)}…{Fmt.Num(Max.X, Fmt.Brief)}");
+            if (Max.Y > Min.Y || Min.Y != 0f) text.Append($", y {Fmt.Num(Min.Y, Fmt.Brief)}…{Fmt.Num(Max.Y, Fmt.Brief)}");
+            if (RestSamples > 0) text.Append($", rest {Fmt.Num(RestMean.X, Fmt.Brief)}/{Fmt.Num(RestMean.Y, Fmt.Brief)} (drift {Fmt.Num(Drift, Fmt.Brief)}, noise {Fmt.Num(Noise, Fmt.Brief)})");
         }
         return text.ToString();
     }

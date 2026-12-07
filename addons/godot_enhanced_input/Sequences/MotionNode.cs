@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -35,7 +34,7 @@ public enum TurnSense
 /// (0, −1), right is (1, 0). Letting the stick go back to the middle starts a turn over.
 /// </summary>
 [Tool]
-public partial class MotionNode : SequenceNode
+public partial class MotionNode : InputStepNode
 {
     /// <summary>What is read.</summary>
     [Help("Input: a stick (Listen captures it). Action: a 2D action, with its modifiers.")]
@@ -48,6 +47,15 @@ public partial class MotionNode : SequenceNode
     /// <summary>The 2D action (with <see cref="StepSource.Action"/>).</summary>
     [Help("The 2D action to watch.")]
     [Export] public EnhancedInputAction Action { get; set; }
+
+    /// <inheritdoc/>
+    protected override StepSource GetSource() => Source;
+
+    /// <inheritdoc/>
+    protected override InputSource GetInput() => Input;
+
+    /// <inheritdoc/>
+    protected override EnhancedInputAction GetAction() => Action;
 
     /// <summary>The motion.</summary>
     [Help("Direction, Quarter Circle, Half Circle (ending at Direction), Rotation (any end), Flick or Charge.")]
@@ -139,9 +147,6 @@ public partial class MotionNode : SequenceNode
         return new Vector2(v.X, v.Y);
     }
 
-    /// <inheritdoc/>
-    public override bool TakesValue => true;
-
     private bool InSector(Vector2 value)
         => value != Vector2.Zero && Direction != Vector2.Zero
            && Mathf.Abs(Mathf.RadToDeg(Direction.AngleTo(value))) <= SectorDegrees * 0.5f + 1e-4f;
@@ -217,22 +222,6 @@ public partial class MotionNode : SequenceNode
     }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => (Source == StepSource.Action && Action != null) || base.ReadsOtherActions;
-
-    /// <inheritdoc/>
-    public override void CollectActions(List<EnhancedInputAction> into)
-    {
-        if (Source == StepSource.Action && Action != null) into.Add(Action);
-        base.CollectActions(into);
-    }
-
-    /// <inheritdoc/>
-    internal override void CollectInputs(List<InputSource> into, HashSet<InputSequence> visiting)
-    {
-        if (Source == StepSource.Input && Input != null) into.Add(Input);
-    }
-
-    /// <inheritdoc/>
     public override string Describe()
     {
         string what = Source == StepSource.Action ? NameOf(Action) : NameOf(Input);
@@ -264,8 +253,6 @@ public partial class MotionNode : SequenceNode
         bool turns = Kind is MotionKind.QuarterCircle or MotionKind.HalfCircle or MotionKind.Rotation;
         bool hidden = property["name"].AsString() switch
         {
-            nameof(Input) => Source != StepSource.Input,
-            nameof(Action) => Source != StepSource.Action,
             nameof(Direction) or nameof(SectorDegrees) => Kind == MotionKind.Rotation || (Kind == MotionKind.Flick && !FlickTowardsDirection),
             nameof(MinRadius) => Kind == MotionKind.Flick,
             nameof(FlickRestRadius) or nameof(FlickRadius) or nameof(FlickTowardsDirection) => Kind != MotionKind.Flick,

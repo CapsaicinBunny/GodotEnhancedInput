@@ -625,15 +625,23 @@ public partial class SequenceWorkspace : VBoxContainer
         var links = new Godot.Collections.Array<SequenceLink>(sequence.Links);
         var values = new Godot.Collections.Array<SequenceLink>(sequence.ValueLinks);
         change(nodes, links, values);
-        EditMacro(label, u =>
-        {
-            u.AddDoProperty(sequence, InputSequence.PropertyName.Nodes, nodes);
-            u.AddDoProperty(sequence, InputSequence.PropertyName.Links, links);
-            u.AddDoProperty(sequence, InputSequence.PropertyName.ValueLinks, values);
-            u.AddUndoProperty(sequence, InputSequence.PropertyName.Nodes, sequence.Nodes);
-            u.AddUndoProperty(sequence, InputSequence.PropertyName.Links, sequence.Links);
-            u.AddUndoProperty(sequence, InputSequence.PropertyName.ValueLinks, sequence.ValueLinks);
-        });
+        EditMacro(label, u => AddSequenceUndo(u, sequence, nodes, links, values));
+    }
+
+    /// <summary>
+    /// Adds a structural edit of <paramref name="sequence"/> to the undo action being built: do sets its node, link and
+    /// value-link lists to <paramref name="nodes"/>, <paramref name="links"/> and <paramref name="values"/>; undo puts
+    /// back the lists it holds now. The lists are used as given (the callers pass new ones, never the sequence's own).
+    /// </summary>
+    private static void AddSequenceUndo(EditorUndoRedoManager u, InputSequence sequence, Godot.Collections.Array<SequenceNode> nodes,
+        Godot.Collections.Array<SequenceLink> links, Godot.Collections.Array<SequenceLink> values)
+    {
+        u.AddDoProperty(sequence, InputSequence.PropertyName.Nodes, nodes);
+        u.AddDoProperty(sequence, InputSequence.PropertyName.Links, links);
+        u.AddDoProperty(sequence, InputSequence.PropertyName.ValueLinks, values);
+        u.AddUndoProperty(sequence, InputSequence.PropertyName.Nodes, sequence.Nodes);
+        u.AddUndoProperty(sequence, InputSequence.PropertyName.Links, sequence.Links);
+        u.AddUndoProperty(sequence, InputSequence.PropertyName.ValueLinks, sequence.ValueLinks);
     }
 
     private void EditShape(string label, Action<Godot.Collections.Array<SequenceNode>, Godot.Collections.Array<SequenceLink>> change)

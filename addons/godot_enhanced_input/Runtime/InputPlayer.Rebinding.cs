@@ -415,6 +415,33 @@ public partial class InputPlayer
         return true;
     }
 
+    /// <summary>
+    /// The presets the loaded configuration offers (<see cref="EnhancedInputConfig.ProfilePresets"/>), by name: each file's
+    /// name without its folder and extension ("left-handed"). Empty without a configuration.
+    /// </summary>
+    public List<string> GetPresets()
+    {
+        var names = new List<string>();
+        if (Configuration?.ProfilePresets == null) return names;
+        foreach (var path in Configuration.ProfilePresets)
+            if (!string.IsNullOrEmpty(path)) names.Add(path.GetFile().GetBaseName());
+        return names;
+    }
+
+    /// <summary>
+    /// Applies one of the configuration's presets by name (see <see cref="GetPresets"/>), or a preset file by path, on top
+    /// of the current profile or replacing it. False when there is no such preset or it does not load.
+    /// </summary>
+    public bool ApplyPreset(string nameOrPath, bool replace = false)
+    {
+        if (string.IsNullOrEmpty(nameOrPath)) return false;
+        if (Configuration?.ProfilePresets != null)
+            foreach (var path in Configuration.ProfilePresets)
+                if (!string.IsNullOrEmpty(path) && (path == nameOrPath || path.GetFile().GetBaseName() == nameOrPath))
+                    return ImportPreset(path, replace);
+        return ImportPreset(nameOrPath, replace);
+    }
+
     /// <summary>Writes the current profile to any path, to share as a preset.</summary>
     public Error ExportProfile(string path) => Profile.Save(path);
 

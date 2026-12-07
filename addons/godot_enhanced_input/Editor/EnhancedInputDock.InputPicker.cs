@@ -60,12 +60,12 @@ public partial class EnhancedInputDock
         head.AddChild(_pickerListen);
         // Changing a part that is set: it can be left unset instead (undoable, so it needs no warning).
         _pickerClear = _ui.Button("Clear", () => PickPath("none"), null);
-        _pickerClear.Icon = Icon("Clear") ?? Icon("Remove");
+        _pickerClear.Icon = _ui.Icon("Clear") ?? _ui.Icon("Remove");
         head.AddChild(_pickerClear);
         _pickerSearch = new LineEdit
         {
             PlaceholderText = "Search names, or type a path", ClearButtonEnabled = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            RightIcon = Icon("Search"),
+            RightIcon = _ui.Icon("Search"),
         };
         _pickerSearch.TextChanged += FillPicker;
         _pickerSearch.TextSubmitted += _ => PickSelectedOrFirst();
@@ -192,7 +192,7 @@ public partial class EnhancedInputDock
             {
                 var use = _pickerTree.CreateItem(root);
                 use.SetText(0, $"Use {path}");
-                use.SetIcon(0, Icon("Edit"));
+                use.SetIcon(0, _ui.Icon("Edit"));
                 use.SetMetadata(0, path);
                 use.SetTooltipText(0, "The path you typed: not in the list, but a valid input.");
                 use.SetSelectable(1, false);
@@ -320,7 +320,7 @@ public partial class EnhancedInputDock
         item.SetSelectable(1, false);
         if (slash < 0)
         {
-            item.SetIcon(0, Icon(DeviceIconName(group)));
+            item.SetIcon(0, _ui.Icon(DeviceIconName(group)));
             if (_ui.BoldFont != null) item.SetCustomFont(0, _ui.BoldFont);
         }
         if (InputControlCatalog.GroupNotes.TryGetValue(group, out var note))
@@ -331,7 +331,7 @@ public partial class EnhancedInputDock
             row.SetText(0, note.Short);
             row.SetTooltipText(0, note.Detail);
             row.SetCustomColor(0, _ui.Muted);
-            row.SetIcon(0, Icon("NodeInfo"));
+            row.SetIcon(0, _ui.Icon("NodeInfo"));
             row.SetIconMaxWidth(0, _ui.Px(14));
             row.SetExpandRight(0, true);
             row.SetSelectable(0, false);
@@ -354,27 +354,16 @@ public partial class EnhancedInputDock
         _pickerSearch.AcceptEvent();
     }
 
-    private void PickSelectedOrFirst()
-    {
-        var item = _pickerTree.GetSelected();
-        if (!IsChoice(item)) item = FirstChoice(_pickerTree.GetRoot());
-        PickItem(item);
-    }
+    private void PickSelectedOrFirst() => PickItem(TreeChoices.SelectedOrFirst(_pickerTree, PickerChoice));
+
+    // The input list's choices carry a path (a string), as against a group or a heading.
+    private const Variant.Type PickerChoice = Variant.Type.String;
 
     /// <summary>An item that sets an input (it carries a path), as against a group or a heading.</summary>
-    private static bool IsChoice(TreeItem item) => item != null && item.GetMetadata(0).VariantType == Variant.Type.String;
+    private static bool IsChoice(TreeItem item) => TreeChoices.IsChoice(item, PickerChoice);
 
     /// <summary>The first choice in list order (a control comes before its parts).</summary>
-    private static TreeItem FirstChoice(TreeItem item)
-    {
-        for (var child = item?.GetFirstChild(); child != null; child = child.GetNext())
-        {
-            if (IsChoice(child)) return child;
-            var inside = FirstChoice(child);
-            if (inside != null) return inside;
-        }
-        return null;
-    }
+    private static TreeItem FirstChoice(TreeItem item) => TreeChoices.First(item, PickerChoice);
 
     /// <summary>A choice sets the input; a group or a heading opens or folds.</summary>
     private void PickItem(TreeItem item)

@@ -157,7 +157,20 @@ public abstract partial class InputTrigger : Resource
     /// values are actuated by their flags and ignore it.
     /// </summary>
     [Help("Where a pressed input counts as let go (below the actuation threshold): a band that keeps a noisy analog input from pressing twice. 0: the actuation threshold.")]
-    [Export(PropertyHint.Range, "0,1,0.01")] public float ReleaseThreshold { get; set; }
+    [Export(PropertyHint.Range, "0,1,0.01")]
+    public float ReleaseThreshold
+    {
+        get => _releaseThreshold;
+        set
+        {
+            _releaseThreshold = value;
+            OnReleaseThresholdChanged();
+        }
+    }
+    private float _releaseThreshold;
+
+    /// <summary>Called when <see cref="ReleaseThreshold"/> changes (a trigger that derives settings from it updates them).</summary>
+    protected virtual void OnReleaseThresholdChanged() { }
 
     /// <summary>
     /// For structured actions: the field this trigger looks at (<see cref="ValueField.Primary"/>: the kind's first

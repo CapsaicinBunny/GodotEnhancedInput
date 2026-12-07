@@ -808,15 +808,7 @@ public partial class SequenceWorkspace
         var (nodes, links) = SequenceStages.Write(sequence, stages);
         var ids = nodes.Select(n => n.Id).ToHashSet();
         var values = new Godot.Collections.Array<SequenceLink>(sequence.ValueLinks.Where(l => l != null && ids.Contains(l.From) && ids.Contains(l.To)));
-        EditMacro(sequenceItem, label, u =>
-        {
-            u.AddDoProperty(sequence, InputSequence.PropertyName.Nodes, nodes);
-            u.AddDoProperty(sequence, InputSequence.PropertyName.Links, links);
-            u.AddDoProperty(sequence, InputSequence.PropertyName.ValueLinks, values);
-            u.AddUndoProperty(sequence, InputSequence.PropertyName.Nodes, sequence.Nodes);
-            u.AddUndoProperty(sequence, InputSequence.PropertyName.Links, sequence.Links);
-            u.AddUndoProperty(sequence, InputSequence.PropertyName.ValueLinks, sequence.ValueLinks);
-        });
+        EditMacro(sequenceItem, label, u => AddSequenceUndo(u, sequence, nodes, links, values));
     }
 
     // The step list: steps and triggers (as trigger steps). From a binding: a new last step (making the macro if

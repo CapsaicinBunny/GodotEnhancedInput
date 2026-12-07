@@ -112,9 +112,6 @@ public static class RecordingInspector
         _ => "cut-offs",
     };
 
-    private static string F(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
-    private static string V(Vector4 v) => v.W != 0f ? $"({F(v.X)}, {F(v.Y)}, {F(v.Z)}, {F(v.W)})" : v.Z != 0f ? $"({F(v.X)}, {F(v.Y)}, {F(v.Z)})" : v.Y != 0f ? $"({F(v.X)}, {F(v.Y)})" : F(v.X);
-
     /// <summary>One recorded input as a short line ("key W down", "joypad 0 LeftX 0.53").</summary>
     public static string Describe(RecordedInput input)
     {
@@ -122,15 +119,15 @@ public static class RecordingInspector
         string text = input.Kind switch
         {
             RecordedInputKind.Event => DescribeEvent(input.Event) + (input.Stage != IntakeStage.Direct ? $" [{input.Stage}]" : ""),
-            RecordedInputKind.Virtual => $"virtual {input.Name} = {V(input.Value)}",
-            RecordedInputKind.VirtualDelta => $"virtual {input.Name} += {V(input.Value)}",
-            RecordedInputKind.Inject => $"inject {input.Name} {V(input.Value)}",
-            RecordedInputKind.InjectStart => $"inject {input.Name} {V(input.Value)} (held)",
+            RecordedInputKind.Virtual => $"virtual {input.Name} = {Fmt.VecTrimmed(input.Value, Fmt.Brief)}",
+            RecordedInputKind.VirtualDelta => $"virtual {input.Name} += {Fmt.VecTrimmed(input.Value, Fmt.Brief)}",
+            RecordedInputKind.Inject => $"inject {input.Name} {Fmt.VecTrimmed(input.Value, Fmt.Brief)}",
+            RecordedInputKind.InjectStart => $"inject {input.Name} {Fmt.VecTrimmed(input.Value, Fmt.Brief)} (held)",
             RecordedInputKind.InjectStop => $"stop injecting {input.Name}",
-            RecordedInputKind.DeviceControl => $"device {input.Device} {input.Name} = {V(input.Value)}{(input.Tracked ? " (tracked)" : "")}",
-            RecordedInputKind.Sensor => $"{(input.Device == SourceKey.Handheld ? "handheld" : $"joypad {input.Device}")} {input.Sensor} {V(input.Value)}",
+            RecordedInputKind.DeviceControl => $"device {input.Device} {input.Name} = {Fmt.VecTrimmed(input.Value, Fmt.Brief)}{(input.Tracked ? " (tracked)" : "")}",
+            RecordedInputKind.Sensor => $"{(input.Device == SourceKey.Handheld ? "handheld" : $"joypad {input.Device}")} {input.Sensor} {Fmt.VecTrimmed(input.Value, Fmt.Brief)}",
             RecordedInputKind.Cancel => $"cut off {input.ChannelKind} {input.Code}{(string.IsNullOrEmpty(input.Name) ? "" : " " + input.Name)} ({input.Reason})",
-            RecordedInputKind.Channel => $"{new SourceKey(input.ChannelKind, input.Code, input.Device, input.Name)} {V(input.Value)}",
+            RecordedInputKind.Channel => $"{new SourceKey(input.ChannelKind, input.Code, input.Device, input.Name)} {Fmt.VecTrimmed(input.Value, Fmt.Brief)}",
             _ => $"all input cut off ({input.Reason})",
         };
         return text + at;
@@ -140,12 +137,12 @@ public static class RecordingInspector
     public static string DescribeEvent(InputEvent @event) => @event switch
     {
         InputEventKey k => $"key {(k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode)} {(k.Pressed ? (k.Echo ? "repeat" : "down") : "up")}",
-        InputEventMouseButton b => $"mouse {b.ButtonIndex} {(b.Pressed ? "down" : "up")} at ({F(b.Position.X)}, {F(b.Position.Y)})",
-        InputEventMouseMotion m => $"mouse moved ({F(m.Relative.X)}, {F(m.Relative.Y)})",
+        InputEventMouseButton b => $"mouse {b.ButtonIndex} {(b.Pressed ? "down" : "up")} at ({Fmt.Num(b.Position.X, Fmt.Brief)}, {Fmt.Num(b.Position.Y, Fmt.Brief)})",
+        InputEventMouseMotion m => $"mouse moved ({Fmt.Num(m.Relative.X, Fmt.Brief)}, {Fmt.Num(m.Relative.Y, Fmt.Brief)})",
         InputEventJoypadButton jb => $"joypad {jb.Device} {jb.ButtonIndex} {(jb.Pressed ? "down" : "up")}",
-        InputEventJoypadMotion jm => $"joypad {jm.Device} {jm.Axis} {F(jm.AxisValue)}",
-        InputEventScreenTouch t => $"touch {t.Index} {(t.Pressed ? "down" : "up")} at ({F(t.Position.X)}, {F(t.Position.Y)})",
-        InputEventScreenDrag d => $"drag {d.Index} ({F(d.Relative.X)}, {F(d.Relative.Y)})",
+        InputEventJoypadMotion jm => $"joypad {jm.Device} {jm.Axis} {Fmt.Num(jm.AxisValue, Fmt.Brief)}",
+        InputEventScreenTouch t => $"touch {t.Index} {(t.Pressed ? "down" : "up")} at ({Fmt.Num(t.Position.X, Fmt.Brief)}, {Fmt.Num(t.Position.Y, Fmt.Brief)})",
+        InputEventScreenDrag d => $"drag {d.Index} ({Fmt.Num(d.Relative.X, Fmt.Brief)}, {Fmt.Num(d.Relative.Y, Fmt.Brief)})",
         InputEventAction a => $"action {a.Action} {(a.Pressed ? "pressed" : "released")}",
         null => "(no event)",
         _ => @event.AsText(),

@@ -236,26 +236,12 @@ public partial class EnhancedInputDock
     }
 
     private void ExportReport()
-    {
-        var dialog = new EditorFileDialog
-        {
-            FileMode = EditorFileDialog.FileModeEnum.SaveFile,
-            Access = EditorFileDialog.AccessEnum.Filesystem,
-            Title = "Save diagnostics report",
-            CurrentFile = "input_report.json",
-        };
-        dialog.AddFilter("*.json", "JSON");
-        dialog.AddFilter("*.txt", "Text");
-        dialog.FileSelected += path =>
-        {
-            var error = BuildReport().Save(path);
-            SetStatus(error == Error.Ok ? $"Saved {path}." : $"Could not save {path}: {error}.");
-            dialog.QueueFree();
-        };
-        dialog.Canceled += dialog.QueueFree;
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(800, 500));
-    }
+        => SaveDialog("Save diagnostics report", "input_report.json", EditorFileDialog.AccessEnum.Filesystem,
+            new[] { ("*.json", "JSON"), ("*.txt", "Text") }, path =>
+            {
+                var error = BuildReport().Save(path);
+                SetStatus(error == Error.Ok ? $"Saved {path}." : $"Could not save {path}: {error}.");
+            });
 
     // ------------------------------------------------------------------
     //  Calibration
@@ -326,14 +312,6 @@ public partial class EnhancedInputDock
     {
         var result = T.Wizard?.Result;
         if (result == null || result.Rejected) { SetStatus("Nothing to save yet."); return; }
-        var dialog = new EditorFileDialog
-        {
-            FileMode = EditorFileDialog.FileModeEnum.SaveFile,
-            Access = EditorFileDialog.AccessEnum.Resources,
-            Title = "Device profile to write the calibration into",
-            CurrentFile = "device_profile.tres",
-        };
-        dialog.AddFilter("*.tres", "Device profile");
         // Which devices the profile matches: this unit (its serial number, when it reports one), this model (its
         // GUID) or every device with this name.
         string serial = result.Device >= 0 ? DeviceProfile.SerialOf(result.Device) : string.Empty;
@@ -343,9 +321,14 @@ public partial class EnhancedInputDock
         scope.AddItem("This model (its GUID)", 1);
         scope.AddItem("Every device with this name (model-wide default)", 2);
         scope.Selected = serial.Length > 0 ? 0 : 1;
-        dialog.GetVBox().AddChild(new Label { Text = "The profile matches:" });
-        dialog.GetVBox().AddChild(scope);
-        dialog.FileSelected += path =>
+        SaveDialog("Device profile to write the calibration into", "device_profile.tres", EditorFileDialog.AccessEnum.Resources,
+            new[] { ("*.tres", "Device profile") }, WriteProfile, dialog =>
+            {
+                dialog.GetVBox().AddChild(new Label { Text = "The profile matches:" });
+                dialog.GetVBox().AddChild(scope);
+            });
+
+        void WriteProfile(string path)
         {
             var profile = ResourceLoader.Exists(path) ? ResourceLoader.Load<DeviceProfile>(path, cacheMode: ResourceLoader.CacheMode.Replace) : null;
             bool replaced = false;
@@ -381,11 +364,7 @@ public partial class EnhancedInputDock
             string note = (replaced ? " It replaced the axes' earlier calibration." : "")
                 + (twice.Count > 0 ? $" Warning: {twice.Count} mapping(s) also calibrate these axes with a CalibrationModifier ({string.Join("; ", twice)}) — the calibration would apply twice; remove one." : "");
             SetStatus(error == Error.Ok ? $"Calibration written to {path}.{note}" : $"Could not save {path}: {error}.");
-            dialog.QueueFree();
-        };
-        dialog.Canceled += dialog.QueueFree;
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(800, 500));
+        }
     }
 
     // ------------------------------------------------------------------
@@ -513,26 +492,12 @@ public partial class EnhancedInputDock
     private InputScopeView LiveView => Named<InputScopeView>("LiveScope");
 
     private void SaveCapture()
-    {
-        var dialog = new EditorFileDialog
-        {
-            FileMode = EditorFileDialog.FileModeEnum.SaveFile,
-            Access = EditorFileDialog.AccessEnum.Filesystem,
-            Title = "Save input capture",
-            CurrentFile = "input_capture.csv",
-        };
-        dialog.AddFilter("*.csv", "CSV (one row per sample)");
-        dialog.AddFilter("*.json", "JSON (statistics and samples)");
-        dialog.FileSelected += path =>
-        {
-            var error = LiveView?.SaveTo(path) ?? Error.Unavailable;
-            SetStatus(error == Error.Ok ? $"Saved {path}." : $"Could not save {path}: {error}.");
-            dialog.QueueFree();
-        };
-        dialog.Canceled += dialog.QueueFree;
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(800, 500));
-    }
+        => SaveDialog("Save input capture", "input_capture.csv", EditorFileDialog.AccessEnum.Filesystem,
+            new[] { ("*.csv", "CSV (one row per sample)"), ("*.json", "JSON (statistics and samples)") }, path =>
+            {
+                var error = LiveView?.SaveTo(path) ?? Error.Unavailable;
+                SetStatus(error == Error.Ok ? $"Saved {path}." : $"Could not save {path}: {error}.");
+            });
 
     // ------------------------------------------------------------------
     //  Per frame and teardown

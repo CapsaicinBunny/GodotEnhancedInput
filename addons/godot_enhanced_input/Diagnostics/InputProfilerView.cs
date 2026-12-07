@@ -217,8 +217,6 @@ public partial class InputProfilerView : VBoxContainer
         Show(null, null);
     }
 
-    private static string F(float v) => v.ToString("0.00", CultureInfo.InvariantCulture);
-
     private void Show(ProfiledFrame frame, ProfiledAction a)
     {
         Selected = a;
@@ -240,7 +238,7 @@ public partial class InputProfilerView : VBoxContainer
             return;
         }
 
-        var source = Strongest(a);
+        var source = a.DecidingBinding();
         _header.Text = string.Create(CultureInfo.InvariantCulture,
             $"Player {frame.Player} — tick {frame.Tick} ({a.Step}, {a.TimeInTick * 1000.0:0.##} ms into it) — {(source == null ? a.Action : $"{source.Context} / {a.Action} / {source.Source}")}");
         _phase.Text = a.Phase.ToString();
@@ -267,21 +265,6 @@ public partial class InputProfilerView : VBoxContainer
         _detail.Text = InputProfiler.Describe(a);
     }
 
-    /// <summary>The binding that decided the value: the strongest firing one, else the strongest evaluated one.</summary>
-    private static ProfiledBinding Strongest(ProfiledAction a)
-    {
-        ProfiledBinding best = null, any = null;
-        float bestMagnitude = -1f, anyMagnitude = -1f;
-        foreach (var b in a.Bindings)
-        {
-            if (b.Status != BindingTraceStatus.Evaluated) continue;
-            float m = b.Value.Length();
-            if (b.Fires && m > bestMagnitude) { best = b; bestMagnitude = m; }
-            if (m > anyMagnitude) { any = b; anyMagnitude = m; }
-        }
-        return best ?? any ?? (a.Bindings.Count > 0 ? a.Bindings[0] : null);
-    }
-
     private static float Primary(Vector4 v, int components) => components == 1 ? v.X : (Mathf.Abs(v.X) >= Mathf.Abs(v.Y) && v.X < 0f ? -v.Length() : v.Length());
 
     private static string Short(string modifier) => modifier.EndsWith("Modifier", StringComparison.Ordinal) ? modifier[..^"Modifier".Length].ToLowerInvariant() : modifier;
@@ -297,7 +280,7 @@ public partial class InputProfilerView : VBoxContainer
             TooltipText = value.ToString("0.####", CultureInfo.InvariantCulture),
         };
         row.AddChild(bar);
-        row.AddChild(new Label { Text = F(value), CustomMinimumSize = new Vector2(56, 0), HorizontalAlignment = HorizontalAlignment.Right });
+        row.AddChild(new Label { Text = Fmt.Num(value, Fmt.Fixed2), CustomMinimumSize = new Vector2(56, 0), HorizontalAlignment = HorizontalAlignment.Right });
         _bars.AddChild(row);
     }
 

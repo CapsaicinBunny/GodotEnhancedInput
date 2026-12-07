@@ -30,7 +30,7 @@ public partial class EnhancedInputDock
         var page = _ui.Column(0);
         page.Name = "Actions";
         var (bar, row) = _ui.Toolbar();
-        _actionSearch = new LineEdit { PlaceholderText = "Search actions, inputs, groups…", ClearButtonEnabled = true, CustomMinimumSize = new Vector2(_ui.Px(250), 0), RightIcon = Icon("Search") };
+        _actionSearch = new LineEdit { PlaceholderText = "Search actions, inputs, groups…", ClearButtonEnabled = true, CustomMinimumSize = new Vector2(_ui.Px(250), 0), RightIcon = _ui.Icon("Search") };
         _actionSearch.TextChanged += text => { if (_search.Text != text) _search.Text = text; RebuildBindings(); RebuildActions(); };
         row.AddChild(_actionSearch);
         _actionContextFilter = new OptionButton { TooltipText = "Show the actions of every mapping context, or of one.", FitToLongestItem = false, CustomMinimumSize = new Vector2(_ui.Px(130), 0) };
@@ -267,7 +267,7 @@ public partial class EnhancedInputDock
                     var button = new Button
                     {
                         Text = $"{(binding.Source == null ? "(no input)" : InputPrompts.GetName(binding.Source))}   ·   {context.Name}",
-                        Alignment = HorizontalAlignment.Left, Flat = true, Icon = Icon("ExternalLink"), IconAlignment = HorizontalAlignment.Right,
+                        Alignment = HorizontalAlignment.Left, Flat = true, Icon = _ui.Icon("ExternalLink"), IconAlignment = HorizontalAlignment.Right,
                         TooltipText = $"{BindingEditing.PathOf(binding.Source)} in {path}",
                     };
                     button.Pressed += () => SelectMapping(path, index);
