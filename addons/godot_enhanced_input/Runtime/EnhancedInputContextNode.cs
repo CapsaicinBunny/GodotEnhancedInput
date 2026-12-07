@@ -42,7 +42,7 @@ public partial class EnhancedInputContextNode : Node
     [Export] public int Priority { get; set; }
 
     private NodePath _userNode = new();
-    private InputUser _user;
+    private UserRef _user;
     private InputUserNode _watchedUserNode;
 
     /// <summary>The <see cref="InputUserNode"/> whose user holds the context (when <see cref="User"/> is not set). Changing it moves the context.</summary>
@@ -81,12 +81,13 @@ public partial class EnhancedInputContextNode : Node
     /// <summary>The user that holds the context, set in code; wins over <see cref="UserNode"/>. Changing it moves the context.</summary>
     public InputUser User
     {
-        get => _user;
+        get => _user.Get();
         set
         {
-            if (_user == value) return;
+            var kept = UserRef.Of(value);   // by its id: a disposed handle does not lose the user
+            if (kept.Same(_user)) return;
             Release();
-            _user = value;
+            _user = kept;
             WatchUserNode();
             Refresh();
         }
@@ -125,7 +126,7 @@ public partial class EnhancedInputContextNode : Node
     // The InputUserNode makes a new user each time it enters the tree: the context follows it.
     private void WatchUserNode(bool stop = false)
     {
-        var node = stop || _user != null ? null : InputUserNode.NodeAt(this, _userNode);
+        var node = stop || _user.IsSet ? null : InputUserNode.NodeAt(this, _userNode);
         if (node == _watchedUserNode) return;
         if (_watchedUserNode != null && IsInstanceValid(_watchedUserNode)) _watchedUserNode.UserCreated -= OnUserCreated;
         _watchedUserNode = node;

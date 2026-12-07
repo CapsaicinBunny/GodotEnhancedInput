@@ -33,8 +33,14 @@ public partial class InputDebugOverlay : CanvasLayer
     /// <summary>Font size of the overlay text.</summary>
     [Export] public int FontSize { get; set; } = 12;
 
-    /// <summary>The user to show, set in code; wins over <see cref="UserNode"/>.</summary>
-    public InputUser User { get; set; }
+    private UserRef _user;
+
+    /// <summary>The user to show, set in code; wins over <see cref="UserNode"/>. Kept by its id: a disposed handle does not lose it.</summary>
+    public InputUser User
+    {
+        get => _user.Get();
+        set => _user = UserRef.Of(value);
+    }
 
     /// <summary>The host whose users are shown when no user is set; defaults to <see cref="EnhancedInput.Instance"/>.</summary>
     public EnhancedInput Host { get; set; }
@@ -46,7 +52,7 @@ public partial class InputDebugOverlay : CanvasLayer
     public IReadOnlyList<string> History => _history;
 
     private readonly List<string> _history = new();
-    private readonly Dictionary<InputUser, Action<ActionEventArgs>> _handlers = new();
+    private readonly Dictionary<InputUserId, (UserRef User, Action<ActionEventArgs> Handler)> _handlers = new();
     private readonly List<InputUser> _targets = new();
     private PanelContainer _panel;
     private Label _label;
@@ -92,15 +98,15 @@ public partial class InputDebugOverlay : CanvasLayer
     public void Refresh()
     {
         _targets.Clear();
-        bool one = User != null || UserNode != null && !UserNode.IsEmpty;
+        bool one = _user.IsSet || UserNode != null && !UserNode.IsEmpty;
         var host = Host ?? EnhancedInput.Instance;
         if (one)
         {
-            if (InputUserNode.Resolve(this, User, UserNode) is { } user) _targets.Add(user);
+            if (InputUserNode.Resolve(this, _user, UserNode) is { } user) _targets.Add(user);
         }
         else if (host != null && IsInstanceValid(host)) _targets.AddRange(host.Users);
 
-        Unwatch(u => !_targets.Contains(u));
+        Unwatch(id => !_targets.Exists(u => u.Id == id));
         foreach (var user in _targets) Watch(user);
 
         var text = new StringBuilder();
@@ -116,27 +122,30 @@ public partial class InputDebugOverlay : CanvasLayer
         if (_label != null) _label.Text = Text;
     }
 
+    // Watched by id: the user's events reach the overlay whatever becomes of the handle it was found through.
     private void Watch(InputUser user)
     {
-        if (_handlers.ContainsKey(user)) return;
+        if (_handlers.ContainsKey(user.Id)) return;
         Action<ActionEventArgs> handler = Record;
-        _handlers[user] = handler;
+        _handlers[user.Id] = (UserRef.Of(user), handler);
         user.ActionEvent += handler;
     }
 
-    private void Unwatch(Predicate<InputUser> which)
+    private void Unwatch(Predicate<InputUserId> which)
     {
         bool any = false;
-        foreach (var user in _handlers.Keys)
-            if (which(user)) { any = true; break; }
+        foreach (var id in _handlers.Keys)
+            if (which(id)) { any = true; break; }
         if (!any) return;   // the usual frame: nothing to let go, nothing allocated
-        var gone = new List<InputUser>();
-        foreach (var pair in _handlers)
-            if (which(pair.Key)) gone.Add(pair.Key);
-        foreach (var user in gone)
+        var gone = new List<InputUserId>();
+        foreach (var id in _handlers.Keys)
+            if (which(id)) gone.Add(id);
+        foreach (var id in gone)
         {
-            if (IsInstanceValid(user)) user.ActionEvent -= _handlers[user];   // a closed user drops it by itself
-            _handlers.Remove(user);
+            var (user, handler) = _handlers[id];
+            var live = user.Get();
+            if (live != null) live.ActionEvent -= handler;   // a closed user dropped it by itself
+            _handlers.Remove(id);
         }
     }
 

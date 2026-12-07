@@ -18,8 +18,8 @@ public abstract partial class TouchControl : Control
     public const int MousePointer = -100;
 
     private NodePath _userNode = new();
-    private InputUser _user;
-    private InputUser _writer;
+    private UserRef _user;
+    private UserRef _writer;
 
     /// <summary>
     /// The <see cref="InputUserNode"/> whose user this control writes to (when <see cref="User"/> is not set). Changed
@@ -51,12 +51,13 @@ public abstract partial class TouchControl : Control
     /// </summary>
     public InputUser User
     {
-        get => _user;
+        get => _user.Get();
         set
         {
-            if (_user == value) return;
+            var kept = UserRef.Of(value);   // by its id: a disposed handle does not lose the user
+            if (kept.Same(_user)) return;
             CutOff(InputEndReason.DeviceReassigned);
-            _user = value;
+            _user = kept;
         }
     }
 
@@ -64,13 +65,13 @@ public abstract partial class TouchControl : Control
     protected readonly HashSet<int> Pointers = new();
 
     /// <summary>The open user written to (<see cref="User"/>, else <see cref="UserNode"/>'s), or null: there is no default user.</summary>
-    public InputUser TargetUser => InputUserNode.Resolve(this, User, UserNode);
+    public InputUser TargetUser => InputUserNode.Resolve(this, _user, UserNode);
 
     /// <summary>
     /// The user a press writes to: the target when the first pointer went down, kept until the last is up, so a press,
     /// its moves and its release reach the same user. Null when that user closed (its input went with it).
     /// </summary>
-    protected InputUser Writer => _writer != null && IsInstanceValid(_writer) && _writer.IsOpen ? _writer : null;
+    protected InputUser Writer => _writer.Get();
 
     /// <summary>The virtual controls this control writes (cut off together); <see cref="ControlName"/> by default.</summary>
     protected virtual IEnumerable<string> WrittenControls
@@ -84,7 +85,7 @@ public abstract partial class TouchControl : Control
     {
         if (Pointers.Count == 0) return;
         var writer = Writer;
-        _writer = null;   // the pointers' ends write nowhere
+        _writer = default;   // the pointers' ends write nowhere
         ReleaseAll();
         if (writer == null) return;
         foreach (var name in WrittenControls) writer.CancelVirtualControl(name, reason);
@@ -187,10 +188,10 @@ public abstract partial class TouchControl : Control
         if (isPress && down)
         {
             if (following || !new Rect2(Vector2.Zero, Size).HasPoint(local)) return following;
-            if (Pointers.Count == 0) _writer = TargetUser;   // the press's user, until its last pointer is up
+            if (Pointers.Count == 0) _writer = UserRef.Of(TargetUser);   // the press's user, until its last pointer is up
             if (!OnPointerDown(id, local))
             {
-                if (Pointers.Count == 0) _writer = null;
+                if (Pointers.Count == 0) _writer = default;
                 return false;
             }
             Pointers.Add(id);
@@ -204,7 +205,7 @@ public abstract partial class TouchControl : Control
         {
             Pointers.Remove(id);
             OnPointerUp(id);
-            if (Pointers.Count == 0) _writer = null;
+            if (Pointers.Count == 0) _writer = default;
         }
         else
         {
@@ -223,7 +224,7 @@ public abstract partial class TouchControl : Control
             Pointers.Remove(id);
             OnPointerUp(id);
         }
-        _writer = null;
+        _writer = default;
         QueueRedraw();
     }
 

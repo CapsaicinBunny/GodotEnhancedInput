@@ -24,8 +24,9 @@ public partial class EnhancedInput : Node
     /// Whether this is the game's main host (default): it becomes <see cref="Instance"/> when it enters the tree, takes
     /// the project settings, answers the debugger and is the one host whose routes can poll Godot's InputMap
     /// (<see cref="InputRoute.WithInputMap"/>). Off for an editor plugin's, a tool's or a test's own host. Turned off
-    /// while it is <see cref="Instance"/>, it stops being it; turned on, it becomes it the next time it enters the
-    /// tree. With two main hosts in the tree, the one that entered last is <see cref="Instance"/>, and none is once it
+    /// while it is <see cref="Instance"/>, it stops being it, and a route of its that polls the InputMap loses it (cut
+    /// off, <see cref="InputEndReason.DeviceReassigned"/>; turned on again, it polls again); turned on, it becomes
+    /// <see cref="Instance"/> the next time it enters the tree. With two main hosts in the tree, the one that entered last is <see cref="Instance"/>, and none is once it
     /// leaves.
     /// </summary>
     [Export]
@@ -34,8 +35,10 @@ public partial class EnhancedInput : Node
         get => _isMainHost;
         set
         {
+            if (_isMainHost == value) return;
             _isMainHost = value;
             if (!value && Instance == this) Instance = null;
+            MainHostChanged();
         }
     }
 

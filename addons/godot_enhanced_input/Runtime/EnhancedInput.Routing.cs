@@ -315,7 +315,7 @@ public partial class EnhancedInput
         {
             if (!state.IsOpen || state.Route != route) continue;
             state.Runtime.PointerRegion = route.PointerRegion;
-            if (route.PollsInputMap) state.Runtime.PollInputMap = true;   // turned off by its cut, when lost
+            if (PollsHere(route)) state.Runtime.PollInputMap = true;   // turned off by its cut, when lost
         }
         foreach (var state in _world.Open)
             state.Missing?.RemoveWhere(device => !Reaches(device, state));   // no longer routed: no longer missed
@@ -340,7 +340,7 @@ public partial class EnhancedInput
         {
             if (!state.IsOpen) continue;
             if (state.Route.Window is { } window) Of(state).Add(window);
-            if (state.Route.PollsInputMap) Of(state).Add(InputMapClaim);
+            if (PollsHere(state.Route)) Of(state).Add(InputMapClaim);
         }
         var targets = new List<UserState>();
         foreach (var device in _devices)
@@ -354,6 +354,25 @@ public partial class EnhancedInput
 
     /// <summary>Stands for "polls Godot's InputMap" among what reaches a user.</summary>
     private static readonly object InputMapClaim = new();
+
+    /// <summary>Whether a route polls the InputMap here: it asks to, and this is the main host (rule 10).</summary>
+    private bool PollsHere(InputRoute route) => route.PollsInputMap && IsMainHost;
+
+    /// <summary>
+    /// The host stopped (or started again) being the main host: a route that polls the InputMap loses it, cut off like
+    /// any lost claim (<see cref="InputEndReason.DeviceReassigned"/>), or gets it back. The route itself is kept.
+    /// </summary>
+    private void MainHostChanged()
+    {
+        if (!HasUsers) return;
+        foreach (var state in new List<UserState>(_world.Open))
+        {
+            if (!state.IsOpen || !state.Route.PollsInputMap) continue;
+            if (IsMainHost) state.Runtime.PollInputMap = true;
+            else CutOff(state, InputMapClaim, InputEndReason.DeviceReassigned);
+        }
+        RefreshAvailability();
+    }
 
     /// <summary>
     /// Ends what a user held from a window, a device or the InputMap as cut off. From the user's own callback it
@@ -407,7 +426,7 @@ public partial class EnhancedInput
     private bool StillReaches(UserState state, object lost)
     {
         if (lost is Window window) return state.Route.Window == window;
-        if (lost == InputMapClaim) return state.Route.PollsInputMap;
+        if (lost == InputMapClaim) return PollsHere(state.Route);
         return Reaches(lost as InputDeviceInfo, state);
     }
 
@@ -467,7 +486,7 @@ public partial class EnhancedInput
         if (route == null || route.IsManual) return false;
         if (route.Window != null && IsInstanceValid(route.Window) && route.Window != _leavingWindow
             && (route.Window.IsInsideTree() || route.Window == MainWindow)) return true;
-        if (route.PollsInputMap) return true;
+        if (PollsHere(route)) return true;
         var targets = new List<UserState>();
         foreach (var device in _devices)
         {
@@ -517,6 +536,9 @@ public partial class EnhancedInput
         var customs = new HashSet<string>();
         var owned = new List<InputDeviceInfo>();
         var targets = new List<UserState>();
+        // A shared device has one output owner: the first of its users in creation order (the open users' order).
+        var outputPads = new HashSet<int>();
+        var outputCustoms = new HashSet<string>();
         foreach (var device in _devices)
         {
             if (device.Kind is not (InputDeviceKind.Joypad or InputDeviceKind.Custom)) continue;
@@ -528,10 +550,33 @@ public partial class EnhancedInput
             DeviceTargets(device, targets);
             if (!targets.Contains(state)) continue;
             owned.Add(device);
-            if (device.Kind == InputDeviceKind.Joypad) pads.Add(device.Index);
-            else customs.Add(device.Id);
+            bool drives = targets[0] == state;
+            if (device.Kind == InputDeviceKind.Joypad)
+            {
+                pads.Add(device.Index);
+                if (drives) outputPads.Add(device.Index);
+            }
+            else
+            {
+                customs.Add(device.Id);
+                if (drives) outputCustoms.Add(device.Id);
+            }
         }
         runtime.UserOwnedDevices = owned;
+        // A device whose outputs another user now drives, though this one still reads it: what this one left running
+        // there stops at once, so the new owner starts from nothing. (A device it no longer reads stops with its cut.)
+        // An output that throws is reported, never thrown out of the sync: a close, a route change or a hotplug that
+        // runs it completes, and every other user is synced.
+        var previousPads = runtime.OutputJoypads;
+        var previousCustoms = runtime.OutputCustomDevices;
+        runtime.OutputJoypads = outputPads;
+        runtime.OutputCustomDevices = outputCustoms;
+        if (previousPads != null)
+            foreach (var pad in previousPads)
+                if (!outputPads.Contains(pad) && pads.Contains(pad)) ReleaseOutputsOf(state, () => runtime.ReleaseHapticDevice(pad));
+        if (previousCustoms != null)
+            foreach (var id in previousCustoms)
+                if (!outputCustoms.Contains(id) && customs.Contains(id)) ReleaseOutputsOf(state, () => runtime.ReleaseHapticDevice(GetDevice(id)));
         // A window gives keyboard, mouse, pen and touch: what modes, handheld vibration and sensors look for.
         bool window = state.Route.Window != null;
         runtime.AcceptKeyboardMouse = window;
@@ -546,6 +591,12 @@ public partial class EnhancedInput
             runtime.OwnedCustomDevices.Clear();
             runtime.OwnedCustomDevices.UnionWith(customs);
         }
+    }
+
+    private static void ReleaseOutputsOf(UserState state, System.Action release)
+    {
+        try { release(); }
+        catch (Exception e) { GD.PushError($"[GodotEnhancedInput] user {state.Name} ({state.Id}): stopping its outputs on a device another user drives now failed: {e}"); }
     }
 
     /// <summary>A joypad record claimed explicitly by an open user (it goes back to that user when it returns).</summary>
@@ -624,6 +675,8 @@ public partial class EnhancedInput
     {
         foreach (var state in _world.Open)
             if (state.IsOpen && state.Route.Window == window) CutOff(state, window, InputEndReason.FocusLost);
+        // Its held pointers end with it: back in the tree, the window's first press goes by region again.
+        ForgetPointerCaptures(null, window);
         _leavingWindow = window;
         try { RefreshAvailability(); }
         finally { _leavingWindow = null; }

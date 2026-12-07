@@ -73,6 +73,7 @@ public partial class InputPlayer
             foreach (var d in _hapticPads)
             {
                 if ((device >= 0 && d != device) || HasPendingHapticStop(d)) continue;
+                if (!DrivesJoypad(d)) continue;   // a shared pad's outputs are its output owner's
                 _padForces[d] = force;   // the driver can apply force before reporting failure
                 ff.SetForceFeedback(d, scaled);
                 if (!ReferenceEquals(ff, HapticsOutput)) break;
@@ -81,6 +82,7 @@ public partial class InputPlayer
         if (device >= 0 || GetParent() is not EnhancedInput system) return;
         foreach (var id in OwnedCustomDevices)
         {
+            if (!DrivesCustom(id)) continue;
             var info = system.GetDevice(id);
             if (info?.Backend == null || !info.IsDeviceConnected || HasPendingHapticStop(id)) continue;
             _deviceForces[id] = force;

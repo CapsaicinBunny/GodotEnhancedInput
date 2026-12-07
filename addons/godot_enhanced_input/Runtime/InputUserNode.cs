@@ -18,6 +18,46 @@ public enum InputUserNodeRoute
 }
 
 /// <summary>
+/// How an adapter keeps a user: by its host and its <see cref="InputUserId"/>, never by a handle, since a handle may be
+/// disposed while its user stays open (api-proposal.md §2.3). <see cref="Get"/> gives the user's current valid handle,
+/// or null once it closed. <see cref="IsSet"/> tells a user that closed from no user at all.
+/// </summary>
+internal readonly struct UserRef
+{
+    private readonly EnhancedInput _host;
+
+    private UserRef(EnhancedInput host, InputUserId id)
+    {
+        _host = host;
+        Id = id;
+        IsSet = true;
+    }
+
+    /// <summary>The user's id (default when it was already closed or disposed when kept).</summary>
+    public InputUserId Id { get; }
+
+    /// <summary>Whether a user was given (even one that has closed since).</summary>
+    public bool IsSet { get; }
+
+    /// <summary>Keeps a user (null: none). A closed user, or a disposed handle, is kept as a user that is gone.</summary>
+    public static UserRef Of(InputUser user)
+    {
+        if (user == null) return default;
+        if (!GodotObject.IsInstanceValid(user) || !user.IsOpen || user.Host is not { } host) return new UserRef(null, default);
+        return new UserRef(host, user.Id);
+    }
+
+    /// <summary>The user's current valid handle, or null once it closed (or its host is gone).</summary>
+    public InputUser Get() => _host != null && GodotObject.IsInstanceValid(_host) ? _host.GetUser(Id) : null;
+
+    /// <summary>The host the user was made by, while it exists.</summary>
+    public EnhancedInput Host => _host != null && GodotObject.IsInstanceValid(_host) ? _host : null;
+
+    /// <summary>Whether two refs keep the same user (or both none).</summary>
+    public bool Same(UserRef other) => IsSet == other.IsSet && _host == other._host && Id == other.Id;
+}
+
+/// <summary>
 /// An optional adapter (api-proposal.md §6): a node that creates an <see cref="InputUser"/> when it enters the tree and
 /// closes it when it leaves. A single-player game puts one in its main scene and reads <see cref="User"/>; the action
 /// signals of the user are forwarded by the node. Built only on the public API: the same as
@@ -41,7 +81,7 @@ public enum InputUserNodeRoute
 public partial class InputUserNode : Node
 {
     private EnhancedInput _ownHost;
-    private InputUser _user;
+    private UserRef _user;
 
     /// <summary>Where the user's events come from (read when the node enters the tree).</summary>
     [Export] public InputUserNodeRoute Route { get; set; } = InputUserNodeRoute.MainWindow;
@@ -97,11 +137,12 @@ public partial class InputUserNode : Node
         ProcessPhysicsPriority = int.MinValue;
     }
 
-    /// <summary>The user, while the node is in the tree and the user is open; null otherwise.</summary>
-    public InputUser User => _user != null && IsInstanceValid(_user) && _user.IsOpen ? _user : null;
+    /// <summary>The user, while the node is in the tree and the user is open; null otherwise.
+    /// A disposed handle does not end it: the node keeps the user by its id and gives its current handle.
+    public InputUser User => _user.Get();
 
     /// <summary>The host the user belongs to: the node's own (<see cref="OwnHost"/>) or the main host.</summary>
-    public EnhancedInput Host => _ownHost != null && IsInstanceValid(_ownHost) ? _ownHost : _user?.Host;
+    public EnhancedInput Host => _ownHost != null && IsInstanceValid(_ownHost) ? _ownHost : _user.Host;
 
     /// <inheritdoc/>
     public override void _EnterTree()
@@ -135,34 +176,28 @@ public partial class InputUserNode : Node
             }
         }
 
-        try { _user = host.CreateUser(MakeRoute(host), new InputUserOptions { Name = Name, ProfileId = ProfileId ?? string.Empty, Configuration = Configuration }); }
+        InputUser user;
+        try { user = host.CreateUser(MakeRoute(host), new InputUserOptions { Name = Name, ProfileId = ProfileId ?? string.Empty, Configuration = Configuration }); }
         catch (Exception e) when (e is InputRouteConflictException or ArgumentException)
         {
             GD.PushError($"[GodotEnhancedInput] InputUserNode {Name}: no user: {e.Message}");
             return;
         }
+        _user = UserRef.Of(user);
         foreach (var context in Contexts)
-            if (context != null) _user.PushContext(context);
-        _user.ActionStarted += OnStarted;
-        _user.ActionOngoing += OnOngoing;
-        _user.ActionTriggered += OnTriggered;
-        _user.ActionCompleted += OnCompleted;
-        _user.ActionCanceled += OnCanceled;
-        EmitSignal(SignalName.UserCreated, _user);
+            if (context != null) user.PushContext(context);
+        // Through the user's events, not its handle's signals: a disposed handle does not end the forwarding.
+        user.ActionEvent += Forward;
+        EmitSignal(SignalName.UserCreated, user);
     }
 
     /// <inheritdoc/>
     public override void _ExitTree()
     {
-        var user = _user;
-        _user = null;
-        if (user == null || !IsInstanceValid(user)) return;
-        // Ends the forwarding here: a closed user's handle that someone keeps must not keep the node reachable.
-        user.ActionStarted -= OnStarted;
-        user.ActionOngoing -= OnOngoing;
-        user.ActionTriggered -= OnTriggered;
-        user.ActionCompleted -= OnCompleted;
-        user.ActionCanceled -= OnCanceled;
+        var user = _user.Get();   // the current handle, whatever became of the one the node was given
+        _user = default;
+        if (user == null) return;
+        user.ActionEvent -= Forward;   // nothing of the user keeps the node reachable
         user.Close();
     }
 
@@ -178,11 +213,19 @@ public partial class InputUserNode : Node
         return Shared && Route != InputUserNodeRoute.Manual ? route.Shared() : route;
     }
 
-    private void OnStarted(EnhancedInputAction action) => EmitSignal(SignalName.ActionStarted, action);
-    private void OnOngoing(EnhancedInputAction action) => EmitSignal(SignalName.ActionOngoing, action);
-    private void OnTriggered(EnhancedInputAction action) => EmitSignal(SignalName.ActionTriggered, action);
-    private void OnCompleted(EnhancedInputAction action) => EmitSignal(SignalName.ActionCompleted, action);
-    private void OnCanceled(EnhancedInputAction action) => EmitSignal(SignalName.ActionCanceled, action);
+    private void Forward(ActionEventArgs e)
+    {
+        var signal = e.Event switch
+        {
+            ActionEvents.Started => SignalName.ActionStarted,
+            ActionEvents.Ongoing => SignalName.ActionOngoing,
+            ActionEvents.Triggered => SignalName.ActionTriggered,
+            ActionEvents.Completed => SignalName.ActionCompleted,
+            ActionEvents.Canceled => SignalName.ActionCanceled,
+            _ => null,
+        };
+        if (signal != null) EmitSignal(signal, e.Action);
+    }
 
     /// <inheritdoc/>
     public override void _Process(double delta)
@@ -215,13 +258,13 @@ public partial class InputUserNode : Node
     }
 
     /// <summary>
-    /// The open user an adapter targets (§6): <paramref name="user"/> set in code, else the user of the
+    /// The open user an adapter targets (§6): <paramref name="user"/> set in code (its current handle), else the user of the
     /// <see cref="InputUserNode"/> at <paramref name="path"/> (relative to <paramref name="from"/>); null when neither has
     /// one. There is no default user.
     /// </summary>
-    internal static InputUser Resolve(Node from, InputUser user, NodePath path)
+    internal static InputUser Resolve(Node from, UserRef user, NodePath path)
     {
-        if (user != null) return IsInstanceValid(user) && user.IsOpen ? user : null;
+        if (user.IsSet) return user.Get();
         return NodeAt(from, path)?.User;
     }
 

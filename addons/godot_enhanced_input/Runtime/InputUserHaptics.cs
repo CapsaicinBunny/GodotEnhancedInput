@@ -7,7 +7,10 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// A user's haptics and force feedback (api-proposal.md §2.3, module "Haptics"): effects, rumble, lights, adaptive
 /// trigger resistance and force feedback, sent only to the devices the user's route gives it. Outputs stop when the user
-/// closes or loses a device, through the world's ownership of the device. A handle under the lifecycle contract of the
+/// closes or loses a device, through the world's ownership of the device. A device several users share has one output
+/// owner, the first of them in creation order: only its outputs reach the device; another user's effects there wait
+/// (they start when it becomes the owner), and its stops, trigger resistance and force feedback there do nothing. A
+/// handle under the lifecycle contract of the
 /// user's feature objects: on a closed user, reads answer empty and changes throw <see cref="ObjectDisposedException"/>.
 /// </summary>
 [GlobalClass]

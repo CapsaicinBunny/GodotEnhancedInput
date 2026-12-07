@@ -407,4 +407,97 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
         }
         finally { Remove(button); button.Free(); }
     }
+
+    // A disposed handle is not a closed user: the node keeps its user by id, forwards its events, and closes it.
+    [Fact]
+    public void AUserNode_KeepsItsUser_WhenAHandleIsDisposed()
+    {
+        var jump = Make.Action("jump");
+        var node = new InputUserNode { OwnHost = true, Route = InputUserNodeRoute.Manual };
+        node.Contexts.Add(Make.Context("game", Make.Bind(jump, Key.Space)));
+        var triggered = new List<EnhancedInputAction>();
+        node.ActionTriggered += triggered.Add;
+        try
+        {
+            fixture.Tree.Root.AddChild(node);
+            var handle = node.User;
+            var id = handle.Id;
+            var host = node.Host;
+            handle.Dispose();
+            var fresh = node.User;
+            Assert.NotNull(fresh);
+            Assert.Equal(id, fresh.Id);
+            fresh.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { jump }, triggered);   // forwarding outlives the handle
+
+            Remove(node);
+            Assert.Null(host.GetUser(id));              // closed, though the handle it was given was disposed
+        }
+        finally { Remove(node); node.Free(); }
+    }
+
+    [Fact]
+    public void AJoinAdapter_CountsItsUsersById_NotByHandle()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var adapter = new InputJoinAdapter { Host = host, MaxUsers = 1 };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-k0", "serial-k0", "Pad");
+            host.NotifyJoypadConnection(1, true, "guid-k1", "serial-k1", "Pad 2");
+            fixture.Tree.Root.AddChild(adapter);
+            host.FeedEvent(PadA(0, true));
+            var first = Assert.Single(adapter.Users);
+            var id = first.Id;
+            first.Dispose();
+            host.FeedEvent(PadA(1, true));
+            Assert.Single(host.Users);                  // the place is still taken: the user is open
+            Assert.Equal(id, Assert.Single(adapter.Users).Id);
+        }
+        finally { Remove(adapter); adapter.Free(); host.Free(); }
+    }
+
+    // The lifecycle paths an editor plugin's node goes through, as far as a test can: in and out of the tree, moved to
+    // another parent, and its own host never the main host, never touching the InputMap.
+    [Fact]
+    public void AUserNodeWithItsOwnHost_SurvivesReparenting_AndLeavesTheMainHostAndInputMapAlone()
+    {
+        var instance = EnhancedInput.Instance;
+        var jump = Make.Action("own_host_jump");
+        jump.MirrorToInputMap = "own_host_jump";   // asked to mirror: an own host's user still never does
+        var a = new Node { Name = "A" };
+        var b = new Node { Name = "B" };
+        var node = new InputUserNode { OwnHost = true, Route = InputUserNodeRoute.Manual };
+        node.Contexts.Add(Make.Context("game", Make.Bind(jump, Key.Space)));
+        a.AddChild(node);
+        try
+        {
+            fixture.Tree.Root.AddChild(a);
+            fixture.Tree.Root.AddChild(b);
+            var host = node.Host;
+            var users = new List<InputUserId>();
+            for (int i = 0; i < 3; i++)
+            {
+                users.Add(node.User.Id);
+                node.Reparent(b);                          // out of the tree and back: a new user each time
+                Assert.Null(host.GetUser(users[^1]));
+                node.Reparent(a);
+            }
+            Assert.Equal(3, users.Distinct().Count());
+            Assert.Same(host, node.Host);                   // the same own host throughout
+            Assert.Same(instance, EnhancedInput.Instance);
+            Assert.Single(host.Users);
+
+            node.User.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            Assert.True(node.User.IsTriggered(jump));
+            node.Host.GetPlayer(0).LoadConfiguration(new EnhancedInputConfig { Actions = { jump }, StartupContexts = { node.User.Contexts[0] } });
+            node.Host.GetPlayer(0).FeedEvent(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            Assert.Equal(0f, InputMapBridge.GetMirroredStrength("own_host_jump"));   // an own host mirrors nothing
+            Assert.False(InputMap.HasAction("own_host_jump"));
+        }
+        finally { Remove(a); Remove(b); a.Free(); b.Free(); }
+    }
 }

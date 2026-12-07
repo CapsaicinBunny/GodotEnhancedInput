@@ -105,23 +105,43 @@ public partial class EnhancedInput
         state.CloseDeferred = false;
         var runtime = state.Runtime;
         state.Runtime = null;
+        // Every step runs, and the close is published, even when one of them fails (an output or a backend that
+        // throws): the failure is reported after the user is closed, never left half torn down.
+        List<Exception> failures = null;
+        void Step(Action work)
+        {
+            try { work(); }
+            catch (Exception e) { (failures ??= new()).Add(e); }
+        }
         if (IsInstanceValid(runtime))   // the host freed from the user's own callback may have freed it already
         {
             runtime.CallbacksSuspended = false;
             // Input not evaluated before the close is dropped; what is held ends as cut off, never as a release, in
             // one evaluation step.
-            runtime.Raw.DiscardPending();
-            runtime.ClearRawInput(InputEndReason.Cleared);
-            runtime.Tick(0);
+            Step(() => runtime.Raw.DiscardPending());
+            Step(() => runtime.ClearRawInput(InputEndReason.Cleared));
+            Step(() => runtime.Tick(0));
             // Its scopes, holds and subscriptions end: none is called again, and script callables are let go at once.
-            foreach (var scope in state.Scopes.ToArray()) scope.ReleaseForClose();
+            foreach (var scope in state.Scopes.ToArray()) Step(scope.ReleaseForClose);
             state.ConfigurationHolds.Clear();
-            runtime.ReleaseAllSubscriptions();
-            runtime.ReleaseAllHapticOutputs();
-            InputMapBridge.Forget(runtime);
-            if (runtime.GetParent() == this) RemoveChild(runtime);
+            Step(runtime.ReleaseAllSubscriptions);
+            Step(runtime.ReleaseAllHapticOutputs);
+            Step(() => InputMapBridge.Forget(runtime));
+            Step(() => { if (runtime.GetParent() == this) RemoveChild(runtime); });
             runtime.Free();
         }
+        try { Publish(state); }
+        finally
+        {
+            if (failures != null)
+                foreach (var e in failures)
+                    GD.PushError($"[GodotEnhancedInput] closing user {state.Name} ({state.Id}): {e}");
+        }
+    }
+
+    // The world lets go of a closed user, and everyone hears of it: Closed, then the host's UserClosed.
+    private void Publish(UserState state)
+    {
         _world.Release(state);
         ForgetPointerCaptures(state, null);
         state.Missing = null;

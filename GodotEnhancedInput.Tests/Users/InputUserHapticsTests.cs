@@ -134,4 +134,167 @@ public sealed class InputUserHapticsTests
         }
         finally { host.Free(); }
     }
+
+    // One physical pad, as the hardware sees it: what was last sent to its motors, triggers and wheel.
+    private sealed class Pad : IHapticsOutput, IAdaptiveTriggerOutput, IForceFeedbackOutput
+    {
+        public readonly Dictionary<int, (float Weak, float Strong)> Motors = new();
+        public readonly Dictionary<(int, TriggerSide), TriggerResistance> Triggers = new();
+        public readonly Dictionary<int, ForceFeedback> Forces = new();
+        public bool Throws;
+        public void StartJoypad(int device, float weak, float strong, float seconds) { Fail(); Motors[device] = (weak, strong); }
+        public void StopJoypad(int device) { Fail(); Motors[device] = (0f, 0f); }
+        public void SetJoypadLight(int device, Color color) => Fail();
+        public void VibrateHandheld(int milliseconds, float amplitude) { }
+        public void SetTriggerResistance(int device, TriggerSide side, TriggerResistance resistance) { Fail(); Triggers[(device, side)] = resistance; }
+        public void SetForceFeedback(int device, ForceFeedback force) { Fail(); Forces[device] = force; }
+        public float Strong(int device) => Motors.TryGetValue(device, out var m) ? m.Strong : 0f;
+        private void Fail() { if (Throws) throw new InvalidOperationException("the output failed"); }
+    }
+
+    // Two users share one pad: its outputs are its output owner's, the first of its users. The other's effects are
+    // kept but not sent, and its stops never touch the owner's motors; when the owner closes, the other drives the pad.
+    [Fact]
+    public void ASharedPad_HasOneOutputOwner_TheFirstOfItsUsers()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-s", "serial-s", "DualSense Wireless Controller");
+            var pad = host.GetJoypadDevice(0);
+            Assert.True((pad.HardwareFeatures & ControllerFeatures.AdaptiveTriggers) != 0, "a pad with adaptive triggers");
+            var output = new Pad();
+            var a = host.CreateUser(InputRoute.ForDevices(pad).Shared());
+            var b = host.CreateUser(InputRoute.ForDevices(pad).Shared());
+            a.Haptics.Output = output;
+            b.Haptics.Output = output;
+
+            b.Haptics.Rumble(0f, 0.8f, 10f);
+            host.Tick(Rig.Dt);
+            Assert.Equal(0f, output.Strong(0));   // b is not the pad's output owner: its effect waits
+            Assert.Single(b.Haptics.Playing);
+            a.Haptics.Rumble(0f, 0.3f, 10f);
+            host.Tick(Rig.Dt);
+            Assert.Equal(0.3f, output.Strong(0), 3);
+
+            b.Haptics.StopRumble();               // b's stop is b's: the owner's motor keeps running
+            host.Tick(Rig.Dt);
+            Assert.Equal(0.3f, output.Strong(0), 3);
+            b.Haptics.Rumble(0f, 0.8f, 10f);
+
+            b.Haptics.SetTriggerResistance(TriggerSide.Left, TriggerResistance.Feedback(0.2f, 0.9f));
+            b.Haptics.SetForceFeedback(ForceFeedback.Centering());
+            Assert.Empty(output.Triggers);         // persistent outputs are the owner's too
+            Assert.Empty(output.Forces);
+            a.Haptics.SetTriggerResistance(TriggerSide.Left, TriggerResistance.Feedback(0.1f, 0.5f));
+            a.Haptics.SetForceFeedback(ForceFeedback.Centering(0.4f));
+            Assert.Equal(TriggerResistanceMode.Feedback, output.Triggers[(0, TriggerSide.Left)].Mode);
+            Assert.Equal(0.4f, output.Forces[0].Spring, 3);
+
+            a.Close();                             // the owner's outputs stop with it; b drives the pad from now on
+            Assert.Equal(TriggerResistanceMode.Off, output.Triggers[(0, TriggerSide.Left)].Mode);
+            Assert.Equal(ForceFeedback.None, output.Forces[0]);
+            host.Tick(Rig.Dt);
+            Assert.Equal(0.8f, output.Strong(0), 3);
+        }
+        finally { host.Free(); }
+    }
+
+    // A pad transferred from an action callback: the old owner's outputs on it stop when the step ends (rule 8), and
+    // the new user drives it.
+    [Fact]
+    public void APadTransferredFromACallback_StopsTheOldUsersOutputs()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-t", "serial-t", "DualSense Wireless Controller");
+            var pad = host.GetJoypadDevice(0);
+            var output = new Pad();
+            var jump = Make.Action("jump");
+            var a = host.CreateUser(InputRoute.ForDevices(pad));
+            var b = host.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyXR));   // a device route: it can be given the pad
+            a.Haptics.Output = output;
+            b.Haptics.Output = output;
+            a.PushContext(Make.Context("game", Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A))));
+            a.Haptics.Rumble(0f, 0.6f, 10f);
+            a.Haptics.SetTriggerResistance(TriggerSide.Right, TriggerResistance.Weapon(0.2f, 0.6f, 1f));
+            a.Haptics.SetForceFeedback(ForceFeedback.Centering());
+            host.Tick(Rig.Dt);
+            Assert.Equal(0.6f, output.Strong(0), 3);
+            a.On(jump, ActionEvents.Started, _ => host.TransferDevice(pad, b));
+
+            host.FeedEvent(new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.A, Pressed = true });
+            host.Tick(Rig.Dt);
+            Assert.Equal(0f, output.Strong(0));
+            Assert.Equal(TriggerResistanceMode.Off, output.Triggers[(0, TriggerSide.Right)].Mode);
+            Assert.Equal(ForceFeedback.None, output.Forces[0]);
+            b.Haptics.Rumble(0f, 0.9f, 10f);
+            host.Tick(Rig.Dt);
+            Assert.Equal(0.9f, output.Strong(0), 3);
+        }
+        finally { host.Free(); }
+    }
+
+    // An output that throws while the user closes: the close completes all the same (Closed raised, the world lets go
+    // of the user), and the failure is reported, not left half torn down.
+    [Fact]
+    public void AnOutputThatThrows_DoesNotStopAUserClosing()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-x", "serial-x", "DualSense Wireless Controller");
+            var pad = host.GetJoypadDevice(0);
+            var output = new Pad();
+            var user = host.CreateUser(InputRoute.ForDevices(pad));
+            user.Haptics.Output = output;
+            user.Haptics.Rumble(0f, 0.5f, 10f);
+            user.Haptics.SetForceFeedback(ForceFeedback.Centering());
+            host.Tick(Rig.Dt);
+            var id = user.Id;
+            int closed = 0, hostClosed = 0;
+            user.Closed += () => closed++;
+            host.UserClosed += _ => hostClosed++;
+            output.Throws = true;   // from here every command fails, the cut-off tick's too
+            user.Close();
+            Assert.Equal(1, closed);
+            Assert.Equal(1, hostClosed);
+            Assert.False(user.IsOpen);
+            Assert.Null(host.GetUser(id));
+            Assert.Empty(host.Users);
+        }
+        finally { host.Free(); }
+    }
+
+    // The output owner of a shared pad changes (an older user starts reading it) and the old owner's output throws as it
+    // is stopped: the route change completes and is announced, and the new owner drives the pad.
+    [Fact]
+    public void AThrowingOutputAtAHandover_DoesNotStopARouteChange()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-h", "serial-h", "DualSense Wireless Controller");
+            var pad = host.GetJoypadDevice(0);
+            var older = host.CreateUser(InputRoute.Manual());
+            var owner = host.CreateUser(InputRoute.ForDevices(pad).Shared());
+            var failing = new Pad();
+            var good = new Pad();
+            owner.Haptics.Output = failing;
+            older.Haptics.Output = good;
+            owner.Haptics.Rumble(0f, 0.5f, 10f);
+            host.Tick(Rig.Dt);
+            Assert.Equal(0.5f, failing.Strong(0), 3);
+            int changed = 0;
+            older.RouteChanged += _ => changed++;
+            failing.Throws = true;
+            older.SetRoute(InputRoute.ForDevices(pad).Shared());   // older: it drives the pad from now on
+            Assert.Equal(1, changed);
+            older.Haptics.Rumble(0f, 0.7f, 10f);
+            host.Tick(Rig.Dt);
+            Assert.Equal(0.7f, good.Strong(0), 3);
+        }
+        finally { host.Free(); }
+    }
 }

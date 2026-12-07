@@ -481,4 +481,84 @@ public sealed class InputRouteDeviceTests(EngineFixture fixture)
         }
         finally { host.Free(); window.Free(); }
     }
+
+    // A host that stops being the main host stops polling the InputMap: what a polling route held is cut off, and a
+    // new Godot action press reaches no one; made the main host again, the route polls again.
+    [Fact]
+    public void AHostDemotedFromMain_StopsPollingTheInputMap()
+    {
+        var instance = EnhancedInput.Instance;
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var setInstance = typeof(EnhancedInput).GetProperty(nameof(EnhancedInput.Instance))!.GetSetMethod(nonPublic: true)!;
+        const string polled = "demoted_polled";
+        InputMap.AddAction(polled);
+        try
+        {
+            setInstance.Invoke(null, new object[] { host });
+            var seen = new List<Seen>();
+            var user = User(host, InputRoute.ForDevices(DeviceFilter.UnclaimedJoypads).WithInputMap(), seen, Make.Bind(Jump, InputSource.ForInputMapAction(polled)));
+            Input.ActionPress(polled);
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started") }, seen);
+
+            host.IsMainHost = false;
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started"), new Seen("Canceled", InputEndReason.DeviceReassigned) }, seen);
+            Assert.True(user.Route.PollsInputMap, "the route is kept");
+            Input.ActionRelease(polled);
+            Input.ActionPress(polled);
+            host.Tick(Rig.Dt);
+            Assert.Equal(2, seen.Count);   // a new press reaches no one
+
+            host.IsMainHost = true;
+            Input.ActionRelease(polled);
+            host.Tick(Rig.Dt);
+            Input.ActionPress(polled);
+            host.Tick(Rig.Dt);
+            Assert.Equal(new Seen("Started"), seen[^1]);
+        }
+        finally
+        {
+            Input.ActionRelease(polled);
+            InputMap.EraseAction(polled);
+            host.Free();
+            setInstance.Invoke(null, new object[] { instance });
+        }
+    }
+
+    // A window leaving the tree forgets its held pointers: back in the tree, its first press goes by region again.
+    [Fact]
+    public void AWindowLeavingTheTree_ForgetsItsPointerCaptures()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var window = new Window { Size = new Vector2I(400, 200) };
+        var left = new Control { Position = Vector2.Zero, Size = new Vector2(200, 200) };
+        var right = new Control { Position = new Vector2(200, 0), Size = new Vector2(200, 200) };
+        window.AddChild(left);
+        window.AddChild(right);
+        fixture.Tree.Root.AddChild(window);
+        try
+        {
+            var click = Make.Bind(Jump, InputSource.ForMouseButton(MouseButton.Left));
+            var leftSeen = new List<Seen>();
+            var rightSeen = new List<Seen>();
+            User(host, InputRoute.ForWindow(window).Shared().WithPointerRegion(left), leftSeen, click);
+            User(host, InputRoute.ForWindow(window).Shared().WithPointerRegion(right), rightSeen, click);
+            var relay = window.GetChildren(includeInternal: true).OfType<WindowInputRelay>().Single(x => x.UsersOnly);
+            void Mouse(InputEvent ev) { relay._Input(ev); relay._UnhandledInput(ev); }
+
+            Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, ButtonMask = MouseButtonMask.Left, Position = new Vector2(50, 50) });
+            host.Tick(Rig.Dt);
+            fixture.Tree.Root.RemoveChild(window);   // the press is never released: the window took it away
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started"), new Seen("Canceled", InputEndReason.FocusLost) }, leftSeen);
+            fixture.Tree.Root.AddChild(window);
+
+            Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, ButtonMask = MouseButtonMask.Left, Position = new Vector2(300, 50) });
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started") }, rightSeen);   // not held back by the left user's old press
+            Assert.Equal(2, leftSeen.Count);
+        }
+        finally { host.Free(); window.Free(); }
+    }
 }

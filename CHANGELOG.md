@@ -63,6 +63,11 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   `InputUserNode`) or `User` in code, never a default. Their `PlayerIndex`, `Player`, `TargetPlayer` and the overlay's
   `System` are removed (the overlay's host is `Host`). A touch press stays with the user it started on; retargeted
   mid-press, the old user's control is cut off.
+- From the review of 2026-12-07: adapters keep a user by host and id, so a disposed handle neither leaves an
+  `InputUserNode`'s user open nor frees an `InputJoinAdapter` place; a shared pad or backend device has one output owner
+  (the first of its users), so another user's stop or trigger resistance never overrides it; closing a user completes
+  and raises `Closed` even when an output throws; a host demoted from main host stops polling the InputMap; a window
+  leaving the tree forgets its held pointers. Rule 8's "step" is defined as one input transaction.
 - Routes and handles, from the review of the third step: a pressed pointer is captured per window, device and id (the
   same touch index in two windows is two pointers), and a pointer held in a region that went away is cut off
   (`FocusLost`) instead of waiting for a release; a frame's snapshot takes its provenance at the publication, with

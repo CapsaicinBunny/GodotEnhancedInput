@@ -153,6 +153,13 @@ exclusive unless it is `Shared()`.
    that step, so two `CreateUser` calls for the same pad in one callback make the second throw. The call
    returns at once (the user is open, `Route` is the new route), and routing follows it when the current
    step's dispatch ends (§2.5). The step in progress is never re-routed.
+
+   *A step* is one input transaction: the time that passes up to one queued event, and that event, evaluated
+   together. Evaluating the passing time first (a Hold that completes before the release that follows it) is
+   the first part of the same step, not a step of its own: the event already taken from the queue for the step
+   finishes with the owner it was taken for. Events fed after the change follow the new route, and events still
+   queued for the previous owner on what it lost are dropped. (Decided in the review of 2026-12-07: kept as
+   documented.)
 9. **Losing a device is never a release.** Closing a user, changing its route or a transfer cuts off the
    input it held on what it loses, with `DeviceReassigned`, `FocusLost` or `Cleared`.
 10. **InputMap polling is opt-in.** `WithInputMap` reads global state that bypasses routes and the GUI. Only a
@@ -1064,6 +1071,26 @@ target changed mid-press cuts off what the old user held (`DeviceReassigned`), n
 `Host`: one user, or every user of the host (the autoload by default) when none is set; a closed target shows
 "No open user", never another user. Its event history names the user. A user's `Diagnostics.DescribeState` names
 the user instead of a player index. The overlay's GDScript forms are `get_user`, `set_user`, `get_host`, `set_host`.
+
+**As built (phase 3, slice 4d, review of 2026-12-07).** Adapters keep a user by its host and `InputUserId`, never by a
+handle: a disposed handle is not a closed user, so `InputUserNode` still closes its user when it leaves the tree (and
+forwards its events through the user's `ActionEvent`, which outlives a handle), `InputJoinAdapter` still counts it
+against `MaxUsers`, and the context node, the touch controls and the overlay give the user's current handle. **One
+output owner per shared device:** several users may read a pad or a backend device; the first of them in creation
+order drives its outputs (motors, lights, trigger resistance, force feedback). Another user's effects on it are kept
+but not sent (they start when it becomes the owner), its stops never touch the owner's motors, and its trigger
+resistance and force feedback on that device do nothing. An owner that stops reading the device, or closes, stops
+what it left running there, so the next owner starts from nothing; an owner displaced by an older user reading the
+device stops too, and its effects aimed at that device end with it (as when it loses the device; the effects it starts
+there afterwards wait, unsent, until it is the owner again). Nothing tells a waiting effect from a sent one. Vibrating
+the handheld device is not owned: every user whose window gives it touch may. Stopping a displaced owner's outputs is
+never thrown out of a close, a route change or a hotplug: a failure is reported with `push_error`. **Closing never
+stops halfway:** every teardown step runs and `Closed` and `UserClosed` are raised
+even when an output or backend throws (also in the cut-off tick); the failures are reported after the close, with
+`push_error`. Releasing a device's outputs tries every command and forgets them all even when one throws. **A host
+that stops being the main host** cuts off the InputMap polling of its routes (`DeviceReassigned`, the route kept) and
+polls again if made the main host again (with two main hosts in the tree, as with `Instance`, the game keeps one). **A window leaving the tree** forgets its held pointers, so back in the tree
+its first press goes by region.
 
 ## 7. Mapping from today's API
 

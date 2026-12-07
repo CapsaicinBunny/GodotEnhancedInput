@@ -15,7 +15,8 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public partial class InputJoinAdapter : Node
 {
-    private readonly List<InputUser> _users = new();
+    // By host and id, never by handle: a disposed handle does not free a place while its user is open.
+    private readonly List<UserRef> _users = new();
     private EnhancedInput _connected;
 
     /// <summary>Whether a press joins (<see cref="JoinMode.OnButtonPress"/>, default) or the adapter only listens (<see cref="JoinMode.Manual"/>).</summary>
@@ -39,7 +40,10 @@ public partial class InputJoinAdapter : Node
         get
         {
             Prune();
-            return _users.ToArray();
+            var users = new List<InputUser>(_users.Count);
+            foreach (var user in _users)
+                if (user.Get() is { } live) users.Add(live);
+            return users;
         }
     }
 
@@ -63,7 +67,7 @@ public partial class InputJoinAdapter : Node
         _connected = null;
     }
 
-    private void Prune() => _users.RemoveAll(u => !IsInstanceValid(u) || !u.IsOpen);
+    private void Prune() => _users.RemoveAll(u => u.Get() == null);
 
     private void OnUnclaimedDeviceUsed(InputDeviceInfo device, InputEvent @event)
     {
@@ -81,7 +85,7 @@ public partial class InputJoinAdapter : Node
             GD.PushError($"[GodotEnhancedInput] InputJoinAdapter {Name}: {device.Id} could not join: {e.Message}");
             return;
         }
-        _users.Add(user);
+        _users.Add(UserRef.Of(user));
         if (!ConsumeJoinPress) user.Feed(@event);
         EmitSignal(SignalName.UserJoined, user, device);
     }
