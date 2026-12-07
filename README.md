@@ -246,6 +246,18 @@ more per requirement in the [design](docs/design.md); see [the test README](Godo
 The same suite runs in CI on Windows, Linux and macOS. Real hardware is covered by the
 [checklist](docs/platforms-and-hardware.md#hardware-checklist).
 
+## Releasing the addon
+
+1. Update `version` in `addons/godot_enhanced_input/plugin.cfg` and merge the change into `main`.
+2. In GitHub, open **Actions → Release addon → Run workflow** and select `main`.
+3. After the build succeeds, download `godot_enhanced_input-<version>.zip` from the GitHub Release.
+   Extract it at the root of a Godot .NET project to install the addon. The same ZIP can be uploaded
+   to the Godot Asset Store.
+
+The workflow tags the commit it built as `v<version>`. A version like `0.2.0-rc.1` creates tag
+`v0.2.0-rc.1` and marks the GitHub Release as a prerelease. Pushing a matching version tag also runs
+the workflow.
+
 ## License
 
 MIT; see [LICENSE](LICENSE).
