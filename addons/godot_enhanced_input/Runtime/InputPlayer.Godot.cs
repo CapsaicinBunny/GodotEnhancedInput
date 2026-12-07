@@ -127,9 +127,7 @@ public partial class InputPlayer
     {
         if (!MirrorsToInputMap || !InputMapBridge.Enabled)
         {
-            if (_bridgeActive) InputMapBridge.Forget(this);
-            _bridgeActive = false;
-            _mirrorPlan = -1;
+            ReleaseInputMapOutput();
             return;
         }
         if (_mirrorPlan != PlanCompileCount) FindMirroredActions();
@@ -151,11 +149,22 @@ public partial class InputPlayer
         _bridgeActive = _contributions.Count > 0;
     }
 
-    // Mirrored actions of the active contexts (kept once seen, so a removed context still reports its
-    // actions as released), and the Godot actions they read, for the bridge's feedback check.
+    internal void ReleaseInputMapOutput()
+    {
+        if (_mirrorPlan < 0 && !_bridgeActive) return;
+        InputMapBridge.Forget(this);
+        _bridgeActive = false;
+        _mirrorPlan = -1;
+        _mirrored.Clear();
+        _contributions.Clear();
+    }
+
+    // Rebuild the active mirrors and their feedback links. SetContributions releases any previous
+    // contribution omitted from the next update.
     private void FindMirroredActions()
     {
         _mirrorPlan = PlanCompileCount;
+        _mirrored.Clear();
         var links = new List<(EnhancedInputAction Action, string From, string To)>();
         var keys = new List<SourceKey>();
         foreach (var entry in _entries)
