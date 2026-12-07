@@ -330,6 +330,8 @@ public partial class InputPlayer : Node, ISourceReader
     private readonly List<ContextEntry> _entries = new();
     private readonly List<ContextEntry> _ordered = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, ActionState> _states = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EnhancedInputAction, ActionState> _dormantStates = new();
+    private readonly List<EnhancedInputAction> _retiredActions = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, List<CompiledBinding>> _bindingsByAction = new();
     private readonly List<CompiledBinding> _plan = new();
     private bool _planDirty = true;
@@ -625,7 +627,7 @@ public partial class InputPlayer : Node, ISourceReader
         bool replayOwnsIt = _replay != null && !_replayFeeding && reason != InputEndReason.Replay;
         if (replayOwnsIt) return;   // live cut-offs (focus loss…) do not reach a replay
         Raw.Clear(reason, force: true);
-        foreach (var action in _states.Keys) ForgetBuffered(action);
+        foreach (var state in GetAllStates()) ForgetBuffered(state.Action);
         foreach (var pair in _injections)
         {
             // Injected input is cut off like any other: its action ends canceled, with the reason.

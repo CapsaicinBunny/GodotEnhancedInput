@@ -29,6 +29,7 @@ public static class InputMapBridge
 
     private static readonly Dictionary<string, Entry> Entries = new();
     private static readonly List<(InputPlayer, EnhancedInputAction)> Scratch = new();
+    private static readonly List<string> EmptyTargets = new();
 
     // Feedback graph: per player, (action, reads Godot action, mirrors into Godot action).
     private static readonly Dictionary<InputPlayer, List<(EnhancedInputAction Action, string From, string To)>> Links = new();
@@ -64,7 +65,7 @@ public static class InputMapBridge
         if (contributions != null)
             foreach (var (action, target, strength) in contributions)
             {
-                if (string.IsNullOrEmpty(target)) continue;
+                if (string.IsNullOrEmpty(target) || strength <= 0f) continue;
                 if (!Entries.TryGetValue(target, out var entry)) Entries[target] = entry = new Entry { Name = new StringName(target) };
                 entry.By[(player, action)] = strength;
             }
@@ -126,8 +127,9 @@ public static class InputMapBridge
     /// <summary>Applies the strongest contribution of each mirrored action to Godot's Input.</summary>
     internal static void Flush()
     {
-        foreach (var entry in Entries.Values)
+        foreach (var (target, entry) in Entries)
         {
+            if (entry.By.Count == 0) EmptyTargets.Add(target);
             float strength = 0f;
             foreach (var s in entry.By.Values) if (s > strength) strength = s;
             if (Mathf.IsEqualApprox(strength, entry.Applied)) continue;
@@ -136,6 +138,8 @@ public static class InputMapBridge
             if (strength > 0f) Input.ActionPress(entry.Name, strength);
             else Input.ActionRelease(entry.Name);
         }
+        foreach (var target in EmptyTargets) Entries.Remove(target);
+        EmptyTargets.Clear();
     }
 
     /// <summary>Releases everything the bridge pressed and forgets every contribution (tests, shutting down).</summary>
@@ -147,5 +151,6 @@ public static class InputMapBridge
             if (entry.Applied > 0f && InputMap.HasAction(entry.Name)) Input.ActionRelease(entry.Name);
             entry.Applied = 0f;
         }
+        Entries.Clear();
     }
 }

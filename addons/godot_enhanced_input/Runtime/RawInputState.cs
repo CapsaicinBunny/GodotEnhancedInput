@@ -507,7 +507,7 @@ public sealed partial class RawInputState
     public void EndTick()
     {
         // A tick can leave queued edges behind. Reclaim a canceled control after its last edge is observed.
-        if (_retiredVirtualControls.Count > 0) _retiredVirtualControls.RemoveWhere(ReclaimVirtualControl);
+        if (_retiredChannels.Count > 0) _retiredChannels.RemoveWhere(ReclaimRetiredChannel);
         foreach (var queue in _pending.Values) queue.BaseFresh = false;   // the next frame's samples start a new run
         _frameStep = true;
         _motion = _screenMotion = Vector2.Zero;
@@ -581,7 +581,11 @@ public sealed partial class RawInputState
         foreach (var key in _current.Keys)
             if (key.Kind == RawKind.DeviceControl && key.Device == device && key.Name != null && key.Name.StartsWith(prefix, System.StringComparison.Ordinal))
                 _scratch.Add(key);
-        foreach (var key in _scratch) Cancel(key, reason);
+        foreach (var key in _scratch)
+        {
+            _retiredChannels.Add(key);
+            Cancel(key, reason);
+        }
     }
 
     /// <summary>Cuts off every touch channel (fingers move to another player, or the touchscreen is taken away).</summary>

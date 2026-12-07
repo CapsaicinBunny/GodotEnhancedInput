@@ -42,7 +42,7 @@ public partial class InputPlayer
         if (_profile != null && _profile.Count > 0)
             text.AppendLine($"  profile '{_profile.Name}': {_profile.Count} override(s) — " + string.Join(", ", _profile.OverriddenIds));
 
-        var states = new List<ActionState>(_states.Values);
+        var states = new List<ActionState>(GetAllStates());
         states.Sort((a, b) => string.CompareOrdinal(a.Action?.Name, b.Action?.Name));
         int shown = 0;
         text.AppendLine("  actions:");

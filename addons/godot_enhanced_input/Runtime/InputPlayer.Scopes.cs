@@ -108,7 +108,7 @@ public partial class InputPlayer
     /// <summary>A cut-off: a buffered activation of the action is not used later (unless the action keeps it).</summary>
     private void ForgetBuffered(EnhancedInputAction action)
     {
-        if (action == null || action.KeepBufferedWhenCanceled || !_states.TryGetValue(action, out var state)) return;
+        if (action == null || action.KeepBufferedWhenCanceled || !TryPeekState(action, out var state)) return;
         state.ConsumedActivation = state.TriggerCount;
     }
 
