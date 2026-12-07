@@ -449,6 +449,19 @@ device for these (`Modes` and `Sensors` of the first batch included). This bookk
 from a callback, while the cut of what the user held waits for the step's end (rule 8): later callbacks of that step
 already find the pad gone.
 
+**As built (phase 3, slice 4, fourth batch).** `Recording`: `Start`, `Stop`, `StartReplay`, `StopReplay`,
+`IsRecording`, `IsReplaying`, `ReplayPosition`, signal `ReplayFinished`; `InputRecording.ReplayInto(user)`. GDScript
+records and replays through files (`recording.start(notes)`, `stop(path)`, `replay_file(path)`): an `InputRecording`
+is a C# object. `Diagnostics`: `DescribeState`, `Profiler`, `IsProfiling`, `StartProfiling`, `StopProfiling`,
+`HardwareMonitor`, `StartHardwareMonitor`, `StopHardwareMonitor`, `GetModifierMemory`, the counters (`TickCount`,
+`LastDelta`, `LastTickSteps`, `PlanCompileCount`, `ReentrantTicksIgnored`, `InputTime`, `IsTreePaused`) and
+`ReadRaw(key)`, a read-only look at one raw channel in place of the runtime's mutable raw state (listing every held
+channel is left for later). `GetModifierMemory` gives a copy: diagnostics observe, never steer. A replay played at
+once (`ReplayInto`) finishes a close asked for in its callbacks, as the host's tick does. GDScript has the text,
+the counters and the switches; the profiler, the monitor and a modifier's memory are C# objects (`stop_profiling(path)`
+saves the profile as JSON). Every feature module of §2.3 now has its object; the explicit owner a user selected is
+observed through `ActionSnapshot.ExplicitOwner`.
+
 #### Configuration and contexts
 
 - `Configuration` is read-only. `LoadConfiguration` is the only way to change it, so assigning and loading

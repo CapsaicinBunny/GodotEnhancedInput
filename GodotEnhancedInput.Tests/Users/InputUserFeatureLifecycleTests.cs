@@ -52,6 +52,8 @@ public sealed class InputUserFeatureLifecycleTests
         if (t == typeof(InputMode)) return a.Mode;
         if (t == typeof(InputBindingLayout)) return a.Layout;
         if (t == typeof(HapticEffect)) return HapticEffect.Constant(0.5f, 0.5f, 0.1f);
+        if (t == typeof(InputRecording)) return new InputRecording();
+        if (t == typeof(InputModifier)) return new ScaleModifier();
         if (t == typeof(string)) return "x";
         if (t == typeof(Variant))
             return p.Name switch
@@ -75,7 +77,7 @@ public sealed class InputUserFeatureLifecycleTests
     [Fact]
     public void TheFeatureObjects_AreFound_AndEveryMethodIsAReadOrAChange()
     {
-        Assert.Superset(new HashSet<string> { "Layouts", "Prompts", "Modes", "View", "Sensors", "Rebinding", "Profiles", "Ownership", "Haptics" },
+        Assert.Superset(new HashSet<string> { "Layouts", "Prompts", "Modes", "View", "Sensors", "Rebinding", "Profiles", "Ownership", "Haptics", "Recording", "Diagnostics" },
             FeatureProperties.Select(p => p.Name).ToHashSet());
         foreach (var property in FeatureProperties)
         {
@@ -101,6 +103,11 @@ public sealed class InputUserFeatureLifecycleTests
         ["InputUserRebinding.RebindCompleted"] = "",           // a C# event: GDScript has the result of rebind()
         ["InputUserProfiles.Current"] = "",                     // an InputProfile is a plain C# object, not a Godot one
         ["InputUserHaptics.Output"] = "",                       // an IHapticsOutput is a C# interface
+        ["InputUserRecording.StartReplay"] = "replay_file",    // an InputRecording is a C# object: GDScript replays a file
+        ["InputUserDiagnostics.Profiler"] = "",                 // C# objects: the profiler, the monitor, a modifier's memory
+        ["InputUserDiagnostics.HardwareMonitor"] = "",
+        ["InputUserDiagnostics.GetModifierMemory"] = "",
+        ["InputUserDiagnostics.ReadRaw"] = "",                  // a SourceKey is a C# struct
     };
 
     // A Godot signal's C# event: generated code, and GDScript keeps the signal's own name (api-proposal.md §5).

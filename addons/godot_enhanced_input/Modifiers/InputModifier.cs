@@ -32,6 +32,15 @@ public sealed class ModifierMemory
     /// <summary>Free slot for custom modifiers.</summary>
     public object Custom;
 
+    /// <summary>A copy: its arrays are copied too; <see cref="Custom"/> is the same object (a custom modifier's own).</summary>
+    public ModifierMemory Copy()
+    {
+        var copy = (ModifierMemory)MemberwiseClone();
+        copy.Samples = (Vector3[])Samples?.Clone();
+        copy.Samples4 = (Vector4[])Samples4?.Clone();
+        return copy;
+    }
+
     /// <summary>Forgets everything.</summary>
     public void Reset()
     {

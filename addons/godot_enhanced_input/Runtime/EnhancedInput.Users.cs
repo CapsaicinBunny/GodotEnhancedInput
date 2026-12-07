@@ -203,12 +203,28 @@ public partial class EnhancedInput
         for (int i = 0; i < users.Length; i++) users[i] = open[i];
         foreach (var state in users)
         {
+            // A close asked for in a tick that ended elsewhere (a replay ticking the user itself): finished now.
+            if (state.CloseDeferred && state.Runtime is { IsBusy: false })
+            {
+                FinishClose(state);
+                continue;
+            }
             // A user closing here was closed from its own callback in this very loop (the only place a runtime
             // dispatches) and finished below; a nested host Tick from such a callback is skipped by this check too.
             if (!state.IsOpen) continue;
-            state.Runtime.Tick(delta);
-            if (state.CloseDeferred) FinishClose(state);
+            TickUser(state, delta);
         }
+    }
+
+    /// <summary>
+    /// Ticks one user's runtime and, when the user was closed from its own callback in that tick, finishes the close.
+    /// The host's loop and a replay played at once (<see cref="InputRecording.ReplayInto(InputUser)"/>) go through it.
+    /// </summary>
+    internal void TickUser(UserState state, double delta)
+    {
+        if (!state.IsOpen) return;
+        state.Runtime.Tick(delta);
+        if (state.CloseDeferred && !state.Runtime.IsBusy) FinishClose(state);
     }
 
     // The host is going away: its users close first, each through Closing.

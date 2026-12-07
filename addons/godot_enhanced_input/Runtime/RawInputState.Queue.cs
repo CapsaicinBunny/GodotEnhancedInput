@@ -103,6 +103,7 @@ public sealed partial class RawInputState
     /// </summary>
     internal void DiscardPending(System.Predicate<SourceKey> match)
     {
+        if (Frozen && match != null) return;   // a replay owns the queue: a route cut leaves what it plays alone
         for (int i = _active.Count - 1; i >= 0; i--)
         {
             var queue = _active[i];

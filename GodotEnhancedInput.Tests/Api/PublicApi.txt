@@ -2968,6 +2968,7 @@ sealed class GodotEnhancedInput.InputRecording
   public string Notes { get; set; }
   public string ToJson()
   public void ReplayInto(GodotEnhancedInput.InputPlayer player)
+  public void ReplayInto(GodotEnhancedInput.InputUser user)
 sealed class GodotEnhancedInput.InputRoute : Godot.RefCounted
   public .ctor()
   public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_devices()
@@ -3339,6 +3340,8 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public GodotEnhancedInput.InputRoute get_route()
   public GodotEnhancedInput.InputScope CreateScope(Godot.Node owner = null)
   public GodotEnhancedInput.InputScope create_scope(Godot.Node owner)
+  public GodotEnhancedInput.InputUserDiagnostics Diagnostics { get; }
+  public GodotEnhancedInput.InputUserDiagnostics diagnostics { get; }
   public GodotEnhancedInput.InputUserHaptics Haptics { get; }
   public GodotEnhancedInput.InputUserHaptics haptics { get; }
   public GodotEnhancedInput.InputUserId Id { get; }
@@ -3354,6 +3357,8 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public GodotEnhancedInput.InputUserPrompts prompts { get; }
   public GodotEnhancedInput.InputUserRebinding Rebinding { get; }
   public GodotEnhancedInput.InputUserRebinding rebinding { get; }
+  public GodotEnhancedInput.InputUserRecording Recording { get; }
+  public GodotEnhancedInput.InputUserRecording recording { get; }
   public GodotEnhancedInput.InputUserSensors Sensors { get; }
   public GodotEnhancedInput.InputUserSensors sensors { get; }
   public GodotEnhancedInput.InputUserView View { get; }
@@ -3481,6 +3486,40 @@ delegate GodotEnhancedInput.InputUser.DeviceRegainedEventHandler(GodotEnhancedIn
 delegate GodotEnhancedInput.InputUser.DevicesAvailableChangedEventHandler(bool available) -> void
 delegate GodotEnhancedInput.InputUser.RouteChangedEventHandler(GodotEnhancedInput.InputRoute route) -> void
 delegate GodotEnhancedInput.InputUser.SequenceEventEventHandler(GodotEnhancedInput.EnhancedInputAction action, Godot.StringName name) -> void
+sealed class GodotEnhancedInput.InputUserDiagnostics : Godot.RefCounted
+  public .ctor()
+  public Godot.Vector4 ReadRaw(GodotEnhancedInput.SourceKey key)
+  public GodotEnhancedInput.InputChannelMonitor HardwareMonitor { get; }
+  public GodotEnhancedInput.InputChannelMonitor StartHardwareMonitor()
+  public GodotEnhancedInput.InputChannelMonitor StopHardwareMonitor()
+  public GodotEnhancedInput.InputProfiler Profiler { get; }
+  public GodotEnhancedInput.InputProfiler StartProfiling(int capacity = 600)
+  public GodotEnhancedInput.InputProfiler StopProfiling()
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public GodotEnhancedInput.ModifierMemory GetModifierMemory(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.InputModifier modifier, GodotEnhancedInput.EnhancedInputAction action = null)
+  public bool IsProfiling { get; }
+  public bool IsTreePaused { get; }
+  public bool is_profiling()
+  public bool is_tree_paused()
+  public bool start_hardware_monitor()
+  public bool start_profiling(int capacity)
+  public bool stop_hardware_monitor()
+  public double InputTime { get; }
+  public double LastDelta { get; }
+  public double get_input_time()
+  public double get_last_delta()
+  public int LastTickSteps { get; }
+  public int PlanCompileCount { get; }
+  public int ReentrantTicksIgnored { get; }
+  public int get_last_tick_steps()
+  public int get_plan_compile_count()
+  public int get_reentrant_ticks_ignored()
+  public int stop_profiling(string path)
+  public long get_tick_count()
+  public string DescribeState(bool onlyActive = false)
+  public string describe_state(bool only_active)
+  public ulong TickCount { get; }
 sealed class GodotEnhancedInput.InputUserHaptics : Godot.RefCounted
   public .ctor()
   public Godot.Collections.Array<Godot.Collections.Dictionary> get_playing()
@@ -3742,6 +3781,26 @@ sealed class GodotEnhancedInput.InputUserRebinding : Godot.RefCounted
 delegate GodotEnhancedInput.InputUserRebinding.BindingsChangedEventHandler() -> void
 delegate GodotEnhancedInput.InputUserRebinding.RebindCaptureCanceledEventHandler(string rebindId) -> void
 delegate GodotEnhancedInput.InputUserRebinding.RebindCapturedEventHandler(string rebindId, GodotEnhancedInput.InputSource source) -> void
+sealed class GodotEnhancedInput.InputUserRecording : Godot.RefCounted
+  public .ctor()
+  public GodotEnhancedInput.InputRecording Start(string notes = null)
+  public GodotEnhancedInput.InputRecording Stop()
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public bool IsRecording { get; }
+  public bool IsReplaying { get; }
+  public bool is_recording()
+  public bool is_replaying()
+  public bool replay_file(string path)
+  public bool start(string notes)
+  public bool stop_replay()
+  public event GodotEnhancedInput.InputUserRecording.ReplayFinishedEventHandler ReplayFinished
+  public int ReplayPosition { get; }
+  public int get_replay_position()
+  public int stop(string path)
+  public void StartReplay(GodotEnhancedInput.InputRecording recording)
+  public void StopReplay()
+delegate GodotEnhancedInput.InputUserRecording.ReplayFinishedEventHandler() -> void
 sealed class GodotEnhancedInput.InputUserSensors : Godot.RefCounted
   public .ctor()
   public Godot.Quaternion GetOrientation(int device)
@@ -3956,6 +4015,7 @@ sealed class GodotEnhancedInput.ModifierMemory
   public Godot.Vector3[] Samples
   public Godot.Vector4 Previous4
   public Godot.Vector4[] Samples4
+  public GodotEnhancedInput.ModifierMemory Copy()
   public bool HasPrevious
   public int SampleCount
   public int SampleIndex

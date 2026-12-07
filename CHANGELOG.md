@@ -51,6 +51,8 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - `user.Haptics` (effects, rumble, lights, trigger resistance, force feedback), sent only to the devices the user's
   route gives it: a pad that goes to another user stops at once, and closing the user stops its outputs. A user's
   `Modes` and `Sensors` now see its pads too.
+- `user.Recording` (record, replay, `InputRecording.ReplayInto(user)`; GDScript through files) and `user.Diagnostics`
+  (state text, profiler, hardware monitor, modifier memory, counters, `ReadRaw`), completing the feature objects.
 - Routes and handles, from the review of the third step: a pressed pointer is captured per window, device and id (the
   same touch index in two windows is two pointers), and a pointer held in a region that went away is cut off
   (`FocusLost`) instead of waiting for a release; a frame's snapshot takes its provenance at the publication, with

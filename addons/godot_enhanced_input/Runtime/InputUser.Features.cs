@@ -33,6 +33,12 @@ public sealed partial class InputUser
     /// <summary>The user's haptics, rumble, lights, trigger resistance and force feedback (module "Haptics").</summary>
     public InputUserHaptics Haptics => Live.Feature(static s => new InputUserHaptics(s));
 
+    /// <summary>The user's recording and replay (module "Recording &amp; replay").</summary>
+    public InputUserRecording Recording => Live.Feature(static s => new InputUserRecording(s));
+
+    /// <summary>The user's diagnostics: it observes, never steers (module "Profiler &amp; debug").</summary>
+    public InputUserDiagnostics Diagnostics => Live.Feature(static s => new InputUserDiagnostics(s));
+
     /// <summary>Wires a new user's runtime to its feature objects' signals (raised on the feature handle a script holds).</summary>
     internal static void ForwardFeatureSignals(InputPlayer runtime, UserState state)
     {
@@ -40,6 +46,7 @@ public sealed partial class InputUser
         InputUserPrompts.Forward(runtime, state);
         InputUserModes.Forward(runtime, state);
         InputUserRebinding.Forward(runtime, state);
+        InputUserRecording.Forward(runtime, state);
     }
 
     /// <summary>GDScript: the layouts (<see cref="Layouts"/>).</summary>
@@ -68,4 +75,10 @@ public sealed partial class InputUser
 
     /// <summary>GDScript: the haptics (<see cref="Haptics"/>).</summary>
     public InputUserHaptics haptics => Haptics;
+
+    /// <summary>GDScript: the recording (<see cref="Recording"/>).</summary>
+    public InputUserRecording recording => Recording;
+
+    /// <summary>GDScript: the diagnostics (<see cref="Diagnostics"/>).</summary>
+    public InputUserDiagnostics diagnostics => Diagnostics;
 }
