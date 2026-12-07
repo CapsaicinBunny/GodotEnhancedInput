@@ -1,0 +1,26 @@
+# Manual
+
+## Actions and bindings
+
+- [Sources and devices](sources-and-devices.md)
+- [Structured values](structured-values.md)
+- [Modifiers](modifiers.md)
+- [Triggers](triggers.md)
+- [Conditions](conditions.md)
+- [Sequences](sequences.md)
+
+## Player input
+
+- [Rebinding](rebinding.md)
+- [Layouts](layouts.md)
+- [Modes and accessibility](modes-and-accessibility.md)
+- [Players and touch](players-and-touch.md)
+- [Prompts and debugging](prompts-and-debugging.md)
+
+## Integration and tools
+
+- [Godot integration](godot-integration.md)
+- [Code generation](code-generation.md)
+- [Recording and tools](recording-and-tools.md)
+- [Platforms and hardware](platforms-and-hardware.md)
+- [Supported features](features.md)

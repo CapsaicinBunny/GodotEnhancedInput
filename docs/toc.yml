@@ -7,6 +7,7 @@
     - name: Concepts
       href: concepts.md
     - name: Actions and bindings
+      href: manual.md#actions-and-bindings
       items:
         - name: Sources and devices
           href: sources-and-devices.md
@@ -21,6 +22,7 @@
         - name: Sequences
           href: sequences.md
     - name: Player input
+      href: manual.md#player-input
       items:
         - name: Rebinding
           href: rebinding.md
@@ -33,6 +35,7 @@
         - name: Prompts and debugging
           href: prompts-and-debugging.md
     - name: Integration and tools
+      href: manual.md#integration-and-tools
       items:
         - name: Godot integration
           href: godot-integration.md
