@@ -73,6 +73,8 @@ public partial class EnhancedInput
         if (IsInsideTree() && GetWindow() is { } main && main.HasFocus()) return;
         foreach (var window in _windows)
             if (IsInstanceValid(window) && window.HasFocus()) return;
+        foreach (var window in _userWindowRelays.Keys)
+            if (IsInstanceValid(window) && window.HasFocus()) return;
         if (StopHapticsWhenInactive)
         {
             foreach (var player in _players) player.ReleaseAllHapticOutputs();
@@ -91,22 +93,29 @@ public partial class WindowInputRelay : Node
     /// <summary>The players the window belongs to (empty: any).</summary>
     public IReadOnlyCollection<InputPlayer> Players { get; set; } = global::System.Array.Empty<InputPlayer>();
 
+    /// <summary>A relay for a window only users claim: its events reach no player.</summary>
+    internal bool UsersOnly { get; set; }
+
+    // A users-only relay stands back when the window's events already reach the host another way: through a relay
+    // attached for players (which hands them to users too), or because it is the host's own window.
+    private bool Skips => UsersOnly && (System.HasPlayerRelay(GetWindow()) || System.MainWindow == GetWindow());
+
     /// <summary>Creates a relay.</summary>
     public WindowInputRelay() => ProcessMode = ProcessModeEnum.Always;
 
     /// <inheritdoc/>
     public override void _Input(InputEvent @event)
     {
-        if (System == null || !IsInstanceValid(System)) return;
-        bool captured = System.FeedEvent(@event, System.GuiPolicy == GuiPolicy.ReadEverything ? IntakeStage.Direct : IntakeStage.Early, Players);
+        if (System == null || !IsInstanceValid(System) || Skips) return;
+        bool captured = System.FeedEvent(@event, System.GuiPolicy == GuiPolicy.ReadEverything ? IntakeStage.Direct : IntakeStage.Early, Players, GetWindow(), !UsersOnly, viaRelay: true);
         if (captured) GetViewport()?.SetInputAsHandled();
     }
 
     /// <inheritdoc/>
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (System != null && IsInstanceValid(System) && System.GuiPolicy == GuiPolicy.RespectGui)
-            System.FeedEvent(@event, IntakeStage.Unhandled, Players);
+        if (System != null && IsInstanceValid(System) && System.GuiPolicy == GuiPolicy.RespectGui && !Skips)
+            System.FeedEvent(@event, IntakeStage.Unhandled, Players, GetWindow(), !UsersOnly, viaRelay: true);
     }
 
     /// <inheritdoc/>

@@ -18,22 +18,25 @@ public partial class EnhancedInput
     [Signal] public delegate void UserClosedEventHandler(InputUser user);
 
     /// <summary>
-    /// Creates a user and returns it. Only <see cref="InputRoute.Manual"/> routes exist so far. The user loads the
-    /// options' configuration (null: the host's, as it is now: a later change of the host's configuration does not
-    /// reach the user) and, by default, activates its startup contexts. A user's actions are not mirrored to Godot's
-    /// InputMap.
+    /// Creates a user and returns it. Transactional: when the route conflicts with another user's claims
+    /// (api-proposal.md §2.2), no user is created. A user that takes a device another user's filter selected cuts that
+    /// user's held input on it (<see cref="InputEndReason.DeviceReassigned"/>). The user loads the options'
+    /// configuration (null: the host's, as it is now: a later change of the host's configuration does not reach the
+    /// user) and, by default, activates its startup contexts. A user's actions are not mirrored to Godot's InputMap.
     /// </summary>
     /// <exception cref="ArgumentNullException">No route.</exception>
-    /// <exception cref="ArgumentException">A route that is not <see cref="InputRoute.Manual"/> (none other exists yet).</exception>
+    /// <exception cref="ArgumentException">An empty route, or a device of another host.</exception>
+    /// <exception cref="InputRouteConflictException">Another user claims what the route claims.</exception>
     /// <exception cref="InvalidOperationException">The host is being deleted.</exception>
     public InputUser CreateUser(InputRoute route, InputUserOptions options = null)
     {
-        ArgumentNullException.ThrowIfNull(route);
-        if (!route.IsManual) throw new ArgumentException("Only InputRoute.Manual() routes exist so far.", nameof(route));
+        CheckRoute(route);
         if (_closingDown) throw new InvalidOperationException("The host is being deleted: it creates no more users.");
+        var conflicts = FindConflicts(route, null);
+        if (conflicts.Count > 0) throw new InputRouteConflictException(conflicts);
         var state = _world.Create();
         state.Host = this;
-        state.Route = route;
+        state.Route = InputRoute.Manual();   // claims nothing until the route is committed below
         state.Name = string.IsNullOrEmpty(options?.Name) ? state.Id.ToString() : options.Name;
         var runtime = new InputPlayer
         {
@@ -52,6 +55,7 @@ public partial class EnhancedInput
         AddChild(runtime);
         var configuration = options?.Configuration ?? _configuration;
         if (configuration != null) runtime.LoadConfiguration(configuration, options?.ActivateStartupContexts ?? true);
+        CommitRoutes(new Dictionary<UserState, InputRoute> { [state] = route });   // no handle yet: no RouteChanged
         var user = state.View();
         EmitSignal(SignalName.UserCreated, user);
         return user;
@@ -109,13 +113,15 @@ public partial class EnhancedInput
             runtime.Free();
         }
         _world.Release(state);
+        state.PendingCuts = null;
         state.Lifecycle = UserLifecycle.Closed;
+        SyncUserWindowRelays();   // its claims are gone
         state.Host = null;   // handlers see the tombstone: closed, no host
         var user = state.ExistingView;
         if (user != null)
         {
             user.EmitSignal(InputUser.SignalName.Closed);
-            if (IsInstanceValid(user)) EndClosedConnections(user);   // a Closed handler may have disposed the handle
+            if (IsInstanceValid(user)) EndConnections(user);   // a Closed handler may have disposed the handle
             else user = null;
         }
         // The host's listeners hear every close, also of a user whose only handle was disposed.
@@ -123,23 +129,28 @@ public partial class EnhancedInput
         state.ForgetView();
     }
 
-    // Closed is raised once, so its connections end with it. A script handler must not be left to the .NET collector:
-    // a GDScript lambda's callable released by a finalizer after the engine shut GDScript down ends the process. So
-    // the connections are dropped here, and every engine copy this makes (the list, its dictionaries, the callables)
-    // is released at once too.
-    // The handle's own entry is the bridge to its C# event handlers, which are managed and go with the handle.
-    private static void EndClosedConnections(InputUser user)
+    // A closed user raises nothing more, so every connection of its signals ends with Closed. A script handler must
+    // not be left to the .NET collector: a GDScript lambda's callable released by a finalizer after the engine shut
+    // GDScript down ends the process. So the connections are dropped here, and every engine copy this makes (the
+    // list, its dictionaries, the callables) is released at once too. The handle's own entry is the bridge to its C#
+    // event handlers, which are managed and go with the handle. Every signal InputUser declares is listed here.
+    internal static readonly StringName[] UserSignals = { InputUser.SignalName.Closed, InputUser.SignalName.RouteChanged };
+
+    private static void EndConnections(InputUser user)
     {
-        using var list = user.Call(GodotObject.MethodName.GetSignalConnectionList, InputUser.SignalName.Closed);
-        using var connections = list.AsGodotArray();
-        foreach (var entry in connections)
+        foreach (var signal in UserSignals)
         {
-            using (entry)
+            using var list = user.Call(GodotObject.MethodName.GetSignalConnectionList, signal);
+            using var connections = list.AsGodotArray();
+            foreach (var entry in connections)
             {
-                using var connection = entry.AsGodotDictionary();
-                using var callable = connection["callable"];   // goes back as the Variant it came as: a lambda has no C# form
-                if (callable.AsCallable().Target == user) continue;
-                user.Call(GodotObject.MethodName.Disconnect, InputUser.SignalName.Closed, callable);
+                using (entry)
+                {
+                    using var connection = entry.AsGodotDictionary();
+                    using var callable = connection["callable"];   // goes back as the Variant it came as: a lambda has no C# form
+                    if (callable.AsCallable().Target == user) continue;
+                    user.Call(GodotObject.MethodName.Disconnect, signal, callable);
+                }
             }
         }
     }
@@ -158,6 +169,7 @@ public partial class EnhancedInput
             if (!state.IsOpen) continue;
             state.Runtime.Tick(delta);
             if (state.CloseDeferred) FinishClose(state);
+            else ApplyPendingCuts(state);
         }
     }
 
@@ -191,13 +203,100 @@ public partial class EnhancedInput
 
     /// <summary>
     /// GDScript: creates a user (<see cref="CreateUser"/>). Both arguments are required, <c>null</c> for no options:
-    /// Godot matches a C# method by its argument count, so a C# default never reaches GDScript.
+    /// Godot matches a C# method by its argument count, so a C# default never reaches GDScript. A route that cannot
+    /// be taken reports an error and returns null.
     /// </summary>
-    public InputUser create_user(InputRoute route, InputUserOptions options) => CreateUser(route, options);
+    public InputUser create_user(InputRoute route, InputUserOptions options)
+    {
+        try { return CreateUser(route, options); }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            GD.PushError($"[GodotEnhancedInput] create_user: {e.Message}");
+            return null;
+        }
+    }
 
     /// <summary>GDScript: the open users, in creation order.</summary>
     public Godot.Collections.Array<InputUser> get_users() => new(Users);
 
+    /// <summary>GDScript: the open users a device reaches (<see cref="GetDeviceUsers"/>).</summary>
+    public Godot.Collections.Array<InputUser> get_device_users(InputDeviceInfo device) => new(GetDeviceUsers(device));
+
+    /// <summary>GDScript: moves a device to a user (<see cref="TransferDevice"/>). False, with an error, when it cannot.</summary>
+    public bool transfer_device(InputDeviceInfo device, InputUser user)
+    {
+        try
+        {
+            TransferDevice(device, user);
+            return true;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            GD.PushError($"[GodotEnhancedInput] transfer_device: {e.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>GDScript: the devices the host knows, connected or not.</summary>
+    public Godot.Collections.Array<InputDeviceInfo> get_devices() => new(Devices);
+
+    /// <summary>GDScript: a device by its id ("keyboard_mouse", "joypad:…"), or null.</summary>
+    public InputDeviceInfo get_device(string id) => GetDevice(id);
+
     /// <summary>GDScript: a route that receives nothing from Godot (<see cref="InputRoute.Manual"/>).</summary>
     public InputRoute manual_route() => InputRoute.Manual();
+
+    /// <summary>GDScript: a window's keyboard, mouse, touch, pen and action events (<see cref="InputRoute.ForWindow"/>).</summary>
+    public InputRoute window_route(Window window)
+    {
+        if (window != null) return InputRoute.ForWindow(window);
+        GD.PushError("[GodotEnhancedInput] window_route: no window.");
+        return null;
+    }
+
+    /// <summary>
+    /// GDScript: a device route (<see cref="InputRoute.ForDevices(InputDeviceInfo[])"/>) from an array of devices,
+    /// or a filter route (<see cref="InputRoute.ForDevices(DeviceFilter)"/>) from a filter name: "any_joypad",
+    /// "unclaimed_joypads", "any_xr" or "any_backend_device". Null, with an error, for anything else.
+    /// </summary>
+    public InputRoute device_route(Variant devices_or_filter)
+    {
+        try
+        {
+            switch (devices_or_filter.VariantType)
+            {
+                case Variant.Type.String:
+                case Variant.Type.StringName:
+                    if (ParseFilter(devices_or_filter.AsString()) is { } filter) return InputRoute.ForDevices(filter);
+                    break;
+                case Variant.Type.Array:
+                    return InputRoute.ForDevices(DevicesOf(devices_or_filter.AsGodotArray()));
+            }
+        }
+        catch (ArgumentException e)
+        {
+            GD.PushError($"[GodotEnhancedInput] device_route: {e.Message}");
+            return null;
+        }
+        GD.PushError($"[GodotEnhancedInput] device_route: expected an array of InputDeviceInfo or a filter name (any_joypad, unclaimed_joypads, any_xr, any_backend_device), got {devices_or_filter}.");
+        return null;
+    }
+
+    internal static DeviceFilter? ParseFilter(string name) => name switch
+    {
+        "any_joypad" => DeviceFilter.AnyJoypad,
+        "unclaimed_joypads" => DeviceFilter.UnclaimedJoypads,
+        "any_xr" => DeviceFilter.AnyXR,
+        "any_backend_device" => DeviceFilter.AnyBackendDevice,
+        _ => null,
+    };
+
+    /// <summary>The devices of a GDScript array; anything else in it is an <see cref="ArgumentException"/>.</summary>
+    internal static InputDeviceInfo[] DevicesOf(Godot.Collections.Array array)
+    {
+        var devices = new InputDeviceInfo[array.Count];
+        for (int i = 0; i < devices.Length; i++)
+            devices[i] = array[i].AsGodotObject() as InputDeviceInfo ?? throw new ArgumentException($"Element {i} is not an InputDeviceInfo.");
+        return devices;
+    }
 }

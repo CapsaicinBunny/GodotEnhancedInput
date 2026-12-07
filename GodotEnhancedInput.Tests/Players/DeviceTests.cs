@@ -168,7 +168,7 @@ public class DeviceTests
             connected.Kind.Should().Be(InputDeviceKind.Joypad);
             system.GetJoypadDevice(5).Guid.Should().Be("abc");
             system.NotifyJoypadConnection(5, false);
-            system.GetJoypadDevice(5).IsConnected.Should().BeFalse();
+            system.GetJoypadDevice(5).IsDeviceConnected.Should().BeFalse();
         }
         finally { system.Free(); }
     }
@@ -240,7 +240,7 @@ public class DeviceTests
 
             backend.Unplug();
             system.Tick(Rig.Dt);
-            backend.Device.IsConnected.Should().BeFalse();
+            backend.Device.IsDeviceConnected.Should().BeFalse();
         }
         finally
         {

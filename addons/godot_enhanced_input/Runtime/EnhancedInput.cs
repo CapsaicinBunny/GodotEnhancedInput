@@ -253,6 +253,7 @@ public partial class EnhancedInput : Node
             ReleasePlayerOutputs(final: true);
             foreach (var window in _windows.ToArray()) RemoveWindowRelay(window);
             CloseAllUsers();   // each through Closing: held input cut off, then Closed
+            RemoveAllUserWindowRelays();
             // Backends may listen to engine-wide signals (XR trackers coming and going): they must stop calling
             // into a system that is being deleted.
             foreach (var backend in _backends.ToArray())
@@ -264,7 +265,7 @@ public partial class EnhancedInput : Node
             _backends.Clear();
             return;
         }
-        if (what == NotificationWMWindowFocusOut && _windows.Count > 0)
+        if (what == NotificationWMWindowFocusOut && (_windows.Count > 0 || _userWindowRelays.Count > 0))
         {
             // Focus may only be moving to another of the game's windows: decide once it has moved.
             QueueFocusCheck();
@@ -344,8 +345,25 @@ public partial class EnhancedInput : Node
     /// (none or null: any) — events of a window that belongs to some players (see <see cref="AttachWindow"/>).
     /// </summary>
     public bool FeedEvent(InputEvent @event, IntakeStage stage, IReadOnlyCollection<InputPlayer> onlyPlayers)
+        => FeedEvent(@event, stage, onlyPlayers, MainWindow, toPlayers: true);
+
+    /// <summary>
+    /// Offers an event that came from <paramref name="window"/> to the players (unless <paramref name="toPlayers"/>
+    /// is false: a window only users claim) and to the users the routes give it to.
+    /// </summary>
+    internal bool FeedEvent(InputEvent @event, IntakeStage stage, IReadOnlyCollection<InputPlayer> onlyPlayers, Window window, bool toPlayers)
+        => FeedEvent(@event, stage, onlyPlayers, window, toPlayers, viaRelay: false);
+
+    /// <summary>
+    /// <paramref name="viaRelay"/>: the event came through a relay in another window. Godot hands events that belong
+    /// to no window (joypads, MIDI) to every window, so through a relay only the window's own events (and its game
+    /// action events) reach users: the rest already came through the host.
+    /// </summary>
+    internal bool FeedEvent(InputEvent @event, IntakeStage stage, IReadOnlyCollection<InputPlayer> onlyPlayers, Window window, bool toPlayers, bool viaRelay)
     {
         if (@event == null) return false;
+        bool windowEvent = @event is InputEventFromWindow or InputEventAction;
+        if (!toPlayers && !windowEvent) return false;   // a users-only relay: nothing else is its window's
         EnsureDefaultPlayer();
         // Events a backend turns into its own controls (MIDI): once, before any player sees them.
         if (stage != IntakeStage.Unhandled)
@@ -360,7 +378,11 @@ public partial class EnhancedInput : Node
         }
 
         _targets.Clear();
-        if (@event is InputEventJoypadButton or InputEventJoypadMotion)
+        if (!toPlayers)
+        {
+            if (@event is InputEventJoypadButton or InputEventJoypadMotion && IsJoypadReconnectPending(@event.Device)) return false;
+        }
+        else if (@event is InputEventJoypadButton or InputEventJoypadMotion)
         {
             int device = @event.Device;
             if (IsJoypadReconnectPending(device)) return false;   // whose pad it is has not been decided yet
@@ -411,8 +433,12 @@ public partial class EnhancedInput : Node
             }
             if (player.FeedEvent(local, stage)) captured = true;
         }
-        if (pressedFor != null) _pointerCapture[pointer] = pressedFor;
-        if (IsPointerRelease(@event)) _pointerCapture.Remove(pointer);
+        if (toPlayers)
+        {
+            if (pressedFor != null) _pointerCapture[pointer] = pressedFor;
+            if (IsPointerRelease(@event)) _pointerCapture.Remove(pointer);
+        }
+        if ((!viaRelay || windowEvent) && RouteToUsers(@event, stage, window)) captured = true;
         return captured;
     }
 

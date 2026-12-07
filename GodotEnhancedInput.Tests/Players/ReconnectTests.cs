@@ -110,7 +110,7 @@ public class ReconnectTests
         s.System.ResolveJoypadReconnect(5, s.P2).Should().BeTrue();
         s.System.GetJoypadOwner(5).Should().Be(s.P2);
         s.System.GetJoypadDevice(5).Should().BeSameAs(padOf2);
-        padOf1.IsConnected.Should().BeFalse();
+        padOf1.IsDeviceConnected.Should().BeFalse();
         s.P1.JoypadDevices.Should().Equal(0);
         lost.Should().Equal(s.P1);
         s.System.ResolveJoypadReconnect(5, s.P0).Should().BeFalse("player 0 lost nothing");

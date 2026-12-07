@@ -29,7 +29,7 @@ public sealed class RuntimeLifecycleTests(EngineFixture fixture)
             if (removeBackend) host.RemoveBackend(backend);
             else backend.Disconnect();
 
-            Assert.False(backend.Device.IsConnected);
+            Assert.False(backend.Device.IsDeviceConnected);
             Assert.Equal(0f, backend.LastForce.Spring);
             Assert.True(backend.ConnectedAtLastOutput);
             Assert.Equal(0.5f, other.LastForce.Spring);
@@ -53,7 +53,7 @@ public sealed class RuntimeLifecycleTests(EngineFixture fixture)
                 Assert.Same(backend, original.Backend);
                 if (cycle % 2 == 0) backend.Disconnect();
                 host.RemoveBackend(backend);
-                Assert.False(original.IsConnected);
+                Assert.False(original.IsDeviceConnected);
                 Assert.Null(original.Backend);
                 Assert.Null(backend.System);
             }
@@ -245,7 +245,7 @@ public sealed class RuntimeLifecycleTests(EngineFixture fixture)
         public override void SetForceFeedback(InputDeviceInfo device, ForceFeedback force)
         {
             LastForce = force;
-            ConnectedAtLastOutput = device.IsConnected;
+            ConnectedAtLastOutput = device.IsDeviceConnected;
         }
     }
 }

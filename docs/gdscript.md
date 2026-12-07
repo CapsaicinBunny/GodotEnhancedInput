@@ -40,18 +40,38 @@ callable on the player nodes under its C# name.
 ## Users (phase 3, in progress)
 
 The user API that replaces player indices is landing step by step (docs/api-proposal.md §5). So far a host makes
-users with a manual route, and a user can be fed, named and closed:
+users with a route, and a user can be fed, named, re-routed and closed. A route takes a window's keyboard, mouse,
+touch, pen and action events, joypads and backend devices named explicitly, or the devices a filter selects:
 
 ```gdscript
-var user: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route(), null)   # options: an InputUserOptions, or null
+var pad: InputDeviceInfo = EnhancedInput.get_devices().filter(func(d): return d.is_joypad())[0]
+var user: InputUser = EnhancedInput.create_user(EnhancedInput.device_route([pad]), null)   # null when the route conflicts
+var window_user: InputUser = EnhancedInput.create_user(EnhancedInput.window_route(get_window()), null)
+var bot: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route(), null)      # receives only what it is fed
 user.Closed.connect(_on_user_closed)
-user.feed(event)            # false, with an error, once the user is closed
+user.RouteChanged.connect(_on_route_changed)
+if not user.set_route(user.get_route().with_devices([other_pad])):   # false, with an error, on a conflict
+    pass
+EnhancedInput.transfer_device(other_pad, bot)   # false: a manual route takes no devices
 user.close()                # idempotent; the handle stays readable: is_open() is false, get_id() is kept
 ```
 
+Read and change these objects through the methods below. Godot also lets a script write a C# property or field
+by name (`device.Index = 7`); that is not supported and can break the host's bookkeeping.
+
+Claims are exclusive unless every route claiming the same window or device is `shared()`. A conflict creates no
+user and changes no route; `try_set_route(route)` returns the conflicts instead (empty on success). A user that
+loses a window or a device has what it held there end as cut off, never released. Until the player API is retired,
+the host's players keep receiving as before: routes exclude other users, not players.
+
 | Method | Returns |
 |---|---|
-| `create_user(route, options)`, `get_users()`, `manual_route()` | on the host: a new user, the open users, a route that takes nothing from Godot |
-| `is_open()`, `get_id()`, `get_name()`, `set_name(name)`, `get_host()`, `get_route()`, `feed(event)`, `close()` | on a user |
+| `create_user(route, options)`, `get_users()`, `get_device_users(device)`, `transfer_device(device, user)` | on the host: a new user (null on a conflict), the open users, the users a device reaches, whether the device moved |
+| `manual_route()`, `window_route(window)`, `device_route(devices_or_filter)` | on the host: routes. `device_route` takes an array of devices or a filter name: `"any_joypad"`, `"unclaimed_joypads"`, `"any_xr"`, `"any_backend_device"` |
+| `get_devices()`, `get_device(id)` | on the host: the known devices, one by its id |
+| `is_open()`, `get_id()`, `get_name()`, `set_name(name)`, `get_host()`, `get_route()`, `set_route(route)`, `try_set_route(route)`, `feed(event)`, `close()` | on a user |
+| `with_devices(devices)`, `without_devices(devices)`, `replace(from, to)`, `shared()`, `is_manual()`, `is_shared()`, `get_window()`, `get_devices()`, `get_filter()` | on a route (each change returns a new route) |
+| `get_id()`, `get_kind()`, `is_joypad()`, `get_index()`, `get_name()`, `get_display_name()`, `get_guid()`, `get_serial()`, `get_device_type()`, `get_role()`, `is_device_connected()` | on a device (`is_connected` is Godot's signal query, hence `is_device_connected`) |
+| `get_reason()`, `get_holder()`, `get_device()`, `get_window()`, `get_filter()`, `get_message()` | on a route conflict |
 
 GDScript gets no default arguments from C#, so `create_user` takes both, `null` for no options.

@@ -246,7 +246,7 @@ public partial class InputPlayer
             for (int i = _hapticPads.Count - 1; i >= 0; i--)
             {
                 var info = system.GetJoypadDevice(_hapticPads[i]);
-                if (info != null && (!info.IsConnected || !(info.CanVibrate || (info.HardwareFeatures & ControllerFeatures.Rumble) != 0))) _hapticPads.RemoveAt(i);
+                if (info != null && (!info.IsDeviceConnected || !(info.CanVibrate || (info.HardwareFeatures & ControllerFeatures.Rumble) != 0))) _hapticPads.RemoveAt(i);
             }
         return _hapticPads;
     }
@@ -422,7 +422,7 @@ public partial class InputPlayer
             bool known = _customSent.TryGetValue(pair.Key, out var sent);
             if (known && !refresh && !Changed(new Vector4(sent.X, sent.Y, sent.Z * 0.01f, 0f), new Vector4(pair.Value.X, pair.Value.Y, pair.Value.Z * 0.01f, 0f))) continue;
             var info = system.GetDevice(pair.Key);
-            if (info?.Backend is not { } backend || !info.IsConnected) continue;
+            if (info?.Backend is not { } backend || !info.IsDeviceConnected) continue;
             _customSent[pair.Key] = pair.Value;
             backend.Rumble(info, pair.Value.X, pair.Value.Y, hold, pair.Value.Z);
         }
@@ -432,7 +432,7 @@ public partial class InputPlayer
         foreach (var id in _customStops)
         {
             var info = system.GetDevice(id);
-            if (_customSent.Remove(id) && OwnedCustomDevices.Contains(id) && info?.Backend is { } backend && info.IsConnected)
+            if (_customSent.Remove(id) && OwnedCustomDevices.Contains(id) && info?.Backend is { } backend && info.IsDeviceConnected)
                 StopHapticOutput(() => backend.Rumble(info, 0f, 0f, 0f, 0f), device: info);
         }
     }
@@ -497,7 +497,7 @@ public partial class InputPlayer
         bool hadForce = _deviceForces.Remove(device.Id);
         for (int i = _haptics.Count - 1; i >= 0; i--)
             if (_haptics[i].DeviceId == device.Id) { _haptics[i].IsPlaying = false; _haptics.RemoveAt(i); }
-        if (!device.IsConnected || device.Backend is not { } backend) return;
+        if (!device.IsDeviceConnected || device.Backend is not { } backend) return;
         if (hadRumble) StopHapticOutput(() => backend.Rumble(device, 0f, 0f, 0f, 0f), device: device);
         if (hadForce) StopHapticOutput(() => backend.SetForceFeedback(device, ForceFeedback.None), device: device);
     }
@@ -565,7 +565,7 @@ public partial class InputPlayer
     {
         var current = stop.Pad >= 0 ? host?.GetJoypadDevice(stop.Pad) : host?.GetDevice(stop.Device.Id);
         return ReferenceEquals(stop.Device, current)
-            && (current == null || (current.IsConnected && current.ConnectionCount == stop.Connection
+            && (current == null || (current.IsDeviceConnected && current.ConnectionCount == stop.Connection
                 && ReferenceEquals(stop.Backend, current.Backend)));
     }
 
@@ -649,7 +649,7 @@ public partial class InputPlayer
                 foreach (var pair in _deviceForces)
                 {
                     var info = system.GetDevice(pair.Key);
-                    if (info?.Backend != null && info.IsConnected) info.Backend.SetForceFeedback(info, pair.Value.Scaled(force));
+                    if (info?.Backend != null && info.IsDeviceConnected) info.Backend.SetForceFeedback(info, pair.Value.Scaled(force));
                 }
         }
         _appliedVibrationScale = vibration;
@@ -737,7 +737,7 @@ public partial class InputPlayer
         foreach (var d in _hapticPads)
         {
             var info = system?.GetJoypadDevice(d);
-            if (info != null && (!info.IsConnected || !(info.HasLight || (info.HardwareFeatures & ControllerFeatures.Light) != 0))) continue;
+            if (info != null && (!info.IsDeviceConnected || !(info.HasLight || (info.HardwareFeatures & ControllerFeatures.Light) != 0))) continue;
             HapticsOutput?.SetJoypadLight(d, color);
         }
     }
@@ -769,7 +769,7 @@ public partial class InputPlayer
         {
             if ((device >= 0 && d != device) || HasPendingHapticStop(d)) continue;
             var info = system?.GetJoypadDevice(d);
-            if (info != null && (!info.IsConnected || (info.HardwareFeatures & ControllerFeatures.AdaptiveTriggers) == 0)) continue;
+            if (info != null && (!info.IsDeviceConnected || (info.HardwareFeatures & ControllerFeatures.AdaptiveTriggers) == 0)) continue;
             _triggerResistance.TryGetValue(d, out var current);
             _triggerResistance[d] = side == TriggerSide.Left ? (scaled, current.Right) : (current.Left, scaled);
             _requestedResistance.TryGetValue(d, out var requested);

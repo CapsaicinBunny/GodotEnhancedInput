@@ -31,7 +31,7 @@ public class DeviceRuntimeTests
             system.PlayerDeviceRegained += (p, d) => regained = d;
             system.NotifyJoypadConnection(0, false);
             lost.Should().Be(id, "player 2 lost its only pad");
-            device.IsConnected.Should().BeFalse();
+            device.IsDeviceConnected.Should().BeFalse();
 
             system.NotifyJoypadConnection(2, true, "pad-guid", "SN-1", "Xbox Wireless Controller");
             system.GetJoypadDevice(2).Should().BeSameAs(device, "the same pad, recognised by its serial");

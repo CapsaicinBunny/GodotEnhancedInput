@@ -414,7 +414,7 @@ public class ReviewThreeTests
             system.AddBackend(second);
             second.Device.Should().BeSameAs(device, "the same hardware, recognised by its identity");
             device.Backend.Should().BeSameAs(second);
-            device.IsConnected.Should().BeTrue();
+            device.IsDeviceConnected.Should().BeTrue();
         }
         finally { system.Free(); }
     }

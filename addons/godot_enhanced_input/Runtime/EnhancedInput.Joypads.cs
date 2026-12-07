@@ -106,6 +106,7 @@ public partial class EnhancedInput
         if (!connected)
         {
             foreach (var player in _players) player.Raw.ClearDevice(device);
+            CutDevice(ConnectedJoypadAt(device), InputEndReason.DeviceDisconnected);
             var gone = DisconnectJoypadRecord(device);
             bool wasPending = _ambiguous.Remove(device, out var pending) && pending.Pending == gone && gone != null;
             if (gone != null && !wasPending)
@@ -219,7 +220,7 @@ public partial class EnhancedInput
 
     /// <summary>True while a pad waits for <see cref="ResolveJoypadReconnect"/>; its input reaches nobody.</summary>
     public bool IsJoypadReconnectPending(int device)
-        => _ambiguous.TryGetValue(device, out var a) && a.Pending != null && a.Pending.IsConnected;
+        => _ambiguous.TryGetValue(device, out var a) && a.Pending != null && a.Pending.IsDeviceConnected;
 
     /// <summary>
     /// Says whose pad a doubtful reconnection is (see <see cref="JoypadReconnectAmbiguous"/>): the pad
@@ -238,9 +239,10 @@ public partial class EnhancedInput
         if (current == target.Identity) return true;
 
         foreach (var p in _players) p.Raw.ClearDevice(device, InputEndReason.DeviceReassigned);
+        CutDevice(current, InputEndReason.DeviceReassigned);
         if (current != null)
         {
-            current.IsConnected = false;
+            current.IsDeviceConnected = false;
             if (current == a.Pending)
             {
                 _devices.Remove(current);
@@ -282,7 +284,7 @@ public partial class EnhancedInput
     private InputDeviceInfo ConnectedJoypadAt(int index)
     {
         foreach (var d in _devices)
-            if (d.Kind == InputDeviceKind.Joypad && d.IsConnected && d.Index == index) return d;
+            if (d.Kind == InputDeviceKind.Joypad && d.IsDeviceConnected && d.Index == index) return d;
         return null;
     }
 
@@ -323,7 +325,7 @@ public partial class EnhancedInput
         InputDeviceInfo unowned = null;
         foreach (var d in _devices)
         {
-            if (d.Kind != InputDeviceKind.Joypad || d.IsConnected || d.ModelKey != r.Model) continue;
+            if (d.Kind != InputDeviceKind.Joypad || d.IsDeviceConnected || d.ModelKey != r.Model) continue;
             if (r.Serial.Length > 0 && d.Serial.Length > 0)
             {
                 if (d.Serial != r.Serial) continue;
@@ -359,7 +361,11 @@ public partial class EnhancedInput
             RefreshJoypad(existing, index, r);
             return existing;
         }
-        if (existing != null) existing.IsConnected = false;   // replaced without a disconnect notice
+        if (existing != null)
+        {
+            CutDevice(existing, InputEndReason.DeviceDisconnected);
+            existing.IsDeviceConnected = false;   // replaced without a disconnect notice
+        }
 
         var device = FindReturningJoypad(index, r, out bySerial);
         returning = device != null;
@@ -375,7 +381,7 @@ public partial class EnhancedInput
     private void ActivateJoypad(InputDeviceInfo device, int index, in JoypadReading r)
     {
         device.PreviousIndex = device.Index != index ? device.Index : -1;
-        device.IsConnected = true;
+        device.IsDeviceConnected = true;
         device.ConnectionCount++;
         device.ConnectedAtMs = Time.GetTicksMsec();
         RefreshJoypad(device, index, r);
@@ -417,7 +423,7 @@ public partial class EnhancedInput
         if (gone == null) return null;
         gone.Owner = GetJoypadOwner(index) ?? gone.Owner;
         gone.LostOrder = ++_lostCounter;
-        gone.IsConnected = false;
+        gone.IsDeviceConnected = false;
         DeviceDisconnected?.Invoke(gone);
         EmitSignal(SignalName.DeviceConnectionChanged, gone.Id, false);
         return gone;
@@ -451,7 +457,7 @@ public partial class EnhancedInput
     private bool IsStaleClaim(InputPlayer player, int index, InputDeviceInfo arriving)
     {
         foreach (var d in _devices)
-            if (d != arriving && d.Kind == InputDeviceKind.Joypad && !d.IsConnected && d.Index == index && d.Owner == player) return true;
+            if (d != arriving && d.Kind == InputDeviceKind.Joypad && !d.IsDeviceConnected && d.Index == index && d.Owner == player) return true;
         return false;
     }
 
@@ -482,13 +488,13 @@ public partial class EnhancedInput
         foreach (var index in connected)
         {
             var device = GetJoypadDevice(index);
-            if (device == null || !device.IsConnected) NotifyJoypadConnection(index, true, Input.GetJoyGuid(index));
+            if (device == null || !device.IsDeviceConnected) NotifyJoypadConnection(index, true, Input.GetJoyGuid(index));
         }
         foreach (var device in _devices.ToArray())
-            if (device.Kind == InputDeviceKind.Joypad && device.IsConnected && !connected.Contains(device.Index))
+            if (device.Kind == InputDeviceKind.Joypad && device.IsDeviceConnected && !connected.Contains(device.Index))
                 NotifyJoypadConnection(device.Index, false);
         var touch = GetDevice("touch");
-        if (touch != null) touch.IsConnected = DisplayServer.IsTouchscreenAvailable();
+        if (touch != null) touch.IsDeviceConnected = DisplayServer.IsTouchscreenAvailable();
         _connectedJoypadsValid = false;
     }
 }

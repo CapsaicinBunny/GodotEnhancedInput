@@ -24,6 +24,42 @@ public sealed partial class InputUser
     /// <summary>GDScript: how events reach the user.</summary>
     public InputRoute get_route() => Route;
 
+    /// <summary>
+    /// GDScript: takes a new route (<see cref="SetRoute"/>). False, with an error, on a conflict (nothing changes) or
+    /// on a closed user.
+    /// </summary>
+    public bool set_route(InputRoute route)
+    {
+        var conflicts = try_set_route(route);
+        if (conflicts == null) return false;
+        if (conflicts.Count == 0) return true;
+        GD.PushError($"[GodotEnhancedInput] set_route on {this}: {string.Join("; ", conflicts)}");
+        return false;
+    }
+
+    /// <summary>
+    /// GDScript: takes a new route if it conflicts with nothing (<see cref="TrySetRoute"/>), and returns the
+    /// conflicts: empty on success. Null, with an error, for a route that cannot be used or a closed user.
+    /// </summary>
+    public Godot.Collections.Array<InputRouteConflict> try_set_route(InputRoute route)
+    {
+        if (!IsOpen)
+        {
+            GD.PushError($"[GodotEnhancedInput] try_set_route on {this}: the user is not open.");
+            return null;
+        }
+        try
+        {
+            TrySetRoute(route, out var conflicts);
+            return new Godot.Collections.Array<InputRouteConflict>(conflicts);
+        }
+        catch (System.ArgumentException e)
+        {
+            GD.PushError($"[GodotEnhancedInput] try_set_route on {this}: {e.Message}");
+            return null;
+        }
+    }
+
     /// <summary>GDScript: ends the user (idempotent).</summary>
     public void close() => Close();
 

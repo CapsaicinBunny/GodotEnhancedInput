@@ -34,6 +34,9 @@ internal sealed class UserState
     /// <summary>Close was asked while the runtime was in its own tick: the teardown runs when that tick ends.</summary>
     public bool CloseDeferred;
 
+    /// <summary>Windows and devices the user lost while in its own tick: their input is cut off when the tick ends.</summary>
+    public List<(GodotObject Lost, InputEndReason Reason)> PendingCuts;
+
     private InputUser _view;
 
     public bool IsOpen => Lifecycle == UserLifecycle.Open;

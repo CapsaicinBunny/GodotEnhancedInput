@@ -35,7 +35,7 @@ public partial class EnhancedInput
                 if (device.Backend != backend) continue;
                 try
                 {
-                    if (device.IsConnected) DisconnectCustomDevice(device);
+                    if (device.IsDeviceConnected) DisconnectCustomDevice(device);
                 }
                 catch (Exception e)
                 {
@@ -63,7 +63,7 @@ public partial class EnhancedInput
     {
         InputDeviceInfo found = null;
         foreach (var d in _devices)
-            if (d.Kind == InputDeviceKind.Custom && d.DeviceType == deviceType && d.Index == index && (found == null || d.IsConnected)) found = d;
+            if (d.Kind == InputDeviceKind.Custom && d.DeviceType == deviceType && d.Index == index && (found == null || d.IsDeviceConnected)) found = d;
         return found;
     }
 
@@ -73,7 +73,7 @@ public partial class EnhancedInput
     private bool CustomIndexTaken(string deviceType, int index, InputDeviceInfo except)
     {
         foreach (var d in _devices)
-            if (d != except && d.Kind == InputDeviceKind.Custom && d.IsConnected && d.DeviceType == deviceType && d.Index == index) return true;
+            if (d != except && d.Kind == InputDeviceKind.Custom && d.IsDeviceConnected && d.DeviceType == deviceType && d.Index == index) return true;
         return false;
     }
 
@@ -119,8 +119,8 @@ public partial class EnhancedInput
         device.Backend = backend;   // a replacement backend takes the device over
         device.Name = name;
         device.Guid = guid;
-        bool reconnect = !device.IsConnected || device.ConnectionCount == 0;
-        device.IsConnected = true;
+        bool reconnect = !device.IsDeviceConnected || device.ConnectionCount == 0;
+        device.IsDeviceConnected = true;
         if (reconnect) device.ConnectionCount++;
         device.Profile = FindProfile(name, guid);
         device.Role = device.Profile?.Role ?? GuessCustomRole(deviceType, name);
@@ -144,7 +144,7 @@ public partial class EnhancedInput
     {
         int runtime = RuntimeIndexOf(backend, deviceType, index);
         var device = GetCustomDevice(deviceType, runtime);
-        if (device == null || !device.IsConnected || (backend != null && device.Backend != backend)) return;
+        if (device == null || !device.IsDeviceConnected || (backend != null && device.Backend != backend)) return;
         DisconnectCustomDevice(device);
     }
 
@@ -156,7 +156,8 @@ public partial class EnhancedInput
             try { player.ReleaseHapticDevice(device); }
             catch (Exception e) { GD.PushError($"[GodotEnhancedInput] device {device.Id} failed to stop haptic output: {e}"); }
         }
-        device.IsConnected = false;
+        CutDevice(device, InputEndReason.DeviceDisconnected);
+        device.IsDeviceConnected = false;
         foreach (var player in _players) player.Raw.ClearCustomDevice(device.DeviceType, device.Index);
         DeviceDisconnected?.Invoke(device);
         EmitSignal(SignalName.DeviceConnectionChanged, device.Id, false);
@@ -204,6 +205,11 @@ public partial class EnhancedInput
     private void RouteDevicePose(string deviceType, int runtime, string poseName, in InputPose pose)
     {
         EnsureDefaultPlayer();
+        if (HasUsers)
+        {
+            var copy = pose;
+            RouteDeviceToUsers(deviceType, runtime, r => r.ReceivePose(deviceType, runtime, poseName, copy));
+        }
         var id = GetCustomDevice(deviceType, runtime)?.Id ?? $"{deviceType}:{runtime}";
         foreach (var p in _players)
             if (p.OwnedCustomDevices.Contains(id)) { p.ReceivePose(deviceType, runtime, poseName, pose); return; }
@@ -224,6 +230,7 @@ public partial class EnhancedInput
     private void RouteDeviceSkeleton(string deviceType, int runtime, string name, InputSkeleton skeleton)
     {
         EnsureDefaultPlayer();
+        if (HasUsers) RouteDeviceToUsers(deviceType, runtime, r => r.ReceiveSkeleton(deviceType, runtime, name, skeleton));
         var id = GetCustomDevice(deviceType, runtime)?.Id ?? $"{deviceType}:{runtime}";
         foreach (var p in _players)
             if (p.OwnedCustomDevices.Contains(id)) { p.ReceiveSkeleton(deviceType, runtime, name, skeleton); return; }
@@ -244,6 +251,11 @@ public partial class EnhancedInput
     private void RouteDeviceCustom(string deviceType, int runtime, string control, in ActionValue sample)
     {
         EnsureDefaultPlayer();
+        if (HasUsers)
+        {
+            var copy = sample;
+            RouteDeviceToUsers(deviceType, runtime, r => r.ReceiveCustom(deviceType, runtime, control, copy));
+        }
         var id = GetCustomDevice(deviceType, runtime)?.Id ?? $"{deviceType}:{runtime}";
         foreach (var p in _players)
             if (p.OwnedCustomDevices.Contains(id)) { p.ReceiveCustom(deviceType, runtime, control, sample); return; }
@@ -254,7 +266,7 @@ public partial class EnhancedInput
     /// <summary>Another live backend holds this record (so a new device must take another id).</summary>
     private bool TakenByAnotherDevice(InputDeviceInfo device, InputBackend backend, string type, int local)
     {
-        if (device?.Backend == null || !device.IsConnected || !_backends.Contains(device.Backend)) return false;
+        if (device?.Backend == null || !device.IsDeviceConnected || !_backends.Contains(device.Backend)) return false;
         return device.Backend != backend
             || !_runtimeIndex.TryGetValue((backend, type, local), out var index)
             || index != device.Index;
@@ -267,13 +279,18 @@ public partial class EnhancedInput
     private bool IsCurrentDeviceOf(InputBackend backend, string deviceType, int runtime)
     {
         var device = GetCustomDevice(deviceType, runtime);
-        return device != null && device.IsConnected && (backend == null || device.Backend == backend) && (backend == null || _backends.Contains(backend));
+        return device != null && device.IsDeviceConnected && (backend == null || device.Backend == backend) && (backend == null || _backends.Contains(backend));
     }
 
     private void RouteDeviceControl(string deviceType, int runtime, string control, Vector4 value, bool tracked, bool clear)
     {
         EnsureDefaultPlayer();
         var key = SourceKey.ForDeviceControl(deviceType, control, runtime);
+        if (HasUsers) RouteDeviceToUsers(deviceType, runtime, r =>
+        {
+            if (clear) r.ClearDeviceControl(key);
+            else r.ReceiveDeviceControl(key, value, tracked);
+        });
         var id = GetCustomDevice(deviceType, runtime)?.Id ?? $"{deviceType}:{runtime}";
         InputPlayer owner = null;
         foreach (var p in _players)

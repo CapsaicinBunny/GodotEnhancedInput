@@ -12,6 +12,14 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   (`Cleared`), then `Closed` is raised (a user closed from its own callback evaluates nothing after that step); a
   closed handle stays readable and rejects changes. A user does not mirror to Godot's InputMap. GDScript: `create_user`, `get_users`, `manual_route` and the
   user's snake_case members. A public API snapshot and GDScript parity tests guard the cutover.
+- Routes (phase 3, second step): `InputRoute.ForWindow(window)`, `ForDevices(devices)`, `ForDevices(DeviceFilter)`
+  (`AnyJoypad`, `UnclaimedJoypads`, `AnyXR`, `AnyBackendDevice`), `WithDevices`, `WithoutDevices`, `Replace` and
+  `Shared()`; `InputUser.SetRoute`/`TrySetRoute` and `RouteChanged`; `EnhancedInput.TransferDevice` and
+  `GetDeviceUsers`. Claims are exclusive unless every route claiming the same window or device is shared; a
+  conflict throws `InputRouteConflictException` and changes nothing; explicit claims take precedence over filters;
+  a user that loses a window or a device has its held input there cut off (`DeviceReassigned`, `DeviceDisconnected`),
+  never released. GDScript: `window_route`, `device_route`, `get_device_users`, `transfer_device`, `get_devices`,
+  `get_device`, the route's and the device's snake_case members, `set_route` and `try_set_route`.
 - A validation harness for the runtime work (docs/architecture.md §7): trace files and a recorder of every
   evaluation step, a comparer that reports the first divergent step with a replay command, golden traces, seeded
   property traces with shrinking, and latency tests through Godot's input path and real frames (RTV-4 … RTV-7).
@@ -27,6 +35,8 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   Action Event condition with no event picked), both warnings: such a step is never done, such a condition never holds.
 
 ### Changed
+- `InputDeviceInfo` is a `RefCounted` (it travels in routes, signals and GDScript), with `IsJoypad`. Its
+  `IsConnected` is now `IsDeviceConnected`: every Godot object already has an `IsConnected(signal, callable)`.
 - Layout overrides belong to their context: on a binding several contexts hold, an override for one context no
   longer applies to the others, and `Set…`, `GetOverride` and `Reset` work on the context they are given only
   (they used to reach another context's override for the same binding id). A player lookup with no context uses

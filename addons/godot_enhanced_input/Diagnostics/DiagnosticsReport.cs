@@ -198,7 +198,7 @@ public sealed class DiagnosticsReport
         return new DeviceReportEntry
         {
             Id = id, Name = info.Name ?? string.Empty, DisplayName = info.DisplayName ?? string.Empty, Kind = info.Kind, Role = info.Role,
-            Index = info.Index, Connected = info.IsConnected, Family = info.Family, Style = info.Style, VendorId = info.VendorId,
+            Index = info.Index, Connected = info.IsDeviceConnected, Family = info.Family, Style = info.Style, VendorId = info.VendorId,
             ProductId = info.ProductId, Guid = info.Guid ?? string.Empty, Serial = includeSerials ? info.Serial ?? string.Empty : string.Empty,
             HardwareFeatures = info.HardwareFeatures, Features = info.Features, CanVibrate = info.CanVibrate, HasLight = info.HasLight,
             HasMotionSensors = info.HasMotionSensors, Owner = info.Owner?.PlayerIndex ?? -1,

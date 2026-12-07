@@ -40,7 +40,7 @@ public sealed class RuntimeRetirementTests(EngineFixture fixture)
             Assert.Throws<InvalidOperationException>(() => host.AddBackend(backend));
             Assert.Empty(host.Backends);
             Assert.Null(backend.System);
-            Assert.False(backend.First.IsConnected);
+            Assert.False(backend.First.IsDeviceConnected);
             Assert.Null(backend.First.Backend);
         }
         finally { host.Free(); }
@@ -81,8 +81,8 @@ public sealed class RuntimeRetirementTests(EngineFixture fixture)
             Assert.NotEqual(backend.First.Index, backend.Second.Index);
 
             backend.Disconnect(1);
-            Assert.True(backend.First.IsConnected);
-            Assert.False(backend.Second.IsConnected);
+            Assert.True(backend.First.IsDeviceConnected);
+            Assert.False(backend.Second.IsDeviceConnected);
             Assert.Same(backend.Second, backend.Register(1));
         }
         finally { host.Free(); }

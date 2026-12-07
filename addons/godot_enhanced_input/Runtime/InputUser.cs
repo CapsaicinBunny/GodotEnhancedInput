@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -46,6 +47,33 @@ public sealed partial class InputUser : RefCounted
 
     /// <summary>How events reach the user; kept after <see cref="Close"/>.</summary>
     public InputRoute Route => _state?.Route;
+
+    /// <summary>Raised when the user's route changed (<see cref="SetRoute"/>, <see cref="EnhancedInput.TransferDevice"/>), after the change.</summary>
+    [Signal] public delegate void RouteChangedEventHandler(InputRoute route);
+
+    /// <summary>
+    /// Takes a new route (api-proposal.md §2.2). Transactional: on a conflict with another user's claims nothing
+    /// changes. What the user no longer receives (a window, a device claimed or selected before) ends as cut off with
+    /// <see cref="InputEndReason.DeviceReassigned"/>, never as a release; from the user's own callback, when its tick
+    /// ends. Raises <see cref="RouteChanged"/>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No route.</exception>
+    /// <exception cref="ArgumentException">An empty route, or a device of another host.</exception>
+    /// <exception cref="InputRouteConflictException">Another user claims what the route claims.</exception>
+    /// <exception cref="ObjectDisposedException">The user is closing or closed.</exception>
+    public void SetRoute(InputRoute route)
+    {
+        if (!TrySetRoute(route, out var conflicts)) throw new InputRouteConflictException(conflicts);
+    }
+
+    /// <summary>Like <see cref="SetRoute"/>, but a conflict is returned instead of thrown (empty on success).</summary>
+    public bool TrySetRoute(InputRoute route, out IReadOnlyList<InputRouteConflict> conflicts)
+    {
+        ThrowIfNotOpen();
+        bool ok = _state.Host.TrySetRoute(_state, route, out var found);
+        conflicts = found;
+        return ok;
+    }
 
     /// <summary>
     /// Ends the user, once: it stops taking changes, input it was given but has not evaluated yet is dropped, its held

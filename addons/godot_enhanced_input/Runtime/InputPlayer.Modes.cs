@@ -78,7 +78,7 @@ public partial class InputPlayer
         var list = new List<InputDeviceInfo>();
         if (GetParent() is not EnhancedInput system) return list;
         foreach (var device in system.Devices)
-            if (device.Owner == this || (device.Kind == InputDeviceKind.Joypad && device.IsConnected && JoypadDevices.Contains(device.Index))
+            if (device.Owner == this || (device.Kind == InputDeviceKind.Joypad && device.IsDeviceConnected && JoypadDevices.Contains(device.Index))
                 || (device.Kind == InputDeviceKind.Custom && OwnedCustomDevices.Contains(device.Id)))
                 list.Add(device);
         return list;
@@ -98,7 +98,7 @@ public partial class InputPlayer
         if (GetParent() is not EnhancedInput system) return list;
         foreach (var device in system.Devices)
         {
-            if (!device.IsConnected) continue;
+            if (!device.IsDeviceConnected) continue;
             bool usable = device.Kind switch
             {
                 InputDeviceKind.KeyboardMouse or InputDeviceKind.Pen => AcceptKeyboardMouse,

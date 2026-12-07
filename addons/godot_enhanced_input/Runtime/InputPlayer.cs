@@ -573,8 +573,16 @@ public partial class InputPlayer : Node, ISourceReader
                 };
                 if (allowed)
                 {
-                    if (!actionEvent.Pressed) StopInjectingCore(action);
-                    else if (FromNumbers(action, new Vector4(actionEvent.Strength, 0f, 0f, 0f)) is { } injected) StartInjectingCore(action, injected);
+                    if (!actionEvent.Pressed)
+                    {
+                        StopInjectingCore(action);
+                        _heldByActionEvents.Remove(action);
+                    }
+                    else if (FromNumbers(action, new Vector4(actionEvent.Strength, 0f, 0f, 0f)) is { } injected)
+                    {
+                        StartInjectingCore(action, injected);
+                        _heldByActionEvents.Add(action);
+                    }
                 }
             }
         }
@@ -633,6 +641,7 @@ public partial class InputPlayer : Node, ISourceReader
         bool replayOwnsIt = _replay != null && !_replayFeeding && reason != InputEndReason.Replay;
         if (replayOwnsIt) return;   // live cut-offs (focus loss…) do not reach a replay
         Raw.Clear(reason, force: true);
+        _heldByActionEvents.Clear();
         foreach (var state in GetAllStates()) ForgetBuffered(state.Action);
         foreach (var pair in _injections)
         {
@@ -643,6 +652,27 @@ public partial class InputPlayer : Node, ISourceReader
     }
 
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, InputEndReason> _injectionCuts = new();
+
+    // Actions held by InputEventAction events (a window's game action events), so a window's input can be cut alone.
+    private readonly System.Collections.Generic.HashSet<EnhancedInputAction> _heldByActionEvents = new();
+
+    /// <summary>
+    /// Cuts off what a window gave: keyboard, mouse, pen, touch and its game action events (raw and injected), as for
+    /// <see cref="ClearRawInput"/> but leaving joypads, backend devices, virtual controls and the game's own injections.
+    /// </summary>
+    internal void ClearWindowInput(InputEndReason reason)
+    {
+        Raw.ClearKeyboardMouse(reason);
+        Raw.ClearTouch(reason);
+        Raw.ClearInputMapActions(reason);
+        foreach (var action in _heldByActionEvents)
+        {
+            if (!_injections.TryGetValue(action, out var injection)) continue;
+            if (injection.Continuous || injection.HasPeak || injection.HasPending) _injectionCuts[action] = reason;
+            injection.Clear();
+        }
+        _heldByActionEvents.Clear();
+    }
 
     // ------------------------------------------------------------------
     //  View helpers for modifiers

@@ -94,12 +94,16 @@ public sealed class GdscriptParityTests
         Assert.Empty(undocumented);
         // And the other way: every method the page names as a call exists.
         var named = System.Text.RegularExpressions.Regex.Matches(docs, @"`([a-z][a-z0-9_]*)\(").Select(m => m.Groups[1].Value).Distinct();
-        var userNames = SnakeCase(typeof(InputUser));
-        Assert.DoesNotContain(named, n => !names.Contains(n) && !userNames.Contains(n));
-        Assert.DoesNotContain(userNames, n => !Documented(n));   // and every user method is on the page
+        // The user API's objects: users, routes, devices and route conflicts.
+        var objectNames = new[] { typeof(InputUser), typeof(InputRoute), typeof(InputDeviceInfo), typeof(InputRouteConflict) }
+            .SelectMany(SnakeCase).ToHashSet();
+        Assert.DoesNotContain(named, n => !names.Contains(n) && !objectNames.Contains(n));
+        Assert.DoesNotContain(objectNames, n => !Documented(n));   // and every method of theirs is on the page
         // Every reader of player 0 has a `_for` variant taking the player index.
-        // (The user API of phase 3 takes no player index: create_user, get_users and the route constructors have none.)
-        var withoutFor = names.Where(n => !n.EndsWith("_for") && n is not ("find_action" or "get_player" or "create_user" or "get_users" or "manual_route")
+        // (The user API of phase 3 takes no player index: users, devices and the route constructors have none.)
+        var withoutFor = names.Where(n => !n.EndsWith("_for") && n is not ("find_action" or "get_player" or "create_user" or "get_users"
+                                              or "manual_route" or "window_route" or "device_route" or "get_device_users" or "transfer_device"
+                                              or "get_devices" or "get_device")
                                           && !names.Contains(n + "_for")).ToList();
         Assert.Empty(withoutFor);
     }

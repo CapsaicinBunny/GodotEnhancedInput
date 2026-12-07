@@ -148,11 +148,11 @@ public class XRAndEyeTests
             player.GetValue(head).AsEuler().Y.Should().BeApproximately(0.3f, 1e-4f);
             var device = system.GetCustomDevice("eye", 0);
             device.Role.Should().Be(DeviceRole.EyeTracker);
-            device.IsConnected.Should().BeTrue();
+            device.IsDeviceConnected.Should().BeTrue();
 
             eyes.IsAvailable = false;
             system.Tick(Rig.Dt);
-            device.IsConnected.Should().BeFalse();
+            device.IsDeviceConnected.Should().BeFalse();
             system.Tick(Rig.Dt);
             player.GetValue(look).AsVector2().Should().Be(Vector2.Zero);
             player.GetState(look).EndReason.Should().Be(InputEndReason.DeviceDisconnected);

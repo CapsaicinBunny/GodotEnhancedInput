@@ -68,7 +68,7 @@ public partial class EnhancedInput
         if (_builtinDevicesAdded) return;
         _builtinDevicesAdded = true;
         _devices.Add(new InputDeviceInfo("keyboard_mouse", InputDeviceKind.KeyboardMouse, -1, "Keyboard and mouse") { Role = DeviceRole.KeyboardMouse });
-        _devices.Add(new InputDeviceInfo("touch", InputDeviceKind.Touch, -1, "Touchscreen") { Role = DeviceRole.Touchscreen, IsConnected = DisplayServer.IsTouchscreenAvailable() });
+        _devices.Add(new InputDeviceInfo("touch", InputDeviceKind.Touch, -1, "Touchscreen") { Role = DeviceRole.Touchscreen, IsDeviceConnected = DisplayServer.IsTouchscreenAvailable() });
         _devices.Add(new InputDeviceInfo("pen", InputDeviceKind.Pen, -1, "Pen") { Role = DeviceRole.Pen });
         foreach (var index in Input.GetConnectedJoypads()) ConnectJoypadRecord(index, ReadJoypad(index, GuidOf(index), null, null), out _, out _);
     }
@@ -88,7 +88,7 @@ public partial class EnhancedInput
         EnsureBuiltinDevices();
         InputDeviceInfo found = null;
         foreach (var device in _devices)
-            if (device.Kind == InputDeviceKind.Joypad && device.Index == index && (found == null || device.IsConnected)) found = device;
+            if (device.Kind == InputDeviceKind.Joypad && device.Index == index && (found == null || device.IsDeviceConnected)) found = device;
         return found;
     }
 

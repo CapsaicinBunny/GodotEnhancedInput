@@ -601,6 +601,16 @@ public sealed partial class RawInputState
         _gestureTracks.Clear();
     }
 
+    /// <summary>Cuts off every game action channel (InputEventAction input of a window that is no longer the player's).</summary>
+    public void ClearInputMapActions(InputEndReason reason = InputEndReason.DeviceReassigned)
+    {
+        if (Frozen) return;
+        _scratch.Clear();
+        foreach (var key in _current.Keys)
+            if (key.Kind == RawKind.InputMapAction) _scratch.Add(key);
+        foreach (var key in _scratch) Cancel(key, reason);
+    }
+
     /// <summary>Cuts off every keyboard, mouse-button and pen channel (keyboard and mouse move to another player).</summary>
     public void ClearKeyboardMouse(InputEndReason reason = InputEndReason.DeviceReassigned)
     {

@@ -304,7 +304,7 @@ public class ApiBoundaryTests
             .ToList();
         var names = methods.Select(m => m.Name).ToHashSet();
         // A lookup, the player itself, and the user API of phase 3 (which takes no player index).
-        var withoutPlayer = new[] { "find_action", "get_player", "create_user", "get_users", "manual_route" };
+        var withoutPlayer = new[] { "find_action", "get_player", "create_user", "get_users", "manual_route", "window_route", "device_route", "get_device_users", "transfer_device", "get_devices", "get_device" };
         foreach (var method in methods.Where(m => !m.Name.EndsWith("_for", StringComparison.Ordinal) && !withoutPlayer.Contains(m.Name)))
         {
             names.Should().Contain(method.Name + "_for", $"{method.Name} reads player 0, so a script needs it for the others too");

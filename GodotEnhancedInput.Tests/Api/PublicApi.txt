@@ -1217,6 +1217,11 @@ class GodotEnhancedInput.DeviceCondition : GodotEnhancedInput.InputCondition
   public GodotEnhancedInput.InputDeviceKind Kind { get; set; }
   public override bool Evaluate(in GodotEnhancedInput.ConditionContext context)
   public override string Describe()
+enum GodotEnhancedInput.DeviceFilter : int
+  AnyJoypad = 0
+  UnclaimedJoypads = 1
+  AnyXR = 2
+  AnyBackendDevice = 3
 enum GodotEnhancedInput.DeviceGroup : int
   Gamepads = 0
   Handhelds = 1
@@ -1441,6 +1446,8 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   protected void EmitSignalUserCreated(GodotEnhancedInput.InputUser user)
   public .ctor()
   public Godot.Collections.Array<GodotEnhancedInput.DeviceProfile> DeviceProfiles { get; set; }
+  public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_devices()
+  public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_device_users(GodotEnhancedInput.InputDeviceInfo device)
   public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_users()
   public Godot.Collections.Dictionary get_custom(Godot.Variant action)
   public Godot.Collections.Dictionary get_custom_for(Godot.Variant action, int player)
@@ -1475,12 +1482,15 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public GodotEnhancedInput.InputDeviceInfo GetDevice(string id)
   public GodotEnhancedInput.InputDeviceInfo GetDeviceForChannel(GodotEnhancedInput.SourceKey channel)
   public GodotEnhancedInput.InputDeviceInfo GetJoypadDevice(int index)
+  public GodotEnhancedInput.InputDeviceInfo get_device(string id)
   public GodotEnhancedInput.InputPlayer AddPlayer()
   public GodotEnhancedInput.InputPlayer GetDeviceOwner(GodotEnhancedInput.InputDeviceInfo device)
   public GodotEnhancedInput.InputPlayer GetJoypadOwner(int device)
   public GodotEnhancedInput.InputPlayer GetPlayer(int index = 0)
   public GodotEnhancedInput.InputPlayer get_player(int index)
+  public GodotEnhancedInput.InputRoute device_route(Godot.Variant devices_or_filter)
   public GodotEnhancedInput.InputRoute manual_route()
+  public GodotEnhancedInput.InputRoute window_route(Godot.Window window)
   public GodotEnhancedInput.InputUser CreateUser(GodotEnhancedInput.InputRoute route, GodotEnhancedInput.InputUserOptions options = null)
   public GodotEnhancedInput.InputUser GetUser(GodotEnhancedInput.InputUserId id)
   public GodotEnhancedInput.InputUser create_user(GodotEnhancedInput.InputRoute route, GodotEnhancedInput.InputUserOptions options)
@@ -1491,6 +1501,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputBackend> Backends { get; }
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputDeviceInfo> Devices { get; }
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputPlayer> Players { get; }
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputUser> GetDeviceUsers(GodotEnhancedInput.InputDeviceInfo device)
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputUser> Users { get; }
   public System.Collections.Generic.List<GodotEnhancedInput.InputPlayer> GetReconnectCandidates(int device)
   public System.Collections.Generic.List<int> ConnectedJoypads { get; }
@@ -1518,6 +1529,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public bool is_value_valid_for(Godot.Variant action, int player)
   public bool set_layout(string layout)
   public bool set_layout_for(string layout, int player)
+  public bool transfer_device(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser user)
   public bool was_completed(Godot.Variant action)
   public bool was_completed_for(Godot.Variant action, int player)
   public bool was_pressed(Godot.Variant action)
@@ -1591,6 +1603,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public void SetDevicePose(string deviceType, int index, string poseName, in GodotEnhancedInput.InputPose pose)
   public void SetDeviceSkeleton(string deviceType, int index, string name, GodotEnhancedInput.InputSkeleton skeleton)
   public void Tick(double delta)
+  public void TransferDevice(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser to)
   public void VerifyConnectedDevices()
 delegate GodotEnhancedInput.EnhancedInput.DeviceConnectionChangedEventHandler(string deviceId, bool connected) -> void
 delegate GodotEnhancedInput.EnhancedInput.JoypadAssignedEventHandler(GodotEnhancedInput.InputPlayer player, int device) -> void
@@ -2200,26 +2213,33 @@ class GodotEnhancedInput.InputDebugOverlay : Godot.CanvasLayer
   public override void _Ready()
   public string Text { get; }
   public void Refresh()
-sealed class GodotEnhancedInput.InputDeviceInfo
+sealed class GodotEnhancedInput.InputDeviceInfo : Godot.RefCounted
+  public .ctor()
   public GodotEnhancedInput.ControllerFamily Family { get; }
   public GodotEnhancedInput.ControllerFeatures Features { get; }
   public GodotEnhancedInput.ControllerFeatures HardwareFeatures { get; }
   public GodotEnhancedInput.DeviceProfile Profile { get; }
   public GodotEnhancedInput.DeviceRole Role { get; }
+  public GodotEnhancedInput.DeviceRole get_role()
   public GodotEnhancedInput.InputBackend Backend { get; }
   public GodotEnhancedInput.InputDeviceKind Kind { get; }
+  public GodotEnhancedInput.InputDeviceKind get_kind()
   public GodotEnhancedInput.InputDeviceLayout Layout { get; }
   public GodotEnhancedInput.InputPlayer Owner { get; }
   public GodotEnhancedInput.JoypadStyle Style { get; }
   public bool CanVibrate { get; }
   public bool HasLight { get; }
   public bool HasMotionSensors { get; }
-  public bool IsConnected { get; }
+  public bool IsDeviceConnected { get; }
+  public bool IsJoypad { get; }
+  public bool is_device_connected()
+  public bool is_joypad()
   public int ConnectionCount { get; }
   public int Index { get; }
   public int PreviousIndex { get; }
   public int ProductId { get; }
   public int VendorId { get; }
+  public int get_index()
   public override string ToString()
   public static GodotEnhancedInput.DeviceRole GuessJoypadRole(string name)
   public string DeviceType { get; }
@@ -2229,6 +2249,12 @@ sealed class GodotEnhancedInput.InputDeviceInfo
   public string ModelKey { get; }
   public string Name { get; }
   public string Serial { get; }
+  public string get_device_type()
+  public string get_display_name()
+  public string get_guid()
+  public string get_id()
+  public string get_name()
+  public string get_serial()
   public ulong ConnectedAtMs { get; }
 enum GodotEnhancedInput.InputDeviceKind : int
   Other = 0
@@ -2823,9 +2849,50 @@ sealed class GodotEnhancedInput.InputRecording
   public void ReplayInto(GodotEnhancedInput.InputPlayer player)
 sealed class GodotEnhancedInput.InputRoute : Godot.RefCounted
   public .ctor()
+  public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_devices()
+  public Godot.Window Window { get; }
+  public Godot.Window get_window()
+  public GodotEnhancedInput.DeviceFilter? Filter { get; }
+  public GodotEnhancedInput.InputRoute Replace(GodotEnhancedInput.InputDeviceInfo from, GodotEnhancedInput.InputDeviceInfo to)
+  public GodotEnhancedInput.InputRoute Shared()
+  public GodotEnhancedInput.InputRoute WithDevices(params GodotEnhancedInput.InputDeviceInfo[] devices)
+  public GodotEnhancedInput.InputRoute WithoutDevices(params GodotEnhancedInput.InputDeviceInfo[] devices)
+  public GodotEnhancedInput.InputRoute replace(GodotEnhancedInput.InputDeviceInfo from, GodotEnhancedInput.InputDeviceInfo to)
+  public GodotEnhancedInput.InputRoute shared()
+  public GodotEnhancedInput.InputRoute with_devices(Godot.Collections.Array devices)
+  public GodotEnhancedInput.InputRoute without_devices(Godot.Collections.Array devices)
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputDeviceInfo> Devices { get; }
   public bool IsManual { get; }
+  public bool IsShared { get; }
+  public bool is_manual()
+  public bool is_shared()
   public override string ToString()
+  public static GodotEnhancedInput.InputRoute ForDevices(GodotEnhancedInput.DeviceFilter filter)
+  public static GodotEnhancedInput.InputRoute ForDevices(params GodotEnhancedInput.InputDeviceInfo[] devices)
+  public static GodotEnhancedInput.InputRoute ForWindow(Godot.Window window)
   public static GodotEnhancedInput.InputRoute Manual()
+  public string get_filter()
+sealed class GodotEnhancedInput.InputRouteConflict : Godot.RefCounted
+  public .ctor()
+  public Godot.Window Window { get; }
+  public Godot.Window get_window()
+  public GodotEnhancedInput.DeviceFilter? Filter { get; }
+  public GodotEnhancedInput.InputDeviceInfo Device { get; }
+  public GodotEnhancedInput.InputDeviceInfo get_device()
+  public GodotEnhancedInput.InputRouteConflictReason Reason { get; }
+  public GodotEnhancedInput.InputRouteConflictReason get_reason()
+  public GodotEnhancedInput.InputUser Holder { get; }
+  public GodotEnhancedInput.InputUser get_holder()
+  public override string ToString()
+  public string What { get; }
+  public string get_filter()
+  public string get_message()
+sealed class GodotEnhancedInput.InputRouteConflictException : System.InvalidOperationException
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputRouteConflict> Conflicts { get; }
+enum GodotEnhancedInput.InputRouteConflictReason : int
+  ClaimedExclusively = 0
+  NotShared = 1
+  FiltersOverlap = 2
 readonly struct GodotEnhancedInput.InputSample
   public .ctor(GodotEnhancedInput.ActionValue value, bool isTracked, bool isValid, double timestamp)
   public GodotEnhancedInput.ActionValue Value { get; }
@@ -3074,24 +3141,30 @@ abstract class GodotEnhancedInput.InputTrigger : Godot.Resource
   public virtual bool SupportsFieldTargeting { get; }
 sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public .ctor()
+  public Godot.Collections.Array<GodotEnhancedInput.InputRouteConflict> try_set_route(GodotEnhancedInput.InputRoute route)
   public GodotEnhancedInput.EnhancedInput Host { get; }
   public GodotEnhancedInput.EnhancedInput get_host()
   public GodotEnhancedInput.InputRoute Route { get; }
   public GodotEnhancedInput.InputRoute get_route()
   public GodotEnhancedInput.InputUserId Id { get; }
   public bool IsOpen { get; }
+  public bool TrySetRoute(GodotEnhancedInput.InputRoute route, out System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputRouteConflict> conflicts)
   public bool feed(Godot.InputEvent event)
   public bool is_open()
+  public bool set_route(GodotEnhancedInput.InputRoute route)
   public event GodotEnhancedInput.InputUser.ClosedEventHandler Closed
+  public event GodotEnhancedInput.InputUser.RouteChangedEventHandler RouteChanged
   public override string ToString()
   public string Name { get; set; }
   public string get_id()
   public string get_name()
   public void Close()
   public void Feed(Godot.InputEvent event)
+  public void SetRoute(GodotEnhancedInput.InputRoute route)
   public void close()
   public void set_name(string name)
 delegate GodotEnhancedInput.InputUser.ClosedEventHandler() -> void
+delegate GodotEnhancedInput.InputUser.RouteChangedEventHandler(GodotEnhancedInput.InputRoute route) -> void
 readonly struct GodotEnhancedInput.InputUserId : System.IEquatable<GodotEnhancedInput.InputUserId>
   public bool Equals(GodotEnhancedInput.InputUserId other)
   public bool IsValid { get; }
@@ -3679,6 +3752,7 @@ sealed class GodotEnhancedInput.RawInputState
   public void Clear(GodotEnhancedInput.InputEndReason reason, bool force = false)
   public void ClearCustomDevice(string deviceType, int device, GodotEnhancedInput.InputEndReason reason = 1)
   public void ClearDevice(int device, GodotEnhancedInput.InputEndReason reason = 1)
+  public void ClearInputMapActions(GodotEnhancedInput.InputEndReason reason = 5)
   public void ClearKeyboardMouse(GodotEnhancedInput.InputEndReason reason = 5)
   public void ClearTouch(GodotEnhancedInput.InputEndReason reason = 5)
   public void CollectActiveChannels(System.Collections.Generic.List<GodotEnhancedInput.SourceKey> into, float threshold = 0.0001f)

@@ -1,3 +1,5 @@
+using Godot;
+
 namespace GodotEnhancedInput;
 
 /// <summary>What a device is for, as far as the plugin can tell (from a <see cref="DeviceProfile"/> or its name).</summary>
@@ -66,10 +68,15 @@ public enum DeviceRoles
 /// <summary>
 /// One input device known to <see cref="EnhancedInput"/>: the keyboard and mouse, the touchscreen, the
 /// pen, each joypad, and each device of a custom backend. Joypads are identified by their GUID when
-/// connected, so a different pad that later gets the same index is a different device.
+/// connected, so a different pad that later gets the same index is a different device. A host keeps one object per
+/// device for its whole life, so it can be compared by reference, kept in a route and passed to GDScript.
 /// </summary>
-public sealed class InputDeviceInfo
+[GlobalClass]
+public sealed partial class InputDeviceInfo : RefCounted
 {
+    /// <summary>For Godot only: a device made this way is known to no host.</summary>
+    public InputDeviceInfo() : this(string.Empty, InputDeviceKind.Other, -1, string.Empty) => IsDeviceConnected = false;
+
     internal InputDeviceInfo(string id, InputDeviceKind kind, int index, string name)
     {
         Id = id;
@@ -130,6 +137,9 @@ public sealed class InputDeviceInfo
     /// <summary>The device family (for prompts and players' device filters).</summary>
     public InputDeviceKind Kind { get; }
 
+    /// <summary>Whether the device is a joypad (<see cref="Kind"/> is <see cref="InputDeviceKind.Joypad"/>).</summary>
+    public bool IsJoypad => Kind == InputDeviceKind.Joypad;
+
     /// <summary>The current joypad index or custom device index (−1 for keyboard, touch and pen). A pad can come back under another index.</summary>
     public int Index { get; internal set; }
 
@@ -152,7 +162,7 @@ public sealed class InputDeviceInfo
     public InputBackend Backend { get; internal set; }
 
     /// <summary>Whether the device is connected now.</summary>
-    public bool IsConnected { get; internal set; } = true;
+    public bool IsDeviceConnected { get; internal set; } = true;
 
     /// <summary>Whether the device can vibrate (joypads Godot reports as such; backend devices say so).</summary>
     public bool CanVibrate { get; internal set; }
@@ -190,7 +200,7 @@ public sealed class InputDeviceInfo
         : Name;
 
     /// <inheritdoc/>
-    public override string ToString() => $"{Id} ({Kind}, {Role}{(IsConnected ? "" : ", disconnected")})";
+    public override string ToString() => $"{Id} ({Kind}, {Role}{(IsDeviceConnected ? "" : ", disconnected")})";
 
     /// <summary>Guesses the role of a joypad from its name.</summary>
     public static DeviceRole GuessJoypadRole(string name)

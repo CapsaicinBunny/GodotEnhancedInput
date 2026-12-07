@@ -82,7 +82,7 @@ public partial class InputPlayer
         foreach (var id in OwnedCustomDevices)
         {
             var info = system.GetDevice(id);
-            if (info?.Backend == null || !info.IsConnected || HasPendingHapticStop(id)) continue;
+            if (info?.Backend == null || !info.IsDeviceConnected || HasPendingHapticStop(id)) continue;
             _deviceForces[id] = force;
             info.Backend.SetForceFeedback(info, scaled);
         }

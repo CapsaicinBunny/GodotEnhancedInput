@@ -77,7 +77,8 @@ never polls global input (`InputMap`, `Input`): InputMap polling is a main-host 
 check this and throw `InvalidOperationException`.
 
 `InputDeviceInfo` becomes a `RefCounted`, so it can travel in signals and GDScript. `IsJoypad` is new, a
-shortcut for `Kind == InputDeviceKind.Joypad`.
+shortcut for `Kind == InputDeviceKind.Joypad`. Its `IsConnected` becomes `IsDeviceConnected` (GDScript
+`is_device_connected()`): every Godot object already has an `IsConnected(signal, callable)`.
 
 ### 2.2 `InputRoute`: how events reach a user
 
@@ -160,6 +161,28 @@ exclusive unless it is `Shared()`.
 
 Per-device signals on the user: `DeviceLost(device)` and `DeviceRegained(device)` for each routed device, and
 `HasDevices` with `DevicesAvailableChanged(bool)` for "none of its devices is left".
+
+**As built (phase 3, slice 2).** Window, device and filter routes, claims and conflicts (rules 1, 2, 4), transfer
+(rule 3), cuts on losing a window or a device (rule 9, `DeviceReassigned`; a disconnect cuts with
+`DeviceDisconnected`) and the commit after the step (rule 8: a user re-routed from its own callback has its cut
+applied when its tick ends; claims change at once, so a second conflicting call in the same callback throws).
+Details settled while building:
+- `ForDevices` takes joypads and backend devices only. The keyboard, mouse, touch and pen come with a window.
+- Every `UnclaimedJoypads` route receives the pads nothing else claims or selects (it never conflicts).
+- `AnyXR` and `AnyBackendDevice` overlap (an XR device is a backend device), so two exclusive routes with them
+  conflict like two `AnyJoypad` routes.
+- A window claim on a window other than the host's own adds a relay node to it; a window attached for players
+  already hands its events to users. A claimed window that leaves the tree cuts its users' held input with
+  `FocusLost` and keeps the claim.
+- Until slice 4 retires the player entry points, players keep receiving as before: routes exclude other users,
+  not players. With the players' `JoinMode.OnButtonPress`, a joining press is consumed before routing, so a user
+  that claims the pad does not get that press.
+- A window's relay hands users only that window's events (keyboard, mouse, touch, pen, gestures) and its game
+  action events: Godot gives pad and MIDI events to every window, and those reach users through the host only.
+- Losing a window cuts what it gave: keys, mouse, pen, touch and game action events, raw or injected.
+Still to come (slice 2b): hotplug signals (`DeviceLost`, `DeviceRegained`, `HasDevices`), reconnecting to users,
+`UnclaimedDeviceUsed` and the consumed join event (rules 5, 6), pointer regions (rule 7) and InputMap polling
+(rule 10).
 
 ### 2.3 `InputUser`: one independent consumer
 
@@ -825,10 +848,13 @@ exposes the C# members under their C# names; those are not a second supported AP
 | `InputUser` | `is_open`, `get_id`, `get_name`, `set_name`, `get_host`, `close`; `get_route`, `set_route`, `try_set_route` (returns the conflicts, empty on success); `is_triggered`, `is_input_down`, `was_pressed`, `was_released`, `was_started`, `was_triggered`, `was_completed`, `was_canceled`, `was_triggered_within`, `consume_triggered`, `get_phase`, `get_state` and `get_all_states` (`Dictionary` values); the value getters `get_bool`, `get_axis`, `get_int`, `get_option_id`, `get_vector`, `get_vector3`, `get_vector4`, `get_rotation`, `get_pose`, `get_pose2d`, `get_ray`, `get_touch`, `get_pen`, `get_skeleton`, `get_custom`, `get_sample`, `has_value`, `read` (the `ActionValue` as a `Dictionary`); `load_configuration`, `find_action`, `find_context`, `push_context`, `switch_context`, `remove_context`, `clear_contexts`, `get_contexts`, `get_context_priority`, `create_scope`, `refresh_bindings`, `set_action_enabled`, `is_action_enabled`; `on(action, events, callable)`, `on_triggered`, `on_started`, `on_completed`, `on_canceled`, `unbind_all`; `inject`, `start_injecting`, `stop_injecting`, `set_virtual_control`, `add_to_virtual_control`, `cancel_virtual_control`, `feed`, `clear_input`; `has_devices`; properties `process`, `physics`, `layouts`, `rebinding`, `profiles`, `modes`, `prompts`, `haptics`, `sensors`, `recording`, `view`, `ownership`, `diagnostics` |
 | `InputFrame` | the query methods and value getters above, except `consume_triggered` |
 | Feature objects | their C# members in snake_case (`user.layouts.set("left_handed")`, `user.prompts.text(jump)`, `user.recording.replay_file(path)`) |
-| `InputDeviceInfo` | its members in snake_case (`is_joypad()`, `get_kind()`, `get_name()`, `get_guid()`, …) |
+| `InputDeviceInfo` | its members in snake_case (`is_joypad()`, `get_kind()`, `get_name()`, `get_guid()`, …; `is_device_connected()`, since `is_connected` is Godot's signal query) |
 
 Every public C# member of §2 has its snake_case form; the table names them for the core types and gives the rule
 for the others. Godot keeps exposing the C# names too, but only the snake_case forms are the supported GDScript API.
+Godot's C# binding also lets a script write any property that has a setter, `internal` included, and any field by
+name (`device.Index = 7`, `route.set("_built", false)`); C# cannot hide them. Writing them is not supported: the
+snake_case members read, and the objects' own methods change.
 
 Rules:
 
