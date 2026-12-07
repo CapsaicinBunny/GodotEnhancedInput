@@ -126,6 +126,7 @@ public partial class EnhancedInput
             state.ConfigurationHolds.Clear();
             Step(runtime.ReleaseAllSubscriptions);
             Step(runtime.ReleaseAllHapticOutputs);
+            Step(runtime.RetryHapticStops);   // the last chance for a stop that failed: the runtime goes now
             Step(() => InputMapBridge.Forget(runtime));
             Step(() => { if (runtime.GetParent() == this) RemoveChild(runtime); });
             runtime.Free();

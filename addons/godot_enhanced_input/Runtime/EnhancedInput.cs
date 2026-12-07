@@ -360,6 +360,8 @@ public partial class EnhancedInput : Node
         if (Instance == this) Instance = null;
     }
 
+    // The host leaving the tree or being deleted: nothing its players or its users started keeps running on their
+    // devices or in the InputMap. (A user's runtime mirrors nothing to the InputMap.)
     private void ReleasePlayerOutputs(bool final = false)
     {
         foreach (var player in _players.ToArray())
@@ -368,6 +370,12 @@ public partial class EnhancedInput : Node
             player.ReleaseInputMapOutput();
             player.ReleaseAllHapticOutputs();
             if (final) player.RetryHapticStops();
+        }
+        foreach (var runtime in UserRuntimes())
+        {
+            if (!IsInstanceValid(runtime)) continue;
+            runtime.ReleaseAllHapticOutputs();
+            if (final) runtime.RetryHapticStops();
         }
     }
 

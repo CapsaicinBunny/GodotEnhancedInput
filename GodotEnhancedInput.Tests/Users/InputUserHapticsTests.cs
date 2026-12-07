@@ -297,4 +297,36 @@ public sealed class InputUserHapticsTests
         }
         finally { host.Free(); }
     }
+
+    // The host leaves the tree, then is deleted: what its users started on their pads stops, as for its players.
+    [Fact]
+    public void AHostLeavingTheTree_StopsItsUsersOutputs()
+    {
+        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+        var tree = (SceneTree)Engine.GetMainLoop();
+        try
+        {
+            tree.Root.AddChild(host);
+            host.NotifyJoypadConnection(0, true, "guid-e", "serial-e", "DualSense Wireless Controller");
+            var pad = host.GetJoypadDevice(0);
+            var output = new Pad();
+            var user = host.CreateUser(InputRoute.ForDevices(pad));
+            user.Haptics.Output = output;
+            user.Haptics.Rumble(0f, 0.6f, 10f);
+            user.Haptics.SetTriggerResistance(TriggerSide.Left, TriggerResistance.Feedback(0.1f, 0.5f));
+            user.Haptics.SetForceFeedback(ForceFeedback.Centering());
+            host.Tick(Rig.Dt);
+            Assert.Equal(0.6f, output.Strong(0), 3);
+
+            tree.Root.RemoveChild(host);
+            Assert.Equal(0f, output.Strong(0));
+            Assert.Equal(TriggerResistanceMode.Off, output.Triggers[(0, TriggerSide.Left)].Mode);
+            Assert.Equal(ForceFeedback.None, output.Forces[0]);
+        }
+        finally
+        {
+            host.GetParent()?.RemoveChild(host);
+            host.Free();
+        }
+    }
 }
