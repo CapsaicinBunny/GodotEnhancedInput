@@ -1802,19 +1802,23 @@ class GodotEnhancedInput.EnhancedInputConfig : GodotEnhancedInput.EnhancedInputR
   public string[] ProfilePresets { get; set; }
 class GodotEnhancedInput.EnhancedInputContextNode : Godot.Node
   public .ctor()
+  public Godot.NodePath UserNode { get; set; }
   public GodotEnhancedInput.EnhancedInputMappingContext Context { get; set; }
-  public GodotEnhancedInput.InputPlayer Player { get; set; }
+  public GodotEnhancedInput.InputUser TargetUser { get; }
+  public GodotEnhancedInput.InputUser User { get; set; }
+  public GodotEnhancedInput.InputUser get_user()
   public bool Active { get; set; }
   public bool IgnoreHeldSourcesUntilReleased { get; set; }
   public bool IsHolding { get; }
   public bool OnlyWhileParentVisible { get; set; }
   public bool UseContextPriority { get; set; }
-  public int PlayerIndex { get; set; }
+  public bool is_holding()
   public int Priority { get; set; }
   public override void _EnterTree()
   public override void _ExitTree()
   public override void _Ready()
   public void Refresh()
+  public void set_user(GodotEnhancedInput.InputUser user)
 class GodotEnhancedInput.EnhancedInputDebuggerPlugin : Godot.EditorDebuggerPlugin
   public .ctor()
   public override bool _Capture(string message, Godot.Collections.Array data, int sessionId)
@@ -2283,19 +2287,24 @@ sealed class GodotEnhancedInput.InputControlEntry
 class GodotEnhancedInput.InputDebugOverlay : Godot.CanvasLayer
   public .ctor()
   public Godot.Key ToggleKey { get; set; }
-  public GodotEnhancedInput.EnhancedInput System { get; set; }
+  public Godot.NodePath UserNode { get; set; }
+  public GodotEnhancedInput.EnhancedInput Host { get; set; }
+  public GodotEnhancedInput.EnhancedInput get_host()
+  public GodotEnhancedInput.InputUser User { get; set; }
+  public GodotEnhancedInput.InputUser get_user()
   public System.Collections.Generic.IReadOnlyList<string> History { get; }
   public bool OnlyActiveActions { get; set; }
   public bool StartVisible { get; set; }
   public int FontSize { get; set; }
   public int HistoryLength { get; set; }
-  public int PlayerIndex { get; set; }
   public override void _ExitTree()
   public override void _Input(Godot.InputEvent event)
   public override void _Process(double delta)
   public override void _Ready()
   public string Text { get; }
   public void Refresh()
+  public void set_host(GodotEnhancedInput.EnhancedInput host)
+  public void set_user(GodotEnhancedInput.InputUser user)
 sealed class GodotEnhancedInput.InputDeviceInfo : Godot.RefCounted
   public .ctor()
   public GodotEnhancedInput.ControllerFamily Family { get; }
@@ -5159,27 +5168,31 @@ readonly struct GodotEnhancedInput.TouchContact
   public ulong TimestampUsec { get; init; }
 abstract class GodotEnhancedInput.TouchControl : Godot.Control
   protected .ctor()
-  protected GodotEnhancedInput.InputPlayer Player { get; }
+  protected GodotEnhancedInput.InputUser Writer { get; }
   protected abstract bool OnPointerDown(int pointer, Godot.Vector2 localPosition)
   protected abstract void OnPointerUp(int pointer)
   protected readonly System.Collections.Generic.HashSet<int> Pointers
+  protected virtual System.Collections.Generic.IEnumerable<string> WrittenControls { get; }
   protected virtual void OnPointerMove(int pointer, Godot.Vector2 localPosition, Godot.Vector2 relative)
+  public Godot.NodePath UserNode { get; set; }
   public Godot.Rect2 GetSafeArea()
   public Godot.Rect2? SafeAreaOverride { get; set; }
-  public GodotEnhancedInput.InputPlayer TargetPlayer { get; set; }
+  public GodotEnhancedInput.InputUser TargetUser { get; }
+  public GodotEnhancedInput.InputUser User { get; set; }
+  public GodotEnhancedInput.InputUser get_user()
   public GodotEnhancedInput.TouchControlVisibility Visibility { get; set; }
   public bool AcceptMouse { get; set; }
   public bool Editing { get; set; }
   public bool HandlePointerEvent(Godot.InputEvent event)
   public bool KeepInSafeArea { get; set; }
   public const int MousePointer = -100
-  public int PlayerIndex { get; set; }
   public override void _Input(Godot.InputEvent event)
   public override void _Notification(int what)
   public override void _Ready()
   public string ControlName { get; set; }
   public void FitToSafeArea()
   public void ReleaseAll()
+  public void set_user(GodotEnhancedInput.InputUser user)
 enum GodotEnhancedInput.TouchControlVisibility : int
   Always = 0
   TouchscreenOnly = 1
@@ -5203,6 +5216,7 @@ class GodotEnhancedInput.TouchLayoutRoot : Godot.Control
   public override void _Ready()
   public void Apply()
 class GodotEnhancedInput.TouchZone : GodotEnhancedInput.TouchControl
+  protected override System.Collections.Generic.IEnumerable<string> WrittenControls { get; }
   protected override bool OnPointerDown(int pointer, Godot.Vector2 localPosition)
   protected override void OnPointerMove(int pointer, Godot.Vector2 localPosition, Godot.Vector2 relative)
   protected override void OnPointerUp(int pointer)

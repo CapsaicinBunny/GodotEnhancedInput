@@ -13,7 +13,8 @@ public partial class InputPlayer
     public string DescribeState(bool onlyActive = false)
     {
         var text = new StringBuilder();
-        text.Append($"Player {PlayerIndex}  tick {_tick}");
+        // A user's runtime is no player: it is named by its user.
+        text.Append(OwningUser is { } user ? $"User {user.Name} ({user.Id})  tick {_tick}" : $"Player {PlayerIndex}  tick {_tick}");
         if (IsTreePaused) text.Append("  [tree paused]");
         text.AppendLine();
 

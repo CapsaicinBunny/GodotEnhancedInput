@@ -31,14 +31,14 @@ public partial class VirtualButton : TouchControl
     /// <inheritdoc/>
     protected override bool OnPointerDown(int pointer, Vector2 localPosition)
     {
-        Player?.SetVirtualControl(ControlName, 1f);
+        Writer?.SetVirtualControl(ControlName, 1f);
         return true;
     }
 
     /// <inheritdoc/>
     protected override void OnPointerUp(int pointer)
     {
-        if (Pointers.Count == 0) Player?.SetVirtualControl(ControlName, 0f);
+        if (Pointers.Count == 0) Writer?.SetVirtualControl(ControlName, 0f);
     }
 
     /// <inheritdoc/>

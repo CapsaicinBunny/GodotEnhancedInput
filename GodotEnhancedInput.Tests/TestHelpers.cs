@@ -43,6 +43,36 @@ public sealed class Rig : IDisposable
     }
 }
 
+/// <summary>
+/// One user on a host of its own in <see cref="TickMode.Manual"/>, with a manual route (it receives only what it is
+/// fed): the user API's counterpart of <see cref="Rig"/>. Frees the host on dispose.
+/// </summary>
+public sealed class UserRig : IDisposable
+{
+    public EnhancedInput Host { get; } = new() { IsMainHost = false, TickMode = TickMode.Manual };
+
+    public InputUser User { get; }
+
+    public UserRig() => User = Host.CreateUser(InputRoute.Manual());
+
+    public UserRig Add(EnhancedInputMappingContext context)
+    {
+        User.PushContext(context);
+        return this;
+    }
+
+    public UserRig Tick(int ticks = 1, double dt = Rig.Dt)
+    {
+        for (int i = 0; i < ticks; i++) Host.Tick(dt);
+        return this;
+    }
+
+    public void Dispose()
+    {
+        if (GodotObject.IsInstanceValid(Host)) Host.Free();
+    }
+}
+
 public static class Make
 {
     public static EnhancedInputAction Action(string name, ActionValueKind kind = ActionValueKind.Digital) => EnhancedInputAction.Create(name, kind);

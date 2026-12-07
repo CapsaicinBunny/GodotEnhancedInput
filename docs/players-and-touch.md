@@ -101,7 +101,9 @@ bind like any other source:
 | `VirtualButton` | 1 while any finger that started on it is down, else 0 | `ForVirtual("touch_jump")` + `PressedTrigger` (or any trigger) |
 | `TouchZone` | the drag of a finger that started inside it, per tick, × `Sensitivity`; optionally 1 to `PressedControlName` while touched | `ForVirtual("touch_look")` on an `Axis2D` look action |
 
-Common settings: `ControlName` (the virtual control), `PlayerIndex` (or `TargetPlayer` in code),
+Common settings: `ControlName` (the virtual control), `UserNode` (the `InputUserNode` whose user it writes to;
+or `User` in code; with neither it writes nowhere; a press stays with the user it started on, and changing the
+target mid-press cuts the old user's control off),
 `AcceptMouse` (drive it with the left mouse button for desktop testing; touch-emulated clicks are
 ignored), `Visibility` (`Always` or `TouchscreenOnly`).
 

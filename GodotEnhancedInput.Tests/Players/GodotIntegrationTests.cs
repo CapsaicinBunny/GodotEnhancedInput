@@ -130,34 +130,6 @@ public class GodotIntegrationTests(EngineFixture fixture)
         }
     }
 
-    // ------------------------------------------------------------------
-    //  Scene-local contexts
-    // ------------------------------------------------------------------
-
-    [Fact]
-    public void ContextNode_IsActiveWhileInTheTree_AndWhileItsParentShows()
-    {
-        var menu = Make.Context("menu");
-        using var rig = new Rig();
-        var parent = new Control();
-        var node = new EnhancedInputContextNode { Context = menu, Player = rig.Player, OnlyWhileParentVisible = true };
-        parent.AddChild(node);
-        fixture.Tree.Root.AddChild(parent);
-        try
-        {
-            rig.Player.HasContext(menu).Should().BeTrue();
-            parent.Visible = false;
-            rig.Player.HasContext(menu).Should().BeFalse("hidden");
-            parent.Visible = true;
-            rig.Player.HasContext(menu).Should().BeTrue();
-            node.Active = false;
-            rig.Player.HasContext(menu).Should().BeFalse("switched off");
-            node.Active = true;
-            fixture.Tree.Root.RemoveChild(parent);
-            rig.Player.HasContext(menu).Should().BeFalse("left the tree");
-        }
-        finally { parent.Free(); }
-    }
 
     // ------------------------------------------------------------------
     //  Loop frames
@@ -465,23 +437,5 @@ public class GodotIntegrationTests(EngineFixture fixture)
             two.Raw.GetCurrent(SourceKey.ForKey(Key.K)).X.Should().Be(0f, "what the window held is released");
         }
         finally { window.Free(); system.Free(); }
-    }
-
-    [Fact]
-    public void ContextNode_MovesItsContext_WhenItsPlayerChanges()
-    {
-        var menu = Make.Context("menu");
-        using var first = new Rig();
-        using var second = new Rig();
-        var node = new EnhancedInputContextNode { Context = menu, Player = first.Player };
-        fixture.Tree.Root.AddChild(node);
-        try
-        {
-            first.Player.HasContext(menu).Should().BeTrue();
-            node.Player = second.Player;
-            first.Player.HasContext(menu).Should().BeFalse();
-            second.Player.HasContext(menu).Should().BeTrue();
-        }
-        finally { node.GetParent()?.RemoveChild(node); node.Free(); }
     }
 }

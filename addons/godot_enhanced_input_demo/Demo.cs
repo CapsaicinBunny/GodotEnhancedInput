@@ -102,8 +102,8 @@ public partial class Demo : Node2D
         _player.InputDeviceChanged += OnInputDeviceChanged;
         UpdateHelp();
 
-        // F3 shows the full state of every player.
-        AddChild(new InputDebugOverlay { System = _system });
+        // F3 shows the full state of every user of the host.
+        AddChild(new InputDebugOverlay { Host = _system });
     }
 
     private void OnInputDeviceChanged(InputDeviceKind kind, int joypad) => UpdateHelp();

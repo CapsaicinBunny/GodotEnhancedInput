@@ -214,6 +214,21 @@ public partial class InputUserNode : Node
             _ownHost.FeedEvent(@event, IntakeStage.Unhandled);
     }
 
+    /// <summary>
+    /// The open user an adapter targets (§6): <paramref name="user"/> set in code, else the user of the
+    /// <see cref="InputUserNode"/> at <paramref name="path"/> (relative to <paramref name="from"/>); null when neither has
+    /// one. There is no default user.
+    /// </summary>
+    internal static InputUser Resolve(Node from, InputUser user, NodePath path)
+    {
+        if (user != null) return IsInstanceValid(user) && user.IsOpen ? user : null;
+        return NodeAt(from, path)?.User;
+    }
+
+    /// <summary>The <see cref="InputUserNode"/> at <paramref name="path"/> from <paramref name="from"/>, or null.</summary>
+    internal static InputUserNode NodeAt(Node from, NodePath path)
+        => path == null || path.IsEmpty || from == null || !from.IsInsideTree() ? null : from.GetNodeOrNull<InputUserNode>(path);
+
     // ------------------------------------------------------------------
     //  GDScript
     // ------------------------------------------------------------------

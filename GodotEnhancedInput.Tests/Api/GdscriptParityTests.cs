@@ -123,7 +123,7 @@ public sealed class GdscriptParityTests
         typeof(ContextHandle), typeof(InputScope), typeof(ActionSubscription),
         typeof(InputUserLayouts), typeof(InputUserPrompts), typeof(InputUserModes), typeof(InputUserView), typeof(InputUserSensors),
         typeof(InputUserRebinding), typeof(InputUserProfiles), typeof(InputUserOwnership), typeof(InputUserHaptics),
-        typeof(InputUserRecording), typeof(InputUserDiagnostics), typeof(InputUserNode), typeof(InputJoinAdapter),
+        typeof(InputUserRecording), typeof(InputUserDiagnostics), typeof(InputUserNode), typeof(InputJoinAdapter), typeof(EnhancedInputContextNode), typeof(TouchControl), typeof(InputDebugOverlay),
     };
 
     // Each object's snake_case methods are callable on a real instance: its class is a script Godot knows (a C# class
@@ -135,6 +135,9 @@ public sealed class GdscriptParityTests
         var host = new EnhancedInput { TickMode = TickMode.Manual };
         var node = new InputUserNode();
         var joining = new InputJoinAdapter();
+        var contextNode = new EnhancedInputContextNode();
+        var button = new VirtualButton();
+        var overlay = new InputDebugOverlay();
         try
         {
             var user = host.CreateUser(InputRoute.Manual());
@@ -143,13 +146,13 @@ public sealed class GdscriptParityTests
                 user, user.Route, host.GetDevice("keyboard_mouse"), null, user.Process,
                 user.PushContext(Make.Context("game")), user.CreateScope(), user.On(jump, ActionEvents.Triggered, _ => { }),
                 user.Layouts, user.Prompts, user.Modes, user.View, user.Sensors, user.Rebinding, user.Profiles, user.Ownership, user.Haptics, user.Recording, user.Diagnostics,
-                node, joining,
+                node, joining, contextNode, button, overlay,
             };
             var reader = Reader();
             for (int i = 0; i < UserApiTypes.Length; i++)
             {
                 if (instances[i] == null) continue;   // a route conflict is made by the host only
-                Assert.IsType(UserApiTypes[i], instances[i]);
+                Assert.IsAssignableFrom(UserApiTypes[i], instances[i]);   // a touch control is tried as a VirtualButton
                 var names = new Godot.Collections.Array(SnakeCase(UserApiTypes[i]).Select(n => Variant.From(n)));
                 var missing = reader.Call("exposes", instances[i], names).AsGodotArray().Select(v => v.AsString());
                 Assert.Empty(missing);
@@ -159,7 +162,7 @@ public sealed class GdscriptParityTests
             foreach (var feature in new[] { "layouts", "prompts", "modes", "view", "sensors", "rebinding", "profiles", "ownership", "haptics", "recording", "diagnostics" })
                 Assert.IsAssignableFrom<IUserFeature>(user.Get(feature).AsGodotObject());
         }
-        finally { host.Free(); node.Free(); joining.Free(); }
+        finally { host.Free(); node.Free(); joining.Free(); contextNode.Free(); button.Free(); overlay.Free(); }
     }
 
     [Fact]

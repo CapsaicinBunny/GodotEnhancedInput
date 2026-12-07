@@ -5,8 +5,11 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// A mapping context with a scene lifetime: active while this node is in the tree (and, with
 /// <see cref="OnlyWhileParentVisible"/>, while its parent is visible) — put one in a vehicle, a menu or a
-/// level, and its controls come and go with it, without code. Several nodes may hold the same context
-/// (handles are counted, see <see cref="InputPlayer.PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/>).
+/// level, and its controls come and go with it, without code. It holds the context on a user: the
+/// <see cref="InputUserNode"/> that <see cref="UserNode"/> points to, or a <see cref="User"/> set in code (which wins).
+/// With neither it holds nothing: there is no default user. Several nodes may hold the same context (holds are counted,
+/// see <see cref="InputUser.PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/>). An adapter (api-proposal.md
+/// §6) built on the public user API only.
 /// </summary>
 [GlobalClass]
 [Icon("res://addons/godot_enhanced_input/Icons/EnhancedInputMappingContext.svg")]
@@ -38,19 +41,21 @@ public partial class EnhancedInputContextNode : Node
     /// <summary>The priority when <see cref="UseContextPriority"/> is off.</summary>
     [Export] public int Priority { get; set; }
 
-    private int _playerIndex;
-    private InputPlayer _player;
+    private NodePath _userNode = new();
+    private InputUser _user;
+    private InputUserNode _watchedUserNode;
 
-    /// <summary>The player (index) whose input it is; see also <see cref="Player"/>. Changing it moves the context.</summary>
-    [Export(PropertyHint.Range, "0,15,1")]
-    public int PlayerIndex
+    /// <summary>The <see cref="InputUserNode"/> whose user holds the context (when <see cref="User"/> is not set). Changing it moves the context.</summary>
+    [Export]
+    public NodePath UserNode
     {
-        get => _playerIndex;
+        get => _userNode;
         set
         {
-            if (_playerIndex == value) return;
+            if (_userNode == value) return;
             Release();
-            _playerIndex = value;
+            _userNode = value ?? new NodePath();
+            WatchUserNode();
             Refresh();
         }
     }
@@ -73,15 +78,16 @@ public partial class EnhancedInputContextNode : Node
         }
     }
 
-    /// <summary>A player to use instead of <see cref="PlayerIndex"/> (for players not owned by the autoload). Changing it moves the context.</summary>
-    public InputPlayer Player
+    /// <summary>The user that holds the context, set in code; wins over <see cref="UserNode"/>. Changing it moves the context.</summary>
+    public InputUser User
     {
-        get => _player;
+        get => _user;
         set
         {
-            if (_player == value) return;
+            if (_user == value) return;
             Release();
-            _player = value;
+            _user = value;
+            WatchUserNode();
             Refresh();
         }
     }
@@ -89,24 +95,44 @@ public partial class EnhancedInputContextNode : Node
     /// <summary>Whether the context is active through this node now.</summary>
     public bool IsHolding => _handle != null && _handle.IsActive;
 
-    private InputPlayer TargetPlayer => Player ?? EnhancedInput.Instance?.GetPlayer(PlayerIndex);
+    /// <summary>The open user the node holds the context on now (<see cref="User"/>, else <see cref="UserNode"/>'s), or null.</summary>
+    public InputUser TargetUser => InputUserNode.Resolve(this, _user, _userNode);
 
     /// <inheritdoc/>
     public override void _EnterTree()
     {
         Watch(GetParent());
+        WatchUserNode();
         Refresh();
     }
 
     /// <inheritdoc/>
-    public override void _Ready() => Refresh();   // the autoload's players exist by now
+    public override void _Ready()
+    {
+        // Every node of the scene is in the tree by now: an InputUserNode later in it can be found.
+        WatchUserNode();
+        Refresh();
+    }
 
     /// <inheritdoc/>
     public override void _ExitTree()
     {
         Watch(null);
+        WatchUserNode(stop: true);
         Release();
     }
+
+    // The InputUserNode makes a new user each time it enters the tree: the context follows it.
+    private void WatchUserNode(bool stop = false)
+    {
+        var node = stop || _user != null ? null : InputUserNode.NodeAt(this, _userNode);
+        if (node == _watchedUserNode) return;
+        if (_watchedUserNode != null && IsInstanceValid(_watchedUserNode)) _watchedUserNode.UserCreated -= OnUserCreated;
+        _watchedUserNode = node;
+        if (node != null) node.UserCreated += OnUserCreated;
+    }
+
+    private void OnUserCreated(InputUser user) => Refresh();
 
     private void Watch(Node parent)
     {
@@ -126,10 +152,15 @@ public partial class EnhancedInputContextNode : Node
     {
         bool want = IsInsideTree() && _active && _context != null && (!OnlyWhileParentVisible || ParentVisible());
         if (!want) { Release(); return; }
-        if (IsHolding) return;
-        var player = TargetPlayer;
-        if (player == null) return;
-        _handle = player.PushContext(_context, UseContextPriority ? _context.DefaultPriority : Priority,
+        if (_handle != null && !_handle.IsActive) Release();   // a hold its user's close ended
+        var user = TargetUser;
+        if (IsHolding)
+        {
+            if (_handle.User == user) return;
+            Release();
+        }
+        if (user == null) return;
+        _handle = user.PushContext(_context, UseContextPriority ? _context.DefaultPriority : Priority,
             new ContextOptions { IgnoreHeldSourcesUntilReleased = IgnoreHeldSourcesUntilReleased });
     }
 
@@ -138,4 +169,17 @@ public partial class EnhancedInputContextNode : Node
         _handle?.Dispose();
         _handle = null;
     }
+
+    // ------------------------------------------------------------------
+    //  GDScript
+    // ------------------------------------------------------------------
+
+    /// <summary>GDScript: the open user the node holds the context on now, or null.</summary>
+    public InputUser get_user() => TargetUser;
+
+    /// <summary>GDScript: sets the user that holds the context (null: the <see cref="UserNode"/>'s).</summary>
+    public void set_user(InputUser user) => User = user;
+
+    /// <summary>GDScript: whether the context is active through this node now.</summary>
+    public bool is_holding() => IsHolding;
 }

@@ -59,6 +59,10 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   `OwnHost` for tools and editor plugins (it ticks and feeds a host of its own); `InputJoinAdapter`, joining as a game
   policy: a press on an unclaimed joypad creates a user for it, up to `MaxUsers`, consumed or fed once
   (`ConsumeJoinPress`), raising `UserJoined`.
+- `EnhancedInputContextNode`, the touch controls and `InputDebugOverlay` act on a user: `UserNode` (a path to an
+  `InputUserNode`) or `User` in code, never a default. Their `PlayerIndex`, `Player`, `TargetPlayer` and the overlay's
+  `System` are removed (the overlay's host is `Host`). A touch press stays with the user it started on; retargeted
+  mid-press, the old user's control is cut off.
 - Routes and handles, from the review of the third step: a pressed pointer is captured per window, device and id (the
   same touch index in two windows is two pointers), and a pointer held in a region that went away is cut off
   (`FocusLost`) instead of waiting for a release; a frame's snapshot takes its provenance at the publication, with

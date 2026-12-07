@@ -123,8 +123,8 @@ public class GestureTests(EngineFixture fixture)
     [Fact]
     public void SafeArea_KeepsControlsInside()
     {
-        using var rig = new Rig();
-        var button = new VirtualButton { TargetPlayer = rig.Player, Position = new Vector2(-30, 500), Size = new Vector2(80, 80) };
+        using var rig = new UserRig();
+        var button = new VirtualButton { User = rig.User, Position = new Vector2(-30, 500), Size = new Vector2(80, 80) };
         fixture.Tree.Root.AddChild(button);
         try
         {
@@ -142,9 +142,9 @@ public class GestureTests(EngineFixture fixture)
     [Fact]
     public void TouchLayout_ApplyCaptureEditAndSave()
     {
-        using var rig = new Rig();
+        using var rig = new UserRig();
         var root = new TouchLayoutRoot { Size = new Vector2(1000, 500) };
-        var jump = new VirtualButton { Name = "Jump", ControlName = "touch_jump", TargetPlayer = rig.Player, KeepInSafeArea = false };
+        var jump = new VirtualButton { Name = "Jump", ControlName = "touch_jump", User = rig.User, KeepInSafeArea = false };
         root.AddChild(jump);
         fixture.Tree.Root.AddChild(root);
         try

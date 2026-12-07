@@ -136,5 +136,8 @@ scopes and subscriptions end when it closes.
 | `get_reason()`, `get_holder()`, `get_device()`, `get_window()`, `get_filter()`, `get_message()` | on a route conflict |
 | `get_user()`, `get_host()` | on an `InputUserNode`: the user it made (null while it is out of the tree), and the host the user belongs to |
 | `get_users()`, `get_host()`, `set_host(host)` | on an `InputJoinAdapter`: the users it made that are still open; the host it listens to (set it before the node enters the tree; null: the autoload) |
+| `get_user()`, `set_user(user)`, `is_holding()` | on an `EnhancedInputContextNode`: the open user it holds its context on now (null: none); the user to hold it on (null: its `UserNode`'s); whether it holds the context now |
+| `get_user()`, `set_user(user)` | on a touch control (`VirtualButton`, `VirtualJoystick`, `TouchZone`): the open user it writes to now (null: none); the user to write to (null: its `UserNode`'s) |
+| `get_user()`, `set_user(user)`, `get_host()`, `set_host(host)` | on an `InputDebugOverlay`: the user to show (null: its `UserNode`'s, else every user of the host); the host whose users it shows (null: the autoload) |
 
 Signals keep their C# names (`Closed`, `ActionTriggered`): Godot does not rename them.

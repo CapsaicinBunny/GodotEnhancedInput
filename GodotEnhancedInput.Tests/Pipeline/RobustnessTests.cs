@@ -366,8 +366,8 @@ public class RobustnessTests(EngineFixture fixture)
     [Fact]
     public void FocusLoss_ReleasesOnScreenControls()
     {
-        using var rig = new Rig();
-        var button = new VirtualButton { ControlName = "b", TargetPlayer = rig.Player, Size = new Vector2(100, 100) };
+        using var rig = new UserRig();
+        var button = new VirtualButton { ControlName = "b", User = rig.User, Size = new Vector2(100, 100) };
         fixture.Tree.Root.AddChild(button);
         try
         {

@@ -142,8 +142,10 @@ events; `player.EnableFrameViews()` makes both up front. Two presses between fra
 
 ## Scene-local mapping contexts
 
-Add an `EnhancedInputContextNode` to a scene and pick its mapping context: the context is active while the
-node is in the tree — a vehicle's controls while you sit in it, a menu's while it is open. With
+Add an `EnhancedInputContextNode` to a scene, pick its mapping context and point *User Node* at the
+`InputUserNode` whose user gets it (or set `User` in code): the context is active on that user while the
+node is in the tree — a vehicle's controls while you sit in it, a menu's while it is open. With neither set it
+holds nothing: there is no default user. It follows the `InputUserNode`'s user when the node makes a new one. With
 *Only While Parent Visible* it follows its parent's visibility; *Active* switches it off by hand. Several
 nodes may hold the same context; it stays until the last one lets go.
 

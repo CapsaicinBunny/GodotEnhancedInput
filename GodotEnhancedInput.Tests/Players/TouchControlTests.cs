@@ -7,9 +7,9 @@ namespace GodotEnhancedInput.Tests.Players;
 [Collection("Godot")]
 public class TouchControlTests(EngineFixture fixture)
 {
-    private T Place<T>(T control, Rig rig, Vector2 position, Vector2 size) where T : TouchControl
+    private T Place<T>(T control, UserRig rig, Vector2 position, Vector2 size) where T : TouchControl
     {
-        control.TargetPlayer = rig.Player;
+        control.User = rig.User;
         control.Position = position;
         control.Size = size;
         fixture.Tree.Root.AddChild(control);
@@ -32,22 +32,22 @@ public class TouchControlTests(EngineFixture fixture)
     public void Joystick_WritesClampedVector_AndZeroOnRelease()
     {
         var move = Make.Action("move", ActionValueKind.Axis2D);
-        using var rig = new Rig().Add(Make.Context("C", Make.Bind(move, InputSource.ForVirtual("touch_move"))));
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(move, InputSource.ForVirtual("touch_move"))));
         var stick = Place(new VirtualJoystick { Radius = 50 }, rig, new Vector2(0, 0), new Vector2(200, 200));
         try
         {
             stick.HandlePointerEvent(Touch(0, 100, 100)).Should().BeTrue();
             stick.HandlePointerEvent(Drag(0, 125, 100)).Should().BeTrue();
             rig.Tick();
-            rig.Player.GetValue(move).AsVector2().Should().Be(new Vector2(0.5f, 0f));
+            rig.User.Read(move).AsVector2().Should().Be(new Vector2(0.5f, 0f));
 
             stick.HandlePointerEvent(Drag(0, 100, 0));
             rig.Tick();
-            rig.Player.GetValue(move).AsVector2().Should().Be(new Vector2(0f, -1f), "clamped to the radius; up is −Y");
+            rig.User.Read(move).AsVector2().Should().Be(new Vector2(0f, -1f), "clamped to the radius; up is −Y");
 
             stick.HandlePointerEvent(Touch(0, 100, 0, pressed: false)).Should().BeTrue();
             rig.Tick();
-            rig.Player.GetValue(move).AsVector2().Should().Be(Vector2.Zero);
+            rig.User.Read(move).AsVector2().Should().Be(Vector2.Zero);
         }
         finally { Free(stick); }
     }
@@ -55,7 +55,7 @@ public class TouchControlTests(EngineFixture fixture)
     [Fact]
     public void Joystick_IgnoresTouchesOutside_AndSecondFingers()
     {
-        using var rig = new Rig();
+        using var rig = new UserRig();
         var stick = Place(new VirtualJoystick { Radius = 50 }, rig, new Vector2(0, 0), new Vector2(200, 200));
         try
         {
@@ -71,7 +71,7 @@ public class TouchControlTests(EngineFixture fixture)
     [Fact]
     public void Joystick_Floating_CentresWhereTheFingerLands()
     {
-        using var rig = new Rig();
+        using var rig = new UserRig();
         var stick = Place(new VirtualJoystick { Radius = 50, Floating = true }, rig, Vector2.Zero, new Vector2(400, 400));
         try
         {
@@ -87,23 +87,23 @@ public class TouchControlTests(EngineFixture fixture)
     public void Button_PressedWhileAnyFingerIsDown()
     {
         var jump = Make.Action("jump");
-        using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, InputSource.ForVirtual("touch_jump"), new PressedTrigger())));
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(jump, InputSource.ForVirtual("touch_jump"), new PressedTrigger())));
         var button = Place(new VirtualButton { ControlName = "touch_jump" }, rig, new Vector2(300, 300), new Vector2(80, 80));
         try
         {
             button.HandlePointerEvent(Touch(0, 340, 340)).Should().BeTrue();
             rig.Tick();
-            rig.Player.WasTriggered(jump).Should().BeTrue();
+            rig.User.WasTriggered(jump).Should().BeTrue();
 
             button.HandlePointerEvent(Touch(1, 350, 350));
             button.HandlePointerEvent(Touch(0, 340, 340, pressed: false));
             rig.Tick();
             button.IsPressed.Should().BeTrue("finger 1 is still down");
-            rig.Player.GetPhase(jump).Should().Be(TriggerPhase.Idle, "pressed trigger: only the first tick");
+            rig.User.GetPhase(jump).Should().Be(TriggerPhase.Idle, "pressed trigger: only the first tick");
 
             button.HandlePointerEvent(Touch(1, 350, 350, pressed: false));
             rig.Tick();
-            rig.Player.GetValue(jump).AsBool().Should().BeFalse();
+            rig.User.Read(jump).AsBool().Should().BeFalse();
         }
         finally { Free(button); }
     }
@@ -112,7 +112,7 @@ public class TouchControlTests(EngineFixture fixture)
     public void Zone_TurnsDragsIntoPerTickDeltas()
     {
         var look = Make.Action("look", ActionValueKind.Axis2D);
-        using var rig = new Rig().Add(Make.Context("C", Make.Bind(look, InputSource.ForVirtual("touch_look"))));
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(look, InputSource.ForVirtual("touch_look"))));
         var zone = Place(new TouchZone { Sensitivity = 0.5f, PressedControlName = "look_down" }, rig, new Vector2(500, 0), new Vector2(500, 600));
         try
         {
@@ -120,11 +120,11 @@ public class TouchControlTests(EngineFixture fixture)
             zone.HandlePointerEvent(Drag(0, 710, 300, 10, 0));
             zone.HandlePointerEvent(Drag(0, 720, 296, 10, -4));
             rig.Tick();
-            rig.Player.GetValue(look).AsVector2().Should().Be(new Vector2(10, -2));
-            rig.Player.Raw.Read(SourceKey.ForVirtual("look_down")).X.Should().Be(1f);
+            rig.User.Read(look).AsVector2().Should().Be(new Vector2(10, -2));
+            rig.User.Diagnostics.ReadRaw(SourceKey.ForVirtual("look_down")).X.Should().Be(1f);
 
             rig.Tick();
-            rig.Player.GetValue(look).AsVector2().Should().Be(Vector2.Zero);
+            rig.User.Read(look).AsVector2().Should().Be(Vector2.Zero);
         }
         finally { Free(zone); }
     }
@@ -134,7 +134,7 @@ public class TouchControlTests(EngineFixture fixture)
     {
         var move = Make.Action("move", ActionValueKind.Axis2D);
         var fire = Make.Action("fire");
-        using var rig = new Rig().Add(Make.Context("C",
+        using var rig = new UserRig().Add(Make.Context("C",
             Make.Bind(move, InputSource.ForVirtual("touch_move")),
             Make.Bind(fire, InputSource.ForVirtual("touch_fire"))));
         var stick = Place(new VirtualJoystick { Radius = 50 }, rig, Vector2.Zero, new Vector2(200, 200));
@@ -147,8 +147,8 @@ public class TouchControlTests(EngineFixture fixture)
                 used.Should().BeTrue();
             }
             rig.Tick();
-            rig.Player.GetValue(move).AsVector2().Should().Be(new Vector2(1, 0));
-            rig.Player.IsTriggered(fire).Should().BeTrue();
+            rig.User.Read(move).AsVector2().Should().Be(new Vector2(1, 0));
+            rig.User.IsTriggered(fire).Should().BeTrue();
         }
         finally { Free(stick); Free(button); }
     }
@@ -156,7 +156,7 @@ public class TouchControlTests(EngineFixture fixture)
     [Fact]
     public void Mouse_DrivesControls_ButNotTouchEmulatedClicks()
     {
-        using var rig = new Rig();
+        using var rig = new UserRig();
         var button = Place(new VirtualButton { ControlName = "b" }, rig, Vector2.Zero, new Vector2(100, 100));
         try
         {
@@ -176,14 +176,14 @@ public class TouchControlTests(EngineFixture fixture)
     [Fact]
     public void HiddenControls_IgnoreInput_AndReleaseWhenHidden()
     {
-        using var rig = new Rig();
+        using var rig = new UserRig();
         var button = Place(new VirtualButton { ControlName = "b" }, rig, Vector2.Zero, new Vector2(100, 100));
         try
         {
             button.HandlePointerEvent(Touch(0, 50, 50));
             button.Hide();
             button.IsPressed.Should().BeFalse("hiding releases held fingers");
-            rig.Player.Raw.GetCurrent(SourceKey.ForVirtual("b")).X.Should().Be(0f, "a press and release within one tick still reads once, but the current value is 0");
+            rig.User.Diagnostics.ReadRaw(SourceKey.ForVirtual("b")).X.Should().Be(0f, "a press and release within one tick still reads once, but the current value is 0");
             button.HandlePointerEvent(Touch(1, 50, 50)).Should().BeFalse();
         }
         finally { Free(button); }

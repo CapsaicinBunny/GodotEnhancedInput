@@ -7,7 +7,8 @@ namespace GodotEnhancedInput.Tests.Users;
 /// Phase 3, slice 4d (api-proposal.md §2.1, §6): the main host, and the adapters built on the public user API.
 /// <see cref="InputUserNode"/> creates a user on entering the tree and closes it on leaving, on the main host or on a
 /// host of its own that it ticks and feeds; <see cref="InputJoinAdapter"/> turns a press on an unclaimed joypad into a
-/// user, up to a limit, and feeds it the press only when asked.
+/// user, up to a limit, and feeds it the press only when asked. The scene adapters (<see cref="EnhancedInputContextNode"/>,
+/// <see cref="TouchControl"/>) act on a user set in code or on an <see cref="InputUserNode"/>'s, never on a default.
 /// </summary>
 [Collection("Godot")]
 public sealed class InputUserAdapterTests(EngineFixture fixture)
@@ -242,5 +243,168 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
             adapter.Free();
             host.Free();
         }
+    }
+
+    // ------------------------------------------------------------------
+    //  Scene adapters
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void AContextNode_HoldsItsContext_WhileInTheTree_AndWhileItsParentShows()
+    {
+        var menu = Make.Context("menu");
+        using var rig = new UserRig();
+        var parent = new Control();
+        var node = new EnhancedInputContextNode { Context = menu, User = rig.User, OnlyWhileParentVisible = true };
+        parent.AddChild(node);
+        fixture.Tree.Root.AddChild(parent);
+        try
+        {
+            Assert.Contains(menu, rig.User.Contexts);
+            Assert.True(node.IsHolding);
+            parent.Visible = false;
+            Assert.DoesNotContain(menu, rig.User.Contexts);
+            parent.Visible = true;
+            Assert.Contains(menu, rig.User.Contexts);
+            node.Active = false;
+            Assert.DoesNotContain(menu, rig.User.Contexts);
+            node.Active = true;
+            fixture.Tree.Root.RemoveChild(parent);
+            Assert.DoesNotContain(menu, rig.User.Contexts);
+        }
+        finally { parent.Free(); }
+    }
+
+    [Fact]
+    public void AContextNode_MovesItsContext_WhenItsUserChanges_AndHoldsNothingWithoutOne()
+    {
+        var menu = Make.Context("menu");
+        using var rig = new UserRig();
+        var second = rig.Host.CreateUser(InputRoute.Manual());
+        var node = new EnhancedInputContextNode { Context = menu };
+        fixture.Tree.Root.AddChild(node);
+        try
+        {
+            Assert.False(node.IsHolding);   // no default user
+            Assert.Null(node.TargetUser);
+            node.User = rig.User;
+            Assert.Contains(menu, rig.User.Contexts);
+            node.User = second;
+            Assert.DoesNotContain(menu, rig.User.Contexts);
+            Assert.Contains(menu, second.Contexts);
+            Assert.Same(second, node.Call("get_user").AsGodotObject());
+            second.Close();
+            Assert.False(node.IsHolding);
+            Assert.Null(node.TargetUser);
+        }
+        finally { Remove(node); node.Free(); }
+    }
+
+    // A scene: a context node before the InputUserNode it points to. It finds the node's user once the scene is ready,
+    // and follows the new user the node makes each time it enters the tree again.
+    [Fact]
+    public void AContextNode_FollowsTheUserOfAnInputUserNode()
+    {
+        var menu = Make.Context("menu");
+        var scene = new Node { Name = "Scene" };
+        var node = new EnhancedInputContextNode { Name = "Menu", Context = menu, UserNode = new NodePath("../Player") };
+        var player = new InputUserNode { Name = "Player", OwnHost = true, Route = InputUserNodeRoute.Manual };
+        scene.AddChild(node);
+        scene.AddChild(player);
+        try
+        {
+            fixture.Tree.Root.AddChild(scene);
+            var first = player.User;
+            Assert.Contains(menu, first.Contexts);
+            Assert.Same(first, node.TargetUser);
+
+            fixture.Tree.Root.RemoveChild(scene);
+            Assert.False(first.IsOpen);
+            fixture.Tree.Root.AddChild(scene);   // no _Ready this time: the node's UserCreated brings the context
+            Assert.NotSame(first, player.User);
+            Assert.Contains(menu, player.User.Contexts);
+
+            node.UserNode = new NodePath();
+            Assert.DoesNotContain(menu, player.User.Contexts);
+            node.UserNode = new NodePath("../Player");
+            Assert.Contains(menu, player.User.Contexts);
+        }
+        finally
+        {
+            Remove(scene);
+            scene.Free();
+        }
+    }
+
+    [Fact]
+    public void ATouchControl_WritesToTheUserOfAnInputUserNode_OrToNone()
+    {
+        var jump = Make.Action("touch_jump");
+        var player = new InputUserNode { Name = "Player", OwnHost = true, Route = InputUserNodeRoute.Manual };
+        player.Contexts.Add(Make.Context("touch", Make.Bind(jump, InputSource.ForVirtual("touch_jump"))));
+        var button = new VirtualButton { ControlName = "touch_jump", Size = new Vector2(100, 100), KeepInSafeArea = false };
+        try
+        {
+            fixture.Tree.Root.AddChild(player);
+            fixture.Tree.Root.AddChild(button);
+            Assert.Null(button.TargetUser);   // no default user: the press goes nowhere
+            Assert.True(button.HandlePointerEvent(new InputEventScreenTouch { Index = 0, Pressed = true, Position = new Vector2(50, 50) }));
+            button.ReleaseAll();
+
+            button.UserNode = button.GetPathTo(player);
+            Assert.Same(player.User, button.TargetUser);
+            button.HandlePointerEvent(new InputEventScreenTouch { Index = 0, Pressed = true, Position = new Vector2(50, 50) });
+            player.Host.Tick(Rig.Dt);
+            Assert.True(player.User.IsTriggered(jump));
+        }
+        finally
+        {
+            Remove(button);
+            Remove(player);
+            button.Free();
+            player.Free();
+        }
+    }
+
+    // A press writes to the user it started on until its last pointer is up; a target changed mid-press cuts off what
+    // the old user held there (never a release), and the new user gets nothing of that press.
+    [Fact]
+    public void ATouchControlRetargetedMidPress_CutsTheOldUserOff()
+    {
+        var jump = Make.Action("touch_jump");
+        using var rig = new UserRig();
+        var other = rig.Host.CreateUser(InputRoute.Manual());
+        var seen = new List<string>();
+        foreach (var user in new[] { rig.User, other })
+        {
+            user.PushContext(Make.Context("touch", Make.Bind(jump, InputSource.ForVirtual("touch_jump"))));
+            var who = user == rig.User ? "first" : "second";
+            user.On(jump, ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled,
+                e => seen.Add($"{who} {e.Event}{(e.Event == ActionEvents.Started ? "" : $" {e.EndReason}")}"));
+        }
+        var button = new VirtualButton { ControlName = "touch_jump", Size = new Vector2(100, 100), KeepInSafeArea = false, User = rig.User };
+        fixture.Tree.Root.AddChild(button);
+        try
+        {
+            button.HandlePointerEvent(new InputEventScreenTouch { Index = 0, Pressed = true, Position = new Vector2(50, 50) });
+            rig.Tick();
+            button.User = other;   // mid-press
+            Assert.False(button.IsPressed);
+            rig.Tick();
+            button.HandlePointerEvent(new InputEventScreenTouch { Index = 0, Pressed = false, Position = new Vector2(50, 50) });
+            rig.Tick();
+            Assert.Equal(new[] { "first Started", $"first Canceled {InputEndReason.DeviceReassigned}" }, seen);
+
+            // A press keeps its user while held, whatever the target becomes after a release that is not its last.
+            seen.Clear();
+            button.HandlePointerEvent(new InputEventScreenTouch { Index = 0, Pressed = true, Position = new Vector2(20, 20) });
+            button.HandlePointerEvent(new InputEventScreenTouch { Index = 1, Pressed = true, Position = new Vector2(60, 60) });
+            rig.Tick();
+            button.HandlePointerEvent(new InputEventScreenTouch { Index = 0, Pressed = false, Position = new Vector2(20, 20) });
+            button.HandlePointerEvent(new InputEventScreenTouch { Index = 1, Pressed = false, Position = new Vector2(60, 60) });
+            rig.Tick();
+            Assert.Equal(new[] { "second Started", $"second Completed {InputEndReason.Released}" }, seen);
+        }
+        finally { Remove(button); button.Free(); }
     }
 }

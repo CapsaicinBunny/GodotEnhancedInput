@@ -60,44 +60,49 @@ public class DebugTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void Overlay_ShowsStateAndRecentEvents()
+    public void Overlay_ShowsEveryUser_AndRecentEvents()
     {
         var jump = Make.Action("jump");
-        var system = new EnhancedInput { TickMode = TickMode.Manual };
-        var overlay = new InputDebugOverlay { System = system, HistoryLength = 3 };
+        using var rig = new UserRig();
+        rig.User.Name = "hero";
+        var overlay = new InputDebugOverlay { Host = rig.Host, HistoryLength = 3 };
         fixture.Tree.Root.AddChild(overlay);
         try
         {
             overlay.Visible.Should().BeFalse("hidden until toggled");
-            overlay.Refresh();   // connects to the players
-            system.GetPlayer(0).AddContext(Make.Context("C", Make.Bind(jump, Key.Space)));
+            overlay.Refresh();   // watches the host's users
+            rig.Add(Make.Context("C", Make.Bind(jump, Key.Space)));
 
-            system.FeedEvent(Rig.KeyEvent(Key.Space, true));
-            system.Tick(Rig.Dt);
-            system.Tick(Rig.Dt);
-            system.FeedEvent(Rig.KeyEvent(Key.Space, false));
-            system.Tick(Rig.Dt);
+            rig.User.Feed(Rig.KeyEvent(Key.Space, true));
+            rig.Tick(2);
+            rig.User.Feed(Rig.KeyEvent(Key.Space, false));
+            rig.Tick();
+            var other = rig.Host.CreateUser(InputRoute.Manual(), new InputUserOptions { Name = "sidekick" });
             overlay.Refresh();
 
-            overlay.Text.Should().Contain("Player 0").And.Contain("jump");
+            overlay.Text.Should().Contain("hero").And.Contain("sidekick").And.Contain("jump");
             overlay.History.Should().HaveCount(3, "Started, Triggered ×2, Completed — capped at 3");
-            overlay.History[^1].Should().Contain("jump Completed");
+            overlay.History[^1].Should().Contain("hero").And.Contain("jump Completed");
             overlay.History.Should().NotContain(line => line.Contains("Ongoing"));
+
+            other.Close();
+            overlay.Refresh();
+            overlay.Text.Should().NotContain("sidekick");
         }
         finally
         {
             overlay.GetParent().RemoveChild(overlay);
             overlay.Free();
-            system.Free();
         }
     }
 
     [Fact]
-    public void Overlay_ToggleKey_AndSinglePlayer()
+    public void Overlay_ToggleKey_AndOneUser()
     {
-        var system = new EnhancedInput { TickMode = TickMode.Manual };
-        system.AddPlayer();
-        var overlay = new InputDebugOverlay { System = system, PlayerIndex = 1 };
+        using var rig = new UserRig();
+        rig.User.Name = "hero";
+        var other = rig.Host.CreateUser(InputRoute.Manual(), new InputUserOptions { Name = "sidekick" });
+        var overlay = new InputDebugOverlay { Host = rig.Host, User = other };
         fixture.Tree.Root.AddChild(overlay);
         try
         {
@@ -109,13 +114,15 @@ public class DebugTests(EngineFixture fixture)
             overlay.Visible.Should().BeFalse();
 
             overlay.Refresh();
-            overlay.Text.Should().Contain("Player 1").And.NotContain("Player 0");
+            overlay.Text.Should().Contain("sidekick").And.NotContain("hero");
+            other.Close();
+            overlay.Refresh();
+            overlay.Text.Should().Contain("No open user").And.NotContain("hero", "a closed user is never replaced by a default");
         }
         finally
         {
             overlay.GetParent().RemoveChild(overlay);
             overlay.Free();
-            system.Free();
         }
     }
 }

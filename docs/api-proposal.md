@@ -1052,6 +1052,19 @@ than `MaxUsers` of its users are open, then raises `UserJoined(user, device)`. W
 is fed the press, once, before `UserJoined`. `JoinMode.Manual` turns joining off. A stick, or a backend device, joins
 nobody: a press does. The users are the game's: leaving the tree does not close them.
 
+**As built (phase 3, slice 4d, second part).** The scene adapters act on a user: `User` set in code, else the
+`InputUserNode` that their exported `UserNode` path points to; with neither they act on nobody (no default user, no
+index). `EnhancedInputContextNode` loses `PlayerIndex` and `Player`: it finds an `InputUserNode` later in the scene once
+the scene is ready, follows the new user that node makes each time it enters the tree (its `UserCreated`), moves its
+hold when its target changes, and reports `TargetUser` and `IsHolding` (GDScript: `get_user`, `set_user`, `is_holding`).
+`TouchControl` (and so `VirtualButton`, `VirtualJoystick`, `TouchZone`) loses `PlayerIndex` and `TargetPlayer` for
+`UserNode`, `User` and `TargetUser`; a press writes to the user it started on until its last pointer is up, and a
+target changed mid-press cuts off what the old user held (`DeviceReassigned`), never a release (GDScript: `get_user`,
+`set_user`). `InputDebugOverlay` loses `PlayerIndex` and `System` for `UserNode`, `User` and
+`Host`: one user, or every user of the host (the autoload by default) when none is set; a closed target shows
+"No open user", never another user. Its event history names the user. A user's `Diagnostics.DescribeState` names
+the user instead of a player index. The overlay's GDScript forms are `get_user`, `set_user`, `get_host`, `set_host`.
+
 ## 7. Mapping from today's API
 
 ### 7.1 Renamed or moved (same behavior)
