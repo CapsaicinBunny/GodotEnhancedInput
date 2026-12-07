@@ -55,7 +55,7 @@ public class EventTests
         var jump = Make.Action("Jump");
         using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, Key.Space)));
         int count = 0;
-        InputPlayer.ActionSubscription handle = null;
+        ActionSubscription handle = null;
         handle = rig.Player.Bind(jump, ActionEvents.Triggered, _ => { count++; handle.Dispose(); });
         rig.Player.Bind(jump, ActionEvents.Triggered, _ => count += 10);
 

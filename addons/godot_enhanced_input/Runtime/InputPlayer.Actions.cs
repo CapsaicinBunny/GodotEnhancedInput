@@ -271,7 +271,11 @@ public partial class InputPlayer
     public void UnbindAll(EnhancedInputAction action)
     {
         if (action == null || !_subscriptions.TryGetValue(action, out var list)) return;
-        foreach (var s in list) s.IsActive = false;
+        foreach (var s in list)
+        {
+            s.IsActive = false;
+            s.EndScriptCallable();
+        }
         if (!_dispatching) list.Clear();
     }
 }

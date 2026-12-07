@@ -1,0 +1,189 @@
+using System;
+using System.Collections.Generic;
+
+namespace GodotEnhancedInput;
+
+/// <summary>One dispatched event of an action, as an <see cref="ActionSnapshot.EventLog"/> keeps it (api-proposal.md §2.9).</summary>
+public readonly struct ActionEventRecord
+{
+    internal ActionEventRecord(ActionEvents @event, double time, InputEndReason? endReason, InputProvenance provenance)
+    {
+        Event = @event;
+        Time = time;
+        EndReason = endReason;
+        Provenance = provenance;
+    }
+
+    /// <summary>Exactly one event flag.</summary>
+    public ActionEvents Event { get; }
+
+    /// <summary>When it happened, in seconds on the user's clock (within its tick, by arrival time).</summary>
+    public double Time { get; }
+
+    /// <summary>For <see cref="ActionEvents.Completed"/> and <see cref="ActionEvents.Canceled"/>: why the action ended.</summary>
+    public InputEndReason? EndReason { get; }
+
+    /// <summary>Where the input came from.</summary>
+    public InputProvenance Provenance { get; }
+
+    public override string ToString() => EndReason is { } reason ? $"{Event} ({reason}) @ {Time:0.####}s" : $"{Event} @ {Time:0.####}s";
+}
+
+/// <summary>
+/// An immutable copy of one action's state (api-proposal.md §2.5, §2.9), made by <see cref="InputUser.GetState"/> or a
+/// frame's <see cref="InputFrame.GetState"/>. It owns its data: a retained snapshot never changes. Counts and the event
+/// log cover the latest tick for the user's own snapshot, and the frame for a frame's.
+/// </summary>
+public sealed class ActionSnapshot
+{
+    private static readonly ActionEventRecord[] NoEvents = Array.Empty<ActionEventRecord>();
+
+    internal ActionSnapshot(EnhancedInputAction action, in ActionFacts facts, ActionEvents events, InputEdges edges,
+                            int presses, int releases, IReadOnlyList<ActionEventRecord> log, InputProvenance provenance)
+    {
+        Action = action;
+        Phase = facts.Phase;
+        PreviousPhase = facts.PreviousPhase;
+        Value = facts.Value;
+        IsInputDown = facts.IsInputDown;
+        InputEdges = edges;
+        Events = events;
+        PressCount = presses;
+        ReleaseCount = releases;
+        var copy = log == null || log.Count == 0 ? NoEvents : new ActionEventRecord[log.Count];
+        for (int i = 0; i < copy.Length; i++)
+        {
+            copy[i] = log[i];
+            switch (copy[i].Event)
+            {
+                case ActionEvents.Started: StartedCount++; break;
+                case ActionEvents.Triggered: TriggeredCount++; break;
+                case ActionEvents.Completed: CompletedCount++; break;
+                case ActionEvents.Canceled: CanceledCount++; break;
+            }
+        }
+        EventLog = Array.AsReadOnly(copy);
+        EndReason = facts.EndReason;
+        ElapsedSeconds = facts.ElapsedSeconds;
+        TriggeredSeconds = facts.TriggeredSeconds;
+        LastTriggeredTime = facts.LastTriggeredTime;
+        ActivationCount = facts.ActivationCount;
+        Provenance = provenance;
+        IsTracked = facts.IsTracked;
+    }
+
+    /// <summary>The action.</summary>
+    public EnhancedInputAction Action { get; }
+
+    /// <summary>Its phase.</summary>
+    public TriggerPhase Phase { get; }
+
+    /// <summary>Its phase before its last evaluation.</summary>
+    public TriggerPhase PreviousPhase { get; }
+
+    /// <summary>Its value. Structured payloads (a skeleton, a custom record) are immutable and kept as they were.</summary>
+    public ActionValue Value { get; }
+
+    /// <summary>Whether its input is down (see <see cref="InputUser.IsInputDown"/>).</summary>
+    public bool IsInputDown { get; }
+
+    /// <summary>Its input edges, together.</summary>
+    public InputEdges InputEdges { get; }
+
+    /// <summary>Its dispatched events, as flags.</summary>
+    public ActionEvents Events { get; }
+
+    /// <summary>Its dispatched events in order, with their times, end reasons and provenance.</summary>
+    public IReadOnlyList<ActionEventRecord> EventLog { get; }
+
+    /// <summary>How many times its input went down.</summary>
+    public int PressCount { get; }
+
+    /// <summary>How many times its input was let go (taken away is not let go).</summary>
+    public int ReleaseCount { get; }
+
+    /// <summary>How many times it started.</summary>
+    public int StartedCount { get; }
+
+    /// <summary>How many Triggered events it raised.</summary>
+    public int TriggeredCount { get; }
+
+    /// <summary>How many times it completed.</summary>
+    public int CompletedCount { get; }
+
+    /// <summary>How many times it was canceled or cut off.</summary>
+    public int CanceledCount { get; }
+
+    /// <summary>Why its last activation ended.</summary>
+    public InputEndReason EndReason { get; }
+
+    /// <summary>Seconds since it started (0 while idle).</summary>
+    public double ElapsedSeconds { get; }
+
+    /// <summary>Seconds it has been triggered in this activation.</summary>
+    public double TriggeredSeconds { get; }
+
+    /// <summary>When it last became triggered, on the user's input clock (negative infinity: never).</summary>
+    public double LastTriggeredTime { get; }
+
+    /// <summary>How many times it has become triggered since the user was created.</summary>
+    public ulong ActivationCount { get; }
+
+    /// <summary>Where its input came from: the binding (with its context), the channel and the device.</summary>
+    public InputProvenance Provenance { get; }
+
+    /// <summary>True while a tracked quantity it reads has a value.</summary>
+    public bool IsTracked { get; }
+
+    public override string ToString() => $"{Action} {Phase} {Value}{(Events != ActionEvents.None ? $" [{Events}]" : "")}";
+}
+
+/// <summary>
+/// What an action's state says at one moment, copied by value: the user's live state, or a frame's at its publication.
+/// One copy serves snapshots, frame reads and the typed reads, so they cannot disagree.
+/// </summary>
+internal readonly struct ActionFacts
+{
+    public readonly bool Exists;
+    public readonly TriggerPhase Phase, PreviousPhase;
+    public readonly ActionValue Value;
+    public readonly bool IsInputDown, IsTracked;
+    public readonly InputEndReason EndReason;
+    public readonly double ElapsedSeconds, TriggeredSeconds, LastTriggeredTime, LastChangeTime;
+    public readonly ulong ActivationCount;
+    public readonly ActionBinding Binding;
+    public readonly EnhancedInputMappingContext Context;
+    public readonly SourceKey? Source;
+
+    public ActionFacts(ActionState state, SourceKey? source)
+    {
+        Exists = true;
+        Phase = state.Phase;
+        PreviousPhase = state.PreviousPhase;
+        Value = state.Value;
+        IsInputDown = state.IsInputDown;
+        IsTracked = state.IsTracked;
+        EndReason = state.EndReason;
+        ElapsedSeconds = state.ElapsedSeconds;
+        TriggeredSeconds = state.TriggeredSeconds;
+        LastTriggeredTime = state.LastTriggeredTime;
+        LastChangeTime = state.LastChangeTime;
+        ActivationCount = state.TriggerCount;
+        Binding = state.SourceBinding;
+        Context = state.SourceContext;
+        Source = source;
+    }
+
+    /// <summary>An action with no state: idle, with the zero value of its kind.</summary>
+    public static ActionFacts None(EnhancedInputAction action) => new(action);
+
+    private ActionFacts(EnhancedInputAction action)
+    {
+        this = default;
+        Value = ActionValue.Zero(action?.ValueKind ?? ActionValueKind.Digital);
+        LastTriggeredTime = double.NegativeInfinity;
+    }
+
+    /// <summary>The value with its tracking, validity and change time.</summary>
+    public InputSample Sample => Exists ? new InputSample(Value, IsTracked, IsTracked || Value.IsNonZero, LastChangeTime) : new InputSample(Value, false, false, 0);
+}

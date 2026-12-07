@@ -29,6 +29,16 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   member. `InputRoute.Devices` is a read-only collection. Two `UnclaimedJoypads` routes conflict unless both are
   shared. GDScript: `has_devices`, `with_pointer_region`, `with_input_map`, `get_pointer_region`,
   `polls_input_map`, and `get_filter` on a conflict.
+- Reads, contexts, subscriptions, input and frames on users (phase 3, third step): the query vocabulary
+  (`IsTriggered`, `IsInputDown`, `WasPressed` … `WasCanceled`, `WasTriggeredWithin`, `ConsumeTriggered`, `GetPhase`),
+  `Read`, `Read<T>` and `TryRead<T>` with strict conversions, `GetState`/`GetAllStates` as immutable `ActionSnapshot`s
+  with counts and the ordered event log; `PushContext` (counted holds), `SwitchContext` (by handle or by context, one
+  change), `RemoveContext`, `ClearContexts`, `Contexts`, `ContextsChanged`, `LoadConfiguration` (startup contexts held by
+  the configuration), `FindAction`/`FindContext` (an id first, an ambiguous name is an error), `CreateScope`; `On`,
+  `OnTriggered` … `OnCanceled`, `UnbindAll`, `ActionEvent`, the action signals and `SequenceEvent` on the user;
+  `Inject`, `StartInjecting`, `StopInjecting`, virtual controls, `ClearInput`, `SetActionEnabled`; `Process` and
+  `Physics` frames. GDScript: the user's snake_case forms of all of these, `process` and `physics`, and the frame's,
+  hold's, scope's and subscription's.
 - A validation harness for the runtime work (docs/architecture.md §7): trace files and a recorder of every
   evaluation step, a comparer that reports the first divergent step with a replay command, golden traces, seeded
   property traces with shrinking, and latency tests through Godot's input path and real frames (RTV-4 … RTV-7).
@@ -44,6 +54,16 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   Action Event condition with no event picked), both warnings: such a step is never done, such a condition never holds.
 
 ### Changed
+- `ContextHandle`, `InputScope` and `ActionSubscription` are `RefCounted` objects with `Release()` (disposing still
+  releases); `InputPlayer.ActionSubscription` is now the top-level `ActionSubscription`. Each has a `User` (null for
+  a player's) and keeps `Player` until the player API is retired. `InputScope.Keep` takes any class and releases holds
+  and subscriptions it keeps.
+- `InputFrameView` is now `InputFrame`: `Frame` is `Epoch`, `Publish` is internal (the host publishes, or
+  `EnhancedInput.PublishFrames`), `GetEvents` and `GetInputEdges` are `GetState(action).Events` and `.InputEdges`, and
+  `GetState` counts presses, releases and events since the previous publication. Reads give the value at the
+  publication.
+- `ActionEventArgs` and `SequenceEventArgs` carry the `User` (and `Player` only for a player's events);
+  `ActionEventArgs.BindingAddress` names the binding by context and id. `InputProvenance` is public.
 - `InputDeviceInfo` is a `RefCounted` (it travels in routes, signals and GDScript), with `IsJoypad`. Its
   `IsConnected` is now `IsDeviceConnected`: every Godot object already has an `IsConnected(signal, callable)`.
 - Layout overrides belong to their context: on a binding several contexts hold, an override for one context no

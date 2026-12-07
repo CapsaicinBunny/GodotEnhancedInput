@@ -75,13 +75,15 @@ public class ApiBoundaryTests
         rig.Player.EnableFrameViews();
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
         var frame = rig.Player.PhysicsFrame;
-        frame.Publish();
+        rig.Player.PublishFrameIfUsed(InputLoop.Physics);
         frame.WasPressed(jump).Should().BeTrue();
         frame.WasReleased(jump).Should().BeTrue();
         frame.WasStarted(jump).Should().BeTrue();
         frame.WasCompleted(jump).Should().BeTrue();
-        frame.GetInputEdges(jump).Should().Be(InputEdges.Pressed | InputEdges.Released);
-        frame.Publish();
+        frame.GetState(jump).InputEdges.Should().Be(InputEdges.Pressed | InputEdges.Released);
+        frame.GetState(jump).PressCount.Should().Be(1);
+        frame.GetState(jump).ReleaseCount.Should().Be(1);
+        rig.Player.PublishFrameIfUsed(InputLoop.Physics);
         frame.WasPressed(jump).Should().BeFalse("each frame sees an edge once");
     }
 

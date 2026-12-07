@@ -1,0 +1,115 @@
+using System;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>
+/// GDScript's getters, shared by <see cref="InputUser"/> and <see cref="InputFrame"/> (api-proposal.md §5): one getter
+/// per type <c>Read&lt;T&gt;</c> reads, through the same conversion. GDScript never throws: an unknown action, an
+/// incompatible kind or an unsupported type reports an error and returns the neutral value.
+/// </summary>
+internal static class ScriptReads
+{
+    /// <summary>An action given as the resource, its id or its name, through <paramref name="find"/> (null, with an error, when unknown or ambiguous).</summary>
+    public static EnhancedInputAction Action(Variant action, Func<string, EnhancedInputAction> find, string method)
+    {
+        if (action.VariantType == Variant.Type.Object)
+        {
+            if (action.AsGodotObject() is EnhancedInputAction resource) return resource;
+            GD.PushError($"[GodotEnhancedInput] {method}: expected an EnhancedInputAction, its id or its name.");
+            return null;
+        }
+        var key = action.AsString();
+        try
+        {
+            if (!string.IsNullOrEmpty(key) && find?.Invoke(key) is { } found) return found;
+            GD.PushError($"[GodotEnhancedInput] {method}: no action \"{key}\".");
+        }
+        catch (ArgumentException e) { GD.PushError($"[GodotEnhancedInput] {method}: {e.Message}"); }
+        return null;
+    }
+
+    /// <summary>A typed read (see <see cref="ValueReads.TryConvert{T}"/>): the neutral value, with an error, when it makes no sense.</summary>
+    public static T Get<T>(EnhancedInputAction action, in ActionFacts facts, string method, T neutral = default)
+    {
+        if (action == null) return neutral;
+        if (ValueReads.TryConvert(action, facts, out T value, out var error) || error == null) return value;
+        GD.PushError($"[GodotEnhancedInput] {method}: {error.Message}");
+        return neutral;
+    }
+
+    /// <summary>Whether there is a usable value of the action's own kind (TryRead's answer).</summary>
+    public static bool Has(EnhancedInputAction action, in ActionFacts facts)
+    {
+        if (action == null || !facts.Exists) return false;
+        var value = facts.Value;
+        return action.ValueKind switch
+        {
+            ActionValueKind.Enum => value.IsPresent,
+            ActionValueKind.Pose3D or ActionValueKind.Pose2D or ActionValueKind.Ray3D or ActionValueKind.TouchContact
+                or ActionValueKind.PenSample or ActionValueKind.Skeleton or ActionValueKind.Custom => value.IsPresent && value.IsValid,
+            _ => true,
+        };
+    }
+
+    /// <summary>A structured value as a Dictionary: an absent one of <paramref name="kind"/>, with an error, for an action of another kind.</summary>
+    public static Godot.Collections.Dictionary Structured(EnhancedInputAction action, in ActionFacts facts, ActionValueKind kind,
+                                                          Func<ActionValue, Godot.Collections.Dictionary> build, string method)
+    {
+        if (action == null) return build(ActionValue.Zero(kind));
+        if (action.ValueKind != kind)
+        {
+            GD.PushError($"[GodotEnhancedInput] {method}: {action} is a {action.ValueKind} action, not {kind}.");
+            return build(ActionValue.Zero(kind));
+        }
+        return build(facts.Exists ? facts.Value : ActionValue.Zero(kind));
+    }
+
+    /// <summary>A value GDScript gives (bool, int, float, Vector2, Vector3, Vector4, Quaternion) as the numbers it injects.</summary>
+    public static bool Numbers(Variant value, out Quaternion? rotation, out Vector4 numbers)
+    {
+        rotation = null;
+        numbers = Vector4.Zero;
+        switch (value.VariantType)
+        {
+            case Variant.Type.Bool: numbers = new Vector4(value.AsBool() ? 1f : 0f, 0f, 0f, 0f); return true;
+            case Variant.Type.Int:
+            case Variant.Type.Float: numbers = new Vector4((float)value.AsDouble(), 0f, 0f, 0f); return true;
+            case Variant.Type.Vector2: var v2 = value.AsVector2(); numbers = new Vector4(v2.X, v2.Y, 0f, 0f); return true;
+            case Variant.Type.Vector3: var v3 = value.AsVector3(); numbers = new Vector4(v3.X, v3.Y, v3.Z, 0f); return true;
+            case Variant.Type.Vector4: numbers = value.AsVector4(); return true;
+            case Variant.Type.Quaternion: rotation = value.AsQuaternion(); return true;
+            default: return false;
+        }
+    }
+
+    /// <summary>Event flags from GDScript: an int of <see cref="ActionEvents"/>, or a name ("triggered") or an array of names.</summary>
+    public static ActionEvents? Events(Variant events)
+    {
+        switch (events.VariantType)
+        {
+            case Variant.Type.Int: return (ActionEvents)events.AsInt32();
+            case Variant.Type.String:
+            case Variant.Type.StringName: return Event(events.AsString());
+            case Variant.Type.Array:
+                var all = ActionEvents.None;
+                foreach (var item in events.AsGodotArray())
+                {
+                    if (Event(item.AsString()) is not { } one) return null;
+                    all |= one;
+                }
+                return all;
+            default: return null;
+        }
+    }
+
+    private static ActionEvents? Event(string name) => name?.ToLowerInvariant() switch
+    {
+        "started" => ActionEvents.Started,
+        "ongoing" => ActionEvents.Ongoing,
+        "triggered" => ActionEvents.Triggered,
+        "completed" => ActionEvents.Completed,
+        "canceled" => ActionEvents.Canceled,
+        _ => null,
+    };
+}

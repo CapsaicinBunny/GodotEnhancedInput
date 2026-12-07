@@ -98,7 +98,7 @@ public partial class EnhancedInputAction
 
     /// <summary>
     /// True if the input went down since the previous frame of a loop — read it in <c>_PhysicsProcess</c> with
-    /// <see cref="InputLoop.Physics"/> so no press is missed or seen twice (see <see cref="InputFrameView"/>).
+    /// <see cref="InputLoop.Physics"/> so no press is missed or seen twice (see <see cref="InputFrame"/>).
     /// </summary>
     public bool WasPressed(InputLoop loop, InputPlayer player = null) => PlayerOr(player)?.GetFrame(loop).WasPressed(this) ?? false;
 
@@ -174,7 +174,7 @@ public partial class EnhancedInputAction
         => PlayerOr(player)?.GetSample(this) ?? new InputSample(ActionValue.Zero(ValueKind), false, false, 0);
 
     /// <summary>Calls <paramref name="callback"/> for the given events. Dispose the result to stop.</summary>
-    public InputPlayer.ActionSubscription On(ActionEvents events, Action<ActionEventArgs> callback, InputPlayer player = null)
+    public ActionSubscription On(ActionEvents events, Action<ActionEventArgs> callback, InputPlayer player = null)
     {
         var target = PlayerOr(player) ?? throw new InvalidOperationException(
             $"No input player for '{Name}': enable the Godot Enhanced Input plugin (it adds the EnhancedInput autoload) or pass a player.");
@@ -182,14 +182,14 @@ public partial class EnhancedInputAction
     }
 
     /// <summary>Calls <paramref name="callback"/> each time the action fires.</summary>
-    public InputPlayer.ActionSubscription OnTriggered(Action callback, InputPlayer player = null) => On(ActionEvents.Triggered, _ => callback(), player);
+    public ActionSubscription OnTriggered(Action callback, InputPlayer player = null) => On(ActionEvents.Triggered, _ => callback(), player);
 
     /// <summary>Calls <paramref name="callback"/> when the action's input goes down.</summary>
-    public InputPlayer.ActionSubscription OnStarted(Action callback, InputPlayer player = null) => On(ActionEvents.Started, _ => callback(), player);
+    public ActionSubscription OnStarted(Action callback, InputPlayer player = null) => On(ActionEvents.Started, _ => callback(), player);
 
     /// <summary>Calls <paramref name="callback"/> when the input is let go after the action fired.</summary>
-    public InputPlayer.ActionSubscription OnCompleted(Action callback, InputPlayer player = null) => On(ActionEvents.Completed, _ => callback(), player);
+    public ActionSubscription OnCompleted(Action callback, InputPlayer player = null) => On(ActionEvents.Completed, _ => callback(), player);
 
     /// <summary>Calls <paramref name="callback"/> when the action ends without firing or is cut off.</summary>
-    public InputPlayer.ActionSubscription OnCanceled(Action callback, InputPlayer player = null) => On(ActionEvents.Canceled, _ => callback(), player);
+    public ActionSubscription OnCanceled(Action callback, InputPlayer player = null) => On(ActionEvents.Canceled, _ => callback(), player);
 }

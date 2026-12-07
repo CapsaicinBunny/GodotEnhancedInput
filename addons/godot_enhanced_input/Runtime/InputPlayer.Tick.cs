@@ -659,11 +659,25 @@ public partial class InputPlayer
     {
         bool pass = state.PassBinding != null && !_finalStep && state.Action?.Evaluation == ActionEvaluation.PassThrough;
         var binding = pass ? state.PassBinding : state.SourceBinding;
+        var context = pass ? state.PassContext : state.SourceContext;
         var keys = pass ? state.PassKeys : state.SourceKeys;
         SourceKey? source = keys != null && Raw.TryStrongestChannel(keys, out var exact) ? exact : null;
-        var device = source.HasValue && GetParent() is EnhancedInput system ? system.GetDeviceForChannel(source.Value) : null;
-        return new InputProvenance(binding, source, device, pass);
+        return new InputProvenance(binding, context, source, DeviceOf(source), pass);
     }
+
+    /// <summary>The device a channel belongs to, through the host (null without one or for an unknown channel).</summary>
+    internal InputDeviceInfo DeviceOf(SourceKey? source)
+        => source.HasValue && GetParent() is EnhancedInput system ? system.GetDeviceForChannel(source.Value) : null;
+
+    /// <summary>The strongest channel an action's input comes from now, for its provenance (null when none).</summary>
+    internal SourceKey? SourceOf(ActionState state)
+        => state.SourceKeys != null && Raw.TryStrongestChannel(state.SourceKeys, out var exact) ? exact : null;
+
+    /// <summary>
+    /// The user this runtime runs for, or null for a player. A user's events carry its handle, and its action signals
+    /// and sequence events are raised on the handle, not on this node.
+    /// </summary>
+    internal UserState OwningUser;
 
     /// <summary>The player's clock, in seconds, at the step being evaluated.</summary>
     private double StepClock => _frameStartSeconds + (_frameDelta > 0 ? _frameTime / _frameDelta * _frameSeconds : 0.0);
@@ -738,7 +752,10 @@ public partial class InputPlayer
     private void Raise(EnhancedInputAction action, ActionState state, ActionEvents flag)
     {
         if (CallbacksSuspended) return;
-        var args = new ActionEventArgs(this, action, flag, state, Provenance(state), StepClock);
+        var origin = Provenance(state);
+        var user = OwningUser?.View();
+        var args = new ActionEventArgs(OwningUser == null ? this : null, user, action, flag, state, origin, StepClock);
+        state.Log(_tick, new ActionEventRecord(flag, args.Timestamp, args.EndReason, origin));
 
         if (_subscriptions.TryGetValue(action, out var list))
         {
@@ -768,7 +785,15 @@ public partial class InputPlayer
             _ => SignalName.ActionCanceled,
         };
         if (ActionEventsOf(action) is { Count: > 0 } && MomentOf(flag) is { } moment) QueueActionMoment(action, moment);   // the action's own events
-        if (!EmitActionSignals) return;
+        if (!EmitActionSignals || CallbacksSuspended) return;
+        // A user's signals are its handle's: the one a script connects to (skipped when no handle is held).
+        GodotObject target = this;
+        if (OwningUser != null)
+        {
+            if (OwningUser.ExistingView is not { } view) return;
+            target = view;
+            signal = UserSignalOf(flag);
+        }
         // The argument list and the action's variant are reused, so emitting does not allocate.
         if (!state.SignalArgReady)
         {
@@ -776,9 +801,18 @@ public partial class InputPlayer
             state.SignalArgReady = true;
         }
         _signalArgs[0] = state.SignalArg;
-        EmitSignal(signal, _signalArgs);
+        target.EmitSignal(signal, _signalArgs);
         _signalArgs[0] = default;
     }
+
+    private static StringName UserSignalOf(ActionEvents flag) => flag switch
+    {
+        ActionEvents.Started => InputUser.SignalName.ActionStarted,
+        ActionEvents.Ongoing => InputUser.SignalName.ActionOngoing,
+        ActionEvents.Triggered => InputUser.SignalName.ActionTriggered,
+        ActionEvents.Completed => InputUser.SignalName.ActionCompleted,
+        _ => InputUser.SignalName.ActionCanceled,
+    };
 
     private readonly Variant[] _signalArgs = new Variant[1];
 

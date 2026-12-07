@@ -1,0 +1,217 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+// Configuration, contexts and scopes (api-proposal.md §2.3): contexts are held, holds are counted, a handle releases
+// its own hold, and RemoveContext or ClearContexts end the activation for every holder.
+public sealed partial class InputUser
+{
+    /// <summary>Raised when the user's active contexts changed: one event for a push, a removal, a switch or a load.</summary>
+    [Signal] public delegate void ContextsChangedEventHandler();
+
+    /// <summary>The configuration the user loaded (read-only: <see cref="LoadConfiguration"/> changes it). Kept after close.</summary>
+    public EnhancedInputConfig Configuration => Live?.Configuration;
+
+    /// <summary>
+    /// Loads a configuration: its contexts become known for lookups and rebinding, its control schemes the user's
+    /// modes, and, unless <paramref name="activateStartupContexts"/> is off, its startup contexts are held by the
+    /// configuration. Loading another configuration releases those holds and only those; contexts the game pushed
+    /// stay as long as the new configuration still contains them (a context it does not contain is removed).
+    /// </summary>
+    public void LoadConfiguration(EnhancedInputConfig config, bool activateStartupContexts = true)
+    {
+        var runtime = Changing();
+        var state = Live;
+        var before = new HashSet<EnhancedInputMappingContext>(runtime.GetContexts());
+        // The startup contexts the new configuration holds: a hold it already has on one of them is kept, so reloading
+        // the same configuration changes nothing (no activation is restarted, no buffered press forgotten).
+        var startup = new List<EnhancedInputMappingContext>();
+        if (config != null && activateStartupContexts)
+            foreach (var context in config.StartupContexts)
+                if (context != null && !startup.Contains(context)) startup.Add(context);
+        var kept = new List<ContextHandle>();
+        foreach (var hold in state.ConfigurationHolds)
+        {
+            if (hold.IsActive && startup.Contains(hold.Context) && !kept.Exists(k => k.Context == hold.Context)) kept.Add(hold);
+            else hold.ReleaseHold();
+        }
+        state.ConfigurationHolds.Clear();
+        state.ConfigurationHolds.AddRange(kept);
+        var previous = state.Configuration;
+        if (previous != null && config != previous)
+            foreach (var context in runtime.GetContexts())
+                if (!Contains(config, context)) runtime.RemoveContext(context);
+        state.Configuration = config;
+        runtime.LoadConfiguration(config, activateStartupContexts: false);
+        foreach (var context in startup)
+            if (!kept.Exists(k => k.Context == context))
+                state.ConfigurationHolds.Add(runtime.PushContext(context, context.DefaultPriority));
+        if (!before.SetEquals(runtime.GetContexts())) state.RaiseContextsChanged();
+    }
+
+    private static bool Contains(EnhancedInputConfig config, EnhancedInputMappingContext context)
+        => config != null && (config.Contexts.Contains(context) || config.StartupContexts.Contains(context));
+
+    /// <summary>
+    /// A context by id or name: among the active contexts, then the configuration's; an exact id (or former id) first,
+    /// then a name. Null when there is none.
+    /// </summary>
+    /// <exception cref="ArgumentException">The name matches several different contexts.</exception>
+    public EnhancedInputMappingContext FindContext(string idOrName)
+    {
+        if (string.IsNullOrEmpty(idOrName)) return null;
+        var candidates = new List<EnhancedInputMappingContext>();
+        if (Live?.Runtime is { } runtime) candidates.AddRange(runtime.GetContexts());
+        if (Configuration is { } config)
+        {
+            foreach (var context in config.StartupContexts) candidates.Add(context);
+            foreach (var context in config.Contexts) candidates.Add(context);
+        }
+        return Lookup(candidates, idOrName, c => c?.Id, c => c?.FormerIds, c => c?.Name, "context");
+    }
+
+    /// <summary>
+    /// An action by id or name: among the actions of the active contexts (as the user's layout and profile bind them),
+    /// then the configuration's; an exact id (or former id) first, then a name. Null when there is none.
+    /// </summary>
+    /// <exception cref="ArgumentException">The name matches several different actions.</exception>
+    public EnhancedInputAction FindAction(string idOrName)
+    {
+        if (string.IsNullOrEmpty(idOrName)) return null;
+        if (Live?.Runtime is { } runtime)
+        {
+            // The runtime's index of the effective bindings and the configuration: no scan, no allocation.
+            var found = runtime.FindActionStrict(idOrName, out bool ambiguous);
+            if (ambiguous) throw new ArgumentException($"\"{idOrName}\" names more than one action: use its id.", nameof(idOrName));
+            return found;
+        }
+        var candidates = new List<EnhancedInputAction>();   // a closed user: its configuration only
+        if (Configuration is { } config)
+            foreach (var action in config.Actions) candidates.Add(action);
+        return Lookup(candidates, idOrName, a => a?.Id, a => a?.FormerIds, a => a?.Name, "action");
+    }
+
+    private static T Lookup<T>(List<T> candidates, string key, Func<T, string> id, Func<T, string[]> former,
+                               Func<T, string> name, string what) where T : class
+    {
+        foreach (var item in candidates)
+            if (item != null && id(item) == key) return item;
+        foreach (var item in candidates)
+            if (item != null && former(item) is { } formers && Array.IndexOf(formers, key) >= 0) return item;
+        T found = null;
+        foreach (var item in candidates)
+        {
+            if (item == null || name(item) != key) continue;
+            if (found != null && !ReferenceEquals(found, item))
+                throw new ArgumentException($"\"{key}\" names more than one {what}: use its id.", nameof(key));
+            found = item;
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// Holds a context: activates it (without a priority, at its <see cref="EnhancedInputMappingContext.DefaultPriority"/>),
+    /// or adds a hold on its activation if it is active already, keeping its priority and options. The context stays
+    /// active until every hold is released. Changes made from a callback apply for the rest of the tick.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No context.</exception>
+    public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var runtime = Changing();
+        bool added = !runtime.HasContext(context);
+        var handle = runtime.PushContext(context, priority, options);
+        if (added) Live.RaiseContextsChanged();
+        return handle;
+    }
+
+    /// <summary>Holds a context found by id or name (see <see cref="FindContext"/>).</summary>
+    /// <exception cref="ArgumentException">No such context, or a name that matches several.</exception>
+    public ContextHandle PushContext(string idOrName, int? priority = null, ContextOptions options = default)
+    {
+        ThrowIfNotOpen();
+        var context = FindContext(idOrName) ?? throw new ArgumentException($"No context \"{idOrName}\" is active or in the configuration.", nameof(idOrName));
+        return PushContext(context, priority, options);
+    }
+
+    /// <summary>
+    /// Releases <paramref name="from"/>'s hold and holds <paramref name="to"/> in one change: no step sees both or
+    /// neither. If other holds keep the old context active, it stays. Returns the new hold.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No handle or no context.</exception>
+    /// <exception cref="ArgumentException">A handle of another user, or of a closed user.</exception>
+    public ContextHandle SwitchContext(ContextHandle from, EnhancedInputMappingContext to, int? priority = null, ContextOptions options = default)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        ArgumentNullException.ThrowIfNull(to);
+        var runtime = Changing();
+        if (from.Owner != Live) throw new ArgumentException("The handle belongs to another user (or to a player).", nameof(from));
+        bool changed = from.ReleaseHold();
+        changed |= !runtime.HasContext(to);
+        var handle = runtime.PushContext(to, priority, options);
+        if (changed) Live.RaiseContextsChanged();
+        return handle;
+    }
+
+    /// <summary>
+    /// Removes <paramref name="from"/> for every holder and holds <paramref name="to"/> in one change. Returns the new hold.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No context.</exception>
+    public ContextHandle SwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions options = default)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        ArgumentNullException.ThrowIfNull(to);
+        var runtime = Changing();
+        bool changed = runtime.RemoveContext(from);
+        changed |= !runtime.HasContext(to);
+        var handle = runtime.PushContext(to, priority, options);
+        if (changed) Live.RaiseContextsChanged();
+        return handle;
+    }
+
+    /// <summary>Ends a context's activation for every holder (their handles report <c>IsActive == false</c>). False when it was not active.</summary>
+    /// <exception cref="ArgumentNullException">No context.</exception>
+    public bool RemoveContext(EnhancedInputMappingContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        bool removed = Changing().RemoveContext(context);
+        if (removed) Live.RaiseContextsChanged();
+        return removed;
+    }
+
+    /// <summary>Ends every context's activation, for every holder.</summary>
+    public void ClearContexts()
+    {
+        var runtime = Changing();
+        bool any = runtime.GetContexts().Count > 0;
+        runtime.ClearContexts();
+        if (any) Live.RaiseContextsChanged();
+    }
+
+    /// <summary>The active contexts, highest priority first (ties: the latest first). Empty once closed (while closing, as they were).</summary>
+    public IReadOnlyList<EnhancedInputMappingContext> Contexts
+        => Live?.Runtime is { } runtime ? runtime.GetContexts() : Array.Empty<EnhancedInputMappingContext>();
+
+    /// <summary>The priority of an active context, or null.</summary>
+    public int? GetContextPriority(EnhancedInputMappingContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return Live?.Runtime?.GetContextPriority(context);
+    }
+
+    /// <summary>
+    /// A set of subscriptions and context holds released together (<see cref="InputScope.Release"/>), and when
+    /// <paramref name="owner"/> leaves the tree. Closing the user releases it.
+    /// </summary>
+    public InputScope CreateScope(Node owner = null)
+    {
+        var scope = Changing().CreateScope(owner);
+        Live.Scopes.Add(scope);
+        return scope;
+    }
+
+    /// <summary>After editing a binding of an active context in place: the user compiles its bindings again.</summary>
+    public void RefreshBindings() => Changing().RefreshBindings();
+}

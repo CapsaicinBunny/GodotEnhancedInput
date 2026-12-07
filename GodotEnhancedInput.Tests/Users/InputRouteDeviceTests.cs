@@ -19,10 +19,9 @@ public sealed class InputRouteDeviceTests(EngineFixture fixture)
     private static InputUser User(EnhancedInput host, InputRoute route, List<Seen> seen = null, params ActionBinding[] bindings)
     {
         var user = host.CreateUser(route);
-        var runtime = user.State.Runtime;
-        runtime.AddContext(Make.Context("game", bindings.Length > 0 ? bindings : new[] { Make.Bind(Jump, InputSource.ForJoyButton(JoyButton.A)) }));
+        user.PushContext(Make.Context("game", bindings.Length > 0 ? bindings : new[] { Make.Bind(Jump, InputSource.ForJoyButton(JoyButton.A)) }));
         if (seen != null)
-            runtime.Bind(Jump, ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled,
+            user.On(Jump, ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled,
                 e => seen.Add(new Seen(e.Event.ToString(), e.Event is ActionEvents.Started ? null : e.EndReason)));
         return user;
     }

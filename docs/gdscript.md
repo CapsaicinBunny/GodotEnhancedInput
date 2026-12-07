@@ -39,20 +39,37 @@ callable on the player nodes under its C# name.
 
 ## Users (phase 3, in progress)
 
-The user API that replaces player indices is landing step by step (docs/api-proposal.md §5). So far a host makes
-users with a route, and a user can be fed, named, re-routed and closed. A route takes a window's keyboard, mouse,
-touch, pen and action events, joypads and backend devices named explicitly, or the devices a filter selects:
+The user API that replaces player indices is landing step by step (docs/api-proposal.md §5). A host makes users with
+a route; a user reads actions, holds contexts, takes subscriptions and input from code, and has a view per loop. An
+action or a context is given as the resource, its id or its name (an id first, then a name; a name two of them share
+is an error). Every method takes all its arguments, `null` for "none": GDScript gets no default arguments from C#.
+
+```gdscript
+var input: InputUser = EnhancedInput.create_user(EnhancedInput.window_route(get_window()), null)
+input.push_context("gameplay")                         # a hold: released by the handle, or with the user
+input.on("jump", "triggered", func(e): print(e["event"], " at ", e["timestamp"]))
+
+func _physics_process(_delta):
+    velocity.x = input.physics.get_vector("move").x * speed   # the physics loop's view
+    if input.physics.was_pressed("jump"):
+        jump()
+
+func _exit_tree():
+    input.close()                                       # held input ends as cut off, never released
+```
+
+Routes take a window's keyboard, mouse, touch, pen and action events, joypads and backend devices named explicitly,
+or the devices a filter selects:
 
 ```gdscript
 var pad: InputDeviceInfo = EnhancedInput.get_devices().filter(func(d): return d.is_joypad())[0]
 var user: InputUser = EnhancedInput.create_user(EnhancedInput.device_route([pad]), null)   # null when the route conflicts
-var window_user: InputUser = EnhancedInput.create_user(EnhancedInput.window_route(get_window()), null)
 var bot: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route(), null)      # receives only what it is fed
 user.Closed.connect(_on_user_closed)
-user.RouteChanged.connect(_on_route_changed)
 if not user.set_route(user.get_route().with_devices([other_pad])):   # false, with an error, on a conflict
     pass
 EnhancedInput.transfer_device(other_pad, bot)   # false: a manual route takes no devices
+bot.inject("jump", true)                         # one tick of input from code
 user.close()                # idempotent; the handle stays readable: is_open() is false, get_id() is kept
 ```
 
@@ -70,14 +87,40 @@ user and changes no route; `try_set_route(route)` returns the conflicts instead 
 loses a window or a device has what it held there end as cut off, never released. Until the player API is retired,
 the host's players keep receiving as before: routes exclude other users, not players.
 
+**Values.** There is one getter per type C# reads with `Read<T>`: `get_bool`, `get_axis` (a float), `get_int` (an
+Enum action's option index), `get_option_id`, `get_vector`, `get_vector3`, `get_vector4`, `get_rotation`, and for
+structured values dictionaries with `present`, `valid`, `actuated`, `flags` and `timestamp` (`get_pose` also has its
+`transform`). The conversion is strict: `get_vector` on a button reports an error and returns the neutral value.
+`has_value` is whether there is a usable value of the action's kind; `read` is the whole value as a dictionary.
+
+**Frames.** `process` and `physics` are the user's views of its two loops: what happened since the previous
+publication (`was_pressed` is true when it happened at least once; `get_state(action)["press_count"]` counts), and
+the values as they were at the publication. The host publishes them; with manual ticking the game calls
+`PublishFrames`.
+
+**Closed users.** Reads answer idle; a change reports an error and returns `false` or `null`. A user's handles,
+scopes and subscriptions end when it closes.
+
 | Method | Returns |
 |---|---|
 | `create_user(route, options)`, `get_users()`, `get_device_users(device)`, `transfer_device(device, user)` | on the host: a new user (null on a conflict), the open users, the users a device reaches, whether the device moved |
 | `manual_route()`, `window_route(window)`, `device_route(devices_or_filter)` | on the host: routes. `device_route` takes an array of devices or a filter name: `"any_joypad"`, `"unclaimed_joypads"`, `"any_xr"`, `"any_backend_device"` |
 | `get_devices()`, `get_device(id)` | on the host: the known devices, one by its id |
 | `is_open()`, `get_id()`, `get_name()`, `set_name(name)`, `get_host()`, `get_route()`, `set_route(route)`, `try_set_route(route)`, `has_devices()`, `feed(event)`, `close()` | on a user; signals `Closed`, `RouteChanged`, `DeviceLost`, `DeviceRegained`, `DevicesAvailableChanged` |
+| `is_triggered(action)`, `is_input_down(action)`, `was_pressed(action)`, `was_released(action)`, `was_started(action)`, `was_triggered(action)`, `was_completed(action)`, `was_canceled(action)`, `was_triggered_within(action, seconds)`, `consume_triggered(action, within_seconds)`, `get_phase(action)` | on a user, for the latest tick (`get_phase`: 0 idle, 1 ongoing, 2 triggered) |
+| `get_state(action)`, `get_all_states()` | on a user: a copy of the state as a dictionary: `phase`, `value`, `is_input_down`, `press_count`, `release_count`, `started_count`, `triggered_count`, `completed_count`, `canceled_count`, the ordered `event_log`, `end_reason`, timings and where the input came from |
+| `get_bool(action)`, `get_axis(action)`, `get_int(action)`, `get_option_id(action)`, `get_vector(action)`, `get_vector3(action)`, `get_vector4(action)`, `get_rotation(action)`, `get_pose(action)`, `get_pose2d(action)`, `get_ray(action)`, `get_touch(action)`, `get_pen(action)`, `get_skeleton(action)`, `get_custom(action)`, `get_sample(action)`, `has_value(action)`, `read(action)` | on a user or a frame: values |
+| `load_configuration(config, activate_startup_contexts)`, `get_configuration()`, `find_action(id_or_name)`, `find_context(id_or_name)` | on a user: its configuration (its startup contexts are held by it), lookups |
+| `push_context(context)`, `push_context_at(context, priority, options)`, `switch_context(from, to)`, `remove_context(context)`, `clear_contexts()`, `get_contexts()`, `get_context_priority(context)`, `refresh_bindings()` | on a user: holds (`push_context_at` takes a priority or null, and null or `{"ignore_held_sources_until_released": true}`); `switch_context` takes a handle or a context to replace; signal `ContextsChanged` |
+| `on(action, events, callable)`, `on_triggered(action, callable)`, `on_started(action, callable)`, `on_completed(action, callable)`, `on_canceled(action, callable)`, `unbind_all(action)`, `create_scope(owner)` | on a user: subscriptions. `events` is a name (`"triggered"`), an array of names or flags; `on` calls with a dictionary (`event`, `action`, `phase`, `value`, `end_reason`, `timestamp`, `device`…), the others with nothing. Signals `ActionStarted`, `ActionOngoing`, `ActionTriggered`, `ActionCompleted`, `ActionCanceled`, `SequenceEvent` |
+| `get_emit_action_signals()`, `set_emit_action_signals(emit)`, `set_action_enabled(action, enabled)`, `is_action_enabled(action)` | on a user |
+| `inject(action, value)`, `start_injecting(action, value)`, `stop_injecting(action)`, `set_virtual_control(name, value)`, `add_to_virtual_control(name, delta)`, `cancel_virtual_control(name)`, `clear_input()` | on a user: input from code (a bool, a number, a Vector2/3/4 or a Quaternion) |
+| `process`, `physics` | properties of a user: its loop views. On a frame: the readers and getters above, `get_state(action)` with the frame's counts, `get_user()`, `get_loop()`, `get_epoch()` |
+| `release()`, `is_active()`, `get_context()`, `get_user()` | on a context hold |
+| `on(action, events, callable)`, `on_triggered(…)`, `on_started(…)`, `on_completed(…)`, `on_canceled(…)`, `push_context(context)`, `push_context_at(…)`, `release()`, `is_active()`, `get_user()` | on a scope: released together, and when its owner node leaves the tree |
+| `release()`, `is_active()`, `get_action()`, `get_user()` | on a subscription |
 | `with_devices(devices)`, `without_devices(devices)`, `replace(from, to)`, `shared()`, `with_pointer_region(control)`, `with_input_map()`, `is_manual()`, `is_shared()`, `get_window()`, `get_devices()`, `get_filter()`, `get_pointer_region()`, `polls_input_map()` | on a route (each change returns a new route) |
 | `get_id()`, `get_kind()`, `is_joypad()`, `get_index()`, `get_name()`, `get_display_name()`, `get_guid()`, `get_serial()`, `get_device_type()`, `get_role()`, `is_device_connected()` | on a device (`is_connected` is Godot's signal query, hence `is_device_connected`) |
 | `get_reason()`, `get_holder()`, `get_device()`, `get_window()`, `get_filter()`, `get_message()` | on a route conflict |
 
-GDScript gets no default arguments from C#, so `create_user` takes both, `null` for no options.
+Signals keep their C# names (`Closed`, `ActionTriggered`): Godot does not rename them.

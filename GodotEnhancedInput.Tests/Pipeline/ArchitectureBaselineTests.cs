@@ -109,7 +109,7 @@ public class ArchitectureBaselineTests
         using (var rig = HeldRig(out var actions))
         {
             int calls = 0;
-            var subscriptions = new List<InputPlayer.ActionSubscription>();
+            var subscriptions = new List<ActionSubscription>();
             foreach (var action in actions) subscriptions.Add(action.OnTriggered(() => calls++, rig.Player));
             var result = PerformanceTests.Measure(rig);
             PerformanceTests.Report("held: 100 actions triggered every tick, one C# callback each", result);

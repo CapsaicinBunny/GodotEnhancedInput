@@ -6,16 +6,17 @@ namespace GodotEnhancedInput;
 /// <summary>Loop frame views and the InputMap output bridge.</summary>
 public partial class InputPlayer
 {
-    private InputFrameView _physicsFrame, _processFrame;
+    private FrameData _physicsData, _processData;
+    private InputFrame _physicsFrame, _processFrame;
 
     /// <summary>
     /// What <c>_PhysicsProcess</c> code should read edges from: the events since the previous physics step,
-    /// each seen by exactly one step (see <see cref="InputFrameView"/>). <c>player.PhysicsFrame.WasPressed(jump)</c>.
+    /// each seen by exactly one step (see <see cref="InputFrame"/>). <c>player.PhysicsFrame.WasPressed(jump)</c>.
     /// </summary>
-    public InputFrameView PhysicsFrame => _physicsFrame ??= NewFrame(InputLoop.Physics);
+    public InputFrame PhysicsFrame => FrameOf(InputLoop.Physics);
 
     /// <summary>What <c>_Process</c> code should read edges from: the events since the previous rendered frame.</summary>
-    public InputFrameView ProcessFrame => _processFrame ??= NewFrame(InputLoop.Process);
+    public InputFrame ProcessFrame => FrameOf(InputLoop.Process);
 
     /// <summary>
     /// Makes both loop views now, so they collect from the next tick on — call it at start-up when the
@@ -23,24 +24,55 @@ public partial class InputPlayer
     /// </summary>
     public void EnableFrameViews()
     {
-        _ = PhysicsFrame;
-        _ = ProcessFrame;
-    }
-
-    // A new view starts with the events of the latest tick, so a first read right after it is not empty.
-    private InputFrameView NewFrame(InputLoop loop)
-    {
-        var view = new InputFrameView(this, loop);
-        foreach (var pair in _states)
-            if (pair.Value.LastTick == _tick && _tick > 0) view.Seed(pair.Key, pair.Value.Events, pair.Value.InputEdges);
-        return view;
+        FrameOf(InputLoop.Physics);
+        FrameOf(InputLoop.Process);
     }
 
     /// <summary>The view of one loop.</summary>
-    public InputFrameView GetFrame(InputLoop loop) => loop == InputLoop.Physics ? PhysicsFrame : ProcessFrame;
+    public InputFrame GetFrame(InputLoop loop) => FrameOf(loop);
+
+    // A loop's view: its data made on first use (a new view starts with the latest tick's events, so a first read right
+    // after it is not empty), its wrapper made again if one was disposed.
+    internal InputFrame FrameOf(InputLoop loop)
+    {
+        bool physics = loop == InputLoop.Physics;
+        var data = physics ? _physicsData : _processData;
+        if (data == null)
+        {
+            data = new FrameData(loop);
+            if (_tick > 0)
+                foreach (var pair in _states)
+                    if (pair.Value.LastTick == _tick) data.Seed(pair.Key, pair.Value, _tick, FactsOf(pair.Value));
+            if (physics) _physicsData = data;
+            else _processData = data;
+        }
+        var frame = physics ? _physicsFrame : _processFrame;
+        if (frame == null || !IsInstanceValid(frame))
+        {
+            frame = new InputFrame(data, this, OwningUser);
+            if (physics) _physicsFrame = frame;
+            else _processFrame = frame;
+        }
+        return frame;
+    }
+
+    /// <summary>An action's state as one value (for snapshots and frames).</summary>
+    internal ActionFacts FactsOf(ActionState state) => new(state, SourceOf(state));
+
+    internal FrameData FrameDataOf(InputLoop loop) => loop == InputLoop.Physics ? _physicsData : _processData;
+
+    /// <summary>The live state of an action as facts (none when the action has no state).</summary>
+    internal ActionFacts FactsOf(EnhancedInputAction action)
+        => action != null && _states.TryGetValue(action, out var state) ? FactsOf(state) : ActionFacts.None(action);
 
     // Views are made on first use, so players nobody reads this way do no extra work per tick.
-    internal void PublishFrameIfUsed(InputLoop loop) => (loop == InputLoop.Physics ? _physicsFrame : _processFrame)?.Publish();
+    internal void PublishFrameIfUsed(InputLoop loop)
+    {
+        var data = loop == InputLoop.Physics ? _physicsData : _processData;
+        if (data == null) return;
+        data.BeginPublish();
+        foreach (var pair in _states) data.Capture(pair.Key, FactsOf(pair.Value));
+    }
 
     /// <summary>
     /// Split screen: the part of the screen that is this player's — usually the <see cref="SubViewportContainer"/>
@@ -106,14 +138,12 @@ public partial class InputPlayer
     /// <summary>After a tick: hands this tick's events to the loop views and the mirrored actions to the bridge.</summary>
     private void AfterTickOutputs()
     {
-        if (_physicsFrame != null || _processFrame != null)
+        if (_physicsData != null || _processData != null)
         {
             foreach (var pair in _states)
             {
-                var state = pair.Value;
-                if (state.LastTick != _tick || (state.Events == ActionEvents.None && state.InputEdges == InputEdges.None)) continue;
-                _physicsFrame?.Collect(pair.Key, state.Events, state.InputEdges);
-                _processFrame?.Collect(pair.Key, state.Events, state.InputEdges);
+                _physicsData?.Collect(pair.Key, pair.Value, _tick);
+                _processData?.Collect(pair.Key, pair.Value, _tick);
             }
         }
         UpdateMirrors();

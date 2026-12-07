@@ -17,11 +17,10 @@ public sealed class InputRouteEdgeTests(EngineFixture fixture)
     private static InputUser User(EnhancedInput host, InputRoute route, List<Seen> seen = null, params ActionBinding[] bindings)
     {
         var user = host.CreateUser(route);
-        var runtime = user.State.Runtime;
-        runtime.AddContext(Make.Context("game", bindings.Length > 0 ? bindings
+        user.PushContext(Make.Context("game", bindings.Length > 0 ? bindings
             : new[] { Make.Bind(Jump, Key.Space), Make.Bind(Jump, InputSource.ForJoyButton(JoyButton.A)), Make.Bind(Jump, InputSource.ForInputMapAction("edge_action")) }));
         if (seen != null)
-            runtime.Bind(Jump, ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled,
+            user.On(Jump, ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled,
                 e => seen.Add(new Seen(e.Event.ToString(), e.Event is ActionEvents.Started ? null : e.EndReason)));
         return user;
     }
@@ -48,7 +47,7 @@ public sealed class InputRouteEdgeTests(EngineFixture fixture)
             host.NotifyJoypadConnection(0, true, "guid-e0", "serial-e0", "Pad");
             int presses = 0;
             var padUser = User(host, InputRoute.ForDevices(host.GetJoypadDevice(0)));
-            padUser.State.Runtime.Bind(Jump, ActionEvents.Started, _ => presses++);
+            padUser.On(Jump, ActionEvents.Started, _ => presses++);
             var windowUser = User(host, InputRoute.ForWindow(window));
 
             // Godot gives a pad event to every window: through the users-only relay it reaches nobody.
@@ -62,7 +61,7 @@ public sealed class InputRouteEdgeTests(EngineFixture fixture)
             // A window attached for players too: its relay hands users the window's events, once.
             host.AttachWindow(window);
             int windowPresses = 0;
-            windowUser.State.Runtime.Bind(Jump, ActionEvents.Started, _ => windowPresses++);
+            windowUser.On(Jump, ActionEvents.Started, _ => windowPresses++);
             using var space = Rig.KeyEvent(Key.Space, true);
             foreach (var relay in window.GetChildren(includeInternal: true).OfType<WindowInputRelay>()) Through(relay, space);
             host.FeedEvent(PadA(0, false));
@@ -272,7 +271,7 @@ public sealed class InputRouteEdgeTests(EngineFixture fixture)
             var pad2 = host.GetJoypadDevice(2);
             InputUser made = null;
             bool second = false;
-            c.State.Runtime.Bind(Jump, ActionEvents.Started, _ =>
+            c.On(Jump, ActionEvents.Started, _ =>
             {
                 made = host.CreateUser(InputRoute.ForDevices(pad2));
                 try { host.CreateUser(InputRoute.ForDevices(pad2)); }

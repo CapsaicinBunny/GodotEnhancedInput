@@ -422,6 +422,33 @@ user's active contexts, then its configuration: an exact id first, then a name. 
 different actions or contexts is an error (`ArgumentException`; GDScript: an error and null), and the
 configuration validator reports duplicate names.
 
+**As built (phase 3, slice 3).** Every member of the core above, except the feature sub-objects (slice 4).
+Details settled while building:
+- **Handles.** `ContextHandle`, `InputScope` and `ActionSubscription` are `RefCounted` (`ActionSubscription` is top
+  level). Until slice 4 retires the players they also serve players' calls: `User` is null there and `Player` is set,
+  and for a user's handle the other way round. Closing a user releases its scopes, holds and subscriptions.
+- **Configuration.** The startup holds belong to the configuration. Loading another configuration releases them,
+  except on startup contexts the new one also starts (reloading the same configuration changes nothing), and a
+  context the game pushed that the new configuration does not contain is removed for every holder. `ContextsChanged`
+  is raised when the set of active contexts differs, once per call; releasing a scope raises it once too.
+- **Lookups.** An action is found through an index of the user's effective bindings (layout overrides included) and
+  its configuration, so reading by name from GDScript neither scans nor allocates.
+- **Closing.** While a user is `Closing`, every read answers as it did before the close (its contexts and frames too);
+  once `Closed`, they answer empty.
+- **Counts and the event log** count dispatched events: a held action's steady events count once per tick, as
+  callbacks hear them. `PressCount` and `ReleaseCount` count input edges.
+- **Errors.** A null action is an `ArgumentNullException`; `NotSupportedException` and `InvalidCastException` from
+  `Read<T>` are type errors and are thrown on a closed user too (a custom payload of another type is an
+  `InvalidCastException`). A binding without an id has no address
+  (`BindingAddress.IsValid` is false). `ActionSnapshot.ExplicitOwner` comes with `Ownership` in slice 4.
+- **GDScript.** `push_context(context)` and `feed(event)` take one argument, as in §4; `push_context_at(context,
+  priority, options)` gives a priority (null for the default) and options (null or a Dictionary). A script callable
+  given to `on` and the like is kept as a connection of a signal of its subscription, never in C#, and the Variant
+  GDScript passed it in is disposed at once: a lambda left to the .NET finalizer crashes the process at exit. Every
+  signal of `InputUser` (now also `ContextsChanged` and the action signals) has its connections ended on close.
+- **Frames.** A frame captures each action's value, phase and timings at its publication. Players' frame views use
+  the same `InputFrame` until slice 4.
+
 ### 2.4 Reading values
 
 ```csharp
@@ -490,7 +517,7 @@ publishes. `InputFrame.Epoch` counts publications: a view read after three physi
 - **Counts and order**: `frame.GetState(action)` gives the counts since the previous publication
   (`PressCount`, `ReleaseCount`, `StartedCount`, `TriggeredCount`, `CompletedCount`, `CanceledCount`) and the
   ordered `EventLog` (event, time, end reason, provenance); `Events` holds the same events as flags. Three taps in one frame read as `WasPressed`,
-  `PressCount == 3`, and the final `IsInputDown == false`. Today's frame views keep flags only.
+  `PressCount == 3`, and the final `IsInputDown == false`.
 - **Latest value**: `frame.Read<T>` reads the value at the publication.
 
 **Creation and consumption.** A user created mid-frame has empty views (epoch 0) until its first publication.

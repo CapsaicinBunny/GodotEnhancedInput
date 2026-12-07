@@ -1,0 +1,288 @@
+using Godot;
+
+namespace GodotEnhancedInput.Tests.Users;
+
+/// <summary>
+/// Phase 3, slice 3: a user's reads (api-proposal.md §2.3, §2.4, §2.5, §2.9). One query vocabulary on the user for the
+/// latest tick; Read, Read&lt;T&gt; and TryRead&lt;T&gt; with the strict conversion table; immutable snapshots with counts and
+/// the ordered event log; Process and Physics frames that show what happened between two publications.
+/// </summary>
+[Collection("Godot")]
+public sealed class InputUserReadTests
+{
+    private static EnhancedInput Host() => new() { TickMode = TickMode.Manual };
+
+    private static InputUser UserWith(EnhancedInput host, params ActionBinding[] bindings)
+    {
+        var user = host.CreateUser(InputRoute.Manual());
+        user.PushContext(Make.Context("game", bindings));
+        return user;
+    }
+
+    [Fact]
+    public void TheQueries_AnswerForTheLatestTick()
+    {
+        var host = Host();
+        try
+        {
+            var jump = Make.Action("jump");
+            var user = UserWith(host, Make.Bind(jump, Key.Space));
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            Assert.True(user.WasPressed(jump));
+            Assert.True(user.WasStarted(jump));
+            Assert.True(user.WasTriggered(jump));
+            Assert.True(user.IsTriggered(jump));
+            Assert.True(user.IsInputDown(jump));
+            Assert.Equal(TriggerPhase.Triggered, user.GetPhase(jump));
+            Assert.True(user.WasTriggeredWithin(jump, 0.1));
+            Assert.True(user.ConsumeTriggered(jump));
+            Assert.False(user.ConsumeTriggered(jump), "an activation is consumed once");
+
+            host.Tick(Rig.Dt);
+            Assert.False(user.WasPressed(jump), "an edge is for its tick");
+            Assert.True(user.IsInputDown(jump));
+
+            user.Feed(Rig.KeyEvent(Key.Space, false));
+            host.Tick(Rig.Dt);
+            Assert.True(user.WasReleased(jump));
+            Assert.True(user.WasCompleted(jump));
+            Assert.False(user.WasCanceled(jump));
+            Assert.False(user.IsTriggered(jump));
+            Assert.Throws<ArgumentNullException>(() => user.WasPressed(null));
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void ReadT_ConvertsStrictly_AndTryReadNeverThrowsForAConversion()
+    {
+        var host = Host();
+        try
+        {
+            var jump = Make.Action("jump");
+            var throttle = Make.Action("throttle", ActionValueKind.Axis1D);
+            var move = Make.Action("move", ActionValueKind.Axis2D);
+            var look = Make.Action("look", ActionValueKind.Axis3D);
+            var turn = Make.Action("turn", ActionValueKind.Euler);
+            var user = UserWith(host, Make.Bind(jump, Key.Space), Make.Bind(throttle, Key.T), Make.Bind(move, InputSourcePath.Parse("wasd")));
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            user.Feed(Rig.KeyEvent(Key.T, true));
+            user.Feed(Rig.KeyEvent(Key.D, true));
+            user.Inject(turn, new Vector3(0.5f, 0f, 0f));
+            host.Tick(Rig.Dt);
+
+            Assert.True(user.Read<bool>(jump));
+            Assert.Equal(1f, user.Read<float>(jump));                         // a button reads 0 or 1
+            Assert.Equal(1f, user.Read<float>(throttle));
+            Assert.Equal(new Vector2(1f, 0f), user.Read<Vector2>(throttle));  // narrower kinds widen with zeros
+            Assert.Equal(new Vector2(1f, 0f), user.Read<Vector2>(move));
+            Assert.Equal(new Vector4(1f, 0f, 0f, 0f), user.Read<Vector4>(move));
+            Assert.Equal(new Vector3(0.5f, 0f, 0f), user.Read<Vector3>(turn)); // Euler angles in radians
+            Assert.True(user.Read<Quaternion>(turn).IsEqualApprox(Quaternion.FromEuler(new Vector3(0.5f, 0f, 0f))));
+
+            Assert.Throws<InvalidCastException>(() => user.Read<Vector2>(jump));       // a button is not a vector
+            Assert.Throws<InvalidCastException>(() => user.Read<float>(move));         // a wider kind is incompatible
+            Assert.Throws<InvalidCastException>(() => user.Read<Quaternion>(look));    // positions are never rotations
+            Assert.Throws<NotSupportedException>(() => user.Read<double>(throttle));
+            Assert.False(user.TryRead<Vector2>(jump, out _));
+            Assert.False(user.TryRead<double>(throttle, out _));
+            Assert.True(user.TryRead<Vector2>(move, out var moved));
+            Assert.Equal(new Vector2(1f, 0f), moved);
+            Assert.True(user.TryRead<float>(throttle, out _));
+
+            // An action the user has no state for reads neutral: Read gives it, TryRead says there is none.
+            Assert.Equal(Vector3.Zero, user.Read<Vector3>(look));
+            Assert.False(user.TryRead<Vector3>(look, out _));
+            Assert.True(user.TryRead<InputSample>(move, out var sample));
+            Assert.Equal(new Vector2(1f, 0f), sample.Value.AsVector2());
+            Assert.Throws<ArgumentNullException>(() => user.Read<bool>(null));
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void Options_ReadTheirIndexAndId_AndTheDefaultIsNotAValue()
+    {
+        var host = Host();
+        try
+        {
+            var mode = Make.Action("mode", ActionValueKind.Enum);
+            mode.Options.Add(new InputEnumOption { Id = "walk" });
+            mode.Options.Add(new InputEnumOption { Id = "run" });
+            var user = host.CreateUser(InputRoute.Manual());
+            Assert.Equal(0, user.Read<int>(mode));            // only the default stands in
+            Assert.Equal("walk", user.Read<string>(mode));
+            Assert.False(user.TryRead<int>(mode, out _));
+
+            user.Inject(mode, 1f);
+            host.Tick(Rig.Dt);
+            Assert.Equal(1, user.Read<int>(mode));
+            Assert.Equal("run", user.Read<string>(mode));
+            Assert.True(user.TryRead<string>(mode, out var id));
+            Assert.Equal("run", id);
+            Assert.Throws<InvalidCastException>(() => user.Read<float>(mode));
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void AClosedUser_ReadsNeutral_AndRejectsChanges()
+    {
+        var host = Host();
+        try
+        {
+            var jump = Make.Action("jump");
+            var move = Make.Action("move", ActionValueKind.Axis2D);
+            var user = UserWith(host, Make.Bind(jump, Key.Space), Make.Bind(move, InputSourcePath.Parse("wasd")));
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            user.Feed(Rig.KeyEvent(Key.W, true));
+            host.Tick(Rig.Dt);
+            var process = user.Process;
+            host.PublishFrames(InputLoop.Process);
+            Assert.True(process.WasPressed(jump));
+            user.Close();
+
+            Assert.False(user.IsTriggered(jump));
+            Assert.False(user.IsInputDown(jump));
+            Assert.Equal(Vector2.Zero, user.Read<Vector2>(move));
+            Assert.False(user.TryRead<Vector2>(move, out _));
+            Assert.False(user.ConsumeTriggered(jump));
+            Assert.Empty(user.Contexts);
+            Assert.Empty(user.GetAllStates());
+            Assert.Equal(0, user.GetState(jump).PressCount);
+            Assert.False(process.WasPressed(jump), "a closed user's frame reads as empty");
+            Assert.Same(process, user.Process);
+            Assert.Throws<InvalidCastException>(() => user.Read<Vector2>(jump));   // a type error is still one
+
+            Assert.Throws<ObjectDisposedException>(() => user.PushContext(Make.Context("menu")));
+            Assert.Throws<ObjectDisposedException>(() => user.Inject(jump, true));
+            Assert.Throws<ObjectDisposedException>(() => user.StartInjecting(move, Vector2.One));
+            Assert.Throws<ObjectDisposedException>(() => user.On(jump, ActionEvents.Triggered, _ => { }));
+            Assert.Throws<ObjectDisposedException>(() => user.SetVirtualControl("stick", Vector2.One));
+            Assert.Throws<ObjectDisposedException>(() => user.ClearInput());
+            Assert.Throws<ObjectDisposedException>(() => user.SetActionEnabled(jump, false));
+            Assert.Throws<ObjectDisposedException>(() => user.Feed(Rig.KeyEvent(Key.Space, true)));
+            Assert.Throws<ObjectDisposedException>(() => user.CreateScope());
+            Assert.Throws<ObjectDisposedException>(() => user.LoadConfiguration(null));
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void ASnapshot_OwnsItsData_AndCountsTheLatestTick()
+    {
+        var host = Host();
+        try
+        {
+            var jump = Make.Action("jump");
+            var binding = Make.Bind(jump, Key.Space);
+            binding.Id = "jump_space";
+            var context = Make.Context("game", binding);
+            var user = host.CreateUser(InputRoute.Manual());
+            user.PushContext(context);
+            // Three taps in one tick.
+            for (int i = 0; i < 3; i++)
+            {
+                user.Feed(Rig.KeyEvent(Key.Space, true));
+                user.Feed(Rig.KeyEvent(Key.Space, false));
+            }
+            host.Tick(Rig.Dt);
+            var state = user.GetState(jump);
+            Assert.Equal(3, state.PressCount);
+            Assert.Equal(3, state.ReleaseCount);
+            Assert.Equal(3, state.StartedCount);
+            Assert.Equal(3, state.CompletedCount);
+            Assert.False(state.IsInputDown);
+            Assert.Equal(new[] { ActionEvents.Started, ActionEvents.Triggered, ActionEvents.Completed },
+                state.EventLog.Take(3).Select(r => r.Event));
+            Assert.Equal(InputEndReason.Released, state.EventLog[2].EndReason);
+            Assert.Equal(context, state.EventLog[0].Provenance.Context);
+            Assert.Equal(new BindingAddress(context, "jump_space"), state.EventLog[0].Provenance.Address);
+            Assert.Equal(new BindingAddress(context, "jump_space"), state.Provenance.Address);
+            Assert.True(state.EventLog.Zip(state.EventLog.Skip(1)).All(p => p.First.Time <= p.Second.Time), "the log is in order");
+            Assert.Equal(3ul, state.ActivationCount);
+
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            Assert.Equal(3, state.PressCount);                 // the copy never changes
+            Assert.False(state.IsInputDown);
+            Assert.Equal(1, user.GetState(jump).PressCount);   // a new one counts the new tick
+            Assert.Contains(user.GetAllStates(), s => s.Action == jump && s.IsInputDown);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void Frames_ShowWhatHappenedBetweenTwoPublications()
+    {
+        var host = Host();
+        try
+        {
+            var jump = Make.Action("jump");
+            var throttle = Make.Action("throttle", ActionValueKind.Axis1D);
+            var user = UserWith(host, Make.Bind(jump, Key.Space), Make.Bind(throttle, Key.T));
+            var physics = user.Physics;
+            Assert.Equal(0ul, physics.Epoch);
+            Assert.Same(user, physics.User);
+            Assert.Equal(InputLoop.Physics, physics.Loop);
+
+            // A tap in a frame with no physics step is seen by the next step, once.
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            Assert.False(physics.WasPressed(jump), "nothing is published yet: a user made mid-frame reads empty views");
+            user.Feed(Rig.KeyEvent(Key.Space, false));
+            host.Tick(Rig.Dt);
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            user.Feed(Rig.KeyEvent(Key.Space, false));
+            user.Feed(Rig.KeyEvent(Key.T, true));
+            host.Tick(Rig.Dt);
+            host.PublishFrames(InputLoop.Physics);
+            Assert.Equal(1ul, physics.Epoch);
+            Assert.True(physics.WasPressed(jump));
+            Assert.True(physics.WasReleased(jump));
+            Assert.False(physics.IsInputDown(jump));
+            var counted = physics.GetState(jump);
+            Assert.Equal(2, counted.PressCount);
+            Assert.Equal(2, counted.ReleaseCount);
+            Assert.Equal(2, counted.StartedCount);
+            Assert.Equal(1f, physics.Read<float>(throttle));
+
+            // The value is the publication's: a tick after it does not change what the frame reads.
+            user.Feed(Rig.KeyEvent(Key.T, false));
+            host.Tick(Rig.Dt);
+            Assert.Equal(0f, user.Read<float>(throttle));
+            Assert.Equal(1f, physics.Read<float>(throttle));
+            Assert.True(physics.TryRead<float>(throttle, out _));
+
+            host.PublishFrames(InputLoop.Physics);
+            Assert.False(physics.WasPressed(jump), "a press is seen by one publication");
+            Assert.Equal(0f, physics.Read<float>(throttle));
+            Assert.False(user.Process.WasPressed(jump), "the process view has not been published");
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void ADisposedFrame_ThrowsOnEveryMember_AndTheUserHandsOutAFreshOne()
+    {
+        var host = Host();
+        try
+        {
+            var jump = Make.Action("jump");
+            var user = UserWith(host, Make.Bind(jump, Key.Space));
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            host.PublishFrames(InputLoop.Process);
+            var frame = user.Process;
+            frame.Dispose();
+            Assert.Throws<ObjectDisposedException>(() => frame.WasPressed(jump));
+            Assert.Throws<ObjectDisposedException>(() => frame.Epoch);
+            var fresh = user.Process;
+            Assert.NotSame(frame, fresh);
+            Assert.True(fresh.WasPressed(jump), "the fresh handle reads the same frame");
+            Assert.Equal(1ul, fresh.Epoch);
+        }
+        finally { host.Free(); }
+    }
+}

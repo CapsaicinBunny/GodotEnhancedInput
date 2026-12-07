@@ -11,7 +11,7 @@ public readonly struct SequenceEventArgs
     public SequenceEventArgs(InputPlayer player, EnhancedInputAction action, EventNode node, IEventEffect effect = null,
         ActionEventMoment moment = ActionEventMoment.Raised, SequenceBreak reason = SequenceBreak.None, int step = -1)
     {
-        Player = player;
+        _runtime = player;
         Action = action;
         Node = node;
         Effect = effect ?? node;
@@ -20,8 +20,13 @@ public readonly struct SequenceEventArgs
         Step = step;
     }
 
-    /// <summary>The player.</summary>
-    public InputPlayer Player { get; }
+    private readonly InputPlayer _runtime;
+
+    /// <summary>The player, or null for a user's event.</summary>
+    public InputPlayer Player => _runtime?.OwningUser == null ? _runtime : null;
+
+    /// <summary>The user, or null for a player's event.</summary>
+    public InputUser User => _runtime?.OwningUser?.View();
 
     /// <summary>The action the event belongs to.</summary>
     public EnhancedInputAction Action { get; }
@@ -150,7 +155,8 @@ public partial class InputPlayer
                         break;
                     default:
                         SequenceEventRaised?.Invoke(args);
-                        EmitSignal(SignalName.SequenceEvent, args.Action, effect.EventName ?? new StringName());
+                        if (OwningUser == null) EmitSignal(SignalName.SequenceEvent, args.Action, effect.EventName ?? new StringName());
+                        else OwningUser.ExistingView?.EmitSignal(InputUser.SignalName.SequenceEvent, args.Action, effect.EventName ?? new StringName());
                         break;
                 }
             }

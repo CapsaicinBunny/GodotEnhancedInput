@@ -113,14 +113,6 @@ public sealed partial class InputUser : RefCounted
     /// </summary>
     public void Close() => Live?.Host?.CloseUser(Live);
 
-    /// <summary>Gives the user an event, as if its route had delivered it (the way a <see cref="InputRoute.Manual"/> user gets input).</summary>
-    /// <exception cref="ObjectDisposedException">The user is closing or closed.</exception>
-    public void Feed(InputEvent @event)
-    {
-        ThrowIfNotOpen();
-        if (@event != null) Live.Runtime.FeedEvent(@event);
-    }
-
     /// <summary>Rejects a change once the user is closing or closed.</summary>
     internal void ThrowIfNotOpen()
     {

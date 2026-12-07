@@ -195,18 +195,7 @@ public partial class EnhancedInput
 
     /// <summary><see cref="get_pose_data"/> for a player.</summary>
     public Godot.Collections.Dictionary get_pose_data_for(Variant action, int player)
-    {
-        var value = Value(action, player, IsPose3D, "a pose", ActionValueKind.Pose3D);
-        value.TryAsPose(out var pose);
-        var data = Common(value);
-        data["position"] = pose.Position;
-        data["rotation"] = pose.Rotation;
-        data["linear_velocity"] = pose.LinearVelocity;
-        data["angular_velocity"] = pose.AngularVelocity;
-        data["tracking"] = (int)pose.Tracking;
-        data["state"] = pose.State.ToString();
-        return data;
-    }
+        => ScriptValues.PoseData(Value(action, player, IsPose3D, "a pose", ActionValueKind.Pose3D));
 
     /// <summary>A Pose2D action as a transform.</summary>
     public Transform2D get_pose2d(Variant action) => get_pose2d_for(action, 0);
@@ -223,69 +212,28 @@ public partial class EnhancedInput
 
     /// <summary><see cref="get_pose2d_data"/> for a player.</summary>
     public Godot.Collections.Dictionary get_pose2d_data_for(Variant action, int player)
-    {
-        var value = Value(action, player, IsPose, "a pose", ActionValueKind.Pose2D);
-        value.TryAsPose2D(out var pose);
-        var data = Common(value);
-        data["position"] = pose.Position;
-        data["heading"] = pose.Heading;
-        data["velocity"] = pose.Velocity;
-        data["angular_velocity"] = pose.AngularVelocity;
-        data["tracking"] = (int)pose.Tracking;
-        return data;
-    }
+        => ScriptValues.Pose2DData(Value(action, player, IsPose, "a pose", ActionValueKind.Pose2D));
 
     /// <summary>A Ray3D action as a dictionary: origin, direction, valid, present, timestamp.</summary>
     public Godot.Collections.Dictionary get_ray(Variant action) => get_ray_for(action, 0);
 
     /// <summary><see cref="get_ray"/> for a player.</summary>
     public Godot.Collections.Dictionary get_ray_for(Variant action, int player)
-    {
-        var value = Value(action, player, k => k == ActionValueKind.Ray3D, "a ray", ActionValueKind.Ray3D);
-        value.TryAsRay(out var ray);
-        var data = Common(value);
-        data["origin"] = ray.Origin;
-        data["direction"] = ray.Direction;
-        return data;
-    }
+        => ScriptValues.RayData(Value(action, player, k => k == ActionValueKind.Ray3D, "a ray", ActionValueKind.Ray3D));
 
     /// <summary>A TouchContact action as a dictionary: finger, position, delta, velocity, pressure, phase, present, valid, timestamp.</summary>
     public Godot.Collections.Dictionary get_touch(Variant action) => get_touch_for(action, 0);
 
     /// <summary><see cref="get_touch"/> for a player.</summary>
     public Godot.Collections.Dictionary get_touch_for(Variant action, int player)
-    {
-        var value = Value(action, player, k => k == ActionValueKind.TouchContact, "a touch contact", ActionValueKind.TouchContact);
-        value.TryAsTouch(out var touch);
-        var data = Common(value);
-        data["finger"] = touch.FingerId;
-        data["position"] = touch.Position;
-        data["delta"] = touch.Delta;
-        data["velocity"] = touch.Velocity;
-        data["pressure"] = touch.Pressure;
-        data["phase"] = touch.Phase.ToString();
-        return data;
-    }
+        => ScriptValues.TouchData(Value(action, player, k => k == ActionValueKind.TouchContact, "a touch contact", ActionValueKind.TouchContact));
 
     /// <summary>A PenSample action as a dictionary: position, delta, pressure, tilt, eraser, in_contact, hovering, barrel_rotation, present, valid, timestamp.</summary>
     public Godot.Collections.Dictionary get_pen(Variant action) => get_pen_for(action, 0);
 
     /// <summary><see cref="get_pen"/> for a player.</summary>
     public Godot.Collections.Dictionary get_pen_for(Variant action, int player)
-    {
-        var value = Value(action, player, k => k == ActionValueKind.PenSample, "a pen sample", ActionValueKind.PenSample);
-        value.TryAsPen(out var pen);
-        var data = Common(value);
-        data["position"] = pen.Position;
-        data["delta"] = pen.Delta;
-        data["pressure"] = pen.Pressure;
-        data["tilt"] = pen.Tilt;
-        data["eraser"] = pen.Eraser;
-        data["in_contact"] = pen.InContact;
-        data["hovering"] = pen.Hovering;
-        data["barrel_rotation"] = pen.BarrelRotation;
-        return data;
-    }
+        => ScriptValues.PenData(Value(action, player, k => k == ActionValueKind.PenSample, "a pen sample", ActionValueKind.PenSample));
 
     /// <summary>
     /// A Skeleton action as a dictionary: present, valid, actuated, flags, timestamp, layout (name), root (Transform3D)
@@ -295,25 +243,7 @@ public partial class EnhancedInput
 
     /// <summary><see cref="get_skeleton"/> for a player.</summary>
     public Godot.Collections.Dictionary get_skeleton_for(Variant action, int player)
-    {
-        var value = Value(action, player, k => k == ActionValueKind.Skeleton, "a skeleton", ActionValueKind.Skeleton);
-        var data = Common(value);
-        var skeleton = value.AsSkeleton();
-        var joints = new Godot.Collections.Array();
-        if (skeleton != null)
-            for (int i = 0; i < skeleton.JointCount; i++)
-            {
-                var joint = skeleton.GetJoint(i);
-                joints.Add(new Godot.Collections.Dictionary
-                {
-                    ["name"] = joint.Name, ["position"] = joint.Position, ["rotation"] = joint.Rotation, ["radius"] = joint.Radius, ["tracked"] = joint.IsTracked,
-                });
-            }
-        data["layout"] = skeleton?.Layout.Name ?? string.Empty;
-        data["root"] = skeleton?.RootTransform ?? Transform3D.Identity;
-        data["joints"] = joints;
-        return data;
-    }
+        => ScriptValues.SkeletonData(Value(action, player, k => k == ActionValueKind.Skeleton, "a skeleton", ActionValueKind.Skeleton));
 
     /// <summary>One joint of a Skeleton action by name, as a transform (identity when there is none).</summary>
     public Transform3D get_joint(Variant action, string joint) => get_joint_for(action, joint, 0);
@@ -330,15 +260,7 @@ public partial class EnhancedInput
 
     /// <summary><see cref="get_custom"/> for a player.</summary>
     public Godot.Collections.Dictionary get_custom_for(Variant action, int player)
-    {
-        var value = Value(action, player, k => k == ActionValueKind.Custom, "a custom record", ActionValueKind.Custom);
-        var data = Common(value);
-        var payload = value.AsCustom<ICustomInputPayload>();
-        data["type"] = payload?.TypeId ?? string.Empty;
-        data["lanes"] = new Godot.Collections.Array { value.Raw, value.Lane1, value.Lane2, value.Lane3 };
-        data["payload"] = payload != null ? payload.ToVariant() : default;
-        return data;
-    }
+        => ScriptValues.CustomData(Value(action, player, k => k == ActionValueKind.Custom, "a custom record", ActionValueKind.Custom));
 
     /// <summary>Whether the action's value is a reading at all (a tracked pose, a contact, a selected option; numeric values: non-zero).</summary>
     public bool is_present(Variant action) => is_present_for(action, 0);
@@ -383,15 +305,6 @@ public partial class EnhancedInput
     private static bool IsPose3D(ActionValueKind kind) => kind is ActionValueKind.Pose3D or ActionValueKind.Pose2D || ActionValue.HoldsRotation(kind);
 
     private static bool IsPose(ActionValueKind kind) => kind is ActionValueKind.Pose3D or ActionValueKind.Pose2D;
-
-    private static Godot.Collections.Dictionary Common(in ActionValue value) => new()
-    {
-        ["present"] = value.IsPresent,
-        ["valid"] = value.IsValid,
-        ["actuated"] = value.IsActuated,
-        ["flags"] = (int)value.Flags,
-        ["timestamp"] = value.Sample.TimestampSeconds,
-    };
 
     private EnhancedInputAction Resolve(Variant action, int player)
     {

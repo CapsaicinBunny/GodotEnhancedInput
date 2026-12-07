@@ -40,6 +40,37 @@ internal sealed class UserState
     /// <summary>What <see cref="InputUser.HasDevices"/> last said (DevicesAvailableChanged is raised when it flips).</summary>
     public bool HasDevices;
 
+    /// <summary>The configuration the user loaded last (kept after close, for its tombstone).</summary>
+    public EnhancedInputConfig Configuration;
+
+    /// <summary>The holds the configuration's startup contexts took (released by the next LoadConfiguration).</summary>
+    public readonly List<ContextHandle> ConfigurationHolds = new();
+
+    /// <summary>The user's scopes that are not released yet (closing the user releases them).</summary>
+    public readonly List<InputScope> Scopes = new();
+
+    // The loop views: their data lives with the state, so a closed user's frame still answers (as empty).
+    public FrameData ProcessData, PhysicsData;
+    private InputFrame _process, _physics;
+
+    /// <summary>A loop's frame: the same object while it is valid, a fresh one over the same data once it was disposed.</summary>
+    public InputFrame Frame(InputLoop loop)
+    {
+        bool physics = loop == InputLoop.Physics;
+        var frame = physics ? _physics : _process;
+        if (frame != null && GodotObject.IsInstanceValid(frame)) return frame;
+        frame = Runtime != null ? Runtime.FrameOf(loop) : new InputFrame(physics ? PhysicsData : ProcessData, null, this);
+        if (physics) _physics = frame;
+        else _process = frame;
+        return frame;
+    }
+
+    /// <summary>Raises ContextsChanged on the user's handle (while it is open and a handle exists).</summary>
+    public void RaiseContextsChanged()
+    {
+        if (IsOpen) ExistingView?.EmitSignal(InputUser.SignalName.ContextsChanged);
+    }
+
     private InputUser _view;
 
     public bool IsOpen => Lifecycle == UserLifecycle.Open;

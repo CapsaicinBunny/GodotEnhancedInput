@@ -19,8 +19,8 @@ public sealed class InputUserLifecycleTests
     private static InputUser HoldingJump(EnhancedInput host, EnhancedInputAction jump, List<Seen> seen)
     {
         var user = host.CreateUser(InputRoute.Manual());
-        user.State.Runtime.AddContext(Make.Context("game", Make.Bind(jump, Key.Space)));
-        user.State.Runtime.Bind(jump, ActionEvents.Started | ActionEvents.Triggered | ActionEvents.Completed | ActionEvents.Canceled,
+        user.PushContext(Make.Context("game", Make.Bind(jump, Key.Space)));
+        user.On(jump, ActionEvents.Started | ActionEvents.Triggered | ActionEvents.Completed | ActionEvents.Canceled,
             e => seen.Add(new Seen(e.Event.ToString(), e.Event is ActionEvents.Completed or ActionEvents.Canceled ? e.EndReason : null)));
         user.Feed(Rig.KeyEvent(Key.Space, true));
         host.Tick(Rig.Dt);
@@ -90,13 +90,13 @@ public sealed class InputUserLifecycleTests
         try
         {
             var user = host.CreateUser(InputRoute.Manual());
-            user.State.Runtime.AddContext(Make.Context("game", Make.Bind(jump, Key.Space)));
+            user.PushContext(Make.Context("game", Make.Bind(jump, Key.Space)));
             host.FeedEvent(Rig.KeyEvent(Key.Space, true));
             host.Tick(Rig.Dt);
-            Assert.False(user.State.Runtime.IsTriggered(jump), "the host's keyboard does not reach a manual route");
+            Assert.False(user.IsTriggered(jump), "the host's keyboard does not reach a manual route");
             user.Feed(Rig.KeyEvent(Key.Space, true));
             host.Tick(Rig.Dt);
-            Assert.True(user.State.Runtime.IsTriggered(jump));
+            Assert.True(user.IsTriggered(jump));
         }
         finally { host.Free(); }
     }
@@ -143,7 +143,7 @@ public sealed class InputUserLifecycleTests
             var rejected = new List<string>();
             int closedCount = 0;
             // The cut event's handler and the Closed handler both try.
-            user.State.Runtime.Bind(jump, ActionEvents.Canceled, _ =>
+            user.On(jump, ActionEvents.Canceled, _ =>
             {
                 Assert.False(user.IsOpen);
                 user.Close();
@@ -174,12 +174,11 @@ public sealed class InputUserLifecycleTests
         try
         {
             var user = host.CreateUser(InputRoute.Manual());
-            var runtime = user.State.Runtime;
-            runtime.AddContext(Make.Context("game", Make.Bind(jump, Key.Space)));
+            user.PushContext(Make.Context("game", Make.Bind(jump, Key.Space)));
             var seen = new List<Seen>();
-            runtime.Bind(jump, ActionEvents.Started, _ => { seen.Add(new Seen("Started")); user.Close(); });
-            runtime.Bind(jump, ActionEvents.Started | ActionEvents.Triggered, e => seen.Add(new Seen("later " + e.Event)));
-            runtime.Bind(jump, ActionEvents.Canceled, e => seen.Add(new Seen("Canceled", e.EndReason)));
+            user.On(jump, ActionEvents.Started, _ => { seen.Add(new Seen("Started")); user.Close(); });
+            user.On(jump, ActionEvents.Started | ActionEvents.Triggered, e => seen.Add(new Seen("later " + e.Event)));
+            user.On(jump, ActionEvents.Canceled, e => seen.Add(new Seen("Canceled", e.EndReason)));
             user.Closed += () => seen.Add(new Seen("Closed"));
 
             user.Feed(Rig.KeyEvent(Key.Space, true));
@@ -198,11 +197,10 @@ public sealed class InputUserLifecycleTests
         try
         {
             var user = host.CreateUser(InputRoute.Manual());
-            var runtime = user.State.Runtime;
-            runtime.AddContext(Make.Context("game", Make.Bind(jump, Key.Space)));
+            user.PushContext(Make.Context("game", Make.Bind(jump, Key.Space)));
             var seen = new List<Seen>();
-            runtime.Bind(jump, ActionEvents.Started, _ => { seen.Add(new Seen("Started")); user.Close(); });
-            runtime.Bind(jump, ActionEvents.Completed | ActionEvents.Canceled, e => seen.Add(new Seen(e.Event.ToString(), e.EndReason)));
+            user.On(jump, ActionEvents.Started, _ => { seen.Add(new Seen("Started")); user.Close(); });
+            user.On(jump, ActionEvents.Completed | ActionEvents.Canceled, e => seen.Add(new Seen(e.Event.ToString(), e.EndReason)));
             user.Closed += () => seen.Add(new Seen("Closed"));
 
             // Pressed and released within one frame: the release comes after the step that closed the user, so it is
@@ -222,9 +220,9 @@ public sealed class InputUserLifecycleTests
         try
         {
             var user = host.CreateUser(InputRoute.Manual());
-            user.State.Runtime.AddContext(Make.Context("game", Make.Bind(jump, Key.Space)));
+            user.PushContext(Make.Context("game", Make.Bind(jump, Key.Space)));
             var seen = new List<Seen>();
-            user.State.Runtime.Bind(jump, ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled, e => seen.Add(new Seen(e.Event.ToString())));
+            user.On(jump, ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled, e => seen.Add(new Seen(e.Event.ToString())));
             user.Feed(Rig.KeyEvent(Key.Space, true));
             user.Close();
             Assert.Empty(seen);

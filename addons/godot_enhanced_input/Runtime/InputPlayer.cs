@@ -302,31 +302,6 @@ public partial class InputPlayer : Node, ISourceReader
         }
     }
 
-    /// <summary>A handle for a callback registered with <see cref="Bind"/>. Dispose it to unsubscribe.</summary>
-    public sealed class ActionSubscription : IDisposable
-    {
-        internal ActionSubscription(InputPlayer player, EnhancedInputAction action, ActionEvents events, Action<ActionEventArgs> callback)
-        {
-            Player = player;
-            Action = action;
-            Events = events;
-            Callback = callback;
-        }
-
-        /// <summary>The player the callback is registered with.</summary>
-        public InputPlayer Player { get; }
-        /// <summary>The action it listens to.</summary>
-        public EnhancedInputAction Action { get; }
-        /// <summary>The events it is called for.</summary>
-        public ActionEvents Events { get; }
-        internal Action<ActionEventArgs> Callback { get; }
-        /// <summary>False once unsubscribed.</summary>
-        public bool IsActive { get; internal set; } = true;
-
-        /// <summary>Unsubscribes.</summary>
-        public void Dispose() => Player.Unbind(this);
-    }
-
     private readonly List<ContextEntry> _entries = new();
     private readonly List<ContextEntry> _ordered = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, ActionState> _states = new();
@@ -531,6 +506,9 @@ public partial class InputPlayer : Node, ISourceReader
     private void RebuildNameIndex()
     {
         _actionsByName.Clear();
+        _actionsById.Clear();
+        _actionsByOwnName.Clear();
+        _ambiguousActionNames.Clear();
         foreach (var entry in _entries)
             foreach (var binding in GetBindings(entry.Context))
                 IndexAction(binding?.Action);
@@ -538,9 +516,30 @@ public partial class InputPlayer : Node, ISourceReader
             foreach (var action in Configuration.Actions) IndexAction(action);
     }
 
+    // A user's lookup (api-proposal.md §2.3): an exact id (or former id) first, then a name; a name two actions share is
+    // ambiguous. Kept beside the players' index, which takes the first match of any of them.
+    private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsById = new(StringComparer.Ordinal);
+    private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsByOwnName = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _ambiguousActionNames = new(StringComparer.Ordinal);
+
+    /// <summary>An action by exact id or former id, else by name; <paramref name="ambiguous"/> when that name names several.</summary>
+    internal EnhancedInputAction FindActionStrict(string key, out bool ambiguous)
+    {
+        ambiguous = false;
+        if (string.IsNullOrEmpty(key)) return null;
+        if (_actionsById.TryGetValue(key, out var byId)) return byId;
+        ambiguous = _ambiguousActionNames.Contains(key);
+        return !ambiguous && _actionsByOwnName.TryGetValue(key, out var byName) ? byName : null;
+    }
+
     private void IndexAction(EnhancedInputAction action)
     {
         if (action == null) return;
+        if (!string.IsNullOrEmpty(action.Id)) _actionsById.TryAdd(action.Id, action);
+        foreach (var former in action.FormerIds)
+            if (!string.IsNullOrEmpty(former)) _actionsById.TryAdd(former, action);
+        if (!string.IsNullOrEmpty(action.Name) && !_actionsByOwnName.TryAdd(action.Name, action) && !ReferenceEquals(_actionsByOwnName[action.Name], action))
+            _ambiguousActionNames.Add(action.Name);
         if (!string.IsNullOrEmpty(action.Id)) _actionsByName.TryAdd(action.Id, action);
         if (!string.IsNullOrEmpty(action.Name)) _actionsByName.TryAdd(action.Name, action);
         foreach (var former in action.FormerIds)

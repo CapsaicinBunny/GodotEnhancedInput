@@ -52,11 +52,16 @@ public partial class EnhancedInput
             MirrorsToInputMap = false,   // a user never presses Godot's InputMap actions for the whole game
         };
         state.Runtime = runtime;
+        runtime.OwningUser = state;
         AddChild(runtime);
-        var configuration = options?.Configuration ?? _configuration;
-        if (configuration != null) runtime.LoadConfiguration(configuration, options?.ActivateStartupContexts ?? true);
+        // Frame views are always on for users: a user made mid-frame reads empty views until its first publication.
+        runtime.EnableFrameViews();
+        state.ProcessData = runtime.FrameDataOf(InputLoop.Process);
+        state.PhysicsData = runtime.FrameDataOf(InputLoop.Physics);
         CommitRoutes(new Dictionary<UserState, InputRoute> { [state] = route });   // no handle yet: no RouteChanged
         var user = state.View();
+        var configuration = options?.Configuration ?? _configuration;
+        if (configuration != null) user.LoadConfiguration(configuration, options?.ActivateStartupContexts ?? true);
         EmitSignal(SignalName.UserCreated, user);
         return user;
     }
@@ -107,6 +112,10 @@ public partial class EnhancedInput
             runtime.Raw.DiscardPending();
             runtime.ClearRawInput(InputEndReason.Cleared);
             runtime.Tick(0);
+            // Its scopes, holds and subscriptions end: none is called again, and script callables are let go at once.
+            foreach (var scope in state.Scopes.ToArray()) scope.Release();
+            state.ConfigurationHolds.Clear();
+            runtime.ReleaseAllSubscriptions();
             runtime.ReleaseAllHapticOutputs();
             InputMapBridge.Forget(runtime);
             if (runtime.GetParent() == this) RemoveChild(runtime);
@@ -138,24 +147,32 @@ public partial class EnhancedInput
     internal static readonly StringName[] UserSignals =
     {
         InputUser.SignalName.Closed, InputUser.SignalName.RouteChanged, InputUser.SignalName.DeviceLost,
-        InputUser.SignalName.DeviceRegained, InputUser.SignalName.DevicesAvailableChanged,
+        InputUser.SignalName.DeviceRegained, InputUser.SignalName.DevicesAvailableChanged, InputUser.SignalName.ContextsChanged,
+        InputUser.SignalName.ActionStarted, InputUser.SignalName.ActionOngoing, InputUser.SignalName.ActionTriggered,
+        InputUser.SignalName.ActionCompleted, InputUser.SignalName.ActionCanceled, InputUser.SignalName.SequenceEvent,
     };
 
     private static void EndConnections(InputUser user)
     {
-        foreach (var signal in UserSignals)
+        foreach (var signal in UserSignals) EndScriptConnections(user, signal);
+    }
+
+    /// <summary>
+    /// Disconnects every handler of <paramref name="signal"/> on <paramref name="owner"/> but the owner's own bridge to
+    /// its C# event handlers, releasing every engine copy made on the way at once (see <see cref="UserSignals"/>).
+    /// </summary>
+    internal static void EndScriptConnections(GodotObject owner, StringName signal)
+    {
+        using var list = owner.Call(GodotObject.MethodName.GetSignalConnectionList, signal);
+        using var connections = list.AsGodotArray();
+        foreach (var entry in connections)
         {
-            using var list = user.Call(GodotObject.MethodName.GetSignalConnectionList, signal);
-            using var connections = list.AsGodotArray();
-            foreach (var entry in connections)
+            using (entry)
             {
-                using (entry)
-                {
-                    using var connection = entry.AsGodotDictionary();
-                    using var callable = connection["callable"];   // goes back as the Variant it came as: a lambda has no C# form
-                    if (callable.AsCallable().Target == user) continue;
-                    user.Call(GodotObject.MethodName.Disconnect, signal, callable);
-                }
+                using var connection = entry.AsGodotDictionary();
+                using var callable = connection["callable"];   // goes back as the Variant it came as: a lambda has no C# form
+                if (callable.AsCallable().Target == owner) continue;
+                owner.Call(GodotObject.MethodName.Disconnect, signal, callable);
             }
         }
     }

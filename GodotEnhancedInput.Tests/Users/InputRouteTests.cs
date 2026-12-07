@@ -30,17 +30,16 @@ public sealed class InputRouteTests(EngineFixture fixture)
         public InputUser User(InputRoute route, List<Seen> seen = null)
         {
             var user = Host.CreateUser(route);
-            var runtime = user.State.Runtime;
-            runtime.AddContext(Make.Context("game", Make.Bind(Jump, InputSource.ForJoyButton(JoyButton.A)), Make.Bind(Jump, Key.Space)));
+            user.PushContext(Make.Context("game", Make.Bind(Jump, InputSource.ForJoyButton(JoyButton.A)), Make.Bind(Jump, Key.Space)));
             if (seen != null)
-                runtime.Bind(Jump, ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled,
+                user.On(Jump, ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled,
                     e => seen.Add(new Seen(e.Event.ToString(), e.Event is ActionEvents.Started ? null : e.EndReason)));
             return user;
         }
 
         public void Press(int pad, bool pressed) => Host.FeedEvent(new InputEventJoypadButton { Device = pad, ButtonIndex = JoyButton.A, Pressed = pressed });
 
-        public bool Held(InputUser user) => user.State.Runtime.IsTriggered(Jump);
+        public bool Held(InputUser user) => user.IsTriggered(Jump);
 
         public void Tick() => Host.Tick(Rig.Dt);
 
@@ -231,7 +230,7 @@ public sealed class InputRouteTests(EngineFixture fixture)
 
             // Giving up the window removes its relay; held keys end as cut off.
             var seen = new List<Seen>();
-            a.State.Runtime.Bind(rig.Jump, ActionEvents.Canceled, ev => seen.Add(new Seen("Canceled", ev.EndReason)));
+            a.On(rig.Jump, ActionEvents.Canceled, ev => seen.Add(new Seen("Canceled", ev.EndReason)));
             a.SetRoute(InputRoute.Manual());
             rig.Tick();
             Assert.Equal(new[] { new Seen("Canceled", InputEndReason.DeviceReassigned) }, seen);
@@ -249,14 +248,13 @@ public sealed class InputRouteTests(EngineFixture fixture)
         var other = rig.User(InputRoute.ForDevices(rig.Pad1));
         var seen = new List<Seen>();
         var otherSeen = new List<Seen>();
-        var runtime = user.State.Runtime;
-        runtime.Bind(rig.Jump, ActionEvents.Started, _ =>
+        user.On(rig.Jump, ActionEvents.Started, _ =>
         {
             seen.Add(new Seen("Started"));
             if (seen.Count == 1) rig.Host.TransferDevice(rig.Pad0, other);
         });
-        runtime.Bind(rig.Jump, ActionEvents.Canceled | ActionEvents.Completed, e => seen.Add(new Seen(e.Event.ToString(), e.EndReason)));
-        other.State.Runtime.Bind(rig.Jump, ActionEvents.Started | ActionEvents.Canceled | ActionEvents.Completed, e => otherSeen.Add(new Seen(e.Event.ToString())));
+        user.On(rig.Jump, ActionEvents.Canceled | ActionEvents.Completed, e => seen.Add(new Seen(e.Event.ToString(), e.EndReason)));
+        other.On(rig.Jump, ActionEvents.Started | ActionEvents.Canceled | ActionEvents.Completed, e => otherSeen.Add(new Seen(e.Event.ToString())));
 
         // Press, release, press, all queued for the user before the tick: the first press's callback hands the pad on.
         rig.Press(0, true);
@@ -280,7 +278,7 @@ public sealed class InputRouteTests(EngineFixture fixture)
         using var rig = new Rig2();
         var seen = new List<Seen>();
         var user = rig.User(InputRoute.ForDevices(rig.Pad0), seen);
-        user.State.Runtime.Bind(rig.Jump, ActionEvents.Started, _ =>
+        user.On(rig.Jump, ActionEvents.Started, _ =>
         {
             user.SetRoute(InputRoute.ForDevices());              // gives pad 0 up
             user.SetRoute(InputRoute.ForDevices(rig.Pad0));      // and takes it back
@@ -299,7 +297,7 @@ public sealed class InputRouteTests(EngineFixture fixture)
         var seen = new List<Seen>();
         var user = rig.User(InputRoute.ForDevices(rig.Pad0), seen);
         int callbacks = 0;
-        user.State.Runtime.Bind(rig.Jump, ActionEvents.Started, _ =>
+        user.On(rig.Jump, ActionEvents.Started, _ =>
         {
             if (callbacks++ > 0) return;
             rig.Host.NotifyJoypadConnection(0, false);                                  // the route still claims the pad
