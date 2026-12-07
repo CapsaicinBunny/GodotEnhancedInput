@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -426,20 +427,27 @@ public partial class InputPlayer
     /// </summary>
     internal void ReleaseHapticDevice(int joypad)
     {
-        if (_hapticSent.Remove(joypad, out var sent))
-        {
-            HapticsOutput?.StopJoypad(joypad);
-            if (sent.Z > 0f || sent.W > 0f) HapticsOutput?.StartTriggers(joypad, 0f, 0f, 0f);
-        }
+        bool hadRumble = _hapticSent.Remove(joypad, out var sent);
+        bool hadResistance = _triggerResistance.Remove(joypad);
+        bool hadForce = _padForces.Remove(joypad);
+        _requestedResistance.Remove(joypad);
         for (int i = _haptics.Count - 1; i >= 0; i--)
             if (_haptics[i].Device == joypad) { _haptics[i].IsPlaying = false; _haptics.RemoveAt(i); }
-        // Outputs that stay until changed are released too, so the next owner starts from nothing.
-        if (_triggerResistance.Remove(joypad) && HapticsOutput is IAdaptiveTriggerOutput triggers)
+
+        var output = HapticsOutput;
+        if (output == null) return;
+        if (hadRumble)
         {
-            triggers.SetTriggerResistance(joypad, TriggerSide.Left, TriggerResistance.Off);
-            triggers.SetTriggerResistance(joypad, TriggerSide.Right, TriggerResistance.Off);
+            TryReleaseHapticOutput(() => output.StopJoypad(joypad));
+            if (sent.Z > 0f || sent.W > 0f) TryReleaseHapticOutput(() => output.StartTriggers(joypad, 0f, 0f, 0f));
         }
-        if (_padForces.Remove(joypad) && HapticsOutput is IForceFeedbackOutput forces) forces.SetForceFeedback(joypad, ForceFeedback.None);
+        if (hadResistance && output is IAdaptiveTriggerOutput triggers)
+        {
+            TryReleaseHapticOutput(() => triggers.SetTriggerResistance(joypad, TriggerSide.Left, TriggerResistance.Off));
+            TryReleaseHapticOutput(() => triggers.SetTriggerResistance(joypad, TriggerSide.Right, TriggerResistance.Off));
+        }
+        if (hadForce && output is IForceFeedbackOutput forces)
+            TryReleaseHapticOutput(() => forces.SetForceFeedback(joypad, ForceFeedback.None));
     }
 
     /// <inheritdoc cref="ReleaseHapticDevice(int)"/>
@@ -452,14 +460,15 @@ public partial class InputPlayer
         for (int i = _haptics.Count - 1; i >= 0; i--)
             if (_haptics[i].DeviceId == device.Id) { _haptics[i].IsPlaying = false; _haptics.RemoveAt(i); }
         if (!device.IsConnected || device.Backend is not { } backend) return;
-        try
-        {
-            if (hadRumble) backend.Rumble(device, 0f, 0f, 0f, 0f);
-        }
-        finally
-        {
-            if (hadForce) backend.SetForceFeedback(device, ForceFeedback.None);
-        }
+        if (hadRumble) TryReleaseHapticOutput(() => backend.Rumble(device, 0f, 0f, 0f, 0f));
+        if (hadForce) TryReleaseHapticOutput(() => backend.SetForceFeedback(device, ForceFeedback.None));
+    }
+
+    // Release each output independently so a failed driver call cannot skip another stop or abort teardown.
+    private static void TryReleaseHapticOutput(Action release)
+    {
+        try { release(); }
+        catch (Exception error) { GD.PushError($"[GodotEnhancedInput] Failed to release haptic output: {error}"); }
     }
 
     /// <summary>

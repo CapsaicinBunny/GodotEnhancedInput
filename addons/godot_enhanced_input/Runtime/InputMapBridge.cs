@@ -61,6 +61,7 @@ public static class InputMapBridge
             foreach (var key in entry.By.Keys) if (key.Player == player) Scratch.Add(key);
             foreach (var key in Scratch) entry.By.Remove(key);
         }
+        Scratch.Clear();
         if (contributions != null)
             foreach (var (action, target, strength) in contributions)
             {
@@ -75,12 +76,18 @@ public static class InputMapBridge
     internal static void Forget(InputPlayer player)
     {
         if (Links.Remove(player)) _linksDirty = true;
+        if (Blocked.Count > 0) Blocked.RemoveWhere(key => key.Item1 == player);
         SetContributions(player, null);
     }
 
     /// <summary>Records which Godot actions a player's mirrored actions read and mirror into (for the feedback check).</summary>
     internal static void SetLinks(InputPlayer player, List<(EnhancedInputAction Action, string From, string To)> links)
     {
+        if (links.Count == 0)
+        {
+            if (Links.Remove(player)) _linksDirty = true;
+            return;
+        }
         Links[player] = links;
         _linksDirty = true;
     }

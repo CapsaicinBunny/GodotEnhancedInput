@@ -177,7 +177,7 @@ public partial class EnhancedInput : Node
         if (player == null || _players.IndexOf(player) <= 0) return false;
         foreach (var pair in new List<KeyValuePair<int, InputPlayer>>(_pointerCapture))
             if (pair.Value == player) _pointerCapture.Remove(pair.Key);
-        InputMapBridge.Forget(player);
+        player.ReleaseInputMapOutput();
         player.ReleaseAllHapticOutputs();   // nothing the player started keeps running on its devices
         _players.Remove(player);
         foreach (var d in _devices)
@@ -248,6 +248,7 @@ public partial class EnhancedInput : Node
     {
         if (what == NotificationPredelete)
         {
+            ReleasePlayerOutputs();
             foreach (var window in _windows.ToArray()) RemoveWindowRelay(window);
             // Backends may listen to engine-wide signals (XR trackers coming and going): they must stop calling
             // into a system that is being deleted.
@@ -303,6 +304,7 @@ public partial class EnhancedInput : Node
     /// <inheritdoc/>
     public override void _ExitTree()
     {
+        ReleasePlayerOutputs();
         UnregisterDebuggerCapture();
         if (_joySignalConnected)
         {
@@ -310,6 +312,16 @@ public partial class EnhancedInput : Node
             _joySignalConnected = false;
         }
         if (Instance == this) Instance = null;
+    }
+
+    private void ReleasePlayerOutputs()
+    {
+        foreach (var player in _players.ToArray())
+        {
+            if (!IsInstanceValid(player)) continue;
+            player.ReleaseInputMapOutput();
+            player.ReleaseAllHapticOutputs();
+        }
     }
 
     /// <summary>
