@@ -208,9 +208,11 @@ Started, Triggered, Completed, Canceled, Any Of) must come in order. All are off
   (`SequenceBreak.OutOfTurn`).
 - **Tolerance Seconds:** a step done up to this long before its turn still counts when its turn comes, so steps close
   together may come in either order (the button a moment before the last direction). One press counts for one step
-  only. A step with a `MinSeconds` cannot come early. With Strict Order, a step further on (one a step waited for now
-  leads to) that comes early is remembered instead of breaking the run. In a macro whose links loop back to an earlier
-  step, every step is further on, so with a tolerance no stray breaks it.
+  only. A step with no minimum time can come early if its **Only** condition holds both when the input arrives
+  and when the step is reached. **Cancel When** clears buffered events and prevents new ones from being buffered
+  while it holds. With Strict Order, a step further on (one a step waited for now leads to) that comes early is
+  remembered instead of breaking the run. In a macro whose links loop back to an earlier step, every step is further
+  on, so with a tolerance no stray breaks it.
 - **Restart With Late Press:** when a run times out, a first step whose action fires at that same moment starts a new
   run at once, instead of the press being lost.
 

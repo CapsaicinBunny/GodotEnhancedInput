@@ -211,6 +211,75 @@ public class SequenceOrderTests
         rig.Player.IsTriggered(kit.Special).Should().Be(fires);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Tolerance_DoesNotBufferInputWhileCancelWhenHolds(bool started)
+    {
+        var kit = new Kit();
+        var sequence = Chain(kit.A, kit.B);
+        sequence.ToleranceSeconds = 0.25f;
+        sequence.CancelWhen = new SettingCondition { Setting = "blocked" };
+        using var rig = kit.Rig(sequence);
+        rig.Tick();
+        if (started) Tap(rig, Key.J, after: 1);
+
+        rig.Player.Profile.SetFlag("blocked", true);
+        Tap(rig, Key.K, after: 1);
+        rig.Player.WasTriggered(kit.Special).Should().BeFalse();
+
+        rig.Player.Profile.SetFlag("blocked", false);
+        rig.Press(Key.J).Tick();
+        rig.Player.WasTriggered(kit.Special).Should().BeFalse();
+        rig.Press(Key.K).Tick();
+        rig.Player.WasTriggered(kit.Special).Should().BeTrue("a new B can complete the sequence");
+    }
+
+    [Fact]
+    public void Tolerance_CancellationDiscardsAnInputBufferedBeforeIt()
+    {
+        var kit = new Kit();
+        var sequence = Chain(kit.A, kit.B);
+        sequence.ToleranceSeconds = 0.25f;
+        sequence.CancelWhen = new SettingCondition { Setting = "blocked" };
+        using var rig = kit.Rig(sequence);
+        rig.Tick();
+        Tap(rig, Key.K, after: 1);
+
+        rig.Player.Profile.SetFlag("blocked", true);
+        rig.Tick();
+        rig.Player.Profile.SetFlag("blocked", false);
+
+        rig.Press(Key.J).Tick();
+        rig.Player.WasTriggered(kit.Special).Should().BeFalse("cancellation invalidated the early B");
+        rig.Press(Key.K).Tick();
+        rig.Player.WasTriggered(kit.Special).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Tolerance_OnlyMustHoldWhenTheEarlyInputArrives(bool allowedAtArrival)
+    {
+        var kit = new Kit();
+        var second = PressNode.Of(kit.B);
+        second.Only = new SettingCondition { Setting = "allowed" };
+        var sequence = InputSequence.Chain(PressNode.Of(kit.A), second);
+        sequence.ToleranceSeconds = 0.25f;
+        using var rig = kit.Rig(sequence);
+        rig.Player.Profile.SetFlag("allowed", allowedAtArrival);
+        rig.Tick();
+        Tap(rig, Key.K, after: 1);
+
+        rig.Player.Profile.SetFlag("allowed", true);
+        rig.Press(Key.J).Tick();
+        rig.Player.WasTriggered(kit.Special).Should().Be(allowedAtArrival);
+        if (allowedAtArrival) return;
+
+        rig.Press(Key.K).Tick();
+        rig.Player.WasTriggered(kit.Special).Should().BeTrue("a new B arrives while Only holds");
+    }
+
     [Fact]
     public void Tolerance_OnePressCountsForOneStep()
     {

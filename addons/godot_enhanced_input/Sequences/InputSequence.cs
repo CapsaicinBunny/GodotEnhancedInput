@@ -70,8 +70,9 @@ public partial class InputSequence : Resource
     /// A step done up to this long before its turn still counts when its turn comes, so steps close together may come in
     /// either order (the button a moment before the last direction). 0: in order. Each done step's action is used once:
     /// one press never counts for two steps. Only steps waiting for an action's events (Started, Triggered, Completed,
-    /// Canceled, Any Of) are remembered, and only ones with no <see cref="SequenceNode.MinSeconds"/> come early. With
-    /// <see cref="StrictOrder"/>, a step further on (one a step waited for now leads to) is remembered instead of breaking
+    /// Canceled, Any Of) can come early, and only when there is no minimum time and their Only condition holds.
+    /// Cancel When discards buffered events. With <see cref="StrictOrder"/>, a step further on (one a step waited
+    /// for now leads to) is remembered instead of breaking
     /// the run; in a macro whose links loop back to an earlier step, every step is further on, so no stray breaks it.
     /// </summary>
     [Help("A step done up to this long before its turn still counts when its turn comes (steps close together in either order). 0: in order. With Strict Order, steps further on are remembered instead of breaking the run (in a macro that loops back: every step).")]
@@ -431,15 +432,15 @@ public partial class InputSequence : Resource
             foreach (int index in run.Frontier) run.Nodes[index].Fresh();
         }
         var conditions = new ConditionContext(context.Player, context.Action, context.Delta);
-        // Strict Order, a tolerance and a late press watch every action step's events, waited for or not: each step's
-        // action is read at every step, and with a tolerance the time since its events last happened is kept (before
-        // Cancel When).
+        // Keep tracking action events while blocked so a held action does not become a fresh edge when a gate opens.
         bool tolerant = ToleranceSeconds > 0f;
-        if (tolerant || StrictOrder || RestartWithLatePress) Watch(run, context, tolerant);
-        else run.Watched = run.AgesKept = false;
+        if (tolerant || StrictOrder || RestartWithLatePress) Watch(run, context);
+        else run.Watched = false;
         // Cancel When ends a run under way, and keeps one from starting while it holds (the steps still watch their
         // inputs, so a press made meanwhile is not taken as fresh later).
         bool canceled = CancelWhen != null && CancelWhen.Evaluate(conditions);
+        if (tolerant && !canceled) RememberEarlyEvents(run, conditions);
+        else run.AgesKept = false;   // re-open with an empty buffer, even if there was no active run to break
         if (canceled && run.Started)
         {
             Break(run, SequenceBreak.Canceled, -1, context);
@@ -535,12 +536,8 @@ public partial class InputSequence : Resource
         }
     }
 
-    // Reads every action step's action at this step (in the order of the nodes; the read itself evaluates the action at
-    // this step) and keeps, for each, whether the events its step waits for happened now: for
-    // the Triggered moment a fresh trigger, as the step itself counts it. With ages on it also keeps the time since
-    // they last happened (infinite: not recently, or used for a step already). What was kept while not watched (an
-    // option turned on later) is stale: the ages start over, and an action already triggered then is not fresh.
-    private void Watch(SequenceRun run, in SequenceContext context, bool ages)
+    // Resolve watched actions in node order. A Triggered moment counts a fresh trigger on the current step.
+    private void Watch(SequenceRun run, in SequenceContext context)
     {
         bool resume = !run.Watched;
         if (run.Happened.Length != _nodeCount)
@@ -548,13 +545,7 @@ public partial class InputSequence : Resource
             run.Happened = new bool[_nodeCount];
             run.WasTriggered = new bool[_nodeCount];
         }
-        if (ages && (!run.AgesKept || run.Ages.Length != _nodeCount))
-        {
-            if (run.Ages.Length != _nodeCount) run.Ages = new double[_nodeCount];
-            System.Array.Fill(run.Ages, double.PositiveInfinity);
-        }
         run.Watched = true;
-        run.AgesKept = ages;
         for (int i = 0; i < _nodeCount; i++)
         {
             if (_nodeList[i] is not PressNode { IsEventStep: true } step)
@@ -571,7 +562,23 @@ public partial class InputSequence : Resource
                 happened &= !was;
             }
             run.Happened[i] = happened;
-            if (ages) run.Ages[i] = happened ? 0.0 : run.Ages[i] + context.Delta;
+        }
+    }
+
+    // Start or refresh the tolerance window only for events the step could accept at the time they arrived.
+    private void RememberEarlyEvents(SequenceRun run, in ConditionContext conditions)
+    {
+        if (!run.AgesKept || run.Ages.Length != _nodeCount)
+        {
+            if (run.Ages.Length != _nodeCount) run.Ages = new double[_nodeCount];
+            System.Array.Fill(run.Ages, double.PositiveInfinity);
+            run.AgesKept = true;
+        }
+        for (int i = 0; i < _nodeCount; i++)
+        {
+            run.Ages[i] += conditions.Delta;
+            if (run.Happened[i] && _nodeList[i] is { MinSeconds: <= 0f } step && (step.Only?.Evaluate(conditions) ?? true))
+                run.Ages[i] = 0.0;
         }
     }
 
