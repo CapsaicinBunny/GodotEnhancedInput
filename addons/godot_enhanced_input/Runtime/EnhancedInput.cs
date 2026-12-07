@@ -248,7 +248,7 @@ public partial class EnhancedInput : Node
     {
         if (what == NotificationPredelete)
         {
-            ReleasePlayerOutputs();
+            ReleasePlayerOutputs(final: true);
             foreach (var window in _windows.ToArray()) RemoveWindowRelay(window);
             // Backends may listen to engine-wide signals (XR trackers coming and going): they must stop calling
             // into a system that is being deleted.
@@ -314,13 +314,14 @@ public partial class EnhancedInput : Node
         if (Instance == this) Instance = null;
     }
 
-    private void ReleasePlayerOutputs()
+    private void ReleasePlayerOutputs(bool final = false)
     {
         foreach (var player in _players.ToArray())
         {
             if (!IsInstanceValid(player)) continue;
             player.ReleaseInputMapOutput();
             player.ReleaseAllHapticOutputs();
+            if (final) player.RetryHapticStops();
         }
     }
 

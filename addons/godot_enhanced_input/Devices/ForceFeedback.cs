@@ -61,6 +61,8 @@ public partial class InputPlayer
     /// </summary>
     public void SetForceFeedback(ForceFeedback force, int device = SourceKey.AnyDevice)
     {
+        if (_releasingHaptics) return;
+        RetryHapticStops();
         var scaled = force.Scaled(ForceScale);
         _appliedForceScale = ForceScale;
         if (HapticsOutput is IForceFeedbackOutput ff)
@@ -70,18 +72,19 @@ public partial class InputPlayer
             else foreach (var d in JoypadsToRead(SourceKey.AnyDevice)) _hapticPads.Add(d);
             foreach (var d in _hapticPads)
             {
-                if (device >= 0 && d != device) continue;
+                if ((device >= 0 && d != device) || HasPendingHapticStop(d)) continue;
+                _padForces[d] = force;   // the driver can apply force before reporting failure
                 ff.SetForceFeedback(d, scaled);
-                _padForces[d] = force;
+                if (!ReferenceEquals(ff, HapticsOutput)) break;
             }
         }
         if (device >= 0 || GetParent() is not EnhancedInput system) return;
         foreach (var id in OwnedCustomDevices)
         {
             var info = system.GetDevice(id);
-            if (info?.Backend == null || !info.IsConnected) continue;
-            info.Backend.SetForceFeedback(info, scaled);
+            if (info?.Backend == null || !info.IsConnected || HasPendingHapticStop(id)) continue;
             _deviceForces[id] = force;
+            info.Backend.SetForceFeedback(info, scaled);
         }
     }
 
