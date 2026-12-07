@@ -79,6 +79,34 @@ public sealed class HapticOutputSafetyTests
         finally { host.Free(); }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HandoffRetriesATemporaryStopFailureBeforeNotifyingTheNewOwner(bool failBeforeHandoff)
+    {
+        var host = new EnhancedInput();
+        try
+        {
+            var runtime = WithPad(host);
+            var recipient = host.AddPlayer();
+            var output = new Sink { FailStopOnce = true };
+            runtime.HapticsOutput = output;
+            runtime.SetForceFeedback(new ForceFeedback { Spring = 0.5f });
+            if (failBeforeHandoff) runtime.ReleaseAllHapticOutputs();
+            float springAtHandoff = -1f;
+            host.JoypadAssigned += (player, _) =>
+            {
+                if (player == recipient) springAtHandoff = output.Spring;
+            };
+
+            host.AssignJoypad(recipient, 0);
+
+            Assert.Equal(0f, springAtHandoff);
+            Assert.Equal(2, output.NeutralAttempts);
+        }
+        finally { host.Free(); }
+    }
+
     [Fact]
     public void HostFreeRetriesATemporaryStopFailure()
     {

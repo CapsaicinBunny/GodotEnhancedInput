@@ -451,11 +451,11 @@ public partial class InputPlayer
     /// </summary>
     internal void ReleaseHapticDevice(int joypad)
     {
-        _pendingHapticStops.RemoveAll(stop => stop.Pad == joypad);
-        ReleasePadOutputs(joypad, HapticsOutput, stopEffects: true, retry: false);
+        ReleasePadOutputs(joypad, HapticsOutput, stopEffects: true);
+        RetryDepartingHapticStops(joypad, null);
     }
 
-    private void ReleasePadOutputs(int joypad, IHapticsOutput output, bool stopEffects, bool retry)
+    private void ReleasePadOutputs(int joypad, IHapticsOutput output, bool stopEffects)
     {
         bool hadRumble = _hapticSent.Remove(joypad, out var sent);
         bool hadResistance = _triggerResistance.Remove(joypad);
@@ -468,17 +468,17 @@ public partial class InputPlayer
         if (output == null) return;
         if (hadRumble)
         {
-            StopHapticOutput(() => output.StopJoypad(joypad), pad: joypad, retry: retry);
+            StopHapticOutput(() => output.StopJoypad(joypad), pad: joypad);
             if (sent.Z > 0f || sent.W > 0f)
-                StopHapticOutput(() => output.StartTriggers(joypad, 0f, 0f, 0f), pad: joypad, retry: retry);
+                StopHapticOutput(() => output.StartTriggers(joypad, 0f, 0f, 0f), pad: joypad);
         }
         if (hadResistance && output is IAdaptiveTriggerOutput triggers)
         {
-            StopHapticOutput(() => triggers.SetTriggerResistance(joypad, TriggerSide.Left, TriggerResistance.Off), pad: joypad, retry: retry);
-            StopHapticOutput(() => triggers.SetTriggerResistance(joypad, TriggerSide.Right, TriggerResistance.Off), pad: joypad, retry: retry);
+            StopHapticOutput(() => triggers.SetTriggerResistance(joypad, TriggerSide.Left, TriggerResistance.Off), pad: joypad);
+            StopHapticOutput(() => triggers.SetTriggerResistance(joypad, TriggerSide.Right, TriggerResistance.Off), pad: joypad);
         }
         if (hadForce && output is IForceFeedbackOutput forces)
-            StopHapticOutput(() => forces.SetForceFeedback(joypad, ForceFeedback.None), pad: joypad, retry: retry);
+            StopHapticOutput(() => forces.SetForceFeedback(joypad, ForceFeedback.None), pad: joypad);
     }
 
     /// <inheritdoc cref="ReleaseHapticDevice(int)"/>
@@ -486,11 +486,11 @@ public partial class InputPlayer
     {
         if (device == null) return;
         if (device.Kind == InputDeviceKind.Joypad) { ReleaseHapticDevice(device.Index); return; }
-        _pendingHapticStops.RemoveAll(stop => stop.Pad < 0 && ReferenceEquals(stop.Device, device));
-        ReleaseCustomOutputs(device, retry: false);
+        ReleaseCustomOutputs(device);
+        RetryDepartingHapticStops(-1, device);
     }
 
-    private void ReleaseCustomOutputs(InputDeviceInfo device, bool retry)
+    private void ReleaseCustomOutputs(InputDeviceInfo device)
     {
         if (device == null) return;
         bool hadRumble = _customSent.Remove(device.Id);
@@ -498,8 +498,8 @@ public partial class InputPlayer
         for (int i = _haptics.Count - 1; i >= 0; i--)
             if (_haptics[i].DeviceId == device.Id) { _haptics[i].IsPlaying = false; _haptics.RemoveAt(i); }
         if (!device.IsConnected || device.Backend is not { } backend) return;
-        if (hadRumble) StopHapticOutput(() => backend.Rumble(device, 0f, 0f, 0f, 0f), device: device, retry: retry);
-        if (hadForce) StopHapticOutput(() => backend.SetForceFeedback(device, ForceFeedback.None), device: device, retry: retry);
+        if (hadRumble) StopHapticOutput(() => backend.Rumble(device, 0f, 0f, 0f, 0f), device: device);
+        if (hadForce) StopHapticOutput(() => backend.SetForceFeedback(device, ForceFeedback.None), device: device);
     }
 
     // A failed stop keeps the original command target. A device at a reused index must never receive a stale stop.
@@ -521,12 +521,12 @@ public partial class InputPlayer
         return false;
     }
 
-    private void StopHapticOutput(Action stop, int pad = -1, InputDeviceInfo device = null, bool retry = true)
+    private void StopHapticOutput(Action stop, int pad = -1, InputDeviceInfo device = null)
     {
         if (pad >= 0 && GetParent() is EnhancedInput host) device = host.GetJoypadDevice(pad);
         int connection = device?.ConnectionCount ?? 0;
         var backend = device?.Backend;
-        if (!TryReleaseHapticOutput(stop) && retry)
+        if (!TryReleaseHapticOutput(stop))
             _pendingHapticStops.Add(new PendingHapticStop(pad, device, connection, backend, stop));
     }
 
@@ -540,15 +540,33 @@ public partial class InputPlayer
             foreach (var stop in _pendingHapticStops.ToArray())
             {
                 if (!_pendingHapticStops.Contains(stop)) continue;
-                var current = stop.Pad >= 0 ? host?.GetJoypadDevice(stop.Pad) : host?.GetDevice(stop.Device.Id);
-                bool connected = ReferenceEquals(stop.Device, current)
-                    && (current == null || (current.IsConnected && current.ConnectionCount == stop.Connection
-                        && ReferenceEquals(stop.Backend, current.Backend)));
                 bool owned = stop.Pad >= 0 ? MayUseJoypad(stop.Pad, host) : OwnedCustomDevices.Contains(stop.Device.Id);
-                if (!connected || !owned || TryReleaseHapticOutput(stop.Stop)) _pendingHapticStops.Remove(stop);
+                if (!owned || !IsSameHapticConnection(stop, host) || TryReleaseHapticOutput(stop.Stop))
+                    _pendingHapticStops.Remove(stop);
             }
         }
         finally { _retryingHapticStops = false; }
+    }
+
+    // This is the last chance before the receiving owner or backend can start commanding the device.
+    private void RetryDepartingHapticStops(int pad, InputDeviceInfo device)
+    {
+        if (_pendingHapticStops.Count == 0) return;
+        var host = GetParent() as EnhancedInput;
+        foreach (var stop in _pendingHapticStops.ToArray())
+        {
+            if (stop.Pad != pad || (pad < 0 && !ReferenceEquals(stop.Device, device))) continue;
+            if (_pendingHapticStops.Remove(stop) && IsSameHapticConnection(stop, host))
+                TryReleaseHapticOutput(stop.Stop);
+        }
+    }
+
+    private static bool IsSameHapticConnection(PendingHapticStop stop, EnhancedInput host)
+    {
+        var current = stop.Pad >= 0 ? host?.GetJoypadDevice(stop.Pad) : host?.GetDevice(stop.Device.Id);
+        return ReferenceEquals(stop.Device, current)
+            && (current == null || (current.IsConnected && current.ConnectionCount == stop.Connection
+                && ReferenceEquals(stop.Backend, current.Backend)));
     }
 
     // Release each output independently so a failed driver call cannot skip another stop or abort teardown.
@@ -583,7 +601,7 @@ public partial class InputPlayer
                 _ids.Clear();
                 _ids.AddRange(_customSent.Keys);
                 foreach (var id in _deviceForces.Keys) if (!_ids.Contains(id)) _ids.Add(id);
-                foreach (var id in _ids) ReleaseCustomOutputs(system.GetDevice(id), retry: true);
+                foreach (var id in _ids) ReleaseCustomOutputs(system.GetDevice(id));
             }
             _customSent.Clear();
             _deviceForces.Clear();
@@ -597,7 +615,7 @@ public partial class InputPlayer
         _pads.AddRange(_hapticSent.Keys);
         foreach (var pad in _triggerResistance.Keys) if (!_pads.Contains(pad)) _pads.Add(pad);
         foreach (var pad in _padForces.Keys) if (!_pads.Contains(pad)) _pads.Add(pad);
-        foreach (var pad in _pads) ReleasePadOutputs(pad, output, stopEffects, retry: true);
+        foreach (var pad in _pads) ReleasePadOutputs(pad, output, stopEffects);
     }
 
     private readonly List<int> _pads = new();
