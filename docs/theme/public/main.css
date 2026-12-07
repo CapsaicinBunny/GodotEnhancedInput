@@ -1631,3 +1631,28 @@ article .gei-parameter-table td > p {
     display: none !important;
   }
 }
+/* Hide native copy controls where custom controls exist. */
+article pre[data-gei-tools] .code-action {
+  display: none !important;
+}
+/* Unified screen-only tab toolbar. Leave print tablists unchanged. */
+.tabGroup[data-gei-tabs="true"] {
+  position: relative;
+}
+.tabGroup[data-gei-tabs="true"] > .nav-tabs.d-print-none {
+  padding-inline-end: 6rem;
+  min-height: 2.75rem;
+}
+.tabGroup[data-gei-tabs="true"] > .gei-tab-tools {
+  position: absolute;
+  inset-block-start: 0.35rem;
+  inset-inline-end: 0.5rem;
+  margin: 0;
+  padding: 0;
+  font-size: 0.78rem;
+}
+@media print {
+  .tabGroup[data-gei-tabs="true"] > .gei-tab-tools {
+    display: none !important;
+  }
+}

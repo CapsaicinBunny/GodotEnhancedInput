@@ -287,32 +287,53 @@ function eligible ( pre )
 {
   return pre.querySelector( ":scope > code" ) && !pre.dataset.geiTools && !pre.querySelector( "button" ) && !pre.parentElement.querySelector( ":scope > .copy-button, :scope > .code-copy-button" );
 }
+// Upgrade the fallback toolbar once DocFX has initialized its screen tablist.
+function unifyTabToolbar ( group )
+{
+  if ( group.dataset.geiTabs ) return true;
+  const nav = group.querySelector( ":scope > ul[role='tablist'].d-print-none" );
+  if ( !nav ) return false;
+  const tabs = [ ...nav.querySelectorAll( "a[role='tab'][aria-controls]" ) ];
+  if ( !tabs.length ) return false;
+  const panels = tabs.map( tab => document.getElementById( tab.getAttribute( "aria-controls" ) ) );
+  if ( !panels.every( panel => panel?.parentElement === group && panel.matches( "section[role='tabpanel']" ) ) ) return false;
+  const blocks = panels.map( panel =>
+  {
+    const pres = panel.querySelectorAll( ":scope > pre" );
+    return pres.length === 1 && pres[ 0 ].querySelector( ":scope > code" ) ? pres[ 0 ] : null;
+  } );
+  if ( blocks.some( pre => !pre ) ) return false;
+  const current = () =>
+  {
+    const selected = nav.querySelector( "a[role='tab'][aria-selected='true']" );
+    const panel = selected && document.getElementById( selected.getAttribute( "aria-controls" ) );
+    return panel?.parentElement === group && !panel.hidden
+      ? panel.querySelector( ":scope > pre > code" ) : null;
+  };
+  // Keep the controls outside the native ARIA tablist and its keyboard handler.
+  const tools = element( "div", "gei-tab-tools d-print-none" );
+  tools.append( ...copyControl( current ) );
+  for ( const pre of blocks )
+  {
+    const oldBar = pre.previousElementSibling;
+    if ( oldBar?.classList.contains( "gei-code-tools" ) ) oldBar.remove();
+    pre.hidden = false;
+    pre.dataset.geiTools = "tab";
+  }
+  group.dataset.geiTabs = "true";
+  nav.after( tools );
+  return true;
+}
+
 function codeTools ()
 {
-  // DocFX may render several alternate navigation lists, so attach controls to each.
-  // Hidden lists remain hidden. Never change DocFX tab state ourselves.
-  for ( const group of document.querySelectorAll( "article .tabGroup" ) )
-  {
-    const panels = [ ...group.querySelectorAll( ":scope > section" ) ];
-    if ( !panels.length || !panels.every( p => p.querySelectorAll( ":scope > pre" ).length === 1 && eligible( p.querySelector( ":scope > pre" ) ) ) ) continue;
-    const navs = [ ...group.querySelectorAll( ":scope > .nav-tabs" ) ];
-    if ( !navs.length || group.dataset.geiTabs ) continue;
-    group.dataset.geiTabs = "true";
-    const current = () => panels.find( p => !p.hidden && getComputedStyle( p ).display !== "none" )?.querySelector( ":scope > pre > code" );
-    for ( const nav of navs )
-    {
-      const item = element( nav.matches( "ul,ol" ) ? "li" : "div", "gei-tab-tools" );
-      item.append( ...copyControl( current ) ); nav.append( item );
-    }
-    for ( const panel of panels ) panel.querySelector( ":scope > pre" ).dataset.geiTools = "tab";
-  }
   for ( const pre of document.querySelectorAll( "article pre" ) )
   {
     if ( !eligible( pre ) ) continue;
     const code = pre.querySelector( ":scope > code" );
     const lines = code.textContent.trimEnd().split( "\n" ).length;
     pre.dataset.geiTools = "true";
-    if ( lines === 1 )
+    if ( lines === 1 && !pre.closest( ".tabGroup" ) )
     {
       const wrap = element( "div", "gei-signature" );
       const actions = element( "div", "gei-signature-tools" );
@@ -330,6 +351,21 @@ function codeTools ()
       collapse.setAttribute( "aria-expanded", "true" ); bar.append( collapse );
     }
     pre.before( bar );
+  }
+  // DocFX may assign the navigation classes after our start hook runs.
+  for ( const group of document.querySelectorAll( "article .tabGroup" ) )
+  {
+    if ( unifyTabToolbar( group ) ) continue;
+    const observer = new MutationObserver( () =>
+    {
+      if ( unifyTabToolbar( group ) ) observer.disconnect();
+    } );
+    observer.observe( group, {
+      childList: true, subtree: true, attributes: true,
+      attributeFilter: [ "class", "role", "aria-controls", "aria-selected" ]
+    } );
+    // Keep fallback controls for unsupported tab layouts.
+    setTimeout( () => { observer.disconnect(); unifyTabToolbar( group ); }, 5000 );
   }
 }
 
