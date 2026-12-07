@@ -1108,6 +1108,24 @@ lifted or the mouse let go is a release; a contact the system cancels is cut off
 finger still holds the control), and a control hidden or removed from the tree is cut off with `Cleared`, as are
 `DeviceReassigned` (target changed), `FocusLost` and `ApplicationSuspended`.
 
+**As built (phase 3, slice 4d, third part: the tools).** The tools take a user, kept by its host and id:
+`CalibrationSession.UpdateFromUser`/`ReadUser` (through `Diagnostics.ReadRaw`; a closed user reads zero),
+`CalibrationResult.ApplyTo(modifier, user, binding)` for an adaptive `DeadzoneModifier` or a `GyroCalibrationModifier`
+(it seeds the user's live modifier memory, since `Diagnostics.GetModifierMemory` gives a copy; a closed user throws:
+the one tool that changes a user's live state, deliberately, as calibrating is applying a result),
+`CalibrationWizard.User`, `InputProfilerView.User` (it starts the user's profiler), `RecordingPlayback(user, recording)`
+(each step ticks that user alone, as `InputRecording.ReplayInto` does; its host must not tick it meanwhile, and a step
+that finds it was ticked stops the playback with an error), `OutputTester.Play(user, effect, device)` (the
+user's haptics, its output-owner rule included; null for a closed user). A profiled frame names its user
+(`ProfiledFrame.User`, its id as text, and `UserName`; JSON `user` and `user_name`, trace format 2). The report's
+JSON is format 2 (users instead of players). A user ticked alone (`TickUser`, the tools' path) does not update its
+haptics, which only the host's tick sends: enough for the tools, to revisit if that path is ever offered beyond them.
+Report arrival rates are merged across users, as before across players. `DiagnosticsReport` lists users
+(`UserReportEntry`: id, name, route, contexts, mode, last device kind, the ids of its devices) and, per device, the
+users it reaches (`DeviceReportEntry.Users`); a serial number is left out of device ids and route text alike unless
+serials are included. The debugger's profile stream covers the host's users as well as its players. The editor dock's
+live profiler and recording replay run on users of a host of its own (not the main host, ticked and fed by the dock).
+
 ## 7. Mapping from today's API
 
 ### 7.1 Renamed or moved (same behavior)

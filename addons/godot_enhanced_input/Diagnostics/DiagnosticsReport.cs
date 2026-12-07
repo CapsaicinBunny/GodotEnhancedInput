@@ -47,39 +47,39 @@ public sealed class DeviceReportEntry
     public bool HasLight { get; set; }
     /// <summary>Whether it has motion sensors.</summary>
     public bool HasMotionSensors { get; set; }
-    /// <summary>The owning player's index, or −1.</summary>
-    public int Owner { get; set; } = -1;
+    /// <summary>The users the device reaches (their names, in creation order); empty when none does.</summary>
+    public List<string> Users { get; } = new();
     /// <summary>The matching device profile's name, if any.</summary>
     public string Profile { get; set; } = string.Empty;
     /// <summary>The device's controls (see <see cref="InputDeviceInfo.Layout"/>), null when unknown.</summary>
     public InputDeviceLayout Layout { get; set; }
 }
 
-/// <summary>One player in a <see cref="DiagnosticsReport"/>.</summary>
-public sealed class PlayerReportEntry
+/// <summary>One user in a <see cref="DiagnosticsReport"/>.</summary>
+public sealed class UserReportEntry
 {
-    /// <summary>The player's index.</summary>
-    public int Index { get; set; }
+    /// <summary>The user's id, as text.</summary>
+    public string Id { get; set; } = string.Empty;
+    /// <summary>The user's name.</summary>
+    public string Name { get; set; } = string.Empty;
+    /// <summary>Its route, described.</summary>
+    public string Route { get; set; } = string.Empty;
     /// <summary>Active contexts with their priorities, highest first.</summary>
     public List<(string Context, int Priority)> Contexts { get; } = new();
     /// <summary>The active input mode, if any.</summary>
     public string Mode { get; set; } = string.Empty;
     /// <summary>The kind of device used last.</summary>
     public InputDeviceKind LastDeviceKind { get; set; }
-    /// <summary>The joypad indices the player listens to (empty: unowned pads).</summary>
-    public List<int> Joypads { get; } = new();
-    /// <summary>Whether it accepts keyboard and mouse.</summary>
-    public bool KeyboardMouse { get; set; }
-    /// <summary>Whether it accepts touch.</summary>
-    public bool Touch { get; set; }
+    /// <summary>The ids of the devices its route gives it.</summary>
+    public List<string> Devices { get; } = new();
 }
 
 /// <summary>
 /// A shareable description of the input setup for bug reports: engine, OS and plugin versions, every device
-/// (identity, family, features, controls), players and their contexts, and optionally hardware statistics
+/// (identity, family, features, controls), users and their contexts, and optionally hardware statistics
 /// (<see cref="InputChannelMonitor"/>), calibration results and measured event arrival rates. Save it as text
 /// or JSON. Serial numbers are left out unless <see cref="IncludeSerials"/> is set. Rates in the report are
-/// measured arrival rates of events at the player; hardware polling rates and end-to-end latency are not
+/// measured arrival rates of events at the user; hardware polling rates and end-to-end latency are not
 /// measurable from Godot's events and are not reported.
 /// </summary>
 public sealed class DiagnosticsReport
@@ -100,8 +100,8 @@ public sealed class DiagnosticsReport
     public string Notes { get; set; } = string.Empty;
     /// <summary>The devices.</summary>
     public List<DeviceReportEntry> Devices { get; } = new();
-    /// <summary>The players.</summary>
-    public List<PlayerReportEntry> Players { get; } = new();
+    /// <summary>The users.</summary>
+    public List<UserReportEntry> Users { get; } = new();
     /// <summary>Hardware statistics to include, if any.</summary>
     public InputChannelMonitor Hardware { get; set; }
     /// <summary>Calibration results to include.</summary>
@@ -110,8 +110,8 @@ public sealed class DiagnosticsReport
     public List<EventArrivalStats> Arrivals { get; } = new();
 
     /// <summary>
-    /// Describes the running system: its devices and players (and, when they have one, each player's hardware
-    /// monitor and profiler arrival counts). Without a system (in the editor), describes the joypads Godot
+    /// Describes a host: its devices and users (and, when they have one, each user's hardware monitor and profiler
+    /// arrival counts). Without a system (in the editor), describes the joypads Godot
     /// reports plus the keyboard and mouse.
     /// </summary>
     public static DiagnosticsReport Capture(EnhancedInput system = null, bool includeSerials = false)
@@ -126,12 +126,17 @@ public sealed class DiagnosticsReport
             return report;
         }
 
-        foreach (var info in system.Devices) report.Devices.Add(FromInfo(info, includeSerials));
-        foreach (var player in system.Players)
+        foreach (var info in system.Devices)
         {
-            report.Players.Add(FromPlayer(player));
-            if (player.HardwareMonitor is { } monitor && report.Hardware == null) report.Hardware = monitor;
-            if (player.Profiler is { } profiler) report.Arrivals.AddRange(profiler.Arrivals.Values);
+            var entry = FromInfo(info, includeSerials);
+            foreach (var user in system.GetDeviceUsers(info)) entry.Users.Add(user.Name);
+            report.Devices.Add(entry);
+        }
+        foreach (var user in system.Users)
+        {
+            report.Users.Add(FromUser(user, includeSerials));
+            if (user.Diagnostics.HardwareMonitor is { } monitor && report.Hardware == null) report.Hardware = monitor;
+            if (user.Diagnostics.Profiler is { } profiler) report.Arrivals.AddRange(profiler.Arrivals.Values);
         }
         return report;
     }
@@ -190,8 +195,7 @@ public sealed class DiagnosticsReport
     /// <summary>An entry for a device known to the system.</summary>
     public static DeviceReportEntry FromInfo(InputDeviceInfo info, bool includeSerials = false)
     {
-        string id = info.Id;
-        if (!includeSerials && !string.IsNullOrEmpty(info.Serial)) id = id.Replace(info.Serial, "<serial>", StringComparison.Ordinal);
+        string id = ReportedId(info, includeSerials);
         InputDeviceLayout layout = null;
         try { layout = info.Layout; }
         catch (Exception e) { GD.PushWarning($"[GodotEnhancedInput] Describing {info.Id} failed: {e.Message}"); }
@@ -201,25 +205,48 @@ public sealed class DiagnosticsReport
             Index = info.Index, Connected = info.IsDeviceConnected, Family = info.Family, Style = info.Style, VendorId = info.VendorId,
             ProductId = info.ProductId, Guid = info.Guid ?? string.Empty, Serial = includeSerials ? info.Serial ?? string.Empty : string.Empty,
             HardwareFeatures = info.HardwareFeatures, Features = info.Features, CanVibrate = info.CanVibrate, HasLight = info.HasLight,
-            HasMotionSensors = info.HasMotionSensors, Owner = info.Owner?.PlayerIndex ?? -1,
+            HasMotionSensors = info.HasMotionSensors,
             Profile = info.Profile == null ? string.Empty : !string.IsNullOrEmpty(info.Profile.DisplayName) ? info.Profile.DisplayName : info.Profile.ResourcePath,
             Layout = layout,
         };
     }
 
-    /// <summary>An entry for a player.</summary>
-    public static PlayerReportEntry FromPlayer(InputPlayer player)
+    // A route names the devices it claims by id: their serial numbers are left out too.
+    private static string RedactedRoute(InputUser user, bool includeSerials)
     {
-        var entry = new PlayerReportEntry
+        var route = user.Route?.ToString() ?? string.Empty;
+        if (includeSerials) return route;
+        foreach (var device in user.Modes.GetOwnedDevices())
+            if (!string.IsNullOrEmpty(device.Serial)) route = route.Replace(device.Serial, "<serial>", StringComparison.Ordinal);
+        if (user.Route != null)
+            foreach (var device in user.Route.Devices)
+                if (!string.IsNullOrEmpty(device.Serial)) route = route.Replace(device.Serial, "<serial>", StringComparison.Ordinal);
+        return route;
+    }
+
+    /// <summary>A device's id as the report shows it: its serial number left out unless serials are included.</summary>
+    private static string ReportedId(InputDeviceInfo info, bool includeSerials)
+    {
+        string id = info.Id;
+        if (!includeSerials && !string.IsNullOrEmpty(info.Serial)) id = id.Replace(info.Serial, "<serial>", StringComparison.Ordinal);
+        return id;
+    }
+
+    /// <summary>An entry for a user (an empty one for a closed user); its devices' ids as <see cref="FromInfo"/> gives them.</summary>
+    public static UserReportEntry FromUser(InputUser user, bool includeSerials = false)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var mode = user.Modes.Active;
+        var entry = new UserReportEntry
         {
-            Index = player.PlayerIndex,
-            Mode = player.ActiveMode?.ResourceName is { Length: > 0 } n ? n : player.ActiveMode?.ToString() ?? string.Empty,
-            LastDeviceKind = player.LastDeviceKind,
-            KeyboardMouse = player.AcceptKeyboardMouse,
-            Touch = player.AcceptTouch,
+            Id = user.Id.ToString(),
+            Name = user.Name,
+            Route = RedactedRoute(user, includeSerials),
+            Mode = mode?.ResourceName is { Length: > 0 } n ? n : mode?.ToString() ?? string.Empty,
+            LastDeviceKind = user.Prompts.LastDeviceKind,
         };
-        foreach (var context in player.GetContexts()) entry.Contexts.Add((context.ToString(), player.GetContextPriority(context) ?? 0));
-        foreach (var pad in player.JoypadDevices) entry.Joypads.Add(pad);
+        foreach (var context in user.Contexts) entry.Contexts.Add((context.ToString(), user.GetContextPriority(context) ?? 0));
+        foreach (var device in user.Modes.GetOwnedDevices()) entry.Devices.Add(ReportedId(device, includeSerials));
         return entry;
     }
 
@@ -243,7 +270,7 @@ public sealed class DiagnosticsReport
                 text.AppendLine($"    hardware: {d.HardwareFeatures}   usable: {d.Features}");
                 text.AppendLine($"    rumble {(d.CanVibrate ? "yes" : "no")}  light {(d.HasLight ? "yes" : "no")}  motion sensors {(d.HasMotionSensors ? "yes" : "no")}");
             }
-            if (d.Owner >= 0) text.AppendLine($"    owner: player {d.Owner}");
+            if (d.Users.Count > 0) text.AppendLine($"    users: {string.Join(", ", d.Users)}");
             if (!string.IsNullOrEmpty(d.Profile)) text.AppendLine($"    profile: {d.Profile}");
             if (d.Layout != null)
             {
@@ -252,20 +279,20 @@ public sealed class DiagnosticsReport
                     foreach (var c in d.Layout.Controls) text.AppendLine($"      {c}");
             }
         }
-        if (Players.Count > 0)
+        if (Users.Count > 0)
         {
             text.AppendLine();
-            text.AppendLine($"Players ({Players.Count}):");
-            foreach (var p in Players)
+            text.AppendLine($"Users ({Users.Count}):");
+            foreach (var u in Users)
             {
-                text.AppendLine($"  player {p.Index}: last device {p.LastDeviceKind}, joypads [{string.Join(", ", p.Joypads)}], keyboard/mouse {(p.KeyboardMouse ? "yes" : "no")}, touch {(p.Touch ? "yes" : "no")}{(string.IsNullOrEmpty(p.Mode) ? "" : ", mode " + p.Mode)}");
-                foreach (var (context, priority) in p.Contexts) text.AppendLine($"    context {context} (priority {priority})");
+                text.AppendLine($"  {u.Name} ({u.Id}): {u.Route}; last device {u.LastDeviceKind}, devices [{string.Join(", ", u.Devices)}]{(string.IsNullOrEmpty(u.Mode) ? "" : ", mode " + u.Mode)}");
+                foreach (var (context, priority) in u.Contexts) text.AppendLine($"    context {context} (priority {priority})");
             }
         }
         if (Arrivals.Count > 0)
         {
             text.AppendLine();
-            text.AppendLine("Measured event arrival rates (events reaching the player; not hardware polling rates or latency):");
+            text.AppendLine("Measured event arrival rates (events reaching the user; not hardware polling rates or latency):");
             foreach (var a in Arrivals) text.AppendLine($"  {a}");
         }
         if (Hardware != null)
@@ -284,6 +311,13 @@ public sealed class DiagnosticsReport
 
     private static JsonArray V(Vector4 v) => new(v.X, v.Y, v.Z, v.W);
 
+    private static JsonArray Strings(List<string> values)
+    {
+        var array = new JsonArray();
+        foreach (var value in values) array.Add(value);
+        return array;
+    }
+
     /// <summary>The report as JSON.</summary>
     public string ToJson()
     {
@@ -296,7 +330,7 @@ public sealed class DiagnosticsReport
                 ["index"] = d.Index, ["connected"] = d.Connected, ["family"] = d.Family.ToString(), ["style"] = d.Style.ToString(),
                 ["vendor_id"] = d.VendorId, ["product_id"] = d.ProductId, ["guid"] = d.Guid,
                 ["hardware_features"] = d.HardwareFeatures.ToString(), ["features"] = d.Features.ToString(),
-                ["rumble"] = d.CanVibrate, ["light"] = d.HasLight, ["motion_sensors"] = d.HasMotionSensors, ["owner"] = d.Owner, ["profile"] = d.Profile,
+                ["rumble"] = d.CanVibrate, ["light"] = d.HasLight, ["motion_sensors"] = d.HasMotionSensors, ["users"] = Strings(d.Users), ["profile"] = d.Profile,
             };
             if (IncludeSerials && !string.IsNullOrEmpty(d.Serial)) node["serial"] = d.Serial;
             if (d.Layout != null)
@@ -319,23 +353,21 @@ public sealed class DiagnosticsReport
             }
             devices.Add(node);
         }
-        var players = new JsonArray();
-        foreach (var p in Players)
+        var users = new JsonArray();
+        foreach (var u in Users)
         {
             var contexts = new JsonArray();
-            foreach (var (context, priority) in p.Contexts) contexts.Add(new JsonObject { ["context"] = context, ["priority"] = priority });
-            var pads = new JsonArray();
-            foreach (var pad in p.Joypads) pads.Add(pad);
-            players.Add(new JsonObject
+            foreach (var (context, priority) in u.Contexts) contexts.Add(new JsonObject { ["context"] = context, ["priority"] = priority });
+            users.Add(new JsonObject
             {
-                ["index"] = p.Index, ["mode"] = p.Mode, ["last_device"] = p.LastDeviceKind.ToString(), ["joypads"] = pads,
-                ["keyboard_mouse"] = p.KeyboardMouse, ["touch"] = p.Touch, ["contexts"] = contexts,
+                ["id"] = u.Id, ["name"] = u.Name, ["route"] = u.Route, ["mode"] = u.Mode, ["last_device"] = u.LastDeviceKind.ToString(),
+                ["devices"] = Strings(u.Devices), ["contexts"] = contexts,
             });
         }
         var root = new JsonObject
         {
-            ["format"] = 1, ["created"] = Created, ["engine"] = Engine, ["os"] = OperatingSystem, ["plugin"] = PluginVersion,
-            ["notes"] = Notes, ["devices"] = devices, ["players"] = players,
+            ["format"] = 2, ["created"] = Created, ["engine"] = Engine, ["os"] = OperatingSystem, ["plugin"] = PluginVersion,
+            ["notes"] = Notes, ["devices"] = devices, ["users"] = users,
         };
         if (Arrivals.Count > 0)
         {

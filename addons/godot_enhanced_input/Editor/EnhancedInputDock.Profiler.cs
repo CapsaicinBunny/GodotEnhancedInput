@@ -8,7 +8,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// The dock's Profiler workspace (laid out by <see cref="TimelineWorkspace"/>): live input from the editor goes through the chosen mapping contexts in a player of
+/// The dock's Profiler workspace (laid out by <see cref="TimelineWorkspace"/>): live input from the editor goes through the chosen mapping contexts in a user of
 /// its own, profiled tick by tick, so you can see why an action reacted the way it did — raw source, device
 /// profile, every modifier, triggers, context arbitration, the action — with each tick's processing time, events
 /// and input-to-action delay. Off until switched on: profiling records every tick. A running game is profiled
@@ -54,12 +54,12 @@ public partial class EnhancedInputDock
 
         var left = _ui.Column(6);
         left.AddChild(_ui.Subheading("Mapping contexts"));
-        T.LiveContexts = new ItemList { Name = "ToolsLiveContexts", SelectMode = ItemList.SelectModeEnum.Multi, AutoHeight = true, TooltipText = "The contexts the profiled player holds (with their default priorities). Select several with Ctrl." };
+        T.LiveContexts = new ItemList { Name = "ToolsLiveContexts", SelectMode = ItemList.SelectModeEnum.Multi, AutoHeight = true, TooltipText = "The contexts the profiled user holds (with their default priorities). Select several with Ctrl." };
         T.LiveContexts.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
-        T.LiveContexts.MultiSelected += (_, _) => { if (T.LivePlayer != null) RebuildLivePlayer(); };
+        T.LiveContexts.MultiSelected += (_, _) => { if (T.LiveUser != null) RebuildLivePlayer(); };
         left.AddChild(T.LiveContexts);
         left.AddChild(_ui.Subheading("Layout"));
-        var layoutPick = new OptionButton { Name = LiveLayoutName, ClipText = true, TooltipText = "The binding layout the profiled player uses: the one being edited, the base bindings, or any layout." };
+        var layoutPick = new OptionButton { Name = LiveLayoutName, ClipText = true, TooltipText = "The binding layout the profiled user uses: the one being edited, the base bindings, or any layout." };
         layoutPick.ItemSelected += _ => ApplyLiveLayout();
         left.AddChild(layoutPick);
 
@@ -125,7 +125,7 @@ public partial class EnhancedInputDock
         picker.Select(select);
     }
 
-    /// <summary>The layout the profiled player uses, as picked.</summary>
+    /// <summary>The layout the profiled user uses, as picked.</summary>
     private InputBindingLayout LiveLayout()
     {
         var picker = Named<OptionButton>(LiveLayoutName);
@@ -135,48 +135,39 @@ public partial class EnhancedInputDock
         return key.Length == 2 ? _configs.FirstOrDefault(c => c.Path == key[0]).Config?.FindLayout(key[1]) : null;
     }
 
-    /// <summary>Switches the profiled player to the picked layout (it keeps its contexts; changed bindings start afresh).</summary>
+    /// <summary>Switches the profiled user to the picked layout (it keeps its contexts; changed bindings start afresh).</summary>
     private void ApplyLiveLayout()
     {
-        var player = T.LivePlayer;
-        if (player == null || !IsInstanceValid(player)) return;
-        player.SetLayout(LiveLayout());
-        T.LiveStats.Text = $"Profiling in {LayoutName(player.Layout)} — use any device.";
+        var user = T.LiveUser;
+        if (user == null || !IsInstanceValid(user) || !user.IsOpen) return;
+        user.Layouts.Set(LiveLayout());
+        T.LiveStats.Text = $"Profiling in {LayoutName(user.Layouts.Layout)} — use any device.";
     }
 
     private void RebuildLivePlayer()
     {
         FreeLivePlayer();
-        var player = new InputPlayer { Name = "ToolsLivePlayer", PollInputMap = false, PollMotionSensors = false, EmitActionSignals = false };
-        AddChild(player);   // a plain node under the dock: found again after a reload, freed with it
-        int contexts = 0;
+        var picked = new List<EnhancedInputMappingContext>();
         foreach (int i in T.LiveContexts.GetSelectedItems())
-        {
-            var context = ContextAt(T.LiveContexts.GetItemMetadata(i).AsString());
-            if (context == null) continue;
-            player.AddContext(context, context.DefaultPriority);
-            contexts++;
-        }
-        player.SetLayout(LiveLayout());
-        T.LivePlayer = player;
-        T.LiveProfilerView.Profiler = player.StartProfiling(3000);
-        T.LiveStats.Text = contexts == 0 ? "No mapping context picked: nothing to evaluate." : $"Profiling in {LayoutName(player.Layout)} — use any device.";
+            if (ContextAt(T.LiveContexts.GetItemMetadata(i).AsString()) is { } context) picked.Add(context);
+        var user = ToolsUser("profiler", picked);
+        user.Layouts.Set(LiveLayout());
+        T.LiveUser = user;
+        T.LiveProfilerView.Profiler = user.Diagnostics.StartProfiling(3000);
+        T.LiveStats.Text = picked.Count == 0 ? "No mapping context picked: nothing to evaluate." : $"Profiling in {LayoutName(user.Layouts.Layout)} — use any device.";
     }
 
     private void FreeLivePlayer()
     {
-        var player = T.LivePlayer;
-        T.LivePlayer = null;
-        if (player == null || !IsInstanceValid(player)) return;
-        player.StopProfiling();
-        player.GetParent()?.RemoveChild(player);
-        player.Free();
+        var user = T.LiveUser;
+        T.LiveUser = null;
+        CloseToolsUser(user);   // its profiler goes with it
     }
 
-    /// <summary>Feeds editor input to the profiled player while the Profiler tab is shown.</summary>
+    /// <summary>Feeds editor input to the profiled user while the Profiler tab is shown.</summary>
     private void FeedLiveProfiler(InputEvent @event)
     {
-        if (T.LivePlayer != null && ProfilerShown) T.LivePlayer.FeedEvent(@event);
+        if (T.LiveUser is { IsOpen: true } user && ProfilerShown) user.Feed(@event);
     }
 
     private double _liveStatsTimer;
@@ -192,9 +183,9 @@ public partial class EnhancedInputDock
 
     private void ProcessLiveProfiler(double delta)
     {
-        var player = T.LivePlayer;
-        if (player == null || !IsInstanceValid(player) || !ProfilerShown) return;
-        player.Tick(delta);
+        var user = T.LiveUser;
+        if (user == null || !IsInstanceValid(user) || !user.IsOpen || !ProfilerShown) return;
+        ToolsHost.TickUser(user.State, delta);   // the live user alone: the replay user steps on its own
         _liveStatsTimer += delta;
         if (_liveStatsTimer < 0.25) return;
         _liveStatsTimer = 0;
@@ -212,8 +203,8 @@ public partial class EnhancedInputDock
             maxEvents = Math.Max(maxEvents, frame.Events.Count);
             worstDelay = Math.Max(worstDelay, frame.InputToActionUsec());
         }
-        T.LiveStats.Text = frames == 0 ? $"Profiling in {LayoutName(player.Layout)} — use any device."
-            : $"Profiling the editor's input in {LayoutName(player.Layout)} · a running game: Debugger → Enhanced Input";
+        T.LiveStats.Text = frames == 0 ? $"Profiling in {LayoutName(user.Layouts.Layout)} — use any device."
+            : $"Profiling the editor's input in {LayoutName(user.Layouts.Layout)} · a running game: Debugger → Enhanced Input";
         if (T.LiveCards != null && frames > 0)
         {
             T.LiveCards[0].Text = frames.ToString(CultureInfo.InvariantCulture);

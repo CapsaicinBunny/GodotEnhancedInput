@@ -71,6 +71,11 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - Integrated with #26 and #27: a host leaving the tree or deleted stops its users' outputs too; a user's snapshots,
   reads, frames and explicit owner see an action's retired state, so its history survives retirement. Touch controls
   cut off (never release) a contact the system cancels (`SystemCanceled`) and a control hidden or removed (`Cleared`).
+- The tools on users: `CalibrationSession.UpdateFromUser`/`ReadUser`, `CalibrationResult.ApplyTo(modifier, user, binding)`
+  (seeds a user's adaptive deadzone or gyroscope calibration), `CalibrationWizard.User`, `InputProfilerView.User`,
+  `RecordingPlayback(user, …)`, `OutputTester.Play(user, …)`; profiled frames name their user; `DiagnosticsReport` lists
+  users (`UserReportEntry`) and the users each device reaches, with serial numbers kept out of ids and routes; the
+  debugger streams users' profiles. The player forms of these members are removed.
 - Routes and handles, from the review of the third step: a pressed pointer is captured per window, device and id (the
   same touch index in two windows is two pointers), and a pointer held in a region that went away is cut off
   (`FocusLost`) instead of waiting for a release; a frame's snapshot takes its provenance at the publication, with

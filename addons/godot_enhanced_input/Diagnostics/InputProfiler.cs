@@ -180,11 +180,13 @@ public sealed class ProfiledEventStep
     public List<string> Channels { get; } = new();
 }
 
-/// <summary>One profiled tick of one player.</summary>
+/// <summary>One profiled tick of one user.</summary>
 public sealed class ProfiledFrame
 {
-    /// <summary>The player's index.</summary>
-    public int Player { get; set; }
+    /// <summary>The id of the user profiled, as text.</summary>
+    public string User { get; set; } = string.Empty;
+    /// <summary>The name of the user profiled.</summary>
+    public string UserName { get; set; } = string.Empty;
     /// <summary>The player's tick number.</summary>
     public ulong Tick { get; set; }
     /// <summary>The tick's time step, in seconds.</summary>
@@ -443,8 +445,8 @@ public sealed class InputProfiler
         stats.Add(usec);
     }
 
-    internal ProfiledFrame BeginFrame(int player, ulong tick, double delta, double inputTime, ulong start, ulong end)
-        => new() { Player = player, Tick = tick, Delta = delta, InputTime = inputTime, StartUsec = start, EndUsec = end, BeganTicks = System.Diagnostics.Stopwatch.GetTimestamp() };
+    internal ProfiledFrame BeginFrame(string user, string userName, ulong tick, double delta, double inputTime, ulong start, ulong end)
+        => new() { User = user, UserName = userName, Tick = tick, Delta = delta, InputTime = inputTime, StartUsec = start, EndUsec = end, BeganTicks = System.Diagnostics.Stopwatch.GetTimestamp() };
 
     internal void EndFrame(ProfiledFrame frame, int steps)
     {
@@ -578,7 +580,7 @@ public sealed class InputProfiler
         foreach (var stats in _arrivals.Values) text.AppendLine("  " + stats);
         foreach (var frame in Frames)
         {
-            text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"tick {frame.Tick} (player {frame.Player})  dt {frame.Delta * 1000.0:0.###} ms  steps {frame.Steps}"));
+            text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"tick {frame.Tick} ({frame.UserName})  dt {frame.Delta * 1000.0:0.###} ms  steps {frame.Steps}"));
             foreach (var e in frame.Events)
                 text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"  event at {e.Fraction:0.###} of the tick: {string.Join(", ", e.Channels)}"));
             foreach (var a in frame.Actions)
@@ -649,7 +651,7 @@ public sealed class InputProfiler
         }
         return new JsonObject
         {
-            ["player"] = frame.Player, ["tick"] = frame.Tick, ["dt"] = frame.Delta, ["time"] = frame.InputTime,
+            ["user"] = frame.User, ["user_name"] = frame.UserName, ["tick"] = frame.Tick, ["dt"] = frame.Delta, ["time"] = frame.InputTime,
             ["start"] = frame.StartUsec, ["end"] = frame.EndUsec, ["steps"] = frame.Steps, ["process_us"] = frame.ProcessUsec, ["events"] = events, ["actions"] = actions,
         };
     }
@@ -659,7 +661,7 @@ public sealed class InputProfiler
     {
         var frame = new ProfiledFrame
         {
-            Player = (int?)node["player"] ?? 0, Tick = (ulong?)node["tick"] ?? 0, Delta = (double?)node["dt"] ?? 0,
+            User = (string)node["user"] ?? string.Empty, UserName = (string)node["user_name"] ?? string.Empty, Tick = (ulong?)node["tick"] ?? 0, Delta = (double?)node["dt"] ?? 0,
             InputTime = (double?)node["time"] ?? 0, StartUsec = (ulong?)node["start"] ?? 0, EndUsec = (ulong?)node["end"] ?? 0,
             Steps = (int?)node["steps"] ?? 0, ProcessUsec = (double?)node["process_us"] ?? 0,
         };
@@ -755,8 +757,8 @@ public sealed class InputProfiler
             arrivals.Add(new JsonObject { ["device"] = s.Device, ["count"] = s.Count, ["average_per_second"] = Math.Round(s.AverageRate, 2), ["kind"] = "measured_event_arrival" });
         return new JsonObject
         {
-            ["format"] = 1,
-            ["note"] = "Arrival times are when events reached the player; hardware polling rate and end-to-end latency are not measured.",
+            ["format"] = 2,   // 2: a frame names its user ("user", "user_name") instead of a player index
+            ["note"] = "Arrival times are when events reached the user; hardware polling rate and end-to-end latency are not measured.",
             ["arrivals"] = arrivals,
             ["frames"] = frames,
         }.ToJsonString(new JsonSerializerOptions { WriteIndented = false });

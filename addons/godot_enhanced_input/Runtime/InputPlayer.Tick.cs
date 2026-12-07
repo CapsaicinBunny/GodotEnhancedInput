@@ -51,7 +51,7 @@ public partial class InputPlayer
         _frameSeconds = (now - _lastFrameUsec) / 1_000_000.0;
         _frameDelta = frameDelta;
         _profileFrame = _profiler != null && _profiler.Enabled
-            ? _profiler.BeginFrame(PlayerIndex, _tick, frameDelta, _inputTime, (ulong)Math.Round(_frameStartSeconds * 1_000_000.0), now)
+            ? _profiler.BeginFrame(OwningUser?.Id.ToString() ?? $"player {PlayerIndex}", OwningUser?.Name ?? Name, _tick, frameDelta, _inputTime, (ulong)Math.Round(_frameStartSeconds * 1_000_000.0), now)
             : null;
         _lastFrameUsec = now;
         _frameTime = 0;

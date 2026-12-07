@@ -51,7 +51,7 @@ public enum CalibrationStage
 /// control rests (its resting value — stick drift, a pedal's released value, a wheel's centre, a
 /// gyroscope's bias — and its noise are measured; any movement restarts this step), then it is moved to its
 /// ends (the range is measured until it is covered, or until <see cref="Finish"/>). Feed it a reading every
-/// frame with <see cref="Update"/> (or <see cref="UpdateFromJoypad"/> / <see cref="UpdateFromPlayer"/>); the
+/// frame with <see cref="Update"/> (or <see cref="UpdateFromJoypad"/> / <see cref="UpdateFromUser"/>); the
 /// <see cref="Result"/> is applied to a <see cref="DeviceProfile"/>, a <see cref="CalibrationModifier"/>, a
 /// deadzone, an adaptive <see cref="DeadzoneModifier"/> or a <see cref="GyroCalibrationModifier"/>.
 /// <see cref="CalibrationWizard"/> is a ready-made screen around it.
@@ -298,29 +298,33 @@ public sealed class CalibrationSession
     /// <summary>Reads the control from Godot's <c>Input</c> (joypad axes, the joypad's gyroscope, or this device's when <see cref="Device"/> is <see cref="SourceKey.Handheld"/>) and feeds it.</summary>
     public void UpdateFromJoypad(double delta) => Update(ReadJoypad(), delta);
 
-    /// <summary>Reads the control from a player's raw input (joypad axes, or the motion sensor) and feeds it.</summary>
-    public void UpdateFromPlayer(InputPlayer player, double delta)
+    /// <summary>Reads the control from a user's raw input (joypad axes, or the motion sensor) and feeds it.</summary>
+    public void UpdateFromUser(InputUser user, double delta)
     {
-        if (player != null) Update(ReadPlayer(player), delta);
+        if (user != null) Update(ReadUser(user), delta);
     }
 
-    /// <summary>The control's current reading from a player's raw input (a player's device profile is already applied there).</summary>
-    public Vector4 ReadPlayer(InputPlayer player)
+    /// <summary>
+    /// The control's current reading from a user's raw input (<see cref="InputUserDiagnostics.ReadRaw"/>; the device
+    /// profile is already applied there). Zero for no user, or a closed one.
+    /// </summary>
+    public Vector4 ReadUser(InputUser user)
     {
-        if (player == null) return Vector4.Zero;
-        if (Target == CalibrationTarget.Gyroscope) return player.Raw.GetCurrent(SourceKey.ForMotion(MotionSensor.Gyroscope, Device));
-        if (Target == CalibrationTarget.Accelerometer) return player.Raw.GetCurrent(SourceKey.ForMotion(MotionSensor.Accelerometer, Device));
-        if (Target == CalibrationTarget.Magnetometer) return player.Raw.GetCurrent(SourceKey.ForMotion(MotionSensor.Magnetometer, SourceKey.Handheld));
-        if (Target == CalibrationTarget.PenPressure) return player.Raw.GetCurrent(SourceKey.ForPen(PenChannel.Pressure));
+        if (user == null || !GodotObject.IsInstanceValid(user)) return Vector4.Zero;
+        var raw = user.Diagnostics;
+        if (Target == CalibrationTarget.Gyroscope) return raw.ReadRaw(SourceKey.ForMotion(MotionSensor.Gyroscope, Device));
+        if (Target == CalibrationTarget.Accelerometer) return raw.ReadRaw(SourceKey.ForMotion(MotionSensor.Accelerometer, Device));
+        if (Target == CalibrationTarget.Magnetometer) return raw.ReadRaw(SourceKey.ForMotion(MotionSensor.Magnetometer, SourceKey.Handheld));
+        if (Target == CalibrationTarget.PenPressure) return raw.ReadRaw(SourceKey.ForPen(PenChannel.Pressure));
         if (Target == CalibrationTarget.Touchpad)
         {
             // W is 1 while a finger touches (readings without a finger are not positions).
-            if (player.Raw.GetCurrent(SourceKey.ForTouchpad(TouchpadChannel.Fingers, Device)).X < 1f) return Vector4.Zero;
-            var p = player.Raw.GetCurrent(SourceKey.ForTouchpad(TouchpadChannel.Position, Device));
+            if (raw.ReadRaw(SourceKey.ForTouchpad(TouchpadChannel.Fingers, Device)).X < 1f) return Vector4.Zero;
+            var p = raw.ReadRaw(SourceKey.ForTouchpad(TouchpadChannel.Position, Device));
             return new Vector4(p.X, p.Y, 0f, 1f);
         }
         var v = Vector4.Zero;
-        for (int i = 0; i < Components; i++) v[i] = player.Raw.GetCurrent(SourceKey.ForJoyAxis((JoyAxis)_axes[i], Device)).X;
+        for (int i = 0; i < Components; i++) v[i] = raw.ReadRaw(SourceKey.ForJoyAxis((JoyAxis)_axes[i], Device)).X;
         return v;
     }
 
@@ -795,9 +799,9 @@ public sealed class CalibrationResult
     }
 
     /// <summary>
-    /// Seeds an adaptive deadzone (<see cref="DeadzoneModifier.Adaptive"/>) with the measured rest point and noise (the
-    /// memory from <see cref="InputPlayer.GetModifierMemory"/>), and by default stops it learning further. A deadzone
-    /// that is not adaptive is left alone.
+    /// Seeds an adaptive deadzone (<see cref="DeadzoneModifier.Adaptive"/>) with the measured rest point and noise (a
+    /// modifier's live memory), and by default stops it learning further. A deadzone that is not adaptive is left
+    /// alone. For a user, <see cref="ApplyTo(DeadzoneModifier, InputUser, ActionBinding, EnhancedInputAction, bool)"/>.
     /// </summary>
     public void ApplyTo(DeadzoneModifier modifier, ModifierMemory memory, bool freezeLearning = true)
     {
@@ -811,13 +815,51 @@ public sealed class CalibrationResult
         modifier.FreezeLearning = freezeLearning;
     }
 
-    /// <summary>Seeds a gyroscope calibration with the measured bias (the memory from <see cref="InputPlayer.GetModifierMemory"/>).</summary>
+    /// <summary>
+    /// Seeds a gyroscope calibration with the measured bias (a modifier's live memory). For a user,
+    /// <see cref="ApplyTo(GyroCalibrationModifier, InputUser, ActionBinding, EnhancedInputAction)"/>.
+    /// </summary>
     public void ApplyTo(GyroCalibrationModifier modifier, ModifierMemory memory)
     {
         if (modifier == null || memory == null || Target != CalibrationTarget.Gyroscope || Rejected || EngineCalibrates) return;
         memory.Previous = GyroBias;
         memory.HasPrevious = true;
         modifier.StillThreshold = Mathf.Max(modifier.StillThreshold, MaxNoise * 4f);
+    }
+
+    /// <summary>
+    /// Seeds the adaptive deadzone of a user's binding (its live memory: <see cref="InputUserDiagnostics.GetModifierMemory"/>
+    /// gives only a copy). False when there was nothing to seed (no such modifier in the binding, a deadzone that is not
+    /// adaptive).
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The user is closed.</exception>
+    public bool ApplyTo(DeadzoneModifier modifier, InputUser user, ActionBinding binding, EnhancedInputAction action = null, bool freezeLearning = true)
+    {
+        if (modifier == null || !modifier.Adaptive || LiveMemory(user, binding, modifier, action) is not { } memory) return false;
+        ApplyTo(modifier, memory, freezeLearning);
+        return true;
+    }
+
+    /// <summary>
+    /// Seeds the gyroscope calibration of a user's binding with the measured bias (its live memory). False when nothing
+    /// was seeded (not a gyroscope result, rejected, calibrated by the engine, or no such modifier in the binding).
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The user is closed.</exception>
+    public bool ApplyTo(GyroCalibrationModifier modifier, InputUser user, ActionBinding binding, EnhancedInputAction action = null)
+    {
+        if (modifier == null || Target != CalibrationTarget.Gyroscope || Rejected || EngineCalibrates) return false;
+        if (LiveMemory(user, binding, modifier, action) is not { } memory) return false;
+        ApplyTo(modifier, memory);
+        return true;
+    }
+
+    // Seeding changes what the user reads: like any change, it needs an open user.
+    private static ModifierMemory LiveMemory(InputUser user, ActionBinding binding, InputModifier modifier, EnhancedInputAction action)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(binding);
+        if (!user.IsOpen || user.State.Runtime is not { } runtime) throw new ObjectDisposedException(nameof(InputUser), "The user is closed.");
+        return runtime.GetModifierMemory(binding, modifier, action);
     }
 
     /// <summary>A short report of the measurement.</summary>

@@ -133,7 +133,7 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
                 status += "   measured event arrivals:";
                 foreach (var a in arrivals)
                     if (a is JsonObject s)
-                        status += string.Create(CultureInfo.InvariantCulture, $"  p{(int?)s["player"] ?? 0} {(string)s["device"]} {(double?)s["rate"] ?? 0:0.#}/s");
+                        status += string.Create(CultureInfo.InvariantCulture, $"  {(string)s["user"] ?? ""} {(string)s["device"]} {(double?)s["rate"] ?? 0:0.#}/s");
             }
             _status.Text = status;
         }
