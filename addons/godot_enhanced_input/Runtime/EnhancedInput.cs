@@ -45,6 +45,7 @@ public partial class EnhancedInput : Node
             _tickMode = value;
             // Real-time ticking places each change at the moment it arrived; manual ticks are not wall-clock time.
             foreach (var player in _players) player.UseEventTimes = value != TickMode.Manual;
+            foreach (var runtime in UserRuntimes()) runtime.UseEventTimes = value != TickMode.Manual;
         }
     }
 
@@ -241,6 +242,7 @@ public partial class EnhancedInput : Node
     public void ResetAllInput(InputEndReason reason)
     {
         foreach (var player in _players) player.ClearRawInput(reason);
+        foreach (var runtime in UserRuntimes()) runtime.ClearRawInput(reason);
     }
 
     /// <inheritdoc/>
@@ -250,6 +252,7 @@ public partial class EnhancedInput : Node
         {
             ReleasePlayerOutputs(final: true);
             foreach (var window in _windows.ToArray()) RemoveWindowRelay(window);
+            CloseAllUsers();   // each through Closing: held input cut off, then Closed
             // Backends may listen to engine-wide signals (XR trackers coming and going): they must stop calling
             // into a system that is being deleted.
             foreach (var backend in _backends.ToArray())
@@ -270,7 +273,10 @@ public partial class EnhancedInput : Node
         bool focusOut = what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut;
         bool suspended = what == NotificationApplicationPaused;
         if ((focusOut || suspended) && StopHapticsWhenInactive)
+        {
             foreach (var player in _players) player.ReleaseAllHapticOutputs();
+            foreach (var runtime in UserRuntimes()) runtime.ReleaseAllHapticOutputs();
+        }
         if (!ResetInputOnFocusLoss) return;
         if (focusOut) ResetAllInput(InputEndReason.FocusLost);
         else if (suspended) ResetAllInput(InputEndReason.ApplicationSuspended);
@@ -410,13 +416,19 @@ public partial class EnhancedInput : Node
         return captured;
     }
 
-    /// <summary>Every player's <see cref="InputPlayer.DescribeState"/>, plus the system's settings.</summary>
+    /// <summary>Every player's and open user's <see cref="InputPlayer.DescribeState"/>, plus the system's settings.</summary>
     public string DescribeState(bool onlyActive = false)
     {
         EnsureDefaultPlayer();
         var text = new System.Text.StringBuilder();
-        text.AppendLine($"EnhancedInput  tick: {TickMode}  gui: {GuiPolicy}  join: {JoinMode} (max {MaxPlayers})  players: {_players.Count}");
+        text.AppendLine($"EnhancedInput  tick: {TickMode}  gui: {GuiPolicy}  join: {JoinMode} (max {MaxPlayers})  players: {_players.Count}  users: {_world.Open.Count}");
         foreach (var player in _players) text.Append(player.DescribeState(onlyActive));
+        foreach (var state in _world.Open)
+        {
+            if (state.Runtime == null) continue;
+            text.AppendLine($"User {state.Name} ({state.Id}, {state.Lifecycle.ToString().ToLowerInvariant()}, route {state.Route})");
+            text.Append(state.Runtime.DescribeState(onlyActive));
+        }
         return text.ToString();
     }
 
@@ -438,6 +450,7 @@ public partial class EnhancedInput : Node
             if (live && !player.IsReplaying) StuckInputReleased += player.Raw.ReleaseStuck();
             player.Tick(delta);
         }
+        TickUsers(delta);
     }
 
     private void AutoTick(double fallbackDelta)
@@ -497,5 +510,6 @@ public partial class EnhancedInput : Node
     public void PublishFrames(InputLoop loop)
     {
         foreach (var player in _players) player.PublishFrameIfUsed(loop);
+        foreach (var runtime in UserRuntimes()) runtime.PublishFrameIfUsed(loop);
     }
 }

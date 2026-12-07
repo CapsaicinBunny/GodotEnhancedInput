@@ -6,6 +6,12 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 ## [Unreleased] — project health, legacy removed
 
 ### Added
+- `InputUser` (phase 3, first step): `EnhancedInput.CreateUser(InputRoute.Manual(), options)`, `Users`, `GetUser(id)`,
+  `UserCreated`/`UserClosed`; a user has an `InputUserId` (world, slot, generation), a name, a route, `Feed` and
+  `Close()`. Closing goes Open → Closing → Closed: input not yet evaluated is dropped, held input ends canceled
+  (`Cleared`), then `Closed` is raised (a user closed from its own callback evaluates nothing after that step); a
+  closed handle stays readable and rejects changes. A user does not mirror to Godot's InputMap. GDScript: `create_user`, `get_users`, `manual_route` and the
+  user's snake_case members. A public API snapshot and GDScript parity tests guard the cutover.
 - A validation harness for the runtime work (docs/architecture.md §7): trace files and a recorder of every
   evaluation step, a comparer that reports the first divergent step with a replay command, golden traces, seeded
   property traces with shrinking, and latency tests through Godot's input path and real frames (RTV-4 … RTV-7).

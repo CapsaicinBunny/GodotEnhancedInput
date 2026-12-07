@@ -303,7 +303,8 @@ public class ApiBoundaryTests
             .Where(m => !m.IsSpecialName && m.Name.Contains('_') && m.Name.All(c => char.IsLower(c) || char.IsDigit(c) || c == '_'))
             .ToList();
         var names = methods.Select(m => m.Name).ToHashSet();
-        var withoutPlayer = new[] { "find_action", "get_player" };   // a lookup, and the player itself
+        // A lookup, the player itself, and the user API of phase 3 (which takes no player index).
+        var withoutPlayer = new[] { "find_action", "get_player", "create_user", "get_users", "manual_route" };
         foreach (var method in methods.Where(m => !m.Name.EndsWith("_for", StringComparison.Ordinal) && !withoutPlayer.Contains(m.Name)))
         {
             names.Should().Contain(method.Name + "_for", $"{method.Name} reads player 0, so a script needs it for the others too");

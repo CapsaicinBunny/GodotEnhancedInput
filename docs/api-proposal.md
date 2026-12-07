@@ -64,7 +64,7 @@ public partial class EnhancedInput : Node
 
 There is no static `CreateUser` and no `Host` in `InputUserOptions`, so a user's host is never named twice. The
 usual C# call is `EnhancedInput.Instance.CreateUser(route)`; a test or a tool calls `CreateUser` on its own
-host. GDScript calls `EnhancedInput.create_user(route)`: there `EnhancedInput` is the autoload, the same
+host. GDScript calls `EnhancedInput.create_user(route, null)`: there `EnhancedInput` is the autoload, the same
 instance.
 
 **Several hosts.** Each host has its own world: its own users, claims and ticks. A host that listens to
@@ -270,8 +270,9 @@ Each feature sub-object keeps today's members with `InputPlayer` replaced by `In
 signatures are written out in the API snapshot (§8) before phase 3, not frozen here.
 
 `InputUserOptions` holds what is fixed when a user is created: `Name`, `ProfileId`, `Configuration` (null: the
-host's), `ActivateStartupContexts` (default true), `MirrorsToInputMap`, `RouteGameActionEvents` and
-`AnalogSampling`. By default `CreateUser` loads the host's configuration and activates its startup contexts,
+host's as it is at creation; the user does not follow a later change), `ActivateStartupContexts` (default
+true), `MirrorsToInputMap` (default false: a user never presses Godot's InputMap actions unless asked),
+`RouteGameActionEvents` and `AnalogSampling`. By default `CreateUser` loads the host's configuration and activates its startup contexts,
 as player 0 does today, so id and name lookups work at once.
 
 #### Identity
@@ -312,14 +313,17 @@ starts.
    error and a neutral result). A handler of a cut event therefore cannot push a context, inject input,
    change the route or select an owner. Reads answer as they would after the step that ends each action:
    the action a cut event is for reads as just canceled, and the others as they were.
-3. The user's held input is cut off: each ongoing action ends with `Canceled` and reason `Cleared`, so
-   subscribers hear the end of what they were tracking. No physical release is made up.
-4. Its ownership selections, claims and routing are released. A user closed from a callback keeps its claims
-   until the step's dispatch ends (§2.5), and receives no further callbacks.
+3. Input the user was given but has not evaluated yet is dropped. Its held input is cut off: each ongoing
+   action ends with `Canceled` and reason `Cleared`, so subscribers hear the end of what they were tracking.
+   No physical release is made up.
+4. Its ownership selections, claims and routing are released. A user closed from a callback evaluates no
+   further step, keeps its claims until its evaluation of the tick ends (§2.5), and receives no further
+   callbacks.
 5. Its context handles, scopes and subscriptions are released. Its world storage is released, and its slot
    gets a new generation, so the state never reaches a later user of that slot.
-6. The state becomes `Closed`. Only then is `Closed` raised on the user, and `UserClosed` on the host. Their
-   handlers see a tombstone.
+6. The state becomes `Closed`. Only then is `Closed` raised on the user, and `UserClosed` on the host (also
+   when no handle of the user is held: the host's handlers get a fresh tombstone). Their handlers see a
+   tombstone, with `Host == null`. `Closed` is raised once, so its connections end with it.
 
 **The closed handle is a tombstone.** It stays a valid object for as long as anything holds it. `IsOpen` is
 false; `Id`, `Name` and `Route` stay readable; reads return the idle or absent answer (§2.4); mutations throw
@@ -443,10 +447,11 @@ allocates: hot-path queries (`WasPressed`, `Read<T>`) do not.
 - A route change, a device transfer or a user created from a callback is checked and returns at once, and its
   routing commits when the current step's dispatch ends (§2.2 rule 8). A new user receives input from the
   next step.
-- `Close()` from a callback takes effect at once: the user enters `Closing` (§2.3), rejects mutations, cuts
-  off its held input and receives no further callbacks after the current one and its own cut events. Its
-  claims are released when the step's dispatch ends, and `Closed` is raised then. The dispatch in progress
-  iterates a stable list, so no iteration is invalidated.
+- `Close()` from a callback takes effect at once: the user enters `Closing` (§2.3), rejects mutations and
+  receives no further callbacks after the current one and its own cut events. It evaluates no step after
+  the current one: input of that tick it has not evaluated is dropped, and its held input is cut off as of
+  that step. The cut, the release of its claims and `Closed` come when its evaluation of the tick ends. The
+  dispatch in progress iterates a stable list, so no iteration is invalidated.
 - Extension hooks keep their current-step reads (§2.8).
 
 ### 2.6 Explicit ownership
@@ -644,7 +649,7 @@ extends Window
 var input: InputUser
 
 func _ready() -> void:
-    input = EnhancedInput.create_user(EnhancedInput.window_route(self))
+    input = EnhancedInput.create_user(EnhancedInput.window_route(self), null)
     input.push_context(editor_commands)
 
 func _process(delta: float) -> void:
@@ -732,7 +737,7 @@ func _on_unclaimed(device: InputDeviceInfo, _event: InputEvent) -> void:
         add_side(EnhancedInput.device_route([device]))
 
 func add_side(route: InputRoute) -> void:
-    var input: InputUser = EnhancedInput.create_user(route)
+    var input: InputUser = EnhancedInput.create_user(route, null)
     input.push_context(gameplay)
     sides.append([input, spawn_fighter()])
 
@@ -782,18 +787,18 @@ Debug.Assert(probe.WasStarted(jump));
 GDScript:
 
 ```gdscript
-var ghost: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route())
+var ghost: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route(), null)
 ghost.push_context(gameplay)
 ghost.recording.replay_file("user://best_lap.json")
 
-var bot: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route())
+var bot: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route(), null)
 bot.push_context(gameplay)
 bot.start_injecting(move, Vector2(1, 0))
 bot.inject(jump, true)
 
 # A test, with the autoload set to TickMode.Manual (GDScript cannot make a host of its own: the autoload's
 # name hides the class).
-var probe: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route())
+var probe: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route(), null)
 probe.push_context(gameplay)
 var space := InputEventKey.new()
 space.physical_keycode = KEY_SPACE
@@ -815,7 +820,7 @@ exposes the C# members under their C# names; those are not a second supported AP
 
 | On | snake_case members |
 |---|---|
-| `EnhancedInput` (the host) | `create_user(route, options = null)`, `get_users()`, `get_device_users(device)`, `transfer_device(device, user)`, `window_route(window)`, `device_route(devices_or_filter)`, `manual_route()`, `find_action(id)`, `feed_event(event)`, `tick(delta)`. Route constructors are host methods because GDScript cannot call a C# class's static methods. |
+| `EnhancedInput` (the host) | `create_user(route, options)`, `get_users()`, `get_device_users(device)`, `transfer_device(device, user)`, `window_route(window)`, `device_route(devices_or_filter)`, `manual_route()`, `find_action(id)`, `feed_event(event)`, `tick(delta)`. Route constructors are host methods because GDScript cannot call a C# class's static methods. |
 | `InputRoute` | `with_devices(devices)`, `without_devices(devices)`, `replace(from, to)`, `with_pointer_region(control)`, `with_input_map()`, `shared()`; `device_route` takes a filter name (`"any_joypad"`, …) |
 | `InputUser` | `is_open`, `get_id`, `get_name`, `set_name`, `get_host`, `close`; `get_route`, `set_route`, `try_set_route` (returns the conflicts, empty on success); `is_triggered`, `is_input_down`, `was_pressed`, `was_released`, `was_started`, `was_triggered`, `was_completed`, `was_canceled`, `was_triggered_within`, `consume_triggered`, `get_phase`, `get_state` and `get_all_states` (`Dictionary` values); the value getters `get_bool`, `get_axis`, `get_int`, `get_option_id`, `get_vector`, `get_vector3`, `get_vector4`, `get_rotation`, `get_pose`, `get_pose2d`, `get_ray`, `get_touch`, `get_pen`, `get_skeleton`, `get_custom`, `get_sample`, `has_value`, `read` (the `ActionValue` as a `Dictionary`); `load_configuration`, `find_action`, `find_context`, `push_context`, `switch_context`, `remove_context`, `clear_contexts`, `get_contexts`, `get_context_priority`, `create_scope`, `refresh_bindings`, `set_action_enabled`, `is_action_enabled`; `on(action, events, callable)`, `on_triggered`, `on_started`, `on_completed`, `on_canceled`, `unbind_all`; `inject`, `start_injecting`, `stop_injecting`, `set_virtual_control`, `add_to_virtual_control`, `cancel_virtual_control`, `feed`, `clear_input`; `has_devices`; properties `process`, `physics`, `layouts`, `rebinding`, `profiles`, `modes`, `prompts`, `haptics`, `sensors`, `recording`, `view`, `ownership`, `diagnostics` |
 | `InputFrame` | the query methods and value getters above, except `consume_triggered` |
@@ -828,6 +833,9 @@ for the others. Godot keeps exposing the C# names too, but only the snake_case f
 Rules:
 
 - An action argument can be the resource, its id or its name, with the lookup rule of §2.3.
+- No default arguments: Godot matches a C# method by its argument count, so a C# default never reaches
+  GDScript. A snake_case member takes every argument, `null` (or the neutral value) for "none":
+  `create_user(route, null)`.
 - GDScript has no generics, so the value getters are the GDScript form of `Read<T>`, one per `T` of §2.4:
   `get_axis` is `Read<float>`, `get_int` is `Read<int>` (an option index for an `Enum` action),
   `get_option_id` is `Read<string>`, and so on. `has_value` is `TryRead`'s answer. They are documented as
@@ -984,8 +992,9 @@ To check before phase 3:
   same state, retained feature objects, slot reuse, and a clean exit with handles still held by scripts.
 - **Closing.** Expected-result tests for §2.3: `Close()` from a `Closed` handler and from a cut-event handler
   does nothing; `PushContext`, `Inject`, `SetRoute` and ownership selection from those handlers are
-  rejected; held input ends with `Canceled`/`Cleared` before `Closed` is raised; `Closed` from a callback is
-  raised when the step's dispatch ends; host teardown closes every user the same way.
+  rejected; held input ends with `Canceled`/`Cleared` before `Closed` is raised; a user closed from a
+  callback evaluates nothing after that step (a release later in the same tick is never heard) and raises
+  `Closed` when its tick's evaluation ends; host teardown closes every user the same way.
 - **Godot interop.** `[GlobalClass]` C# `RefCounted` types (`InputUser`, `InputRoute`, `InputDeviceInfo`, the
   feature objects) as typed GDScript variables, signal arguments and array elements; typing a variable with a
   host method's result (`var input: InputUser = …`).

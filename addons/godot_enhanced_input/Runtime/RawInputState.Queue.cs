@@ -78,9 +78,34 @@ public sealed partial class RawInputState
 
         public void Clear()
         {
+            for (int i = 0; i < Count; i++) At(i).Payload = null;
             Count = 0;
             _head = 0;
         }
+    }
+
+    /// <summary>
+    /// Forgets the queued changes no step has evaluated yet: every channel goes back to what the last step saw. For a
+    /// runtime that stops part-way (a user closed from its own callback, or before its next tick): a following
+    /// <see cref="Clear(InputEndReason, bool)"/> then cuts off what was held as of that step.
+    /// </summary>
+    internal void DiscardPending()
+    {
+        foreach (var queue in _active)
+        {
+            if (queue.Count == 0) continue;
+            _current[queue.Key] = queue.Base;
+            if (queue.BasePresent) _present.Add(queue.Key);
+            else _present.Remove(queue.Key);
+            if (queue.BasePayload != null) _payloadOf[queue.Key] = queue.BasePayload;
+            else _payloadOf.Remove(queue.Key);
+            queue.Clear();
+            queue.Active = false;
+            queue.BaseFresh = false;
+        }
+        _active.Clear();
+        _boundary = long.MaxValue;
+        _canceled.Clear();
     }
 
     /// <summary>Starts a group: every change made until <see cref="EndEventGroup"/> belongs to one input event.</summary>

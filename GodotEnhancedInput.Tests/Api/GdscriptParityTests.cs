@@ -66,8 +66,10 @@ public sealed class GdscriptParityTests
     }
 
     // The snake_case members of the host: GDScript's facade.
-    private static List<string> FacadeMethods()
-        => typeof(EnhancedInput).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+    private static List<string> FacadeMethods() => SnakeCase(typeof(EnhancedInput));
+
+    private static List<string> SnakeCase(Type type)
+        => type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Select(m => m.Name).Where(n => n.Length > 0 && char.IsLower(n[0]) && n.All(c => char.IsLower(c) || char.IsDigit(c) || c == '_'))
             .Distinct().Order(StringComparer.Ordinal).ToList();
 
@@ -92,9 +94,13 @@ public sealed class GdscriptParityTests
         Assert.Empty(undocumented);
         // And the other way: every method the page names as a call exists.
         var named = System.Text.RegularExpressions.Regex.Matches(docs, @"`([a-z][a-z0-9_]*)\(").Select(m => m.Groups[1].Value).Distinct();
-        Assert.Empty(named.Where(n => !names.Contains(n)));
+        var userNames = SnakeCase(typeof(InputUser));
+        Assert.DoesNotContain(named, n => !names.Contains(n) && !userNames.Contains(n));
+        Assert.DoesNotContain(userNames, n => !Documented(n));   // and every user method is on the page
         // Every reader of player 0 has a `_for` variant taking the player index.
-        var withoutFor = names.Where(n => !n.EndsWith("_for") && n is not ("find_action" or "get_player") && !names.Contains(n + "_for")).ToList();
+        // (The user API of phase 3 takes no player index: create_user, get_users and the route constructors have none.)
+        var withoutFor = names.Where(n => !n.EndsWith("_for") && n is not ("find_action" or "get_player" or "create_user" or "get_users" or "manual_route")
+                                          && !names.Contains(n + "_for")).ToList();
         Assert.Empty(withoutFor);
     }
 

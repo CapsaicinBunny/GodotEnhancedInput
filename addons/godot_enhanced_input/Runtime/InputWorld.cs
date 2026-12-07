@@ -1,0 +1,107 @@
+using System.Collections.Generic;
+using System.Threading;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>Where a user is in its life: one way, Open → Closing → Closed (api-proposal.md §2.3).</summary>
+internal enum UserLifecycle
+{
+    Open,
+    Closing,
+    Closed,
+}
+
+/// <summary>
+/// One user's state, owned by its host's <see cref="InputWorld"/>, apart from the <see cref="InputUser"/> wrapper C# and
+/// GDScript hold: the identity, the lifecycle and, while the user is open, its runtime. A closed user's state keeps
+/// what its tombstone answers.
+/// </summary>
+internal sealed class UserState
+{
+    public InputUserId Id;
+    public string Name = string.Empty;
+    public UserLifecycle Lifecycle;
+    public InputRoute Route;
+    public EnhancedInput Host;
+
+    /// <summary>
+    /// The user's runtime while it is open: for now a player of today's runtime, ticked by the host but not one of its
+    /// players (indices, joining and routing of players never see it). Null once the user is closed.
+    /// </summary>
+    public InputPlayer Runtime;
+
+    /// <summary>Close was asked while the runtime was in its own tick: the teardown runs when that tick ends.</summary>
+    public bool CloseDeferred;
+
+    private InputUser _view;
+
+    public bool IsOpen => Lifecycle == UserLifecycle.Open;
+
+    /// <summary>The user's wrapper: the same object while it is valid, a fresh one over this state once it was disposed.</summary>
+    public InputUser View()
+    {
+        if (_view == null || !GodotObject.IsInstanceValid(_view)) _view = new InputUser(this);
+        return _view;
+    }
+
+    /// <summary>The wrapper if one exists and is valid (signals are raised on it), else null.</summary>
+    public InputUser ExistingView => _view != null && GodotObject.IsInstanceValid(_view) ? _view : null;
+
+    /// <summary>Lets go of the wrapper once the user is closed: the world keeps no handle alive.</summary>
+    public void ForgetView() => _view = null;
+}
+
+/// <summary>
+/// A host's users: identity (world, slot, generation) and the open users in creation order. Plain C#: it holds no Godot
+/// object of its own. Phase 4 turns this into dense storage; the identity rules stay.
+/// </summary>
+internal sealed class InputWorld
+{
+    private static int _nextWorld;
+
+    private readonly List<uint> _generations = new();     // per slot: the generation of its current or last user
+    private readonly Stack<int> _freeSlots = new();
+    private readonly List<UserState> _open = new();
+
+    public InputWorld() => Id = (uint)Interlocked.Increment(ref _nextWorld);
+
+    /// <summary>This world's identity, part of every user id it gives.</summary>
+    public uint Id { get; }
+
+    /// <summary>The open users (and those closing), in creation order.</summary>
+    public IReadOnlyList<UserState> Open => _open;
+
+    public UserState Create()
+    {
+        int slot;
+        if (_freeSlots.Count > 0)
+        {
+            slot = _freeSlots.Pop();
+            _generations[slot]++;
+        }
+        else
+        {
+            slot = _generations.Count;
+            _generations.Add(1);
+        }
+        var state = new UserState { Id = new InputUserId(Id, slot, _generations[slot]), Lifecycle = UserLifecycle.Open };
+        _open.Add(state);
+        return state;
+    }
+
+    /// <summary>Takes a closed user out of the world; its slot is reused with a new generation.</summary>
+    public void Release(UserState state)
+    {
+        if (!_open.Remove(state)) return;
+        _freeSlots.Push(state.Id.Slot);
+    }
+
+    public UserState Find(InputUserId id)
+    {
+        if (id.World != Id) return null;
+        foreach (var state in _open)
+            if (state.Id == id) return state;
+        return null;
+    }
+}

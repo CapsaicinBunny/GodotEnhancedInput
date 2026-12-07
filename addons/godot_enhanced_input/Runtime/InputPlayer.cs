@@ -356,6 +356,12 @@ public partial class InputPlayer : Node, ISourceReader
     private ulong _tick;
     private double _delta;
     private bool _ticking;
+
+    /// <summary>In its tick or dispatching its events: a change from a callback lands here.</summary>
+    internal bool IsBusy => _ticking || _dispatching;
+
+    /// <summary>No action callbacks are raised (an <see cref="InputUser"/> closing from its own callback).</summary>
+    internal bool CallbacksSuspended;
     private bool _dispatching;
     private int _blockRank = int.MaxValue;
 

@@ -1437,8 +1437,11 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   protected void EmitSignalPlayerDeviceRegained(GodotEnhancedInput.InputPlayer player, string deviceId)
   protected void EmitSignalPlayerJoined(GodotEnhancedInput.InputPlayer player, int device)
   protected void EmitSignalPlayerRemoved(GodotEnhancedInput.InputPlayer player)
+  protected void EmitSignalUserClosed(GodotEnhancedInput.InputUser user)
+  protected void EmitSignalUserCreated(GodotEnhancedInput.InputUser user)
   public .ctor()
   public Godot.Collections.Array<GodotEnhancedInput.DeviceProfile> DeviceProfiles { get; set; }
+  public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_users()
   public Godot.Collections.Dictionary get_custom(Godot.Variant action)
   public Godot.Collections.Dictionary get_custom_for(Godot.Variant action, int player)
   public Godot.Collections.Dictionary get_pen(Godot.Variant action)
@@ -1477,6 +1480,10 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public GodotEnhancedInput.InputPlayer GetJoypadOwner(int device)
   public GodotEnhancedInput.InputPlayer GetPlayer(int index = 0)
   public GodotEnhancedInput.InputPlayer get_player(int index)
+  public GodotEnhancedInput.InputRoute manual_route()
+  public GodotEnhancedInput.InputUser CreateUser(GodotEnhancedInput.InputRoute route, GodotEnhancedInput.InputUserOptions options = null)
+  public GodotEnhancedInput.InputUser GetUser(GodotEnhancedInput.InputUserId id)
+  public GodotEnhancedInput.InputUser create_user(GodotEnhancedInput.InputRoute route, GodotEnhancedInput.InputUserOptions options)
   public GodotEnhancedInput.JoinMode JoinMode { get; set; }
   public GodotEnhancedInput.ReconnectPolicy ReconnectWithoutSerial { get; set; }
   public GodotEnhancedInput.TickMode TickMode { get; set; }
@@ -1484,6 +1491,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputBackend> Backends { get; }
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputDeviceInfo> Devices { get; }
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputPlayer> Players { get; }
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputUser> Users { get; }
   public System.Collections.Generic.List<GodotEnhancedInput.InputPlayer> GetReconnectCandidates(int device)
   public System.Collections.Generic.List<int> ConnectedJoypads { get; }
   public bool ConsumeJoinPress { get; set; }
@@ -1537,6 +1545,8 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public event GodotEnhancedInput.EnhancedInput.PlayerDeviceRegainedEventHandler PlayerDeviceRegained
   public event GodotEnhancedInput.EnhancedInput.PlayerJoinedEventHandler PlayerJoined
   public event GodotEnhancedInput.EnhancedInput.PlayerRemovedEventHandler PlayerRemoved
+  public event GodotEnhancedInput.EnhancedInput.UserClosedEventHandler UserClosed
+  public event GodotEnhancedInput.EnhancedInput.UserCreatedEventHandler UserCreated
   public event System.Action<GodotEnhancedInput.InputDeviceInfo> DeviceConnected
   public event System.Action<GodotEnhancedInput.InputDeviceInfo> DeviceDisconnected
   public float get_axis(Godot.Variant action)
@@ -1592,6 +1602,8 @@ delegate GodotEnhancedInput.EnhancedInput.PlayerDeviceLostEventHandler(GodotEnha
 delegate GodotEnhancedInput.EnhancedInput.PlayerDeviceRegainedEventHandler(GodotEnhancedInput.InputPlayer player, string deviceId) -> void
 delegate GodotEnhancedInput.EnhancedInput.PlayerJoinedEventHandler(GodotEnhancedInput.InputPlayer player, int device) -> void
 delegate GodotEnhancedInput.EnhancedInput.PlayerRemovedEventHandler(GodotEnhancedInput.InputPlayer player) -> void
+delegate GodotEnhancedInput.EnhancedInput.UserClosedEventHandler(GodotEnhancedInput.InputUser user) -> void
+delegate GodotEnhancedInput.EnhancedInput.UserCreatedEventHandler(GodotEnhancedInput.InputUser user) -> void
 class GodotEnhancedInput.EnhancedInputAction : GodotEnhancedInput.EnhancedInputResource
   public .ctor()
   public Godot.Collections.Array<GodotEnhancedInput.ActionEvent> Events { get; set; }
@@ -2809,6 +2821,11 @@ sealed class GodotEnhancedInput.InputRecording
   public string Notes { get; set; }
   public string ToJson()
   public void ReplayInto(GodotEnhancedInput.InputPlayer player)
+sealed class GodotEnhancedInput.InputRoute : Godot.RefCounted
+  public .ctor()
+  public bool IsManual { get; }
+  public override string ToString()
+  public static GodotEnhancedInput.InputRoute Manual()
 readonly struct GodotEnhancedInput.InputSample
   public .ctor(GodotEnhancedInput.ActionValue value, bool isTracked, bool isValid, double timestamp)
   public GodotEnhancedInput.ActionValue Value { get; }
@@ -3055,6 +3072,40 @@ abstract class GodotEnhancedInput.InputTrigger : Godot.Resource
   public virtual GodotEnhancedInput.TriggerRole Role { get; }
   public virtual bool ReadsOtherActions { get; }
   public virtual bool SupportsFieldTargeting { get; }
+sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
+  public .ctor()
+  public GodotEnhancedInput.EnhancedInput Host { get; }
+  public GodotEnhancedInput.EnhancedInput get_host()
+  public GodotEnhancedInput.InputRoute Route { get; }
+  public GodotEnhancedInput.InputRoute get_route()
+  public GodotEnhancedInput.InputUserId Id { get; }
+  public bool IsOpen { get; }
+  public bool feed(Godot.InputEvent event)
+  public bool is_open()
+  public event GodotEnhancedInput.InputUser.ClosedEventHandler Closed
+  public override string ToString()
+  public string Name { get; set; }
+  public string get_id()
+  public string get_name()
+  public void Close()
+  public void Feed(Godot.InputEvent event)
+  public void close()
+  public void set_name(string name)
+delegate GodotEnhancedInput.InputUser.ClosedEventHandler() -> void
+readonly struct GodotEnhancedInput.InputUserId : System.IEquatable<GodotEnhancedInput.InputUserId>
+  public bool Equals(GodotEnhancedInput.InputUserId other)
+  public bool IsValid { get; }
+  public override bool Equals(object obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(GodotEnhancedInput.InputUserId a, GodotEnhancedInput.InputUserId b)
+  public static bool op_Inequality(GodotEnhancedInput.InputUserId a, GodotEnhancedInput.InputUserId b)
+sealed class GodotEnhancedInput.InputUserOptions : Godot.RefCounted
+  public .ctor()
+  public GodotEnhancedInput.EnhancedInputConfig Configuration { get; set; }
+  public bool ActivateStartupContexts { get; set; }
+  public string Name { get; set; }
+  public string ProfileId { get; set; }
 enum GodotEnhancedInput.IntakeStage : int
   Direct = 0
   Early = 1

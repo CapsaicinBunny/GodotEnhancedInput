@@ -36,3 +36,22 @@ Every method that reads a player has a `_for` variant taking the player index as
 (`was_pressed_for("jump", 1)`, `get_prompt_for("jump", 1)`). The players' signals
 (`ActionTriggered` and the others) can be connected from GDScript as usual, and every other public member is
 callable on the player nodes under its C# name.
+
+## Users (phase 3, in progress)
+
+The user API that replaces player indices is landing step by step (docs/api-proposal.md §5). So far a host makes
+users with a manual route, and a user can be fed, named and closed:
+
+```gdscript
+var user: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route(), null)   # options: an InputUserOptions, or null
+user.Closed.connect(_on_user_closed)
+user.feed(event)            # false, with an error, once the user is closed
+user.close()                # idempotent; the handle stays readable: is_open() is false, get_id() is kept
+```
+
+| Method | Returns |
+|---|---|
+| `create_user(route, options)`, `get_users()`, `manual_route()` | on the host: a new user, the open users, a route that takes nothing from Godot |
+| `is_open()`, `get_id()`, `get_name()`, `set_name(name)`, `get_host()`, `get_route()`, `feed(event)`, `close()` | on a user |
+
+GDScript gets no default arguments from C#, so `create_user` takes both, `null` for no options.

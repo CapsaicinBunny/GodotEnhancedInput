@@ -1,0 +1,378 @@
+using Godot;
+
+namespace GodotEnhancedInput.Tests.Users;
+
+/// <summary>
+/// Phase 3, slice 1: a user's identity and lifecycle (api-proposal.md §2.1, §2.3). Users are made by a host, identified
+/// by world, slot and generation, and end through Open → Closing → Closed: held input is cut off (never released)
+/// before Closed is raised, and nothing a handler does while closing reopens, re-closes or changes the user.
+/// </summary>
+[Collection("Godot")]
+public sealed class InputUserLifecycleTests
+{
+    private sealed record Seen(string What, InputEndReason? Reason = null);
+
+    private static (EnhancedInput Host, EnhancedInputAction Jump) Host()
+        => (new EnhancedInput { TickMode = TickMode.Manual }, Make.Action("jump"));
+
+    // A user holding Space on Jump, with every Jump event recorded.
+    private static InputUser HoldingJump(EnhancedInput host, EnhancedInputAction jump, List<Seen> seen)
+    {
+        var user = host.CreateUser(InputRoute.Manual());
+        user.State.Runtime.AddContext(Make.Context("game", Make.Bind(jump, Key.Space)));
+        user.State.Runtime.Bind(jump, ActionEvents.Started | ActionEvents.Triggered | ActionEvents.Completed | ActionEvents.Canceled,
+            e => seen.Add(new Seen(e.Event.ToString(), e.Event is ActionEvents.Completed or ActionEvents.Canceled ? e.EndReason : null)));
+        user.Feed(Rig.KeyEvent(Key.Space, true));
+        host.Tick(Rig.Dt);
+        return user;
+    }
+
+    [Fact]
+    public void CreateUser_GivesAnOpenUser_ListedInCreationOrder()
+    {
+        var (host, _) = Host();
+        try
+        {
+            var created = new List<InputUser>();
+            host.UserCreated += u => created.Add(u);
+            var a = host.CreateUser(InputRoute.Manual());
+            var b = host.CreateUser(InputRoute.Manual(), new InputUserOptions { Name = "p2" });
+
+            Assert.True(a.IsOpen);
+            Assert.Same(host, a.Host);
+            Assert.True(a.Route.IsManual);
+            Assert.Equal(a.Id.ToString(), a.Name);
+            Assert.Equal("p2", b.Name);
+            Assert.Equal(new[] { a, b }, host.Users);
+            Assert.Equal(new[] { a, b }, created);
+            Assert.Same(a, host.GetUser(a.Id));
+            Assert.NotEqual(a.Id, b.Id);
+            Assert.DoesNotContain(host.Players, p => p == a.State.Runtime);   // a user is not a player
+            Assert.Throws<ArgumentNullException>(() => host.CreateUser(null));
+            Assert.Throws<ArgumentException>(() => host.CreateUser(new InputRoute()));   // only manual routes exist yet
+            Assert.False(a.State.Runtime.MirrorsToInputMap, "a user never presses Godot's InputMap actions");
+            Assert.Contains("users: 2", host.DescribeState());
+            Assert.Contains("User p2", host.DescribeState());
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void Ids_NeverMatchAcrossHosts_OrAcrossUsersOfOneSlot()
+    {
+        var (first, _) = Host();
+        var (second, _) = Host();
+        try
+        {
+            var a = first.CreateUser(InputRoute.Manual());
+            var b = second.CreateUser(InputRoute.Manual());
+            Assert.Equal(a.Id.Slot, b.Id.Slot);
+            Assert.Equal(a.Id.Generation, b.Id.Generation);
+            Assert.NotEqual(a.Id, b.Id);                    // the world tells them apart
+            Assert.Null(first.GetUser(b.Id));
+
+            var old = a.Id;
+            a.Close();
+            var c = first.CreateUser(InputRoute.Manual());
+            Assert.Equal(old.Slot, c.Id.Slot);                // the slot is reused…
+            Assert.NotEqual(old, c.Id);                       // …with a new generation
+            Assert.Null(first.GetUser(old));
+            Assert.Equal(old, a.Id);                          // the closed handle keeps its id
+            Assert.False(default(InputUserId).IsValid);
+        }
+        finally { first.Free(); second.Free(); }
+    }
+
+    [Fact]
+    public void AManualUser_GetsOnlyWhatItIsFed()
+    {
+        var (host, jump) = Host();
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            user.State.Runtime.AddContext(Make.Context("game", Make.Bind(jump, Key.Space)));
+            host.FeedEvent(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            Assert.False(user.State.Runtime.IsTriggered(jump), "the host's keyboard does not reach a manual route");
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            Assert.True(user.State.Runtime.IsTriggered(jump));
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void Closing_CutsHeldInputOff_ThenRaisesClosed_AndLeavesATombstone()
+    {
+        var (host, jump) = Host();
+        try
+        {
+            var seen = new List<Seen>();
+            var user = HoldingJump(host, jump, seen);
+            user.Closed += () => seen.Add(new Seen("Closed"));
+            host.UserClosed += u => seen.Add(new Seen(u == user ? "UserClosed" : "other"));
+            seen.Clear();
+
+            user.Close();
+            Assert.Equal(new[] { new Seen("Canceled", InputEndReason.Cleared), new Seen("Closed"), new Seen("UserClosed") }, seen);
+            Assert.False(user.IsOpen);
+            Assert.Null(user.Host);
+            Assert.True(user.Route.IsManual);
+            Assert.Null(user.State.Runtime);
+            Assert.Empty(host.Users);
+            Assert.Throws<ObjectDisposedException>(() => user.Feed(Rig.KeyEvent(Key.Space, false)));
+            user.Name = "after";                              // a label stays settable
+            Assert.Equal("after", user.Name);
+
+            user.Close();                                     // idempotent: no second Closed
+            Assert.Equal(3, seen.Count);
+            host.Tick(Rig.Dt);
+            Assert.Equal(3, seen.Count);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void WhileClosing_HandlersCannotCloseAgain_OrFeedTheUser()
+    {
+        var (host, jump) = Host();
+        try
+        {
+            var seen = new List<Seen>();
+            var user = HoldingJump(host, jump, seen);
+            var rejected = new List<string>();
+            int closedCount = 0;
+            // The cut event's handler and the Closed handler both try.
+            user.State.Runtime.Bind(jump, ActionEvents.Canceled, _ =>
+            {
+                Assert.False(user.IsOpen);
+                user.Close();
+                try { user.Feed(Rig.KeyEvent(Key.Space, true)); }
+                catch (ObjectDisposedException) { rejected.Add("cut handler"); }
+            });
+            user.Closed += () =>
+            {
+                closedCount++;
+                user.Close();
+                try { user.Feed(Rig.KeyEvent(Key.Space, true)); }
+                catch (ObjectDisposedException) { rejected.Add("Closed handler"); }
+            };
+
+            user.Close();
+            Assert.Equal(1, closedCount);
+            Assert.Equal(new[] { "cut handler", "Closed handler" }, rejected);
+            Assert.Contains(new Seen("Canceled", InputEndReason.Cleared), seen);
+            Assert.DoesNotContain(seen, s => s.What == "Completed");
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void ClosingFromItsOwnCallback_StopsItsCallbacks_AndFinishesWhenTheTickEnds()
+    {
+        var (host, jump) = Host();
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            var runtime = user.State.Runtime;
+            runtime.AddContext(Make.Context("game", Make.Bind(jump, Key.Space)));
+            var seen = new List<Seen>();
+            runtime.Bind(jump, ActionEvents.Started, _ => { seen.Add(new Seen("Started")); user.Close(); });
+            runtime.Bind(jump, ActionEvents.Started | ActionEvents.Triggered, e => seen.Add(new Seen("later " + e.Event)));
+            runtime.Bind(jump, ActionEvents.Canceled, e => seen.Add(new Seen("Canceled", e.EndReason)));
+            user.Closed += () => seen.Add(new Seen("Closed"));
+
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started"), new Seen("Canceled", InputEndReason.Cleared), new Seen("Closed") }, seen);
+            Assert.False(user.IsOpen);
+            Assert.Null(user.State.Runtime);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void ClosingFromItsOwnCallback_EvaluatesNothingAfterThatStep()
+    {
+        var (host, jump) = Host();
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            var runtime = user.State.Runtime;
+            runtime.AddContext(Make.Context("game", Make.Bind(jump, Key.Space)));
+            var seen = new List<Seen>();
+            runtime.Bind(jump, ActionEvents.Started, _ => { seen.Add(new Seen("Started")); user.Close(); });
+            runtime.Bind(jump, ActionEvents.Completed | ActionEvents.Canceled, e => seen.Add(new Seen(e.Event.ToString(), e.EndReason)));
+            user.Closed += () => seen.Add(new Seen("Closed"));
+
+            // Pressed and released within one frame: the release comes after the step that closed the user, so it is
+            // never evaluated, and the subscriber hears the press end as cut off.
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            user.Feed(Rig.KeyEvent(Key.Space, false));
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started"), new Seen("Canceled", InputEndReason.Cleared), new Seen("Closed") }, seen);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void InputFedButNotEvaluated_IsDroppedOnClose()
+    {
+        var (host, jump) = Host();
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            user.State.Runtime.AddContext(Make.Context("game", Make.Bind(jump, Key.Space)));
+            var seen = new List<Seen>();
+            user.State.Runtime.Bind(jump, ActionEvents.Started | ActionEvents.Completed | ActionEvents.Canceled, e => seen.Add(new Seen(e.Event.ToString())));
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            user.Close();
+            Assert.Empty(seen);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void ClosedHandlers_SeeNoHost_AndTheirConnectionsEnd()
+    {
+        var (host, _) = Host();
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            bool? hostSeen = null, hostSeenByHostSignal = null;
+            user.Closed += () => hostSeen = user.Host == null;
+            host.UserClosed += u => hostSeenByHostSignal = u.Host == null;
+            int engineHandlerCalls = 0;
+            var engineHandler = Callable.From(() => engineHandlerCalls++);   // a connection the engine holds
+            user.Connect(InputUser.SignalName.Closed, engineHandler);
+            user.Close();
+            Assert.True(hostSeen);
+            Assert.True(hostSeenByHostSignal);
+            Assert.Equal(1, engineHandlerCalls);
+            Assert.False(user.IsConnected(InputUser.SignalName.Closed, engineHandler));
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void TheHostHearsTheClose_EvenWhenTheOnlyHandleWasDisposed()
+    {
+        var (host, _) = Host();
+        var user = host.CreateUser(InputRoute.Manual(), new InputUserOptions { Name = "orphan" });
+        var id = user.Id;
+        user.Dispose();
+        InputUser heard = null;
+        bool createRejected = false;
+        host.UserClosed += u =>
+        {
+            heard = u;
+            try { host.CreateUser(InputRoute.Manual()); }
+            catch (InvalidOperationException) { createRejected = true; }
+        };
+        host.Free();
+        Assert.NotNull(heard);
+        Assert.Equal(id, heard.Id);
+        Assert.Equal("orphan", heard.Name);
+        Assert.False(heard.IsOpen);
+        Assert.True(createRejected, "a host being deleted creates no more users");
+    }
+
+    [Fact]
+    public void DisposingTheHandle_LeavesTheUserOpen_AndTheHostHandsOutAFreshOne()
+    {
+        var (host, _) = Host();
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual(), new InputUserOptions { Name = "kept" });
+            var id = user.Id;
+            user.Dispose();
+            var again = host.GetUser(id);
+            Assert.NotNull(again);
+            Assert.NotSame(user, again);
+            Assert.True(again.IsOpen);
+            Assert.Equal("kept", again.Name);
+            Assert.Same(again, host.Users.Single());
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void FreeingTheHost_ClosesItsUsers_ThroughClosing()
+    {
+        var (host, jump) = Host();
+        var seen = new List<Seen>();
+        var user = HoldingJump(host, jump, seen);
+        user.Closed += () => seen.Add(new Seen("Closed"));
+        seen.Clear();
+        host.Free();
+        Assert.Equal(new[] { new Seen("Canceled", InputEndReason.Cleared), new Seen("Closed") }, seen);
+        Assert.False(user.IsOpen);
+        Assert.Null(user.Host);
+        Assert.Throws<ObjectDisposedException>(() => user.Feed(Rig.KeyEvent(Key.Space, false)));
+    }
+
+    [Fact]
+    public void AUserMadeWithNew_BelongsToNoHost_AndReadsAsClosed()
+    {
+        var user = new InputUser();
+        Assert.False(user.IsOpen);
+        Assert.False(user.Id.IsValid);
+        Assert.Null(user.Host);
+        user.Close();
+        Assert.Throws<ObjectDisposedException>(() => user.Feed(Rig.KeyEvent(Key.Space, true)));
+    }
+
+    private const string ScriptSource = """
+        extends RefCounted
+        var closed := 0
+        # A named method, not a lambda: with a lambda connected to Closed the test process sometimes dies after this
+        # test, even though Closed's connections end with it (follow-up to investigate).
+        func _on_closed() -> void:
+            closed += 1
+        func run(host) -> Dictionary:
+            var user = host.create_user(host.manual_route(), null)
+            user.Closed.connect(_on_closed)
+            var id = user.get_id()
+            user.set_name("gd")
+            var out := {"open": user.is_open(), "name": user.get_name(), "manual": user.get_route().IsManual,
+                "fed": user.feed(InputEventKey.new()), "listed": host.get_users().size(), "same_host": user.get_host() == host}
+            user.close()
+            user.close()
+            out["open_after"] = user.is_open()
+            out["id_kept"] = user.get_id() == id
+            out["fed_after"] = user.feed(InputEventKey.new())
+            out["closed"] = closed
+            out["listed_after"] = host.get_users().size()
+            out["host_after"] = user.get_host() == null
+            return out
+        """;
+
+    [Fact]
+    public void GDScript_CreatesFeedsAndClosesAUser()
+    {
+        var (host, _) = Host();
+        try
+        {
+            var script = new GDScript { SourceCode = ScriptSource };
+            Assert.Equal(Error.Ok, script.Reload());
+            var runner = new RefCounted();
+            runner.SetScript(script);
+            var r = runner.Call("run", host).AsGodotDictionary();
+            Assert.True(r["open"].AsBool());
+            Assert.Equal("gd", r["name"].AsString());
+            Assert.True(r["manual"].AsBool());
+            Assert.True(r["fed"].AsBool());
+            Assert.Equal(1, r["listed"].AsInt32());
+            Assert.True(r["same_host"].AsBool());
+            Assert.False(r["open_after"].AsBool());
+            Assert.True(r["id_kept"].AsBool());
+            Assert.False(r["fed_after"].AsBool());       // an error, not an exception, in GDScript
+            Assert.Equal(1, r["closed"].AsInt32());
+            Assert.Equal(0, r["listed_after"].AsInt32());
+            Assert.True(r["host_after"].AsBool());
+            runner.Dispose();
+            script.Dispose();
+        }
+        finally { host.Free(); }
+    }
+}

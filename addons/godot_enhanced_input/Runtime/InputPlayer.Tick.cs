@@ -63,7 +63,9 @@ public partial class InputPlayer
 
             // Input events, one at a time.
             int steps = 0;
-            while (steps < MaxStepsPerTick && Raw.NextEventStep(_stepKeys, out double fraction))
+            // A user closed from its own callback (CallbacksSuspended) evaluates no further event: what was not
+            // evaluated yet is discarded when the close finishes, and what is held is cut off as of this step.
+            while (steps < MaxStepsPerTick && !CallbacksSuspended && Raw.NextEventStep(_stepKeys, out double fraction))
             {
                 steps++;
                 double at = Math.Max(_frameTime, fraction * frameDelta);
@@ -86,6 +88,7 @@ public partial class InputPlayer
                     Raw.ObserveStep();
                     Dispatch(final: false);
                     ReplanIfChanged();
+                    if (CallbacksSuspended) break;   // closed before the event: it stays unevaluated
                 }
 
                 // The event happens.
@@ -731,6 +734,7 @@ public partial class InputPlayer
 
     private void Raise(EnhancedInputAction action, ActionState state, ActionEvents flag)
     {
+        if (CallbacksSuspended) return;
         var args = new ActionEventArgs(this, action, flag, state, Provenance(state), StepClock);
 
         if (_subscriptions.TryGetValue(action, out var list))
@@ -739,13 +743,14 @@ public partial class InputPlayer
             for (int i = 0; i < count && i < list.Count; i++)
             {
                 var subscription = list[i];
+                if (CallbacksSuspended) return;
                 if (!subscription.IsActive || (subscription.Events & flag) == 0) continue;
                 try { subscription.Callback(args); }
                 catch (Exception e) { GD.PushError($"[GodotEnhancedInput] {action} {flag} callback threw: {e}"); }
             }
         }
 
-        if (ActionEventRaised != null)
+        if (ActionEventRaised != null && !CallbacksSuspended)
         {
             try { ActionEventRaised(args); }
             catch (Exception e) { GD.PushError($"[GodotEnhancedInput] ActionEventRaised handler threw: {e}"); }

@@ -74,7 +74,10 @@ public partial class EnhancedInput
         foreach (var window in _windows)
             if (IsInstanceValid(window) && window.HasFocus()) return;
         if (StopHapticsWhenInactive)
+        {
             foreach (var player in _players) player.ReleaseAllHapticOutputs();
+            foreach (var runtime in UserRuntimes()) runtime.ReleaseAllHapticOutputs();
+        }
         if (ResetInputOnFocusLoss) ResetAllInput(InputEndReason.FocusLost);
     }
 }
