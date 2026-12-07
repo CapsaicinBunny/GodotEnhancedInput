@@ -12,9 +12,16 @@ public partial class EnhancedInput
     public void AddBackend(InputBackend backend)
     {
         if (backend == null || _backends.Contains(backend)) return;
+        if (backend.System != null) throw new InvalidOperationException("The backend is already attached to an input host.");
         backend.System = this;
         _backends.Add(backend);
-        backend.Attached();
+        try { backend.Attached(); }
+        catch
+        {
+            try { RemoveBackend(backend); }
+            catch (Exception cleanupError) { GD.PushError($"[GodotEnhancedInput] backend cleanup failed: {cleanupError}"); }
+            throw;
+        }
     }
 
     /// <summary>Removes a backend and disconnects its devices.</summary>
@@ -77,13 +84,20 @@ public partial class EnhancedInput
         // A persistent id: the hardware identity when given, else the backend's own index.
         string id = guid.Length > 0 ? $"{deviceType}:{guid}" : $"{deviceType}:{index}";
         var device = GetDevice(id);
-        if (TakenByAnotherBackend(device, backend))
+        if (backend != null && _runtimeIndex.TryGetValue((backend, deviceType, index), out var previousIndex))
+        {
+            var previous = _devices.Find(candidate => candidate.Backend == backend && candidate.DeviceType == deviceType
+                && candidate.Index == previousIndex && candidate.Guid == guid);
+            if (previous != null) { device = previous; id = previous.Id; }
+        }
+
+        if (TakenByAnotherDevice(device, backend, deviceType, index))
         {
             // Another live backend already has this id: keep them apart, however many share a namespace.
             string baseId = guid.Length > 0 ? $"{deviceType}:{backend?.Namespace}:{guid}" : $"{deviceType}:{backend?.Namespace}:{index}";
             id = baseId;
             device = GetDevice(id);
-            for (int n = 2; TakenByAnotherBackend(device, backend); n++)
+            for (int n = 2; TakenByAnotherDevice(device, backend, deviceType, index); n++)
             {
                 id = $"{baseId}#{n}";
                 device = GetDevice(id);
@@ -238,8 +252,13 @@ public partial class EnhancedInput
     }
 
     /// <summary>Another live backend holds this record (so a new device must take another id).</summary>
-    private bool TakenByAnotherBackend(InputDeviceInfo device, InputBackend backend)
-        => device != null && device.IsConnected && device.Backend != null && device.Backend != backend && _backends.Contains(device.Backend);
+    private bool TakenByAnotherDevice(InputDeviceInfo device, InputBackend backend, string type, int local)
+    {
+        if (device?.Backend == null || !device.IsConnected || !_backends.Contains(device.Backend)) return false;
+        return device.Backend != backend
+            || !_runtimeIndex.TryGetValue((backend, type, local), out var index)
+            || index != device.Index;
+    }
 
     /// <summary>
     /// Whether a backend still drives the device at a runtime index: input from a device that was removed,
@@ -273,12 +292,21 @@ public partial class EnhancedInput
             }
     }
 
+    private readonly List<InputBackend> _pollingBackends = new();
+
     private void PollBackends(double delta)
     {
-        for (int i = 0; i < _backends.Count; i++)
+        if (_backends.Count == 0 || _pollingBackends.Count > 0) return;
+        _pollingBackends.AddRange(_backends);
+        try
         {
-            try { _backends[i].Poll(delta); }
-            catch (Exception e) { GD.PushError($"[GodotEnhancedInput] backend {_backends[i].Name} failed: {e}"); }
+            foreach (var backend in _pollingBackends)
+            {
+                if (!_backends.Contains(backend)) continue;
+                try { backend.Poll(delta); }
+                catch (Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed: {e}"); }
+            }
         }
+        finally { _pollingBackends.Clear(); }
     }
 }

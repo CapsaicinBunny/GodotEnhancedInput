@@ -130,8 +130,12 @@ public sealed class XRInputBackend : InputBackend
         if (_trackers.ContainsKey(trackerName)) return;
         _trackers[trackerName] = tracker;
         int index = IndexOf(trackerName);
+        var host = System;
         var device = AddDevice(DeviceType, index, trackerName, trackerName);
 
+        // DeviceConnected handlers can remove this backend or tracker before registration returns.
+        if (!ReferenceEquals(host, System) || !_trackers.TryGetValue(trackerName, out var registered)
+            || !ReferenceEquals(tracker, registered) || !GodotObject.IsInstanceValid(tracker)) return;
         if (tracker is not XRPositionalTracker positional || tracker is XRHandTracker) return;
         // Which controller it is, from the interaction profile (it can change: a runtime switching controllers).
         if (device != null) device.Family = ControllerDetection.FromXRProfile(positional.Profile);

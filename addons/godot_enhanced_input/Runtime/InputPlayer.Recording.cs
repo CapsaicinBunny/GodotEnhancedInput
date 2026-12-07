@@ -64,9 +64,9 @@ public partial class InputPlayer
         _recordingPending = new RecordedTick();
         NoteRecordedPads();
         // Enum actions remember their option between ticks: the replay starts from the same selections (−1: none yet).
-        foreach (var pair in _states)
-            if (pair.Key.ValueKind == ActionValueKind.Enum)
-                _recordingPending.Inputs.Add(new RecordedInput { Kind = RecordedInputKind.EnumInitial, Name = pair.Key.Id, ValueKind = pair.Value.EnumIndex, Stamp = Raw.Clock() });
+        foreach (var state in GetAllStates())
+            if (state.Action.ValueKind == ActionValueKind.Enum)
+                _recordingPending.Inputs.Add(new RecordedInput { Kind = RecordedInputKind.EnumInitial, Name = state.Action.Id, ValueKind = state.EnumIndex, Stamp = Raw.Clock() });
         return _recording;
     }
 
@@ -91,7 +91,7 @@ public partial class InputPlayer
         ClearRawInput(InputEndReason.Replay);
         Raw.Frozen = true;   // live cut-offs (disconnects, focus loss) do not reach the replayed state
         // Enum selections start over: the recording says which options were selected when it started.
-        foreach (var state in _states.Values) state.EnumIndex = -1;
+        foreach (var state in GetAllStates()) state.EnumIndex = -1;
         _replayClock = 0;
         _replay = recording;
         _replayIndex = 0;

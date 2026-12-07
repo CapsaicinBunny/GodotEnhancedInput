@@ -19,6 +19,7 @@ public partial class InputPlayer
     public event Action<RebindResult> RebindCompleted;
 
     private InputProfile _profile;
+    private Action _profileChanged;
     private readonly List<EnhancedInputMappingContext> _rebindContexts = new();
     private string _captureId;
     private CaptureOptions _captureOptions;
@@ -33,19 +34,32 @@ public partial class InputPlayer
             if (_profile == null)
             {
                 // Created quietly: nothing changed from the bindings' point of view.
-                _profile = new InputProfile();
-                _profile.Changed += OnProfileChanged;
+                AttachProfile(new InputProfile());
             }
             return _profile;
         }
         set
         {
-            if (_profile != null) _profile.Changed -= OnProfileChanged;
-            _profile = value ?? new InputProfile();
-            _profile.Changed += OnProfileChanged;
+            if (_profile != null) _profile.Changed -= _profileChanged;
+            AttachProfile(value ?? new InputProfile());
             // Overrides saved under former rebind ids move to the current ids now (that raises Changed once).
             if (!MigrateFormerRebindIds(GetKnownContexts())) OnProfileChanged();
         }
+    }
+
+    private void AttachProfile(InputProfile profile)
+    {
+        _profile = profile;
+        // Profiles can outlive the Godot node and be shared by several runtimes.
+        var owner = new WeakReference<InputPlayer>(this);
+        Action changed = null;
+        changed = () =>
+        {
+            if (owner.TryGetTarget(out var player) && IsInstanceValid(player)) player.OnProfileChanged();
+            else profile.Changed -= changed;
+        };
+        _profileChanged = changed;
+        profile.Changed += changed;
     }
 
     private void OnProfileChanged()

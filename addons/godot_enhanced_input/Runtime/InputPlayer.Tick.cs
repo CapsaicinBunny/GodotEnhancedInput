@@ -608,9 +608,16 @@ public partial class InputPlayer
         foreach (var pair in _injections)
             if (pair.Value.Continuous || pair.Value.HasPeak) AddTickAction(pair.Key);
 
-        // Actions that are still active but no longer bound must be ticked so they finish.
-        foreach (var pair in _states)
-            if (pair.Value.IsActive) AddTickAction(pair.Key);
+        // Let detached actions finish, then keep their history only while a caller still owns the action.
+        _retiredActions.Clear();
+        foreach (var (action, state) in _states)
+        {
+            if (state.IsActive) AddTickAction(action);
+            else if (state.LastTick != _tick && !_tickActionSet.Contains(action)) _retiredActions.Add(action);
+        }
+        foreach (var action in _retiredActions)
+            if (_states.Remove(action, out var state)) _dormantStates.Add(action, state);
+        _retiredActions.Clear();
     }
 
     private void UpdateIgnoredAll()
@@ -784,7 +791,14 @@ public partial class InputPlayer
     {
         Raw.EndTick();
         // This tick's injections are spent; those made while it ran (callbacks, fire-action events) are the next tick's.
-        foreach (var injection in _injections.Values) injection.EndTick();
+        _retiredActions.Clear();
+        foreach (var (action, injection) in _injections)
+        {
+            injection.EndTick();
+            if (!injection.Continuous && !injection.HasPeak) _retiredActions.Add(action);
+        }
+        foreach (var action in _retiredActions) _injections.Remove(action);
+        _retiredActions.Clear();
     }
 }
 
