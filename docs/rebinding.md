@@ -1,5 +1,9 @@
 # Rebinding
 
+> [!NOTE]
+> The code below uses the player API on main. For PR #23, see
+> [User rebinding and profiles](users-features.md#build-a-controls-menu).
+
 Players can change which input drives a binding. The binding resources are never modified: each
 player has an `InputProfile` that replaces the source of chosen bindings, so defaults stay intact
 and a profile can be reset or swapped at any time.

@@ -1,5 +1,9 @@
 # Godot integration
 
+> [!NOTE]
+> The runtime examples on this page use the player API on main. For PR #23, see
+> [InputUser setup](users-getting-started.md) and [routing and lifetime](users-routing.md).
+
 ## The autoload and ticking
 
 Enabling the plugin adds the `EnhancedInput` autoload. It processes while the tree is paused

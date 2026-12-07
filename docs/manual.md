@@ -1,5 +1,8 @@
 # Manual
 
+- [InputUser preview](users-getting-started.md)
+- [Migrating from the player API](users-migration.md)
+
 ## Actions and bindings
 
 - [Sources and devices](sources-and-devices.md)

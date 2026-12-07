@@ -1,5 +1,9 @@
 # Modes, settings and accessibility
 
+> [!NOTE]
+> The code below uses the player API on main. For PR #23, see
+> [User modes and settings](users-features.md#choose-the-feature-for-the-job).
+
 ## Input modes
 
 An `InputMode` is a way of playing — "keyboard and mouse", "gamepad", "touch", "wheel" — with the

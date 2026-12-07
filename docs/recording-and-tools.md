@@ -1,5 +1,9 @@
 # Recording, tools and performance
 
+> [!NOTE]
+> The runtime examples below use the player API on main. For PR #23, see
+> [User recording and diagnostics](users-features.md#choose-the-feature-for-the-job).
+
 Contents: [recording and replay](#recording-and-replay) · [inspecting recordings](#inspecting-and-replaying-captured-sessions) ·
 [profiler](#input-profiler) · [what is measured](#what-is-measured-and-what-is-not) ·
 [hardware diagnostics](#hardware-diagnostics) · [live input](#live-input-capture) · [calibration](#calibration) · [output testing](#output-testing) ·

@@ -1,5 +1,9 @@
 # Typed C# for a config
 
+> [!NOTE]
+> The generator on main and in PR #23 emits player-based helpers. See
+> [Migrating generated callers](users-migration.md#move-gameplay-code-to-users) for how to use the generated resources with a user.
+
 An `EnhancedInputConfig` can generate a C# class with one property per action and one nested class per
 mapping context, so game code names them as members instead of strings or hand-assigned resources:
 

@@ -1,5 +1,9 @@
 # Local players and touch
 
+> [!NOTE]
+> The player setup on this page targets main. For PR #23, see
+> [Creating users and routing devices](users-routing.md).
+
 ## Players
 
 The `EnhancedInput` autoload holds one `InputPlayer` per local player. Each player has its own

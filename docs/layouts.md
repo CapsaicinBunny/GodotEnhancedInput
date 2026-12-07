@@ -1,5 +1,9 @@
 # Binding layouts
 
+> [!NOTE]
+> The code below uses the player API on main. For PR #23, see
+> [Resolving bindings through a user](users-features.md#build-a-controls-menu).
+
 A binding layout is an alternate set of bindings for the same actions: *Southpaw*, *Bumper jumper*,
 *One-handed*, a junior layout with holds turned into toggles. Gameplay code does not change: it reads
 `jump` and `move` whatever the layout. A player picks a layout; the contexts stay active and their

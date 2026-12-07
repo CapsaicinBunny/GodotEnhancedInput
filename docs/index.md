@@ -6,6 +6,8 @@ actions through binding contexts. Use the add-on from C# or GDScript in a Godot 
 - [Getting started](getting-started.md) walks through installing the add-on, making your first
   bindings, and reading input in either language.
 - [Concepts](concepts.md) explains how actions, modifiers, triggers, and contexts work together.
+- [InputUser preview](users-getting-started.md) covers the explicit-user API in PR #23 and the
+  migration from the player API on main.
 - The [API reference](xref:GodotEnhancedInput.EnhancedInput) is generated from the add-on's C# code.
 
 > [!NOTE]

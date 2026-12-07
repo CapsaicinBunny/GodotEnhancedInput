@@ -1,5 +1,9 @@
 # Button prompts and debugging
 
+> [!NOTE]
+> The code below uses the player API on main. For PR #23, see
+> [User prompts and diagnostics](users-features.md#choose-the-feature-for-the-job).
+
 ## Prompts
 
 ### For an action

@@ -1,5 +1,9 @@
 # Getting started
 
+> [!NOTE]
+> This walkthrough uses the player API on main. For the explicit-user API in PR #23, follow
+> [Getting started with InputUser](users-getting-started.md).
+
 Set up Move and Jump in the Godot editor, then read them from GDScript or C#.
 
 ## 1. Install the add-on

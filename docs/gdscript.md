@@ -1,5 +1,9 @@
 # GDScript
 
+> [!NOTE]
+> This page covers the player facade on main. For PR #23, see
+> [Reading actions in C# and GDScript](users-actions.md).
+
 The plugin is written in C#, and GDScript can use it through snake_case methods on the `EnhancedInput`
 autoload. Actions are given by id or name (or as the resource); they are looked up among the player's
 active mapping contexts and its config. Each method reads player 0 and has a `_for` variant taking the player

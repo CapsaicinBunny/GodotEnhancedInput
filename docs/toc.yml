@@ -6,6 +6,17 @@
       href: getting-started.md
     - name: Concepts
       href: concepts.md
+    - name: InputUser preview
+      href: users-getting-started.md
+      items:
+        - name: Creating users and routing devices
+          href: users-routing.md
+        - name: Reading actions in C# and GDScript
+          href: users-actions.md
+        - name: Rebinding, profiles and diagnostics
+          href: users-features.md
+        - name: Migrating from the player API
+          href: users-migration.md
     - name: Actions and bindings
       href: manual.md#actions-and-bindings
       items:
