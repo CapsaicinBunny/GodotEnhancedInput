@@ -54,6 +54,7 @@ public partial class EnhancedInput
         state.Runtime = runtime;
         runtime.OwningUser = state;
         AddChild(runtime);
+        InputUser.ForwardFeatureSignals(runtime, state);
         // Frame views are always on for users: a user made mid-frame reads empty views until its first publication.
         runtime.EnableFrameViews();
         state.ProcessData = runtime.FrameDataOf(InputLoop.Process);
@@ -134,8 +135,15 @@ public partial class EnhancedInput
             if (IsInstanceValid(user)) EndConnections(user);   // a Closed handler may have disposed the handle
             else user = null;
         }
+        // The feature objects' signals end with the user's (api-proposal.md §2.3, one lifecycle contract).
+        EndFeatureConnections(state);
+        state.DeviceSwitched = null;
         // The host's listeners hear every close, also of a user whose only handle was disposed.
-        if (IsInstanceValid(this)) EmitSignal(SignalName.UserClosed, user ?? state.View());
+        var closedView = user ?? state.View();
+        if (IsInstanceValid(this)) EmitSignal(SignalName.UserClosed, closedView);
+        // A UserClosed handler may have connected to the tombstone or its features: those end now too, at once.
+        if (IsInstanceValid(closedView)) EndConnections(closedView);
+        EndFeatureConnections(state);
         state.ForgetView();
     }
 
@@ -151,6 +159,13 @@ public partial class EnhancedInput
         InputUser.SignalName.ActionStarted, InputUser.SignalName.ActionOngoing, InputUser.SignalName.ActionTriggered,
         InputUser.SignalName.ActionCompleted, InputUser.SignalName.ActionCanceled, InputUser.SignalName.SequenceEvent,
     };
+
+    // Every signal of every feature object of a user (api-proposal.md §2.3, one lifecycle contract).
+    private static void EndFeatureConnections(UserState state)
+    {
+        foreach (var feature in state.ExistingFeatures())
+            foreach (var signal in ((IUserFeature)feature).Signals) EndScriptConnections(feature, signal);
+    }
 
     private static void EndConnections(InputUser user)
     {

@@ -394,6 +394,26 @@ contract `InputUser` follows, so the lifetime problem is solved once:
 - **One test fixture for all.** A shared lifecycle test runs over every feature type: closed user, disposed handle,
   freed host, signal cleanup, a reference kept past close, and a GDScript lambda on each signal.
 
+**As built (phase 3, slice 4, first batch).** `Layouts`, `Prompts`, `Modes`, `View` and `Sensors`. Each is a sealed
+`RefCounted` that reaches its user through one internal helper (`FeatureAccess`, composition, not a public base class):
+a disposed handle throws on every member; reads go through the user's state and answer idle or absent once it is
+closed; changes go through an open user only (C#: `ObjectDisposedException`; GDScript: an error and `false` or
+null). Each lists the signals it declares; the host ends their connections when the user closes, and again after
+`UserClosed` (a handler of it may connect to the closed user's features). Connecting to a closed user, or to one of
+its features, later than that is not supported: nothing is raised on them any more. A feature handed out again on a
+closed user has such connections ended at once, but one a script keeps and connects to is left to the .NET finalizer. The
+runtime's signals reach the feature handle a script holds, never once the user is closed. The shared fixture
+(`InputUserFeatureLifecycleTests`) finds the feature types on `InputUser`: every public method is marked as a read or
+a change, and with real arguments every read answers on a closed user, every change is rejected, every member of a
+disposed handle throws, every C# member has its snake_case form, and a GDScript lambda on every feature signal,
+connected while open and from `UserClosed`, is let go. Names settled: `Layouts.Set`, `UseBase` (`Reset` stays free for
+editing an override, §2.7), `Id`, `Available`, and the effective-binding reads take a context; `Prompts.List`, `Text`,
+`Icon`, `BBCode`, `IconSet`; `Modes.Available`, `Active`, `AutoSwitch`, `Lock`, `Unlock`, `IsLocked`; `View.Camera` and
+the overrides, `ResolveCamera`, `ResolveBasis`, `ResolveFov`, `ResolveViewportSize`, `ResolveCanvasTransform`;
+`Sensors.Poll`. GDScript: `user.layouts.set_layout("left_handed")`, not `set`: a script method named `set` hides
+Godot's own `Object.set(property, value)` from statically typed code. `View.PointerRayProjector` (a delegate) and
+`Prompts.DeviceSwitched` (a C# event; GDScript has the `InputDeviceChanged` signal) are C# only.
+
 #### Configuration and contexts
 
 - `Configuration` is read-only. `LoadConfiguration` is the only way to change it, so assigning and loading
@@ -913,7 +933,7 @@ exposes the C# members under their C# names; those are not a second supported AP
 | `InputRoute` | `with_devices(devices)`, `without_devices(devices)`, `replace(from, to)`, `with_pointer_region(control)`, `with_input_map()`, `shared()`; `device_route` takes a filter name (`"any_joypad"`, …) |
 | `InputUser` | `is_open`, `get_id`, `get_name`, `set_name`, `get_host`, `close`; `get_route`, `set_route`, `try_set_route` (returns the conflicts, empty on success); `is_triggered`, `is_input_down`, `was_pressed`, `was_released`, `was_started`, `was_triggered`, `was_completed`, `was_canceled`, `was_triggered_within`, `consume_triggered`, `get_phase`, `get_state` and `get_all_states` (`Dictionary` values); the value getters `get_bool`, `get_axis`, `get_int`, `get_option_id`, `get_vector`, `get_vector3`, `get_vector4`, `get_rotation`, `get_pose`, `get_pose2d`, `get_ray`, `get_touch`, `get_pen`, `get_skeleton`, `get_custom`, `get_sample`, `has_value`, `read` (the `ActionValue` as a `Dictionary`); `load_configuration`, `find_action`, `find_context`, `push_context`, `switch_context`, `remove_context`, `clear_contexts`, `get_contexts`, `get_context_priority`, `create_scope`, `refresh_bindings`, `set_action_enabled`, `is_action_enabled`; `on(action, events, callable)`, `on_triggered`, `on_started`, `on_completed`, `on_canceled`, `unbind_all`; `inject`, `start_injecting`, `stop_injecting`, `set_virtual_control`, `add_to_virtual_control`, `cancel_virtual_control`, `feed`, `clear_input`; `has_devices`; properties `process`, `physics`, `layouts`, `rebinding`, `profiles`, `modes`, `prompts`, `haptics`, `sensors`, `recording`, `view`, `ownership`, `diagnostics` |
 | `InputFrame` | the query methods and value getters above, except `consume_triggered` |
-| Feature objects | their C# members in snake_case (`user.layouts.set("left_handed")`, `user.prompts.text(jump)`, `user.recording.replay_file(path)`) |
+| Feature objects | their C# members in snake_case (`user.layouts.set_layout("left_handed")`, `user.prompts.text(jump)`, `user.recording.replay_file(path)`) |
 | `InputDeviceInfo` | its members in snake_case (`is_joypad()`, `get_kind()`, `get_name()`, `get_guid()`, …; `is_device_connected()`, since `is_connected` is Godot's signal query) |
 
 Every public C# member of §2 has its snake_case form; the table names them for the core types and gives the rule

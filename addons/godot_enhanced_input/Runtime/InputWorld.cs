@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using Godot;
@@ -63,6 +64,38 @@ internal sealed class UserState
         if (physics) _physics = frame;
         else _process = frame;
         return frame;
+    }
+
+    private readonly Dictionary<Type, GodotObject> _features = new();
+
+    /// <summary>C# handlers of the prompts' DeviceSwitched, kept with the state so a fresh feature handle has them.</summary>
+    public Action<InputDeviceInfo, InputDeviceInfo> DeviceSwitched;
+
+    /// <summary>A feature object: the same one while it is valid, a fresh one over this state once it was disposed.</summary>
+    public T Feature<T>(Func<UserState, T> make) where T : GodotObject, IUserFeature
+    {
+        if (_features.TryGetValue(typeof(T), out var feature) && GodotObject.IsInstanceValid(feature))
+        {
+            // A closed user raises nothing: connections a script made on its feature since are ended each time the
+            // feature is handed out again, at once (connecting to a closed user is not supported; see §2.3).
+            if (Lifecycle == UserLifecycle.Closed)
+                foreach (var signal in ((IUserFeature)feature).Signals) EnhancedInput.EndScriptConnections(feature, signal);
+            return (T)feature;
+        }
+        var made = make(this);
+        _features[typeof(T)] = made;
+        return made;
+    }
+
+    /// <summary>The feature object if one exists and is valid (its signals are raised on it), else null.</summary>
+    public T ExistingFeature<T>() where T : GodotObject, IUserFeature
+        => _features.TryGetValue(typeof(T), out var feature) && GodotObject.IsInstanceValid(feature) ? (T)feature : null;
+
+    /// <summary>Every feature object handed out that is still valid.</summary>
+    public IEnumerable<GodotObject> ExistingFeatures()
+    {
+        foreach (var feature in _features.Values)
+            if (GodotObject.IsInstanceValid(feature)) yield return feature;
     }
 
     /// <summary>Raises ContextsChanged on the user's handle (while it is open and a handle exists).</summary>

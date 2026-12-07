@@ -3323,6 +3323,16 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public GodotEnhancedInput.InputScope CreateScope(Godot.Node owner = null)
   public GodotEnhancedInput.InputScope create_scope(Godot.Node owner)
   public GodotEnhancedInput.InputUserId Id { get; }
+  public GodotEnhancedInput.InputUserLayouts Layouts { get; }
+  public GodotEnhancedInput.InputUserLayouts layouts { get; }
+  public GodotEnhancedInput.InputUserModes Modes { get; }
+  public GodotEnhancedInput.InputUserModes modes { get; }
+  public GodotEnhancedInput.InputUserPrompts Prompts { get; }
+  public GodotEnhancedInput.InputUserPrompts prompts { get; }
+  public GodotEnhancedInput.InputUserSensors Sensors { get; }
+  public GodotEnhancedInput.InputUserSensors sensors { get; }
+  public GodotEnhancedInput.InputUserView View { get; }
+  public GodotEnhancedInput.InputUserView view { get; }
   public GodotEnhancedInput.TriggerPhase GetPhase(GodotEnhancedInput.EnhancedInputAction action)
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionSnapshot> GetAllStates()
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.EnhancedInputMappingContext> Contexts { get; }
@@ -3454,12 +3464,172 @@ readonly struct GodotEnhancedInput.InputUserId : System.IEquatable<GodotEnhanced
   public override string ToString()
   public static bool op_Equality(GodotEnhancedInput.InputUserId a, GodotEnhancedInput.InputUserId b)
   public static bool op_Inequality(GodotEnhancedInput.InputUserId a, GodotEnhancedInput.InputUserId b)
+sealed class GodotEnhancedInput.InputUserLayouts : Godot.RefCounted
+  public .ctor()
+  public Godot.Collections.Array<GodotEnhancedInput.ActionBinding> get_bindings(Godot.Variant context)
+  public Godot.Collections.Array<GodotEnhancedInput.InputBindingLayout> get_available()
+  public Godot.Collections.Array<GodotEnhancedInput.InputTrigger> GetEffectiveTriggers(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
+  public Godot.Collections.Array<GodotEnhancedInput.InputTrigger> get_effective_triggers(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
+  public Godot.Collections.Dictionary get_effective_action_settings(Godot.Variant action)
+  public Godot.Collections.Dictionary resolve_binding(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
+  public Godot.Texture2D GetEffectivePromptGlyph(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
+  public Godot.Texture2D get_effective_prompt_glyph(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
+  public GodotEnhancedInput.ControllerTypes GetEffectiveControllers(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
+  public GodotEnhancedInput.InputBindingLayout Layout { get; }
+  public GodotEnhancedInput.InputBindingLayout get_layout()
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public GodotEnhancedInput.ResolvedAction GetEffectiveActionSettings(GodotEnhancedInput.EnhancedInputAction action)
+  public GodotEnhancedInput.ResolvedBinding ResolveBinding(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionBinding> GetBindings(GodotEnhancedInput.EnhancedInputMappingContext context)
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputBindingLayout> Available { get; }
+  public bool Set(string idOrName)
+  public bool set_layout(Godot.Variant layout)
+  public bool use_base()
+  public event GodotEnhancedInput.InputUserLayouts.LayoutChangedEventHandler LayoutChanged
+  public long get_effective_controllers(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
+  public string GetEffectiveRebindId(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
+  public string Id { get; }
+  public string get_effective_rebind_id(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
+  public string get_id()
+  public string[] GetEffectiveGroups(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
+  public string[] get_effective_groups(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
+  public void Set(GodotEnhancedInput.InputBindingLayout layout)
+  public void UseBase()
+delegate GodotEnhancedInput.InputUserLayouts.LayoutChangedEventHandler(string layoutId) -> void
+sealed class GodotEnhancedInput.InputUserModes : Godot.RefCounted
+  public .ctor()
+  public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_owned_devices()
+  public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_usable_devices()
+  public Godot.Collections.Array<GodotEnhancedInput.InputMode> get_available()
+  public GodotEnhancedInput.InputMode Active { get; set; }
+  public GodotEnhancedInput.InputMode get_active()
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputDeviceInfo> GetOwnedDevices()
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputDeviceInfo> GetUsableDevices()
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputMode> Available { get; }
+  public System.Collections.Generic.IReadOnlyList<string> OwnedDeviceIds { get; }
+  public bool AutoSwitch { get; set; }
+  public bool GetFlag(string name, bool fallback = false)
+  public bool IsBindingActive(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
+  public bool IsHoldToToggle(GodotEnhancedInput.EnhancedInputAction action)
+  public bool IsLocked { get; }
+  public bool RequiredDevicesAvailable(GodotEnhancedInput.InputMode mode)
+  public bool get_auto_switch()
+  public bool get_flag(string name, bool fallback)
+  public bool is_binding_active(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
+  public bool is_hold_to_toggle(Godot.Variant action)
+  public bool is_locked()
+  public bool lock(GodotEnhancedInput.InputMode mode)
+  public bool required_devices_available(GodotEnhancedInput.InputMode mode)
+  public bool set_active(GodotEnhancedInput.InputMode mode)
+  public bool set_auto_switch(bool on)
+  public bool set_hold_to_toggle(Godot.Variant action, bool toggle)
+  public bool unlock()
+  public double GetSetting(string name, double fallback = 0)
+  public double get_setting(string name, double fallback)
+  public event GodotEnhancedInput.InputUserModes.ModeChangedEventHandler ModeChanged
+  public string[] get_owned_device_ids()
+  public void Lock(GodotEnhancedInput.InputMode mode)
+  public void SetHoldToToggle(GodotEnhancedInput.EnhancedInputAction action, bool toggle)
+  public void Unlock()
+delegate GodotEnhancedInput.InputUserModes.ModeChangedEventHandler(GodotEnhancedInput.InputMode mode) -> void
 sealed class GodotEnhancedInput.InputUserOptions : Godot.RefCounted
   public .ctor()
   public GodotEnhancedInput.EnhancedInputConfig Configuration { get; set; }
   public bool ActivateStartupContexts { get; set; }
   public string Name { get; set; }
   public string ProfileId { get; set; }
+sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
+  public .ctor()
+  public Godot.Collections.Array<Godot.Collections.Dictionary> list(Godot.Variant action, int kind)
+  public Godot.Texture2D Icon(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null)
+  public Godot.Texture2D icon(Godot.Variant action)
+  public Godot.Variant get_joypad_style_override()
+  public GodotEnhancedInput.InputDeviceInfo CurrentDevice { get; }
+  public GodotEnhancedInput.InputDeviceInfo get_current_device()
+  public GodotEnhancedInput.InputDeviceKind LastDeviceKind { get; }
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public GodotEnhancedInput.JoypadStyle JoypadStyle { get; }
+  public GodotEnhancedInput.JoypadStyle? JoypadStyleOverride { get; set; }
+  public GodotEnhancedInput.PromptIconSet IconSet { get; set; }
+  public GodotEnhancedInput.PromptIconSet get_icon_set()
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionPrompt> List(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null, GodotEnhancedInput.JoypadStyle? style = null)
+  public bool HasOtherJoypad(int except)
+  public bool has_other_joypad(int except)
+  public bool set_icon_set(GodotEnhancedInput.PromptIconSet icons)
+  public bool set_joy_axis_threshold(float threshold)
+  public bool set_joypad_style_override(Godot.Variant style)
+  public bool set_mouse_motion_threshold(float pixels)
+  public event GodotEnhancedInput.InputUserPrompts.InputDeviceChangedEventHandler InputDeviceChanged
+  public event System.Action<GodotEnhancedInput.InputDeviceInfo, GodotEnhancedInput.InputDeviceInfo> DeviceSwitched
+  public float JoyAxisThreshold { get; set; }
+  public float MouseMotionThreshold { get; set; }
+  public float get_joy_axis_threshold()
+  public float get_mouse_motion_threshold()
+  public int LastJoypad { get; }
+  public int get_joypad_style()
+  public int get_last_device_kind()
+  public int get_last_joypad()
+  public string BBCode(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null, string separator = " / ", int height = 0)
+  public string Text(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null, string separator = " / ")
+  public string bbcode(Godot.Variant action, int height)
+  public string text(Godot.Variant action)
+delegate GodotEnhancedInput.InputUserPrompts.InputDeviceChangedEventHandler(GodotEnhancedInput.InputDeviceKind kind, int joypad) -> void
+sealed class GodotEnhancedInput.InputUserSensors : Godot.RefCounted
+  public .ctor()
+  public Godot.Quaternion GetOrientation(int device)
+  public Godot.Quaternion get_orientation(int device)
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public bool MayUseJoypad(int device)
+  public bool Poll { get; set; }
+  public bool get_poll()
+  public bool may_use_joypad(int device)
+  public bool reset_orientation(int device)
+  public bool set_orientation_gravity_rate(float rate)
+  public bool set_poll(bool poll)
+  public float OrientationGravityRate { get; set; }
+  public float get_orientation_gravity_rate()
+  public void ResetOrientation(int device = -1)
+sealed class GodotEnhancedInput.InputUserView : Godot.RefCounted
+  public .ctor()
+  public Godot.Basis ResolveBasis()
+  public Godot.Basis resolve_basis()
+  public Godot.Basis? BasisOverride { get; set; }
+  public Godot.Camera3D Camera { get; set; }
+  public Godot.Camera3D ResolveCamera()
+  public Godot.Camera3D get_camera()
+  public Godot.Camera3D resolve_camera()
+  public Godot.Transform2D ResolveCanvasTransform()
+  public Godot.Transform2D resolve_canvas_transform()
+  public Godot.Transform2D? CanvasTransformOverride { get; set; }
+  public Godot.Variant get_basis_override()
+  public Godot.Variant get_canvas_transform_override()
+  public Godot.Variant get_fov_override()
+  public Godot.Variant get_screen_dpi_override()
+  public Godot.Variant get_viewport_size_override()
+  public Godot.Variant resolve_fov()
+  public Godot.Vector2 ResolveViewportSize()
+  public Godot.Vector2 resolve_viewport_size()
+  public Godot.Vector2? ViewportSizeOverride { get; set; }
+  public Godot.Viewport PointerViewport { get; set; }
+  public Godot.Viewport get_pointer_viewport()
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public System.Func<Godot.Vector2, System.ValueTuple<Godot.Vector3, Godot.Vector3>?> PointerRayProjector { get; set; }
+  public bool set_basis_override(Godot.Variant basis)
+  public bool set_camera(Godot.Camera3D camera)
+  public bool set_canvas_transform_override(Godot.Variant transform)
+  public bool set_fov_override(Godot.Variant fov)
+  public bool set_pointer_viewport(Godot.Viewport viewport)
+  public bool set_screen_dpi_override(Godot.Variant dpi)
+  public bool set_viewport_size_override(Godot.Variant size)
+  public float? FovOverride { get; set; }
+  public float? ResolveFov()
+  public float? ScreenDpiOverride { get; set; }
 enum GodotEnhancedInput.IntakeStage : int
   Direct = 0
   Early = 1

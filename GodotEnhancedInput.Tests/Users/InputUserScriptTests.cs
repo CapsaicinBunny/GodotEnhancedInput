@@ -195,4 +195,88 @@ public sealed class InputUserScriptTests
             finally { host.Free(); }
         }
     }
+
+    private const string FeatureSource = """
+        extends RefCounted
+        var changes := []
+        func run(user) -> Dictionary:
+            user.layouts.LayoutChanged.connect(func(id) -> void: changes.append(id))
+            var out := {"before": user.layouts.get_id(), "set": user.layouts.set_layout("alt"), "after": user.layouts.get_id(),
+                "missing": user.layouts.set_layout("nothing"), "prompt": user.prompts.text("jump"),
+                "available": user.layouts.get_available().size(), "modes": user.modes.get_available().size()}
+            out["object_set"] = user.layouts.get("Id")
+            var typed: InputUserLayouts = user.layouts
+            out["typed_set"] = typed.set_layout("")      # a statically typed call
+            typed.set("metadata/tag", 7)                 # Godot's own Object.set stays reachable from typed code
+            out["meta"] = typed.get_meta("tag")
+            out["typed_after"] = typed.get_id()
+            typed.set_layout("alt")
+            user.layouts.use_base()
+            out["reset"] = user.layouts.get_id()
+            out["changes"] = changes.duplicate()
+            return out
+        """;
+
+    [Fact]
+    public void GDScript_UsesTheFeatureObjects()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var jump = Make.Action("jump");
+            var config = new EnhancedInputConfig();
+            config.Actions.Add(jump);
+            config.StartupContexts.Add(Make.Context("game", Make.Bind(jump, Key.Space)));
+            config.Layouts.Add(new InputBindingLayout { Id = "alt" });
+            var user = host.CreateUser(InputRoute.Manual(), new InputUserOptions { Configuration = config });
+            var r = Runner(FeatureSource).Call("run", user).AsGodotDictionary();
+            Assert.Equal("", r["before"].AsString());
+            Assert.True(r["set"].AsBool());
+            Assert.Equal("alt", r["after"].AsString());
+            Assert.False(r["missing"].AsBool());
+            Assert.Equal(user.Prompts.Text(jump), r["prompt"].AsString());
+            Assert.False(string.IsNullOrEmpty(r["prompt"].AsString()));
+            Assert.Equal(1, r["available"].AsInt32());
+            Assert.Equal("alt", r["object_set"].AsString());
+            Assert.True(r["typed_set"].AsBool());
+            Assert.Equal("", r["typed_after"].AsString());
+            Assert.Equal(7, r["meta"].AsInt32());
+            Assert.Equal("", r["reset"].AsString());
+            Assert.Equal(new[] { "alt", "", "alt", "" }, r["changes"].AsGodotArray().Select(v => v.AsString()));
+        }
+        finally { host.Free(); }
+    }
+
+    private const string LateSource = """
+        extends RefCounted
+        var count := 0
+        func connect_late(layouts) -> int:
+            var cb := func(_id) -> void: count += 1
+            layouts.LayoutChanged.connect(cb)
+            return layouts.LayoutChanged.get_connections().size()
+        """;
+
+    // Connecting to a closed user's feature is not supported, but a feature handed out again on a closed user ends such
+    // connections at once, so they are not left to the .NET finalizer.
+    [Fact]
+    public void AClosedUsersFeature_HandedOutAgain_EndsConnectionsMadeAfterClose()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            var layouts = user.Layouts;
+            user.Close();
+            var runner = Runner(LateSource);
+            int before = runner.Call("connect_late", layouts).AsInt32();
+            Assert.True(before >= 1);
+            Assert.Same(layouts, user.Layouts);
+            // Only the handle's own bridge to its C# event handlers may stay: the script's lambda is gone.
+            var left = layouts.GetSignalConnectionList(InputUserLayouts.SignalName.LayoutChanged);
+            Assert.Equal(before - 1, left.Count);
+            Assert.All(left, c => Assert.Same(layouts, c["callable"].AsCallable().Target));
+            runner.Dispose();
+        }
+        finally { host.Free(); }
+    }
 }

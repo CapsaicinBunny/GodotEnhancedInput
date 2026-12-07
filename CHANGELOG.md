@@ -39,6 +39,10 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   `Inject`, `StartInjecting`, `StopInjecting`, virtual controls, `ClearInput`, `SetActionEnabled`; `Process` and
   `Physics` frames. GDScript: the user's snake_case forms of all of these, `process` and `physics`, and the frame's,
   hold's, scope's and subscription's.
+- Feature objects on users (phase 3, fourth step, first part): `user.Layouts`, `Prompts`, `Modes`, `View` and
+  `Sensors`, each a handle under the user's lifecycle (a closed user's feature reads idle and rejects changes, a
+  disposed one throws, its signals end when the user closes), with a GDScript form for every member
+  (`user.layouts.set_layout("alt")`, `user.prompts.text("jump")`…).
 - A validation harness for the runtime work (docs/architecture.md §7): trace files and a recorder of every
   evaluation step, a comparer that reports the first divergent step with a replay command, golden traces, seeded
   property traces with shrinking, and latency tests through Godot's input path and real frames (RTV-4 … RTV-7).
