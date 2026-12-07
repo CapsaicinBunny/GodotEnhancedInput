@@ -115,20 +115,33 @@ public partial class EnhancedInput
         if (user != null)
         {
             user.EmitSignal(InputUser.SignalName.Closed);
-            // Closed is raised once: its connections end with it, so no handler (a GDScript lambda included) is
-            // kept alive by a handle the .NET collector frees late. The handle's own entry stands for its C# event
-            // handlers, which are managed and go with the handle.
-            // The callable goes back to the engine as the Variant it came as: a script lambda has no C# form.
-            foreach (var connection in user.GetSignalConnectionList(InputUser.SignalName.Closed))
-            {
-                var callable = connection["callable"];
-                if (callable.AsCallable().Target == user) continue;
-                user.Call(GodotObject.MethodName.Disconnect, InputUser.SignalName.Closed, callable);
-            }
+            if (IsInstanceValid(user)) EndClosedConnections(user);   // a Closed handler may have disposed the handle
+            else user = null;
         }
         // The host's listeners hear every close, also of a user whose only handle was disposed.
         if (IsInstanceValid(this)) EmitSignal(SignalName.UserClosed, user ?? state.View());
         state.ForgetView();
+    }
+
+    // Closed is raised once, so its connections end with it. A script handler must not be left to the .NET collector:
+    // a GDScript lambda's callable released by a finalizer after the engine shut GDScript down ends the process. So
+    // the connections are dropped here, and every engine copy this makes (the list, its dictionaries, the callables)
+    // is released at once too.
+    // The handle's own entry is the bridge to its C# event handlers, which are managed and go with the handle.
+    private static void EndClosedConnections(InputUser user)
+    {
+        using var list = user.Call(GodotObject.MethodName.GetSignalConnectionList, InputUser.SignalName.Closed);
+        using var connections = list.AsGodotArray();
+        foreach (var entry in connections)
+        {
+            using (entry)
+            {
+                using var connection = entry.AsGodotDictionary();
+                using var callable = connection["callable"];   // goes back as the Variant it came as: a lambda has no C# form
+                if (callable.AsCallable().Target == user) continue;
+                user.Call(GodotObject.MethodName.Disconnect, InputUser.SignalName.Closed, callable);
+            }
+        }
     }
 
     // Ticks every open user's runtime, after the players. A user created during the tick is ticked from the next.

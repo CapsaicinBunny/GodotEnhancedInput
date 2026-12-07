@@ -255,6 +255,27 @@ public sealed class InputUserLifecycleTests
     }
 
     [Fact]
+    public void AClosedHandlerThatDisposesTheHandle_StillLetsTheCloseFinish()
+    {
+        var (host, _) = Host();
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual(), new InputUserOptions { Name = "gone" });
+            var id = user.Id;
+            user.Closed += () => user.Dispose();
+            InputUser heard = null;
+            host.UserClosed += u => heard = u;
+            user.Close();
+            Assert.NotNull(heard);                            // a fresh tombstone, the disposed handle is not passed on
+            Assert.True(GodotObject.IsInstanceValid(heard));
+            Assert.Equal(id, heard.Id);
+            Assert.False(heard.IsOpen);
+            Assert.Empty(host.Users);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
     public void TheHostHearsTheClose_EvenWhenTheOnlyHandleWasDisposed()
     {
         var (host, _) = Host();
@@ -325,13 +346,9 @@ public sealed class InputUserLifecycleTests
     private const string ScriptSource = """
         extends RefCounted
         var closed := 0
-        # A named method, not a lambda: with a lambda connected to Closed the test process sometimes dies after this
-        # test, even though Closed's connections end with it (follow-up to investigate).
-        func _on_closed() -> void:
-            closed += 1
         func run(host) -> Dictionary:
             var user = host.create_user(host.manual_route(), null)
-            user.Closed.connect(_on_closed)
+            user.Closed.connect(func() -> void: closed += 1)
             var id = user.get_id()
             user.set_name("gd")
             var out := {"open": user.is_open(), "name": user.get_name(), "manual": user.get_route().IsManual,
@@ -370,9 +387,42 @@ public sealed class InputUserLifecycleTests
             Assert.Equal(1, r["closed"].AsInt32());
             Assert.Equal(0, r["listed_after"].AsInt32());
             Assert.True(r["host_after"].AsBool());
-            runner.Dispose();
-            script.Dispose();
         }
         finally { host.Free(); }
+    }
+
+    private const string LambdaSource = """
+        extends RefCounted
+        var closed := 0
+        func run(host) -> int:
+            var user = host.create_user(host.manual_route(), null)
+            user.Closed.connect(func() -> void: closed += 1)   # uses self: holds this script instance
+            user.close()
+            return closed
+        """;
+
+    // A GDScript lambda that uses `self`, connected to Closed, must not be released by the .NET finalizer: its callable
+    // released after the engine shut GDScript down ends the process (exit 127 after the run). Closed's connections
+    // therefore end when it is raised, and no engine copy of them is left to the collector. The runner is disposed, so
+    // the user's connection is the lambda's only holder. A regression shows as a crashed run (a non-zero exit), not
+    // as a failed assertion: all but certain when this class runs alone, while in the full suite a collection that
+    // happens to run in between can hide it.
+    [Fact]
+    public void GDScript_ALambdaOnClosed_IsReleasedWhenTheUserCloses()
+    {
+        for (int i = 0; i < 20; i++)
+        {
+            var (host, _) = Host();
+            try
+            {
+                var script = new GDScript { SourceCode = LambdaSource };
+                Assert.Equal(Error.Ok, script.Reload());
+                var runner = new RefCounted();
+                runner.SetScript(script);
+                Assert.Equal(1, runner.Call("run", host).AsInt32());
+                runner.Dispose();
+            }
+            finally { host.Free(); }   // no forced collection: what the collector would release is left for the exit
+        }
     }
 }
