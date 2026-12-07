@@ -211,6 +211,7 @@ public partial class InputPlayer : IChannelMask
             // from while that one is still bound, so an end names the input that was let go (API-4).
             var origin = strongest ?? (strongestAnyMagnitude > 0f ? strongestAny : StillBound(list, state.SourceBinding) ?? strongestAny);
             state.SourceBinding = origin?.Binding;
+            state.SourceContext = origin?.Entry?.Context;
             state.SourceKeys = origin?.Keys;
             _actionKeys = origin?.Keys;   // the action's own triggers measure presses where this binding's came from
             state.IsTracked = tracked;

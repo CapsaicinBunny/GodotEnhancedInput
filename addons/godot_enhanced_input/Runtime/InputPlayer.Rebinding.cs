@@ -89,7 +89,7 @@ public partial class InputPlayer
     /// source. Reading never changes the profile: an override saved under a former id is moved to the current id
     /// when the profile and the binding's context meet (the profile given to the player, the context activated or
     /// registered for rebinding, or its layout selected), and the profile raises <see cref="InputProfile.Changed"/> then.
-    /// <paramref name="context"/> is the context the binding is read in: the layout's override for that context wins; without one there (or with a null context), the binding is matched by id in the layout's other contexts, as bindings that share an id change together.
+    /// <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.
     /// </summary>
     public InputSource GetEffectiveSource(ActionBinding binding, EnhancedInputMappingContext context = null)
         => binding == null ? null : EffectiveSource(binding, GetEffectiveRebindId(binding, context), LayoutSource(binding, context));

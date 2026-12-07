@@ -21,6 +21,14 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   Action Event condition with no event picked), both warnings: such a step is never done, such a condition never holds.
 
 ### Changed
+- Layout overrides belong to their context: on a binding several contexts hold, an override for one context no
+  longer applies to the others, and `Set…`, `GetOverride` and `Reset` work on the context they are given only
+  (they used to reach another context's override for the same binding id). A player lookup with no context uses
+  the first of its known contexts that holds the binding. Share a rebind across contexts with a rebind ID (RTV-13).
+  **Migration:** a saved layout that relied on one context's override reaching the others now leaves those contexts
+  with the base binding. Give each of them its own override (edit the binding in each context), or share the
+  rebind through a rebind ID. Read the context an action's input came from
+  with the new `ActionState.SourceContext`.
 - A macro with no step to wait for (`sequence-no-steps`) is an error.
 - The dock's card for a Condition trigger says what it does with which condition ("Require: Shift triggered"), and a
   condition made in place shows what it asks wherever a card lists it.

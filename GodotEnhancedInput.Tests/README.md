@@ -26,7 +26,7 @@ vstest.console) does not work with 2dog on .NET 10. Filter with xUnit's options 
 | `Players/` | joypad assignment and joining, devices, backends, XR, haptics, modes and settings, touch sources, gestures, on-screen controls, safe area, touch layouts |
 | `Prompts/` | prompt names, joypad styles, last used device, icon sets, the debug dump and overlay |
 | `Demo/` | the demo's saved resources and scene (pause menu, rebinding ids, joining) |
-| `Spikes/` | engine facts a design rests on, pinned so an upgrade that changes them fails first: how Godot keeps and releases a C# `RefCounted` handle that C# and GDScript share (api-proposal §2.3, §8) |
+| `Spikes/` | engine facts a design rests on, pinned so an upgrade that changes them fails first: how Godot keeps and releases a C# `RefCounted` handle that C# and GDScript share, counted per object (api-proposal §2.3, §8) |
 | `Harness/` | the trace harness (docs/architecture.md §7): trace format and builder, scenarios, the runner and step recorder, the comparer, golden traces (`Golden/`), seeded property traces with shrinking, and pinned regression traces (`Regressions/`) |
 
 Each test class names the requirement IDs from [docs/design.md](../docs/design.md) it covers.
@@ -41,7 +41,7 @@ engine feature. Run them with `-- --explicit only` and a filter.
 | `PerformanceTests` (11), `ArchitectureBaselineTests` (5), `LatencyTests.Latency_WallClock` | Benchmarks: slow, and their numbers depend on the machine |
 | `PropertyTraceTests.RotatingSeeds_KeepEveryProperty` | Fuzzing with new seeds each day (`GEI_FUZZ_RUNS`, `GEI_FUZZ_START`) |
 | `TraceReplayTests.ReplayTraceFile` | Replays the trace file in `GEI_TRACE` |
-| `HandleLifetimeSpikeTests.DisposingAScriptedHandleWhileAScriptHoldsIt_StripsItsScript`, `.AnIgnoredDispose_LeaksTheObject_WithoutReRegistration` | Leak objects on purpose, to show why a shared handle is never disposed and why an ignored dispose must re-register for finalization |
+| `HandleLifetimeSpikeTests.DisposingAScriptedHandleWhileAScriptHoldsIt_StripsItsScript`, `.AnIgnoredDispose_KeepsTheWrapperFromEverBeingReleased` | Leak objects on purpose, to show why a handle a script holds is never disposed and why the handle has no `Dispose` override (the rejected design) |
 
 ## How the tests drive input
 

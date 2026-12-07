@@ -41,6 +41,19 @@ public sealed class StructuredCutTests(EngineFixture fixture)
         public void Pose(int device, InputPose value) => SetPose("ctl", device, "aim", value);
     }
 
+    // Two tablets, each with its own pen, giving whole pen samples.
+    private sealed class TabletRig : InputBackend
+    {
+        public override string Name => "tablets";
+        public override void Attached()
+        {
+            AddDevice("tablet", 0, "Left tablet", "tablet-left");
+            AddDevice("tablet", 1, "Right tablet", "tablet-right");
+        }
+        public void Pen(int device, Vector2 position, float pressure)
+            => SetCustom("tablet", device, "pen", ActionValue.FromPen(new PenSample { Position = position, Pressure = pressure, InContact = pressure > 0f }));
+    }
+
     private sealed class Bend : ICustomInputPayload
     {
         public string TypeId => "test.structured-cut/v1";
@@ -341,6 +354,51 @@ public sealed class StructuredCutTests(EngineFixture fixture)
         rig.Add(Menu(stylus.Source), priority: 10).Tick();
         Assert.Equal(new[] { new Ended(ActionEvents.Canceled, InputEndReason.Blocked, stylus) }, events);
         Assert.False(rig.Player.WasReleased(pen));
+    }
+
+    [Fact]
+    public void HidingTheOwningPen_EndsItsStroke_AndTheOtherPenStartsItsOwn()
+    {
+        // Two pens of two tablets, each a binding of one pen action; the first owns the stroke. A menu takes its source:
+        // the stroke ends as cut off, naming the first pen, never as a release. The other pen, still in contact, starts a
+        // stroke of its own on the next step: a stroke never goes on with another pen.
+        var pen = EnhancedInputAction.Pen("pen");
+        var left = Make.Bind(pen, InputSourcePath.Parse("@tablet0:pen"));
+        var right = Make.Bind(pen, InputSourcePath.Parse("@tablet1:pen"));
+        using var s = new Setup();
+        var tablets = new TabletRig();
+        s.Player.AddContext(Make.Context("game", left, right));
+        s.System.AddBackend(tablets);
+        s.Watch(pen);
+        void Draw()
+        {
+            tablets.Pen(0, new Vector2(10, 10), 0.5f);
+            tablets.Pen(1, new Vector2(50, 50), 0.6f);
+        }
+
+        Draw();
+        s.Tick();
+        Assert.Same(left, s.Player.GetState(pen).SourceBinding);
+        Assert.True(s.Player.ReadPen(pen).InContact);
+        Assert.Equal(new[] { new Ended(ActionEvents.Started, null, left) }, s.Events);
+        s.Events.Clear();
+
+        // A frame with no new sample is one step. Both pens are still in contact; the second does not take the stroke over
+        // in the step that ends it. (A frame with new samples has a step per sample and one at its end, so the second pen
+        // may start within the same frame, as the next step.)
+        s.Player.AddContext(Menu(left.Source));
+        s.Tick();
+        Assert.Equal(new[] { new Ended(ActionEvents.Canceled, InputEndReason.Blocked, left) }, s.Events);
+        Assert.False(s.Player.WasReleased(pen));
+        Assert.Equal(InputEndReason.Blocked, s.Player.GetState(pen).InputCut);
+        s.Events.Clear();
+
+        Draw();
+        s.Tick();
+        Assert.Equal(new[] { new Ended(ActionEvents.Started, null, right) }, s.Events);
+        Assert.Same(right, s.Player.GetState(pen).SourceBinding);
+        Assert.Equal(new Vector2(50, 50), s.Player.ReadPen(pen).Position);
+        Assert.False(s.Player.WasReleased(pen));
     }
 
     [Theory]

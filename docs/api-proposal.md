@@ -284,39 +284,49 @@ own. `ToString()` gives a short form for logs.
 
 #### Lifetime
 
-Two lifetimes are separate: the **runtime state** (world storage, routing, contexts, subscriptions) and the
-**handle object** that C# and GDScript hold.
+Three layers, each with its own lifetime:
 
-- **One handle per user.** The world creates exactly one `InputUser` object per user, and every API that
-  returns the user returns that object, so equality, signal connections and dictionary keys behave in both
-  languages. Its feature sub-objects are created once and are stable too.
-- **Close ends the runtime state, once.** `Close()` is idempotent. The first call raises `Closed` (handlers
-  can still read the final state), cuts off held input (`Cleared`), removes the user's claims and routing,
-  disposes its context handles, scopes and subscriptions, releases its world state, and raises the host's
-  `UserClosed`. Its slot gets a new generation, so the handle never reaches a later user of that slot.
-- **The handle outlives Close as a tombstone.** It stays a valid object for as long as anything holds it.
-  `IsOpen` is false; `Id`, `Name` and `Route` stay readable; reads return the idle or absent answer (§2.4);
-  mutations throw `ObjectDisposedException` in C#. In GDScript a mutation reports an error (`push_error`)
-  and returns `false`, `null` or the neutral value of its return type. Feature sub-objects follow the same
-  contract through their user. `Close()` again does nothing.
-- **Reads never touch a freed Godot object.** A tombstone answers from managed state only. When the host is
-  freed, its users close first; their handles then read as closed with `Host == null`.
-- **Dropping every reference does not close a user.** The world holds an open user. Adapters (§6) call
-  `Close` for the user they made.
-- **Disposing is not closing, and never releases the handle.** `InputUser` (and each feature object)
-  overrides `Dispose(bool)` so that an explicit `Dispose()` or `using` does nothing (with a warning in debug
-  builds), before or after `Close`. The native object is released by the engine once nothing holds it.
-  Why, measured in Godot 4.8 (§8):
-  - disposing a scripted `RefCounted` that a script still holds strips the script from the script's
-    reference (its calls fail, and it comes back to C# as a plain `RefCounted`) and leaks it, so a tombstone
-    a script holds must never be disposed;
-  - `GodotObject.Dispose()` calls `GC.SuppressFinalize` after `Dispose(true)` returns, so an ignored dispose
-    leaves the object with no finalizer, and it leaks once nothing holds it. The override cannot undo that
-    itself: the handle re-registers for finalization after the call returns (a deferred call on the main
-    thread). Re-registering inside the override happens to work today only through a runtime detail, so
-    the design does not rely on it.
+| Layer | What it is | Lives |
+|---|---|---|
+| `InputUser` | The public handle: a `RefCounted` that C# and GDScript hold, with the API and the signals. It keeps no state of its own, only a reference to the user's state. | As long as anything holds it (Godot's rules) |
+| User state (internal) | Managed, owned by the world: the identity, the lifecycle (`Open`, `Closing`, `Closed`), the generation, the name, the last route, and what a closed user answers. | Held by the world while open; after `Close`, until the last handle is gone |
+| `InputWorld` (internal) | Storage, evaluation and routing of every open user. | The host's life |
 
-  The engine's own disposal at shutdown must still go through; §8 checks it.
+- **One handle per user, while it is valid.** The world hands out the same `InputUser` object for a user
+  every time, so equality, signal connections and dictionary keys behave in both languages. Its feature
+  sub-objects are created once and are stable too. Comparing `Id` is always safe.
+- **Disposing is Godot's, not the user's.** `InputUser` does not override `Dispose`. Disposing a handle ends
+  that wrapper only: the user stays open, and the next API that returns it (`host.GetUser(id)`, a signal)
+  makes a fresh wrapper over the same state. Signal connections belong to the disposed wrapper and go with
+  it. A handle a script may hold must not be disposed: Godot then strips the script's reference (§8). Nothing
+  in the API asks for `Dispose`; `Close()` is the supported way to end a user.
+- **Dropping every reference does not close a user.** The world holds the state of an open user. Adapters
+  (§6) call `Close` for the user they made.
+
+**Closing.** The lifecycle is `Open → Closing → Closed`, one way. `IsOpen` is false from the moment `Close()`
+starts.
+
+1. `Close()` on an open user enters `Closing`. On a user that is `Closing` or `Closed` it does nothing, so a
+   handler cannot close it again.
+2. While `Closing`, every mutation is rejected as on a closed user (`ObjectDisposedException`; GDScript: an
+   error and a neutral result). A handler of a cut event therefore cannot push a context, inject input,
+   change the route or select an owner. Reads answer as they would after the step that ends each action:
+   the action a cut event is for reads as just canceled, and the others as they were.
+3. The user's held input is cut off: each ongoing action ends with `Canceled` and reason `Cleared`, so
+   subscribers hear the end of what they were tracking. No physical release is made up.
+4. Its ownership selections, claims and routing are released. A user closed from a callback keeps its claims
+   until the step's dispatch ends (§2.5), and receives no further callbacks.
+5. Its context handles, scopes and subscriptions are released. Its world storage is released, and its slot
+   gets a new generation, so the state never reaches a later user of that slot.
+6. The state becomes `Closed`. Only then is `Closed` raised on the user, and `UserClosed` on the host. Their
+   handlers see a tombstone.
+
+**The closed handle is a tombstone.** It stays a valid object for as long as anything holds it. `IsOpen` is
+false; `Id`, `Name` and `Route` stay readable; reads return the idle or absent answer (§2.4); mutations throw
+`ObjectDisposedException` in C#. In GDScript a mutation reports an error (`push_error`) and returns `false`,
+`null` or the neutral value of its return type. Feature sub-objects follow the same contract through their
+user. A tombstone answers from managed state only, never through a freed Godot object. When the host is
+freed, its users close first (each through `Closing`); their handles then read as closed with `Host == null`.
 
 #### Configuration and contexts
 
@@ -327,16 +337,19 @@ Two lifetimes are separate: the **runtime state** (world storage, routing, conte
   and only those: contexts the game pushed stay, as long as the new configuration still contains them.
 - **Holds are counted.** Pushing an active context adds a hold on the existing activation and keeps its
   priority and options (today's behavior). The context stays active until every hold is released.
-- **A handle releases one hold.** `ContextHandle.Dispose()` releases its own hold, once; disposing it again,
-  or after the context was removed another way, does nothing. `RemoveContext` and `ClearContexts` end the
+- **A handle releases one hold.** `ContextHandle.Release()` (GDScript `release()`) releases its own hold,
+  once; releasing it again, or after the context was removed another way, does nothing. `ContextHandle`,
+  `InputScope` and `ActionSubscription` are small `RefCounted` objects that keep no state the world needs:
+  in C# their `Dispose` calls `Release()` and then always the base, so `using` works and Godot's lifetime
+  rules apply to them unchanged. `RemoveContext` and `ClearContexts` end the
   activation for every holder: their handles report `IsActive == false`.
 - **SwitchContext is atomic and returns the new handle.** `SwitchContext(handle, to)` releases that handle's
   hold and pushes `to` in one change: no step sees both or neither. If other holds keep the old context
   active, it stays. `SwitchContext(context, to)` removes the old context for every holder, as today.
 - **Handles and scopes belong to their user.** Passing another user's handle, or a handle of a closed user,
   throws `ArgumentException` (GDScript: an error and a null result). An `InputScope` owns the handles and
-  subscriptions made through it and releases them on `Dispose`, or when its owner node leaves the tree.
-  `ActionSubscription.Dispose()` is idempotent. Closing the user disposes them all.
+  subscriptions made through it and releases them on `Release()`, or when its owner node leaves the tree.
+  `ActionSubscription.Release()` is idempotent. Closing the user releases them all.
 
 **Lookups by id or name.** `FindAction`, `FindContext` and the GDScript calls that take a string search the
 user's active contexts, then its configuration: an exact id first, then a name. A name that matches several
@@ -430,10 +443,10 @@ allocates: hot-path queries (`WasPressed`, `Read<T>`) do not.
 - A route change, a device transfer or a user created from a callback is checked and returns at once, and its
   routing commits when the current step's dispatch ends (§2.2 rule 8). A new user receives input from the
   next step.
-- `Close()` from a callback takes effect at once: `Closed` is raised, the user's held input is cut off, the
-  handle reads as closed, and the user receives no further callbacks after the current one. Its claims are
-  released when the step's dispatch ends. The dispatch in progress iterates a stable list, so no iteration is
-  invalidated.
+- `Close()` from a callback takes effect at once: the user enters `Closing` (§2.3), rejects mutations, cuts
+  off its held input and receives no further callbacks after the current one and its own cut events. Its
+  claims are released when the step's dispatch ends, and `Closed` is raised then. The dispatch in progress
+  iterates a stable list, so no iteration is invalidated.
 - Extension hooks keep their current-step reads (§2.8).
 
 ### 2.6 Explicit ownership
@@ -475,21 +488,34 @@ public readonly struct BindingAddress   // a binding as one context of one confi
 ### 2.7 One effective-binding resolver
 
 The runtime, rebind conflicts, prompts and glyphs, diagnostics, the profiler and the editor must agree on what
-a binding is for a user. One resolver produces the **effective binding**, and every consumer reads it:
+a binding is for a user. One resolver produces the **effective binding**, and every consumer reads it.
+
+Three identities are kept apart, because each is shared differently:
+
+| Identity | What it names | Editing it changes |
+|---|---|---|
+| Binding resource | The authored `ActionBinding`, which several contexts may hold | Every context that holds it |
+| Binding address | One occurrence: a context plus the binding id (§2.6) | That address only |
+| Rebind id | A slot players rebind, which several bindings may share on purpose | Every binding whose effective rebind id it is |
+
+Each field of the effective binding (source, rebind id, modifiers, triggers, enabled, groups, controllers,
+prompt glyph) comes from the first of these that sets it, highest first:
 
 ```
-base binding (the resource in its context)
-  → the selected layout's overrides for that context (child layouts before parents; a layout with its own
-    override for the context never mixes in another context's fields)
-  → the user's profile overrides (rebinds by rebind id)
-  → effective binding: source, rebind id, modifiers, triggers, conditions, groups, controllers, prompt glyph,
-    enabled
+the user's profile    a rebind for the binding's effective rebind id (the source only)
+the selected layout   its override for this address (context + binding id)
+its parent layouts    their overrides for the same address, nearest first
+the base binding      the authored resource
 ```
 
-It is keyed by the context-qualified address of §2.6. Consumers may cache or present the result differently,
-but none resolves on its own. Phase 1 routes the runtime, rebind slots, conflicts and prompts through one
-internal resolver (the layout- and context-aware `GetEffective*` path of `InputPlayer`); the editor and the
-profiler follow in phase 3, which must not add a second resolver.
+A layout override is local to its address: an override for the same binding in another context never applies,
+and the layout's editing methods (`Set…`, `GetOverride`, `Reset`) read, make and remove overrides for the address
+they are given only (design RTV-13). Changing several addresses together is an explicit edit of each one.
+
+It is keyed by the address of §2.6. Consumers may cache or present the result differently, but none resolves
+on its own. Phase 1 routes the runtime, rebind slots, conflicts and prompts through one internal resolver
+(the layout- and context-aware `GetEffective*` path of `InputPlayer`); the editor and the profiler follow in
+phase 3, which must not add a second resolver.
 
 ### 2.8 Extension hooks see the user
 
@@ -856,7 +882,7 @@ Generated input classes take the user explicitly, for example `GameInput.Shared.
 | `ActionState.TriggerCount` | `ActionSnapshot.ActivationCount` |
 | `GetFrame(loop)`, `ProcessFrame`, `PhysicsFrame`, `InputFrameView` (`GetEvents`, `GetInputEdges`, `Player`) | `Process`, `Physics`, `InputFrame` (`GetState` with counts and the event log, `User`, `Epoch`) |
 | `InputFrameView.Publish()` | internal (the host publishes frames) |
-| `Bind(action, events, callback)`, `Unbind`, `UnbindAll(action)` | `On(action, events, callback)`, `subscription.Dispose()`, `UnbindAll(action)` |
+| `Bind(action, events, callback)`, `Unbind`, `UnbindAll(action)` | `On(action, events, callback)`, `subscription.Release()`, `UnbindAll(action)` |
 | `ActionEventRaised` | `ActionEvent` |
 | `InjectInput(action, …)` | `Inject(action, …)` |
 | `FeedEvent(event)`, `FeedEvent(event, stage)` on a player | `user.Feed(event, stage)` |
@@ -936,22 +962,30 @@ scripted C# `RefCounted` of the plugin assembly standing in for `InputUser`:
 - A signal emitted before release reaches GDScript, which can still read the handle.
 - A handle that outlives its host answers reads that touch managed state only.
 - Disposing a scripted handle while a script holds it strips the script from the script's reference and
-  leaks the object (pinned as an opt-in test).
-- An overridden `Dispose(bool)` that skips the base keeps the native object usable. `GodotObject.Dispose()`
-  suppresses finalization after `Dispose(true)` returns, so such an object leaks once nothing holds it,
-  unless finalization is re-registered after `Dispose()` returns; then the engine frees it. Counted with
-  Godot's object count over 100 objects: all left without the re-registration, none with it.
-  `InstanceFromId` and the leak report at exit do not show this leak reliably. Measured on an unscripted
-  subclass (the test assembly has no Godot source generators).
+  leaks the object (pinned as an opt-in test). Hence §2.3: nothing in the API asks for `Dispose`.
+- A wrapper with no `Dispose` override needs no lifetime work: once nothing holds it, it is finalized and its
+  native object released (100 of 100 unscripted probes, by a shared finalizer counter and a Godot `WeakRef` each;
+  100 of 100 scripted stand-ins, by `WeakRef`).
+- A disposed wrapper reads as invalid (`IsInstanceValid` is false) while its managed members still answer, so
+  the world can tell it is gone and hand out a fresh wrapper over the same state.
+- The rejected design, kept as an opt-in test: a `Dispose(bool)` override that ignores the call leaves the
+  object with no finalizer, because `GodotObject.Dispose()` suppresses finalization after `Dispose(true)`
+  returns. None of 100 probes is ever released. Keeping one shared wrapper alive through `Dispose` would need
+  a finalizer workaround, so the design keeps the state out of the wrapper instead (§2.3).
+
+The release facts are counted per probe. Godot's global object count is not used: other objects freed during
+a test move it both ways (a first version of this check failed on CI at −3 and −37), and it could hide a leak.
+The probes are unscripted subclasses (the test assembly has no Godot source generators).
 
 To check before phase 3:
 
-- **The override on the real type.** Repeat the override facts on `InputUser` itself (scripted, with signals),
-  with Godot's object count as the check: the deferred re-registration, retained feature objects, signals
-  raised during `Close` and during host teardown, slot reuse, and the engine's disposal of every tracked
-  object at shutdown (which the override must let through, or the handles leak at exit). If the override
-  cannot keep the tombstone contract, change the wrapper design (for example a plain C# handle with a
-  separate script wrapper) rather than depend on it.
+- **The wrapper on the real type.** Repeat the wrapper facts on `InputUser` itself (scripted, with signals),
+  counted per object: a dropped handle is released, a disposed one is replaced by a fresh wrapper over the
+  same state, retained feature objects, slot reuse, and a clean exit with handles still held by scripts.
+- **Closing.** Expected-result tests for §2.3: `Close()` from a `Closed` handler and from a cut-event handler
+  does nothing; `PushContext`, `Inject`, `SetRoute` and ownership selection from those handlers are
+  rejected; held input ends with `Canceled`/`Cleared` before `Closed` is raised; `Closed` from a callback is
+  raised when the step's dispatch ends; host teardown closes every user the same way.
 - **Godot interop.** `[GlobalClass]` C# `RefCounted` types (`InputUser`, `InputRoute`, `InputDeviceInfo`, the
   feature objects) as typed GDScript variables, signal arguments and array elements; typing a variable with a
   host method's result (`var input: InputUser = …`).
@@ -974,7 +1008,7 @@ warmed, optimized builds under the same conditions as the phase 1 baseline (arch
 |---|---|---|
 | 1. Typed readers | `Read`, `Read<T>` and `TryRead<T>` only, with strict conversion and `Vector4`; no `ReadVector2`-style members | §2.4 |
 | 2. GDScript for feature objects | snake_case for every supported feature module; typed getters are GDScript's form of `Read<T>`; signals keep their declared names | §5 |
-| 3. Reads on a closed handle | Reads return idle or absent, mutations throw (GDScript: an error and a neutral result), `Close` is idempotent, `Id` and `IsOpen` stay readable, on a tombstone wrapper | §2.3 |
+| 3. Reads on a closed handle | Reads return idle or absent, mutations throw (GDScript: an error and a neutral result), `Close` is idempotent, `Id` and `IsOpen` stay readable; the handle is a wrapper over world-owned state | §2.3 |
 | 4. A startup user | None, and no setting that creates one; `InputUserNode` and a minimal single-player example | §6 |
 | 5. Explicit owners | Production behavior on `user.Ownership`, addressed by a context-qualified binding id; diagnostics only observes | §2.6 |
 | 6. Entry points | Host-instance methods only; no static `CreateUser`, no `Host` option | §2.1 |
@@ -983,3 +1017,11 @@ warmed, optimized builds under the same conditions as the phase 1 baseline (arch
 The review also changed the routing default (conflicting exclusive claims are rejected instead of the latest
 claimant winning, §2.2), asked for the frame and snapshot contract (§2.5) and for one effective-binding
 resolver (§2.7), and set the merge order of the open pull requests (#19, then #20, then this one).
+
+The follow-up review (second review of 2026-12-06) settled three more points:
+
+| Question | Decision | Where |
+|---|---|---|
+| Handle lifetime | No `Dispose` override or finalizer workaround: `InputUser` wraps world-owned state; `Close()` is the supported operation; lifecycle `Open → Closing → Closed`, with `Closed` raised after teardown | §2.3, §8 |
+| Layout overrides on a binding several contexts share | Local to their address (context + binding id): no cross-context fallback when resolving, editing or resetting; a rebind id is the deliberate way to share | §2.7, design RTV-13 |
+| Pen handover | Pinned like touch: the old stroke ends `Canceled`/`Blocked`, never as a release, and the other pen starts its own activation | design RTV-12 |

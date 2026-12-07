@@ -219,6 +219,7 @@ public partial class InputPlayer
         if (chosen.Exists || StillBound(list, state.SourceBinding) == null)
         {
             state.SourceBinding = chosen.Compiled?.Binding;
+            state.SourceContext = chosen.Compiled?.Entry?.Context;
             state.SourceKeys = chosen.Compiled?.Keys;
         }
         _actionKeys = state.SourceKeys;

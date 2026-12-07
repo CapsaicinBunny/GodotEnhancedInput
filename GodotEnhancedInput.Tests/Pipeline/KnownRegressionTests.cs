@@ -3,7 +3,7 @@ using Godot;
 namespace GodotEnhancedInput.Tests.Pipeline;
 
 /// <summary>
-/// RTV-1 … RTV-3, RTV-8 … RTV-11: expected results for the regressions the PR #18 follow-up found (architecture.md §7.1), pinned before
+/// RTV-1 … RTV-3, RTV-8 … RTV-11, RTV-13: expected results for the regressions the PR #18 follow-up found (architecture.md §7.1), pinned before
 /// the runtime is rebuilt. Each case states what the contract says, independently of how the current runtime gets there.
 /// </summary>
 [Collection("Godot")]
@@ -71,9 +71,9 @@ public sealed class KnownRegressionTests
     }
 
     [Fact]
-    public void ARebindSlotOverriddenInOneContextOnly_IsSharedWithTheContextsWithoutOne()
+    public void ARebindSlotOverriddenInOneContextOnly_DoesNotReachTheOtherContext()
     {
-        // Bindings that share an id change together: a context the layout does not change itself takes the other's.
+        // RTV-13: a layout override belongs to its context. Swim has none of its own, so it keeps the binding's slot.
         var jump = Make.Action("jump");
         var binding = Make.Bind(jump, Key.Space);
         binding.RebindId = "jump";
@@ -87,8 +87,11 @@ public sealed class KnownRegressionTests
         rig.Player.SetLayout(layout);
         rig.Player.Profile.SetOverride("jump_ground", InputSource.ForKey(Key.S));
 
-        Assert.Equal("jump_ground", rig.Player.GetEffectiveRebindId(binding, swim));
+        Assert.Equal("jump", rig.Player.GetEffectiveRebindId(binding, swim));
+        Assert.Equal("jump_ground", rig.Player.GetEffectiveRebindId(binding, ground));
         rig.Tick().Press(Key.S).Tick();
+        Assert.False(rig.Player.IsTriggered(jump), "the ground slot's rebind does not reach swim");
+        rig.Release(Key.S).Tick().Press(Key.Space).Tick();
         Assert.True(rig.Player.IsTriggered(jump));
     }
 
@@ -411,10 +414,7 @@ public sealed class KnownRegressionTests
         var game = Make.Context("game", binding);
         var menu = Make.Context("menu", binding);
         var layout = new InputBindingLayout { Id = "index" };
-        layout.SetControllers(game, binding, ControllerTypes.ValveIndex);
-        // SetControllers on a shared binding edits the override it already has; the menu's own override is made apart.
-        layout.ContextOverride(menu, true).Bindings.Add(new BindingLayoutOverride
-            { BindingId = binding.Id, Fields = BindingOverrideFields.Controllers, Controllers = ControllerTypes.None });
+        layout.SetControllers(game, binding, ControllerTypes.ValveIndex);   // the menu context keeps the binding's own
         using var rig = new Rig().Add(game);
         rig.Player.SetLayout(layout);
 
