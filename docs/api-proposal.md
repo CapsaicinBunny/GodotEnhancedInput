@@ -989,8 +989,13 @@ To check before phase 3:
 - **Godot interop.** `[GlobalClass]` C# `RefCounted` types (`InputUser`, `InputRoute`, `InputDeviceInfo`, the
   feature objects) as typed GDScript variables, signal arguments and array elements; typing a variable with a
   host method's result (`var input: InputUser = …`).
-- **The API snapshot.** Write every public signature of §2 and §7, feature modules included, as a compiled API
-  fixture, with the GDScript parity test of §5 against it.
+- **The API snapshot.** Started on the phase 3 branch: `Tests/Api/PublicApi.txt` lists today's whole public API
+  and fails on any change that is not written back on purpose (`GEI_WRITE_API=1`), so every replacement in
+  phase 3 shows as a diff of that file. Each new type of §2 joins it as it lands.
+- **GDScript parity.** Started on the phase 3 branch: a GDScript compiled at run time reads the same frames as
+  the C# API and must agree value for value, and the documented GDScript methods must match the ones Godot
+  exposes (`Tests/Api/GdscriptParityTests.cs`, against today's host facade). The user's snake_case API of §5
+  moves onto it as it lands.
 - **Expected-result tests for the contracts**, written against today's runtime where they apply and kept for
   the comparison of both runtimes: two hosts with reused slots, closing a user and transferring a device from
   a callback, shared and filter ownership, retained frames and handles, counts within one frame, GDScript
