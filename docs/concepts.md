@@ -106,7 +106,7 @@ out which sources each one consumes or blocks, then evaluates:
    then the event is applied and those actions are evaluated again — read their bindings' sources,
    apply **binding modifiers** then **binding triggers**, combine the bindings, apply the action's
    **modifiers** then its **triggers**, move the phase. Phase changes (started, triggered, completed,
-   canceled) are raised at once, in order. Actions whose triggers read other actions (chords, combos,
+   canceled) are raised at once, in order. Actions whose triggers read other actions (chords, macros,
    blockers, code) are evaluated at every event, so they see the others' changes in order.
 2. **the frame:** every action once more, with the frame's per-frame amounts (mouse motion,
    scrolling, drags, gestures, injections). Held actions raise their steady events here — `Triggered`
@@ -117,8 +117,8 @@ delta over the tick, split at the moments its input changed: a key pressed 50 ms
 and released 400 ms later was held 0.4 s, so it is not a tap and a 0.3 s hold completes. Changes are
 placed by when they reached the player (see [event times](godot-integration.md#event-times)). A press
 and release within one frame are both seen in that frame — a tap fires `Started`, `Triggered` and
-`Completed` on the same tick, in that order — and a chord or combo pressed in order works at any
-frame rate. A one-shot that fired at an event (pressed, released, tap, a combo's last step) stays
+`Completed` on the same tick, in that order — and a chord or macro pressed in order works at any
+frame rate. A one-shot that fired at an event (pressed, released, tap, a macro's last step) stays
 triggered until the frame ends, so `IsTriggered` sees it; it ends on the next frame. Polling
 (`WasTriggered`, `WasCompleted`, `GetEvents`) sees every event of the frame and the frame's final
 value and phase.

@@ -43,7 +43,7 @@ for each row below. In a mapping, type the input as a path in the *Input* box (`
 | move | Kind *KeyAxis2D*, W/S/A/D | | |
 | move | Kind *JoyStick*, Left | `DeadzoneModifier` (Radial) | |
 | look | Kind *MouseMotion* | `ScaleModifier` (0.2, 0.2, 1) | |
-| look | Kind *JoyStick*, Right | `DeadzoneModifier`, `DeltaTimeScaleModifier`, `ScaleModifier` (400, 400, 1) | |
+| look | Kind *JoyStick*, Right | `DeadzoneModifier`, `ScaleModifier` (400, 400, 1) with *By Delta Time* | |
 
 On `move.tres`, add a `NormalizeModifier` with *Only If Longer* so diagonals are not faster.
 

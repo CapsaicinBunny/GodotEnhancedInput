@@ -147,11 +147,6 @@ public partial class InputPlayer
     public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
         => PushContextCore(context, PriorityOf(context, priority), options);
 
-    /// <summary>Kept for code compiled against the integer signature; see <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/>.</summary>
-    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public ContextHandle PushContext(EnhancedInputMappingContext context, int priority, ContextOptions options)
-        => PushContextCore(context, priority, options);
-
     private ContextHandle PushContextCore(EnhancedInputMappingContext context, int priority, ContextOptions options)
     {
         var entry = FindEntry(context) ?? AddContextCore(context, priority, options, direct: false);
@@ -181,11 +176,6 @@ public partial class InputPlayer
         if (from != null) RemoveContext(from);
         if (to != null) AddContext(to, priority, options);
     }
-
-    /// <summary>Kept for code compiled against the integer signature; see <see cref="SwitchContext(EnhancedInputMappingContext, EnhancedInputMappingContext, int?, ContextOptions)"/>.</summary>
-    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public void SwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int priority, ContextOptions options)
-        => SwitchContext(from, to, (int?)priority, options);
 
     /// <summary>
     /// A set of subscriptions and contexts released together. With an owner node, it is released when the
@@ -300,11 +290,6 @@ public sealed class InputScope : IDisposable
     /// <summary>Activates a context until the scope ends (without a priority, at the context's <see cref="EnhancedInputMappingContext.DefaultPriority"/>).</summary>
     public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
         => Keep(Player.PushContext(context, priority, options));
-
-    /// <summary>Kept for code compiled against the integer signature; see <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/>.</summary>
-    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public ContextHandle PushContext(EnhancedInputMappingContext context, int priority, ContextOptions options)
-        => Keep(Player.PushContext(context, (int?)priority, options));
 
     /// <summary>Adds anything disposable to the scope.</summary>
     public T Keep<T>(T item) where T : IDisposable

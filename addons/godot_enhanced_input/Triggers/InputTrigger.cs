@@ -158,19 +158,7 @@ public abstract partial class InputTrigger : Resource
     /// </summary>
     [Help("Where a pressed input counts as let go (below the actuation threshold): a band that keeps a noisy analog input from pressing twice. 0: the actuation threshold.")]
     [Export(PropertyHint.Range, "0,1,0.01")]
-    public float ReleaseThreshold
-    {
-        get => _releaseThreshold;
-        set
-        {
-            _releaseThreshold = value;
-            OnReleaseThresholdChanged();
-        }
-    }
-    private float _releaseThreshold;
-
-    /// <summary>Called when <see cref="ReleaseThreshold"/> changes (a trigger that derives settings from it updates them).</summary>
-    protected virtual void OnReleaseThresholdChanged() { }
+    public float ReleaseThreshold { get; set; }
 
     /// <summary>
     /// For structured actions: the field this trigger looks at (<see cref="ValueField.Primary"/>: the kind's first
@@ -207,7 +195,7 @@ public abstract partial class InputTrigger : Resource
     public virtual TriggerRole Role => TriggerRole.Explicit;
 
     /// <summary>
-    /// True for triggers that look at other actions (chords, blockers, combos, code): their action is
+    /// True for triggers that look at other actions (conditions, macros, cooldowns, code): their action is
     /// evaluated at every step of a tick, so it sees the other actions' changes in order.
     /// </summary>
     public virtual bool ReadsOtherActions => false;

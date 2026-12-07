@@ -99,10 +99,10 @@ public class RotationAndTickTests
     }
 
     [Fact]
-    public void RotationSmoothing_FollowsAlongTheArc_AtAnyFrameRate()
+    public void Smoothing_Exponential_FollowsRotationsAlongTheArc_AtAnyFrameRate()
     {
         var look = Make.Action("look", ActionValueKind.Quaternion);
-        using var rig = new Rig().Add(Make.Context("C", Make.Bind(look, InputSource.ForVirtual("q"), new RotationSmoothingModifier { Rate = 10f })));
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(look, InputSource.ForVirtual("q"), new SmoothingModifier { Mode = SmoothingMode.Exponential, Rate = 10f })));
         var start = new Quaternion(Vector3.Up, 0.2f);
         var target = new Quaternion(Vector3.Up, 1.2f);
         rig.Player.SetVirtualControl("q", start);
@@ -119,13 +119,13 @@ public class RotationAndTickTests
 
         // Same elapsed time in one big frame or many small ones ends in the same place.
         float expected = 0.2f + (1.2f - 0.2f) * (1f - Mathf.Exp(-10f * 0.25f));
-        using var coarse = new Rig().Add(Make.Context("C", Make.Bind(look, InputSource.ForVirtual("q"), new RotationSmoothingModifier { Rate = 10f })));
+        using var coarse = new Rig().Add(Make.Context("C", Make.Bind(look, InputSource.ForVirtual("q"), new SmoothingModifier { Mode = SmoothingMode.Exponential, Rate = 10f })));
         coarse.Player.SetVirtualControl("q", start);
         coarse.Tick();
         coarse.Player.SetVirtualControl("q", target);
         coarse.Tick(1, 0.25);
         coarse.Player.GetValue(look).AsQuaternion().GetAngle().Should().BeApproximately(expected, 1e-3f);
-        using var fine = new Rig().Add(Make.Context("C", Make.Bind(look, InputSource.ForVirtual("q"), new RotationSmoothingModifier { Rate = 10f })));
+        using var fine = new Rig().Add(Make.Context("C", Make.Bind(look, InputSource.ForVirtual("q"), new SmoothingModifier { Mode = SmoothingMode.Exponential, Rate = 10f })));
         fine.Player.SetVirtualControl("q", start);
         fine.Tick();
         fine.Player.SetVirtualControl("q", target);

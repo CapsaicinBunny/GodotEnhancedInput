@@ -32,8 +32,8 @@ public enum ConditionCheck
 /// <summary>
 /// A trigger decided by an <see cref="InputCondition"/>: chords ("requires Sprint triggered"), blockers ("not while
 /// Aim is held"), and anything the conditions can express ("only with a gamepad", "only in the vehicle context",
-/// "only when Brake is above half"). It replaces <see cref="ChordTrigger"/>, <see cref="ChordBlockerTrigger"/> and
-/// <see cref="PredicateTrigger"/>, which stay so saved mappings keep working.
+/// "only when Brake is above half"). For a rule that needs a phase of its own (ongoing while it charges, say) or the
+/// binding's value, write your own <see cref="InputTrigger"/>.
 /// </summary>
 [Tool]
 public partial class ConditionTrigger : InputTrigger
@@ -50,15 +50,12 @@ public partial class ConditionTrigger : InputTrigger
     [Help("Always: asked at every step. At Press: asked once, when the input goes down, and kept until release, so LB then A fires but A then LB does not.")]
     [Export] public ConditionCheck CheckAt { get; set; } = ConditionCheck.Always;
 
-    /// <summary>The condition the trigger asks (the superseded types supply their own).</summary>
-    public virtual InputCondition ActiveCondition => Condition;
-
     /// <summary>
     /// The action a chord needs: in <see cref="ConditionTriggerMode.Require"/> mode, the action of an
     /// <see cref="ActionTriggeredCondition"/> or <see cref="ActionHeldCondition"/> (prompts show it in front: "Shift + Space").
     /// Null otherwise.
     /// </summary>
-    public EnhancedInputAction RequiredAction => Role != TriggerRole.Implicit ? null : ActiveCondition switch
+    public EnhancedInputAction RequiredAction => Role != TriggerRole.Implicit ? null : Condition switch
     {
         ActionTriggeredCondition triggered => triggered.Action,
         ActionHeldCondition held => held.Action,
@@ -74,12 +71,12 @@ public partial class ConditionTrigger : InputTrigger
     };
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => ActiveCondition?.ReadsOtherActions ?? false;
+    public override bool ReadsOtherActions => Condition?.ReadsOtherActions ?? false;
 
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
     {
-        var condition = ActiveCondition;
+        var condition = Condition;
         if (condition == null) return TriggerPhase.Idle;
         bool holds;
         if (CheckAt == ConditionCheck.AtPress)

@@ -274,7 +274,7 @@ offers those and the validator reports the rest, which are skipped.
 | Scale | Position, Velocity, AngularVelocity | Direction (kept a unit vector), Origin | Position, Delta, Velocity*, Pressure | — |
 | Deadzone | Velocity, AngularVelocity | — | Delta, Velocity*, Pressure | — |
 | Normalize | — | Direction | — | — |
-| RotationOffset, RotationSmoothing | Rotation (3D), Heading (2D) | Direction | — | — |
+| RotationOffset | Rotation (3D), Heading (2D) | Direction | — | — |
 | Sensitivity | Velocity, AngularVelocity | — | Delta | — |
 | Quantize | Position | — | Position | — |
 | Remap | Position | — | Pressure | — |
@@ -295,7 +295,7 @@ kept). Recordings (format 3)
 keep every lane, flag, the phase, the sample and the record (skeleton or custom payload) of injected values,
 committed poses, skeletons and custom values as one entry each, and each enum action's selection when
 recording starts; replays stamp samples with their recorded moments (so the spacing between samples is the
-same). Formats 1 and 2 still load.
+same). A recording of another format is refused.
 
 \* Velocity: touch contacts only (pen samples have none).
 

@@ -540,17 +540,6 @@ public partial class EnhancedInputDock
             text.AddChild(name);
             var summary = item == null ? string.Empty : Describe(item);
             if (summary.Length > 0) text.AddChild(_ui.MutedLabel(summary, small: true, wrap: true));
-            if (!modifiers && item is ComboTrigger)
-            {
-                // Under the summary, not beside it: beside it, the summary would be squeezed to a word a line.
-                var convert = new Button
-                {
-                    Text = "Convert to macro", SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
-                    TooltipText = "Replace this combo with the macro it stands for, and open it in the Graph tab (undo puts the combo back). Combos found in the project are converted when the dock loads them.",
-                };
-                convert.Pressed += () => ConvertToSequence(index);
-                text.AddChild(convert);
-            }
             row.AddChild(text);
             var up = new Button { Icon = _ui.Icon("MoveUp"), Flat = true, TooltipText = "Move up", Disabled = i == 0 };
             up.Pressed += () => MoveStackItem(modifiers, index, -1);
@@ -576,6 +565,13 @@ public partial class EnhancedInputDock
     /// </summary>
     private static string Describe(Resource item)
     {
+        // A condition trigger by what it does with which condition: "Require: shift triggered".
+        if (item is ConditionTrigger condition)
+        {
+            string mode = condition.Role switch { TriggerRole.Blocker => "Block", TriggerRole.Explicit => "Fire", _ => "Require" };
+            string text = $"{mode}: {condition.Condition?.Describe() ?? "(no condition)"}";
+            return condition.CheckAt == ConditionCheck.AtPress ? text + " · checked at press" : text;
+        }
         Resource fresh = null;
         try { fresh = Activator.CreateInstance(item.GetType()) as Resource; }
         catch (Exception) { /* a type that cannot be created fresh: every setting counts as its own */ }
@@ -623,7 +619,13 @@ public partial class EnhancedInputDock
     private static string Format(Variant value) => value.VariantType switch
     {
         Variant.Type.Float => value.AsSingle().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
-        Variant.Type.Object => value.AsGodotObject() is EnhancedInputAction a ? a.Name : value.AsGodotObject() is Resource r ? r.ResourceName : "…",
+        Variant.Type.Object => value.AsGodotObject() switch
+        {
+            EnhancedInputAction a => a.Name,
+            InputCondition c when string.IsNullOrEmpty(c.ResourceName) => c.Describe(),   // a condition made in place: what it asks
+            Resource r => r.ResourceName,
+            _ => "…",
+        },
         Variant.Type.Array => $"[{value.AsGodotArray().Count}]",
         _ => value.ToString(),
     };

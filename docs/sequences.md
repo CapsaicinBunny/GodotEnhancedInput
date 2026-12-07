@@ -87,16 +87,21 @@ steps (below), and **◂ action** returns.
    - Undo puts the old steps back.
 6. **Test:** press **Test**, then perform the macro with the keyboard or a gamepad.
    - The steps it waits for light up.
-   - The status line says when it fired, which event markers were passed, or why it broke (too late, or cancelled).
+   - The status line says when it fired, which event markers were passed, or why it broke (too late, cancelled, or a
+     step's action out of turn with Strict Order).
    - Esc stops the test.
 
-Combos are macros: **Convert combos to macros…** in the Problems tab (shown while the project has combos) turns every `ComboTrigger` in its contexts, actions and layouts into the equivalent macro, one undoable step, after saying what a macro cannot keep; a combo's card in the mapping editor has **Convert to macro** for one at a time. Nothing converts on its own. An incomplete combo's macro keeps its empty step, so it does not fire until that is filled in. A combo's tolerance and its restart on a step out of turn have no macro form: in the macro a stray press is ignored and the steps come in order.
+A combo of actions — jump, then dash within 0.6 s — is a macro whose steps wait for those actions' events: a Press
+step on an action (Started, Triggered, Completed, Canceled, or **Any Of** several events, counted at every step they
+happen in), each with its time limit, other actions that cancel it as **Cancel When** (an `ActionEventCondition`
+holds at the step the action triggers), and the order settings below (`StrictOrder`, `ToleranceSeconds`,
+`RestartWithLatePress`).
 
 ## Steps
 
 | Step | Waits for / does | Settings |
 |---|---|---|
-| `PressNode` | An input (a key, a button, an axis pushed past half): its press, its release, or a hold of a set time. Or another action, at the moment you pick (see below). A press must be fresh: an input already held when the step is reached doesn't count. A release counts only when the input is let go: one taken away (its context removed, its device lost, the mode changed) is not a release. | `Source`, `Input`, `Action`, `Moment`, `ActionMoment`, `HoldSeconds` |
+| `PressNode` | An input (a key, a button, an axis pushed past half): its press, its release, or a hold of a set time. Or another action, at the moment you pick (see below). A press must be fresh: an input already held when the step is reached doesn't count. A release counts only when the input is let go: one taken away (its context removed, its device lost, the mode changed) is not a release. | `Source`, `Input`, `Action`, `Moment`, `ActionMoment`, `AnyOfEvents`, `HoldSeconds` |
 | `TriggerNode` | [Triggers](triggers.md) firing on an input or an action's value: hold A for 1 s, double-tap X, pulse while held, a throttle past 80 %, a flick, your own triggers. Several triggers combine as on a binding: explicit, implicit, blockers. They start afresh each time the step is reached, so an input already held then doesn't fire a press. | `Source`, `Input`, `Action`, `Triggers` |
 | `ChordNode` | Several inputs or actions pressed together, in any order, all within `WindowSeconds` of each other. An action counts while its input is held, not while it is triggered, so actions with one-shot triggers chord too. | `Inputs`, `Actions`, `WindowSeconds` |
 | `MotionNode` | A stick or 2D action motion (see below). Directions are as on screen: up is (0, −1). | `Source`, `Input`, `Action`, `Kind`, `Direction`, `SectorDegrees`, `Sense`, `Degrees`, `ReverseToleranceDegrees`, `MaxJumpDegrees`, `MinRadius`, `ChargeSeconds`, `FlickSeconds`, `FlickRestRadius`, `FlickRadius`, `FlickTowardsDirection` |
@@ -133,10 +138,12 @@ Combos are macros: **Convert combos to macros…** in the Problems tab (shown wh
 | **Triggered** | the action becomes triggered (fresh; the default) |
 | **Completed** | the action completes (triggered, then idle) |
 | **Canceled** | the action is canceled |
+| **Any Of** | any of the events picked in `AnyOfEvents` happens: Started, Ongoing, Triggered, Completed, Canceled (none: never) |
 
 The input moments read the action's input, so a one-shot trigger (Pressed) that stops firing while the button is
 still held is not a release. The event moments count only the evaluation step they happen in, so two steps in a row
-never count the same event.
+never count the same event. **Any Of** counts its events at every step they happen in: a step on Triggered there counts
+an action that is still triggered when the step is reached, where the **Triggered** moment waits for a fresh trigger.
 
 **Structured values:** Trigger and Motion steps run triggers, modifiers and motions on plain numbers. On an action of
 a structured kind (a pose, a ray, a contact, a pen, a skeleton…), or on a pose or ray input, they would lose its
@@ -186,6 +193,31 @@ was done.
 while it holds, and keeps a run from starting: a press made while it holds doesn't start the sequence, and doesn't
 count as fresh once it stops holding.
 
+### Order, early steps and late presses
+
+Three settings on the sequence change how strictly its steps on actions (steps waiting for an action's events:
+Started, Triggered, Completed, Canceled, Any Of) must come in order. All are off by default.
+
+- **Strict Order:** the events a step on an action waits for happening out of turn start the run over, and if that
+  step is a first step, that press begins the new run at once. In "A, B, C", a C before B breaks the run; in "A, B",
+  pressing A, A, B counts from the second A. An action a step waited for now reads is never a stray: a Press, Trigger,
+  Chord or Motion step on it, or its **Only** (so "A, then hold A for 1 s" and "A, then A + B together" work). The
+  **Triggered** moment counts when the action becomes triggered, as the step itself does, so an action that stays
+  triggered through the rest of a frame is not taken as a second press; the other moments count at every step they
+  happen in. Off, a stray press is ignored and the run goes on. The run breaks with the reason *out of turn*
+  (`SequenceBreak.OutOfTurn`).
+- **Tolerance Seconds:** a step done up to this long before its turn still counts when its turn comes, so steps close
+  together may come in either order (the button a moment before the last direction). One press counts for one step
+  only. A step with no minimum time can come early if its **Only** condition holds both when the input arrives
+  and when the step is reached. **Cancel When** clears buffered events and prevents new ones from being buffered
+  while it holds. With Strict Order, a step further on (one a step waited for now leads to) that comes early is
+  remembered instead of breaking the run. In a macro whose links loop back to an earlier step, every step is further
+  on, so with a tolerance no stray breaks it.
+- **Restart With Late Press:** when a run times out, a first step whose action fires at that same moment starts a new
+  run at once, instead of the press being lost.
+
+With any of them on, the sequence reads every step's action at each step of a frame, waited for or not.
+
 ## In code
 
 ```csharp
@@ -202,7 +234,7 @@ player.SequenceEventRaised += e => { if (e.Name == "play_flares") PlayFlares(); 
 - `InputSequence.Add` adds a node with a fresh id.
 - `Link(from, to)` connects two nodes. Several links out of one node make alternatives.
 - `LayOut()` places the nodes left to right.
-- `SequenceBuilder.FromCombo(combo)` converts a combo, and `FromRecording(presses)` builds a sequence from recorded presses.
+- `SequenceBuilder.FromRecording(presses)` builds a sequence from recorded presses.
 
 Each player's progress is its own, and the resource is shared. Runs are evaluated at every step of a frame, so presses
 within one frame are seen in order. They allocate nothing per frame.
@@ -227,7 +259,8 @@ within one frame are seen in order. They allocate nothing per frame.
 | `sequence-modifier-kind` | Warning | A wired modifier can't apply to its step's value, or the step runs no modifiers (it waits for an action's input or events). |
 | `sequence-chord-duplicate` | Warning | A chord lists the same input or action twice. |
 | `sequence-ambiguous-alternatives` | Warning | Two alternatives after a step wait for the same thing: the first always wins. |
-| `sequence-no-steps` | Warning | The sequence has only markers: a run never starts, so it never fires. |
+| `sequence-no-steps` | Error | The sequence has only markers: a run never starts, so it never fires. |
+| `sequence-no-events` | Warning | A Press step on **Any Of** has no event picked in `AnyOfEvents`: it is never done. |
 | `sequence-nested-cycle` | Error | The macro contains itself through a Trigger step's Sequence trigger, directly or through other macros. The nested copy never fires (a player refuses to step a macro inside itself). Loops back to an earlier step in the macro's own graph are not this: they wait for new input. |
 
 A step that waits for an action that no checked context binds is reported as `unbound-trigger-action`. Conditions in

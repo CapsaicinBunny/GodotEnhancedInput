@@ -39,6 +39,11 @@ public enum ActionStepMoment
     Completed,
     /// <summary>The action is canceled (ongoing, then idle without triggering, or cut off).</summary>
     Canceled,
+    /// <summary>
+    /// Any of the action's events in <see cref="PressNode.AnyOfEvents"/> (several at once, Ongoing among them; none: never).
+    /// Each counts at every step it happens in: a triggered action counts while it stays triggered.
+    /// </summary>
+    AnyOf,
 }
 
 /// <summary>
@@ -76,12 +81,20 @@ public partial class PressNode : InputStepNode
     [Export] public PressMoment Moment { get; set; } = PressMoment.Press;
 
     /// <summary>Which moment of the action counts (<see cref="StepSource.Action"/>).</summary>
-    [Help("Input Pressed / Released / Held: the action's input, before its triggers (a one-shot trigger fires once, but the input stays held). Started, Triggered, Completed, Canceled: its trigger events.")]
+    [Help("Input Pressed / Released / Held: the action's input, before its triggers (a one-shot trigger fires once, but the input stays held). Started, Triggered, Completed, Canceled: its trigger events. Any Of: any of the events picked below.")]
     [Export] public ActionStepMoment ActionMoment { get; set; } = ActionStepMoment.Triggered;
 
     /// <summary>How long it must be held (<see cref="PressMoment.Hold"/>, <see cref="ActionStepMoment.InputHeld"/>).</summary>
     [Help("With Hold: how long it must be held.")]
     [Export(PropertyHint.Range, "0,10,0.01,or_greater,suffix:s")] public float HoldSeconds { get; set; } = 0.5f;
+
+    /// <summary>
+    /// The events that complete the step with <see cref="ActionStepMoment.AnyOf"/>: any one of them (none: the step is never
+    /// done).
+    /// </summary>
+    [Help("With Any Of: the events of the action that complete the step, any one of them (several, Ongoing too). None: never.")]
+    [Export(PropertyHint.Flags, "Started:1,Ongoing:2,Triggered:4,Completed:8,Canceled:16")]
+    public ActionEvents AnyOfEvents { get; set; } = ActionEvents.Triggered;
 
     /// <summary>A press of an input.</summary>
     public static PressNode Of(InputSource input, PressMoment moment = PressMoment.Press) => new() { Input = input, Moment = moment };
@@ -89,6 +102,31 @@ public partial class PressNode : InputStepNode
     /// <summary>A moment of an action (by default: it becomes triggered).</summary>
     public static PressNode Of(EnhancedInputAction action, ActionStepMoment moment = ActionStepMoment.Triggered)
         => new() { Source = StepSource.Action, Action = action, ActionMoment = moment };
+
+    /// <summary>
+    /// The action's events this step waits for: one for the event moments (Started, Triggered, Completed, Canceled),
+    /// <see cref="AnyOfEvents"/> for Any Of; none for a step on an input or on an action's input.
+    /// </summary>
+    public ActionEvents WaitsForEvents => Source != StepSource.Action ? ActionEvents.None : ActionMoment switch
+    {
+        ActionStepMoment.Started => ActionEvents.Started,
+        ActionStepMoment.Triggered => ActionEvents.Triggered,
+        ActionStepMoment.Completed => ActionEvents.Completed,
+        ActionStepMoment.Canceled => ActionEvents.Canceled,
+        ActionStepMoment.AnyOf => AnyOfEvents,
+        _ => ActionEvents.None,
+    };
+
+    /// <summary>
+    /// True for a step that waits for one or more of an action's events (not its input): what a sequence's
+    /// <see cref="InputSequence.StrictOrder"/> and <see cref="InputSequence.ToleranceSeconds"/> look at.
+    /// </summary>
+    internal bool IsEventStep => Source == StepSource.Action && Action != null
+        && ActionMoment is ActionStepMoment.Started or ActionStepMoment.Triggered or ActionStepMoment.Completed or ActionStepMoment.Canceled or ActionStepMoment.AnyOf;
+
+    /// <summary>Whether one of the events this step waits for happened in the step being evaluated (whether it is waited for or not).</summary>
+    internal bool EventThisStep(InputPlayer player)
+        => IsEventStep && (player.GetEventsThisTick(Action) & WaitsForEvents) != 0;
 
     /// <inheritdoc/>
     public override bool ReadsUnsupportedValue => Source == StepSource.Input && IsStructured(Input);
@@ -139,17 +177,9 @@ public partial class PressNode : InputStepNode
                 case ActionStepMoment.Started:
                 case ActionStepMoment.Completed:
                 case ActionStepMoment.Canceled:
-                {
-                    if (Action == null) return NodeResult.Waiting;
-                    var wanted = ActionMoment switch
-                    {
-                        ActionStepMoment.Started => ActionEvents.Started,
-                        ActionStepMoment.Completed => ActionEvents.Completed,
-                        _ => ActionEvents.Canceled,
-                    };
+                case ActionStepMoment.AnyOf:
                     // This step's events only, so two steps in a row never count the same event.
-                    return (context.Player.GetEventsThisTick(Action) & wanted) != 0 ? NodeResult.Done : NodeResult.Waiting;
-                }
+                    return EventThisStep(context.Player) ? NodeResult.Done : NodeResult.Waiting;
                 case ActionStepMoment.InputReleased:
                     return was && !down && !WasCut(context) ? NodeResult.Done : NodeResult.Waiting;
                 case ActionStepMoment.InputHeld:
@@ -185,6 +215,7 @@ public partial class PressNode : InputStepNode
                 ActionStepMoment.Started => $"{name} started",
                 ActionStepMoment.Completed => $"{name} completed",
                 ActionStepMoment.Canceled => $"{name} canceled",
+                ActionStepMoment.AnyOf => AnyOfEvents == ActionEvents.None ? $"{name}: no event (never)" : $"{name} {EventWords(AnyOfEvents)}",
                 _ => $"{name} triggered",
             };
         }
@@ -197,6 +228,18 @@ public partial class PressNode : InputStepNode
         };
     }
 
+    // "started or completed", in the events' order.
+    private static string EventWords(ActionEvents events)
+    {
+        var words = new System.Collections.Generic.List<string>(5);
+        if ((events & ActionEvents.Started) != 0) words.Add("started");
+        if ((events & ActionEvents.Ongoing) != 0) words.Add("ongoing");
+        if ((events & ActionEvents.Triggered) != 0) words.Add("triggered");
+        if ((events & ActionEvents.Completed) != 0) words.Add("completed");
+        if ((events & ActionEvents.Canceled) != 0) words.Add("canceled");
+        return string.Join(" or ", words);
+    }
+
     /// <inheritdoc/>
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
@@ -205,6 +248,7 @@ public partial class PressNode : InputStepNode
         {
             nameof(Moment) => Source != StepSource.Input,
             nameof(ActionMoment) => Source != StepSource.Action,
+            nameof(AnyOfEvents) => Source != StepSource.Action || ActionMoment != ActionStepMoment.AnyOf,
             nameof(HoldSeconds) => Source == StepSource.Action ? ActionMoment != ActionStepMoment.InputHeld : Moment != PressMoment.Hold,
             _ => false,
         };

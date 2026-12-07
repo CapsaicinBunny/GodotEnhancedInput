@@ -258,7 +258,7 @@ public partial class InputSource : Resource
     public static InputSource ForInputMapAction(string action) => new() { Kind = SourceKind.InputMapAction, InputMapAction = action };
     /// <summary>A named virtual control, set from code or on-screen controls.</summary>
     public static InputSource ForVirtual(string name) => new() { Kind = SourceKind.Virtual, VirtualName = name };
-    /// <summary>No input (for bindings driven only by triggers, like combos).</summary>
+    /// <summary>No input (for bindings driven only by triggers, like macros).</summary>
     public static InputSource Nothing() => new() { Kind = SourceKind.None };
 
     /// <summary>What kind of quantity this source produces.</summary>

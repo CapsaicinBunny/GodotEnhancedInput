@@ -24,51 +24,9 @@ public readonly struct RecordedPress
     public Vector2 Direction { get; }
 }
 
-/// <summary>Builds sequences: from a combo, or from presses recorded while someone performed it.</summary>
+/// <summary>Builds sequences from presses recorded while someone performed them.</summary>
 public static class SequenceBuilder
 {
-    /// <summary>
-    /// The sequence a combo stands for: each step a press of its action (a release when it completes on
-    /// <see cref="ActionEvents.Completed"/>), within its time limit; the cancel actions cancel it. Tolerance and
-    /// out-of-order settings have no equivalent and are dropped. An empty step (no step, or one without an action) stays
-    /// an empty step, with no action to wait for: an incomplete combo never fired, and neither does its macro.
-    /// </summary>
-    public static InputSequence FromCombo(ComboTrigger combo)
-    {
-        var steps = new List<SequenceNode>();
-        if (combo?.Steps != null)
-            foreach (var step in combo.Steps)
-            {
-                if (step?.Action == null)
-                {
-                    // Left to fill in, as in the combo: the macro waits here, so it never fires until it is.
-                    var empty = PressNode.Of((EnhancedInputAction)null);
-                    if (steps.Count > 0 && step != null) empty.MaxSeconds = step.TimeLimit;
-                    steps.Add(empty);
-                    continue;
-                }
-                // The combo step's event, as the step's moment (a combo counts the first of its events).
-                var on = step.CompletesOn;
-                var moment = (on & ActionEvents.Triggered) != 0 ? ActionStepMoment.Triggered
-                    : (on & ActionEvents.Completed) != 0 ? ActionStepMoment.Completed
-                    : (on & ActionEvents.Started) != 0 ? ActionStepMoment.Started
-                    : (on & ActionEvents.Canceled) != 0 ? ActionStepMoment.Canceled
-                    : ActionStepMoment.Triggered;
-                var node = PressNode.Of(step.Action, moment);
-                if (steps.Count > 0) node.MaxSeconds = step.TimeLimit;
-                steps.Add(node);
-            }
-        var sequence = InputSequence.Chain(steps.ToArray());
-        if (combo?.CancelActions != null && combo.CancelActions.Count > 0)
-        {
-            var any = new AnyOfCondition();
-            foreach (var action in combo.CancelActions)
-                if (action != null) any.Conditions.Add(ActionTriggeredCondition.Of(action));
-            if (any.Conditions.Count > 0) sequence.CancelWhen = any;
-        }
-        return sequence;
-    }
-
     /// <summary>
     /// A chain of the recorded presses, each within a window around the gap it was performed with: from
     /// <c>gap × (1 − slack)</c> to <c>gap × (1 + slack) + 0.15 s</c>. Stick pushes become direction steps.

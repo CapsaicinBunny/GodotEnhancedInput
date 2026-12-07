@@ -30,8 +30,8 @@ public class StackEntryInfoTests
     public void Search_FindsByNameByWhatItDoesAndByCategory()
     {
         StackEntryInfo.Matches(typeof(DeadzoneModifier), "dead").Should().BeTrue();
-        StackEntryInfo.Matches(typeof(AdaptiveDeadzoneModifier), "stick drift").Should().BeTrue("its line says what it is for");
-        StackEntryInfo.Matches(typeof(MultiTapTrigger), "double tap").Should().BeTrue();
+        StackEntryInfo.Matches(typeof(DeadzoneModifier), "stick drift").Should().BeTrue("its line says what it is for");
+        StackEntryInfo.Matches(typeof(TapTrigger), "double tap").Should().BeTrue();
         StackEntryInfo.Matches(typeof(HoldTrigger), "timing").Should().BeTrue("its category");
         StackEntryInfo.Matches(typeof(HoldTrigger), "deadzone").Should().BeFalse();
         StackEntryInfo.Matches(typeof(HoldTrigger), "  ").Should().BeTrue();

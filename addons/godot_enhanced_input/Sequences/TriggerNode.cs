@@ -41,14 +41,6 @@ public partial class TriggerNode : InputStepNode
     [Help("The triggers: the step is done when they fire, combined as on a binding (explicit, implicit, blockers).")]
     [Export] public Array<InputTrigger> Triggers { get; set; } = new();
 
-    /// <summary>The first trigger (setting it makes it the only one; older saves had one trigger).</summary>
-    [Export]
-    public InputTrigger Trigger
-    {
-        get => Triggers != null && Triggers.Count > 0 ? Triggers[0] : null;
-        set => Triggers = value == null ? new Array<InputTrigger>() : new Array<InputTrigger> { value };
-    }
-
     /// <summary>A step for a trigger on an input.</summary>
     public static TriggerNode Of(InputSource input, params InputTrigger[] triggers)
     {
@@ -143,18 +135,5 @@ public partial class TriggerNode : InputStepNode
         string what = Source == StepSource.Action ? NameOf(Action) : NameOf(Input);
         if (Triggers == null || Triggers.Count == 0) return $"(no trigger) {what}";
         return $"{string.Join(" + ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(Triggers, t => t != null), t => BindingEditing.ShortName(t)))} {what}";
-    }
-
-    /// <inheritdoc/>
-    public override void _ValidateProperty(Godot.Collections.Dictionary property)
-    {
-        base._ValidateProperty(property);
-        bool hidden = property["name"].AsString() switch
-        {
-            nameof(Trigger) => true,   // loads older saves; Triggers holds them now
-            _ => false,
-        };
-        if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
-        if (property["name"].AsString() == nameof(Trigger)) property["usage"] = (int)PropertyUsageFlags.None;
     }
 }

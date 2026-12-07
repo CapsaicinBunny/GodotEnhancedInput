@@ -197,7 +197,7 @@ public class PromptTests
         using var rig = new Rig().Add(Make.Context("C",
             Make.Bind(sprint, Key.Shift),
             Make.Bind(sprint, InputSource.ForJoyButton(JoyButton.LeftShoulder)),
-            Make.Bind(dash, Key.Space, new ChordTrigger { ChordAction = sprint })));
+            Make.Bind(dash, Key.Space, new ConditionTrigger { Condition = ActionTriggeredCondition.Of(sprint) })));
 
         var prompt = rig.Player.GetPrompts(dash, InputDeviceKind.KeyboardMouse).Single();
         prompt.Text.Should().Be("Shift + Space");

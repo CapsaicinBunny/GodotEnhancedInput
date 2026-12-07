@@ -14,35 +14,35 @@ public class ProcessingTests
         => modifier.Run(value, new ModifierContext(ActionValueKind.Axis2D, delta, null, memory));
 
     [Fact]
-    public void AdaptiveDeadzone_LearnsADriftingRestPoint()
+    public void Deadzone_Adaptive_LearnsADriftingRestPoint()
     {
-        var dz = new AdaptiveDeadzoneModifier { MinDeadzone = 0.05f, LearnRate = 2f };
+        var dz = new DeadzoneModifier { Adaptive = true, MinDeadzone = 0.05f, LearnRate = 2f };
         var memory = new ModifierMemory();
         var drift = new Vector3(0.12f, -0.04f, 0f);
         Run(dz, drift, memory).Should().NotBe(Vector3.Zero, "at first the drift is outside the minimum deadzone");
         for (int i = 0; i < 300; i++) Run(dz, drift + new Vector3(i % 2 == 0 ? 0.01f : -0.01f, 0, 0), memory);
         Run(dz, drift, memory).Should().Be(Vector3.Zero, "the rest point was learned");
-        AdaptiveDeadzoneModifier.LearnedCenter(memory).X.Should().BeApproximately(0.12f, 0.02f);
+        DeadzoneModifier.LearnedCenter(memory).X.Should().BeApproximately(0.12f, 0.02f);
         Run(dz, new Vector3(1f, 0f, 0f), memory).X.Should().BeGreaterThan(0.8f, "a real push still gets through");
     }
 
     [Fact]
-    public void AdaptiveDeadzone_DoesNotLearnAStickThatIsMoving_OrFrozen_AndCapsTheCentre()
+    public void Deadzone_Adaptive_DoesNotLearnAStickThatIsMoving_OrFrozen_AndCapsTheCentre()
     {
-        var dz = new AdaptiveDeadzoneModifier { LearnRate = 4f, RestSeconds = 0.3f };
+        var dz = new DeadzoneModifier { Adaptive = true, LearnRate = 4f, RestSeconds = 0.3f };
         var memory = new ModifierMemory();
         for (int i = 0; i < 300; i++) Run(dz, new Vector3(0.15f + (i % 2 == 0 ? 0.05f : -0.05f), 0, 0), memory);   // creeping on purpose
-        AdaptiveDeadzoneModifier.LearnedCenter(memory).Length().Should().BeLessThan(0.01f, "a moving stick is not resting");
+        DeadzoneModifier.LearnedCenter(memory).Length().Should().BeLessThan(0.01f, "a moving stick is not resting");
 
-        var frozen = new AdaptiveDeadzoneModifier { LearnRate = 4f, FreezeLearning = true };
+        var frozen = new DeadzoneModifier { Adaptive = true, LearnRate = 4f, FreezeLearning = true };
         var fm = new ModifierMemory();
         for (int i = 0; i < 300; i++) Run(frozen, new Vector3(0.12f, 0, 0), fm);
-        AdaptiveDeadzoneModifier.LearnedCenter(fm).Should().Be(Vector2.Zero);
+        DeadzoneModifier.LearnedCenter(fm).Should().Be(Vector2.Zero);
 
-        var capped = new AdaptiveDeadzoneModifier { LearnRate = 4f, LearnRadius = 0.5f, MaxCenterOffset = 0.1f };
+        var capped = new DeadzoneModifier { Adaptive = true, LearnRate = 4f, LearnRadius = 0.5f, MaxCenterOffset = 0.1f };
         var cm = new ModifierMemory();
         for (int i = 0; i < 600; i++) Run(capped, new Vector3(0.3f, 0, 0), cm);
-        AdaptiveDeadzoneModifier.LearnedCenter(cm).Length().Should().BeApproximately(0.1f, 1e-3f);
+        DeadzoneModifier.LearnedCenter(cm).Length().Should().BeApproximately(0.1f, 1e-3f);
     }
 
     [Fact]

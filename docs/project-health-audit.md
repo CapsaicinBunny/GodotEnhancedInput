@@ -17,7 +17,7 @@ re-implemented per file**, mostly in the diagnostics screens.
 
 | What | Where | Why it matters |
 |---|---|---|
-| `HysteresisTrigger.ReleaseThreshold` hides the newer `InputTrigger.ReleaseThreshold` (CS0108) | `Triggers/HysteresisTrigger.cs:35` | Two properties with one name: code holding the trigger as `InputTrigger` reads the base one, the Inspector and saves the subclass one. Rename the old one's storage or map it onto the base property. |
+| The hysteresis trigger's `ReleaseThreshold` hides the newer `InputTrigger.ReleaseThreshold` (CS0108) | `Triggers/` (the type was removed later) | Two properties with one name: code holding the trigger as `InputTrigger` reads the base one, the Inspector and saves the subclass one. Rename the old one's storage or map it onto the base property. |
 | `EnhancedInputConfig.PromptIcons` is exported but never read | `Resources/EnhancedInputConfig.cs:59` | Setting icons on a config has no effect; players use `PromptIconSet` only when given one in code. Wire it into `LoadConfiguration`, or remove it. |
 | `EnhancedInputConfig.ProfilePresets` is exported but never read | `Resources/EnhancedInputConfig.cs:77` | Presets listed on a config are not offered anywhere (`ImportPreset` takes a path). Wire it (e.g. `player.GetPresets()`), or remove it. |
 | `InputMode.OptionalDevices` is documented but never used | `Resources/InputMode.cs:42`, `docs/modes-and-accessibility.md` | Mode switching ignores it, so the doc promises behaviour that does not exist. |
@@ -35,7 +35,8 @@ Nothing references these (code, tests or docs):
   test) — decide per item; the config `Find…` helpers pair with the unused settings above.
 
 Superseded types (14: 6 modifiers, 8 triggers incl. Combo) are not dead: they load old saves. Worth planning a
-1.0 cut-off where saves are migrated and they go.
+1.0 cut-off where saves are migrated and they go. (Later removed before any release, with no migration: see the
+changelog's *Removed* section.)
 
 ## 3. The same job implemented several times
 

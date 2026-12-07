@@ -21,7 +21,7 @@ public enum CurveShape
 [Tool]
 public partial class CurveModifier : InputModifier
 {
-    private protected CurveShape _shape = CurveShape.Custom;
+    private CurveShape _shape = CurveShape.Custom;
 
     /// <summary>A curve drawn in the Inspector, or a power curve.</summary>
     [Export]

@@ -86,6 +86,8 @@ public enum SequenceBreak
     TimedOut,
     /// <summary>The sequence's cancel condition held.</summary>
     Canceled,
+    /// <summary>A step's action fired out of turn (<see cref="InputSequence.StrictOrder"/>).</summary>
+    OutOfTurn,
 }
 
 /// <summary>A sequence's progress for one player (kept in the trigger's memory).</summary>
@@ -118,6 +120,22 @@ public sealed class SequenceRun
 
     /// <summary>How many times the sequence has completed.</summary>
     public int Completions;
+
+    // With a tolerance: per node, the seconds since the events its step waits for last happened (infinite: not recently,
+    // or used for a step already). Sized when first needed.
+    internal double[] Ages = Array.Empty<double>();
+
+    // With Strict Order, a tolerance or a late press (the sequence watches its action steps' actions): per node, whether
+    // the events its step waits for happened in this step (for the Triggered moment: a fresh trigger, as the step itself
+    // counts it), and whether its action was triggered at the step watched before. Sized when first needed.
+    internal bool[] Happened = Array.Empty<bool>();
+    internal bool[] WasTriggered = Array.Empty<bool>();
+
+    // Whether the step before was watched, and whether it kept the ages: when not, what they hold is stale.
+    internal bool Watched, AgesKept;
+
+    // The actions the nodes waited for read (with Strict Order these are not strays), gathered when needed.
+    internal readonly System.Collections.Generic.List<EnhancedInputAction> WaitedActions = new();
 
     internal NodeRun NodeAt(int index, int parts)
     {

@@ -3,11 +3,29 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
-## [Unreleased] — project health
+## [Unreleased] — project health, legacy removed
+
+### Added
+- Macros can do everything a combo did: `InputSequence.StrictOrder` (a step's action firing out of turn starts the run
+  over, from that press if it is the first step's; actions the step waited for reads, as a Trigger or Chord step on
+  them, are not strays), `InputSequence.ToleranceSeconds` (a step done shortly before its turn still counts),
+  `InputSequence.RestartWithLatePress` (a first step's press at the moment a run times out starts a new one), and a
+  Press step's **Any Of** moment (`ActionStepMoment.AnyOf` with `AnyOfEvents`: any of several events, Ongoing included,
+  counted at every step they happen in). All default off; saved macros load and behave as before.
+- `ActionEventCondition`: true at the step another action raises one of the chosen events. As a macro's Cancel
+  When, it cancels at the step the other action triggers.
+- Validator rules `sequence-no-events` (a Press step on Any Of with no event picked) and `condition-no-events` (an
+  Action Event condition with no event picked), both warnings: such a step is never done, such a condition never holds.
+
+### Changed
+- A macro with no step to wait for (`sequence-no-steps`) is an error.
+- The dock's card for a Condition trigger says what it does with which condition ("Require: Shift triggered"), and a
+  condition made in place shows what it asks wherever a card lists it.
+- The Graph tab's test view says why a run broke (too late, cancelled, out of turn) also when a new run began at once.
 
 ### Fixed
-- `HysteresisTrigger.ReleaseThreshold` no longer hides the trigger's own `ReleaseThreshold`: it is one property,
-  saved once under the same name.
+- The Graph tab no longer recurses forever (crashing the editor) when editing a macro that lives in a mapping
+  context rather than a layout: the edit goes to the context.
 - A config's `PromptIcons` and `ProfilePresets` now do something: the player draws prompts with the config's icons
   (`PromptIcons`, `GetPromptIcon`, `GetPromptBBCode`) and offers its presets (`GetPresets`, `ApplyPreset`).
 - `InputMode.OptionalDevices` now keeps a mode active when one of those device kinds is used.
@@ -16,6 +34,40 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 ### Removed
 - Dead editor and runtime leftovers (unused colours, icon and badge helpers in the dock, an unused flag and a
   cached name in the runtime).
+- **The fourteen superseded modifier and trigger types**, kept until now so older saves loaded. Nothing was ever
+  released, so they go without a migration: a saved `.tres` that still uses one of them loses it — at run time the
+  file no longer loads at all (Godot reports the missing script), and the editor asks to fix the dependency. Remove
+  that modifier or trigger from the file, or set the replacement up as below:
+
+  | Removed | Use instead |
+  |---|---|
+  | `AdaptiveDeadzoneModifier` | `DeadzoneModifier` with `Adaptive` on (every learning setting has the same name) |
+  | `DeltaTimeScaleModifier` | `ScaleModifier` with `ByDeltaTime` on (`ScaleDeltaValues` as before) |
+  | `DpiScaleModifier` | `ScaleModifier` with `ByScreenDpi` on (`ReferenceDpi` as before) |
+  | `FovScaleModifier` | `ScaleModifier` with `ByFieldOfView` on (`ReferenceFov` as before) |
+  | `ExponentCurveModifier` | `CurveModifier` with `Shape` Exponent (`Exponent`, `Radial` as before) |
+  | `RotationSmoothingModifier` | `SmoothingModifier`, `Mode` Exponential, `Rate` 20 (its default) |
+  | `ChordTrigger` (`ChordAction`) | `ConditionTrigger`, `Mode` Require, `Condition` an `ActionTriggeredCondition` of that action |
+  | `ChordBlockerTrigger` (`BlockingAction`) | `ConditionTrigger`, `Mode` Block, `Condition` an `ActionTriggeredCondition` of that action |
+  | `PredicateTrigger` (`Evaluator`, `TriggerRole`) | `ConditionTrigger` with a `PredicateCondition` (Require, Block or Fire for the role; `CheckAt` Always); code that returns `Ongoing` or reads the binding's value is a trigger of your own (an `InputTrigger` subclass, see [Triggers](docs/triggers.md#writing-your-own)) |
+  | `HoldReleaseTrigger` | `HoldTrigger` with `FireOnRelease` on |
+  | `HysteresisTrigger` (`PressThreshold`, `ReleaseThreshold`) | `DownTrigger` with `ActuationThreshold` = the press level and `ReleaseThreshold` = the release level (the same edges exactly) when the release level is above 0 and `Direction` is WhileAbove; otherwise `ThresholdTrigger` with the same `Direction`, `Threshold` halfway between the two and `Band` their difference (its off level can be one float bit below the release level) |
+  | `MultiTapTrigger` | `TapTrigger` with `Taps` 2 (or its count; `TapSeconds`, `GapSeconds`, `MaxDistance`, `Exclusive` as before) |
+  | `RepeatTrigger` (`TriggerOnPress`, `MaxRepeats`) | `PulseTrigger` with `InitialDelaySeconds` 0.4 and `IntervalSeconds` 0.08 (its defaults), `TriggerOnStart` = `TriggerOnPress`, and `MaxPulses` = `MaxRepeats` + 1 when it fired on the press (`MaxRepeats` when not; 0 stays 0) |
+  | `ComboTrigger` with `ComboStep`s | a macro: a `SequenceTrigger` whose steps are Press steps on the step actions (Started, Completed or Canceled as that moment; Triggered or several events as **Any Of**), each step's `TimeLimit` as its `MaxSeconds` (none on the first); `StrictOrder` on unless out-of-order presses were ignored (`IgnoreOutOfOrder`), `ToleranceSeconds` as before, `RestartWithLatePress` on, and the cancel actions as `CancelWhen` (an Any Of of `ActionEventCondition`s) |
+
+  With them go `SupersededAttribute` and everything that existed only for them: the add lists' filter, the dock's
+  *Convert combos to macros…* (Problems tab) and *Convert to macro* (combo card), `SequenceBuilder.FromCombo`,
+  `ConditionTrigger.ActiveCondition` (read `Condition`), the protected hooks `PulseTrigger.PulseLimit`,
+  `ThresholdTrigger.TurnsOn`/`TurnsOff` and `InputTrigger.OnReleaseThresholdChanged`, and the validator rules
+  `empty-combo` and `missing-trigger-action` (a Condition trigger with no condition is `missing-condition`).
+- The `int priority` overloads of `InputPlayer.AddContext`, `PushContext`, `SwitchContext` and a scope's
+  `PushContext`, kept for code compiled against them: the `int?` overloads take the same calls.
+- `TriggerNode.Trigger`, the single trigger of older macro saves: a trigger step's triggers are `Triggers`. A step saved in the old one-trigger form loads with no trigger (the validator reports it).
+- Recording formats 1 and 2: `InputRecording.FromJson` reads only the current format (3) and refuses an older or a
+  newer one with a warning. Record again.
+- The Godot 4.7 name of the XR head tracker type: `XRInputBackend.TrackerTypes` uses `XRServer.TrackerType.Camera`
+  (Godot 4.8).
 
 ### Changed (internal)
 - Helpers written several times now exist once; behaviour, output text, public API and saved files are unchanged:
@@ -39,7 +91,7 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   `ActionState.IsInputDown` / `InputEdges`, `InputPlayer.GetInputEdges` / `IsInputDown`.
 - **A context added without a priority gets its `DefaultPriority`**: `AddContext(context)`, `PushContext(context)`,
   `SwitchContext(from, to)` and a scope's `PushContext(context)` now match activating by name and the generated
-  class (they used 0). An explicit `0` stays 0; the integer signatures remain for code compiled against them.
+  class (they used 0). An explicit `0` stays 0.
 - Fluent binding edits (`Hold`, `Pressed`, `With`, `InGroups`, `Rebindable`…) tell the context the binding was added
   to, so an active context plays the change from the next tick without `RefreshBindings()`.
 - An extra that is not a modifier or trigger (`ctx.Add(fire, "key:space", ActionHeldCondition.Of(aim))`) throws

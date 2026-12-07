@@ -4,7 +4,7 @@ using static GodotEnhancedInput.TriggerPhase;
 
 namespace GodotEnhancedInput.Tests.Core;
 
-/// <summary>TRX-1 … TRX-8: multi-tap, toggle, repeat, threshold, hysteresis, flick, distance, predicate.</summary>
+/// <summary>TRX-1 … TRX-8: multi-tap, toggle, repeat, threshold, hysteresis, flick, distance, a trigger of one's own.</summary>
 [Collection("Godot")]
 public class MoreTriggerTests
 {
@@ -17,18 +17,18 @@ public class MoreTriggerTests
     }
 
     [Fact]
-    public void MultiTap_DoubleTap()
-        => Run(new MultiTapTrigger { Taps = 2, TapSeconds = 0.2f, GapSeconds = 0.25f }, 1, 0, 0, 1, 0, 0)
+    public void Tap_DoubleTap()
+        => Run(new TapTrigger { Taps = 2, TapSeconds = 0.2f, GapSeconds = 0.25f }, 1, 0, 0, 1, 0, 0)
             .Should().Equal(Ongoing, Ongoing, Ongoing, Ongoing, Triggered, Idle);
 
     [Fact]
-    public void MultiTap_GapTooLong_StartsOver()
-        => Run(new MultiTapTrigger { Taps = 2, GapSeconds = 0.15f }, 1, 0, 0, 0, 1, 0)
+    public void Tap_Double_GapTooLong_StartsOver()
+        => Run(new TapTrigger { Taps = 2, GapSeconds = 0.15f }, 1, 0, 0, 0, 1, 0)
             .Should().Equal(Ongoing, Ongoing, Ongoing, Idle, Ongoing, Ongoing);
 
     [Fact]
-    public void MultiTap_HeldTooLong_StartsOver()
-        => Run(new MultiTapTrigger { Taps = 2, TapSeconds = 0.15f }, 1, 1, 1, 0, 1, 0, 1, 0)
+    public void Tap_Double_HeldTooLong_StartsOver()
+        => Run(new TapTrigger { Taps = 2, TapSeconds = 0.15f }, 1, 1, 1, 0, 1, 0, 1, 0)
             .Should().Equal(Ongoing, Idle, Idle, Idle, Ongoing, Ongoing, Ongoing, Triggered);
 
     [Fact]
@@ -36,13 +36,13 @@ public class MoreTriggerTests
         => Run(new ToggleTrigger(), 1, 1, 0, 0, 1, 0).Should().Equal(Triggered, Triggered, Triggered, Triggered, Idle, Idle);
 
     [Fact]
-    public void Repeat_PressThenInitialDelayThenInterval()
-        => Run(new RepeatTrigger { InitialDelaySeconds = 0.3f, IntervalSeconds = 0.1f }, 1, 1, 1, 1, 1, 1, 0)
+    public void Pulse_Repeat_PressThenInitialDelayThenInterval()
+        => Run(new PulseTrigger { InitialDelaySeconds = 0.3f, IntervalSeconds = 0.1f }, 1, 1, 1, 1, 1, 1, 0)
             .Should().Equal(Triggered, Ongoing, Ongoing, Triggered, Triggered, Triggered, Idle);
 
     [Fact]
-    public void Repeat_LongPressWithoutPressTrigger_AndLimit()
-        => Run(new RepeatTrigger { TriggerOnPress = false, InitialDelaySeconds = 0.2f, IntervalSeconds = 0.1f, MaxRepeats = 2 }, 1, 1, 1, 1, 1)
+    public void Pulse_Repeat_LongPressWithoutPressTrigger_AndLimit()
+        => Run(new PulseTrigger { TriggerOnStart = false, InitialDelaySeconds = 0.2f, IntervalSeconds = 0.1f, MaxPulses = 2 }, 1, 1, 1, 1, 1)
             .Should().Equal(Ongoing, Ongoing, Triggered, Triggered, Idle);
 
     [Fact]
@@ -55,8 +55,8 @@ public class MoreTriggerTests
     }
 
     [Fact]
-    public void Hysteresis_OnHighOffLow()
-        => Run(new HysteresisTrigger { PressThreshold = 0.6f, ReleaseThreshold = 0.4f }, 0.5f, 0.7f, 0.5f, 0.45f, 0.3f)
+    public void Down_WithAReleaseThreshold_OnHighOffLow()
+        => Run(new DownTrigger { ActuationThreshold = 0.6f, ReleaseThreshold = 0.4f }, 0.5f, 0.7f, 0.5f, 0.45f, 0.3f)
             .Should().Equal(Idle, Triggered, Triggered, Triggered, Idle);
 
     [Fact]
@@ -74,12 +74,13 @@ public class MoreTriggerTests
             .Should().Equal(Ongoing, Ongoing, Triggered, Idle, Idle, Idle, Ongoing);
 
     [Fact]
-    public void Predicate_RunsCodeAndHonoursItsRole()
+    public void OwnTrigger_RunsCodeAndHonoursItsRole()
     {
-        var predicate = new PredicateTrigger { Evaluator = ctx => ctx.Value.X > 0.5f ? Triggered : Idle };
-        Run(predicate, 0.2f, 0.8f).Should().Equal(Idle, Triggered);
-        new PredicateTrigger { TriggerRole = TriggerRole.Blocker }.Role.Should().Be(TriggerRole.Blocker);
-        Run(new PredicateTrigger(), 1f).Should().Equal(Idle);
+        // Code that decides a phase from the binding's value: a trigger of the project's own.
+        var own = new CodeTrigger { Rule = ctx => ctx.Value.X > 0.5f ? Triggered : Idle };
+        Run(own, 0.2f, 0.8f).Should().Equal(Idle, Triggered);
+        new CodeTrigger { RoleOf = TriggerRole.Blocker }.Role.Should().Be(TriggerRole.Blocker);
+        Run(new CodeTrigger(), 1f).Should().Equal(Idle);
     }
 }
 
@@ -169,7 +170,7 @@ public class MoreModifierTests
     {
         using var rig = new Rig();
         rig.Player.ScreenDpiOverride = 192f;
-        Near(Run(new DpiScaleModifier { ReferenceDpi = 96f }, new Vector3(10, 4, 0), player: rig.Player), new Vector3(5, 2, 0));
+        Near(Run(new ScaleModifier { ByScreenDpi = true, ReferenceDpi = 96f }, new Vector3(10, 4, 0), player: rig.Player), new Vector3(5, 2, 0));
     }
 
     [Fact]
@@ -183,10 +184,10 @@ public class MoreModifierTests
     }
 
     [Fact]
-    public void DeltaTimeScale_LeavesDeltaValuesAlone()
+    public void Scale_ByDeltaTime_LeavesDeltaValuesAlone()
     {
-        Near(Run(new DeltaTimeScaleModifier(), new Vector3(10, 0, 0), dt: 0.5, nature: ValueNature.Delta), new Vector3(10, 0, 0));
-        Near(Run(new DeltaTimeScaleModifier { ScaleDeltaValues = true }, new Vector3(10, 0, 0), dt: 0.5, nature: ValueNature.Delta), new Vector3(5, 0, 0));
+        Near(Run(new ScaleModifier { ByDeltaTime = true }, new Vector3(10, 0, 0), dt: 0.5, nature: ValueNature.Delta), new Vector3(10, 0, 0));
+        Near(Run(new ScaleModifier { ByDeltaTime = true, ScaleDeltaValues = true }, new Vector3(10, 0, 0), dt: 0.5, nature: ValueNature.Delta), new Vector3(5, 0, 0));
         InputSource.ForMouseMotion().Nature.Should().Be(ValueNature.Delta);
         InputSource.ForMousePosition().Nature.Should().Be(ValueNature.Absolute);
         InputSource.ForKey(Key.A).Nature.Should().Be(ValueNature.State);

@@ -370,11 +370,6 @@ public partial class InputPlayer : Node, ISourceReader
     public void AddContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
         => AddContextCore(context, PriorityOf(context, priority), options, direct: true);
 
-    /// <summary>Kept for code compiled against the integer signature; see <see cref="AddContext(EnhancedInputMappingContext, int?, ContextOptions)"/>.</summary>
-    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public void AddContext(EnhancedInputMappingContext context, int priority, ContextOptions options)
-        => AddContextCore(context, priority, options, direct: true);
-
     /// <summary>The priority a context is activated at: the one given, else the context's default.</summary>
     internal static int PriorityOf(EnhancedInputMappingContext context, int? priority) => priority ?? context?.DefaultPriority ?? 0;
 

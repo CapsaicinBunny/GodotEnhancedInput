@@ -373,7 +373,7 @@ public readonly struct ActionPrompt
     /// <summary>The source's own name, without a chord.</summary>
     public string SourceText { get; }
 
-    /// <summary>The prompt of the action the binding is chorded with (see <see cref="ChordTrigger"/>), or empty.</summary>
+    /// <summary>The prompt of the action the binding is chorded with (see <see cref="ConditionTrigger.RequiredAction"/>), or empty.</summary>
     public string ChordText { get; }
 
     /// <summary>The action the prompt is for.</summary>

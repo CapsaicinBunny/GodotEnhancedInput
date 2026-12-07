@@ -6,7 +6,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// The editor of an action, mapping context or config property on the plugin's own resources (a condition's action, a
-/// combo step's action…): one dropdown of the project's files of that kind, in place of Godot's resource slot, so the
+/// macro step's action…): one dropdown of the project's files of that kind, in place of Godot's resource slot, so the
 /// property has a single editor under its own name.
 /// </summary>
 [Tool]

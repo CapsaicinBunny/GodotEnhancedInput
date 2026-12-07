@@ -780,7 +780,7 @@ public partial class SequenceWorkspace
 
     private static string StepTitle(SequenceNode step) => step switch
     {
-        TriggerNode { Trigger: { } trigger } => InspectorName(trigger.GetType()),
+        TriggerNode { Triggers: [{ } trigger, ..] } => InspectorName(trigger.GetType()),
         _ => InspectorName(step.GetType()),
     };
 
@@ -824,7 +824,7 @@ public partial class SequenceWorkspace
             types, categories, Ui.Trigger, type =>
             {
                 SequenceNode made = typeof(InputTrigger).IsAssignableFrom(type)
-                    ? new TriggerNode { Trigger = (InputTrigger)Activator.CreateInstance(type) }
+                    ? new TriggerNode { Triggers = { (InputTrigger)Activator.CreateInstance(type) } }
                     : (SequenceNode)Activator.CreateInstance(type);
                 made.Id = 0;
                 _selectAfterBuild = made;
@@ -1408,7 +1408,7 @@ public partial class SequenceWorkspace
                     raiseRow.AddChild(raises);
                     _form.AddChild(raiseRow);
                 }
-                _form.AddChild(PropertyForm.Build(step, form, new[] { nameof(TriggerNode.Trigger), nameof(TriggerNode.Triggers) }));
+                _form.AddChild(PropertyForm.Build(step, form, new[] { nameof(TriggerNode.Triggers) }));
                 if (step.TakesValue) _form.AddChild(ui.MutedLabel("Its triggers and the modifiers on its value are in its box: + adds, click one to edit it.", small: true, wrap: true));
                 var stages = macroTrigger?.Sequence == null ? null : SequenceStages.Of(macroTrigger.Sequence);
                 var row = ui.Row(6);

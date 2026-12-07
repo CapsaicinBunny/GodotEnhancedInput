@@ -10,18 +10,6 @@ namespace GodotEnhancedInput.Tests.Core;
 public class ProjectHealthTests
 {
     [Fact]
-    public void HysteresisReleaseThreshold_IsTheTriggersOneReleaseThreshold()
-    {
-        var hysteresis = new HysteresisTrigger { PressThreshold = 0.6f, ReleaseThreshold = 0.3f };
-        InputTrigger asTrigger = hysteresis;
-        asTrigger.ReleaseThreshold.Should().Be(0.3f, "one property, whichever type it is read as");
-        hysteresis.Get("ReleaseThreshold").AsSingle().Should().Be(0.3f, "and the one Godot saves and loads");
-        hysteresis.Set("ReleaseThreshold", 0.2f);
-        hysteresis.Band.Should().BeApproximately(0.4f, 1e-6f, "the band follows a value set through Godot");
-        hysteresis.GetPropertyList().Count(p => p["name"].AsString() == "ReleaseThreshold").Should().Be(1, "saved once, under the name older files use");
-    }
-
-    [Fact]
     public void AConfigsPromptIcons_DrawThePlayersPrompts()
     {
         var jump = Make.Action("jump");

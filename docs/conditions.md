@@ -52,6 +52,7 @@ The Graph tab uses the same builder for a step's **Only** and a macro's **Cancel
 |---|---|---|
 | `ActionHeldCondition` | Another action's input is held: non-zero this step, before its triggers. Works for an action whose own triggers only fire on the press. ("Aim is held") | `Action` |
 | `ActionTriggeredCondition` | Another action is triggered this step ("Sprint activated"); this is what a chord checks. | `Action` |
+| `ActionEventCondition` | Another action raises one of the chosen events (started, ongoing, triggered, completed, canceled) at this very step ("the moment Block triggers"). It holds only at the steps the events are raised in. An action that stays triggered (no triggers, or Down, held) raises Triggered at every step, so there it holds as `ActionTriggeredCondition` does; the two differ for a one-shot trigger (Pressed, for one): in the later steps of the frame it fired in, the action still reads as triggered, so `ActionTriggeredCondition` holds, but no new event is raised, so this one does not. As a macro's Cancel When, it cancels the macro at the step the other action triggers. | `Action`, `Events` |
 | `ActionValueCondition` | A field of another action's value, or its magnitude (`Component` −1), is above, below, between or outside levels ("Brake above 50 %"). | `Action`, `Comparison`, `Level`, `UpperLevel`, `Field`, `Component` |
 | `ActionStatusCondition` | Another action's reading has a status: present, valid, actuated, tracked (position, rotation, velocity), a pen hovering or erasing, an Enum option latched, or a skeleton's joint tracked ("head rotation tracked", "hand's index tip tracked"). It reads the flags every structured value carries, so one condition covers every kind. | `Action`, `Status`, `Joint` |
 | `OptionCondition` | An Enum action's current option is the given one ("fire mode is burst"). | `Action`, `Option` |
@@ -143,6 +144,7 @@ combinations, on bindings and actions:
 | `condition-cycle` | Error | A condition holds itself, directly or through others (an All of holding a Not that holds the All of). It never holds. |
 | `condition-status-kind` | Warning | A Status condition asks for something the action's kind never has (a pose hovering). |
 | `unknown-option` | Warning | An Option condition names an option its Enum action does not have, or its action is not an Enum. |
+| `condition-no-events` | Warning | An Action Event condition has no event picked in `Events`: it never holds. |
 
 ## Writing your own
 

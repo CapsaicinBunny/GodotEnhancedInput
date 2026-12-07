@@ -347,14 +347,14 @@ public class SkeletonAndCustomTests
     }
 
     [Fact]
-    public void UnknownPayloadTypes_AreSkipped_AndOlderFormatsStillLoad()
+    public void UnknownPayloadTypes_AreSkipped_AndOtherFormatsAreRefused()
     {
         var json = "{\"format\":3,\"ticks\":[{\"dt\":0.016,\"in\":[{\"t\":\"custom\",\"name\":\"glove/bends\",\"dev\":0,\"v\":[1,0,0],\"flags\":15,\"seq\":4,"
                    + "\"payload\":{\"type\":\"nobody.knows/v9\",\"data\":[1]}},{\"t\":\"virtual\",\"name\":\"x\",\"v\":[1,0,0]}]}]}";
         var recording = InputRecording.FromJson(json);
         recording.Should().NotBeNull("an unknown payload type does not break the recording");
         recording.Ticks[0].Inputs.Should().ContainSingle(i => i.Kind == RecordedInputKind.Virtual, "only the unreadable entry is skipped");
-        InputRecording.FromJson("{\"format\":2,\"ticks\":[{\"dt\":0.016}]}").Should().NotBeNull();
+        InputRecording.FromJson("{\"format\":2,\"ticks\":[{\"dt\":0.016}]}").Should().BeNull();
         InputRecording.FromJson("{\"format\":4,\"ticks\":[]}").Should().BeNull();
     }
 

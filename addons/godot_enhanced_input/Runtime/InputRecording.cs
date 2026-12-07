@@ -222,15 +222,15 @@ public sealed class InputRecording
     }
 
     /// <summary>
-    /// The JSON format written: 2 adds committed poses, structured injections (every lane, flag and the
-    /// phase) and enum selections at the start; 3 adds committed skeletons and custom values and the records of
-    /// injected ones. Formats 1 and 2 still load.
+    /// The JSON format written and read: committed poses, skeletons and custom values, structured injections (every lane,
+    /// flag, the phase and the record) and enum selections at the start. A recording of another format is refused.
     /// </summary>
     public const int FormatVersion = 3;
 
     /// <summary>
     /// Reads a recording from JSON text, or returns null (with a warning saying why). Entries of unknown types are
-    /// skipped; a malformed entry is skipped with a warning and the rest still loads; a newer format is refused.
+    /// skipped; a malformed entry is skipped with a warning and the rest still loads; a recording of an older or newer
+    /// format than <see cref="FormatVersion"/> is refused.
     /// </summary>
     public static InputRecording FromJson(string text)
     {
@@ -241,10 +241,11 @@ public sealed class InputRecording
                 GD.PushWarning("[GodotEnhancedInput] Not an input recording (no \"ticks\").");
                 return null;
             }
-            int format = (int?)root["format"] ?? 1;
-            if (format > FormatVersion)
+            int format = (int?)root["format"] ?? 1;   // no number: taken as the first format
+            if (format != FormatVersion)
             {
-                GD.PushWarning($"[GodotEnhancedInput] The recording has format {format}, newer than this version reads ({FormatVersion}); it is not loaded.");
+                string age = format > FormatVersion ? "newer" : "older";
+                GD.PushWarning($"[GodotEnhancedInput] The recording has format {format}, {age} than the one this version reads ({FormatVersion}); it is not loaded.");
                 return null;
             }
             var recording = new InputRecording { Notes = (string)root["notes"] ?? string.Empty };

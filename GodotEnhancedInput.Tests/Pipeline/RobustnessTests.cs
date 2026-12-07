@@ -28,12 +28,12 @@ public class RobustnessTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void ActionLevel_Tap_And_HoldRelease()
+    public void ActionLevel_Tap_And_HoldOnRelease()
     {
         var tap = Make.Action("tap");
         tap.Triggers.Add(new TapTrigger { TapSeconds = 0.1f });
         var throwIt = Make.Action("throw");
-        throwIt.Triggers.Add(new HoldReleaseTrigger { HoldSeconds = 0.05f });
+        throwIt.Triggers.Add(new HoldTrigger { FireOnRelease = true, HoldSeconds = 0.05f });
         using var rig = new Rig().Add(Make.Context("C", Make.Bind(tap, Key.T), Make.Bind(throwIt, Key.Y)));
 
         rig.Press(Key.T).Press(Key.Y).Tick(4).Release(Key.T).Release(Key.Y).Tick();
@@ -104,17 +104,15 @@ public class RobustnessTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void BlockedCombo_DoesNotAdvance()
+    public void BlockedActionMacro_DoesNotAdvance()
     {
         var a = Make.Action("a");
         var b = Make.Action("b");
         var special = Make.Action("special");
-        var combo = new ComboTrigger();
-        combo.Steps.Add(ComboStep.Create(a));
-        combo.Steps.Add(ComboStep.Create(b));
+        var macro = Make.Macro(new[] { Make.Step(a), Make.Step(b) });
         var top = Make.Context("top", Make.Bind(a, Key.J, new PressedTrigger()), Make.Bind(b, Key.K, new PressedTrigger()));
         top.BlockLowerPriority = true;
-        using var rig = new Rig().Add(Make.Context("low", Make.Bind(special, InputSource.Nothing(), combo))).Add(top, 10);
+        using var rig = new Rig().Add(Make.Context("low", Make.Bind(special, InputSource.Nothing(), macro))).Add(top, 10);
 
         rig.Press(Key.J).Tick().Release(Key.J).Tick().Press(Key.K).Tick();
         rig.Player.GetPhase(special).Should().Be(TriggerPhase.Idle);
@@ -250,7 +248,7 @@ public class RobustnessTests(EngineFixture fixture)
         push.Accumulation = ValueAccumulation.Sum;
         using var rig = new Rig().Add(Make.Context("C",
             Make.Bind(shift, Key.Shift),
-            Make.Bind(push, Key.Space, new ChordTrigger { ChordAction = shift }),
+            Make.Bind(push, Key.Space, new ConditionTrigger { Condition = ActionTriggeredCondition.Of(shift) }),
             Make.Bind(push, Key.D)));
 
         rig.Press(Key.Space).Press(Key.D).Tick();

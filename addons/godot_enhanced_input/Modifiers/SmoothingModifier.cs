@@ -37,7 +37,7 @@ public enum SmoothingMode
 [Tool]
 public partial class SmoothingModifier : InputModifier
 {
-    private protected SmoothingMode _mode = SmoothingMode.Average;
+    private SmoothingMode _mode = SmoothingMode.Average;
 
     /// <summary>How it smooths.</summary>
     [Export]

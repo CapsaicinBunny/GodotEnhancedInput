@@ -279,23 +279,16 @@ public class SequenceTests
     }
 
     [Fact]
-    public void FromCombo_BehavesAsTheCombo()
+    public void AMacroOfActions_StepsInTime_AndItsCancelActionBreaksIt()
     {
         var a = Make.Action("a");
         var b = Make.Action("b");
         var stop = Make.Action("stop");
-        var combo = new ComboTrigger();
-        combo.Steps.Add(ComboStep.Create(a));
-        combo.Steps.Add(ComboStep.Create(b, timeLimit: 0.3f));
-        combo.CancelActions.Add(stop);
-        var sequence = SequenceBuilder.FromCombo(combo);
-        sequence.Nodes.OfType<PressNode>().Should().HaveCount(2);
-        sequence.Nodes.OfType<PressNode>().Last().MaxSeconds.Should().Be(0.3f);
-        sequence.CancelWhen.Should().BeOfType<AnyOfCondition>();
+        var macro = Make.Macro(new[] { Make.Step(a), Make.Step(b, within: 0.3f) }, cancel: new[] { stop });
 
         var special = Make.Action("special");
         using var rig = new Rig().Add(Make.Context("C",
-            Make.Bind(special, InputSource.Nothing(), new SequenceTrigger { Sequence = sequence }),
+            Make.Bind(special, InputSource.Nothing(), macro),
             Make.Bind(a, Godot.Key.J, new PressedTrigger()), Make.Bind(b, Godot.Key.K, new PressedTrigger()), Make.Bind(stop, Godot.Key.L, new PressedTrigger())));
         rig.Tick();
         Tap(rig, Godot.Key.J);
@@ -537,27 +530,5 @@ public class SequenceTests
             modifier.GraphPosition.Y.Should().BeGreaterThan(stepsBottom, "modifiers sit under the steps");
         quantize.GraphPosition.X.Should().BeGreaterThan(hysteresis.GraphPosition.X, "a chain runs left to right, in its order");
         Box(quantize).End.X.Should().BeLessThanOrEqualTo(press.GraphPosition.X, "and ends left of the step it feeds");
-    }
-
-    [Fact]
-    public void AnIncompleteCombo_BecomesAMacroThatStaysInert()
-    {
-        var jump = EnhancedInputAction.Button("jump");
-        var spin = EnhancedInputAction.Button("spin");
-        var combo = new ComboTrigger();
-        combo.Steps.Add(ComboStep.Create(jump));
-        combo.Steps.Add(null);
-        var sequence = SequenceBuilder.FromCombo(combo);
-        sequence.Nodes.OfType<PressNode>().Should().HaveCount(2, "the empty step is kept, to fill in");
-
-        using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, Godot.Key.Space),
-            Make.Bind(spin, InputSource.Nothing(), new SequenceTrigger { Sequence = sequence })));
-        bool fired = false;
-        for (int i = 0; i < 4; i++)
-        {
-            rig.Press(Godot.Key.Space).Tick().Release(Godot.Key.Space).Tick();
-            fired |= rig.Player.WasTriggered(spin);
-        }
-        fired.Should().BeFalse("the combo never fired with a step missing, and neither does its macro");
     }
 }

@@ -46,7 +46,7 @@ tracked values, ownership by device identity). What is tested and what still nee
   (keep the last direction, the recent peak, or a value while another action is held).
 - **Triggers** decide when an action fires: down, pressed, released, hold (or charge and release),
   tap (single, double or more, mashing), toggle, pulse (or key-style repeat), threshold (crossing or
-  while above), flick, distance, gaze dwell, combo, and conditions — with explicit, implicit and
+  while above), flick, distance, gaze dwell, and conditions — with explicit, implicit and
   blocker roles.
 - **Conditions** are their own resources, shared by triggers and modifiers: another action held,
   triggered or above a level, the device or control scheme in use, a context active, a time, a
@@ -197,7 +197,7 @@ Or put the whole game's input in one `EnhancedInputConfig` resource — actions,
 schemes, default settings — set it on the autoload, and switch contexts by id:
 `player.ActivateContext("vehicle")`.
 
-The demo in `addons/godot_enhanced_input_demo` shows chords, tap-versus-hold on one key, a combo,
+The demo in `addons/godot_enhanced_input_demo` shows chords, tap-versus-hold on one key, a combo (a macro),
 pulses, a blocking pause menu with a rebinding panel, joining with a second joypad and on-screen
 touch controls (F2 on desktop). Open `demo.tscn` and press F6.
 
@@ -211,7 +211,7 @@ touch controls (F2 on desktop). Open `demo.tscn` and press F6.
 | [Concepts](docs/concepts.md) | actions and values (incl. rotations), sources, contexts, the tick and event timing, phases and events, cut-off input, injected input |
 | [Sources and devices](docs/sources-and-devices.md) | every source kind and its text form, composites, the device registry, identity and reconnection, controller families, device profiles, backends, XR, eye trackers, tracked values, haptics, force feedback |
 | [Modifiers](docs/modifiers.md) | every modifier, recipes, writing your own |
-| [Triggers](docs/triggers.md) | every trigger, roles, chords, combos, tap versus hold, writing your own |
+| [Triggers](docs/triggers.md) | every trigger, roles, chords, combos as macros, tap versus hold, writing your own |
 | [Sequences and macros](docs/sequences.md) | macros as graphs of presses, chords, stick motions, waits and events; the Graph tab, recording and testing |
 | [Conditions](docs/conditions.md) | conditions shared by triggers and modifiers: other actions, device, control scheme, context, time, settings, code; All of, Any of, Not |
 | [Rebinding](docs/rebinding.md) | rebindable bindings, slots, conflicts, capture, composite parts, named profiles and presets |

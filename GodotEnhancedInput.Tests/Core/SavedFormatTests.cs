@@ -89,7 +89,7 @@ public class SavedFormatTests
         """;
 
     // A macro with every kind of input step: press on an input and on an action, motion on a stick and on an action,
-    // and trigger steps in the old one-trigger form and the current list form.
+    // and trigger steps on an input and on an action.
     internal const string OldMacro = $$"""
         [gd_resource type="Resource" format=3]
 
@@ -152,10 +152,10 @@ public class SavedFormatTests
         Action = SubResource("dash")
         Id = 5
 
-        [sub_resource type="Resource" id="trigger_old"]
+        [sub_resource type="Resource" id="trigger_input"]
         script = ExtResource("5")
         Input = SubResource("key_f")
-        Trigger = SubResource("hold")
+        Triggers = Array[ExtResource("9")]([SubResource("hold")])
         Id = 6
 
         [sub_resource type="Resource" id="trigger_action"]
@@ -167,7 +167,7 @@ public class SavedFormatTests
 
         [resource]
         script = ExtResource("1")
-        Nodes = Array[ExtResource("2")]([SubResource("press_action"), SubResource("press_input"), SubResource("motion_input"), SubResource("motion_action"), SubResource("trigger_old"), SubResource("trigger_action")])
+        Nodes = Array[ExtResource("2")]([SubResource("press_action"), SubResource("press_input"), SubResource("motion_input"), SubResource("motion_action"), SubResource("trigger_input"), SubResource("trigger_action")])
         """;
 
     /// <summary>Writes a text to a file of its own and loads it fresh (sub-resources too).</summary>
@@ -220,10 +220,11 @@ public class SavedFormatTests
             "IntentionalIssues" } },
         { nameof(EnhancedInputConfig), new[] { "Id", "Name", "Actions", "Contexts", "StartupContexts", "Modes", "DefaultMode", "DefaultSettings",
             "HapticEffects", "TouchLayouts", "PromptIcons", "Layouts", "ProfilePresets", "Description" } },
-        { nameof(PressNode), new[] { "Source", "Input", "Action", "Moment", "ActionMoment", "HoldSeconds" } },
+        { nameof(PressNode), new[] { "Source", "Input", "Action", "Moment", "ActionMoment", "HoldSeconds", "AnyOfEvents" } },
         { nameof(MotionNode), new[] { "Source", "Input", "Action", "Kind", "Direction", "SectorDegrees", "Sense", "Degrees", "ReverseToleranceDegrees",
             "MaxJumpDegrees", "MinRadius", "ChargeSeconds", "FlickSeconds", "FlickRestRadius", "FlickRadius", "FlickTowardsDirection" } },
         { nameof(TriggerNode), new[] { "Source", "Input", "Action", "Triggers" } },
+        { nameof(InputSequence), new[] { "Nodes", "Links", "ValueLinks", "CancelWhen", "StrictOrder", "ToleranceSeconds", "RestartWithLatePress" } },
     };
 
     private static GodotObject Create(string type) => type switch
@@ -233,6 +234,7 @@ public class SavedFormatTests
         nameof(EnhancedInputConfig) => new EnhancedInputConfig(),
         nameof(PressNode) => new PressNode(),
         nameof(MotionNode) => new MotionNode(),
+        nameof(InputSequence) => new InputSequence(),
         _ => new TriggerNode(),
     };
 
@@ -369,10 +371,10 @@ public class SavedFormatTests
         motionAction.Source.Should().Be(StepSource.Action);
         motionAction.Action.Should().BeSameAs(pressAction.Action, "one sub-resource");
 
-        var triggerOld = macro.Nodes[4].Should().BeOfType<TriggerNode>().Subject;
-        triggerOld.Source.Should().Be(StepSource.Input);
-        triggerOld.Input.Should().BeSameAs(pressInput.Input);
-        triggerOld.Triggers.Should().ContainSingle().Which.Should().BeOfType<HoldTrigger>().Which.HoldSeconds.Should().Be(0.8f);
+        var triggerInput = macro.Nodes[4].Should().BeOfType<TriggerNode>().Subject;
+        triggerInput.Source.Should().Be(StepSource.Input);
+        triggerInput.Input.Should().BeSameAs(pressInput.Input);
+        triggerInput.Triggers.Should().ContainSingle().Which.Should().BeOfType<HoldTrigger>().Which.HoldSeconds.Should().Be(0.8f);
 
         var triggerAction = macro.Nodes[5].Should().BeOfType<TriggerNode>().Subject;
         triggerAction.Source.Should().Be(StepSource.Action);

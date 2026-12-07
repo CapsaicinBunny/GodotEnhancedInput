@@ -763,12 +763,15 @@ public class StructuredValueTests
     }
 
     [Fact]
-    public void FormatOneRecordings_StillLoad()
+    public void RecordingsOfAnotherFormat_AreRefused()
     {
-        var json = "{\"format\":1,\"notes\":\"old\",\"ticks\":[{\"dt\":0.016,\"in\":[{\"t\":\"inject\",\"name\":\"jump\",\"v\":[1,0,0]}]}]}";
-        var recording = InputRecording.FromJson(json);
+        string Json(string format) => "{" + format + "\"notes\":\"old\",\"ticks\":[{\"dt\":0.016,\"in\":[{\"t\":\"inject\",\"name\":\"jump\",\"v\":[1,0,0]}]}]}";
+        var recording = InputRecording.FromJson(Json($"\"format\":{InputRecording.FormatVersion},"));
         recording.Should().NotBeNull();
         recording.Ticks[0].Inputs[0].Kind.Should().Be(RecordedInputKind.Inject);
+        InputRecording.FromJson(Json("\"format\":1,")).Should().BeNull("an older format is refused");
+        InputRecording.FromJson(Json("\"format\":2,")).Should().BeNull("an older format is refused");
+        InputRecording.FromJson(Json(string.Empty)).Should().BeNull("no format number is taken as the first format");
         InputRecording.FromJson("{\"format\":99,\"ticks\":[]}").Should().BeNull("a newer format is refused");
     }
 

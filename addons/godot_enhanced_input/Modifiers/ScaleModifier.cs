@@ -12,7 +12,7 @@ namespace GodotEnhancedInput;
 [Tool]
 public partial class ScaleModifier : InputModifier
 {
-    private protected bool _byScreenDpi, _byFieldOfView, _byDeltaTime;
+    private bool _byScreenDpi, _byFieldOfView, _byDeltaTime;
 
     /// <summary>Factor per component (rotations: X scales the angle).</summary>
     [Export] public Vector3 Scale { get; set; } = Vector3.One;
