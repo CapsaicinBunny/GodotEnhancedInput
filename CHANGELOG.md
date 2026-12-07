@@ -6,6 +6,9 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 ## [Unreleased] — project health, legacy removed
 
 ### Added
+- A validation harness for the runtime work (docs/architecture.md §7): trace files and a recorder of every
+  evaluation step, a comparer that reports the first divergent step with a replay command, golden traces, seeded
+  property traces with shrinking, and latency tests through Godot's input path and real frames (RTV-4 … RTV-7).
 - Macros can do everything a combo did: `InputSequence.StrictOrder` (a step's action firing out of turn starts the run
   over, from that press if it is the first step's; actions the step waited for reads, as a Trigger or Chord step on
   them, are not strays), `InputSequence.ToleranceSeconds` (a step done shortly before its turn still counts),
@@ -18,12 +21,48 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   Action Event condition with no event picked), both warnings: such a step is never done, such a condition never holds.
 
 ### Changed
+- Layout overrides belong to their context: on a binding several contexts hold, an override for one context no
+  longer applies to the others, and `Set…`, `GetOverride` and `Reset` work on the context they are given only
+  (they used to reach another context's override for the same binding id). A player lookup with no context uses
+  the first of its known contexts that holds the binding. Share a rebind across contexts with a rebind ID (RTV-13).
+  **Migration:** a saved layout that relied on one context's override reaching the others now leaves those contexts
+  with the base binding. Give each of them its own override (edit the binding in each context), or share the
+  rebind through a rebind ID. Read the context an action's input came from
+  with the new `ActionState.SourceContext`.
 - A macro with no step to wait for (`sequence-no-steps`) is an error.
 - The dock's card for a Condition trigger says what it does with which condition ("Require: Shift triggered"), and a
   condition made in place shows what it asks wherever a card lists it.
 - The Graph tab's test view says why a run broke (too late, cancelled, out of turn) also when a new run began at once.
 
 ### Fixed
+- A layout can give one binding a rebind slot of its own in each context that has it: slots, conflicts, prompts and
+  the compiled bindings now resolve the slot, and the profile override it reads, in that context. Rebinding the slot
+  in one context no longer changes the other. `GetEffectiveSource`, `GetEffectiveRebindId`, `GetEffectiveGroups`,
+  `GetEffectiveControllers`, `GetEffectiveTriggers`, `GetEffectivePromptGlyph` and `IsBindingActive` take an optional
+  context (RTV-1).
+- An action's own modifiers see the nature of the bindings that gave its value: mouse acceleration on the action no
+  longer changes when an idle alternate binding (a key) has an event in the same tick (RTV-2). **Behaviour change**
+  for every action-level modifier that reads the nature: a `ScaleModifier` by delta time or a per-second
+  `IntegrateModifier` on an action bound to mouse motion and a stick used to scale the motion too (the idle stick
+  made the value held state); it now leaves motion alone and scales the value only while the stick also gives one.
+  Put such a modifier on each binding when the two inputs must be treated apart.
+- Modifiers wired into a macro step sample once per tick and measure delta inputs over the tick, as a binding's
+  modifiers do, so a smoothed or accelerated step no longer depends on how many input events the tick had (RTV-3).
+- A binding hidden by a higher context while it gave its action input now cuts the action off (`Blocked`, or
+  `Paused`) even when another binding of the action is still read but gives nothing: before, the action completed as
+  if released and reported a Released input edge (RTV-8). While another binding still gives input, the action goes on
+  uncut.
+- When an action's input ends, its events name the binding the input came from, not the first binding listed
+  (RTV-9).
+- A held binding that a layout switch changes ends as `LayoutChanged`, as documented, instead of
+  `BindingChanged` (RTV-10).
+- Prompt glyphs and icons are drawn for the controllers the player's layout limits a binding to in the prompt's
+  context, not the binding's own: `ActionPrompt.Controllers` (new) carries them (RTV-11).
+- Structured actions (poses, rays, contacts, pens, options, skeletons, custom values): hiding the owning binding cuts
+  the action off (`Blocked`, or `Paused`) instead of ending it as released or losing track of where it came from.
+  A contact taken away gives its final sample as `Canceled`; another contact or pen takes over with an activation of
+  its own instead of continuing the stroke; an option keeps or resets its selection by its policy without a Released
+  edge; ends name the binding the input came from (RTV-12).
 - The Graph tab no longer recurses forever (crashing the editor) when editing a macro that lives in a mapping
   context rather than a layout: the edit goes to the context.
 - A config's `PromptIcons` and `ProfilePresets` now do something: the player draws prompts with the config's icons
@@ -32,6 +71,8 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - The dock and the prompts agree on every input's device kind (an InputMap action is *Other* in both).
 
 ### Removed
+- `RebindConflict`'s three-argument constructor, which took the binding's own rebind id whatever the layout and the
+  context; pass the effective rebind id to the four-argument one (`InputPlayer.GetEffectiveRebindId(binding, context)`).
 - Dead editor and runtime leftovers (unused colours, icon and badge helpers in the dock, an unused flag and a
   cached name in the runtime).
 - **The fourteen superseded modifier and trigger types**, kept until now so older saves loaded. Nothing was ever

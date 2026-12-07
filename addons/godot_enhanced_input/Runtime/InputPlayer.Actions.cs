@@ -100,6 +100,9 @@ public partial class InputPlayer
         return injection;
     }
 
+    /// <summary>An action's state if the player has one, without creating it (tools that must not change the player).</summary>
+    internal bool TryPeekState(EnhancedInputAction action, out ActionState state) => _states.TryGetValue(action, out state);
+
     /// <summary>The state of an action for this player (an idle state if it has never been evaluated).</summary>
     public ActionState GetState(EnhancedInputAction action) => action == null ? null : GetOrCreateState(action);
 

@@ -89,14 +89,15 @@ public partial class InputPlayer
     /// source. Reading never changes the profile: an override saved under a former id is moved to the current id
     /// when the profile and the binding's context meet (the profile given to the player, the context activated or
     /// registered for rebinding, or its layout selected), and the profile raises <see cref="InputProfile.Changed"/> then.
+    /// <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.
     /// </summary>
-    public InputSource GetEffectiveSource(ActionBinding binding) => GetEffectiveSource(binding, LayoutSource(binding));
+    public InputSource GetEffectiveSource(ActionBinding binding, EnhancedInputMappingContext context = null)
+        => binding == null ? null : EffectiveSource(binding, GetEffectiveRebindId(binding, context), LayoutSource(binding, context));
 
-    // The profile's override, else the source the layout gives the binding.
-    private InputSource GetEffectiveSource(ActionBinding binding, InputSource layoutSource)
+    // The profile's override for the binding's slot (as the layout has it in the binding's context), else the source the
+    // layout gives the binding there.
+    private InputSource EffectiveSource(ActionBinding binding, string rebindId, InputSource layoutSource)
     {
-        if (binding == null) return null;
-        string rebindId = GetEffectiveRebindId(binding);   // a layout may rebind it by a slot of its own
         if (string.IsNullOrEmpty(rebindId)) return layoutSource;
         return TryGetProfileOverride(binding, rebindId, out var source) ? source : layoutSource;
     }
@@ -178,17 +179,17 @@ public partial class InputPlayer
         {
             foreach (var binding in GetBindings(context))
             {
-                string rebindId = GetEffectiveRebindId(binding);
+                string rebindId = GetEffectiveRebindId(binding, context);
                 if (binding == null || string.IsNullOrEmpty(rebindId)) continue;
                 if (!byId.TryGetValue(rebindId, out var slot))
                 {
-                    var current = GetEffectiveSource(binding);
+                    var current = GetEffectiveSource(binding, context);
                     slot = new RebindSlot(rebindId)
                     {
                         DisplayName = string.IsNullOrEmpty(binding.RebindDisplayName) ? binding.Action?.GetDisplayName() ?? rebindId : binding.RebindDisplayName,
                         Category = binding.RebindCategory ?? string.Empty,
                         Action = binding.Action,
-                        DefaultSource = LayoutSource(binding),   // the layout's input: resetting a rebind goes back to it
+                        DefaultSource = LayoutSource(binding, context),   // the layout's input: resetting a rebind goes back to it
                         CurrentSource = current,
                         IsOverridden = TryGetProfileOverride(binding, rebindId, out _),
                     };
@@ -229,7 +230,7 @@ public partial class InputPlayer
             contexts = new List<EnhancedInputMappingContext>();
             foreach (var context in known)
                 foreach (var binding in GetBindings(context))
-                    if (binding != null && GetEffectiveRebindId(binding) == id) { contexts.Add(context); break; }
+                    if (binding != null && GetEffectiveRebindId(binding, context) == id) { contexts.Add(context); break; }
         }
 
         var reportedIds = new HashSet<string>(StringComparer.Ordinal);
@@ -238,10 +239,10 @@ public partial class InputPlayer
             foreach (var binding in GetBindings(context))
             {
                 if (binding == null || binding.Action == null) continue;
-                string rebindId = GetEffectiveRebindId(binding);
+                string rebindId = GetEffectiveRebindId(binding, context);
                 bool rebindable = !string.IsNullOrEmpty(rebindId);
                 if (rebindable && (rebindId == id || reportedIds.Contains(rebindId))) continue;
-                var current = GetEffectiveSource(binding);
+                var current = GetEffectiveSource(binding, context);
                 if (current == null || !current.Overlaps(source)) continue;
                 if (rebindable) reportedIds.Add(rebindId);
                 conflicts.Add(new RebindConflict(context, binding, current, rebindId));
@@ -500,10 +501,10 @@ public partial class InputPlayer
     private ControllerTypes ControllersOf(RebindSlot slot)
     {
         var set = ControllerTypes.None;
-        foreach (var (_, binding) in slot.Bindings)
+        foreach (var (context, binding) in slot.Bindings)
         {
             if (binding == null) continue;
-            var controllers = GetEffectiveControllers(binding);
+            var controllers = GetEffectiveControllers(binding, context);
             if (controllers == ControllerTypes.None) return ControllerTypes.None;
             set |= controllers;
         }

@@ -37,8 +37,8 @@ public partial class ActionBinding : Resource
     /// <summary>
     /// Like <see cref="EnsureId()"/>, but never taking an id another binding of <paramref name="context"/> already goes by:
     /// two bindings of one context that share a rebind slot (rebound together, like a Jump and a Dash on one key) still
-    /// get ids of their own, so a layout can change each alone. Bindings in different contexts that share a slot keep
-    /// sharing their id, so a layout changes them together.
+    /// get ids of their own, so a layout can change each alone. Bindings in different contexts may keep one id: a layout
+    /// override names its context too, so it changes only the binding of that context.
     /// </summary>
     public string EnsureId(EnhancedInputMappingContext context)
     {

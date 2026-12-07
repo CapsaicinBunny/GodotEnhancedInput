@@ -1,0 +1,293 @@
+{
+  "Trace": {
+    "Version": 1,
+    "Scenario": "standard",
+    "Users": 1,
+    "Note": "Shift held, then Space: Jump and the chord Dash in one step",
+    "Ops": [
+      {
+        "At": 1002000,
+        "Name": "Shift",
+        "Pressed": true
+      },
+      {
+        "Kind": "Tick",
+        "At": 1016667,
+        "Delta": 0.016666666666666666
+      },
+      {
+        "At": 1021667,
+        "Name": "Space",
+        "Pressed": true
+      },
+      {
+        "Kind": "Tick",
+        "At": 1033334,
+        "Delta": 0.016666666666666666
+      },
+      {
+        "At": 1034334,
+        "Name": "Space"
+      },
+      {
+        "At": 1034334,
+        "Name": "Shift"
+      },
+      {
+        "Kind": "Tick",
+        "At": 1050001,
+        "Delta": 0.016666666666666666
+      }
+    ]
+  },
+  "Log": {
+    "Steps": [
+      {
+        "Kind": "BeforeEvent",
+        "Time": 0.001999960000799984,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 0, tick 0, step 0 (BeforeEvent at 2 ms)"
+      },
+      {
+        "Step": 1,
+        "Kind": "Event",
+        "Time": 0.001999960000799984,
+        "Changed": [
+          {
+            "Action": "shift",
+            "Phase": "Triggered",
+            "Value": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Pressed",
+            "Down": true
+          }
+        ],
+        "Events": [
+          {
+            "Action": "shift",
+            "Event": "Started",
+            "Binding": "shift_key"
+          },
+          {
+            "Action": "shift",
+            "Event": "Triggered",
+            "Binding": "shift_key"
+          }
+        ],
+        "Where": "user 0, tick 0, step 1 (Event at 2 ms)"
+      },
+      {
+        "Step": 2,
+        "Kind": "Frame",
+        "Time": 0.016666666666666666,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 0, tick 0, step 2 (Frame at 16.667 ms)"
+      },
+      {
+        "Tick": 1,
+        "Kind": "BeforeEvent",
+        "Time": 0.00499990000199996,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 0, tick 1, step 0 (BeforeEvent at 5 ms)"
+      },
+      {
+        "Tick": 1,
+        "Step": 1,
+        "Kind": "Event",
+        "Time": 0.00499990000199996,
+        "Changed": [
+          {
+            "Action": "jump",
+            "Phase": "Triggered",
+            "Value": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Pressed",
+            "Down": true
+          },
+          {
+            "Action": "shift",
+            "Phase": "Triggered",
+            "Value": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "Down": true
+          },
+          {
+            "Action": "dash",
+            "Phase": "Triggered",
+            "Value": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Pressed",
+            "Down": true
+          }
+        ],
+        "Events": [
+          {
+            "Action": "jump",
+            "Event": "Started",
+            "Binding": "jump_key"
+          },
+          {
+            "Action": "jump",
+            "Event": "Triggered",
+            "Binding": "jump_key"
+          },
+          {
+            "Action": "dash",
+            "Event": "Started",
+            "Binding": "dash_chord"
+          },
+          {
+            "Action": "dash",
+            "Event": "Triggered",
+            "Binding": "dash_chord"
+          }
+        ],
+        "Where": "user 0, tick 1, step 1 (Event at 5 ms)"
+      },
+      {
+        "Tick": 1,
+        "Step": 2,
+        "Kind": "Frame",
+        "Time": 0.016666666666666666,
+        "Changed": [],
+        "Events": [
+          {
+            "Action": "shift",
+            "Event": "Triggered",
+            "Binding": "shift_key"
+          }
+        ],
+        "Where": "user 0, tick 1, step 2 (Frame at 16.667 ms)"
+      },
+      {
+        "Tick": 2,
+        "Kind": "BeforeEvent",
+        "Time": 0.000999980000399992,
+        "Changed": [
+          {
+            "Action": "jump",
+            "Phase": "Triggered",
+            "Value": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "Down": true
+          },
+          {
+            "Action": "dash",
+            "Phase": "Triggered",
+            "Value": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "Down": true
+          }
+        ],
+        "Events": [],
+        "Where": "user 0, tick 2, step 0 (BeforeEvent at 1 ms)"
+      },
+      {
+        "Tick": 2,
+        "Step": 1,
+        "Kind": "Event",
+        "Time": 0.000999980000399992,
+        "Changed": [
+          {
+            "Action": "jump",
+            "Value": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Released"
+          },
+          {
+            "Action": "dash",
+            "Value": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Released"
+          }
+        ],
+        "Events": [
+          {
+            "Action": "jump",
+            "Event": "Completed",
+            "Reason": "Released",
+            "Binding": "jump_key"
+          },
+          {
+            "Action": "dash",
+            "Event": "Completed",
+            "Reason": "Released",
+            "Binding": "dash_chord"
+          }
+        ],
+        "Where": "user 0, tick 2, step 1 (Event at 1 ms)"
+      },
+      {
+        "Tick": 2,
+        "Step": 2,
+        "Kind": "Event",
+        "Time": 0.000999980000399992,
+        "Changed": [
+          {
+            "Action": "shift",
+            "Value": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Released"
+          }
+        ],
+        "Events": [
+          {
+            "Action": "shift",
+            "Event": "Completed",
+            "Reason": "Released",
+            "Binding": "shift_key"
+          }
+        ],
+        "Where": "user 0, tick 2, step 2 (Event at 1 ms)"
+      },
+      {
+        "Tick": 2,
+        "Step": 3,
+        "Kind": "Frame",
+        "Time": 0.016666666666666666,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 0, tick 2, step 3 (Frame at 16.667 ms)"
+      }
+    ]
+  }
+}

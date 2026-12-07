@@ -286,7 +286,7 @@ public partial class Demo : Node2D
             float progress = 0f;
             if (charge?.Phase == TriggerPhase.Ongoing && charge.SourceBinding != null)
             {
-                var hold = input.GetEffectiveTriggers(charge.SourceBinding)?.OfType<HoldTrigger>().FirstOrDefault();
+                var hold = input.GetEffectiveTriggers(charge.SourceBinding, charge.SourceContext)?.OfType<HoldTrigger>().FirstOrDefault();
                 double duration = (hold?.HoldSeconds ?? 0f) * input.GetSetting(InputTrigger.HoldTimeScaleSetting, 1.0);
                 if (duration > 0) progress = Mathf.Clamp((float)(charge.ElapsedSeconds / duration), 0f, 1f);
             }

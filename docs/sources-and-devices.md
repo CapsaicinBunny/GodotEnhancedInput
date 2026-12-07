@@ -78,6 +78,9 @@ Each source has a nature: **state** (held buttons, stick positions), **delta** (
 mouse motion, scrolling, drags) or **absolute** (positions). Modifiers use it:
 `ScaleModifier` by delta time leaves deltas alone (they are already per tick), `IntegrateModifier` adds
 deltas as they are and treats states as rates, `DifferentiateModifier` turns absolutes into movement.
+An action's own modifiers see the nature of the bindings that gave the value in that step: mouse motion is a
+delta while an idle stick beside it gives nothing, and when both give a value the mix counts as state. Put
+such a modifier on each binding when two inputs of different natures must be treated apart.
 
 ### Composites
 

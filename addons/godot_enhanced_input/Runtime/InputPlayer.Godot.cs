@@ -164,7 +164,7 @@ public partial class InputPlayer
                 var action = binding?.Action;
                 if (action == null || string.IsNullOrEmpty(action.MirrorToInputMap)) continue;
                 _mirrored.Add(action);
-                var source = GetEffectiveSource(binding);
+                var source = GetEffectiveSource(binding, entry.Context);
                 if (source == null) continue;
                 keys.Clear();
                 source.CollectKeys(keys);

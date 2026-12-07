@@ -326,6 +326,8 @@ public partial class InputPlayer
     private void CompilePlan()
     {
         _planDirty = false;
+        _replacedReason = _layoutSwitched ? InputEndReason.LayoutChanged : InputEndReason.BindingChanged;
+        _layoutSwitched = false;
         _layoutSignature = _layout?.Signature ?? 0;
         _actionSettings.Clear();
         _eventLoops.Clear();
@@ -485,7 +487,7 @@ public partial class InputPlayer
         if (!resolved.Enabled) return;
         if (_activeMode != null && !_activeMode.Allows(resolved.Groups)) return;   // not in the active mode's groups (as the layout has them)
 
-        var source = GetEffectiveSource(binding, resolved.Source);
+        var source = EffectiveSource(binding, resolved.RebindId, resolved.Source);
         if (source != null && source.Kind == SourceKind.Composite && source.FindPartCycle() is { } cycle)
         {
             // A composite holding itself would never finish reading: the binding reads nothing (the validator reports it).
@@ -711,7 +713,14 @@ public partial class InputPlayer
             PurgeInactiveSubscriptions();
         }
         FlushSequenceMarkers();   // after the step's events, so a marker's handlers see them
+        StepObserver?.StepEvaluated(this, _tick, _profileStep, _frameTime);
     }
+
+    /// <summary>
+    /// Told about every evaluation step once its events (and sequence markers) are dispatched: trace recording and
+    /// validation tools. Null when nothing watches, which costs one check per step.
+    /// </summary>
+    internal IStepObserver StepObserver;
 
     private void Raise(EnhancedInputAction action, ActionState state, ActionEvents flag)
     {
@@ -777,6 +786,13 @@ public partial class InputPlayer
         // This tick's injections are spent; those made while it ran (callbacks, fire-action events) are the next tick's.
         foreach (var injection in _injections.Values) injection.EndTick();
     }
+}
+
+/// <summary>Watches a player's evaluation steps (see <see cref="InputPlayer.StepObserver"/>).</summary>
+internal interface IStepObserver
+{
+    /// <summary>A step of tick <paramref name="tick"/> ended, <paramref name="secondsIntoTick"/> into it.</summary>
+    void StepEvaluated(InputPlayer player, ulong tick, ProfiledStepKind kind, double secondsIntoTick);
 }
 
 /// <summary>

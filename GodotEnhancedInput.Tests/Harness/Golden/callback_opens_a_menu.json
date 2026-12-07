@@ -1,0 +1,280 @@
+{
+  "Trace": {
+    "Version": 1,
+    "Scenario": "standard",
+    "Users": 1,
+    "Note": "Jump\u0027s Started opens the menu, which takes Space, mid-tick",
+    "Ops": [
+      {
+        "Kind": "OnEvent",
+        "At": 1000000,
+        "Name": "jump",
+        "Text": "Started",
+        "Then": {
+          "Kind": "AddContext",
+          "Name": "menu",
+          "Priority": 10
+        }
+      },
+      {
+        "Kind": "Tick",
+        "At": 1016667,
+        "Delta": 0.016666666666666666
+      },
+      {
+        "At": 1022667,
+        "Name": "Space",
+        "Pressed": true
+      },
+      {
+        "Kind": "Tick",
+        "At": 1033334,
+        "Delta": 0.016666666666666666
+      },
+      {
+        "Kind": "Tick",
+        "At": 1050001,
+        "Delta": 0.016666666666666666
+      },
+      {
+        "At": 1051001,
+        "Name": "Space"
+      },
+      {
+        "Kind": "Tick",
+        "At": 1066668,
+        "Delta": 0.016666666666666666
+      }
+    ]
+  },
+  "Log": {
+    "Steps": [
+      {
+        "Kind": "Frame",
+        "Time": 0.016666666666666666,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 0, tick 0, step 0 (Frame at 16.667 ms)"
+      },
+      {
+        "Tick": 1,
+        "Kind": "BeforeEvent",
+        "Time": 0.005999880002399952,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 0, tick 1, step 0 (BeforeEvent at 6 ms)"
+      },
+      {
+        "Tick": 1,
+        "Step": 1,
+        "Kind": "Event",
+        "Time": 0.005999880002399952,
+        "Changed": [
+          {
+            "Action": "jump",
+            "Phase": "Triggered",
+            "Value": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Pressed",
+            "Down": true
+          },
+          {
+            "Action": "dash",
+            "Phase": "Ongoing",
+            "Value": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Pressed",
+            "Down": true
+          }
+        ],
+        "Events": [
+          {
+            "Action": "jump",
+            "Event": "Started",
+            "Binding": "jump_key"
+          },
+          {
+            "Action": "jump",
+            "Event": "Triggered",
+            "Binding": "jump_key"
+          },
+          {
+            "Action": "dash",
+            "Event": "Started",
+            "Binding": "dash_chord"
+          },
+          {
+            "Action": "dash",
+            "Event": "Ongoing",
+            "Binding": "dash_chord"
+          }
+        ],
+        "Where": "user 0, tick 1, step 1 (Event at 6 ms)"
+      },
+      {
+        "Tick": 1,
+        "Step": 2,
+        "Kind": "Frame",
+        "Time": 0.016666666666666666,
+        "Changed": [
+          {
+            "Action": "jump",
+            "Value": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Pressed",
+            "Cut": "Blocked"
+          },
+          {
+            "Action": "dash",
+            "Value": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Pressed",
+            "Cut": "Blocked"
+          },
+          {
+            "Action": "confirm",
+            "Phase": "Triggered",
+            "Value": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Pressed",
+            "Down": true
+          }
+        ],
+        "Events": [
+          {
+            "Action": "confirm",
+            "Event": "Started",
+            "Binding": "confirm_key"
+          },
+          {
+            "Action": "confirm",
+            "Event": "Triggered",
+            "Binding": "confirm_key"
+          },
+          {
+            "Action": "jump",
+            "Event": "Canceled",
+            "Reason": "Blocked",
+            "Binding": "jump_key"
+          },
+          {
+            "Action": "dash",
+            "Event": "Canceled",
+            "Reason": "Blocked",
+            "Binding": "dash_chord"
+          }
+        ],
+        "Where": "user 0, tick 1, step 2 (Frame at 16.667 ms)"
+      },
+      {
+        "Tick": 2,
+        "Kind": "Frame",
+        "Time": 0.016666666666666666,
+        "Changed": [
+          {
+            "Action": "jump",
+            "Value": [
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "Action": "dash",
+            "Value": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "Cut": "Blocked"
+          },
+          {
+            "Action": "confirm",
+            "Phase": "Triggered",
+            "Value": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "Down": true
+          }
+        ],
+        "Events": [
+          {
+            "Action": "confirm",
+            "Event": "Triggered",
+            "Binding": "confirm_key"
+          }
+        ],
+        "Where": "user 0, tick 2, step 0 (Frame at 16.667 ms)"
+      },
+      {
+        "Tick": 3,
+        "Kind": "BeforeEvent",
+        "Time": 0.000999980000399992,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 0, tick 3, step 0 (BeforeEvent at 1 ms)"
+      },
+      {
+        "Tick": 3,
+        "Step": 1,
+        "Kind": "Event",
+        "Time": 0.000999980000399992,
+        "Changed": [
+          {
+            "Action": "confirm",
+            "Value": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Released"
+          }
+        ],
+        "Events": [
+          {
+            "Action": "confirm",
+            "Event": "Completed",
+            "Reason": "Released",
+            "Binding": "confirm_key"
+          }
+        ],
+        "Where": "user 0, tick 3, step 1 (Event at 1 ms)"
+      },
+      {
+        "Tick": 3,
+        "Step": 2,
+        "Kind": "Frame",
+        "Time": 0.016666666666666666,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 0, tick 3, step 2 (Frame at 16.667 ms)"
+      }
+    ]
+  }
+}

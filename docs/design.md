@@ -1,7 +1,9 @@
 # Godot Enhanced Input — design and requirements
 
 This document describes what Godot Enhanced Input does, how it is built, and how each
-requirement is checked. It is the reference for the staged plan at the end. It is written in
+requirement is checked. It is the reference for the staged plan at the end. The runtime and public API
+planned for 1.0 are described in [architecture.md](architecture.md) and
+[api-proposal.md](api-proposal.md); sections 4 and 5 below describe the runtime and API as they are now. It is written in
 this plugin's own terms; names that appear here are the plugin's own API.
 
 ## 1. Goals
@@ -18,7 +20,7 @@ this plugin's own terms; names that appear here are the plugin's own API.
    key positions are the default, GUI focus keeps its input, and everything is testable
    headless without a window.
 
-Non-goals for 0.1: a custom editor dock (the Inspector is enough), networking/replication.
+Non-goals: networking and replication.
 
 ## 2. Vocabulary
 
@@ -134,7 +136,7 @@ player, never in the resource.
 | EVT-2 | An action's state reports its value, phase, the events of the last tick, the seconds since it started (elapsed) and the seconds spent triggered; both reset when it goes idle. | `StateMachineTests.Timing_ElapsedAndTriggeredSeconds` |
 | EVT-3 | Code can subscribe per action and per event set with C# callbacks (`Bind` returns a handle that unsubscribes), and can poll (`GetValue`, `GetPhase`, `IsTriggered`, `WasStarted`, `WasTriggered`, `WasCompleted`, `WasCanceled`). | `EventTests.Bind_*`, `EventTests.Poll_*` |
 | EVT-4 | The player node emits Godot signals for each event (`ActionStarted`, `ActionOngoing`, `ActionTriggered`, `ActionCompleted`, `ActionCanceled`). | `EventTests.Signals_AreEmitted` |
-| EVT-5 | Callbacks run after the whole tick is evaluated, so a callback reading another action sees this tick's state. | `EventTests.Callbacks_SeeConsistentState` |
+| EVT-5 | Callbacks run after each evaluation step (EVT-8) has evaluated every action it touches, so a callback reading another action sees that step's state. | `EventTests.Callbacks_SeeConsistentState` |
 | EVT-6 | While the scene tree is paused, actions without *trigger when paused* receive no input (so they complete or cancel and stay idle). | `PipelineTests.Paused_OnlyPauseActionsRun` |
 | EVT-7 | Injected input: `InjectInput(action, value)` feeds one tick of value; `StartInjecting`/`StopInjecting` feed it every tick. Injected values go through the action's own modifiers and triggers. | `EventTests.Inject_*` |
 
@@ -255,10 +257,10 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 
 | ID | Requirement | Test |
 |---|---|---|
-| EVT-1 | **Event-accurate time.** A tick evaluates input events one at a time; before each, time passes for the actions it touches under the input as it was; each action's time adds up to the frame's delta. Changes are placed by arrival time when ticking in real time. A long press within one slow frame is not a tap. | `ReviewThreeTests.ALongPressWithinOneSlowFrame_*`, `ReviewThreeTests.WithoutArrivalTimes_*` |
-| EVT-2 | **Once per frame.** Held actions raise steady events at most once per frame whatever else happens; one-shots stay triggered to the frame's end. | `ReviewThreeTests.AHeldAction_FiresOncePerFrame_*`, `EventTests.Poll_ReflectsLastTick` |
-| EVT-3 | **Order across channels.** Each input event is its own step, and actions that read other actions see only the current step's events, so macros of actions keep their order within a frame. | `ReviewThreeTests.AnActionMacro_SeesItsStepsInOrder_*`, `CorrectnessTests.ChordPressedInOrder_*` |
-| EVT-4 | **Held through hiding.** A binding that returns from being hidden with its key held counts it as held all along (no fresh press); callbacks that change contexts mid-tick take effect for the rest of the tick. | `ReviewThreeTests.AKeyHeldThroughAMenu_*`, `DemoTests.DemoScene_Runs_AndOpensTheMenu` |
+| EVT-8 | **Event-accurate time.** A tick evaluates input events one at a time; before each, time passes for the actions it touches under the input as it was; each action's time adds up to the frame's delta. Changes are placed by arrival time when ticking in real time. A long press within one slow frame is not a tap. | `ReviewThreeTests.ALongPressWithinOneSlowFrame_*`, `ReviewThreeTests.WithoutArrivalTimes_*` |
+| EVT-9 | **Once per frame.** Held actions raise steady events at most once per frame whatever else happens; one-shots stay triggered to the frame's end. | `ReviewThreeTests.AHeldAction_FiresOncePerFrame_*`, `EventTests.Poll_ReflectsLastTick` |
+| EVT-10 | **Order across channels.** Each input event is its own step, and actions that read other actions see only the current step's events, so macros of actions keep their order within a frame. | `ReviewThreeTests.AnActionMacro_SeesItsStepsInOrder_*`, `CorrectnessTests.ChordPressedInOrder_*` |
+| EVT-11 | **Held through hiding.** A binding that returns from being hidden with its key held counts it as held all along (no fresh press); callbacks that change contexts mid-tick take effect for the rest of the tick. | `ReviewThreeTests.AKeyHeldThroughAMenu_*`, `DemoTests.DemoScene_Runs_AndOpensTheMenu` |
 | CUT-3 | Cut-offs are queued changes with reasons; injected input and touches the system canceled are cut off too. | `ReviewThreeTests.InjectedInput_*`, `ReviewThreeTests.ATouchTheSystemCanceled_*` |
 | REC-2 | Recordings carry cut-offs, sensor samples in the right frame, tracked device controls and each input's moment within its tick; live cut-offs do not reach a replay; a replay releases what it held when it ends. | `ReviewThreeTests.CutOffsAndArrivalMoments_*`, `ReviewThreeTests.AReplayThatEndsWithAKeyDown_*`, `CorrectnessTests.DeviceControls_*` |
 | TRK-1 | **Tracked values**: tracked controls are input while present, even at identity or origin; losing tracking cancels with `TrackingLost`; `GetSample` reports value, tracking, validity and change time. | `ReviewThreeTests.ATrackedIdentity_*` |
@@ -484,7 +486,29 @@ mapping contexts and combination recognition. They keep no state: time comes fro
 | GES-8 | **Rise and return**: `SmoothingModifier.ReturnRate` limits the way back to the centre apart from the rise; crossing over returns, then rises, within one step; 0 is one rate. | `AnalogAndGestureTests.KeyboardSteering_*` |
 | GES-9 | **Flicks**: `FlickTrigger` and a macro's Flick step share one recognizer — from rest within a time, optionally towards a direction; a stick already pushed must come back to rest first. | `AnalogAndGestureTests.AFlickRight_*`, `AnalogAndGestureTests.AMacroFlickStep_*` |
 
-## 4. Architecture
+### 3.23 Runtime validation (architecture phase 1)
+
+Expected results pinned before the runtime is rebuilt ([architecture.md](architecture.md) §7.1).
+
+| ID | Requirement | Test |
+|---|---|---|
+| RTV-1 | **Rebind slots per context**: a binding's rebind slot, and the source it reads, are resolved in the context it is read in, so a layout can give one binding a slot of its own in each context that has it. Slots, conflicts, prompts, compiled bindings and ignore-until-release all read it that way. Overrides are local to their context (RTV-13): a context the layout does not change keeps the binding's own slot. | `KnownRegressionTests.ContextSpecificRebindSlot_*`, `KnownRegressionTests.ARebindSlotOverriddenInOneContextOnly_*`, `KnownRegressionTests.AChildsOverrideForAnotherContext_*` |
+| RTV-2 | **Action modifiers see the value's own nature**: an action's own modifiers treat the combined value as the bindings that gave it are (motion stays motion while an idle alternate binding has events); mixed contributing natures count as held state; with no binding giving a value, every binding evaluated decides. This holds for every modifier that reads the nature: acceleration, scale by delta time and integrate (the first two are tested). Injected values do not count towards the nature. | `KnownRegressionTests.ActionAcceleration_*`, `KnownRegressionTests.ActionScaleByDeltaTime_*` |
+| RTV-3 | **Macro-step modifiers keep tick timing**: modifiers wired into a macro step sample once per tick (sample windows) and measure delta inputs over the tick, as a binding's modifiers do; stepped outside a tick, every call is a sample. | `KnownRegressionTests.MacroSmoothing_*`, `KnownRegressionTests.MacroAcceleration_*` |
+| RTV-4 | **Traces**: a trace (ordered intake with arrival times, ticks and deltas, context, layout and profile changes, injections, virtual controls, cleared input, disconnects and modelled callbacks) plays into the runtime from fresh state through the host's routing and records every evaluation step: each action's value, phase, input edges and cut reason, and the dispatched events in order with end reasons and bindings. Traces and logs round-trip through JSON. | `TraceHarnessTests.Traces_*`, `TraceHarnessTests.TwoUsers_*` |
+| RTV-5 | **Comparison and golden traces**: two logs are compared step by step (the same steps, exact phases, edges, reasons and events; values within a tolerance) and the first divergent step is reported with both steps, the saved files and a replay command. Golden traces pin intra-tick press and release, a same-step chord, a layout change under a held key and a callback that opens a context mid-tick, each with its contract asserted apart. | `TraceHarnessTests.GoldenTrace_*`, `TraceHarnessTests.Comparer_*`, `TraceHarnessTests.IntraTick*`, `.SameStepChord_*`, `.LayoutChange_*`, `.CallbackOpeningAMenu_*` |
+| RTV-6 | **Seeded property traces**: generated traces (several users, varying cadence with zero-length and long ticks, equal timestamps, bursts past the step limit, context, layout and profile changes, injections, cleared input, disconnects) keep legal phase transitions with matching events, leave nothing down once everything is let go, replay identically (twice and after JSON) and keep users isolated; a failure is shrunk to a small trace and saved for pinning in `Harness/Regressions`. | `PropertyTraceTests.*` |
+| RTV-7 | **Latency in ticks**: through Godot's input path and real frames, an event admitted before a frame is readable in that frame's process and physics callbacks (also when the game ticks manually before reading); one arriving after the autoload ticked is readable in the next frame; past the step limit the rest waits one frame, never lost. Inside a long frame, edges at equal times and at known offsets are separate steps in order with the time between them (without event timing, all at the frame's start); a step's events are dispatched before the next step applies its change. Wall-clock costs are an opt-in benchmark. | `LatencyTests.*` |
+| RTV-8 | **Taken away is not let go, with other bindings left**: a binding hidden (consumed, blocked, paused) while it gave the action input (its value after its modifiers was not zero) cuts the action off with that reason, also when another of its bindings is still read but gives nothing; no Released edge. While another binding still gives input, the action goes on with no event and no cut. Structured actions: RTV-12. | `KnownRegressionTests.RTV8_*`, golden `callback_opens_a_menu` |
+| RTV-9 | **An end names its input**: when nothing gives the action a value any more, its events name the binding the input last came from while that binding is still bound (API-4). | `KnownRegressionTests.RTV9_*` |
+| RTV-10 | **Layout changes end as LayoutChanged**: a held binding that a layout switch changes ends as `LayoutChanged`; one a rebind or an edit changes ends as `BindingChanged`. When both happen before the same recompile, the layout's reason wins. | `KnownRegressionTests.RTV10_*`, golden `layout_change_while_held` |
+| RTV-11 | **Prompts read the effective binding**: a prompt carries the controllers the player's layout limits its binding to in the prompt's context (`ActionPrompt.Controllers`), and its glyph strip and icon are drawn for them (an XR mapping limited to the Valve Index draws the Index set, and its own glyph for the Index family wins). One resolver serves the runtime, slots, conflicts and prompts (api-proposal §2.7). | `KnownRegressionTests.RTV11_*` |
+| RTV-12 | **Taken away is not let go, for structured values**: judged by ownership, not by a non-zero value. Hiding a binding that does not own the action changes nothing. Hiding the owner with no other candidate ends the activation as cut off (`Blocked`, or `Paused`), naming the owner, never as a release; a contact taken away gives its final sample as `Canceled`, its value as it was given. With another candidate, a pose, ray, skeleton or custom value hands over without a break (as when the owner's device is lost); a contact or a pen stroke ends, and the other starts an activation of its own from the next step, so a stroke never goes on with another finger or pen. An explicit owner never hands over. An option follows its selection policy (a latched one keeps its option, a held one goes back to the default) without a Released edge. When nothing gives the action a value, its events name the binding it last came from while that one is still bound (as RTV-9). | `StructuredCutTests.*` |
+| RTV-13 | **Layout overrides belong to their context**: a layout override is addressed by a context and a binding id. Resolving, editing (`Set…`, `GetOverride`) and resetting read, make and remove the override of the address given, never one of another context that holds the same binding resource. Each field comes from the profile (a rebind for the effective rebind id, source only), else the selected layout, else its parents (same address, nearest first), else the base binding. A lookup with no context resolves the base binding; a player given none uses the first of its known contexts that holds the binding. A rebind id is the deliberate way to share. | `ContextLocalOverrideTests.*`, `KnownRegressionTests.ARebindSlotOverriddenInOneContextOnly_*` |
+
+## 4. Architecture (current runtime)
+
+The target runtime is in [architecture.md](architecture.md).
 
 ```
 Godot events ──► on-screen controls (VirtualJoystick, VirtualButton, TouchZone: take their touches,
@@ -538,7 +562,9 @@ Key decisions:
 * **Godot conventions.** Up is −Y for 2D input (as `Input.GetVector` does); `WorldAxesModifier`
   maps X/Y onto X/Z, so "up on the stick" becomes −Z, Godot's forward.
 
-## 5. Public API sketch
+## 5. Public API sketch (current API)
+
+The proposed replacement, with `InputUser` handles and input routes, is in [api-proposal.md](api-proposal.md).
 
 ```csharp
 // setup
@@ -561,7 +587,7 @@ player.Tick(1.0 / 60.0);
 
 ## 6. Staged plan
 
-All eight stages are done; the API is frozen for 0.1.0.
+All eight stages are done. The plugin is still pre-1.0: the API and runtime change as [architecture.md](architecture.md) §11 describes, without compatibility shims.
 
 | Stage | Content | Done when |
 |---|---|---|

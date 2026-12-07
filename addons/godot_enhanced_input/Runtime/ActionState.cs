@@ -151,6 +151,12 @@ public sealed class ActionState
     public ActionBinding SourceBinding { get; internal set; }
 
     /// <summary>
+    /// The context <see cref="SourceBinding"/> was read in. A binding resource may sit in several contexts, and a layout
+    /// overrides it in each on its own, so pass this with the binding to the player's <c>GetEffective…</c> lookups.
+    /// </summary>
+    public EnhancedInputMappingContext SourceContext { get; internal set; }
+
+    /// <summary>
     /// True while one of the action's bindings reads a tracked quantity that has a value — an XR pose, a
     /// tracked position, a gaze — even at the origin or the identity rotation. Such an action counts as
     /// input (triggered, without triggers of its own) for as long as it is tracked. For a structured action, only

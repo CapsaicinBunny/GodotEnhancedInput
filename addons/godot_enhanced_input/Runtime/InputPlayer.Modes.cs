@@ -51,8 +51,8 @@ public partial class InputPlayer
         SwitchModeFor(LastDeviceKind);
     }
 
-    /// <summary>Whether a binding is evaluated in the active mode.</summary>
-    public bool IsBindingActive(ActionBinding binding) => _activeMode == null || _activeMode.Allows(GetEffectiveGroups(binding));
+    /// <summary>Whether a binding is evaluated in the active mode, in a context (see <see cref="GetEffectiveGroups"/>).</summary>
+    public bool IsBindingActive(ActionBinding binding, EnhancedInputMappingContext context = null) => _activeMode == null || _activeMode.Allows(GetEffectiveGroups(binding, context));
 
     private void SwitchModeFor(InputDeviceKind kind)
     {

@@ -232,26 +232,22 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>
-    /// The override of a binding in this layout alone: the one in its context's overrides, else one for the same
-    /// binding id in another context (bindings that share an id, like rebinding slots, are changed together).
+    /// The override of a binding in this layout alone, for that context only: a binding is addressed by its context
+    /// and its id, so an override for the same binding (or id) in another context never applies here. Null when
+    /// <paramref name="context"/> is null.
     /// </summary>
     public BindingLayoutOverride FindOverride(EnhancedInputMappingContext context, ActionBinding binding)
     {
         string id = binding?.Id;
         if (string.IsNullOrEmpty(id)) return null;
-        var own = ForContext(context)?.Find(id);
-        if (own != null) return own;
-        foreach (var o in Overrides)
-        {
-            var found = o?.Find(id);
-            if (found != null) return found;
-        }
-        return null;
+        return ForContext(context)?.Find(id);
     }
 
     /// <summary>
-    /// A binding as this layout resolves it: each property from the nearest layout of the chain that overrides
-    /// it, else from the binding. <paramref name="context"/> may be null (the binding is then matched by id alone).
+    /// A binding as this layout resolves it in <paramref name="context"/>: each property from the nearest layout of
+    /// the chain (this one, then its parents) whose override for that context and binding id sets it, else from the
+    /// binding. Overrides for other contexts never apply. A null <paramref name="context"/> resolves the binding as
+    /// it is authored (no layout override applies).
     /// </summary>
     public ResolvedBinding Resolve(EnhancedInputMappingContext context, ActionBinding binding) => Resolve(this, context, binding);
 
@@ -274,9 +270,10 @@ public partial class InputBindingLayout : Resource
         {
             var chain = layout.Chain();
             var done = BindingOverrideFields.None;
-            for (int i = 0; i < chain.Count; i++)
+            for (int at = 0; at < chain.Count; at++)
             {
-                var o = chain[i].FindOverride(context, binding);
+                var ownContext = chain[at].ForContext(context);
+                var o = ownContext?.Find(binding.Id);
                 if (o != null)
                 {
                     var take = o.Fields & ~done;
@@ -288,11 +285,11 @@ public partial class InputBindingLayout : Resource
                     if ((take & BindingOverrideFields.Groups) != 0) groups = o.Groups ?? System.Array.Empty<string>();
                     if ((take & BindingOverrideFields.Controllers) != 0) controllers = o.Controllers;
                     if ((take & BindingOverrideFields.RebindId) != 0) rebindId = o.RebindId ?? string.Empty;
-                    if (i == 0) overridden |= take;
+                    if (at == 0) overridden |= take;
                     else inherited |= take;
                     done |= take;
                 }
-                if (addedBy == null && context != null && chain[i].ForContext(context) is { } own && own.Added.Contains(binding)) addedBy = chain[i];
+                if (addedBy == null && ownContext != null && ownContext.Added.Contains(binding)) addedBy = chain[at];
             }
         }
         return new ResolvedBinding

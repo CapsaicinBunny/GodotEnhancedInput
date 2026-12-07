@@ -223,6 +223,9 @@ public partial class InputPlayer : Node, ISourceReader
         /// <summary>Set while the binding is hidden (blocked, consumed, paused); see <see cref="Resume"/>.</summary>
         public bool Suppressed;
 
+        /// <summary>Whether the binding's input was non-zero when it was last read (numeric bindings).</summary>
+        public bool Held;
+
         /// <summary>What a structured reading follows (a device, a finger); created on first use.</summary>
         public StructuredReadMemory Structured;
 
@@ -331,6 +334,10 @@ public partial class InputPlayer : Node, ISourceReader
     private readonly List<CompiledBinding> _plan = new();
     private bool _planDirty = true;
     private InputEndReason _planChangeReason = InputEndReason.ContextRemoved;
+    // Why a binding that is still bound but compiled differently (its memory replaced) is cut off: the layout switch
+    // that caused the compile, else a binding change (a rebind, an edit). Set when the plan compiles.
+    private InputEndReason _replacedReason = InputEndReason.BindingChanged;
+    private bool _layoutSwitched;
     private ulong _step;
     private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsByName = new(StringComparer.Ordinal);
     private readonly System.Collections.Generic.Dictionary<SourceKey, int> _consumedBy = new();
@@ -403,8 +410,8 @@ public partial class InputPlayer : Node, ISourceReader
             {
                 read.Clear();
                 visiting.Clear();
-                if (GetEffectiveSource(binding) is { } source) read.Add(source);
-                if (GetEffectiveTriggers(binding) is { } triggers)
+                if (GetEffectiveSource(binding, context) is { } source) read.Add(source);
+                if (GetEffectiveTriggers(binding, context) is { } triggers)
                     foreach (var trigger in triggers) trigger?.CollectInputs(read, visiting);
                 foreach (var input in read)
                 {

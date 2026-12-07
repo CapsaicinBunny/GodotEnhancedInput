@@ -79,8 +79,11 @@ Everything is undoable and saved into the config.
 
 ## In code
 
-Layouts belong to the config (`EnhancedInputConfig.Layouts`); bindings are matched by their id
-(`ActionBinding.Id`, given automatically the first time a layout overrides a binding).
+Layouts belong to the config (`EnhancedInputConfig.Layouts`). An override belongs to one context and one
+binding id (`ActionBinding.Id`, given automatically the first time a layout overrides a binding): a binding
+resource that several contexts hold is overridden in each context on its own, and changing it in one never
+changes another. To change several contexts, edit each. To share a player's rebind across them, give the
+bindings the same rebind ID.
 
 ```csharp
 var southpaw = new InputBindingLayout { Id = "southpaw", DisplayName = "Southpaw" };
