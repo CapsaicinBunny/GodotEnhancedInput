@@ -24,7 +24,7 @@ public partial class EnhancedInput
     {
         if (!IsInstanceValid(window) || _windowRelays.ContainsKey(window)) return;
         var relay = new WindowInputRelay { System = this, Players = players ?? global::System.Array.Empty<InputPlayer>(), Name = "EnhancedInputRelay" };
-        System.Action exiting = () => RemoveWindowRelay(window);
+        System.Action exiting = () => DetachWindow(window);
         _windowRelays.Add(window, (relay, exiting));
         _windows.Add(window);
         window.TreeExiting += exiting;

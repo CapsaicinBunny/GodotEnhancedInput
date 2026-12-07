@@ -86,9 +86,23 @@ public sealed class RuntimeLifecycleTests(EngineFixture fixture)
             Assert.Equal(1f, second.Raw.GetCurrent(SourceKey.ForKey(Key.K)).X);
 
             var original = Relays(window).Single();
+            var action = Make.Action("secondary_window_hold");
+            first.AcceptKeyboardMouse = true;
+            first.AddContext(Make.Context("secondary_window", Make.Bind(action, Key.J)));
+            using var closingPress = Rig.KeyEvent(Key.J, true);
+            original._Input(closingPress);
+            original._UnhandledInput(closingPress);
+            host.Tick(Rig.Dt);
+            Assert.True(first.IsTriggered(action));
+
             fixture.Tree.Root.RemoveChild(window);
+            host.Tick(Rig.Dt);
             Assert.Null(original.System);
             Assert.DoesNotContain(window, host.AttachedWindows);
+            Assert.Equal(0f, first.Raw.GetCurrent(SourceKey.ForKey(Key.J)).X);
+            Assert.True(first.WasCanceled(action));
+            Assert.False(first.WasReleased(action));
+            Assert.Equal(InputEndReason.FocusLost, first.GetState(action).EndReason);
             Assert.Equal(1f, second.Raw.GetCurrent(SourceKey.ForKey(Key.K)).X);
 
             fixture.Tree.Root.AddChild(window);
