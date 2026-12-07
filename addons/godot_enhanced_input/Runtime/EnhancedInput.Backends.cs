@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -20,10 +21,32 @@ public partial class EnhancedInput
     public void RemoveBackend(InputBackend backend)
     {
         if (backend == null || !_backends.Remove(backend)) return;
-        foreach (var device in _devices.ToArray())
-            if (device.Backend == backend && device.IsConnected) UnregisterCustomDevice(device.DeviceType, device.Index);
-        backend.Detached();
-        backend.System = null;
+        try
+        {
+            foreach (var device in _devices.ToArray())
+            {
+                if (device.Backend != backend) continue;
+                try
+                {
+                    if (device.IsConnected) DisconnectCustomDevice(device);
+                }
+                catch (Exception e)
+                {
+                    GD.PushError($"[GodotEnhancedInput] device {device.Id} failed to disconnect: {e}");
+                }
+                finally
+                {
+                    if (device.Backend == backend) device.Backend = null;
+                }
+            }
+        }
+        finally
+        {
+            foreach (var key in _runtimeIndex.Keys.Where(key => key.Backend == backend).ToArray())
+                _runtimeIndex.Remove(key);
+            try { backend.Detached(); }
+            finally { backend.System = null; }
+        }
     }
 
     private readonly Dictionary<(InputBackend Backend, string Type, int Local), int> _runtimeIndex = new();
@@ -108,8 +131,19 @@ public partial class EnhancedInput
         int runtime = RuntimeIndexOf(backend, deviceType, index);
         var device = GetCustomDevice(deviceType, runtime);
         if (device == null || !device.IsConnected || (backend != null && device.Backend != backend)) return;
+        DisconnectCustomDevice(device);
+    }
+
+    private void DisconnectCustomDevice(InputDeviceInfo device)
+    {
+        // Persistent output must be stopped while the backend can still address the device.
+        foreach (var player in _players)
+        {
+            try { player.ReleaseHapticDevice(device); }
+            catch (Exception e) { GD.PushError($"[GodotEnhancedInput] device {device.Id} failed to stop haptic output: {e}"); }
+        }
         device.IsConnected = false;
-        foreach (var p in _players) p.Raw.ClearCustomDevice(deviceType, runtime);
+        foreach (var player in _players) player.Raw.ClearCustomDevice(device.DeviceType, device.Index);
         DeviceDisconnected?.Invoke(device);
         EmitSignal(SignalName.DeviceConnectionChanged, device.Id, false);
     }

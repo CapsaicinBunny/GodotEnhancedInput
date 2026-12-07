@@ -84,15 +84,7 @@ public sealed class XRInputBackend : InputBackend
     {
         XRServer.TrackerAdded -= OnTrackerAdded;
         XRServer.TrackerRemoved -= OnTrackerRemoved;
-        foreach (var (tracker, handlers) in _subscriptions)
-        {
-            if (!GodotObject.IsInstanceValid(tracker)) continue;
-            tracker.ButtonPressed -= (XRPositionalTracker.ButtonPressedEventHandler)handlers[0];
-            tracker.ButtonReleased -= (XRPositionalTracker.ButtonReleasedEventHandler)handlers[1];
-            tracker.InputFloatChanged -= (XRPositionalTracker.InputFloatChangedEventHandler)handlers[2];
-            tracker.InputVector2Changed -= (XRPositionalTracker.InputVector2ChangedEventHandler)handlers[3];
-            tracker.ProfileChanged -= (XRPositionalTracker.ProfileChangedEventHandler)handlers[4];
-        }
+        foreach (var (tracker, handlers) in _subscriptions) DisconnectSignals(tracker, handlers);
         _subscriptions.Clear();
         _trackers.Clear();
         _skeletons.Clear();
@@ -108,12 +100,28 @@ public sealed class XRInputBackend : InputBackend
     private void OnTrackerRemoved(StringName name, long type)
     {
         string key = name;
-        if (!_trackers.Remove(key)) return;
-        _skeletons.Remove(IndexOf(key));   // a tracker that comes back commits its skeleton again
-        ForgetPoses(IndexOf(key));
+        if (!_trackers.Remove(key, out var removed)) return;
+        int index = IndexOf(key);
+        _skeletons.Remove(index);   // a tracker that comes back commits its skeleton again
+        ForgetPoses(index);
         for (int i = _subscriptions.Count - 1; i >= 0; i--)
-            if (!GodotObject.IsInstanceValid(_subscriptions[i].Tracker) || _subscriptions[i].Tracker.Name == key) _subscriptions.RemoveAt(i);
-        RemoveDevice(DeviceType, IndexOf(key));
+        {
+            var (tracker, handlers) = _subscriptions[i];
+            if (tracker != removed && GodotObject.IsInstanceValid(tracker)) continue;
+            DisconnectSignals(tracker, handlers);
+            _subscriptions.RemoveAt(i);
+        }
+        RemoveDevice(DeviceType, index);
+    }
+
+    private static void DisconnectSignals(XRPositionalTracker tracker, System.Delegate[] handlers)
+    {
+        if (!GodotObject.IsInstanceValid(tracker)) return;
+        tracker.ButtonPressed -= (XRPositionalTracker.ButtonPressedEventHandler)handlers[0];
+        tracker.ButtonReleased -= (XRPositionalTracker.ButtonReleasedEventHandler)handlers[1];
+        tracker.InputFloatChanged -= (XRPositionalTracker.InputFloatChangedEventHandler)handlers[2];
+        tracker.InputVector2Changed -= (XRPositionalTracker.InputVector2ChangedEventHandler)handlers[3];
+        tracker.ProfileChanged -= (XRPositionalTracker.ProfileChangedEventHandler)handlers[4];
     }
 
     private void Add(XRTracker tracker)

@@ -248,6 +248,7 @@ public partial class EnhancedInput : Node
     {
         if (what == NotificationPredelete)
         {
+            foreach (var window in _windows.ToArray()) RemoveWindowRelay(window);
             // Backends may listen to engine-wide signals (XR trackers coming and going): they must stop calling
             // into a system that is being deleted.
             foreach (var backend in _backends.ToArray())

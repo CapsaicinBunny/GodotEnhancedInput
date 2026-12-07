@@ -7,6 +7,7 @@ namespace GodotEnhancedInput;
 public partial class EnhancedInput
 {
     private readonly List<Window> _windows = new();
+    private readonly Dictionary<Window, (WindowInputRelay Relay, System.Action Exiting)> _windowRelays = new();
     private bool _focusCheckQueued;
 
     /// <summary>The extra windows whose input reaches the players (see <see cref="AttachWindow"/>).</summary>
@@ -21,11 +22,14 @@ public partial class EnhancedInput
     /// </summary>
     public void AttachWindow(Window window, params InputPlayer[] players)
     {
-        if (window == null || _windows.Contains(window)) return;
-        _windows.Add(window);
+        if (!IsInstanceValid(window) || _windowRelays.ContainsKey(window)) return;
         var relay = new WindowInputRelay { System = this, Players = players ?? global::System.Array.Empty<InputPlayer>(), Name = "EnhancedInputRelay" };
+        System.Action exiting = () => DetachWindow(window);
+        _windowRelays.Add(window, (relay, exiting));
+        _windows.Add(window);
+        window.TreeExiting += exiting;
         window.AddChild(relay, forceReadableName: true, InternalMode.Front);
-        window.TreeExiting += () => _windows.Remove(window);
+        if (!IsInstanceValid(relay) || relay.GetParent() != window) RemoveWindowRelay(window);
     }
 
     /// <summary>
@@ -35,16 +39,25 @@ public partial class EnhancedInput
     /// </summary>
     public void DetachWindow(Window window)
     {
-        if (window == null || !_windows.Remove(window) || !IsInstanceValid(window)) return;
-        foreach (var child in window.GetChildren(includeInternal: true))
-        {
-            if (child is not WindowInputRelay relay) continue;
-            var players = relay.Players != null && relay.Players.Count > 0 ? relay.Players : (IReadOnlyCollection<InputPlayer>)_players;
-            foreach (var player in players)
-                if (IsInstanceValid(player)) player.ClearRawInput(InputEndReason.FocusLost);
-            relay.System = null;
-            relay.QueueFree();
-        }
+        if (RemoveWindowRelay(window) is not { } attachedPlayers) return;
+        var players = attachedPlayers.Count > 0 ? attachedPlayers : (IReadOnlyCollection<InputPlayer>)_players;
+        foreach (var player in players)
+            if (IsInstanceValid(player)) player.ClearRawInput(InputEndReason.FocusLost);
+    }
+
+    private IReadOnlyCollection<InputPlayer> RemoveWindowRelay(Window window)
+    {
+        if (window == null || !_windowRelays.Remove(window, out var registration)) return null;
+        _windows.Remove(window);
+        if (IsInstanceValid(window)) window.TreeExiting -= registration.Exiting;
+
+        var relay = registration.Relay;
+        if (!IsInstanceValid(relay)) return global::System.Array.Empty<InputPlayer>();
+        var players = relay.Players ?? global::System.Array.Empty<InputPlayer>();
+        relay.System = null;
+        relay.Players = global::System.Array.Empty<InputPlayer>();
+        relay.QueueFree();
+        return players;
     }
 
     internal void QueueFocusCheck()

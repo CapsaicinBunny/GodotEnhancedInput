@@ -97,6 +97,23 @@ public sealed partial class RawInputState
 
     private long NextGroup() => _groupDepth > 0 ? _currentGroup : ++_groupCounter;
 
+    private readonly HashSet<SourceKey> _retiredVirtualControls = new();
+
+    private bool ReclaimVirtualControl(SourceKey key)
+    {
+        if (_present.Contains(key)) return true; // Written again since the cancellation.
+        if (_pending.TryGetValue(key, out var queue) && queue.Count > 0) return false;
+
+        _pending.Remove(key);
+        _current.Remove(key);
+        _pressOrder.Remove(key);
+        _sequenceOf.Remove(key);
+        _stampOf.Remove(key);
+        _payloadOf.Remove(key);
+        _payloadBefore.Remove(key);
+        return true;
+    }
+
     private ChannelQueue QueueOf(in SourceKey key)
     {
         if (!_pending.TryGetValue(key, out var queue)) _pending[key] = queue = new ChannelQueue { Key = key };
@@ -312,6 +329,7 @@ public sealed partial class RawInputState
     public void Cancel(in SourceKey key, InputEndReason reason)
     {
         if (Frozen) return;
+        if (key.Kind == RawKind.Virtual) _retiredVirtualControls.Add(key);
         bool wasPresent = _present.Remove(key);
         var last = GetCurrent(key);
         _current[key] = Vector4.Zero;
