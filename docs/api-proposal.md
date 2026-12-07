@@ -434,6 +434,21 @@ selected context has it; a binding a layout of the configuration adds to a conte
 layout is chosen. GDScript: `ownership.get_owner(action)`, not `get` (it would hide `Object.get` from typed
 code); sources are an `InputSource`, its text path or null.
 
+**As built (phase 3, slice 4, third batch).** `Haptics`: `Play`, `PlayOn`, `Bind`, `Stop`, `StopAll`, `Playing`,
+`Rumble`, `StopRumble`, `StopRumbleOn`, `SetLight`, `SetTriggerResistance`, `VibrateHandheld`, `SetForceFeedback`,
+`Output` (C# only: an interface), `VibrationStrengthSetting`, `ForceFeedbackStrengthSetting`, `RefreshSeconds`,
+`OwnedCustomDevices`. GDScript stops an effect's instances together (`stop(effect)`) or everything: a single playing
+instance is a C# `HapticHandle`. The world's ownership of devices reaches the user's runtime: whenever routes or
+devices change, and before `RouteChanged`, `DeviceLost` or `DeviceRegained` is raised, the host gives each user's
+runtime the devices its route gives it: the connected pads and backend devices that reach it (for haptics, force
+feedback, sensors), the keyboard, mouse, pen and touch with a window, and as its owned devices those it claims,
+connected or not, plus those its filter selects. So a user's haptics, sensors and modes follow its route: a pad that
+goes to another user stops at once (an effect on all of a user's pads goes on, with that pad left out), closing the
+user stops its outputs, and a mode that needs a pad needs one of the user's own. Before this, a user's runtime saw no
+device for these (`Modes` and `Sensors` of the first batch included). This bookkeeping follows a change at once, also
+from a callback, while the cut of what the user held waits for the step's end (rule 8): later callbacks of that step
+already find the pad gone.
+
 #### Configuration and contexts
 
 - `Configuration` is read-only. `LoadConfiguration` is the only way to change it, so assigning and loading

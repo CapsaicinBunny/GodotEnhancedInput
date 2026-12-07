@@ -321,6 +321,7 @@ public partial class EnhancedInput
             state.Missing?.RemoveWhere(device => !Reaches(device, state));   // no longer routed: no longer missed
         if (_unclaimedPushed.Count > 0) _unclaimedPushed.RemoveWhere(e => GetDeviceUsers(e.Device).Count > 0);   // claimed: no longer pushed unclaimed
         SyncUserWindowRelays();
+        SyncAllDeviceOwnership();   // before RouteChanged: a handler that rumbles the new pad finds it the user's
         foreach (var (state, route) in changes)
             if (state.IsOpen && state.Route == route) state.ExistingView?.EmitSignal(InputUser.SignalName.RouteChanged, route);
         RefreshAvailability();
@@ -436,6 +437,7 @@ public partial class EnhancedInput
     private void DeviceGone(InputDeviceInfo device, List<UserState> targets)
     {
         if (device == null || targets == null || targets.Count == 0) return;
+        SyncAllDeviceOwnership();   // before any handler hears of it
         foreach (var state in targets)
         {
             if (!state.IsOpen) continue;
@@ -450,6 +452,7 @@ public partial class EnhancedInput
     {
         if (device == null || !HasUsers) return;
         var targets = new List<UserState>();
+        SyncAllDeviceOwnership();   // before DeviceRegained: a handler finds the pad the user's again
         DeviceTargets(device, targets);
         foreach (var state in targets)
             if (state.IsOpen && state.Missing != null && state.Missing.Remove(device))
@@ -486,10 +489,62 @@ public partial class EnhancedInput
         foreach (var state in new List<UserState>(_world.Open))
         {
             if (!state.IsOpen) continue;
+            SyncDeviceOwnership(state);
             bool has = ComputeHasDevices(state);
             if (has == state.HasDevices) continue;
             state.HasDevices = has;
             state.ExistingView?.EmitSignal(InputUser.SignalName.DevicesAvailableChanged, has);
+        }
+    }
+
+    /// <summary>
+    /// Tells a user's runtime which connected pads and backend devices reach it now (claimed or selected), so what the
+    /// runtime does per device — haptics, force feedback, sensors, a mode's required devices — follows the route, and an
+    /// effect on a device the user lost ends (api-proposal.md §2.3: outputs stop through the world's ownership of the
+    /// device). Routing itself does not read these: events reach a user by its route.
+    /// </summary>
+    private void SyncAllDeviceOwnership()
+    {
+        foreach (var state in _world.Open)
+            if (state.IsOpen) SyncDeviceOwnership(state);
+    }
+
+    private void SyncDeviceOwnership(UserState state)
+    {
+        var runtime = state.Runtime;
+        if (runtime == null) return;
+        var pads = new List<int>();
+        var customs = new HashSet<string>();
+        var owned = new List<InputDeviceInfo>();
+        var targets = new List<UserState>();
+        foreach (var device in _devices)
+        {
+            if (device.Kind is not (InputDeviceKind.Joypad or InputDeviceKind.Custom)) continue;
+            if (!device.IsDeviceConnected)
+            {
+                if (state.Route.ClaimsDevice(device)) owned.Add(device);   // claimed and missing: still the user's
+                continue;
+            }
+            DeviceTargets(device, targets);
+            if (!targets.Contains(state)) continue;
+            owned.Add(device);
+            if (device.Kind == InputDeviceKind.Joypad) pads.Add(device.Index);
+            else customs.Add(device.Id);
+        }
+        runtime.UserOwnedDevices = owned;
+        // A window gives keyboard, mouse, pen and touch: what modes, handheld vibration and sensors look for.
+        bool window = state.Route.Window != null;
+        runtime.AcceptKeyboardMouse = window;
+        runtime.AcceptTouch = window;
+        bool samePads = runtime.JoypadDevices.Count == pads.Count;
+        if (samePads)
+            foreach (var pad in pads)
+                if (!runtime.JoypadDevices.Contains(pad)) { samePads = false; break; }
+        if (!samePads) runtime.JoypadDevices = new Godot.Collections.Array<int>(pads);
+        if (!runtime.OwnedCustomDevices.SetEquals(customs))
+        {
+            runtime.OwnedCustomDevices.Clear();
+            runtime.OwnedCustomDevices.UnionWith(customs);
         }
     }
 

@@ -34,6 +34,12 @@ public partial class InputPlayer
     internal ActionFacts ValueFactsOf(EnhancedInputAction action)
         => action != null && _states.TryGetValue(action, out var state) ? new ActionFacts(state, null) : ActionFacts.None(action);
 
+    /// <summary>
+    /// The devices a user's route gives it (claimed, connected or not, and those its filter selects), kept by the host;
+    /// null for a player, whose devices are found by ownership.
+    /// </summary>
+    internal List<InputDeviceInfo> UserOwnedDevices;
+
     /// <summary>A user's explicit owner: a binding address, the injected input, or none (api-proposal.md §2.6).</summary>
     internal void SetExplicitOwner(EnhancedInputAction action, BindingAddress address, bool injection)
     {

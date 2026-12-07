@@ -3339,6 +3339,8 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public GodotEnhancedInput.InputRoute get_route()
   public GodotEnhancedInput.InputScope CreateScope(Godot.Node owner = null)
   public GodotEnhancedInput.InputScope create_scope(Godot.Node owner)
+  public GodotEnhancedInput.InputUserHaptics Haptics { get; }
+  public GodotEnhancedInput.InputUserHaptics haptics { get; }
   public GodotEnhancedInput.InputUserId Id { get; }
   public GodotEnhancedInput.InputUserLayouts Layouts { get; }
   public GodotEnhancedInput.InputUserLayouts layouts { get; }
@@ -3479,6 +3481,49 @@ delegate GodotEnhancedInput.InputUser.DeviceRegainedEventHandler(GodotEnhancedIn
 delegate GodotEnhancedInput.InputUser.DevicesAvailableChangedEventHandler(bool available) -> void
 delegate GodotEnhancedInput.InputUser.RouteChangedEventHandler(GodotEnhancedInput.InputRoute route) -> void
 delegate GodotEnhancedInput.InputUser.SequenceEventEventHandler(GodotEnhancedInput.EnhancedInputAction action, Godot.StringName name) -> void
+sealed class GodotEnhancedInput.InputUserHaptics : Godot.RefCounted
+  public .ctor()
+  public Godot.Collections.Array<Godot.Collections.Dictionary> get_playing()
+  public GodotEnhancedInput.ActionSubscription Bind(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.ActionEvents events, GodotEnhancedInput.HapticEffect effect, float strength = 1f)
+  public GodotEnhancedInput.ActionSubscription bind(Godot.Variant action, Godot.Variant events, GodotEnhancedInput.HapticEffect effect, float strength)
+  public GodotEnhancedInput.HapticHandle Play(GodotEnhancedInput.HapticEffect effect, float strength = 1f, int device = -1, bool loop = false)
+  public GodotEnhancedInput.HapticHandle PlayOn(string deviceId, GodotEnhancedInput.HapticEffect effect, float strength = 1f, bool loop = false)
+  public GodotEnhancedInput.HapticHandle Rumble(float weak, float strong, float seconds, int device = -1)
+  public GodotEnhancedInput.IHapticsOutput Output { get; set; }
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public System.Collections.Generic.IReadOnlyCollection<string> OwnedCustomDevices { get; }
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.HapticHandle> Playing { get; }
+  public bool play(GodotEnhancedInput.HapticEffect effect, float strength, int device, bool loop)
+  public bool play_on(string device_id, GodotEnhancedInput.HapticEffect effect, float strength, bool loop)
+  public bool rumble(float weak, float strong, float seconds, int device)
+  public bool set_force_feedback(Godot.Variant force, int device)
+  public bool set_force_feedback_strength_setting(string name)
+  public bool set_light(Godot.Color color, int device)
+  public bool set_refresh_seconds(float seconds)
+  public bool set_trigger_resistance(int side, Godot.Variant resistance, int device)
+  public bool set_vibration_strength_setting(string name)
+  public bool stop(GodotEnhancedInput.HapticEffect effect)
+  public bool stop_all()
+  public bool stop_rumble(int device)
+  public bool stop_rumble_on(string device_id)
+  public bool vibrate_handheld(int milliseconds, float amplitude)
+  public float RefreshSeconds { get; set; }
+  public float get_refresh_seconds()
+  public string ForceFeedbackStrengthSetting { get; set; }
+  public string VibrationStrengthSetting { get; set; }
+  public string get_force_feedback_strength_setting()
+  public string get_vibration_strength_setting()
+  public string[] get_owned_custom_devices()
+  public void SetForceFeedback(GodotEnhancedInput.ForceFeedback force, int device = -1)
+  public void SetLight(Godot.Color color, int device = -1)
+  public void SetTriggerResistance(GodotEnhancedInput.TriggerSide side, GodotEnhancedInput.TriggerResistance resistance, int device = -1)
+  public void Stop(GodotEnhancedInput.HapticEffect effect)
+  public void Stop(GodotEnhancedInput.HapticHandle handle)
+  public void StopAll()
+  public void StopRumble(int device = -1)
+  public void StopRumbleOn(string deviceId)
+  public void VibrateHandheld(int milliseconds = 200, float amplitude = -1f)
 readonly struct GodotEnhancedInput.InputUserId : System.IEquatable<GodotEnhancedInput.InputUserId>
   public bool Equals(GodotEnhancedInput.InputUserId other)
   public bool IsValid { get; }

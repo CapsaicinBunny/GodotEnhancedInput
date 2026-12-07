@@ -75,6 +75,7 @@ public partial class InputPlayer
     /// </summary>
     public List<InputDeviceInfo> GetOwnedDevices()
     {
+        if (OwningUser != null && UserOwnedDevices != null) return new List<InputDeviceInfo>(UserOwnedDevices);   // the route's
         var list = new List<InputDeviceInfo>();
         if (GetParent() is not EnhancedInput system) return list;
         foreach (var device in system.Devices)
@@ -145,7 +146,8 @@ public partial class InputPlayer
             {
                 InputDeviceKind.KeyboardMouse or InputDeviceKind.Pen => AcceptKeyboardMouse,
                 InputDeviceKind.Touch => AcceptTouch,
-                InputDeviceKind.Joypad => JoypadDevices.Count > 0 || Input.GetConnectedJoypads().Count > 0,
+                // A user's pads are its route's: another user's pad is no pad of its own.
+                InputDeviceKind.Joypad => JoypadDevices.Count > 0 || (OwningUser == null && Input.GetConnectedJoypads().Count > 0),
                 InputDeviceKind.Custom => OwnedCustomDevices.Count > 0 || ReceivesUnownedJoypads,
                 _ => true,
             };

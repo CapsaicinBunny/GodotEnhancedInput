@@ -30,6 +30,9 @@ public sealed partial class InputUser
     /// <summary>The user's explicit owners of structured actions (module "Structured values", §2.6).</summary>
     public InputUserOwnership Ownership => Live.Feature(static s => new InputUserOwnership(s));
 
+    /// <summary>The user's haptics, rumble, lights, trigger resistance and force feedback (module "Haptics").</summary>
+    public InputUserHaptics Haptics => Live.Feature(static s => new InputUserHaptics(s));
+
     /// <summary>Wires a new user's runtime to its feature objects' signals (raised on the feature handle a script holds).</summary>
     internal static void ForwardFeatureSignals(InputPlayer runtime, UserState state)
     {
@@ -62,4 +65,7 @@ public sealed partial class InputUser
 
     /// <summary>GDScript: the explicit owners (<see cref="Ownership"/>).</summary>
     public InputUserOwnership ownership => Ownership;
+
+    /// <summary>GDScript: the haptics (<see cref="Haptics"/>).</summary>
+    public InputUserHaptics haptics => Haptics;
 }

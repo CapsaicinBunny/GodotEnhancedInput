@@ -51,6 +51,7 @@ public sealed class InputUserFeatureLifecycleTests
         if (t == typeof(ActionBinding)) return a.Binding;
         if (t == typeof(InputMode)) return a.Mode;
         if (t == typeof(InputBindingLayout)) return a.Layout;
+        if (t == typeof(HapticEffect)) return HapticEffect.Constant(0.5f, 0.5f, 0.1f);
         if (t == typeof(string)) return "x";
         if (t == typeof(Variant))
             return p.Name switch
@@ -74,7 +75,7 @@ public sealed class InputUserFeatureLifecycleTests
     [Fact]
     public void TheFeatureObjects_AreFound_AndEveryMethodIsAReadOrAChange()
     {
-        Assert.Superset(new HashSet<string> { "Layouts", "Prompts", "Modes", "View", "Sensors", "Rebinding", "Profiles", "Ownership" },
+        Assert.Superset(new HashSet<string> { "Layouts", "Prompts", "Modes", "View", "Sensors", "Rebinding", "Profiles", "Ownership", "Haptics" },
             FeatureProperties.Select(p => p.Name).ToHashSet());
         foreach (var property in FeatureProperties)
         {
@@ -99,6 +100,7 @@ public sealed class InputUserFeatureLifecycleTests
         ["InputUserOwnership.Get"] = "get_owner",              // `get` would hide Object.get from typed GDScript
         ["InputUserRebinding.RebindCompleted"] = "",           // a C# event: GDScript has the result of rebind()
         ["InputUserProfiles.Current"] = "",                     // an InputProfile is a plain C# object, not a Godot one
+        ["InputUserHaptics.Output"] = "",                       // an IHapticsOutput is a C# interface
     };
 
     // A Godot signal's C# event: generated code, and GDScript keeps the signal's own name (api-proposal.md §5).
