@@ -114,7 +114,7 @@ public partial class EnhancedInput
             runtime.ClearRawInput(InputEndReason.Cleared);
             runtime.Tick(0);
             // Its scopes, holds and subscriptions end: none is called again, and script callables are let go at once.
-            foreach (var scope in state.Scopes.ToArray()) scope.Release();
+            foreach (var scope in state.Scopes.ToArray()) scope.ReleaseForClose();
             state.ConfigurationHolds.Clear();
             runtime.ReleaseAllSubscriptions();
             runtime.ReleaseAllHapticOutputs();
@@ -123,6 +123,7 @@ public partial class EnhancedInput
             runtime.Free();
         }
         _world.Release(state);
+        ForgetPointerCaptures(state, null);
         state.Missing = null;
         state.Lifecycle = UserLifecycle.Closed;
         SyncUserWindowRelays();   // its claims are gone

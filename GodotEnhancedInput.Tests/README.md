@@ -46,7 +46,7 @@ engine feature. Run them with `-- --explicit only` and a filter.
 
 ## How the tests drive input
 
-No frames run in the shared engine, except in `LatencyTests`, which step real frames. Tests use a standalone `InputPlayer` (`Rig` in
+Before any test, the fixture loads every script of the plugin (each class GDScript can see), over a few engine frames if need be: right after a rebuild, a test that made such an object before Godot could load its script crashed the run (`script.is_null()` in `tie_user_managed_to_unmanaged`). A script that never loads fails the run by its path. No frames run in the shared engine, except in `LatencyTests`, which step real frames. Tests use a standalone `InputPlayer` (`Rig` in
 `TestHelpers.cs`), feed it events with `FeedEvent` (key events set `PhysicalKeycode`), and call
 `Tick` with a fixed delta. Nodes are freed synchronously at the end of each test.
 

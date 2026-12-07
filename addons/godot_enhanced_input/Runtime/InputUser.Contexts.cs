@@ -147,6 +147,7 @@ public sealed partial class InputUser
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
         var runtime = Changing();
+        if (!IsInstanceValid(from)) throw new ObjectDisposedException(nameof(ContextHandle), "The handle was disposed (which released its hold).");
         if (from.Owner != Live) throw new ArgumentException("The handle belongs to another user (or to a player).", nameof(from));
         bool changed = from.ReleaseHold();
         changed |= !runtime.HasContext(to);

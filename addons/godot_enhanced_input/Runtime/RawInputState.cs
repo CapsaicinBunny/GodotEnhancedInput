@@ -621,6 +621,22 @@ public sealed partial class RawInputState
         foreach (var key in _scratch) Cancel(key, reason);
     }
 
+    /// <summary>
+    /// Cuts off one pointer: the mouse's buttons and pen (<paramref name="pointer"/> −1) or one finger's touch channels,
+    /// so an action held by it ends canceled, never waiting for a release that will not come to it.
+    /// </summary>
+    internal void ClearPointer(int pointer, InputEndReason reason)
+    {
+        if (Frozen) return;
+        _scratch.Clear();
+        foreach (var key in _current.Keys)
+            if (pointer < 0 ? key.Kind is RawKind.MouseButton or RawKind.PenPressure or RawKind.PenTilt or RawKind.PenEraser
+                            : key.IsTouch && key.Device == pointer)
+                _scratch.Add(key);
+        foreach (var key in _scratch) Cancel(key, reason);
+        if (pointer >= 0) _touchDrag.Remove(pointer);
+    }
+
     /// <summary>Cuts off every keyboard, mouse-button and pen channel (keyboard and mouse move to another player).</summary>
     public void ClearKeyboardMouse(InputEndReason reason = InputEndReason.DeviceReassigned)
     {

@@ -325,4 +325,72 @@ public sealed class InputRouteEdgeTests(EngineFixture fixture)
             finally { host.Free(); }
         }
     }
+
+    // Rule 8 (api-proposal.md §2.2) at its finest grain: a Hold completes while time passes before a later event of the
+    // same frame (the first part of an evaluation step), and its callback transfers the pad. That event was already
+    // taken from the queue for this step: it belongs to the step in progress, so the old owner evaluates it. The cut of
+    // what the old owner held comes when the step ends, and the new owner receives the pad from the next step on.
+    [Fact]
+    public void ATransferFromACallbackWhileTimePasses_CommitsAfterTheEventOfThatStep()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-0", "serial-0", "Pad 0");
+            host.NotifyJoypadConnection(1, true, "guid-1", "serial-1", "Pad 1");
+            var pad0 = host.GetJoypadDevice(0);
+            var pad1 = host.GetJoypadDevice(1);
+            var hold = Make.Action("hold");
+            var other = Make.Action("other");
+            var a = host.CreateUser(InputRoute.ForDevices(pad0), new InputUserOptions { Name = "a" });
+            var b = host.CreateUser(InputRoute.ForDevices(pad1), new InputUserOptions { Name = "b" });
+            a.PushContext(Make.Context("a", Make.Bind(hold, InputSource.ForJoyButton(JoyButton.A), new HoldTrigger { HoldSeconds = 0.3f }),
+                Make.Bind(other, InputSource.ForJoyButton(JoyButton.B))));
+            b.PushContext(Make.Context("b", Make.Bind(other, InputSource.ForJoyButton(JoyButton.B))));
+            ulong now = 1_000_000;
+            foreach (var user in new[] { a, b })
+            {
+                user.State.Runtime.Clock = () => now;
+                user.State.Runtime.UseEventTimes = true;
+            }
+            host.Tick(Rig.Dt);   // the first frame starts the clocks
+
+            var seen = new List<string>();
+            a.On(hold, ActionEvents.Triggered | ActionEvents.Completed | ActionEvents.Canceled, e => seen.Add($"a hold {e.Event} {e.EndReason}"));
+            a.On(other, ActionEvents.Started, e => seen.Add($"a other {e.Event}"));
+            b.On(other, ActionEvents.Started, e => seen.Add($"b other {e.Event}"));
+            bool moved = false;
+            a.On(hold, ActionEvents.Triggered, _ =>
+            {
+                if (moved) return;
+                moved = true;
+                host.TransferDevice(pad0, b);
+                seen.Add("transfer");
+                // An event of the pad fed from the same callback is routed by the claims as they are now: b's. Only
+                // what a held is cut when the step ends; the step in progress stays a's.
+                host.FeedEvent(new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.B, Pressed = true });
+            });
+
+            // A 2 fps frame: A pressed 50 ms in, released 400 ms later: the 0.3 s hold completes while time passes before
+            // the release, in the first part of the release's step.
+            now += 50_000; host.FeedEvent(new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.A, Pressed = true });
+            now += 400_000; host.FeedEvent(new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.A, Pressed = false });
+            now += 50_000; host.Tick(0.5);
+            Assert.Equal(new[]
+            {
+                "a hold Triggered ", "transfer",                      // while time passed before the release
+                "a hold Completed Released",                          // the release: the step in progress, still a's
+                "b other Started",                                    // the press fed from the callback: b's
+            }, seen);
+            Assert.Contains(pad0, b.Route.Devices);
+
+            seen.Clear();
+            now += 10_000; host.FeedEvent(new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.B, Pressed = false });
+            now += 10_000; host.FeedEvent(new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.B, Pressed = true });
+            now += 10_000; host.Tick(Rig.Dt);
+            Assert.Contains("b other Started", seen);                // the pad stays b's
+            Assert.DoesNotContain(seen, x => x.StartsWith("a "));
+        }
+        finally { host.Free(); }
+    }
 }

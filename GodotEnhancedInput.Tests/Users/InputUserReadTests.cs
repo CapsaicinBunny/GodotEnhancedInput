@@ -285,4 +285,34 @@ public sealed class InputUserReadTests
         }
         finally { host.Free(); }
     }
+
+    // A frame's snapshot is immutable, provenance included: the device is resolved at the publication, so a different
+    // pad that reconnects under the same index later never changes whom the published input came from.
+    [Fact]
+    public void AFramesProvenance_IsTakenAtThePublication_NotWhenItIsRead()
+    {
+        var host = Host();
+        try
+        {
+            var jump = Make.Action("jump");
+            host.NotifyJoypadConnection(0, true, "guid-a", "serial-a", "Pad A");
+            var padA = host.GetJoypadDevice(0);
+            var user = host.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyJoypad));
+            user.PushContext(Make.Context("game", Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A))));
+            host.FeedEvent(new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.A, Pressed = true });
+            host.Tick(Rig.Dt);
+            host.PublishFrames(InputLoop.Physics);
+            var held = user.Physics.GetState(jump);
+            Assert.Same(padA, held.Provenance.Device);
+
+            host.NotifyJoypadConnection(0, false);
+            host.NotifyJoypadConnection(0, true, "guid-b", "serial-b", "Pad B");   // another pad, the same index
+            Assert.NotSame(padA, host.GetJoypadDevice(0));
+            var later = user.Physics.GetState(jump);
+            Assert.Same(padA, later.Provenance.Device);
+            Assert.Equal(padA.Id, later.Provenance.DeviceId);
+            Assert.Equal(padA.Id, held.Provenance.DeviceId);
+        }
+        finally { host.Free(); }
+    }
 }

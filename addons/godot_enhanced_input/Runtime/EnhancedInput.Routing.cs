@@ -110,8 +110,14 @@ public partial class EnhancedInput
     // The event that raised UnclaimedDeviceUsed at the early stage: it comes back from _UnhandledInput, and is dropped there.
     private InputEvent _joinEvent;
 
-    // Pointers pressed in a user's region stay with that user until released (rule 7): pointer id → user.
-    private readonly Dictionary<int, UserState> _userPointerCapture = new();
+    /// <summary>
+    /// One pressed pointer: the window it was pressed in, the device that reports it and its id (mouse −1, a finger's
+    /// index). Two windows' pointers with the same id are two pointers, each captured on its own.
+    /// </summary>
+    internal readonly record struct PointerAddress(ulong Window, int Device, int Pointer);
+
+    // Pointers pressed in a user's region stay with that user until released (rule 7).
+    private readonly Dictionary<PointerAddress, UserState> _userPointerCapture = new();
 
     /// <summary>Hands an event of a window or a joypad to the users its routes give it to.</summary>
     private bool RouteToUsers(InputEvent @event, IntakeStage stage, Window window)
@@ -148,12 +154,23 @@ public partial class EnhancedInput
         try
         {
             int pointer = PointerId(@event);
+            var address = new PointerAddress(window != null && IsInstanceValid(window) ? window.GetInstanceId() : 0, @event.Device, pointer);
             UserState holder = null, pressedFor = null;
-            if (pointer != NoPointer && _userPointerCapture.TryGetValue(pointer, out holder)
-                && (!holder.IsOpen || holder.Route.PointerRegion == null || holder.Route.Window != window))
+            if (pointer != NoPointer && _userPointerCapture.TryGetValue(address, out holder))
             {
-                _userPointerCapture.Remove(pointer);
-                holder = null;
+                if (!holder.IsOpen || holder.Route.PointerRegion == null || holder.Route.Window != window)
+                {
+                    _userPointerCapture.Remove(address);
+                    holder = null;
+                }
+                else if (!holder.Runtime.HasPointerRegion)
+                {
+                    // The region the pointer was pressed in is gone (freed, out of the tree): what the pointer holds
+                    // there ends as cut off, never waiting for a release that will not reach the user.
+                    holder.Runtime.Raw.ClearPointer(pointer, InputEndReason.FocusLost);
+                    _userPointerCapture.Remove(address);
+                    holder = null;
+                }
             }
             for (int i = 0; i < count; i++)
             {
@@ -177,8 +194,8 @@ public partial class EnhancedInput
                 }
                 if (runtime.FeedEvent(local, stage)) captured = true;
             }
-            if (pressedFor != null) _userPointerCapture[pointer] = pressedFor;
-            if (pointer != NoPointer && IsPointerRelease(@event)) _userPointerCapture.Remove(pointer);
+            if (pressedFor != null) _userPointerCapture[address] = pressedFor;
+            if (pointer != NoPointer && IsPointerRelease(@event)) _userPointerCapture.Remove(address);
         }
         finally { ArrayPool<UserState>.Shared.Return(targets, clearArray: true); }
         return captured;
@@ -521,8 +538,20 @@ public partial class EnhancedInput
         }
     }
 
+    /// <summary>Forgets the pointers a closed user captured, or a window's, so no entry keeps them reachable.</summary>
+    private void ForgetPointerCaptures(UserState user, Window window)
+    {
+        if (_userPointerCapture.Count == 0) return;
+        ulong id = window != null && IsInstanceValid(window) ? window.GetInstanceId() : ulong.MaxValue;
+        List<PointerAddress> gone = null;
+        foreach (var (address, holder) in _userPointerCapture)
+            if (holder == user || address.Window == id) (gone ??= new()).Add(address);
+        if (gone != null) foreach (var address in gone) _userPointerCapture.Remove(address);
+    }
+
     private void RemoveUserWindowRelay(Window window)
     {
+        ForgetPointerCaptures(null, window);
         if (!_userWindowRelays.Remove(window, out var registration)) return;
         if (IsInstanceValid(window))
         {

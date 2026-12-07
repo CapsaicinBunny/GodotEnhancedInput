@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -24,34 +25,43 @@ public sealed partial class ContextHandle : RefCounted
     {
         _runtime = runtime;
         _owner = runtime?.OwningUser;
-        Context = context;
+        _context = context;
         _activation = activation;
     }
 
+    /// <summary>The handle, checked: a disposed one is no way to the hold (every member throws).</summary>
+    private ContextHandle Live => IsInstanceValid(this)
+        ? this
+        : throw new ObjectDisposedException(nameof(ContextHandle), "This context handle was disposed (which released its hold).");
+
     /// <summary>The user the context is active on, or null for a player's handle.</summary>
-    public InputUser User => _owner?.View();
+    public InputUser User => Live._owner?.View();
 
     /// <summary>The player the context is active on, or null for a user's handle.</summary>
-    public InputPlayer Player => _owner == null ? _runtime : null;
+    public InputPlayer Player => Live._owner == null ? _runtime : null;
 
     internal UserState Owner => _owner;
 
     /// <summary>The context.</summary>
-    public EnhancedInputMappingContext Context { get; }
+    public EnhancedInputMappingContext Context => Live._context;
+
+    private readonly EnhancedInputMappingContext _context;
 
     /// <summary>
     /// True while this handle holds the context: false once released, once the context was removed another way
     /// (<see cref="InputUser.RemoveContext"/>, <see cref="InputUser.ClearContexts"/>, a switch), and once its user closed.
     /// </summary>
-    public bool IsActive => !_released && (_owner == null || _owner.IsOpen) && InputPlayer.IsHeld(_activation);
+    public bool IsActive => Live.Holds;
+
+    internal bool Holds => !_released && (_owner == null || _owner.IsOpen) && InputPlayer.IsHeld(_activation);
 
     /// <summary>Releases this hold (once); the context is removed when nothing else holds it.</summary>
     public void Release()
     {
-        if (ReleaseHold()) _owner?.RaiseContextsChanged();
+        if (Live.ReleaseHold()) _owner?.RaiseContextsChanged();
     }
 
-    /// <summary>Releases this hold without telling anyone; true when that removed the context.</summary>
+    /// <summary>Releases this hold without telling anyone; true when that removed the context. Never throws.</summary>
     internal bool ReleaseHold()
     {
         if (_released) return false;
@@ -62,11 +72,14 @@ public sealed partial class ContextHandle : RefCounted
         return held && !InputPlayer.IsHeld(_activation);
     }
 
-    /// <summary>Releases the hold, then disposes the wrapper (Godot's), so <c>using</c> releases it.</summary>
+    /// <summary>Releases the hold, then disposes the wrapper (Godot's) whatever happens, so <c>using</c> releases it.</summary>
     protected override void Dispose(bool disposing)
     {
-        if (disposing) Release();
-        base.Dispose(disposing);
+        try
+        {
+            if (disposing && ReleaseHold()) _owner?.RaiseContextsChanged();
+        }
+        finally { base.Dispose(disposing); }
     }
 
     /// <summary>GDScript: releases this hold (<see cref="Release"/>).</summary>
@@ -81,5 +94,6 @@ public sealed partial class ContextHandle : RefCounted
     /// <summary>GDScript: the user (null for a player's handle).</summary>
     public InputUser get_user() => User;
 
-    public override string ToString() => $"{Context?.Id ?? "(no context)"}{(IsActive ? "" : " (released)")}";
+    public override string ToString()
+        => $"{_context?.Id ?? "(no context)"}{(!IsInstanceValid(this) ? " (disposed handle)" : Holds ? "" : " (released)")}";
 }

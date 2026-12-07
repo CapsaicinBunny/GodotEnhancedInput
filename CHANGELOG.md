@@ -43,6 +43,12 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   `Sensors`, each a handle under the user's lifecycle (a closed user's feature reads idle and rejects changes, a
   disposed one throws, its signals end when the user closes), with a GDScript form for every member
   (`user.layouts.set_layout("alt")`, `user.prompts.text("jump")`…).
+- Routes and handles, from the review of the third step: a pressed pointer is captured per window, device and id (the
+  same touch index in two windows is two pointers), and a pointer held in a region that went away is cut off
+  (`FocusLost`) instead of waiting for a release; a frame's snapshot takes its provenance at the publication, with
+  `InputProvenance.DeviceId` (a pad reconnecting under the same index never changes it); a disposed `ContextHandle`,
+  `ActionSubscription` or `InputScope` throws on every member; releasing a scope releases every item even when one
+  throws, then reports the errors.
 - A validation harness for the runtime work (docs/architecture.md §7): trace files and a recorder of every
   evaluation step, a comparer that reports the first divergent step with a replay command, golden traces, seeded
   property traces with shrinking, and latency tests through Godot's input path and real frames (RTV-4 … RTV-7).

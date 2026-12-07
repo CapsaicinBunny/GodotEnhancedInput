@@ -125,10 +125,9 @@ public sealed partial class InputFrame : RefCounted
     {
         var entry = Entry(action);
         if (entry == null) return new ActionSnapshot(action, ActionFacts.None(action), ActionEvents.None, InputEdges.None, 0, 0, null, default);
+        // Every field, provenance included, is as it was at the publication: nothing is resolved again now.
         var facts = entry.Facts.Exists ? entry.Facts : ActionFacts.None(action);
-        var device = IsInstanceValid(_runtime) ? _runtime.DeviceOf(facts.Source) : null;
-        return new ActionSnapshot(action, facts, entry.Events, entry.Edges, entry.Presses, entry.Releases, entry.Log,
-            new InputProvenance(facts.Binding, facts.Context, facts.Source, device, false));
+        return new ActionSnapshot(action, facts, entry.Events, entry.Edges, entry.Presses, entry.Releases, entry.Log, facts.Provenance);
     }
 
     // ------------------------------------------------------------------

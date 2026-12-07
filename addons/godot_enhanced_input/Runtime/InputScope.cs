@@ -19,28 +19,35 @@ public sealed partial class InputScope : RefCounted
     private readonly Node _owner;
 
     /// <summary>For Godot only: a scope made this way holds nothing and is not active.</summary>
-    public InputScope() => IsActive = false;
+    public InputScope() => _active = false;
 
     internal InputScope(InputPlayer runtime, Node owner)
     {
         _runtime = runtime;
         _user = runtime?.OwningUser;
         _owner = owner;
-        if (owner != null) owner.TreeExiting += Release;
+        if (owner != null) owner.TreeExiting += OwnerExiting;
     }
 
+    /// <summary>The handle, checked: a disposed one is no way to the scope (every member throws).</summary>
+    private InputScope Live => IsInstanceValid(this)
+        ? this
+        : throw new ObjectDisposedException(nameof(InputScope), "This scope handle was disposed (which released it).");
+
     /// <summary>The user the scope belongs to, or null for a player's.</summary>
-    public InputUser User => _user?.View();
+    public InputUser User => Live._user?.View();
 
     /// <summary>The player the scope belongs to, or null for a user's.</summary>
-    public InputPlayer Player => _user == null ? _runtime : null;
+    public InputPlayer Player => Live._user == null ? _runtime : null;
 
     /// <summary>False once released.</summary>
-    public bool IsActive { get; private set; } = true;
+    public bool IsActive => Live._active;
+
+    private bool _active = true;
 
     /// <summary>Calls <paramref name="callback"/> for the given events of an action until the scope ends.</summary>
     public ActionSubscription On(EnhancedInputAction action, ActionEvents events, Action<ActionEventArgs> callback)
-        => Keep(_user != null ? _user.View().On(action, events, callback) : _runtime.Bind(action, events, callback));
+        => Live.Keep(_user != null ? _user.View().On(action, events, callback) : _runtime.Bind(action, events, callback));
 
     /// <summary>Calls <paramref name="callback"/> each time the action fires, until the scope ends.</summary>
     public ActionSubscription OnTriggered(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Triggered, Bare(callback));
@@ -62,7 +69,7 @@ public sealed partial class InputScope : RefCounted
 
     /// <summary>Holds a context until the scope ends (without a priority, at the context's <see cref="EnhancedInputMappingContext.DefaultPriority"/>).</summary>
     public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
-        => Keep(_user != null ? _user.View().PushContext(context, priority, options) : _runtime.PushContext(context, priority, options));
+        => Live.Keep(_user != null ? _user.View().PushContext(context, priority, options) : _runtime.PushContext(context, priority, options));
 
     /// <summary>
     /// Keeps a handle, a subscription or anything disposable in the scope: released (or disposed) with it. Kept after
@@ -70,8 +77,9 @@ public sealed partial class InputScope : RefCounted
     /// </summary>
     public T Keep<T>(T item) where T : class
     {
+        _ = Live;
         if (item == null) return null;
-        if (!IsActive)
+        if (!_active)
         {
             if (End(item)) _user?.RaiseContextsChanged();
             return item;
@@ -80,17 +88,46 @@ public sealed partial class InputScope : RefCounted
         return item;
     }
 
-    /// <summary>Releases everything in the scope (once), newest first: subscriptions end, holds are released.</summary>
+    /// <summary>
+    /// Releases everything in the scope (once), newest first: subscriptions end, holds are released. Every item is
+    /// released even when one throws; the errors are thrown together afterwards (an <see cref="AggregateException"/>).
+    /// </summary>
     public void Release()
     {
-        if (!IsActive) return;
-        IsActive = false;
-        if (_owner != null && IsInstanceValid(_owner)) _owner.TreeExiting -= Release;
+        _ = Live;
+        ReleaseCore();
+    }
+
+    private void ReleaseCore()
+    {
+        if (!_active) return;
+        _active = false;
+        if (_owner != null && IsInstanceValid(_owner)) _owner.TreeExiting -= OwnerExiting;
         _user?.Scopes.Remove(this);
         bool contextsChanged = false;
-        for (int i = _items.Count - 1; i >= 0; i--) contextsChanged |= End(_items[i]);
+        List<Exception> errors = null;
+        for (int i = _items.Count - 1; i >= 0; i--)
+        {
+            try { contextsChanged |= End(_items[i]); }
+            catch (Exception e) { (errors ??= new()).Add(e); }
+        }
         _items.Clear();
         if (contextsChanged) _user?.RaiseContextsChanged();   // one change for the whole scope
+        if (errors != null) throw new AggregateException("Releasing the scope: some kept items threw; every item was released.", errors);
+    }
+
+    // The owner node left the tree. Errors are reported here: a signal handler has no caller to throw to.
+    private void OwnerExiting()
+    {
+        try { ReleaseCore(); }
+        catch (AggregateException e) { GD.PushError($"[GodotEnhancedInput] Releasing a scope when its node left the tree: {e}"); }
+    }
+
+    /// <summary>Releases everything a closing user's scope holds, without throwing (the user's close reports nothing).</summary>
+    internal void ReleaseForClose()
+    {
+        try { ReleaseCore(); }
+        catch (AggregateException e) { GD.PushError($"[GodotEnhancedInput] Releasing a scope of a closing user: {e}"); }
     }
 
     // Ends one item; true when that removed a context.
@@ -99,18 +136,23 @@ public sealed partial class InputScope : RefCounted
         switch (item)
         {
             case ContextHandle handle: return handle.ReleaseHold();
-            case ActionSubscription subscription: subscription.Release(); break;
-            case InputScope scope: scope.Release(); break;
+            case ActionSubscription subscription: subscription.ReleaseCore(); break;
+            case InputScope scope: scope.ReleaseCore(); break;
             case IDisposable disposable: disposable.Dispose(); break;
         }
         return false;
     }
 
-    /// <summary>Releases the scope, then disposes the wrapper (Godot's), so <c>using</c> releases it.</summary>
+    /// <summary>Releases the scope, then disposes the wrapper (Godot's) whatever happens, so <c>using</c> releases it.</summary>
     protected override void Dispose(bool disposing)
     {
-        if (disposing) Release();
-        base.Dispose(disposing);
+        try
+        {
+            // Dispose does not throw: what kept items threw is reported (Release() throws it instead).
+            if (disposing && IsInstanceValid(this)) ReleaseCore();
+        }
+        catch (AggregateException e) { GD.PushError($"[GodotEnhancedInput] Disposing a scope: {e}"); }
+        finally { base.Dispose(disposing); }
     }
 
     // ------------------------------------------------------------------
@@ -141,7 +183,8 @@ public sealed partial class InputScope : RefCounted
     // an error, and the callable is released here.
     private InputUser ForUser(string method, Variant callable)
     {
-        if (_user != null) return _user.View();
+        if (!IsInstanceValid(this)) callable.Dispose();   // released before the disposed handle throws
+        if (Live._user != null) return _user.View();
         callable.Dispose();
         GD.PushError($"[GodotEnhancedInput] {method}: a player's scope takes no script callables; use a user's.");
         return null;
@@ -155,11 +198,17 @@ public sealed partial class InputScope : RefCounted
         => ForUser("push_context_at", default) is { } user ? Keep(user.push_context_at(context, priority, options)) : null;
 
     /// <summary>GDScript: releases everything in the scope (<see cref="Release"/>).</summary>
-    public void release() => Release();
+    public void release()
+    {
+        try { Release(); }
+        catch (AggregateException e) { GD.PushError($"[GodotEnhancedInput] scope.release: {e.Message}"); }
+    }
 
     /// <summary>GDScript: whether the scope is still active.</summary>
     public bool is_active() => IsActive;
 
     /// <summary>GDScript: the user (null for a player's scope).</summary>
     public InputUser get_user() => User;
+
+    public override string ToString() => $"scope of {(_user != null ? _user.Id.ToString() : "a player")}{(!IsInstanceValid(this) ? " (disposed handle)" : _active ? "" : " (released)")}";
 }

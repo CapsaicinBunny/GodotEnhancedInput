@@ -19,7 +19,7 @@ public partial class InputPlayer
             latest ? state.TickPresses : 0,
             latest ? state.TickReleases : 0,
             state.LogTick == _tick ? state.TickLog : null,
-            new InputProvenance(facts.Binding, facts.Context, facts.Source, DeviceOf(facts.Source), false));
+            facts.Provenance);
     }
 
     /// <summary>A snapshot of every action the runtime holds a state for.</summary>
@@ -40,7 +40,7 @@ public partial class InputPlayer
         foreach (var list in _subscriptions.Values)
             foreach (var subscription in list)
             {
-                subscription.IsActive = false;
+                subscription.Active = false;
                 subscription.EndScriptCallable();
             }
         _subscriptions.Clear();

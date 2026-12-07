@@ -2723,6 +2723,7 @@ class GodotEnhancedInput.InputPlayer : Godot.Node, GodotEnhancedInput.IChannelMa
   public int ReplayPosition { get; }
   public int? GetContextPriority(GodotEnhancedInput.EnhancedInputMappingContext context)
   public override string ToString()
+  public override void _Notification(int what)
   public static Godot.Quaternion FuseStep(Godot.Quaternion q, Godot.Vector3 gyro, Godot.Vector3 down, float dt, float rate, bool fresh, bool downIsGravity = false)
   public static string ToggleSettingName(GodotEnhancedInput.EnhancedInputAction action)
   public string CaptureId { get; }
@@ -2931,6 +2932,7 @@ readonly struct GodotEnhancedInput.InputProvenance
   public GodotEnhancedInput.InputDeviceInfo Device { get; }
   public GodotEnhancedInput.SourceKey? Source { get; }
   public bool PassThrough { get; }
+  public string DeviceId { get; }
 readonly struct GodotEnhancedInput.InputRay
   public Godot.Vector3 Direction { get; init; }
   public Godot.Vector3 Origin { get; init; }
@@ -3046,6 +3048,7 @@ sealed class GodotEnhancedInput.InputScope : Godot.RefCounted
   public T Keep<T>(T item) where T : class
   public bool IsActive { get; }
   public bool is_active()
+  public override string ToString()
   public void Release()
   public void release()
 class GodotEnhancedInput.InputScopeView : Godot.VBoxContainer

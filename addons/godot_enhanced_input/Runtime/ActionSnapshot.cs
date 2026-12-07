@@ -155,7 +155,10 @@ internal readonly struct ActionFacts
     public readonly EnhancedInputMappingContext Context;
     public readonly SourceKey? Source;
 
-    public ActionFacts(ActionState state, SourceKey? source)
+    /// <summary>The device of <see cref="Source"/>, resolved when the facts were taken (a later reconnect never changes it).</summary>
+    public readonly InputDeviceInfo Device;
+
+    public ActionFacts(ActionState state, SourceKey? source, InputDeviceInfo device = null)
     {
         Exists = true;
         Phase = state.Phase;
@@ -172,6 +175,7 @@ internal readonly struct ActionFacts
         Binding = state.SourceBinding;
         Context = state.SourceContext;
         Source = source;
+        Device = device;
     }
 
     /// <summary>An action with no state: idle, with the zero value of its kind.</summary>
@@ -183,6 +187,9 @@ internal readonly struct ActionFacts
         Value = ActionValue.Zero(action?.ValueKind ?? ActionValueKind.Digital);
         LastTriggeredTime = double.NegativeInfinity;
     }
+
+    /// <summary>Where the input came from, as the facts were taken.</summary>
+    public InputProvenance Provenance => new(Binding, Context, Source, Device, false);
 
     /// <summary>The value with its tracking, validity and change time.</summary>
     public InputSample Sample => Exists ? new InputSample(Value, IsTracked, IsTracked || Value.IsNonZero, LastChangeTime) : new InputSample(Value, false, false, 0);

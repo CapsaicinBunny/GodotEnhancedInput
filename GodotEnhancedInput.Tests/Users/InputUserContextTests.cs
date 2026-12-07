@@ -329,4 +329,102 @@ public sealed class InputUserContextTests
         }
         finally { host.Free(); }
     }
+
+    private sealed class Throwing : IDisposable
+    {
+        public bool Disposed;
+        public void Dispose()
+        {
+            Disposed = true;
+            throw new InvalidOperationException("boom");
+        }
+    }
+
+    [Fact]
+    public void ReleasingAScope_ReleasesEveryItem_EvenWhenOneThrows()
+    {
+        var host = Host();
+        try
+        {
+            var jump = Make.Action("jump");
+            var user = host.CreateUser(InputRoute.Manual());
+            var scope = user.CreateScope();
+            var hold = scope.PushContext(Make.Context("a"));
+            var first = new Throwing();
+            scope.Keep(first);
+            var subscription = scope.OnTriggered(jump, () => { });
+            var second = new Throwing();
+            scope.Keep(second);
+            var error = Assert.Throws<AggregateException>(scope.Release);
+            Assert.Equal(2, error.InnerExceptions.Count);
+            Assert.True(first.Disposed && second.Disposed);
+            Assert.False(hold.IsActive);
+            Assert.False(subscription.IsActive);
+            Assert.False(scope.IsActive);
+            scope.Release();   // done: nothing left to throw
+
+            // Disposing a scope whose item throws never throws (the error is reported), and still disposes the wrapper.
+            var other = user.CreateScope();
+            var item = new Throwing();
+            other.Keep(item);
+            other.Dispose();
+            Assert.True(item.Disposed);
+            Assert.False(GodotObject.IsInstanceValid(other));
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void DisposedHandles_ScopesAndSubscriptions_ThrowOnEveryMember()
+    {
+        var host = Host();
+        try
+        {
+            var jump = Make.Action("jump");
+            var user = host.CreateUser(InputRoute.Manual());
+            var objects = new GodotObject[] { user.PushContext(Make.Context("a")), user.CreateScope(), user.On(jump, ActionEvents.Triggered, _ => { }) };
+            foreach (var target in objects)
+            {
+                target.Dispose();
+                var type = target.GetType();
+                var members = type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly)
+                    .Where(m => !m.IsGenericMethodDefinition && m.Name != nameof(ToString));
+                Assert.Contains("disposed handle", target.ToString());   // like InputUser's: it says so instead of throwing
+                foreach (var m in members)
+                {
+                    var args = m.GetParameters().Select(p => p.ParameterType == typeof(EnhancedInputAction) ? jump
+                        : p.ParameterType == typeof(EnhancedInputMappingContext) ? Make.Context("b")
+                        : p.ParameterType == typeof(Action) ? (object)(Action)(() => { })
+                        : p.ParameterType == typeof(Action<ActionEventArgs>) ? (Action<ActionEventArgs>)(_ => { })
+                        : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null).ToArray();
+                    Exception error = null;
+                    try { m.Invoke(target, args); }
+                    catch (System.Reflection.TargetInvocationException e) { error = e.InnerException; }
+                    Assert.True(error is ObjectDisposedException, $"{type.Name}.{m.Name} on a disposed handle: {error?.GetType().Name ?? "no error"}");
+                }
+            }
+            Assert.Empty(user.Contexts);   // disposing released the hold
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void ASubscriptionDisposedInItsOwnCallback_EndsWithoutBreakingTheDispatch()
+    {
+        var host = Host();
+        try
+        {
+            var jump = Make.Action("jump");
+            var user = host.CreateUser(InputRoute.Manual());
+            user.PushContext(Make.Context("game", Make.Bind(jump, Key.Space)));
+            var seen = new List<string>();
+            ActionSubscription self = null;
+            self = user.On(jump, ActionEvents.Started | ActionEvents.Triggered, e => { seen.Add("self " + e.Event); self.Dispose(); });
+            user.On(jump, ActionEvents.Started | ActionEvents.Triggered, e => seen.Add("other " + e.Event));
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { "self Started", "other Started", "other Triggered" }, seen);
+        }
+        finally { host.Free(); }
+    }
 }

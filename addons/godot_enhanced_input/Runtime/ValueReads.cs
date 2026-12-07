@@ -309,7 +309,7 @@ internal static class ScriptValues
             log.Add(new Godot.Collections.Dictionary
             {
                 ["event"] = record.Event.ToString(), ["time"] = record.Time, ["end_reason"] = record.EndReason?.ToString() ?? string.Empty,
-                ["binding"] = record.Provenance.Binding, ["device"] = record.Provenance.Device,
+                ["binding"] = record.Provenance.Binding, ["device"] = record.Provenance.Device, ["device_id"] = record.Provenance.DeviceId,
             });
         return new Godot.Collections.Dictionary
         {
@@ -335,6 +335,7 @@ internal static class ScriptValues
             ["binding"] = s.Provenance.Binding,
             ["context"] = s.Provenance.Context,
             ["device"] = s.Provenance.Device,
+            ["device_id"] = s.Provenance.DeviceId,
             ["is_tracked"] = s.IsTracked,
         };
     }

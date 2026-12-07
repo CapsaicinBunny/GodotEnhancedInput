@@ -226,19 +226,65 @@ public sealed class InputRouteDeviceTests(EngineFixture fixture)
             Assert.Equal(new[] { new Seen("Started") }, rightSeen);
             Assert.Equal(2, leftSeen.Count);
 
-            // A region out of the tree takes nothing: never the whole window.
+            // A region out of the tree takes nothing: never the whole window. A press held in it ends as cut off, not
+            // waiting for a release that will not reach its user.
             window.RemoveChild(right);
             Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = new Vector2(300, 50) });
             host.Tick(Rig.Dt);
             Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, ButtonMask = MouseButtonMask.Left, Position = new Vector2(50, 50) });
             host.Tick(Rig.Dt);
             Assert.Equal(new Seen("Started"), leftSeen[^1]);
-            Assert.Equal(new[] { new Seen("Started") }, rightSeen);
+            Assert.Equal(new[] { new Seen("Started"), new Seen("Canceled", InputEndReason.FocusLost) }, rightSeen);
             window.AddChild(right);
 
             Assert.Throws<ArgumentException>(() => InputRoute.ForDevices(DeviceFilter.AnyJoypad).WithPointerRegion(left));
         }
         finally { host.Free(); window.Free(); }
+    }
+
+    // A pressed pointer is captured per window: the same touch index pressed in two windows is two pointers, and
+    // neither window's release or drag reaches the other's user.
+    [Fact]
+    public void PointerCapture_IsPerWindow_SoTheSameTouchIndexInTwoWindowsStaysApart()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var windowA = new Window { Size = new Vector2I(200, 200) };
+        var windowB = new Window { Size = new Vector2I(200, 200) };
+        var regionA = new Control { Size = new Vector2(100, 200) };   // the left half: a release can be outside it
+        var regionB = new Control { Size = new Vector2(200, 200) };
+        windowA.AddChild(regionA);
+        windowB.AddChild(regionB);
+        fixture.Tree.Root.AddChild(windowA);
+        fixture.Tree.Root.AddChild(windowB);
+        try
+        {
+            var touch = Make.Bind(Jump, InputSource.ForTouch(TouchChannel.Pressed, 0));
+            var seenA = new List<Seen>();
+            var seenB = new List<Seen>();
+            User(host, InputRoute.ForWindow(windowA).WithPointerRegion(regionA), seenA, touch);   // host.Users[0]
+            User(host, InputRoute.ForWindow(windowB).WithPointerRegion(regionB), seenB, touch);
+            WindowInputRelay RelayOf(Window w) => w.GetChildren(includeInternal: true).OfType<WindowInputRelay>().Single(x => x.UsersOnly);
+            void Touch(Window w, bool pressed, float x) { var r = RelayOf(w); var e = new InputEventScreenTouch { Index = 0, Pressed = pressed, Position = new Vector2(x, 50) }; r._Input(e); r._UnhandledInput(e); }
+
+            Touch(windowA, true, 50);
+            Touch(windowB, true, 50);   // the same index, another window: captured apart
+            Touch(windowB, false, 50);
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started") }, seenA);   // still held: B's release was B's
+            Assert.Equal(new[] { new Seen("Started"), new Seen("Completed", InputEndReason.Released) }, seenB);
+            Touch(windowA, false, 150);   // lifted outside A's region: still A's, as its press was
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started"), new Seen("Completed", InputEndReason.Released) }, seenA);
+
+            // A closed user's captures are forgotten: no entry keeps its state reachable.
+            int Captures() => ((System.Collections.ICollection)typeof(EnhancedInput)
+                .GetField("_userPointerCapture", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(host)!).Count;
+            Touch(windowA, true, 50);
+            Assert.Equal(1, Captures());
+            host.Users[0].Close();
+            Assert.Equal(0, Captures());
+        }
+        finally { host.Free(); windowA.Free(); windowB.Free(); }
     }
 
     [Fact]

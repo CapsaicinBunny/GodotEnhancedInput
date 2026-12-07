@@ -57,7 +57,11 @@ public partial class InputPlayer
     }
 
     /// <summary>An action's state as one value (for snapshots and frames).</summary>
-    internal ActionFacts FactsOf(ActionState state) => new(state, SourceOf(state));
+    internal ActionFacts FactsOf(ActionState state)
+    {
+        var source = SourceOf(state);
+        return new ActionFacts(state, source, DeviceOf(source));   // the device as it is now: never resolved again later
+    }
 
     internal FrameData FrameDataOf(InputLoop loop) => loop == InputLoop.Physics ? _physicsData : _processData;
 

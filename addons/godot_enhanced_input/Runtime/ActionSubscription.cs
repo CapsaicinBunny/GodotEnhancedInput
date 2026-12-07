@@ -20,48 +20,67 @@ public sealed partial class ActionSubscription : RefCounted
     private readonly UserState _owner;
 
     /// <summary>For Godot only: a subscription made this way belongs to nothing and is not active.</summary>
-    public ActionSubscription() => IsActive = false;
+    public ActionSubscription() => Active = false;
 
     internal ActionSubscription(InputPlayer runtime, EnhancedInputAction action, ActionEvents events, Action<ActionEventArgs> callback)
     {
         _runtime = runtime;
         _owner = runtime?.OwningUser;
-        Action = action;
-        Events = events;
+        ActionKey = action;
+        EventMask = events;
         Callback = callback;
     }
 
+    // What the runtime reads while dispatching: unchecked, so a handle disposed during a dispatch never throws there.
+    internal readonly EnhancedInputAction ActionKey;
+    internal readonly ActionEvents EventMask;
+    internal bool Active = true;
+
+    /// <summary>The handle, checked: a disposed one is no way to the subscription (every member throws).</summary>
+    private ActionSubscription Live => IsInstanceValid(this)
+        ? this
+        : throw new ObjectDisposedException(nameof(ActionSubscription), "This subscription handle was disposed (which released it).");
+
     /// <summary>The user the callback is registered with, or null for a player's.</summary>
-    public InputUser User => _owner?.View();
+    public InputUser User => Live._owner?.View();
 
     /// <summary>The player the callback is registered with, or null for a user's.</summary>
-    public InputPlayer Player => _owner == null ? _runtime : null;
+    public InputPlayer Player => Live._owner == null ? _runtime : null;
 
     /// <summary>The action it listens to.</summary>
-    public EnhancedInputAction Action { get; }
+    public EnhancedInputAction Action => Live.ActionKey;
 
     /// <summary>The events it is called for.</summary>
-    public ActionEvents Events { get; }
+    public ActionEvents Events => Live.EventMask;
 
     internal Action<ActionEventArgs> Callback { get; private set; }
 
     /// <summary>False once released (also when its user closed or its scope ended).</summary>
-    public bool IsActive { get; internal set; } = true;
+    public bool IsActive => Live.Active;
 
     /// <summary>Ends the subscription (once).</summary>
     public void Release()
     {
-        if (!IsActive) return;
+        _ = Live;
+        ReleaseCore();
+    }
+
+    internal void ReleaseCore()
+    {
+        if (!Active) return;
         if (IsInstanceValid(_runtime)) _runtime.Unbind(this);
-        IsActive = false;
+        Active = false;
         EndScriptCallable();
     }
 
-    /// <summary>Releases the subscription, then disposes the wrapper (Godot's), so <c>using</c> ends it.</summary>
+    /// <summary>Releases the subscription, then disposes the wrapper (Godot's) whatever happens, so <c>using</c> ends it.</summary>
     protected override void Dispose(bool disposing)
     {
-        if (disposing) Release();
-        base.Dispose(disposing);
+        try
+        {
+            if (disposing && IsInstanceValid(this)) ReleaseCore();
+        }
+        finally { base.Dispose(disposing); }
     }
 
     // ------------------------------------------------------------------
@@ -113,5 +132,6 @@ public sealed partial class ActionSubscription : RefCounted
     /// <summary>GDScript: the user it belongs to (null for a player's).</summary>
     public InputUser get_user() => User;
 
-    public override string ToString() => $"{Action} {Events}{(IsActive ? "" : " (released)")}";
+    public override string ToString()
+        => $"{ActionKey} {EventMask}{(!IsInstanceValid(this) ? " (disposed handle)" : Active ? "" : " (released)")}";
 }

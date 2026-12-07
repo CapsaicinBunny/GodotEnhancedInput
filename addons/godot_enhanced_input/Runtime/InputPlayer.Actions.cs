@@ -262,9 +262,9 @@ public partial class InputPlayer
     /// <summary>Removes a subscription.</summary>
     public void Unbind(ActionSubscription subscription)
     {
-        if (subscription == null || !subscription.IsActive) return;
-        subscription.IsActive = false;
-        if (!_dispatching && _subscriptions.TryGetValue(subscription.Action, out var list)) list.Remove(subscription);
+        if (subscription == null || !subscription.Active) return;
+        subscription.Active = false;
+        if (!_dispatching && _subscriptions.TryGetValue(subscription.ActionKey, out var list)) list.Remove(subscription);
     }
 
     /// <summary>Removes every subscription of an action.</summary>
@@ -273,7 +273,7 @@ public partial class InputPlayer
         if (action == null || !_subscriptions.TryGetValue(action, out var list)) return;
         foreach (var s in list)
         {
-            s.IsActive = false;
+            s.Active = false;
             s.EndScriptCallable();
         }
         if (!_dispatching) list.Clear();

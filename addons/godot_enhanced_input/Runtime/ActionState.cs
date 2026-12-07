@@ -428,6 +428,7 @@ public readonly struct InputProvenance
         Context = context;
         Source = source;
         Device = device;
+        DeviceId = device?.Id ?? string.Empty;
         PassThrough = passThrough;
     }
 
@@ -443,8 +444,14 @@ public readonly struct InputProvenance
     /// <summary>The exact channel (key, button, axis with its device or finger), when known.</summary>
     public SourceKey? Source { get; }
 
-    /// <summary>The device the input came from, when known.</summary>
+    /// <summary>
+    /// The device the input came from, when known, as it was resolved when the provenance was taken: a later reconnect
+    /// that reuses the device's index never changes it. This is the registry's live record: its connection state can change.
+    /// </summary>
     public InputDeviceInfo Device { get; }
+
+    /// <summary>The device's stable identity (<see cref="InputDeviceInfo.Id"/>) when the provenance was taken; empty when unknown.</summary>
+    public string DeviceId { get; }
 
     /// <summary>The event is one binding's own input (pass-through): its value is that binding's.</summary>
     public bool PassThrough { get; }

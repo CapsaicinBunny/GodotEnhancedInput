@@ -175,7 +175,10 @@ Per-device signals on the user: `DeviceLost(device)` and `DeviceRegained(device)
   physical loss (a disconnect, a claimed window leaving the tree) is always cut, after the events that really
   happened before it; the device's index is taken when it is lost, so a pad that comes back elsewhere before
   the step ends keeps its new input. A change made while time passes before an event (the first part of a step)
-  commits after that event: the event belongs to the step in progress.
+  commits after that event: the event, already taken from the queue for this step, belongs to the step in progress
+  and reaches the previous owner (pinned by a Hold that completes before a release and transfers its pad). An event
+  fed from that callback is routed by the new claims and reaches the new owner; only the cut of what the previous
+  owner held waits for the step's end.
 - **Windows.** A window other than the host's own gets a relay node; a window attached for players already hands
   its events to users. Through a relay, users get only that window's events (keyboard, mouse, touch, pen,
   gestures) and its game action events: Godot gives pad and MIDI events to every window, and those reach users
@@ -194,7 +197,9 @@ Per-device signals on the user: `DeviceLost(device)` and `DeviceRegained(device)
   `JoinMode.OnButtonPress` the same press also makes a player join.
 - **Pointer regions (rule 7).** A region narrows only its window's pointer events. Two users splitting one window
   share it: both routes are `Shared()`. A region that is freed or out of the tree takes no pointer events. A
-  pressed pointer stays with its user within the window it was pressed in.
+  pressed pointer stays with its user within the window it was pressed in: a pointer is its window, device and id,
+  so the same touch index in two windows is two pointers. A pointer held in a region that is freed or leaves the
+  tree is cut off (`FocusLost`) at its next event, never left waiting for a release that will not reach its user.
 - **InputMap (rule 10).** The main host is `EnhancedInput.Instance` until `IsMainHost` lands. Losing the InputMap
   is a cut like any other loss. Polled actions and a window's game action events share their channels, so a user
   that has both and loses one has those actions cut either way.
@@ -466,8 +471,14 @@ Details settled while building:
   given to `on` and the like is kept as a connection of a signal of its subscription, never in C#, and the Variant
   GDScript passed it in is disposed at once: a lambda left to the .NET finalizer crashes the process at exit. Every
   signal of `InputUser` (now also `ContextsChanged` and the action signals) has its connections ended on close.
-- **Frames.** A frame captures each action's value, phase and timings at its publication. Players' frame views use
-  the same `InputFrame` until slice 4.
+- **Frames.** A frame captures each action's value, phase, timings and provenance at its publication: the device is
+  resolved then (`InputProvenance.Device`, with its stable `DeviceId`), so a pad that reconnects under the same index
+  later never changes a published snapshot. Players' frame views use the same `InputFrame` until slice 4.
+- **Handles after Dispose.** A disposed `ContextHandle`, `ActionSubscription` or `InputScope` throws
+  `ObjectDisposedException` on every member, like a disposed `InputUser` or `InputFrame` (its `ToString` says so
+  instead). Disposing releases first, and Godot's own disposal runs whatever happens. Releasing a scope releases every
+  item even when one throws, then throws the errors together (`AggregateException`); a scope disposed, or released
+  because its node left the tree or its user closed, reports them as errors instead (`Dispose` never throws).
 
 ### 2.4 Reading values
 

@@ -667,7 +667,18 @@ public partial class InputPlayer
 
     /// <summary>The device a channel belongs to, through the host (null without one or for an unknown channel).</summary>
     internal InputDeviceInfo DeviceOf(SourceKey? source)
-        => source.HasValue && GetParent() is EnhancedInput system ? system.GetDeviceForChannel(source.Value) : null;
+        => source.HasValue && _host is { } system && IsInstanceValid(system) ? system.GetDeviceForChannel(source.Value) : null;
+
+    // The host this runtime is a child of, kept as it is parented: frame publication resolves devices for every action,
+    // and asking the engine for the parent each time is a call across to native code per action per publication.
+    private EnhancedInput _host;
+
+    /// <inheritdoc/>
+    public override void _Notification(int what)
+    {
+        if (what == NotificationParented) _host = GetParent() as EnhancedInput;
+        else if (what == NotificationUnparented) _host = null;
+    }
 
     /// <summary>The strongest channel an action's input comes from now, for its provenance (null when none).</summary>
     internal SourceKey? SourceOf(ActionState state)
@@ -764,7 +775,7 @@ public partial class InputPlayer
             {
                 var subscription = list[i];
                 if (CallbacksSuspended) return;
-                if (!subscription.IsActive || (subscription.Events & flag) == 0) continue;
+                if (!subscription.Active || (subscription.EventMask & flag) == 0) continue;
                 try { subscription.Callback(args); }
                 catch (Exception e) { GD.PushError($"[GodotEnhancedInput] {action} {flag} callback threw: {e}"); }
             }
@@ -826,7 +837,7 @@ public partial class InputPlayer
     private void PurgeInactiveSubscriptions()
     {
         foreach (var list in _subscriptions.Values)
-            list.RemoveAll(static s => !s.IsActive);
+            list.RemoveAll(static s => !s.Active);
     }
 
     private void EndTick()
