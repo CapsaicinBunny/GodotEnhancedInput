@@ -1,5 +1,7 @@
 # AccelerationModifier
 
+![Godot Inspector showing the AccelerationModifier settings](../../assets/editor/AccelerationModifier.png)
+
 Pointer acceleration for movement values: faster movement is amplified more. The gain is `1 + Acceleration · speed^Exponent`, capped at `AccelerationModifier.MaxGain`, where speed is the value's length per second. Slow, precise movement stays close to 1:1. Or, for look sticks, turn acceleration: the gain ramps up while the stick is held at its edge (`AccelerationMode.EdgeRamp`).
 
 [API reference for AccelerationModifier](xref:GodotEnhancedInput.AccelerationModifier).

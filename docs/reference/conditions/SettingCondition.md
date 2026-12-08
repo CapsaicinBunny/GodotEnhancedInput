@@ -1,5 +1,7 @@
 # SettingCondition
 
+![Godot Inspector showing the SettingCondition settings](../../assets/editor/SettingCondition.png)
+
 True while a player setting is on (a flag) or within a range: "precision mode on" (an accessibility option), "sensitivity at least 1.5". See `InputPlayer.GetSetting`.
 
 [API reference for SettingCondition](xref:GodotEnhancedInput.SettingCondition).

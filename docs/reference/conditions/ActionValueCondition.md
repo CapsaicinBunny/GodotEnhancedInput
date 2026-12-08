@@ -1,5 +1,7 @@
 # ActionValueCondition
 
+![Godot Inspector showing the ActionValueCondition settings](../../assets/editor/ActionValueCondition.png)
+
 Compares another action's value with a level: "Brake above 50 %", "stick tilted less than a third". Reads the magnitude of a field (for numeric actions: of the whole value), or one component of it.
 
 [API reference for ActionValueCondition](xref:GodotEnhancedInput.ActionValueCondition).

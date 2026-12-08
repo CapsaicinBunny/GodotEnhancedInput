@@ -1,5 +1,7 @@
 # SensitivityModifier
 
+![Godot Inspector showing the SensitivityModifier settings](../../assets/editor/SensitivityModifier.png)
+
 Scales by a sensitivity the player chose, stored as a setting in their profile (`InputProfile.SetSetting`), times `SensitivityModifier.Scale`. `SensitivityModifier.InvertYSetting` and `SensitivityModifier.InvertXSetting` name yes/no settings that flip an axis. Use one setting per group — "mouse_sensitivity", "stick_sensitivity" — so keyboard/mouse and joypad are tuned separately.
 
 [API reference for SensitivityModifier](xref:GodotEnhancedInput.SensitivityModifier).

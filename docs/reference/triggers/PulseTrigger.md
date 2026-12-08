@@ -1,5 +1,7 @@
 # PulseTrigger
 
+![Godot Inspector showing the PulseTrigger settings](../../assets/editor/PulseTrigger.png)
+
 While the value is actuated, triggers in pulses: on the first tick (if `PulseTrigger.TriggerOnStart`), then once every `PulseTrigger.IntervalSeconds`, ongoing in between. With a `PulseTrigger.MaxPulses` limit, it goes idle after the last pulse until the value is released.
 
 With an `PulseTrigger.InitialDelaySeconds` it repeats like a held key in a text field: the press, a longer pause, then quick repeats. Without the start pulse it is a long press that then repeats.

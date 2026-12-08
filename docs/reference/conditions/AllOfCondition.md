@@ -1,5 +1,7 @@
 # AllOfCondition
 
+![Godot Inspector showing the AllOfCondition settings](../../assets/editor/AllOfCondition.png)
+
 True when every condition is (an empty list is never true): "Aim held and a gamepad in use".
 
 [API reference for AllOfCondition](xref:GodotEnhancedInput.AllOfCondition).

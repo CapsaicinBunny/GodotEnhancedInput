@@ -1,5 +1,7 @@
 # ViewRelativeModifier
 
+![Godot Inspector showing the ViewRelativeModifier settings](../../assets/editor/ViewRelativeModifier.png)
+
 Rotates a world direction by the player's view (its camera, or `InputPlayer.ViewBasisOverride`), or by a node's orientation, so "forward" means "away from the camera" (or "where the ship points"). With `ViewRelativeModifier.YawOnly`, only the heading is used and the result stays on the ground plane. Usually placed after `WorldAxesModifier`. A Node2D turns a 2D value by its rotation.
 
 [API reference for ViewRelativeModifier](xref:GodotEnhancedInput.ViewRelativeModifier).

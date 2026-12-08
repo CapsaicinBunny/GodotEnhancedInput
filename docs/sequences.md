@@ -11,6 +11,8 @@ Start → Press A → ⚡ play_flares → Wait 3 s → ┬ Press X              
 
 ## The Graph tab
 
+![Graph workspace open on the demo's Spin action](assets/editor/workspace-graph.png)
+
 The dock's **Graph** tab shows an action as nodes.
 
 - **Action node:** at the top, named after the action. It holds:

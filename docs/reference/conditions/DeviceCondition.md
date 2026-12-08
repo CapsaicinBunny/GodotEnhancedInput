@@ -1,5 +1,7 @@
 # DeviceCondition
 
+![Godot Inspector showing the DeviceCondition settings](../../assets/editor/DeviceCondition.png)
+
 True while the player's last used device is of a kind — "using a controller", "on the touchscreen" — and, optionally, of a controller family ("a DualSense").
 
 [API reference for DeviceCondition](xref:GodotEnhancedInput.DeviceCondition).

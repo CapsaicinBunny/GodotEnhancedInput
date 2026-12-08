@@ -1,5 +1,7 @@
 # BranchCase
 
+![Godot Inspector showing the BranchCase settings](../../assets/editor/BranchCase.png)
+
 One case of a `BranchModifier` in `BranchCondition.OptionCases`: the modifiers run while its Enum action has the option `BranchCase.Option`.
 
 [API reference for BranchCase](xref:GodotEnhancedInput.BranchCase).

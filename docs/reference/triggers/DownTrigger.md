@@ -1,5 +1,7 @@
 # DownTrigger
 
+![Godot Inspector showing the DownTrigger settings](../../assets/editor/DownTrigger.png)
+
 Triggered on every tick the value is actuated.
 
 [API reference for DownTrigger](xref:GodotEnhancedInput.DownTrigger).

@@ -1,5 +1,7 @@
 # TimeCondition
 
+![Godot Inspector showing the TimeCondition settings](../../assets/editor/TimeCondition.png)
+
 True while an action's time is within a range: "held longer than 500 ms", "started firing less than a second ago". Times come from the action's state (see `ActionState`), in the player's input time, so they pause with the game and replay exactly.
 
 [API reference for TimeCondition](xref:GodotEnhancedInput.TimeCondition).

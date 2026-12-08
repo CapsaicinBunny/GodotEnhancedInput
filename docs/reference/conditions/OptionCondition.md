@@ -1,5 +1,7 @@
 # OptionCondition
 
+![Godot Inspector showing the OptionCondition settings](../../assets/editor/OptionCondition.png)
+
 True while an `ActionValueKind.Enum` action's option is a given one: "fire mode is burst".
 
 [API reference for OptionCondition](xref:GodotEnhancedInput.OptionCondition).

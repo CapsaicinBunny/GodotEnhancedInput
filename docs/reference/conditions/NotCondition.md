@@ -1,5 +1,7 @@
 # NotCondition
 
+![Godot Inspector showing the NotCondition settings](../../assets/editor/NotCondition.png)
+
 True when the condition is not: "LB not held". Without a condition it is false.
 
 [API reference for NotCondition](xref:GodotEnhancedInput.NotCondition).

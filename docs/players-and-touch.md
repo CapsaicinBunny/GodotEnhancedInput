@@ -120,6 +120,8 @@ event for each touch, so mouse sources react to touches too unless you turn it o
 
 ### On-screen controls
 
+![VirtualJoystick settings in the Godot Inspector](assets/editor/VirtualJoystick.png)
+
 Three `Control` nodes write to [virtual controls](godot-integration.md#virtual-controls), which you
 bind like any other source:
 

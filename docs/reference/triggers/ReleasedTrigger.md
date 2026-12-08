@@ -1,5 +1,7 @@
 # ReleasedTrigger
 
+![Godot Inspector showing the ReleasedTrigger settings](../../assets/editor/ReleasedTrigger.png)
+
 Ongoing while the value is actuated; triggered on the tick it stops being actuated.
 
 [API reference for ReleasedTrigger](xref:GodotEnhancedInput.ReleasedTrigger).

@@ -1,5 +1,7 @@
 # SequenceTrigger
 
+![Godot Inspector showing the SequenceTrigger settings](../../assets/editor/SequenceTrigger.png)
+
 Fires when a player performs an `InputSequence`: ongoing while partway, triggered on the step the sequence completes. Put it on a mapping with no input (a macro) or on any mapping. Its action is evaluated at every step, so presses within one frame are seen in order.
 
 [API reference for SequenceTrigger](xref:GodotEnhancedInput.SequenceTrigger).

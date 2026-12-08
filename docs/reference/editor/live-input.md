@@ -6,6 +6,8 @@ The scope exposes per-channel values and statistics such as range, sample count 
 
 If the raw value moves but the action stays still, check the binding's device filter and the active context, then inspect the action's stages in the [Profiler](profiler.md). See [live input capture](../../recording-and-tools.md#live-input-capture).
 
+![Live Input workspace with channel monitoring controls](../../assets/editor/workspace-live-input.png)
+
 ## API reference
 
 - [InputScopeView](xref:GodotEnhancedInput.InputScopeView)

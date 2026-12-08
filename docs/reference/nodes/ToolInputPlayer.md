@@ -1,5 +1,7 @@
 # ToolInputPlayer
 
+![Godot Inspector showing the ToolInputPlayer settings](../../assets/editor/ToolInputPlayer.png)
+
 Use this scene node for player-based editor and tool input on main. Set its contexts and ticking and input listening behavior in the Inspector. The explicit-user replacement in PR #23 is InputUserNode with OwnHost.
 
 [API reference for ToolInputPlayer](xref:GodotEnhancedInput.ToolInputPlayer).

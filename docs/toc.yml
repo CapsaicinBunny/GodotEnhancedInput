@@ -64,9 +64,4 @@
         - name: Supported features
           href: features.md
 - name: API reference
-  items:
-    - name: API overview
-      href: api-guide.md
-    - name: Types by category
-      href: api/toc.yml
-      topicHref: api/GodotEnhancedInput.yml
+  href: api-guide.md

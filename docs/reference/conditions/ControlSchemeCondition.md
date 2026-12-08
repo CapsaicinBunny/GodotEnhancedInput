@@ -1,5 +1,7 @@
 # ControlSchemeCondition
 
+![Godot Inspector showing the ControlSchemeCondition settings](../../assets/editor/ControlSchemeCondition.png)
+
 True while the player's control scheme is a given one — "keyboard and mouse", "gamepad" — that is, while that `InputMode` is active (a configuration's control schemes become the player's modes).
 
 [API reference for ControlSchemeCondition](xref:GodotEnhancedInput.ControlSchemeCondition).

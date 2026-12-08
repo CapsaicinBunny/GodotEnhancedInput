@@ -1,5 +1,7 @@
 # PressNode
 
+![Godot Inspector showing the PressNode settings](../../assets/editor/PressNode.png)
+
 Waits for an input: a key, a button or an axis pushed past half (`StepSource.Input`) — pressed, let go, or held — or another action (`StepSource.Action`): its input pressed, let go or held, or one of its trigger events (started, triggered, completed, canceled). A release counts only when the input is let go: one taken away (its context removed, its device lost, the mode changed) is not a release.
 
 [API reference for PressNode](xref:GodotEnhancedInput.PressNode).

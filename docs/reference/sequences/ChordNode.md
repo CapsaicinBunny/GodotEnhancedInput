@@ -1,5 +1,7 @@
 # ChordNode
 
+![Godot Inspector showing the ChordNode settings](../../assets/editor/ChordNode.png)
+
 Waits for several inputs pressed together, in any order, all within `ChordNode.WindowSeconds` of each other: "A + B", "LB + RB + X". Each must be a fresh press after the node is reached.
 
 [API reference for ChordNode](xref:GodotEnhancedInput.ChordNode).

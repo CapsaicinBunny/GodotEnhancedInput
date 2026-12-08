@@ -1,5 +1,7 @@
 # DirectionTrigger
 
+![Godot Inspector showing the DirectionTrigger settings](../../assets/editor/DirectionTrigger.png)
+
 Triggered while a 2D value (a stick, a swipe, movement) points into a sector: within `DirectionTrigger.SectorDegrees` of `DirectionTrigger.Direction` and at least `InputTrigger.ActuationThreshold` long — up-attacks, down-throws, a radial menu slice, 8-way gestures. With `DirectionTrigger.Once`, it fires for one tick when the value enters the sector. Directions follow Godot's screen convention: up is (0, −1), right is (1, 0).
 
 [API reference for DirectionTrigger](xref:GodotEnhancedInput.DirectionTrigger).

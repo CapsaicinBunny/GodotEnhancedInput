@@ -1,5 +1,7 @@
 # ActionHeldCondition
 
+![Godot Inspector showing the ActionHeldCondition settings](../../assets/editor/ActionHeldCondition.png)
+
 True while another action's input is held — its input is non-zero this step, whatever its own triggers decide (an action that only fires on the press is still held afterwards). "Aim is held", "LB is held".
 
 [API reference for ActionHeldCondition](xref:GodotEnhancedInput.ActionHeldCondition).

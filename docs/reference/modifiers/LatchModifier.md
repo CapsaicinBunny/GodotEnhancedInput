@@ -1,5 +1,7 @@
 # LatchModifier
 
+![Godot Inspector showing the LatchModifier settings](../../assets/editor/LatchModifier.png)
+
 Keeps a value: the last one that was not zero, the strongest recent one (held, then decaying), or the one the input had when another action began (held while it is triggered). Memory is kept per binding and player.
 
 [API reference for LatchModifier](xref:GodotEnhancedInput.LatchModifier).

@@ -17,7 +17,7 @@
       { "files": ["api/*.yml", "api/categories/*.md"] }
     ],
     "overwrite": [{ "files": ["*-reference.md", "api/manual-links.md"] }],
-    "resource": [{ "files": ["assets/project-icon-transparent.png"] }],
+    "resource": [{ "files": ["assets/project-icon-transparent.png", "assets/editor/*.png"] }],
     "output": "_site",
     "template": ["default", "modern", "theme"],
     "globalMetadata": {

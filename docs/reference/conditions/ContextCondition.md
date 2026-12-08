@@ -1,5 +1,7 @@
 # ContextCondition
 
+![Godot Inspector showing the ContextCondition settings](../../assets/editor/ContextCondition.png)
+
 True while a mapping context is active on the player: "the vehicle context is active".
 
 [API reference for ContextCondition](xref:GodotEnhancedInput.ContextCondition).

@@ -1,5 +1,7 @@
 # StartNode
 
+![Godot Inspector showing the StartNode settings](../../assets/editor/StartNode.png)
+
 Where a sequence begins. Every sequence has one; the nodes linked from it are the first inputs.
 
 [API reference for StartNode](xref:GodotEnhancedInput.StartNode).

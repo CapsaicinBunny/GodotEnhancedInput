@@ -10,6 +10,8 @@ Open Graph from a mapping or pick an action. The action node shows its shared ev
 
 See [sequences and macros](../../sequences.md), the [node reference](../sequences/index.md), and [event timing](../events/index.md).
 
+![Graph workspace showing the demo's Spin action and its bindings](../../assets/editor/workspace-graph.png)
+
 ## API reference
 
 - [InputSequence](xref:GodotEnhancedInput.InputSequence)

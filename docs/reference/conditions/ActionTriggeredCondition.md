@@ -1,5 +1,7 @@
 # ActionTriggeredCondition
 
+![Godot Inspector showing the ActionTriggeredCondition settings](../../assets/editor/ActionTriggeredCondition.png)
+
 True while another action is triggered this step (its triggers have fired): "Sprint activated". What a chord waits for (see `ConditionTrigger`).
 
 [API reference for ActionTriggeredCondition](xref:GodotEnhancedInput.ActionTriggeredCondition).

@@ -1,5 +1,7 @@
 # RemapModifier
 
+![Godot Inspector showing the RemapModifier settings](../../assets/editor/RemapModifier.png)
+
 Maps each component linearly from an input range to an output range — e.g. a pedal axis that rests at −1 and reads +1 pressed onto 0…1, or a throttle to 0…100. Optionally clamps to the output range.
 
 [API reference for RemapModifier](xref:GodotEnhancedInput.RemapModifier).

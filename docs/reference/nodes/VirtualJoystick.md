@@ -1,5 +1,7 @@
 # VirtualJoystick
 
+![Godot Inspector showing the VirtualJoystick settings](../../assets/editor/VirtualJoystick.png)
+
 An on-screen stick. One finger that starts inside the control moves the knob; the control writes a 2D value (length up to 1, up is −Y like a real stick) to its virtual control, and zero on release. With `VirtualJoystick.Floating`, the stick centres where the finger lands.
 
 [API reference for VirtualJoystick](xref:GodotEnhancedInput.VirtualJoystick).

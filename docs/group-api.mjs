@@ -3,6 +3,16 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 const docs = new URL('./', import.meta.url);
 const api = new URL('api/', docs);
 const manual = new URL('reference/', docs);
+const screenshots = new Set(await readdir(new URL('assets/editor/', docs)));
+const workspaceScreenshots = new Map([
+  ['EnhancedInputDock', 'workspace-mappings.png'],
+  ['SequenceWorkspace', 'workspace-graph.png'],
+  ['DeviceVisualizer', 'workspace-devices.png'],
+  ['CalibrationWizard', 'workspace-calibration.png'],
+  ['InputProfilerView', 'workspace-profiler.png'],
+  ['InputScopeView', 'workspace-live-input.png'],
+  ['RecordingPlayback', 'workspace-recordings.png'],
+]);
 
 // The group order is also the fallback order for types without a dedicated manual page.
 const groups = new Map([
@@ -81,7 +91,11 @@ for (const type of types.values()) {
   if (!category) throw new Error(`Assign ${type.uid} to a reference category.`);
   entries.get(category).push(type);
   if (documented && name !== 'EnhancedInput') {
-    overwrites.push(`---\nuid: ${type.uid}\n---\n\n[Read the ${name} manual page](../reference/${category}/${documented.file}).\n`);
+    const image = workspaceScreenshots.get(name) ?? `${name}.png`;
+    const figure = screenshots.has(image)
+      ? `\n![Godot editor view for ${name}](../assets/editor/${image})\n`
+      : '';
+    overwrites.push(`---\nuid: ${type.uid}\n---\n\n[Read the ${name} manual page](../reference/${documented.category}/${documented.file}).\n${figure}`);
   }
 }
 

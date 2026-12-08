@@ -1,5 +1,7 @@
 # EndNode
 
+![Godot Inspector showing the EndNode settings](../../assets/editor/EndNode.png)
+
 Where a sequence is complete: its action fires, and the sequence starts over.
 
 [API reference for EndNode](xref:GodotEnhancedInput.EndNode).

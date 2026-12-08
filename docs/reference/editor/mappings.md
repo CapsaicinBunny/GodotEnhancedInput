@@ -11,6 +11,8 @@ The selected layout determines whether you are editing a base binding or an over
 
 See [sources](../../sources-and-devices.md), [layouts](../../layouts.md), [rebinding](../../rebinding.md), [modifiers](../modifiers/index.md), and [triggers](../triggers/index.md).
 
+![Mappings workspace showing the Gameplay context and its input bindings](../../assets/editor/workspace-mappings.png)
+
 ## API reference
 
 - [ActionBinding](xref:GodotEnhancedInput.ActionBinding)

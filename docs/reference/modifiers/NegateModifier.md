@@ -1,5 +1,7 @@
 # NegateModifier
 
+![Godot Inspector showing the NegateModifier settings](../../assets/editor/NegateModifier.png)
+
 Flips the sign of the chosen components. On a quaternion action, flipping X, Y and Z (the default) inverts the rotation; W is never flipped there (it would describe the same rotation).
 
 [API reference for NegateModifier](xref:GodotEnhancedInput.NegateModifier).

@@ -8,6 +8,8 @@ Open Problems to inspect configuration issues. The tab title includes the count 
 
 The validation API can run over the same mapping contexts in automated tests. See [validation](../../recording-and-tools.md#validation).
 
+![Problems workspace listing validation warnings](../../assets/editor/workspace-problems.png)
+
 ## API reference
 
 - [BindingValidator](xref:GodotEnhancedInput.BindingValidator)

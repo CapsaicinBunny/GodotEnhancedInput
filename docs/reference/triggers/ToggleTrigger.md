@@ -1,5 +1,7 @@
 # ToggleTrigger
 
+![Godot Inspector showing the ToggleTrigger settings](../../assets/editor/ToggleTrigger.png)
+
 Each press flips the action on or off: triggered while on (toggle crouch, toggle aim). Starts off, and starts off again when the binding is suppressed (a menu opens) or the player is reset.
 
 [API reference for ToggleTrigger](xref:GodotEnhancedInput.ToggleTrigger).

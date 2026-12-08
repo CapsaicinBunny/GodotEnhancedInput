@@ -1,5 +1,7 @@
 # FlickTrigger
 
+![Godot Inspector showing the FlickTrigger settings](../../assets/editor/FlickTrigger.png)
+
 Triggered for one tick when a stick (or any vector) goes from rest to nearly full travel within `FlickTrigger.MaxSeconds` — a flick; with a `FlickTrigger.Direction`, only a flick that way (flick right to dodge). Slow pushes and flicks the wrong way do not count. Read the direction from the value on the triggering tick. It re-arms once the value returns to rest, and a stick already pushed when the trigger starts watching (its context opened while the stick was held) must come back to rest first. A macro's Flick step recognizes flicks the same way.
 
 [API reference for FlickTrigger](xref:GodotEnhancedInput.FlickTrigger).

@@ -1,5 +1,7 @@
 # Conditions
 
+![Context condition settings in the Godot Inspector](assets/editor/ContextCondition.png)
+
 A condition is a question about a player's input that is true or false right now: is Aim held, is a
 gamepad in use, is the vehicle context active, has Sprint been held for half a second. Conditions are
 resources of their own (`InputCondition`), separate from modifiers and triggers, so one condition can be

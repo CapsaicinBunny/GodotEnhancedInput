@@ -1,5 +1,7 @@
 # BranchModifier
 
+![Godot Inspector showing the BranchModifier settings](../../assets/editor/BranchModifier.png)
+
 Runs one of several modifier chains as a condition holds — `BranchModifier.Then` or `BranchModifier.Else` by another action triggered, an Enum action on an option, a player setting on, an input mode active, any `InputCondition`; or one of `BranchModifier.Cases` by an Enum action's option — or blends `BranchModifier.Then` and `BranchModifier.Else` by a weight (another action's strength, a fixed number, a setting). An empty chain passes the value through. Each chain keeps its own memory per binding and player; a chain not chosen is not run.
 
 [API reference for BranchModifier](xref:GodotEnhancedInput.BranchModifier).

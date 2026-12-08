@@ -1,5 +1,7 @@
 # EventNode
 
+![Godot Inspector showing the EventNode settings](../../assets/editor/EventNode.png)
+
 An instant marker runs after the step that reaches it and then advances the graph. Use Event to raise a named notification, Fire Action to schedule another action, Haptic to play an authored effect, or Set Variable to update a setting that conditions can read.
 
 [API reference for EventNode](xref:GodotEnhancedInput.EventNode).

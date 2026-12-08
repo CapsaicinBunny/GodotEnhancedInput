@@ -19,6 +19,8 @@ Set up Move and Jump in the Godot editor, then read them from GDScript or C#.
 
 ## 2. Create actions and bindings
 
+![The Enhanced Input Mappings workspace with actions and their sources](assets/editor/workspace-mappings.png)
+
 In the **FileSystem** dock, right-click and choose **New Resource**. Create two
 [EnhancedInputAction](xref:GodotEnhancedInput.EnhancedInputAction) resources:
 

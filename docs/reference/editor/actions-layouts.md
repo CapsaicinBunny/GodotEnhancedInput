@@ -11,6 +11,8 @@ Layouts inherit from a parent or the base bindings. A context-qualified override
 
 See [binding layouts](../../layouts.md) and [action resources](../actions/EnhancedInputAction.md).
 
+![Actions and Layouts workspace with an action selected](../../assets/editor/workspace-actions-layouts.png)
+
 ## API reference
 
 - [EnhancedInputAction](xref:GodotEnhancedInput.EnhancedInputAction)

@@ -1,5 +1,7 @@
 # MotionNode
 
+![Godot Inspector showing the MotionNode settings](../../assets/editor/MotionNode.png)
+
 Waits for a stick motion: a direction, a quarter or half circle, a rotation of so many degrees either way, a flick, or a charge. It reads a stick (`StepSource.Input`) or a 2D action. Directions are as on screen: up is (0, −1), right is (1, 0). Letting the stick go back to the middle starts a turn over.
 
 [API reference for MotionNode](xref:GodotEnhancedInput.MotionNode).

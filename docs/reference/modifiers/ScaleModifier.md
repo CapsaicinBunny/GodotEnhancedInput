@@ -1,5 +1,7 @@
 # ScaleModifier
 
+![Godot Inspector showing the ScaleModifier settings](../../assets/editor/ScaleModifier.png)
+
 Multiplies each component by `ScaleModifier.Scale` (and W by `ScaleModifier.ScaleW`). On a quaternion action it scales the rotation angle by `Scale.X` instead (2 = twice the turn, 0.5 = half). It can also scale by the screen's density (`ScaleModifier.ByScreenDpi`: the same hand movement turns the camera equally on a 1080p and a 4K screen), by the camera's field of view (`ScaleModifier.ByFieldOfView`: aiming feels the same zoomed in) and by delta time (`ScaleModifier.ByDeltaTime`: a rate into a per-tick amount).
 
 [API reference for ScaleModifier](xref:GodotEnhancedInput.ScaleModifier).

@@ -1,5 +1,7 @@
 # PressedTrigger
 
+![Godot Inspector showing the PressedTrigger settings](../../assets/editor/PressedTrigger.png)
+
 Triggered only on the tick the value becomes actuated; idle while it stays held.
 
 [API reference for PressedTrigger](xref:GodotEnhancedInput.PressedTrigger).

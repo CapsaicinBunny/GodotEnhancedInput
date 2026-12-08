@@ -1,5 +1,7 @@
 # GyroCalibrationModifier
 
+![Godot Inspector showing the GyroCalibrationModifier settings](../../assets/editor/GyroCalibrationModifier.png)
+
 Removes gyroscope drift: while the reading stays close to the learned resting bias (the device is still), the bias slowly follows it; the output is the reading minus the bias. Put it first on a gyroscope binding. The first tick only learns (outputs zero).
 
 [API reference for GyroCalibrationModifier](xref:GodotEnhancedInput.GyroCalibrationModifier).

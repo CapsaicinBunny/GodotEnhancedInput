@@ -81,6 +81,8 @@ each tick in the profiler view.
 
 ## Input profiler
 
+![Profiler workspace in the Enhanced Input dock](assets/editor/workspace-profiler.png)
+
 The profiler records a player's **whole pipeline**, tick by tick, not just the raw device state:
 
 - every input event the tick evaluated on its own, with the moment it reached the player (its arrival
@@ -165,6 +167,8 @@ triggers of every pad in these views ([live input capture](#live-input-capture))
 
 ## Live input capture
 
+![Live Input workspace showing its channel monitor](assets/editor/workspace-live-input.png)
+
 `InputCapture` records raw input from every kind of device into per-channel statistics and a log of samples
 with their arrival times:
 
@@ -215,6 +219,8 @@ panel sizes, the channels graphed and pinned (they open again when they next app
 scale, values, device filter, selected channel and collapsed groups; the dock keeps it per project.
 
 ## Calibration
+
+![Calibration workspace with its device and target selectors](assets/editor/workspace-calibration.png)
 
 `CalibrationSession` guides one control through two steps. **Rest**: leave it alone; its resting value
 and noise are measured, and touching it starts the step again. **Range**: move it to its ends until the

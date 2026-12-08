@@ -14,6 +14,8 @@ on the lower crossing. Structured values are actuated by their flags and ignore 
 
 ## Built-in triggers
 
+![Hold trigger settings in the Godot Inspector](assets/editor/HoldTrigger.png)
+
 | Trigger | Role | Behaviour | Settings |
 |---|---|---|---|
 | *(none)* | — | Triggered while the value is non-zero. | — |

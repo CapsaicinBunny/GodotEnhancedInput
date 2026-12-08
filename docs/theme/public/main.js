@@ -118,6 +118,55 @@ function foldReferenceDetails ()
   }
 }
 
+async function apiNavigation ()
+{
+  const root = document.querySelector( 'meta[name="docfx:rel"]' )?.content || "./";
+  const overview = new URL( root + "api-guide.html", location.href );
+  const toc = new URL( root + "api/toc.json", location.href );
+  const inApi = location.pathname.startsWith( new URL( "./", toc ).pathname );
+  if ( !inApi && location.pathname !== overview.pathname ) return;
+  const main = document.querySelector( "main" );
+  if ( !main ) return;
+
+  const response = await fetch( toc );
+  if ( !response.ok ) return;
+  const { items } = await response.json();
+  const nav = element( "nav", "gei-api-nav" );
+  nav.setAttribute( "aria-label", "API reference sections" );
+  const side = element( "details", "gei-api-sidebar" );
+  side.open = matchMedia( "(min-width: 992px)" ).matches;
+  side.append( element( "summary", "", "API reference" ), nav );
+  nav.append( link( "Overview", overview ) );
+
+  for ( const group of items )
+  {
+    const section = element( "details", "gei-api-category" );
+    const children = group.items || [];
+    const here = item => item.href && new URL( item.href, toc ).pathname === location.pathname;
+    section.open = here( group ) || children.some( here );
+    section.append( element( "summary", "", group.name ), link( "Section overview", new URL( group.href, toc ) ) );
+    const list = element( "ul" );
+    for ( const item of children )
+    {
+      const row = element( "li" );
+      row.append( link( item.name, new URL( item.href, toc ) ) );
+      list.append( row );
+    }
+    section.append( list );
+    nav.append( section );
+  }
+  main.classList.add( "gei-api-layout" );
+  main.prepend( side );
+
+  function link ( name, url )
+  {
+    const anchor = element( "a", "", name );
+    anchor.href = url.href;
+    if ( url.pathname === location.pathname ) anchor.setAttribute( "aria-current", "page" );
+    return anchor;
+  }
+}
+
 function memberIndex ()
 {
   const article = document.querySelector( "article[data-uid]" );
@@ -429,6 +478,7 @@ export default {
   },
   start ()
   {
+    apiNavigation().catch( error => console.warn( "Could not load the API side menu.", error ) );
     foldReferenceDetails();
     memberIndex();
     parameterTables();

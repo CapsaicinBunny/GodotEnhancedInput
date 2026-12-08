@@ -1,5 +1,7 @@
 # RuleCondition
 
+![Godot Inspector showing the RuleCondition settings](../../assets/editor/RuleCondition.png)
+
 A logic rule typed as an expression, for checks the other conditions would need several resources for: `held("aim") and value("brake") > 0.5`, `device() == "Joypad" or flag("precision")`, `(held("lb") or held("rb")) and not triggered("block")`. It is a Godot `Expression`: `and`, `or`, `not`, comparisons, arithmetic and Godot's math functions (`abs`, `clamp`…), with the functions of `RuleScope` to ask about actions, settings, the device, the control scheme and contexts.
 
 A rule that does not parse never holds (the validator reports it). Rules are parsed once, but each step runs Godot's expression interpreter, which is slower than the other conditions and allocates a little: prefer those for conditions checked on many bindings.

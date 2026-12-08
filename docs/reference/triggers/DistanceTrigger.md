@@ -1,5 +1,7 @@
 # DistanceTrigger
 
+![Godot Inspector showing the DistanceTrigger settings](../../assets/editor/DistanceTrigger.png)
+
 For movement values (mouse motion, touch drag, deltas): adds up how far the value has moved since it started moving and is triggered once the total reaches `DistanceTrigger.Distance` — "drag at least 20 pixels before it counts". Ongoing before that. The total starts over after `DistanceTrigger.ResetSeconds` without movement. With `DistanceTrigger.OneShot` it triggers once per movement.
 
 [API reference for DistanceTrigger](xref:GodotEnhancedInput.DistanceTrigger).

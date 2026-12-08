@@ -9,6 +9,8 @@ Select a device to inspect how the addon sees it, including its kind, model, cap
 
 See [device sources](../../sources-and-devices.md) and [platform support](../../platforms-and-hardware.md).
 
+![Devices workspace showing hardware details and diagnostic controls](../../assets/editor/workspace-devices.png)
+
 ## API reference
 
 - [DeviceCatalog](xref:GodotEnhancedInput.DeviceCatalog)

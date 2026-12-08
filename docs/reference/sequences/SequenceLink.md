@@ -1,5 +1,7 @@
 # SequenceLink
 
+![Godot Inspector showing the SequenceLink settings](../../assets/editor/SequenceLink.png)
+
 A link in an `InputSequence`: after node `SequenceLink.From` comes node `SequenceLink.To`.
 
 [API reference for SequenceLink](xref:GodotEnhancedInput.SequenceLink).

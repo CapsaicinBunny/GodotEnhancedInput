@@ -10,6 +10,8 @@ Use the wizard to turn measured movement into reusable device correction.
 
 See [calibration](../../recording-and-tools.md#calibration) for which fields each target writes and which modifier consumes them.
 
+![Calibration workspace showing device and target selection](../../assets/editor/workspace-calibration.png)
+
 ## API reference
 
 - [CalibrationWizard](xref:GodotEnhancedInput.CalibrationWizard)

@@ -6,6 +6,8 @@ Trim idle leading and trailing time when sharing a reproduction. Start a slice b
 
 See [recording and replay](../../recording-and-tools.md#recording-and-replay) and [inspecting captured sessions](../../recording-and-tools.md#inspecting-and-replaying-captured-sessions).
 
+![Recordings workspace showing playback and file controls](../../assets/editor/workspace-recordings.png)
+
 ## API reference
 
 - [InputRecording](xref:GodotEnhancedInput.InputRecording)

@@ -1,5 +1,7 @@
 # Modifiers
 
+![Scale modifier settings in the Godot Inspector](assets/editor/ScaleModifier.png)
+
 A modifier changes a value. Put modifiers on an `ActionBinding` to change one source's value
 before that binding's triggers, or on an `EnhancedInputAction` to change the combined value before the
 action's triggers. They run in list order; a disabled modifier (`Enabled` off) passes values

@@ -1,5 +1,7 @@
 # QuantizeModifier
 
+![Godot Inspector showing the QuantizeModifier settings](../../assets/editor/QuantizeModifier.png)
+
 Rounds values: to steps (a throttle in 10 % notches), a stick to 4 or 8 directions (or any number, turned by an angle), or to its strongest axis only.
 
 [API reference for QuantizeModifier](xref:GodotEnhancedInput.QuantizeModifier).

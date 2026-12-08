@@ -1,5 +1,7 @@
 # WaitNode
 
+![Godot Inspector showing the WaitNode settings](../../assets/editor/WaitNode.png)
+
 Waits for a time to pass ("wait 3 s"), then the sequence moves on.
 
 [API reference for WaitNode](xref:GodotEnhancedInput.WaitNode).

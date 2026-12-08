@@ -1,5 +1,7 @@
 # AnyOfCondition
 
+![Godot Inspector showing the AnyOfCondition settings](../../assets/editor/AnyOfCondition.png)
+
 True when at least one condition is: "LB or RB held".
 
 [API reference for AnyOfCondition](xref:GodotEnhancedInput.AnyOfCondition).

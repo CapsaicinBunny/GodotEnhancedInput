@@ -1,5 +1,7 @@
 # TriggerNode
 
+![Godot Inspector showing the TriggerNode settings](../../assets/editor/TriggerNode.png)
+
 Waits until a trigger fires on an input or an action: any of the plugin's triggers (or the project's own) as a step — "hold A for 1 s", "double-tap X", "pulse while held", "the throttle passes 80 %". The trigger keeps its own memory for this step and player; it starts afresh each time the step is reached, so an input already held then does not fire a press.
 
 [API reference for TriggerNode](xref:GodotEnhancedInput.TriggerNode).

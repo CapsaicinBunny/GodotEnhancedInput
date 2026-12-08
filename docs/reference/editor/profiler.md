@@ -6,6 +6,8 @@ Read the pipeline from raw input to modifiers, trigger roles, binding contributi
 
 Profiling is opt-in. See [the profiler guide](../../recording-and-tools.md#input-profiler) and [measurement details](../../recording-and-tools.md#what-is-measured-and-what-is-not).
 
+![Profiler workspace showing the action capture controls](../../assets/editor/workspace-profiler.png)
+
 ## API reference
 
 - [InputProfiler](xref:GodotEnhancedInput.InputProfiler)

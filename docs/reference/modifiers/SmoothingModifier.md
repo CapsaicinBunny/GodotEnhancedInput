@@ -1,5 +1,7 @@
 # SmoothingModifier
 
+![Godot Inspector showing the SmoothingModifier settings](../../assets/editor/SmoothingModifier.png)
+
 Smooths a value over time: an average or the median of the last few ticks, an exponential follow, a rate limit, a high-pass (the drift taken out), or an adaptive follow. Rotations (quaternion actions, a pose's rotation, a ray's direction, a 2D pose's heading) are followed along the shortest arc: at `SmoothingModifier.Rate` per second, or turning at most `SmoothingModifier.MaxRate` radians per second in RateLimit mode. `SmoothingModifier.Predict` looks ahead by the output's estimated velocity, making up for the lag smoothing adds (values, not rotations). Memory is kept per binding and player.
 
 [API reference for SmoothingModifier](xref:GodotEnhancedInput.SmoothingModifier).

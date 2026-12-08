@@ -1,5 +1,7 @@
 # SwizzleModifier
 
+![Godot Inspector showing the SwizzleModifier settings](../../assets/editor/SwizzleModifier.png)
+
 Reorders the components of the value.
 
 [API reference for SwizzleModifier](xref:GodotEnhancedInput.SwizzleModifier).

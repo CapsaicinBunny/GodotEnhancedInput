@@ -1,5 +1,7 @@
 # HysteresisModifier
 
+![Godot Inspector showing the HysteresisModifier settings](../../assets/editor/HysteresisModifier.png)
+
 Holds the output still until the input moves more than `HysteresisModifier.Band` away from it, removing jitter from noisy sensors and worn sticks without the lag of smoothing. Zero always passes through.
 
 [API reference for HysteresisModifier](xref:GodotEnhancedInput.HysteresisModifier).

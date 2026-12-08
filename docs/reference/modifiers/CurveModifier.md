@@ -1,5 +1,7 @@
 # CurveModifier
 
+![Godot Inspector showing the CurveModifier settings](../../assets/editor/CurveModifier.png)
+
 Remaps each component through a response curve: a Godot `Curve` (by default sampled at the component's magnitude, the result taking the component's sign, so one curve covers both directions; a missing curve leaves its component unchanged), or a power curve (`CurveModifier.Exponent`: above 1 finer near the centre, below 1 small inputs stronger). With `CurveModifier.Radial` the curve shapes the vector's length and its direction stays — for sticks, whose diagonals a per-axis curve would bend.
 
 [API reference for CurveModifier](xref:GodotEnhancedInput.CurveModifier).

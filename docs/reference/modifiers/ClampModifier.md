@@ -1,5 +1,7 @@
 # ClampModifier
 
+![Godot Inspector showing the ClampModifier settings](../../assets/editor/ClampModifier.png)
+
 Clamps each component to a range.
 
 [API reference for ClampModifier](xref:GodotEnhancedInput.ClampModifier).

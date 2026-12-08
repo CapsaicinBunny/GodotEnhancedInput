@@ -1,5 +1,7 @@
 # HoldTrigger
 
+![Godot Inspector showing the HoldTrigger settings](../../assets/editor/HoldTrigger.png)
+
 Ongoing while the value has been actuated for less than `HoldTrigger.HoldSeconds`, then triggered — on every tick after that, or only once with `HoldTrigger.OneShot` (then idle until released). Releasing early returns to idle, which cancels the action.
 
 With `HoldTrigger.FireOnRelease` it is a charge: ongoing while held, triggered for one tick on release if it was held at least `HoldTrigger.HoldSeconds` (and, with `HoldTrigger.MaxSeconds`, no longer than that: held too long, the charge fizzles and the trigger goes idle until released).

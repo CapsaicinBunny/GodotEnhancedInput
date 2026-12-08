@@ -1,5 +1,7 @@
 # RotationOffsetModifier
 
+![Godot Inspector showing the RotationOffsetModifier settings](../../assets/editor/RotationOffsetModifier.png)
+
 Turns a quaternion by a fixed offset — for a controller's grip angle, a sensor mounted sideways, or a player's "recenter" (store the inverse of the rest pose as the offset, e.g. from a player setting). The offset is given as Euler angles in degrees, or read from three player settings when `RotationOffsetModifier.SettingPrefix` is set ("<prefix>_x", "_y", "_z", in degrees).
 
 [API reference for RotationOffsetModifier](xref:GodotEnhancedInput.RotationOffsetModifier).

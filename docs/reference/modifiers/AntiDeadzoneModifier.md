@@ -1,5 +1,7 @@
 # AntiDeadzoneModifier
 
+![Godot Inspector showing the AntiDeadzoneModifier settings](../../assets/editor/AntiDeadzoneModifier.png)
+
 The opposite of a deadzone: lifts small non-zero values up to `AntiDeadzoneModifier.Minimum` and scales the rest into `Minimum…1`, to cancel a deadzone that a game, driver or accessibility device applies later. Radial keeps the direction; axial works per component.
 
 [API reference for AntiDeadzoneModifier](xref:GodotEnhancedInput.AntiDeadzoneModifier).

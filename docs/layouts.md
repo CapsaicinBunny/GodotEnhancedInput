@@ -51,6 +51,8 @@ What the action *is* (its id, value kind, evaluation) is the same in every layou
 
 ## In the editor
 
+![Actions and Layouts workspace with the layout picker and action settings](assets/editor/workspace-actions-layouts.png)
+
 The **Layout** picker in the dock's top bar is the layout you edit. Mappings, Actions & Layouts and Graph
 all show and edit it; it never changes the layout a running game uses.
 

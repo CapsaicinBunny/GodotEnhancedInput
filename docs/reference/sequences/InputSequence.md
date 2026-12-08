@@ -1,5 +1,7 @@
 # InputSequence
 
+![Godot Inspector showing the InputSequence settings](../../assets/editor/InputSequence.png)
+
 A macro: a graph of steps a player performs in order — presses, chords, stick motions, waits, conditions — with markers on the way that raise events, fire actions or play haptics. It starts at its `StartNode`; after each node come the nodes it links to, and when several follow one, the first to be done wins (alternatives). Reaching an `EndNode` completes it. A `SequenceTrigger` on a mapping (usually one with no input) fires its action then. Each player's progress is its own; the resource is shared.
 
 [API reference for InputSequence](xref:GodotEnhancedInput.InputSequence).

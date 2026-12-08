@@ -1,5 +1,7 @@
 # ReleaseVelocityTrigger
 
+![Godot Inspector showing the ReleaseVelocityTrigger settings](../../assets/editor/ReleaseVelocityTrigger.png)
+
 Triggered for one tick on release if the value was moving fast just before — throwing, flinging, flick-to-scroll, a swipe that must be quick. The speed is the fastest seen during the last `ReleaseVelocityTrigger.WindowSeconds` before the release (so slowing down at the very end does not spoil a throw, but a fast move followed by a pause does not count); a slow release cancels. Ongoing while actuated. Movement is kept as timestamped samples, so evaluation steps in which no time passes still add their movement to the next sample.
 
 [API reference for ReleaseVelocityTrigger](xref:GodotEnhancedInput.ReleaseVelocityTrigger).

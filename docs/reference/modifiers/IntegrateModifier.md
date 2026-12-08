@@ -1,5 +1,7 @@
 # IntegrateModifier
 
+![Godot Inspector showing the IntegrateModifier settings](../../assets/editor/IntegrateModifier.png)
+
 Relative to absolute: adds the value up over time into a position — mouse motion into a cursor or aim offset, a stick into a throttle that stays where it was pushed. With `IntegrateModifier.PerSecond`, state values count as rates (×delta time); delta values are always added as they are. The total is clamped to `IntegrateModifier.Min`…`IntegrateModifier.Max` and can drift back to zero at `IntegrateModifier.ReturnRate` per second while there is no input.
 
 [API reference for IntegrateModifier](xref:GodotEnhancedInput.IntegrateModifier).

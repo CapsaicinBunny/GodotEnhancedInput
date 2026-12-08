@@ -1,5 +1,7 @@
 # TapTrigger
 
+![Godot Inspector showing the TapTrigger settings](../../assets/editor/TapTrigger.png)
+
 Ongoing while the value is actuated; triggered for one tick on release if it was released within `TapTrigger.TapSeconds`. Held longer, it goes idle (canceling the action) until released.
 
 With `TapTrigger.Taps` above 1 it is a multi-tap (2 for a double tap): triggered on the release that completes the taps, each press released within `TapTrigger.TapSeconds` and the next one started within `TapTrigger.GapSeconds`. Ongoing while a sequence is under way; a press held too long or a gap too long starts over (canceling the action). With `TapTrigger.MaxDistance`, a press too far from the first one (in pixels, measured at the pointer that made it: a touch binding's finger, else the mouse) starts a new sequence — a double tap must land on the same spot.

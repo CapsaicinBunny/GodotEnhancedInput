@@ -1,5 +1,7 @@
 # ConditionNode
 
+![Godot Inspector showing the ConditionNode settings](../../assets/editor/ConditionNode.png)
+
 Waits until a condition holds ("until Aim is held", "until on the ground"), within its window.
 
 [API reference for ConditionNode](xref:GodotEnhancedInput.ConditionNode).

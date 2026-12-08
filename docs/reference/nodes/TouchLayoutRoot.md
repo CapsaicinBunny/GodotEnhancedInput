@@ -1,5 +1,7 @@
 # TouchLayoutRoot
 
+![Godot Inspector showing the TouchLayoutRoot settings](../../assets/editor/TouchLayoutRoot.png)
+
 Holds on-screen controls and lets players arrange them. `TouchLayoutRoot.Apply` places every child `TouchControl` named in the `TouchLayoutRoot.Layout`; `TouchLayoutRoot.Capture` records the current arrangement. In `TouchLayoutRoot.EditMode`, controls stop acting and can be dragged with a finger or the mouse; `TouchLayoutRoot.Capture` then stores where they ended up. Save the layout per player with `TouchLayout.SaveJson`.
 
 [API reference for TouchLayoutRoot](xref:GodotEnhancedInput.TouchLayoutRoot).

@@ -1,5 +1,7 @@
 # NormalizeModifier
 
+![Godot Inspector showing the NormalizeModifier settings](../../assets/editor/NormalizeModifier.png)
+
 Scales the value to unit length, so diagonals are not faster than straight lines. Vectors shorter than `NormalizeModifier.MinLength` become zero. With `NormalizeModifier.OnlyIfLonger`, vectors up to length 1 are kept as they are and only longer ones are shortened. Or it changes a stick's gate shape (X and Y): a round gate to a square, or a square one to a circle.
 
 [API reference for NormalizeModifier](xref:GodotEnhancedInput.NormalizeModifier).

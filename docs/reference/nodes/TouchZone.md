@@ -1,5 +1,7 @@
 # TouchZone
 
+![Godot Inspector showing the TouchZone settings](../../assets/editor/TouchZone.png)
+
 An invisible area — say the right half of the screen — that turns a drag starting inside it into per-tick movement on its virtual control (pixels × `TouchZone.Sensitivity`), for camera look. Optionally writes 1 to `TouchZone.PressedControlName` while touched.
 
 [API reference for TouchZone](xref:GodotEnhancedInput.TouchZone).
