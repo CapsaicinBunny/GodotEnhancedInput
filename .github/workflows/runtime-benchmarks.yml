@@ -60,12 +60,11 @@ jobs:
           } > "$reports/environment.txt"
           measure() {
             local label="$1" checkout="$2" fixture="$3"
-            shift 3
             export GEI_BENCH_OUT="$reports/$label-$fixture.txt"
             if ! (
               cd "$checkout"
               "${runner[@]}" dotnet run --project "$TEST_PROJECT" -c Debug --no-build -- \
-                --explicit only --parallel none --seed 4217 "$@"
+                --explicit only --parallel none --filter-method "*$fixture"
             ) > "$reports/$label-$fixture.log" 2>&1; then
               tail -n 50 "$reports/$label-$fixture.log"
               return 1
@@ -73,9 +72,12 @@ jobs:
             test -s "$GEI_BENCH_OUT"
           }
           suite() {
-            measure "$1" "$2" architecture --filter-class '*ArchitectureBaselineTests'
-            measure "$1" "$2" workloads --filter-class '*PerformanceTests'
-            measure "$1" "$2" latency --filter-method '*Latency_WallClock'
+            # Isolate workloads in separate processes so prior tests cannot change their JIT and GC warm-up.
+            for fixture in Scaling_WithBindings Scaling_WithUsers ContextSwitch_Recompile Latency_EventToAction \
+                Latency_WallClock Numeric_Steady Numeric_EventBursts Numeric_RecordingAndReplay Numeric_Profiling \
+                Structured_Steady XR_PosesAt1kHz Skeletons_TwoHandsAndABodyAt90Hz; do
+              measure "$1" "$2" "$fixture"
+            done
           }
           suite baseline-1 "$RUNNER_TEMP/gei-phase3"
           suite candidate-1 "$GITHUB_WORKSPACE"
