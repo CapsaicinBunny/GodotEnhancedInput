@@ -34,13 +34,14 @@ Each test class names the requirement IDs from [docs/design.md](../docs/design.m
 
 ## Opt-in tests
 
-A plain run skips 21 tests marked `Explicit`, by design. None needs hardware, and none is skipped for a missing
+A plain run skips 22 tests marked `Explicit`, by design. None needs hardware, and none is skipped for a missing
 engine feature. Run them with `-- --explicit only` and a filter.
 
 | Tests | Why opt-in |
 |---|---|
 | `PerformanceTests` (11), `ArchitectureBaselineTests` (5), `LatencyTests.Latency_WallClock` | Benchmarks: slow, and their numbers depend on the machine |
 | `PropertyTraceTests.RotatingSeeds_KeepEveryProperty` | Fuzzing with new seeds each day (`GEI_FUZZ_RUNS`, `GEI_FUZZ_START`) |
+| `DifferentialTraceTests.ComparePreCutoverCorpus` | Replays all 27 traces against the tracked Phase 4 baseline |
 | `TraceReplayTests.ReplayTraceFile` | Replays the trace file in `GEI_TRACE` |
 | `HandleLifetimeSpikeTests.DisposingAScriptedHandleWhileAScriptHoldsIt_StripsItsScript`, `.AnIgnoredDispose_KeepsTheWrapperFromEverBeingReleased` | Leak objects on purpose, to show why a handle a script holds is never disposed and why the handle has no `Dispose` override (the rejected design) |
 
@@ -54,10 +55,17 @@ Before any test, the fixture loads every script of the plugin (each class GDScri
 
 - **Golden traces** live in `Harness/Golden`. After an approved behavior change, rewrite them with
   `$env:GEI_WRITE_GOLDEN = "1"` and the `*GoldenTrace_MatchesItsLog` filter, and review the diff.
-- The three `phase3-*.json` golden files are migration references recorded in Godot on pre-cutover `afedfe5`.
-  They cover structured pose values, explicit binding ownership, device reassignment and disconnect, timed triggers,
-  sequences, layouts, and callback mutations. The default suite replays them through the host and user APIs.
-  Preserve these baseline logs when regenerating other goldens.
+- **Phase 4 baseline.** [`phase3-afedfe5-v1.zip`](Harness/Baselines/phase3-afedfe5-v1.zip) contains the 27 original Godot
+  captures from pre-cutover commit `afedfe5ab14a4281a6df68c611c65bc0b1c93231`. The default suite replays three
+  migration cases covering structured poses, explicit binding ownership, device handoff and disconnection,
+  timed triggers, sequences, layouts, and callback mutations. The opt-in comparison adds 24 fixed-seed traces.
+
+  ```powershell
+  dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj -c Debug -- --explicit only --filter-method "*ComparePreCutoverCorpus"
+  ```
+
+  The command uses the tracked archive. Set `GEI_DIFFERENTIAL_OUT` to compare against a separate directory, or
+  also set `GEI_DIFFERENTIAL_WRITE=1` to create a capture there. Preserve the archive as the historical baseline.
 - **A failing trace** (a golden mismatch or a property failure) is saved with both logs to `GEI_TRACE_OUT` (default:
   `gei-traces` in the temporary folder); the failure message has the replay command
   (`$env:GEI_TRACE = "<dir>	race.json"`, then `-- --explicit only --filter-method "*TraceReplayTests.ReplayTraceFile"`).
