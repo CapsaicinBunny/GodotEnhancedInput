@@ -97,6 +97,27 @@ function element ( tag, className, value )
   if ( value !== undefined ) node.textContent = value;
   return node;
 }
+function foldReferenceDetails ()
+{
+  const article = document.querySelector( "article[data-uid]" );
+  if ( !article ) return;
+  for ( const list of article.querySelectorAll( ":scope > dl.inheritedMembers" ) )
+  {
+    const details = element( "details", "gei-inherited-members" );
+    details.append( element( "summary", "", "Inherited members" ) );
+    list.querySelector( ":scope > dt" )?.remove();
+    list.replaceWith( details );
+    details.append( list );
+  }
+  for ( const signature of article.querySelectorAll( ":scope > .codewrapper" ) )
+  {
+    const details = element( "details", "gei-api-signature" );
+    details.append( element( "summary", "", "C# declaration" ) );
+    signature.replaceWith( details );
+    details.append( signature );
+  }
+}
+
 function memberIndex ()
 {
   const article = document.querySelector( "article[data-uid]" );
@@ -127,7 +148,7 @@ function memberIndex ()
         {
           type = detail.querySelector( "dt" );
         }
-        if ( !signature )
+        if ( !signature && detail.matches( ".codewrapper, .gei-api-signature" ) )
           signature = ( detail.matches( "pre" ) ? detail : detail.querySelector( "pre" ) )?.textContent.trim() || "";
       }
       members.push( { kind, name, summary, signature, type, id: member.id } );
@@ -329,7 +350,7 @@ function codeTools ()
 {
   for ( const pre of document.querySelectorAll( "article pre" ) )
   {
-    if ( !eligible( pre ) ) continue;
+    if ( pre.closest( ".gei-api-signature" ) || !eligible( pre ) ) continue;
     const code = pre.querySelector( ":scope > code" );
     const lines = code.textContent.trimEnd().split( "\n" ).length;
     pre.dataset.geiTools = "true";
@@ -408,6 +429,7 @@ export default {
   },
   start ()
   {
+    foldReferenceDetails();
     memberIndex();
     parameterTables();
     codeTools();

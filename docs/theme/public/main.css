@@ -1656,11 +1656,32 @@ article pre[data-gei-tools] .code-action {
     display: none !important;
   }
 }
+/* The namespace landing page links to the generated API categories. */
+article[data-uid="GodotEnhancedInput"] > h3,
+article[data-uid="GodotEnhancedInput"] > .jumplist {
+  display: none;
+}
+
 /* The host guide precedes the generated member reference. */
-article[data-uid="GodotEnhancedInput.EnhancedInput"] > .markdown.conceptual + .codewrapper,
 article[data-uid="GodotEnhancedInput.EnhancedInput"] > .typelist.inheritance,
 article[data-uid="GodotEnhancedInput.EnhancedInput"] > .typelist.implements,
-article[data-uid="GodotEnhancedInput.EnhancedInput"] > .typelist.inheritedMembers,
 article[data-uid="GodotEnhancedInput.EnhancedInput"] > h1 > .header-action {
   display: none;
+}
+
+.gei-inherited-members,
+.gei-api-signature {
+  margin-block: 0.75rem;
+}
+
+.gei-inherited-members > summary,
+.gei-api-signature > summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.gei-inherited-members > dl,
+.gei-api-signature > .codewrapper {
+  margin-block-start: 0.5rem;
 }

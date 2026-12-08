@@ -25,12 +25,19 @@ jobs:
         run: dotnet tool restore
       - name: Build API assembly and XML documentation
         run: >-
-          dotnet build GodotEnhancedInput.csproj --configuration ExportRelease
+          dotnet build GodotEnhancedInput.csproj --configuration Debug
           --output docs/obj/api-input -p:GenerateDocumentationFile=true -p:NoWarn=1591
       - name: Generate documentation
-        run: dotnet docfx docs/docfx.json
+        run: |
+          dotnet docfx metadata docs/docfx.json
+          node docs/group-api.mjs
+          dotnet docfx build docs/docfx.json
       - name: Verify API reference was generated
-        run: test -s docs/_site/api/GodotEnhancedInput.EnhancedInput.html
+        run: |
+          test -s docs/_site/api/GodotEnhancedInput.EnhancedInput.html
+          test -s docs/_site/api/GodotEnhancedInput.EnhancedInputDock.html
+          test -s docs/_site/api/categories/modifiers.html
+          test -s docs/_site/reference/editor/mappings.html
       - name: Upload Pages artifact
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-pages-artifact@v4

@@ -6,6 +6,11 @@
       href: getting-started.md
     - name: Concepts
       href: concepts.md
+    - name: Feature reference
+      href: reference/toc.yml
+      topicHref: reference/index.md
+    - name: Editor workspaces
+      href: reference/editor/index.md
     - name: InputUser preview
       href: users-getting-started.md
       items:
@@ -59,5 +64,9 @@
         - name: Supported features
           href: features.md
 - name: API reference
-  href: api/toc.yml
-  topicHref: api/GodotEnhancedInput.EnhancedInput.yml
+  items:
+    - name: API overview
+      href: api-guide.md
+    - name: Types by category
+      href: api/toc.yml
+      topicHref: api/GodotEnhancedInput.yml

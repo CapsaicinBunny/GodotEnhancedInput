@@ -1,5 +1,7 @@
 # Manual
 
+- [Feature reference](reference/index.md)
+- [Editor workspaces](reference/editor/index.md)
 - [InputUser preview](users-getting-started.md)
 - [Migrating from the player API](users-migration.md)
 
