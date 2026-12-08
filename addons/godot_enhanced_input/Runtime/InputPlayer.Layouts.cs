@@ -114,13 +114,23 @@ internal partial class InputPlayer
     public List<ActionBinding> GetBindings(EnhancedInputMappingContext context)
     {
         var list = new List<ActionBinding>();
-        if (context == null) return list;
-        foreach (var binding in context.Bindings)
-            if (binding != null && (_layout == null || ResolveBinding(binding, context).Enabled)) list.Add(binding);
+        if (context != null) CollectContextBindings(context, list);
+        return list;
+    }
+
+    private void CollectContextBindings(EnhancedInputMappingContext context, List<ActionBinding> into)
+    {
+        into.Clear();
+        var bindings = context.Bindings;
+        int count = bindings.Count;
+        for (int i = 0; i < count; i++)
+        {
+            var binding = bindings[i];
+            if (binding != null && (_layout == null || ResolveBinding(binding, context).Enabled)) into.Add(binding);
+        }
         if (_layout != null)
             foreach (var binding in _layout.AddedBindings(context))
-                if (ResolveBinding(binding, context).Enabled) list.Add(binding);
-        return list;
+                if (ResolveBinding(binding, context).Enabled) into.Add(binding);
     }
 
     /// <summary>The triggers a binding has in the player's layout. <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.</summary>

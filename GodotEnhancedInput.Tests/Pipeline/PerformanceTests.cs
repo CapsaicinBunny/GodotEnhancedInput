@@ -111,6 +111,16 @@ public class PerformanceTests
         if (!string.IsNullOrEmpty(file)) File.AppendAllText(file, line + System.Environment.NewLine);
     }
 
+    [Fact]
+    public void IdleTicks_DoNotAllocateForHaptics()
+    {
+        using var rig = new Rig();
+        rig.Tick(100);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        rig.Tick(400);
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
     [Fact(Explicit = true)]
     public void Numeric_Steady()
     {

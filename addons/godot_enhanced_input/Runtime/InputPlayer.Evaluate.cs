@@ -297,7 +297,8 @@ internal partial class InputPlayer : IChannelMask
                 kind == ActionValueKind.Digital && (actionModifiers?.Count ?? 0) == 0 && (actionTriggers?.Count ?? 0) == 0 &&
                 state.Phase == TriggerPhase.Idle && state.PreviousPhase == TriggerPhase.Idle &&
                 state.Events == ActionEvents.None && state.InputEdges == InputEdges.None && state.InputCut == null &&
-                !state.IsInputDown && !state.IsTracked && !state.ToggleOn && !state.TogglePressed)
+                !state.IsInputDown && !state.IsTracked && !state.ToggleOn && !state.TogglePressed &&
+                CanReuseIdleTriggerResult(program.IdleKeyBinding.Triggers))
                 program.SettledIdle = true;
             if (trace != null) EndActionTrace(trace, state, cut);
         }
@@ -313,6 +314,15 @@ internal partial class InputPlayer : IChannelMask
             _readKeys = outerReadKeys;
             _actionKeys = outerActionKeys;
         }
+    }
+
+    private static bool CanReuseIdleTriggerResult(InputTrigger[] triggers)
+    {
+        // A regular hold clears its timer and one-shot flag at zero. A release hold does not
+        // clear its one-shot flag, so evaluate it until the regular hold has cleared its history.
+        foreach (var trigger in triggers)
+            if (trigger is HoldTrigger { FireOnRelease: true }) return false;
+        return true;
     }
 
     // A settled single-key action already has the exact result of another neutral evaluation.

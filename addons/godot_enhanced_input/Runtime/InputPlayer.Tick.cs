@@ -593,7 +593,7 @@ internal partial class InputPlayer
         if (binding.Source?.Kind != SourceKind.Key || binding.Keys.Length != 1 ||
             binding.Keys[0].Kind != RawKind.PhysicalKey || binding.Modifiers.Length != 0) return false;
         foreach (var trigger in binding.Triggers)
-            if (trigger != null && trigger.GetType() != typeof(PressedTrigger)) return false;
+            if (trigger != null && trigger.GetType() != typeof(PressedTrigger) && trigger.GetType() != typeof(HoldTrigger)) return false;
         return true;
     }
 

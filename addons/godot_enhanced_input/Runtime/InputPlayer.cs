@@ -419,7 +419,7 @@ internal partial class InputPlayer : Node, ISourceReader
         entry.Options = options;
         entry.Sequence = ++_sequence;
         if (direct) entry.Direct = true;
-        MigrateFormerRebindIds(new[] { context });   // the profile and the context meet: former rebind ids move now
+        if (_profile?.Count > 0) MigrateFormerRebindIds(new[] { context });   // former rebind ids move when the profile meets the context
 
         if (options.IgnoreHeldSourcesUntilReleased)
         {
@@ -464,7 +464,9 @@ internal partial class InputPlayer : Node, ISourceReader
         if (entry == null) return false;
         entry.Removed = true;
         _entries.Remove(entry);
-        foreach (var binding in GetBindings(context)) ForgetBuffered(binding?.Action);
+        CollectContextBindings(context, _bindingScratch);
+        foreach (var binding in _bindingScratch) ForgetBuffered(binding?.Action);
+        _bindingScratch.Clear();
         _planDirty = true;
         _planChangeReason = InputEndReason.ContextRemoved;
         RebuildNameIndex();
@@ -514,6 +516,9 @@ internal partial class InputPlayer : Node, ISourceReader
         for (int i = 0; i < _ordered.Count; i++) _ordered[i].Rank = i;
     }
 
+    private readonly List<ActionBinding> _bindingScratch = new();
+    private readonly HashSet<EnhancedInputAction> _indexedActions = new();
+
     private void RebuildNameIndex()
     {
         _actionsByName.Clear();
@@ -521,10 +526,14 @@ internal partial class InputPlayer : Node, ISourceReader
         _actionsByOwnName.Clear();
         _ambiguousActionNames.Clear();
         foreach (var entry in _entries)
-            foreach (var binding in GetBindings(entry.Context))
-                IndexAction(binding?.Action);
+        {
+            CollectContextBindings(entry.Context, _bindingScratch);
+            foreach (var binding in _bindingScratch) IndexAction(binding?.Action);
+        }
         if (Configuration != null)
             foreach (var action in Configuration.Actions) IndexAction(action);
+        _bindingScratch.Clear();
+        _indexedActions.Clear();
     }
 
     // A user's lookup (api-proposal.md §2.3): an exact id (or former id) first, then a name; a name two actions share is
@@ -545,14 +554,16 @@ internal partial class InputPlayer : Node, ISourceReader
 
     private void IndexAction(EnhancedInputAction action)
     {
-        if (action == null) return;
-        if (!string.IsNullOrEmpty(action.Id)) _actionsById.TryAdd(action.Id, action);
+        if (action == null || !_indexedActions.Add(action)) return;
+        var id = action.Id;
+        if (!string.IsNullOrEmpty(id)) _actionsById.TryAdd(id, action);
         foreach (var former in action.FormerIds)
             if (!string.IsNullOrEmpty(former)) _actionsById.TryAdd(former, action);
-        if (!string.IsNullOrEmpty(action.Name) && !_actionsByOwnName.TryAdd(action.Name, action) && !ReferenceEquals(_actionsByOwnName[action.Name], action))
-            _ambiguousActionNames.Add(action.Name);
-        if (!string.IsNullOrEmpty(action.Id)) _actionsByName.TryAdd(action.Id, action);
-        if (!string.IsNullOrEmpty(action.Name)) _actionsByName.TryAdd(action.Name, action);
+        var name = action.Name;
+        if (!string.IsNullOrEmpty(name) && !_actionsByOwnName.TryAdd(name, action) && !ReferenceEquals(_actionsByOwnName[name], action))
+            _ambiguousActionNames.Add(name);
+        if (!string.IsNullOrEmpty(id)) _actionsByName.TryAdd(id, action);
+        if (!string.IsNullOrEmpty(name)) _actionsByName.TryAdd(name, action);
         foreach (var former in action.FormerIds)
             if (!string.IsNullOrEmpty(former)) _actionsByName.TryAdd(former, action);
     }

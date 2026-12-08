@@ -194,6 +194,28 @@ public class ContextTests
         Assert.NotNull(profiler.Latest.Final(action.Name));
     }
 
+    [Fact]
+    public void SettledHoldKeepsTimingAndWakesForAChangedHoldMode()
+    {
+        var hold = new HoldTrigger { HoldSeconds = 0.04f, OneShot = true };
+        var action = Make.Action("Hold");
+        using var rig = new Rig().Add(Make.Context("Gameplay", Make.Bind(action, Key.Space, hold)));
+        rig.Tick(4);
+
+        rig.Press(Key.Space).Tick();
+        Assert.Equal(TriggerPhase.Ongoing, rig.Player.GetPhase(action));
+        rig.Tick(2);
+        Assert.True(rig.Player.WasTriggered(action));
+        rig.Release(Key.Space).Tick(4);
+
+        hold.FireOnRelease = true;
+        rig.Press(Key.Space).Tick(3);
+        Assert.Equal(TriggerPhase.Ongoing, rig.Player.GetPhase(action));
+        Assert.False(rig.Player.WasTriggered(action));
+        rig.Release(Key.Space).Tick();
+        Assert.True(rig.Player.WasTriggered(action));
+    }
+
     public partial class ConstantInputModifier : InputModifier
     {
         public override Vector4 Apply(Vector4 value, in ModifierContext context) => Vector4.One;
