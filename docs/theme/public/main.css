@@ -1695,6 +1695,16 @@ main.gei-api-layout > .gei-api-sidebar {
   border-radius: 0.5rem;
 }
 
+.gei-doc-version {
+  width: auto;
+  max-width: min(44vw, 15rem);
+  margin-inline-end: 0.75rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .gei-api-sidebar summary {
   cursor: pointer;
   font-weight: 600;

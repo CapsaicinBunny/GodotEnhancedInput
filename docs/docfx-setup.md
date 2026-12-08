@@ -7,7 +7,9 @@ dotnet tool restore
 dotnet build GodotEnhancedInput.csproj --configuration Debug --output docs/obj/api-input -p:GenerateDocumentationFile=true -p:NoWarn=1591
 dotnet docfx metadata docs/docfx.json
 node docs/group-api.mjs
-dotnet docfx build docs/docfx.json --serve
+dotnet docfx build docs/docfx.json
+node docs/version-site.mjs preview
+dotnet docfx serve docs/_site
 ```
 
 Open http://localhost:8080 to preview the generated site. Rebuild the assembly and the site after
@@ -28,5 +30,11 @@ target the same revision. Describe editor workflows and language-specific extens
 points in prose when the same operation cannot be shown in both languages.
 
 In the GitHub repository, set **Settings → Pages → Build and deployment → Source** to **GitHub
-Actions**. The Documentation workflow builds on pull requests to `main`. It publishes when a
-new version tag such as `v0.2.0` is pushed, using both the guides and assembly from that tag.
+Actions**. The Documentation workflow builds previews for pull requests to `main`. A successful
+**Release addon** run rebuilds and publishes every version-aware tag with a matching plugin version.
+This covers manually dispatched releases as well as releases started by pushing a tag.
+
+Each tagged edition has a stable path, such as `versions/v0.2.0/` or `versions/v0.2.0-rc.1/`.
+The site root serves the newest stable edition, or the newest prerelease when no stable edition
+exists. The selector opens the equivalent page in the chosen edition when available and that
+edition's home otherwise. Local and pull-request builds show a **Preview** label.

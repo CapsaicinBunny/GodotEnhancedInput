@@ -13,5 +13,5 @@ actions through binding contexts. Use the add-on from C# or GDScript in a Godot 
 - The [API reference](api-guide.md) groups the generated type pages by feature.
 
 > [!NOTE]
-> Each published site is built from a version tag. The guides and API reference describe the
-> add-on at that version.
+> The version menu switches between released builds. Each version uses the guides and API from its
+> own tag. The site opens on the latest stable version, or the newest prerelease until a stable version exists.

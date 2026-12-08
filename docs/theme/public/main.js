@@ -118,6 +118,57 @@ function foldReferenceDetails ()
   }
 }
 
+async function versionNavigation ()
+{
+  const root = document.querySelector( 'meta[name="docfx:rel"]' )?.content || "./";
+  const site = new URL( root, location.href );
+  const brand = document.querySelector( ".navbar-brand" );
+  if ( !brand ) return;
+  const response = await fetch( new URL( "versions.json", site ) );
+  if ( !response.ok ) return;
+  const { current, versions } = await response.json();
+  const active = versions.find( version => version.id === current );
+  if ( !active ) return;
+  if ( versions.length === 1 )
+  {
+    brand.after( element( "span", "gei-doc-version", active.label ) );
+    return;
+  }
+
+  const picker = element( "select", "form-select gei-doc-version" );
+  picker.setAttribute( "aria-label", "Documentation version" );
+  for ( const version of versions )
+  {
+    const option = element( "option", "", version.label );
+    option.value = version.id;
+    option.selected = version.id === current;
+    picker.append( option );
+  }
+  brand.after( picker );
+  picker.addEventListener( "change", async () =>
+  {
+    const version = versions.find( item => item.id === picker.value );
+    if ( !version ) return;
+    const destination = new URL( version.href, site );
+    const page = location.pathname.slice( site.pathname.length );
+    const equivalent = new URL( page, destination );
+    picker.disabled = true;
+    try
+    {
+      const exists = await fetch( equivalent, { method: "HEAD" } );
+      if ( exists.ok )
+      {
+        equivalent.search = location.search;
+        equivalent.hash = location.hash;
+        location.assign( equivalent );
+        return;
+      }
+    }
+    catch { /* Open the selected documentation home if the page cannot be found. */ }
+    location.assign( destination );
+  } );
+}
+
 async function apiNavigation ()
 {
   const root = document.querySelector( 'meta[name="docfx:rel"]' )?.content || "./";
@@ -478,6 +529,7 @@ export default {
   },
   start ()
   {
+    versionNavigation().catch( error => console.warn( "Could not load documentation versions.", error ) );
     apiNavigation().catch( error => console.warn( "Could not load the API side menu.", error ) );
     foldReferenceDetails();
     memberIndex();
