@@ -306,9 +306,17 @@ internal partial class InputPlayer : Node, ISourceReader
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, ActionState> _states = new();
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EnhancedInputAction, ActionState> _dormantStates = new();
     private readonly List<EnhancedInputAction> _retiredActions = new();
-    private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, List<CompiledBinding>> _bindingsByAction = new();
+    private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, ActionProgram> _programs = new();
     private readonly List<CompiledBinding> _plan = new();
-    private readonly List<EnhancedInputAction> _planActions = new();
+    private readonly List<ActionProgram> _planActions = new();
+
+    private sealed class ActionProgram(EnhancedInputAction action)
+    {
+        public EnhancedInputAction Action { get; } = action;
+        public readonly List<CompiledBinding> Bindings = new();
+        public ActionState State;
+        public ulong AffectedAt;
+    }
     private bool _planDirty = true;
     private InputEndReason _planChangeReason = InputEndReason.ContextRemoved;
     // Why a binding that is still bound but compiled differently (its memory replaced) is cut off: the layout switch
@@ -323,8 +331,8 @@ internal partial class InputPlayer : Node, ISourceReader
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, Injection> _injections = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, List<ActionSubscription>> _subscriptions = new();
     private readonly System.Collections.Generic.Dictionary<string, StringName> _inputMapNames = new(StringComparer.Ordinal);
-    private readonly List<EnhancedInputAction> _tickActions = new();
-    private readonly HashSet<EnhancedInputAction> _tickActionSet = new();
+    private readonly List<EnhancedInputAction> _extraTickActions = new();
+    private readonly HashSet<EnhancedInputAction> _extraTickActionSet = new();
     private readonly List<SourceKey> _keyScratch = new();
 
     private ulong _sequence;

@@ -83,8 +83,9 @@ internal partial class InputPlayer
                     Raw.ObserveBefore();
                     for (int i = 0; i < _affected.Count; i++)
                     {
-                        var state = GetOrCreateState(_affected[i]);
-                        if (state.EvalTick != _tick || state.EvalTime < at) Resolve(state);
+                        var program = _affected[i];
+                        var state = StateOf(program);
+                        if (state.EvalTick != _tick || state.EvalTime < at) Resolve(state, program);
                     }
                     Raw.ObserveStep();
                     Dispatch(final: false);
@@ -111,7 +112,8 @@ internal partial class InputPlayer
             _finalStep = true;
             Raw.BeginFinalStep();
             UpdateIgnoredAll();
-            for (int i = 0; i < _tickActions.Count; i++) Resolve(GetOrCreateState(_tickActions[i]), scheduled: true);
+            for (int i = 0; i < _planActions.Count; i++) Resolve(_planActions[i]);
+            for (int i = 0; i < _extraTickActions.Count; i++) Resolve(GetOrCreateState(_extraTickActions[i]), scheduled: true);
             Dispatch(final: true);
             Raw.EndStep();
             _finalStep = false;
@@ -177,11 +179,12 @@ internal partial class InputPlayer
     private bool _finalStep;
     private bool _eventPhase;   // evaluating an input event with its changes applied
     private readonly List<SourceKey> _stepKeys = new();
-    private readonly List<EnhancedInputAction> _affected = new();
-    private readonly HashSet<EnhancedInputAction> _affectedSet = new();
+    private readonly List<ActionProgram> _affected = new();
+    private ulong _affectedAt;
     private readonly List<ActionState> _stepResolved = new();
-    private readonly Dictionary<SourceKey, List<EnhancedInputAction>> _actionsByKey = new();
-    private readonly List<EnhancedInputAction> _alwaysEvaluate = new();
+    private readonly Dictionary<SourceKey, List<ActionProgram>> _actionsByKey = new();
+    private readonly List<ActionProgram> _alwaysEvaluate = new();
+    private readonly Stack<List<ActionProgram>> _programLists = new();
 
     /// <summary>
     /// The actions an input event touches: those reading its channels (a macro's steps' keys and sticks included), those
@@ -190,30 +193,34 @@ internal partial class InputPlayer
     private void CollectAffected()
     {
         _affected.Clear();
-        _affectedSet.Clear();
+        _affectedAt++;
         for (int i = 0; i < _stepKeys.Count; i++)
         {
             var key = _stepKeys[i];
             AddAffected(key);
             if (key.Device != SourceKey.AnyDevice) AddAffected(key with { Device = SourceKey.AnyDevice });
         }
-        for (int i = 0; i < _alwaysEvaluate.Count; i++)
-            if (_affectedSet.Add(_alwaysEvaluate[i])) _affected.Add(_alwaysEvaluate[i]);
+        for (int i = 0; i < _alwaysEvaluate.Count; i++) AddAffected(_alwaysEvaluate[i]);
         // An action evaluated at this step can change what the actions reading it see: they are evaluated here too.
         if (_readers.Count == 0) return;
         for (int i = 0; i < _affected.Count; i++)
         {
-            if (!_readers.TryGetValue(_affected[i], out var readers)) continue;
-            for (int r = 0; r < readers.Count; r++)
-                if (_affectedSet.Add(readers[r])) _affected.Add(readers[r]);
+            if (!_readers.TryGetValue(_affected[i].Action, out var readers)) continue;
+            for (int r = 0; r < readers.Count; r++) AddAffected(readers[r]);
         }
     }
 
     private void AddAffected(in SourceKey key)
     {
         if (!_actionsByKey.TryGetValue(key, out var actions)) return;
-        for (int i = 0; i < actions.Count; i++)
-            if (_affectedSet.Add(actions[i])) _affected.Add(actions[i]);
+        for (int i = 0; i < actions.Count; i++) AddAffected(actions[i]);
+    }
+
+    private void AddAffected(ActionProgram program)
+    {
+        if (program.AffectedAt == _affectedAt) return;
+        program.AffectedAt = _affectedAt;
+        _affected.Add(program);
     }
 
     /// <summary>A callback changed contexts, the mode or bindings mid-tick: the rest of the tick uses the new plan.</summary>
@@ -338,7 +345,7 @@ internal partial class InputPlayer
         _sensorSources.Clear();
         _pollMouseRay = _pollTouchRay = false;
         _consumptionDirty = true;
-        foreach (var list in _bindingsByAction.Values) list.Clear();
+        foreach (var program in _programs.Values) program.Bindings.Clear();
 
         foreach (var entry in _ordered)
         {
@@ -366,18 +373,23 @@ internal partial class InputPlayer
         PairPointerTaps();
 
         // Which actions each channel drives, and which actions look at other actions.
-        _actionsByKey.Clear();
+        RecycleProgramLists(_actionsByKey);
         _alwaysEvaluate.Clear();
-        _readers.Clear();
+        RecycleProgramLists(_readers);
         foreach (var compiled in _plan)
-            for (int k = 0; k < compiled.Keys.Length; k++) AddKeyAction(compiled.Keys[k], compiled.Action);
+        {
+            var program = _programs[compiled.Action];
+            for (int k = 0; k < compiled.Keys.Length; k++) AddKeyAction(compiled.Keys[k], program);
+        }
         ScheduleReaders();
 
         // Drop lists of actions no longer bound (keeps the dictionary from growing forever).
         _keyActions.Clear();
-        foreach (var pair in _bindingsByAction)
-            if (pair.Value.Count == 0) _keyActions.Add(pair.Key);
-        foreach (var action in _keyActions) _bindingsByAction.Remove(action);
+        foreach (var pair in _programs)
+            if (pair.Value.Bindings.Count == 0) _keyActions.Add(pair.Key);
+        foreach (var action in _keyActions)
+            if (_programs.Remove(action, out var removed)) removed.State = null;
+        _keyActions.Clear();
     }
 
     private readonly List<EnhancedInputAction> _keyActions = new();
@@ -416,11 +428,24 @@ internal partial class InputPlayer
         => (binding.Entry, binding.Keys[0], binding.Controllers, tap.TapSeconds, tap.GapSeconds,
             tap.ActuationThreshold, tap.ReleaseThreshold, binding.Action.TriggerWhenPaused);
 
-    private void AddKeyAction(in SourceKey key, EnhancedInputAction action)
+    private void AddKeyAction(in SourceKey key, ActionProgram program)
+        => AddProgramEdge(_actionsByKey, key, program);
+
+    private void AddProgramEdge<TKey>(Dictionary<TKey, List<ActionProgram>> index, TKey key, ActionProgram program)
     {
-        if (!_actionsByKey.TryGetValue(key, out var actions))
-            _actionsByKey[key] = actions = new List<EnhancedInputAction>(2);
-        if (!actions.Contains(action)) actions.Add(action);
+        if (!index.TryGetValue(key, out var list))
+            index[key] = list = _programLists.TryPop(out var reuse) ? reuse : new List<ActionProgram>(2);
+        if (!list.Contains(program)) list.Add(program);
+    }
+
+    private void RecycleProgramLists<TKey>(Dictionary<TKey, List<ActionProgram>> index)
+    {
+        foreach (var list in index.Values)
+        {
+            list.Clear();
+            _programLists.Push(list);
+        }
+        index.Clear();
     }
 
     // ------------------------------------------------------------------
@@ -428,7 +453,7 @@ internal partial class InputPlayer
     // ------------------------------------------------------------------
 
     // Who reads whom: when an action is evaluated at an input event, the actions reading it are evaluated there too.
-    private readonly Dictionary<EnhancedInputAction, List<EnhancedInputAction>> _readers = new();
+    private readonly Dictionary<EnhancedInputAction, List<ActionProgram>> _readers = new();
 
     /// <summary>
     /// For every bound action whose triggers or modifiers (its bindings' or its own, as the layout has them) read other
@@ -442,8 +467,9 @@ internal partial class InputPlayer
     {
         var collector = new ReadCollector(FindAction);
         var keys = new List<SourceKey>();
-        foreach (var (action, list) in _bindingsByAction)
+        foreach (var (action, program) in _programs)
         {
+            var list = program.Bindings;
             collector.Clear();
             bool reads = false;
             for (int i = 0; i < list.Count; i++)
@@ -465,20 +491,19 @@ internal partial class InputPlayer
             if (!reads) continue;
             if (!collector.Known)
             {
-                _alwaysEvaluate.Add(action);
+                _alwaysEvaluate.Add(program);
                 continue;
             }
             foreach (var read in collector.Actions)
             {
                 if (read == null) continue;
-                if (!_readers.TryGetValue(read, out var readers)) _readers[read] = readers = new List<EnhancedInputAction>(2);
-                if (!readers.Contains(action)) readers.Add(action);
+                AddProgramEdge(_readers, read, program);
             }
             foreach (var input in collector.Inputs)
             {
                 keys.Clear();
                 input.CollectKeys(keys);
-                foreach (var key in keys) AddKeyAction(key, action);
+                foreach (var key in keys) AddKeyAction(key, program);
             }
         }
     }
@@ -529,10 +554,10 @@ internal partial class InputPlayer
         _pollMouseRay |= ray == 1;
         _pollTouchRay |= ray == 2;
 
-        if (!_bindingsByAction.TryGetValue(action, out var list))
-            _bindingsByAction[action] = list = new List<CompiledBinding>();
-        if (list.Count == 0) _planActions.Add(action);
-        list.Add(compiled);
+        if (!_programs.TryGetValue(action, out var program))
+            _programs[action] = program = new ActionProgram(action);
+        if (program.Bindings.Count == 0) _planActions.Add(program);
+        program.Bindings.Add(compiled);
     }
 
     private static T[] Snapshot<[MustBeVariant] T>(Godot.Collections.Array<T> array, T[] previous) where T : GodotObject
@@ -595,9 +620,8 @@ internal partial class InputPlayer
     {
         if (PlanIsStale()) CompilePlan();
 
-        _tickActions.Clear();
-        _tickActionSet.Clear();
-        foreach (var action in _planActions) AddTickAction(action);
+        _extraTickActions.Clear();
+        _extraTickActionSet.Clear();
         RefreshConsumption();
         _blockRank = int.MaxValue;
 
@@ -611,8 +635,9 @@ internal partial class InputPlayer
         _retiredActions.Clear();
         foreach (var (action, state) in _states)
         {
-            if (state.IsActive) AddTickAction(action);
-            else if (state.LastTick != _tick && !_tickActionSet.Contains(action)) _retiredActions.Add(action);
+            if (_programs.ContainsKey(action)) continue;
+            if (state.IsActive) AddExtraTickAction(action);
+            else if (state.LastTick != _tick && !_extraTickActionSet.Contains(action)) _retiredActions.Add(action);
         }
         foreach (var action in _retiredActions)
             if (_states.Remove(action, out var state))
@@ -662,7 +687,12 @@ internal partial class InputPlayer
 
     private void AddTickAction(EnhancedInputAction action)
     {
-        if (_tickActionSet.Add(action)) _tickActions.Add(action);
+        if (!_programs.ContainsKey(action)) AddExtraTickAction(action);
+    }
+
+    private void AddExtraTickAction(EnhancedInputAction action)
+    {
+        if (_extraTickActionSet.Add(action)) _extraTickActions.Add(action);
     }
 
     private void UpdateIgnored(ContextEntry entry)

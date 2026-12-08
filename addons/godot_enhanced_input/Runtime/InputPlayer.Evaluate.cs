@@ -27,14 +27,24 @@ internal partial class InputPlayer : IChannelMask
     /// goes idle and its own memories are reset.</item>
     /// </list>
     /// </summary>
-    private void Resolve(EnhancedInputAction action) => Resolve(GetOrCreateState(action));
+    private void Resolve(EnhancedInputAction action)
+    {
+        if (_programs.TryGetValue(action, out var program)) Resolve(program);
+        else Resolve(GetOrCreateState(action));
+    }
 
-    private void Resolve(ActionState state, bool scheduled = false)
+    private ActionState StateOf(ActionProgram program)
+        => program.Bindings.Count == 0 ? GetOrCreateState(program.Action) : program.State ??= GetOrCreateState(program.Action);
+
+    private void Resolve(ActionProgram program) => Resolve(StateOf(program), program);
+
+    private void Resolve(ActionState state, ActionProgram program = null, bool scheduled = false)
     {
         if (state.ResolvedTick == _step || state.Resolving) return;
 
         var action = state.Action;
-        if (!scheduled) AddTickAction(action);
+        var list = program is { Bindings.Count: > 0 } ? program.Bindings : null;
+        if (list == null && !scheduled) AddExtraTickAction(action);
         _stepResolved.Add(state);
         state.Resolving = true;
         // This action's own time: what passed since it was last evaluated in this tick.
@@ -80,11 +90,11 @@ internal partial class InputPlayer : IChannelMask
             if (ValueFields.IsStructured(kind))
             {
                 // Poses, rays, contacts, pens and options: one whole sample from one binding (see InputPlayer.Structured.cs).
-                ResolveStructured(action, state, kind, disabled, silenced, wasTracked, evaluatedThisFrame, passThrough, trace);
+                ResolveStructured(action, state, list, kind, disabled, silenced, wasTracked, evaluatedThisFrame, passThrough, trace);
                 return;
             }
 
-            if (_bindingsByAction.TryGetValue(action, out var list))
+            if (list != null)
             {
                 for (int i = 0; i < list.Count; i++)
                 {

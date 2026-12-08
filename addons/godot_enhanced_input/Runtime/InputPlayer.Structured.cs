@@ -16,7 +16,7 @@ namespace GodotEnhancedInput;
 /// </summary>
 internal partial class InputPlayer
 {
-    private void ResolveStructured(EnhancedInputAction action, ActionState state, ActionValueKind kind, bool disabled, bool silenced,
+    private void ResolveStructured(EnhancedInputAction action, ActionState state, List<CompiledBinding> list, ActionValueKind kind, bool disabled, bool silenced,
         bool wasTracked, bool evaluatedThisFrame, bool passThrough, ProfiledAction trace)
     {
         bool isEnum = kind == ActionValueKind.Enum;
@@ -33,7 +33,7 @@ internal partial class InputPlayer
         ulong actuatedOrder = 0;
         float actuatedStrength = 0f;
 
-        if (_bindingsByAction.TryGetValue(action, out var list))
+        if (list != null)
         {
             for (int i = 0; i < list.Count; i++)
             {
