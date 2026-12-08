@@ -1,0 +1,90 @@
+name: Runtime benchmarks
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'addons/godot_enhanced_input/**'
+      - 'GodotEnhancedInput.Tests/Pipeline/**'
+      - '.github/workflows/runtime-benchmarks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-benchmarks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Compare Phase 3 and candidate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest, macos-latest ]
+    env:
+      BASELINE_COMMIT: 9a7b04bc4eda6e33b83a361600b134c7397d1b86
+      TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build both runtimes with the same options
+        shell: bash
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/gei-phase3" "$BASELINE_COMMIT"
+          dotnet build "$TEST_PROJECT" -c Debug -p:Optimize=true
+          dotnet build "$RUNNER_TEMP/gei-phase3/$TEST_PROJECT" -c Debug -p:Optimize=true
+
+      - name: Compare runtime workloads and latency
+        shell: bash
+        run: |
+          runner=()
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            runner=(xvfb-run --auto-servernum)
+          fi
+          reports="$GITHUB_WORKSPACE/phase4-benchmarks"
+          mkdir -p "$reports"
+          {
+            git rev-parse "$BASELINE_COMMIT" HEAD
+            dotnet --info
+          } > "$reports/environment.txt"
+          measure() {
+            local label="$1" checkout="$2" fixture="$3"
+            shift 3
+            export GEI_BENCH_OUT="$reports/$label-$fixture.txt"
+            if ! (
+              cd "$checkout"
+              "${runner[@]}" dotnet run --project "$TEST_PROJECT" -c Debug --no-build -- \
+                --explicit only --parallel none --seed 4217 "$@"
+            ) > "$reports/$label-$fixture.log" 2>&1; then
+              tail -n 50 "$reports/$label-$fixture.log"
+              return 1
+            fi
+            test -s "$GEI_BENCH_OUT"
+          }
+          suite() {
+            measure "$1" "$2" architecture --filter-class '*ArchitectureBaselineTests'
+            measure "$1" "$2" workloads --filter-class '*PerformanceTests'
+            measure "$1" "$2" latency --filter-method '*Latency_WallClock'
+          }
+          suite baseline-1 "$RUNNER_TEMP/gei-phase3"
+          suite candidate-1 "$GITHUB_WORKSPACE"
+          suite candidate-2 "$GITHUB_WORKSPACE"
+          suite baseline-2 "$RUNNER_TEMP/gei-phase3"
+
+      - name: Upload performance and allocation measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase4-benchmarks-${{ matrix.os }}
+          path: phase4-benchmarks/
