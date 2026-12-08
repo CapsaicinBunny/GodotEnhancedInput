@@ -320,8 +320,9 @@ internal partial class InputPlayer : Node, ISourceReader
         public List<ActionProgram> Readers;
         public ActionState State;
         public ulong AffectedAt;
-        public CompiledBinding IdleKeyBinding;
+        public bool CanSettle;
         public bool SettledIdle;
+        public ActionValueKind SettledKind;
     }
     private bool _planDirty = true;
     private InputEndReason _planChangeReason = InputEndReason.ContextRemoved;
@@ -649,7 +650,7 @@ internal partial class InputPlayer : Node, ISourceReader
     public void SetVirtualControl(string name, Vector4 value)
     {
         if (LiveInputBlocked) return;
-        Record(new RecordedInput { Kind = RecordedInputKind.Virtual, Name = name ?? string.Empty, Value = value });
+        if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.Virtual, Name = name ?? string.Empty, Value = value });
         Raw.Set(SourceKey.ForVirtual(name), value);
     }
 
@@ -676,7 +677,7 @@ internal partial class InputPlayer : Node, ISourceReader
     public void AddToVirtualControl(string name, Vector4 delta)
     {
         if (LiveInputBlocked) return;
-        Record(new RecordedInput { Kind = RecordedInputKind.VirtualDelta, Name = name ?? string.Empty, Value = delta });
+        if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.VirtualDelta, Name = name ?? string.Empty, Value = delta });
         Raw.AddVirtualDelta(name, delta);
     }
 

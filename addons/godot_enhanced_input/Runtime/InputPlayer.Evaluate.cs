@@ -41,9 +41,9 @@ internal partial class InputPlayer : IChannelMask
     private void Resolve(ActionState state, ActionProgram program = null, bool scheduled = false)
     {
         if (state.ResolvedTick == _step || state.Resolving) return;
-        if (program?.IdleKeyBinding != null)
+        if (program?.CanSettle == true)
         {
-            if (program.SettledIdle && TryAdvanceIdleKey(program, state)) return;
+            if (program.SettledIdle && TryAdvanceSettled(program, state)) return;
             program.SettledIdle = false;
         }
 
@@ -80,6 +80,7 @@ internal partial class InputPlayer : IChannelMask
             var bindingPhase = TriggerPhase.Idle;
             bool triggerlessNonZero = false;
             bool anyEvaluated = false;
+            bool allEvaluated = true, allNeutral = true;
             InputEndReason? cut = null;
             InputEndReason? hiddenCut = null;   // a binding that gave input was hidden: a cut unless another still gives it
             ValueNature? nature = null;          // of every binding evaluated
@@ -117,6 +118,7 @@ internal partial class InputPlayer : IChannelMask
 
                     if (silenced || entry.Rank > _blockRank || IsFullySuppressed(compiled))
                     {
+                        allEvaluated = false;
                         // Hidden while it gave the action input: taken away, never a release — also when another of the
                         // action's bindings is still read and the action goes on evaluating (applied after the loop).
                         if (!memory.Suppressed && memory.Held && state.Phase != TriggerPhase.Idle)
@@ -157,6 +159,7 @@ internal partial class InputPlayer : IChannelMask
                     if (kind == ActionValueKind.Euler) value = ActionValue.Shape(kind, value);
                     raw = Accumulate(kind, raw, value, mode);
                     memory.Held = !ActionValue.IsZeroOf(kind, value);   // after its modifiers: a stick inside its deadzone gives nothing
+                    allNeutral &= !memory.Held;
 
                     bool fires;
                     if (compiled.HasTriggers)
@@ -293,13 +296,17 @@ internal partial class InputPlayer : IChannelMask
             state.LastTick = _tick;
             state.ResolvedTick = _step;
             state.StepId = _step;
-            if (program?.IdleKeyBinding != null && _finalStep && anyEvaluated && !injectedNow &&
-                kind == ActionValueKind.Digital && (actionModifiers?.Count ?? 0) == 0 && (actionTriggers?.Count ?? 0) == 0 &&
+            if (program?.CanSettle == true && _finalStep && anyEvaluated && allEvaluated && allNeutral && !injectedNow &&
+                (actionModifiers?.Count ?? 0) == 0 && (actionTriggers?.Count ?? 0) == 0 &&
                 state.Phase == TriggerPhase.Idle && state.PreviousPhase == TriggerPhase.Idle &&
                 state.Events == ActionEvents.None && state.InputEdges == InputEdges.None && state.InputCut == null &&
                 !state.IsInputDown && !state.IsTracked && !state.ToggleOn && !state.TogglePressed &&
-                CanReuseIdleTriggerResult(program.IdleKeyBinding.Triggers))
+                state.InputValueRaw == Vector4.Zero && state.RawValueRaw == Vector4.Zero && state.ValueRaw == Vector4.Zero &&
+                program.Bindings.TrueForAll(CanReuseIdleTriggerResult))
+            {
                 program.SettledIdle = true;
+                program.SettledKind = kind;
+            }
             if (trace != null) EndActionTrace(trace, state, cut);
         }
         finally
@@ -316,38 +323,62 @@ internal partial class InputPlayer : IChannelMask
         }
     }
 
-    private static bool CanReuseIdleTriggerResult(InputTrigger[] triggers)
+    private static bool CanReuseIdleTriggerResult(CompiledBinding binding)
     {
         // A regular hold clears its timer and one-shot flag at zero. A release hold does not
         // clear its one-shot flag, so evaluate it until the regular hold has cleared its history.
-        foreach (var trigger in triggers)
+        foreach (var trigger in binding.Triggers)
             if (trigger is HoldTrigger { FireOnRelease: true }) return false;
         return true;
     }
 
-    // A settled single-key action already has the exact result of another neutral evaluation.
-    // Keep its public evaluation tick and dependency clocks current without rerunning the binding.
-    private bool TryAdvanceIdleKey(ActionProgram program, ActionState state)
+    // The result of a settled action stays neutral while each binding is still neutral and
+    // visible. Check live configuration because scripts may edit resources between evaluations.
+    private bool TryAdvanceSettled(ActionProgram program, ActionState state)
     {
         if (!_finalStep || _profileFrame != null || _layout != null || Raw.AnyCanceled) return false;
         var action = program.Action;
-        var binding = program.IdleKeyBinding;
-        var entry = binding.Entry;
-        var source = binding.Source;
-        var key = binding.Keys[0];
-        if (action.ValueKind != ActionValueKind.Digital || IsDisabled(action) || (IsTreePaused && !action.TriggerWhenPaused) ||
+        if (action.ValueKind != program.SettledKind || IsDisabled(action) || (IsTreePaused && !action.TriggerWhenPaused) ||
             (action.Modifiers?.Count ?? 0) != 0 || (action.Triggers?.Count ?? 0) != 0 ||
             (_injections.Count != 0 && _injections.ContainsKey(action)) ||
-            (_injectionCuts.Count != 0 && _injectionCuts.ContainsKey(action)) ||
-            entry.Rank > _blockRank || entry.Ignored.Count != 0 ||
-            source.Kind != SourceKind.Key || SourceKey.ForKey(source.Key, source.KeyMatch, source.KeySide) != key ||
-            !Raw.IsIdleDigitalChannel(key) || (entry.Rank > 0 && ConsumingRank(entry, key.WithoutSide()) >= 0))
+            (_injectionCuts.Count != 0 && _injectionCuts.ContainsKey(action)))
             return false;
+        foreach (var binding in program.Bindings)
+            if (!IsNeutralBinding(binding)) return false;
 
         state.LastTick = state.EvalTick = _tick;
         state.EvalTime = _frameTime;
         state.ResolvedTick = state.StepId = _step;
         return true;
+    }
+
+    private bool IsNeutralBinding(CompiledBinding binding)
+    {
+        var entry = binding.Entry;
+        var source = binding.Source;
+        if (entry.Rank > _blockRank || entry.Ignored.Count != 0 || !CanProbeNeutral(source.Kind)) return false;
+        if (source.Kind == SourceKind.Key && binding.Keys.Length == 1 && binding.Keys[0].Kind == RawKind.PhysicalKey)
+        {
+            var key = binding.Keys[0];
+            return SourceKey.ForKey(source.Key, source.KeyMatch, source.KeySide) == key &&
+                Raw.IsIdleDigitalChannel(key) && (entry.Rank == 0 || ConsumingRank(entry, key.WithoutSide()) < 0);
+        }
+        if (IsFullySuppressed(binding)) return false;
+        foreach (var key in binding.Keys)
+            if (Raw.IsTracked(key)) return false;
+
+        // A dependency can reach this action inside another binding's pipeline.
+        var previousEntry = _readEntry;
+        var previousControllers = _readControllers;
+        var previousKeys = _readKeys;
+        BeginBindingRead(binding);
+        try { return source.Read(this) == Vector4.Zero; }
+        finally
+        {
+            _readEntry = previousEntry;
+            _readControllers = previousControllers;
+            _readKeys = previousKeys;
+        }
     }
 
     // The compiled binding of a binding resource among an action's bindings, or null.

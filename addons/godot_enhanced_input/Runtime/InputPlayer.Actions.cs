@@ -28,7 +28,7 @@ internal partial class InputPlayer
     public void InjectInput(EnhancedInputAction action, ActionValue value)
     {
         if (action == null || LiveInputBlocked) return;
-        Record(RecordedInput.Injection(RecordedInputKind.Inject, action.Id, value));
+        if (IsRecording) Record(RecordedInput.Injection(RecordedInputKind.Inject, action.Id, value));
         if (_ticking) GetInjection(action).AddPending(value);
         else GetInjection(action).AddPeak(value);
     }
@@ -68,7 +68,7 @@ internal partial class InputPlayer
     public void StartInjecting(EnhancedInputAction action, ActionValue value)
     {
         if (action == null || LiveInputBlocked) return;
-        Record(RecordedInput.Injection(RecordedInputKind.InjectStart, action.Id, value));
+        if (IsRecording) Record(RecordedInput.Injection(RecordedInputKind.InjectStart, action.Id, value));
         StartInjectingCore(action, value);
     }
 
@@ -84,7 +84,7 @@ internal partial class InputPlayer
     public void StopInjecting(EnhancedInputAction action)
     {
         if (action == null || LiveInputBlocked) return;
-        Record(new RecordedInput { Kind = RecordedInputKind.InjectStop, Name = action.Id });
+        if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.InjectStop, Name = action.Id });
         StopInjectingCore(action);
     }
 

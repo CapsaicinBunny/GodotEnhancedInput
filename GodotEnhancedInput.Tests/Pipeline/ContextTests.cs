@@ -263,6 +263,26 @@ public class ContextTests
         Assert.Same(replacement, rig.Player.GetState(action).SourceBinding);
     }
 
+    [Fact]
+    public void SettledMultiBindingAxisWakesForAFinalStepOnlySample()
+    {
+        var action = Make.Action("move", ActionValueKind.Axis2D);
+        var context = Make.Context("Gameplay");
+        context.Add(action, InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D));
+        context.Add(action, InputSource.ForVirtual("motion"));
+        using var rig = new Rig().Add(context);
+        rig.Tick(4);
+
+        rig.Player.AddToVirtualControl("motion", new Vector2(2f, -1f));
+        rig.Tick();
+        Assert.Equal(1, rig.Player.LastTickSteps);
+        Assert.Equal(new Vector2(2f, -1f), rig.Player.GetValue(action).AsVector2());
+        Assert.True(rig.Player.WasTriggered(action));
+        rig.Tick();
+        Assert.Equal(Vector2.Zero, rig.Player.GetValue(action).AsVector2());
+        Assert.True(rig.Player.WasCompleted(action));
+    }
+
     public partial class ConstantInputModifier : InputModifier
     {
         public override Vector4 Apply(Vector4 value, in ModifierContext context) => Vector4.One;

@@ -376,7 +376,7 @@ internal partial class InputPlayer
         PairPointerTaps();
         foreach (var program in _planActions)
         {
-            program.IdleKeyBinding = program.Bindings.Count == 1 && CanSettleOnIdleKey(program.Bindings[0]) ? program.Bindings[0] : null;
+            program.CanSettle = program.Bindings.TrueForAll(CanSettleBinding);
             program.SettledIdle = false;
         }
 
@@ -596,14 +596,18 @@ internal partial class InputPlayer
 
     // These exact trigger implementations are idle at zero after a release. A subclass may depend
     // on time or external state even at zero and therefore uses the general evaluator.
-    private static bool CanSettleOnIdleKey(CompiledBinding binding)
+    private static bool CanSettleBinding(CompiledBinding binding)
     {
-        if (binding.Source?.Kind != SourceKind.Key || binding.Keys.Length != 1 ||
-            binding.Keys[0].Kind != RawKind.PhysicalKey || binding.Modifiers.Length != 0) return false;
+        if (binding.Source == null || !CanProbeNeutral(binding.Source.Kind) || binding.Keys.Length == 0 ||
+            binding.Modifiers.Length != 0) return false;
         foreach (var trigger in binding.Triggers)
             if (trigger != null && trigger.GetType() != typeof(PressedTrigger) && trigger.GetType() != typeof(HoldTrigger)) return false;
         return true;
     }
+
+    // These sources can be observed without polling InputMap or visiting mutable composite parts.
+    private static bool CanProbeNeutral(SourceKind kind)
+        => kind is not (SourceKind.None or SourceKind.InputMapAction or SourceKind.Composite);
 
     private static bool ReadsOtherActions(IList<InputTrigger> triggers)
     {
