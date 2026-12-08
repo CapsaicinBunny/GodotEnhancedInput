@@ -76,7 +76,7 @@ public class SkeletonAndCustomTests
         var backend = new GloveRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", Make.Bind(hand, InputSourcePath.Parse("@glove:hand"))));
             InputSkeleton fromEvent = null;
             player.Bind(hand, ActionEvents.Triggered, e => fromEvent = e.Value.AsSkeleton());
@@ -119,7 +119,7 @@ public class SkeletonAndCustomTests
         var backend = new GloveRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", Make.Bind(hand, InputSource.ForDeviceControl("glove", "hand"))));
             system.AddBackend(backend);
             backend.Hand(0, Hand(Vector3.Zero));
@@ -144,7 +144,7 @@ public class SkeletonAndCustomTests
         var backend = new GloveRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C",
                 Make.Bind(any, InputSourcePath.Parse("skeleton(@glove:hand)")),
                 Make.Bind(right, InputSourcePath.Parse("@glove1:hand"))));
@@ -195,7 +195,7 @@ public class SkeletonAndCustomTests
         var backend = new XRInputBackend { Skeletons = true, TrackerTypes = XRServer.TrackerType.Hand | XRServer.TrackerType.Body };
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C",
                 Make.Bind(hand, InputSourcePath.Parse("@xr:hand")),
                 Make.Bind(body, InputSourcePath.Parse("@xr:body"))));
@@ -254,7 +254,7 @@ public class SkeletonAndCustomTests
         var backend = new GloveRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", Make.Bind(grip, InputSourcePath.Parse("@glove:bends"),
                 new ScaleModifier { Scale = new Vector3(2, 2, 2), Field = ValueField.Lane1 })));
             system.AddBackend(backend);
@@ -283,7 +283,7 @@ public class SkeletonAndCustomTests
         var backend = new GloveRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", Make.Bind(touchy, InputSource.ForDeviceControl("glove", "bends"))));
             system.AddBackend(backend);
             backend.Reading(0, Reading(0.9f, actuated: false));
@@ -318,7 +318,7 @@ public class SkeletonAndCustomTests
         var backend = new GloveRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(context);
             system.AddBackend(backend);
             player.StartRecording();
@@ -382,31 +382,6 @@ public class SkeletonAndCustomTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public void GDScript_ReadsSkeletonsAndCustomValues()
-    {
-        var hand = EnhancedInputAction.Skeleton("hand");
-        var grip = EnhancedInputAction.Custom("grip");
-        var system = new EnhancedInput { TickMode = TickMode.Manual };
-        try
-        {
-            var player = system.GetPlayer(0);
-            player.InjectInput(hand, ActionValue.FromSkeleton(Hand(new Vector3(0, 1, 0))));
-            player.InjectInput(grip, Reading(0.5f));
-            system.Tick(Rig.Dt);
-            var data = system.get_skeleton(hand);
-            data["layout"].AsString().Should().Be("xr_hand");
-            data["joints"].AsGodotArray().Count.Should().Be(26);
-            data["present"].AsBool().Should().BeTrue();
-            system.get_joint(hand, "index_finger_tip").Origin.Should().Be(new Vector3(0.05f, 1.15f, 0));
-            var custom = system.get_custom(grip);
-            custom["type"].AsString().Should().Be(Bends.Type);
-            custom["lanes"].AsGodotArray()[1].AsVector4().X.Should().BeApproximately(0.25f, 1e-6f);
-            custom["payload"].AsGodotArray()[0].AsSingle().Should().BeApproximately(0.5f, 1e-6f);
-        }
-        finally { system.Free(); }
-    }
-
-    [Fact]
     public void Validator_ReportsSkeletonAndCustomMistakes()
     {
         var hand = EnhancedInputAction.Skeleton("hand");
@@ -448,17 +423,23 @@ public class SkeletonAndCustomTests
         var backend = new GloveRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C",
                 Make.Bind(hand, InputSource.ForDeviceControl("glove", "hand"), new ScaleModifier()),
                 Make.Bind(grip, InputSource.ForDeviceControl("glove", "bends"))));
             system.AddBackend(backend);
             backend.Hand(0, Hand(Vector3.One));
             backend.Reading(0, Reading(0.5f));
-            for (int i = 0; i < 30; i++) system.Tick(Rig.Dt);
+            void Frame()   // as a host in the tree does: tick, then publish its users' frames
+            {
+                system.Tick(Rig.Dt);
+                system.PublishFrames(InputLoop.Process);
+                system.PublishFrames(InputLoop.Physics);
+            }
+            for (int i = 0; i < 30; i++) Frame();
 
             long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 200; i++) player.Tick(Rig.Dt);
+            for (int i = 0; i < 200; i++) Frame();
             long perTick = (GC.GetAllocatedBytesForCurrentThread() - before) / 200;
             perTick.Should().BeLessThan(64, "a held skeleton or custom value is read by reference, never copied");
             player.IsTriggered(hand).Should().BeTrue();

@@ -37,7 +37,7 @@ public partial class EnhancedInputDock
         public CalibrationWizard Wizard;
         public readonly List<CalibrationResult> Results = new();
         public InputRecording Recording;
-        public InputPlayer ReplayPlayer;
+        public InputUser ReplayUser;
         public RecordingPlayback Playback;
         public ItemList RecordingTicks, ReplayContexts;
         public Label RecordingInfo, ReplayPosition;
@@ -55,7 +55,7 @@ public partial class EnhancedInputDock
         public Control Output, Capabilities;
         public HBoxContainer MeasuredCards;
         public DeviceVisualizer Visualizer;
-        public InputPlayer LivePlayer;
+        public InputUser LiveUser;
         public double SincePersist;
         public string LastLiveState = string.Empty;
         public CalibrationResult LastApplied;
@@ -133,10 +133,9 @@ public partial class EnhancedInputDock
         }
         state.LiveParts = RecoverTimeline("Live", state.LiveProfilerView);
         state.ReplayParts = RecoverTimeline("Replay", state.ReplayView);
-        foreach (var name in new[] { "ToolsReplayPlayer", "ToolsLivePlayer" })
+        // The tools' host after a reload: its users went with the old assembly, so it is made again when needed.
+        if (Named<EnhancedInput>(ToolsHostName) is { } orphan)
         {
-            var orphan = Named<InputPlayer>(name);
-            if (orphan == null) continue;
             RemoveChild(orphan);
             orphan.Free();
         }
@@ -523,6 +522,47 @@ public partial class EnhancedInputDock
             T.Playback.Update(delta);
             UpdateReplayUi();
         }
+    }
+
+    private const string ToolsHostName = "ToolsHost";
+    private EnhancedInput _toolsHost;
+
+    /// <summary>
+    /// The host the dock's live profiler and recording replay run on: not the main host (it neither becomes
+    /// <see cref="EnhancedInput.Instance"/> nor touches the InputMap), ticked and fed by the dock. A plain node under the
+    /// dock, freed with it.
+    /// </summary>
+    private EnhancedInput ToolsHost
+    {
+        get
+        {
+            if (_toolsHost != null && IsInstanceValid(_toolsHost)) return _toolsHost;
+            _toolsHost = new EnhancedInput
+            {
+                Name = ToolsHostName,
+                IsMainHost = false,
+                TickMode = TickMode.Manual,
+                ProcessMode = ProcessModeEnum.Disabled,
+            };
+            AddChild(_toolsHost);
+            return _toolsHost;
+        }
+    }
+
+    /// <summary>A user of the tools' host holding the given contexts (a manual route: it gets only what the dock feeds).</summary>
+    private InputUser ToolsUser(string name, IEnumerable<EnhancedInputMappingContext> contexts)
+    {
+        var user = ToolsHost.CreateUser(InputRoute.Manual(), new InputUserOptions { Name = name, ActivateStartupContexts = false });
+        user.EmitActionSignals = false;
+        user.Sensors.Poll = false;   // the editor's pads' sensors are not what the tools look at
+        foreach (var context in contexts)
+            if (context != null) user.PushContext(context, context.DefaultPriority);
+        return user;
+    }
+
+    private static void CloseToolsUser(InputUser user)
+    {
+        if (user != null && IsInstanceValid(user) && user.IsOpen) user.Close();
     }
 
     private void ExitTools()

@@ -138,18 +138,20 @@ public class StressTests
         {
             var jump = Make.Action("jump");
             var context = Make.Context("C", Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A)));
-            var p0 = system.GetPlayer(0);
-            var p1 = system.AddPlayer();
+            system.NotifyJoypadConnection(0, true, "pad");
+            var pad = system.GetJoypadDevice(0);
+            var p0 = Hosted.Runtime(system, InputRoute.ForDevices(pad));
+            var u1 = system.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyJoypad));
+            var p1 = u1.State.Runtime;
             p0.AddContext(context);
             p1.AddContext(context);
-            system.AssignJoypad(p0, 0, "pad");
 
             system.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = 0 });
             system.Tick(Rig.Dt);
             p0.IsTriggered(jump).Should().BeTrue();
             p1.IsTriggered(jump).Should().BeFalse();
 
-            system.AssignJoypad(p1, 0, "pad");
+            system.TransferDevice(pad, u1);
             system.Tick(Rig.Dt);
             p0.IsTriggered(jump).Should().BeFalse();
             p0.WasCanceled(jump).Should().BeTrue("reassignment cuts input off");

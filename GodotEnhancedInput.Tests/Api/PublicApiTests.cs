@@ -1,0 +1,315 @@
+using System.ComponentModel;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text;
+
+namespace GodotEnhancedInput.Tests.Api;
+
+/// <summary>
+/// The plugin's public API, written out as text and checked in (<c>Api/PublicApi.txt</c>), so every change to it shows
+/// up in review as a diff of that file (api-proposal.md §8, "The API snapshot"). Phase 3 replaces entry points: each
+/// replacement updates the file on purpose. Run with <c>GEI_WRITE_API=1</c> to rewrite it from the current build.
+/// Members Godot's source generators add (marked <see cref="EditorBrowsableState.Never"/>) are left out. The test
+/// project builds in Debug only, so editor types (<c>#if TOOLS</c>) are part of the listing.
+/// </summary>
+public sealed class PublicApiTests
+{
+    private const BindingFlags Declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
+    public static string SnapshotPath
+    {
+        get
+        {
+            var project = Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>()
+                .FirstOrDefault(a => a.Key == "GodotProjectDir")?.Value ?? "..";
+            return Path.Combine(project, "GodotEnhancedInput.Tests", "Api", "PublicApi.txt");
+        }
+    }
+
+    [Fact]
+    public void ThePublicApi_MatchesTheCheckedInSnapshot()
+    {
+        string current = Describe(typeof(EnhancedInput).Assembly);
+        string path = SnapshotPath;
+        if (System.Environment.GetEnvironmentVariable("GEI_WRITE_API") == "1")
+        {
+            File.WriteAllText(path, current);
+            return;
+        }
+        Assert.True(File.Exists(path), $"No API snapshot at {path}: run once with GEI_WRITE_API=1.");
+        var changes = Compare(File.ReadAllText(path).Replace("\r\n", "\n"), current);
+        if (changes.Count == 0) return;
+        var report = new StringBuilder("The public API changed. If that is intended, run with GEI_WRITE_API=1 and review the diff of Api/PublicApi.txt.\n");
+        foreach (var line in changes.Take(80)) report.Append(line).Append('\n');
+        if (changes.Count > 80) report.Append($"({changes.Count - 80} more)\n");
+        Assert.Fail(report.ToString());
+    }
+
+    // Each type's member lines compared with the same type's: a line removed from one type is a change even when
+    // another type has the same line.
+    public static List<string> Compare(string expected, string actual)
+    {
+        var before = Blocks(expected);
+        var after = Blocks(actual);
+        var changes = new List<string>();
+        foreach (var type in before.Keys.Union(after.Keys).Order(StringComparer.Ordinal))
+        {
+            bool had = before.TryGetValue(type, out var old), has = after.TryGetValue(type, out var now);
+            if (!has) { changes.Add("- " + type); continue; }
+            if (!had) { changes.Add("+ " + type); continue; }
+            foreach (var line in old.Except(now)) changes.Add($"- {type} :: {line.Trim()}");
+            foreach (var line in now.Except(old)) changes.Add($"+ {type} :: {line.Trim()}");
+        }
+        return changes;
+    }
+
+    private static Dictionary<string, List<string>> Blocks(string listing)
+    {
+        var blocks = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        List<string> current = null;
+        foreach (var line in listing.Split('\n'))
+        {
+            if (line.Length == 0) continue;
+            if (line[0] != ' ') blocks[line] = current = new List<string>();
+            else current?.Add(line);
+        }
+        return blocks;
+    }
+
+    [Fact]
+    public void TheListing_IsStable_AndLeavesOutGeneratedMembers()
+    {
+        string a = Describe(typeof(EnhancedInput).Assembly);
+        Assert.Equal(a, Describe(typeof(EnhancedInput).Assembly));
+        Assert.Contains("class GodotEnhancedInput.EnhancedInput : Godot.Node", a);
+        Assert.DoesNotContain("InvokeGodotClassMethod", a);
+        Assert.DoesNotContain(".MethodName", a);
+        Assert.DoesNotContain(".GodotInternal", a);
+        Assert.Contains("public static bool op_Equality(", a);
+    }
+
+    // The runtime under the users is internal (phase 3, slice 4e): no public type, member, parameter, event or base
+    // names it, so extensions and games reach it only through InputUser and the extension contexts.
+    [Fact]
+    public void ThePublicApi_NeverExposesTheRuntime()
+    {
+        Assert.False(typeof(InputPlayer).IsPublic);
+        Assert.False(typeof(InputPlayer).IsVisible);
+        string listing = Describe(typeof(EnhancedInput).Assembly);
+        Assert.DoesNotContain("InputPlayer", listing);
+    }
+
+    [Fact]
+    public void AMemberRemovedFromOneType_IsAChange_WhenAnotherTypeHasTheSameLine()
+    {
+        const string before = "class A\n  public .ctor()\nclass B\n  public .ctor()\n";
+        const string after = "class A\nclass B\n  public .ctor()\n";
+        Assert.Equal(new[] { "- class A :: public .ctor()" }, Compare(before, after));
+    }
+
+    // ------------------------------------------------------------------
+    //  Listing
+    // ------------------------------------------------------------------
+
+    public static string Describe(Assembly assembly)
+    {
+        var text = new StringBuilder();
+        foreach (var type in assembly.GetTypes().Where(IsVisible).OrderBy(t => t.FullName, StringComparer.Ordinal))
+        {
+            text.Append(TypeHeader(type)).Append('\n');
+            var lines = new List<string>();
+            if (type.IsEnum)
+            {
+                foreach (var name in Enum.GetNames(type))
+                    lines.Add($"  {name} = {Literal(Convert.ChangeType(Enum.Parse(type, name), Enum.GetUnderlyingType(type)))}");
+            }
+            else
+            {
+                foreach (var member in type.GetMembers(Declared))
+                    if (Line(type, member) is { } line) lines.Add("  " + line);
+                lines.Sort(StringComparer.Ordinal);
+            }
+            foreach (var line in lines) text.Append(line).Append('\n');
+        }
+        return text.ToString();
+    }
+
+    private static bool IsVisible(Type type)
+    {
+        if (type.IsDefined(typeof(CompilerGeneratedAttribute)) || Hidden(type)) return false;
+        for (var t = type; t != null; t = t.DeclaringType)
+        {
+            if (t.IsNested ? !(t.IsNestedPublic || t.IsNestedFamily || t.IsNestedFamORAssem) : !t.IsPublic) return false;
+            if (t.IsNested && (Hidden(t) || Generated(t))) return false;
+        }
+        return true;
+    }
+
+    // The nested classes Godot's source generators add to every Godot object type.
+    private static bool Generated(Type nested)
+        => nested.Name is "MethodName" or "PropertyName" or "SignalName" or "GodotInternal"
+           && typeof(Godot.GodotObject).IsAssignableFrom(nested.DeclaringType);
+
+    private static bool Hidden(MemberInfo member)
+        => member.GetCustomAttribute<EditorBrowsableAttribute>()?.State == EditorBrowsableState.Never;
+
+    private static string TypeHeader(Type type)
+    {
+        string kind = type.IsEnum ? "enum" : type.IsInterface ? "interface" : type.IsValueType ? (IsRecord(type) ? "record struct" : "struct")
+            : typeof(Delegate).IsAssignableFrom(type) ? "delegate" : IsRecord(type) ? "record" : "class";
+        var mods = new List<string>();
+        if (type.IsClass && !typeof(Delegate).IsAssignableFrom(type))
+        {
+            if (type.IsAbstract && type.IsSealed) mods.Add("static");
+            else if (type.IsAbstract) mods.Add("abstract");
+            else if (type.IsSealed) mods.Add("sealed");
+        }
+        if (type.IsValueType && !type.IsEnum && type.IsDefined(typeof(IsReadOnlyAttribute))) mods.Add("readonly");
+        var bases = new List<string>();
+        if (type.IsEnum) bases.Add(Name(Enum.GetUnderlyingType(type)));
+        else if (type.IsClass && type.BaseType is { } b && b != typeof(object) && !typeof(Delegate).IsAssignableFrom(type)) bases.Add(Name(b));
+        if (!typeof(Delegate).IsAssignableFrom(type))
+            foreach (var i in type.GetInterfaces().Where(i => i.IsPublic || i.IsNestedPublic).Select(Name).Order(StringComparer.Ordinal))
+                if (type.BaseType == null || !type.BaseType.GetInterfaces().Any(x => Name(x) == i)) bases.Add(i);
+        string header = Obsolete(type) + string.Join(" ", mods.Append(kind).Append(Name(type)));
+        if (typeof(Delegate).IsAssignableFrom(type) && type.GetMethod("Invoke") is { } invoke)
+            header += $"({Parameters(invoke)}) -> {Name(invoke.ReturnType)}";
+        header = bases.Count > 0 ? header + " : " + string.Join(", ", bases) : header;
+        return header + (type.IsGenericTypeDefinition ? Constraints(type.GetGenericArguments().Where(a => a.DeclaringType == type).ToArray()) : "");
+    }
+
+    private static bool IsRecord(Type type)
+        => type.IsValueType ? type.GetMethod("PrintMembers", BindingFlags.NonPublic | BindingFlags.Instance) != null : type.GetMethod("<Clone>$") != null;
+
+    private static string Line(Type owner, MemberInfo member)
+    {
+        if (Hidden(member) || member.IsDefined(typeof(CompilerGeneratedAttribute))) return null;
+        switch (member)
+        {
+            case ConstructorInfo c when Visible(c) && !typeof(Delegate).IsAssignableFrom(owner):
+                return $"{Obsolete(c)}{Access(c)}{(c.IsStatic ? "static " : "")}.ctor({Parameters(c)})";
+            case MethodInfo m when Visible(m) && (!m.IsSpecialName || m.Name.StartsWith("op_")) && !typeof(Delegate).IsAssignableFrom(owner):
+                if (m.Name is "<Clone>$" or "Finalize") return null;
+                return $"{Obsolete(m)}{Access(m)}{Modifiers(m)}{Return(m.ReturnParameter)} {m.Name}{Generics(m)}({Parameters(m)}){Constraints(m.IsGenericMethodDefinition ? m.GetGenericArguments() : Type.EmptyTypes)}";
+            case PropertyInfo p:
+            {
+                var get = p.GetMethod is { } g && Visible(g) && !Hidden(g) ? g : null;
+                var set = p.SetMethod is { } s && Visible(s) && !Hidden(s) ? s : null;
+                if (get == null && set == null) return null;
+                var any = get != null && set != null ? (get.IsPublic || !set.IsPublic ? get : set) : get ?? set;   // the wider one
+                string index = p.GetIndexParameters().Length > 0 ? $"this[{string.Join(", ", p.GetIndexParameters().Select(Parameter))}]" : p.Name;
+                bool init = set != null && set.ReturnParameter.GetRequiredCustomModifiers().Any(t => t.Name == "IsExternalInit");
+                // Each accessor's own access when it differs from the property's ({ get; protected set; }).
+                string Own(MethodInfo accessor) => accessor == any || Access(accessor) == Access(any) ? "" : Access(accessor);
+                string accessors = (get != null ? Own(get) + "get; " : "") + (set != null ? Own(set) + (init ? "init; " : "set; ") : "");
+                return $"{Obsolete(p)}{Access(any)}{Modifiers(any)}{Return(any == get ? get.ReturnParameter : null, p.PropertyType)} {index} {{ {accessors}}}";
+            }
+            case FieldInfo f when (f.IsPublic || f.IsFamily || f.IsFamilyOrAssembly) && !f.IsSpecialName:
+                string constant = f.IsLiteral ? $" = {Literal(f.GetRawConstantValue())}" : "";
+                string fmods = f.IsLiteral ? "const " : (f.IsStatic ? "static " : "") + (f.IsInitOnly ? "readonly " : "");
+                return $"{Obsolete(f)}{(f.IsPublic ? "public " : "protected ")}{fmods}{Name(f.FieldType)} {f.Name}{constant}";
+            case EventInfo e when e.AddMethod is { } add && Visible(add):
+                return $"{Obsolete(e)}{Access(add)}{(add.IsStatic ? "static " : "")}event {Name(e.EventHandlerType)} {e.Name}";
+            case Type:
+                return null;   // nested types are listed on their own
+        }
+        return null;
+    }
+
+    private static bool Visible(MethodBase m) => m.IsPublic || m.IsFamily || m.IsFamilyOrAssembly;
+
+    private static string Access(MethodBase m) => m.IsPublic ? "public " : "protected ";
+
+    private static string Modifiers(MethodInfo m)
+    {
+        if (m.IsStatic) return "static ";
+        if (m.DeclaringType.IsInterface) return m.IsAbstract ? "" : "default ";
+        if (m.IsAbstract) return "abstract ";
+        if (m.IsVirtual && !m.IsFinal)
+            return m.GetBaseDefinition() != m ? "override " : m.DeclaringType.IsInterface ? "" : "virtual ";
+        if (m.IsVirtual && m.GetBaseDefinition() != m) return "sealed override ";
+        return "";
+    }
+
+    private static string Obsolete(MemberInfo member)
+        => member.GetCustomAttribute<ObsoleteAttribute>() is { } o ? $"[Obsolete({Literal(o.Message)})] " : "";
+
+    // A return type, with ref and ref readonly returns spelled out.
+    private static string Return(ParameterInfo returned, Type type = null)
+    {
+        type ??= returned.ParameterType;
+        if (!type.IsByRef) return Name(type);
+        bool readOnly = returned?.GetRequiredCustomModifiers().Any(t => t.Name == "InAttribute") == true
+                        || returned?.IsDefined(typeof(IsReadOnlyAttribute)) == true;
+        return (readOnly ? "ref readonly " : "ref ") + Name(type.GetElementType());
+    }
+
+    // where clauses for generic parameters that have constraints.
+    private static string Constraints(Type[] parameters)
+    {
+        var parts = new List<string>();
+        foreach (var p in parameters)
+        {
+            var c = new List<string>();
+            var a = p.GenericParameterAttributes;
+            if ((a & GenericParameterAttributes.ReferenceTypeConstraint) != 0) c.Add("class");
+            if ((a & GenericParameterAttributes.NotNullableValueTypeConstraint) != 0) c.Add("struct");
+            c.AddRange(p.GetGenericParameterConstraints().Where(t => t != typeof(ValueType)).Select(Name));
+            if ((a & GenericParameterAttributes.DefaultConstructorConstraint) != 0 && (a & GenericParameterAttributes.NotNullableValueTypeConstraint) == 0) c.Add("new()");
+            if (c.Count > 0) parts.Add($" where {p.Name} : {string.Join(", ", c)}");
+        }
+        return string.Concat(parts);
+    }
+
+    private static string Generics(MethodInfo m)
+        => m.IsGenericMethodDefinition ? "<" + string.Join(", ", m.GetGenericArguments().Select(a => a.Name)) + ">" : "";
+
+    private static string Parameters(MethodBase m) => string.Join(", ", m.GetParameters().Select(Parameter));
+
+    private static string Parameter(ParameterInfo p)
+    {
+        string type = p.ParameterType.IsByRef
+            ? (p.IsOut ? "out " : p.IsIn ? "in " : "ref ") + Name(p.ParameterType.GetElementType())
+            : (p.IsDefined(typeof(ParamArrayAttribute)) ? "params " : "") + Name(p.ParameterType);
+        string value = p.HasDefaultValue ? " = " + Literal(p.RawDefaultValue) : "";
+        return $"{type} {p.Name}{value}";
+    }
+
+    private static string Literal(object value) => value switch
+    {
+        null => "null",
+        string s => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"",
+        bool b => b ? "true" : "false",
+        float f => f.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "f",
+        double d => d.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+        IFormattable x => x.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+        _ => value.ToString(),
+    };
+
+    private static readonly Dictionary<Type, string> Aliases = new()
+    {
+        [typeof(void)] = "void", [typeof(bool)] = "bool", [typeof(byte)] = "byte", [typeof(sbyte)] = "sbyte",
+        [typeof(short)] = "short", [typeof(ushort)] = "ushort", [typeof(int)] = "int", [typeof(uint)] = "uint",
+        [typeof(long)] = "long", [typeof(ulong)] = "ulong", [typeof(float)] = "float", [typeof(double)] = "double",
+        [typeof(decimal)] = "decimal", [typeof(char)] = "char", [typeof(string)] = "string", [typeof(object)] = "object",
+    };
+
+    private static string Name(Type type)
+    {
+        if (Aliases.TryGetValue(type, out var alias)) return alias;
+        if (type.IsGenericParameter) return type.Name;
+        if (type.IsArray) return Name(type.GetElementType()) + "[" + new string(',', type.GetArrayRank() - 1) + "]";
+        if (type.IsPointer) return Name(type.GetElementType()) + "*";
+        if (Nullable.GetUnderlyingType(type) is { } inner) return Name(inner) + "?";
+        string name = type.IsNested ? Name(type.DeclaringType) + "." + Plain(type) : (type.Namespace is { } ns ? ns + "." : "") + Plain(type);
+        if (type.IsGenericType)
+        {
+            var args = type.GetGenericArguments();
+            int own = args.Length - (type.IsNested ? type.DeclaringType.GetGenericArguments().Length : 0);
+            if (own > 0) name += "<" + string.Join(", ", args.Skip(args.Length - own).Select(Name)) + ">";
+        }
+        return name;
+    }
+
+    private static string Plain(Type type) => type.Name is var n && n.IndexOf('`') is var i and >= 0 ? n[..i] : type.Name;
+}

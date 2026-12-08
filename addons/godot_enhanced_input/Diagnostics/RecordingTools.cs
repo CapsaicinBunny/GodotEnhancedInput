@@ -218,25 +218,29 @@ public static class RecordingInspector
 }
 
 /// <summary>
-/// Replays an <see cref="InputRecording"/> into a player under control — play, pause, a tick at a time, seek,
-/// speed — for inspecting a captured session; attach an <see cref="InputProfiler"/> to the player to see the
-/// pipeline of every replayed tick. The player should hold the same contexts (and mode, profile and
-/// settings) as when the recording was made. Seeking backwards replays from the start (replays are
+/// Replays an <see cref="InputRecording"/> into a user under control — play, pause, a tick at a time, seek,
+/// speed — for inspecting a captured session; profile the user (<see cref="InputUserDiagnostics.StartProfiling"/>)
+/// to see the pipeline of every replayed tick. The user should hold the same contexts (and mode, profile and
+/// settings) as when the recording was made, and take nothing else (a manual route): each step ticks it alone. Its
+/// host must not tick it meanwhile (a host in <see cref="TickMode.Manual"/> that the game does not tick, like the editor
+/// dock's): a step finds out if it did, and stops the playback with an error instead of drifting off the recording. Seeking backwards replays from the start (replays are
 /// deterministic, so the state at a tick is always the same).
 /// </summary>
 public sealed class RecordingPlayback
 {
     private double _carry;
 
-    /// <summary>Replays <paramref name="recording"/> into <paramref name="player"/> (call <see cref="Restart"/> or <see cref="Play"/>).</summary>
-    public RecordingPlayback(InputPlayer player, InputRecording recording)
+    private readonly UserRef _user;
+
+    /// <summary>Replays <paramref name="recording"/> into <paramref name="user"/> (call <see cref="Restart"/> or <see cref="Play"/>).</summary>
+    public RecordingPlayback(InputUser user, InputRecording recording)
     {
-        Player = player;
+        _user = UserRef.Of(user);
         Recording = recording;
     }
 
-    /// <summary>The player replayed into.</summary>
-    public InputPlayer Player { get; }
+    /// <summary>The user replayed into (null once it closed). Kept by its id: a disposed handle does not lose it.</summary>
+    public InputUser User => _user.Get();
     /// <summary>The recording.</summary>
     public InputRecording Recording { get; }
     /// <summary>Playback speed for <see cref="Update"/> (1 = as recorded).</summary>
@@ -258,16 +262,20 @@ public sealed class RecordingPlayback
         IsPlaying = false;
         _carry = 0;
         Position = 0;
-        if (Player == null || Recording == null) return;
-        if (Player.IsReplaying) Player.StopReplay();
-        Player.StartReplay(Recording);
+        if (User is not { } user || Recording == null) return;
+        if (user.Recording.IsReplaying) user.Recording.StopReplay();
+        user.Recording.StartReplay(Recording);
+        _ticks = user.Diagnostics.TickCount;
     }
+
+    // The user's tick count after the last step: when it moved otherwise, something else ticked the user.
+    private ulong _ticks;
 
     /// <summary>Plays from the current position (from the start when finished or not started).</summary>
     public void Play()
     {
-        if (Player == null || Recording == null) return;
-        if (IsFinished || !Player.IsReplaying) Restart();
+        if (User is not { } user || Recording == null) return;
+        if (IsFinished || !user.Recording.IsReplaying) Restart();
         IsPlaying = true;
     }
 
@@ -277,13 +285,24 @@ public sealed class RecordingPlayback
     /// <summary>Replays one tick. False when finished.</summary>
     public bool Step()
     {
-        if (Player == null || Recording == null || IsFinished) return false;
-        if (!Player.IsReplaying)
+        if (User is not { } user || Recording == null || IsFinished) return false;
+        if (user.Diagnostics.TickCount != _ticks)
+        {
+            // Its host ticked it too: the replay ran ahead of Position, and every later step would be off.
+            GD.PushError($"[GodotEnhancedInput] RecordingPlayback: {user.Name} was ticked by its host during the playback; it stops. Replay into a user of a host that is not ticked (TickMode.Manual).");
+            IsPlaying = false;
+            user.Recording.StopReplay();
+            _ticks = user.Diagnostics.TickCount;
+            return false;
+        }
+        if (!user.Recording.IsReplaying)
         {
             if (Position != 0) return false;   // the replay was stopped from outside
-            Player.StartReplay(Recording);
+            user.Recording.StartReplay(Recording);
         }
-        Player.Tick(0);   // a replay uses the recorded time step
+        // The user alone, at once: a replay uses the recorded time step (as InputRecording.ReplayInto does).
+        user.State.Host.TickUser(user.State, 0);
+        _ticks = user.Diagnostics.TickCount;
         int index = Position++;
         TickReplayed?.Invoke(index);
         if (IsFinished) IsPlaying = false;
@@ -293,10 +312,10 @@ public sealed class RecordingPlayback
     /// <summary>Moves to just after tick <paramref name="tick"/> has been replayed (replaying from the start when going back).</summary>
     public void Seek(int tick)
     {
-        if (Player == null || Recording == null) return;
+        if (User is not { } user || Recording == null) return;
         int target = Math.Clamp(tick + 1, 0, Length);
         bool playing = IsPlaying;
-        if (target < Position || (!Player.IsReplaying && !(IsFinished && target == Position))) Restart();
+        if (target < Position || (!user.Recording.IsReplaying && !(IsFinished && target == Position))) Restart();
         while (Position < target && Step()) { }
         IsPlaying = playing && !IsFinished;
     }

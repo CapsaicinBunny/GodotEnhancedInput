@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -29,18 +30,28 @@ public partial class TouchZone : TouchControl
     }
 
     /// <inheritdoc/>
+    protected override IEnumerable<string> WrittenControls
+    {
+        get
+        {
+            if (!string.IsNullOrEmpty(ControlName)) yield return ControlName;
+            if (!string.IsNullOrEmpty(PressedControlName)) yield return PressedControlName;
+        }
+    }
+
+    /// <inheritdoc/>
     protected override bool OnPointerDown(int pointer, Vector2 localPosition)
     {
         if (_pointer != int.MinValue) return false;
         _pointer = pointer;
-        if (!string.IsNullOrEmpty(PressedControlName)) Player?.SetVirtualControl(PressedControlName, 1f);
+        if (!string.IsNullOrEmpty(PressedControlName)) Writer?.SetVirtualControl(PressedControlName, 1f);
         return true;
     }
 
     /// <inheritdoc/>
     protected override void OnPointerMove(int pointer, Vector2 localPosition, Vector2 relative)
     {
-        if (pointer == _pointer) Player?.AddToVirtualControl(ControlName, relative * Sensitivity);
+        if (pointer == _pointer) Writer?.AddToVirtualControl(ControlName, relative * Sensitivity);
     }
 
     /// <inheritdoc/>
@@ -48,7 +59,7 @@ public partial class TouchZone : TouchControl
     {
         if (pointer != _pointer) return;
         _pointer = int.MinValue;
-        if (!string.IsNullOrEmpty(PressedControlName)) Player?.SetVirtualControl(PressedControlName, 0f);
+        if (!string.IsNullOrEmpty(PressedControlName)) Writer?.SetVirtualControl(PressedControlName, 0f);
     }
 
     /// <inheritdoc/>

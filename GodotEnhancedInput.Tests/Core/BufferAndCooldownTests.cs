@@ -89,8 +89,8 @@ public class BufferAndCooldownTests
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
         rig.TickFor(0.08);
         rig.Player.IsTriggered(jump).Should().BeTrue("buffered");
-        jump.ConsumeTriggered(player: rig.Player).Should().BeTrue();
-        jump.ConsumeTriggered(player: rig.Player).Should().BeFalse();
+        rig.Player.ConsumeTriggered(jump).Should().BeTrue();
+        rig.Player.ConsumeTriggered(jump).Should().BeFalse();
         rig.TickFor(0.1);
         rig.Player.IsTriggered(jump).Should().BeFalse("the window ended");
     }

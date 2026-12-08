@@ -952,7 +952,7 @@ public partial class EnhancedInputDock
         box.AddChild(_ui.Field("Configuration", new Label { Text = $"{config}   ·   {Plural(actionCount, "action")} · {Plural(configContexts.Count, "context")}" }));
 
         var name = new LineEdit { Text = editing?.DisplayName ?? string.Empty, PlaceholderText = "Southpaw" };
-        var id = new LineEdit { Text = editing?.Id ?? string.Empty, PlaceholderText = "southpaw", TooltipText = "What code and saved settings switch to (player.SetLayout(\"southpaw\"))." };
+        var id = new LineEdit { Text = editing?.Id ?? string.Empty, PlaceholderText = "southpaw", TooltipText = "What code and saved settings switch to (user.Layouts.Set(\"southpaw\"))." };
         if (_ui.MonoFont != null) id.AddThemeFontOverride("font", _ui.MonoFont);
         bool idTyped = !create;
         name.TextChanged += text => { if (!idTyped) id.Text = LayoutIds.FromName(text); };

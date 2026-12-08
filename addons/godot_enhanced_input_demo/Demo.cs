@@ -8,9 +8,9 @@ namespace GodotEnhancedInput.Demo;
 /// <summary>
 /// A small top-down playground for Godot Enhanced Input. Everything visible is built here in code;
 /// the input itself is data: the two contexts (gameplay.tres, menu.tres) and the actions they bind.
-/// The panel on the left lists player 0's actions with phase, value and timings; the log shows events.
-/// More joypads join as more players by pressing a button; on-screen controls appear on touchscreens
-/// (or with F2).
+/// The first player is a user of the game window (keyboard, mouse, touch); the panel on the left lists its actions
+/// with phase, value and timings, and the log shows events. A joypad joins as another player by pressing a button
+/// (an <see cref="InputJoinAdapter"/>); on-screen controls appear on touchscreens (or with F2).
 /// </summary>
 public partial class Demo : Node2D
 {
@@ -20,7 +20,7 @@ public partial class Demo : Node2D
     /// <summary>Pause menu. Defaults to the demo's menu.tres.</summary>
     [Export] public EnhancedInputMappingContext Menu { get; set; }
 
-    /// <summary>Load player 0's rebinding profile on start and save it after every change.</summary>
+    /// <summary>Load the first player's rebinding profile on start and save it after every change.</summary>
     [Export] public bool PersistBindings { get; set; } = true;
 
     /// <summary>Where the demo keeps its rebinding profile.</summary>
@@ -33,7 +33,7 @@ public partial class Demo : Node2D
 
     private sealed class Avatar
     {
-        public InputPlayer Player;
+        public InputUser User;
         public Node2D Root;
         public Polygon2D Body;
         public ColorRect ChargeBar;
@@ -45,9 +45,8 @@ public partial class Demo : Node2D
     }
 
     private EnhancedInput _system;
-    private bool _ownSystem;
-    private JoinMode _previousJoinMode;
-    private InputPlayer _player;
+    private InputJoinAdapter _joining;
+    private InputUser _player;
     private DemoInput _input;
     private ContextHandle _menuActivation;
     private readonly List<Avatar> _avatars = new();
@@ -74,36 +73,36 @@ public partial class Demo : Node2D
         _actions = Gameplay.Bindings.Concat(Menu.Bindings)
             .Select(binding => binding?.Action).Where(action => action != null).Distinct().ToArray();
 
-        // Use the autoload when the plugin is enabled; otherwise run a private instance.
+        // Use the autoload when the plugin is enabled; otherwise run a host of the demo's own.
         _system = EnhancedInput.Instance;
         if (_system == null)
         {
             _system = new EnhancedInput();
-            _ownSystem = true;
             AddChild(_system);
         }
 
-        // Another joypad pressing a button joins as a new player.
-        _previousJoinMode = _system.JoinMode;
-        _system.JoinMode = JoinMode.OnButtonPress;
-        _system.PlayerJoined += OnPlayerJoined;
-
-        _player = _system.GetPlayer(0);
+        // The first player: the game window's keyboard, mouse and touch.
+        _player = _system.CreateUser(InputRoute.ForWindow(GetWindow()), new InputUserOptions { Name = "Player 1", ProfileId = "demo_player_1" });
         BuildUi();
         AddAvatar(_player);
 
-        // Rebinding: list gameplay slots in the menu, keep the profile on disk.
-        _player.RegisterRebindContext(Gameplay);
-        if (PersistBindings) _player.LoadProfile(ProfilePath);
-        _player.BindingsChanged += OnBindingsChanged;
-        _player.RebindCaptureCanceled += OnCaptureCanceled;
+        // Another joypad pressing a button joins as a new player.
+        _joining = new InputJoinAdapter { Host = _system, MaxUsers = 3 };
+        _joining.UserJoined += OnUserJoined;
+        AddChild(_joining);
 
-        // Prompts follow the device player 0 last used, and its rebinds.
-        _player.InputDeviceChanged += OnInputDeviceChanged;
+        // Rebinding: list gameplay slots in the menu, keep the profile on disk.
+        _player.Rebinding.RegisterContext(Gameplay);
+        if (PersistBindings) _player.Profiles.Load(ProfilePath);
+        _player.Rebinding.BindingsChanged += OnBindingsChanged;
+        _player.Rebinding.RebindCaptureCanceled += OnCaptureCanceled;
+
+        // Prompts follow the device the first player last used, and its rebinds.
+        _player.Prompts.InputDeviceChanged += OnInputDeviceChanged;
         UpdateHelp();
 
-        // F3 shows the full state of every player.
-        AddChild(new InputDebugOverlay { System = _system });
+        // F3 shows the full state of every user of the host.
+        AddChild(new InputDebugOverlay { Host = _system });
     }
 
     private void OnInputDeviceChanged(InputDeviceKind kind, int joypad) => UpdateHelp();
@@ -111,7 +110,7 @@ public partial class Demo : Node2D
     private void UpdateHelp()
     {
         if (_help == null) return;
-        string P(EnhancedInputAction action) => _player.GetPromptText(action, separator: " or ") is { Length: > 0 } text ? text : "—";
+        string P(EnhancedInputAction action) => _player.Prompts.Text(action, separator: " or ") is { Length: > 0 } text ? text : "—";
         _help.Text =
             $"Move: {P(_input.Move)} · Sprint: {P(_input.Sprint)} · Jump: {P(_input.Jump)} · Dash: {P(_input.Dash)} · Spin: Jump, then Dash\n" +
             $"Charge: hold {P(_input.Charge)} · Inspect: tap {P(_input.Inspect)} · Pick up: hold {P(_input.PickUp)} · Fire: {P(_input.Fire)} · " +
@@ -121,25 +120,11 @@ public partial class Demo : Node2D
     /// <inheritdoc/>
     public override void _ExitTree()
     {
-        if (_system == null || !IsInstanceValid(_system)) return;
-        _system.PlayerJoined -= OnPlayerJoined;
-        _system.JoinMode = _previousJoinMode;
-
-        _player.BindingsChanged -= OnBindingsChanged;
-        _player.RebindCaptureCanceled -= OnCaptureCanceled;
-        _player.InputDeviceChanged -= OnInputDeviceChanged;
-        _player.CancelCapture();
-        _player.UnregisterRebindContext(Gameplay);
-        _menuActivation?.Dispose();
+        if (_joining != null && IsInstanceValid(_joining)) _joining.UserJoined -= OnUserJoined;
         _menuActivation = null;
-
+        // Every player of the demo closes with it: its holds, subscriptions and outputs go with the user.
         foreach (var avatar in _avatars)
-        {
-            if (!IsInstanceValid(avatar.Player)) continue;
-            avatar.Player.ActionEventRaised -= avatar.Handler;
-            avatar.GameplayActivation.Dispose();
-            if (avatar.Player != _player && !_ownSystem) _system.RemovePlayer(avatar.Player);
-        }
+            if (IsInstanceValid(avatar.User) && avatar.User.IsOpen) avatar.User.Close();
         _avatars.Clear();
     }
 
@@ -147,20 +132,19 @@ public partial class Demo : Node2D
     //  Players
     // ------------------------------------------------------------------
 
-    private void OnPlayerJoined(InputPlayer player, int device)
+    private void OnUserJoined(InputUser user, InputDeviceInfo device)
     {
-        AddLog($"Joypad {device} joined as player {player.PlayerIndex + 1}");
-        foreach (var avatar in _avatars)
-            if (avatar.Player == player) return;   // player 0 picking up its first joypad
-        AddAvatar(player);
+        user.Name = $"Player {_avatars.Count + 1}";
+        AddLog($"{device.DisplayName} joined as {user.Name}");
+        AddAvatar(user);
     }
 
-    private void AddAvatar(InputPlayer player)
+    private void AddAvatar(InputUser player)
     {
         var size = GetViewportRect().Size;
         var avatar = new Avatar
         {
-            Player = player,
+            User = player,
             Color = PlayerColors[_avatars.Count % PlayerColors.Length],
             Root = new Node2D { Position = size / 2f + new Vector2(60f * _avatars.Count, 0f) },
         };
@@ -175,7 +159,7 @@ public partial class Demo : Node2D
         AddChild(avatar.Root);
 
         avatar.Handler = e => OnActionEvent(avatar, e);
-        player.ActionEventRaised += avatar.Handler;
+        player.ActionEvent += avatar.Handler;
         avatar.GameplayActivation = _input.Gameplay.Push(player);
         _avatars.Add(avatar);
     }
@@ -187,7 +171,7 @@ public partial class Demo : Node2D
     private void OnActionEvent(Avatar avatar, ActionEventArgs e)
     {
         if (e.Event != ActionEvents.Ongoing)
-            AddLog($"P{avatar.Player.PlayerIndex + 1} {e.Action.GetDisplayName()}: {e.Event}"
+            AddLog($"{avatar.User.Name} {e.Action.GetDisplayName()}: {e.Event}"
                    + (e.Event is ActionEvents.Completed or ActionEvents.Canceled ? $" after {e.ElapsedSeconds:0.00}s" : ""));
 
         if (e.Event != ActionEvents.Triggered) return;
@@ -200,9 +184,9 @@ public partial class Demo : Node2D
         else if (action == _input.Fire) Shoot(avatar);
         else if (action == _input.Spin) Spin(avatar);
         else if (action == _input.ToggleTouch) _touchControls.Visible = !_touchControls.Visible;
-        // The pause menu belongs to player 0.
-        else if (action == _input.Pause && avatar.Player == _player) OpenMenu();
-        else if (action == _input.Resume && avatar.Player == _player) CloseMenu();
+        // The pause menu belongs to the first player.
+        else if (action == _input.Pause && avatar.User == _player) OpenMenu();
+        else if (action == _input.Resume && avatar.User == _player) CloseMenu();
     }
 
     private void OpenMenu()
@@ -216,8 +200,8 @@ public partial class Demo : Node2D
 
     private void CloseMenu()
     {
-        _player.CancelCapture();
-        _menuActivation?.Dispose();
+        _player.Rebinding.CancelCapture();
+        _menuActivation?.Release();
         _menuActivation = null;
         _menu.Visible = false;
     }
@@ -228,7 +212,7 @@ public partial class Demo : Node2D
 
     private void OnBindingsChanged()
     {
-        if (PersistBindings) _player.SaveProfile(ProfilePath);
+        if (PersistBindings) _player.Profiles.Save(ProfilePath);
         RefreshMenu();
         UpdateHelp();
     }
@@ -240,13 +224,13 @@ public partial class Demo : Node2D
         if (_slotGrid == null) return;
         foreach (var child in _slotGrid.GetChildren()) { _slotGrid.RemoveChild(child); child.QueueFree(); }
 
-        foreach (var slot in _player.GetRebindSlots())
+        foreach (var slot in _player.Rebinding.GetSlots())
         {
             _slotGrid.AddChild(new Label { Text = $"{slot.DisplayName}  ({slot.Category})" });
             var id = slot.Id;
             var button = new Button
             {
-                Text = _player.CaptureId == id ? "press an input…  (Esc cancels)" : (slot.CurrentSource?.Describe() ?? "—") + (slot.IsOverridden ? "  *" : ""),
+                Text = _player.Rebinding.CaptureId == id ? "press an input…  (Esc cancels)" : (slot.CurrentSource?.Describe() ?? "—") + (slot.IsOverridden ? "  *" : ""),
                 CustomMinimumSize = new Vector2(240, 0),
             };
             button.Pressed += () => StartRebind(id);
@@ -257,7 +241,7 @@ public partial class Demo : Node2D
     private void StartRebind(string id)
     {
         // Swap: if the new input is already used by another slot, that slot takes this one's old input.
-        _player.StartCapture(id, new CaptureOptions { ConflictPolicy = RebindConflictPolicy.Swap });
+        _player.Rebinding.StartCapture(id, new CaptureOptions { ConflictPolicy = RebindConflictPolicy.Swap });
         RefreshMenu();
     }
 
@@ -273,21 +257,22 @@ public partial class Demo : Node2D
 
         foreach (var avatar in _avatars)
         {
-            var input = avatar.Player;
+            var input = avatar.User;
+            if (!input.IsOpen) continue;
             // Polling works as well as events: read the value every frame.
             var move = _input.ReadMove(input);
             if (move != Vector2.Zero) avatar.Facing = move.Normalized();
-            float speed = Speed * (_input.Sprint.IsTriggered(input) ? SprintFactor : 1f);
+            float speed = Speed * (input.IsTriggered(_input.Sprint) ? SprintFactor : 1f);
             avatar.Root.Position = (avatar.Root.Position + (move * speed + avatar.DashVelocity) * (float)delta).Clamp(Vector2.Zero, bounds);
             avatar.DashVelocity = avatar.DashVelocity.MoveToward(Vector2.Zero, 3000f * (float)delta);
             avatar.Body.Rotation = Mathf.LerpAngle(avatar.Body.Rotation, avatar.Facing.Angle(), 0.3f);
 
             var charge = input.GetState(_input.Charge);
             float progress = 0f;
-            if (charge?.Phase == TriggerPhase.Ongoing && charge.SourceBinding != null)
+            if (charge.Phase == TriggerPhase.Ongoing && charge.Provenance.Binding != null)
             {
-                var hold = input.GetEffectiveTriggers(charge.SourceBinding, charge.SourceContext)?.OfType<HoldTrigger>().FirstOrDefault();
-                double duration = (hold?.HoldSeconds ?? 0f) * input.GetSetting(InputTrigger.HoldTimeScaleSetting, 1.0);
+                var hold = input.Layouts.GetEffectiveTriggers(charge.Provenance.Binding, charge.Provenance.Context)?.OfType<HoldTrigger>().FirstOrDefault();
+                double duration = (hold?.HoldSeconds ?? 0f) * input.Modes.GetSetting(InputTrigger.HoldTimeScaleSetting, 1.0);
                 if (duration > 0) progress = Mathf.Clamp((float)(charge.ElapsedSeconds / duration), 0f, 1f);
             }
             avatar.ChargeBar.Size = new Vector2(progress * 60f, 6f);
@@ -309,7 +294,7 @@ public partial class Demo : Node2D
     {
         var text = new StringBuilder();
         text.AppendLine($"Players: {_avatars.Count}   (another joypad: press a button to join)");
-        text.AppendLine("Player 1 contexts: " + string.Join(", ", _player.GetContexts().ConvertAll(c => c.Name)));
+        text.AppendLine("Player 1 contexts: " + string.Join(", ", _player.Contexts.Select(c => c.Name)));
         text.AppendLine();
         foreach (var action in _actions)
         {
@@ -350,13 +335,13 @@ public partial class Demo : Node2D
         _help.AddThemeFontSizeOverride("font_size", 13);
         ui.AddChild(_help);
 
-        // On-screen controls for player 0: shown on touchscreens, or with F2.
+        // On-screen controls for the first player: shown on touchscreens, or with F2.
         _touchControls = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = DisplayServer.IsTouchscreenAvailable() };
         _touchControls.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         ui.AddChild(_touchControls);
         _touchControls.AddChild(new VirtualJoystick
         {
-            ControlName = "touch_move", Floating = true, Radius = 60,
+            ControlName = "touch_move", Floating = true, Radius = 60, User = _player,
             Position = new Vector2(20, size.Y * 0.45f), Size = new Vector2(size.X * 0.4f, size.Y * 0.5f),
         });
         AddTouchButton("touch_jump", "Jump", new Vector2(size.X - 110, size.Y - 190));
@@ -372,12 +357,12 @@ public partial class Demo : Node2D
         _slotGrid = new GridContainer { Columns = 2 };
         column.AddChild(_slotGrid);
         var reset = new Button { Text = "Reset all to defaults" };
-        reset.Pressed += () => _player.ResetAllRebinds();
+        reset.Pressed += () => _player.Rebinding.ResetAll();
         column.AddChild(reset);
     }
 
     private void AddTouchButton(string controlName, string text, Vector2 position)
-        => _touchControls.AddChild(new VirtualButton { ControlName = controlName, Text = text, Position = position, Size = new Vector2(84, 84) });
+        => _touchControls.AddChild(new VirtualButton { ControlName = controlName, Text = text, Position = position, Size = new Vector2(84, 84), User = _player });
 
     private void Bounce(Avatar avatar, float scale)
     {

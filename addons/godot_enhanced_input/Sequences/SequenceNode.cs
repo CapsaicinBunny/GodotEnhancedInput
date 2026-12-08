@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -15,22 +16,67 @@ public enum NodeResult
 /// <summary>What a node is given each step.</summary>
 public readonly struct SequenceContext
 {
-    /// <summary>A context for one step.</summary>
-    public SequenceContext(InputPlayer player, EnhancedInputAction action, double delta)
+    /// <summary>A context for one step, for no user (tests and tools: every read of another action is neutral).</summary>
+    public SequenceContext(EnhancedInputAction action, double delta) : this(null, action, delta) { }
+
+    internal SequenceContext(InputPlayer player, EnhancedInputAction action, double delta)
     {
         Player = player;
         Action = action;
         Delta = delta;
     }
 
-    /// <summary>The player.</summary>
-    public InputPlayer Player { get; }
+    /// <summary>The runtime (null in isolated tests and tools). Extensions read through the methods below.</summary>
+    internal InputPlayer Player { get; }
 
     /// <summary>The action the sequence belongs to.</summary>
     public EnhancedInputAction Action { get; }
 
     /// <summary>Seconds since the previous step.</summary>
     public double Delta { get; }
+
+    // ------------------------------------------------------------------
+    //  Reads for extensions: other actions as of the step being evaluated
+    // ------------------------------------------------------------------
+
+    /// <summary>The user being evaluated, or null (a context made in an isolated test or a tool).</summary>
+    public InputUser User => StepReads.User(Player);
+
+    /// <summary>
+    /// Another action's value as of the step being evaluated: an action not evaluated yet in this step is evaluated
+    /// first, so the order bindings are listed in never matters; in a dependency cycle the action being evaluated gives
+    /// its state from its last evaluation. Outside a tick, the last tick's value. The zero value without a user.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public ActionValue Read(EnhancedInputAction action) => StepReads.Read(Player, action);
+
+    /// <summary>
+    /// <see cref="Read(EnhancedInputAction)"/> converted strictly to <typeparamref name="T"/>, with the conversion of
+    /// <see cref="InputUser.Read{T}"/>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    /// <exception cref="NotSupportedException"><typeparamref name="T"/> is not a type actions read as.</exception>
+    /// <exception cref="InvalidCastException">The action's kind does not read as <typeparamref name="T"/>.</exception>
+    public T Read<T>(EnhancedInputAction action) => StepReads.Read<T>(Player, action);
+
+    /// <summary>Like <see cref="Read{T}"/>, but never throws for a conversion: false when there is no usable value.</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public bool TryRead<T>(EnhancedInputAction action, out T value) => StepReads.TryRead(Player, action, out value);
+
+    /// <summary>Another action's phase as of the step being evaluated (see <see cref="Read(EnhancedInputAction)"/>).</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public TriggerPhase GetPhase(EnhancedInputAction action) => StepReads.Phase(Player, action);
+
+    /// <summary>The events another action raises in the step being evaluated (outside a tick: the last tick's).</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public ActionEvents GetEvents(EnhancedInputAction action) => StepReads.Events(Player, action);
+
+    /// <summary>Whether another action's input is down as of the step being evaluated, whatever its triggers say.</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public bool IsInputDown(EnhancedInputAction action) => StepReads.InputDown(Player, action);
+
+    /// <summary>One of the user's settings (<see cref="InputUserModes.SetSetting"/>), or <paramref name="fallback"/>.</summary>
+    public double GetSetting(string name, double fallback = 0) => StepReads.Setting(Player, name, fallback);
 }
 
 /// <summary>

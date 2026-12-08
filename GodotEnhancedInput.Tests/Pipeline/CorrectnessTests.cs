@@ -5,7 +5,7 @@ namespace GodotEnhancedInput.Tests.Pipeline;
 
 /// <summary>COR-1 … COR-9: ordering within a frame, cut-off input, isolation, memory invalidation.</summary>
 [Collection("Godot")]
-public class CorrectnessTests
+public class CorrectnessTests(EngineFixture fixture)
 {
     private sealed class TwoDeviceBackend : InputBackend
     {
@@ -25,9 +25,9 @@ public class CorrectnessTests
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Runtime(system);
             player.AddContext(Make.Context("C", Make.Bind(grenade, Key.G, new ReleasedTrigger())));
-            system.FeedEvent(Rig.KeyEvent(Key.G, true));
+            player.FeedEvent(Rig.KeyEvent(Key.G, true));
             system.Tick(Rig.Dt);
             player.GetPhase(grenade).Should().Be(TriggerPhase.Ongoing);
 
@@ -38,9 +38,9 @@ public class CorrectnessTests
             player.GetState(grenade).EndReason.Should().Be(InputEndReason.FocusLost);
 
             // A genuine release still throws.
-            system.FeedEvent(Rig.KeyEvent(Key.G, true));
+            player.FeedEvent(Rig.KeyEvent(Key.G, true));
             system.Tick(Rig.Dt);
-            system.FeedEvent(Rig.KeyEvent(Key.G, false));
+            player.FeedEvent(Rig.KeyEvent(Key.G, false));
             system.Tick(Rig.Dt);
             player.WasTriggered(grenade).Should().BeTrue();
         }
@@ -54,10 +54,11 @@ public class CorrectnessTests
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var p0 = system.GetPlayer(0);
-            var p1 = system.AddPlayer();
+            system.NotifyJoypadConnection(0, true, "pad");
+            var pad = system.GetJoypadDevice(0);
+            var p0 = Hosted.Runtime(system, InputRoute.ForDevices(pad));
+            var u1 = system.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyBackendDevice));
             p0.AddContext(Make.Context("C", Make.Bind(grenade, InputSource.ForJoyButton(JoyButton.B), new ReleasedTrigger())));
-            system.AssignJoypad(p0, 0, "pad");
             system.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.B, Pressed = true, Device = 0 });
             system.Tick(Rig.Dt);
             system.NotifyJoypadConnection(0, false);
@@ -68,7 +69,7 @@ public class CorrectnessTests
             system.NotifyJoypadConnection(0, true, "pad");
             system.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.B, Pressed = true, Device = 0 });
             system.Tick(Rig.Dt);
-            system.AssignJoypad(p1, 0, "pad");
+            system.TransferDevice(pad, u1);
             system.Tick(Rig.Dt);
             p0.WasTriggered(grenade).Should().BeFalse();
             p0.GetState(grenade).EndReason.Should().Be(InputEndReason.DeviceReassigned);
@@ -140,7 +141,7 @@ public class CorrectnessTests
         var backend = new TwoDeviceBackend();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", Make.Bind(steer, InputSource.ForDeviceControl("wheel", "steering"))));
             system.AddBackend(backend);
 
@@ -166,13 +167,14 @@ public class CorrectnessTests
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var p0 = system.GetPlayer(0);
-            var p1 = system.AddPlayer();
-            system.AssignJoypad(p0, 3, "pad");
+            system.NotifyJoypadConnection(3, true, "pad");
+            system.NotifyJoypadConnection(5, true, "other");
+            var p0 = Hosted.Runtime(system, InputRoute.ForDevices(system.GetJoypadDevice(3)));
+            var p1 = Hosted.Joypads(system);
             p0.MayUseJoypad(3).Should().BeTrue();
-            p1.MayUseJoypad(3).Should().BeFalse("player 2 cannot read player 1's gyroscope or rumble it");
-            p1.ReceivesUnownedJoypads = true;
-            p1.MayUseJoypad(5).Should().BeTrue("an unowned pad");
+            p1.MayUseJoypad(3).Should().BeFalse("the second user cannot read the first one's gyroscope or rumble it");
+            p1.MayUseJoypad(5).Should().BeTrue("an unclaimed pad its filter selects");
+            p0.MayUseJoypad(5).Should().BeFalse();
         }
         finally { system.Free(); }
     }
@@ -189,24 +191,29 @@ public class CorrectnessTests
     }
 
     [Fact]
-    public void TouchReassignment_CutsOffTheOldPlayersFingers()
+    public void LosingTheWindow_CutsOffTheUsersFingers()
     {
         var tap = Make.Action("tap");
         var system = new EnhancedInput { TickMode = TickMode.Manual };
+        var window = new Window { Visible = false };
+        fixture.Tree.Root.AddChild(window);
         try
         {
-            var p0 = system.GetPlayer(0);
-            var p1 = system.AddPlayer();
+            var user = system.CreateUser(InputRoute.ForWindow(window));
+            var p0 = user.State.Runtime;
             p0.AddContext(Make.Context("C", Make.Bind(tap, InputSource.ForTouch(TouchChannel.Pressed), new ReleasedTrigger())));
-            system.FeedEvent(new InputEventScreenTouch { Index = 0, Pressed = true });
+            var relay = window.GetChildren(includeInternal: true).OfType<WindowInputRelay>().Single();
+            var finger = new InputEventScreenTouch { Index = 0, Pressed = true };
+            relay._Input(finger);
+            relay._UnhandledInput(finger);
             system.Tick(Rig.Dt);
-            system.AssignDevice(p1, system.GetDevice("touch"));
+            p0.GetPhase(tap).Should().Be(TriggerPhase.Ongoing, "the finger reached the user whose window it touched");
+            user.SetRoute(InputRoute.Manual());   // the window is no longer the user's
             system.Tick(Rig.Dt);
             p0.WasTriggered(tap).Should().BeFalse();
             p0.GetState(tap).EndReason.Should().Be(InputEndReason.DeviceReassigned);
-            p0.AcceptTouch.Should().BeFalse();
         }
-        finally { system.Free(); }
+        finally { window.Free(); system.Free(); }
     }
 
     [Fact]
@@ -231,7 +238,7 @@ public class CorrectnessTests
         {
             system.DeviceProfiles.Add(new DeviceProfile { NameContains = new[] { "Wheel" }, Role = DeviceRole.Wheel });
             system.DeviceProfiles.Add(new DeviceProfile { NameContains = new[] { "Pedals" }, Role = DeviceRole.Pedals });
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             var racing = InputMode.Create("racing", DeviceKinds.None, new[] { "racing" });
             racing.RequiredRoles = DeviceRoles.Wheel | DeviceRoles.Pedals;
             player.RequiredDevicesAvailable(racing).Should().BeFalse();
@@ -244,7 +251,7 @@ public class CorrectnessTests
             player.RequiredDevicesAvailable(racing).Should().BeFalse("disconnected devices do not count");
 
             var pad = InputMode.Create("pad", DeviceKinds.Joypad, new[] { "pad" });
-            player.RequiredDevicesAvailable(pad).Should().Be(system.ConnectedJoypads.Count > 0);
+            player.RequiredDevicesAvailable(pad).Should().BeFalse("the user's route reaches no pad");
         }
         finally { system.Free(); }
     }

@@ -160,33 +160,34 @@ public class DemoTests(EngineFixture fixture)
         fixture.Tree.Root.AddChild(demo);
         try
         {
-            var player = EnhancedInput.Instance?.GetPlayer(0) ?? demo.GetNode<EnhancedInput>("EnhancedInput").GetPlayer(0);
-            player.HasContext(demo.Gameplay).Should().BeTrue();
+            var host = EnhancedInput.Instance ?? demo.GetNode<EnhancedInput>("EnhancedInput");
+            var player = host.Users.Single(u => u.Name == "Player 1");
+            player.Contexts.Should().Contain(demo.Gameplay);
             var avatar = demo.GetChildren().OfType<Node2D>().Single();
             var start = avatar.Position;
-            player.FeedEvent(Rig.KeyEvent(Key.W, true));
-            player.Tick(Rig.Dt);
+            player.Feed(Rig.KeyEvent(Key.W, true));
+            host.Tick(Rig.Dt);
             demo._Process(Rig.Dt);
             avatar.Position.Y.Should().BeLessThan(start.Y, "the scene reads movement through the generated API");
-            player.FeedEvent(Rig.KeyEvent(Key.W, false));
-            player.Tick(Rig.Dt);
+            player.Feed(Rig.KeyEvent(Key.W, false));
+            host.Tick(Rig.Dt);
 
-            player.FeedEvent(Rig.KeyEvent(Key.Escape, true));
-            player.Tick(Rig.Dt);
+            player.Feed(Rig.KeyEvent(Key.Escape, true));
+            host.Tick(Rig.Dt);
             demo._Process(Rig.Dt);
-            player.HasContext(demo.Menu).Should().BeTrue();
+            player.Contexts.Should().Contain(demo.Menu);
             player.GetContextPriority(demo.Menu).Should().Be(demo.Menu.DefaultPriority);
 
-            player.Tick(Rig.Dt);
-            player.HasContext(demo.Menu).Should().BeTrue("the held Escape is ignored by the menu until released");
+            host.Tick(Rig.Dt);
+            player.Contexts.Should().Contain(demo.Menu, "the held Escape is ignored by the menu until released");
 
-            player.FeedEvent(Rig.KeyEvent(Key.Escape, false));
-            player.Tick(Rig.Dt);
-            player.FeedEvent(Rig.KeyEvent(Key.Escape, true));
-            player.Tick(Rig.Dt);
-            player.HasContext(demo.Menu).Should().BeFalse();
-            player.Tick(Rig.Dt);
-            player.HasContext(demo.Menu).Should().BeFalse("the Esc that closed the menu is still held: gameplay does not see it as a new press");
+            player.Feed(Rig.KeyEvent(Key.Escape, false));
+            host.Tick(Rig.Dt);
+            player.Feed(Rig.KeyEvent(Key.Escape, true));
+            host.Tick(Rig.Dt);
+            player.Contexts.Should().NotContain(demo.Menu);
+            host.Tick(Rig.Dt);
+            player.Contexts.Should().NotContain(demo.Menu, "the Esc that closed the menu is still held: gameplay does not see it as a new press");
         }
         finally
         {
@@ -196,7 +197,7 @@ public class DemoTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void DemoScene_SecondJoypadJoinsAsANewPlayer()
+    public void DemoScene_AJoypadJoinsAsANewPlayer()
     {
         var demo = Fresh<PackedScene>(Scene).Instantiate<GodotEnhancedInput.Demo.Demo>();
         demo.PersistBindings = false;
@@ -204,22 +205,24 @@ public class DemoTests(EngineFixture fixture)
         var system = EnhancedInput.Instance ?? demo.GetNode<EnhancedInput>("EnhancedInput");
         try
         {
-            system.JoinMode.Should().Be(JoinMode.OnButtonPress);
+            int before = system.Users.Count;
+            system.NotifyJoypadConnection(11, true, "guid-demo-11", "serial-demo-11", "Pad");
+            system.NotifyJoypadConnection(12, true, "guid-demo-12", "serial-demo-12", "Pad");
             system.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = 11 });
             system.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = 12 });
 
-            system.Players.Should().HaveCount(2);
-            system.GetJoypadOwner(11).PlayerIndex.Should().Be(0);
-            var second = system.GetJoypadOwner(12);
-            second.PlayerIndex.Should().Be(1);
-            second.HasContext(demo.Gameplay).Should().BeTrue("the demo gives joined players the gameplay context");
+            system.Users.Should().HaveCount(before + 2, "each pad joined as a user (the demo's join adapter)");
+            var second = system.GetDeviceUsers(system.GetJoypadDevice(12)).Single();
+            second.Name.Should().Be("Player 3");
+            second.Contexts.Should().Contain(demo.Gameplay, "the demo gives joined players the gameplay context");
         }
         finally
         {
             demo.GetParent().RemoveChild(demo);
             demo.Free();
-            system.UnassignJoypad(11);
-            if (GodotObject.IsInstanceValid(system)) system.JoinMode.Should().Be(JoinMode.Manual, "the demo restores the join mode");
+            system.NotifyJoypadConnection(11, false);
+            system.NotifyJoypadConnection(12, false);
+            system.Users.Should().NotContain(u => u.Name.StartsWith("Player "), "the demo closes its players");
         }
     }
 }

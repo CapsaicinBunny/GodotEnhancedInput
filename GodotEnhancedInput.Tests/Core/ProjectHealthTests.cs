@@ -122,7 +122,7 @@ public class ProjectHealthTests
         jump.Triggers.Add(new HoldTrigger { HoldSeconds = 1f });
         using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, Key.Space)));
         int canceled = 0;
-        jump.OnCanceled(() => canceled++, rig.Player);
+        rig.Player.Bind(jump, ActionEvents.Canceled, _ => canceled++);
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
         canceled.Should().Be(1, "let go before the hold");
         rig.Player.LastDelta.Should().BeApproximately(Rig.Dt, 1e-9);

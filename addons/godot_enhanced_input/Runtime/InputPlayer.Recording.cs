@@ -2,7 +2,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>Emitted when a replay started with <see cref="StartReplay"/> has played its last tick (or was stopped).</summary>
     [Signal] public delegate void ReplayFinishedEventHandler();
@@ -47,7 +47,7 @@ public partial class InputPlayer
         if (_recording == null || GetParent() is not EnhancedInput system) return;
         foreach (var device in system.Devices)
         {
-            if (!device.IsConnected || device.Index < 0) continue;
+            if (!device.IsDeviceConnected || device.Index < 0) continue;
             if (device.Kind == InputDeviceKind.Joypad) _recording.Pads.TryAdd(device.Index, device.Family);
             else if (device.DeviceType == XRInputBackend.DeviceType && device.Family != ControllerFamily.Unknown) _recording.XRControllers[device.Index] = device.Family;
         }

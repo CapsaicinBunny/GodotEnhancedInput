@@ -1,0 +1,360 @@
+using System;
+using System.Runtime.CompilerServices;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>
+/// The one conversion behind <c>Read&lt;T&gt;</c> and <c>TryRead&lt;T&gt;</c> (api-proposal.md §2.4), for the user, its
+/// frames and the GDScript getters alike. Strict: an action reads as <typeparamref name="T"/> only when its kind holds
+/// that meaning. No allocation for the value types it reads.
+/// </summary>
+internal static class ValueReads
+{
+    /// <summary>
+    /// Converts an action's value. True when there is a usable value; false when there is none (no state, a closed
+    /// user, an absent structured or option value), with <paramref name="result"/> the neutral or absent value of
+    /// <typeparamref name="T"/>, or when the conversion makes no sense, with <paramref name="error"/> saying why
+    /// (<see cref="NotSupportedException"/> for a <typeparamref name="T"/> not in the table,
+    /// <see cref="InvalidCastException"/> for a kind that does not read as it).
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public static bool TryConvert<T>(EnhancedInputAction action, in ActionFacts facts, out T result, out Exception error)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        error = null;
+        var kind = action.ValueKind;
+        // An action with no state reads its kind's zero: the neutral answer, made by the same conversion.
+        var value = facts.Exists && facts.Value.Kind == kind ? facts.Value : ActionValue.Zero(kind);
+        bool there;
+
+        if (typeof(T) == typeof(bool))
+        {
+            if (!(IsNumeric(kind) || kind == ActionValueKind.Integer)) return Incompatible(action, out result, out error);
+            result = Put<bool, T>(kind == ActionValueKind.Integer ? value.AsInt() != 0 : value.IsNonZero);
+            there = true;
+        }
+        else if (typeof(T) == typeof(float))
+        {
+            float x;
+            switch (kind)
+            {
+                case ActionValueKind.Digital: x = value.IsNonZero ? 1f : 0f; break;
+                case ActionValueKind.Axis1D: x = value.Raw.X; break;
+                case ActionValueKind.Integer: x = value.AsInt(); break;
+                default: return Incompatible(action, out result, out error);
+            }
+            result = Put<float, T>(x);
+            there = true;
+        }
+        else if (typeof(T) == typeof(int))
+        {
+            if (kind == ActionValueKind.Integer)
+            {
+                result = Put<int, T>(value.AsInt());
+                there = true;
+            }
+            else if (kind == ActionValueKind.Enum)
+            {
+                there = value.IsPresent;
+                result = Put<int, T>(there ? value.AsOptionIndex() : action.DefaultOptionIndex);
+            }
+            else return Incompatible(action, out result, out error);
+        }
+        else if (typeof(T) == typeof(string))
+        {
+            if (kind != ActionValueKind.Enum) return Incompatible(action, out result, out error);
+            there = value.IsPresent;
+            int index = there ? value.AsOptionIndex() : action.DefaultOptionIndex;
+            result = (T)(object)(action.GetOption(index)?.Id ?? string.Empty);
+        }
+        else if (typeof(T) == typeof(Vector2))
+        {
+            if (kind is not (ActionValueKind.Axis1D or ActionValueKind.Axis2D)) return Incompatible(action, out result, out error);
+            result = Put<Vector2, T>(value.AsVector2());
+            there = true;
+        }
+        else if (typeof(T) == typeof(Vector3))
+        {
+            if (kind is not (ActionValueKind.Axis1D or ActionValueKind.Axis2D or ActionValueKind.Axis3D or ActionValueKind.Euler))
+                return Incompatible(action, out result, out error);
+            result = Put<Vector3, T>(value.AsVector3());
+            there = true;
+        }
+        else if (typeof(T) == typeof(Vector4))
+        {
+            if (kind is not (ActionValueKind.Axis1D or ActionValueKind.Axis2D or ActionValueKind.Axis3D or ActionValueKind.Axis4D))
+                return Incompatible(action, out result, out error);
+            result = Put<Vector4, T>(value.Raw);
+            there = true;
+        }
+        else if (typeof(T) == typeof(Quaternion))
+        {
+            if (kind is not (ActionValueKind.Quaternion or ActionValueKind.Euler)) return Incompatible(action, out result, out error);
+            value.TryAsQuaternion(out var rotation);
+            result = Put<Quaternion, T>(rotation);
+            there = true;
+        }
+        else if (typeof(T) == typeof(InputPose))
+        {
+            if (kind != ActionValueKind.Pose3D) return Incompatible(action, out result, out error);
+            there = value.TryAsPose(out var pose);
+            result = Put<InputPose, T>(pose);
+        }
+        else if (typeof(T) == typeof(InputPose2D))
+        {
+            if (kind != ActionValueKind.Pose2D) return Incompatible(action, out result, out error);
+            there = value.TryAsPose2D(out var pose);
+            result = Put<InputPose2D, T>(pose);
+        }
+        else if (typeof(T) == typeof(InputRay))
+        {
+            if (kind != ActionValueKind.Ray3D) return Incompatible(action, out result, out error);
+            there = value.TryAsRay(out var ray);
+            result = Put<InputRay, T>(ray);
+        }
+        else if (typeof(T) == typeof(TouchContact))
+        {
+            if (kind != ActionValueKind.TouchContact) return Incompatible(action, out result, out error);
+            there = value.TryAsTouch(out var contact);
+            result = Put<TouchContact, T>(contact);
+        }
+        else if (typeof(T) == typeof(PenSample))
+        {
+            if (kind != ActionValueKind.PenSample) return Incompatible(action, out result, out error);
+            there = value.TryAsPen(out var pen);
+            result = Put<PenSample, T>(pen);
+        }
+        else if (typeof(T) == typeof(InputSample))
+        {
+            result = Put<InputSample, T>(facts.Exists ? facts.Sample : new InputSample(value, false, false, 0));
+            there = true;
+        }
+        else if (typeof(T) == typeof(InputSkeleton))
+        {
+            if (kind != ActionValueKind.Skeleton) return Incompatible(action, out result, out error);
+            var skeleton = value.AsSkeleton();
+            result = (T)(object)skeleton;
+            there = skeleton != null;
+        }
+        else if (!typeof(T).IsValueType)
+        {
+            // A custom payload: an immutable reference type, read by reference.
+            if (kind != ActionValueKind.Custom) return Incompatible(action, out result, out error);
+            if (value.Payload != null && value.Payload is not T)
+            {
+                result = default;
+                error = new InvalidCastException($"{action}'s custom payload is a {value.Payload.GetType().Name}, not a {typeof(T).Name}.");
+                return false;
+            }
+            result = value.Payload is T payload ? payload : default;
+            there = result != null;
+        }
+        else
+        {
+            result = default;
+            error = new NotSupportedException($"Actions are not read as {typeof(T).Name}: read a bool, float, int, string, Vector2, Vector3, Vector4, Quaternion, a structured value, an InputSample or a custom payload type.");
+            return false;
+        }
+        return facts.Exists && there;
+    }
+
+    private static bool IsNumeric(ActionValueKind kind)
+        => kind is ActionValueKind.Digital or ActionValueKind.Axis1D or ActionValueKind.Axis2D or ActionValueKind.Axis3D or ActionValueKind.Axis4D;
+
+    private static bool Incompatible<T>(EnhancedInputAction action, out T result, out Exception error)
+    {
+        result = default;
+        error = new InvalidCastException($"{action} is a {action.ValueKind} action: it does not read as {typeof(T).Name}.");
+        return false;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static TOut Put<TIn, TOut>(TIn value) => Unsafe.As<TIn, TOut>(ref value);
+}
+
+/// <summary>
+/// Values as GDScript gets them: dictionaries for structured values, samples, whole values and events. Shared by the
+/// user's getters and the host's facade, so both read through one conversion.
+/// </summary>
+internal static class ScriptValues
+{
+    public static Godot.Collections.Dictionary Common(in ActionValue value) => new()
+    {
+        ["present"] = value.IsPresent,
+        ["valid"] = value.IsValid,
+        ["actuated"] = value.IsActuated,
+        ["flags"] = (int)value.Flags,
+        ["timestamp"] = value.Sample.TimestampSeconds,
+    };
+
+    /// <summary>A whole value: its kind, flags and four lanes.</summary>
+    public static Godot.Collections.Dictionary ValueData(in ActionValue value)
+    {
+        var data = Common(value);
+        data["kind"] = value.Kind.ToString();
+        data["value"] = value.Raw;
+        data["lanes"] = new Godot.Collections.Array { value.Raw, value.Lane1, value.Lane2, value.Lane3 };
+        return data;
+    }
+
+    /// <summary>A sample: the value with its tracking, validity and change time.</summary>
+    public static Godot.Collections.Dictionary SampleData(in InputSample sample) => new()
+    {
+        ["value"] = ValueData(sample.Value),
+        ["tracked"] = sample.IsTracked,
+        ["valid"] = sample.IsValid,
+        ["timestamp"] = sample.Timestamp,
+    };
+
+    public static Godot.Collections.Dictionary PoseData(in ActionValue value)
+    {
+        value.TryAsPose(out var pose);
+        var data = Common(value);
+        data["position"] = pose.Position;
+        data["rotation"] = pose.Rotation;
+        data["linear_velocity"] = pose.LinearVelocity;
+        data["angular_velocity"] = pose.AngularVelocity;
+        data["tracking"] = (int)pose.Tracking;
+        data["state"] = pose.State.ToString();
+        data["transform"] = pose.Transform;
+        return data;
+    }
+
+    public static Godot.Collections.Dictionary Pose2DData(in ActionValue value)
+    {
+        value.TryAsPose2D(out var pose);
+        var data = Common(value);
+        data["position"] = pose.Position;
+        data["heading"] = pose.Heading;
+        data["velocity"] = pose.Velocity;
+        data["angular_velocity"] = pose.AngularVelocity;
+        data["tracking"] = (int)pose.Tracking;
+        data["transform"] = pose.Transform;
+        return data;
+    }
+
+    public static Godot.Collections.Dictionary RayData(in ActionValue value)
+    {
+        value.TryAsRay(out var ray);
+        var data = Common(value);
+        data["origin"] = ray.Origin;
+        data["direction"] = ray.Direction;
+        return data;
+    }
+
+    public static Godot.Collections.Dictionary TouchData(in ActionValue value)
+    {
+        value.TryAsTouch(out var touch);
+        var data = Common(value);
+        data["finger"] = touch.FingerId;
+        data["position"] = touch.Position;
+        data["delta"] = touch.Delta;
+        data["velocity"] = touch.Velocity;
+        data["pressure"] = touch.Pressure;
+        data["phase"] = touch.Phase.ToString();
+        return data;
+    }
+
+    public static Godot.Collections.Dictionary PenData(in ActionValue value)
+    {
+        value.TryAsPen(out var pen);
+        var data = Common(value);
+        data["position"] = pen.Position;
+        data["delta"] = pen.Delta;
+        data["pressure"] = pen.Pressure;
+        data["tilt"] = pen.Tilt;
+        data["eraser"] = pen.Eraser;
+        data["in_contact"] = pen.InContact;
+        data["hovering"] = pen.Hovering;
+        data["barrel_rotation"] = pen.BarrelRotation;
+        return data;
+    }
+
+    public static Godot.Collections.Dictionary SkeletonData(in ActionValue value)
+    {
+        var data = Common(value);
+        var skeleton = value.AsSkeleton();
+        var joints = new Godot.Collections.Array();
+        if (skeleton != null)
+            for (int i = 0; i < skeleton.JointCount; i++)
+            {
+                var joint = skeleton.GetJoint(i);
+                joints.Add(new Godot.Collections.Dictionary
+                {
+                    ["name"] = joint.Name, ["position"] = joint.Position, ["rotation"] = joint.Rotation, ["radius"] = joint.Radius, ["tracked"] = joint.IsTracked,
+                });
+            }
+        data["layout"] = skeleton?.Layout.Name ?? string.Empty;
+        data["root"] = skeleton?.RootTransform ?? Transform3D.Identity;
+        data["joints"] = joints;
+        return data;
+    }
+
+    public static Godot.Collections.Dictionary CustomData(in ActionValue value)
+    {
+        var data = Common(value);
+        var payload = value.AsCustom<ICustomInputPayload>();
+        data["type"] = payload?.TypeId ?? string.Empty;
+        data["lanes"] = new Godot.Collections.Array { value.Raw, value.Lane1, value.Lane2, value.Lane3 };
+        data["payload"] = payload != null ? payload.ToVariant() : default;
+        return data;
+    }
+
+    /// <summary>A snapshot: phase, value, edges, events, counts and the ordered event log.</summary>
+    public static Godot.Collections.Dictionary SnapshotData(ActionSnapshot s)
+    {
+        var log = new Godot.Collections.Array();
+        foreach (var record in s.EventLog)
+            log.Add(new Godot.Collections.Dictionary
+            {
+                ["event"] = record.Event.ToString(), ["time"] = record.Time, ["end_reason"] = record.EndReason?.ToString() ?? string.Empty,
+                ["binding"] = record.Provenance.Binding, ["device"] = record.Provenance.Device, ["device_id"] = record.Provenance.DeviceId,
+            });
+        return new Godot.Collections.Dictionary
+        {
+            ["action"] = s.Action,
+            ["phase"] = s.Phase.ToString(),
+            ["previous_phase"] = s.PreviousPhase.ToString(),
+            ["value"] = ValueData(s.Value),
+            ["is_input_down"] = s.IsInputDown,
+            ["input_edges"] = (int)s.InputEdges,
+            ["events"] = (int)s.Events,
+            ["event_log"] = log,
+            ["press_count"] = s.PressCount,
+            ["release_count"] = s.ReleaseCount,
+            ["started_count"] = s.StartedCount,
+            ["triggered_count"] = s.TriggeredCount,
+            ["completed_count"] = s.CompletedCount,
+            ["canceled_count"] = s.CanceledCount,
+            ["dropped_event_count"] = s.DroppedEventCount,
+            ["event_log_truncated"] = s.EventLogTruncated,
+            ["end_reason"] = s.EndReason.ToString(),
+            ["elapsed_seconds"] = s.ElapsedSeconds,
+            ["triggered_seconds"] = s.TriggeredSeconds,
+            ["last_triggered_time"] = s.LastTriggeredTime,
+            ["activation_count"] = (long)s.ActivationCount,
+            ["binding"] = s.Provenance.Binding,
+            ["context"] = s.Provenance.Context,
+            ["device"] = s.Provenance.Device,
+            ["device_id"] = s.Provenance.DeviceId,
+            ["is_tracked"] = s.IsTracked,
+        };
+    }
+
+    /// <summary>One dispatched event, as a GDScript callback gets it.</summary>
+    public static Godot.Collections.Dictionary EventData(in ActionEventArgs e) => new()
+    {
+        ["user"] = e.User,
+        ["action"] = e.Action,
+        ["event"] = e.Event.ToString(),
+        ["phase"] = e.Phase.ToString(),
+        ["value"] = ValueData(e.Value),
+        ["elapsed_seconds"] = e.ElapsedSeconds,
+        ["triggered_seconds"] = e.TriggeredSeconds,
+        ["end_reason"] = e.EndReason?.ToString() ?? string.Empty,
+        ["timestamp"] = e.Timestamp,
+        ["binding"] = e.Binding,
+        ["device"] = e.Device,
+    };
+}

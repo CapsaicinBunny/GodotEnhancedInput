@@ -23,7 +23,7 @@ public class ContextHandleTests
         var first = rig.Player.PushContext(vehicle, 10);
         var second = rig.Player.PushContext(vehicle, 10);
 
-        first.Dispose();
+        first.Release();
         rig.Player.HasContext(vehicle).Should().BeTrue("the second handle still holds it");
         first.IsActive.Should().BeFalse();
         second.IsActive.Should().BeTrue();

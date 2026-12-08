@@ -60,28 +60,34 @@ public partial class Player : CharacterBody3D
     [Export] public EnhancedInputAction Move { get; set; }
     [Export] public EnhancedInputAction Look { get; set; }
 
+    private InputUser _user;
+
     public override void _Ready()
     {
+        // A user for the game window's keyboard, mouse and touch.
+        _user = EnhancedInput.Instance.CreateUser(InputRoute.ForWindow(GetWindow()));
         // Everything added to the scope is released when this node leaves the tree.
-        var input = EnhancedInput.DefaultPlayer.CreateScope(this);
+        var input = _user.CreateScope(this);
         input.PushContext(Gameplay);
         input.OnTriggered(Jump, DoJump);
     }
 
+    public override void _ExitTree() => _user.Close();
+
     public override void _PhysicsProcess(double delta)
     {
-        Vector2 move = Move.ReadVector2();   // up is −Y, like Input.GetVector
-        Vector2 look = Look.ReadVector2();
-        if (Jump.WasPressed()) { /* … polling works too */ }
+        Vector2 move = _user.Physics.Read<Vector2>(Move);   // up is −Y, like Input.GetVector
+        Vector2 look = _user.Physics.Read<Vector2>(Look);
+        if (_user.Physics.WasPressed(Jump)) { /* … polling works too */ }
     }
 
     private void DoJump() { /* … */ }
 }
 ```
 
-Actions answer for themselves on the default player (player 0); pass a player for local
-multiplayer: `Move.ReadVector2(player2)`. The autoload ticks once per frame before physics and
-process, so both see the same input.
+Every read goes through a user; for local multiplayer, make one per player with its own route
+([users](players-and-touch.md#users)). The autoload ticks once per frame before physics and process, so
+both see the same input; `user.Physics` is the physics loop's view of it (a press is seen once per step).
 
 ### Or all in code
 
@@ -96,7 +102,7 @@ var gameplay = EnhancedInputMappingContext.Create("gameplay")
 gameplay.Add(fire, "mouse:left").Pressed();
 gameplay.Add(fire, "pad:rt").Hold(0.4f);
 
-EnhancedInput.DefaultPlayer.AddContext(gameplay);
+user.PushContext(gameplay);
 ```
 
 Source paths are listed in [sources and devices](sources-and-devices.md).
@@ -105,11 +111,11 @@ Source paths are listed in [sources and devices](sources-and-devices.md).
 
 *New Resource…* → `EnhancedInputConfig` (`game_input.tres`): list the actions, the contexts, the
 contexts active from the start, the control schemes (`InputMode`s), default settings, haptic effects
-and touch layouts. Set it on the autoload's *Configuration* and every player is set up with it; switch
+and touch layouts. Set it on the autoload's *Configuration* and every user it makes is set up with it; switch
 contexts by id or name:
 
 ```csharp
-EnhancedInput.DefaultPlayer.ActivateContext("vehicle");
+var vehicle = user.PushContext("vehicle");   // a hold: vehicle.Release() ends it
 ```
 
 ## 5. Add a menu on top
@@ -118,10 +124,10 @@ Make `menu.tres` with *Block Lower Priority* on and bind `close_menu` to Escape 
 `PressedTrigger`. Open it for as long as the menu is up:
 
 ```csharp
-_menuInput = EnhancedInput.DefaultPlayer.PushContext(Menu, priority: 100,
+_menuInput = _user.PushContext(Menu, priority: 100,
     new ContextOptions { IgnoreHeldSourcesUntilReleased = true });
 // …
-_menuInput.Dispose();   // back to gameplay
+_menuInput.Release();   // back to gameplay
 ```
 
 While it is active, gameplay reads nothing; the Escape press that opened the menu is ignored until
@@ -130,8 +136,8 @@ released, and a key held through the menu does not count as a new press when it 
 ## 6. Show prompts, let players rebind
 
 ```csharp
-_hint.Text = $"Press {_input.GetPromptText(Jump)} to jump";   // "Space", or "A" once a pad is used
-_input.InputDeviceChanged += (kind, pad) => _hint.Text = $"Press {_input.GetPromptText(Jump)} to jump";
+_hint.Text = $"Press {_user.Prompts.Text(Jump)} to jump";   // "Space", or "A" once a pad is used
+_user.Prompts.InputDeviceChanged += (kind, pad) => _hint.Text = $"Press {_user.Prompts.Text(Jump)} to jump";
 ```
 
 Give a binding a *Rebind Id* (Inspector, *Rebinding* group) and players can change it from a
@@ -143,7 +149,7 @@ what every action is doing.
 - [Concepts](concepts.md) — how contexts, the tick, phases and events fit together; ids,
   configurations, evaluation policies, where events came from, scopes
 - [Triggers](triggers.md) and [modifiers](modifiers.md) — the full sets
-- [Rebinding](rebinding.md), [players and touch](players-and-touch.md),
+- [Rebinding](rebinding.md), [users and touch](players-and-touch.md),
   [prompts and debugging](prompts-and-debugging.md)
 - [Godot integration](godot-integration.md) — InputMap, `InputEventAction`, GUI focus, headless tests
 - The demo: `addons/godot_enhanced_input_demo/demo.tscn`

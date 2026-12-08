@@ -115,8 +115,11 @@ public static class TraceGenerator
 }
 
 /// <summary>What a property check found wrong (null: nothing).</summary>
-public sealed record PropertyFailure(string Property, string Detail)
+public sealed record PropertyFailure(string Property, string Detail, string Identity = null)
 {
+    public bool Matches(PropertyFailure candidate) => candidate != null && Property == candidate.Property
+        && (Identity ?? Detail) == (candidate.Identity ?? candidate.Detail);
+
     public override string ToString() => $"{Property}: {Detail}";
 }
 
@@ -166,7 +169,7 @@ public static class TraceProperties
                 };
                 if (wrong != null)
                 {
-                    failure = new PropertyFailure("legal transitions", $"{e.Action} at {step.Where}: {wrong}");
+                    failure = new PropertyFailure("legal transitions", $"{e.Action} at {step.Where}: {wrong}", $"{step.User}/{e.Action}/{wrong}");
                     return;
                 }
             }
@@ -176,7 +179,8 @@ public static class TraceProperties
                 phases[key] = sample.Phase;
                 if ((sample.Phase != TriggerPhase.Idle) != open.Contains(key))
                 {
-                    failure = new PropertyFailure("legal transitions", $"{name} at {step.Where}: phase {sample.Phase} but its lifecycle is {(open.Contains(key) ? "open" : "closed")}");
+                    failure = new PropertyFailure("legal transitions", $"{name} at {step.Where}: phase {sample.Phase} but its lifecycle is {(open.Contains(key) ? "open" : "closed")}",
+                        $"{step.User}/{name}/phase {sample.Phase}, open {open.Contains(key)}");
                     return;
                 }
             }
@@ -192,7 +196,7 @@ public static class TraceProperties
         foreach (var (user, states) in last)
             foreach (var (name, sample) in states)
                 if (sample.Phase != TriggerPhase.Idle || sample.Down || sample.Value.Any(v => v != 0f))
-                    return new PropertyFailure("nothing stuck", $"user {user}: {sample} after everything was let go");
+                    return new PropertyFailure("nothing stuck", $"user {user}: {sample} after everything was let go", $"{user}/{name}/{sample.Phase}/{sample.Down}");
         return null;
     }
 
@@ -200,9 +204,9 @@ public static class TraceProperties
     public static PropertyFailure Deterministic(InputTrace trace, TraceLog log)
     {
         var again = TraceComparer.Compare(log, TraceRunner.Run(trace), 0f);
-        if (again != null) return new PropertyFailure("deterministic replay", $"second run: {again}");
+        if (again != null) return new PropertyFailure("deterministic replay", $"second run: {again}", $"repeat/{again.Identity}");
         var reloaded = TraceComparer.Compare(log, TraceRunner.Run(InputTrace.FromJson(trace.ToJson())), 0f);
-        return reloaded == null ? null : new PropertyFailure("deterministic replay", $"after a JSON round trip: {reloaded}");
+        return reloaded == null ? null : new PropertyFailure("deterministic replay", $"after a JSON round trip: {reloaded}", $"JSON/{reloaded.Identity}");
     }
 
     /// <summary>Without one user's input, every other user's log is unchanged.</summary>
@@ -217,7 +221,8 @@ public static class TraceProperties
             {
                 if (user == gone) continue;
                 var divergence = TraceComparer.Compare(log.OfUser(user), without.OfUser(user), 0f);
-                if (divergence != null) return new PropertyFailure("isolation", $"without user {gone}'s input, user {user} changed: {divergence}");
+                if (divergence != null) return new PropertyFailure("isolation", $"without user {gone}'s input, user {user} changed: {divergence}",
+                    $"{gone}/{user}/{divergence.Identity}");
             }
         }
         return null;
@@ -225,21 +230,18 @@ public static class TraceProperties
 }
 
 /// <summary>
-/// Shrinks a failing trace (delta debugging over its operations): removes chunks, then single operations, while the
-/// same property still fails, so the reproduction left is as small as the search finds. Ticks are removed like any
-/// operation; a smaller trace keeps the clock order of what remains. Known limits: a removed tick's time is not folded
-/// into the next one, and only the property's name is matched, so the shrunk trace can show a different failure of
-/// the same property; read its message, not only the original's.
+/// Shrinks a failing trace by removing chunks while retaining the same failure identity. Surviving operations
+/// keep their absolute timestamps, and elapsed time from removed ticks is added to the next retained tick.
 /// </summary>
 public static class TraceShrinker
 {
-    public static InputTrace Shrink(InputTrace trace, Func<InputTrace, PropertyFailure> check, string property, int maxRuns = 2000)
+    public static InputTrace Shrink(InputTrace trace, Func<InputTrace, PropertyFailure> check, PropertyFailure failure, int maxRuns = 2000)
     {
         int runs = 0;
         bool Fails(InputTrace candidate)
         {
             runs++;
-            try { return check(candidate)?.Property == property; }
+            try { return failure.Matches(check(candidate)); }
             catch { return false; }   // a candidate that cannot even run is not the same failure
         }
 
@@ -251,7 +253,7 @@ public static class TraceShrinker
             for (int start = 0; start < current.Ops.Count && runs < maxRuns; )
             {
                 int from = start, to = Math.Min(current.Ops.Count, start + chunk);
-                var candidate = current.Where((_, i) => i < from || i >= to);
+                var candidate = WithoutRange(current, from, to);
                 if (candidate.Ops.Count < current.Ops.Count && Fails(candidate))
                 {
                     current = candidate;
@@ -262,7 +264,25 @@ public static class TraceShrinker
             if (!removed) chunk /= 2;
         }
         if (ReferenceEquals(current, trace)) return trace;   // nothing could go: the trace stays as it was
-        current.Note = $"shrunk from {trace.Ops.Count} to {current.Ops.Count} operations ({property}); {trace.Note}";
+        current.Note = $"shrunk from {trace.Ops.Count} to {current.Ops.Count} operations ({failure.Property}); {trace.Note}";
         return current;
+    }
+
+    private static InputTrace WithoutRange(InputTrace trace, int from, int to)
+    {
+        var retained = trace.Where((_, i) => i < from || i >= to);
+        double elapsed = 0;
+        for (int i = from; i < to; i++)
+            if (trace.Ops[i].Kind == TraceOpKind.Tick) elapsed += trace.Ops[i].Delta;
+        if (elapsed != 0)
+        {
+            for (int i = from; i < retained.Ops.Count; i++)
+            {
+                if (retained.Ops[i].Kind != TraceOpKind.Tick) continue;
+                retained.Ops[i].Delta += elapsed;
+                break;
+            }
+        }
+        return retained;
     }
 }

@@ -46,15 +46,16 @@ public class ArchitectureBaselineTests
     }
 
     [Fact(Explicit = true)]
-    public void Scaling_WithPlayers()
+    public void Scaling_WithUsers()
     {
         foreach (int count in new[] { 1, 4, 8 })
         {
-            var system = new EnhancedInput { TickMode = TickMode.Manual, MaxPlayers = 16 };
+            var system = new EnhancedInput { TickMode = TickMode.Manual };
             try
             {
-                while (system.Players.Count < count) system.AddPlayer();
-                foreach (var player in system.Players)
+                var runtimes = new List<InputPlayer>();
+                while (runtimes.Count < count) runtimes.Add(Hosted.Runtime(system));
+                foreach (var player in runtimes)
                 {
                     var contexts = PerformanceTests.NumericContexts(out _);
                     for (int c = 0; c < contexts.Length; c++) player.AddContext(contexts[c], c);
@@ -70,7 +71,7 @@ public class ArchitectureBaselineTests
                     var watch = Stopwatch.StartNew();
                     for (int t = 0; t < ticks; t++)
                     {
-                        system.FeedEvent(PerformanceTests.Motion[t & 1]);
+                        foreach (var player in runtimes) player.FeedEvent(PerformanceTests.Motion[t & 1]);
                         system.Tick(Rig.Dt);
                     }
                     watch.Stop();
@@ -78,7 +79,7 @@ public class ArchitectureBaselineTests
                     times[run] = watch.Elapsed.TotalMilliseconds * 1000.0 / ticks;
                 }
                 Array.Sort(times);
-                PerformanceTests.Report($"players: {count} × 600 bindings, system tick with mouse motion ({times[3] / count:F2} µs per player)", (times[3], bytes));
+                PerformanceTests.Report($"users: {count} × 600 bindings, host tick with mouse motion ({times[3] / count:F2} µs per user)", (times[3], bytes));
             }
             finally { system.Free(); }
         }
@@ -109,8 +110,8 @@ public class ArchitectureBaselineTests
         using (var rig = HeldRig(out var actions))
         {
             int calls = 0;
-            var subscriptions = new List<InputPlayer.ActionSubscription>();
-            foreach (var action in actions) subscriptions.Add(action.OnTriggered(() => calls++, rig.Player));
+            var subscriptions = new List<ActionSubscription>();
+            foreach (var action in actions) subscriptions.Add(rig.Player.Bind(action, ActionEvents.Triggered, _ => calls++));
             var result = PerformanceTests.Measure(rig);
             PerformanceTests.Report("held: 100 actions triggered every tick, one C# callback each", result);
             calls.Should().BeGreaterThan(0);

@@ -133,7 +133,7 @@ public sealed class XRInputBackend : InputBackend
         var host = System;
         var device = AddDevice(DeviceType, index, trackerName, trackerName);
 
-        // DeviceConnected handlers can remove this backend or tracker before registration returns.
+        // DeviceConnectionChanged handlers can remove this backend or tracker before registration returns.
         if (!ReferenceEquals(host, System) || !_trackers.TryGetValue(trackerName, out var registered)
             || !ReferenceEquals(tracker, registered) || !GodotObject.IsInstanceValid(tracker)) return;
         if (tracker is not XRPositionalTracker positional || tracker is XRHandTracker) return;

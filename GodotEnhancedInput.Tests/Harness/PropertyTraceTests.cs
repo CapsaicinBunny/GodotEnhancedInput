@@ -47,7 +47,7 @@ public sealed class PropertyTraceTests
     {
         var failure = TraceProperties.CheckAll(trace);
         if (failure == null) return;
-        var minimal = shrink ? TraceShrinker.Shrink(trace, TraceProperties.CheckAll, failure.Property) : trace;
+        var minimal = shrink ? TraceShrinker.Shrink(trace, TraceProperties.CheckAll, failure) : trace;
         var again = TraceProperties.CheckAll(minimal) ?? failure;
         string dir = TraceFiles.SaveFailure(name, minimal, null, TraceRunner.Run(minimal));
         Assert.Fail($"{again}\n\nMinimal trace ({minimal.Ops.Count} of {trace.Ops.Count} operations), saved in {dir}:\n"
@@ -91,7 +91,7 @@ public sealed class PropertyTraceTests
             }
         }
         foreach (var kind in Enum.GetValues<TraceOpKind>())
-            if (kind is not (TraceOpKind.OnEvent or TraceOpKind.MouseButton)) Assert.Contains(kind, kinds);
+            if (kind is not (TraceOpKind.OnEvent or TraceOpKind.MouseButton or TraceOpKind.TransferDevice or TraceOpKind.SelectBinding)) Assert.Contains(kind, kinds);
         Assert.True(burst, "a burst past the step limit");
         Assert.True(zeroTick, "a zero-length tick");
         Assert.True(longTick, "a long frame");
@@ -115,11 +115,40 @@ public sealed class PropertyTraceTests
         }
         Assert.NotNull(failing);
 
-        var minimal = TraceShrinker.Shrink(failing, TapNeverFires, "tap never fires");
+        var minimal = TraceShrinker.Shrink(failing, TapNeverFires, TapNeverFires(failing));
         Assert.NotNull(TapNeverFires(minimal));
         Assert.True(minimal.Ops.Count <= 5, $"{minimal.Ops.Count} operations left:\n{string.Join("\n", minimal.Ops)}");
         Assert.Contains(minimal.Ops, op => op.Kind == TraceOpKind.Key && op.Name == nameof(Key.T) && op.Pressed
             || op.Kind == TraceOpKind.JoyButton && op.Code == (int)JoyButton.Y && op.Pressed);
+    }
+
+    [Fact]
+    public void ShrinkerPreservesElapsedTimeAndRejectsADifferentFailureOfTheSameProperty()
+    {
+        var original = new TraceBuilder("standard")
+            .At(3).Press(Key.F).Tick(0.01)
+            .At(6).Press(Key.T).Tick(0.02)
+            .Trace;
+        ulong tapStamp = original.Ops.Single(op => op.Name == nameof(Key.T)).At;
+        ulong endStamp = original.Ops[^1].At;
+
+        PropertyFailure WithElapsedTime(InputTrace candidate)
+        {
+            var last = candidate.Ops.LastOrDefault(op => op.Kind == TraceOpKind.Tick);
+            if (last?.At == endStamp && candidate.Ops.Where(op => op.Kind == TraceOpKind.Tick).Sum(op => op.Delta) > 0.029)
+            {
+                var tap = candidate.Ops.Find(op => op.Name == nameof(Key.T) && op.At == tapStamp);
+                if (tap != null) return new PropertyFailure("lost input", "Tap remained down", "tap/user0");
+            }
+            return candidate.Ops.Any(op => op.Name == nameof(Key.F))
+                ? new PropertyFailure("lost input", "Hold remained down", "hold/user0")
+                : null;
+        }
+
+        var minimal = TraceShrinker.Shrink(original, WithElapsedTime, WithElapsedTime(original));
+        Assert.Collection(minimal.Ops,
+            op => { Assert.Equal(nameof(Key.T), op.Name); Assert.Equal(tapStamp, op.At); },
+            op => { Assert.Equal(endStamp, op.At); Assert.Equal(0.03, op.Delta, 9); });
     }
 
     [Fact]

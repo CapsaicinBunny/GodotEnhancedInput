@@ -6,7 +6,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// The running game's side of the editor's Enhanced Input debugger tab: when the editor asks, every
-/// player's pipeline is profiled and the recorded ticks are sent to the editor in batches; the editor can
+/// user's pipeline is profiled and the recorded ticks are sent to the editor in batches; the editor can
 /// also ask for a diagnostics report. Nothing is registered unless the game runs under the editor's
 /// debugger, and nothing is profiled until the editor asks.
 /// </summary>
@@ -93,10 +93,24 @@ public partial class EnhancedInput
         _streamQueue.Clear();
     }
 
+    private readonly List<InputPlayer> _streamTargets = new(), _streamGone = new();
+
     internal void StreamProfilerFrames(double delta)
     {
         if (!_streamingProfile) return;
-        foreach (var player in _players)
+        // Every user's runtime: the debugger profiles every consumer of the host.
+        _streamTargets.Clear();
+        var open = _world.Open;
+        for (int i = 0; i < open.Count; i++)
+            if (open[i].Runtime is { } runtime) _streamTargets.Add(runtime);
+        if (_streamed.Count > 0)
+        {
+            _streamGone.Clear();
+            foreach (var key in _streamed.Keys)
+                if (!IsInstanceValid(key)) _streamGone.Add(key);   // a closed user's runtime
+            foreach (var key in _streamGone) _streamed.Remove(key);
+        }
+        foreach (var player in _streamTargets)
         {
             if (_streamed.ContainsKey(player)) continue;
             var streamed = new StreamedPlayer { Attached = player.Profiler == null, WasEnabled = player.Profiler?.Enabled ?? false, Actions = player.Profiler?.Actions };
@@ -126,10 +140,10 @@ public partial class EnhancedInput
         _streamQueue.Clear();
         var message = new JsonObject { ["frames"] = frames, ["dropped"] = _streamDropped };
         var arrivals = new JsonArray();
-        foreach (var player in _players)
-            if (player.Profiler is { } profiler)
+        foreach (var player in _streamTargets)
+            if (IsInstanceValid(player) && player.Profiler is { } profiler)
                 foreach (var stats in profiler.Arrivals.Values)
-                    arrivals.Add(new JsonObject { ["player"] = player.PlayerIndex, ["device"] = stats.Device, ["count"] = stats.Count, ["rate"] = System.Math.Round(stats.AverageRate, 2) });
+                    arrivals.Add(new JsonObject { ["user"] = player.OwningUser?.Name ?? string.Empty, ["device"] = stats.Device, ["count"] = stats.Count, ["rate"] = System.Math.Round(stats.AverageRate, 2) });
         message["arrivals"] = arrivals;
         _streamDropped = 0;
         EngineDebugger.SendMessage($"{DebuggerCapture}:frames", new Godot.Collections.Array { message.ToJsonString() });

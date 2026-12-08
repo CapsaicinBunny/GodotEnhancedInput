@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>Opt-in tracing of the whole pipeline for <see cref="InputProfiler"/>.</summary>
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     private InputProfiler _profiler;
     private ProfiledFrame _profileFrame;

@@ -139,7 +139,7 @@ public class StructuredValueTests
         var backend = new PoseRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", Make.Bind(hand, InputSourcePath.Parse("pose(@ctl:aim)"))));
             system.AddBackend(backend);
 
@@ -175,7 +175,7 @@ public class StructuredValueTests
         var backend = new PoseRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C",
                 Make.Bind(whole, InputSourcePath.Parse("pose(@ctl0:aim)")),
                 // Position of one committed pose, rotation of another: two different measurements.
@@ -207,7 +207,7 @@ public class StructuredValueTests
         var backend = new PoseRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", Make.Bind(hand, InputSource.Pose("ctl", "aim"))));
             system.AddBackend(backend);
             backend.Pose(0, "aim", Tracked(Vector3.Zero, Quaternion.Identity));
@@ -375,7 +375,7 @@ public class StructuredValueTests
         var backend = new PoseRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", Make.Bind(aim, InputSourcePath.Parse("ray(@ctl:aim)"))));
             system.AddBackend(backend);
             var turned = Quaternion.FromEuler(new Vector3(0, Mathf.Pi / 2, 0));   // forward (−Z) turned to −X
@@ -668,7 +668,7 @@ public class StructuredValueTests
         var backend = new PoseRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             var context = Make.Context("C", Make.Bind(hand, InputSource.Pose("ctl", "aim")));
             player.AddContext(context);
             system.AddBackend(backend);
@@ -802,31 +802,6 @@ public class StructuredValueTests
     // ------------------------------------------------------------------
     //  STV-14: readers and GDScript
     // ------------------------------------------------------------------
-
-    [Fact]
-    public void GDScript_ReadsStructuredValues()
-    {
-        var hand = EnhancedInputAction.Pose("hand");
-        var gear = EnhancedInputAction.Enum("gear", "low", "high");
-        var system = new EnhancedInput { TickMode = TickMode.Manual };
-        try
-        {
-            var player = system.GetPlayer(0);
-            player.AddContext(Make.Context("C", Make.Bind(gear, Key.H).Selects("high")));
-            player.InjectInput(hand, ActionValue.FromPose(Tracked(new Vector3(1, 2, 3), Quaternion.Identity)));
-            system.FeedEvent(Rig.KeyEvent(Key.H, true));
-            system.Tick(Rig.Dt);
-            system.get_pose(hand).Origin.Should().Be(new Vector3(1, 2, 3));
-            var data = system.get_pose_data(hand);
-            data["present"].AsBool().Should().BeTrue();
-            data["state"].AsString().Should().Be("Tracked");
-            system.get_option(gear).Should().Be(1);
-            system.get_option_id(gear).Should().Be("high");
-            system.is_present(hand).Should().BeTrue();
-            system.get_pose2d_data(hand)["position"].AsVector2().Should().Be(new Vector2(1, 2));
-        }
-        finally { system.Free(); }
-    }
 
     // ------------------------------------------------------------------
     //  STV-15: text paths

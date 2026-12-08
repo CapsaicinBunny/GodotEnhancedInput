@@ -32,7 +32,7 @@ public class XRAndEyeTests
         {
             var aim = Make.Action("aim", ActionValueKind.Quaternion);
             var tilt = Make.Action("tilt", ActionValueKind.Euler);
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C",
                 Make.Bind(aim, InputSourcePath.Parse("@xr:aim/orientation")),
                 Make.Bind(tilt, InputSourcePath.Parse("@xr:aim/orientation"), new RotationConvertModifier { Conversion = RotationConversion.QuaternionToEuler })));
@@ -65,7 +65,7 @@ public class XRAndEyeTests
         {
             var pinch = Make.Action("pinch", ActionValueKind.Axis1D);
             var grab = Make.Action("grab", ActionValueKind.Axis1D);
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C",
                 Make.Bind(pinch, InputSourcePath.Parse("@xr:hand/pinch")),
                 Make.Bind(grab, InputSourcePath.Parse("@xr:hand/grab"))));
@@ -106,7 +106,7 @@ public class XRAndEyeTests
         {
             var gaze = Make.Action("gaze", ActionValueKind.Axis2D);
             var blink = Make.Action("blink");
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C",
                 Make.Bind(gaze, InputSourcePath.Parse("@xr:eyes/gaze")),
                 Make.Bind(blink, InputSourcePath.Parse("@xr:eyes/closed_left"))));
@@ -137,7 +137,7 @@ public class XRAndEyeTests
         {
             var look = Make.Action("look", ActionValueKind.Axis2D);
             var head = Make.Action("head", ActionValueKind.Quaternion);
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C",
                 Make.Bind(look, InputSourcePath.Parse("@eye:gaze_centered")),
                 Make.Bind(head, InputSourcePath.Parse("@eye:head/orientation"))));
@@ -148,11 +148,11 @@ public class XRAndEyeTests
             player.GetValue(head).AsEuler().Y.Should().BeApproximately(0.3f, 1e-4f);
             var device = system.GetCustomDevice("eye", 0);
             device.Role.Should().Be(DeviceRole.EyeTracker);
-            device.IsConnected.Should().BeTrue();
+            device.IsDeviceConnected.Should().BeTrue();
 
             eyes.IsAvailable = false;
             system.Tick(Rig.Dt);
-            device.IsConnected.Should().BeFalse();
+            device.IsDeviceConnected.Should().BeFalse();
             system.Tick(Rig.Dt);
             player.GetValue(look).AsVector2().Should().Be(Vector2.Zero);
             player.GetState(look).EndReason.Should().Be(InputEndReason.DeviceDisconnected);

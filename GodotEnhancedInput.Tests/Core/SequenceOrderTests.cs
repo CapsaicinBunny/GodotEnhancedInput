@@ -467,7 +467,7 @@ public class SequenceOrderTests
         triggers.Evaluate(rig.Player).Should().BeFalse("no new event");
         completes.Evaluate(rig.Player).Should().BeTrue();
         stillTriggered.Evaluate(rig.Player).Should().BeFalse();
-        triggers.Evaluate(null).Should().BeFalse("no player");
+        triggers.Evaluate((InputUser)null).Should().BeFalse("no user");
         ActionEventCondition.Of(null).Evaluate(rig.Player).Should().BeFalse("no action");
     }
 

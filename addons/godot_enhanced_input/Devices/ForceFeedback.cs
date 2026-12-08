@@ -48,7 +48,7 @@ public interface IForceFeedbackOutput
     void SetForceFeedback(int device, ForceFeedback force);
 }
 
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>Profile setting scaling force feedback (1 when unset; 0 turns it off). Default "force_feedback_strength".</summary>
     public string ForceFeedbackStrengthSetting { get; set; } = "force_feedback_strength";
@@ -73,6 +73,7 @@ public partial class InputPlayer
             foreach (var d in _hapticPads)
             {
                 if ((device >= 0 && d != device) || HasPendingHapticStop(d)) continue;
+                if (!DrivesJoypad(d)) continue;   // a shared pad's outputs are its output owner's
                 _padForces[d] = force;   // the driver can apply force before reporting failure
                 ff.SetForceFeedback(d, scaled);
                 if (!ReferenceEquals(ff, HapticsOutput)) break;
@@ -81,8 +82,9 @@ public partial class InputPlayer
         if (device >= 0 || GetParent() is not EnhancedInput system) return;
         foreach (var id in OwnedCustomDevices)
         {
+            if (!DrivesCustom(id)) continue;
             var info = system.GetDevice(id);
-            if (info?.Backend == null || !info.IsConnected || HasPendingHapticStop(id)) continue;
+            if (info?.Backend == null || !info.IsDeviceConnected || HasPendingHapticStop(id)) continue;
             _deviceForces[id] = force;
             info.Backend.SetForceFeedback(info, scaled);
         }

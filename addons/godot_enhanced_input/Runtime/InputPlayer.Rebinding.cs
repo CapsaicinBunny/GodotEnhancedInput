@@ -4,7 +4,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>Raised when the profile changes what a rebindable binding reads.</summary>
     [Signal] public delegate void BindingsChangedEventHandler();
@@ -106,14 +106,14 @@ public partial class InputPlayer
     /// <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.
     /// </summary>
     public InputSource GetEffectiveSource(ActionBinding binding, EnhancedInputMappingContext context = null)
-        => binding == null ? null : EffectiveSource(binding, GetEffectiveRebindId(binding, context), LayoutSource(binding, context));
+        => binding == null ? null : EffectiveSource(ResolveBinding(binding, context));
 
     // The profile's override for the binding's slot (as the layout has it in the binding's context), else the source the
     // layout gives the binding there.
-    private InputSource EffectiveSource(ActionBinding binding, string rebindId, InputSource layoutSource)
+    private InputSource EffectiveSource(in ResolvedBinding binding)
     {
-        if (string.IsNullOrEmpty(rebindId)) return layoutSource;
-        return TryGetProfileOverride(binding, rebindId, out var source) ? source : layoutSource;
+        if (string.IsNullOrEmpty(binding.RebindId)) return binding.Source;
+        return TryGetProfileOverride(binding.Binding, binding.RebindId, out var source) ? source : binding.Source;
     }
 
     // The profile's override for the binding's slot, or for one of its former ids (they belong to the binding's own

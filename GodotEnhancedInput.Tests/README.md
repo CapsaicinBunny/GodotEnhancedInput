@@ -26,6 +26,7 @@ vstest.console) does not work with 2dog on .NET 10. Filter with xUnit's options 
 | `Players/` | joypad assignment and joining, devices, backends, XR, haptics, modes and settings, touch sources, gestures, on-screen controls, safe area, touch layouts |
 | `Prompts/` | prompt names, joypad styles, last used device, icon sets, the debug dump and overlay |
 | `Demo/` | the demo's saved resources and scene (pause menu, rebinding ids, joining) |
+| `Api/` | the public API as a checked-in listing (`PublicApi.txt`; rewrite with `GEI_WRITE_API=1` when a change is intended), and GDScript parity: a GDScript compiled at run time reads the same frames as the C# API, and the documented GDScript methods match the ones Godot exposes |
 | `Spikes/` | engine facts a design rests on, pinned so an upgrade that changes them fails first: how Godot keeps and releases a C# `RefCounted` handle that C# and GDScript share, counted per object (api-proposal §2.3, §8) |
 | `Harness/` | the trace harness (docs/architecture.md §7): trace format and builder, scenarios, the runner and step recorder, the comparer, golden traces (`Golden/`), seeded property traces with shrinking, and pinned regression traces (`Regressions/`) |
 
@@ -45,7 +46,7 @@ engine feature. Run them with `-- --explicit only` and a filter.
 
 ## How the tests drive input
 
-No frames run in the shared engine, except in `LatencyTests`, which step real frames. Tests use a standalone `InputPlayer` (`Rig` in
+Before any test, the fixture loads every script of the plugin (each class GDScript can see), over a few engine frames if need be: right after a rebuild, a test that made such an object before Godot could load its script crashed the run (`script.is_null()` in `tie_user_managed_to_unmanaged`). A script that never loads fails the run by its path. No frames run in the shared engine, except in `LatencyTests`, which step real frames. Tests use a standalone `InputPlayer` (`Rig` in
 `TestHelpers.cs`), feed it events with `FeedEvent` (key events set `PhysicalKeycode`), and call
 `Tick` with a fixed delta. Nodes are freed synchronously at the end of each test.
 
@@ -53,6 +54,10 @@ No frames run in the shared engine, except in `LatencyTests`, which step real fr
 
 - **Golden traces** live in `Harness/Golden`. After an approved behavior change, rewrite them with
   `$env:GEI_WRITE_GOLDEN = "1"` and the `*GoldenTrace_MatchesItsLog` filter, and review the diff.
+- The three `phase3-*.json` golden files are migration references recorded in Godot on pre-cutover `afedfe5`.
+  They cover structured pose values, explicit binding ownership, device reassignment and disconnect, timed triggers,
+  sequences, layouts, and callback mutations. The default suite replays them through the host and user APIs.
+  Preserve these baseline logs when regenerating other goldens.
 - **A failing trace** (a golden mismatch or a property failure) is saved with both logs to `GEI_TRACE_OUT` (default:
   `gei-traces` in the temporary folder); the failure message has the replay command
   (`$env:GEI_TRACE = "<dir>	race.json"`, then `-- --explicit only --filter-method "*TraceReplayTests.ReplayTraceFile"`).

@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>Reading actions (polling), subscribing to their events, and feeding them values from code.</summary>
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>
     /// Feeds a value to an action for the next tick only, as if from an extra binding with no
@@ -262,16 +262,20 @@ public partial class InputPlayer
     /// <summary>Removes a subscription.</summary>
     public void Unbind(ActionSubscription subscription)
     {
-        if (subscription == null || !subscription.IsActive) return;
-        subscription.IsActive = false;
-        if (!_dispatching && _subscriptions.TryGetValue(subscription.Action, out var list)) list.Remove(subscription);
+        if (subscription == null || !subscription.Active) return;
+        subscription.Active = false;
+        if (!_dispatching && _subscriptions.TryGetValue(subscription.ActionKey, out var list)) list.Remove(subscription);
     }
 
     /// <summary>Removes every subscription of an action.</summary>
     public void UnbindAll(EnhancedInputAction action)
     {
         if (action == null || !_subscriptions.TryGetValue(action, out var list)) return;
-        foreach (var s in list) s.IsActive = false;
+        foreach (var s in list)
+        {
+            s.Active = false;
+            s.EndScriptCallable();
+        }
         if (!_dispatching) list.Clear();
     }
 }

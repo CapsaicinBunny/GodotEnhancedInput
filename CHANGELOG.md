@@ -3,9 +3,85 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
-## [Unreleased] — project health, legacy removed
+## [1.0.0-beta.1] — Phase 3 and the user-based input API
 
 ### Added
+- `InputUser` (phase 3, first step): `EnhancedInput.CreateUser(InputRoute.Manual(), options)`, `Users`, `GetUser(id)`,
+  `UserCreated`/`UserClosed`; a user has an `InputUserId` (world, slot, generation), a name, a route, `Feed` and
+  `Close()`. Closing goes Open → Closing → Closed: input not yet evaluated is dropped, held input ends canceled
+  (`Cleared`), then `Closed` is raised (a user closed from its own callback evaluates nothing after that step); a
+  closed handle stays readable and rejects changes. A user does not mirror to Godot's InputMap. GDScript: `create_user`, `get_users`, `manual_route` and the
+  user's snake_case members. A public API snapshot and GDScript parity tests guard the cutover.
+- Routes (phase 3, second step): `InputRoute.ForWindow(window)`, `ForDevices(devices)`, `ForDevices(DeviceFilter)`
+  (`AnyJoypad`, `UnclaimedJoypads`, `AnyXR`, `AnyBackendDevice`), `WithDevices`, `WithoutDevices`, `Replace` and
+  `Shared()`; `InputUser.SetRoute`/`TrySetRoute` and `RouteChanged`; `EnhancedInput.TransferDevice` and
+  `GetDeviceUsers`. Claims are exclusive unless every route claiming the same window or device is shared; a
+  conflict throws `InputRouteConflictException` and changes nothing; explicit claims take precedence over filters;
+  a user that loses a window or a device has its held input there cut off (`DeviceReassigned`, `DeviceDisconnected`),
+  never released. GDScript: `window_route`, `device_route`, `get_device_users`, `transfer_device`, `get_devices`,
+  `get_device`, the route's and the device's snake_case members, `set_route` and `try_set_route`.
+- Routes, second part: `DeviceLost`, `DeviceRegained`, `HasDevices` and `DevicesAvailableChanged` on users;
+  `EnhancedInput.UnclaimedDeviceUsed` (the joining event reaches no user; a handler may feed it once);
+  `InputRoute.WithPointerRegion` (split screen: a press stays with the user it started with) and `WithInputMap`
+  (main host only, one route at a time); a returning pad without a serial goes back to the user who lost one of
+  its model first. A route change from a callback commits when the step ends and drops the old owner's queued,
+  unevaluated input on what it lost; a disconnect is always cut. A disposed `InputUser` handle throws on every
+  member. `InputRoute.Devices` is a read-only collection. Two `UnclaimedJoypads` routes conflict unless both are
+  shared. GDScript: `has_devices`, `with_pointer_region`, `with_input_map`, `get_pointer_region`,
+  `polls_input_map`, and `get_filter` on a conflict.
+- Reads, contexts, subscriptions, input and frames on users (phase 3, third step): the query vocabulary
+  (`IsTriggered`, `IsInputDown`, `WasPressed` … `WasCanceled`, `WasTriggeredWithin`, `ConsumeTriggered`, `GetPhase`),
+  `Read`, `Read<T>` and `TryRead<T>` with strict conversions, `GetState`/`GetAllStates` as immutable `ActionSnapshot`s
+  with counts and the ordered event log; `PushContext` (counted holds), `SwitchContext` (by handle or by context, one
+  change), `RemoveContext`, `ClearContexts`, `Contexts`, `ContextsChanged`, `LoadConfiguration` (startup contexts held by
+  the configuration), `FindAction`/`FindContext` (an id first, an ambiguous name is an error), `CreateScope`; `On`,
+  `OnTriggered` … `OnCanceled`, `UnbindAll`, `ActionEvent`, the action signals and `SequenceEvent` on the user;
+  `Inject`, `StartInjecting`, `StopInjecting`, virtual controls, `ClearInput`, `SetActionEnabled`; `Process` and
+  `Physics` frames. GDScript: the user's snake_case forms of all of these, `process` and `physics`, and the frame's,
+  hold's, scope's and subscription's.
+- Feature objects on users (phase 3, fourth step, first part): `user.Layouts`, `Prompts`, `Modes`, `View` and
+  `Sensors`, each a handle under the user's lifecycle (a closed user's feature reads idle and rejects changes, a
+  disposed one throws, its signals end when the user closes), with a GDScript form for every member
+  (`user.layouts.set_layout("alt")`, `user.prompts.text("jump")`…).
+- Feature objects, second part: `user.Rebinding` (slots, conflicts, rebinding, capture), `user.Profiles` (save, load,
+  named profiles, presets) and `user.Ownership` (`SelectBinding` by a `BindingAddress`, `SelectInjection`, `Clear`,
+  `Get` returning an `ExplicitOwner`, also on `ActionSnapshot`), with their GDScript forms. A user's explicit owner
+  is matched by its address: the same binding resource in two contexts owns only in the one selected.
+  `user.Modes.SetSetting`, `SetFlag` and `RemoveSetting` write the user's settings (GDScript: `set_setting`…).
+- `user.Haptics` (effects, rumble, lights, trigger resistance, force feedback), sent only to the devices the user's
+  route gives it: a pad that goes to another user stops at once, and closing the user stops its outputs. A user's
+  `Modes` and `Sensors` now see its pads too.
+- `user.Recording` (record, replay, `InputRecording.ReplayInto(user)`; GDScript through files) and `user.Diagnostics`
+  (state text, profiler, hardware monitor, modifier memory, counters, `ReadRaw`), completing the feature objects.
+- Adapters (phase 3, fourth step, 4d): `EnhancedInput.IsMainHost` (only a main host becomes `Instance`, takes the
+  project settings and polls the InputMap); `InputUserNode`, a node that creates a user on entering the tree and closes
+  it on leaving (route kind, `Shared`, configuration, contexts, profile id; forwards the action signals), with
+  `OwnHost` for tools and editor plugins (it ticks and feeds a host of its own); `InputJoinAdapter`, joining as a game
+  policy: a press on an unclaimed joypad creates a user for it, up to `MaxUsers`, consumed or fed once
+  (`ConsumeJoinPress`), raising `UserJoined`.
+- `EnhancedInputContextNode`, the touch controls and `InputDebugOverlay` act on a user: `UserNode` (a path to an
+  `InputUserNode`) or `User` in code, never a default. Their `PlayerIndex`, `Player`, `TargetPlayer` and the overlay's
+  `System` are removed (the overlay's host is `Host`). A touch press stays with the user it started on; retargeted
+  mid-press, the old user's control is cut off.
+- From the review of 2026-12-07: adapters keep a user by host and id, so a disposed handle neither leaves an
+  `InputUserNode`'s user open nor frees an `InputJoinAdapter` place; a shared pad or backend device has one output owner
+  (the first of its users), so another user's stop or trigger resistance never overrides it; closing a user completes
+  and raises `Closed` even when an output throws; a host demoted from main host stops polling the InputMap; a window
+  leaving the tree forgets its held pointers. Rule 8's "step" is defined as one input transaction.
+- Integrated with #26 and #27: a host leaving the tree or deleted stops its users' outputs too; a user's snapshots,
+  reads, frames and explicit owner see an action's retired state, so its history survives retirement. Touch controls
+  cut off (never release) a contact the system cancels (`SystemCanceled`) and a control hidden or removed (`Cleared`).
+- The tools on users: `CalibrationSession.UpdateFromUser`/`ReadUser`, `CalibrationResult.ApplyTo(modifier, user, binding)`
+  (seeds a user's adaptive deadzone or gyroscope calibration), `CalibrationWizard.User`, `InputProfilerView.User`,
+  `RecordingPlayback(user, …)`, `OutputTester.Play(user, …)`; profiled frames name their user; `DiagnosticsReport` lists
+  users (`UserReportEntry`) and the users each device reaches, with serial numbers kept out of ids and routes; the
+  debugger streams users' profiles. The player forms of these members are removed.
+- Routes and handles, from the review of the third step: a pressed pointer is captured per window, device and id (the
+  same touch index in two windows is two pointers), and a pointer held in a region that went away is cut off
+  (`FocusLost`) instead of waiting for a release; a frame's snapshot takes its provenance at the publication, with
+  `InputProvenance.DeviceId` (a pad reconnecting under the same index never changes it); a disposed `ContextHandle`,
+  `ActionSubscription` or `InputScope` throws on every member; releasing a scope releases every item even when one
+  throws, then reports the errors.
 - A validation harness for the runtime work (docs/architecture.md §7): trace files and a recorder of every
   evaluation step, a comparer that reports the first divergent step with a replay command, golden traces, seeded
   property traces with shrinking, and latency tests through Godot's input path and real frames (RTV-4 … RTV-7).
@@ -20,7 +96,40 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - Validator rules `sequence-no-events` (a Press step on Any Of with no event picked) and `condition-no-events` (an
   Action Event condition with no event picked), both warnings: such a step is never done, such a condition never holds.
 
+- The host on users only (phase 3, slice 4e): `EnhancedInput.FindAction`, `FeedEvent(event, stage)` (routes the event
+  to users), `DeviceConnectionChanged(device, connected)` for every pad and backend device, joypad reconnection for
+  users (`GetReconnectCandidates`, `IsJoypadReconnectPending`, `ResolveJoypadReconnect(device, user)`,
+  `JoypadReconnectAmbiguous(device, candidates, chosen)`), and `InputUserOptions.MirrorsToInputMap` (main host only;
+  a host demoted from main stops mirroring and releases), `RouteGameActionEvents` and `AnalogSampling`.
+  `ReleaseStuckInput` applies to users whose routes take Godot's input. When the device a user used last
+  disconnects, its prompts fall back to another device it can use. Generated classes read through users
+  (`ReadMove(user)`, `Push(user)`; a null user throws). GDScript on the host: `find_action`, `feed_event`, `tick`,
+  `get_reconnect_candidates`, `is_joypad_reconnect_pending`, `resolve_joypad_reconnect`.
+
 ### Changed
+- `InputPlayer` is internal (phase 3, slice 4e). Extensions read users: `TriggerContext`, `ModifierContext`,
+  `ConditionContext` and `SequenceContext` give `User` and step-local reads (`Read`, `Read<T>`, `TryRead<T>`, `GetPhase`,
+  `GetEvents`, `IsInputDown`, `GetSetting`), each other action as of the step being evaluated. Their public
+  constructors take no player. `InputCondition.Evaluate`, `BranchModifier.Holds`/`CaseIndex`/`BlendWeight` and
+  `CooldownTrigger.Remaining` take an `InputUser`; `InputSequence.Stepped` gives the user; a `PredicateCondition`'s
+  callable gets the user; `TriggerSet.Evaluate` has no player argument. Removed from the public API: the `Player` of
+  handles, frames and event arguments, the event arguments' public constructors, `InputDeviceInfo.Owner` and
+  `InputRecording.ReplayInto(InputPlayer)`.
+- Reconnect questions follow the users: the candidates are the open users whose routes claim such a missing pad now,
+  and answering closes the question. `IsJoypadReconnectCorrectable` tells a pad that went back on its own (and can be
+  given to another candidate once) from one that waits; with `ReconnectPolicy.Ask` and no handler the host warns.
+- `ContextHandle`, `InputScope` and `ActionSubscription` are `RefCounted` objects with `Release()` (disposing still
+  releases); `InputPlayer.ActionSubscription` is now the top-level `ActionSubscription`. Each has a `User` (null for
+  a player's) and keeps `Player` until the player API is retired. `InputScope.Keep` takes any class and releases holds
+  and subscriptions it keeps.
+- `InputFrameView` is now `InputFrame`: `Frame` is `Epoch`, `Publish` is internal (the host publishes, or
+  `EnhancedInput.PublishFrames`), `GetEvents` and `GetInputEdges` are `GetState(action).Events` and `.InputEdges`, and
+  `GetState` counts presses, releases and events since the previous publication. Reads give the value at the
+  publication.
+- `ActionEventArgs` and `SequenceEventArgs` carry the `User` (and `Player` only for a player's events);
+  `ActionEventArgs.BindingAddress` names the binding by context and id. `InputProvenance` is public.
+- `InputDeviceInfo` is a `RefCounted` (it travels in routes, signals and GDScript), with `IsJoypad`. Its
+  `IsConnected` is now `IsDeviceConnected`: every Godot object already has an `IsConnected(signal, callable)`.
 - Layout overrides belong to their context: on a binding several contexts hold, an override for one context no
   longer applies to the others, and `Set…`, `GetOverride` and `Reset` work on the context they are given only
   (they used to reach another context's override for the same binding id). A player lookup with no context uses
@@ -35,6 +144,11 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - The Graph tab's test view says why a run broke (too late, cancelled, out of turn) also when a new run began at once.
 
 ### Fixed
+- A frame's started, triggered, completed and canceled counts are exact past its 256-event log (they counted the kept
+  events); `ActionSnapshot.DroppedEventCount` and `EventLogTruncated` say what the log left out.
+- A user's frame views no longer grow without bound when nobody publishes them (a host out of the tree, ticked by
+  hand): a publication keeps an action's latest 256 events. Routing a backend device's samples to users, and
+  publishing frames with backend-device actions, no longer allocate per sample or per publication.
 - A layout can give one binding a rebind slot of its own in each context that has it: slots, conflicts, prompts and
   the compiled bindings now resolve the slot, and the profile override it reads, in that context. Rebinding the slot
   in one context no longer changes the other. `GetEffectiveSource`, `GetEffectiveRebindId`, `GetEffectiveGroups`,
@@ -71,6 +185,15 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - The dock and the prompts agree on every input's device kind (an InputMap action is *Other* in both).
 
 ### Removed
+- **The player API on the host** (phase 3, slice 4e): `DefaultPlayer`, `Players`, `GetPlayer`, `AddPlayer`,
+  `RemovePlayer`, `MaxPlayers`, `JoinMode` and joining on the host (use `InputJoinAdapter`), `PlayerAdded`/`PlayerRemoved`/
+  `PlayerJoined`, `AssignJoypad`/`UnassignJoypad`/`GetJoypadOwner`/`JoypadAssigned`/`JoypadUnassigned`,
+  `AssignDevice`/`GetDeviceOwner`, `PlayerDeviceLost`/`PlayerDeviceRegained` (a user's `DeviceLost`/`DeviceRegained`),
+  the C# `DeviceConnected`/`DeviceDisconnected` events (the `DeviceConnectionChanged` signal), `AttachWindow`/
+  `DetachWindow`/`AttachedWindows` (a route claims the window), `ToolInputPlayer` (`InputUserNode` with `OwnHost`),
+  the action shortcuts (`jump.WasPressed()`, `move.ReadVector2(player)`, `action.OnTriggered(…)`: read through a
+  user), the host's GDScript readers and their `_for` forms (`EnhancedInput.was_pressed("jump")`: a user's
+  `was_pressed`), and the `players/join_mode` and `players/max_players` project settings. Pre-1.0: no wrappers.
 - `RebindConflict`'s three-argument constructor, which took the binding's own rebind id whatever the layout and the
   context; pass the effective rebind id to the four-argument one (`InputPlayer.GetEffectiveRebindId(binding, context)`).
 - Dead editor and runtime leftovers (unused colours, icon and badge helpers in the dock, an unused flag and a

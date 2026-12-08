@@ -19,9 +19,7 @@ public sealed class RuntimeLifecycleTests(EngineFixture fixture)
         {
             host.AddBackend(backend);
             host.AddBackend(other);
-            var player = host.GetPlayer(0);
-            host.AssignDevice(player, backend.Device);
-            host.AssignDevice(player, other.Device);
+            var player = Hosted.Runtime(host, InputRoute.ForDevices(backend.Device, other.Device));
             player.SetForceFeedback(new ForceFeedback { Spring = 0.5f });
             Assert.Equal(0.5f, backend.LastForce.Spring);
             Assert.Equal(0.5f, other.LastForce.Spring);
@@ -29,7 +27,7 @@ public sealed class RuntimeLifecycleTests(EngineFixture fixture)
             if (removeBackend) host.RemoveBackend(backend);
             else backend.Disconnect();
 
-            Assert.False(backend.Device.IsConnected);
+            Assert.False(backend.Device.IsDeviceConnected);
             Assert.Equal(0f, backend.LastForce.Spring);
             Assert.True(backend.ConnectedAtLastOutput);
             Assert.Equal(0.5f, other.LastForce.Spring);
@@ -53,7 +51,7 @@ public sealed class RuntimeLifecycleTests(EngineFixture fixture)
                 Assert.Same(backend, original.Backend);
                 if (cycle % 2 == 0) backend.Disconnect();
                 host.RemoveBackend(backend);
-                Assert.False(original.IsConnected);
+                Assert.False(original.IsDeviceConnected);
                 Assert.Null(original.Backend);
                 Assert.Null(backend.System);
             }
@@ -65,7 +63,7 @@ public sealed class RuntimeLifecycleTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void ClosingAndReattachingAWindow_ReleasesOnlyItsOwnRelay()
+    public void AWindowLeavingTheTree_CutsItsUsersInput_AndGivingItUpRemovesOnlyItsOwnRelay()
     {
         var host = new EnhancedInput { TickMode = TickMode.Manual };
         var window = new Window();
@@ -74,12 +72,10 @@ public sealed class RuntimeLifecycleTests(EngineFixture fixture)
         fixture.Tree.Root.AddChild(otherWindow);
         try
         {
-            var first = host.GetPlayer(0);
-            var second = host.AddPlayer();
-            host.AttachWindow(window, first);
-            host.AttachWindow(otherWindow, second);
+            var firstUser = host.CreateUser(InputRoute.ForWindow(window));
+            var first = firstUser.State.Runtime;
+            var second = Hosted.Runtime(host, InputRoute.ForWindow(otherWindow));
             var otherRelay = Relays(otherWindow).Single();
-            second.AcceptKeyboardMouse = true;
             using var press = Rig.KeyEvent(Key.K, true);
             otherRelay._Input(press);
             otherRelay._UnhandledInput(press);
@@ -87,7 +83,6 @@ public sealed class RuntimeLifecycleTests(EngineFixture fixture)
 
             var original = Relays(window).Single();
             var action = Make.Action("secondary_window_hold");
-            first.AcceptKeyboardMouse = true;
             first.AddContext(Make.Context("secondary_window", Make.Bind(action, Key.J)));
             using var closingPress = Rig.KeyEvent(Key.J, true);
             original._Input(closingPress);
@@ -97,18 +92,22 @@ public sealed class RuntimeLifecycleTests(EngineFixture fixture)
 
             fixture.Tree.Root.RemoveChild(window);
             host.Tick(Rig.Dt);
-            Assert.Null(original.System);
-            Assert.DoesNotContain(window, host.AttachedWindows);
             Assert.Equal(0f, first.Raw.GetCurrent(SourceKey.ForKey(Key.J)).X);
             Assert.True(first.WasCanceled(action));
             Assert.False(first.WasReleased(action));
             Assert.Equal(InputEndReason.FocusLost, first.GetState(action).EndReason);
             Assert.Equal(1f, second.Raw.GetCurrent(SourceKey.ForKey(Key.K)).X);
 
+            // The claim and its relay stay: back in the tree, the window works again.
             fixture.Tree.Root.AddChild(window);
-            host.AttachWindow(window, first);
+            Assert.Same(original, Relays(window).Single());
+            Assert.Same(host, original.System);
 
+            // Giving the window up removes its relay, and only its.
+            firstUser.SetRoute(InputRoute.Manual());
+            Assert.Null(original.System);
             Assert.True(original.IsQueuedForDeletion());
+            firstUser.SetRoute(InputRoute.ForWindow(window));
             Assert.Single(Relays(window), relay => !relay.IsQueuedForDeletion());
             Assert.Same(otherRelay, Relays(otherWindow).Single());
         }
@@ -116,7 +115,7 @@ public sealed class RuntimeLifecycleTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void DetachingAWindowOrFreeingItsHost_DisconnectsTreeExiting()
+    public void GivingUpAWindowOrFreeingItsHost_DisconnectsTreeExiting()
     {
         var host = new EnhancedInput { TickMode = TickMode.Manual };
         var window = new Window();
@@ -124,14 +123,16 @@ public sealed class RuntimeLifecycleTests(EngineFixture fixture)
         try
         {
             int baseline = window.GetSignalConnectionList(Node.SignalName.TreeExiting).Count;
+            var user = host.CreateUser(InputRoute.Manual());
             for (int i = 0; i < 12; i++)
             {
-                host.AttachWindow(window);
-                host.DetachWindow(window);
+                user.SetRoute(InputRoute.ForWindow(window));
+                user.SetRoute(InputRoute.Manual());
             }
             Assert.Equal(baseline, window.GetSignalConnectionList(Node.SignalName.TreeExiting).Count);
 
-            host.AttachWindow(window);
+            user.SetRoute(InputRoute.ForWindow(window));
+            Assert.Equal(baseline + 1, window.GetSignalConnectionList(Node.SignalName.TreeExiting).Count);
             host.Free();
             Assert.Equal(baseline, window.GetSignalConnectionList(Node.SignalName.TreeExiting).Count);
 
@@ -245,7 +246,7 @@ public sealed class RuntimeLifecycleTests(EngineFixture fixture)
         public override void SetForceFeedback(InputDeviceInfo device, ForceFeedback force)
         {
             LastForce = force;
-            ConnectedAtLastOutput = device.IsConnected;
+            ConnectedAtLastOutput = device.IsDeviceConnected;
         }
     }
 }

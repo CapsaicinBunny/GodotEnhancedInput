@@ -10,7 +10,7 @@ namespace GodotEnhancedInput;
 /// modified value, phase), and see the pipeline at the chosen moment — each binding's raw value and its
 /// value after every modifier as numbered stages (<see cref="InputPipelineView"/>) and bars, each trigger's phase, bindings left out and why, the context and its
 /// priority, whether the action consumes its input, and the events raised. Works in a game (add it to a
-/// debug screen and set <see cref="Profiler"/>, or <see cref="Player"/> to profile a player) and in the editor
+/// debug screen and set <see cref="Profiler"/>, or <see cref="User"/> to profile a user) and in the editor
 /// (the Enhanced Input debugger tab and the Recordings tab use it).
 /// </summary>
 [Tool]
@@ -44,18 +44,20 @@ public partial class InputProfilerView : VBoxContainer
         }
     }
 
-    /// <summary>A player to profile: when set, a profiler is attached to it (see <see cref="InputPlayer.StartProfiling"/>) and shown.</summary>
-    [Export]
-    public InputPlayer Player
+    /// <summary>
+    /// A user to profile: when set, a profiler is attached to it (see <see cref="InputUserDiagnostics.StartProfiling"/>)
+    /// and shown. Kept by its id: a disposed handle does not lose it.
+    /// </summary>
+    public InputUser User
     {
-        get => _player;
+        get => _user.Get();
         set
         {
-            _player = value;
-            if (value != null && !Engine.IsEditorHint()) Profiler = value.StartProfiling();
+            _user = UserRef.Of(value);
+            if (value != null && value.IsOpen && !Engine.IsEditorHint()) Profiler = value.Diagnostics.StartProfiling();
         }
     }
-    private InputPlayer _player;
+    private UserRef _user;
 
     /// <summary>How often the view refreshes while new ticks arrive (seconds).</summary>
     [Export] public double RefreshSeconds { get; set; } = 0.1;
@@ -240,7 +242,7 @@ public partial class InputProfilerView : VBoxContainer
 
         var source = a.DecidingBinding();
         _header.Text = string.Create(CultureInfo.InvariantCulture,
-            $"Player {frame.Player} — tick {frame.Tick} ({a.Step}, {a.TimeInTick * 1000.0:0.##} ms into it) — {(source == null ? a.Action : $"{source.Context} / {a.Action} / {source.Source}")}");
+            $"{frame.UserName} — tick {frame.Tick} ({a.Step}, {a.TimeInTick * 1000.0:0.##} ms into it) — {(source == null ? a.Action : $"{source.Context} / {a.Action} / {source.Source}")}");
         _phase.Text = a.Phase.ToString();
 
         int components = a.Kind switch

@@ -3,7 +3,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>The view the player's camera-relative and pointer modifiers use.</summary>
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>The camera used for view-dependent modifiers, if any.</summary>
     public Camera3D GetViewCamera()

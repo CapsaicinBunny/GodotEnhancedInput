@@ -42,11 +42,13 @@ public class EventTests
         var handle = rig.Player.Bind(jump, ActionEvents.Triggered, _ => count++);
 
         rig.Press(Key.Space).Tick();
-        handle.Dispose();
+        handle.Release();
         rig.Tick();
 
         count.Should().Be(1);
         handle.IsActive.Should().BeFalse();
+        handle.Dispose();   // disposing releases too; a disposed handle answers nothing more
+        Assert.Throws<ObjectDisposedException>(() => handle.IsActive);
     }
 
     [Fact]
@@ -55,7 +57,7 @@ public class EventTests
         var jump = Make.Action("Jump");
         using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, Key.Space)));
         int count = 0;
-        InputPlayer.ActionSubscription handle = null;
+        ActionSubscription handle = null;
         handle = rig.Player.Bind(jump, ActionEvents.Triggered, _ => { count++; handle.Dispose(); });
         rig.Player.Bind(jump, ActionEvents.Triggered, _ => count += 10);
 

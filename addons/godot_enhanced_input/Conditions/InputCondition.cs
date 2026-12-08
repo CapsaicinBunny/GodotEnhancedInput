@@ -1,13 +1,16 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>What a condition is asked with: the player, the action being evaluated (if any) and the moment.</summary>
+/// <summary>What a condition is asked with: the user, the action being evaluated (if any) and the moment.</summary>
 public readonly struct ConditionContext
 {
-    /// <summary>Creates a context.</summary>
-    public ConditionContext(InputPlayer player, EnhancedInputAction action = null, double delta = 0)
+    /// <summary>Creates a context for no user (tests and tools: conditions that read the user are then false).</summary>
+    public ConditionContext(EnhancedInputAction action, double delta = 0) : this((InputPlayer)null, action, delta) { }
+
+    internal ConditionContext(InputPlayer player, EnhancedInputAction action = null, double delta = 0)
     {
         Player = player;
         Action = action;
@@ -15,8 +18,8 @@ public readonly struct ConditionContext
         InputTime = player?.InputTime ?? 0;
     }
 
-    /// <summary>The player the condition is evaluated for (null in isolated tests: every condition is then false).</summary>
-    public InputPlayer Player { get; }
+    /// <summary>The runtime the condition is evaluated for (null in isolated tests: conditions that read it are false).</summary>
+    internal InputPlayer Player { get; }
 
     /// <summary>The action whose trigger or modifier asks (null when a context or layer asks).</summary>
     public EnhancedInputAction Action { get; }
@@ -24,8 +27,51 @@ public readonly struct ConditionContext
     /// <summary>Seconds since the previous evaluation of the asking action (0 when unknown).</summary>
     public double Delta { get; }
 
-    /// <summary>The player's input time at the step being evaluated (see <see cref="InputPlayer.InputTime"/>).</summary>
+    /// <summary>The user's input time at the step being evaluated, in seconds (0 without a user).</summary>
     public double InputTime { get; }
+
+    // ------------------------------------------------------------------
+    //  Reads for extensions: other actions as of the step being evaluated
+    // ------------------------------------------------------------------
+
+    /// <summary>The user being evaluated, or null (a context made in an isolated test or a tool).</summary>
+    public InputUser User => StepReads.User(Player);
+
+    /// <summary>
+    /// Another action's value as of the step being evaluated: an action not evaluated yet in this step is evaluated
+    /// first, so the order bindings are listed in never matters; in a dependency cycle the action being evaluated gives
+    /// its state from its last evaluation. Outside a tick, the last tick's value. The zero value without a user.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public ActionValue Read(EnhancedInputAction action) => StepReads.Read(Player, action);
+
+    /// <summary>
+    /// <see cref="Read(EnhancedInputAction)"/> converted strictly to <typeparamref name="T"/>, with the conversion of
+    /// <see cref="InputUser.Read{T}"/>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    /// <exception cref="NotSupportedException"><typeparamref name="T"/> is not a type actions read as.</exception>
+    /// <exception cref="InvalidCastException">The action's kind does not read as <typeparamref name="T"/>.</exception>
+    public T Read<T>(EnhancedInputAction action) => StepReads.Read<T>(Player, action);
+
+    /// <summary>Like <see cref="Read{T}"/>, but never throws for a conversion: false when there is no usable value.</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public bool TryRead<T>(EnhancedInputAction action, out T value) => StepReads.TryRead(Player, action, out value);
+
+    /// <summary>Another action's phase as of the step being evaluated (see <see cref="Read(EnhancedInputAction)"/>).</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public TriggerPhase GetPhase(EnhancedInputAction action) => StepReads.Phase(Player, action);
+
+    /// <summary>The events another action raises in the step being evaluated (outside a tick: the last tick's).</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public ActionEvents GetEvents(EnhancedInputAction action) => StepReads.Events(Player, action);
+
+    /// <summary>Whether another action's input is down as of the step being evaluated, whatever its triggers say.</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public bool IsInputDown(EnhancedInputAction action) => StepReads.InputDown(Player, action);
+
+    /// <summary>One of the user's settings (<see cref="InputUserModes.SetSetting"/>), or <paramref name="fallback"/>.</summary>
+    public double GetSetting(string name, double fallback = 0) => StepReads.Setting(Player, name, fallback);
 }
 
 /// <summary>How a value is compared with a level (<see cref="ActionValueCondition"/>).</summary>
@@ -66,8 +112,15 @@ public abstract partial class InputCondition : Resource
     /// <summary>Whether the condition holds.</summary>
     public abstract bool Evaluate(in ConditionContext context);
 
-    /// <summary>Whether the condition holds for a player (and the action asking, if any).</summary>
-    public bool Evaluate(InputPlayer player, EnhancedInputAction action = null) => Evaluate(new ConditionContext(player, action));
+    /// <summary>
+    /// Whether the condition holds for a user now (and the action asking, if any): other actions as of the user's last
+    /// tick. Conditions that read the user are false when it is null or closed.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The user's handle was disposed.</exception>
+    public bool Evaluate(InputUser user, EnhancedInputAction action = null)
+        => Evaluate(new ConditionContext(InputUser.OpenRuntime(user), action));
+
+    internal bool Evaluate(InputPlayer player, EnhancedInputAction action = null) => Evaluate(new ConditionContext(player, action));
 
     /// <summary>
     /// True for conditions that read other actions: whoever holds them (a trigger, a modifier) is evaluated at every step

@@ -68,7 +68,7 @@ public partial class VirtualJoystick : TouchControl
     private void Write(Vector2 value)
     {
         Value = value;
-        Player?.SetVirtualControl(ControlName, value);
+        Writer?.SetVirtualControl(ControlName, value);
     }
 
     /// <inheritdoc/>

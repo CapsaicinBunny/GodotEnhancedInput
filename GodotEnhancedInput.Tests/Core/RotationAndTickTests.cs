@@ -140,7 +140,7 @@ public class RotationAndTickTests
         try
         {
             system.TickMode.Should().Be(TickMode.Auto, "the default");
-            var player = system.GetPlayer(0);
+            var player = Hosted.Runtime(system);
             ulong before = player.TickCount;
             system._PhysicsProcess(Rig.Dt);   // frame 1: two physics steps, then process
             system._PhysicsProcess(Rig.Dt);

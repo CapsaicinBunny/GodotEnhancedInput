@@ -68,12 +68,14 @@ public sealed class HapticOutputSafetyTests
 
             if (reconnect)
             {
+                output.FailStopOnce = true;   // the last try as the pad leaves its user fails too: the stop stays pending
                 host.NotifyJoypadConnection(0, false);
+                Assert.Equal(2, output.NeutralAttempts);   // tried while it was still the same connection
                 host.NotifyJoypadConnection(0, true, "other-guid", "other-serial", "DualSense Wireless Controller");
             }
 
             runtime.ReleaseAllHapticOutputs();
-            Assert.Equal(reconnect ? 1 : 2, output.NeutralAttempts);
+            Assert.Equal(2, output.NeutralAttempts);   // with a reconnect: never on the new connection
             if (!reconnect) Assert.Equal(0f, output.Spring);
         }
         finally { host.Free(); }
@@ -88,18 +90,15 @@ public sealed class HapticOutputSafetyTests
         try
         {
             var runtime = WithPad(host);
-            var recipient = host.AddPlayer();
+            var recipient = host.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyJoypad));
             var output = new Sink { FailStopOnce = true };
             runtime.HapticsOutput = output;
             runtime.SetForceFeedback(new ForceFeedback { Spring = 0.5f });
             if (failBeforeHandoff) runtime.ReleaseAllHapticOutputs();
             float springAtHandoff = -1f;
-            host.JoypadAssigned += (player, _) =>
-            {
-                if (player == recipient) springAtHandoff = output.Spring;
-            };
+            recipient.RouteChanged += _ => springAtHandoff = output.Spring;
 
-            host.AssignJoypad(recipient, 0);
+            host.TransferDevice(host.GetJoypadDevice(0), recipient);
 
             Assert.Equal(0f, springAtHandoff);
             Assert.Equal(2, output.NeutralAttempts);
@@ -175,9 +174,7 @@ public sealed class HapticOutputSafetyTests
     private static InputPlayer WithPad(EnhancedInput host)
     {
         host.NotifyJoypadConnection(0, true, "safety-guid", "safety-serial", "DualSense Wireless Controller");
-        var runtime = host.GetPlayer(0);
-        host.AssignJoypad(runtime, 0);
-        return runtime;
+        return Hosted.Runtime(host, InputRoute.ForDevices(host.GetJoypadDevice(0)));
     }
 
     private sealed class Sink : IHapticsOutput, IForceFeedbackOutput, IAdaptiveTriggerOutput

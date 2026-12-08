@@ -100,6 +100,12 @@ public static class TraceScenarios
         var throttle = s.Add(Make.Action("throttle", ActionValueKind.Axis1D));
         Bind(gameplay, throttle, InputSource.ForVirtual("throttle"), "throttle_virtual");
 
+        s.Add(Make.Action("pose", ActionValueKind.Pose3D));
+        var owned = s.Add(Make.Action("owned", ActionValueKind.Axis1D));
+        owned.Ownership = BindingOwnership.Explicit;
+        Bind(gameplay, owned, InputSource.ForVirtual("take_left"), "left");
+        Bind(gameplay, owned, InputSource.ForVirtual("take_right"), "right");
+
         var confirm = s.Add(Make.Action("confirm"));
         Bind(menu, confirm, InputSource.ForKey(Key.Space), "confirm_key");
         var back = s.Add(Make.Action("back"));

@@ -35,7 +35,7 @@ public class ApiBoundaryTests
 
         rig.Release(Key.Space).Tick();
         rig.Player.WasReleased(jump).Should().BeTrue();
-        jump.WasReleased(rig.Player).Should().BeTrue("the action's shortcut reads the same edge");
+        rig.Player.WasReleased(jump).Should().BeTrue("the action's shortcut reads the same edge");
         rig.Player.IsInputDown(jump).Should().BeFalse();
     }
 
@@ -75,13 +75,15 @@ public class ApiBoundaryTests
         rig.Player.EnableFrameViews();
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
         var frame = rig.Player.PhysicsFrame;
-        frame.Publish();
+        rig.Player.PublishFrameIfUsed(InputLoop.Physics);
         frame.WasPressed(jump).Should().BeTrue();
         frame.WasReleased(jump).Should().BeTrue();
         frame.WasStarted(jump).Should().BeTrue();
         frame.WasCompleted(jump).Should().BeTrue();
-        frame.GetInputEdges(jump).Should().Be(InputEdges.Pressed | InputEdges.Released);
-        frame.Publish();
+        frame.GetState(jump).InputEdges.Should().Be(InputEdges.Pressed | InputEdges.Released);
+        frame.GetState(jump).PressCount.Should().Be(1);
+        frame.GetState(jump).ReleaseCount.Should().Be(1);
+        rig.Player.PublishFrameIfUsed(InputLoop.Physics);
         frame.WasPressed(jump).Should().BeFalse("each frame sees an edge once");
     }
 
@@ -115,39 +117,6 @@ public class ApiBoundaryTests
         scope.PushContext(gameplay);
         rig.Player.GetContextPriority(gameplay).Should().Be(0);
         scope.Dispose();
-    }
-
-    // ------------------------------------------------------------------
-    //  AUD-19: RemovePlayer changes nothing when it refuses
-    // ------------------------------------------------------------------
-
-    [Fact]
-    public void RemovingPlayerZero_OrAStranger_LeavesItsInputMapActionsHeld()
-    {
-        var jump = Make.Action("jump");
-        jump.MirrorToInputMap = "gei_test_remove";
-        var system = new EnhancedInput { TickMode = TickMode.Manual };
-        var other = new EnhancedInput { TickMode = TickMode.Manual };
-        try
-        {
-            var first = system.GetPlayer(0);
-            first.AddContext(Make.Context("C", Make.Bind(jump, Key.Space)));
-            first.FeedEvent(Rig.KeyEvent(Key.Space, true));
-            system.Tick(Rig.Dt);
-            Input.IsActionPressed("gei_test_remove").Should().BeTrue();
-
-            system.RemovePlayer(first).Should().BeFalse("player 0 stays");
-            Input.IsActionPressed("gei_test_remove").Should().BeTrue("a refused removal changes nothing");
-            system.RemovePlayer(other.GetPlayer(0)).Should().BeFalse("not this autoload's player");
-            Input.IsActionPressed("gei_test_remove").Should().BeTrue();
-        }
-        finally
-        {
-            InputMapBridge.ReleaseAll();
-            if (InputMap.HasAction("gei_test_remove")) InputMap.EraseAction("gei_test_remove");
-            system.Free();
-            other.Free();
-        }
     }
 
     // ------------------------------------------------------------------
@@ -271,46 +240,20 @@ public class ApiBoundaryTests
     //  AUD-23: GDScript readers
     // ------------------------------------------------------------------
 
+    // The host's GDScript forms (api-proposal.md §5): what a host does, and nothing that reads a default user or takes
+    // a player index.
     [Fact]
-    public void AScriptAskingAButtonForARay_GetsAnAbsentRay()
+    public void TheHostsScriptForms_TakeNoPlayer()
     {
-        var jump = EnhancedInputAction.Button("jump");
-        var gameplay = EnhancedInputMappingContext.Create("gameplay");
-        gameplay.Add(jump, "key:space");
-        var system = new EnhancedInput { TickMode = TickMode.Manual };
-        try
+        var names = typeof(EnhancedInput).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName && char.IsLower(m.Name[0]) && m.Name.All(c => char.IsLower(c) || char.IsDigit(c) || c == '_'))
+            .Select(m => m.Name).ToHashSet();
+        names.Should().BeEquivalentTo(new[]
         {
-            var player = system.GetPlayer(0);
-            player.AddContext(gameplay);
-            player.FeedEvent(Rig.KeyEvent(Key.Space, true));
-            system.Tick(Rig.Dt);
-            foreach (var getter in new[] { "get_ray", "get_touch", "get_pen", "get_pose_data", "get_skeleton", "get_custom" })
-            {
-                var data = system.Call(getter, "jump").AsGodotDictionary();
-                data["present"].AsBool().Should().BeFalse($"{getter} on a button");
-                data["valid"].AsBool().Should().BeFalse($"{getter} on a button");
-            }
-            system.Call("was_pressed", "jump").AsBool().Should().BeTrue();
-            system.Call("get_prompt_for", "jump", 0).AsString().Should().Be(player.GetPromptText(jump));
-        }
-        finally { system.Free(); }
-    }
-
-    [Fact]
-    public void EveryScriptMethodThatReadsAPlayer_HasAForVariant()
-    {
-        var methods = typeof(EnhancedInput).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly)
-            .Where(m => !m.IsSpecialName && m.Name.Contains('_') && m.Name.All(c => char.IsLower(c) || char.IsDigit(c) || c == '_'))
-            .ToList();
-        var names = methods.Select(m => m.Name).ToHashSet();
-        var withoutPlayer = new[] { "find_action", "get_player" };   // a lookup, and the player itself
-        foreach (var method in methods.Where(m => !m.Name.EndsWith("_for", StringComparison.Ordinal) && !withoutPlayer.Contains(m.Name)))
-        {
-            names.Should().Contain(method.Name + "_for", $"{method.Name} reads player 0, so a script needs it for the others too");
-            var forVariant = methods.Single(m => m.Name == method.Name + "_for");
-            forVariant.GetParameters().Length.Should().Be(method.GetParameters().Length + 1);
-            forVariant.GetParameters()[^1].ParameterType.Should().Be(typeof(int));
-        }
+            "create_user", "get_users", "get_device_users", "transfer_device", "window_route", "device_route", "manual_route",
+            "get_devices", "get_device", "find_action", "feed_event", "tick",
+            "get_reconnect_candidates", "is_joypad_reconnect_pending", "is_joypad_reconnect_correctable", "resolve_joypad_reconnect",
+        });
     }
 
     // ------------------------------------------------------------------
@@ -359,9 +302,10 @@ public class ApiBoundaryTests
         var code = InputCodeGenerator.Generate(config, configPath: "res://game.tres");
         code.Should().Contain("public EnhancedInputAction Move { get; }");
         code.Should().Contain("public EnhancedInputAction ReadMove { get; }", "an action's property keeps its name");
-        code.Should().Contain("public Vector2 ReadMove2(InputPlayer player = null)", "the reader steps aside");
-        code.Should().Contain("public bool ReadJump(InputPlayer player = null)");
-        code.Should().Contain("ReadVector2(Move)");
+        code.Should().Contain("public Vector2 ReadMove2(InputUser user)", "the reader steps aside");
+        code.Should().Contain("public bool ReadJump(InputUser user)");
+        code.Should().Contain("Required(user).Read<Vector2>(Move)");
+        code.Should().NotContain("InputPlayer", "generated code reads through users");
     }
 
     [Fact]

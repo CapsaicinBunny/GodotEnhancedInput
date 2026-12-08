@@ -3,7 +3,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>
     /// When on (default), motion sensors bound in active contexts are read from Godot each tick: the
@@ -253,16 +253,16 @@ public partial class InputPlayer
             yield break;
         }
         if (!ReceivesUnownedJoypads) yield break;
-        foreach (var d in connected)
-            if (system?.GetJoypadOwner(d) == null) yield return d;
+        foreach (var d in connected) yield return d;
     }
 
-    /// <summary>Whether this player may read or drive a joypad: its own, or an unowned one when it takes unowned pads.</summary>
+    /// <summary>
+    /// Whether this runtime may read or drive a joypad: one its user's route gives it, or — a runtime on its own (a
+    /// test's) that takes any pad — any.
+    /// </summary>
     public bool MayUseJoypad(int device, EnhancedInput system = null)
     {
         if (JoypadDevices.Contains(device)) return true;
-        if (JoypadDevices.Count > 0 || !ReceivesUnownedJoypads) return false;
-        system ??= GetParent() as EnhancedInput;
-        return system?.GetJoypadOwner(device) == null;
+        return JoypadDevices.Count == 0 && ReceivesUnownedJoypads;
     }
 }

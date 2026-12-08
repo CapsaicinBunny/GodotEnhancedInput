@@ -1,0 +1,309 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+// The user's one action-query vocabulary, its events and the input that does not come from a route
+// (api-proposal.md §2.3, §2.4, §2.5). Reads answer for the latest tick; a closed user reads idle or absent. Changes
+// throw ObjectDisposedException once the user is closing or closed. A null action is an ArgumentNullException.
+public sealed partial class InputUser
+{
+    /// <summary>The runtime to read an action through: null once the user is closed (reads then answer idle).</summary>
+    private InputPlayer Reading(EnhancedInputAction action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        return Live?.Runtime;
+    }
+
+    /// <summary>The runtime to change, once the user is checked to be open.</summary>
+    private InputPlayer Changing()
+    {
+        ThrowIfNotOpen();
+        return Live.Runtime;
+    }
+
+    // ------------------------------------------------------------------
+    //  Queries (the latest tick)
+    // ------------------------------------------------------------------
+
+    /// <summary>Whether the action is triggered now.</summary>
+    public bool IsTriggered(EnhancedInputAction action) => Reading(action)?.IsTriggered(action) ?? false;
+
+    /// <summary>Whether the action's input is down now (its bindings' combined value is not zero), whatever its triggers do.</summary>
+    public bool IsInputDown(EnhancedInputAction action) => Reading(action)?.IsInputDown(action) ?? false;
+
+    /// <summary>True on the tick the action's input went down, whatever its triggers do. For the triggers' lifecycle read <see cref="WasStarted"/>.</summary>
+    public bool WasPressed(EnhancedInputAction action) => Reading(action)?.WasPressed(action) ?? false;
+
+    /// <summary>True on the tick the action's input was let go. Input taken away (a context removed, a device lost) is not a release.</summary>
+    public bool WasReleased(EnhancedInputAction action) => Reading(action)?.WasReleased(action) ?? false;
+
+    /// <summary>True on the tick the action started (left idle).</summary>
+    public bool WasStarted(EnhancedInputAction action) => Reading(action)?.WasStarted(action) ?? false;
+
+    /// <summary>True on the tick the action triggered.</summary>
+    public bool WasTriggered(EnhancedInputAction action) => Reading(action)?.WasTriggered(action) ?? false;
+
+    /// <summary>True on the tick the action completed (went idle after triggering).</summary>
+    public bool WasCompleted(EnhancedInputAction action) => Reading(action)?.WasCompleted(action) ?? false;
+
+    /// <summary>True on the tick the action was canceled or cut off.</summary>
+    public bool WasCanceled(EnhancedInputAction action) => Reading(action)?.WasCanceled(action) ?? false;
+
+    /// <summary>
+    /// Whether the action became triggered within the last <paramref name="seconds"/> of input time, or is triggered
+    /// now, and that activation was not consumed by <see cref="ConsumeTriggered"/>.
+    /// </summary>
+    public bool WasTriggeredWithin(EnhancedInputAction action, double seconds) => Reading(action)?.WasTriggeredWithin(action, seconds) ?? false;
+
+    /// <summary>
+    /// Input buffering: true once for each activation of the action within the last <paramref name="withinSeconds"/>
+    /// (or now) that was not consumed yet. The buffer belongs to the user, not to a loop: an activation consumed in
+    /// physics is gone for process too. False on a closed user.
+    /// </summary>
+    public bool ConsumeTriggered(EnhancedInputAction action, double withinSeconds = 0.0)
+        => Reading(action) is { } runtime && IsOpen && runtime.ConsumeTriggered(action, withinSeconds);
+
+    /// <summary>The action's phase now.</summary>
+    public TriggerPhase GetPhase(EnhancedInputAction action) => Reading(action)?.GetPhase(action) ?? TriggerPhase.Idle;
+
+    /// <summary>The action's value now (the zero value of its kind when it has none).</summary>
+    public ActionValue Read(EnhancedInputAction action)
+        => Reading(action)?.GetValue(action) ?? ActionValue.Zero(action.ValueKind);
+
+    /// <summary>
+    /// The action's value converted strictly to <typeparamref name="T"/> (api-proposal.md §2.4): <c>bool</c>,
+    /// <c>float</c>, <c>int</c> (an Enum's option index), <c>string</c> (an Enum's option id), <c>Vector2</c>,
+    /// <c>Vector3</c>, <c>Vector4</c>, <c>Quaternion</c>, a structured value of the action's kind, <see cref="InputSample"/>,
+    /// or a custom payload's type. A value that is not there reads as the absent value; a closed user, or an action the
+    /// user has no state for, reads as the neutral value.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    /// <exception cref="NotSupportedException"><typeparamref name="T"/> is not a type actions read as.</exception>
+    /// <exception cref="InvalidCastException">The action's kind does not read as <typeparamref name="T"/>.</exception>
+    public T Read<T>(EnhancedInputAction action)
+    {
+        if (!ValueReads.TryConvert(action, ValueFacts(action), out T value, out var error) && error != null) throw error;
+        return value;
+    }
+
+    /// <summary>Like <see cref="Read{T}"/>, but never throws for a conversion: false when there is no usable value.</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public bool TryRead<T>(EnhancedInputAction action, out T value) => ValueReads.TryConvert(action, ValueFacts(action), out value, out _);
+
+    private ActionFacts ValueFacts(EnhancedInputAction action) => Reading(action)?.ValueFactsOf(action) ?? ActionFacts.None(action);
+
+    /// <summary>
+    /// An immutable copy of the action's state, with the counts and the ordered event log of the latest tick
+    /// (api-proposal.md §2.5). Copying allocates: the queries above do not.
+    /// </summary>
+    public ActionSnapshot GetState(EnhancedInputAction action)
+        => Reading(action)?.SnapshotOf(action)
+           ?? new ActionSnapshot(action, ActionFacts.None(action), ActionEvents.None, InputEdges.None, 0, 0, null, default);
+
+    /// <summary>A snapshot of every action the user holds a state for (empty once closed).</summary>
+    public IReadOnlyList<ActionSnapshot> GetAllStates() => Live?.Runtime?.AllSnapshots() ?? new List<ActionSnapshot>();
+
+    /// <summary>The process loop's view: what happened between two rendered frames (api-proposal.md §2.5).</summary>
+    public InputFrame Process => Live.Frame(InputLoop.Process);
+
+    /// <summary>The physics loop's view: what happened between two physics steps.</summary>
+    public InputFrame Physics => Live.Frame(InputLoop.Physics);
+
+    // ------------------------------------------------------------------
+    //  Events
+    // ------------------------------------------------------------------
+
+    /// <summary>Raised when an action starts (with <see cref="EmitActionSignals"/>).</summary>
+    [Signal] public delegate void ActionStartedEventHandler(EnhancedInputAction action);
+
+    /// <summary>Raised while an action is ongoing.</summary>
+    [Signal] public delegate void ActionOngoingEventHandler(EnhancedInputAction action);
+
+    /// <summary>Raised when an action triggers.</summary>
+    [Signal] public delegate void ActionTriggeredEventHandler(EnhancedInputAction action);
+
+    /// <summary>Raised when an action completes.</summary>
+    [Signal] public delegate void ActionCompletedEventHandler(EnhancedInputAction action);
+
+    /// <summary>Raised when an action is canceled or cut off.</summary>
+    [Signal] public delegate void ActionCanceledEventHandler(EnhancedInputAction action);
+
+    /// <summary>Raised when an event named <paramref name="name"/> runs for <paramref name="action"/> (a macro step, or the action's event at a moment).</summary>
+    [Signal] public delegate void SequenceEventEventHandler(EnhancedInputAction action, StringName name);
+
+    /// <summary>Emit the action signals as well as the C# callbacks (on by default). Off saves a signal per event.</summary>
+    public bool EmitActionSignals
+    {
+        get => Live?.Runtime?.EmitActionSignals ?? false;
+        set => Changing().EmitActionSignals = value;
+    }
+
+    /// <summary>Every event of every action, after the subscriptions of its action.</summary>
+    public event Action<ActionEventArgs> ActionEvent
+    {
+        add => Changing().ActionEventRaised += value;
+        remove { if (Live?.Runtime is { } runtime) runtime.ActionEventRaised -= value; }
+    }
+
+    /// <summary>A named event ran, with when and why (fire-action, haptic and variable events act by themselves).</summary>
+    public event Action<SequenceEventArgs> SequenceEventRaised
+    {
+        add => Changing().SequenceEventRaised += value;
+        remove { if (Live?.Runtime is { } runtime) runtime.SequenceEventRaised -= value; }
+    }
+
+    /// <summary>
+    /// Calls <paramref name="callback"/> once for each of the given events the action raises, after each evaluation step,
+    /// until the subscription is released, its scope ends or the user closes.
+    /// </summary>
+    public ActionSubscription On(EnhancedInputAction action, ActionEvents events, Action<ActionEventArgs> callback)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ArgumentNullException.ThrowIfNull(callback);
+        return Changing().Bind(action, events, callback);
+    }
+
+    /// <summary>Calls <paramref name="callback"/> each time the action triggers.</summary>
+    public ActionSubscription OnTriggered(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Triggered, Bare(callback));
+
+    /// <summary>Calls <paramref name="callback"/> each time the action starts.</summary>
+    public ActionSubscription OnStarted(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Started, Bare(callback));
+
+    /// <summary>Calls <paramref name="callback"/> each time the action completes.</summary>
+    public ActionSubscription OnCompleted(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Completed, Bare(callback));
+
+    /// <summary>Calls <paramref name="callback"/> each time the action is canceled or cut off.</summary>
+    public ActionSubscription OnCanceled(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Canceled, Bare(callback));
+
+    private static Action<ActionEventArgs> Bare(Action callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return _ => callback();
+    }
+
+    /// <summary>Ends every subscription to one action.</summary>
+    public void UnbindAll(EnhancedInputAction action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        Changing().UnbindAll(action);
+    }
+
+    // ------------------------------------------------------------------
+    //  Input that does not come from a route
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Gives the user an event, as if its route had delivered it (the only intake of a <see cref="InputRoute.Manual"/>
+    /// route). True when a running capture took it. What it holds is the game's: the host's stuck-input check
+    /// (<see cref="EnhancedInput.ReleaseStuckInput"/>) never lets it go, so feed the release too.
+    /// </summary>
+    public bool Feed(InputEvent @event, IntakeStage stage = IntakeStage.Direct)
+    {
+        var runtime = Changing();
+        if (@event == null) return false;
+        var raw = runtime.Raw;
+        bool was = raw.WritingFed;
+        raw.WritingFed = true;
+        try { return runtime.FeedEvent(@event, stage); }
+        finally { raw.WritingFed = was; }
+    }
+
+    /// <summary>
+    /// Feeds a whole value to an action for one tick, as from one more binding with no modifiers or triggers (the
+    /// action's own still apply). Injected from a callback, it applies from the next tick.
+    /// </summary>
+    public void Inject(EnhancedInputAction action, ActionValue value) => Injecting(action).InjectInput(action, value);
+
+    /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
+    public void Inject(EnhancedInputAction action, bool value) => Injecting(action).InjectInput(action, value);
+
+    /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
+    public void Inject(EnhancedInputAction action, float value) => Injecting(action).InjectInput(action, value);
+
+    /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
+    public void Inject(EnhancedInputAction action, Vector2 value) => Injecting(action).InjectInput(action, value);
+
+    /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
+    public void Inject(EnhancedInputAction action, Vector3 value) => Injecting(action).InjectInput(action, value);
+
+    /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
+    public void Inject(EnhancedInputAction action, Vector4 value) => Injecting(action).InjectInput(action, value);
+
+    /// <inheritdoc cref="Inject(EnhancedInputAction, ActionValue)"/>
+    public void Inject(EnhancedInputAction action, Quaternion value) => Injecting(action).InjectInput(action, value);
+
+    /// <summary>Feeds a value to an action on every tick until <see cref="StopInjecting"/>.</summary>
+    public void StartInjecting(EnhancedInputAction action, ActionValue value) => Injecting(action).StartInjecting(action, value);
+
+    /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
+    public void StartInjecting(EnhancedInputAction action, bool value) => Injecting(action).StartInjecting(action, new Vector4(value ? 1f : 0f, 0f, 0f, 0f));
+
+    /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
+    public void StartInjecting(EnhancedInputAction action, float value) => Injecting(action).StartInjecting(action, new Vector4(value, 0f, 0f, 0f));
+
+    /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
+    public void StartInjecting(EnhancedInputAction action, Vector2 value) => Injecting(action).StartInjecting(action, new Vector4(value.X, value.Y, 0f, 0f));
+
+    /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
+    public void StartInjecting(EnhancedInputAction action, Vector3 value) => Injecting(action).StartInjecting(action, value);
+
+    /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
+    public void StartInjecting(EnhancedInputAction action, Vector4 value) => Injecting(action).StartInjecting(action, value);
+
+    /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
+    public void StartInjecting(EnhancedInputAction action, Quaternion value) => Injecting(action).StartInjecting(action, value);
+
+    /// <summary>Stops a continuous injection. A press that started this tick is still seen once.</summary>
+    public void StopInjecting(EnhancedInputAction action) => Injecting(action).StopInjecting(action);
+
+    private InputPlayer Injecting(EnhancedInputAction action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        return Changing();
+    }
+
+    /// <summary>Sets a named virtual control (an on-screen stick, a test), held until changed or canceled.</summary>
+    public void SetVirtualControl(string name, Vector4 value) => Changing().SetVirtualControl(name, value);
+
+    /// <inheritdoc cref="SetVirtualControl(string, Vector4)"/>
+    public void SetVirtualControl(string name, Vector3 value) => Changing().SetVirtualControl(name, value);
+
+    /// <inheritdoc cref="SetVirtualControl(string, Vector4)"/>
+    public void SetVirtualControl(string name, Vector2 value) => Changing().SetVirtualControl(name, value);
+
+    /// <inheritdoc cref="SetVirtualControl(string, Vector4)"/>
+    public void SetVirtualControl(string name, float value) => Changing().SetVirtualControl(name, value);
+
+    /// <inheritdoc cref="SetVirtualControl(string, Vector4)"/>
+    public void SetVirtualControl(string name, Quaternion value) => Changing().SetVirtualControl(name, value);
+
+    /// <summary>Adds to a virtual control for the current tick only, alongside its held value (a drag's delta).</summary>
+    public void AddToVirtualControl(string name, Vector4 delta) => Changing().AddToVirtualControl(name, delta);
+
+    /// <inheritdoc cref="AddToVirtualControl(string, Vector4)"/>
+    public void AddToVirtualControl(string name, Vector3 delta) => Changing().AddToVirtualControl(name, delta);
+
+    /// <inheritdoc cref="AddToVirtualControl(string, Vector4)"/>
+    public void AddToVirtualControl(string name, Vector2 delta) => Changing().AddToVirtualControl(name, delta);
+
+    /// <summary>Cuts a virtual control off: what it held ends canceled with <paramref name="reason"/>, never released.</summary>
+    public void CancelVirtualControl(string name, InputEndReason reason = InputEndReason.Cleared) => Changing().CancelVirtualControl(name, reason);
+
+    /// <summary>Cuts off everything the user holds (raw input, injections, virtual controls): actions end canceled with <paramref name="reason"/>.</summary>
+    public void ClearInput(InputEndReason reason = InputEndReason.Cleared) => Changing().ClearRawInput(reason);
+
+    /// <summary>
+    /// Turns one action off or on without touching contexts. A disabled action receives no input: held input ends
+    /// canceled (<see cref="InputEndReason.Blocked"/>), and it stays idle until enabled.
+    /// </summary>
+    public void SetActionEnabled(EnhancedInputAction action, bool enabled)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        Changing().SetActionEnabled(action, enabled);
+    }
+
+    /// <summary>Whether an action is enabled (false on a closed user).</summary>
+    public bool IsActionEnabled(EnhancedInputAction action) => Reading(action)?.IsActionEnabled(action) ?? false;
+}

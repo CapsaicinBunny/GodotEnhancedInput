@@ -1,11 +1,9 @@
-
 # Godot Enhanced Input
 
-Action-based input for Godot 4 C#. Gameplay code asks for **actions** — Jump, Move, Look — and
-**binding contexts** decide which keys, buttons and sticks drive them right now. Every tick each
-action gets a typed value and a phase, and raises events your code can subscribe to or poll.
+Action-based input for Godot 4 .NET games and applications. Code reads typed **actions** and subscribes
+to input events. **Binding contexts** decide which keys, buttons, gestures, or other controls drive those
+actions. An `InputUser` lets each input consumer have its own routes, contexts, and profile.
 
- 
 ## What it does
 
 - **Typed game actions.** Digital (on/off), 1D, 2D, 3D and 4D values, quaternions and Euler angles;
@@ -51,10 +49,9 @@ action gets a typed value and a phase, and raises events your code can subscribe
   while nothing new arrives. Every change within a frame is evaluated in that frame, in order, so a
   tap or a chord is never lost or late even at low frame rates; input that is cut off (alt-tab, a
   pad unplugged, a menu opening) is canceled with a reason and never looks like a release.
-- **Player rebinding.** Mark bindings rebindable, list them as slots for a settings menu, rebind
-  in code or by capturing the next press (with exclusions, filters, chords and timeouts), rebind one
-  part of a composite, handle conflicts (allow, reject, swap, clear), and save each player's profiles
-  — several per player, plus shareable presets — as versioned JSON written safely.
+- **Rebinding.** List rebindable slots for a settings menu, capture the next press, rebind one
+  part of a composite, and handle conflicts. Save several profiles per user and share presets
+  as versioned JSON.
 - **Modes, settings and accessibility.** Input modes switch binding groups with the device in use;
   per-player settings (sensitivity, inversion, deadzones, timing scales, vibration strength) live in
   the profile; hold-to-toggle for any action and ready-made accessibility presets.
@@ -69,8 +66,8 @@ action gets a typed value and a phase, and raises events your code can subscribe
   Valve Index, Vive, Windows Mixed Reality); desktop eye trackers through a small adapter.
 - **Haptics.** Effects with envelopes, repeats and loops, mixed per motor with priorities, scaled by
   the player's vibration setting; joypad lights and handheld vibration.
-- **Local multiplayer.** Several players, each with its own contexts and profile; exclusive joypad
-  assignment; players join by pressing a button on a new joypad.
+- **Input routing.** Route input by window, device, or pointer region. Routes can share devices explicitly.
+  The optional join adapter lets games add users when a controller button is pressed.
 - **Touch.** Touch sources (pressed, position, drag), gestures (pinch, twist, two-finger drag,
   swipe, trackpad pinch) and on-screen controls — a virtual stick, buttons and a drag zone for camera
   look — with multi-touch, safe-area placement and player-editable layouts.
@@ -90,7 +87,7 @@ action gets a typed value and a phase, and raises events your code can subscribe
   live from the editor's Debugger panel; a calibration wizard for sticks, triggers, wheels, pedals and
   gyroscopes; per-control drift, noise and measured rates; output testing; recording inspection and
   step-by-step replay; a shareable device report.
-- **Fast.** Bindings are compiled once and reused; steady-state ticks allocate nothing.
+- **Compiled bindings.** The runtime reuses a binding plan until its configuration changes.
 - **Godot-friendly.** Physical key positions by default; InputMap actions as sources;
   `InputEventAction` drives game actions directly (great for tests); never marks events handled
   and never steals presses from a focused GUI control; C# callbacks, polling and Godot signals.
@@ -109,6 +106,9 @@ action gets a typed value and a phase, and raises events your code can subscribe
 3. Build the C# solution once, then enable **Godot Enhanced Input** in
    *Project → Project Settings → Plugins*. Enabling it adds the `EnhancedInput` autoload.
 
+For setup and action examples, see [Getting started](docs/getting-started.md) and the
+[GDScript guide](docs/gdscript.md).
+
 ## Repository layout
 
 | Path | What |
@@ -116,10 +116,11 @@ action gets a typed value and a phase, and raises events your code can subscribe
 | `addons/godot_enhanced_input/` | the plugin: `Resources/`, `Runtime/`, `Modifiers/`, `Triggers/`, `Devices/`, `Touch/`, `Prompts/`, `Debug/`, `Diagnostics/`, `Editor/` |
 | `addons/godot_enhanced_input_demo/` | the demo scene and its saved actions and contexts |
 | `GodotEnhancedInput.Tests/` | the headless test suite |
-| `docs/` | the guides above |
+| `docs/` | setup and feature guides |
 
 ## Credits
-Input prompts icons provided by [Kenny](https://kenney-assets.itch.io/input-prompts)
+Input prompt icons by [Kenney](https://kenney-assets.itch.io/input-prompts).
+
 ## License
 
 MIT; see [LICENSE](LICENSE).

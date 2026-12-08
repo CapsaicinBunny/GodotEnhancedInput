@@ -7,8 +7,8 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// Output testing for devices: runs each motor on its own, ramps, pulses, the haptic presets, trigger motors,
 /// adaptive-trigger resistance, the light and the handheld vibration — straight to an
-/// <see cref="IHapticsOutput"/> (in the editor, or to check a custom output), or through a player's haptics
-/// (<see cref="Play(InputPlayer, HapticEffect, int)"/>) so its vibration-strength setting and device routing
+/// <see cref="IHapticsOutput"/> (in the editor, or to check a custom output), or through a user's haptics
+/// (<see cref="Play(InputUser, HapticEffect, int)"/>) so its vibration-strength setting and device routing
 /// apply. Every command sent is written to <see cref="Log"/>.
 /// </summary>
 public sealed class OutputTester
@@ -144,12 +144,15 @@ public sealed class OutputTester
         if (effect != null) Write($"play {(string.IsNullOrEmpty(effect.ResourceName) ? "effect" : effect.ResourceName)} on pad {device} ({Fmt.Num((float)effect.TotalSeconds, Fmt.Fixed2)} s)");
     }
 
-    /// <summary>Plays an effect through a player's haptics (its vibration strength and device routing apply).</summary>
-    public HapticHandle Play(InputPlayer player, HapticEffect effect, int device = SourceKey.AnyDevice)
+    /// <summary>
+    /// Plays an effect through a user's haptics (its vibration strength, device routing and the output owner of a
+    /// shared device apply). Null for no user or effect, or a closed user.
+    /// </summary>
+    public HapticHandle Play(InputUser user, HapticEffect effect, int device = SourceKey.AnyDevice)
     {
-        if (player == null || effect == null) return null;
-        Write($"play through player {player.PlayerIndex} on {(device == SourceKey.AnyDevice ? "its devices" : $"pad {device}")}");
-        return player.PlayHaptic(effect, 1f, device);
+        if (user == null || !GodotObject.IsInstanceValid(user) || !user.IsOpen || effect == null) return null;
+        Write($"play through {user.Name} on {(device == SourceKey.AnyDevice ? "its devices" : $"pad {device}")}");
+        return user.Haptics.Play(effect, 1f, device);
     }
 
     /// <summary>Advances a direct effect and the light cycle.</summary>

@@ -10,7 +10,7 @@ public sealed class Rig : IDisposable
 {
     public const double Dt = 1.0 / 60.0;
 
-    public InputPlayer Player { get; } = new();
+    internal InputPlayer Player { get; } = new();
 
     public Rig Add(EnhancedInputMappingContext context, int priority = 0, ContextOptions options = default)
     {
@@ -41,6 +41,53 @@ public sealed class Rig : IDisposable
             Player.Free();
         }
     }
+}
+
+/// <summary>
+/// One user on a host of its own in <see cref="TickMode.Manual"/>, with a manual route (it receives only what it is
+/// fed): the user API's counterpart of <see cref="Rig"/>. Frees the host on dispose.
+/// </summary>
+public sealed class UserRig : IDisposable
+{
+    public EnhancedInput Host { get; } = new() { IsMainHost = false, TickMode = TickMode.Manual };
+
+    public InputUser User { get; }
+
+    public UserRig() => User = Host.CreateUser(InputRoute.Manual());
+
+    public UserRig Add(EnhancedInputMappingContext context)
+    {
+        User.PushContext(context);
+        return this;
+    }
+
+    public UserRig Tick(int ticks = 1, double dt = Rig.Dt)
+    {
+        for (int i = 0; i < ticks; i++) Host.Tick(dt);
+        return this;
+    }
+
+    public void Dispose()
+    {
+        if (GodotObject.IsInstanceValid(Host)) Host.Free();
+    }
+}
+
+/// <summary>
+/// Users of a host for tests of the runtime underneath them (the internal engine of a user): the user's runtime, made
+/// with a route, driven with the runtime's own members. The host's former player 0 took every device that nobody
+/// owned; a test now says which route stands for that.
+/// </summary>
+internal static class Hosted
+{
+    /// <summary>The runtime of a new user of <paramref name="host"/> with <paramref name="route"/> (manual when null).</summary>
+    public static InputPlayer Runtime(EnhancedInput host, InputRoute route = null) => host.CreateUser(route ?? InputRoute.Manual()).State.Runtime;
+
+    /// <summary>The runtime of a new user selecting every backend device (XR included).</summary>
+    public static InputPlayer Backends(EnhancedInput host) => Runtime(host, InputRoute.ForDevices(DeviceFilter.AnyBackendDevice));
+
+    /// <summary>The runtime of a new user selecting every joypad.</summary>
+    public static InputPlayer Joypads(EnhancedInput host) => Runtime(host, InputRoute.ForDevices(DeviceFilter.AnyJoypad));
 }
 
 public static class Make

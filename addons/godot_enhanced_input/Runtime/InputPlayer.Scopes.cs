@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>Shorter reads, contexts held for a scope, input scopes tied to a node, and turning single actions off.</summary>
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>
     /// True on the tick the action's input went down, whatever its triggers do (see <see cref="InputEdges"/>). For the
@@ -213,99 +213,4 @@ public partial class InputPlayer
     public bool IsActionEnabled(EnhancedInputAction action) => action != null && !_disabled.Contains(action);
 
     private bool IsDisabled(EnhancedInputAction action) => _disabled.Count > 0 && _disabled.Contains(action);
-}
-
-/// <summary>
-/// A hold on an active context, released when disposed (see <see cref="InputPlayer.PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/>). The
-/// context is removed when its last hold is released.
-/// </summary>
-public sealed class ContextHandle : IDisposable
-{
-    private readonly object _activation;
-    private bool _disposed;
-
-    internal ContextHandle(InputPlayer player, EnhancedInputMappingContext context, object activation)
-    {
-        Player = player;
-        Context = context;
-        _activation = activation;
-    }
-
-    /// <summary>The player the context is active on.</summary>
-    public InputPlayer Player { get; }
-
-    /// <summary>The context.</summary>
-    public EnhancedInputMappingContext Context { get; }
-
-    /// <summary>
-    /// True while this handle holds the context: false once disposed, or once the context was removed
-    /// another way (<see cref="InputPlayer.RemoveContext"/>, <see cref="InputPlayer.SwitchContext(EnhancedInputMappingContext, EnhancedInputMappingContext, int?, ContextOptions)"/>,
-    /// <see cref="InputPlayer.ClearContexts"/>).
-    /// </summary>
-    public bool IsActive => !_disposed && InputPlayer.IsHeld(_activation);
-
-    /// <summary>Releases this hold (once); the context is removed if nothing else holds it.</summary>
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _disposed = true;
-        if (GodotObject.IsInstanceValid(Player)) Player.ReleaseHandle(_activation);
-    }
-}
-
-/// <summary>
-/// Subscriptions and contexts of one owner, released together (see <see cref="InputPlayer.CreateScope"/>).
-/// </summary>
-public sealed class InputScope : IDisposable
-{
-    private readonly List<IDisposable> _items = new();
-    private readonly Node _owner;
-
-    internal InputScope(InputPlayer player, Node owner)
-    {
-        Player = player;
-        _owner = owner;
-        if (owner != null) owner.TreeExiting += Dispose;
-    }
-
-    /// <summary>The player the scope belongs to.</summary>
-    public InputPlayer Player { get; }
-
-    /// <summary>False once disposed.</summary>
-    public bool IsActive { get; private set; } = true;
-
-    /// <summary>Calls <paramref name="callback"/> for the given events of an action until the scope ends.</summary>
-    public InputPlayer.ActionSubscription On(EnhancedInputAction action, ActionEvents events, Action<ActionEventArgs> callback)
-        => Keep(Player.Bind(action, events, callback));
-
-    /// <summary>Calls <paramref name="callback"/> each time the action fires, until the scope ends.</summary>
-    public InputPlayer.ActionSubscription OnTriggered(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Triggered, _ => callback());
-
-    /// <summary>Calls <paramref name="callback"/> when the action's input goes down, until the scope ends.</summary>
-    public InputPlayer.ActionSubscription OnStarted(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Started, _ => callback());
-
-    /// <summary>Calls <paramref name="callback"/> when the action completes, until the scope ends.</summary>
-    public InputPlayer.ActionSubscription OnCompleted(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Completed, _ => callback());
-
-    /// <summary>Activates a context until the scope ends (without a priority, at the context's <see cref="EnhancedInputMappingContext.DefaultPriority"/>).</summary>
-    public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
-        => Keep(Player.PushContext(context, priority, options));
-
-    /// <summary>Adds anything disposable to the scope.</summary>
-    public T Keep<T>(T item) where T : IDisposable
-    {
-        if (!IsActive) { item?.Dispose(); return item; }
-        if (item != null) _items.Add(item);
-        return item;
-    }
-
-    /// <summary>Releases everything in the scope (once): subscriptions end, contexts are removed.</summary>
-    public void Dispose()
-    {
-        if (!IsActive) return;
-        IsActive = false;
-        if (_owner != null && GodotObject.IsInstanceValid(_owner)) _owner.TreeExiting -= Dispose;
-        for (int i = _items.Count - 1; i >= 0; i--) _items[i].Dispose();
-        _items.Clear();
-    }
 }

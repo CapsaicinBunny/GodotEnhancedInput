@@ -1,0 +1,415 @@
+{
+  "Trace": {
+    "Version": 1,
+    "Scenario": "standard",
+    "Users": 2,
+    "Ops": [
+      {
+        "Kind": "SelectBinding",
+        "At": 1000000,
+        "Name": "owned",
+        "Text": "left"
+      },
+      {
+        "Kind": "Virtual",
+        "At": 1004000,
+        "Name": "take_left",
+        "X": 0.3,
+        "Value": {}
+      },
+      {
+        "Kind": "Virtual",
+        "At": 1004000,
+        "Name": "take_right",
+        "X": 0.9,
+        "Value": {}
+      },
+      {
+        "Kind": "JoyButton",
+        "User": 1,
+        "At": 1010000,
+        "Device": 1,
+        "Pressed": true
+      },
+      {
+        "Kind": "Tick",
+        "At": 1016667,
+        "Delta": 0.016666666666666666
+      },
+      {
+        "Kind": "SelectBinding",
+        "At": 1016667,
+        "Name": "owned",
+        "Text": "right"
+      },
+      {
+        "Kind": "TransferDevice",
+        "At": 1023667,
+        "Device": 1
+      },
+      {
+        "Kind": "Tick",
+        "At": 1033334,
+        "Delta": 0.016666666666666666
+      },
+      {
+        "Kind": "JoyButton",
+        "User": 1,
+        "At": 1035334,
+        "Device": 1
+      },
+      {
+        "Kind": "JoyButton",
+        "User": 1,
+        "At": 1041334,
+        "Device": 1,
+        "Pressed": true
+      },
+      {
+        "Kind": "Tick",
+        "At": 1050001,
+        "Delta": 0.016666666666666666
+      },
+      {
+        "Kind": "Disconnect",
+        "User": 1,
+        "At": 1050001,
+        "Device": 1
+      },
+      {
+        "Kind": "Tick",
+        "At": 1066668,
+        "Delta": 0.016666666666666666
+      }
+    ]
+  },
+  "Log": {
+    "Steps": [
+      {
+        "Kind": "BeforeEvent",
+        "Time": 0.003999920001599968,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 0, tick 0, step 0 (BeforeEvent at 4 ms)"
+      },
+      {
+        "Step": 1,
+        "Kind": "Event",
+        "Time": 0.003999920001599968,
+        "Changed": [
+          {
+            "Action": "owned",
+            "Phase": "Triggered",
+            "Value": [
+              0.3,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Pressed",
+            "Down": true
+          }
+        ],
+        "Events": [
+          {
+            "Action": "owned",
+            "Event": "Started",
+            "Binding": "left"
+          },
+          {
+            "Action": "owned",
+            "Event": "Triggered",
+            "Binding": "left"
+          }
+        ],
+        "Where": "user 0, tick 0, step 1 (Event at 4 ms)"
+      },
+      {
+        "Step": 2,
+        "Kind": "Event",
+        "Time": 0.003999920001599968,
+        "Changed": [
+          {
+            "Action": "owned",
+            "Phase": "Triggered",
+            "Value": [
+              0.9,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Pressed",
+            "Down": true
+          }
+        ],
+        "Events": [],
+        "Where": "user 0, tick 0, step 2 (Event at 4 ms)"
+      },
+      {
+        "Step": 3,
+        "Kind": "Frame",
+        "Time": 0.016666666666666666,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 0, tick 0, step 3 (Frame at 16.667 ms)"
+      },
+      {
+        "User": 1,
+        "Kind": "BeforeEvent",
+        "Time": 0.00999980000399992,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 1, tick 0, step 0 (BeforeEvent at 10 ms)"
+      },
+      {
+        "User": 1,
+        "Step": 1,
+        "Kind": "Event",
+        "Time": 0.00999980000399992,
+        "Changed": [
+          {
+            "Action": "jump",
+            "Phase": "Triggered",
+            "Value": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Pressed",
+            "Down": true
+          }
+        ],
+        "Events": [
+          {
+            "Action": "jump",
+            "Event": "Started",
+            "Binding": "jump_pad"
+          },
+          {
+            "Action": "jump",
+            "Event": "Triggered",
+            "Binding": "jump_pad"
+          }
+        ],
+        "Where": "user 1, tick 0, step 1 (Event at 10 ms)"
+      },
+      {
+        "User": 1,
+        "Step": 2,
+        "Kind": "Frame",
+        "Time": 0.016666666666666666,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 1, tick 0, step 2 (Frame at 16.667 ms)"
+      },
+      {
+        "Tick": 1,
+        "Kind": "Frame",
+        "Time": 0.016666666666666666,
+        "Changed": [
+          {
+            "Action": "owned",
+            "Phase": "Triggered",
+            "Value": [
+              0.9,
+              0,
+              0,
+              0
+            ],
+            "Down": true
+          }
+        ],
+        "Events": [
+          {
+            "Action": "owned",
+            "Event": "Triggered",
+            "Binding": "right"
+          }
+        ],
+        "Where": "user 0, tick 1, step 0 (Frame at 16.667 ms)"
+      },
+      {
+        "User": 1,
+        "Tick": 1,
+        "Kind": "BeforeEvent",
+        "Time": 0.0069998600027999435,
+        "Changed": [
+          {
+            "Action": "jump",
+            "Value": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "Cut": "DeviceReassigned"
+          }
+        ],
+        "Events": [
+          {
+            "Action": "jump",
+            "Event": "Canceled",
+            "Reason": "DeviceReassigned",
+            "Binding": "jump_pad"
+          }
+        ],
+        "Where": "user 1, tick 1, step 0 (BeforeEvent at 7 ms)"
+      },
+      {
+        "User": 1,
+        "Tick": 1,
+        "Step": 1,
+        "Kind": "Event",
+        "Time": 0.0069998600027999435,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 1, tick 1, step 1 (Event at 7 ms)"
+      },
+      {
+        "User": 1,
+        "Tick": 1,
+        "Step": 2,
+        "Kind": "Frame",
+        "Time": 0.016666666666666666,
+        "Changed": [
+          {
+            "Action": "jump",
+            "Value": [
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "Events": [],
+        "Where": "user 1, tick 1, step 2 (Frame at 16.667 ms)"
+      },
+      {
+        "Tick": 2,
+        "Kind": "BeforeEvent",
+        "Time": 0.007999840003199936,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 0, tick 2, step 0 (BeforeEvent at 8 ms)"
+      },
+      {
+        "Tick": 2,
+        "Step": 1,
+        "Kind": "Event",
+        "Time": 0.007999840003199936,
+        "Changed": [
+          {
+            "Action": "jump",
+            "Phase": "Triggered",
+            "Value": [
+              1,
+              0,
+              0,
+              0
+            ],
+            "Edges": "Pressed",
+            "Down": true
+          }
+        ],
+        "Events": [
+          {
+            "Action": "jump",
+            "Event": "Started",
+            "Binding": "jump_pad"
+          },
+          {
+            "Action": "jump",
+            "Event": "Triggered",
+            "Binding": "jump_pad"
+          }
+        ],
+        "Where": "user 0, tick 2, step 1 (Event at 8 ms)"
+      },
+      {
+        "Tick": 2,
+        "Step": 2,
+        "Kind": "Frame",
+        "Time": 0.016666666666666666,
+        "Changed": [],
+        "Events": [
+          {
+            "Action": "owned",
+            "Event": "Triggered",
+            "Binding": "right"
+          }
+        ],
+        "Where": "user 0, tick 2, step 2 (Frame at 16.667 ms)"
+      },
+      {
+        "User": 1,
+        "Tick": 2,
+        "Kind": "Frame",
+        "Time": 0.016666666666666666,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 1, tick 2, step 0 (Frame at 16.667 ms)"
+      },
+      {
+        "Tick": 3,
+        "Kind": "Event",
+        "Changed": [
+          {
+            "Action": "jump",
+            "Value": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "Cut": "DeviceDisconnected"
+          }
+        ],
+        "Events": [
+          {
+            "Action": "jump",
+            "Event": "Canceled",
+            "Reason": "DeviceDisconnected",
+            "Binding": "jump_pad"
+          }
+        ],
+        "Where": "user 0, tick 3, step 0 (Event at 0 ms)"
+      },
+      {
+        "Tick": 3,
+        "Step": 1,
+        "Kind": "Frame",
+        "Time": 0.016666666666666666,
+        "Changed": [
+          {
+            "Action": "jump",
+            "Value": [
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "Events": [
+          {
+            "Action": "owned",
+            "Event": "Triggered",
+            "Binding": "right"
+          }
+        ],
+        "Where": "user 0, tick 3, step 1 (Frame at 16.667 ms)"
+      },
+      {
+        "User": 1,
+        "Tick": 3,
+        "Kind": "Frame",
+        "Time": 0.016666666666666666,
+        "Changed": [],
+        "Events": [],
+        "Where": "user 1, tick 3, step 0 (Frame at 16.667 ms)"
+      }
+    ]
+  }
+}

@@ -50,7 +50,7 @@ public class StructuredReviewTests
         var backend = new PoseRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", Make.Bind(hand, source)));
             system.AddBackend(backend);
             var profiler = player.StartProfiling();

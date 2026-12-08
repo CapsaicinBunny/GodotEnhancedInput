@@ -304,11 +304,10 @@ modifier changed (or that it was skipped), and why a pose or ray reading was not
 the value kinds (Discrete, Numerical, Rotation, Spatial, Contact, Tracking & devices), shows the Enum and Integer settings of the kind chosen, and offers a binding's option ids as a
 dropdown.
 
-GDScript: `get_int`, `get_option`, `get_option_id`, `get_pose` (Transform3D), `get_pose_data`,
-`get_pose2d` (Transform2D), `get_pose2d_data`, `get_ray`, `get_touch`, `get_pen`, `get_skeleton` (with a
-`joints` array), `get_joint` (Transform3D by name), `get_custom` (lanes and the record's `ToVariant()`)
-— the dictionaries carry `present`, `valid`, `actuated`, `flags` and `timestamp` — plus `is_present` and
-`is_value_valid`, each with a `_for(player)` variant.
+GDScript, on a user or a frame: `get_int`, `get_option_id`, `get_pose`, `get_pose2d`, `get_ray`, `get_touch`,
+`get_pen`, `get_skeleton` (with a `joints` array), `get_custom` (lanes and the record's `ToVariant()`) and
+`get_sample` — the dictionaries carry `present`, `valid`, `actuated`, `flags` and `timestamp` (`get_pose` also its
+`transform`) — plus `has_value` and `read` ([GDScript](gdscript.md)).
 
 ## Performance
 
