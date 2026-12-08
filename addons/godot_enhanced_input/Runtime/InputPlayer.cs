@@ -309,6 +309,7 @@ internal partial class InputPlayer : Node, ISourceReader
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, ActionProgram> _programs = new();
     private readonly List<CompiledBinding> _plan = new();
     private readonly List<ActionProgram> _planActions = new();
+    private int _plannedStateCount;
 
     private sealed class ActionProgram(EnhancedInputAction action)
     {
@@ -316,6 +317,8 @@ internal partial class InputPlayer : Node, ISourceReader
         public readonly List<CompiledBinding> Bindings = new();
         public ActionState State;
         public ulong AffectedAt;
+        public CompiledBinding IdleKeyBinding;
+        public bool SettledIdle;
     }
     private bool _planDirty = true;
     private InputEndReason _planChangeReason = InputEndReason.ContextRemoved;

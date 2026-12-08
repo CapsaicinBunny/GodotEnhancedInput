@@ -13,7 +13,7 @@ public sealed class ActionState
         Action = action;
         _kind = action?.ValueKind ?? ActionValueKind.Digital;
         _structured = ValueFields.IsStructured(_kind);
-        _value = _rawValue = _inputValue = ActionValue.Zero(_kind);
+        if (_structured) _samples = new StructuredValues(_kind);
     }
 
     /// <summary>The action this state belongs to.</summary>
@@ -25,27 +25,34 @@ public sealed class ActionState
     /// held back by their triggers (a hold not reached, a chord missing, a threshold not met) do not
     /// add to it.
     /// </summary>
-    public ActionValue Value => _structured ? _value : new ActionValue(_kind, _valueRaw);
+    public ActionValue Value => _structured ? _samples.Value : new ActionValue(_kind, _valueRaw);
 
     // Storage: numeric actions keep only their kind and numbers (the tick never builds or copies a whole
     // ActionValue for them); structured actions keep their whole samples. Readers get an ActionValue either way.
     private ActionValueKind _kind;
     private bool _structured;
     private Vector4 _valueRaw, _rawRaw, _inputRaw;
-    private ActionValue _value, _rawValue, _inputValue;
+    private StructuredValues _samples;
+
+    private sealed class StructuredValues(ActionValueKind kind)
+    {
+        public ActionValue Value = ActionValue.Zero(kind);
+        public ActionValue Raw = ActionValue.Zero(kind);
+        public ActionValue Input = ActionValue.Zero(kind);
+    }
 
     /// <summary>The value's primary lane, read without building an <see cref="ActionValue"/>.</summary>
-    internal Vector4 ValueRaw => _structured ? _value.Raw : _valueRaw;
+    internal Vector4 ValueRaw => _structured ? _samples.Value.Raw : _valueRaw;
 
     /// <summary>The raw value's primary lane.</summary>
-    internal Vector4 RawValueRaw => _structured ? _rawValue.Raw : _rawRaw;
+    internal Vector4 RawValueRaw => _structured ? _samples.Raw.Raw : _rawRaw;
 
     /// <summary>The input value's primary lane.</summary>
-    internal Vector4 InputValueRaw => _structured ? _inputValue.Raw : _inputRaw;
+    internal Vector4 InputValueRaw => _structured ? _samples.Input.Raw : _inputRaw;
 
     /// <summary>Whether the stored value has the same numbers, flags and phase as <paramref name="other"/>.</summary>
     internal bool ValueContentEquals(in ActionValue other)
-        => _structured ? _value.ContentEquals(other)
+        => _structured ? _samples.Value.ContentEquals(other)
             : other.Kind == _kind && other.Raw == _valueRaw && other.Flags == ActionValueFlags.None && other.Phase == ContactPhase.None
               && other.Lane1 == Vector4.Zero && other.Lane2 == Vector4.Zero && other.Lane3 == Vector4.Zero;
 
@@ -54,7 +61,7 @@ public sealed class ActionState
     /// modifiers), whether or not its triggers fire — e.g. how far an analog trigger is pulled before it
     /// reaches the threshold, or the progress of a charge. Suppressed bindings are not included.
     /// </summary>
-    public ActionValue RawValue => _structured ? _rawValue : new ActionValue(_kind, _rawRaw);
+    public ActionValue RawValue => _structured ? _samples.Raw : new ActionValue(_kind, _rawRaw);
 
     /// <summary>
     /// The untouched input: the evaluated bindings' source values combined before any modifier, trigger
@@ -63,10 +70,10 @@ public sealed class ActionState
     /// </summary>
     public ActionValue InputValue
     {
-        get => _structured ? _inputValue : new ActionValue(_kind, _inputRaw);
+        get => _structured ? _samples.Input : new ActionValue(_kind, _inputRaw);
         internal set
         {
-            if (ValueFields.IsStructured(value.Kind)) _inputValue = value;
+            if (ValueFields.IsStructured(value.Kind)) (_samples ??= new StructuredValues(_kind)).Input = value;
             else _inputRaw = value.Raw;
         }
     }
@@ -247,11 +254,13 @@ public sealed class ActionState
         _structured = ValueFields.IsStructured(_kind);
         if (_structured)
         {
-            _value = value;
-            _rawValue = rawValue;
+            var samples = _samples ??= new StructuredValues(_kind);
+            samples.Value = value;
+            samples.Raw = rawValue;
         }
         else
         {
+            _samples = null;
             _valueRaw = value.Raw;
             _rawRaw = rawValue.Raw;
         }
@@ -263,6 +272,7 @@ public sealed class ActionState
     {
         _kind = kind;
         _structured = false;
+        _samples = null;
         _valueRaw = value;
         _rawRaw = rawValue;
         AdvancePhase(next, delta, tick, cut);
@@ -320,7 +330,7 @@ public sealed class ActionState
         else Events |= events;
 
         // The input's own edges: down while the bindings' combined value is non-zero; taken away is not let go.
-        bool down = _structured ? _rawValue.IsActuated : !ActionValue.IsZeroOf(_kind, _rawRaw);
+        bool down = _structured ? _samples.Raw.IsActuated : !ActionValue.IsZeroOf(_kind, _rawRaw);
         var edges = InputEdges.None;
         if (down && !IsInputDown) edges = InputEdges.Pressed;
         else if (!down && IsInputDown && !cut.HasValue) edges = InputEdges.Released;
@@ -338,17 +348,17 @@ public sealed class ActionState
     // Counts and the ordered log of the latest tick (api-proposal.md §2.5): edges counted as the input goes down or up,
     // events logged as they are dispatched (LogTick says which tick the log is of). Read through ActionSnapshot.
     internal int TickPresses, TickReleases;
-    internal readonly System.Collections.Generic.List<ActionEventRecord> TickLog = new();
+    internal System.Collections.Generic.List<ActionEventRecord> TickLog { get; private set; }
     internal ulong LogTick;
 
     internal void Log(ulong tick, in ActionEventRecord record)
     {
         if (LogTick != tick)
         {
-            TickLog.Clear();
+            TickLog?.Clear();
             LogTick = tick;
         }
-        TickLog.Add(record);
+        (TickLog ??= new()).Add(record);
     }
 
     /// <summary>This evaluation only carried an earlier state to the frame's end: it raises no new events.</summary>
@@ -364,12 +374,12 @@ public sealed class ActionState
         IsInputDown = false;
         InputEdges = InputEdges.None;
         TickPresses = TickReleases = 0;
-        TickLog.Clear();
+        TickLog?.Clear();
         ElapsedSeconds = 0;
         TriggeredSeconds = 0;
         _kind = Action?.ValueKind ?? ActionValueKind.Digital;
         _structured = ValueFields.IsStructured(_kind);
-        _value = _rawValue = _inputValue = ActionValue.Zero(_kind);
+        _samples = _structured ? new StructuredValues(_kind) : null;
         _valueRaw = _rawRaw = _inputRaw = Vector4.Zero;
         ConsumedActivation = TriggerCount;   // nothing from before the reset can be consumed
         Injected = false;

@@ -371,6 +371,11 @@ internal partial class InputPlayer
         }
 
         PairPointerTaps();
+        foreach (var program in _planActions)
+        {
+            program.IdleKeyBinding = program.Bindings.Count == 1 && CanSettleOnIdleKey(program.Bindings[0]) ? program.Bindings[0] : null;
+            program.SettledIdle = false;
+        }
 
         // Which actions each channel drives, and which actions look at other actions.
         RecycleProgramLists(_actionsByKey);
@@ -390,6 +395,10 @@ internal partial class InputPlayer
         foreach (var action in _keyActions)
             if (_programs.Remove(action, out var removed)) removed.State = null;
         _keyActions.Clear();
+
+        _plannedStateCount = 0;
+        foreach (var program in _planActions)
+            if (_states.TryGetValue(program.Action, out program.State)) _plannedStateCount++;
     }
 
     private readonly List<EnhancedInputAction> _keyActions = new();
@@ -575,6 +584,17 @@ internal partial class InputPlayer
         return result;
     }
 
+    // These exact trigger implementations are idle at zero after a release. A subclass may depend
+    // on time or external state even at zero and therefore uses the general evaluator.
+    private static bool CanSettleOnIdleKey(CompiledBinding binding)
+    {
+        if (binding.Source?.Kind != SourceKind.Key || binding.Keys.Length != 1 ||
+            binding.Keys[0].Kind != RawKind.PhysicalKey || binding.Modifiers.Length != 0) return false;
+        foreach (var trigger in binding.Triggers)
+            if (trigger != null && trigger.GetType() != typeof(PressedTrigger)) return false;
+        return true;
+    }
+
     private static bool ReadsOtherActions(IList<InputTrigger> triggers)
     {
         if (triggers == null) return false;
@@ -630,6 +650,9 @@ internal partial class InputPlayer
 
         foreach (var pair in _injections)
             if (pair.Value.Continuous || pair.Value.HasPeak) AddTickAction(pair.Key);
+
+        // Bound state is owned by the current programs. Only look for detached states when one exists.
+        if (_states.Count == _plannedStateCount) return;
 
         // Let detached actions finish, then keep their history only while a caller still owns the action.
         _retiredActions.Clear();

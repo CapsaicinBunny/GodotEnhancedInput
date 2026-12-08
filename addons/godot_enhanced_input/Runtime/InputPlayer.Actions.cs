@@ -241,6 +241,11 @@ internal partial class InputPlayer
         if (_dormantStates.TryGetValue(action, out state)) _dormantStates.Remove(action);
         else state = new ActionState(action);
         _states.Add(action, state);
+        if (_programs.TryGetValue(action, out var program))
+        {
+            program.State = state;
+            _plannedStateCount++;
+        }
         return state;
     }
 

@@ -160,6 +160,46 @@ public class ContextTests
     }
 
     [Fact]
+    public void SettledKeyActionKeepsIdleFactsAndWakesOnLiveChanges()
+    {
+        var action = Make.Action("Shortcut");
+        var binding = Make.Bind(action, Key.Space);
+        binding.Triggers.Add(new PressedTrigger());
+        using var rig = new Rig().Add(Make.Context("Gameplay", binding));
+        rig.Tick(3);
+        var state = rig.Player.GetState(action);
+        Assert.Equal(rig.Player.TickCount, state.LastTick);
+        Assert.Same(binding, state.SourceBinding);
+        Assert.Equal(ActionEvents.None, state.Events);
+
+        rig.Press(Key.Space).Tick();
+        Assert.True(rig.Player.WasTriggered(action));
+        rig.Release(Key.Space).Tick(3);
+        Assert.Equal(rig.Player.TickCount, state.LastTick);
+        Assert.Equal(ActionEvents.None, state.Events);
+        Assert.Equal(InputEdges.None, state.InputEdges);
+
+        // The action's own stack is live even when the compiled binding stays the same.
+        int compiles = rig.Player.PlanCompileCount;
+        action.Modifiers.Add(new ConstantInputModifier());
+        rig.Tick();
+        Assert.Equal(1f, state.Value.AsFloat());
+        Assert.Equal(compiles, rig.Player.PlanCompileCount);
+        action.Modifiers.Clear();
+        rig.Tick(3);
+
+        var profiler = rig.Player.StartProfiling();
+        profiler.IncludeIdle = true;
+        rig.Tick();
+        Assert.NotNull(profiler.Latest.Final(action.Name));
+    }
+
+    public partial class ConstantInputModifier : InputModifier
+    {
+        public override Vector4 Apply(Vector4 value, in ModifierContext context) => Vector4.One;
+    }
+
+    [Fact]
     public void SameContext_BothBindingsSeeKey()
     {
         var a = Make.Action("A");

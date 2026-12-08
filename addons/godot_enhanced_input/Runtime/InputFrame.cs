@@ -324,7 +324,7 @@ internal sealed class FrameData
     public void Collect(EnhancedInputAction action, ActionState state, ulong tick)
     {
         bool evaluated = state.LastTick == tick && (state.Events != ActionEvents.None || state.InputEdges != InputEdges.None);
-        bool logged = state.LogTick == tick && state.TickLog.Count > 0;
+        bool logged = state.LogTick == tick && state.TickLog is { Count: > 0 };
         if (!evaluated && !logged) return;
         var entry = Rent(_pending, action);
         if (evaluated)

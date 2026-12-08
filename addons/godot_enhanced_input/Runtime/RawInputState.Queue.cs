@@ -233,14 +233,14 @@ public sealed partial class RawInputState
     /// <summary>Whether a channel has a value in the step being evaluated (tracking gained or lost is queued like any change).</summary>
     private bool PresentObserved(in SourceKey key)
     {
-        if (_pending.TryGetValue(key, out var queue) && queue.Count > 0) return queue.FirstSeq < _boundary ? queue.FirstPresent : queue.BasePresent;
+        if (_active.Count > 0 && _pending.TryGetValue(key, out var queue) && queue.Count > 0) return queue.FirstSeq < _boundary ? queue.FirstPresent : queue.BasePresent;
         return _present.Contains(key);
     }
 
     /// <summary>The value the current step observes: its first queued change if it belongs to this step, else the last observed value.</summary>
     private Vector4 Observed(in SourceKey key)
     {
-        if (!_pending.TryGetValue(key, out var queue) || queue.Count == 0) return GetCurrent(key);
+        if (_active.Count == 0 || !_pending.TryGetValue(key, out var queue) || queue.Count == 0) return GetCurrent(key);
         return queue.FirstSeq < _boundary ? queue.First : queue.Base;
     }
 
@@ -371,6 +371,9 @@ public sealed partial class RawInputState
 
     /// <summary>Whether any channel was cut off this step.</summary>
     public bool AnyCanceled => _canceled.Count > 0;
+
+    internal bool IsIdleDigitalChannel(in SourceKey key)
+        => Observed(key).X == 0f && !IsTracked(key);
 
     /// <summary>
     /// Cuts a channel off: it goes to zero as a queued change that carries <paramref name="reason"/>, so the

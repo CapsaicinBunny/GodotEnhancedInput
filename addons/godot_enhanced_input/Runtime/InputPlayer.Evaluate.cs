@@ -34,13 +34,18 @@ internal partial class InputPlayer : IChannelMask
     }
 
     private ActionState StateOf(ActionProgram program)
-        => program.Bindings.Count == 0 ? GetOrCreateState(program.Action) : program.State ??= GetOrCreateState(program.Action);
+        => program.State ?? GetOrCreateState(program.Action);
 
     private void Resolve(ActionProgram program) => Resolve(StateOf(program), program);
 
     private void Resolve(ActionState state, ActionProgram program = null, bool scheduled = false)
     {
         if (state.ResolvedTick == _step || state.Resolving) return;
+        if (program?.IdleKeyBinding != null)
+        {
+            if (program.SettledIdle && TryAdvanceIdleKey(program, state)) return;
+            program.SettledIdle = false;
+        }
 
         var action = state.Action;
         var list = program is { Bindings.Count: > 0 } ? program.Bindings : null;
@@ -288,6 +293,12 @@ internal partial class InputPlayer : IChannelMask
             state.LastTick = _tick;
             state.ResolvedTick = _step;
             state.StepId = _step;
+            if (program?.IdleKeyBinding != null && _finalStep && anyEvaluated && !injectedNow &&
+                kind == ActionValueKind.Digital && (actionModifiers?.Count ?? 0) == 0 && (actionTriggers?.Count ?? 0) == 0 &&
+                state.Phase == TriggerPhase.Idle && state.PreviousPhase == TriggerPhase.Idle &&
+                state.Events == ActionEvents.None && state.InputEdges == InputEdges.None && state.InputCut == null &&
+                !state.IsInputDown && !state.IsTracked && !state.ToggleOn && !state.TogglePressed)
+                program.SettledIdle = true;
             if (trace != null) EndActionTrace(trace, state, cut);
         }
         finally
@@ -300,6 +311,31 @@ internal partial class InputPlayer : IChannelMask
             _readKeys = outerReadKeys;
             _actionKeys = outerActionKeys;
         }
+    }
+
+    // A settled single-key action already has the exact result of another neutral evaluation.
+    // Keep its public evaluation tick and dependency clocks current without rerunning the binding.
+    private bool TryAdvanceIdleKey(ActionProgram program, ActionState state)
+    {
+        if (!_finalStep || _profileFrame != null || _layout != null || Raw.AnyCanceled) return false;
+        var action = program.Action;
+        var binding = program.IdleKeyBinding;
+        var entry = binding.Entry;
+        var source = binding.Source;
+        var key = binding.Keys[0];
+        if (action.ValueKind != ActionValueKind.Digital || IsDisabled(action) || (IsTreePaused && !action.TriggerWhenPaused) ||
+            (action.Modifiers?.Count ?? 0) != 0 || (action.Triggers?.Count ?? 0) != 0 ||
+            (_injections.Count != 0 && _injections.ContainsKey(action)) ||
+            (_injectionCuts.Count != 0 && _injectionCuts.ContainsKey(action)) ||
+            entry.Rank > _blockRank || entry.Ignored.Count != 0 ||
+            source.Kind != SourceKind.Key || SourceKey.ForKey(source.Key, source.KeyMatch, source.KeySide) != key ||
+            !Raw.IsIdleDigitalChannel(key) || (entry.Rank > 0 && ConsumingRank(entry, key.WithoutSide()) >= 0))
+            return false;
+
+        state.LastTick = state.EvalTick = _tick;
+        state.EvalTime = _frameTime;
+        state.ResolvedTick = state.StepId = _step;
+        return true;
     }
 
     // The compiled binding of a binding resource among an action's bindings, or null.
