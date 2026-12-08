@@ -303,6 +303,8 @@ internal partial class InputPlayer : IChannelMask
         }
         finally
         {
+            if (_captureFrameChanges && state.LastTick == _tick && (state.Events != ActionEvents.None || state.InputEdges != InputEdges.None))
+                MarkFrameChange(state);
             state.Resolving = false;
             state.EvalTime = _frameTime;
             _delta = savedDelta;

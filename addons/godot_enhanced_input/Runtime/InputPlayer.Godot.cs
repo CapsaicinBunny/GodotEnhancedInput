@@ -150,11 +150,31 @@ internal partial class InputPlayer
     private int _mirrorPlan = -1;
     private bool _bridgeActive;
 
+    private readonly List<ActionState> _frameChanges = new();
+    private bool _captureFrameChanges;
+
+    private void MarkFrameChange(ActionState state)
+    {
+        if (state.FrameCollectTick == _tick) return;
+        state.FrameCollectTick = _tick;
+        _frameChanges.Add(state);
+    }
+
     /// <summary>After a tick: hands this tick's events to the loop views and the mirrored actions to the bridge.</summary>
     private void AfterTickOutputs()
     {
-        if (_physicsData != null || _processData != null)
+        if (_captureFrameChanges)
         {
+            foreach (var state in _frameChanges)
+            {
+                _physicsData?.Collect(state.Action, state, _tick);
+                _processData?.Collect(state.Action, state, _tick);
+            }
+            _frameChanges.Clear();
+        }
+        else if (_physicsData != null || _processData != null)
+        {
+            // A standalone runtime can create its first loop view in a callback during its tick.
             foreach (var pair in _states)
             {
                 _physicsData?.Collect(pair.Key, pair.Value, _tick);

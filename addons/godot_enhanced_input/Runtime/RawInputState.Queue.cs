@@ -14,7 +14,7 @@ public sealed partial class RawInputState
         public SourceKey Key;
         public Vector4 Base;          // the value observed before the first queued change
         public bool BasePresent;      // whether the channel had a value before the first queued change
-        public bool BaseFresh;        // Base was taken at the start of this run of samples
+        public ulong BaseRun;        // the frame that started this run of samples; zero means it ended
         public object BasePayload;    // the record attached before the first queued change (skeletons, custom values)
         public Vector4 Peak;          // the most extreme value of the current run (analog extremes)
         public int Trend;             // +1 moving away from zero, −1 towards it, 0 not yet known
@@ -118,7 +118,7 @@ public sealed partial class RawInputState
                 queue.Clear();
             }
             queue.Active = false;
-            queue.BaseFresh = false;
+            queue.BaseRun = 0;
             if (match != null) _active.RemoveAt(i);
         }
     }
@@ -182,11 +182,11 @@ public sealed partial class RawInputState
         }
         if (queue.Count == 0)
         {
-            if (!queue.BaseFresh) queue.Base = before;
+            if (queue.BaseRun != _analogRun) queue.Base = before;
             queue.BasePresent = presentBefore;
             queue.BasePayload = payloadBefore;
         }
-        queue.BaseFresh = false;
+        queue.BaseRun = 0;
         queue.Push(value, ++_sequence, NextGroup(), Clock(), FractionOverride, cancel, present, payload);
         if (!queue.Active) { queue.Active = true; _active.Add(queue); }
     }
@@ -198,11 +198,11 @@ public sealed partial class RawInputState
     /// </summary>
     private void TrackExtreme(ChannelQueue q, Vector4 before, Vector4 value, bool presentBefore)
     {
-        if (q.Count == 0 && !q.BaseFresh)
+        if (q.Count == 0 && q.BaseRun != _analogRun)
         {
             // A new run starts from the value already seen: earlier peaks are history, not turning points.
             q.Base = before;
-            q.BaseFresh = true;
+            q.BaseRun = _analogRun;
             q.Peak = before;
             q.Trend = 0;
         }
@@ -350,7 +350,7 @@ public sealed partial class RawInputState
             if (q.Count == 0)
             {
                 q.Active = false;
-                q.BaseFresh = false;
+                q.BaseRun = 0;
                 _active[i] = _active[^1];
                 _active.RemoveAt(_active.Count - 1);
             }

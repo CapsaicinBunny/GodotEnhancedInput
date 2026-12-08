@@ -57,6 +57,8 @@ internal partial class InputPlayer
         _lastFrameUsec = now;
         _frameTime = 0;
 
+        _captureFrameChanges = _physicsData != null || _processData != null;
+        _frameChanges.Clear();
         _ticking = true;
         try
         {
@@ -850,6 +852,7 @@ internal partial class InputPlayer
         var user = OwningUser?.View();
         var args = new ActionEventArgs(OwningUser == null ? this : null, user, action, flag, state, origin, StepClock);
         state.Log(_tick, new ActionEventRecord(flag, args.Timestamp, args.EndReason, origin));
+        if (_captureFrameChanges) MarkFrameChange(state);
 
         if (_subscriptions.TryGetValue(action, out var list))
         {

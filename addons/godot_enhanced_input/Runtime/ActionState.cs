@@ -145,6 +145,7 @@ public sealed class ActionState
     internal ulong EvalTick;
     internal ActionEvents FrameDispatched;
     internal ulong FrameDispatchTick;
+    internal ulong FrameCollectTick;
     internal ActionValue LastDispatchedValue;
     internal ActionBinding PassBinding;
     internal EnhancedInputMappingContext PassContext;

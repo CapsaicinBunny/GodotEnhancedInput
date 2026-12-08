@@ -513,12 +513,14 @@ public sealed partial class RawInputState
 
     private static bool Masked(IChannelMask mask, in SourceKey key) => mask != null && mask.IsMasked(key);
 
+    private ulong _analogRun = 1;
+
     /// <summary>Called by the player after each tick: clears per-frame data (mouse motion, scrolling, drags, gestures).</summary>
     public void EndTick()
     {
         // A tick can leave queued edges behind. Reclaim a canceled control after its last edge is observed.
         if (_retiredChannels.Count > 0) _retiredChannels.RemoveWhere(ReclaimRetiredChannel);
-        foreach (var queue in _pending.Values) queue.BaseFresh = false;   // the next frame's samples start a new run
+        _analogRun++;   // the next sample on each analog channel starts a fresh run
         _frameStep = true;
         _motion = _screenMotion = Vector2.Zero;
         _wheel = Vector2.Zero;
