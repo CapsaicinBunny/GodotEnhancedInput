@@ -1,14 +1,13 @@
 # Typed C# for a config
 
+> [!NOTE]
+> The generator on main and in PR #23 emits player-based helpers. See
+> [Migrating generated callers](users-migration.md#move-gameplay-code-to-users) for how to use the generated resources with a user.
+
 An `EnhancedInputConfig` can generate a C# class with one property per action and one nested class per
 mapping context, so game code names them as members instead of strings or hand-assigned resources:
 
-```csharp
-var input = GameInput.Shared;                       // loads res://input/game_input.tres once
-if (user.WasPressed(input.Gameplay.Jump)) Jump();
-var move = input.Gameplay.ReadMove(user);           // a Vector2: the reader has the action's own type
-var driving = input.Vehicle.Push(user);             // hold a mapping context for a while: driving.Release()
-```
+In C#, `GameInput.Shared` loads the configuration once. Generated members such as `Gameplay.Jump` and `Gameplay.ReadMove()` use the action resources and their value types. `Vehicle.Push()` returns a context handle you can dispose when leaving the vehicle. In GDScript, refer to the same actions and contexts by ID using the [autoload facade](gdscript.md), or pass resource references to the script.
 
 ## Generating
 

@@ -1,16 +1,26 @@
 # Button prompts and debugging
 
+> [!NOTE]
+> The code below uses the player API on main. For PR #23, see
+> [User prompts and diagnostics](users-features.md#choose-the-feature-for-the-job).
+
 ## Prompts
 
 ### For an action
 
-```csharp
-// "Press Space to jump" — or "Press A" once the player picks up a joypad.
-label.Text = $"Press {player.GetPromptText(jump)} to jump";
+# [C#](#tab/csharp)
 
-foreach (ActionPrompt prompt in player.GetPrompts(jump))
-    GD.Print($"{prompt.Text}  ({prompt.DeviceKind}, icon '{prompt.IconKey}')");
+```csharp
+label.Text = $"Press {EnhancedInput.DefaultPlayer.GetPromptText(jump)} to jump";
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+label.text = "Press %s to jump" % EnhancedInput.get_prompt(jump)
+```
+
+---
 
 `GetPrompts(action, kind, style)` lists the sources that drive the action **right now**: bindings
 in the player's active contexts, with rebinds applied; cleared slots and empty sources are left out,
@@ -25,10 +35,22 @@ and duplicates are merged.
 
 Refresh prompts when they can change:
 
+# [C#](#tab/csharp)
+
 ```csharp
 player.InputDeviceChanged += (kind, joypad) => UpdatePrompts();
 player.BindingsChanged += UpdatePrompts;
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+var player := EnhancedInput.get_player(0)
+player.InputDeviceChanged.connect(func(_kind, _joypad): update_prompts())
+player.BindingsChanged.connect(update_prompts)
+```
+
+---
 
 ### Last used device
 
@@ -80,12 +102,7 @@ The plugin ships Kenney's *Input Prompts* glyphs (CC0) as SVG files in
 `addons/godot_enhanced_input/Icons/Glyphs`, one folder per family (`keyboard_mouse`, `xbox`, `playstation`,
 `nintendo_switch`, `steam_deck`, `touch`, `generic` and more). `InputGlyphs` says which glyphs show a source:
 
-```csharp
-InputGlyphs.GetGlyphPaths(InputSource.ForJoyButton(JoyButton.A), JoypadStyle.PlayStation);
-// ["res://addons/godot_enhanced_input/Icons/Glyphs/playstation/playstation_button_cross.svg"]
-InputGlyphs.GetGlyphNames(InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D));
-// keyboard_w, keyboard_a, keyboard_s, keyboard_d (each as "keyboard_mouse/<name>")
-```
+For a concrete glyph lookup, `InputGlyphs.GetGlyphPaths` with the bottom face button and PlayStation style returns the Cross icon. `GetGlyphNames` on a WASD composite returns the keyboard glyphs for its parts. The Inspector's prompt preview also shows which glyph a source resolves to.
 
 - Keys show their key cap (arrow-key composites one arrows glyph), mouse buttons, motion and wheel
   the mouse, touch sources and gestures the hand gestures, and composites one glyph per part.
@@ -154,9 +171,23 @@ A `PromptIconSet` resource maps **icon keys** to textures — the glyphs above o
 Add style-specific entries as `xbox/joy_a`, `playstation/joy_a`, `nintendo/joy_a`, `generic/joy_a`;
 they are tried before the plain key, then the set's `Fallback`. For a `RichTextLabel`:
 
+In PR #23, assign the same icon set to the user before rendering the prompt. Both versions request an icon height of 28.
+
+# [C#](#tab/csharp)
+
 ```csharp
-richLabel.Text = $"Press {icons.ToBBCode(player.GetPrompts(jump), height: 28)} to jump";
+user.Prompts.IconSet = icons;
+richLabel.Text = $"Press {user.Prompts.BBCode(jump, height: 28)} to jump";
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+user.prompts.set_icon_set(icons)
+rich_label.text = "Press %s to jump" % user.prompts.bbcode(jump, 28)
+```
+
+---
 
 Put the set on the config (`EnhancedInputConfig.PromptIcons`) and every player that loads it uses it
 (`player.PromptIcons`, which a set given to the player overrides): `player.GetPromptIcon(jump)` is the first prompt's
@@ -168,10 +199,21 @@ icon, and `player.GetPromptBBCode(jump, height: 28)` the whole prompt as BBCode 
 
 ### Text dump
 
+In PR #23, print the same text dump for one user. The player equivalents on main are `player.DescribeState()` for one player and `EnhancedInput.Instance.DescribeState(onlyActive: true)` for active actions across players.
+
+# [C#](#tab/csharp)
+
 ```csharp
-GD.Print(player.DescribeState());                     // one player
-GD.Print(EnhancedInput.Instance.DescribeState(onlyActive: true));   // all players, active actions only
+GD.Print(user.Diagnostics.DescribeState(onlyActive: false));
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+print(user.diagnostics.describe_state(false))
+```
+
+---
 
 The dump lists the devices the player listens to and the last one used, its contexts by priority
 (with *blocks lower* and the sources it is ignoring until released), a running rebind capture,

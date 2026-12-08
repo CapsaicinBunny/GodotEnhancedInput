@@ -1,5 +1,9 @@
 # Binding layouts
 
+> [!NOTE]
+> The code below uses the player API on main. For PR #23, see
+> [Resolving bindings through a user](users-features.md#build-a-controls-menu).
+
 A binding layout is an alternate set of bindings for the same actions: *Southpaw*, *Bumper jumper*,
 *One-handed*, a junior layout with holds turned into toggles. Gameplay code does not change: it reads
 `jump` and `move` whatever the layout. A player picks a layout; the contexts stay active and their
@@ -47,6 +51,8 @@ What the action *is* (its id, value kind, evaluation) is the same in every layou
 
 ## In the editor
 
+![Actions and Layouts workspace with the layout picker and action settings](assets/editor/workspace-actions-layouts.png)
+
 The **Layout** picker in the dock's top bar is the layout you edit. Mappings, Actions & Layouts and Graph
 all show and edit it; it never changes the layout a running game uses.
 
@@ -85,16 +91,7 @@ resource that several contexts hold is overridden in each context on its own, an
 changes another. To change several contexts, edit each. To share a player's rebind across them, give the
 bindings the same rebind ID.
 
-```csharp
-var southpaw = new InputBindingLayout { Id = "southpaw", DisplayName = "Southpaw" };
-southpaw.SetSource(gameplay, moveStick, InputSource.ForJoyAxis(JoyAxis.RightX));   // and the others: SetModifiers, SetTriggers,
-southpaw.SetEnabled(gameplay, sprintClick, false);                                 // SetGlyph, SetGroups, SetControllers, SetRebindId
-southpaw.AddBinding(gameplay, ActionBinding.Create(sprint, InputSource.ForJoyButton(JoyButton.LeftShoulder)));
-var junior = new InputBindingLayout { Id = "junior", Parent = southpaw };
-junior.SetActionTriggers(charge, new InputTrigger[] { new ToggleTrigger() });       // SetActionModifiers, SetActionEvents, SetActionAccumulation
-config.Layouts.Add(southpaw);
-config.Layouts.Add(junior);
-```
+Create Southpaw, override the Move stick source to Right X, disable the Sprint click binding, and add a shoulder-button binding in Gameplay. Create Junior with Southpaw as its parent, override Charge with a Toggle trigger, and register both layouts in the config. The C# layout-building methods for these edits are `SetSource`, `SetEnabled`, `AddBinding`, and `SetActionTriggers`.
 
 If a binding shares an ID with another binding in its context, call
 `InputBindingLayout.PinId(context, binding, affectedLayouts)` before editing it. Include the layouts
@@ -107,11 +104,24 @@ the required scope throws before changing the binding.
 `Resolve(context, binding)` and `ResolveAction(action)` say what a layout makes of something and where each
 property comes from.
 
+# [C#](#tab/csharp)
+
 ```csharp
-player.SetLayout("southpaw");      // by id or display name; false when there is none
-player.ResetLayout();              // the base bindings
-player.LayoutChanged += id => SaveSetting("layout", id);
+var player = EnhancedInput.DefaultPlayer;
+player.SetLayout("southpaw");
+// Return to the base bindings:
+player.ResetLayout();
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+EnhancedInput.set_layout("southpaw")
+# Return to the base bindings:
+EnhancedInput.set_layout("")
+```
+
+---
 
 The layout a player chooses is kept in their profile (`player.Profile.Layout`) and saved with their rebinds
 (`player.SaveProfile()`; see [Rebinding](rebinding.md#5-save-and-load)). Loading the profile, or giving it

@@ -1,5 +1,9 @@
 # Godot integration
 
+> [!NOTE]
+> The runtime examples on this page use the player API on main. For PR #23, see
+> [InputUser setup](users-getting-started.md) and [routing and lifetime](users-routing.md).
+
 ## The autoload and ticking
 
 Enabling the plugin adds the `EnhancedInput` autoload. It processes while the tree is paused
@@ -46,11 +50,27 @@ Two independent paths connect Godot's own action system:
    active context injects input into that game action while pressed. Tests and tools can press
    game actions without knowing their keys:
 
+Send a Godot action event and read the result after the host ticks in either language. A C# headless test can instead feed and tick a standalone player directly.
+
+# [C#](#tab/csharp)
+
 ```csharp
 user.Feed(new InputEventAction { Action = "jump", Pressed = true, Strength = 1f });
 host.Tick(1.0 / 60.0);
 Assert.True(user.WasTriggered(jump));
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+var event := InputEventAction.new()
+event.action = &"jump"
+event.pressed = true
+event.strength = 1.0
+Input.parse_input_event(event)
+```
+
+---
 
 No press is lost between ticks. Polling reads Godot's global input state, which ignores device
 filters and what the GUI accepted; a route without `WithInputMap()` uses only the events its user receives.
@@ -125,12 +145,26 @@ flicks). Use them for on-screen controls, network or replay input, and tests. Th
 Users tick at one rate (see `TickMode`), but game code reads input in two loops at different rates.
 Read edges ("pressed this frame") through the view of the loop you are in:
 
+Both callbacks use the Jump action resource.
+
+# [C#](#tab/csharp)
+
 ```csharp
 public override void _PhysicsProcess(double delta)
 {
     if (user.Physics.WasPressed(jump)) Jump();
 }
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+func _physics_process(_delta: float) -> void:
+    if EnhancedInput.was_pressed_in_physics(jump_action):
+        jump()
+```
+
+---
 
 A view collects the events of every tick and shows them for exactly one frame of its loop. A short press in a
 rendered frame without a physics step is still seen by the next physics step, and a frame with two physics
@@ -193,9 +227,7 @@ In any script, a property typed as `EnhancedInputAction`, `EnhancedInputMappingC
 `EnhancedInputConfig` gets a dropdown of the project's files of that kind next to the resource picker. A
 string property that holds an id gets a dropdown of ids with a hint:
 
-```csharp
-[Export(PropertyHint.PlaceholderText, EnhancedInputHints.ActionId)] public string InteractAction { get; set; } = "interact";
-```
+Export a string field and use `interact` as its initial action ID in either language. C# can also set the Inspector placeholder to `EnhancedInputHints.ActionId`. The exported field stores the ID used to resolve the action at runtime.
 
 ## Split screen and SubViewports
 
@@ -221,11 +253,25 @@ depend on the autoload, use an `InputUserNode` with *Own Host* on: it runs a hos
 holds its *Contexts* on its user, ticks it in `_Process`, and gives it the events the node receives (or that you
 feed it):
 
+In the PR #23 preview, configure the plugin's user node as described in [Editor and headless input](users-routing.md#editor-and-headless-input). Both callbacks forward the event and pass it along. Read evaluated input after the host ticks.
+
+# [C#](#tab/csharp)
+
 ```csharp
-public override int _Forward3DGuiInput(Camera3D camera, InputEvent e)
+public override int _Forward3DGuiInput(Camera3D camera, InputEvent inputEvent)
 {
     _input.User.Feed(e);
     return _input.User.WasPressed(snap) ? (int)AfterGuiInput.Stop : (int)AfterGuiInput.Pass;
 }
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+func _forward_3d_gui_input(_camera: Camera3D, input_event: InputEvent) -> int:
+    input_node.get_user().feed(input_event)
+    return EditorPlugin.AFTER_GUI_INPUT_PASS
+```
+
+---
 

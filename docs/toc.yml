@@ -1,0 +1,67 @@
+- name: Home
+  href: index.md
+- name: Manual
+  items:
+    - name: Getting started
+      href: getting-started.md
+    - name: Concepts
+      href: concepts.md
+    - name: Feature reference
+      href: reference/toc.yml
+      topicHref: reference/index.md
+    - name: Editor workspaces
+      href: reference/editor/index.md
+    - name: InputUser preview
+      href: users-getting-started.md
+      items:
+        - name: Creating users and routing devices
+          href: users-routing.md
+        - name: Reading actions in C# and GDScript
+          href: users-actions.md
+        - name: Rebinding, profiles and diagnostics
+          href: users-features.md
+        - name: Migrating from the player API
+          href: users-migration.md
+    - name: Actions and bindings
+      href: manual.md#actions-and-bindings
+      items:
+        - name: Sources and devices
+          href: sources-and-devices.md
+        - name: Structured values
+          href: structured-values.md
+        - name: Modifiers
+          href: modifiers.md
+        - name: Triggers
+          href: triggers.md
+        - name: Conditions
+          href: conditions.md
+        - name: Sequences
+          href: sequences.md
+    - name: Player input
+      href: manual.md#player-input
+      items:
+        - name: Rebinding
+          href: rebinding.md
+        - name: Layouts
+          href: layouts.md
+        - name: Modes and accessibility
+          href: modes-and-accessibility.md
+        - name: Players and touch
+          href: players-and-touch.md
+        - name: Prompts and debugging
+          href: prompts-and-debugging.md
+    - name: Integration and tools
+      href: manual.md#integration-and-tools
+      items:
+        - name: Godot integration
+          href: godot-integration.md
+        - name: Code generation
+          href: code-generation.md
+        - name: Recording and tools
+          href: recording-and-tools.md
+        - name: Platforms and hardware
+          href: platforms-and-hardware.md
+        - name: Supported features
+          href: features.md
+- name: API reference
+  href: api-guide.md

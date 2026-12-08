@@ -1,5 +1,7 @@
 # Modifiers
 
+![Scale modifier settings in the Godot Inspector](assets/editor/ScaleModifier.png)
+
 A modifier changes a value. Put modifiers on an `ActionBinding` to change one source's value
 before that binding's triggers, or on an `EnhancedInputAction` to change the combined value before the
 action's triggers. They run in list order; a disabled modifier (`Enabled` off) passes values
@@ -119,19 +121,7 @@ see [opposing inputs](sources-and-devices.md#opposing-inputs).
 
 ## Writing your own
 
-```csharp
-[Tool]
-public partial class SnapToEightModifier : InputModifier
-{
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
-    {
-        var v = new Vector2(value.X, value.Y);
-        if (v == Vector2.Zero) return value;
-        float angle = Mathf.Snapped(v.Angle(), Mathf.Pi / 4f);
-        return new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * v.Length();
-    }
-}
-```
+To snap a stick to eight directions, add a Quantize modifier in **Directions** mode and set **Directions** to 8. For custom C# behavior, override `InputModifier.Apply`. Preserve the zero vector, snap the input angle in increments of π/4, and return a vector at that angle with the original magnitude.
 
 Mark it `[Tool]` and it appears in the Inspector's *Add Modifier…* menu. Leave out `[GlobalClass]`
 unless you also want it in *Create New Resource*.

@@ -1,0 +1,9 @@
+# InputUserNode.ActionCanceled
+
+Forwarded from the user: `InputUser.ActionCanceled`.
+
+Publisher: [InputUserNode](../nodes/InputUserNode.md).
+
+This signal is available in the [PR #23 InputUser preview](../../users-getting-started.md). Find its delegate and parameters under **Events, signals and lifecycle** in the API reference built from that checkout.
+
+See [Canceled](canceled.md) for the action timing.

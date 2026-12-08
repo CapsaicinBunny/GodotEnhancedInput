@@ -72,11 +72,30 @@ An `InputSource` says what to read. Kinds: `Key`, `KeyAxis1D` (two keys), `KeyAx
 An `EnhancedInputMappingContext` is a list of `ActionBinding`s that are switched on and off together. Add it to a
 player with a priority:
 
+The following example uses a user in the PR #23 preview. The menu activates at priority 100, ignores already held input, and releases its context when it closes.
+
+# [C#](#tab/csharp)
+
 ```csharp
-player.AddContext(gameplay, priority: 0);
-player.AddContext(menu, priority: 100, new ContextOptions { IgnoreHeldSourcesUntilReleased = true });
-player.RemoveContext(menu);
+user.PushContext(gameplay, priority: 0);
+var menuHandle = user.PushContext(menu, priority: 100,
+    options: new ContextOptions { IgnoreHeldSourcesUntilReleased = true });
+// When the menu closes:
+menuHandle.Release();
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+user.push_context_at(gameplay, 0, null)
+var menu_handle := user.push_context_at(menu, 100, {
+    "ignore_held_sources_until_released": true,
+})
+# When the menu closes:
+menu_handle.release()
+```
+
+---
 
 - Higher priority is evaluated first; equal priorities go to the most recently added. Adding an
   active context again updates its priority and options.
@@ -185,25 +204,38 @@ canceling tick and reset afterwards.
 
 ## Reading actions
 
+Both examples subscribe to Jump and read the same four action facts on main.
+
+# [C#](#tab/csharp)
+
 ```csharp
-// subscribe (callbacks run after the whole tick is evaluated)
-var handle = player.Bind(jump, ActionEvents.Triggered, e => Jump(e.Value));
-handle.Dispose();                       // unsubscribe
-
-// poll
-player.GetValue(move).AsVector2();
-player.IsTriggered(sprint);             // phase is Triggered
-player.WasStarted(charge);              // events of the last tick
-player.WasCompleted(fire);
-player.GetState(charge).ElapsedSeconds;
-
-// every event of a player
-player.ActionEventRaised += e => GD.Print($"{e.Action.Name} {e.Event}");
-
-// Godot signals: ActionStarted, ActionOngoing, ActionTriggered, ActionCompleted, ActionCanceled,
-// ContextAdded, ContextRemoved
-player.ActionTriggered += action => GD.Print(action.Name);
+var player = EnhancedInput.DefaultPlayer;
+player.ActionTriggered += action =>
+{
+    if (action == jump)
+        DoJump();
+};
+Vector2 direction = player.ReadVector2(move);
+bool sprinting = player.IsTriggered(sprint);
+bool charging = player.WasStarted(charge);
+bool finished = player.WasCompleted(fire);
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+var player := EnhancedInput.get_player(0)
+player.ActionTriggered.connect(func(action):
+    if action == jump:
+        do_jump()
+)
+var direction := EnhancedInput.get_vector(move)
+var sprinting := EnhancedInput.is_triggered(sprint)
+var charging := EnhancedInput.was_started(charge)
+var finished := EnhancedInput.was_completed(fire)
+```
+
+---
 
 Typical mappings: a "pressed" flag is `WasTriggered` on an action with a `PressedTrigger`; a "held"
 flag is `IsTriggered` on an action with no trigger (or a `DownTrigger`); a release is `WasCompleted`.

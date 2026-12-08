@@ -11,6 +11,8 @@ Start → Press A → ⚡ play_flares → Wait 3 s → ┬ Press X              
 
 ## The Graph tab
 
+![Graph workspace open on the demo's Spin action](assets/editor/workspace-graph.png)
+
 The dock's **Graph** tab shows an action as nodes.
 
 - **Action node:** at the top, named after the action. It holds:
@@ -220,16 +222,7 @@ With any of them on, the sequence reads every step's action at each step of a fr
 
 ## In code
 
-```csharp
-var flares = InputSequence.Chain(
-    PressNode.Of(InputSource.ForKey(Key.A)),
-    EventNode.Named("play_flares"),
-    WaitNode.For(3f),
-    new PressNode { Input = InputSource.ForJoyButton(JoyButton.X), MaxSeconds = 0.5f });
-gameplay.Add(special, InputSource.Nothing(), new SequenceTrigger { Sequence = flares });
-
-player.SequenceEventRaised += e => { if (e.Name == "play_flares") PlayFlares(); };
-```
+In the **Graph** tab, add a Press step for A, an Event marker named `play_flares`, a three-second Wait and a Press step for the pad's X button with a half-second limit. Assign the sequence to a Sequence trigger on Special with an empty source. C# can build the same graph with `InputSequence.Chain`; the game handles the `play_flares` marker to play the effect.
 
 - `InputSequence.Add` adds a node with a fresh id.
 - `Link(from, to)` connects two nodes. Several links out of one node make alternatives.
