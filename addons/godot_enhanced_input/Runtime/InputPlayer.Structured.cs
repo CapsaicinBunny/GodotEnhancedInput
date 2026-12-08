@@ -55,7 +55,7 @@ internal partial class InputPlayer
                 // Only the owner's cut-offs end the action's activation: another binding's disconnect is not its business.
                 if (isOwner) ownerCut ??= bindingCut;
 
-                if (silenced || entry.Rank > _blockRank || IsFullySuppressed(entry, compiled.Source, compiled.Keys))
+                if (silenced || entry.Rank > _blockRank || IsFullySuppressed(compiled))
                 {
                     // The owner hidden: its activation is taken away, never let go (RTV-8, judged by ownership, not by a
                     // non-zero value). Hiding a binding that does not own the action changes nothing.

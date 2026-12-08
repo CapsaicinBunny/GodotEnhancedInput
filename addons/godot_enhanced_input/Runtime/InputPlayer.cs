@@ -147,7 +147,6 @@ internal partial class InputPlayer : Node, ISourceReader
         public BindingMemory GetMemory(CompiledBinding compiled, out bool replaced)
         {
             int index = compiled.Index;
-            if (Memories.Length <= index) System.Array.Resize(ref Memories, index + 1);
             var memory = Memories[index];
             replaced = false;
             if (memory == null || !memory.Matches(compiled))
@@ -177,6 +176,9 @@ internal partial class InputPlayer : Node, ISourceReader
         public InputTrigger[] Triggers;
         public bool HasTriggers;
         public float PairedTapDistance;
+        public ulong MaskVersion;
+        public int MaskPhysicalKeyVersion;
+        public bool FullySuppressed;
     }
 
     private sealed class BindingMemory
@@ -315,6 +317,7 @@ internal partial class InputPlayer : Node, ISourceReader
     {
         public EnhancedInputAction Action { get; } = action;
         public readonly List<CompiledBinding> Bindings = new();
+        public List<ActionProgram> Readers;
         public ActionState State;
         public ulong AffectedAt;
         public CompiledBinding IdleKeyBinding;
@@ -412,7 +415,11 @@ internal partial class InputPlayer : Node, ISourceReader
         }
         else
         {
-            entry.Ignored.Clear();
+            if (entry.Ignored.Count != 0)
+            {
+                entry.Ignored.Clear();
+                _maskVersion++;
+            }
         }
 
         entry.Priority = priority;
@@ -440,7 +447,7 @@ internal partial class InputPlayer : Node, ISourceReader
                     foreach (var key in _keyScratch)
                     {
                         var channel = Raw.PhysicalOf(key);
-                        if (ReadRaw(channel, null) != Vector4.Zero) entry.Ignored.Add(channel);
+                        if (ReadRaw(channel, null) != Vector4.Zero && entry.Ignored.Add(channel)) _maskVersion++;
                     }
                 }
             }

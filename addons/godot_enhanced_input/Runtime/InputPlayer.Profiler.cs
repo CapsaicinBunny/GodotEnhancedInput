@@ -14,6 +14,7 @@ internal partial class InputPlayer
     // reloads the assembly.
     private sealed class TraceScratch
     {
+        private const int PoolLimit = 128;
         public TriggerPhase[] Phases = Array.Empty<TriggerPhase>();
         public readonly Stack<ProfiledAction> Actions = new();
         public readonly Stack<ProfiledBinding> Bindings = new();
@@ -27,18 +28,23 @@ internal partial class InputPlayer
             {
                 RecycleChildren(binding.Modifiers, binding.Triggers);
                 binding.Sample = default;
-                Bindings.Push(binding);
+                if (Bindings.Count < PoolLimit && binding.Modifiers.Capacity <= PoolLimit && binding.Triggers.Capacity <= PoolLimit)
+                    Bindings.Push(binding);
             }
             action.Bindings.Clear();
             RecycleChildren(action.Modifiers, action.Triggers);
             action.Sample = default;
-            Actions.Push(action);
+            if (Actions.Count < PoolLimit && action.Bindings.Capacity <= PoolLimit &&
+                action.Modifiers.Capacity <= PoolLimit && action.Triggers.Capacity <= PoolLimit)
+                Actions.Push(action);
         }
 
         private void RecycleChildren(List<ProfiledModifierStage> modifiers, List<ProfiledTriggerResult> triggers)
         {
-            foreach (var modifier in modifiers) Modifiers.Push(modifier);
-            foreach (var trigger in triggers) Triggers.Push(trigger);
+            int modifierCount = Math.Min(modifiers.Count, PoolLimit - Modifiers.Count);
+            for (int i = 0; i < modifierCount; i++) Modifiers.Push(modifiers[i]);
+            int triggerCount = Math.Min(triggers.Count, PoolLimit - Triggers.Count);
+            for (int i = 0; i < triggerCount; i++) Triggers.Push(triggers[i]);
             modifiers.Clear();
             triggers.Clear();
         }

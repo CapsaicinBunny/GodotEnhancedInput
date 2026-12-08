@@ -216,6 +216,53 @@ public class ContextTests
         Assert.True(rig.Player.WasTriggered(action));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LiveChangesKeepKeyResultsAcrossOptimizedAndProfiledEvaluation(bool profiling)
+    {
+        var action = Make.Action("Shortcut");
+        var trigger = new PressedTrigger();
+        var binding = Make.Bind(action, Key.K, trigger);
+        var gameplay = Make.Context("Gameplay", binding);
+        using var rig = new Rig().Add(gameplay);
+        if (profiling) rig.Player.StartProfiling().IncludeIdle = true;
+        rig.Tick(4);
+
+        trigger.ActuationThreshold = 1.1f;
+        rig.Press(Key.K).Tick();
+        Assert.True(rig.Player.GetState(action).IsInputDown);
+        Assert.False(rig.Player.WasTriggered(action));
+        rig.Release(Key.K).Tick(4);
+
+        trigger.ActuationThreshold = 0.5f;
+        action.Evaluation = ActionEvaluation.EventDriven;
+        rig.Press(Key.K).Tick();
+        Assert.True(rig.Player.WasTriggered(action));
+        rig.Release(Key.K).Tick(4);
+
+        var overlay = Make.Context("Overlay");
+        overlay.BlockLowerPriority = true;
+        rig.Add(overlay, 10).Tick();
+        rig.Press(Key.K).Tick();
+        Assert.False(rig.Player.GetState(action).IsInputDown);
+        Assert.False(rig.Player.WasTriggered(action));
+        rig.Release(Key.K).Tick();
+        rig.Player.RemoveContext(overlay);
+
+        var replacement = Make.Bind(action, Key.L, trigger);
+        gameplay.Bindings[0] = replacement;
+        gameplay.NotifyBindingsChanged();
+        action.ValueKind = ActionValueKind.Axis1D;
+        rig.Tick();
+        Assert.Equal(ActionValueKind.Axis1D, rig.Player.GetValue(action).Kind);
+        rig.Press(Key.K).Tick();
+        Assert.False(rig.Player.WasTriggered(action));
+        rig.Press(Key.L).Tick();
+        Assert.True(rig.Player.WasTriggered(action));
+        Assert.Same(replacement, rig.Player.GetState(action).SourceBinding);
+    }
+
     public partial class ConstantInputModifier : InputModifier
     {
         public override Vector4 Apply(Vector4 value, in ModifierContext context) => Vector4.One;

@@ -115,7 +115,7 @@ internal partial class InputPlayer : IChannelMask
                         cut ??= reason;
                     }
 
-                    if (silenced || entry.Rank > _blockRank || IsFullySuppressed(entry, source, compiled.Keys))
+                    if (silenced || entry.Rank > _blockRank || IsFullySuppressed(compiled))
                     {
                         // Hidden while it gave the action input: taken away, never a release — also when another of the
                         // action's bindings is still read and the action goes on evaluating (applied after the loop).
@@ -504,12 +504,32 @@ internal partial class InputPlayer : IChannelMask
     }
 
     /// <summary>Whether every channel a source reads is consumed above this context or ignored in it.</summary>
-    private bool IsFullySuppressed(ContextEntry entry, InputSource source, SourceKey[] keys)
+    private bool IsFullySuppressed(CompiledBinding binding)
     {
-        if (source == null || source.Kind == SourceKind.None || keys.Length == 0) return false;
-        if (_consumedBy.Count == 0 && _limitedConsumption.Count == 0 && entry.Ignored.Count == 0) return false;
-        for (int i = 0; i < keys.Length; i++)
-            if (!ChannelHidden(entry, Raw.PhysicalOf(keys[i]))) return false;
+        var entry = binding.Entry;
+        if (HasNoChannelMask(entry) || binding.Source == null || binding.Source.Kind == SourceKind.None || binding.Keys.Length == 0)
+            return false;
+
+        // Controller-specific masks depend on live device families. All other masks depend on
+        // the compiled context order, the ignored-until-release set, and the raw key aliases.
+        if (_limitedConsumption.Count != 0) return AllChannelsHidden(binding);
+        int physicalKeys = Raw.PhysicalKeyVersion;
+        if (binding.MaskVersion != _maskVersion || binding.MaskPhysicalKeyVersion != physicalKeys)
+        {
+            binding.FullySuppressed = AllChannelsHidden(binding);
+            binding.MaskVersion = _maskVersion;
+            binding.MaskPhysicalKeyVersion = physicalKeys;
+        }
+        return binding.FullySuppressed;
+    }
+
+    private bool HasNoChannelMask(ContextEntry entry)
+        => entry.Ignored.Count == 0 && (entry.Rank == 0 || (_consumedBy.Count == 0 && _limitedConsumption.Count == 0));
+
+    private bool AllChannelsHidden(CompiledBinding binding)
+    {
+        foreach (var key in binding.Keys)
+            if (!ChannelHidden(binding.Entry, Raw.PhysicalOf(key))) return false;
         return true;
     }
 
@@ -534,6 +554,7 @@ internal partial class InputPlayer : IChannelMask
     /// </summary>
     private int ConsumingRank(ContextEntry entry, in SourceKey key)
     {
+        if (entry.Rank == 0) return -1;
         if (_consumedBy.TryGetValue(key, out var rank) && rank < entry.Rank) return rank;
         if (key.Device == SourceKey.AnyDevice) return -1;
         var wildcard = key with { Device = SourceKey.AnyDevice };
@@ -617,7 +638,7 @@ internal partial class InputPlayer : IChannelMask
     };
 
     bool IChannelMask.IsMasked(in SourceKey exactKey)
-        => _readEntry != null && (ChannelHidden(_readEntry, Raw.PhysicalOf(exactKey)) || OtherController(exactKey));
+        => _readEntry != null && ((!HasNoChannelMask(_readEntry) && ChannelHidden(_readEntry, Raw.PhysicalOf(exactKey))) || OtherController(exactKey));
 
     /// <summary>
     /// A pad's or XR controller's channel while reading a mapping limited to other kinds of controller
@@ -655,7 +676,7 @@ internal partial class InputPlayer : IChannelMask
     bool ISourceReader.WasCanceled(in SourceKey key, out InputEndReason reason) => Raw.WasCanceled(key, out reason);
 
     private bool HiddenFromRead(in SourceKey key)
-        => _readEntry != null && key.Device != SourceKey.AnyDevice && (ChannelHidden(_readEntry, Raw.PhysicalOf(key)) || OtherController(key));
+        => _readEntry != null && key.Device != SourceKey.AnyDevice && ((IChannelMask)this).IsMasked(key);
 
     Vector2 ISourceReader.ReadStick(JoyAxis x, JoyAxis y, int device) => Raw.ReadStick(x, y, device, _readEntry != null ? this : null);
 

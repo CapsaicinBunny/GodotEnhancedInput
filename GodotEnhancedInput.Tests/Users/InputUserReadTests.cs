@@ -288,6 +288,77 @@ public sealed class InputUserReadTests
 
     // A frame's snapshot is immutable, provenance included: the device is resolved at the publication, so a different
     // pad that reconnects under the same index later never changes whom the published input came from.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LazyLoopViewsCreatedInACallbackKeepExactCounts(bool processAlreadyExists)
+    {
+        var jump = Make.Action("jump");
+        using var rig = new Rig().Add(Make.Context("Gameplay", Make.Bind(jump, Key.Space)));
+        var player = rig.Player;
+        InputFrame process = processAlreadyExists ? player.ProcessFrame : null;
+        InputFrame physics = null;
+        ActionSnapshot callbackSnapshot = null;
+        using var subscription = player.Bind(jump, ActionEvents.Started, _ =>
+        {
+            if (physics != null) return;
+            process ??= player.ProcessFrame;
+            physics = player.PhysicsFrame;
+            callbackSnapshot = physics.GetState(jump);
+        });
+
+        rig.Press(Key.Space).Release(Key.Space).Press(Key.Space).Release(Key.Space).Tick();
+        Assert.NotNull(callbackSnapshot);
+        Assert.Equal(1, callbackSnapshot.PressCount);
+        Assert.Equal(0, callbackSnapshot.ReleaseCount);
+        player.PublishFrameIfUsed(InputLoop.Process);
+        player.PublishFrameIfUsed(InputLoop.Physics);
+
+        foreach (var frame in new[] { process, physics })
+        {
+            var state = frame.GetState(jump);
+            Assert.Equal(2, state.PressCount);
+            Assert.Equal(2, state.ReleaseCount);
+            Assert.Equal(2, state.StartedCount);
+            Assert.Equal(2, state.CompletedCount);
+            Assert.Equal(0, state.CanceledCount);
+        }
+        Assert.Equal(1, callbackSnapshot.PressCount);
+        Assert.Equal(0, callbackSnapshot.ReleaseCount);
+    }
+
+    [Fact]
+    public void CallbackRecompilationKeepsTheCapturedBindingAddressAndSource()
+    {
+        var jump = Make.Action("jump");
+        var primary = Make.Bind(jump, Key.Space);
+        primary.Id = "primary";
+        var alternate = Make.Bind(jump, Key.Enter);
+        alternate.Id = "alternate";
+        var context = Make.Context("Gameplay", primary, alternate);
+        using var rig = new Rig().Add(context);
+        var player = rig.Player;
+        ActionSnapshot captured = null;
+        using var subscription = player.Bind(jump, ActionEvents.Started, _ =>
+        {
+            if (captured != null) return;
+            captured = player.SnapshotOf(jump);
+            primary.Id = "renamed";
+            context.Bindings[0] = alternate;
+            context.Bindings[1] = primary;
+            context.NotifyBindingsChanged();
+        });
+
+        rig.Press(Key.Space).Tick();
+        Assert.NotNull(captured);
+        Assert.Equal(new BindingAddress(context, "primary"), captured.Provenance.Address);
+        Assert.Equal(SourceKey.ForKey(Key.Space), captured.Provenance.Source);
+        var started = Assert.Single(captured.EventLog);
+        Assert.Equal(new BindingAddress(context, "primary"), started.Provenance.Address);
+        Assert.Equal(SourceKey.ForKey(Key.Space), started.Provenance.Source);
+        Assert.Equal(new BindingAddress(context, "renamed"), player.SnapshotOf(jump).Provenance.Address);
+    }
+
     [Fact]
     public void AFramesProvenance_IsTakenAtThePublication_NotWhenItIsRead()
     {

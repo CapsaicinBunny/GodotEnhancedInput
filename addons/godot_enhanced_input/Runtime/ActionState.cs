@@ -443,6 +443,7 @@ public readonly struct InputProvenance
         Source = source;
         Device = device;
         DeviceId = device?.Id ?? string.Empty;
+        _bindingId = binding?.Id;
         PassThrough = passThrough;
     }
 
@@ -453,7 +454,9 @@ public readonly struct InputProvenance
     public EnhancedInputMappingContext Context { get; }
 
     /// <summary>The binding's address (context and binding id); empty for injected input.</summary>
-    public BindingAddress Address => BindingAddress.OrNone(Context, Binding);
+    public BindingAddress Address => Context != null && !string.IsNullOrEmpty(_bindingId) ? new BindingAddress(Context, _bindingId) : default;
+
+    private readonly string _bindingId;
 
     /// <summary>The exact channel (key, button, axis with its device or finger), when known.</summary>
     public SourceKey? Source { get; }

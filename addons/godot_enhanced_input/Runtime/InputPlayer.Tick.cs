@@ -207,7 +207,7 @@ internal partial class InputPlayer
         if (_readers.Count == 0) return;
         for (int i = 0; i < _affected.Count; i++)
         {
-            if (!_readers.TryGetValue(_affected[i].Action, out var readers)) continue;
+            if (_affected[i].Readers is not { } readers) continue;
             for (int r = 0; r < readers.Count; r++) AddAffected(readers[r]);
         }
     }
@@ -359,6 +359,7 @@ internal partial class InputPlayer
             entry.PlanCount = count;
             var added = _layout?.AddedBindings(context);
             int slots = count + (added?.Count ?? 0);
+            if (entry.Memories.Length < slots) Array.Resize(ref entry.Memories, slots);
             if (entry.CompiledSlots.Length < slots) Array.Resize(ref entry.CompiledSlots, slots);
             else Array.Clear(entry.CompiledSlots, slots, entry.CompiledSlots.Length - slots);
 
@@ -389,6 +390,8 @@ internal partial class InputPlayer
             for (int k = 0; k < compiled.Keys.Length; k++) AddKeyAction(compiled.Keys[k], program);
         }
         ScheduleReaders();
+        foreach (var (action, program) in _programs)
+            _readers.TryGetValue(action, out program.Readers);
 
         // Drop lists of actions no longer bound (keeps the dictionary from growing forever).
         _keyActions.Clear();
@@ -465,6 +468,8 @@ internal partial class InputPlayer
 
     // Who reads whom: when an action is evaluated at an input event, the actions reading it are evaluated there too.
     private readonly Dictionary<EnhancedInputAction, List<ActionProgram>> _readers = new();
+    private readonly List<SourceKey> _readerKeyScratch = new();
+    private ReadCollector _readerScratch;
 
     /// <summary>
     /// For every bound action whose triggers or modifiers (its bindings' or its own, as the layout has them) read other
@@ -476,8 +481,8 @@ internal partial class InputPlayer
     /// </summary>
     private void ScheduleReaders()
     {
-        var collector = new ReadCollector(FindAction);
-        var keys = new List<SourceKey>();
+        var collector = _readerScratch ??= new ReadCollector(FindAction);
+        var keys = _readerKeyScratch;
         foreach (var (action, program) in _programs)
         {
             var list = program.Bindings;
@@ -517,6 +522,8 @@ internal partial class InputPlayer
                 foreach (var key in keys) AddKeyAction(key, program);
             }
         }
+        collector.Clear();
+        keys.Clear();
     }
 
     // One binding into the plan, as the layout resolves it (skipped when disabled there or outside the mode's groups).
@@ -558,6 +565,7 @@ internal partial class InputPlayer
         compiled.Triggers = Snapshot(resolved.Triggers, compiled.Triggers);
         compiled.HasTriggers = HasTriggers(compiled.Triggers);
         compiled.PairedTapDistance = 0;
+        compiled.MaskVersion = 0;
         _plan.Add(compiled);
 
         if (source != null && UsesSensors(source)) _sensorSources.Add(source);
@@ -674,6 +682,7 @@ internal partial class InputPlayer
     }
 
     private bool _consumptionDirty = true;
+    private ulong _maskVersion = 1;
     private int _seenConsumptionVersion, _seenPhysicalKeyVersion;
 
     private void RefreshConsumption()
@@ -684,6 +693,7 @@ internal partial class InputPlayer
             return;
 
         _consumptionDirty = false;
+        _maskVersion++;
         _seenConsumptionVersion = consumptionVersion;
         _seenPhysicalKeyVersion = physicalKeyVersion;
         _consumedBy.Clear();
@@ -726,7 +736,9 @@ internal partial class InputPlayer
         _keyScratch.Clear();
         foreach (var key in entry.Ignored)
             if (ReadRaw(key, null) == Vector4.Zero) _keyScratch.Add(key);
+        if (_keyScratch.Count == 0) return;
         foreach (var key in _keyScratch) entry.Ignored.Remove(key);
+        _maskVersion++;
     }
 
     // ------------------------------------------------------------------
@@ -849,12 +861,16 @@ internal partial class InputPlayer
     {
         if (CallbacksSuspended) return;
         var origin = Provenance(state);
-        var user = OwningUser?.View();
-        var args = new ActionEventArgs(OwningUser == null ? this : null, user, action, flag, state, origin, StepClock);
-        state.Log(_tick, new ActionEventRecord(flag, args.Timestamp, args.EndReason, origin));
+        double timestamp = StepClock;
+        var endReason = flag is ActionEvents.Completed or ActionEvents.Canceled ? (InputEndReason?)state.EndReason : null;
+        state.Log(_tick, new ActionEventRecord(flag, timestamp, endReason, origin));
         if (_captureFrameChanges) MarkFrameChange(state);
 
-        if (_subscriptions.TryGetValue(action, out var list))
+        _subscriptions.TryGetValue(action, out var list);
+        var args = list is { Count: > 0 } || ActionEventRaised != null
+            ? new ActionEventArgs(OwningUser == null ? this : null, OwningUser?.View(), action, flag, state, origin, timestamp)
+            : default;
+        if (list != null)
         {
             int count = list.Count;
             for (int i = 0; i < count && i < list.Count; i++)
@@ -881,7 +897,7 @@ internal partial class InputPlayer
             ActionEvents.Completed => SignalName.ActionCompleted,
             _ => SignalName.ActionCanceled,
         };
-        if (ActionEventsOf(action) is { Count: > 0 } && MomentOf(flag) is { } moment) QueueActionMoment(action, moment);   // the action's own events
+        if (MomentOf(flag) is { } moment && ActionEventsOf(action) is { Count: > 0 }) QueueActionMoment(action, moment);
         if (!EmitActionSignals || CallbacksSuspended) return;
         // A user's signals are its handle's: the one a script connects to (skipped when no handle is held).
         GodotObject target = this;
@@ -891,6 +907,7 @@ internal partial class InputPlayer
             target = view;
             signal = UserSignalOf(flag);
         }
+        if (!target.HasConnections(signal)) return;
         // The argument list and the action's variant are reused, so emitting does not allocate.
         if (!state.SignalArgReady)
         {
