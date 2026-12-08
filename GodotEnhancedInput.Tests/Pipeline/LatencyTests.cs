@@ -326,10 +326,14 @@ public sealed class LatencyTests(EngineFixture fixture)
                 var publish = new double[samples];
                 int missed = 0;
                 long bytes = 0;
+                int worstSample = -1;
+                int worstGen0 = 0, worstGen1 = 0, worstGen2 = 0;
+                long worstBytes = 0;
                 double tickToUs = 1_000_000.0 / Stopwatch.Frequency;
                 for (int s = 0; s < samples; s++)
                 {
                     long before = GC.GetAllocatedBytesForCurrentThread();
+                    int gen0 = GC.CollectionCount(0), gen1 = GC.CollectionCount(1), gen2 = GC.CollectionCount(2);
                     if (workload == "context switch every tick")
                     {
                         if ((s & 1) == 0) player.AddContext(menu, 100);
@@ -346,15 +350,26 @@ public sealed class LatencyTests(EngineFixture fixture)
                     system.PublishFrames(InputLoop.Process);
                     long published = Stopwatch.GetTimestamp();
                     if (!player.ProcessFrame.WasPressed(probe) || dispatchedAt == 0) missed++;
-                    bytes = Math.Max(bytes, GC.GetAllocatedBytesForCurrentThread() - before);
+                    long sampleBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                    bytes = Math.Max(bytes, sampleBytes);
                     intake[s] = (fed - start) * tickToUs;
                     dispatch[s] = ((dispatchedAt == 0 ? ticked : dispatchedAt) - fed) * tickToUs;
                     evaluate[s] = (ticked - fed) * tickToUs;
                     publish[s] = (published - ticked) * tickToUs;
+                    if (worstSample < 0 || evaluate[s] > evaluate[worstSample])
+                    {
+                        worstSample = s;
+                        worstBytes = sampleBytes;
+                        worstGen0 = GC.CollectionCount(0) - gen0;
+                        worstGen1 = GC.CollectionCount(1) - gen1;
+                        worstGen2 = GC.CollectionCount(2) - gen2;
+                    }
                     Feed(up);
                     system.Tick(Rig.Dt);
                     system.PublishFrames(InputLoop.Process);
                 }
+                Console.WriteLine($"latency [{workload}] worst tick sample {worstSample}: " +
+                    $"{evaluate[worstSample]:F2} µs, {worstBytes} bytes, collections by generation {worstGen0}/{worstGen1}/{worstGen2}");
                 Report(workload, "intake", intake);
                 Report(workload, "event to Started callback", dispatch);
                 Report(workload, "tick (evaluation + dispatch)", evaluate);

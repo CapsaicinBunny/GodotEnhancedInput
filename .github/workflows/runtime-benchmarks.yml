@@ -7,6 +7,7 @@ on:
       - 'addons/godot_enhanced_input/**'
       - 'GodotEnhancedInput.Tests/Pipeline/**'
       - '.github/workflows/runtime-benchmarks.yml'
+      - 'GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1'
   workflow_dispatch:
 
 permissions:
@@ -83,6 +84,10 @@ jobs:
           suite candidate-1 "$GITHUB_WORKSPACE"
           suite candidate-2 "$GITHUB_WORKSPACE"
           suite baseline-2 "$RUNNER_TEMP/gei-phase3"
+
+      - name: Summarize performance and check deterministic gates
+        shell: pwsh
+        run: ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks
 
       - name: Upload performance and allocation measurements
         if: always()
