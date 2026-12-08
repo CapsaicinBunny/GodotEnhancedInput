@@ -3,7 +3,7 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
-## [1.0.0-beta.1] — Phase 3 and the user-based input API
+## [1.0.0-alpha.1] — Phase 3 and the user-based input API
 
 ### Added
 - `InputUser` (phase 3, first step): `EnhancedInput.CreateUser(InputRoute.Manual(), options)`, `Users`, `GetUser(id)`,
