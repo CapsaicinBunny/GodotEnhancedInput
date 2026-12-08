@@ -129,30 +129,70 @@ async function versionNavigation ()
   const { current, versions } = await response.json();
   const active = versions.find( version => version.id === current );
   if ( !active ) return;
-  if ( versions.length === 1 )
-  {
-    brand.after( element( "span", "gei-doc-version", active.label ) );
-    return;
-  }
-
-  const picker = element( "select", "form-select gei-doc-version" );
-  picker.setAttribute( "aria-label", "Documentation version" );
+  const picker = element( "details", "gei-doc-version" );
+  const summary = element( "summary", "gei-version-trigger" );
+  summary.append( element( "span", "gei-version-prefix", "Version" ), element( "strong", "", active.label ) );
+  appendStatus( summary, active );
+  const panel = element( "div", "gei-version-panel" );
+  const archive = document.querySelector( "#version-archive + p" );
+  const list = element( "ul", "gei-version-list" );
+  const archiveList = element( "ul", "gei-version-list gei-version-archive" );
   for ( const version of versions )
   {
-    const option = element( "option", "", version.label );
-    option.value = version.id;
-    option.selected = version.id === current;
-    picker.append( option );
+    const row = element( "li" );
+    const choice = editionLink( version );
+    if ( version.id === current ) choice.setAttribute( "aria-current", "true" );
+    else choice.addEventListener( "click", event =>
+    {
+      if ( event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) return;
+      event.preventDefault();
+      openEdition( version );
+    } );
+    row.append( choice );
+    list.append( row );
+
+    if ( archive )
+    {
+      const archived = element( "li" );
+      archived.append( editionLink( version ) );
+      archiveList.append( archived );
+    }
   }
+  const allVersions = element( "a", "gei-version-all", "Version archive" );
+  allVersions.href = new URL( "versions.html", site ).href;
+  panel.append( list, allVersions );
+  picker.append( summary, panel );
   brand.after( picker );
-  picker.addEventListener( "change", async () =>
+  archive?.after( archiveList );
+  document.addEventListener( "click", event =>
   {
-    const version = versions.find( item => item.id === picker.value );
-    if ( !version ) return;
+    if ( !picker.contains( event.target ) ) picker.open = false;
+  } );
+  picker.addEventListener( "keydown", event =>
+  {
+    if ( event.key !== "Escape" || !picker.open ) return;
+    picker.open = false;
+    summary.focus();
+  } );
+
+  function appendStatus ( container, version )
+  {
+    if ( version.status ) container.append( element( "span", "gei-version-status", version.status ) );
+  }
+
+  function editionLink ( version )
+  {
+    const link = element( "a", "gei-version-choice", version.label );
+    link.href = new URL( version.href, site ).href;
+    appendStatus( link, version );
+    return link;
+  }
+
+  async function openEdition ( version )
+  {
     const destination = new URL( version.href, site );
     const page = location.pathname.slice( site.pathname.length );
     const equivalent = new URL( page, destination );
-    picker.disabled = true;
     try
     {
       const exists = await fetch( equivalent, { method: "HEAD" } );
@@ -166,7 +206,7 @@ async function versionNavigation ()
     }
     catch { /* Open the selected documentation home if the page cannot be found. */ }
     location.assign( destination );
-  } );
+  }
 }
 
 async function apiNavigation ()

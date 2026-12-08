@@ -83,8 +83,13 @@ function publish() {
       }
     }
 
+    const prereleaseStatuses = new Map([['alpha', 'Alpha'], ['beta', 'Beta'], ['rc', 'RC']]);
     const choices = prefix => versions.map(({ tag, pre }) => ({
-      id: tag, label: pre.length ? `${tag} (prerelease)` : tag, href: `${prefix}${tag}/`,
+      id: tag,
+      label: tag,
+      status: pre.length ? prereleaseStatuses.get(pre[0].toLowerCase()) ?? 'Prerelease'
+        : tag === preferred.tag ? 'Current' : 'Release',
+      href: `${prefix}${tag}/`,
     }));
     manifest(assembled, preferred.tag, choices('versions/'));
     for (const { tag } of versions) manifest(join(assembled, 'versions', tag), tag, choices('../'));
@@ -100,7 +105,7 @@ switch (process.argv[2]) {
   case 'preview': {
     const version = pluginVersion(readFileSync(join(repo, 'addons/godot_enhanced_input/plugin.cfg'), 'utf8'));
     const output = process.argv[3] ? resolve(process.argv[3]) : site;
-    manifest(output, 'preview', [{ id: 'preview', label: version ? `Preview · ${version}` : 'Preview', href: './' }]);
+    manifest(output, 'preview', [{ id: 'preview', label: version ? `v${version}` : 'Development', status: 'Preview', href: './' }]);
     break;
   }
   case 'publish':
