@@ -252,7 +252,7 @@ public class ApiBoundaryTests
         {
             "create_user", "get_users", "get_device_users", "transfer_device", "window_route", "device_route", "manual_route",
             "get_devices", "get_device", "find_action", "feed_event", "tick",
-            "get_reconnect_candidates", "is_joypad_reconnect_pending", "resolve_joypad_reconnect",
+            "get_reconnect_candidates", "is_joypad_reconnect_pending", "is_joypad_reconnect_correctable", "resolve_joypad_reconnect",
         });
     }
 

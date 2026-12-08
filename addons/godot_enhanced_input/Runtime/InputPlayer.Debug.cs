@@ -3,7 +3,7 @@ using System.Text;
 
 namespace GodotEnhancedInput;
 
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>
     /// The player's state as text for logs and overlays: devices, contexts in priority order with

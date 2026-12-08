@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// Evaluating one action: reading its bindings with consumption and ignore-until-release applied,
 /// modifiers, triggers, accumulation, and the phase state machine.
 /// </summary>
-public partial class InputPlayer : IChannelMask
+internal partial class InputPlayer : IChannelMask
 {
     /// <summary>
     /// Evaluates one action for this tick.

@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>Reading actions (polling), subscribing to their events, and feeding them values from code.</summary>
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>
     /// Feeds a value to an action for the next tick only, as if from an extra binding with no

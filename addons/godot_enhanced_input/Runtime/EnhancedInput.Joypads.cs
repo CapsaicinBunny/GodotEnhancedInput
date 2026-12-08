@@ -57,11 +57,30 @@ public partial class EnhancedInput
         var a = new Ambiguity { Pending = returning ? null : info };
         a.Entries.AddRange(_claimed);
         _ambiguous[device] = a;
-        UserState chosen = null;
-        if (returning)
-            foreach (var entry in a.Entries)
-                if (entry.Identity == info) { chosen = entry.Claimer; break; }
-        EmitSignal(SignalName.JoypadReconnectAmbiguous, info, Views(a), chosen?.View());
+        UserState chosen = returning ? ClaimerOf(info) : null;
+        if (a.Pending != null && !HasReconnectListener())
+            GD.PushWarning($"[GodotEnhancedInput] A pad ({info.Name}, index {device}) waits for ResolveJoypadReconnect (ReconnectPolicy.Ask), "
+                           + "but nothing listens to JoypadReconnectAmbiguous: its input reaches no user until the game resolves it.");
+        EmitSignal(SignalName.JoypadReconnectAmbiguous, info, Views(a, device), chosen?.View());
+    }
+
+    // Whether anything listens to JoypadReconnectAmbiguous: a C# handler, or a script connection (the entry whose
+    // target is the host itself is the bridge to C# handlers, not a listener).
+    internal bool HasReconnectListener()
+    {
+        if (backing_JoypadReconnectAmbiguous != null) return true;
+        using var list = Call(GodotObject.MethodName.GetSignalConnectionList, SignalName.JoypadReconnectAmbiguous);   // every copy disposed
+        using var connections = list.AsGodotArray();
+        foreach (var entry in connections)
+        {
+            using (entry)
+            {
+                using var connection = entry.AsGodotDictionary();
+                using var callable = connection["callable"];
+                if (callable.AsCallable().Target != this) return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>What Godot (or the caller) tells about a pad that just connected.</summary>
@@ -105,34 +124,54 @@ public partial class EnhancedInput
     /// </summary>
     [Signal] public delegate void JoypadReconnectAmbiguousEventHandler(InputDeviceInfo device, Godot.Collections.Array<InputUser> candidates, InputUser chosen);
 
-    /// <summary>The users a just-connected pad could belong to (empty when there is no doubt).</summary>
+    /// <summary>
+    /// The users a just-connected pad could belong to, while its question is open (empty when there is no doubt, or
+    /// once it was resolved): the open users whose routes claim, now, a missing pad of its model, lost first, first. A
+    /// user that closed, changed its route or had the missing pad's claim transferred away is no candidate any more;
+    /// the user the claim went to is.
+    /// </summary>
     public IReadOnlyList<InputUser> GetReconnectCandidates(InputDeviceInfo device)
     {
         var users = new List<InputUser>();
         if (AmbiguityOf(device) is { } a)
-            foreach (var entry in a.Entries)
-                if (entry.Claimer.IsOpen) users.Add(entry.Claimer.View());
+            foreach (var entry in LiveEntries(a, device.Index))
+                if (!users.Contains(entry.Claimer.View())) users.Add(entry.Claimer.View());
         return users;
     }
 
-    /// <summary>True while a pad waits for <see cref="ResolveJoypadReconnect"/>: its input reaches nobody.</summary>
+    /// <summary>
+    /// True while a pad waits for <see cref="ResolveJoypadReconnect"/> (<see cref="ReconnectPolicy.Ask"/>): its input
+    /// reaches nobody until then.
+    /// </summary>
     public bool IsJoypadReconnectPending(InputDeviceInfo device)
         => device != null && AmbiguityOf(device) is { Pending: { } pending } && pending == device && pending.IsDeviceConnected;
 
     /// <summary>
-    /// Says whose pad a doubtful reconnection is (see <see cref="JoypadReconnectAmbiguous"/>): the pad becomes the
-    /// missing pad that user's route claims, and goes back to it; a pad given to another user by
-    /// <see cref="ReconnectPolicy.Automatic"/> is missing again for that user (a physical loss for it). Works until the
-    /// pad disconnects. False when the user is not a candidate.
+    /// True while a pad that went back to a user on its own (<see cref="ReconnectPolicy.Automatic"/>, lost first) can
+    /// still be given to another candidate with <see cref="ResolveJoypadReconnect"/>: until it is, once, or until the pad
+    /// disconnects.
+    /// </summary>
+    public bool IsJoypadReconnectCorrectable(InputDeviceInfo device)
+        => device != null && AmbiguityOf(device) is { Pending: null } a
+           && LiveEntries(a, device.Index).Exists(e => e.Identity != device);   // another candidate's pad, not where it went
+
+    /// <summary>
+    /// Answers the question about a doubtful reconnection (see <see cref="JoypadReconnectAmbiguous"/>), in either of its
+    /// two cases: it resolves a pad that waits (<see cref="IsJoypadReconnectPending"/>), or corrects where a pad went on
+    /// its own (<see cref="IsJoypadReconnectCorrectable"/>). The pad becomes the missing pad the user's route claims now,
+    /// and goes back to it; a user it had gone to has it missing again (a physical loss for that user). The question is
+    /// then closed. False when the user is not a candidate now (closed, or its route no longer claims such a pad).
     /// </summary>
     public bool ResolveJoypadReconnect(InputDeviceInfo device, InputUser user)
     {
         if (device == null || user == null || !IsInstanceValid(user) || !user.IsOpen || AmbiguityOf(device) is not { } a) return false;
         int index = device.Index;
-        int e = a.Entries.FindIndex(x => x.Claimer == user.State || user.State.Route.ClaimsDevice(x.Identity));
+        var live = LiveEntries(a, index);
+        int e = live.FindIndex(x => x.Claimer == user.State || user.State.Route.ClaimsDevice(x.Identity));
         if (e < 0 || !_readings.TryGetValue(index, out var reading)) return false;
-        var target = a.Entries[e];
+        var target = live[e];
         var current = ConnectedJoypadAt(index);
+        _ambiguous.Remove(index);   // answered: no more candidates, nothing more to correct
         if (current == target.Identity) return true;
 
         // The pad now is another record: for the users of the one it was, that is a physical loss.
@@ -170,12 +209,27 @@ public partial class EnhancedInput
     internal bool IsJoypadReconnectPending(int index)
         => _ambiguous.TryGetValue(index, out var a) && a.Pending != null && a.Pending.IsDeviceConnected;
 
-    private static Godot.Collections.Array<InputUser> Views(Ambiguity a)
+    private Godot.Collections.Array<InputUser> Views(Ambiguity a, int index)
     {
         var list = new Godot.Collections.Array<InputUser>();
-        foreach (var entry in a.Entries)
-            if (entry.Claimer.IsOpen) list.Add(entry.Claimer.View());
+        foreach (var entry in LiveEntries(a, index))
+            if (!list.Contains(entry.Claimer.View())) list.Add(entry.Claimer.View());
         return list;
+    }
+
+    // A question's candidates as they stand now: each missing pad of the question that is still missing (or is the pad
+    // the question is about, when it went back on its own), with the first open user whose route claims it now. A pad
+    // another question gave back meanwhile, or that no open route claims any more, drops out.
+    private List<(InputDeviceInfo Identity, UserState Claimer, int OldIndex)> LiveEntries(Ambiguity a, int index)
+    {
+        var live = new List<(InputDeviceInfo, UserState, int)>(a.Entries.Count);
+        var current = ConnectedJoypadAt(index);
+        foreach (var entry in a.Entries)
+        {
+            if (entry.Identity.IsDeviceConnected && entry.Identity != current) continue;
+            if (ClaimerOf(entry.Identity) is { } claimer) live.Add((entry.Identity, claimer, entry.OldIndex));
+        }
+        return live;
     }
 
     // The first open user whose route claims a device explicitly, or null.

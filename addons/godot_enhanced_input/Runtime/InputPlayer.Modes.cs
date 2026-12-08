@@ -4,7 +4,7 @@ using Godot.Collections;
 
 namespace GodotEnhancedInput;
 
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>Raised when the active mode changes.</summary>
     [Signal] public delegate void ModeChangedEventHandler(InputMode mode);

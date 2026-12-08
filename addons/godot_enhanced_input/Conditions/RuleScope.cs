@@ -11,8 +11,8 @@ namespace GodotEnhancedInput;
 [SuppressMessage("Style", "IDE1006:Naming Styles", Justification = "Called by name from rules, in GDScript's style.")]
 public partial class RuleScope : RefCounted
 {
-    /// <summary>The player the rule is asked about.</summary>
-    public InputPlayer Player { get; set; }
+    /// <summary>The runtime the rule is asked about (set by <see cref="RuleCondition"/> for one evaluation).</summary>
+    internal InputPlayer Player { get; set; }
 
     /// <summary>
     /// The action names the rule spells out (null: any). A name outside it, built while the rule runs, finds nothing,
@@ -101,10 +101,10 @@ public partial class RuleScope : RefCounted
     public bool joint_tracked(string action, string joint)
         => Find(action) is { } a && ActionStatusCondition.Holds(Player.GetValue(a), ActionStatus.JointTracked, joint);
 
-    /// <summary>A player setting (0 when not set).</summary>
+    /// <summary>A user setting (0 when not set).</summary>
     public double setting(string name) => Player?.GetSetting(name, 0) ?? 0;
 
-    /// <summary>Whether a player setting is on (not zero).</summary>
+    /// <summary>Whether a user setting is on (not zero).</summary>
     public bool flag(string name) => Player?.GetFlag(name) ?? false;
 
     /// <summary>The kind of device last used: "KeyboardMouse", "Joypad", "Touch", "Pen", "Other"…</summary>
@@ -120,6 +120,9 @@ public partial class RuleScope : RefCounted
     public bool context(string idOrName)
         => Player?.FindContext(idOrName) is { } found && Player.HasContext(found);
 
-    /// <summary>The player's input time, in seconds.</summary>
+    /// <summary>The user the rule is asked about, or null (a test or a tool).</summary>
+    public InputUser user() => StepReads.User(Player);
+
+    /// <summary>The user's input time, in seconds.</summary>
     public double time() => Player?.InputTime ?? 0;
 }

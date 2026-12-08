@@ -4,7 +4,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>Raised when the profile changes what a rebindable binding reads.</summary>
     [Signal] public delegate void BindingsChangedEventHandler();

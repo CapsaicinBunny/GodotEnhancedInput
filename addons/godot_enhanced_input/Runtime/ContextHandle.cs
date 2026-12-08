@@ -34,11 +34,10 @@ public sealed partial class ContextHandle : RefCounted
         ? this
         : throw new ObjectDisposedException(nameof(ContextHandle), "This context handle was disposed (which released its hold).");
 
-    /// <summary>The user the context is active on, or null for a player's handle.</summary>
+    /// <summary>The user the context is active on (null only for an internal runtime's handle).</summary>
     public InputUser User => Live._owner?.View();
 
-    /// <summary>The player the context is active on, or null for a user's handle.</summary>
-    public InputPlayer Player => Live._owner == null ? _runtime : null;
+    internal InputPlayer Player => Live._owner == null ? _runtime : null;
 
     internal UserState Owner => _owner;
 

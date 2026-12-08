@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// can also be used on its own (feed events with <see cref="FeedEvent(InputEvent)"/> and call
 /// <see cref="Tick"/>), which is how the tests drive it.
 /// </summary>
-public partial class InputPlayer : Node, ISourceReader
+internal partial class InputPlayer : Node, ISourceReader
 {
     /// <summary>Raised when an action starts (leaves idle).</summary>
     [Signal] public delegate void ActionStartedEventHandler(EnhancedInputAction action);

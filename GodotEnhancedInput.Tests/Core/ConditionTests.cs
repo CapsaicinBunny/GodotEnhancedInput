@@ -119,9 +119,19 @@ public class ConditionTests
         byFunction.Evaluate(rig.Player).Should().BeTrue();
         byFunction.Describe().Should().Be("ready");
 
-        var byCallable = new PredicateCondition { Callable = Callable.From((InputPlayer player) => player != null) };
-        byCallable.Evaluate(rig.Player).Should().BeTrue();
-        new PredicateCondition().Evaluate(rig.Player).Should().BeFalse("nothing decides");
+        // A callable gets the user (an InputUser), never the internal runtime.
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            InputUser seen = null;
+            var byCallable = new PredicateCondition { Callable = Callable.From((RuleScope scope) => { seen = scope.user(); return seen != null; }) };
+            byCallable.Evaluate(user).Should().BeTrue();
+            seen.Should().BeSameAs(user);
+            byCallable.Evaluate((InputUser)null).Should().BeFalse("no user");
+            new PredicateCondition().Evaluate(user).Should().BeFalse("nothing decides");
+        }
+        finally { host.Free(); }
     }
 
     [Fact]

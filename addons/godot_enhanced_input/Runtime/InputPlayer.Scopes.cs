@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>Shorter reads, contexts held for a scope, input scopes tied to a node, and turning single actions off.</summary>
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>
     /// True on the tick the action's input went down, whatever its triggers do (see <see cref="InputEdges"/>). For the

@@ -86,8 +86,11 @@ public partial class InputSequence : Resource
     [Help("When a run times out, a first step's action firing at that same moment starts a new run at once (off: that press is lost).")]
     [Export] public bool RestartWithLatePress { get; set; }
 
-    /// <summary>Called after each step a player takes in this sequence (the editor's test view listens).</summary>
-    public event Action<InputPlayer, SequenceRun> Stepped;
+    /// <summary>Called after each step a user takes in this sequence, with the user (null for a run made by a tool).</summary>
+    public event Action<InputUser, SequenceRun> Stepped;
+
+    // The same, with the runtime: the editor's test view runs a sequence on a runtime of its own.
+    internal event Action<InputPlayer, SequenceRun> SteppedOnRuntime;
 
     // The graph, indexed: rebuilt when its shape (ids and links) changes.
     private readonly System.Collections.Generic.Dictionary<int, int> _indexById = new();
@@ -412,7 +415,8 @@ public partial class InputSequence : Resource
     {
         EnsureIndexed();
         var phase = StepCore(run, context);
-        Stepped?.Invoke(context.Player, run);
+        SteppedOnRuntime?.Invoke(context.Player, run);
+        Stepped?.Invoke(context.User, run);
         return phase;
     }
 

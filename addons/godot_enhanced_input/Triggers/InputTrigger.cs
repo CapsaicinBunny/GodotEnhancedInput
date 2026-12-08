@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -61,19 +62,29 @@ public sealed class TriggerMemory
 /// <summary>What a trigger is given besides the value.</summary>
 public readonly struct TriggerContext
 {
-    /// <summary>Creates a context from a three-component value.</summary>
-    public TriggerContext(Vector3 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory)
-        : this(new Vector4(value.X, value.Y, value.Z, 0f), kind, delta, player, memory) { }
+    /// <summary>Creates a context from a three-component value, for no user (tests and tools: every read is neutral).</summary>
+    public TriggerContext(Vector3 value, ActionValueKind kind, double delta, TriggerMemory memory)
+        : this(new Vector4(value.X, value.Y, value.Z, 0f), kind, delta, null, memory) { }
 
-    /// <summary>Creates a context (the player does this; tests and tools can too).</summary>
-    public TriggerContext(Vector4 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory)
-        : this(value, kind, delta, player, memory, null) { }
+    /// <summary>Creates a context for no user (tests and tools: every read of another action is neutral).</summary>
+    public TriggerContext(Vector4 value, ActionValueKind kind, double delta, TriggerMemory memory, EnhancedInputAction action = null)
+        : this(value, kind, delta, null, memory, action) { }
 
     /// <summary>
-    /// Creates a context for a structured value (a pose, ray, contact, pen sample or option): <paramref name="value"/>
-    /// is the field the trigger looks at, and <see cref="Sample"/> the whole value, whose flags decide actuation.
+    /// Creates a context for a structured value (a pose, ray, contact, pen sample or option), for no user:
+    /// <paramref name="value"/> is the field the trigger looks at, and <see cref="Sample"/> the whole value, whose flags
+    /// decide actuation.
     /// </summary>
-    public TriggerContext(in ActionValue sample, Vector4 value, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action = null)
+    public TriggerContext(in ActionValue sample, Vector4 value, double delta, TriggerMemory memory, EnhancedInputAction action = null)
+        : this(value, sample.Kind, delta, null, memory, action, new SampleBox { Value = sample }) { }
+
+    internal TriggerContext(Vector3 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory)
+        : this(new Vector4(value.X, value.Y, value.Z, 0f), kind, delta, player, memory) { }
+
+    internal TriggerContext(Vector4 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory)
+        : this(value, kind, delta, player, memory, null) { }
+
+    internal TriggerContext(in ActionValue sample, Vector4 value, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action = null)
         : this(value, sample.Kind, delta, player, memory, action, new SampleBox { Value = sample }) { }
 
     internal TriggerContext(Vector4 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action,
@@ -93,8 +104,7 @@ public readonly struct TriggerContext
     /// <summary>The whole structured value (fields, flags, phase, sample information); the default value for numeric actions.</summary>
     public ActionValue Sample => _sample != null ? _sample.Value : default;
 
-    /// <summary>Creates a context for a trigger of a known action.</summary>
-    public TriggerContext(Vector4 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action)
+    internal TriggerContext(Vector4 value, ActionValueKind kind, double delta, InputPlayer player, TriggerMemory memory, EnhancedInputAction action)
     {
         _sample = null;
         PairedTapDistance = 0f;
@@ -123,14 +133,58 @@ public readonly struct TriggerContext
     /// <summary>Seconds since the previous tick.</summary>
     public double Delta { get; }
 
-    /// <summary>The player being ticked; triggers that depend on other actions ask it (may be null in isolated tests).</summary>
-    public InputPlayer Player { get; }
+    /// <summary>The runtime being ticked (null in isolated tests and tools). Extensions read through the methods below.</summary>
+    internal InputPlayer Player { get; }
 
-    /// <summary>This trigger's memory for this binding and player.</summary>
+    /// <summary>This trigger's memory for this binding and user.</summary>
     public TriggerMemory Memory { get; }
 
     /// <summary>The action being evaluated (null in isolated tests and tools).</summary>
     public EnhancedInputAction Action { get; }
+
+    // ------------------------------------------------------------------
+    //  Reads for extensions: other actions as of the step being evaluated
+    // ------------------------------------------------------------------
+
+    /// <summary>The user being evaluated, or null (a context made in an isolated test or a tool).</summary>
+    public InputUser User => StepReads.User(Player);
+
+    /// <summary>
+    /// Another action's value as of the step being evaluated: an action not evaluated yet in this step is evaluated
+    /// first, so the order bindings are listed in never matters; in a dependency cycle the action being evaluated gives
+    /// its state from its last evaluation. Outside a tick, the last tick's value. The zero value without a user.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public ActionValue Read(EnhancedInputAction action) => StepReads.Read(Player, action);
+
+    /// <summary>
+    /// <see cref="Read(EnhancedInputAction)"/> converted strictly to <typeparamref name="T"/>, with the conversion of
+    /// <see cref="InputUser.Read{T}"/>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    /// <exception cref="NotSupportedException"><typeparamref name="T"/> is not a type actions read as.</exception>
+    /// <exception cref="InvalidCastException">The action's kind does not read as <typeparamref name="T"/>.</exception>
+    public T Read<T>(EnhancedInputAction action) => StepReads.Read<T>(Player, action);
+
+    /// <summary>Like <see cref="Read{T}"/>, but never throws for a conversion: false when there is no usable value.</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public bool TryRead<T>(EnhancedInputAction action, out T value) => StepReads.TryRead(Player, action, out value);
+
+    /// <summary>Another action's phase as of the step being evaluated (see <see cref="Read(EnhancedInputAction)"/>).</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public TriggerPhase GetPhase(EnhancedInputAction action) => StepReads.Phase(Player, action);
+
+    /// <summary>The events another action raises in the step being evaluated (outside a tick: the last tick's).</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public ActionEvents GetEvents(EnhancedInputAction action) => StepReads.Events(Player, action);
+
+    /// <summary>Whether another action's input is down as of the step being evaluated, whatever its triggers say.</summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public bool IsInputDown(EnhancedInputAction action) => StepReads.InputDown(Player, action);
+
+    /// <summary>One of the user's settings (<see cref="InputUserModes.SetSetting"/>), or <paramref name="fallback"/>.</summary>
+    public double GetSetting(string name, double fallback = 0) => StepReads.Setting(Player, name, fallback);
+
 }
 
 /// <summary>

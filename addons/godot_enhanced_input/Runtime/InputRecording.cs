@@ -174,11 +174,8 @@ public sealed class InputRecording
         }
     }
 
-    /// <summary>
-    /// Feeds every recorded tick into a player and ticks it, right away. The player should hold the
-    /// same contexts (and mode, profile and settings) as when the recording was made.
-    /// </summary>
-    public void ReplayInto(InputPlayer player)
+    // Feeds every recorded tick into a runtime and ticks it, right away (ReplayInto(InputUser) and tools).
+    internal void ReplayInto(InputPlayer player)
     {
         if (player == null) return;
         player.StartReplay(this);

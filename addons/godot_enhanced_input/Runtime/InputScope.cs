@@ -34,11 +34,10 @@ public sealed partial class InputScope : RefCounted
         ? this
         : throw new ObjectDisposedException(nameof(InputScope), "This scope handle was disposed (which released it).");
 
-    /// <summary>The user the scope belongs to, or null for a player's.</summary>
+    /// <summary>The user the scope belongs to (null only for an internal runtime's scope).</summary>
     public InputUser User => Live._user?.View();
 
-    /// <summary>The player the scope belongs to, or null for a user's.</summary>
-    public InputPlayer Player => Live._user == null ? _runtime : null;
+    internal InputPlayer Player => Live._user == null ? _runtime : null;
 
     /// <summary>False once released.</summary>
     public bool IsActive => Live._active;

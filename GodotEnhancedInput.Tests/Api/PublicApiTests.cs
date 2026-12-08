@@ -81,11 +81,22 @@ public sealed class PublicApiTests
     {
         string a = Describe(typeof(EnhancedInput).Assembly);
         Assert.Equal(a, Describe(typeof(EnhancedInput).Assembly));
-        Assert.Contains("class GodotEnhancedInput.InputPlayer : Godot.Node", a);
+        Assert.Contains("class GodotEnhancedInput.EnhancedInput : Godot.Node", a);
         Assert.DoesNotContain("InvokeGodotClassMethod", a);
         Assert.DoesNotContain(".MethodName", a);
         Assert.DoesNotContain(".GodotInternal", a);
         Assert.Contains("public static bool op_Equality(", a);
+    }
+
+    // The runtime under the users is internal (phase 3, slice 4e): no public type, member, parameter, event or base
+    // names it, so extensions and games reach it only through InputUser and the extension contexts.
+    [Fact]
+    public void ThePublicApi_NeverExposesTheRuntime()
+    {
+        Assert.False(typeof(InputPlayer).IsPublic);
+        Assert.False(typeof(InputPlayer).IsVisible);
+        string listing = Describe(typeof(EnhancedInput).Assembly);
+        Assert.DoesNotContain("InputPlayer", listing);
     }
 
     [Fact]

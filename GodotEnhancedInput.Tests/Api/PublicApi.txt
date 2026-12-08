@@ -80,7 +80,6 @@ class GodotEnhancedInput.ActionEvent : Godot.Resource, GodotEnhancedInput.IEvent
   public string Describe()
   public string Variable { get; set; }
 readonly struct GodotEnhancedInput.ActionEventArgs
-  public .ctor(GodotEnhancedInput.InputPlayer player, GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.ActionEvents event, GodotEnhancedInput.ActionState state)
   public GodotEnhancedInput.ActionBinding Binding { get; }
   public GodotEnhancedInput.ActionEvents Event { get; }
   public GodotEnhancedInput.ActionValue Value { get; }
@@ -88,7 +87,6 @@ readonly struct GodotEnhancedInput.ActionEventArgs
   public GodotEnhancedInput.EnhancedInputAction Action { get; }
   public GodotEnhancedInput.InputDeviceInfo Device { get; }
   public GodotEnhancedInput.InputEndReason? EndReason { get; }
-  public GodotEnhancedInput.InputPlayer Player { get; }
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.SourceKey? Source { get; }
   public GodotEnhancedInput.TriggerPhase Phase { get; }
@@ -187,6 +185,7 @@ sealed class GodotEnhancedInput.ActionSnapshot
   public GodotEnhancedInput.TriggerPhase Phase { get; }
   public GodotEnhancedInput.TriggerPhase PreviousPhase { get; }
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionEventRecord> EventLog { get; }
+  public bool EventLogTruncated { get; }
   public bool IsInputDown { get; }
   public bool IsTracked { get; }
   public double ElapsedSeconds { get; }
@@ -194,6 +193,7 @@ sealed class GodotEnhancedInput.ActionSnapshot
   public double TriggeredSeconds { get; }
   public int CanceledCount { get; }
   public int CompletedCount { get; }
+  public int DroppedEventCount { get; }
   public int PressCount { get; }
   public int ReleaseCount { get; }
   public int StartedCount { get; }
@@ -268,7 +268,6 @@ sealed class GodotEnhancedInput.ActionSubscription : Godot.RefCounted
   public GodotEnhancedInput.ActionEvents Events { get; }
   public GodotEnhancedInput.EnhancedInputAction Action { get; }
   public GodotEnhancedInput.EnhancedInputAction get_action()
-  public GodotEnhancedInput.InputPlayer Player { get; }
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public bool IsActive { get; }
@@ -604,11 +603,11 @@ class GodotEnhancedInput.BranchModifier : GodotEnhancedInput.InputModifier
   public GodotEnhancedInput.EnhancedInputAction Action { get; set; }
   public GodotEnhancedInput.InputCondition When { get; set; }
   public System.Collections.Generic.IEnumerable<Godot.Collections.Array<GodotEnhancedInput.InputModifier>> Chains()
-  public bool Holds(GodotEnhancedInput.InputPlayer player)
+  public bool Holds(GodotEnhancedInput.InputUser user)
   public bool UsesAction { get; }
-  public float BlendWeight(GodotEnhancedInput.InputPlayer player)
+  public float BlendWeight(GodotEnhancedInput.InputUser user)
   public float Weight { get; set; }
-  public int CaseIndex(GodotEnhancedInput.InputPlayer player)
+  public int CaseIndex(GodotEnhancedInput.InputUser user)
   public override Godot.Vector4 Apply(Godot.Vector4 value, in GodotEnhancedInput.ModifierContext context)
   public override bool ReadsOtherActions { get; }
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
@@ -908,10 +907,17 @@ enum GodotEnhancedInput.ConditionCheck : int
   Always = 0
   AtPress = 1
 readonly struct GodotEnhancedInput.ConditionContext
-  public .ctor(GodotEnhancedInput.InputPlayer player, GodotEnhancedInput.EnhancedInputAction action = null, double delta = 0)
+  public .ctor(GodotEnhancedInput.EnhancedInputAction action, double delta = 0)
+  public GodotEnhancedInput.ActionEvents GetEvents(GodotEnhancedInput.EnhancedInputAction action)
+  public GodotEnhancedInput.ActionValue Read(GodotEnhancedInput.EnhancedInputAction action)
   public GodotEnhancedInput.EnhancedInputAction Action { get; }
-  public GodotEnhancedInput.InputPlayer Player { get; }
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.TriggerPhase GetPhase(GodotEnhancedInput.EnhancedInputAction action)
+  public T Read<T>(GodotEnhancedInput.EnhancedInputAction action)
+  public bool IsInputDown(GodotEnhancedInput.EnhancedInputAction action)
+  public bool TryRead<T>(GodotEnhancedInput.EnhancedInputAction action, out T value)
   public double Delta { get; }
+  public double GetSetting(string name, double fallback = 0)
   public double InputTime { get; }
 static class GodotEnhancedInput.ConditionGraph
   public static System.Collections.Generic.List<GodotEnhancedInput.InputCondition> FindCycle(GodotEnhancedInput.InputCondition root)
@@ -966,7 +972,6 @@ sealed class GodotEnhancedInput.ContextHandle : Godot.RefCounted
   public .ctor()
   public GodotEnhancedInput.EnhancedInputMappingContext Context { get; }
   public GodotEnhancedInput.EnhancedInputMappingContext get_context()
-  public GodotEnhancedInput.InputPlayer Player { get; }
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public bool IsActive { get; }
@@ -1109,7 +1114,7 @@ enum GodotEnhancedInput.ControllerTypes : int
 class GodotEnhancedInput.CooldownTrigger : GodotEnhancedInput.InputTrigger
   protected override GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
   public .ctor()
-  public double Remaining(GodotEnhancedInput.InputPlayer player, GodotEnhancedInput.EnhancedInputAction action)
+  public double Remaining(GodotEnhancedInput.InputUser user, GodotEnhancedInput.EnhancedInputAction action)
   public float CooldownSeconds { get; set; }
   public override GodotEnhancedInput.TriggerRole Role { get; }
   public override bool ReadsOtherActions { get; }
@@ -1535,6 +1540,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputUser> Users { get; }
   public System.Collections.Generic.List<int> ConnectedJoypads { get; }
   public bool FeedEvent(Godot.InputEvent event, GodotEnhancedInput.IntakeStage stage = 0)
+  public bool IsJoypadReconnectCorrectable(GodotEnhancedInput.InputDeviceInfo device)
   public bool IsJoypadReconnectPending(GodotEnhancedInput.InputDeviceInfo device)
   public bool IsMainHost { get; set; }
   public bool ReleaseStuckInput { get; set; }
@@ -1542,6 +1548,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public bool ResolveJoypadReconnect(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser user)
   public bool StopHapticsWhenInactive { get; set; }
   public bool feed_event(Godot.InputEvent event)
+  public bool is_joypad_reconnect_correctable(GodotEnhancedInput.InputDeviceInfo device)
   public bool is_joypad_reconnect_pending(GodotEnhancedInput.InputDeviceInfo device)
   public bool resolve_joypad_reconnect(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser user)
   public bool transfer_device(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser user)
@@ -2103,7 +2110,7 @@ abstract class GodotEnhancedInput.InputCondition : Godot.Resource
   protected static string NameOf(GodotEnhancedInput.EnhancedInputAction action)
   public abstract bool Evaluate(in GodotEnhancedInput.ConditionContext context)
   public abstract string Describe()
-  public bool Evaluate(GodotEnhancedInput.InputPlayer player, GodotEnhancedInput.EnhancedInputAction action = null)
+  public bool Evaluate(GodotEnhancedInput.InputUser user, GodotEnhancedInput.EnhancedInputAction action = null)
   public override string ToString()
   public virtual bool ReadsOtherActions { get; }
   public virtual void CollectActions(System.Collections.Generic.List<GodotEnhancedInput.EnhancedInputAction> into)
@@ -2175,7 +2182,6 @@ sealed class GodotEnhancedInput.InputDeviceInfo : Godot.RefCounted
   public GodotEnhancedInput.InputDeviceKind Kind { get; }
   public GodotEnhancedInput.InputDeviceKind get_kind()
   public GodotEnhancedInput.InputDeviceLayout Layout { get; }
-  public GodotEnhancedInput.InputPlayer Owner { get; }
   public GodotEnhancedInput.JoypadStyle Style { get; }
   public bool CanVibrate { get; }
   public bool HasLight { get; }
@@ -2270,7 +2276,6 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public GodotEnhancedInput.ActionSnapshot GetState(GodotEnhancedInput.EnhancedInputAction action)
   public GodotEnhancedInput.ActionValue Read(GodotEnhancedInput.EnhancedInputAction action)
   public GodotEnhancedInput.InputLoop Loop { get; }
-  public GodotEnhancedInput.InputPlayer Player { get; }
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public GodotEnhancedInput.TriggerPhase GetPhase(GodotEnhancedInput.EnhancedInputAction action)
@@ -2408,307 +2413,6 @@ class GodotEnhancedInput.InputPipelineView : Godot.VBoxContainer
   public System.Collections.Generic.List<System.ValueTuple<string, string, string>> Stages { get; }
   public static GodotEnhancedInput.ProfiledBinding Deciding(GodotEnhancedInput.ProfiledAction a)
   public void Show(GodotEnhancedInput.ProfiledFrame frame, GodotEnhancedInput.ProfiledAction a)
-class GodotEnhancedInput.InputPlayer : Godot.Node, GodotEnhancedInput.IChannelMask, GodotEnhancedInput.ISourceReader
-  protected void EmitSignalActionCanceled(GodotEnhancedInput.EnhancedInputAction action)
-  protected void EmitSignalActionCompleted(GodotEnhancedInput.EnhancedInputAction action)
-  protected void EmitSignalActionOngoing(GodotEnhancedInput.EnhancedInputAction action)
-  protected void EmitSignalActionStarted(GodotEnhancedInput.EnhancedInputAction action)
-  protected void EmitSignalActionTriggered(GodotEnhancedInput.EnhancedInputAction action)
-  protected void EmitSignalBindingsChanged()
-  protected void EmitSignalContextAdded(GodotEnhancedInput.EnhancedInputMappingContext context, int priority)
-  protected void EmitSignalContextRemoved(GodotEnhancedInput.EnhancedInputMappingContext context)
-  protected void EmitSignalInputDeviceChanged(GodotEnhancedInput.InputDeviceKind kind, int joypad)
-  protected void EmitSignalLayoutChanged(string layoutId)
-  protected void EmitSignalModeChanged(GodotEnhancedInput.InputMode mode)
-  protected void EmitSignalRebindCaptureCanceled(string rebindId)
-  protected void EmitSignalRebindCaptured(string rebindId, GodotEnhancedInput.InputSource source)
-  protected void EmitSignalReplayFinished()
-  protected void EmitSignalSequenceEvent(GodotEnhancedInput.EnhancedInputAction action, Godot.StringName name)
-  public .ctor()
-  public Godot.Basis GetViewBasis()
-  public Godot.Basis? ViewBasisOverride { get; set; }
-  public Godot.Camera3D GetViewCamera()
-  public Godot.Camera3D ViewCamera { get; set; }
-  public Godot.Collections.Array<GodotEnhancedInput.InputMode> Modes { get; set; }
-  public Godot.Collections.Array<GodotEnhancedInput.InputTrigger> GetEffectiveTriggers(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context = null)
-  public Godot.Collections.Array<int> JoypadDevices { get; set; }
-  public Godot.Control PointerRegion { get; set; }
-  public Godot.Error ExportProfile(string path)
-  public Godot.Error SaveProfile(string path = null)
-  public Godot.Error SaveProfileAs(string name)
-  public Godot.InputEvent ToRegion(Godot.InputEvent event)
-  public Godot.Quaternion GetOrientation(int device)
-  public Godot.Quaternion ReadRotation(GodotEnhancedInput.EnhancedInputAction action)
-  public Godot.Texture2D GetEffectivePromptGlyph(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context = null)
-  public Godot.Texture2D GetPromptIcon(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null)
-  public Godot.Transform2D GetCanvasTransform()
-  public Godot.Transform2D? CanvasTransformOverride { get; set; }
-  public Godot.Vector2 GetViewportSize()
-  public Godot.Vector2 ReadVector2(GodotEnhancedInput.EnhancedInputAction action)
-  public Godot.Vector2? ViewportSizeOverride { get; set; }
-  public Godot.Vector3 ReadVector3(GodotEnhancedInput.EnhancedInputAction action)
-  public Godot.Viewport PointerViewport { get; set; }
-  public GodotEnhancedInput.ActionEvents GetEvents(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.ActionEvents GetEventsThisTick(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.ActionState GetState(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.ActionState GetStateThisTick(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.ActionSubscription Bind(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.ActionEvents events, System.Action<GodotEnhancedInput.ActionEventArgs> callback)
-  public GodotEnhancedInput.ActionSubscription BindHaptic(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.ActionEvents events, GodotEnhancedInput.HapticEffect effect, float strength = 1f)
-  public GodotEnhancedInput.ActionValue GetValue(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.AnalogSampling AnalogSampling { get; set; }
-  public GodotEnhancedInput.ContextHandle PushContext(GodotEnhancedInput.EnhancedInputMappingContext context, int? priority = null, GodotEnhancedInput.ContextOptions options = null)
-  public GodotEnhancedInput.ContextHandle PushContext(string idOrName, int? priority = null, GodotEnhancedInput.ContextOptions options = null)
-  public GodotEnhancedInput.ControllerTypes GetEffectiveControllers(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context = null)
-  public GodotEnhancedInput.EnhancedInputAction FindAction(string idOrName)
-  public GodotEnhancedInput.EnhancedInputConfig Configuration { get; }
-  public GodotEnhancedInput.EnhancedInputMappingContext FindContext(string idOrName)
-  public GodotEnhancedInput.HapticHandle PlayHaptic(GodotEnhancedInput.HapticEffect effect, float strength = 1f, int device = -1, bool loop = false)
-  public GodotEnhancedInput.HapticHandle PlayHapticOn(string deviceId, GodotEnhancedInput.HapticEffect effect, float strength = 1f, bool loop = false)
-  public GodotEnhancedInput.HapticHandle Rumble(float weak, float strong, float seconds, int device = -1)
-  public GodotEnhancedInput.IHapticsOutput HapticsOutput { get; set; }
-  public GodotEnhancedInput.InputBindingLayout Layout { get; set; }
-  public GodotEnhancedInput.InputChannelMonitor HardwareMonitor { get; }
-  public GodotEnhancedInput.InputChannelMonitor StartHardwareMonitor()
-  public GodotEnhancedInput.InputChannelMonitor StopHardwareMonitor()
-  public GodotEnhancedInput.InputDeviceInfo CurrentDevice { get; }
-  public GodotEnhancedInput.InputDeviceKind LastDeviceKind { get; }
-  public GodotEnhancedInput.InputEdges GetInputEdges(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.InputFrame GetFrame(GodotEnhancedInput.InputLoop loop)
-  public GodotEnhancedInput.InputFrame PhysicsFrame { get; }
-  public GodotEnhancedInput.InputFrame ProcessFrame { get; }
-  public GodotEnhancedInput.InputMode ActiveMode { get; set; }
-  public GodotEnhancedInput.InputPose ReadPose(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.InputPose2D ReadPose2D(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.InputProfile Profile { get; set; }
-  public GodotEnhancedInput.InputProfiler Profiler { get; set; }
-  public GodotEnhancedInput.InputProfiler StartProfiling(int capacity = 600)
-  public GodotEnhancedInput.InputProfiler StopProfiling()
-  public GodotEnhancedInput.InputRay ReadRay(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.InputRecording StartRecording(string notes = null)
-  public GodotEnhancedInput.InputRecording StopRecording()
-  public GodotEnhancedInput.InputSample GetSample(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.InputScope CreateScope(Godot.Node owner = null)
-  public GodotEnhancedInput.InputSkeleton ReadSkeleton(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.InputSource GetEffectiveSource(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context = null)
-  public GodotEnhancedInput.JoypadStyle JoypadStyle { get; }
-  public GodotEnhancedInput.JoypadStyle? JoypadStyleOverride { get; set; }
-  public GodotEnhancedInput.ModifierMemory GetModifierMemory(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.InputModifier modifier, GodotEnhancedInput.EnhancedInputAction action = null)
-  public GodotEnhancedInput.PenSample ReadPen(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.PlayerHaptics Haptics { get; }
-  public GodotEnhancedInput.PromptIconSet PromptIcons { get; set; }
-  public GodotEnhancedInput.RawInputState Raw { get; }
-  public GodotEnhancedInput.RebindResult ClearRebind(string id)
-  public GodotEnhancedInput.RebindResult Rebind(string id, GodotEnhancedInput.InputSource source, GodotEnhancedInput.RebindConflictPolicy policy = 0, GodotEnhancedInput.ConflictScope scope = 0)
-  public GodotEnhancedInput.RebindResult RebindPart(string id, int part, GodotEnhancedInput.InputSource source, GodotEnhancedInput.RebindConflictPolicy policy = 0, GodotEnhancedInput.ConflictScope scope = 0)
-  public GodotEnhancedInput.RebindSlot GetRebindSlot(string id)
-  public GodotEnhancedInput.ResolvedAction GetEffectiveActionSettings(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.ResolvedBinding ResolveBinding(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context = null)
-  public GodotEnhancedInput.TouchContact ReadTouch(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.TriggerPhase GetPhase(GodotEnhancedInput.EnhancedInputAction action)
-  public GodotEnhancedInput.TriggerPhase GetPhaseThisTick(GodotEnhancedInput.EnhancedInputAction action)
-  public System.Collections.Generic.HashSet<string> OwnedCustomDevices { get; }
-  public System.Collections.Generic.IEnumerable<GodotEnhancedInput.ActionState> GetAllStates()
-  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.HapticHandle> PlayingHaptics { get; }
-  public System.Collections.Generic.List<GodotEnhancedInput.ActionBinding> GetBindings(GodotEnhancedInput.EnhancedInputMappingContext context)
-  public System.Collections.Generic.List<GodotEnhancedInput.ActionPrompt> GetPrompts(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null, GodotEnhancedInput.JoypadStyle? style = null)
-  public System.Collections.Generic.List<GodotEnhancedInput.EnhancedInputMappingContext> GetContexts()
-  public System.Collections.Generic.List<GodotEnhancedInput.EnhancedInputMappingContext> GetKnownContexts()
-  public System.Collections.Generic.List<GodotEnhancedInput.InputBindingLayout> GetLayouts()
-  public System.Collections.Generic.List<GodotEnhancedInput.InputDeviceInfo> GetOwnedDevices()
-  public System.Collections.Generic.List<GodotEnhancedInput.InputDeviceInfo> GetUsableDevices()
-  public System.Collections.Generic.List<GodotEnhancedInput.RebindConflict> FindConflicts(string id, GodotEnhancedInput.InputSource source, GodotEnhancedInput.ConflictScope scope = 0)
-  public System.Collections.Generic.List<GodotEnhancedInput.RebindSlot> GetRebindSlots()
-  public System.Collections.Generic.List<string> GetPresets()
-  public System.Collections.Generic.List<string> ListProfiles()
-  public System.Collections.Generic.List<string> OwnedDeviceIds { get; }
-  public System.Func<Godot.Vector2, System.ValueTuple<Godot.Vector3, Godot.Vector3>?> PointerRayProjector { get; set; }
-  public System.Func<ulong> Clock { get; set; }
-  public T ReadCustom<T>(GodotEnhancedInput.EnhancedInputAction action) where T : class
-  public bool AcceptActionEvents { get; set; }
-  public bool AcceptKeyboardMouse { get; set; }
-  public bool AcceptTouch { get; set; }
-  public bool Accepts(Godot.InputEvent event)
-  public bool ActivateContext(string idOrName, int? priority = null, GodotEnhancedInput.ContextOptions options = null)
-  public bool ApplyPreset(string nameOrPath, bool replace = false)
-  public bool AutoSwitchModes { get; set; }
-  public bool ConsumeTriggered(GodotEnhancedInput.EnhancedInputAction action, double withinSeconds = 0)
-  public bool DeactivateContext(string idOrName)
-  public bool DeleteProfile(string name)
-  public bool EmitActionSignals { get; set; }
-  public bool FeedEvent(Godot.InputEvent event)
-  public bool FeedEvent(Godot.InputEvent event, GodotEnhancedInput.IntakeStage stage)
-  public bool GetFlag(string name, bool fallback = false)
-  public bool HasContext(GodotEnhancedInput.EnhancedInputMappingContext context)
-  public bool HasOtherJoypad(int except)
-  public bool HasPointerRegion { get; }
-  public bool ImportPreset(string path, bool replace = false)
-  public bool IsActionEnabled(GodotEnhancedInput.EnhancedInputAction action)
-  public bool IsBindingActive(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context = null)
-  public bool IsCapturing { get; }
-  public bool IsHoldToToggle(GodotEnhancedInput.EnhancedInputAction action)
-  public bool IsInputDown(GodotEnhancedInput.EnhancedInputAction action)
-  public bool IsModeLocked { get; }
-  public bool IsProfiling { get; }
-  public bool IsRecording { get; }
-  public bool IsReplaying { get; }
-  public bool IsTreePaused { get; }
-  public bool IsTriggered(GodotEnhancedInput.EnhancedInputAction action)
-  public bool LastCaptureTimedOut { get; }
-  public bool LoadProfile(string path = null)
-  public bool LoadProfileNamed(string name)
-  public bool MayUseJoypad(int device, GodotEnhancedInput.EnhancedInput system = null)
-  public bool MirrorsToInputMap { get; set; }
-  public bool PollInputMap { get; set; }
-  public bool PollMotionSensors { get; set; }
-  public bool ReadBool(GodotEnhancedInput.EnhancedInputAction action)
-  public bool ReceivesUnownedJoypads { get; set; }
-  public bool RemoveContext(GodotEnhancedInput.EnhancedInputMappingContext context)
-  public bool RequiredDevicesAvailable(GodotEnhancedInput.InputMode mode)
-  public bool ResetRebind(string id)
-  public bool RouteGameActionEvents { get; set; }
-  public bool SetLayout(string idOrName)
-  public bool StartCapture(string id, GodotEnhancedInput.CaptureOptions options = null, int part = -1)
-  public bool TryLocalizePointer(Godot.InputEvent event, out Godot.InputEvent local)
-  public bool UseEventTimes { get; set; }
-  public bool WasCanceled(GodotEnhancedInput.EnhancedInputAction action)
-  public bool WasCompleted(GodotEnhancedInput.EnhancedInputAction action)
-  public bool WasOngoing(GodotEnhancedInput.EnhancedInputAction action)
-  public bool WasPressed(GodotEnhancedInput.EnhancedInputAction action)
-  public bool WasReleased(GodotEnhancedInput.EnhancedInputAction action)
-  public bool WasStarted(GodotEnhancedInput.EnhancedInputAction action)
-  public bool WasTriggered(GodotEnhancedInput.EnhancedInputAction action)
-  public bool WasTriggeredWithin(GodotEnhancedInput.EnhancedInputAction action, double withinSeconds)
-  public const int MaxStepsPerTick = 128
-  public double GetSetting(string name, double fallback = 0)
-  public double InputTime { get; }
-  public double LastDelta { get; }
-  public event GodotEnhancedInput.InputPlayer.ActionCanceledEventHandler ActionCanceled
-  public event GodotEnhancedInput.InputPlayer.ActionCompletedEventHandler ActionCompleted
-  public event GodotEnhancedInput.InputPlayer.ActionOngoingEventHandler ActionOngoing
-  public event GodotEnhancedInput.InputPlayer.ActionStartedEventHandler ActionStarted
-  public event GodotEnhancedInput.InputPlayer.ActionTriggeredEventHandler ActionTriggered
-  public event GodotEnhancedInput.InputPlayer.BindingsChangedEventHandler BindingsChanged
-  public event GodotEnhancedInput.InputPlayer.ContextAddedEventHandler ContextAdded
-  public event GodotEnhancedInput.InputPlayer.ContextRemovedEventHandler ContextRemoved
-  public event GodotEnhancedInput.InputPlayer.InputDeviceChangedEventHandler InputDeviceChanged
-  public event GodotEnhancedInput.InputPlayer.LayoutChangedEventHandler LayoutChanged
-  public event GodotEnhancedInput.InputPlayer.ModeChangedEventHandler ModeChanged
-  public event GodotEnhancedInput.InputPlayer.RebindCaptureCanceledEventHandler RebindCaptureCanceled
-  public event GodotEnhancedInput.InputPlayer.RebindCapturedEventHandler RebindCaptured
-  public event GodotEnhancedInput.InputPlayer.ReplayFinishedEventHandler ReplayFinished
-  public event GodotEnhancedInput.InputPlayer.SequenceEventEventHandler SequenceEvent
-  public event System.Action<GodotEnhancedInput.ActionEventArgs> ActionEventRaised
-  public event System.Action<GodotEnhancedInput.InputDeviceInfo, GodotEnhancedInput.InputDeviceInfo> DeviceSwitched
-  public event System.Action<GodotEnhancedInput.RebindResult> RebindCompleted
-  public event System.Action<GodotEnhancedInput.SequenceEventArgs> SequenceEventRaised
-  public float HapticRefreshSeconds { get; set; }
-  public float JoyAxisThreshold { get; set; }
-  public float MouseMotionThreshold { get; set; }
-  public float OrientationGravityRate { get; set; }
-  public float ReadFloat(GodotEnhancedInput.EnhancedInputAction action)
-  public float? GetViewFov()
-  public float? ScreenDpiOverride { get; set; }
-  public float? ViewFovOverride { get; set; }
-  public int CapturePart { get; }
-  public int LastJoypad { get; }
-  public int LastTickSteps { get; }
-  public int PlanCompileCount { get; }
-  public int PlayerIndex { get; }
-  public int ReadInt(GodotEnhancedInput.EnhancedInputAction action)
-  public int ReadOption(GodotEnhancedInput.EnhancedInputAction action)
-  public int ReentrantTicksIgnored { get; }
-  public int ReplayPosition { get; }
-  public int? GetContextPriority(GodotEnhancedInput.EnhancedInputMappingContext context)
-  public override string ToString()
-  public override void _Notification(int what)
-  public static Godot.Quaternion FuseStep(Godot.Quaternion q, Godot.Vector3 gyro, Godot.Vector3 down, float dt, float rate, bool fresh, bool downIsGravity = false)
-  public static string ToggleSettingName(GodotEnhancedInput.EnhancedInputAction action)
-  public string CaptureId { get; }
-  public string DefaultProfilePath { get; }
-  public string DescribeState(bool onlyActive = false)
-  public string ForceFeedbackStrengthSetting { get; set; }
-  public string GetEffectiveRebindId(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context = null)
-  public string GetPromptBBCode(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null, string separator = " / ", int height = 0)
-  public string GetPromptText(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null, string separator = " / ")
-  public string LayoutId { get; }
-  public string ProfileFolder { get; }
-  public string ProfileId { get; set; }
-  public string ReadOptionId(GodotEnhancedInput.EnhancedInputAction action)
-  public string VibrationStrengthSetting { get; set; }
-  public string[] GetEffectiveGroups(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context = null)
-  public ulong TickCount { get; }
-  public void AddContext(GodotEnhancedInput.EnhancedInputMappingContext context, int? priority = null, GodotEnhancedInput.ContextOptions options = null)
-  public void AddToVirtualControl(string name, Godot.Vector2 delta)
-  public void AddToVirtualControl(string name, Godot.Vector3 delta)
-  public void AddToVirtualControl(string name, Godot.Vector4 delta)
-  public void CancelCapture()
-  public void CancelVirtualControl(string name, GodotEnhancedInput.InputEndReason reason = 10)
-  public void ClearContexts()
-  public void ClearRawInput(GodotEnhancedInput.InputEndReason reason = 10)
-  public void EnableFrameViews()
-  public void InjectInput(GodotEnhancedInput.EnhancedInputAction action, Godot.Quaternion value)
-  public void InjectInput(GodotEnhancedInput.EnhancedInputAction action, Godot.Vector2 value)
-  public void InjectInput(GodotEnhancedInput.EnhancedInputAction action, Godot.Vector3 value)
-  public void InjectInput(GodotEnhancedInput.EnhancedInputAction action, Godot.Vector4 value)
-  public void InjectInput(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.ActionValue value)
-  public void InjectInput(GodotEnhancedInput.EnhancedInputAction action, bool value)
-  public void InjectInput(GodotEnhancedInput.EnhancedInputAction action, float value)
-  public void LoadConfiguration(GodotEnhancedInput.EnhancedInputConfig configuration, bool activateStartupContexts = true)
-  public void LockMode(GodotEnhancedInput.InputMode mode)
-  public void RefreshBindings()
-  public void RegisterRebindContext(GodotEnhancedInput.EnhancedInputMappingContext context)
-  public void ReleaseAllHapticOutputs()
-  public void ResetAllRebinds()
-  public void ResetLayout()
-  public void ResetOrientation(int device = -1)
-  public void SetActionEnabled(GodotEnhancedInput.EnhancedInputAction action, bool enabled)
-  public void SetBindingOwner(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.ActionBinding binding)
-  public void SetForceFeedback(GodotEnhancedInput.ForceFeedback force, int device = -1)
-  public void SetHoldToToggle(GodotEnhancedInput.EnhancedInputAction action, bool toggle)
-  public void SetInjectedInputOwner(GodotEnhancedInput.EnhancedInputAction action)
-  public void SetJoypadLight(Godot.Color color, int device = -1)
-  public void SetLayout(GodotEnhancedInput.InputBindingLayout layout)
-  public void SetTriggerResistance(GodotEnhancedInput.TriggerSide side, GodotEnhancedInput.TriggerResistance resistance, int device = -1)
-  public void SetVirtualControl(string name, Godot.Quaternion value)
-  public void SetVirtualControl(string name, Godot.Vector2 value)
-  public void SetVirtualControl(string name, Godot.Vector3 value)
-  public void SetVirtualControl(string name, Godot.Vector4 value)
-  public void SetVirtualControl(string name, float value)
-  public void StartInjecting(GodotEnhancedInput.EnhancedInputAction action, Godot.Quaternion value)
-  public void StartInjecting(GodotEnhancedInput.EnhancedInputAction action, Godot.Vector3 value)
-  public void StartInjecting(GodotEnhancedInput.EnhancedInputAction action, Godot.Vector4 value)
-  public void StartInjecting(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.ActionValue value)
-  public void StartReplay(GodotEnhancedInput.InputRecording recording)
-  public void StopAllHaptics()
-  public void StopHaptic(GodotEnhancedInput.HapticEffect effect)
-  public void StopHaptic(GodotEnhancedInput.HapticHandle handle)
-  public void StopInjecting(GodotEnhancedInput.EnhancedInputAction action)
-  public void StopReplay()
-  public void StopRumble(int device = -1)
-  public void StopRumbleOn(string deviceId)
-  public void SwitchContext(GodotEnhancedInput.EnhancedInputMappingContext from, GodotEnhancedInput.EnhancedInputMappingContext to, int? priority = null, GodotEnhancedInput.ContextOptions options = null)
-  public void Tick(double delta)
-  public void Unbind(GodotEnhancedInput.ActionSubscription subscription)
-  public void UnbindAll(GodotEnhancedInput.EnhancedInputAction action)
-  public void UnlockMode()
-  public void UnregisterRebindContext(GodotEnhancedInput.EnhancedInputMappingContext context)
-  public void UpdateHaptics(double delta)
-  public void VibrateHandheld(int milliseconds = 200, float amplitude = -1f)
-delegate GodotEnhancedInput.InputPlayer.ActionCanceledEventHandler(GodotEnhancedInput.EnhancedInputAction action) -> void
-delegate GodotEnhancedInput.InputPlayer.ActionCompletedEventHandler(GodotEnhancedInput.EnhancedInputAction action) -> void
-delegate GodotEnhancedInput.InputPlayer.ActionOngoingEventHandler(GodotEnhancedInput.EnhancedInputAction action) -> void
-delegate GodotEnhancedInput.InputPlayer.ActionStartedEventHandler(GodotEnhancedInput.EnhancedInputAction action) -> void
-delegate GodotEnhancedInput.InputPlayer.ActionTriggeredEventHandler(GodotEnhancedInput.EnhancedInputAction action) -> void
-delegate GodotEnhancedInput.InputPlayer.BindingsChangedEventHandler() -> void
-delegate GodotEnhancedInput.InputPlayer.ContextAddedEventHandler(GodotEnhancedInput.EnhancedInputMappingContext context, int priority) -> void
-delegate GodotEnhancedInput.InputPlayer.ContextRemovedEventHandler(GodotEnhancedInput.EnhancedInputMappingContext context) -> void
-delegate GodotEnhancedInput.InputPlayer.InputDeviceChangedEventHandler(GodotEnhancedInput.InputDeviceKind kind, int joypad) -> void
-delegate GodotEnhancedInput.InputPlayer.LayoutChangedEventHandler(string layoutId) -> void
-delegate GodotEnhancedInput.InputPlayer.ModeChangedEventHandler(GodotEnhancedInput.InputMode mode) -> void
-delegate GodotEnhancedInput.InputPlayer.RebindCaptureCanceledEventHandler(string rebindId) -> void
-delegate GodotEnhancedInput.InputPlayer.RebindCapturedEventHandler(string rebindId, GodotEnhancedInput.InputSource source) -> void
-delegate GodotEnhancedInput.InputPlayer.ReplayFinishedEventHandler() -> void
-delegate GodotEnhancedInput.InputPlayer.SequenceEventEventHandler(GodotEnhancedInput.EnhancedInputAction action, Godot.StringName name) -> void
 readonly struct GodotEnhancedInput.InputPose
   public Godot.Quaternion Rotation { get; init; }
   public Godot.Transform3D Transform { get; }
@@ -2850,7 +2554,6 @@ sealed class GodotEnhancedInput.InputRecording
   public static GodotEnhancedInput.InputRecording Load(string path)
   public string Notes { get; set; }
   public string ToJson()
-  public void ReplayInto(GodotEnhancedInput.InputPlayer player)
   public void ReplayInto(GodotEnhancedInput.InputUser user)
 sealed class GodotEnhancedInput.InputRoute : Godot.RefCounted
   public .ctor()
@@ -2940,7 +2643,6 @@ sealed class GodotEnhancedInput.InputScope : Godot.RefCounted
   public GodotEnhancedInput.ContextHandle PushContext(GodotEnhancedInput.EnhancedInputMappingContext context, int? priority = null, GodotEnhancedInput.ContextOptions options = null)
   public GodotEnhancedInput.ContextHandle push_context(Godot.Variant context)
   public GodotEnhancedInput.ContextHandle push_context_at(Godot.Variant context, Godot.Variant priority, Godot.Variant options)
-  public GodotEnhancedInput.InputPlayer Player { get; }
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public T Keep<T>(T item) where T : class
@@ -3010,7 +2712,7 @@ class GodotEnhancedInput.InputSequence : Godot.Resource
   public bool ReadsOtherActions { get; }
   public bool RestartWithLatePress { get; set; }
   public bool StrictOrder { get; set; }
-  public event System.Action<GodotEnhancedInput.InputPlayer, GodotEnhancedInput.SequenceRun> Stepped
+  public event System.Action<GodotEnhancedInput.InputUser, GodotEnhancedInput.SequenceRun> Stepped
   public float ToleranceSeconds { get; set; }
   public int NextId()
   public static GodotEnhancedInput.InputSequence Chain(params GodotEnhancedInput.SequenceNode[] steps)
@@ -3931,14 +3633,21 @@ sealed class GodotEnhancedInput.MidiInputBackend : GodotEnhancedInput.InputBacke
   public static string NameOf(string control)
   public static string NoteName(int note)
 readonly struct GodotEnhancedInput.ModifierContext
-  public .ctor(GodotEnhancedInput.ActionValueKind kind, double delta, GodotEnhancedInput.InputPlayer player, GodotEnhancedInput.ModifierMemory memory, GodotEnhancedInput.ValueNature nature = 0)
+  public .ctor(GodotEnhancedInput.ActionValueKind kind, double delta, GodotEnhancedInput.ModifierMemory memory, GodotEnhancedInput.ValueNature nature = 0)
+  public GodotEnhancedInput.ActionEvents GetEvents(GodotEnhancedInput.EnhancedInputAction action)
+  public GodotEnhancedInput.ActionValue Read(GodotEnhancedInput.EnhancedInputAction action)
   public GodotEnhancedInput.ActionValueKind Kind { get; }
-  public GodotEnhancedInput.InputPlayer Player { get; }
+  public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.ModifierMemory Memory { get; }
+  public GodotEnhancedInput.TriggerPhase GetPhase(GodotEnhancedInput.EnhancedInputAction action)
   public GodotEnhancedInput.ValueNature Nature { get; }
+  public T Read<T>(GodotEnhancedInput.EnhancedInputAction action)
   public bool IsFrameSample { get; }
+  public bool IsInputDown(GodotEnhancedInput.EnhancedInputAction action)
+  public bool TryRead<T>(GodotEnhancedInput.EnhancedInputAction action, out T value)
   public double Delta { get; }
   public double FrameDelta { get; }
+  public double GetSetting(string name, double fallback = 0)
 sealed class GodotEnhancedInput.ModifierMemory
   public .ctor()
   public Godot.Vector3 Previous
@@ -4616,7 +4325,7 @@ class GodotEnhancedInput.RuleCondition : GodotEnhancedInput.InputCondition
   public string Rule { get; set; }
 class GodotEnhancedInput.RuleScope : Godot.RefCounted
   public .ctor()
-  public GodotEnhancedInput.InputPlayer Player { get; set; }
+  public GodotEnhancedInput.InputUser user()
   public System.Collections.Generic.IReadOnlyList<string> Allowed { get; set; }
   public bool context(string idOrName)
   public bool flag(string name)
@@ -4674,18 +4383,23 @@ enum GodotEnhancedInput.SequenceBreak : int
 static class GodotEnhancedInput.SequenceBuilder
   public static GodotEnhancedInput.InputSequence FromRecording(System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.RecordedPress> presses, float slack = 0.5f)
 readonly struct GodotEnhancedInput.SequenceContext
-  public .ctor(GodotEnhancedInput.InputPlayer player, GodotEnhancedInput.EnhancedInputAction action, double delta)
+  public .ctor(GodotEnhancedInput.EnhancedInputAction action, double delta)
+  public GodotEnhancedInput.ActionEvents GetEvents(GodotEnhancedInput.EnhancedInputAction action)
+  public GodotEnhancedInput.ActionValue Read(GodotEnhancedInput.EnhancedInputAction action)
   public GodotEnhancedInput.EnhancedInputAction Action { get; }
-  public GodotEnhancedInput.InputPlayer Player { get; }
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.TriggerPhase GetPhase(GodotEnhancedInput.EnhancedInputAction action)
+  public T Read<T>(GodotEnhancedInput.EnhancedInputAction action)
+  public bool IsInputDown(GodotEnhancedInput.EnhancedInputAction action)
+  public bool TryRead<T>(GodotEnhancedInput.EnhancedInputAction action, out T value)
   public double Delta { get; }
+  public double GetSetting(string name, double fallback = 0)
 readonly struct GodotEnhancedInput.SequenceEventArgs
-  public .ctor(GodotEnhancedInput.InputPlayer player, GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.EventNode node, GodotEnhancedInput.IEventEffect effect = null, GodotEnhancedInput.ActionEventMoment moment = 0, GodotEnhancedInput.SequenceBreak reason = 0, int step = -1)
   public Godot.StringName Name { get; }
   public GodotEnhancedInput.ActionEventMoment Moment { get; }
   public GodotEnhancedInput.EnhancedInputAction Action { get; }
   public GodotEnhancedInput.EventNode Node { get; }
   public GodotEnhancedInput.IEventEffect Effect { get; }
-  public GodotEnhancedInput.InputPlayer Player { get; }
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.SequenceBreak Reason { get; }
   public int Step { get; }
@@ -5088,19 +4802,25 @@ enum GodotEnhancedInput.TrackingState : int
 static class GodotEnhancedInput.TrackingStates
   public static GodotEnhancedInput.TrackingState Of(GodotEnhancedInput.TrackingFlags flags)
 readonly struct GodotEnhancedInput.TriggerContext
-  public .ctor(Godot.Vector3 value, GodotEnhancedInput.ActionValueKind kind, double delta, GodotEnhancedInput.InputPlayer player, GodotEnhancedInput.TriggerMemory memory)
-  public .ctor(Godot.Vector4 value, GodotEnhancedInput.ActionValueKind kind, double delta, GodotEnhancedInput.InputPlayer player, GodotEnhancedInput.TriggerMemory memory)
-  public .ctor(Godot.Vector4 value, GodotEnhancedInput.ActionValueKind kind, double delta, GodotEnhancedInput.InputPlayer player, GodotEnhancedInput.TriggerMemory memory, GodotEnhancedInput.EnhancedInputAction action)
-  public .ctor(in GodotEnhancedInput.ActionValue sample, Godot.Vector4 value, double delta, GodotEnhancedInput.InputPlayer player, GodotEnhancedInput.TriggerMemory memory, GodotEnhancedInput.EnhancedInputAction action = null)
+  public .ctor(Godot.Vector3 value, GodotEnhancedInput.ActionValueKind kind, double delta, GodotEnhancedInput.TriggerMemory memory)
+  public .ctor(Godot.Vector4 value, GodotEnhancedInput.ActionValueKind kind, double delta, GodotEnhancedInput.TriggerMemory memory, GodotEnhancedInput.EnhancedInputAction action = null)
+  public .ctor(in GodotEnhancedInput.ActionValue sample, Godot.Vector4 value, double delta, GodotEnhancedInput.TriggerMemory memory, GodotEnhancedInput.EnhancedInputAction action = null)
   public Godot.Vector3 Value { get; }
   public Godot.Vector4 Value4 { get; }
+  public GodotEnhancedInput.ActionEvents GetEvents(GodotEnhancedInput.EnhancedInputAction action)
+  public GodotEnhancedInput.ActionValue Read(GodotEnhancedInput.EnhancedInputAction action)
   public GodotEnhancedInput.ActionValue Sample { get; }
   public GodotEnhancedInput.ActionValueKind Kind { get; }
   public GodotEnhancedInput.EnhancedInputAction Action { get; }
-  public GodotEnhancedInput.InputPlayer Player { get; }
+  public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.TriggerMemory Memory { get; }
+  public GodotEnhancedInput.TriggerPhase GetPhase(GodotEnhancedInput.EnhancedInputAction action)
+  public T Read<T>(GodotEnhancedInput.EnhancedInputAction action)
+  public bool IsInputDown(GodotEnhancedInput.EnhancedInputAction action)
   public bool IsStructured { get; }
+  public bool TryRead<T>(GodotEnhancedInput.EnhancedInputAction action, out T value)
   public double Delta { get; }
+  public double GetSetting(string name, double fallback = 0)
   public float Magnitude { get; }
 sealed class GodotEnhancedInput.TriggerMemory
   public .ctor()
@@ -5157,10 +4877,9 @@ enum GodotEnhancedInput.TriggerRole : int
   Implicit = 1
   Blocker = 2
 static class GodotEnhancedInput.TriggerSet
-  public static GodotEnhancedInput.TriggerPhase Evaluate(System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputTrigger> triggers, System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.TriggerMemory> memories, Godot.Vector3 value, GodotEnhancedInput.ActionValueKind kind, double delta, GodotEnhancedInput.InputPlayer player)
-  public static GodotEnhancedInput.TriggerPhase Evaluate(System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputTrigger> triggers, System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.TriggerMemory> memories, Godot.Vector4 value, GodotEnhancedInput.ActionValueKind kind, double delta, GodotEnhancedInput.InputPlayer player)
-  public static GodotEnhancedInput.TriggerPhase Evaluate(System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputTrigger> triggers, System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.TriggerMemory> memories, Godot.Vector4 value, GodotEnhancedInput.ActionValueKind kind, double delta, GodotEnhancedInput.InputPlayer player, GodotEnhancedInput.EnhancedInputAction action)
-  public static GodotEnhancedInput.TriggerPhase Evaluate(System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputTrigger> triggers, System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.TriggerMemory> memories, in GodotEnhancedInput.ActionValue sample, double delta, GodotEnhancedInput.InputPlayer player, GodotEnhancedInput.EnhancedInputAction action = null)
+  public static GodotEnhancedInput.TriggerPhase Evaluate(System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputTrigger> triggers, System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.TriggerMemory> memories, Godot.Vector3 value, GodotEnhancedInput.ActionValueKind kind, double delta)
+  public static GodotEnhancedInput.TriggerPhase Evaluate(System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputTrigger> triggers, System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.TriggerMemory> memories, Godot.Vector4 value, GodotEnhancedInput.ActionValueKind kind, double delta, GodotEnhancedInput.EnhancedInputAction action = null)
+  public static GodotEnhancedInput.TriggerPhase Evaluate(System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputTrigger> triggers, System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.TriggerMemory> memories, in GodotEnhancedInput.ActionValue sample, double delta, GodotEnhancedInput.EnhancedInputAction action = null)
 enum GodotEnhancedInput.TriggerSide : int
   Left = 0
   Right = 1

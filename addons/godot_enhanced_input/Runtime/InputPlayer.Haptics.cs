@@ -170,7 +170,7 @@ public readonly struct PlayerHaptics
     public IReadOnlyList<HapticHandle> Playing => _player.PlayingHaptics;
 }
 
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>Backend devices this player owns (see <see cref="EnhancedInput.AssignDevice"/>).</summary>
     public HashSet<string> OwnedCustomDevices { get; } = new();

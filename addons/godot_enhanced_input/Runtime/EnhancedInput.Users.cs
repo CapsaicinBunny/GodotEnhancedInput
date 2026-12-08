@@ -60,7 +60,8 @@ public partial class EnhancedInput
         state.Runtime = runtime;
         state.Mirrors = runtime.MirrorsToInputMap;
         runtime.OwningUser = state;
-        AddChild(runtime);
+        // An internal child: the runtime is no node of the game's (not in GetChildren(), not walked by scene code).
+        AddChild(runtime, false, InternalMode.Back);
         InputUser.ForwardFeatureSignals(runtime, state);
         // Frame views are always on for users: a user made mid-frame reads empty views until its first publication.
         runtime.EnableFrameViews();

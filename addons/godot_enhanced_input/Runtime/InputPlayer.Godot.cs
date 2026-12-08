@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>Loop frame views and the InputMap output bridge.</summary>
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     private FrameData _physicsData, _processData;
     private InputFrame _physicsFrame, _processFrame;

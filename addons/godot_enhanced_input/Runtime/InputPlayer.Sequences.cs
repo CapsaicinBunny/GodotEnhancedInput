@@ -7,8 +7,7 @@ namespace GodotEnhancedInput;
 /// <summary>An event ran: a macro's event step, or an action's event (<see cref="InputPlayer.SequenceEventRaised"/>).</summary>
 public readonly struct SequenceEventArgs
 {
-    /// <summary>An event.</summary>
-    public SequenceEventArgs(InputPlayer player, EnhancedInputAction action, EventNode node, IEventEffect effect = null,
+    internal SequenceEventArgs(InputPlayer player, EnhancedInputAction action, EventNode node, IEventEffect effect = null,
         ActionEventMoment moment = ActionEventMoment.Raised, SequenceBreak reason = SequenceBreak.None, int step = -1)
     {
         _runtime = player;
@@ -22,8 +21,7 @@ public readonly struct SequenceEventArgs
 
     private readonly InputPlayer _runtime;
 
-    /// <summary>The player, or null for a user's event.</summary>
-    public InputPlayer Player => _runtime?.OwningUser == null ? _runtime : null;
+    internal InputPlayer Player => _runtime?.OwningUser == null ? _runtime : null;
 
     /// <summary>The user, or null for a player's event.</summary>
     public InputUser User => _runtime?.OwningUser?.View();
@@ -50,7 +48,7 @@ public readonly struct SequenceEventArgs
     public StringName Name => Effect?.EventName;
 }
 
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>An event named <paramref name="name"/> ran for <paramref name="action"/> (a macro step, or the action's event at a moment).</summary>
     [Signal] public delegate void SequenceEventEventHandler(EnhancedInputAction action, StringName name);

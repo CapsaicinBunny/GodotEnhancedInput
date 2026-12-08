@@ -4,7 +4,7 @@ namespace GodotEnhancedInput;
 
 // What an InputUser reads through its runtime (api-proposal.md §2.3, §2.5): snapshots of the latest tick, and the
 // subscriptions it ends when it closes. Internal: the runtime is not part of the user's API.
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>An immutable copy of an action's state, with the counts and event log of the latest tick.</summary>
     internal ActionSnapshot SnapshotOf(EnhancedInputAction action)

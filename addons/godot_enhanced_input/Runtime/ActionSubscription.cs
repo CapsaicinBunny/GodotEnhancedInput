@@ -41,11 +41,10 @@ public sealed partial class ActionSubscription : RefCounted
         ? this
         : throw new ObjectDisposedException(nameof(ActionSubscription), "This subscription handle was disposed (which released it).");
 
-    /// <summary>The user the callback is registered with, or null for a player's.</summary>
+    /// <summary>The user the callback is registered with (null only for an internal runtime's).</summary>
     public InputUser User => Live._owner?.View();
 
-    /// <summary>The player the callback is registered with, or null for a user's.</summary>
-    public InputPlayer Player => Live._owner == null ? _runtime : null;
+    internal InputPlayer Player => Live._owner == null ? _runtime : null;
 
     /// <summary>The action it listens to.</summary>
     public EnhancedInputAction Action => Live.ActionKey;

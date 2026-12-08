@@ -40,6 +40,15 @@ public sealed class ActionSnapshot
 
     internal ActionSnapshot(EnhancedInputAction action, in ActionFacts facts, ActionEvents events, InputEdges edges,
                             int presses, int releases, IReadOnlyList<ActionEventRecord> log, InputProvenance provenance)
+        : this(action, facts, events, edges, presses, releases, log, provenance, null) { }
+
+    /// <summary>
+    /// A snapshot whose event counts are given (a frame's, which may have kept only its latest events): the counts stay
+    /// exact whatever the log kept. Without them, the log is counted.
+    /// </summary>
+    internal ActionSnapshot(EnhancedInputAction action, in ActionFacts facts, ActionEvents events, InputEdges edges,
+                            int presses, int releases, IReadOnlyList<ActionEventRecord> log, InputProvenance provenance,
+                            EventCounts? counts)
     {
         Action = action;
         Phase = facts.Phase;
@@ -63,6 +72,14 @@ public sealed class ActionSnapshot
             }
         }
         EventLog = Array.AsReadOnly(copy);
+        if (counts is { } exact)
+        {
+            StartedCount = exact.Started;
+            TriggeredCount = exact.Triggered;
+            CompletedCount = exact.Completed;
+            CanceledCount = exact.Canceled;
+            DroppedEventCount = exact.Dropped;
+        }
         EndReason = facts.EndReason;
         ElapsedSeconds = facts.ElapsedSeconds;
         TriggeredSeconds = facts.TriggeredSeconds;
@@ -114,6 +131,16 @@ public sealed class ActionSnapshot
 
     /// <summary>How many times it was canceled or cut off.</summary>
     public int CanceledCount { get; }
+
+    /// <summary>
+    /// How many of its events <see cref="EventLog"/> left out: a frame keeps an action's latest 256 events between two
+    /// publications (a host nobody publishes can collect many). The event and press counts above stay exact; 0 when
+    /// the log is whole.
+    /// </summary>
+    public int DroppedEventCount { get; }
+
+    /// <summary>Whether <see cref="EventLog"/> lost its oldest events (<see cref="DroppedEventCount"/> is not 0).</summary>
+    public bool EventLogTruncated => DroppedEventCount > 0;
 
     /// <summary>Why its last activation ended.</summary>
     public InputEndReason EndReason { get; }
@@ -201,4 +228,19 @@ internal readonly struct ActionFacts
 
     /// <summary>The value with its tracking, validity and change time.</summary>
     public InputSample Sample => Exists ? new InputSample(Value, IsTracked, IsTracked || Value.IsNonZero, LastChangeTime) : new InputSample(Value, false, false, 0);
+}
+
+/// <summary>Exact event counts kept beside a bounded log (<see cref="FrameData"/>).</summary>
+internal readonly struct EventCounts
+{
+    public EventCounts(int started, int triggered, int completed, int canceled, int dropped)
+    {
+        Started = started;
+        Triggered = triggered;
+        Completed = completed;
+        Canceled = canceled;
+        Dropped = dropped;
+    }
+
+    public readonly int Started, Triggered, Completed, Canceled, Dropped;
 }

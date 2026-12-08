@@ -10,7 +10,7 @@ public sealed class Rig : IDisposable
 {
     public const double Dt = 1.0 / 60.0;
 
-    public InputPlayer Player { get; } = new();
+    internal InputPlayer Player { get; } = new();
 
     public Rig Add(EnhancedInputMappingContext context, int priority = 0, ContextOptions options = default)
     {

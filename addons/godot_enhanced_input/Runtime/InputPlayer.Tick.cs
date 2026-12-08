@@ -4,7 +4,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>True while the scene tree is paused (only when this player is inside a tree).</summary>
     public bool IsTreePaused => IsInsideTree() && GetTree().Paused;

@@ -327,6 +327,8 @@ internal static class ScriptValues
             ["triggered_count"] = s.TriggeredCount,
             ["completed_count"] = s.CompletedCount,
             ["canceled_count"] = s.CanceledCount,
+            ["dropped_event_count"] = s.DroppedEventCount,
+            ["event_log_truncated"] = s.EventLogTruncated,
             ["end_reason"] = s.EndReason.ToString(),
             ["elapsed_seconds"] = s.ElapsedSeconds,
             ["triggered_seconds"] = s.TriggeredSeconds,

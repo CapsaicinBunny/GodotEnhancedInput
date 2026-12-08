@@ -3,7 +3,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>
     /// When on (default), motion sensors bound in active contexts are read from Godot each tick: the

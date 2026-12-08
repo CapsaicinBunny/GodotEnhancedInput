@@ -28,6 +28,9 @@ public partial class EnhancedInput
     /// <summary>GDScript: whether a pad waits for <see cref="ResolveJoypadReconnect"/>.</summary>
     public bool is_joypad_reconnect_pending(InputDeviceInfo device) => IsJoypadReconnectPending(device);
 
+    /// <summary>GDScript: whether a pad that went back on its own can still be given to another candidate (<see cref="IsJoypadReconnectCorrectable"/>).</summary>
+    public bool is_joypad_reconnect_correctable(InputDeviceInfo device) => IsJoypadReconnectCorrectable(device);
+
     /// <summary>GDScript: says whose pad a doubtful reconnection is (<see cref="ResolveJoypadReconnect"/>).</summary>
     public bool resolve_joypad_reconnect(InputDeviceInfo device, InputUser user) => ResolveJoypadReconnect(device, user);
 }

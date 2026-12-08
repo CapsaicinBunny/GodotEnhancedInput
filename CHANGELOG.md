@@ -107,6 +107,17 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
   `get_reconnect_candidates`, `is_joypad_reconnect_pending`, `resolve_joypad_reconnect`.
 
 ### Changed
+- `InputPlayer` is internal (phase 3, slice 4e). Extensions read users: `TriggerContext`, `ModifierContext`,
+  `ConditionContext` and `SequenceContext` give `User` and step-local reads (`Read`, `Read<T>`, `TryRead<T>`, `GetPhase`,
+  `GetEvents`, `IsInputDown`, `GetSetting`), each other action as of the step being evaluated. Their public
+  constructors take no player. `InputCondition.Evaluate`, `BranchModifier.Holds`/`CaseIndex`/`BlendWeight` and
+  `CooldownTrigger.Remaining` take an `InputUser`; `InputSequence.Stepped` gives the user; a `PredicateCondition`'s
+  callable gets the user; `TriggerSet.Evaluate` has no player argument. Removed from the public API: the `Player` of
+  handles, frames and event arguments, the event arguments' public constructors, `InputDeviceInfo.Owner` and
+  `InputRecording.ReplayInto(InputPlayer)`.
+- Reconnect questions follow the users: the candidates are the open users whose routes claim such a missing pad now,
+  and answering closes the question. `IsJoypadReconnectCorrectable` tells a pad that went back on its own (and can be
+  given to another candidate once) from one that waits; with `ReconnectPolicy.Ask` and no handler the host warns.
 - `ContextHandle`, `InputScope` and `ActionSubscription` are `RefCounted` objects with `Release()` (disposing still
   releases); `InputPlayer.ActionSubscription` is now the top-level `ActionSubscription`. Each has a `User` (null for
   a player's) and keeps `Player` until the player API is retired. `InputScope.Keep` takes any class and releases holds
@@ -133,6 +144,8 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - The Graph tab's test view says why a run broke (too late, cancelled, out of turn) also when a new run began at once.
 
 ### Fixed
+- A frame's started, triggered, completed and canceled counts are exact past its 256-event log (they counted the kept
+  events); `ActionSnapshot.DroppedEventCount` and `EventLogTruncated` say what the log left out.
 - A user's frame views no longer grow without bound when nobody publishes them (a host out of the tree, ticked by
   hand): a publication keeps an action's latest 256 events. Routing a backend device's samples to users, and
   publishing frames with backend-device actions, no longer allocate per sample or per publication.

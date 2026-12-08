@@ -1130,9 +1130,31 @@ releases on focus loss and publishes. The host keeps `FindAction` (its configura
 on a host in the tree), `DeviceConnectionChanged(device, connected)` and the reconnection questions above.
 `InputUserOptions` gained `MirrorsToInputMap` (main host only; a host demoted from main stops it and releases what was
 pressed), `RouteGameActionEvents` and `AnalogSampling`. A device that disconnects makes each user it reached fall back,
-for prompts, to another device it can use. `InputPlayer` stays public until the second part of 4e makes it internal
-(the extension contexts and remaining members move to users there). A user's frame views are always on; a
-publication keeps an action's latest 256 events, so a host nobody publishes stays bounded.
+for prompts, to another device it can use. A user's frame views are always on; a publication keeps an action's
+latest 256 events, so a host nobody publishes stays bounded.
+
+**As built (phase 3, slice 4e, second part: the runtime internal).** `InputPlayer` is internal: no public type,
+member, parameter, event or base names it, and a test holds the API snapshot to that.
+- **Extension contexts.** `TriggerContext`, `ModifierContext`, `ConditionContext` and `SequenceContext` give the
+  `User` (null for a context made in a test or a tool) and read other actions as of the step being evaluated:
+  `Read`, `Read<T>`, `TryRead<T>` (the conversion of `InputUser.Read<T>`), `GetPhase`, `GetEvents`, `IsInputDown`,
+  `GetSetting`. An action not evaluated yet in the step is evaluated first, whatever order the bindings are listed in;
+  in a dependency cycle the action being evaluated answers with its last evaluation. The evaluator and its state
+  stay internal. Their public constructors make a context with no user, whose reads are neutral.
+- **Helpers on users.** `InputCondition.Evaluate(user, action)`, `BranchModifier.Holds`/`CaseIndex`/`BlendWeight(user)`,
+  `CooldownTrigger.Remaining(user, action)`; `TriggerSet.Evaluate` without a user; `InputSequence.Stepped` gives the
+  user; a `PredicateCondition`'s callable gets the user; `RuleScope` reads its actions as of the step.
+- **Gone from the public API:** the handles', frames' and event arguments' `Player`, `ActionEventArgs`'s and
+  `SequenceEventArgs`'s public constructors, `InputDeviceInfo.Owner`, `InputRecording.ReplayInto(InputPlayer)`.
+- **Frames:** a frame's started, triggered, completed and canceled counts are exact however many events it holds;
+  past the 256 it keeps (a fixed ring, newest last), `ActionSnapshot.DroppedEventCount` and `EventLogTruncated` say what
+  the log left out (also in the GDScript snapshot: `dropped_event_count`, `event_log_truncated`).
+- **Reconnect questions.** The candidates are the open users whose routes claim a missing pad of the model now: a
+  candidate that closes, drops the claim or has it transferred away is none any more, and the new holder is; a pad
+  another question gave back drops out. Two cases are told apart: a pad that waits (`IsJoypadReconnectPending`,
+  `ReconnectPolicy.Ask`) and a pad that went back on its own and can still be given to another candidate
+  (`IsJoypadReconnectCorrectable`, `Automatic`). `ResolveJoypadReconnect` answers either, once: it closes the question.
+  With `Ask` and nothing connected to `JoypadReconnectAmbiguous`, the host warns that the pad waits.
 
 ## 7. Mapping from today's API
 

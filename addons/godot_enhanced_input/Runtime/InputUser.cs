@@ -25,6 +25,9 @@ public sealed partial class InputUser : RefCounted
 
     internal UserState State => _state;
 
+    /// <summary>The runtime of an open user for a read on its behalf, null for null or a closed user (a disposed handle throws).</summary>
+    internal static InputPlayer OpenRuntime(InputUser user) => user is { IsOpen: true } ? user._state.Runtime : null;
+
     /// <summary>
     /// The user's state, through a handle that is still valid. A disposed handle is not a way to the user, open or
     /// closed (a closed user's tombstone is read through a valid handle): every member throws.

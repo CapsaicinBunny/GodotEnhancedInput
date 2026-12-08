@@ -463,8 +463,7 @@ public readonly struct InputProvenance
 /// <summary>Passed to action callbacks: one event of one action.</summary>
 public readonly struct ActionEventArgs
 {
-    /// <summary>Creates event arguments from an action's state.</summary>
-    public ActionEventArgs(InputPlayer player, EnhancedInputAction action, ActionEvents @event, ActionState state)
+    internal ActionEventArgs(InputPlayer player, EnhancedInputAction action, ActionEvents @event, ActionState state)
         : this(player, null, action, @event, state, default, state?.LastChangeTime ?? 0) { }
 
     internal ActionEventArgs(InputPlayer player, InputUser user, EnhancedInputAction action, ActionEvents @event, ActionState state, InputProvenance origin, double timestamp)
@@ -506,11 +505,10 @@ public readonly struct ActionEventArgs
     /// <summary>For <see cref="ActionEvents.Completed"/> and <see cref="ActionEvents.Canceled"/>: why the action ended.</summary>
     public InputEndReason? EndReason { get; }
 
-    /// <summary>The user the event belongs to, or null for a player's event.</summary>
+    /// <summary>The user the event belongs to (null only for an internal runtime's event).</summary>
     public InputUser User { get; }
 
-    /// <summary>The player the event belongs to, or null for a user's event.</summary>
-    public InputPlayer Player { get; }
+    internal InputPlayer Player { get; }
 
     /// <summary>The action.</summary>
     public EnhancedInputAction Action { get; }

@@ -970,7 +970,7 @@ public partial class SequenceWorkspace : VBoxContainer
         _testPlayer = new InputPlayer { AutoSwitchModes = false };
         foreach (var (_, context) in Host.SequenceContexts()) _testPlayer.AddContext(context);
         _observed = sequence;
-        _observed.Stepped += OnTestStepped;
+        _observed.SteppedOnRuntime += OnTestStepped;
         _testPlayer.SequenceEventRaised += e => _status.Text = $"⚡ {e.Name}";
         _completions = 0;
         _test.Text = "Stop test";
@@ -981,7 +981,7 @@ public partial class SequenceWorkspace : VBoxContainer
     private void StopTest()
     {
         if (_testPlayer == null) return;
-        if (_observed != null) _observed.Stepped -= OnTestStepped;
+        if (_observed != null) _observed.SteppedOnRuntime -= OnTestStepped;
         _observed = null;
         _testPlayer.Free();
         _testPlayer = null;

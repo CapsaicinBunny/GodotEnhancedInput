@@ -50,11 +50,10 @@ public sealed partial class InputFrame : RefCounted
     // closing it reads as before, like the user's other reads (api-proposal.md §2.3 rule 2).
     private bool Reads => _owner == null || _owner.Lifecycle != UserLifecycle.Closed;
 
-    /// <summary>The user this frame reads, or null for a player's frame.</summary>
+    /// <summary>The user this frame reads (null only for an internal runtime's frame).</summary>
     public InputUser User => Live != null && _owner != null ? _owner.View() : null;
 
-    /// <summary>The player this frame reads, or null for a user's frame.</summary>
-    public InputPlayer Player => Live != null && _owner == null ? _runtime : null;
+    internal InputPlayer Player => Live != null && _owner == null ? _runtime : null;
 
     /// <summary>The loop this frame is for.</summary>
     public InputLoop Loop => Live.Loop;
@@ -132,7 +131,8 @@ public sealed partial class InputFrame : RefCounted
         if (entry == null) return new ActionSnapshot(action, ActionFacts.None(action), ActionEvents.None, InputEdges.None, 0, 0, null, default);
         // Every field, provenance included, is as it was at the publication: nothing is resolved again now.
         var facts = Facts(action);
-        return new ActionSnapshot(action, facts, entry.Events, entry.Edges, entry.Presses, entry.Releases, entry.Log, facts.Provenance);
+        return new ActionSnapshot(action, facts, entry.Events, entry.Edges, entry.Presses, entry.Releases, entry.Log, facts.Provenance,
+            new EventCounts(entry.Started, entry.Triggered, entry.Completed, entry.Canceled, entry.Dropped));
     }
 
     // ------------------------------------------------------------------
@@ -255,7 +255,8 @@ internal sealed class FrameData
         public ActionEvents Events;
         public InputEdges Edges;
         public int Presses, Releases;
-        public readonly List<ActionEventRecord> Log = new();
+        public int Started, Triggered, Completed, Canceled, Dropped;   // exact, whatever the log keeps
+        public readonly EventRing Log = new(MaxPendingEvents);
         public ActionFacts Facts;
 
         public void Clear()
@@ -263,8 +264,21 @@ internal sealed class FrameData
             Events = ActionEvents.None;
             Edges = InputEdges.None;
             Presses = Releases = 0;
+            Started = Triggered = Completed = Canceled = Dropped = 0;
             Log.Clear();
             Facts = default;
+        }
+
+        public void Add(in ActionEventRecord record)
+        {
+            switch (record.Event)
+            {
+                case ActionEvents.Started: Started++; break;
+                case ActionEvents.Triggered: Triggered++; break;
+                case ActionEvents.Completed: Completed++; break;
+                case ActionEvents.Canceled: Canceled++; break;
+            }
+            if (Log.Add(record)) Dropped++;
         }
     }
 
@@ -322,16 +336,16 @@ internal sealed class FrameData
         }
         if (logged)
         {
-            entry.Log.AddRange(state.TickLog);
-            // Frames no one publishes (a host out of the tree, ticked by hand) keep only the latest events: bounded.
-            int over = entry.Log.Count - MaxPendingEvents;
-            if (over > 0) entry.Log.RemoveRange(0, over);
+            // Frames no one publishes (a host out of the tree, ticked by hand) keep only the latest events (bounded);
+            // the counts stay exact.
+            var log = state.TickLog;
+            for (int i = 0; i < log.Count; i++) entry.Add(log[i]);
         }
     }
 
     /// <summary>
     /// The most events of one action a publication holds: the latest, when more came since the last one. Past it, the
-    /// frame's event counts (started, triggered…) cover the events kept; its press and release counts stay exact.
+    /// oldest are dropped (<see cref="ActionSnapshot.DroppedEventCount"/>); every count stays exact.
     /// </summary>
     internal const int MaxPendingEvents = 256;
 
@@ -361,4 +375,54 @@ internal sealed class FrameData
 
     /// <summary>Records an action's state at the publication.</summary>
     public void Capture(EnhancedInputAction action, in ActionFacts facts) => Rent(_published, action).Facts = facts;
+}
+
+/// <summary>
+/// The latest events of one action, oldest first, up to a fixed capacity: past it, each new event overwrites the oldest
+/// in place (no shifting, and no allocation once the capacity is reached).
+/// </summary>
+internal sealed class EventRing : IReadOnlyList<ActionEventRecord>
+{
+    private readonly int _capacity;
+    private readonly List<ActionEventRecord> _items = new();
+    private int _start;   // the oldest, once full
+
+    public EventRing(int capacity) => _capacity = capacity;
+
+    public int Count => _items.Count;
+
+    public ActionEventRecord this[int index]
+    {
+        get
+        {
+            if ((uint)index >= (uint)_items.Count) throw new ArgumentOutOfRangeException(nameof(index));
+            return _items[(_start + index) % _items.Count];
+        }
+    }
+
+    /// <summary>Adds an event; true when the oldest had to make room.</summary>
+    public bool Add(in ActionEventRecord record)
+    {
+        if (_items.Count < _capacity)
+        {
+            _items.Add(record);
+            return false;
+        }
+        _items[_start] = record;
+        _start = (_start + 1) % _capacity;
+        return true;
+    }
+
+    public void Clear()
+    {
+        _items.Clear();
+        _start = 0;
+    }
+
+    public IEnumerator<ActionEventRecord> GetEnumerator()
+    {
+        for (int i = 0; i < _items.Count; i++) yield return this[i];
+    }
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }

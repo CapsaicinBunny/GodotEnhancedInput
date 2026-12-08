@@ -52,6 +52,10 @@ A pad that comes back is the same user's again. When it could be one of several 
 serials), it goes to the one that lost its pad first, unless the host's joypad reconnect policy asks: the host raises
 `JoypadReconnectAmbiguous(device, candidates, chosen)`, and with the policy set to ask the pad waits
 (`is_joypad_reconnect_pending(device)`) until the game names its user with `resolve_joypad_reconnect(device, user)`.
+Without the question, the pad goes to the user who lost one first, and the game can still give it to another candidate
+once (`is_joypad_reconnect_correctable(device)`). The candidates are the open users whose routes claim such a missing pad
+now: a user that closed or dropped the claim is none, and answering closes the question. With the policy set to ask and
+nothing connected to `JoypadReconnectAmbiguous`, the host warns that the pad waits.
 The host's `DeviceConnectionChanged(device, connected)` reports every pad and backend device that comes or goes.
 
 **Values.** There is one getter per type C# reads with `Read<T>`: `get_bool`, `get_axis` (a float), `get_int` (an
@@ -74,7 +78,7 @@ scopes and subscriptions end when it closes.
 | `manual_route()`, `window_route(window)`, `device_route(devices_or_filter)` | on the host: routes. `device_route` takes an array of devices or a filter name: `"any_joypad"`, `"unclaimed_joypads"`, `"any_xr"`, `"any_backend_device"` |
 | `get_devices()`, `get_device(id)` | on the host: the known devices, one by its id |
 | `find_action(id_or_name)`, `feed_event(event)`, `tick(delta)` | on the host: an action of its configuration (null when none); offers an event to the users its routes give it to (true when a rebinding capture took it); ticks every user (manual ticking) |
-| `get_reconnect_candidates(device)`, `is_joypad_reconnect_pending(device)`, `resolve_joypad_reconnect(device, user)` | on the host: the users a returning pad could belong to; whether it waits for the game; says whose it is (false when it cannot be that user's) |
+| `get_reconnect_candidates(device)`, `is_joypad_reconnect_pending(device)`, `is_joypad_reconnect_correctable(device)`, `resolve_joypad_reconnect(device, user)` | on the host: the users a returning pad could belong to now; whether it waits for the game (`Ask`); whether where it went on its own can still be corrected (`Automatic`); says whose it is, which closes the question (false when it cannot be that user's) |
 | `is_open()`, `get_id()`, `get_name()`, `set_name(name)`, `get_host()`, `get_route()`, `set_route(route)`, `try_set_route(route)`, `has_devices()`, `feed(event)`, `close()` | on a user; signals `Closed`, `RouteChanged`, `DeviceLost`, `DeviceRegained`, `DevicesAvailableChanged` |
 | `is_triggered(action)`, `is_input_down(action)`, `was_pressed(action)`, `was_released(action)`, `was_started(action)`, `was_triggered(action)`, `was_completed(action)`, `was_canceled(action)`, `was_triggered_within(action, seconds)`, `consume_triggered(action, within_seconds)`, `get_phase(action)` | on a user, for the latest tick (`get_phase`: 0 idle, 1 ongoing, 2 triggered) |
 | `get_state(action)`, `get_all_states()` | on a user: a copy of the state as a dictionary: `phase`, `value`, `is_input_down`, `press_count`, `release_count`, `started_count`, `triggered_count`, `completed_count`, `canceled_count`, the ordered `event_log`, `end_reason`, timings and where the input came from |

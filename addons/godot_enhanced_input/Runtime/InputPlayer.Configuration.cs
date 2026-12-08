@@ -1,7 +1,7 @@
 namespace GodotEnhancedInput;
 
 /// <summary>Loading an <see cref="EnhancedInputConfig"/> and switching its contexts by id or name.</summary>
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>The configuration loaded with <see cref="LoadConfiguration"/>, or null.</summary>
     public EnhancedInputConfig Configuration { get; private set; }

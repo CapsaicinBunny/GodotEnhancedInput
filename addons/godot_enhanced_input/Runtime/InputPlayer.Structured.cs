@@ -14,7 +14,7 @@ namespace GodotEnhancedInput;
 /// memories stay current. Flags never reach a modifier: modifiers change one field each, and only the fields
 /// they support (<see cref="InputModifier.SupportedFieldsFor"/>).
 /// </summary>
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     private void ResolveStructured(EnhancedInputAction action, ActionState state, ActionValueKind kind, bool disabled, bool silenced,
         bool wasTracked, bool evaluatedThisFrame, bool passThrough, ProfiledAction trace)
