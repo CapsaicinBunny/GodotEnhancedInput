@@ -156,8 +156,8 @@ internal partial class InputPlayer : Node, ISourceReader
                 {
                     Binding = compiled.Binding, Source = compiled.Source, ModifierRefs = compiled.Modifiers, TriggerRefs = compiled.Triggers,
                 };
+                memory.Ensure(compiled.Modifiers.Length, compiled.Triggers.Length);
             }
-            memory.Ensure(compiled.Modifiers.Length, compiled.Triggers.Length);
             return memory;
         }
     }
@@ -309,6 +309,7 @@ internal partial class InputPlayer : Node, ISourceReader
     private readonly List<EnhancedInputAction> _retiredActions = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, List<CompiledBinding>> _bindingsByAction = new();
     private readonly List<CompiledBinding> _plan = new();
+    private readonly List<EnhancedInputAction> _planActions = new();
     private bool _planDirty = true;
     private InputEndReason _planChangeReason = InputEndReason.ContextRemoved;
     // Why a binding that is still bound but compiled differently (its memory replaced) is cut off: the layout switch

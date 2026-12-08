@@ -97,6 +97,69 @@ public class ContextTests
     }
 
     [Fact]
+    public void ConsumptionChangesOnAnActiveActionWithoutRecompiling()
+    {
+        var upper = Make.Action("Upper");
+        var lower = Make.Action("Lower");
+        using var rig = new Rig()
+            .Add(Make.Context("Gameplay", Make.Bind(lower, Key.Space)))
+            .Add(Make.Context("Overlay", Make.Bind(upper, Key.Space)), 10);
+
+        rig.Tick();
+        int compiles = rig.Player.PlanCompileCount;
+        rig.Press(Key.Space).Tick();
+        Assert.True(rig.Player.IsTriggered(upper));
+        Assert.False(rig.Player.IsTriggered(lower));
+
+        upper.ConsumeInput = false;
+        rig.Tick();
+        Assert.True(rig.Player.IsTriggered(lower));
+
+        upper.ConsumeInput = true;
+        rig.Tick();
+        Assert.True(rig.Player.WasCanceled(lower));
+        Assert.Equal(InputEndReason.Blocked, rig.Player.GetState(lower).EndReason);
+        Assert.Equal(compiles, rig.Player.PlanCompileCount);
+    }
+
+    [Theory]
+    [InlineData(KeyMatch.Logical)]
+    [InlineData(KeyMatch.Label)]
+    public void ConsumptionFollowsAKeyAliasWhenItMoves(KeyMatch match)
+    {
+        var upper = Make.Action("Upper");
+        var first = Make.Action("First");
+        var second = Make.Action("Second");
+        using var rig = new Rig()
+            .Add(Make.Context("Gameplay", Make.Bind(first, Key.B), Make.Bind(second, Key.C)))
+            .Add(Make.Context("Overlay", Make.Bind(upper, InputSource.ForKey(Key.A, match))), 10);
+
+        void Feed(Key physical, bool pressed) => rig.Player.FeedEvent(new InputEventKey
+        {
+            PhysicalKeycode = physical,
+            Keycode = match == KeyMatch.Logical ? Key.A : Key.None,
+            KeyLabel = match == KeyMatch.Label ? Key.A : Key.None,
+            Pressed = pressed,
+        });
+
+        rig.Tick();
+        int compiles = rig.Player.PlanCompileCount;
+        Feed(Key.B, true);
+        rig.Tick();
+        Assert.True(rig.Player.IsTriggered(upper));
+        Assert.False(rig.Player.IsTriggered(first));
+
+        Feed(Key.B, false);
+        rig.Tick();
+        Feed(Key.C, true);
+        rig.Press(Key.B).Tick();
+        Assert.True(rig.Player.IsTriggered(upper));
+        Assert.True(rig.Player.IsTriggered(first));
+        Assert.False(rig.Player.IsTriggered(second));
+        Assert.Equal(compiles, rig.Player.PlanCompileCount);
+    }
+
+    [Fact]
     public void SameContext_BothBindingsSeeKey()
     {
         var a = Make.Action("A");

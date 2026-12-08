@@ -77,3 +77,13 @@ jobs:
           dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
           --configuration Debug
           --no-build
+
+      - name: Compare the full differential baseline
+        shell: bash
+        run: |
+          runner=()
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            runner=(xvfb-run --auto-servernum)
+          fi
+          "${runner[@]}" dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj \
+            --configuration Debug --no-build -- --explicit only --filter-method '*ComparePreCutoverCorpus'

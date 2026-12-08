@@ -83,7 +83,7 @@ internal partial class InputPlayer
                     for (int i = 0; i < _affected.Count; i++)
                     {
                         var state = GetOrCreateState(_affected[i]);
-                        if (state.EvalTick != _tick || state.EvalTime < at) Resolve(_affected[i]);
+                        if (state.EvalTick != _tick || state.EvalTime < at) Resolve(state);
                     }
                     Raw.ObserveStep();
                     Dispatch(final: false);
@@ -110,7 +110,7 @@ internal partial class InputPlayer
             _finalStep = true;
             Raw.BeginFinalStep();
             UpdateIgnoredAll();
-            for (int i = 0; i < _tickActions.Count; i++) Resolve(_tickActions[i]);
+            for (int i = 0; i < _tickActions.Count; i++) Resolve(GetOrCreateState(_tickActions[i]), scheduled: true);
             Dispatch(final: true);
             Raw.EndStep();
             _finalStep = false;
@@ -178,7 +178,7 @@ internal partial class InputPlayer
     private readonly List<SourceKey> _stepKeys = new();
     private readonly List<EnhancedInputAction> _affected = new();
     private readonly HashSet<EnhancedInputAction> _affectedSet = new();
-    private readonly List<EnhancedInputAction> _stepResolved = new();
+    private readonly List<ActionState> _stepResolved = new();
     private readonly Dictionary<SourceKey, List<EnhancedInputAction>> _actionsByKey = new();
     private readonly List<EnhancedInputAction> _alwaysEvaluate = new();
 
@@ -340,6 +340,8 @@ internal partial class InputPlayer
         PlanCompileCount++;
         OrderEntries();
         _plan.Clear();
+        _planActions.Clear();
+        _consumptionDirty = true;
         foreach (var list in _bindingsByAction.Values) list.Clear();
 
         foreach (var entry in _ordered)
@@ -522,6 +524,7 @@ internal partial class InputPlayer
 
         if (!_bindingsByAction.TryGetValue(action, out var list))
             _bindingsByAction[action] = list = new List<CompiledBinding>();
+        if (list.Count == 0) _planActions.Add(action);
         list.Add(compiled);
     }
 
@@ -580,36 +583,12 @@ internal partial class InputPlayer
 
         _tickActions.Clear();
         _tickActionSet.Clear();
-        _consumedBy.Clear();
-        _limitedConsumption.Clear();
+        foreach (var action in _planActions) AddTickAction(action);
+        RefreshConsumption();
         _blockRank = int.MaxValue;
 
         foreach (var entry in _ordered)
             if (entry.Context.BlockLowerPriority && _blockRank == int.MaxValue) _blockRank = entry.Rank;
-
-        for (int p = 0; p < _plan.Count; p++)
-        {
-            var compiled = _plan[p];
-            var action = compiled.Action;
-            AddTickAction(action);
-
-            // Consumption depends only on which contexts are active, never on this tick's results, so
-            // actions can be evaluated in any order. Channels keep their device or finger; a source
-            // reading "any device" consumes the channel on every device — except a mapping limited to some
-            // controllers, which consumes a pad's or XR controller's channel only on the controllers it reads.
-            if (action.ConsumeInput)
-            {
-                var keys = compiled.Keys;
-                for (int k = 0; k < keys.Length; k++)
-                {
-                    var key = Raw.PhysicalOf(keys[k]);
-                    if (compiled.Controllers != ControllerTypes.None && IsControllerKey(key))
-                        _limitedConsumption.Add(new LimitedConsumption(key, compiled.Entry.Rank, compiled.Controllers));
-                    else
-                        _consumedBy.TryAdd(key, compiled.Entry.Rank);
-                }
-            }
-        }
 
         foreach (var pair in _injections)
             if (pair.Value.Continuous || pair.Value.HasPeak) AddTickAction(pair.Key);
@@ -628,6 +607,38 @@ internal partial class InputPlayer
                 RetireIntoFrames(action, state);
             }
         _retiredActions.Clear();
+    }
+
+    private bool _consumptionDirty = true;
+    private int _seenConsumptionVersion, _seenPhysicalKeyVersion;
+
+    private void RefreshConsumption()
+    {
+        int consumptionVersion = EnhancedInputAction.ConsumptionVersion;
+        int physicalKeyVersion = Raw.PhysicalKeyVersion;
+        if (!_consumptionDirty && _seenConsumptionVersion == consumptionVersion && _seenPhysicalKeyVersion == physicalKeyVersion)
+            return;
+
+        _consumptionDirty = false;
+        _seenConsumptionVersion = consumptionVersion;
+        _seenPhysicalKeyVersion = physicalKeyVersion;
+        _consumedBy.Clear();
+        _limitedConsumption.Clear();
+
+        // The compiled order puts the highest-priority consumer first. Keep device-specific and
+        // controller-limited channels separate so a binding can mask only the inputs it reads.
+        foreach (var binding in _plan)
+        {
+            if (!binding.Action.ConsumeInput) continue;
+            foreach (var channel in binding.Keys)
+            {
+                var key = Raw.PhysicalOf(channel);
+                if (binding.Controllers != ControllerTypes.None && IsControllerKey(key))
+                    _limitedConsumption.Add(new LimitedConsumption(key, binding.Entry.Rank, binding.Controllers));
+                else
+                    _consumedBy.TryAdd(key, binding.Entry.Rank);
+            }
+        }
     }
 
     private void UpdateIgnoredAll()
@@ -710,8 +721,9 @@ internal partial class InputPlayer
         {
             for (int i = 0; i < _stepResolved.Count; i++)
             {
-                var action = _stepResolved[i];
-                if (!_states.TryGetValue(action, out var state) || state.StepId != _step || state.StepEvents == ActionEvents.None) continue;
+                var state = _stepResolved[i];
+                if (state.StepId != _step || state.StepEvents == ActionEvents.None) continue;
+                var action = state.Action;
                 if (state.FrameDispatchTick != _tick)
                 {
                     state.FrameDispatchTick = _tick;

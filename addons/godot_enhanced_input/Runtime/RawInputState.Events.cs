@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -31,18 +32,28 @@ public sealed partial class RawInputState
         if (key.Keycode != Key.None)
         {
             var logical = SourceKey.ForKey(key.Keycode, KeyMatch.Logical, side);
-            if (key.PhysicalKeycode != Key.None) _physicalOf[logical] = physical;
+            if (key.PhysicalKeycode != Key.None) LearnPhysicalKey(logical, physical);
             Set(logical, v);
             any = true;
         }
         if (key.KeyLabel != Key.None)
         {
             var label = SourceKey.ForKey(key.KeyLabel, KeyMatch.Label, side);
-            if (key.PhysicalKeycode != Key.None) _physicalOf[label] = physical;
+            if (key.PhysicalKeycode != Key.None) LearnPhysicalKey(label, physical);
             Set(label, v);
             any = true;
         }
         return any;
+    }
+
+    internal int PhysicalKeyVersion { get; private set; }
+
+    private void LearnPhysicalKey(in SourceKey alias, in SourceKey physical)
+    {
+        ref var previous = ref CollectionsMarshal.GetValueRefOrAddDefault(_physicalOf, alias, out bool known);
+        if (known && previous == physical) return;
+        previous = physical;
+        PhysicalKeyVersion++;
     }
 
     private bool ApplyEvent(InputEvent @event, IntakeStage stage)

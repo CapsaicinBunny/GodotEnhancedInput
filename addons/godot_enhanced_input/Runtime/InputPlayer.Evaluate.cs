@@ -27,13 +27,15 @@ internal partial class InputPlayer : IChannelMask
     /// goes idle and its own memories are reset.</item>
     /// </list>
     /// </summary>
-    private void Resolve(EnhancedInputAction action)
+    private void Resolve(EnhancedInputAction action) => Resolve(GetOrCreateState(action));
+
+    private void Resolve(ActionState state, bool scheduled = false)
     {
-        var state = GetOrCreateState(action);
         if (state.ResolvedTick == _step || state.Resolving) return;
 
-        AddTickAction(action);
-        _stepResolved.Add(action);
+        var action = state.Action;
+        if (!scheduled) AddTickAction(action);
+        _stepResolved.Add(state);
         state.Resolving = true;
         // This action's own time: what passed since it was last evaluated in this tick.
         double savedDelta = _delta;

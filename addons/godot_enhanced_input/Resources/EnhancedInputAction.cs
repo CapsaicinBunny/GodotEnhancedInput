@@ -104,11 +104,27 @@ public partial class EnhancedInputAction : EnhancedInputResource
     public static BindingOwnership DefaultOwnershipFor(ActionValueKind kind)
         => kind == ActionValueKind.Ray3D ? BindingOwnership.WhileActuated : BindingOwnership.WhilePresent;
 
+    private bool _consumeInput = true;
+    private static int _consumptionVersion;
+
+    // Actions are shared resources. Polling one version lets each runtime refresh its own consumption map.
+    internal static int ConsumptionVersion => System.Threading.Volatile.Read(ref _consumptionVersion);
+
     /// <summary>
     /// When on, the sources bound to this action in a context are hidden from all lower-priority
     /// contexts while that context is active.
     /// </summary>
-    [Export] public bool ConsumeInput { get; set; } = true;
+    [Export]
+    public bool ConsumeInput
+    {
+        get => _consumeInput;
+        set
+        {
+            if (_consumeInput == value) return;
+            _consumeInput = value;
+            System.Threading.Interlocked.Increment(ref _consumptionVersion);
+        }
+    }
 
     /// <summary>When off, the action receives no input while the scene tree is paused.</summary>
     [Export] public bool TriggerWhenPaused { get; set; }
