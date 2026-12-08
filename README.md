@@ -1,20 +1,11 @@
+
 # Godot Enhanced Input
 
 Action-based input for Godot 4 C#. Gameplay code asks for **actions** — Jump, Move, Look — and
 **binding contexts** decide which keys, buttons and sticks drive them right now. Every tick each
 action gets a typed value and a phase, and raises events your code can subscribe to or poll.
 
-> C# · Godot 4.8+ · configured in the Inspector or in code · works with the InputMap, physical
-> keys and GUI focus · testable headless
-
-Status: **0.2.0**, feature-complete for the release and in stabilization. All seven stages of
-[the plan](docs/design.md#6-staged-plan) are done: the core, rebinding, local players and touch,
-prompts and debugging, the extended feature set (more sources and devices, modes and accessibility,
-recording, editor tools), rotations and device handling (quaternions, XR hands and eyes, eye
-trackers, haptic effects, reconnection), and stabilization (event-accurate timing, cut-off input,
-tracked values, ownership by device identity). What is tested and what still needs real hardware:
-[supported features](docs/features.md). Not yet released.
-
+ 
 ## What it does
 
 - **Typed game actions.** Digital (on/off), 1D, 2D, 3D and 4D values, quaternions and Euler angles;
@@ -118,114 +109,6 @@ tracked values, ownership by device identity). What is tested and what still nee
 3. Build the C# solution once, then enable **Godot Enhanced Input** in
    *Project → Project Settings → Plugins*. Enabling it adds the `EnhancedInput` autoload.
 
-## Reading actions at a glance
-
-| You want | Use |
-|---|---|
-| a stick, mouse look or movement vector | `move.ReadVector2()` |
-| a trigger or throttle amount | `throttle.ReadFloat()` |
-| "pressed this frame" (the input went down, whatever the triggers) | `jump.WasPressed()` |
-| "held" | `sprint.IsTriggered()` |
-| "released this frame" (the input was let go) | `sprint.WasReleased()` |
-| the triggers' lifecycle: started, completed (a Pressed trigger completes while the key is held) | `charge.WasStarted()`, `charge.WasCompleted()` |
-| hold for N seconds, tap, double-press, pulse while held | `.Hold(0.5f)`, `.Tap()`, `.Tap(0.2f, taps: 2)`, `PulseTrigger` |
-| only while another action is held, not with a gamepad, only in a context | `.When(ActionHeldCondition.Of(aim))`, `.Unless(new DeviceCondition())` ([conditions](docs/conditions.md)) |
-| a callback instead of polling, for as long as a node exists | `player.CreateScope(this).OnTriggered(jump, Jump)` (give Jump a Pressed trigger to fire once per press: Triggered repeats while a continuous action is held) |
-| which device or binding did it | `e.Device`, `e.Binding`, `e.Source` in the callback |
-| a context for as long as something lasts | `using var _ = player.PushContext(vehicle)` (at its default priority unless given one) |
-| a value with its own type from a generated class | `input.Gameplay.ReadMove()` is a `Vector2`, `input.Gameplay.ReadJump()` a `bool` |
-| a press kept for a moment (jump buffering) | `if (IsOnFloor() && jump.ConsumeTriggered(0.15)) Jump();` |
-| a cooldown, a direction, a throw | `CooldownTrigger`, `DirectionTrigger`, `ReleaseVelocityTrigger` |
-| "pressed" in `_PhysicsProcess` without missing or doubling it | `jump.WasPressed(InputLoop.Physics)` |
-| a context while a scene node exists | an `EnhancedInputContextNode` in the scene |
-| members instead of strings | a generated class: `GameInput.Shared.Gameplay.Jump` ([code generation](docs/code-generation.md)) |
-| a prompt such as "Press Space" | `player.GetPromptText(jump)` |
-
-These read the default player (player 0). For local multiplayer, pass the player:
-`move.ReadVector2(player2)`, or use the same methods on `InputPlayer`.
-
-## Quick start
-
-The plugin adds three assets to *New Resource…*: `EnhancedInputAction`, `EnhancedInputMappingContext`
-and `EnhancedInputConfig`. Mappings, modifiers, triggers and the rest are created inside them from the
-Inspector's *Add …* menus.
-
-1. An `EnhancedInputAction` "jump" (value kind *Digital*) and an `EnhancedInputAction` "move" (*Axis2D*).
-2. An `EnhancedInputMappingContext` "gameplay" with mappings (*Add Mapping*; type the input in *Input*):
-   - jump ← `InputSource` *Key* Space, trigger `PressedTrigger`;
-   - move ← `InputSource` *KeyAxis2D* W/S/A/D;
-   - move ← `InputSource` *JoyStick* Left, modifier `DeadzoneModifier`.
-
-Then in code:
-
-```csharp
-using GodotEnhancedInput;
-
-public partial class Hero : CharacterBody3D
-{
-    [Export] public EnhancedInputMappingContext Gameplay { get; set; }
-    [Export] public EnhancedInputAction Jump { get; set; }
-    [Export] public EnhancedInputAction Move { get; set; }
-
-    public override void _Ready()
-    {
-        var input = EnhancedInput.DefaultPlayer.CreateScope(this);   // released when this node leaves the tree
-        input.PushContext(Gameplay);
-        input.OnTriggered(Jump, () => Velocity += Vector3.Up * 6f);
-    }
-
-    public override void _PhysicsProcess(double delta)
-    {
-        Vector2 move = Move.ReadVector2();   // polling works too
-        // ...
-    }
-}
-```
-
-Everything can also be built in code, from short text paths:
-
-```csharp
-var jump = EnhancedInputAction.Button("jump");
-var move = EnhancedInputAction.Axis2D("move");
-var gameplay = EnhancedInputMappingContext.Create("gameplay")
-    .Bind(move, "wasd", "pad:left_stick")
-    .Bind(jump, "key:space", "pad:a");
-gameplay.Add(jump, "pad:rt").Hold(0.4f);
-```
-
-Or put the whole game's input in one `EnhancedInputConfig` resource — actions, contexts, control
-schemes, default settings — set it on the autoload, and switch contexts by id:
-`player.ActivateContext("vehicle")`.
-
-The demo in `addons/godot_enhanced_input_demo` shows chords, tap-versus-hold on one key, a combo (a macro),
-pulses, a blocking pause menu with a rebinding panel, joining with a second joypad and on-screen
-touch controls (F2 on desktop). Open `demo.tscn` and press F6.
-
-## Documentation
-
-| Guide | Covers |
-|---|---|
-| [Supported features](docs/features.md) | everything the plugin does, what is tested, what needs hardware or a platform plug-in |
-| [Getting started](docs/getting-started.md) | install, first actions and context, using them, a menu on top |
-| [Structured values](docs/structured-values.md) | integers, enum options, poses, rays, touch contacts, pen samples, skeletons, custom records: fields, flags, owners, modifiers and triggers on fields |
-| [Concepts](docs/concepts.md) | actions and values (incl. rotations), sources, contexts, the tick and event timing, phases and events, cut-off input, injected input |
-| [Sources and devices](docs/sources-and-devices.md) | every source kind and its text form, composites, the device registry, identity and reconnection, controller families, device profiles, backends, XR, eye trackers, tracked values, haptics, force feedback |
-| [Modifiers](docs/modifiers.md) | every modifier, recipes, writing your own |
-| [Triggers](docs/triggers.md) | every trigger, roles, chords, combos as macros, tap versus hold, writing your own |
-| [Sequences and macros](docs/sequences.md) | macros as graphs of presses, chords, stick motions, waits and events; the Graph tab, recording and testing |
-| [Conditions](docs/conditions.md) | conditions shared by triggers and modifiers: other actions, device, control scheme, context, time, settings, code; All of, Any of, Not |
-| [Rebinding](docs/rebinding.md) | rebindable bindings, slots, conflicts, capture, composite parts, named profiles and presets |
-| [Binding layouts](docs/layouts.md) | alternate layouts (southpaw, one-handed, accessibility): sparse overrides, inheritance, switching at runtime, editing them in the dock |
-| [Modes and accessibility](docs/modes-and-accessibility.md) | input modes, player settings, hold-to-toggle, accessibility presets |
-| [Players and touch](docs/players-and-touch.md) | local multiplayer, joypad assignment, joining, touch sources, gestures, on-screen controls, safe area, touch layouts |
-| [Prompts and debugging](docs/prompts-and-debugging.md) | button prompts, joypad styles, icon sets, text dump, F3 overlay |
-| [Recording, tools and performance](docs/recording-and-tools.md) | recording and replay, the profiler, calibration, hardware diagnostics, output testing, the device report, the editor dock, validation, performance and safety notes |
-| [Platforms and hardware](docs/platforms-and-hardware.md) | platform support table and a hardware test checklist |
-| [Godot integration](docs/godot-integration.md) | ticking, event times, stuck input, InputMap and `InputEventAction`, focus loss, physical keys, GUI focus, signals, headless tests |
-| [GDScript](docs/gdscript.md) | `EnhancedInput.was_pressed("jump")` and the rest of the GDScript API |
-| [Typed C# for a config](docs/code-generation.md) | generated classes: `input.Gameplay.Jump` instead of strings |
-| [Design and requirements](docs/design.md) | requirements with their tests, architecture, the staged plan |
-
 ## Repository layout
 
 | Path | What |
@@ -235,29 +118,8 @@ touch controls (F2 on desktop). Open `demo.tscn` and press F6.
 | `GodotEnhancedInput.Tests/` | the headless test suite |
 | `docs/` | the guides above |
 
-## Tests
-
-```powershell
-dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj -c Debug
-```
-
-801 tests run against a real headless Godot 4.8 through [2dog](https://github.com/outfox/2dog), one or
-more per requirement in the [design](docs/design.md); see [the test README](GodotEnhancedInput.Tests/README.md).
-The same suite runs in CI on Windows, Linux and macOS. Real hardware is covered by the
-[checklist](docs/platforms-and-hardware.md#hardware-checklist).
-
-## Releasing the addon
-
-1. Update `version` in `addons/godot_enhanced_input/plugin.cfg` and merge the change into `main`.
-2. In GitHub, open **Actions → Release addon → Run workflow** and select `main`.
-3. After the build succeeds, download `godot_enhanced_input-<version>.zip` from the GitHub Release.
-   Extract it at the root of a Godot .NET project to install the addon. The same ZIP can be uploaded
-   to the Godot Asset Store.
-
-The workflow tags the commit it built as `v<version>`. A version like `0.2.0-rc.1` creates tag
-`v0.2.0-rc.1` and marks the GitHub Release as a prerelease. Pushing a matching version tag also runs
-the workflow.
-
+## Credits
+Input prompts icons provided by [Kenny](https://kenney-assets.itch.io/input-prompts)
 ## License
 
 MIT; see [LICENSE](LICENSE).
