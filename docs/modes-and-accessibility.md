@@ -1,5 +1,9 @@
 # Modes, settings and accessibility
 
+> [!NOTE]
+> The code below uses the player API on main. For PR #23, see
+> [User modes and settings](users-features.md#choose-the-feature-for-the-job).
+
 ## Input modes
 
 An `InputMode` is a way of playing — "keyboard and mouse", "gamepad", "touch", "wheel" — with the
@@ -7,12 +11,7 @@ bindings that belong to it. Give bindings **groups** (`ActionBinding.Groups`, or
 `binding.InGroups("pad")`) and give each mode the groups it uses; a binding without groups works in
 every mode.
 
-```csharp
-var keyboard = InputMode.Create("keyboard", DeviceKinds.KeyboardMouse, new[] { "kbm" }, switchOn: DeviceKinds.KeyboardMouse);
-var gamepad  = InputMode.Create("gamepad",  DeviceKinds.Joypad,        new[] { "pad" }, switchOn: DeviceKinds.Joypad);
-player.Modes.Add(keyboard);
-player.Modes.Add(gamepad);
-```
+Create Keyboard and Gamepad `InputMode` resources. Set the appropriate device kinds, the `kbm` and `pad` groups, and the devices that trigger auto-switching. Add both to the config's **Modes** list. C# can build the same resources with `InputMode.Create`.
 
 | `InputMode` field | Meaning |
 |---|---|
@@ -37,11 +36,25 @@ last. With no `ActiveMode`, every binding is evaluated.
 Settings are named numbers and yes/no flags stored in the player's profile, so they are saved and
 loaded with the rebinding choices:
 
+In the PR #23 preview, both examples update the same two settings and read sensitivity with a fallback of 1.0.
+
+# [C#](#tab/csharp)
+
 ```csharp
-player.Profile.SetSetting("mouse_sensitivity", 1.4);
-player.Profile.SetFlag("invert_look_y", true);
-double s = player.GetSetting("mouse_sensitivity", 1.0);   // profile → active mode's default → fallback
+user.Modes.SetSetting("mouse_sensitivity", 1.4);
+user.Modes.SetFlag("invert_look_y", true);
+double sensitivity = user.Modes.GetSetting("mouse_sensitivity", 1.0);
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+user.modes.set_setting("mouse_sensitivity", 1.4)
+user.modes.set_flag("invert_look_y", true)
+var sensitivity := user.modes.get_setting("mouse_sensitivity", 1.0)
+```
+
+---
 
 Built-in pieces that read settings:
 
@@ -66,10 +79,6 @@ Built-in pieces that read settings:
 
 Ready-made presets to apply to a profile:
 
-```csharp
-player.Profile.Apply(AccessibilityPresets.RelaxedTiming());        // taps ×2, holds ×0.5, repeats slower
-player.Profile.Apply(AccessibilityPresets.NoVibration());
-player.Profile.Apply(AccessibilityPresets.HoldToToggle(aim, sprint));
-```
+Apply the relevant accessibility preset to the profile. `RelaxedTiming` doubles tap windows, halves hold durations and slows repeats. `NoVibration` turns off vibration, and `HoldToToggle` selects the actions that switch to toggle behavior. These C# factories produce profile data. In the user preview, a settings UI can also call `user.modes.set_hold_to_toggle(action, true)` to select a single action.
 
 `Apply(preset, replace: true)` replaces the profile's settings instead of merging them.

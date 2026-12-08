@@ -14,6 +14,8 @@ on the lower crossing. Structured values are actuated by their flags and ignore 
 
 ## Built-in triggers
 
+![Hold trigger settings in the Godot Inspector](assets/editor/HoldTrigger.png)
+
 | Trigger | Role | Behaviour | Settings |
 |---|---|---|---|
 | *(none)* | — | Triggered while the value is non-zero. | — |
@@ -72,10 +74,7 @@ Dash    ← Space  [Pressed, Condition(Require: Sprint triggered)]
 Jump    ← Space  [Pressed, Condition(Block: Dash triggered)]
 ```
 
-```csharp
-gameplay.Add(dash, InputSource.ForKey(Key.Space)).Pressed().When(ActionTriggeredCondition.Of(sprint));
-gameplay.Add(jump, InputSource.ForKey(Key.Space)).Pressed().Unless(ActionTriggeredCondition.Of(dash));
-```
+Set the Dash binding to Pressed and add a condition requiring Sprint to have triggered. Set Jump to Pressed and block it when Dash triggers. In C#, these requirements correspond to `When` for Dash and `Unless` for Jump.
 
 Space alone jumps; Shift + Space dashes and the blocker keeps Jump quiet. The order of bindings and
 actions does not matter: a condition that asks for another action gets this step's result (evaluating
@@ -85,10 +84,7 @@ A condition can be anything [conditions](conditions.md) express — another acti
 above a level, the device or control scheme in use, a context active, a time, a setting, code — and
 combined with All of, Any of and Not:
 
-```csharp
-// Only with a gamepad, and only while Aim is held.
-fire.When(AllOfCondition.Of(new DeviceCondition { Kind = InputDeviceKind.Joypad }, ActionHeldCondition.Of(aim)));
-```
+On Fire, require an **All Of** condition containing **Device** set to Joypad and **Action Held** set to Aim.
 
 **Modifier-first chords.** With `CheckAt = AtPress` (`.When(condition, atPress: true)`) the condition is
 asked once, when the binding's input goes down: LB then A fires the special; A then LB does not, so a
@@ -99,12 +95,7 @@ plain A that was already held is not turned into the special. Both in the same s
 A combo — jump, then dash within 0.6 s — is a [macro](sequences.md): a binding of its own with no input, whose
 `SequenceTrigger` waits for the other actions' events in order:
 
-```csharp
-var spin = InputSequence.Chain(
-    PressNode.Of(jump),                                  // first step: no time limit
-    new PressNode { Source = StepSource.Action, Action = dash, MaxSeconds = 0.6f });   // within 0.6 s
-gameplay.Add(spinAction, InputSource.Nothing(), new SequenceTrigger { Sequence = spin });
-```
+Create a sequence with Jump followed by Dash, with 0.6 seconds allowed for the Dash step. Assign it to a Sequence trigger on Spin. C# can construct the same steps using `InputSequence.Chain`.
 
 A step on an action waits for it to become triggered (or started, completed, canceled, or **Any Of** several
 events). For fighting-game motions, the sequence's `ToleranceSeconds` (e.g. 0.05) accepts steps that arrive within
@@ -119,10 +110,27 @@ pressed during the previous one's recovery. Every time an action becomes trigger
 activation; `ConsumeTriggered` uses each activation once, if it happened within a window of
 **input time** (`player.InputTime`, the sum of tick deltas — it pauses with the game and replays exactly):
 
+In the PR #23 preview, consume a buffered Jump once and separately check whether Attack has triggered recently. The latter leaves the buffered event available.
+
+# [C#](#tab/csharp)
+
 ```csharp
-if (IsOnFloor() && jump.ConsumeTriggered(0.15)) Jump();          // pressed within the last 0.15 s
-if (player.WasTriggeredWithin(attack, 0.2)) QueueNextAttack();   // look without consuming
+if (IsOnFloor() && user.ConsumeTriggered(jumpAction, 0.15))
+    Jump();
+if (user.WasTriggeredWithin(attack, 0.2))
+    QueueNextAttack();
 ```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+if is_on_floor() and user.consume_triggered(jump_action, 0.15):
+    jump()
+if user.was_triggered_within(attack, 0.2):
+    queue_next_attack()
+```
+
+---
 
 Phases and events are not changed — the release still completes the action, so a variable jump height
 read from the release keeps working. To buffer in data instead, put a `BufferTrigger` on the binding:
@@ -144,20 +152,7 @@ binding and each player keeps its own count, so two players' taps never mix.
 
 ## Writing your own
 
-```csharp
-/// Triggered from the first press on, until the binding is suppressed or the player is reset
-/// (e.g. "press any button to start").
-[Tool]
-public partial class LatchTrigger : InputTrigger
-{
-    protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
-    {
-        var memory = context.Memory;          // per binding, per player — never fields on the resource
-        if (actuated) memory.Flag = true;
-        return memory.Flag ? TriggerPhase.Triggered : TriggerPhase.Idle;
-    }
-}
-```
+Implement a custom trigger as a C# `InputTrigger` override. For a latch, set the per-binding runtime memory flag on the first actuated step and return `Triggered` while it is set. Assign the trigger resource in the Inspector. Both languages read the phase it produces.
 
 Mark it `[Tool]` and it appears in the Inspector's *Add Trigger…* menu (no `[GlobalClass]` needed).
 

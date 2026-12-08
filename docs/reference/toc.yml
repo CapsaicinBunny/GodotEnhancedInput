@@ -1,0 +1,588 @@
+- name: Feature reference
+  href: index.md
+- name: Modifiers
+  href: modifiers/index.md
+  items:
+  - name: AccelerationModifier
+    href: modifiers/AccelerationModifier.md
+  - name: AntiDeadzoneModifier
+    href: modifiers/AntiDeadzoneModifier.md
+  - name: BranchCase
+    href: modifiers/BranchCase.md
+  - name: BranchModifier
+    href: modifiers/BranchModifier.md
+  - name: CalibrationModifier
+    href: modifiers/CalibrationModifier.md
+  - name: ClampModifier
+    href: modifiers/ClampModifier.md
+  - name: CombineModifier
+    href: modifiers/CombineModifier.md
+  - name: CurveModifier
+    href: modifiers/CurveModifier.md
+  - name: DeadzoneModifier
+    href: modifiers/DeadzoneModifier.md
+  - name: DifferentiateModifier
+    href: modifiers/DifferentiateModifier.md
+  - name: FieldMaskModifier
+    href: modifiers/FieldMaskModifier.md
+  - name: GyroCalibrationModifier
+    href: modifiers/GyroCalibrationModifier.md
+  - name: HysteresisModifier
+    href: modifiers/HysteresisModifier.md
+  - name: InputModifier
+    href: modifiers/InputModifier.md
+  - name: IntegrateModifier
+    href: modifiers/IntegrateModifier.md
+  - name: LatchModifier
+    href: modifiers/LatchModifier.md
+  - name: NegateModifier
+    href: modifiers/NegateModifier.md
+  - name: NormalizeModifier
+    href: modifiers/NormalizeModifier.md
+  - name: PointerSpaceModifier
+    href: modifiers/PointerSpaceModifier.md
+  - name: QuantizeModifier
+    href: modifiers/QuantizeModifier.md
+  - name: RemapModifier
+    href: modifiers/RemapModifier.md
+  - name: RotationConvertModifier
+    href: modifiers/RotationConvertModifier.md
+  - name: RotationOffsetModifier
+    href: modifiers/RotationOffsetModifier.md
+  - name: ScaleModifier
+    href: modifiers/ScaleModifier.md
+  - name: SensitivityModifier
+    href: modifiers/SensitivityModifier.md
+  - name: SmoothingModifier
+    href: modifiers/SmoothingModifier.md
+  - name: SpringDamperModifier
+    href: modifiers/SpringDamperModifier.md
+  - name: SwizzleModifier
+    href: modifiers/SwizzleModifier.md
+  - name: ViewRelativeModifier
+    href: modifiers/ViewRelativeModifier.md
+  - name: WorldAxesModifier
+    href: modifiers/WorldAxesModifier.md
+- name: Triggers
+  href: triggers/index.md
+  items:
+  - name: BufferTrigger
+    href: triggers/BufferTrigger.md
+  - name: ChangedTrigger
+    href: triggers/ChangedTrigger.md
+  - name: ConditionTrigger
+    href: triggers/ConditionTrigger.md
+  - name: CooldownTrigger
+    href: triggers/CooldownTrigger.md
+  - name: DirectionTrigger
+    href: triggers/DirectionTrigger.md
+  - name: DistanceTrigger
+    href: triggers/DistanceTrigger.md
+  - name: DownTrigger
+    href: triggers/DownTrigger.md
+  - name: DwellTrigger
+    href: triggers/DwellTrigger.md
+  - name: FlickTrigger
+    href: triggers/FlickTrigger.md
+  - name: HoldTrigger
+    href: triggers/HoldTrigger.md
+  - name: InputTrigger
+    href: triggers/InputTrigger.md
+  - name: PressedTrigger
+    href: triggers/PressedTrigger.md
+  - name: PulseTrigger
+    href: triggers/PulseTrigger.md
+  - name: ReleaseVelocityTrigger
+    href: triggers/ReleaseVelocityTrigger.md
+  - name: ReleasedTrigger
+    href: triggers/ReleasedTrigger.md
+  - name: SequenceTrigger
+    href: triggers/SequenceTrigger.md
+  - name: TapTrigger
+    href: triggers/TapTrigger.md
+  - name: ThresholdTrigger
+    href: triggers/ThresholdTrigger.md
+  - name: ToggleTrigger
+    href: triggers/ToggleTrigger.md
+  - name: TriggerSet
+    href: triggers/TriggerSet.md
+- name: Conditions
+  href: conditions/index.md
+  items:
+  - name: ActionEventCondition
+    href: conditions/ActionEventCondition.md
+  - name: ActionHeldCondition
+    href: conditions/ActionHeldCondition.md
+  - name: ActionStatusCondition
+    href: conditions/ActionStatusCondition.md
+  - name: ActionTriggeredCondition
+    href: conditions/ActionTriggeredCondition.md
+  - name: ActionValueCondition
+    href: conditions/ActionValueCondition.md
+  - name: AllOfCondition
+    href: conditions/AllOfCondition.md
+  - name: AnyOfCondition
+    href: conditions/AnyOfCondition.md
+  - name: BranchCondition
+    href: conditions/BranchCondition.md
+  - name: ContextCondition
+    href: conditions/ContextCondition.md
+  - name: ControlSchemeCondition
+    href: conditions/ControlSchemeCondition.md
+  - name: DeviceCondition
+    href: conditions/DeviceCondition.md
+  - name: InputCondition
+    href: conditions/InputCondition.md
+  - name: NotCondition
+    href: conditions/NotCondition.md
+  - name: OptionCondition
+    href: conditions/OptionCondition.md
+  - name: PredicateCondition
+    href: conditions/PredicateCondition.md
+  - name: RuleCondition
+    href: conditions/RuleCondition.md
+  - name: SettingCondition
+    href: conditions/SettingCondition.md
+  - name: TimeCondition
+    href: conditions/TimeCondition.md
+- name: Sequence nodes and macros
+  href: sequences/index.md
+  items:
+  - name: ChordNode
+    href: sequences/ChordNode.md
+  - name: ConditionNode
+    href: sequences/ConditionNode.md
+  - name: EndNode
+    href: sequences/EndNode.md
+  - name: EventNode
+    href: sequences/EventNode.md
+  - name: InputSequence
+    href: sequences/InputSequence.md
+  - name: InputStepNode
+    href: sequences/InputStepNode.md
+  - name: ModifierNode
+    href: sequences/ModifierNode.md
+  - name: MotionNode
+    href: sequences/MotionNode.md
+  - name: PressNode
+    href: sequences/PressNode.md
+  - name: SequenceBuilder
+    href: sequences/SequenceBuilder.md
+  - name: SequenceLink
+    href: sequences/SequenceLink.md
+  - name: SequenceNode
+    href: sequences/SequenceNode.md
+  - name: SequenceRun
+    href: sequences/SequenceRun.md
+  - name: SequenceStages
+    href: sequences/SequenceStages.md
+  - name: StartNode
+    href: sequences/StartNode.md
+  - name: TriggerNode
+    href: sequences/TriggerNode.md
+  - name: WaitNode
+    href: sequences/WaitNode.md
+- name: Events and transitions
+  href: events/index.md
+  items:
+  - name: ActionEvent
+    href: events/ActionEvent.md
+  - name: ActionEventArgs
+    href: events/ActionEventArgs.md
+  - name: ActionEventMoment
+    href: events/ActionEventMoment.md
+  - name: ActionEventRecord
+    href: events/ActionEventRecord.md
+  - name: ActionEvents
+    href: events/ActionEvents.md
+  - name: ActionSubscription
+    href: events/ActionSubscription.md
+  - name: IEventEffect
+    href: events/IEventEffect.md
+  - name: InputEdges
+    href: events/InputEdges.md
+  - name: InputEndReason
+    href: events/InputEndReason.md
+  - name: SequenceEventArgs
+    href: events/SequenceEventArgs.md
+  - name: SequenceEventKind
+    href: events/SequenceEventKind.md
+  - name: TriggerPhase
+    href: events/TriggerPhase.md
+  - name: Started
+    href: events/started.md
+  - name: Ongoing
+    href: events/ongoing.md
+  - name: Triggered
+    href: events/triggered.md
+  - name: Completed
+    href: events/completed.md
+  - name: Canceled
+    href: events/canceled.md
+  - name: Raised
+    href: events/raised.md
+  - name: Macro Step
+    href: events/macrostep.md
+  - name: Macro Done
+    href: events/macrodone.md
+  - name: Macro Failed
+    href: events/macrofailed.md
+  - name: Pressed input edge
+    href: events/pressed.md
+  - name: Released input edge
+    href: events/released.md
+  - name: Emit a named event
+    href: events/named-event.md
+  - name: Fire an action
+    href: events/fire-action.md
+  - name: Play a haptic effect
+    href: events/play-haptic.md
+  - name: Set a variable
+    href: events/set-variable.md
+  - name: Godot signals
+    href: events/signals.md
+    items:
+    - name: CalibrationWizard.CalibrationFinished
+      href: events/CalibrationWizard.CalibrationFinishedEventHandler.md
+    - name: CalibrationWizard.SaveRequested
+      href: events/CalibrationWizard.SaveRequestedEventHandler.md
+    - name: EnhancedInput.DeviceConnectionChanged
+      href: events/EnhancedInput.DeviceConnectionChangedEventHandler.md
+    - name: EnhancedInput.JoypadAssigned
+      href: events/EnhancedInput.JoypadAssignedEventHandler.md
+    - name: EnhancedInput.JoypadConnectionChanged
+      href: events/EnhancedInput.JoypadConnectionChangedEventHandler.md
+    - name: EnhancedInput.JoypadReconnectAmbiguous
+      href: events/EnhancedInput.JoypadReconnectAmbiguousEventHandler.md
+    - name: EnhancedInput.JoypadUnassigned
+      href: events/EnhancedInput.JoypadUnassignedEventHandler.md
+    - name: EnhancedInput.PlayerAdded
+      href: events/EnhancedInput.PlayerAddedEventHandler.md
+    - name: EnhancedInput.PlayerDeviceLost
+      href: events/EnhancedInput.PlayerDeviceLostEventHandler.md
+    - name: EnhancedInput.PlayerDeviceRegained
+      href: events/EnhancedInput.PlayerDeviceRegainedEventHandler.md
+    - name: EnhancedInput.PlayerJoined
+      href: events/EnhancedInput.PlayerJoinedEventHandler.md
+    - name: EnhancedInput.PlayerRemoved
+      href: events/EnhancedInput.PlayerRemovedEventHandler.md
+    - name: EnhancedInput.UnclaimedDeviceUsed
+      href: events/EnhancedInput.UnclaimedDeviceUsedEventHandler.md
+    - name: EnhancedInput.UserClosed
+      href: events/EnhancedInput.UserClosedEventHandler.md
+    - name: EnhancedInput.UserCreated
+      href: events/EnhancedInput.UserCreatedEventHandler.md
+    - name: InputJoinAdapter.UserJoined
+      href: events/InputJoinAdapter.UserJoinedEventHandler.md
+    - name: InputPlayer.ActionCanceled
+      href: events/InputPlayer.ActionCanceledEventHandler.md
+    - name: InputPlayer.ActionCompleted
+      href: events/InputPlayer.ActionCompletedEventHandler.md
+    - name: InputPlayer.ActionOngoing
+      href: events/InputPlayer.ActionOngoingEventHandler.md
+    - name: InputPlayer.ActionStarted
+      href: events/InputPlayer.ActionStartedEventHandler.md
+    - name: InputPlayer.ActionTriggered
+      href: events/InputPlayer.ActionTriggeredEventHandler.md
+    - name: InputPlayer.BindingsChanged
+      href: events/InputPlayer.BindingsChangedEventHandler.md
+    - name: InputPlayer.ContextAdded
+      href: events/InputPlayer.ContextAddedEventHandler.md
+    - name: InputPlayer.ContextRemoved
+      href: events/InputPlayer.ContextRemovedEventHandler.md
+    - name: InputPlayer.InputDeviceChanged
+      href: events/InputPlayer.InputDeviceChangedEventHandler.md
+    - name: InputPlayer.LayoutChanged
+      href: events/InputPlayer.LayoutChangedEventHandler.md
+    - name: InputPlayer.ModeChanged
+      href: events/InputPlayer.ModeChangedEventHandler.md
+    - name: InputPlayer.RebindCaptureCanceled
+      href: events/InputPlayer.RebindCaptureCanceledEventHandler.md
+    - name: InputPlayer.RebindCaptured
+      href: events/InputPlayer.RebindCapturedEventHandler.md
+    - name: InputPlayer.ReplayFinished
+      href: events/InputPlayer.ReplayFinishedEventHandler.md
+    - name: InputPlayer.SequenceEvent
+      href: events/InputPlayer.SequenceEventEventHandler.md
+    - name: InputProfilerTimeline.CursorMoved
+      href: events/InputProfilerTimeline.CursorMovedEventHandler.md
+    - name: InputScopeView.SaveRequested
+      href: events/InputScopeView.SaveRequestedEventHandler.md
+    - name: InputScopeView.ViewChanged
+      href: events/InputScopeView.ViewChangedEventHandler.md
+    - name: InputUser.ActionCanceled
+      href: events/InputUser.ActionCanceledEventHandler.md
+    - name: InputUser.ActionCompleted
+      href: events/InputUser.ActionCompletedEventHandler.md
+    - name: InputUser.ActionOngoing
+      href: events/InputUser.ActionOngoingEventHandler.md
+    - name: InputUser.ActionStarted
+      href: events/InputUser.ActionStartedEventHandler.md
+    - name: InputUser.ActionTriggered
+      href: events/InputUser.ActionTriggeredEventHandler.md
+    - name: InputUser.Closed
+      href: events/InputUser.ClosedEventHandler.md
+    - name: InputUser.ContextsChanged
+      href: events/InputUser.ContextsChangedEventHandler.md
+    - name: InputUser.DeviceLost
+      href: events/InputUser.DeviceLostEventHandler.md
+    - name: InputUser.DeviceRegained
+      href: events/InputUser.DeviceRegainedEventHandler.md
+    - name: InputUser.DevicesAvailableChanged
+      href: events/InputUser.DevicesAvailableChangedEventHandler.md
+    - name: InputUser.RouteChanged
+      href: events/InputUser.RouteChangedEventHandler.md
+    - name: InputUser.SequenceEvent
+      href: events/InputUser.SequenceEventEventHandler.md
+    - name: InputUserLayouts.LayoutChanged
+      href: events/InputUserLayouts.LayoutChangedEventHandler.md
+    - name: InputUserModes.ModeChanged
+      href: events/InputUserModes.ModeChangedEventHandler.md
+    - name: InputUserNode.ActionCanceled
+      href: events/InputUserNode.ActionCanceledEventHandler.md
+    - name: InputUserNode.ActionCompleted
+      href: events/InputUserNode.ActionCompletedEventHandler.md
+    - name: InputUserNode.ActionOngoing
+      href: events/InputUserNode.ActionOngoingEventHandler.md
+    - name: InputUserNode.ActionStarted
+      href: events/InputUserNode.ActionStartedEventHandler.md
+    - name: InputUserNode.ActionTriggered
+      href: events/InputUserNode.ActionTriggeredEventHandler.md
+    - name: InputUserNode.UserCreated
+      href: events/InputUserNode.UserCreatedEventHandler.md
+    - name: InputUserPrompts.InputDeviceChanged
+      href: events/InputUserPrompts.InputDeviceChangedEventHandler.md
+    - name: InputUserRebinding.BindingsChanged
+      href: events/InputUserRebinding.BindingsChangedEventHandler.md
+    - name: InputUserRebinding.RebindCaptureCanceled
+      href: events/InputUserRebinding.RebindCaptureCanceledEventHandler.md
+    - name: InputUserRebinding.RebindCaptured
+      href: events/InputUserRebinding.RebindCapturedEventHandler.md
+    - name: InputUserRecording.ReplayFinished
+      href: events/InputUserRecording.ReplayFinishedEventHandler.md
+- name: Scene nodes and controls
+  href: nodes/index.md
+  items:
+  - name: ActionGraphEdit
+    href: nodes/ActionGraphEdit.md
+  - name: AssetIdProperty
+    href: nodes/AssetIdProperty.md
+  - name: AssetProperty
+    href: nodes/AssetProperty.md
+  - name: ConditionProperty
+    href: nodes/ConditionProperty.md
+  - name: EnhancedInputDebuggerPlugin
+    href: nodes/EnhancedInputDebuggerPlugin.md
+  - name: EnhancedInputDebuggerTab
+    href: nodes/EnhancedInputDebuggerTab.md
+  - name: EnhancedInputInspector
+    href: nodes/EnhancedInputInspector.md
+  - name: ResourceListProperty
+    href: nodes/ResourceListProperty.md
+  - name: ResourceSlotPicker
+    href: nodes/ResourceSlotPicker.md
+  - name: ResourceSlotProperty
+    href: nodes/ResourceSlotProperty.md
+  - name: SequenceWorkspace
+    href: nodes/SequenceWorkspace.md
+  - name: TypeListPicker
+    href: nodes/TypeListPicker.md
+  - name: ValueKindProperty
+    href: nodes/ValueKindProperty.md
+  - name: AxisHistoryPlot
+    href: nodes/AxisHistoryPlot.md
+  - name: CalibrationWizard
+    href: nodes/CalibrationWizard.md
+  - name: DeviceVisualizer
+    href: nodes/DeviceVisualizer.md
+  - name: EnhancedInput
+    href: nodes/EnhancedInput.md
+  - name: EnhancedInputContextNode
+    href: nodes/EnhancedInputContextNode.md
+  - name: EnhancedInputDock
+    href: nodes/EnhancedInputDock.md
+  - name: EnhancedInputPlugin
+    href: nodes/EnhancedInputPlugin.md
+  - name: CurveView
+    href: nodes/CurveView.md
+  - name: PropertyHelpBar
+    href: nodes/PropertyHelpBar.md
+  - name: InputDebugOverlay
+    href: nodes/InputDebugOverlay.md
+  - name: InputJoinAdapter
+    href: nodes/InputJoinAdapter.md
+  - name: InputPipelineView
+    href: nodes/InputPipelineView.md
+  - name: InputPlayer
+    href: nodes/InputPlayer.md
+  - name: InputProfilerTimeline
+    href: nodes/InputProfilerTimeline.md
+  - name: InputProfilerView
+    href: nodes/InputProfilerView.md
+  - name: InputScopeView
+    href: nodes/InputScopeView.md
+  - name: InputUserNode
+    href: nodes/InputUserNode.md
+  - name: StickVisualizer
+    href: nodes/StickVisualizer.md
+  - name: ToolInputPlayer
+    href: nodes/ToolInputPlayer.md
+  - name: TouchControl
+    href: nodes/TouchControl.md
+  - name: TouchLayoutRoot
+    href: nodes/TouchLayoutRoot.md
+  - name: TouchZone
+    href: nodes/TouchZone.md
+  - name: VirtualButton
+    href: nodes/VirtualButton.md
+  - name: VirtualJoystick
+    href: nodes/VirtualJoystick.md
+  - name: WindowInputRelay
+    href: nodes/WindowInputRelay.md
+- name: Actions and configuration
+  href: actions/index.md
+  items:
+  - name: ActionBinding
+    href: actions/ActionBinding.md
+  - name: EnhancedInputAction
+    href: actions/EnhancedInputAction.md
+  - name: EnhancedInputConfig
+    href: actions/EnhancedInputConfig.md
+  - name: EnhancedInputMappingContext
+    href: actions/EnhancedInputMappingContext.md
+  - name: EnhancedInputSettings
+    href: actions/EnhancedInputSettings.md
+  - name: InputCodeGenerator
+    href: actions/InputCodeGenerator.md
+- name: Runtime and routing
+  href: runtime/index.md
+  items:
+  - name: ContextHandle
+    href: runtime/ContextHandle.md
+  - name: InputFrame
+    href: runtime/InputFrame.md
+  - name: InputFrameView
+    href: runtime/InputFrameView.md
+  - name: InputRoute
+    href: runtime/InputRoute.md
+  - name: InputScope
+    href: runtime/InputScope.md
+  - name: InputUser
+    href: runtime/InputUser.md
+  - name: InputUserOptions
+    href: runtime/InputUserOptions.md
+- name: Devices and sources
+  href: devices/index.md
+  items:
+  - name: DeviceProfile
+    href: devices/DeviceProfile.md
+  - name: EyeTrackerBackend
+    href: devices/EyeTrackerBackend.md
+  - name: HapticEffect
+    href: devices/HapticEffect.md
+  - name: InputBackend
+    href: devices/InputBackend.md
+  - name: InputDeviceInfo
+    href: devices/InputDeviceInfo.md
+  - name: InputDeviceLayout
+    href: devices/InputDeviceLayout.md
+  - name: InputSource
+    href: devices/InputSource.md
+  - name: InputSourcePath
+    href: devices/InputSourcePath.md
+  - name: MidiInputBackend
+    href: devices/MidiInputBackend.md
+  - name: XRInputBackend
+    href: devices/XRInputBackend.md
+- name: Action values and samples
+  href: values/index.md
+  items:
+  - name: ActionSnapshot
+    href: values/ActionSnapshot.md
+  - name: ActionState
+    href: values/ActionState.md
+  - name: ActionValue
+    href: values/ActionValue.md
+  - name: ActionValueFlags
+    href: values/ActionValueFlags.md
+  - name: ActionValueKind
+    href: values/ActionValueKind.md
+  - name: ICustomInputPayload
+    href: values/ICustomInputPayload.md
+  - name: InputPose
+    href: values/InputPose.md
+  - name: InputRay
+    href: values/InputRay.md
+  - name: InputSkeleton
+    href: values/InputSkeleton.md
+- name: Layouts, profiles and prompts
+  href: customization/index.md
+  items:
+  - name: InputBindingLayout
+    href: customization/InputBindingLayout.md
+  - name: InputGlyphs
+    href: customization/InputGlyphs.md
+  - name: InputMode
+    href: customization/InputMode.md
+  - name: InputProfile
+    href: customization/InputProfile.md
+  - name: InputUserLayouts
+    href: customization/InputUserLayouts.md
+  - name: InputUserModes
+    href: customization/InputUserModes.md
+  - name: InputUserProfiles
+    href: customization/InputUserProfiles.md
+  - name: InputUserPrompts
+    href: customization/InputUserPrompts.md
+  - name: InputUserRebinding
+    href: customization/InputUserRebinding.md
+  - name: PromptIconSet
+    href: customization/PromptIconSet.md
+- name: Diagnostics and tools
+  href: tools/index.md
+  items:
+  - name: BindingIssue
+    href: tools/BindingIssue.md
+  - name: BindingValidator
+    href: tools/BindingValidator.md
+  - name: CalibrationSession
+    href: tools/CalibrationSession.md
+  - name: DiagnosticsReport
+    href: tools/DiagnosticsReport.md
+  - name: InputCapture
+    href: tools/InputCapture.md
+  - name: InputChannelMonitor
+    href: tools/InputChannelMonitor.md
+  - name: InputProfiler
+    href: tools/InputProfiler.md
+  - name: InputRecording
+    href: tools/InputRecording.md
+  - name: InputUserDiagnostics
+    href: tools/InputUserDiagnostics.md
+  - name: InputUserRecording
+    href: tools/InputUserRecording.md
+  - name: OutputTester
+    href: tools/OutputTester.md
+  - name: RecordingInspector
+    href: tools/RecordingInspector.md
+- name: Editor workspaces
+  href: editor/index.md
+  items:
+  - name: "Mappings"
+    href: editor/mappings.md
+  - name: "Actions & Layouts"
+    href: editor/actions-layouts.md
+  - name: "Problems"
+    href: editor/problems.md
+  - name: "Devices"
+    href: editor/devices.md
+  - name: "Live Input"
+    href: editor/live-input.md
+  - name: "Calibration"
+    href: editor/calibration.md
+  - name: "Profiler"
+    href: editor/profiler.md
+  - name: "Recordings"
+    href: editor/recordings.md
+  - name: "Graph"
+    href: editor/graph.md

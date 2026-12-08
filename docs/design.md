@@ -566,6 +566,10 @@ Key decisions:
 
 Input is read through `InputUser` handles made with input routes; the full design is in [api-proposal.md](api-proposal.md).
 
+For explicit timing in a C# test, feed the standalone player's event queue and call `Tick(1.0 / 60.0)`. The matching gameplay scripts below activate a resource, use the raw Look vector, and subscribe to Jump's trigger signal.
+
+# [C#](#tab/csharp)
+
 ```csharp
 // setup
 var user = EnhancedInput.Instance.CreateUser(InputRoute.ForWindow(GetWindow()));
@@ -586,6 +590,8 @@ var bot = host.CreateUser(InputRoute.Manual());
 bot.Feed(new InputEventKey { PhysicalKeycode = Key.Space, Pressed = true });
 host.Tick(1.0 / 60.0);
 ```
+
+---
 
 ## 6. Staged plan
 

@@ -6,6 +6,24 @@ per loop. The host reads no actions and takes no player index. An action or a co
 id or its name (an id first, then a name; a name two of them share is an error). Every method takes all its
 arguments, `null` for "none": GDScript gets no default arguments from C#.
 
+# [C#](#tab/csharp)
+
+```csharp
+public override void _PhysicsProcess(double delta)
+{
+    var player = EnhancedInput.DefaultPlayer;
+    Velocity = new Vector3(player.ReadVector2(Move).X * Speed, Velocity.Y, Velocity.Z);
+    if (IsOnFloor() && player.ConsumeTriggered(Jump, 0.15))
+        Velocity = new Vector3(Velocity.X, JumpSpeed, Velocity.Z);
+    if (player.PhysicsFrame.WasPressed(DashAction))
+        Dash();
+}
+
+public override void _Ready() => EnhancedInput.DefaultPlayer.AddContext(Gameplay);
+```
+
+# [GDScript](#tab/gdscript)
+
 ```gdscript
 var input: InputUser = EnhancedInput.create_user(EnhancedInput.window_route(get_window()), null)
 input.push_context("gameplay")                         # a hold: released by the handle, or with the user

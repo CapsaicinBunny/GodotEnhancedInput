@@ -1,64 +1,60 @@
 # Getting started
 
-## 1. Install
+> [!NOTE]
+> This walkthrough uses the player API on main. For the explicit-user API in PR #23, follow
+> [Getting started with InputUser](users-getting-started.md).
+
+Set up Move and Jump in the Godot editor, then read them from GDScript or C#.
+
+## 1. Install the add-on
 
 1. Copy `addons/godot_enhanced_input` into your project.
-2. Build the C# solution once (*Build* button, or `dotnet build`).
-3. *Project → Project Settings → Plugins*: enable **Godot Enhanced Input**. This adds the
-   `EnhancedInput` autoload.
+2. Build the project using Godot's **Build** button or `dotnet build`.
+3. Open **Project → Project Settings → Plugins** and enable **Godot Enhanced Input**. This
+   registers the `EnhancedInput` autoload.
 
-## 2. Make actions
+> [!NOTE]
+> Use the .NET edition of Godot and an SDK supported by your project. This applies to GDScript
+> projects too, because the add-on is compiled from C#.
 
-The plugin adds three assets to *Create New Resource*, and only these three, grouped under
-`EnhancedInputResource` (type "Enhanced" in the dialog's search):
+## 2. Create actions and bindings
 
-| Asset | What it holds |
-|---|---|
-| `EnhancedInputAction` | One action: its name, value kind, and action-level modifiers and triggers. |
-| `EnhancedInputMappingContext` | Mappings from inputs to actions, each with its own modifiers and triggers. |
-| `EnhancedInputConfig` | The whole game's setup: actions, contexts, control schemes, defaults. |
+![The Enhanced Input Mappings workspace with actions and their sources](assets/editor/workspace-mappings.png)
 
-Everything inside them (mappings, input sources, modifiers, triggers, control schemes, haptic effects,
-touch layouts) is created in the Inspector, from the *Add …* menu above the list that holds it.
+In the **FileSystem** dock, right-click and choose **New Resource**. Create two
+[EnhancedInputAction](xref:GodotEnhancedInput.EnhancedInputAction) resources:
 
-FileSystem dock → right-click → *New Resource…* → `EnhancedInputAction`. Make three:
-
-| File | Name | Value kind |
+| File | Id | Value Kind |
 |---|---|---|
-| `jump.tres` | jump | Digital |
-| `move.tres` | move | Axis2D |
-| `look.tres` | look | Axis2D |
+| `move.tres` | `move` | **Axis2D** |
+| `jump.tres` | `jump` | **Digital** |
 
-## 3. Make a context
+Create an [EnhancedInputMappingContext](xref:GodotEnhancedInput.EnhancedInputMappingContext),
+save it as `gameplay.tres`, and set its `Id` to `gameplay`. In the Inspector, use **Add Mapping**
+under `Bindings` for each row. Assign the corresponding action resource, then type the input
+path in the `Input` box and press Enter.
 
-*New Resource…* → `EnhancedInputMappingContext` → `gameplay.tres`. Click *Add Mapping* above *Bindings*
-for each row below. In a mapping, type the input as a path in the *Input* box (`key:space`, `pad:a`,
-`wasd`, `pad:left_stick`, `mouse:motion`) and press Enter, then use *Add Modifier…* and
-*Add Trigger…* to pick from every modifier and trigger:
+| Action | Input path |
+|---|---|
+| Move | `wasd` |
+| Move | `pad:left_stick` |
+| Jump | `key:space` |
+| Jump | `pad:a` |
 
-| Action | Source (`InputSource`) | Modifiers | Triggers |
-|---|---|---|---|
-| jump | Kind *Key*, Key Space | | `PressedTrigger` |
-| jump | Kind *JoyButton*, A | | `PressedTrigger` |
-| move | Kind *KeyAxis2D*, W/S/A/D | | |
-| move | Kind *JoyStick*, Left | `DeadzoneModifier` (Radial) | |
-| look | Kind *MouseMotion* | `ScaleModifier` (0.2, 0.2, 1) | |
-| look | Kind *JoyStick*, Right | `DeadzoneModifier`, `ScaleModifier` (400, 400, 1) with *By Delta Time* | |
+> [!TIP]
+> Add a radial [DeadzoneModifier](xref:GodotEnhancedInput.DeadzoneModifier) to the stick binding if
+> the character drifts when the stick is centered. For keyboard diagonals, add a
+> [NormalizeModifier](xref:GodotEnhancedInput.NormalizeModifier) to the Move action with
+> `Only If Longer` enabled.
 
-On `move.tres`, add a `NormalizeModifier` with *Only If Longer* so diagonals are not faster.
+## 3. Activate the context at startup
 
-## 4. Use it
+Create an [EnhancedInputConfig](xref:GodotEnhancedInput.EnhancedInputConfig) and save it as
+`game_input.tres`. Add Move and Jump to `Actions`, then add `gameplay.tres` to both `Contexts`
+and `Startup Contexts`. In **Project Settings**, assign the configuration to
+`enhanced_input/general/config` so the autoload loads it when the game starts.
 
-```csharp
-using Godot;
-using GodotEnhancedInput;
-
-public partial class Player : CharacterBody3D
-{
-    [Export] public EnhancedInputMappingContext Gameplay { get; set; }
-    [Export] public EnhancedInputAction Jump { get; set; }
-    [Export] public EnhancedInputAction Move { get; set; }
-    [Export] public EnhancedInputAction Look { get; set; }
+## 4. Read input
 
     private InputUser _user;
 
@@ -81,15 +77,16 @@ public partial class Player : CharacterBody3D
         if (_user.Physics.WasPressed(Jump)) { /* … polling works too */ }
     }
 
-    private void DoJump() { /* … */ }
-}
-```
+```gdscript
+extends Node2D
 
 Every read goes through a user; for local multiplayer, make one per player with its own route
 ([users](players-and-touch.md#users)). The autoload ticks once per frame before physics and process, so
 both see the same input; `user.Physics` is the physics loop's view of it (a press is seen once per step).
 
-### Or all in code
+func _physics_process(delta: float) -> void:
+    var direction: Vector2 = EnhancedInput.get_vector(move)
+    position += direction * 200.0 * delta
 
 ```csharp
 var jump = EnhancedInputAction.Button("jump");
@@ -120,8 +117,10 @@ var vehicle = user.PushContext("vehicle");   // a hold: vehicle.Release() ends i
 
 ## 5. Add a menu on top
 
-Make `menu.tres` with *Block Lower Priority* on and bind `close_menu` to Escape with a
-`PressedTrigger`. Open it for as long as the menu is up:
+public partial class Player : Node2D
+{
+    [Export] public EnhancedInputAction Move { get; set; }
+    [Export] public EnhancedInputAction Jump { get; set; }
 
 ```csharp
 _menuInput = _user.PushContext(Menu, priority: 100,
@@ -130,19 +129,19 @@ _menuInput = _user.PushContext(Menu, priority: 100,
 _menuInput.Release();   // back to gameplay
 ```
 
-While it is active, gameplay reads nothing; the Escape press that opened the menu is ignored until
-released, and a key held through the menu does not count as a new press when it closes.
-
-## 6. Show prompts, let players rebind
+---
 
 ```csharp
 _hint.Text = $"Press {_user.Prompts.Text(Jump)} to jump";   // "Space", or "A" once a pad is used
 _user.Prompts.InputDeviceChanged += (kind, pad) => _hint.Text = $"Press {_user.Prompts.Text(Jump)} to jump";
 ```
 
-Give a binding a *Rebind Id* (Inspector, *Rebinding* group) and players can change it from a
-settings menu; see [rebinding](rebinding.md). Add an `InputDebugOverlay` node and press F3 to see
-what every action is doing.
+> [!IMPORTANT]
+> If input stays idle, check these settings:
+>
+> - Enable **Godot Enhanced Input** in the project’s **Plugins** tab.
+> - Add `gameplay.tres` to `Startup Contexts` in your input configuration.
+> - Assign the **Move** and **Jump** action resources on the Player node.
 
 ## Next
 

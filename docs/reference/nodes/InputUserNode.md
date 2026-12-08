@@ -1,0 +1,69 @@
+# InputUserNode
+
+![Godot Inspector showing the InputUserNode settings](../../assets/editor/InputUserNode.png)
+
+An optional adapter (api-proposal.md §6): a node that creates an `InputUser` when it enters the tree and closes it when it leaves. A single-player game puts one in its main scene and reads `InputUserNode.User`; the action signals of the user are forwarded by the node. Built only on the public API: the same as `EnhancedInput.Instance.CreateUser(route)` and `InputUser.Close`.
+
+Enable **Own Host** to run an editor or tool input host. For a plugin that forwards viewport input, see [Editor and headless input](../../users-routing.md#editor-and-headless-input).
+
+This type is part of the [PR #23 InputUser preview](../../users-getting-started.md). The generated API includes it when the site is built from that checkout.
+
+## Inspector settings
+
+- **Route**. Where the user's events come from (read when the node enters the tree).
+- **Devices**. The devices of a `InputUserNodeRoute.Devices` route.
+- **Shared**. Whether the route is shared with other shared routes (`InputRoute.Shared`).
+- **Configuration**. The configuration the user loads (null: its host's). Its startup contexts are pushed.
+- **Contexts**. Contexts pushed on the user when it is created, after the configuration's startup contexts.
+- **ProfileId**. The profile the user's rebinds are saved under (empty: one made from its id, which does not last).
+- **OwnHost**. Run a host of its own instead of using `EnhancedInput.Instance` (read when the node enters the tree).
+- **TickInProcess**. With `InputUserNode.OwnHost`: tick the host in `_Process` (default). Off: call `EnhancedInput.Tick` yourself.
+- **ListenToInput**. With `InputUserNode.OwnHost`: give the host the events this node receives. Editor plugins feed events instead.
+
+## Example
+
+In PR #23, add an **InputUserNode** named **LocalInput** under your gameplay
+node. Leave **Route** as **Main Window** and add the Gameplay context under
+**Contexts**. Assign **LocalInput** and the Jump action resource to the exported
+fields in either script. Both scripts print once for a Jump press in the
+physics loop. Removing **LocalInput** closes its user.
+
+# [C#](#tab/csharp)
+
+```csharp
+using Godot;
+using GodotEnhancedInput;
+
+public partial class GameplayInput : Node
+{
+    [Export] public InputUserNode LocalInput { get; set; }
+    [Export] public EnhancedInputAction Jump { get; set; }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        var user = LocalInput.User;
+        if (user != null && user.Physics.WasPressed(Jump))
+            GD.Print("Jump pressed");
+    }
+}
+```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+extends Node
+
+@export var local_input: InputUserNode
+@export var jump: EnhancedInputAction
+
+func _physics_process(_delta: float) -> void:
+    var user := local_input.get_user()
+    if user != null and user.physics.was_pressed(jump):
+        print("Jump pressed")
+```
+
+---
+
+## Related guide
+
+[godot integration](../../godot-integration.md)

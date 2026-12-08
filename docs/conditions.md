@@ -1,5 +1,7 @@
 # Conditions
 
+![Context condition settings in the Godot Inspector](assets/editor/ContextCondition.png)
+
 A condition is a question about a player's input that is true or false right now: is Aim held, is a
 gamepad in use, is the vehicle context active, has Sprint been held for half a second. Conditions are
 resources of their own (`InputCondition`), separate from modifiers and triggers, so one condition can be
@@ -22,20 +24,7 @@ condition resource can be shared by any number of bindings and players.
   condition holds, else `Else`. For example, look slower "while aiming and on a gamepad".
 - **In code**: `condition.Evaluate(player)`.
 
-```csharp
-// Shortcuts on a binding:
-gameplay.Add(dash, InputSource.ForKey(Key.Space)).When(ActionTriggeredCondition.Of(sprint));
-gameplay.Add(jump, InputSource.ForKey(Key.Space)).Unless(ActionTriggeredCondition.Of(dash));
-gameplay.Add(special, InputSource.ForJoyButton(JoyButton.A)).When(ActionHeldCondition.Of(lb), atPress: true);
-
-// Branch a modifier by a condition:
-var slowWhileAiming = new BranchModifier
-{
-    Condition = BranchCondition.Condition,
-    When = AllOfCondition.Of(ActionHeldCondition.Of(aim), new DeviceCondition { Kind = InputDeviceKind.Joypad }),
-};
-slowWhileAiming.Then.Add(new ScaleModifier { Scale = new Vector3(0.5f, 0.5f, 0.5f) });
-```
+In the Inspector, add a **Condition** trigger to each binding. Require Sprint's **Action Triggered** condition on Dash, block Jump while Dash triggers, and require **Action Held** for LB at the input press on Special. For the aiming branch, use an **All Of** condition with **Action Held** for Aim and **Device** set to Joypad, then set **Then** to a Scale modifier with factors of 0.5. In C#, the binding helpers are `When` and `Unless`, with `atPress: true` for the press-time check.
 
 In the Inspector, a condition is edited as rows, not as nested inspectors.
 - Each condition is one row with its kind (click to change it), what it checks, **Not** and **✕**, and its settings
@@ -114,10 +103,24 @@ allocates a little. Use the other conditions for checks that sit on many binding
 
 From GDScript:
 
+# [C#](#tab/csharp)
+
+```csharp
+var onlyWhenReady = new PredicateCondition
+{
+    Callable = Callable.From<InputPlayer, bool>(_ => IsOnFloor()),
+};
+```
+
+# [GDScript](#tab/gdscript)
+
 ```gdscript
-var only_when_ready := PredicateCondition.new()
+const PredicateConditionScript = preload("res://addons/godot_enhanced_input/Conditions/PredicateCondition.cs")
+var only_when_ready := PredicateConditionScript.new()
 only_when_ready.Callable = func(player): return is_on_floor()
 ```
+
+---
 
 ## Order within a frame
 
@@ -148,16 +151,7 @@ combinations, on bindings and actions:
 
 ## Writing your own
 
-```csharp
-[Tool]
-public partial class GroundedCondition : InputCondition
-{
-    public override bool Evaluate(in ConditionContext context)
-        => context.Player?.GetParent<CharacterBody3D>()?.IsOnFloor() ?? false;
-
-    public override string Describe() => "on the ground";
-}
-```
+For a game-state predicate, use the `PredicateCondition` shown above. When you need the full `ConditionContext`, implement an `InputCondition` in C# and override `Evaluate` and `Describe`. For example, evaluate the grounded state of the `CharacterBody3D` that owns the input, and describe it as “on the ground.” Assign the resulting resource to the binding in the Inspector.
 
 A condition that reads other actions should:
 - override `ReadsOtherActions` to return true;
