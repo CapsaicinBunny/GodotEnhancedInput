@@ -33,7 +33,12 @@ public sealed class EngineFixture : IDisposable
             "--rendering-driver", "dummy",
             "--audio-driver", "Dummy");
         _godot = _engine.Start();
-        LoadPluginScripts();
+        try { LoadPluginScripts(); }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     // Every class of the plugin that GDScript can see is a script Godot loads by its path. Right after a build, a test
@@ -73,8 +78,8 @@ public sealed class EngineFixture : IDisposable
 
     public void Dispose()
     {
-        _godot.Dispose();
-        _engine.Dispose();
+        try { _godot.Dispose(); }
+        finally { _engine.Dispose(); }
     }
 }
 

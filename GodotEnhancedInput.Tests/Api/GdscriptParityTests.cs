@@ -6,8 +6,7 @@ namespace GodotEnhancedInput.Tests.Api;
 /// <summary>
 /// GDScript parity on real engine execution (api-proposal.md §5, §8): a GDScript compiled at run time reads the same
 /// frames as C# does through the C# API, and the two must agree value for value. The documented GDScript surface
-/// (docs/gdscript.md) must match the methods Godot actually exposes. Today's surface is the snake_case facade of the
-/// host; phase 3 moves these fixtures onto the user's snake_case API, and every reader added there joins them.
+/// (docs/gdscript.md) must match the snake_case methods that Godot exposes on the host, users, and their feature objects.
 /// </summary>
 [Collection("Godot")]
 public sealed class GdscriptParityTests
@@ -53,6 +52,20 @@ public sealed class GdscriptParityTests
                 out[a + ":get_pose.rotation"] = pose["rotation"]
                 out[a + ":get_sample.tracked"] = user.get_sample(a)["tracked"]
             return out
+
+        func try_move(user, route) -> Dictionary:
+            var conflicts: Array = user.try_set_route(route)
+            if conflicts.is_empty():
+                return {}
+            var conflict = conflicts[0]
+            return {
+                "reason": conflict.get_reason(),
+                "holder": conflict.get_holder(),
+                "device": conflict.get_device(),
+                "window": conflict.get_window(),
+                "filter": conflict.get_filter(),
+                "message": conflict.get_message(),
+            }
 
         func exposes(target, names: Array) -> Array:
             var missing := []
@@ -136,9 +149,12 @@ public sealed class GdscriptParityTests
         try
         {
             var user = host.CreateUser(InputRoute.Manual());
+            var exclusive = InputRoute.ForDevices(DeviceFilter.AnyJoypad);
+            host.CreateUser(exclusive);
+            Assert.False(user.TrySetRoute(exclusive, out var conflicts));
             var instances = new GodotObject[]
             {
-                user, user.Route, host.GetDevice("keyboard_mouse"), null, user.Process,
+                user, user.Route, host.GetDevice("keyboard_mouse"), Assert.Single(conflicts), user.Process,
                 user.PushContext(Make.Context("game")), user.CreateScope(), user.On(jump, ActionEvents.Triggered, _ => { }),
                 user.Layouts, user.Prompts, user.Modes, user.View, user.Sensors, user.Rebinding, user.Profiles, user.Ownership, user.Haptics, user.Recording, user.Diagnostics,
                 node, joining, contextNode, button, overlay,
@@ -146,7 +162,6 @@ public sealed class GdscriptParityTests
             var reader = Reader();
             for (int i = 0; i < UserApiTypes.Length; i++)
             {
-                if (instances[i] == null) continue;   // a route conflict is made by the host only
                 Assert.IsAssignableFrom(UserApiTypes[i], instances[i]);   // a touch control is tried as a VirtualButton
                 var names = new Godot.Collections.Array(SnakeCase(UserApiTypes[i]).Select(n => Variant.From(n)));
                 var missing = reader.Call("exposes", instances[i], names).AsGodotArray().Select(v => v.AsString());
@@ -158,6 +173,37 @@ public sealed class GdscriptParityTests
                 Assert.IsAssignableFrom<IUserFeature>(user.Get(feature).AsGodotObject());
         }
         finally { host.Free(); node.Free(); joining.Free(); contextNode.Free(); button.Free(); overlay.Free(); }
+    }
+
+    [Fact]
+    public void GDScriptRouteConflictsMatchCSharpAndRejectTheChange()
+    {
+        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(2, true, "parity-pad", "parity-serial", "Test Pad");
+            var pad = host.GetJoypadDevice(2);
+            var route = InputRoute.ForDevices(pad);
+            var owner = host.CreateUser(route);
+            var candidate = host.CreateUser(InputRoute.Manual());
+            Assert.False(candidate.TrySetRoute(route, out var conflicts));
+            var expected = Assert.Single(conflicts);
+            using var reader = Reader();
+            using var observed = reader.Call("try_move", candidate, route).AsGodotDictionary();
+            Assert.Equal((int)expected.Reason, observed["reason"].AsInt32());
+            Assert.Same(expected.Holder, observed["holder"].AsGodotObject());
+            Assert.Same(expected.Device, observed["device"].AsGodotObject());
+            Assert.Null(observed["window"].AsGodotObject());
+            Assert.Equal("", observed["filter"].AsString());
+            Assert.Equal(expected.ToString(), observed["message"].AsString());
+            Assert.True(candidate.Route.IsManual);
+
+            owner.Close();
+            using var accepted = reader.Call("try_move", candidate, route).AsGodotDictionary();
+            Assert.Empty(accepted);
+            Assert.Same(pad, Assert.Single(candidate.Route.Devices));
+        }
+        finally { host.Free(); }
     }
 
     [Fact]

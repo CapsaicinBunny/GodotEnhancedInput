@@ -162,6 +162,26 @@ public class DiagnosticsToolTests
         tester.Play(rig.User, HapticEffect.Constant(0.5f, 1f, 0.3f)).Should().BeNull("a closed user plays nothing");
     }
 
+    [Fact]
+    public void StandaloneToolTickAdvancesAndStopsAHapticEffect()
+    {
+        using var rig = new UserRig();
+        rig.Host.NotifyJoypadConnection(1, true, "tool-pad", "tool-serial", "Xbox Wireless Controller");
+        rig.User.SetRoute(InputRoute.ForDevices(rig.Host.GetJoypadDevice(1)));
+        var output = new FakeOutput();
+        rig.User.Haptics.Output = output;
+
+        var handle = new OutputTester(output).Play(rig.User, HapticEffect.Constant(0.5f, 1f, 0.3f));
+        Assert.True(handle.IsPlaying);
+        Assert.Contains(output.Calls, call => call.StartsWith("start 1"));
+        rig.Host.TickUser(rig.User.State, 0.21);
+        Assert.True(handle.IsPlaying);
+        Assert.True(output.Calls.Count(call => call.StartsWith("start 1")) >= 2);
+        rig.Host.TickUser(rig.User.State, 0.11);
+        Assert.False(handle.IsPlaying);
+        Assert.Equal("stop 1", output.Calls[^1]);
+    }
+
     // ------------------------------------------------------------------
     //  Recording tools
     // ------------------------------------------------------------------
@@ -368,6 +388,44 @@ public class DiagnosticsToolTests
     }
 
     // The debugger's profile stream covers the host's users: each gets a profiler while it runs, and loses it after.
+    [Fact]
+    public void ProfilerAndPromptsUseTheCompiledContextLocalBinding()
+    {
+        var action = Make.Action("inspect");
+        var binding = Make.Bind(action, Key.A).Rebindable("common");
+        binding.Id = "inspect_key";
+        var foot = Make.Context("foot", binding);
+        var vehicle = Make.Context("vehicle", binding);
+        var parent = new InputBindingLayout { Id = "parent" };
+        parent.SetSource(foot, binding, InputSource.ForKey(Key.J));
+        parent.SetSource(vehicle, binding, InputSource.ForKey(Key.V));
+        var layout = new InputBindingLayout { Id = "child", Parent = parent };
+        layout.SetRebindId(foot, binding, "foot_slot");
+
+        using var rig = new UserRig().Add(foot).Add(vehicle);
+        rig.User.Layouts.Set(layout);
+        rig.User.Rebinding.Rebind("foot_slot", InputSource.ForKey(Key.K));
+        var profiler = rig.User.Diagnostics.StartProfiling();
+        rig.User.Feed(Rig.KeyEvent(Key.J, true));
+        rig.Tick();
+        Assert.False(rig.User.IsInputDown(action));
+        rig.User.Feed(Rig.KeyEvent(Key.K, true));
+        rig.Tick();
+
+        Assert.True(rig.User.IsInputDown(action));
+        // The layout view (as used by the editor) shows the authored input before user overrides.
+        Assert.Equal(Key.J, layout.Resolve(foot, binding).Source.Key);
+        Assert.Equal(Key.V, layout.Resolve(vehicle, binding).Source.Key);
+        Assert.Equal(Key.K, rig.User.Rebinding.GetEffectiveSource(binding, foot).Key);
+        Assert.Equal(Key.V, rig.User.Rebinding.GetEffectiveSource(binding, vehicle).Key);
+        var prompts = rig.User.Prompts.List(action, InputDeviceKind.KeyboardMouse);
+        Assert.Contains(prompts, prompt => prompt.Source.Key == Key.K);
+        Assert.Contains(prompts, prompt => prompt.Source.Key == Key.V);
+        var final = profiler.Frames[^1].Final(action.Name);
+        Assert.Contains(final.Bindings, row => row.Context == foot.Name && row.Source == InputSourcePath.Format(InputSource.ForKey(Key.K)));
+        Assert.Contains(final.Bindings, row => row.Context == vehicle.Name && row.Source == InputSourcePath.Format(InputSource.ForKey(Key.V)));
+    }
+
     [Fact]
     public void TheDebuggerStream_ProfilesUsers()
     {

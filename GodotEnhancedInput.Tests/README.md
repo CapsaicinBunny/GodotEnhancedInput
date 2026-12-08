@@ -54,6 +54,10 @@ Before any test, the fixture loads every script of the plugin (each class GDScri
 
 - **Golden traces** live in `Harness/Golden`. After an approved behavior change, rewrite them with
   `$env:GEI_WRITE_GOLDEN = "1"` and the `*GoldenTrace_MatchesItsLog` filter, and review the diff.
+- The three `phase3-*.json` golden files are migration references recorded in Godot on pre-cutover `afedfe5`.
+  They cover structured pose values, explicit binding ownership, device reassignment and disconnect, timed triggers,
+  sequences, layouts, and callback mutations. The default suite replays them through the host and user APIs.
+  Preserve these baseline logs when regenerating other goldens.
 - **A failing trace** (a golden mismatch or a property failure) is saved with both logs to `GEI_TRACE_OUT` (default:
   `gei-traces` in the temporary folder); the failure message has the replay command
   (`$env:GEI_TRACE = "<dir>	race.json"`, then `-- --explicit only --filter-method "*TraceReplayTests.ReplayTraceFile"`).
