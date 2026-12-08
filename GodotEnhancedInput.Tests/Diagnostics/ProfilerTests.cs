@@ -74,6 +74,38 @@ public class ProfilerTests
     }
 
     [Fact]
+    public void ProfilingKeepsPublishedStagesIndependentOfDiscardedTraces()
+    {
+        var (rig, _) = StickRig();
+        using (rig)
+        {
+            var profiler = rig.Player.StartProfiling(1);
+            rig.Tick(3);
+            Assert.Null(profiler.Latest.Final("move"));
+
+            rig.Player.SetVirtualControl("stick", new Vector3(0.6f, 0f, 0f));
+            rig.Tick();
+            var published = Assert.Single(profiler.Latest.Final("move").Bindings);
+            Assert.True(published.Fires);
+            Assert.Equal(2, published.Modifiers.Count);
+
+            rig.Player.SetVirtualControl("stick", Vector3.Zero);
+            rig.Tick(3);
+            Assert.Null(profiler.Latest.Final("move"));
+            rig.Player.SetVirtualControl("stick", new Vector3(0.9f, 0f, 0f));
+            rig.Tick();
+
+            var current = Assert.Single(profiler.Latest.Final("move").Bindings);
+            Assert.NotSame(published, current);
+            Assert.Equal(0.6f, published.RawValue.X);
+            Assert.Equal(0.9f, current.RawValue.X);
+            Assert.True(published.Fires);
+            Assert.Equal(2, published.Modifiers.Count);
+            Assert.NotSame(published.Modifiers[0], current.Modifiers[0]);
+        }
+    }
+
+    [Fact]
     public void Profiler_RecordsEachTriggersPhase_OverTime()
     {
         var jump = Make.Action("jump");

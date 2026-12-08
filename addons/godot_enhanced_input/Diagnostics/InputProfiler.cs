@@ -478,7 +478,11 @@ public sealed class InputProfiler
     }
 
     internal static string NameOf(Resource resource)
-        => resource == null ? string.Empty : !string.IsNullOrEmpty(resource.ResourceName) ? resource.ResourceName : resource.GetType().Name;
+    {
+        if (resource == null) return string.Empty;
+        var name = resource.ResourceName;
+        return string.IsNullOrEmpty(name) ? resource.GetType().Name : name;
+    }
 
     internal static string ContextName(EnhancedInputMappingContext context)
         => context == null ? string.Empty : context.ToString();

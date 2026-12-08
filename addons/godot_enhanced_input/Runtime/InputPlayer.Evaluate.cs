@@ -556,11 +556,11 @@ internal partial class InputPlayer : IChannelMask
             if (modifier == null) continue;
             if (kind == ActionValueKind.Integer && !modifier.SupportsValueKind(kind))
             {
-                stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value, Skipped = true });
+                TraceModifier(stages, modifier, value, skipped: true);
                 continue;
             }
             value = modifier.Run(value, ModifierEvaluation(kind, memories[i], nature));
-            stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value });
+            TraceModifier(stages, modifier, value);
         }
         return value;
     }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -9,6 +10,7 @@ internal partial class InputPlayer
 
     private InputRecording _recording;
     private RecordedTick _recordingPending;
+    private List<RecordedInput> PendingRecordingInputs => (_recordingPending ??= new()).Inputs;
     private InputRecording _replay;
     private int _replayIndex;
     private bool _replayFeeding;
@@ -45,8 +47,10 @@ internal partial class InputPlayer
     private void NoteRecordedPads()
     {
         if (_recording == null || GetParent() is not EnhancedInput system) return;
-        foreach (var device in system.Devices)
+        var devices = system.Devices;
+        for (int i = 0; i < devices.Count; i++)
         {
+            var device = devices[i];
             if (!device.IsDeviceConnected || device.Index < 0) continue;
             if (device.Kind == InputDeviceKind.Joypad) _recording.Pads.TryAdd(device.Index, device.Family);
             else if (device.DeviceType == XRInputBackend.DeviceType && device.Family != ControllerFamily.Unknown) _recording.XRControllers[device.Index] = device.Family;
@@ -61,12 +65,12 @@ internal partial class InputPlayer
     public InputRecording StartRecording(string notes = null)
     {
         _recording = new InputRecording { Notes = notes ?? string.Empty };
-        _recordingPending = new RecordedTick();
+        _recordingPending = null;
         NoteRecordedPads();
         // Enum actions remember their option between ticks: the replay starts from the same selections (−1: none yet).
         foreach (var state in GetAllStates())
             if (state.Action.ValueKind == ActionValueKind.Enum)
-                _recordingPending.Inputs.Add(new RecordedInput { Kind = RecordedInputKind.EnumInitial, Name = state.Action.Id, ValueKind = state.EnumIndex, Stamp = Raw.Clock() });
+                PendingRecordingInputs.Add(new RecordedInput { Kind = RecordedInputKind.EnumInitial, Name = state.Action.Id, ValueKind = state.EnumIndex, Stamp = Raw.Clock() });
         return _recording;
     }
 
@@ -124,7 +128,7 @@ internal partial class InputPlayer
     internal void ReceiveDeviceControl(in SourceKey key, Vector4 value, bool tracked = false)
     {
         if (LiveInputBlocked) return;
-        if (_recording != null) _recordingPending.Inputs.Add(new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = key.Name, Device = key.Device, Value = value, Tracked = tracked, Stamp = Raw.Clock() });
+        if (_recording != null) PendingRecordingInputs.Add(new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = key.Name, Device = key.Device, Value = value, Tracked = tracked, Stamp = Raw.Clock() });
         if (tracked) Raw.MarkTracked(key);
         Raw.Set(key, value);
         if (!tracked) TrackCustomDevice(key, value);
@@ -144,7 +148,7 @@ internal partial class InputPlayer
         if (LiveInputBlocked) return;
         uint sequence = ++_poseSequence;
         if (_recording != null)
-            _recordingPending.Inputs.Add(new RecordedInput
+            PendingRecordingInputs.Add(new RecordedInput
             {
                 Kind = RecordedInputKind.Pose, Name = deviceType + "/" + poseName, Device = device,
                 Value = V4(pose.Position), Lane1 = ActionValue.FromQuaternion(pose.Rotation == default ? Quaternion.Identity : pose.Rotation),
@@ -208,7 +212,7 @@ internal partial class InputPlayer
         if (LiveInputBlocked) return;
         uint sequence = ++_poseSequence;
         if (_recording != null)
-            _recordingPending.Inputs.Add(new RecordedInput
+            PendingRecordingInputs.Add(new RecordedInput
             {
                 Kind = RecordedInputKind.Skeleton, Name = deviceType + "/" + name, Device = device, Payload = skeleton, Sequence = sequence, Stamp = Raw.Clock(),
             });
@@ -245,7 +249,7 @@ internal partial class InputPlayer
         if (LiveInputBlocked) return;
         uint sequence = ++_poseSequence;
         if (_recording != null)
-            _recordingPending.Inputs.Add(new RecordedInput
+            PendingRecordingInputs.Add(new RecordedInput
             {
                 Kind = RecordedInputKind.Custom, Name = deviceType + "/" + control, Device = device, Value = sample.Raw, Lane1 = sample.Lane1,
                 Lane2 = sample.Lane2, Lane3 = sample.Lane3, Flags = (int)sample.Flags, Payload = sample.Payload, Sequence = sequence, Stamp = Raw.Clock(),
@@ -287,7 +291,7 @@ internal partial class InputPlayer
         if (LiveInputBlocked) return;
         var key = SourceKey.ForMotion(sensor, device);
         if (_recording != null && Raw.GetCurrent(key) != value)
-            _recordingPending.Inputs.Add(new RecordedInput { Kind = RecordedInputKind.Sensor, Sensor = sensor, Device = device, Value = value, Stamp = Raw.Clock() });
+            PendingRecordingInputs.Add(new RecordedInput { Kind = RecordedInputKind.Sensor, Sensor = sensor, Device = device, Value = value, Stamp = Raw.Clock() });
         Raw.Set(key, value);
     }
 
@@ -296,7 +300,7 @@ internal partial class InputPlayer
     {
         if (LiveInputBlocked) return;
         if (_recording != null && Raw.GetCurrent(key) != value)
-            _recordingPending.Inputs.Add(new RecordedInput { Kind = RecordedInputKind.Channel, ChannelKind = key.Kind, Code = key.Code, Device = key.Device, Name = key.Name, Value = value, Stamp = Raw.Clock() });
+            PendingRecordingInputs.Add(new RecordedInput { Kind = RecordedInputKind.Channel, ChannelKind = key.Kind, Code = key.Code, Device = key.Device, Name = key.Name, Value = value, Stamp = Raw.Clock() });
         Raw.Set(key, value);
     }
 
@@ -307,21 +311,21 @@ internal partial class InputPlayer
     {
         if (_recording == null || _replayFeeding) return;
         input.Stamp = Raw.Clock();
-        _recordingPending.Inputs.Add(input);
+        PendingRecordingInputs.Add(input);
     }
 
     private void RecordEvent(InputEvent @event, IntakeStage stage)
     {
         if (_recording == null || _replayFeeding) return;
         if (@event.Duplicate() is InputEvent copy)
-            _recordingPending.Inputs.Add(new RecordedInput { Kind = RecordedInputKind.Event, Event = copy, Stage = stage, Stamp = Raw.Clock() });
+            PendingRecordingInputs.Add(new RecordedInput { Kind = RecordedInputKind.Event, Event = copy, Stage = stage, Stamp = Raw.Clock() });
     }
 
     /// <summary>Records a cut-off of raw input (one channel, or everything when <paramref name="key"/> is null).</summary>
     private void RecordCutOff(SourceKey? key, InputEndReason reason)
     {
         if (_recording == null || _replayFeeding) return;
-        _recordingPending.Inputs.Add(key is { } k
+        PendingRecordingInputs.Add(key is { } k
             ? new RecordedInput { Kind = RecordedInputKind.Cancel, ChannelKind = k.Kind, Code = k.Code, Device = k.Device, Name = k.Name, Reason = reason, Stamp = Raw.Clock() }
             : new RecordedInput { Kind = RecordedInputKind.ClearAll, Reason = reason, Stamp = Raw.Clock() });
     }
@@ -341,13 +345,14 @@ internal partial class InputPlayer
             Raw.Frozen = false;
             try
             {
-                foreach (var input in tick.Inputs)
-                {
-                    Raw.FractionOverride = input.At;
-                    // Samples are stamped with the input's recorded moment (microseconds since the replay began).
-                    Raw.StampOverride = 1 + (ulong)System.Math.Round((_replayClock + input.At * tick.Delta) * 1_000_000.0);
-                    Play(input);
-                }
+                if (tick.ExistingInputs is { } inputs)
+                    foreach (var input in inputs)
+                    {
+                        Raw.FractionOverride = input.At;
+                        // Samples are stamped with the input's recorded moment (microseconds since the replay began).
+                        Raw.StampOverride = 1 + (ulong)System.Math.Round((_replayClock + input.At * tick.Delta) * 1_000_000.0);
+                        Play(input);
+                    }
                 _replayClock += tick.Delta;
             }
             finally
@@ -364,12 +369,14 @@ internal partial class InputPlayer
         if (_recording != null)
         {
             ulong start = _lastFrameUsec;
-            foreach (var input in _recordingPending.Inputs)
-                input.At = UseEventTimes && now > start && input.Stamp > start ? System.Math.Min(1.0, (double)(input.Stamp - start) / (now - start)) : 0.0;
-            _recordingPending.Delta = delta;
-            _recording.Ticks.Add(_recordingPending);
+            var tick = _recordingPending ?? new RecordedTick();
+            if (tick.ExistingInputs is { } inputs)
+                foreach (var input in inputs)
+                    input.At = UseEventTimes && now > start && input.Stamp > start ? System.Math.Min(1.0, (double)(input.Stamp - start) / (now - start)) : 0.0;
+            tick.Delta = delta;
+            _recording.Ticks.Add(tick);
             NoteRecordedPads();
-            _recordingPending = new RecordedTick();
+            _recordingPending = null;
         }
         return delta;
     }

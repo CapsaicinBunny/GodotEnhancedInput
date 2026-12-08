@@ -420,18 +420,18 @@ internal partial class InputPlayer
             {
                 // Works on the whole value: drops fields and their tracking flags.
                 value = mask.ApplyTo(value);
-                stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value.Raw, Field = ValueField.None });
+                TraceModifier(stages, modifier, value.Raw);
                 continue;
             }
             var field = ValueFields.Resolve(kind, modifier.Field);
             if (!modifier.Supports(kind, field))
             {
                 // Skipped (BindingValidator reports it); the profiler shows it as skipped rather than leaving it out.
-                stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value.Raw, Field = field, Skipped = true });
+                TraceModifier(stages, modifier, value.Raw, field, skipped: true);
                 continue;
             }
             value = ApplyFieldModifier(modifier, memories[i], value, field, nature);
-            stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value.Raw, Field = field });
+            TraceModifier(stages, modifier, value.Raw, field);
         }
         return value;
     }
