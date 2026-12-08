@@ -3,8 +3,10 @@ name: Documentation
 on:
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    branches: [main]
   workflow_run:
-    workflows: ['Release addon']
+    workflows: ["Release addon"]
     types: [completed]
 
 permissions:
@@ -22,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: "10.0.x"
       - name: Restore DocFX
         run: dotnet tool restore
       - name: Build API assembly and XML documentation
@@ -43,7 +45,9 @@ jobs:
           test -s docs/_site/reference/editor/mappings.html
 
   archive:
-    if: github.event.workflow_run.conclusion == 'success'
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +56,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: "10.0.x"
       - name: Build versioned documentation
         run: |
           node docs/version-site.mjs publish
