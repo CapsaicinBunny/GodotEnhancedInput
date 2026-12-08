@@ -155,7 +155,8 @@ internal partial class InputPlayer : IChannelMask
                     var shaped = ActionValue.Shape(kind, value);
                     input = Accumulate(kind, input, shaped, mode);
                     if (kind != ActionValueKind.Euler) value = shaped;
-                    value = ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State, bindingTrace?.Modifiers);
+                    value = ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State,
+                        bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
                     if (kind == ActionValueKind.Euler) value = ActionValue.Shape(kind, value);
                     raw = Accumulate(kind, raw, value, mode);
                     memory.Held = !ActionValue.IsZeroOf(kind, value);   // after its modifiers: a stick inside its deadzone gives nothing
@@ -254,7 +255,8 @@ internal partial class InputPlayer : IChannelMask
                 // What the combined value is: the nature of the bindings that gave it (an idle alternate binding does
                 // not turn motion into held state), else of every binding evaluated. Mixed natures count as held state.
                 if (trace != null) trace.Combined = firing;
-                var value = Trim(kind, ApplyModifiers(actionModifiers, state.ModifierMemories, firing, kind, firingNature ?? nature ?? ValueNature.State, trace?.Modifiers));
+                var value = Trim(kind, ApplyModifiers(actionModifiers, state.ModifierMemories, firing, kind, firingNature ?? nature ?? ValueNature.State,
+                    trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null));
                 // Whole numbers are rounded (and limited) after the action's modifiers, the way the action says.
                 if (kind == ActionValueKind.Integer) value = new Vector4(action.ToInteger(value.X), 0f, 0f, 0f);
                 TriggerPhase finalPhase;

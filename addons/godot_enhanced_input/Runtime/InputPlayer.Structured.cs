@@ -87,7 +87,8 @@ internal partial class InputPlayer
                 for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
                     bindingTracked = Raw.IsTracked(compiled.Keys[k]);
 
-                var value = ApplyFieldModifiers(compiled.Modifiers, memory.Modifiers, input, compiled.Source?.Nature ?? ValueNature.State, bindingTrace?.Modifiers);
+                var value = ApplyFieldModifiers(compiled.Modifiers, memory.Modifiers, input, compiled.Source?.Nature ?? ValueNature.State,
+                    bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
                 TriggerPhase phase;
                 if (compiled.HasTriggers)
                 {
@@ -249,7 +250,8 @@ internal partial class InputPlayer
             if (cut.HasValue && !chosenValue.IsActuated) state.ResetMemories();
             if (trace != null) trace.Combined = chosenValue.Raw;
             // A terminal contact sample is the last value as it was given, the action's modifiers already applied.
-            var value = terminal ?? ApplyFieldModifiers(actionModifiers, state.ModifierMemories, chosenValue, ValueNature.State, trace?.Modifiers);
+            var value = terminal ?? ApplyFieldModifiers(actionModifiers, state.ModifierMemories, chosenValue, ValueNature.State,
+                trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null);
 
             TriggerPhase finalPhase;
             if (HasTriggers(actionTriggers))

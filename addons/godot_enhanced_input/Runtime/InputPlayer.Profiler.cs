@@ -26,27 +26,28 @@ internal partial class InputPlayer
         {
             foreach (var binding in action.Bindings)
             {
-                RecycleChildren(binding.Modifiers, binding.Triggers);
+                RecycleChildren(binding.ModifierStages, binding.TriggerResults);
                 binding.Sample = default;
-                if (Bindings.Count < PoolLimit && binding.Modifiers.Capacity <= PoolLimit && binding.Triggers.Capacity <= PoolLimit)
+                if (Bindings.Count < PoolLimit && (binding.ModifierStages?.Capacity ?? 0) <= PoolLimit &&
+                    (binding.TriggerResults?.Capacity ?? 0) <= PoolLimit)
                     Bindings.Push(binding);
             }
             action.Bindings.Clear();
-            RecycleChildren(action.Modifiers, action.Triggers);
+            RecycleChildren(action.ModifierStages, action.TriggerResults);
             action.Sample = default;
             if (Actions.Count < PoolLimit && action.Bindings.Capacity <= PoolLimit &&
-                action.Modifiers.Capacity <= PoolLimit && action.Triggers.Capacity <= PoolLimit)
+                (action.ModifierStages?.Capacity ?? 0) <= PoolLimit && (action.TriggerResults?.Capacity ?? 0) <= PoolLimit)
                 Actions.Push(action);
         }
 
         private void RecycleChildren(List<ProfiledModifierStage> modifiers, List<ProfiledTriggerResult> triggers)
         {
-            int modifierCount = Math.Min(modifiers.Count, PoolLimit - Modifiers.Count);
+            int modifierCount = Math.Min(modifiers?.Count ?? 0, PoolLimit - Modifiers.Count);
             for (int i = 0; i < modifierCount; i++) Modifiers.Push(modifiers[i]);
-            int triggerCount = Math.Min(triggers.Count, PoolLimit - Triggers.Count);
+            int triggerCount = Math.Min(triggers?.Count ?? 0, PoolLimit - Triggers.Count);
             for (int i = 0; i < triggerCount; i++) Triggers.Push(triggers[i]);
-            modifiers.Clear();
-            triggers.Clear();
+            modifiers?.Clear();
+            triggers?.Clear();
         }
     }
 

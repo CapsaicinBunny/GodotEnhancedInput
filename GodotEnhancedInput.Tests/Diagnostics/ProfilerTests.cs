@@ -234,6 +234,38 @@ public class ProfilerTests
     }
 
     [Fact]
+    public void Profiler_RetainsOldTraceListsAndShowsLiveKeyEdits()
+    {
+        var action = Make.Action("navigate");
+        var source = InputSource.ForKey(Key.A);
+        using var rig = new Rig().Add(Make.Context("navigation", Make.Bind(action, source)));
+        var profiler = rig.Player.StartProfiling(capacity: 1);
+        profiler.IncludeIdle = true;
+
+        rig.Tick();
+        var original = profiler.Latest.Final("navigate");
+        var oldBinding = Assert.Single(original.Bindings);
+        var oldStages = oldBinding.Modifiers;
+        oldStages.Add(new ProfiledModifierStage { Modifier = "annotation" });
+        original.Triggers.Add(new ProfiledTriggerResult { Trigger = "annotation" });
+
+        source.Key = Key.Shift;
+        source.KeyMatch = KeyMatch.Logical;
+        source.KeySide = KeyLocation.Left;
+        rig.Tick(4);
+
+        var latest = profiler.Latest.Final("navigate");
+        var newBinding = Assert.Single(latest.Bindings);
+        Assert.Equal("keycode:left_shift", newBinding.Source);
+        Assert.Empty(newBinding.Modifiers);
+        Assert.Empty(latest.Triggers);
+        Assert.Equal("key:a", oldBinding.Source);
+        Assert.Same(oldStages, oldBinding.Modifiers);
+        Assert.Equal("annotation", Assert.Single(oldBinding.Modifiers).Modifier);
+        Assert.Equal("annotation", Assert.Single(original.Triggers).Trigger);
+    }
+
+    [Fact]
     public void Profiling_Disabled_AddsNoAllocationsToATick()
     {
         var actions = new EnhancedInputAction[50];

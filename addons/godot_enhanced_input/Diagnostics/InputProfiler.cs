@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -78,9 +79,11 @@ public sealed class ProfiledBinding
     /// <summary>The value read from the source, before any modifier.</summary>
     public Vector4 RawValue { get; set; }
     /// <summary>The value after each modifier, in order.</summary>
-    public List<ProfiledModifierStage> Modifiers { get; } = new();
+    public List<ProfiledModifierStage> Modifiers => LazyInitializer.EnsureInitialized(ref ModifierStages);
+    internal List<ProfiledModifierStage> ModifierStages;
     /// <summary>Each trigger's own phase, in order.</summary>
-    public List<ProfiledTriggerResult> Triggers { get; } = new();
+    public List<ProfiledTriggerResult> Triggers => LazyInitializer.EnsureInitialized(ref TriggerResults);
+    internal List<ProfiledTriggerResult> TriggerResults;
     /// <summary>The binding's value after its modifiers.</summary>
     public Vector4 Value { get; set; }
     /// <summary>The phase of its triggers combined (without triggers: triggered while non-zero).</summary>
@@ -122,9 +125,11 @@ public sealed class ProfiledAction
     /// <summary>The value of the firing bindings combined, before the action's own modifiers.</summary>
     public Vector4 Combined { get; set; }
     /// <summary>The value after each of the action's own modifiers.</summary>
-    public List<ProfiledModifierStage> Modifiers { get; } = new();
+    public List<ProfiledModifierStage> Modifiers => LazyInitializer.EnsureInitialized(ref ModifierStages);
+    internal List<ProfiledModifierStage> ModifierStages;
     /// <summary>Each of the action's own triggers' phases.</summary>
-    public List<ProfiledTriggerResult> Triggers { get; } = new();
+    public List<ProfiledTriggerResult> Triggers => LazyInitializer.EnsureInitialized(ref TriggerResults);
+    internal List<ProfiledTriggerResult> TriggerResults;
     /// <summary>Whether an injection (<c>InjectInput</c>, <c>InputEventAction</c>) contributed.</summary>
     public bool Injected { get; set; }
     /// <summary>The final action value.</summary>
@@ -328,6 +333,8 @@ public sealed class EventArrivalStats
 /// </summary>
 public sealed class InputProfiler
 {
+    private const int KeyPathCacheLimit = 256;
+    private readonly Dictionary<(Key, KeyMatch, KeyLocation), string> _keyPaths = new();
     private readonly ProfiledFrame[] _ring;
     private int _head, _count;
     private readonly Dictionary<string, EventArrivalStats> _arrivals = new(StringComparer.Ordinal);
@@ -473,8 +480,15 @@ public sealed class InputProfiler
     internal string SourceName(ActionBinding binding, InputSource source)
     {
         if (binding == null) return string.Empty;
-        // Formatted each time, not cached: a source edited in place while profiling must show its new path.
-        return source == null ? "(none)" : InputSourcePath.Format(source);
+        if (source == null) return "(none)";
+        if (source.Kind != SourceKind.Key) return InputSourcePath.Format(source);
+
+        // Index by the live settings used by Format so edits show up in the next trace.
+        var key = (source.Key, source.KeyMatch, source.KeySide);
+        if (_keyPaths.TryGetValue(key, out var path)) return path;
+        path = InputSourcePath.Format(source);
+        if (_keyPaths.Count < KeyPathCacheLimit) _keyPaths.Add(key, path);
+        return path;
     }
 
     internal static string NameOf(Resource resource)
