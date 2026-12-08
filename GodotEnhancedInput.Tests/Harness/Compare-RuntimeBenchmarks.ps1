@@ -24,8 +24,9 @@ foreach ($run in $runs) {
             $p95 = [double]::Parse($Matches.p95, $culture)
             $p99 = [double]::Parse($Matches.p99, $culture)
             $worst = [double]::Parse($Matches.worst, $culture)
-        } elseif ($name -match '^latency: press to triggered, (?<seen>\d+)/(?<total>\d+) in the same tick;.* p99 (?<p99>[\d.]+) µs') {
-            $name = 'Event to action visibility'
+        } elseif ($name -match '^latency(?: \[(?<label>initial|warmed)\])?: press to triggered, (?<seen>\d+)/(?<total>\d+) in the same tick;.* p99 (?<p99>[\d.]+) µs') {
+            $label = $Matches.label
+            $name = if ($label) { "Event to action visibility ($label)" } else { 'Event to action visibility' }
             $missed = [int]$Matches.total - [int]$Matches.seen
             $p99 = [double]::Parse($Matches.p99, $culture)
             $sameTick++
@@ -43,7 +44,7 @@ foreach ($run in $runs) {
         if ($results[$name].ContainsKey($run)) { throw "Duplicate result for $name in $run" }
         $results[$name][$run] = @{ Median = $median; P95 = $p95; P99 = $p99; Worst = $worst; Bytes = $bytes; Missed = $missed }
     }
-    if ($sameTick -ne 1 -or $wallClockCases -ne 4) { throw "Incomplete latency results for $run" }
+    if ($sameTick -lt 1 -or $wallClockCases -ne 4) { throw "Incomplete latency results for $run" }
 }
 
 function Format-Range($first, $second) {

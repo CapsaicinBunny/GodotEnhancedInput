@@ -159,25 +159,35 @@ public class ArchitectureBaselineTests
         rig.Add(context, 50);
         rig.Tick(5);
 
-        const int samples = 400;
-        var times = new double[samples];
-        int sameTick = 0;
-        for (int s = 0; s < samples; s++)
+        // The first block shows startup effects. The same workload then has an untimed
+        // warm-up before the independently measured steady block.
+        Measure("initial", samples: 400);
+        Measure(null, samples: 800);
+        Measure("warmed", samples: 400);
+
+        void Measure(string label, int samples)
         {
-            var key = (s & 1) == 0 ? Key.F12 : Key.F11;
-            var action = key == Key.F12 ? probe : pressed;
-            var watch = Stopwatch.StartNew();
-            rig.Player.FeedEvent(PerformanceTests.KeyEvent(key, true));
-            rig.Player.Tick(Rig.Dt);
-            bool visible = rig.Player.IsTriggered(action);
-            watch.Stop();
-            if (visible) sameTick++;
-            times[s] = watch.Elapsed.TotalMilliseconds * 1000.0;
-            rig.Player.FeedEvent(PerformanceTests.KeyEvent(key, false));
-            rig.Player.Tick(Rig.Dt);
+            bool timing = label != null;
+            var times = timing ? new double[samples] : null;
+            int sameTick = 0;
+            for (int s = 0; s < samples; s++)
+            {
+                var key = (s & 1) == 0 ? Key.F12 : Key.F11;
+                var action = key == Key.F12 ? probe : pressed;
+                var down = PerformanceTests.KeyEvent(key, true);
+                long start = timing ? Stopwatch.GetTimestamp() : 0;
+                rig.Player.FeedEvent(down);
+                rig.Player.Tick(Rig.Dt);
+                bool visible = rig.Player.IsTriggered(action);
+                if (timing) times[s] = (Stopwatch.GetTimestamp() - start) * 1_000_000.0 / Stopwatch.Frequency;
+                if (visible) sameTick++;
+                rig.Player.FeedEvent(PerformanceTests.KeyEvent(key, false));
+                rig.Player.Tick(Rig.Dt);
+            }
+            sameTick.Should().Be(samples, "an event fed before a tick is evaluated by that tick");
+            if (!timing) return;
+            Array.Sort(times);
+            PerformanceTests.Report($"latency [{label}]: press to triggered, {sameTick}/{samples} in the same tick; event + tick median {times[samples / 2]:F2} µs, p99 {times[samples * 99 / 100]:F2} µs (620 bindings)", (times[samples / 2], 0));
         }
-        Array.Sort(times);
-        PerformanceTests.Report($"latency: press to triggered, {sameTick}/{samples} in the same tick; event + tick median {times[samples / 2]:F2} µs, p99 {times[samples * 99 / 100]:F2} µs (620 bindings)", (times[samples / 2], 0));
-        sameTick.Should().Be(samples, "an event fed before a tick is evaluated by that tick");
     }
 }

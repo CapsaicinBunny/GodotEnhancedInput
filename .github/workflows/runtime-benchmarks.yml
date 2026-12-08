@@ -43,6 +43,11 @@ jobs:
         shell: bash
         run: |
           git worktree add --detach "$RUNNER_TEMP/gei-phase3" "$BASELINE_COMMIT"
+          # Instrument both revisions with the same latency fixture and warm-up.
+          for fixture in ArchitectureBaselineTests.cs LatencyTests.cs; do
+            path="GodotEnhancedInput.Tests/Pipeline/$fixture"
+            cp "$path" "$RUNNER_TEMP/gei-phase3/$path"
+          done
           dotnet build "$TEST_PROJECT" -c Debug -p:Optimize=true
           dotnet build "$RUNNER_TEMP/gei-phase3/$TEST_PROJECT" -c Debug -p:Optimize=true
 
