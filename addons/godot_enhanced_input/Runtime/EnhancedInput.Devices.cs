@@ -6,23 +6,11 @@ namespace GodotEnhancedInput;
 
 public partial class EnhancedInput
 {
-    /// <summary>Raised when a device appears or reconnects.</summary>
-    public event Action<InputDeviceInfo> DeviceConnected;
-
-    /// <summary>Raised when a device disconnects.</summary>
-    public event Action<InputDeviceInfo> DeviceDisconnected;
-
-    /// <summary>Raised when a device connects or disconnects (device id, connected).</summary>
-    [Signal] public delegate void DeviceConnectionChangedEventHandler(string deviceId, bool connected);
-
     /// <summary>
-    /// Raised when a player loses the device it was using (its pad disconnected) and has no other device
-    /// of that kind — the moment to pause and show "reconnect your controller".
+    /// Raised when a device connects or disconnects, after the users' devices follow the change (a user's
+    /// <see cref="InputUser.DeviceLost"/> and <see cref="InputUser.DeviceRegained"/> say what it means for that user).
     /// </summary>
-    [Signal] public delegate void PlayerDeviceLostEventHandler(InputPlayer player, string deviceId);
-
-    /// <summary>Raised when a player's lost device comes back (also under another index).</summary>
-    [Signal] public delegate void PlayerDeviceRegainedEventHandler(InputPlayer player, string deviceId);
+    [Signal] public delegate void DeviceConnectionChangedEventHandler(InputDeviceInfo device, bool connected);
 
     /// <summary>Profiles for wheels, pedals, flight sticks and other devices (first match wins).</summary>
     [Export] public Godot.Collections.Array<DeviceProfile> DeviceProfiles { get; set; } = new();
@@ -68,7 +56,7 @@ public partial class EnhancedInput
         if (_builtinDevicesAdded) return;
         _builtinDevicesAdded = true;
         _devices.Add(new InputDeviceInfo("keyboard_mouse", InputDeviceKind.KeyboardMouse, -1, "Keyboard and mouse") { Role = DeviceRole.KeyboardMouse });
-        _devices.Add(new InputDeviceInfo("touch", InputDeviceKind.Touch, -1, "Touchscreen") { Role = DeviceRole.Touchscreen, IsConnected = DisplayServer.IsTouchscreenAvailable() });
+        _devices.Add(new InputDeviceInfo("touch", InputDeviceKind.Touch, -1, "Touchscreen") { Role = DeviceRole.Touchscreen, IsDeviceConnected = DisplayServer.IsTouchscreenAvailable() });
         _devices.Add(new InputDeviceInfo("pen", InputDeviceKind.Pen, -1, "Pen") { Role = DeviceRole.Pen });
         foreach (var index in Input.GetConnectedJoypads()) ConnectJoypadRecord(index, ReadJoypad(index, GuidOf(index), null, null), out _, out _);
     }
@@ -88,60 +76,11 @@ public partial class EnhancedInput
         EnsureBuiltinDevices();
         InputDeviceInfo found = null;
         foreach (var device in _devices)
-            if (device.Kind == InputDeviceKind.Joypad && device.Index == index && (found == null || device.IsConnected)) found = device;
+            if (device.Kind == InputDeviceKind.Joypad && device.Index == index && (found == null || device.IsDeviceConnected)) found = device;
         return found;
     }
 
     private DeviceProfile FindProfile(string name, string guid, string serial = null) => DeviceProfile.Find(DeviceProfiles, name, guid, serial);
-
-    // ------------------------------------------------------------------
-    //  Pairing any device with a player
-    // ------------------------------------------------------------------
-
-    /// <summary>
-    /// Gives a device to one player: a joypad (see <see cref="AssignJoypad(InputPlayer, int)"/>), the
-    /// keyboard and mouse or the touchscreen (only this player listens to them afterwards), or a backend
-    /// device (only this player receives it).
-    /// </summary>
-    public void AssignDevice(InputPlayer player, InputDeviceInfo device)
-    {
-        if (player == null || device == null) return;
-        EnsureDefaultPlayer();
-        switch (device.Kind)
-        {
-            case InputDeviceKind.Joypad:
-                AssignJoypad(player, device.Index, device.Guid);
-                break;
-            case InputDeviceKind.KeyboardMouse:
-            case InputDeviceKind.Pen:
-                foreach (var p in _players)
-                {
-                    if (p != player && p.AcceptKeyboardMouse) p.Raw.ClearKeyboardMouse(InputEndReason.DeviceReassigned);
-                    p.AcceptKeyboardMouse = p == player;
-                }
-                break;
-            case InputDeviceKind.Touch:
-                foreach (var p in _players)
-                {
-                    // Fingers held now belong to the previous player; their releases would go elsewhere.
-                    if (p != player && p.AcceptTouch) p.Raw.ClearTouch(InputEndReason.DeviceReassigned);
-                    p.AcceptTouch = p == player;
-                }
-                break;
-            case InputDeviceKind.Custom:
-                // Everyone else lets go: its owner, and players that received it while nobody owned it.
-                foreach (var p in _players)
-                {
-                    if (p == player) continue;
-                    p.OwnedCustomDevices.Remove(device.Id);
-                    p.ReleaseHapticDevice(device);
-                    p.Raw.ClearCustomDevice(device.DeviceType, device.Index, InputEndReason.DeviceReassigned);
-                }
-                player.OwnedCustomDevices.Add(device.Id);
-                device.Owner = player;
-                break;
-        }
-    }
 
     /// <summary>
     /// The device a raw channel belongs to: a joypad (by index), the keyboard and mouse, touch, the pen, or a
@@ -162,7 +101,7 @@ public partial class EnhancedInput
             {
                 var name = channel.Name ?? string.Empty;
                 int slash = name.IndexOf('/');
-                return slash > 0 && channel.Device >= 0 ? GetCustomDevice(name.Substring(0, slash), channel.Device) : null;
+                return slash > 0 && channel.Device >= 0 ? GetCustomDevice(name.AsSpan(0, slash), channel.Device) : null;
             }
             case RawKind.PhysicalKey:
             case RawKind.LogicalKey:
@@ -187,33 +126,6 @@ public partial class EnhancedInput
                 return GetDevice("pen");
             default:
                 return null;
-        }
-    }
-
-    /// <summary>The player a device belongs to, or null (for keyboard/mouse and touch: the single player listening, if exactly one).</summary>
-    public InputPlayer GetDeviceOwner(InputDeviceInfo device)
-    {
-        if (device == null) return null;
-        EnsureDefaultPlayer();
-        switch (device.Kind)
-        {
-            case InputDeviceKind.Joypad: return GetJoypadOwner(device.Index);
-            case InputDeviceKind.Custom:
-                foreach (var p in _players)
-                    if (p.OwnedCustomDevices.Contains(device.Id)) return p;
-                return null;
-            default:
-            {
-                InputPlayer only = null;
-                foreach (var p in _players)
-                {
-                    bool listens = device.Kind == InputDeviceKind.Touch ? p.AcceptTouch : p.AcceptKeyboardMouse;
-                    if (!listens) continue;
-                    if (only != null) return null;
-                    only = p;
-                }
-                return only;
-            }
         }
     }
 

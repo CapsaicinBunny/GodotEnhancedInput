@@ -223,6 +223,7 @@ triggered time.
 ### Overlay
 
 Add an `InputDebugOverlay` node to any scene (or `AddChild(new InputDebugOverlay())`) and press
-**F3**. It shows the dump for all players — or one, with `PlayerIndex` — refreshed every frame,
+**F3**. It shows the dump for every user of the host (`Host`, the autoload by default) — or one, with
+`UserNode` pointing at an `InputUserNode` or `User` set in code — refreshed every frame,
 followed by the most recent events. `ToggleKey`, `StartVisible`, `OnlyActiveActions`,
 `HistoryLength` and `FontSize` are exported; the toggle key is not consumed.

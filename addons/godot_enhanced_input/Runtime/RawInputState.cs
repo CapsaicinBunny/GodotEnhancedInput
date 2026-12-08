@@ -136,6 +136,14 @@ public sealed partial class RawInputState
     /// analog turning points are queued, so the tick evaluates them in order; other movement updates the
     /// latest value.
     /// </summary>
+    /// <summary>
+    /// While set, what is written is the game's own input (<see cref="InputUser.Feed"/>), not Godot's: the stuck-key
+    /// check (<see cref="ReleaseStuck"/>) leaves such a channel alone until Godot's input writes it again.
+    /// </summary>
+    internal bool WritingFed;
+
+    private readonly HashSet<SourceKey> _fed = new();
+
     public void Set(in SourceKey key, Vector4 value)
     {
         var before = GetCurrent(key);
@@ -169,6 +177,8 @@ public sealed partial class RawInputState
         }
 
         _current[key] = value;
+        if (WritingFed) _fed.Add(key);
+        else if (_fed.Count != 0) _fed.Remove(key);
         _present.Add(key);
         if (_sampleSequence != 0) _sequenceOf[key] = _sampleSequence;
         else if (_sequenceOf.Count != 0) _sequenceOf.Remove(key);
@@ -292,7 +302,7 @@ public sealed partial class RawInputState
         _scratch.Clear();
         foreach (var pair in _current)
         {
-            if (pair.Value == Vector4.Zero) continue;
+            if (pair.Value == Vector4.Zero || (_fed.Count != 0 && _fed.Contains(pair.Key))) continue;
             var key = pair.Key;
             bool held = key.Kind switch
             {
@@ -507,7 +517,7 @@ public sealed partial class RawInputState
     public void EndTick()
     {
         // A tick can leave queued edges behind. Reclaim a canceled control after its last edge is observed.
-        if (_retiredVirtualControls.Count > 0) _retiredVirtualControls.RemoveWhere(ReclaimVirtualControl);
+        if (_retiredChannels.Count > 0) _retiredChannels.RemoveWhere(ReclaimRetiredChannel);
         foreach (var queue in _pending.Values) queue.BaseFresh = false;   // the next frame's samples start a new run
         _frameStep = true;
         _motion = _screenMotion = Vector2.Zero;
@@ -547,6 +557,7 @@ public sealed partial class RawInputState
             Frozen = frozen;
         }
         _present.Clear();
+        _fed.Clear();
         CutOff?.Invoke(null, reason);
         _wheel = Vector2.Zero;
         _gestureFingers.Clear();
@@ -581,7 +592,11 @@ public sealed partial class RawInputState
         foreach (var key in _current.Keys)
             if (key.Kind == RawKind.DeviceControl && key.Device == device && key.Name != null && key.Name.StartsWith(prefix, System.StringComparison.Ordinal))
                 _scratch.Add(key);
-        foreach (var key in _scratch) Cancel(key, reason);
+        foreach (var key in _scratch)
+        {
+            _retiredChannels.Add(key);
+            Cancel(key, reason);
+        }
     }
 
     /// <summary>Cuts off every touch channel (fingers move to another player, or the touchscreen is taken away).</summary>
@@ -595,6 +610,42 @@ public sealed partial class RawInputState
         _touchDrag.Clear();
         _gestureFingers.Clear();
         _gestureTracks.Clear();
+    }
+
+    /// <summary>
+    /// The channels a window gives: keys, mouse buttons, pen, touch (with the handheld's sensors, which go with the
+    /// touchscreen) and game actions; what <see cref="ClearKeyboardMouse"/>, <see cref="ClearTouch"/> and
+    /// <see cref="ClearInputMapActions"/> cut together.
+    /// </summary>
+    internal static bool IsWindowChannel(in SourceKey key)
+        => key.Kind is RawKind.PhysicalKey or RawKind.LogicalKey or RawKind.KeyLabel or RawKind.MouseButton
+               or RawKind.PenPressure or RawKind.PenTilt or RawKind.PenEraser or RawKind.InputMapAction
+           || key.IsTouch || (key.Kind == RawKind.Motion && key.Device == SourceKey.Handheld);
+
+    /// <summary>Cuts off every game action channel (InputEventAction input of a window that is no longer the player's).</summary>
+    public void ClearInputMapActions(InputEndReason reason = InputEndReason.DeviceReassigned)
+    {
+        if (Frozen) return;
+        _scratch.Clear();
+        foreach (var key in _current.Keys)
+            if (key.Kind == RawKind.InputMapAction) _scratch.Add(key);
+        foreach (var key in _scratch) Cancel(key, reason);
+    }
+
+    /// <summary>
+    /// Cuts off one pointer: the mouse's buttons and pen (<paramref name="pointer"/> −1) or one finger's touch channels,
+    /// so an action held by it ends canceled, never waiting for a release that will not come to it.
+    /// </summary>
+    internal void ClearPointer(int pointer, InputEndReason reason)
+    {
+        if (Frozen) return;
+        _scratch.Clear();
+        foreach (var key in _current.Keys)
+            if (pointer < 0 ? key.Kind is RawKind.MouseButton or RawKind.PenPressure or RawKind.PenTilt or RawKind.PenEraser
+                            : key.IsTouch && key.Device == pointer)
+                _scratch.Add(key);
+        foreach (var key in _scratch) Cancel(key, reason);
+        if (pointer >= 0) _touchDrag.Remove(pointer);
     }
 
     /// <summary>Cuts off every keyboard, mouse-button and pen channel (keyboard and mouse move to another player).</summary>

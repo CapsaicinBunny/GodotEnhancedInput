@@ -97,11 +97,10 @@ public class ReviewSixTests
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var player = system.GetPlayer(0);
             system.NotifyJoypadConnection(0, true, "ds", "", "DualSense Wireless Controller");
             system.NotifyJoypadConnection(1, true, "xs", "", "Xbox Series X Controller");
-            system.AssignJoypad(player, 0, "ds");
-            system.AssignJoypad(player, 1, "xs");
+            var user = system.CreateUser(InputRoute.ForDevices(system.GetJoypadDevice(0), system.GetJoypadDevice(1)));
+            var player = user.State.Runtime;
 
             var cross = Make.Action("cross");
             var a = Make.Action("a");
@@ -142,7 +141,7 @@ public class ReviewSixTests
             // After a reconnect the Xbox pad is a DualSense: the consumption follows the controller now there.
             system.NotifyJoypadConnection(1, false, "xs", "", "Xbox Series X Controller");
             system.NotifyJoypadConnection(1, true, "ds2", "", "DualSense Wireless Controller");
-            system.AssignJoypad(player, 1, "ds2");
+            system.TransferDevice(system.GetJoypadDevice(1), user);
             system.Tick(Rig.Dt);
             system.FeedEvent(Pad(1, JoyButton.A, true));
             system.Tick(Rig.Dt);

@@ -18,7 +18,7 @@ public class MidiTests
         try
         {
             system.AddBackend(new MidiInputBackend { OpenInputs = false });
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             var play = Make.Action("play", ActionValueKind.Axis1D);
             var kick = Make.Action("kick");
             var sustain = Make.Action("sustain", ActionValueKind.Axis1D);
@@ -37,7 +37,7 @@ public class MidiTests
             player.ReadBool(kick).Should().BeFalse("ch10/ reads channel 10 only");
             player.ReadFloat(sustain).Should().BeApproximately(1f, 1e-4f);
 
-            system.FeedEvent(Note(60, 0));                  // a note-on at velocity 0 is a note-off
+            system.FeedEvent(new InputEventMidi { Message = MidiMessage.NoteOn, Pitch = 60, Velocity = 0 });
             system.FeedEvent(Note(36, 100, channel: 9));
             system.FeedEvent(new InputEventMidi { Message = MidiMessage.PitchBend, Pitch = 0, Velocity = 96 });
             system.Tick(Rig.Dt);
@@ -45,6 +45,13 @@ public class MidiTests
             player.ReadBool(kick).Should().BeTrue("the kick on channel 10");
             player.ReadFloat(bend).Should().BeApproximately(0.5f, 1e-3f);
             system.GetCustomDevice(MidiInputBackend.DeviceType, 0).Should().NotBeNull("the input is a device once it speaks");
+
+            system.FeedEvent(Note(60, 127));
+            system.Tick(Rig.Dt);
+            player.ReadFloat(play).Should().Be(1f);
+            system.FeedEvent(new InputEventMidi { Message = MidiMessage.NoteOff, Pitch = 60 });
+            system.Tick(Rig.Dt);
+            player.ReadFloat(play).Should().Be(0f);
         }
         finally { system.Free(); }
     }

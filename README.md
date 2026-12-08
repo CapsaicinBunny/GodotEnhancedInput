@@ -27,6 +27,9 @@ The .NET edition is required even when your gameplay scripts use GDScript.
   manual and API reference after the first tagged release deploys.
 - [Build and preview the docs locally](docs/docfx-setup.md).
 
+## Credits
+Input prompt icons by [Kenney](https://kenney-assets.itch.io/input-prompts).
+
 ## License
 
-[MIT](LICENSE)
+MIT; see [LICENSE](LICENSE).

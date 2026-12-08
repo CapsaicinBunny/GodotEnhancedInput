@@ -259,9 +259,9 @@ that is a release: Released, Tap and charge (hold on release) triggers fire for 
 Bindings with a rebind id can be changed per player through an input profile, by code or by
 capturing the next press, and saved as JSON. See [rebinding](rebinding.md).
 
-## Players
+## Users
 
-`EnhancedInput` (the autoload) owns `InputPlayer`s; player 0 always exists
-(`EnhancedInput.DefaultPlayer`). Each player has its own contexts, raw input, action states and
-profile, and listens to its own devices (`AcceptKeyboardMouse`, `AcceptTouch`, `AcceptActionEvents`,
-owned joypads). See [local players and touch](players-and-touch.md).
+`EnhancedInput` (the autoload, or a host of your own) makes `InputUser`s; none exists until the game creates one
+(`CreateUser(route)`). Each user has its own contexts, raw input, action states and profile, and receives what its
+route gives it: a window's keyboard, mouse and touch, named pads and backend devices, the devices a filter selects,
+or only what it is fed. See [users and touch](players-and-touch.md).

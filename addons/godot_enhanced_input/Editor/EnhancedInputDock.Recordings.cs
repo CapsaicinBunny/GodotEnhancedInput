@@ -164,15 +164,11 @@ public partial class EnhancedInputDock
     {
         FreeReplayPlayer();
         if (T.Recording == null) return;
-        T.ReplayPlayer = new InputPlayer { Name = "ToolsReplayPlayer", PollInputMap = false, PollMotionSensors = false, EmitActionSignals = false };
-        AddChild(T.ReplayPlayer);   // a plain node under the dock: found again after a reload, freed with it
-        foreach (int i in T.ReplayContexts.GetSelectedItems())
-        {
-            var context = ContextAt(T.ReplayContexts.GetItemMetadata(i).AsString());
-            if (context != null) T.ReplayPlayer.AddContext(context, context.DefaultPriority);
-        }
-        T.ReplayView.Profiler = T.ReplayPlayer.StartProfiling(Math.Clamp(T.Recording.Ticks.Count, 1, 20000));
-        T.Playback = new RecordingPlayback(T.ReplayPlayer, T.Recording);
+        var contexts = new List<EnhancedInputMappingContext>();
+        foreach (int i in T.ReplayContexts.GetSelectedItems()) contexts.Add(ContextAt(T.ReplayContexts.GetItemMetadata(i).AsString()));
+        T.ReplayUser = ToolsUser("replay", contexts);
+        T.ReplayView.Profiler = T.ReplayUser.Diagnostics.StartProfiling(Math.Clamp(T.Recording.Ticks.Count, 1, 20000));
+        T.Playback = new RecordingPlayback(T.ReplayUser, T.Recording);
         T.Playback.Restart();
         T.Seeking = true;
         T.Seek.MaxValue = Math.Max(0, T.Recording.Ticks.Count - 1);
@@ -184,12 +180,8 @@ public partial class EnhancedInputDock
     private void FreeReplayPlayer()
     {
         T.Playback = null;
-        if (T.ReplayPlayer != null && IsInstanceValid(T.ReplayPlayer))
-        {
-            T.ReplayPlayer.GetParent()?.RemoveChild(T.ReplayPlayer);
-            T.ReplayPlayer.Free();
-        }
-        T.ReplayPlayer = null;
+        CloseToolsUser(T.ReplayUser);
+        T.ReplayUser = null;
     }
 
     private void UpdateReplayUi()

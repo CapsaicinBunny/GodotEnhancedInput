@@ -42,12 +42,12 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
         Name = "Enhanced Input";
 
         var bar = new HBoxContainer();
-        _toggle = new Button { Text = "Start profiling", TooltipText = "Profile every player's input pipeline in the running game" };
+        _toggle = new Button { Text = "Start profiling", TooltipText = "Profile every user's input pipeline in the running game" };
         _toggle.Pressed += ToggleProfiling;
         bar.AddChild(_toggle);
         _actions = new LineEdit { PlaceholderText = "Only these actions (comma-separated; empty: all active)", CustomMinimumSize = new Vector2(260, 0) };
         bar.AddChild(_actions);
-        var report = new Button { Text = "Device report", TooltipText = "Ask the running game for a diagnostics report (devices, players, measured rates)" };
+        var report = new Button { Text = "Device report", TooltipText = "Ask the running game for a diagnostics report (devices, users, measured rates)" };
         report.Pressed += RequestReport;
         bar.AddChild(report);
         var save = new Button { Text = "Save trace…", TooltipText = "Save the received ticks as JSON" };
@@ -133,7 +133,7 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
                 status += "   measured event arrivals:";
                 foreach (var a in arrivals)
                     if (a is JsonObject s)
-                        status += string.Create(CultureInfo.InvariantCulture, $"  p{(int?)s["player"] ?? 0} {(string)s["device"]} {(double?)s["rate"] ?? 0:0.#}/s");
+                        status += string.Create(CultureInfo.InvariantCulture, $"  {(string)s["user"] ?? ""} {(string)s["device"]} {(double?)s["rate"] ?? 0:0.#}/s");
             }
             _status.Text = status;
         }

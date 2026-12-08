@@ -180,7 +180,7 @@ public sealed class HandleLifetimeSpikeTests(EngineFixture fixture)
         // managed state answer; a tombstone must check its world through managed state, never a Godot object.
         var holder = Holder();
         var host = new EnhancedInput();
-        var player = host.GetPlayer(0);
+        var player = Hosted.Runtime(host);
         var tied = new RuleScope { Player = player };
         Assert.NotNull(tied.Player);
         holder.Call("keep", tied);

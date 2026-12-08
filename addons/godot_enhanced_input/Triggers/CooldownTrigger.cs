@@ -31,8 +31,11 @@ public partial class CooldownTrigger : InputTrigger
         return since < CooldownSeconds - TimeEpsilon ? TriggerPhase.Triggered : TriggerPhase.Idle;
     }
 
-    /// <summary>Seconds left before the action can fire again for a player (0 when ready).</summary>
-    public double Remaining(InputPlayer player, EnhancedInputAction action)
+    /// <summary>Seconds left before the action can fire again for a user (0 when ready, for null or a closed user).</summary>
+    /// <exception cref="System.ObjectDisposedException">The user's handle was disposed.</exception>
+    public double Remaining(InputUser user, EnhancedInputAction action) => Remaining(InputUser.OpenRuntime(user), action);
+
+    internal double Remaining(InputPlayer player, EnhancedInputAction action)
     {
         if (player == null || action == null) return 0;
         var state = player.GetState(action);

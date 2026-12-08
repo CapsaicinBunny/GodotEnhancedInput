@@ -61,7 +61,7 @@ public class OwnershipAndConversionTests
         var backend = new GloveRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", left, right));
             system.AddBackend(backend);
             test(system, backend, player, grip, left, right);
@@ -260,7 +260,7 @@ public class OwnershipAndConversionTests
         var backend = new PoseRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", Make.Bind(head, InputSourcePath.Parse("pose(@ctl:aim)"))));
             system.AddBackend(backend);
 
@@ -456,7 +456,7 @@ public class OwnershipAndConversionTests
         var backend = new GloveRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", Make.Bind(aim, InputSourcePath.Parse("ray(@glove:aim)"))));
             system.AddBackend(backend);
 

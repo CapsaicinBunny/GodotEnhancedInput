@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// can also be used on its own (feed events with <see cref="FeedEvent(InputEvent)"/> and call
 /// <see cref="Tick"/>), which is how the tests drive it.
 /// </summary>
-public partial class InputPlayer : Node, ISourceReader
+internal partial class InputPlayer : Node, ISourceReader
 {
     /// <summary>Raised when an action starts (leaves idle).</summary>
     [Signal] public delegate void ActionStartedEventHandler(EnhancedInputAction action);
@@ -302,34 +302,11 @@ public partial class InputPlayer : Node, ISourceReader
         }
     }
 
-    /// <summary>A handle for a callback registered with <see cref="Bind"/>. Dispose it to unsubscribe.</summary>
-    public sealed class ActionSubscription : IDisposable
-    {
-        internal ActionSubscription(InputPlayer player, EnhancedInputAction action, ActionEvents events, Action<ActionEventArgs> callback)
-        {
-            Player = player;
-            Action = action;
-            Events = events;
-            Callback = callback;
-        }
-
-        /// <summary>The player the callback is registered with.</summary>
-        public InputPlayer Player { get; }
-        /// <summary>The action it listens to.</summary>
-        public EnhancedInputAction Action { get; }
-        /// <summary>The events it is called for.</summary>
-        public ActionEvents Events { get; }
-        internal Action<ActionEventArgs> Callback { get; }
-        /// <summary>False once unsubscribed.</summary>
-        public bool IsActive { get; internal set; } = true;
-
-        /// <summary>Unsubscribes.</summary>
-        public void Dispose() => Player.Unbind(this);
-    }
-
     private readonly List<ContextEntry> _entries = new();
     private readonly List<ContextEntry> _ordered = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, ActionState> _states = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EnhancedInputAction, ActionState> _dormantStates = new();
+    private readonly List<EnhancedInputAction> _retiredActions = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, List<CompiledBinding>> _bindingsByAction = new();
     private readonly List<CompiledBinding> _plan = new();
     private bool _planDirty = true;
@@ -354,6 +331,38 @@ public partial class InputPlayer : Node, ISourceReader
     private ulong _tick;
     private double _delta;
     private bool _ticking;
+
+    /// <summary>In its tick or dispatching its events: a change from a callback lands here.</summary>
+    internal bool IsBusy => _ticking || _dispatching;
+
+    /// <summary>No action callbacks are raised (an <see cref="InputUser"/> closing from its own callback).</summary>
+    internal bool CallbacksSuspended;
+
+    private List<Action> _afterStep;
+
+    /// <summary>
+    /// Runs work when the current evaluation step ends (at once when the runtime is not in a tick): a routing change
+    /// made from a callback commits there, so the step in progress is never re-routed and the next step already sees it.
+    /// </summary>
+    internal void AfterStep(Action work)
+    {
+        if (!IsBusy)
+        {
+            work();
+            return;
+        }
+        (_afterStep ??= new()).Add(work);
+    }
+
+    private void RunAfterStep()
+    {
+        while (_afterStep is { Count: > 0 })
+        {
+            var work = _afterStep.ToArray();
+            _afterStep.Clear();
+            foreach (var item in work) item();
+        }
+    }
     private bool _dispatching;
     private int _blockRank = int.MaxValue;
 
@@ -497,6 +506,9 @@ public partial class InputPlayer : Node, ISourceReader
     private void RebuildNameIndex()
     {
         _actionsByName.Clear();
+        _actionsById.Clear();
+        _actionsByOwnName.Clear();
+        _ambiguousActionNames.Clear();
         foreach (var entry in _entries)
             foreach (var binding in GetBindings(entry.Context))
                 IndexAction(binding?.Action);
@@ -504,9 +516,30 @@ public partial class InputPlayer : Node, ISourceReader
             foreach (var action in Configuration.Actions) IndexAction(action);
     }
 
+    // A user's lookup (api-proposal.md §2.3): an exact id (or former id) first, then a name; a name two actions share is
+    // ambiguous. Kept beside the players' index, which takes the first match of any of them.
+    private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsById = new(StringComparer.Ordinal);
+    private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsByOwnName = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _ambiguousActionNames = new(StringComparer.Ordinal);
+
+    /// <summary>An action by exact id or former id, else by name; <paramref name="ambiguous"/> when that name names several.</summary>
+    internal EnhancedInputAction FindActionStrict(string key, out bool ambiguous)
+    {
+        ambiguous = false;
+        if (string.IsNullOrEmpty(key)) return null;
+        if (_actionsById.TryGetValue(key, out var byId)) return byId;
+        ambiguous = _ambiguousActionNames.Contains(key);
+        return !ambiguous && _actionsByOwnName.TryGetValue(key, out var byName) ? byName : null;
+    }
+
     private void IndexAction(EnhancedInputAction action)
     {
         if (action == null) return;
+        if (!string.IsNullOrEmpty(action.Id)) _actionsById.TryAdd(action.Id, action);
+        foreach (var former in action.FormerIds)
+            if (!string.IsNullOrEmpty(former)) _actionsById.TryAdd(former, action);
+        if (!string.IsNullOrEmpty(action.Name) && !_actionsByOwnName.TryAdd(action.Name, action) && !ReferenceEquals(_actionsByOwnName[action.Name], action))
+            _ambiguousActionNames.Add(action.Name);
         if (!string.IsNullOrEmpty(action.Id)) _actionsByName.TryAdd(action.Id, action);
         if (!string.IsNullOrEmpty(action.Name)) _actionsByName.TryAdd(action.Name, action);
         foreach (var former in action.FormerIds)
@@ -565,8 +598,16 @@ public partial class InputPlayer : Node, ISourceReader
                 };
                 if (allowed)
                 {
-                    if (!actionEvent.Pressed) StopInjectingCore(action);
-                    else if (FromNumbers(action, new Vector4(actionEvent.Strength, 0f, 0f, 0f)) is { } injected) StartInjectingCore(action, injected);
+                    if (!actionEvent.Pressed)
+                    {
+                        StopInjectingCore(action);
+                        _heldByActionEvents.Remove(action);
+                    }
+                    else if (FromNumbers(action, new Vector4(actionEvent.Strength, 0f, 0f, 0f)) is { } injected)
+                    {
+                        StartInjectingCore(action, injected);
+                        _heldByActionEvents.Add(action);
+                    }
                 }
             }
         }
@@ -625,7 +666,8 @@ public partial class InputPlayer : Node, ISourceReader
         bool replayOwnsIt = _replay != null && !_replayFeeding && reason != InputEndReason.Replay;
         if (replayOwnsIt) return;   // live cut-offs (focus loss…) do not reach a replay
         Raw.Clear(reason, force: true);
-        foreach (var action in _states.Keys) ForgetBuffered(action);
+        _heldByActionEvents.Clear();
+        foreach (var state in GetAllStates()) ForgetBuffered(state.Action);
         foreach (var pair in _injections)
         {
             // Injected input is cut off like any other: its action ends canceled, with the reason.
@@ -635,6 +677,49 @@ public partial class InputPlayer : Node, ISourceReader
     }
 
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, InputEndReason> _injectionCuts = new();
+
+    // Actions held by InputEventAction events (a window's game action events), so a window's input can be cut alone.
+    private readonly System.Collections.Generic.HashSet<EnhancedInputAction> _heldByActionEvents = new();
+
+    /// <summary>
+    /// Cuts off what is held through polling Godot's InputMap, then stops polling (a user whose route no longer
+    /// polls it).
+    /// </summary>
+    internal void StopPollingInputMap(InputEndReason reason)
+    {
+        // A polled action is not in the raw state: put each one held now there, then cut it, so the action ends
+        // canceled rather than released when polling stops.
+        foreach (var (key, name) in _inputMapNames)
+        {
+            if (!InputMap.HasAction(name)) continue;
+            float held = Input.GetActionRawStrength(name);
+            if (held <= 0f) continue;
+            var channel = SourceKey.ForInputMapAction(key);
+            if (Raw.GetCurrent(channel).X < held) Raw.Set(channel, held);
+            Raw.Cancel(channel, reason);
+        }
+        PollInputMap = false;
+    }
+
+    /// <summary>
+    /// Cuts off what a window gave: keyboard, mouse, pen, touch and its game action events (raw and injected), as for
+    /// <see cref="ClearRawInput"/> but leaving joypads, backend devices, virtual controls and the game's own injections.
+    /// Game action channels are shared with InputMap polling, so a user that loses its window while polling the
+    /// InputMap has polled actions cut too.
+    /// </summary>
+    internal void ClearWindowInput(InputEndReason reason)
+    {
+        Raw.ClearKeyboardMouse(reason);
+        Raw.ClearTouch(reason);
+        Raw.ClearInputMapActions(reason);
+        foreach (var action in _heldByActionEvents)
+        {
+            if (!_injections.TryGetValue(action, out var injection)) continue;
+            if (injection.Continuous || injection.HasPeak || injection.HasPending) _injectionCuts[action] = reason;
+            injection.Clear();
+        }
+        _heldByActionEvents.Clear();
+    }
 
     // ------------------------------------------------------------------
     //  View helpers for modifiers

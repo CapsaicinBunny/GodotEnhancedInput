@@ -174,15 +174,29 @@ public sealed class InputRecording
         }
     }
 
-    /// <summary>
-    /// Feeds every recorded tick into a player and ticks it, right away. The player should hold the
-    /// same contexts (and mode, profile and settings) as when the recording was made.
-    /// </summary>
-    public void ReplayInto(InputPlayer player)
+    // Feeds every recorded tick into a runtime and ticks it, right away (ReplayInto(InputUser) and tools).
+    internal void ReplayInto(InputPlayer player)
     {
         if (player == null) return;
         player.StartReplay(this);
         for (int i = 0; i < Ticks.Count && player.IsReplaying; i++) player.Tick(0);
+    }
+
+    /// <summary>
+    /// Feeds every recorded tick into a user and ticks it, right away (a tool or a test; in a game, start the replay with
+    /// <see cref="InputUserRecording.StartReplay"/> and let the host tick). The user should hold the same contexts as
+    /// when the recording was made. Frames are not published in between, so the next publication shows the whole
+    /// replay at once. A user closed from a callback during the replay closes, and the replay stops.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No user.</exception>
+    /// <exception cref="ObjectDisposedException">The user is closing or closed.</exception>
+    public void ReplayInto(InputUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        user.Recording.StartReplay(this);
+        var state = user.State;
+        var host = state.Host;
+        for (int i = 0; i < Ticks.Count && state.IsOpen && state.Runtime.IsReplaying; i++) host.TickUser(state, 0);
     }
 
     // ------------------------------------------------------------------

@@ -232,7 +232,7 @@ public class ReviewThreeTests
         var backend = new PoseBackend();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", Make.Bind(aim, InputSource.ForDeviceControl("pose", "orientation"))));
             system.AddBackend(backend);
             backend.Track(Quaternion.Identity);
@@ -273,21 +273,22 @@ public class ReviewThreeTests
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var p0 = system.GetPlayer(0);
-            var p1 = system.AddPlayer();
+            system.NotifyJoypadConnection(0, true, "pad", "", "Xbox Wireless Controller");   // a pad with motors
+            var pad = system.GetJoypadDevice(0);
+            var p0 = Hosted.Runtime(system, InputRoute.ForDevices(pad));
+            var u1 = system.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyJoypad));
             var out0 = new Output();
             p0.HapticsOutput = out0;
-            system.AssignJoypad(p0, 0, "pad");
             var engine = p0.Haptics.Play(HapticEffect.Constant(0.5f, 0.5f, 0f), loop: true);
             out0.Log.Should().ContainMatch("start 0 *");
 
             out0.Log.Clear();
-            system.AssignJoypad(p1, 0, "pad");
+            system.TransferDevice(pad, u1);
             out0.Log.Should().Equal("stop 0");
-            engine.IsPlaying.Should().BeTrue("an effect on all of the player's pads goes on; there are just none now");
+            engine.IsPlaying.Should().BeTrue("an effect on all of the user's pads goes on; there are just none now");
             out0.Log.Clear();
             p0.UpdateHaptics(1.0);
-            out0.Log.Should().BeEmpty("player 1 commands that pad now");
+            out0.Log.Should().BeEmpty("the other user commands that pad now");
         }
         finally { system.Free(); }
     }
@@ -335,14 +336,11 @@ public class ReviewThreeTests
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var player = system.GetPlayer(0);
-            var output = new Output();
-            player.HapticsOutput = output;
-            player.AcceptTouch = false;
             system.NotifyJoypadConnection(0, true, "ds", "", "DualSense Wireless Controller");
             system.NotifyJoypadConnection(1, true, "xs", "", "Xbox Series X Controller");
-            system.AssignJoypad(player, 0, "ds");
-            system.AssignJoypad(player, 1, "xs");
+            var player = Hosted.Runtime(system, InputRoute.ForDevices(system.GetJoypadDevice(0), system.GetJoypadDevice(1)));
+            var output = new Output();
+            player.HapticsOutput = output;
 
             player.SetJoypadLight(Colors.Red);
             output.Log.Should().Equal("light 0");
@@ -385,7 +383,7 @@ public class ReviewThreeTests
         try
         {
             var steerA = Make.Action("a", ActionValueKind.Axis1D);
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             system.AddBackend(a);
             system.AddBackend(b);
             a.Device.Id.Should().NotBe(b.Device.Id);
@@ -414,7 +412,7 @@ public class ReviewThreeTests
             system.AddBackend(second);
             second.Device.Should().BeSameAs(device, "the same hardware, recognised by its identity");
             device.Backend.Should().BeSameAs(second);
-            device.IsConnected.Should().BeTrue();
+            device.IsDeviceConnected.Should().BeTrue();
         }
         finally { system.Free(); }
     }

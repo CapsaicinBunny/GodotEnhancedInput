@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>Alternate binding layouts (<see cref="InputBindingLayout"/>): which one the player uses, and resolving bindings through it.</summary>
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>Emitted when the player switches layouts (the new layout's id; empty for the base bindings).</summary>
     [Signal] public delegate void LayoutChangedEventHandler(string layoutId);

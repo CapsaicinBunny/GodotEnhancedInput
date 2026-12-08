@@ -116,8 +116,8 @@ public class ReviewFiveTests
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var own = system.AddPlayer();
-            var other = system.AddPlayer();
+            var own = Hosted.Runtime(system);
+            var other = Hosted.Runtime(system);
             var profiler = own.StartProfiling();
             var mine = new System.Collections.Generic.HashSet<string> { "jump" };
             profiler.Actions = mine;

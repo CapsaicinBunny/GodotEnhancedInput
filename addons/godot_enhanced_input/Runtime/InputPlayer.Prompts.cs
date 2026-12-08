@@ -3,7 +3,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>Raised when the player starts using another kind of device (or another joypad).</summary>
     [Signal] public delegate void InputDeviceChangedEventHandler(InputDeviceKind kind, int joypad);

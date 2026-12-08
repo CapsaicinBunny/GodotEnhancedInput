@@ -64,7 +64,7 @@ public partial class EnhancedInput : Node
 
 There is no static `CreateUser` and no `Host` in `InputUserOptions`, so a user's host is never named twice. The
 usual C# call is `EnhancedInput.Instance.CreateUser(route)`; a test or a tool calls `CreateUser` on its own
-host. GDScript calls `EnhancedInput.create_user(route)`: there `EnhancedInput` is the autoload, the same
+host. GDScript calls `EnhancedInput.create_user(route, null)`: there `EnhancedInput` is the autoload, the same
 instance.
 
 **Several hosts.** Each host has its own world: its own users, claims and ticks. A host that listens to
@@ -77,7 +77,8 @@ never polls global input (`InputMap`, `Input`): InputMap polling is a main-host 
 check this and throw `InvalidOperationException`.
 
 `InputDeviceInfo` becomes a `RefCounted`, so it can travel in signals and GDScript. `IsJoypad` is new, a
-shortcut for `Kind == InputDeviceKind.Joypad`.
+shortcut for `Kind == InputDeviceKind.Joypad`. Its `IsConnected` becomes `IsDeviceConnected` (GDScript
+`is_device_connected()`): every Godot object already has an `IsConnected(signal, callable)`.
 
 ### 2.2 `InputRoute`: how events reach a user
 
@@ -152,6 +153,13 @@ exclusive unless it is `Shared()`.
    that step, so two `CreateUser` calls for the same pad in one callback make the second throw. The call
    returns at once (the user is open, `Route` is the new route), and routing follows it when the current
    step's dispatch ends (§2.5). The step in progress is never re-routed.
+
+   *A step* is one input transaction: the time that passes up to one queued event, and that event, evaluated
+   together. Evaluating the passing time first (a Hold that completes before the release that follows it) is
+   the first part of the same step, not a step of its own: the event already taken from the queue for the step
+   finishes with the owner it was taken for. Events fed after the change follow the new route, and events still
+   queued for the previous owner on what it lost are dropped. (Decided in the review of 2026-12-07: kept as
+   documented.)
 9. **Losing a device is never a release.** Closing a user, changing its route or a transfer cuts off the
    input it held on what it loses, with `DeviceReassigned`, `FocusLost` or `Cleared`.
 10. **InputMap polling is opt-in.** `WithInputMap` reads global state that bypasses routes and the GUI. Only a
@@ -160,6 +168,47 @@ exclusive unless it is `Shared()`.
 
 Per-device signals on the user: `DeviceLost(device)` and `DeviceRegained(device)` for each routed device, and
 `HasDevices` with `DevicesAvailableChanged(bool)` for "none of its devices is left".
+
+**As built (phase 3, slices 2 and 2b).** Every rule above. Details settled while building:
+- **Claims.** `ForDevices` takes joypads and backend devices only; the keyboard, mouse, touch and pen come with a
+  window. `AnyXR` and `AnyBackendDevice` overlap (an XR device is a backend device). `UnclaimedJoypads` yields to
+  every other filter, so it overlaps only another `UnclaimedJoypads` route, and two of those share the leftover
+  pads only when both are shared: sharing stays mutual for fallback routes too.
+- **The commit point (rule 8).** Claims change at once: a second conflicting call in the same callback throws,
+  and the next event is routed by the new claims. What a user loses is cut when the current evaluation step
+  ends: the step in progress is never re-routed, and the next step sees the cut. Losing a claim also drops what
+  was queued for the user on it and not evaluated yet, so stale events start nothing more for the previous
+  owner, and they are not handed to the new one either. A claim given back before the step ends is not cut. A
+  physical loss (a disconnect, a claimed window leaving the tree) is always cut, after the events that really
+  happened before it; the device's index is taken when it is lost, so a pad that comes back elsewhere before
+  the step ends keeps its new input. A change made while time passes before an event (the first part of a step)
+  commits after that event: the event, already taken from the queue for this step, belongs to the step in progress
+  and reaches the previous owner (pinned by a Hold that completes before a release and transfers its pad). An event
+  fed from that callback is routed by the new claims and reaches the new owner; only the cut of what the previous
+  owner held waits for the step's end.
+- **Windows.** A window other than the host's own gets a relay node; a window attached for players already hands
+  its events to users. Through a relay, users get only that window's events (keyboard, mouse, touch, pen,
+  gestures) and its game action events: Godot gives pad and MIDI events to every window, and those reach users
+  through the host only. Losing a window cuts what it gave, raw or injected. A claimed window that leaves the
+  tree cuts with `FocusLost` and keeps the claim.
+- **Hotplug (rule 5).** `DeviceLost` and `DeviceRegained` are raised for devices that reach the user, claimed or
+  selected. `HasDevices` is true while the user's window, the InputMap or a connected device it claims or selects
+  gives it input (a window while it is in the tree); `DevicesAvailableChanged` is raised when that flips. A returning pad without a serial goes, among
+  the missing pads of its model that users claim, to the one lost first. The question form of that choice is the
+  users' since slice 4e: `GetReconnectCandidates`, `IsJoypadReconnectPending`, `ResolveJoypadReconnect(device, user)`
+  and `JoypadReconnectAmbiguous(device, candidates, chosen)`.
+- **Joining (rule 6).** `UnclaimedDeviceUsed` is raised for a joypad button press or a stick or trigger pushed past
+  half (once until it comes back), and for a backend device's control set past half (with a null event; tracked
+  streams such as poses never count). The event reaches no user, at either of Godot's input stages. It is a
+  host-wide signal; `InputJoinAdapter` listens to it and makes a user for the pad.
+- **Pointer regions (rule 7).** A region narrows only its window's pointer events. Two users splitting one window
+  share it: both routes are `Shared()`. A region that is freed or out of the tree takes no pointer events. A
+  pressed pointer stays with its user within the window it was pressed in: a pointer is its window, device and id,
+  so the same touch index in two windows is two pointers. A pointer held in a region that is freed or leaves the
+  tree is cut off (`FocusLost`) at its next event, never left waiting for a release that will not reach its user.
+- **InputMap (rule 10).** The main host is the one with `IsMainHost` that is `EnhancedInput.Instance`. Losing the InputMap
+  is a cut like any other loss. Polled actions and a window's game action events share their channels, so a user
+  that has both and loses one has those actions cut either way.
 
 ### 2.3 `InputUser`: one independent consumer
 
@@ -270,8 +319,9 @@ Each feature sub-object keeps today's members with `InputPlayer` replaced by `In
 signatures are written out in the API snapshot (§8) before phase 3, not frozen here.
 
 `InputUserOptions` holds what is fixed when a user is created: `Name`, `ProfileId`, `Configuration` (null: the
-host's), `ActivateStartupContexts` (default true), `MirrorsToInputMap`, `RouteGameActionEvents` and
-`AnalogSampling`. By default `CreateUser` loads the host's configuration and activates its startup contexts,
+host's as it is at creation; the user does not follow a later change), `ActivateStartupContexts` (default
+true), `MirrorsToInputMap` (default false: a user never presses Godot's InputMap actions unless asked),
+`RouteGameActionEvents` and `AnalogSampling`. By default `CreateUser` loads the host's configuration and activates its startup contexts,
 as player 0 does today, so id and name lookups work at once.
 
 #### Identity
@@ -297,7 +347,9 @@ Three layers, each with its own lifetime:
   sub-objects are created once and are stable too. Comparing `Id` is always safe.
 - **Disposing is Godot's, not the user's.** `InputUser` does not override `Dispose`. Disposing a handle ends
   that wrapper only: the user stays open, and the next API that returns it (`host.GetUser(id)`, a signal)
-  makes a fresh wrapper over the same state. Signal connections belong to the disposed wrapper and go with
+  makes a fresh wrapper over the same state. A disposed handle is no way to the user: every member throws
+  `ObjectDisposedException`, reads included. So there are three cases: a valid handle of an open user, a valid
+  handle of a closed user (the tombstone below), and a disposed handle, which supports nothing. Signal connections belong to the disposed wrapper and go with
   it. A handle a script may hold must not be disposed: Godot then strips the script's reference (§8). Nothing
   in the API asks for `Dispose`; `Close()` is the supported way to end a user.
 - **Dropping every reference does not close a user.** The world holds the state of an open user. Adapters
@@ -312,14 +364,17 @@ starts.
    error and a neutral result). A handler of a cut event therefore cannot push a context, inject input,
    change the route or select an owner. Reads answer as they would after the step that ends each action:
    the action a cut event is for reads as just canceled, and the others as they were.
-3. The user's held input is cut off: each ongoing action ends with `Canceled` and reason `Cleared`, so
-   subscribers hear the end of what they were tracking. No physical release is made up.
-4. Its ownership selections, claims and routing are released. A user closed from a callback keeps its claims
-   until the step's dispatch ends (§2.5), and receives no further callbacks.
+3. Input the user was given but has not evaluated yet is dropped. Its held input is cut off: each ongoing
+   action ends with `Canceled` and reason `Cleared`, so subscribers hear the end of what they were tracking.
+   No physical release is made up.
+4. Its ownership selections, claims and routing are released. A user closed from a callback evaluates no
+   further step, keeps its claims until its evaluation of the tick ends (§2.5), and receives no further
+   callbacks.
 5. Its context handles, scopes and subscriptions are released. Its world storage is released, and its slot
    gets a new generation, so the state never reaches a later user of that slot.
-6. The state becomes `Closed`. Only then is `Closed` raised on the user, and `UserClosed` on the host. Their
-   handlers see a tombstone.
+6. The state becomes `Closed`. Only then is `Closed` raised on the user, and `UserClosed` on the host (also
+   when no handle of the user is held: the host's handlers get a fresh tombstone). Their handlers see a
+   tombstone, with `Host == null`. `Closed` is raised once, so its connections end with it.
 
 **The closed handle is a tombstone.** It stays a valid object for as long as anything holds it. `IsOpen` is
 false; `Id`, `Name` and `Route` stay readable; reads return the idle or absent answer (§2.4); mutations throw
@@ -327,6 +382,88 @@ false; `Id`, `Name` and `Route` stay readable; reads return the idle or absent a
 `null` or the neutral value of its return type. Feature sub-objects follow the same contract through their
 user. A tombstone answers from managed state only, never through a freed Godot object. When the host is
 freed, its users close first (each through `Closing`); their handles then read as closed with `Host == null`.
+
+**One lifecycle contract for every feature object.** Before slice 4 adds `Layouts`, `Rebinding`, `Profiles`,
+`Modes`, `Prompts`, `Haptics`, `Sensors`, `Recording`, `View`, `Ownership` and `Diagnostics`, each is held to the
+contract `InputUser` follows, so the lifetime problem is solved once:
+- **A handle over the user's state.** A feature object holds the user's internal state, never the runtime or
+  another Godot object of the user's, so keeping one past close keeps nothing alive and never reaches a later
+  user of the slot.
+- **Closed user.** Reads give the idle or absent answer; changes throw `ObjectDisposedException` (GDScript: an
+  error and the neutral value).
+- **Disposed handle.** A disposed feature object, like a disposed `InputUser`, throws on every member; the user
+  hands out a fresh one.
+- **Host destroyed.** Its users close first, so its feature objects read as closed.
+- **Signals.** Every signal a feature object declares has its connections ended when the user closes, with every
+  engine copy released at once (a GDScript lambda left to the .NET finalizer crashes the process at exit). One
+  test ties that list to the signals each type declares.
+- **Outputs.** Rumble, force feedback, lights and other device outputs stop when a user closes or loses the
+  device, through the world's ownership of the device, not because a feature object remembered to.
+- **One test fixture for all.** A shared lifecycle test runs over every feature type: closed user, disposed handle,
+  freed host, signal cleanup, a reference kept past close, and a GDScript lambda on each signal.
+
+**As built (phase 3, slice 4, first batch).** `Layouts`, `Prompts`, `Modes`, `View` and `Sensors`. Each is a sealed
+`RefCounted` that reaches its user through one internal helper (`FeatureAccess`, composition, not a public base class):
+a disposed handle throws on every member; reads go through the user's state and answer idle or absent once it is
+closed; changes go through an open user only (C#: `ObjectDisposedException`; GDScript: an error and `false` or
+null). Each lists the signals it declares; the host ends their connections when the user closes, and again after
+`UserClosed` (a handler of it may connect to the closed user's features). Connecting to a closed user, or to one of
+its features, later than that is not supported: nothing is raised on them any more. A feature handed out again on a
+closed user has such connections ended at once, but one a script keeps and connects to is left to the .NET finalizer. The
+runtime's signals reach the feature handle a script holds, never once the user is closed. The shared fixture
+(`InputUserFeatureLifecycleTests`) finds the feature types on `InputUser`: every public method is marked as a read or
+a change, and with real arguments every read answers on a closed user, every change is rejected, every member of a
+disposed handle throws, every C# member has its snake_case form, and a GDScript lambda on every feature signal,
+connected while open and from `UserClosed`, is let go. Names settled: `Layouts.Set`, `UseBase` (`Reset` stays free for
+editing an override, §2.7), `Id`, `Available`, and the effective-binding reads take a context; `Prompts.List`, `Text`,
+`Icon`, `BBCode`, `IconSet`; `Modes.Available`, `Active`, `AutoSwitch`, `Lock`, `Unlock`, `IsLocked`; `View.Camera` and
+the overrides, `ResolveCamera`, `ResolveBasis`, `ResolveFov`, `ResolveViewportSize`, `ResolveCanvasTransform`;
+`Sensors.Poll`. GDScript: `user.layouts.set_layout("left_handed")`, not `set`: a script method named `set` hides
+Godot's own `Object.set(property, value)` from statically typed code. `View.PointerRayProjector` (a delegate) and
+`Prompts.DeviceSwitched` (a C# event; GDScript has the `InputDeviceChanged` signal) are C# only.
+
+**As built (phase 3, slice 4, second batch).** `Rebinding`, `Profiles` and `Ownership`, on the same `FeatureAccess`
+and held by the same fixture. Names settled: `Rebinding.GetSlots`, `GetSlot`, `FindConflicts`, `Rebind`, `RebindPart`,
+`Clear`, `Reset`, `ResetAll`, `RegisterContext`, `UnregisterContext`, `GetKnownContexts`, `GetEffectiveSource` (a
+context is required, §2.7), `StartCapture`, `CancelCapture`, `IsCapturing`, `CaptureId`, `CapturePart`,
+`LastCaptureTimedOut`, the `RebindCompleted` event and the signals `BindingsChanged`, `RebindCaptured`,
+`RebindCaptureCanceled`; `Profiles.Current` (C# only: an `InputProfile` is not a Godot object; a user's settings are
+written through `Modes.SetSetting`, `SetFlag` and `RemoveSetting`, in GDScript too), `Id`, `DefaultPath`,
+`Folder`, `Save`, `Load`, `List`, `SaveAs`, `LoadNamed`, `Delete`, `ImportPreset`, `GetPresets`, `ApplyPreset`,
+`Export`; `Ownership.SelectBinding`, `SelectInjection`, `Clear` and `Get`, which returns an `ExplicitOwner` (`Kind`:
+`None`, `Binding` or `Injection`, and the `BindingAddress`), also on `ActionSnapshot.ExplicitOwner`. The runtime
+matches a user's explicit owner by its address: the same binding resource listed by two contexts owns only as the
+selected context has it; a binding a layout of the configuration adds to a context can be selected too, before its
+layout is chosen. GDScript: `ownership.get_owner(action)`, not `get` (it would hide `Object.get` from typed
+code); sources are an `InputSource`, its text path or null.
+
+**As built (phase 3, slice 4, third batch).** `Haptics`: `Play`, `PlayOn`, `Bind`, `Stop`, `StopAll`, `Playing`,
+`Rumble`, `StopRumble`, `StopRumbleOn`, `SetLight`, `SetTriggerResistance`, `VibrateHandheld`, `SetForceFeedback`,
+`Output` (C# only: an interface), `VibrationStrengthSetting`, `ForceFeedbackStrengthSetting`, `RefreshSeconds`,
+`OwnedCustomDevices`. GDScript stops an effect's instances together (`stop(effect)`) or everything: a single playing
+instance is a C# `HapticHandle`. The world's ownership of devices reaches the user's runtime: whenever routes or
+devices change, and before `RouteChanged`, `DeviceLost` or `DeviceRegained` is raised, the host gives each user's
+runtime the devices its route gives it: the connected pads and backend devices that reach it (for haptics, force
+feedback, sensors), the keyboard, mouse, pen and touch with a window, and as its owned devices those it claims,
+connected or not, plus those its filter selects. So a user's haptics, sensors and modes follow its route: a pad that
+goes to another user stops at once (an effect on all of a user's pads goes on, with that pad left out), closing the
+user stops its outputs, and a mode that needs a pad needs one of the user's own. Before this, a user's runtime saw no
+device for these (`Modes` and `Sensors` of the first batch included). This bookkeeping follows a change at once, also
+from a callback, while the cut of what the user held waits for the step's end (rule 8): later callbacks of that step
+already find the pad gone.
+
+**As built (phase 3, slice 4, fourth batch).** `Recording`: `Start`, `Stop`, `StartReplay`, `StopReplay`,
+`IsRecording`, `IsReplaying`, `ReplayPosition`, signal `ReplayFinished`; `InputRecording.ReplayInto(user)`. GDScript
+records and replays through files (`recording.start(notes)`, `stop(path)`, `replay_file(path)`): an `InputRecording`
+is a C# object. `Diagnostics`: `DescribeState`, `Profiler`, `IsProfiling`, `StartProfiling`, `StopProfiling`,
+`HardwareMonitor`, `StartHardwareMonitor`, `StopHardwareMonitor`, `GetModifierMemory`, the counters (`TickCount`,
+`LastDelta`, `LastTickSteps`, `PlanCompileCount`, `ReentrantTicksIgnored`, `InputTime`, `IsTreePaused`) and
+`ReadRaw(key)`, a read-only look at one raw channel in place of the runtime's mutable raw state (listing every held
+channel is left for later). `GetModifierMemory` gives a copy: diagnostics observe, never steer. A replay played at
+once (`ReplayInto`) finishes a close asked for in its callbacks, as the host's tick does. GDScript has the text,
+the counters and the switches; the profiler, the monitor and a modifier's memory are C# objects (`stop_profiling(path)`
+saves the profile as JSON). Every feature module of §2.3 now has its object; the explicit owner a user selected is
+observed through `ActionSnapshot.ExplicitOwner`.
 
 #### Configuration and contexts
 
@@ -355,6 +492,39 @@ freed, its users close first (each through `Closing`); their handles then read a
 user's active contexts, then its configuration: an exact id first, then a name. A name that matches several
 different actions or contexts is an error (`ArgumentException`; GDScript: an error and null), and the
 configuration validator reports duplicate names.
+
+**As built (phase 3, slice 3).** Every member of the core above, except the feature sub-objects (slice 4).
+Details settled while building:
+- **Handles.** `ContextHandle`, `InputScope` and `ActionSubscription` are `RefCounted` (`ActionSubscription` is top
+  level). Until slice 4 retires the players they also serve players' calls: `User` is null there and `Player` is set,
+  and for a user's handle the other way round. Closing a user releases its scopes, holds and subscriptions.
+- **Configuration.** The startup holds belong to the configuration. Loading another configuration releases them,
+  except on startup contexts the new one also starts (reloading the same configuration changes nothing), and a
+  context the game pushed that the new configuration does not contain is removed for every holder. `ContextsChanged`
+  is raised when the set of active contexts differs, once per call; releasing a scope raises it once too.
+- **Lookups.** An action is found through an index of the user's effective bindings (layout overrides included) and
+  its configuration, so reading by name from GDScript neither scans nor allocates.
+- **Closing.** While a user is `Closing`, every read answers as it did before the close (its contexts and frames too);
+  once `Closed`, they answer empty.
+- **Counts and the event log** count dispatched events: a held action's steady events count once per tick, as
+  callbacks hear them. `PressCount` and `ReleaseCount` count input edges.
+- **Errors.** A null action is an `ArgumentNullException`; `NotSupportedException` and `InvalidCastException` from
+  `Read<T>` are type errors and are thrown on a closed user too (a custom payload of another type is an
+  `InvalidCastException`). A binding without an id has no address
+  (`BindingAddress.IsValid` is false). `ActionSnapshot.ExplicitOwner` comes with `Ownership` in slice 4.
+- **GDScript.** `push_context(context)` and `feed(event)` take one argument, as in §4; `push_context_at(context,
+  priority, options)` gives a priority (null for the default) and options (null or a Dictionary). A script callable
+  given to `on` and the like is kept as a connection of a signal of its subscription, never in C#, and the Variant
+  GDScript passed it in is disposed at once: a lambda left to the .NET finalizer crashes the process at exit. Every
+  signal of `InputUser` (now also `ContextsChanged` and the action signals) has its connections ended on close.
+- **Frames.** A frame captures each action's value, phase, timings and provenance at its publication: the device is
+  resolved then (`InputProvenance.Device`, with its stable `DeviceId`), so a pad that reconnects under the same index
+  later never changes a published snapshot. Players' frame views use the same `InputFrame` until slice 4.
+- **Handles after Dispose.** A disposed `ContextHandle`, `ActionSubscription` or `InputScope` throws
+  `ObjectDisposedException` on every member, like a disposed `InputUser` or `InputFrame` (its `ToString` says so
+  instead). Disposing releases first, and Godot's own disposal runs whatever happens. Releasing a scope releases every
+  item even when one throws, then throws the errors together (`AggregateException`); a scope disposed, or released
+  because its node left the tree or its user closed, reports them as errors instead (`Dispose` never throws).
 
 ### 2.4 Reading values
 
@@ -424,7 +594,7 @@ publishes. `InputFrame.Epoch` counts publications: a view read after three physi
 - **Counts and order**: `frame.GetState(action)` gives the counts since the previous publication
   (`PressCount`, `ReleaseCount`, `StartedCount`, `TriggeredCount`, `CompletedCount`, `CanceledCount`) and the
   ordered `EventLog` (event, time, end reason, provenance); `Events` holds the same events as flags. Three taps in one frame read as `WasPressed`,
-  `PressCount == 3`, and the final `IsInputDown == false`. Today's frame views keep flags only.
+  `PressCount == 3`, and the final `IsInputDown == false`.
 - **Latest value**: `frame.Read<T>` reads the value at the publication.
 
 **Creation and consumption.** A user created mid-frame has empty views (epoch 0) until its first publication.
@@ -443,10 +613,11 @@ allocates: hot-path queries (`WasPressed`, `Read<T>`) do not.
 - A route change, a device transfer or a user created from a callback is checked and returns at once, and its
   routing commits when the current step's dispatch ends (§2.2 rule 8). A new user receives input from the
   next step.
-- `Close()` from a callback takes effect at once: the user enters `Closing` (§2.3), rejects mutations, cuts
-  off its held input and receives no further callbacks after the current one and its own cut events. Its
-  claims are released when the step's dispatch ends, and `Closed` is raised then. The dispatch in progress
-  iterates a stable list, so no iteration is invalidated.
+- `Close()` from a callback takes effect at once: the user enters `Closing` (§2.3), rejects mutations and
+  receives no further callbacks after the current one and its own cut events. It evaluates no step after
+  the current one: input of that tick it has not evaluated is dropped, and its held input is cut off as of
+  that step. The cut, the release of its claims and `Closed` come when its evaluation of the tick ends. The
+  dispatch in progress iterates a stable list, so no iteration is invalidated.
 - Extension hooks keep their current-step reads (§2.8).
 
 ### 2.6 Explicit ownership
@@ -644,7 +815,7 @@ extends Window
 var input: InputUser
 
 func _ready() -> void:
-    input = EnhancedInput.create_user(EnhancedInput.window_route(self))
+    input = EnhancedInput.create_user(EnhancedInput.window_route(self), null)
     input.push_context(editor_commands)
 
 func _process(delta: float) -> void:
@@ -732,7 +903,7 @@ func _on_unclaimed(device: InputDeviceInfo, _event: InputEvent) -> void:
         add_side(EnhancedInput.device_route([device]))
 
 func add_side(route: InputRoute) -> void:
-    var input: InputUser = EnhancedInput.create_user(route)
+    var input: InputUser = EnhancedInput.create_user(route, null)
     input.push_context(gameplay)
     sides.append([input, spawn_fighter()])
 
@@ -782,18 +953,18 @@ Debug.Assert(probe.WasStarted(jump));
 GDScript:
 
 ```gdscript
-var ghost: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route())
+var ghost: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route(), null)
 ghost.push_context(gameplay)
 ghost.recording.replay_file("user://best_lap.json")
 
-var bot: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route())
+var bot: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route(), null)
 bot.push_context(gameplay)
 bot.start_injecting(move, Vector2(1, 0))
 bot.inject(jump, true)
 
 # A test, with the autoload set to TickMode.Manual (GDScript cannot make a host of its own: the autoload's
 # name hides the class).
-var probe: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route())
+var probe: InputUser = EnhancedInput.create_user(EnhancedInput.manual_route(), null)
 probe.push_context(gameplay)
 var space := InputEventKey.new()
 space.physical_keycode = KEY_SPACE
@@ -815,19 +986,25 @@ exposes the C# members under their C# names; those are not a second supported AP
 
 | On | snake_case members |
 |---|---|
-| `EnhancedInput` (the host) | `create_user(route, options = null)`, `get_users()`, `get_device_users(device)`, `transfer_device(device, user)`, `window_route(window)`, `device_route(devices_or_filter)`, `manual_route()`, `find_action(id)`, `feed_event(event)`, `tick(delta)`. Route constructors are host methods because GDScript cannot call a C# class's static methods. |
+| `EnhancedInput` (the host) | `create_user(route, options)`, `get_users()`, `get_device_users(device)`, `transfer_device(device, user)`, `window_route(window)`, `device_route(devices_or_filter)`, `manual_route()`, `find_action(id)`, `feed_event(event)`, `tick(delta)`. Route constructors are host methods because GDScript cannot call a C# class's static methods. |
 | `InputRoute` | `with_devices(devices)`, `without_devices(devices)`, `replace(from, to)`, `with_pointer_region(control)`, `with_input_map()`, `shared()`; `device_route` takes a filter name (`"any_joypad"`, …) |
 | `InputUser` | `is_open`, `get_id`, `get_name`, `set_name`, `get_host`, `close`; `get_route`, `set_route`, `try_set_route` (returns the conflicts, empty on success); `is_triggered`, `is_input_down`, `was_pressed`, `was_released`, `was_started`, `was_triggered`, `was_completed`, `was_canceled`, `was_triggered_within`, `consume_triggered`, `get_phase`, `get_state` and `get_all_states` (`Dictionary` values); the value getters `get_bool`, `get_axis`, `get_int`, `get_option_id`, `get_vector`, `get_vector3`, `get_vector4`, `get_rotation`, `get_pose`, `get_pose2d`, `get_ray`, `get_touch`, `get_pen`, `get_skeleton`, `get_custom`, `get_sample`, `has_value`, `read` (the `ActionValue` as a `Dictionary`); `load_configuration`, `find_action`, `find_context`, `push_context`, `switch_context`, `remove_context`, `clear_contexts`, `get_contexts`, `get_context_priority`, `create_scope`, `refresh_bindings`, `set_action_enabled`, `is_action_enabled`; `on(action, events, callable)`, `on_triggered`, `on_started`, `on_completed`, `on_canceled`, `unbind_all`; `inject`, `start_injecting`, `stop_injecting`, `set_virtual_control`, `add_to_virtual_control`, `cancel_virtual_control`, `feed`, `clear_input`; `has_devices`; properties `process`, `physics`, `layouts`, `rebinding`, `profiles`, `modes`, `prompts`, `haptics`, `sensors`, `recording`, `view`, `ownership`, `diagnostics` |
 | `InputFrame` | the query methods and value getters above, except `consume_triggered` |
-| Feature objects | their C# members in snake_case (`user.layouts.set("left_handed")`, `user.prompts.text(jump)`, `user.recording.replay_file(path)`) |
-| `InputDeviceInfo` | its members in snake_case (`is_joypad()`, `get_kind()`, `get_name()`, `get_guid()`, …) |
+| Feature objects | their C# members in snake_case (`user.layouts.set_layout("left_handed")`, `user.prompts.text(jump)`, `user.recording.replay_file(path)`) |
+| `InputDeviceInfo` | its members in snake_case (`is_joypad()`, `get_kind()`, `get_name()`, `get_guid()`, …; `is_device_connected()`, since `is_connected` is Godot's signal query) |
 
 Every public C# member of §2 has its snake_case form; the table names them for the core types and gives the rule
 for the others. Godot keeps exposing the C# names too, but only the snake_case forms are the supported GDScript API.
+Godot's C# binding also lets a script write any property that has a setter, `internal` included, and any field by
+name (`device.Index = 7`, `route.set("_built", false)`); C# cannot hide them. Writing them is not supported: the
+snake_case members read, and the objects' own methods change.
 
 Rules:
 
 - An action argument can be the resource, its id or its name, with the lookup rule of §2.3.
+- No default arguments: Godot matches a C# method by its argument count, so a C# default never reaches
+  GDScript. A snake_case member takes every argument, `null` (or the neutral value) for "none":
+  `create_user(route, null)`.
 - GDScript has no generics, so the value getters are the GDScript form of `Read<T>`, one per `T` of §2.4:
   `get_axis` is `Read<float>`, `get_int` is `Read<int>` (an option index for an `Enum` action),
   `get_option_id` is `Read<string>`, and so on. `has_value` is `TryRead`'s answer. They are documented as
@@ -858,6 +1035,126 @@ runtime.
 
 Generated input classes take the user explicitly, for example `GameInput.Shared.Gameplay.Push(user)` and
 `GameInput.Shared.ReadMove(user)` (a `Vector2`). Nothing in generated code defaults to a user.
+
+**As built (phase 3, slice 4d, first part).** `EnhancedInput.IsMainHost` (on by default): only a main host becomes
+`Instance` when it enters the tree, takes the project settings and answers the debugger, and only its routes can poll
+the InputMap; turning it off while it is `Instance` gives that up. Until players are retired (4e), the player a host
+still makes for itself neither polls nor mirrors the InputMap on a host that is not the main host, and takes no pad
+nobody gave it. `InputUserNode` creates its user when it enters the
+tree and closes it when it leaves (a re-entered node has a new user). Exported: `Route` (`InputUserNodeRoute`:
+`MainWindow`, `ParentWindow`, `Devices`, `Manual`), `Devices` (the filter of a `Devices` route), `Shared`,
+`Configuration` (null: the host's; its startup contexts are pushed), `Contexts` (pushed after them), `ProfileId`,
+`OwnHost`, `TickInProcess`, `ListenToInput`; the user is named after the node. It exposes `User` and `Host`, raises
+`UserCreated`, and forwards `ActionStarted` … `ActionCanceled`. A route the host refuses (a conflict) or a missing
+main host leaves the node without a user and says so with an error. Its own host (`IsMainHost` off) is an internal
+child that the node ticks in `_Process`, publishes frames for, and feeds from `_Input`/`_UnhandledInput` by the host's
+`GuiPolicy` as the main host does: the host's own callbacks are off, so the same code runs in the editor, where only
+tool scripts get callbacks. `InputJoinAdapter` listens to its host's `UnclaimedDeviceUsed` while in the tree (`Host`,
+else `Instance`); a button pressed on an unclaimed joypad creates a user with `InputRoute.ForDevices(pad)` while fewer
+than `MaxUsers` of its users are open, then raises `UserJoined(user, device)`. With `ConsumeJoinPress` off the new user
+is fed the press, once, before `UserJoined`. `JoinMode.Manual` turns joining off. A stick, or a backend device, joins
+nobody: a press does. The users are the game's: leaving the tree does not close them.
+
+**As built (phase 3, slice 4d, second part).** The scene adapters act on a user: `User` set in code, else the
+`InputUserNode` that their exported `UserNode` path points to; with neither they act on nobody (no default user, no
+index). `EnhancedInputContextNode` loses `PlayerIndex` and `Player`: it finds an `InputUserNode` later in the scene once
+the scene is ready, follows the new user that node makes each time it enters the tree (its `UserCreated`), moves its
+hold when its target changes, and reports `TargetUser` and `IsHolding` (GDScript: `get_user`, `set_user`, `is_holding`).
+`TouchControl` (and so `VirtualButton`, `VirtualJoystick`, `TouchZone`) loses `PlayerIndex` and `TargetPlayer` for
+`UserNode`, `User` and `TargetUser`; a press writes to the user it started on until its last pointer is up, and a
+target changed mid-press cuts off what the old user held (`DeviceReassigned`), never a release (GDScript: `get_user`,
+`set_user`). `InputDebugOverlay` loses `PlayerIndex` and `System` for `UserNode`, `User` and
+`Host`: one user, or every user of the host (the autoload by default) when none is set; a closed target shows
+"No open user", never another user. Its event history names the user. A user's `Diagnostics.DescribeState` names
+the user instead of a player index. The overlay's GDScript forms are `get_user`, `set_user`, `get_host`, `set_host`.
+
+**As built (phase 3, slice 4d, review of 2026-12-07).** Adapters keep a user by its host and `InputUserId`, never by a
+handle: a disposed handle is not a closed user, so `InputUserNode` still closes its user when it leaves the tree (and
+forwards its events through the user's `ActionEvent`, which outlives a handle), `InputJoinAdapter` still counts it
+against `MaxUsers`, and the context node, the touch controls and the overlay give the user's current handle. **One
+output owner per shared device:** several users may read a pad or a backend device; the first of them in creation
+order drives its outputs (motors, lights, trigger resistance, force feedback). Another user's effects on it are kept
+but not sent (they start when it becomes the owner), its stops never touch the owner's motors, and its trigger
+resistance and force feedback on that device do nothing. An owner that stops reading the device, or closes, stops
+what it left running there, so the next owner starts from nothing; an owner displaced by an older user reading the
+device stops too, and its effects aimed at that device end with it (as when it loses the device; the effects it starts
+there afterwards wait, unsent, until it is the owner again). Nothing tells a waiting effect from a sent one. Vibrating
+the handheld device is not owned: every user whose window gives it touch may. Stopping a displaced owner's outputs is
+never thrown out of a close, a route change or a hotplug: a failure is reported with `push_error`. **Closing never
+stops halfway:** every teardown step runs and `Closed` and `UserClosed` are raised
+even when an output or backend throws (also in the cut-off tick); the failures are reported after the close, with
+`push_error`. Releasing a device's outputs follows the host teardown of #26: every stop is tried, a failed one is reported and retried on the same connection only, never on a device that took its index since. **A host
+that stops being the main host** cuts off the InputMap polling of its routes (`DeviceReassigned`, the route kept) and
+polls again if made the main host again (with two main hosts in the tree, as with `Instance`, the game keeps one). **A window leaving the tree** forgets its held pointers, so back in the tree
+its first press goes by region.
+
+**As built (phase 3, rebased on #26 and #27).** A host that leaves the tree or is deleted releases what its users
+started on their devices, as it does for its players, and a closing user retries a failed stop once more before its
+runtime goes. The output owner of a shared device (the review of 2026-12-07) gates #26's commands and retries: a stop
+is retried only by the user that still drives the device. The runtime retires the state of an action no active
+context binds (#27) and keeps it, weakly, while the action resource is held: a user's snapshot, typed read, frame and
+explicit owner read the retired state as they read a live one (`WasTriggeredWithin`, `LastTriggeredTime`,
+`ActivationCount`, the selected binding address), a frame publication captures it, and a context that comes back finds
+the action's history. Reading a retired state leaves it retired. A frame keeps a retired action's facts from the
+moment it retired (they cannot change until the state comes back, and then a publication captures it again), so
+publishing walks the live states only and allocates nothing in steady state, however many actions have retired. The
+host's `DeviceConnected`, `DeviceDisconnected` and `DeviceConnectionChanged` are raised after the users' devices follow
+the change. **Touch controls end a press as it ended:** a finger
+lifted or the mouse let go is a release; a contact the system cancels is cut off with `SystemCanceled` (unless another
+finger still holds the control), and a control hidden or removed from the tree is cut off with `Cleared`, as are
+`DeviceReassigned` (target changed), `FocusLost` and `ApplicationSuspended`.
+
+**As built (phase 3, slice 4d, third part: the tools).** The tools take a user, kept by its host and id:
+`CalibrationSession.UpdateFromUser`/`ReadUser` (through `Diagnostics.ReadRaw`; a closed user reads zero),
+`CalibrationResult.ApplyTo(modifier, user, binding)` for an adaptive `DeadzoneModifier` or a `GyroCalibrationModifier`
+(it seeds the user's live modifier memory, since `Diagnostics.GetModifierMemory` gives a copy; a closed user throws:
+the one tool that changes a user's live state, deliberately, as calibrating is applying a result),
+`CalibrationWizard.User`, `InputProfilerView.User` (it starts the user's profiler), `RecordingPlayback(user, recording)`
+(each step ticks that user alone, as `InputRecording.ReplayInto` does; its host must not tick it meanwhile, and a step
+that finds it was ticked stops the playback with an error), `OutputTester.Play(user, effect, device)` (the
+user's haptics, its output-owner rule included; null for a closed user). A profiled frame names its user
+(`ProfiledFrame.User`, its id as text, and `UserName`; JSON `user` and `user_name`, trace format 2). The report's
+JSON is format 2 (users instead of players). A user ticked alone (`TickUser`, the tools' path) does not update its
+haptics, which only the host's tick sends: enough for the tools, to revisit if that path is ever offered beyond them.
+Report arrival rates are merged across users, as before across players. `DiagnosticsReport` lists users
+(`UserReportEntry`: id, name, route, contexts, mode, last device kind, the ids of its devices) and, per device, the
+users it reaches (`DeviceReportEntry.Users`); a serial number is left out of device ids and route text alike unless
+serials are included. The debugger's profile stream covers the host's users as well as its players. The editor dock's
+live profiler and recording replay run on users of a host of its own (not the main host, ticked and fed by the dock).
+
+**As built (phase 3, slice 4e, first part: the host on users).** The host's player API is gone: no default player,
+no player list, no joining, assignment, attached windows or per-player GDScript readers on the host, no action
+shortcuts, no `ToolInputPlayer` (an `InputUserNode` with `OwnHost`). Users are the only runtimes a host ticks, feeds,
+releases on focus loss and publishes. The host keeps `FindAction` (its configuration), `FeedEvent(event, stage)`
+(routes it to users), `Tick`, `ResetAllInput`, `ReleaseStuckInput` (for the users whose routes take Godot's input,
+on a host in the tree), `DeviceConnectionChanged(device, connected)` and the reconnection questions above.
+`InputUserOptions` gained `MirrorsToInputMap` (main host only; a host demoted from main stops it and releases what was
+pressed), `RouteGameActionEvents` and `AnalogSampling`. A device that disconnects makes each user it reached fall back,
+for prompts, to another device it can use. A user's frame views are always on; a publication keeps an action's
+latest 256 events, so a host nobody publishes stays bounded.
+
+**As built (phase 3, slice 4e, second part: the runtime internal).** `InputPlayer` is internal: no public type,
+member, parameter, event or base names it, and a test holds the API snapshot to that.
+- **Extension contexts.** `TriggerContext`, `ModifierContext`, `ConditionContext` and `SequenceContext` give the
+  `User` (null for a context made in a test or a tool) and read other actions as of the step being evaluated:
+  `Read`, `Read<T>`, `TryRead<T>` (the conversion of `InputUser.Read<T>`), `GetPhase`, `GetEvents`, `IsInputDown`,
+  `GetSetting`. An action not evaluated yet in the step is evaluated first, whatever order the bindings are listed in;
+  in a dependency cycle the action being evaluated answers with its last evaluation. The evaluator and its state
+  stay internal. Their public constructors make a context with no user, whose reads are neutral.
+- **Helpers on users.** `InputCondition.Evaluate(user, action)`, `BranchModifier.Holds`/`CaseIndex`/`BlendWeight(user)`,
+  `CooldownTrigger.Remaining(user, action)`; `TriggerSet.Evaluate` without a user; `InputSequence.Stepped` gives the
+  user; a `PredicateCondition`'s callable gets the user; `RuleScope` reads its actions as of the step.
+- **Gone from the public API:** the handles', frames' and event arguments' `Player`, `ActionEventArgs`'s and
+  `SequenceEventArgs`'s public constructors, `InputDeviceInfo.Owner`, `InputRecording.ReplayInto(InputPlayer)`.
+- **Frames:** a frame's started, triggered, completed and canceled counts are exact however many events it holds;
+  past the 256 it keeps (a fixed ring, newest last), `ActionSnapshot.DroppedEventCount` and `EventLogTruncated` say what
+  the log left out (also in the GDScript snapshot: `dropped_event_count`, `event_log_truncated`).
+- **Reconnect questions.** The candidates are the open users whose routes claim a missing pad of the model now: a
+  candidate that closes, drops the claim or has it transferred away is none any more, and the new holder is; a pad
+  another question gave back drops out. Two cases are told apart: a pad that waits (`IsJoypadReconnectPending`,
+  `ReconnectPolicy.Ask`) and a pad that went back on its own and can still be given to another candidate
+  (`IsJoypadReconnectCorrectable`, `Automatic`). `ResolveJoypadReconnect` answers either, once: it closes the question.
+  With `Ask` and nothing connected to `JoypadReconnectAmbiguous`, the host warns that the pad waits.
 
 ## 7. Mapping from today's API
 
@@ -984,13 +1281,26 @@ To check before phase 3:
   same state, retained feature objects, slot reuse, and a clean exit with handles still held by scripts.
 - **Closing.** Expected-result tests for §2.3: `Close()` from a `Closed` handler and from a cut-event handler
   does nothing; `PushContext`, `Inject`, `SetRoute` and ownership selection from those handlers are
-  rejected; held input ends with `Canceled`/`Cleared` before `Closed` is raised; `Closed` from a callback is
-  raised when the step's dispatch ends; host teardown closes every user the same way.
+  rejected; held input ends with `Canceled`/`Cleared` before `Closed` is raised; a user closed from a
+  callback evaluates nothing after that step (a release later in the same tick is never heard) and raises
+  `Closed` when its tick's evaluation ends; host teardown closes every user the same way.
+- **Lifecycle cases carried forward.** The device and window lifecycle regressions pinned before phase 3
+  (`RuntimeLifecycleTests`: backends removed and their instances released, a window's relay closed and reattached,
+  `TreeExiting` disconnected, XR tracker signals removed, virtual controls canceled, reused and cut past the step
+  limit) are rewritten through users in slice 4, and the feature-object lifecycle fixture of §2.3 runs for every
+  feature type.
+- **GDScript parity grows with each slice.** The frame-by-frame fixture moves to the user API as reads land
+  (slice 3) and covers every feature object's snake_case members as they land (slice 4).
 - **Godot interop.** `[GlobalClass]` C# `RefCounted` types (`InputUser`, `InputRoute`, `InputDeviceInfo`, the
   feature objects) as typed GDScript variables, signal arguments and array elements; typing a variable with a
   host method's result (`var input: InputUser = …`).
-- **The API snapshot.** Write every public signature of §2 and §7, feature modules included, as a compiled API
-  fixture, with the GDScript parity test of §5 against it.
+- **The API snapshot.** Started on the phase 3 branch: `Tests/Api/PublicApi.txt` lists today's whole public API
+  and fails on any change that is not written back on purpose (`GEI_WRITE_API=1`), so every replacement in
+  phase 3 shows as a diff of that file. Each new type of §2 joins it as it lands.
+- **GDScript parity.** Started on the phase 3 branch: a GDScript compiled at run time reads the same frames as
+  the C# API and must agree value for value, and the documented GDScript methods must match the ones Godot
+  exposes (`Tests/Api/GdscriptParityTests.cs`, against today's host facade). The user's snake_case API of §5
+  moves onto it as it lands.
 - **Expected-result tests for the contracts**, written against today's runtime where they apply and kept for
   the comparison of both runtimes: two hosts with reused slots, closing a user and transferring a device from
   a callback, shared and filter ownership, retained frames and handles, counts within one frame, GDScript

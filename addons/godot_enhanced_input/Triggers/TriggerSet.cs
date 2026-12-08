@@ -19,12 +19,28 @@ namespace GodotEnhancedInput;
 /// </summary>
 public static class TriggerSet
 {
-    /// <summary>Evaluates a set for a three-component value.</summary>
-    public static TriggerPhase Evaluate(IReadOnlyList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, Vector3 value, ActionValueKind kind, double delta, InputPlayer player)
+    /// <summary>
+    /// Evaluates a set for a three-component value, for no user (tests and tools: triggers that read other actions see
+    /// neutral values).
+    /// </summary>
+    public static TriggerPhase Evaluate(IReadOnlyList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, Vector3 value, ActionValueKind kind, double delta)
+        => Evaluate(triggers, memories, new Vector4(value.X, value.Y, value.Z, 0f), kind, delta, (InputPlayer)null);
+
+    /// <summary>Evaluates every trigger (none are skipped, so each keeps its memory current) and combines them, for no user.</summary>
+    public static TriggerPhase Evaluate(IReadOnlyList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, Vector4 value, ActionValueKind kind, double delta, EnhancedInputAction action = null)
+        => Evaluate(triggers, memories, value, kind, delta, (InputPlayer)null, action);
+
+    /// <summary>
+    /// Evaluates a set for a structured value, for no user: actuation (and the "non-zero" of an empty set) comes from the
+    /// value's flags; field-targeted triggers see their <see cref="InputTrigger.Field"/>, the others the primary field.
+    /// </summary>
+    public static TriggerPhase Evaluate(IReadOnlyList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, in ActionValue sample, double delta, EnhancedInputAction action = null)
+        => EvaluateStructured(triggers, memories, new SampleBox { Value = sample }, delta, null, action, null);
+
+    internal static TriggerPhase Evaluate(IReadOnlyList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, Vector3 value, ActionValueKind kind, double delta, InputPlayer player)
         => Evaluate(triggers, memories, new Vector4(value.X, value.Y, value.Z, 0f), kind, delta, player);
 
-    /// <summary>Evaluates every trigger (none are skipped, so each keeps its memory current) and combines them.</summary>
-    public static TriggerPhase Evaluate(
+    internal static TriggerPhase Evaluate(
         IReadOnlyList<InputTrigger> triggers,
         IReadOnlyList<TriggerMemory> memories,
         Vector4 value,
@@ -33,8 +49,7 @@ public static class TriggerSet
         InputPlayer player)
         => Evaluate(triggers, memories, value, kind, delta, player, null);
 
-    /// <summary>Evaluates a set for a known action (triggers can then look at the action's state).</summary>
-    public static TriggerPhase Evaluate(
+    internal static TriggerPhase Evaluate(
         IReadOnlyList<InputTrigger> triggers,
         IReadOnlyList<TriggerMemory> memories,
         Vector4 value,
@@ -44,11 +59,7 @@ public static class TriggerSet
         EnhancedInputAction action)
         => Evaluate(triggers, memories, value, kind, delta, player, action, null);
 
-    /// <summary>
-    /// Evaluates a set for a structured value: actuation (and the "non-zero" of an empty set) comes from the
-    /// value's flags; field-targeted triggers see their <see cref="InputTrigger.Field"/>, the others the primary field.
-    /// </summary>
-    public static TriggerPhase Evaluate(IReadOnlyList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, in ActionValue sample, double delta, InputPlayer player, EnhancedInputAction action = null)
+    internal static TriggerPhase Evaluate(IReadOnlyList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, in ActionValue sample, double delta, InputPlayer player, EnhancedInputAction action = null)
         => EvaluateStructured(triggers, memories, new SampleBox { Value = sample }, delta, player, action, null);
 
     internal static TriggerPhase EvaluateStructured(

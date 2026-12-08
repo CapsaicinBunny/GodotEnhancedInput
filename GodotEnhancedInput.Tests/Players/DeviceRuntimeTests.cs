@@ -15,31 +15,30 @@ public class DeviceRuntimeTests
     }
 
     [Fact]
-    public void Reconnecting_UnderAnotherIndex_KeepsIdentityAndOwner()
+    public void Reconnecting_UnderAnotherIndex_KeepsIdentityAndUser()
     {
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var p1 = system.AddPlayer();
             system.NotifyJoypadConnection(0, true, "pad-guid", "SN-1", "Xbox Wireless Controller");
             var device = system.GetJoypadDevice(0);
-            system.AssignJoypad(p1, 0, "pad-guid");
+            var user = system.CreateUser(InputRoute.ForDevices(device));
             string id = device.Id;
 
             string lost = null, regained = null;
-            system.PlayerDeviceLost += (p, d) => lost = d;
-            system.PlayerDeviceRegained += (p, d) => regained = d;
+            user.DeviceLost += d => lost = d.Id;
+            user.DeviceRegained += d => regained = d.Id;
             system.NotifyJoypadConnection(0, false);
-            lost.Should().Be(id, "player 2 lost its only pad");
-            device.IsConnected.Should().BeFalse();
+            lost.Should().Be(id, "the user lost its only pad");
+            device.IsDeviceConnected.Should().BeFalse();
 
             system.NotifyJoypadConnection(2, true, "pad-guid", "SN-1", "Xbox Wireless Controller");
             system.GetJoypadDevice(2).Should().BeSameAs(device, "the same pad, recognised by its serial");
             device.Id.Should().Be(id);
             device.Index.Should().Be(2);
             device.PreviousIndex.Should().Be(0);
-            p1.JoypadDevices.Should().Equal(2);
-            system.GetJoypadOwner(2).Should().Be(p1);
+            user.Sensors.MayUseJoypad(2).Should().BeTrue();
+            system.GetDeviceUsers(device).Should().Equal(user);
             regained.Should().Be(id);
             device.ConnectionCount.Should().Be(2);
         }
@@ -47,47 +46,45 @@ public class DeviceRuntimeTests
     }
 
     [Fact]
-    public void IdenticalPads_GetSeparateIdentities_AndReturnToTheirOwners()
+    public void IdenticalPads_GetSeparateIdentities_AndReturnToTheirUsers()
     {
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var p0 = system.GetPlayer(0);
-            var p1 = system.AddPlayer();
             system.NotifyJoypadConnection(0, true, "same-guid", "", "Generic Pad");
             system.NotifyJoypadConnection(1, true, "same-guid", "", "Generic Pad");
             var a = system.GetJoypadDevice(0);
             var b = system.GetJoypadDevice(1);
             a.Id.Should().NotBe(b.Id);
-            system.AssignJoypad(p0, 0, "same-guid");
-            system.AssignJoypad(p1, 1, "same-guid");
+            var u0 = system.CreateUser(InputRoute.ForDevices(a));
+            var u1 = system.CreateUser(InputRoute.ForDevices(b));
 
             system.NotifyJoypadConnection(1, false);
             system.NotifyJoypadConnection(1, true, "same-guid", "", "Generic Pad");
             system.GetJoypadDevice(1).Should().BeSameAs(b, "same identity at the same index");
-            system.GetJoypadOwner(1).Should().Be(p1);
-            system.GetJoypadOwner(0).Should().Be(p0);
+            system.GetDeviceUsers(system.GetJoypadDevice(1)).Should().Equal(u1);
+            system.GetDeviceUsers(system.GetJoypadDevice(0)).Should().Equal(u0);
         }
         finally { system.Free(); }
     }
 
     [Fact]
-    public void ADifferentPad_DoesNotInheritAnAssignment()
+    public void ADifferentPad_DoesNotInheritAClaim()
     {
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var p1 = system.AddPlayer();
             system.NotifyJoypadConnection(0, true, "pad-a", "", "Pad A");
-            system.AssignJoypad(p1, 0, "pad-a");
+            system.CreateUser(InputRoute.ForDevices(system.GetJoypadDevice(0)));
             system.NotifyJoypadConnection(0, false);
             system.NotifyJoypadConnection(0, true, "pad-b", "", "Pad B");
-            system.GetJoypadOwner(0).Should().BeNull();
+            system.GetDeviceUsers(system.GetJoypadDevice(0)).Should().BeEmpty();
             system.GetJoypadDevice(0).Name.Should().Be("Pad B");
         }
         finally { system.Free(); }
     }
 
+    // The device a user used last follows its input: a pad, the keyboard, a backend device (fed to the user's runtime).
     [Fact]
     public void Switching_BetweenPadKeyboardAndBackendDevices()
     {
@@ -95,15 +92,15 @@ public class DeviceRuntimeTests
         var backend = new ButtonBackend();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             system.NotifyJoypadConnection(0, true, "ps-guid", "", "DualSense Wireless Controller");
             var switches = new List<string>();
             player.DeviceSwitched += (from, to) => switches.Add(to?.Id ?? "none");
 
-            system.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = 0 });
+            player.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = 0 });
             player.CurrentDevice.Family.Should().Be(ControllerFamily.PlayStation5);
             player.JoypadStyle.Should().Be(JoypadStyle.PlayStation);
-            system.FeedEvent(Rig.KeyEvent(Key.W, true));
+            player.FeedEvent(Rig.KeyEvent(Key.W, true));
             player.CurrentDevice.Kind.Should().Be(InputDeviceKind.KeyboardMouse);
 
             system.AddBackend(backend);
@@ -118,25 +115,28 @@ public class DeviceRuntimeTests
         finally { system.Free(); }
     }
 
+    // A user of a window and a pad loses the pad it used last: its prompts fall back to the keyboard its window gives it.
     [Fact]
     public void LosingTheCurrentPad_FallsBackToAnotherDevice()
     {
         var system = new EnhancedInput { TickMode = TickMode.Manual };
+        var window = new Window();
+        ((SceneTree)Engine.GetMainLoop()).Root.AddChild(window);
         try
         {
-            var player = system.GetPlayer(0);
             system.NotifyJoypadConnection(0, true, "g1", "", "Xbox Controller");
+            var user = system.CreateUser(InputRoute.ForWindow(window).WithDevices(system.GetJoypadDevice(0)));
             system.FeedEvent(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = 0 });
-            player.LastDeviceKind.Should().Be(InputDeviceKind.Joypad);
+            user.Prompts.LastDeviceKind.Should().Be(InputDeviceKind.Joypad);
 
             var kinds = new List<InputDeviceKind>();
-            player.InputDeviceChanged += (kind, _) => kinds.Add(kind);
+            user.Prompts.InputDeviceChanged += (kind, _) => kinds.Add(kind);
             system.NotifyJoypadConnection(0, false);
-            player.LastDeviceKind.Should().Be(InputDeviceKind.KeyboardMouse, "player 0 listens to the keyboard");
-            player.CurrentDevice.Id.Should().Be("keyboard_mouse");
+            user.Prompts.LastDeviceKind.Should().Be(InputDeviceKind.KeyboardMouse, "its window gives it the keyboard");
+            user.Prompts.CurrentDevice.Id.Should().Be("keyboard_mouse");
             kinds.Should().Equal(InputDeviceKind.KeyboardMouse);
         }
-        finally { system.Free(); }
+        finally { system.Free(); window.GetParent()?.RemoveChild(window); window.Free(); }
     }
 
     [Theory]

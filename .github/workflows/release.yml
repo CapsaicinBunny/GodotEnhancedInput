@@ -1,19 +1,7 @@
-name: Release
-
-# Packages a downloadable addon ZIP and publishes a GitHub Release whenever a
-# version tag (v*) is pushed. The ZIP produced here is the same artifact you
-# upload to the Godot Asset Store, so cutting a release and preparing the store
-# upload collapse into a single action.
-#
-# Distribution note: the new Asset Store hosts the uploaded ZIP itself rather
-# than pulling from a git commit, so this workflow's output is what you hand to
-# the store. The tag is the trigger and a traceability anchor, not a download
-# source.
-#
-# No overlap with tests.yml: that workflow triggers on branch pushes and PRs to
-# main, never on tags, so pushing a tag runs only this job.
+name: Release addon
 
 on:
+  workflow_dispatch:
   push:
     tags:
       - "v*"
@@ -26,8 +14,12 @@ permissions:
 
 jobs:
   release:
-    name: Package addon + publish release
+    name: Build, package and publish addon
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    concurrency:
+      group: addon-release
+      cancel-in-progress: false
 
     steps:
       - name: Checkout
@@ -35,43 +27,62 @@ jobs:
         with:
           # Full history so --generate-notes can diff against the previous tag.
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Resolve version
-        # v0.2.3 -> 0.2.3, reused by the steps below via $GITHUB_ENV.
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
-
-      - name: Verify plugin.cfg version matches tag
-        # Guards against tag/plugin.cfg drift: if you tag v0.2.4 but forget to
-        # bump plugin.cfg, the release fails here instead of shipping a
-        # mislabelled asset.
+      - name: Resolve and verify release version
         run: |
-          CFG_VERSION=$(grep -oP 'version\s*=\s*"\K[^"]+' addons/godot_enhanced_input/plugin.cfg)
-          if [ "$VERSION" != "$CFG_VERSION" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} (${VERSION}) does not match plugin.cfg version (${CFG_VERSION})"
+          VERSION=$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)"[[:space:]]*$/\1/p' addons/godot_enhanced_input/plugin.cfg)
+          NUMBER='(0|[1-9][0-9]*)'
+          IDENTIFIER="(${NUMBER}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+          VERSION_PATTERN="^${NUMBER}\.${NUMBER}\.${NUMBER}(-${IDENTIFIER}(\.${IDENTIFIER})*)?$"
+          if [[ ! "$VERSION" =~ $VERSION_PATTERN ]]; then
+            echo "::error::plugin.cfg must contain a version like 0.2.0 or 0.2.0-rc.1"
             exit 1
           fi
+          TAG="v${VERSION}"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" != "$TAG" ]]; then
+            echo "::error::Pushed tag ${GITHUB_REF_NAME} does not match plugin.cfg version ${VERSION}"
+            exit 1
+          fi
+          COMMIT=$(git rev-parse HEAD)
+          if TAG_COMMIT=$(git rev-parse --verify "refs/tags/${TAG}^{commit}" 2>/dev/null) &&
+             [[ "$TAG_COMMIT" != "$COMMIT" ]]; then
+            echo "::error::Tag ${TAG} already points to a different commit. Bump plugin.cfg before releasing."
+            exit 1
+          fi
+          printf 'VERSION=%s\nTAG=%s\nCOMMIT=%s\n' "$VERSION" "$TAG" "$COMMIT" >> "$GITHUB_ENV"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet build GodotEnhancedInput.csproj --configuration Release
 
       - name: Package addon
         # git archive (not a manual zip) so the repo's .gitattributes export-ignore
         # rules apply and only tracked files are included — no .import / .godot
         # junk. Passing the addons/godot_enhanced_input subtree keeps its full path prefix
         # in the ZIP, so extracting at a project root drops it straight into
-        # addons/. The bundled LICENSE.md rides along because it lives inside that
+        # addons/. The bundled LICENSE rides along because it lives inside that
         # folder.
         run: |
           git archive --format=zip \
             --output="godot_enhanced_input-${VERSION}.zip" \
-            "${GITHUB_REF_NAME}" addons/godot_enhanced_input
+            "$COMMIT" addons/godot_enhanced_input
 
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        # gh ships on the runner, so no third-party action is pulled in. The tag
-        # already exists (it triggered this run); gh attaches the release to it
-        # and --generate-notes builds the changelog from commits since the last
-        # tag.
+        # On a manual run, GitHub creates the tag at the commit that was built.
+        # A tag-triggered run requires the existing tag.
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            "godot_enhanced_input-${VERSION}.zip" \
-            --title "Godot Enhanced Input ${VERSION}" \
-            --generate-notes
+          args=(--target "$COMMIT" --title "Godot Enhanced Input ${VERSION}" --generate-notes)
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            args+=(--verify-tag)
+          fi
+          if [[ "$VERSION" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          gh release create "$TAG" "godot_enhanced_input-${VERSION}.zip" "${args[@]}"

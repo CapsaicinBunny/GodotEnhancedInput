@@ -72,7 +72,8 @@ public sealed class StructuredCutTests(EngineFixture fixture)
     private sealed class Setup : IDisposable
     {
         public readonly EnhancedInput System = new() { TickMode = TickMode.Manual };
-        public InputPlayer Player => System.GetPlayer(0);
+        private InputPlayer _player;
+        public InputPlayer Player => _player ??= Hosted.Backends(System);
         public readonly List<Ended> Events = new();
 
         public void Watch(EnhancedInputAction action)

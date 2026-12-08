@@ -3,11 +3,9 @@ using Godot;
 namespace GodotEnhancedInput.Tests.Harness;
 
 /// <summary>
-/// Plays a trace into the current runtime from fresh state and records every evaluation step. The host is a standalone
-/// <see cref="EnhancedInput"/> (not in the tree, so nothing ticks on its own, and it has no effect on the engine): user 0
-/// is its player 0 (keyboard, mouse and pads nobody owns), user <c>n</c> is an added player that owns pad <c>n</c>.
-/// Events go through the host's routing, every player reads the trace clock and places events at their arrival
-/// time, and the host ticks them together. External effects stay out: no haptics outputs, no InputMap mirroring.
+/// Plays a trace through the host and user APIs and records every evaluation step. User 0 claims the trace window and
+/// pad 0; the other users claim their own pads. The host stays outside the scene tree and uses the supplied trace clock.
+/// The internal runtime is used only to install the clock and observe evaluation steps.
 /// </summary>
 public static class TraceRunner
 {
@@ -30,7 +28,8 @@ public static class TraceRunner
         private readonly InputTrace _trace;
         private readonly TraceScenario _scenario;
         private readonly EnhancedInput _host;
-        private readonly List<InputPlayer> _users = new();
+        private readonly Window _window;
+        private readonly List<InputUser> _users = new();
         private readonly List<StepRecorder> _recorders = new();
         private readonly TraceLog _log = new();
         private ulong _now = StartUsec;
@@ -39,27 +38,29 @@ public static class TraceRunner
         {
             _trace = trace;
             _scenario = scenario;
-            _host = new EnhancedInput { TickMode = TickMode.Auto };   // Auto: players place events at their arrival time
+            _host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Auto };
+            _window = new Window();
             try { Setup(trace, scenario); }
             catch
             {
-                _host.Free();   // a trace that cannot be set up (an unknown context, say) leaks no host
+                Dispose();
                 throw;
             }
         }
 
         private void Setup(InputTrace trace, TraceScenario scenario)
         {
-            for (int u = 0; u < Math.Max(1, trace.Users); u++)
+            int count = Math.Max(1, trace.Users);
+            for (int u = 0; u < count; u++)
             {
-                var player = u == 0 ? _host.GetPlayer(0) : _host.AddPlayer();
-                if (u > 0) _host.AssignJoypad(player, u);
-                player.Clock = () => _now;
-                player.UseEventTimes = true;
-                player.MirrorsToInputMap = false;
-                player.PollInputMap = false;
-                foreach (var (context, priority) in scenario.Startup) player.AddContext(scenario.Contexts[context], priority);
-                _users.Add(player);
+                // Register the virtual pad by index and serial so disconnects travel through normal route teardown.
+                _host.NotifyJoypadConnection(u, true, $"trace-pad-{u}", $"trace-serial-{u}", "Trace Pad");
+                var pad = _host.GetJoypadDevice(u);
+                var route = u == 0 ? InputRoute.ForWindow(_window).WithDevices(pad) : InputRoute.ForDevices(pad);
+                var user = _host.CreateUser(route, new InputUserOptions { Name = $"Trace{u}" });
+                user.State.Runtime.Clock = () => _now;
+                foreach (var (context, priority) in scenario.Startup) user.PushContext(scenario.Contexts[context], priority);
+                _users.Add(user);
             }
             // A first tick at the start of the clock, unrecorded: every frame window of the trace then starts where the
             // previous tick ended.
@@ -68,9 +69,11 @@ public static class TraceRunner
             {
                 var recorder = new StepRecorder(u, scenario, _log);
                 _recorders.Add(recorder);
-                recorder.Attach(_users[u]);
+                recorder.Attach(_users[u].State.Runtime);
             }
         }
+
+        private void FeedWindow(InputEvent input) => _host.FeedEvent(input, IntakeStage.Direct, _window, viaRelay: true);
 
         public TraceLog Play()
         {
@@ -81,20 +84,20 @@ public static class TraceRunner
         private void Apply(TraceOp op)
         {
             if (op.Kind != TraceOpKind.OnEvent) _now = Math.Max(_now, op.At);
-            var player = op.User >= 0 && op.User < _users.Count ? _users[op.User] : null;
+            var user = op.User >= 0 && op.User < _users.Count ? _users[op.User] : null;
             switch (op.Kind)
             {
                 case TraceOpKind.Tick:
                     _host.Tick(op.Delta);
                     break;
                 case TraceOpKind.Key:
-                    _host.FeedEvent(new InputEventKey { PhysicalKeycode = Enum.Parse<Key>(op.Name), Pressed = op.Pressed });
+                    FeedWindow(new InputEventKey { PhysicalKeycode = Enum.Parse<Key>(op.Name), Pressed = op.Pressed });
                     break;
                 case TraceOpKind.MouseButton:
-                    _host.FeedEvent(new InputEventMouseButton { ButtonIndex = (MouseButton)op.Code, Pressed = op.Pressed });
+                    FeedWindow(new InputEventMouseButton { ButtonIndex = (MouseButton)op.Code, Pressed = op.Pressed });
                     break;
                 case TraceOpKind.MouseMotion:
-                    _host.FeedEvent(new InputEventMouseMotion { Relative = new Vector2(op.X, op.Y), ScreenRelative = new Vector2(op.X, op.Y) });
+                    FeedWindow(new InputEventMouseMotion { Relative = new Vector2(op.X, op.Y), ScreenRelative = new Vector2(op.X, op.Y) });
                     break;
                 case TraceOpKind.JoyButton:
                     _host.FeedEvent(new InputEventJoypadButton { ButtonIndex = (JoyButton)op.Code, Pressed = op.Pressed, Device = op.Device });
@@ -105,40 +108,47 @@ public static class TraceRunner
                 case TraceOpKind.Disconnect:
                     _host.NotifyJoypadConnection(op.Device, false);
                     break;
+                case TraceOpKind.TransferDevice:
+                    if (user != null) _host.TransferDevice(_host.GetJoypadDevice(op.Device), user);
+                    break;
+                case TraceOpKind.SelectBinding:
+                    user?.Ownership.SelectBinding(_scenario.Action(op.Name), new BindingAddress(
+                        _scenario.Contexts["gameplay"], op.Text));
+                    break;
                 case TraceOpKind.Virtual:
-                    player?.SetVirtualControl(op.Name, op.Value);
+                    user?.SetVirtualControl(op.Name, op.Value);
                     break;
                 case TraceOpKind.CancelVirtual:
-                    player?.CancelVirtualControl(op.Name, Enum.Parse<InputEndReason>(op.Text));
+                    user?.CancelVirtualControl(op.Name, Enum.Parse<InputEndReason>(op.Text));
                     break;
                 case TraceOpKind.Inject:
-                    player?.InjectInput(_scenario.Action(op.Name), ActionValue.From(_scenario.Action(op.Name).ValueKind, op.Value));
+                    user?.Inject(_scenario.Action(op.Name), DifferentialTraceTests.InjectionValue(_scenario.Action(op.Name), op.Value));
                     break;
                 case TraceOpKind.StartInjecting:
-                    player?.StartInjecting(_scenario.Action(op.Name), ActionValue.From(_scenario.Action(op.Name).ValueKind, op.Value));
+                    user?.StartInjecting(_scenario.Action(op.Name), DifferentialTraceTests.InjectionValue(_scenario.Action(op.Name), op.Value));
                     break;
                 case TraceOpKind.StopInjecting:
-                    player?.StopInjecting(_scenario.Action(op.Name));
+                    user?.StopInjecting(_scenario.Action(op.Name));
                     break;
                 case TraceOpKind.AddContext:
-                    player?.AddContext(_scenario.Contexts[op.Name], op.Priority);
+                    user?.PushContext(_scenario.Contexts[op.Name], op.Priority);
                     break;
                 case TraceOpKind.RemoveContext:
-                    player?.RemoveContext(_scenario.Contexts[op.Name]);
+                    user?.RemoveContext(_scenario.Contexts[op.Name]);
                     break;
                 case TraceOpKind.SetLayout:
-                    player?.SetLayout(string.IsNullOrEmpty(op.Name) ? null : _scenario.Layouts[op.Name]);
+                    user?.Layouts.Set(string.IsNullOrEmpty(op.Name) ? null : _scenario.Layouts[op.Name]);
                     break;
                 case TraceOpKind.Rebind:
-                    player?.Profile.SetOverride(op.Name, string.IsNullOrEmpty(op.Text) ? null : InputSourcePath.Parse(op.Text));
+                    user?.Profiles.Current.SetOverride(op.Name, string.IsNullOrEmpty(op.Text) ? null : InputSourcePath.Parse(op.Text));
                     break;
                 case TraceOpKind.ClearInput:
-                    player?.ClearRawInput(Enum.Parse<InputEndReason>(op.Text));
+                    user?.ClearInput(Enum.Parse<InputEndReason>(op.Text));
                     break;
                 case TraceOpKind.OnEvent:
-                    if (player == null) break;
+                    if (user == null) break;
                     var then = op.Then;
-                    player.Bind(_scenario.Action(op.Name), Enum.Parse<ActionEvents>(op.Text), _ => Apply(then));
+                    user.On(_scenario.Action(op.Name), Enum.Parse<ActionEvents>(op.Text), _ => Apply(then));
                     break;
             }
         }
@@ -146,7 +156,8 @@ public static class TraceRunner
         public void Dispose()
         {
             foreach (var recorder in _recorders) recorder.Detach();
-            if (GodotObject.IsInstanceValid(_host)) _host.Free();   // frees its players
+            if (GodotObject.IsInstanceValid(_host)) _host.Free();
+            if (GodotObject.IsInstanceValid(_window)) _window.Free();
         }
     }
 }
@@ -226,6 +237,16 @@ internal sealed class StepRecorder : IStepObserver
         var value = state.ValueRaw;
         sample.Phase = state.Phase;
         sample.Value = new[] { value.X, value.Y, value.Z, value.W };
+        if (action.ValueKind == ActionValueKind.Pose3D)
+        {
+            sample.Flags = state.Value.Flags;
+            if (state.Value.TryAsPose(out var pose))
+            {
+                var q = pose.Rotation;
+                sample.Pose = new[] { pose.Position.X, pose.Position.Y, pose.Position.Z, q.X, q.Y, q.Z, q.W,
+                    pose.LinearVelocity.X, pose.LinearVelocity.Y, pose.LinearVelocity.Z };
+            }
+        }
         sample.Edges = state.InputEdges;
         sample.Down = state.IsInputDown;
         sample.Cut = state.InputCut;

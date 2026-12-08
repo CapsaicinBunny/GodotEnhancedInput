@@ -17,8 +17,8 @@ namespace GodotEnhancedInput;
 /// stick that did not reach its edge in enough directions gets only its centre corrected, a gyroscope that moved
 /// is rejected. <see cref="Apply"/>, <see cref="Revert"/> and <see cref="Reset"/> manage what is applied; with
 /// <see cref="AutoApply"/> a finished calibration is applied (and written into <see cref="Profile"/>) at once.
-/// It reads the device from <see cref="Player"/>'s raw input when set (a player's device profile is then already
-/// applied — calibrate against raw input to avoid correcting twice), else from Godot's <c>Input</c>.
+/// It reads the device from <see cref="User"/>'s raw input when set (its device profile is then already applied —
+/// calibrate against raw input to avoid correcting twice), else from Godot's <c>Input</c>.
 /// </summary>
 [Tool]
 [GlobalClass]
@@ -71,8 +71,16 @@ public partial class CalibrationWizard : PanelContainer
     /// <summary>Apply a finished calibration at once (off: wait for <see cref="Apply"/>, after validating).</summary>
     [Export] public bool AutoApply { get; set; } = true;
 
-    /// <summary>When set, the device is read from this player's raw input instead of Godot's <c>Input</c>.</summary>
-    public InputPlayer Player { get; set; }
+    /// <summary>
+    /// When set, the device is read from this user's raw input instead of Godot's <c>Input</c> (a user that closed reads
+    /// zero). Kept by its id: a disposed handle does not lose it.
+    /// </summary>
+    public InputUser User
+    {
+        get => _user.Get();
+        set => _user = UserRef.Of(value);
+    }
+    private UserRef _user;
 
     /// <summary>The running (or last) session.</summary>
     public CalibrationSession Session { get; private set; }
@@ -1094,7 +1102,7 @@ public partial class CalibrationWizard : PanelContainer
         }
         // The views follow the device all the time; the session only while it runs.
         reader.PenPressureReading = _penPressure;
-        var reading = Player != null ? reader.ReadPlayer(Player) : reader.ReadJoypad();
+        var reading = _user.IsSet ? reader.ReadUser(_user.Get()) : reader.ReadJoypad();
         if (running) Session.Update(reading, delta);
         Show(reading, delta);
         UpdateUi();

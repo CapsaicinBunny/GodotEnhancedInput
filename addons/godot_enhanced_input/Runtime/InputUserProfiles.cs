@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>
+/// A user's profile (api-proposal.md §2.3, module "Rebinding &amp; profiles"): its rebinds and settings, saved and loaded
+/// as JSON under its profile id (fixed when the user is created, <see cref="InputUserOptions.ProfileId"/>), named
+/// profiles and presets. A handle under the lifecycle contract of the user's feature objects: on a closed user, reads
+/// answer empty and changes throw <see cref="ObjectDisposedException"/>.
+/// </summary>
+[GlobalClass]
+public sealed partial class InputUserProfiles : RefCounted, IUserFeature
+{
+    private readonly FeatureAccess _a;
+
+    /// <summary>For Godot only: belongs to no user.</summary>
+    public InputUserProfiles() => _a = new FeatureAccess(this, null, nameof(InputUserProfiles));
+
+    internal InputUserProfiles(UserState state) => _a = new FeatureAccess(this, state, nameof(InputUserProfiles));
+
+    FeatureAccess IUserFeature.Access => _a;
+
+    StringName[] IUserFeature.Signals => Array.Empty<StringName>();
+
+    /// <summary>The user (its tombstone once closed).</summary>
+    public InputUser User => _a.User;
+
+    /// <summary>
+    /// The user's current profile: rebinds, settings and the layout chosen. Setting one applies it at once. C# only:
+    /// <see cref="InputProfile"/> is a plain C# object; GDScript saves, loads and applies profiles by path or name.
+    /// </summary>
+    public InputProfile Current
+    {
+        get => _a.Reading?.Profile;
+        set => _a.Changing().Profile = value;
+    }
+
+    /// <summary>The profile id the user's files are named after (fixed when the user is created).</summary>
+    public string Id => _a.Reading?.ProfileId ?? string.Empty;
+
+    /// <summary>Where <see cref="Save"/> and <see cref="Load"/> write and read by default.</summary>
+    public string DefaultPath => _a.Reading?.DefaultProfilePath ?? string.Empty;
+
+    /// <summary>The folder of the user's named profiles.</summary>
+    public string Folder => _a.Reading?.ProfileFolder ?? string.Empty;
+
+    /// <summary>Saves the profile as JSON (null: <see cref="DefaultPath"/>); a write never leaves a half-written file.</summary>
+    [UserChange]
+    public Error Save(string path = null) => _a.Changing().SaveProfile(path);
+
+    /// <summary>Loads a profile (null: <see cref="DefaultPath"/>). False when there is none or it cannot be read.</summary>
+    [UserChange]
+    public bool Load(string path = null) => _a.Changing().LoadProfile(path);
+
+    /// <summary>The names of the user's saved named profiles.</summary>
+    [UserRead]
+    public IReadOnlyList<string> List() => _a.Reading?.ListProfiles() ?? new List<string>();
+
+    /// <summary>Saves the profile under a name in <see cref="Folder"/>.</summary>
+    [UserChange]
+    public Error SaveAs(string name) => _a.Changing().SaveProfileAs(name);
+
+    /// <summary>Loads a named profile. False when there is none.</summary>
+    [UserChange]
+    public bool LoadNamed(string name) => _a.Changing().LoadProfileNamed(name);
+
+    /// <summary>Deletes a named profile file. False when there is none.</summary>
+    [UserChange]
+    public bool Delete(string name) => _a.Changing().DeleteProfile(name);
+
+    /// <summary>Merges a preset file into the profile (or replaces it). False when it cannot be read.</summary>
+    [UserChange]
+    public bool ImportPreset(string path, bool replace = false) => _a.Changing().ImportPreset(path, replace);
+
+    /// <summary>The presets the configuration offers.</summary>
+    [UserRead]
+    public IReadOnlyList<string> GetPresets() => _a.Reading?.GetPresets() ?? new List<string>();
+
+    /// <summary>Applies a preset by name or path, as one change. False when there is none.</summary>
+    [UserChange]
+    public bool ApplyPreset(string nameOrPath, bool replace = false) => _a.Changing().ApplyPreset(nameOrPath, replace);
+
+    /// <summary>Writes the profile to a file elsewhere (a share, a backup).</summary>
+    [UserChange]
+    public Error Export(string path) => _a.Changing().ExportProfile(path);
+
+    // ------------------------------------------------------------------
+    //  GDScript: a path of "" means the default
+    // ------------------------------------------------------------------
+
+    private static string PathOrDefault(string path) => string.IsNullOrEmpty(path) ? null : path;
+
+    /// <summary>GDScript: the user.</summary>
+    [UserRead]
+    public InputUser get_user() => User;
+
+    /// <summary>GDScript: the profile id.</summary>
+    [UserRead]
+    public string get_id() => Id;
+
+    /// <summary>GDScript: the default path.</summary>
+    [UserRead]
+    public string get_default_path() => DefaultPath;
+
+    /// <summary>GDScript: the folder of named profiles.</summary>
+    [UserRead]
+    public string get_folder() => Folder;
+
+    /// <summary>GDScript: saves the profile ("" for the default path); the error code (0 when saved). ERR_UNAVAILABLE on a closed user.</summary>
+    [UserChange]
+    public int save(string path) => _a.Open("save") ? (int)Save(PathOrDefault(path)) : (int)Error.Unavailable;
+
+    /// <summary>GDScript: loads a profile ("" for the default path).</summary>
+    [UserChange]
+    public bool load(string path) => _a.Open("load") && Load(PathOrDefault(path));
+
+    /// <summary>GDScript: the names of the saved named profiles.</summary>
+    [UserRead]
+    public string[] list() => new List<string>(List()).ToArray();
+
+    /// <summary>GDScript: saves under a name; the error code.</summary>
+    [UserChange]
+    public int save_as(string name) => _a.Open("save_as") ? (int)SaveAs(name) : (int)Error.Unavailable;
+
+    /// <summary>GDScript: loads a named profile.</summary>
+    [UserChange]
+    public bool load_named(string name) => _a.Open("load_named") && LoadNamed(name);
+
+    /// <summary>GDScript: deletes a named profile.</summary>
+    [UserChange]
+    public bool delete(string name) => _a.Open("delete") && Delete(name);
+
+    /// <summary>GDScript: merges (or with <paramref name="replace"/>, replaces) from a preset file.</summary>
+    [UserChange]
+    public bool import_preset(string path, bool replace) => _a.Open("import_preset") && ImportPreset(path, replace);
+
+    /// <summary>GDScript: the presets offered.</summary>
+    [UserRead]
+    public string[] get_presets() => new List<string>(GetPresets()).ToArray();
+
+    /// <summary>GDScript: applies a preset by name or path.</summary>
+    [UserChange]
+    public bool apply_preset(string name_or_path, bool replace) => _a.Open("apply_preset") && ApplyPreset(name_or_path, replace);
+
+    /// <summary>GDScript: writes the profile elsewhere; the error code.</summary>
+    [UserChange]
+    public int export(string path) => _a.Open("export") ? (int)Export(path) : (int)Error.Unavailable;
+}

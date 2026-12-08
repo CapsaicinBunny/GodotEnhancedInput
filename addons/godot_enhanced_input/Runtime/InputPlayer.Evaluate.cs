@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// Evaluating one action: reading its bindings with consumption and ignore-until-release applied,
 /// modifiers, triggers, accumulation, and the phase state machine.
 /// </summary>
-public partial class InputPlayer : IChannelMask
+internal partial class InputPlayer : IChannelMask
 {
     /// <summary>
     /// Evaluates one action for this tick.
@@ -71,6 +71,7 @@ public partial class InputPlayer : IChannelMask
             float strongestMagnitude = -1f, strongestAnyMagnitude = -1f;
             bool passThrough = action.Evaluation == ActionEvaluation.PassThrough && _eventPhase;
             state.PassBinding = null;
+            state.PassContext = null;
             // Profiling is opt-in: without a profiler none of the tracing below runs or allocates.
             var trace = _profileFrame != null ? BeginActionTrace(action) : null;
 
@@ -178,6 +179,7 @@ public partial class InputPlayer : IChannelMask
                     if (passThrough && state.PassBinding == null && TouchesStep(compiled.Keys))
                     {
                         state.PassBinding = compiled.Binding;
+                        state.PassContext = compiled.Entry?.Context;
                         state.PassKeys = compiled.Keys;
                         state.PassValue = new ActionValue(kind, Trim(kind, value));
                     }

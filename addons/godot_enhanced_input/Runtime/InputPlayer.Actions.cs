@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>Reading actions (polling), subscribing to their events, and feeding them values from code.</summary>
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>
     /// Feeds a value to an action for the next tick only, as if from an extra binding with no
@@ -101,7 +101,8 @@ public partial class InputPlayer
     }
 
     /// <summary>An action's state if the player has one, without creating it (tools that must not change the player).</summary>
-    internal bool TryPeekState(EnhancedInputAction action, out ActionState state) => _states.TryGetValue(action, out state);
+    internal bool TryPeekState(EnhancedInputAction action, out ActionState state)
+        => _states.TryGetValue(action, out state) || _dormantStates.TryGetValue(action, out state);
 
     /// <summary>The state of an action for this player (an idle state if it has never been evaluated).</summary>
     public ActionState GetState(EnhancedInputAction action) => action == null ? null : GetOrCreateState(action);
@@ -144,22 +145,22 @@ public partial class InputPlayer
 
     /// <summary>The action's value this tick.</summary>
     public ActionValue GetValue(EnhancedInputAction action)
-        => action != null && _states.TryGetValue(action, out var s) ? s.Value : ActionValue.Zero(action?.ValueKind ?? ActionValueKind.Digital);
+        => action != null && TryPeekState(action, out var s) ? s.Value : ActionValue.Zero(action?.ValueKind ?? ActionValueKind.Digital);
 
     /// <summary>The action's phase this tick.</summary>
     public TriggerPhase GetPhase(EnhancedInputAction action)
-        => action != null && _states.TryGetValue(action, out var s) ? s.Phase : TriggerPhase.Idle;
+        => action != null && TryPeekState(action, out var s) ? s.Phase : TriggerPhase.Idle;
 
     /// <summary>The events the action raised on the last tick.</summary>
     public ActionEvents GetEvents(EnhancedInputAction action)
-        => action != null && _states.TryGetValue(action, out var s) && s.LastTick == _tick ? s.Events : ActionEvents.None;
+        => action != null && TryPeekState(action, out var s) && s.LastTick == _tick ? s.Events : ActionEvents.None;
 
     /// <summary>The action's input edges on the last tick (its input going down or up, whatever its triggers do).</summary>
     public InputEdges GetInputEdges(EnhancedInputAction action)
-        => action != null && _states.TryGetValue(action, out var s) && s.LastTick == _tick ? s.InputEdges : InputEdges.None;
+        => action != null && TryPeekState(action, out var s) && s.LastTick == _tick ? s.InputEdges : InputEdges.None;
 
     /// <summary>Whether the action's input is down now (see <see cref="ActionState.IsInputDown"/>).</summary>
-    public bool IsInputDown(EnhancedInputAction action) => action != null && _states.TryGetValue(action, out var s) && s.IsInputDown;
+    public bool IsInputDown(EnhancedInputAction action) => action != null && TryPeekState(action, out var s) && s.IsInputDown;
 
     /// <summary>Whether the action is triggered this tick.</summary>
     public bool IsTriggered(EnhancedInputAction action) => GetPhase(action) == TriggerPhase.Triggered;
@@ -185,13 +186,17 @@ public partial class InputPlayer
     /// </summary>
     public InputSample GetSample(EnhancedInputAction action)
     {
-        if (action == null || !_states.TryGetValue(action, out var s))
+        if (action == null || !TryPeekState(action, out var s))
             return new InputSample(ActionValue.Zero(action?.ValueKind ?? ActionValueKind.Digital), false, false, 0);
         return new InputSample(s.Value, s.IsTracked, s.IsTracked || s.Value.IsNonZero, s.LastChangeTime);
     }
 
     /// <summary>Every action state this player holds.</summary>
-    public IEnumerable<ActionState> GetAllStates() => _states.Values;
+    public IEnumerable<ActionState> GetAllStates()
+    {
+        foreach (var state in _states.Values) yield return state;
+        foreach (var pair in _dormantStates) yield return pair.Value;
+    }
 
     /// <summary>
     /// For triggers that depend on other actions: the other action's phase this tick (evaluating it
@@ -232,8 +237,10 @@ public partial class InputPlayer
 
     private ActionState GetOrCreateState(EnhancedInputAction action)
     {
-        if (!_states.TryGetValue(action, out var state))
-            _states[action] = state = new ActionState(action);
+        if (_states.TryGetValue(action, out var state)) return state;
+        if (_dormantStates.TryGetValue(action, out state)) _dormantStates.Remove(action);
+        else state = new ActionState(action);
+        _states.Add(action, state);
         return state;
     }
 
@@ -255,16 +262,20 @@ public partial class InputPlayer
     /// <summary>Removes a subscription.</summary>
     public void Unbind(ActionSubscription subscription)
     {
-        if (subscription == null || !subscription.IsActive) return;
-        subscription.IsActive = false;
-        if (!_dispatching && _subscriptions.TryGetValue(subscription.Action, out var list)) list.Remove(subscription);
+        if (subscription == null || !subscription.Active) return;
+        subscription.Active = false;
+        if (!_dispatching && _subscriptions.TryGetValue(subscription.ActionKey, out var list)) list.Remove(subscription);
     }
 
     /// <summary>Removes every subscription of an action.</summary>
     public void UnbindAll(EnhancedInputAction action)
     {
         if (action == null || !_subscriptions.TryGetValue(action, out var list)) return;
-        foreach (var s in list) s.IsActive = false;
+        foreach (var s in list)
+        {
+            s.Active = false;
+            s.EndScriptCallable();
+        }
         if (!_dispatching) list.Clear();
     }
 }

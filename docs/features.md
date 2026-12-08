@@ -73,11 +73,11 @@ requirement IDs link the [design](design.md) to those tests).
 | Adaptive trigger resistance (DualSense) | ⚙️ | `IAdaptiveTriggerOutput`; only to pads with adaptive triggers |
 | Wheel force feedback | ⚙️ | `InputBackend.SetForceFeedback` or `IForceFeedbackOutput` |
 
-## Players, touch, rebinding, prompts, tools
+## Users, touch, rebinding, prompts, tools
 
 | Feature | Status | Notes |
 |---|---|---|
-| Local multiplayer: joypad assignment, joining, per-player contexts and profiles | ✅ / 🔌 | PLR-* |
+| Local multiplayer: users and routes, pad claims and reconnection, joining (`InputJoinAdapter`), per-user contexts and profiles | ✅ / 🔌 | PLR-*, phase 3 user tests |
 | Touch sources, gestures, on-screen stick, buttons and drag zone, safe area, editable layouts | ✅ / 🔌 | Needs a real touchscreen |
 | Rebinding: slots, conflicts, capture, composite parts, named profiles, presets, safe writes | ✅ | MAP-* |
 | Binding layouts: sparse per-property overrides of bindings and actions, inheritance, added and disabled bindings, switching that keeps unchanged bindings' state, validation; the player's layout kept in their profile; edited in Actions & Layouts, Mappings and Graph | ✅ / 🔌 | LAY-1…10; the editor views not yet all checked by hand |
@@ -101,7 +101,7 @@ requirement IDs link the [design](design.md) to those tests).
 | Project settings | ✅ / 🔌 | Registered and applied in tests; the Project Settings page not yet checked by hand |
 | Inspector dropdowns for actions, contexts, configs and ids | 🔌 | Editor only; not yet checked by hand |
 | Split-screen pointer routing and window routing | ✅ / 🔌 | Tests with controls and a window; real split-screen and native windows not yet tried |
-| `ToolInputPlayer` for editor plugins and tool scripts | ✅ / 🔌 | Runs on its own in tests; not yet tried inside an editor plugin |
+| `InputUserNode` with its own host for editor plugins and tool scripts | ✅ / 🔌 | Runs on its own in tests; not yet tried inside an editor plugin |
 | GDScript API | ✅ | Called through Godot in tests |
 | Typed C# generated from a config | ✅ / 🔌 | Generator tested; the demo's class compiles and resolves; the editor buttons not yet tried by hand |
 | Input profiler: the whole pipeline per tick (raw values, every modifier stage, each trigger's phase, consumed and blocked bindings, context priorities, arrival times, final values, events), opt-in and allocation-free when off; JSON traces | ✅ | TOOL-1…6 |

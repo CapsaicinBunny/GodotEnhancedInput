@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -195,8 +196,22 @@ public partial class BranchModifier : InputModifier
                     yield return inner;
     }
 
-    /// <summary>Whether the Then/Else condition holds for a player now (false without a player; OptionCases: whether a case is for the option).</summary>
-    public bool Holds(InputPlayer player)
+    /// <summary>
+    /// Whether the Then/Else condition holds for a user now (false for null or a closed user; OptionCases: whether a
+    /// case is for the option).
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The user's handle was disposed.</exception>
+    public bool Holds(InputUser user) => Holds(InputUser.OpenRuntime(user));
+
+    /// <summary>The case for the Enum action's option for a user now (OptionCases), or −1.</summary>
+    /// <exception cref="ObjectDisposedException">The user's handle was disposed.</exception>
+    public int CaseIndex(InputUser user) => CaseIndex(InputUser.OpenRuntime(user));
+
+    /// <summary>The blend weight for a user now, 0…1 (Blend).</summary>
+    /// <exception cref="ObjectDisposedException">The user's handle was disposed.</exception>
+    public float BlendWeight(InputUser user) => BlendWeight(InputUser.OpenRuntime(user));
+
+    internal bool Holds(InputPlayer player)
     {
         if (player == null) return false;
         if (Action != null && UsesAction) player.GetStateThisTick(Action);   // the action as of this step, whichever is listed first
@@ -211,8 +226,7 @@ public partial class BranchModifier : InputModifier
         };
     }
 
-    /// <summary>The case for the Enum action's option now (OptionCases), or −1.</summary>
-    public int CaseIndex(InputPlayer player)
+    internal int CaseIndex(InputPlayer player)
     {
         if (player == null || Action == null || Cases == null) return -1;
         player.GetStateThisTick(Action);
@@ -222,8 +236,7 @@ public partial class BranchModifier : InputModifier
         return -1;
     }
 
-    /// <summary>The blend weight for a player now, 0…1 (Blend).</summary>
-    public float BlendWeight(InputPlayer player) => Mathf.Clamp(_weightFrom switch
+    internal float BlendWeight(InputPlayer player) => Mathf.Clamp(_weightFrom switch
     {
         BranchWeight.Fixed => Weight,
         BranchWeight.Setting => player == null || string.IsNullOrEmpty(Setting) ? 0f : (float)player.GetSetting(Setting, 0),

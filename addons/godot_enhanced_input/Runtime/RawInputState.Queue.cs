@@ -78,8 +78,48 @@ public sealed partial class RawInputState
 
         public void Clear()
         {
+            for (int i = 0; i < Count; i++) At(i).Payload = null;
             Count = 0;
             _head = 0;
+        }
+    }
+
+    /// <summary>
+    /// Forgets the queued changes no step has evaluated yet: every channel goes back to what the last step saw. For a
+    /// runtime that stops part-way (a user closed from its own callback, or before its next tick): a following
+    /// <see cref="Clear(InputEndReason, bool)"/> then cuts off what was held as of that step.
+    /// </summary>
+    internal void DiscardPending()
+    {
+        DiscardPending(null);
+        _active.Clear();
+        _boundary = long.MaxValue;
+        _canceled.Clear();
+    }
+
+    /// <summary>
+    /// Like <see cref="DiscardPending()"/> for the channels <paramref name="match"/> picks (all when null), between two
+    /// evaluation steps or outside a tick: a channel a user no longer owns takes no more of what was queued for it.
+    /// </summary>
+    internal void DiscardPending(System.Predicate<SourceKey> match)
+    {
+        if (Frozen && match != null) return;   // a replay owns the queue: a route cut leaves what it plays alone
+        for (int i = _active.Count - 1; i >= 0; i--)
+        {
+            var queue = _active[i];
+            if (match != null && !match(queue.Key)) continue;
+            if (queue.Count > 0)
+            {
+                _current[queue.Key] = queue.Base;
+                if (queue.BasePresent) _present.Add(queue.Key);
+                else _present.Remove(queue.Key);
+                if (queue.BasePayload != null) _payloadOf[queue.Key] = queue.BasePayload;
+                else _payloadOf.Remove(queue.Key);
+                queue.Clear();
+            }
+            queue.Active = false;
+            queue.BaseFresh = false;
+            if (match != null) _active.RemoveAt(i);
         }
     }
 
@@ -97,9 +137,9 @@ public sealed partial class RawInputState
 
     private long NextGroup() => _groupDepth > 0 ? _currentGroup : ++_groupCounter;
 
-    private readonly HashSet<SourceKey> _retiredVirtualControls = new();
+    private readonly HashSet<SourceKey> _retiredChannels = new();
 
-    private bool ReclaimVirtualControl(SourceKey key)
+    private bool ReclaimRetiredChannel(SourceKey key)
     {
         if (_present.Contains(key)) return true; // Written again since the cancellation.
         if (_pending.TryGetValue(key, out var queue) && queue.Count > 0) return false;
@@ -111,6 +151,17 @@ public sealed partial class RawInputState
         _stampOf.Remove(key);
         _payloadOf.Remove(key);
         _payloadBefore.Remove(key);
+        if (key.Kind == RawKind.DeviceControl)
+        {
+            _absolute.Remove(key);
+            if (_devices.TryGetValue(key.Kind, out var indexes) && indexes.Contains(key.Device))
+            {
+                foreach (var current in _current.Keys)
+                    if (current.Kind == key.Kind && current.Device == key.Device) return true;
+                indexes.Remove(key.Device);
+                _devicesVersion++;
+            }
+        }
         return true;
     }
 
@@ -329,7 +380,7 @@ public sealed partial class RawInputState
     public void Cancel(in SourceKey key, InputEndReason reason)
     {
         if (Frozen) return;
-        if (key.Kind == RawKind.Virtual) _retiredVirtualControls.Add(key);
+        if (key.Kind == RawKind.Virtual) _retiredChannels.Add(key);
         bool wasPresent = _present.Remove(key);
         var last = GetCurrent(key);
         _current[key] = Vector4.Zero;

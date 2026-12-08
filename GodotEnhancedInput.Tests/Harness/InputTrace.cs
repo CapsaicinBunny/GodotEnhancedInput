@@ -39,6 +39,10 @@ public enum TraceOpKind
     ClearInput,
     /// <summary>Joypad <see cref="TraceOp.Device"/> disconnects (reported to the host).</summary>
     Disconnect,
+    /// <summary>Gives a joypad to another user.</summary>
+    TransferDevice,
+    /// <summary>Selects a binding of an action explicitly by context and binding id.</summary>
+    SelectBinding,
     /// <summary>
     /// A modelled callback: from now on, whenever <see cref="TraceOp.Name"/> raises <see cref="TraceOp.Text"/> for the
     /// user, <see cref="TraceOp.Then"/> runs inside the dispatch, as game code reacting to the event would.

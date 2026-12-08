@@ -146,17 +146,40 @@ public class DiagnosticsToolTests
     }
 
     [Fact]
-    public void OutputTester_ThroughAPlayer_UsesItsHaptics()
+    public void OutputTester_ThroughAUser_UsesItsHaptics()
     {
-        using var rig = new Rig();
+        using var rig = new UserRig();
+        rig.Host.NotifyJoypadConnection(1, true, "guid-ot", "serial-ot", "Xbox Wireless Controller");   // a model that rumbles
+        rig.User.SetRoute(InputRoute.ForDevices(rig.Host.GetJoypadDevice(1)));
         var output = new FakeOutput();
-        rig.Player.HapticsOutput = output;
-        rig.Player.JoypadDevices.Add(1);
+        rig.User.Haptics.Output = output;
         var tester = new OutputTester(output);
-        var handle = tester.Play(rig.Player, HapticEffect.Constant(0.5f, 1f, 0.3f));
+        var handle = tester.Play(rig.User, HapticEffect.Constant(0.5f, 1f, 0.3f));
         handle.Should().NotBeNull();
-        rig.Player.UpdateHaptics(0.01);
+        rig.Tick();
         output.Calls.Should().Contain(c => c.StartsWith("start 1"));
+        rig.User.Close();
+        tester.Play(rig.User, HapticEffect.Constant(0.5f, 1f, 0.3f)).Should().BeNull("a closed user plays nothing");
+    }
+
+    [Fact]
+    public void StandaloneToolTickAdvancesAndStopsAHapticEffect()
+    {
+        using var rig = new UserRig();
+        rig.Host.NotifyJoypadConnection(1, true, "tool-pad", "tool-serial", "Xbox Wireless Controller");
+        rig.User.SetRoute(InputRoute.ForDevices(rig.Host.GetJoypadDevice(1)));
+        var output = new FakeOutput();
+        rig.User.Haptics.Output = output;
+
+        var handle = new OutputTester(output).Play(rig.User, HapticEffect.Constant(0.5f, 1f, 0.3f));
+        Assert.True(handle.IsPlaying);
+        Assert.Contains(output.Calls, call => call.StartsWith("start 1"));
+        rig.Host.TickUser(rig.User.State, 0.21);
+        Assert.True(handle.IsPlaying);
+        Assert.True(output.Calls.Count(call => call.StartsWith("start 1")) >= 2);
+        rig.Host.TickUser(rig.User.State, 0.11);
+        Assert.False(handle.IsPlaying);
+        Assert.Equal("stop 1", output.Calls[^1]);
     }
 
     // ------------------------------------------------------------------
@@ -214,25 +237,25 @@ public class DiagnosticsToolTests
     public void RecordingPlayback_StepsSeeksAndPlays_Deterministically_WithTheProfiler()
     {
         var (context, jump, recording) = RecordSession();
-        using var rig = new Rig().Add(context);
-        var profiler = rig.Player.StartProfiling();
-        var playback = new RecordingPlayback(rig.Player, recording);
+        using var rig = new UserRig().Add(context);
+        var profiler = rig.User.Diagnostics.StartProfiling();
+        var playback = new RecordingPlayback(rig.User, recording);
         var replayed = new List<int>();
         playback.TickReplayed += replayed.Add;
 
         playback.Restart();
-        rig.Player.IsReplaying.Should().BeTrue();
+        rig.User.Recording.IsReplaying.Should().BeTrue();
         for (int i = 0; i < 4; i++) playback.Step().Should().BeTrue();
         playback.Position.Should().Be(4);
-        rig.Player.WasTriggered(jump).Should().BeTrue("tick 3 replayed the press");
+        rig.User.WasTriggered(jump).Should().BeTrue("tick 3 replayed the press");
         replayed.Should().Equal(0, 1, 2, 3);
         profiler.Latest.Final("jump").Phase.Should().Be(TriggerPhase.Triggered);
 
         playback.Seek(1);
         playback.Position.Should().Be(2, "going back replays from the start");
-        rig.Player.WasTriggered(jump).Should().BeFalse();
+        rig.User.WasTriggered(jump).Should().BeFalse();
         playback.Seek(3);
-        rig.Player.WasTriggered(jump).Should().BeTrue("the same tick gives the same result");
+        rig.User.WasTriggered(jump).Should().BeTrue("the same tick gives the same result");
 
         playback.Play();
         playback.IsPlaying.Should().BeTrue();
@@ -241,7 +264,7 @@ public class DiagnosticsToolTests
         playback.Position.Should().Be(10, "6 ticks at double speed, capped at the end");
         playback.IsFinished.Should().BeTrue();
         playback.IsPlaying.Should().BeFalse();
-        rig.Player.IsReplaying.Should().BeFalse();
+        rig.User.Recording.IsReplaying.Should().BeFalse();
         playback.Step().Should().BeFalse();
     }
 
@@ -270,7 +293,7 @@ public class DiagnosticsToolTests
         var text = report.ToText();
         text.Should().Contain("Keyboard and mouse").And.Contain("stick drifts").And.Contain("Gyroscope").And.Contain("not hardware polling rates");
         var json = JsonNode.Parse(report.ToJson())!.AsObject();
-        json["format"]!.GetValue<int>().Should().Be(1);
+        json["format"]!.GetValue<int>().Should().Be(2);
         json["devices"]!.AsArray().Should().NotBeEmpty();
         json["hardware"]!["controls"]!.AsArray().Should().ContainSingle();
         json["calibrations"]![0]!["target"]!.GetValue<string>().Should().Be("Gyroscope");
@@ -282,30 +305,186 @@ public class DiagnosticsToolTests
     }
 
     [Fact]
-    public void Report_FromASystem_ListsDevicesPlayersAndContexts_WithoutSerials()
+    public void Report_FromAHost_ListsDevicesUsersAndContexts_WithoutSerials()
     {
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var p1 = system.AddPlayer();
             system.NotifyJoypadConnection(0, true, "030000005e040000e002000000007801", "SN-12345", "Xbox Wireless Controller");
-            system.AssignJoypad(p1, 0, "030000005e040000e002000000007801");
-            p1.AddContext(Make.Context("vehicle"), 7);
-            p1.StartProfiling();
+            var driver = system.CreateUser(InputRoute.ForDevices(system.GetJoypadDevice(0)), new InputUserOptions { Name = "driver" });
+            driver.PushContext(Make.Context("vehicle"), 7);
+            driver.Diagnostics.StartProfiling();
 
             var report = DiagnosticsReport.Capture(system);
             var pad = report.Devices.Single(d => d.Kind == InputDeviceKind.Joypad);
-            pad.Owner.Should().Be(p1.PlayerIndex);
+            pad.Users.Should().Equal("driver");
             pad.Id.Should().NotContain("SN-12345", "serial numbers identify a person's unit and are left out");
             pad.Serial.Should().BeEmpty();
             pad.Layout.Should().NotBeNull();
             pad.Layout.FindControl("left_stick").Should().NotBeNull();
-            report.Players.Should().Contain(p => p.Index == p1.PlayerIndex && p.Contexts.Contains(ValueTuple.Create("vehicle", 7)));
+            report.Users.Should().Contain(u => u.Name == "driver" && u.Id == driver.Id.ToString() && u.Contexts.Contains(ValueTuple.Create("vehicle", 7))
+                                               && u.Devices.Contains(pad.Id));
             report.ToText().Should().Contain("context vehicle (priority 7)").And.NotContain("SN-12345");
             report.ToJson().Should().Contain("\"controls\"").And.NotContain("SN-12345");
 
             DiagnosticsReport.Capture(system, includeSerials: true).Devices.Single(d => d.Kind == InputDeviceKind.Joypad).Serial.Should().Be("SN-12345");
         }
         finally { system.Free(); }
+    }
+
+    // ------------------------------------------------------------------
+    //  The tools on a user (api-proposal.md §6, §7.1)
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void Calibration_ReadsAUsersRawInput()
+    {
+        using var rig = new UserRig();
+        var session = new CalibrationSession(CalibrationTarget.Stick, device: 1);
+        session.ReadUser(rig.User).Should().Be(Vector4.Zero);
+        rig.User.Feed(Axis(JoyAxis.LeftX, 0.4f, 1));
+        rig.User.Feed(Axis(JoyAxis.LeftY, -0.2f, 1));
+        rig.Tick();
+        var reading = session.ReadUser(rig.User);
+        reading.X.Should().BeApproximately(0.4f, 1e-5f);
+        reading.Y.Should().BeApproximately(-0.2f, 1e-5f);
+        rig.User.Close();
+        session.ReadUser(rig.User).Should().Be(Vector4.Zero, "a closed user reads nothing");
+        session.ReadUser(null).Should().Be(Vector4.Zero);
+    }
+
+    [Fact]
+    public void Profiler_NamesTheUser_AndKeepsItInJson()
+    {
+        using var rig = new UserRig();
+        rig.User.Name = "probe";
+        var jump = Make.Action("jump");
+        rig.Add(Make.Context("C", Make.Bind(jump, Key.Space)));
+        var profiler = rig.User.Diagnostics.StartProfiling(4);
+        rig.User.Feed(Rig.KeyEvent(Key.Space, true));
+        rig.Tick();
+        var frame = profiler.Latest;
+        frame.User.Should().Be(rig.User.Id.ToString());
+        frame.UserName.Should().Be("probe");
+        var back = InputProfiler.FrameFromJson(InputProfiler.FrameToJson(frame));
+        back.User.Should().Be(frame.User);
+        back.UserName.Should().Be("probe");
+        profiler.ToText().Should().Contain("(probe)");
+    }
+
+    [Fact]
+    public void ProfilerView_ProfilesAUser()
+    {
+        using var rig = new UserRig();
+        var view = new InputProfilerView();
+        try
+        {
+            view.User = rig.User;
+            rig.User.Diagnostics.IsProfiling.Should().BeTrue();
+            view.Profiler.Should().BeSameAs(rig.User.Diagnostics.Profiler);
+            view.User.Should().BeSameAs(rig.User);
+        }
+        finally { view.Free(); }
+    }
+
+    // The debugger's profile stream covers the host's users: each gets a profiler while it runs, and loses it after.
+    [Fact]
+    public void ProfilerAndPromptsUseTheCompiledContextLocalBinding()
+    {
+        var action = Make.Action("inspect");
+        var binding = Make.Bind(action, Key.A).Rebindable("common");
+        binding.Id = "inspect_key";
+        var foot = Make.Context("foot", binding);
+        var vehicle = Make.Context("vehicle", binding);
+        var parent = new InputBindingLayout { Id = "parent" };
+        parent.SetSource(foot, binding, InputSource.ForKey(Key.J));
+        parent.SetSource(vehicle, binding, InputSource.ForKey(Key.V));
+        var layout = new InputBindingLayout { Id = "child", Parent = parent };
+        layout.SetRebindId(foot, binding, "foot_slot");
+
+        using var rig = new UserRig().Add(foot).Add(vehicle);
+        rig.User.Layouts.Set(layout);
+        rig.User.Rebinding.Rebind("foot_slot", InputSource.ForKey(Key.K));
+        var profiler = rig.User.Diagnostics.StartProfiling();
+        rig.User.Feed(Rig.KeyEvent(Key.J, true));
+        rig.Tick();
+        Assert.False(rig.User.IsInputDown(action));
+        rig.User.Feed(Rig.KeyEvent(Key.K, true));
+        rig.Tick();
+
+        Assert.True(rig.User.IsInputDown(action));
+        // The layout view (as used by the editor) shows the authored input before user overrides.
+        Assert.Equal(Key.J, layout.Resolve(foot, binding).Source.Key);
+        Assert.Equal(Key.V, layout.Resolve(vehicle, binding).Source.Key);
+        Assert.Equal(Key.K, rig.User.Rebinding.GetEffectiveSource(binding, foot).Key);
+        Assert.Equal(Key.V, rig.User.Rebinding.GetEffectiveSource(binding, vehicle).Key);
+        var prompts = rig.User.Prompts.List(action, InputDeviceKind.KeyboardMouse);
+        Assert.Contains(prompts, prompt => prompt.Source.Key == Key.K);
+        Assert.Contains(prompts, prompt => prompt.Source.Key == Key.V);
+        var final = profiler.Frames[^1].Final(action.Name);
+        Assert.Contains(final.Bindings, row => row.Context == foot.Name && row.Source == InputSourcePath.Format(InputSource.ForKey(Key.K)));
+        Assert.Contains(final.Bindings, row => row.Context == vehicle.Name && row.Source == InputSourcePath.Format(InputSource.ForKey(Key.V)));
+    }
+
+    [Fact]
+    public void TheDebuggerStream_ProfilesUsers()
+    {
+        using var rig = new UserRig();
+        rig.Host.OnDebuggerMessage("profile_start", new Godot.Collections.Array { 16 });
+        rig.Host.StreamProfilerFrames(0.0);
+        rig.User.Diagnostics.IsProfiling.Should().BeTrue();
+        var late = rig.Host.CreateUser(InputRoute.Manual());
+        rig.Host.StreamProfilerFrames(0.0);
+        late.Diagnostics.IsProfiling.Should().BeTrue("a user made while streaming is streamed too");
+        late.Close();
+        rig.Host.StreamProfilerFrames(0.0);   // a closed user's runtime is let go
+        rig.Host.OnDebuggerMessage("profile_stop", new Godot.Collections.Array());
+        rig.User.Diagnostics.IsProfiling.Should().BeFalse("the stream attached it, so the stream takes it away");
+    }
+
+    // A calibration seeds the live memory of a user's binding (the diagnostics copy would change nothing).
+    [Fact]
+    public void Calibration_SeedsAUsersBinding()
+    {
+        using var rig = new UserRig();
+        var look = Make.Action("look", ActionValueKind.Axis2D);
+        var deadzone = new DeadzoneModifier { Adaptive = true };
+        var binding = Make.Bind(look, InputSourcePath.Parse("pad:left_stick"), deadzone);
+        rig.Add(Make.Context("C", binding));
+        rig.Tick();
+        var session = new CalibrationSession(CalibrationTarget.Stick) { RestSeconds = 0.1 };
+        session.Start();
+        for (int i = 0; i < 30 && session.Stage == CalibrationStage.Rest; i++) session.Update(new Vector4(0.05f, -0.03f, 0, 0), Rig.Dt);
+        for (int i = 0; i <= 64 && session.Stage == CalibrationStage.Range; i++)
+            session.Update(new Vector4(Mathf.Cos(Mathf.Tau * i / 64), Mathf.Sin(Mathf.Tau * i / 64), 0f, 0f), Rig.Dt);
+        var result = session.Result;
+        result.Should().NotBeNull();
+
+        result.ApplyTo(deadzone, rig.User, binding).Should().BeTrue();
+        var seeded = rig.User.Diagnostics.GetModifierMemory(binding, deadzone, look);
+        seeded.HasPrevious.Should().BeTrue();
+        seeded.Previous.X.Should().BeApproximately(result.Rest.X, 1e-4f);
+        deadzone.FreezeLearning.Should().BeTrue();
+        result.ApplyTo(new GyroCalibrationModifier(), rig.User, binding).Should().BeFalse("not a gyroscope result");
+        rig.User.Close();
+        FluentActions.Invoking(() => result.ApplyTo(deadzone, rig.User, binding)).Should().Throw<ObjectDisposedException>();
+    }
+
+    // The user replayed into is ticked by its host too: the playback stops rather than drift off the recording.
+    [Fact]
+    public void RecordingPlayback_StopsWhenTheHostTicksTheUser()
+    {
+        var (context, _, recording) = RecordSession();
+        using var rig = new UserRig().Add(context);
+        var playback = new RecordingPlayback(rig.User, recording);
+        playback.Restart();
+        playback.Step().Should().BeTrue();
+        playback.Step().Should().BeTrue();
+        rig.Tick();   // the host ticks every user, this one too
+        playback.Step().Should().BeFalse("its replay ran ahead of the playback");
+        rig.User.Recording.IsReplaying.Should().BeFalse();
+        playback.Restart();
+        playback.Step().Should().BeTrue("a restart starts over");
+        DiagnosticsReport.Capture(rig.Host).ToJson().Should().Contain("\"format\": 2");
     }
 }

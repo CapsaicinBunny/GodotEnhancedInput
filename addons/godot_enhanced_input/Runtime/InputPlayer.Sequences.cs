@@ -7,11 +7,10 @@ namespace GodotEnhancedInput;
 /// <summary>An event ran: a macro's event step, or an action's event (<see cref="InputPlayer.SequenceEventRaised"/>).</summary>
 public readonly struct SequenceEventArgs
 {
-    /// <summary>An event.</summary>
-    public SequenceEventArgs(InputPlayer player, EnhancedInputAction action, EventNode node, IEventEffect effect = null,
+    internal SequenceEventArgs(InputPlayer player, EnhancedInputAction action, EventNode node, IEventEffect effect = null,
         ActionEventMoment moment = ActionEventMoment.Raised, SequenceBreak reason = SequenceBreak.None, int step = -1)
     {
-        Player = player;
+        _runtime = player;
         Action = action;
         Node = node;
         Effect = effect ?? node;
@@ -20,8 +19,12 @@ public readonly struct SequenceEventArgs
         Step = step;
     }
 
-    /// <summary>The player.</summary>
-    public InputPlayer Player { get; }
+    private readonly InputPlayer _runtime;
+
+    internal InputPlayer Player => _runtime?.OwningUser == null ? _runtime : null;
+
+    /// <summary>The user, or null for a player's event.</summary>
+    public InputUser User => _runtime?.OwningUser?.View();
 
     /// <summary>The action the event belongs to.</summary>
     public EnhancedInputAction Action { get; }
@@ -45,7 +48,7 @@ public readonly struct SequenceEventArgs
     public StringName Name => Effect?.EventName;
 }
 
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>An event named <paramref name="name"/> ran for <paramref name="action"/> (a macro step, or the action's event at a moment).</summary>
     [Signal] public delegate void SequenceEventEventHandler(EnhancedInputAction action, StringName name);
@@ -150,7 +153,8 @@ public partial class InputPlayer
                         break;
                     default:
                         SequenceEventRaised?.Invoke(args);
-                        EmitSignal(SignalName.SequenceEvent, args.Action, effect.EventName ?? new StringName());
+                        if (OwningUser == null) EmitSignal(SignalName.SequenceEvent, args.Action, effect.EventName ?? new StringName());
+                        else OwningUser.ExistingView?.EmitSignal(InputUser.SignalName.SequenceEvent, args.Action, effect.EventName ?? new StringName());
                         break;
                 }
             }

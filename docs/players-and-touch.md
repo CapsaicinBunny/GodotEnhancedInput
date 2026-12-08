@@ -1,14 +1,10 @@
 # Local players and touch
 
-> [!NOTE]
-> The player setup on this page targets main. For PR #23, see
-> [Creating users and routing devices](users-routing.md).
+## Users
 
-## Players
-
-The `EnhancedInput` autoload holds one `InputPlayer` per local player. Each player has its own
-contexts, raw input, action states and rebinding profile. Player 0 always exists
-(`EnhancedInput.DefaultPlayer`).
+Each local player is an `InputUser`, made by a host (the `EnhancedInput` autoload, or a host of your own) with a
+route that says where its input comes from. Each user has its own contexts, raw input, action states and
+rebinding profile. Nothing exists until the game makes it: there is no default player.
 
 On main, add a player with `host.AddPlayer()` and activate a context with `player.AddContext(gameplay)`. The following PR #23 example instead creates an explicit user for the selected device record.
 
@@ -16,87 +12,64 @@ On main, add a player with `host.AddPlayer()` and activate a context with `playe
 
 ```csharp
 var host = EnhancedInput.Instance;
-var second = host.CreateUser(InputRoute.ForDevices(pad));
+InputUser first = host.CreateUser(InputRoute.ForWindow(GetWindow()));            // keyboard, mouse, touch, pen
+InputUser second = host.CreateUser(InputRoute.ForDevices(host.GetJoypadDevice(1)), new InputUserOptions { Name = "P2" });
 second.PushContext(gameplay);
 ```
 
-# [GDScript](#tab/gdscript)
+| Route | The user receives |
+|---|---|
+| `InputRoute.ForWindow(window)` | the window's keyboard, mouse, touch, pen and action events (`.WithInputMap()`: Godot's InputMap state too, on the main host) |
+| `InputRoute.ForDevices(devices…)` | those joypads and backend devices |
+| `InputRoute.ForDevices(DeviceFilter.AnyJoypad)` (or `UnclaimedJoypads`, `AnyXR`, `AnyBackendDevice`) | the devices the filter selects that no route claims |
+| `InputRoute.Manual()` | only what the game feeds or injects |
 
-```gdscript
-var host = EnhancedInput
-var second := host.create_user(host.device_route([pad]), null)
-second.push_context(gameplay)
-```
-
----
-
-| Player setting | Player 0 | Players added later |
-|---|---|---|
-| `AcceptKeyboardMouse` | on | off |
-| `AcceptTouch` | on | off |
-| `AcceptActionEvents` (`InputEventAction`) | on | off |
-| `PollInputMap` (Godot's global InputMap state) | on | off |
-| `ReceivesUnownedJoypads` | on | off |
-| `JoypadDevices` | empty | empty |
-
-Turn the flags on for whichever player should use the keyboard (for example, two players sharing
-one keyboard with different contexts).
+Routes combine: `ForWindow(w).WithDevices(pad)` gives one user the keyboard and a pad. Claims are exclusive unless
+every route claiming the same window or device is `.Shared()`; a conflict throws `InputRouteConflictException`
+(`TrySetRoute` reports it instead) and changes nothing. A pad a route names reaches that user only; joypad sources
+with device −1 read any pad the user has, so one context works for every user.
 
 ### Joypads
 
-A joypad belongs to at most one player:
-
-On main, use `AssignJoypad`, `UnassignJoypad`, and `GetJoypadOwner` for the player API. In the PR #23 preview, use the same selected device record and destination user in both languages.
-
-# [C#](#tab/csharp)
-
 ```csharp
-var host = EnhancedInput.Instance;
-host.TransferDevice(pad, second);
-var owners = host.GetDeviceUsers(pad);
+host.TransferDevice(pad, second);                  // takes it from every other route
+IReadOnlyList<InputUser> users = host.GetDeviceUsers(pad);
+second.SetRoute(second.Route.WithoutDevices(pad)); // gives it up
 ```
 
-# [GDScript](#tab/gdscript)
-
-```gdscript
-var host = EnhancedInput
-host.transfer_device(pad, second)
-var owners := host.get_device_users(pad)
-```
-
----
-
-- A joypad that a player owns reaches only that player.
-- A joypad nobody owns reaches players whose `JoypadDevices` list is empty and that accept unowned
-  pads (`ReceivesUnownedJoypads`: player 0 only, by default) — so a single-player
-  game needs no setup at all.
-- When a joypad disconnects, its state is cleared (its actions complete) but its owner keeps it,
-  so it works again when it reconnects. If a *different* pad (by its identity) connects under that
-  device index, the assignment is dropped (`JoypadUnassigned`) instead of being inherited.
-  `JoypadConnectionChanged(device, connected)` reports connections.
-- `RemovePlayer` releases the player's joypads and re-indexes the others (player 0 cannot be removed).
-
-Joypad sources with device −1 read any joypad the player owns, so the same context works for every
-player.
+- A user that loses a window or a device by a route change has what it held there end as cut off
+  (`InputEndReason.DeviceReassigned`), never released: no release trigger fires.
+- When a pad disconnects, what it held ends as cut off and its user raises `DeviceLost`; the claim stays, so the
+  pad works again when it reconnects (`DeviceRegained`). A *different* pad (by its identity) that gets the same
+  index never inherits the claim. `DeviceConnectionChanged(device, connected)` on the host reports every pad and
+  backend device that comes or goes.
+- Two identical pads without serials cannot be told apart: a returning one goes to the user that lost its pad
+  first, unless `ReconnectWithoutSerial` is `ReconnectPolicy.Ask` — then the pad waits for
+  `ResolveJoypadReconnect(device, user)` (the host raises `JoypadReconnectAmbiguous`).
+- Closing a user (`user.Close()`) releases its pads: they are unclaimed again.
 
 ### Joining
 
-On main, set host `JoinMode` to `OnButtonPress`, set `MaxPlayers` to 4, and handle `PlayerJoined` to spawn a character. In the [user preview](users-routing.md#join-disconnect-and-reconnect), use an `InputJoinAdapter` with **Max Users** set to 4 and handle `UserJoined`.
+```csharp
+var joining = new InputJoinAdapter { MaxUsers = 4 };
+joining.UserJoined += (user, device) => SpawnCharacterFor(user);
+AddChild(joining);
+```
 
-When a button is pressed on a joypad nobody owns, it is given to the first player without joypads
-(player 0 at first), otherwise to a new player, up to `MaxPlayers`. `PlayerJoined` is raised either
-way — check whether you already have a character for that player. With `ConsumeJoinPress` (on by
-default) the joining press does not also trigger an action. The default `JoinMode.Manual` assigns
-nothing on its own.
+A button pressed on a joypad no route claims or selects raises the host's `UnclaimedDeviceUsed`; the adapter makes a
+user for that pad (`InputRoute.ForDevices(device)`), up to `MaxUsers` of its users open at once. With
+`ConsumeJoinPress` (on by default) the joining press does not also trigger an action. The users it makes are the
+game's: close them when their players leave.
 
 The demo uses this: press a button on a second joypad and a second avatar appears.
 
 ### Split screen
 
-View-dependent modifiers use each player's own view: set `player.ViewCamera` (or
-`ViewBasisOverride`) per player. Rebinding profiles are per player too; the default file is
-`user://input/<ProfileId>.json`; the profile id is given when the player is created and does not
-change when other players leave.
+Two users can share one window: `ForWindow(w).Shared().WithPointerRegion(leftView)` and `…(rightView)`. A mouse or
+touch press goes to the user whose region it starts in, in that region's own coordinates, and stays with it until
+released. View-dependent modifiers use each user's own view: set `user.View.Camera` (or `BasisOverride`) per user.
+Rebinding profiles are per user too; the default file is `user://input/<ProfileId>.json`, with the profile id given
+in `InputUserOptions` when the user is made.
 
 ## Touch
 
@@ -131,7 +104,9 @@ bind like any other source:
 | `VirtualButton` | 1 while any finger that started on it is down, else 0 | `ForVirtual("touch_jump")` + `PressedTrigger` (or any trigger) |
 | `TouchZone` | the drag of a finger that started inside it, per tick, × `Sensitivity`; optionally 1 to `PressedControlName` while touched | `ForVirtual("touch_look")` on an `Axis2D` look action |
 
-Common settings: `ControlName` (the virtual control), `PlayerIndex` (or `TargetPlayer` in code),
+Common settings: `ControlName` (the virtual control), `UserNode` (the `InputUserNode` whose user it writes to;
+or `User` in code; with neither it writes nowhere; a press stays with the user it started on, and changing the
+target mid-press cuts the old user's control off),
 `AcceptMouse` (drive it with the left mouse button for desktop testing; touch-emulated clicks are
 ignored), `Visibility` (`Always` or `TouchscreenOnly`).
 
@@ -143,8 +118,8 @@ through. Hiding a control releases whatever it was holding.
 
 Assign `virtual:touch_move`, `virtual:touch_look` and `virtual:touch_jump` to the Move, Look and Jump bindings in the Inspector. Scale Look's X and Y by 0.2 and give Jump a Pressed trigger. Both languages then read the same actions.
 
-Your own widgets can do the same with `player.SetVirtualControl(name, value)` (held values) and
-`player.AddToVirtualControl(name, delta)` (values for the next tick only), or by deriving from
+Your own widgets can do the same with `user.SetVirtualControl(name, value)` (held values) and
+`user.AddToVirtualControl(name, delta)` (values for the next tick only), or by deriving from
 `TouchControl`.
 
 ### Gestures

@@ -164,17 +164,17 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | MAP-3 | Rebinding reports **conflicts**: other bindings whose sources read any of the same input channels — within the slot's own contexts by default, or in all known contexts. A policy decides what happens: allow, reject, swap (the first conflicting rebindable slot takes the old source) or clear the conflicting rebindable slots. Fixed bindings are reported, never changed. | `RebindTests.Conflict_*` |
 | MAP-4 | `InputSource.FromEvent` builds a source from a press: key (physical by default), mouse button or wheel, joypad button, or joypad axis past a threshold (as a half axis in the pushed direction). Joypad axis sources can read the full axis or only its positive or negative half. | `CaptureTests.FromEvent_*`, `RawInputTests.JoyAxis_HalfRanges` |
 | MAP-5 | **Capture.** `StartCapture(id, options)` turns the next qualifying press into the slot's source (through the conflict policy). Options choose the accepted devices, the cancel keys (Escape by default) and the axis threshold. The captured press never reaches actions, and is marked handled so the GUI does not also act on it — the one case where the plugin marks an event handled. Signals report the result or the cancellation. | `CaptureTests.*` |
-| MAP-6 | Profiles **save** to and **load** from JSON (default `user://input/<ProfileId>.json`, where the profile id is given when a player is created and never changes with re-indexing) with a format number. Enum values are stored by name. Entries for unknown ids are kept, entries saved under a binding's former id apply to its current id, malformed entries are skipped with a warning, and a newer format is refused. | `ProfileTests.*`, `RobustnessTests.ProfileIds_SurviveReindexing` |
+| MAP-6 | Profiles **save** to and **load** from JSON (default `user://input/<ProfileId>.json`, where the profile id is given in a user's options when it is created) with a format number. Enum values are stored by name. Entries for unknown ids are kept, entries saved under a binding's former id apply to its current id, malformed entries are skipped with a warning, and a newer format is refused. | `ProfileTests.*` |
 | MAP-7 | Rebinding a source that is held cancels the action (reason `BindingChanged`) instead of completing it, and half-done holds and smoothing histories of the binding start over. | `RebindTests.RebindWhileHeld_CancelsAction_WithoutARelease`, `CorrectnessTests.Rebinding_ForgetsHalfDoneHolds` |
 
 ### 3.9 Local players and touch (stage 3)
 
 | ID | Requirement | Test |
 |---|---|---|
-| PLR-1 | `EnhancedInput` holds several players, each with its own contexts, raw input, action states and profile. Player 0 always exists; players added later do not listen to keyboard, mouse, touch or `InputEventAction` unless told to. | `PlayerTests.NewPlayers_ListenOnlyToTheirDevices` |
-| PLR-2 | **Joypad assignment.** A joypad assigned to a player (`AssignJoypad`) reaches only that player; assigning it moves it from any other player. Joypads nobody owns reach only players with no joypads listed that accept unowned pads (player 0 by default). | `PlayerTests.AssignedJoypad_ReachesOnlyItsOwner`, `PlayerTests.UnassignedJoypads_GoToPlayersWithoutAList`, `RobustnessTests.AddedPlayers_*` |
-| PLR-3 | **Joining.** With join mode *on button press*, a button press on an unowned joypad assigns it to the first player that has no joypad, or creates a new player (up to a maximum), raising `PlayerJoined`. The joining press does not reach actions unless configured to. | `PlayerTests.Join_*` |
-| PLR-4 | Disconnecting a joypad clears its state on its owner and keeps the assignment for when it comes back; a *different* pad (by identity) that reconnects under the same device index does not inherit it. `JoypadConnectionChanged` and `JoypadUnassigned` report this. Removing a player releases its joypads and re-indexes the rest. | `PlayerTests.Disconnect_KeepsAssignment`, `PlayerTests.RemovePlayer_ReleasesJoypads_AndReindexes`, `RobustnessTests.ReconnectedPad*` |
+| PLR-1 | A host makes several users, each with its own contexts, raw input, action states and profile; none exists until the game creates it, and each receives only what its route gives it. | `InputUserLifecycleTests.CreateUser_GivesAnOpenUser_ListedInCreationOrder`, `InputUserLifecycleTests.AManualUser_GetsOnlyWhatItIsFed`, `InputRouteTests.ADeviceRoute_GetsOnlyItsPads` |
+| PLR-2 | **Pad claims.** A pad a route claims reaches only that user; claims are exclusive unless shared; `TransferDevice` moves a claim and cuts the old owner off. Filters select what no explicit claim takes. | `InputRouteTests.AnExclusiveClaim_ConflictsAndCreatesNothing`, `InputRouteTests.TransferDevice_MovesTheClaim_CutsTheOldOwner_AndRaisesRouteChangedOnBoth`, `InputRouteTests.Filters_SelectWhatNoExplicitClaimTakes_AndLoseItLikeATransfer` |
+| PLR-3 | **Joining.** A press on a pad no route claims or selects raises `UnclaimedDeviceUsed` and reaches no user; `InputJoinAdapter` makes a user for the pad (up to its limit), and the joining press reaches actions only when configured to. | `InputRouteDeviceTests.AnUnclaimedPad_RaisesUnclaimedDeviceUsed_AndItsJoiningPressReachesNoUser`, `InputUserAdapterTests.AJoinAdapter_MakesAUserPerPress_UpToItsLimit` |
+| PLR-4 | Disconnecting a pad cuts off what it held and keeps the claim for when it comes back (`DeviceLost`, `DeviceRegained`); a *different* pad (by identity) under the same index does not inherit it. Closing a user leaves its pads unclaimed. | `InputRouteDeviceTests.APadGoingAndComingBack_RaisesDeviceLostAndRegained_AndAvailability`, `DeviceRuntimeTests.ADifferentPad_DoesNotInheritAClaim`, `InputRouteDeviceTests.APadIsUnclaimedAgain_WhenItsUserCloses` |
 | TCH-1 | **Touch sources.** A *Touch* source reads one finger or any finger: *pressed* (1 while down; a tap shorter than a tick is still seen once), *position* (viewport pixels), or *drag* (movement summed over the tick). Touch follows the same GUI rules as the mouse. | `TouchTests.TouchSource_*` |
 | TCH-2 | **Virtual deltas.** Code can add to a virtual control for the current tick only (`AddToVirtualControl`), alongside its held value. | `TouchTests.VirtualDelta_LastsOneTick` |
 | TCH-3 | **On-screen stick.** `VirtualJoystick` (a `Control`) follows one finger that starts inside it and writes a 2D value (−1…1, up is −Y) to a virtual control; optionally floating (centred where the finger lands); back to zero on release. | `TouchControlTests.Joystick_*` |
@@ -187,7 +187,7 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | ID | Requirement | Test |
 |---|---|---|
 | ROB-1 | Two-axis joypad sticks take both axes from one pad (for "any pad": the pad pushed furthest), never a mix of two pads. | `RobustnessTests.TwoPads_NeverCombineIntoADiagonal` |
-| ROB-2 | Only player 0 polls Godot's global InputMap state by default (it bypasses device filters and the GUI); players added later read InputMap actions only from the events they receive. | `RobustnessTests.AddedPlayers_DoNotPollTheInputMap_OrTakeUnownedPads` |
+| ROB-2 | Only a route that asks (`WithInputMap()`, on the main host, one route at a time) polls Godot's global InputMap state (it bypasses device filters and the GUI); other users read InputMap actions only from the events they receive. | `InputRouteDeviceTests.InputMapPolling_IsTheMainHostsAndOneRoutesAtATime_AndLosingItIsACut` |
 | ROB-3 | Losing window or application focus, or being suspended, cuts off every player's held input and every on-screen control: actions end as canceled with a reason, never as a release. | `RobustnessTests.FocusLoss_*`, `CorrectnessTests.ReleaseTrigger_DoesNotFire_WhenInputIsCutOff` |
 | ROB-4 | A stick reversal is a release of the old direction, read before the GUI, and a press of the new one, which must pass the GUI like any press. | `RobustnessTests.StickReversal_ReleasesBeforeTheGui_AndPressesOnlyIfTheGuiAllows` |
 | ROB-5 | Rebind conflicts tell devices and fingers apart. | `RobustnessTests.Overlaps_RespectsDevices` |
@@ -204,7 +204,7 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | PRM-5 | **Icons.** A `PromptIconSet` resource maps icon keys to textures, trying the style-specific key before the generic one, and turns a prompt into BBCode (an image, or bold text when there is no icon). | `PromptTests.Icons_*` |
 | PRM-6 | **Glyphs.** Kenney's CC0 glyphs ship as SVGs; `InputGlyphs` names the glyphs of a source — key caps, mouse, touch and gestures, joypad controls by position in each style (generic: Xbox), one per composite part — or none; every glyph it names exists; outlined variants where they exist; several render as one strip at a height, light, inverted or tinted. A binding's own glyph (`PromptGlyph`, or for one glyph family `PromptGlyphsByFamily`) wins over its source's, also as the prompt icon until it is rebound; its own tint (`PromptTint`) wins over the tone; a flair (`PromptFlair`, `GetFlairs`) is drawn over the last glyph, keeping its colours in the dark tone. Structured sources (STV) get glyphs: touch contacts and counts, poses and rays by their device, XR hands and controller controls. The editor's Mappings tab shows them per input, in a chosen style or the connected pad's, and picks a mapping's own glyph. | `GlyphTests.*` |
 | DBG-1 | **Text dump.** A player describes its state as text: devices and last used device, contexts in priority order with their flags and ignored sources, a running capture, profile overrides, and every action's phase, value, events and timings (optionally only active ones). The autoload describes all players. | `DebugTests.Dump_*` |
-| DBG-2 | **Overlay.** `InputDebugOverlay` (a `CanvasLayer`) shows the dump for one or all players, refreshed every frame, with a short history of recent events, toggled by a key (F3 by default) without consuming it. | `DebugTests.Overlay_*` |
+| DBG-2 | **Overlay.** `InputDebugOverlay` (a `CanvasLayer`) shows the dump for one user or every user of a host, refreshed every frame, with a short history of recent events, toggled by a key (F3 by default) without consuming it. | `DebugTests.Overlay_*` |
 
 ### 3.12 Extended feature set (stage 5)
 
@@ -433,7 +433,7 @@ mapping contexts and combination recognition. They keep no state: time comes fro
 | LAY-2 | **Inheritance**: each property comes from the nearest layout that overrides it, then the binding; a parent's later change reaches a child that does not override it. | `LayoutTests.Properties_AreInheritedOneByOne_ThroughParentLayouts` |
 | LAY-3 | **Added and disabled bindings**: a layout adds bindings of its own (with ids) and disables inherited ones; deleting an added binding is not disabling it, and neither touches the context. | `LayoutTests.Bindings_CanBeDisabled_AndAdded_PerLayout` |
 | LAY-4 | **Action settings**: a layout overrides an action's own modifiers, triggers, events and accumulation, inherited the same way; the action resource is never changed. | `LayoutTests.ALayout_ChangesTheActionsOwnTriggers_AndHowItsBindingsAddUp` |
-| LAY-5 | **Switching**: `SetLayout` by id or name compiles once; unchanged bindings keep their state, changed ones end with `LayoutChanged`; the player's rebinds apply on top, by the layout's rebind slots; modes and prompts follow the layout; GDScript `set_layout` / `get_layout`. | `LayoutTests.Switching_KeepsTheStateOfUnchangedBindings_AndRestartsChangedOnes`, `LayoutTests.ThePlayersOwnRebinds_ApplyOnTopOfTheLayout_AndResetToIt`, `LayoutTests.Prompts_ShowTheLayoutsInput_AndItsGlyph`, `GodotIntegrationTests.GDScript_SwitchesBindingLayouts` |
+| LAY-5 | **Switching**: `SetLayout` by id or name compiles once; unchanged bindings keep their state, changed ones end with `LayoutChanged`; the player's rebinds apply on top, by the layout's rebind slots; modes and prompts follow the layout; GDScript `set_layout` / `get_layout`. | `LayoutTests.Switching_KeepsTheStateOfUnchangedBindings_AndRestartsChangedOnes`, `LayoutTests.ThePlayersOwnRebinds_ApplyOnTopOfTheLayout_AndResetToIt`, `LayoutTests.Prompts_ShowTheLayoutsInput_AndItsGlyph`, `InputUserScriptTests.GDScript_UsesTheFeatureObjects` |
 | LAY-6 | **The player's choice** is kept in their profile (JSON `layout`), restored when the profile is given or the configuration loads after it, and switched by presets. | `LayoutTests.ThePlayersLayout_IsKeptInTheirProfile_AndComesBackWithIt` |
 | LAY-7 | **Resources**: layouts save and load with their config; duplicates are independent siblings; copy on write copies nested resources (conditions, sequences) but shares actions; copying a binding to another layout gives it copies of its own. | `LayoutTests.Layouts_SurviveSavingAndLoading`, `LayoutTests.Duplicates_AreIndependentSiblings`, `LayoutTests.CopyOnWrite_CopiesEverythingInside_ButSharesActions`, `LayoutTests.CopyingToAnotherLayout_GivesItTheSameBinding_WithCopiesOfItsOwn` |
 | LAY-8 | **Undo**: the editor's snapshots put every layout back: overrides, added bindings, properties, binding settings and action overrides. | `LayoutTests.EditorSnapshots_PutEveryLayoutBack_ForUndo`, `LayoutTests.EditorSnapshots_PutBackActionOverrides_AndBindingSettings` |
@@ -564,33 +564,31 @@ Key decisions:
 
 ## 5. Public API sketch (current API)
 
-The proposed replacement, with `InputUser` handles and input routes, is in [api-proposal.md](api-proposal.md).
+Input is read through `InputUser` handles made with input routes; the full design is in [api-proposal.md](api-proposal.md).
 
 For explicit timing in a C# test, feed the standalone player's event queue and call `Tick(1.0 / 60.0)`. The matching gameplay scripts below activate a resource, use the raw Look vector, and subscribe to Jump's trigger signal.
 
 # [C#](#tab/csharp)
 
 ```csharp
-var player = EnhancedInput.DefaultPlayer;
-player.AddContext(gameplayContext);
-var lookValue = player.ReadVector2(lookAction);
-player.ActionTriggered += action =>
-{
-    if (action == jumpAction)
-        Jump();
-};
-```
+// setup
+var user = EnhancedInput.Instance.CreateUser(InputRoute.ForWindow(GetWindow()));
+var gameplay = user.PushContext(gameplayContext, priority: 0);
+var menu = user.PushContext(menuContext, priority: 10, new ContextOptions { IgnoreHeldSourcesUntilReleased = true });
 
-# [GDScript](#tab/gdscript)
+// subscribe
+var subscription = user.On(jump, ActionEvents.Triggered, e => Jump());
+user.On(move, ActionEvents.Triggered | ActionEvents.Completed, e => _move = e.Value.AsVector2());
 
-```gdscript
-EnhancedInput.activate_context(gameplay_context)
-var look_value := EnhancedInput.get_vector(look_action)
-var player := EnhancedInput.get_player(0)
-player.ActionTriggered.connect(func(action):
-    if action == jump_action:
-        jump()
-)
+// poll
+Vector2 look = user.Read<Vector2>(look);
+if (user.WasTriggered(jump)) Jump();
+
+// tests
+var host = new EnhancedInput { TickMode = TickMode.Manual };
+var bot = host.CreateUser(InputRoute.Manual());
+bot.Feed(new InputEventKey { PhysicalKeycode = Key.Space, Pressed = true });
+host.Tick(1.0 / 60.0);
 ```
 
 ---

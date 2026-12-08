@@ -4,7 +4,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-public partial class InputPlayer
+internal partial class InputPlayer
 {
     /// <summary>True while the scene tree is paused (only when this player is inside a tree).</summary>
     public bool IsTreePaused => IsInsideTree() && GetTree().Paused;
@@ -51,7 +51,7 @@ public partial class InputPlayer
         _frameSeconds = (now - _lastFrameUsec) / 1_000_000.0;
         _frameDelta = frameDelta;
         _profileFrame = _profiler != null && _profiler.Enabled
-            ? _profiler.BeginFrame(PlayerIndex, _tick, frameDelta, _inputTime, (ulong)Math.Round(_frameStartSeconds * 1_000_000.0), now)
+            ? _profiler.BeginFrame(OwningUser?.Id.ToString() ?? $"player {PlayerIndex}", OwningUser?.Name ?? Name, _tick, frameDelta, _inputTime, (ulong)Math.Round(_frameStartSeconds * 1_000_000.0), now)
             : null;
         _lastFrameUsec = now;
         _frameTime = 0;
@@ -63,7 +63,9 @@ public partial class InputPlayer
 
             // Input events, one at a time.
             int steps = 0;
-            while (steps < MaxStepsPerTick && Raw.NextEventStep(_stepKeys, out double fraction))
+            // A user closed from its own callback (CallbacksSuspended) evaluates no further event: what was not
+            // evaluated yet is discarded when the close finishes, and what is held is cut off as of this step.
+            while (steps < MaxStepsPerTick && !CallbacksSuspended && Raw.NextEventStep(_stepKeys, out double fraction))
             {
                 steps++;
                 double at = Math.Max(_frameTime, fraction * frameDelta);
@@ -86,6 +88,7 @@ public partial class InputPlayer
                     Raw.ObserveStep();
                     Dispatch(final: false);
                     ReplanIfChanged();
+                    if (CallbacksSuspended) break;   // closed before the event: it stays unevaluated
                 }
 
                 // The event happens.
@@ -97,6 +100,7 @@ public partial class InputPlayer
                 Dispatch(final: false);
                 Raw.EndStep();
                 ReplanIfChanged();
+                RunAfterStep();
             }
 
             // The frame: every action, with the frame's per-frame amounts.
@@ -110,6 +114,7 @@ public partial class InputPlayer
             Dispatch(final: true);
             Raw.EndStep();
             _finalStep = false;
+            RunAfterStep();
             LastTickSteps = steps + 1;
         }
         finally
@@ -125,6 +130,7 @@ public partial class InputPlayer
         _delta = frameDelta;
         _inputTime += frameDelta;
 
+        RunAfterStep();   // anything asked for outside the steps (a failed tick, a callback of the outputs)
         AfterTickOutputs();
         EndTick();   // injections made during the tick (fire-action markers included) become the next tick's
         EndTickRecording();
@@ -487,7 +493,7 @@ public partial class InputPlayer
         if (!resolved.Enabled) return;
         if (_activeMode != null && !_activeMode.Allows(resolved.Groups)) return;   // not in the active mode's groups (as the layout has them)
 
-        var source = EffectiveSource(binding, resolved.RebindId, resolved.Source);
+        var source = EffectiveSource(resolved);
         if (source != null && source.Kind == SourceKind.Composite && source.FindPartCycle() is { } cycle)
         {
             // A composite holding itself would never finish reading: the binding reads nothing (the validator reports it).
@@ -608,9 +614,20 @@ public partial class InputPlayer
         foreach (var pair in _injections)
             if (pair.Value.Continuous || pair.Value.HasPeak) AddTickAction(pair.Key);
 
-        // Actions that are still active but no longer bound must be ticked so they finish.
-        foreach (var pair in _states)
-            if (pair.Value.IsActive) AddTickAction(pair.Key);
+        // Let detached actions finish, then keep their history only while a caller still owns the action.
+        _retiredActions.Clear();
+        foreach (var (action, state) in _states)
+        {
+            if (state.IsActive) AddTickAction(action);
+            else if (state.LastTick != _tick && !_tickActionSet.Contains(action)) _retiredActions.Add(action);
+        }
+        foreach (var action in _retiredActions)
+            if (_states.Remove(action, out var state))
+            {
+                _dormantStates.Add(action, state);
+                RetireIntoFrames(action, state);
+            }
+        _retiredActions.Clear();
     }
 
     private void UpdateIgnoredAll()
@@ -646,11 +663,36 @@ public partial class InputPlayer
     {
         bool pass = state.PassBinding != null && !_finalStep && state.Action?.Evaluation == ActionEvaluation.PassThrough;
         var binding = pass ? state.PassBinding : state.SourceBinding;
+        var context = pass ? state.PassContext : state.SourceContext;
         var keys = pass ? state.PassKeys : state.SourceKeys;
         SourceKey? source = keys != null && Raw.TryStrongestChannel(keys, out var exact) ? exact : null;
-        var device = source.HasValue && GetParent() is EnhancedInput system ? system.GetDeviceForChannel(source.Value) : null;
-        return new InputProvenance(binding, source, device, pass);
+        return new InputProvenance(binding, context, source, DeviceOf(source), pass);
     }
+
+    /// <summary>The device a channel belongs to, through the host (null without one or for an unknown channel).</summary>
+    internal InputDeviceInfo DeviceOf(SourceKey? source)
+        => source.HasValue && _host is { } system && IsInstanceValid(system) ? system.GetDeviceForChannel(source.Value) : null;
+
+    // The host this runtime is a child of, kept as it is parented: frame publication resolves devices for every action,
+    // and asking the engine for the parent each time is a call across to native code per action per publication.
+    private EnhancedInput _host;
+
+    /// <inheritdoc/>
+    public override void _Notification(int what)
+    {
+        if (what == NotificationParented) _host = GetParent() as EnhancedInput;
+        else if (what == NotificationUnparented) _host = null;
+    }
+
+    /// <summary>The strongest channel an action's input comes from now, for its provenance (null when none).</summary>
+    internal SourceKey? SourceOf(ActionState state)
+        => state.SourceKeys != null && Raw.TryStrongestChannel(state.SourceKeys, out var exact) ? exact : null;
+
+    /// <summary>
+    /// The user this runtime runs for, or null for a player. A user's events carry its handle, and its action signals
+    /// and sequence events are raised on the handle, not on this node.
+    /// </summary>
+    internal UserState OwningUser;
 
     /// <summary>The player's clock, in seconds, at the step being evaluated.</summary>
     private double StepClock => _frameStartSeconds + (_frameDelta > 0 ? _frameTime / _frameDelta * _frameSeconds : 0.0);
@@ -724,7 +766,11 @@ public partial class InputPlayer
 
     private void Raise(EnhancedInputAction action, ActionState state, ActionEvents flag)
     {
-        var args = new ActionEventArgs(this, action, flag, state, Provenance(state), StepClock);
+        if (CallbacksSuspended) return;
+        var origin = Provenance(state);
+        var user = OwningUser?.View();
+        var args = new ActionEventArgs(OwningUser == null ? this : null, user, action, flag, state, origin, StepClock);
+        state.Log(_tick, new ActionEventRecord(flag, args.Timestamp, args.EndReason, origin));
 
         if (_subscriptions.TryGetValue(action, out var list))
         {
@@ -732,13 +778,14 @@ public partial class InputPlayer
             for (int i = 0; i < count && i < list.Count; i++)
             {
                 var subscription = list[i];
-                if (!subscription.IsActive || (subscription.Events & flag) == 0) continue;
+                if (CallbacksSuspended) return;
+                if (!subscription.Active || (subscription.EventMask & flag) == 0) continue;
                 try { subscription.Callback(args); }
                 catch (Exception e) { GD.PushError($"[GodotEnhancedInput] {action} {flag} callback threw: {e}"); }
             }
         }
 
-        if (ActionEventRaised != null)
+        if (ActionEventRaised != null && !CallbacksSuspended)
         {
             try { ActionEventRaised(args); }
             catch (Exception e) { GD.PushError($"[GodotEnhancedInput] ActionEventRaised handler threw: {e}"); }
@@ -753,7 +800,15 @@ public partial class InputPlayer
             _ => SignalName.ActionCanceled,
         };
         if (ActionEventsOf(action) is { Count: > 0 } && MomentOf(flag) is { } moment) QueueActionMoment(action, moment);   // the action's own events
-        if (!EmitActionSignals) return;
+        if (!EmitActionSignals || CallbacksSuspended) return;
+        // A user's signals are its handle's: the one a script connects to (skipped when no handle is held).
+        GodotObject target = this;
+        if (OwningUser != null)
+        {
+            if (OwningUser.ExistingView is not { } view) return;
+            target = view;
+            signal = UserSignalOf(flag);
+        }
         // The argument list and the action's variant are reused, so emitting does not allocate.
         if (!state.SignalArgReady)
         {
@@ -761,9 +816,18 @@ public partial class InputPlayer
             state.SignalArgReady = true;
         }
         _signalArgs[0] = state.SignalArg;
-        EmitSignal(signal, _signalArgs);
+        target.EmitSignal(signal, _signalArgs);
         _signalArgs[0] = default;
     }
+
+    private static StringName UserSignalOf(ActionEvents flag) => flag switch
+    {
+        ActionEvents.Started => InputUser.SignalName.ActionStarted,
+        ActionEvents.Ongoing => InputUser.SignalName.ActionOngoing,
+        ActionEvents.Triggered => InputUser.SignalName.ActionTriggered,
+        ActionEvents.Completed => InputUser.SignalName.ActionCompleted,
+        _ => InputUser.SignalName.ActionCanceled,
+    };
 
     private readonly Variant[] _signalArgs = new Variant[1];
 
@@ -777,14 +841,21 @@ public partial class InputPlayer
     private void PurgeInactiveSubscriptions()
     {
         foreach (var list in _subscriptions.Values)
-            list.RemoveAll(static s => !s.IsActive);
+            list.RemoveAll(static s => !s.Active);
     }
 
     private void EndTick()
     {
         Raw.EndTick();
         // This tick's injections are spent; those made while it ran (callbacks, fire-action events) are the next tick's.
-        foreach (var injection in _injections.Values) injection.EndTick();
+        _retiredActions.Clear();
+        foreach (var (action, injection) in _injections)
+        {
+            injection.EndTick();
+            if (!injection.Continuous && !injection.HasPeak) _retiredActions.Add(action);
+        }
+        foreach (var action in _retiredActions) _injections.Remove(action);
+        _retiredActions.Clear();
     }
 }
 

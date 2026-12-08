@@ -140,6 +140,7 @@ public sealed class ActionState
     internal ulong FrameDispatchTick;
     internal ActionValue LastDispatchedValue;
     internal ActionBinding PassBinding;
+    internal EnhancedInputMappingContext PassContext;
     internal SourceKey[] PassKeys;
     internal ActionValue PassValue;
     internal SourceKey[] SourceKeys;
@@ -194,6 +195,9 @@ public sealed class ActionState
     /// (<see cref="InputPlayer.SetInjectedInputOwner"/>) rather than a binding.
     /// </summary>
     public bool ExplicitOwnerIsInjection { get; internal set; }
+
+    /// <summary>A user's explicit owner, by address (context and binding id): set through <see cref="InputUserOwnership"/>.</summary>
+    internal BindingAddress ExplicitOwnerAddress;
 
     // The injected input gave the value last time and owns the action (structured kinds).
     internal bool OwnerIsInjection;
@@ -321,8 +325,30 @@ public sealed class ActionState
         if (down && !IsInputDown) edges = InputEdges.Pressed;
         else if (!down && IsInputDown && !cut.HasValue) edges = InputEdges.Released;
         IsInputDown = down;
-        if (!sameTick) InputEdges = edges;
+        if (!sameTick)
+        {
+            InputEdges = edges;
+            TickPresses = TickReleases = 0;
+        }
         else InputEdges |= edges;
+        if (edges == InputEdges.Pressed) TickPresses++;
+        else if (edges == InputEdges.Released) TickReleases++;
+    }
+
+    // Counts and the ordered log of the latest tick (api-proposal.md §2.5): edges counted as the input goes down or up,
+    // events logged as they are dispatched (LogTick says which tick the log is of). Read through ActionSnapshot.
+    internal int TickPresses, TickReleases;
+    internal readonly System.Collections.Generic.List<ActionEventRecord> TickLog = new();
+    internal ulong LogTick;
+
+    internal void Log(ulong tick, in ActionEventRecord record)
+    {
+        if (LogTick != tick)
+        {
+            TickLog.Clear();
+            LogTick = tick;
+        }
+        TickLog.Add(record);
     }
 
     /// <summary>This evaluation only carried an earlier state to the frame's end: it raises no new events.</summary>
@@ -337,6 +363,8 @@ public sealed class ActionState
         StepEvents = ActionEvents.None;
         IsInputDown = false;
         InputEdges = InputEdges.None;
+        TickPresses = TickReleases = 0;
+        TickLog.Clear();
         ElapsedSeconds = 0;
         TriggeredSeconds = 0;
         _kind = Action?.ValueKind ?? ActionValueKind.Digital;
@@ -391,35 +419,57 @@ public readonly struct InputSample
     public override string ToString() => IsValid ? $"{Value}{(IsTracked ? " (tracked)" : "")} @ {Timestamp:0.###}s" : "no reading";
 }
 
-/// <summary>Where an action event came from (see <see cref="ActionEventArgs"/>).</summary>
-internal readonly struct InputProvenance
+/// <summary>
+/// Where an action's input came from (api-proposal.md §2.9): the binding with its context, the exact channel, the device,
+/// and whether the event is one binding's own input (pass-through). Empty for input injected from code.
+/// </summary>
+public readonly struct InputProvenance
 {
-    public InputProvenance(ActionBinding binding, SourceKey? source, InputDeviceInfo device, bool passThrough)
+    internal InputProvenance(ActionBinding binding, EnhancedInputMappingContext context, SourceKey? source, InputDeviceInfo device, bool passThrough)
     {
         Binding = binding;
+        Context = context;
         Source = source;
         Device = device;
+        DeviceId = device?.Id ?? string.Empty;
         PassThrough = passThrough;
     }
 
+    /// <summary>The binding resource the input came from, or null.</summary>
     public ActionBinding Binding { get; }
+
+    /// <summary>The context that binding was read in, or null.</summary>
+    public EnhancedInputMappingContext Context { get; }
+
+    /// <summary>The binding's address (context and binding id); empty for injected input.</summary>
+    public BindingAddress Address => BindingAddress.OrNone(Context, Binding);
+
+    /// <summary>The exact channel (key, button, axis with its device or finger), when known.</summary>
     public SourceKey? Source { get; }
+
+    /// <summary>
+    /// The device the input came from, when known, as it was resolved when the provenance was taken: a later reconnect
+    /// that reuses the device's index never changes it. This is the registry's live record: its connection state can change.
+    /// </summary>
     public InputDeviceInfo Device { get; }
 
-    /// <summary>The event is one binding's own input (pass-through): its value is the state's pass value.</summary>
+    /// <summary>The device's stable identity (<see cref="InputDeviceInfo.Id"/>) when the provenance was taken; empty when unknown.</summary>
+    public string DeviceId { get; }
+
+    /// <summary>The event is one binding's own input (pass-through): its value is that binding's.</summary>
     public bool PassThrough { get; }
 }
 
 /// <summary>Passed to action callbacks: one event of one action.</summary>
 public readonly struct ActionEventArgs
 {
-    /// <summary>Creates event arguments from an action's state.</summary>
-    public ActionEventArgs(InputPlayer player, EnhancedInputAction action, ActionEvents @event, ActionState state)
-        : this(player, action, @event, state, default, state?.LastChangeTime ?? 0) { }
+    internal ActionEventArgs(InputPlayer player, EnhancedInputAction action, ActionEvents @event, ActionState state)
+        : this(player, null, action, @event, state, default, state?.LastChangeTime ?? 0) { }
 
-    internal ActionEventArgs(InputPlayer player, EnhancedInputAction action, ActionEvents @event, ActionState state, InputProvenance origin, double timestamp)
+    internal ActionEventArgs(InputPlayer player, InputUser user, EnhancedInputAction action, ActionEvents @event, ActionState state, InputProvenance origin, double timestamp)
     {
         Player = player;
+        User = user;
         Action = action;
         Event = @event;
         Value = origin.PassThrough ? state.PassValue : state.Value;
@@ -427,6 +477,7 @@ public readonly struct ActionEventArgs
         ElapsedSeconds = state.ElapsedSeconds;
         TriggeredSeconds = state.TriggeredSeconds;
         Binding = origin.Binding;
+        BindingAddress = origin.Address;
         Source = origin.Source;
         Device = origin.Device;
         Timestamp = timestamp;
@@ -438,6 +489,9 @@ public readonly struct ActionEventArgs
     /// whose input changed). Null for input injected from code.
     /// </summary>
     public ActionBinding Binding { get; }
+
+    /// <summary>The binding's address: its context and id (empty for input injected from code).</summary>
+    public BindingAddress BindingAddress { get; }
 
     /// <summary>The exact channel the input came from (key, button, axis with its device or finger), when known.</summary>
     public SourceKey? Source { get; }
@@ -451,8 +505,10 @@ public readonly struct ActionEventArgs
     /// <summary>For <see cref="ActionEvents.Completed"/> and <see cref="ActionEvents.Canceled"/>: why the action ended.</summary>
     public InputEndReason? EndReason { get; }
 
-    /// <summary>The player the event belongs to.</summary>
-    public InputPlayer Player { get; }
+    /// <summary>The user the event belongs to (null only for an internal runtime's event).</summary>
+    public InputUser User { get; }
+
+    internal InputPlayer Player { get; }
 
     /// <summary>The action.</summary>
     public EnhancedInputAction Action { get; }

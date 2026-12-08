@@ -5,7 +5,8 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// Base for on-screen controls. Follows fingers that start inside the control (and, optionally, the
-/// left mouse button for testing on desktop), writes to a named virtual control of a player, and
+/// left mouse button for testing on desktop), writes to a named virtual control of a user (the
+/// <see cref="InputUserNode"/> that <see cref="UserNode"/> points to, or <see cref="User"/> set in code), and
 /// marks the events it uses as handled so they do not also act as gameplay touches or clicks. Bind
 /// the control's name with an <see cref="InputSource"/> of kind <see cref="SourceKind.Virtual"/>.
 /// </summary>
@@ -16,8 +17,24 @@ public abstract partial class TouchControl : Control
     /// <summary>Pointer id used for the mouse.</summary>
     public const int MousePointer = -100;
 
-    /// <summary>The player this control writes to (when <see cref="TargetPlayer"/> is not set).</summary>
-    [Export(PropertyHint.Range, "0,15,1")] public int PlayerIndex { get; set; }
+    private NodePath _userNode = new();
+    private UserRef _user;
+    private UserRef _writer;
+
+    /// <summary>
+    /// The <see cref="InputUserNode"/> whose user this control writes to (when <see cref="User"/> is not set). Changed
+    /// while pressed, what the control held is cut off on the old user (<see cref="InputEndReason.DeviceReassigned"/>).
+    /// </summary>
+    [Export]
+    public NodePath UserNode
+    {
+        get => _userNode;
+        set
+        {
+            CutOff(InputEndReason.DeviceReassigned);
+            _userNode = value ?? new NodePath();
+        }
+    }
 
     /// <summary>The virtual control name this control writes, e.g. "touch_move".</summary>
     [Export] public string ControlName { get; set; } = string.Empty;
@@ -28,14 +45,51 @@ public abstract partial class TouchControl : Control
     /// <summary>When the control is shown.</summary>
     [Export] public TouchControlVisibility Visibility { get; set; } = TouchControlVisibility.Always;
 
-    /// <summary>The player to write to; overrides <see cref="PlayerIndex"/> (useful in tests and split screen).</summary>
-    public InputPlayer TargetPlayer { get; set; }
+    /// <summary>
+    /// The user to write to, set in code; wins over <see cref="UserNode"/> (split screen, a joined user). Changed while
+    /// pressed, what the control held is cut off on the old user (<see cref="InputEndReason.DeviceReassigned"/>).
+    /// </summary>
+    public InputUser User
+    {
+        get => _user.Get();
+        set
+        {
+            var kept = UserRef.Of(value);   // by its id: a disposed handle does not lose the user
+            if (kept.Same(_user)) return;
+            CutOff(InputEndReason.DeviceReassigned);
+            _user = kept;
+        }
+    }
 
     /// <summary>Pointers (finger indices, or <see cref="MousePointer"/>) this control is following.</summary>
     protected readonly HashSet<int> Pointers = new();
 
-    /// <summary>The player written to, or null.</summary>
-    protected InputPlayer Player => TargetPlayer != null && IsInstanceValid(TargetPlayer) ? TargetPlayer : EnhancedInput.Instance?.GetPlayer(PlayerIndex);
+    /// <summary>The open user written to (<see cref="User"/>, else <see cref="UserNode"/>'s), or null: there is no default user.</summary>
+    public InputUser TargetUser => InputUserNode.Resolve(this, _user, UserNode);
+
+    /// <summary>
+    /// The user a press writes to: the target when the first pointer went down, kept until the last is up, so a press,
+    /// its moves and its release reach the same user. Null when that user closed (its input went with it).
+    /// </summary>
+    protected InputUser Writer => _writer.Get();
+
+    /// <summary>The virtual controls this control writes (cut off together); <see cref="ControlName"/> by default.</summary>
+    protected virtual IEnumerable<string> WrittenControls
+    {
+        get { if (!string.IsNullOrEmpty(ControlName)) yield return ControlName; }
+    }
+
+    // Ends a press that will not be released where it started: its pointers are let go without writing, and what the
+    // control held on its user is cut off, never released.
+    private void CutOff(InputEndReason reason)
+    {
+        if (Pointers.Count == 0) return;
+        var writer = Writer;
+        _writer = default;   // the pointers' ends write nowhere
+        ReleaseAll();
+        if (writer == null) return;
+        foreach (var name in WrittenControls) writer.CancelVirtualControl(name, reason);
+    }
 
     /// <summary>Keep the control inside the screen's safe area (notches, rounded corners, system bars). On by default.</summary>
     [Export] public bool KeepInSafeArea { get; set; } = true;
@@ -94,16 +148,14 @@ public abstract partial class TouchControl : Control
     /// <inheritdoc/>
     public override void _Notification(int what)
     {
-        // Hidden, removed, or the app lost focus / was suspended: fingers may never send their release.
+        // Hidden, removed, or the app lost focus / was suspended: fingers may never send their release. None of these is
+        // a release: what the control held is cut off.
         if (what == NotificationVisibilityChanged && !IsVisibleInTree() || what == NotificationExitTree)
-            ReleaseAll();
+            CutOff(InputEndReason.Cleared);
         else if (what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut || what == NotificationApplicationPaused)
         {
             // Fingers lost to focus loss or suspension were not lifted: cut the control off, do not release it.
-            bool held = Pointers.Count > 0;
-            ReleaseAll();
-            if (held && !string.IsNullOrEmpty(ControlName))
-                Player?.CancelVirtualControl(ControlName, what == NotificationApplicationPaused ? InputEndReason.ApplicationSuspended : InputEndReason.FocusLost);
+            CutOff(what == NotificationApplicationPaused ? InputEndReason.ApplicationSuspended : InputEndReason.FocusLost);
         }
     }
 
@@ -117,8 +169,10 @@ public abstract partial class TouchControl : Control
 
         switch (@event)
         {
+            case InputEventScreenTouch { Canceled: true } touch:
+                return CancelPointer(touch.Index, InputEndReason.SystemCanceled);   // the system took the contact away
             case InputEventScreenTouch touch:
-                return Pointer(touch.Index, touch.Position, touch.Pressed && !touch.Canceled, isPress: true, Vector2.Zero);
+                return Pointer(touch.Index, touch.Position, touch.Pressed, isPress: true, Vector2.Zero);
             case InputEventScreenDrag drag:
                 return Pointer(drag.Index, drag.Position, true, isPress: false, drag.Relative);
             case InputEventMouseButton mouse when AcceptMouse && mouse.ButtonIndex == MouseButton.Left && mouse.Device != InputEvent.DeviceIdEmulation:
@@ -137,7 +191,12 @@ public abstract partial class TouchControl : Control
         if (isPress && down)
         {
             if (following || !new Rect2(Vector2.Zero, Size).HasPoint(local)) return following;
-            if (!OnPointerDown(id, local)) return false;
+            if (Pointers.Count == 0) _writer = UserRef.Of(TargetUser);   // the press's user, until its last pointer is up
+            if (!OnPointerDown(id, local))
+            {
+                if (Pointers.Count == 0) _writer = default;
+                return false;
+            }
             Pointers.Add(id);
             QueueRedraw();
             return true;
@@ -149,11 +208,31 @@ public abstract partial class TouchControl : Control
         {
             Pointers.Remove(id);
             OnPointerUp(id);
+            if (Pointers.Count == 0) _writer = default;
         }
         else
         {
             OnPointerMove(id, local, relative);
         }
+        QueueRedraw();
+        return true;
+    }
+
+    // A contact the system canceled: never a release. The last one held cuts the control off; one of several is let go
+    // without a write (the others still hold the control).
+    private bool CancelPointer(int id, InputEndReason reason)
+    {
+        if (!Pointers.Contains(id)) return false;
+        if (Pointers.Count == 1)
+        {
+            CutOff(reason);
+            return true;
+        }
+        var writer = _writer;
+        _writer = default;   // this pointer's end writes nothing
+        Pointers.Remove(id);
+        OnPointerUp(id);
+        _writer = writer;
         QueueRedraw();
         return true;
     }
@@ -167,6 +246,7 @@ public abstract partial class TouchControl : Control
             Pointers.Remove(id);
             OnPointerUp(id);
         }
+        _writer = default;
         QueueRedraw();
     }
 
@@ -178,4 +258,14 @@ public abstract partial class TouchControl : Control
 
     /// <summary>A followed pointer was released.</summary>
     protected abstract void OnPointerUp(int pointer);
+
+    // ------------------------------------------------------------------
+    //  GDScript
+    // ------------------------------------------------------------------
+
+    /// <summary>GDScript: the open user the control writes to now, or null.</summary>
+    public InputUser get_user() => TargetUser;
+
+    /// <summary>GDScript: sets the user to write to (null: the <see cref="UserNode"/>'s).</summary>
+    public void set_user(InputUser user) => User = user;
 }

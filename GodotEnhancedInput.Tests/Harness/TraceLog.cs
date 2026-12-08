@@ -10,6 +10,8 @@ public sealed class ActionSample
     public string Action { get; set; }
     public TriggerPhase Phase { get; set; }
     public float[] Value { get; set; } = new float[4];
+    public float[] Pose { get; set; }
+    public ActionValueFlags Flags { get; set; }
     public InputEdges Edges { get; set; }
     public bool Down { get; set; }
 
@@ -18,14 +20,15 @@ public sealed class ActionSample
 
     public bool SameAs(ActionSample other, float tolerance)
     {
-        if (other == null || Phase != other.Phase || Edges != other.Edges || Down != other.Down || Cut != other.Cut) return false;
+        if (other == null || Phase != other.Phase || Edges != other.Edges || Down != other.Down || Cut != other.Cut || Flags != other.Flags) return false;
         for (int i = 0; i < 4; i++)
             if (!(Math.Abs(Value[i] - other.Value[i]) <= tolerance)) return false;
-        return true;
+        if (Pose == null || other.Pose == null) return Pose == other.Pose;
+        return Pose.Length == other.Pose.Length && Pose.Zip(other.Pose).All(pair => Math.Abs(pair.First - pair.Second) <= tolerance);
     }
 
     public override string ToString()
-        => $"{Action}: {Phase} ({string.Join(", ", Value.Select(v => v.ToString("0.#####")))}) edges {Edges}{(Down ? " down" : "")}{(Cut is { } c ? $" cut {c}" : "")}";
+        => $"{Action}: {Phase} ({string.Join(", ", Value.Select(v => v.ToString("0.#####")))}){(Pose != null ? $" pose ({string.Join(", ", Pose)}) flags {Flags}" : "")} edges {Edges}{(Down ? " down" : "")}{(Cut is { } c ? $" cut {c}" : "")}";
 }
 
 /// <summary>An event a step dispatched, in dispatch order.</summary>
@@ -101,7 +104,7 @@ public sealed class TraceLog
 }
 
 /// <summary>The first place two logs disagree.</summary>
-public sealed record TraceDivergence(int StepIndex, string What, TraceStep Expected, TraceStep Actual)
+public sealed record TraceDivergence(int StepIndex, string What, TraceStep Expected, TraceStep Actual, string Identity)
 {
     public override string ToString()
         => $"logs diverge at step #{StepIndex}: {What}\n  expected: {Expected?.ToString() ?? "(no step)"}\n  actual:   {Actual?.ToString() ?? "(no step)"}";
@@ -125,9 +128,9 @@ public static class TraceComparer
         {
             var e = i < expected.Steps.Count ? expected.Steps[i] : null;
             var a = i < actual.Steps.Count ? actual.Steps[i] : null;
-            if (e == null || a == null) return new TraceDivergence(i, e == null ? "an extra step" : "a missing step", e, a);
+            if (e == null || a == null) return new TraceDivergence(i, e == null ? "an extra step" : "a missing step", e, a, e == null ? $"extra step/{a.User}/{a.Kind}" : $"missing step/{e.User}/{e.Kind}");
             if (e.User != a.User || e.Tick != a.Tick || e.Step != a.Step || e.Kind != a.Kind || Math.Abs(e.Time - a.Time) > 1e-9)
-                return new TraceDivergence(i, $"a different step ({e.Where} vs {a.Where})", e, a);
+                return new TraceDivergence(i, $"a different step ({e.Where} vs {a.Where})", e, a, $"step/{e.User}/{e.Kind}/{a.User}/{a.Kind}");
 
             foreach (var sample in e.Changed) expectedStates[(e.User, sample.Action)] = sample;
             foreach (var sample in a.Changed) actualStates[(a.User, sample.Action)] = sample;
@@ -137,17 +140,19 @@ public static class TraceComparer
                 actualStates.TryGetValue((a.User, name), out var aS);
                 es ??= Idle(name);
                 aS ??= Idle(name);
-                if (!es.SameAs(aS, tolerance)) return new TraceDivergence(i, $"{name}: expected {es}, got {aS}", e, a);
+                if (!es.SameAs(aS, tolerance)) return new TraceDivergence(i, $"{name}: expected {es}, got {aS}", e, a, $"sample/{e.User}/{name}");
             }
 
             if (e.Events.Count != a.Events.Count)
-                return new TraceDivergence(i, $"{e.Events.Count} events expected, {a.Events.Count} dispatched", e, a);
+                return new TraceDivergence(i, $"{e.Events.Count} events expected, {a.Events.Count} dispatched", e, a, $"event count/{e.User}/{EventsOf(e)}/{EventsOf(a)}");
             for (int k = 0; k < e.Events.Count; k++)
                 if (!e.Events[k].SameAs(a.Events[k]))
-                    return new TraceDivergence(i, $"event {k}: expected {e.Events[k]}, got {a.Events[k]}", e, a);
+                    return new TraceDivergence(i, $"event {k}: expected {e.Events[k]}, got {a.Events[k]}", e, a, $"event/{e.User}/{e.Events[k]}/{a.Events[k]}");
         }
         return null;
     }
+
+    private static string EventsOf(TraceStep step) => string.Join(",", step.Events);
 
     private static ActionSample Idle(string action) => new() { Action = action };
 

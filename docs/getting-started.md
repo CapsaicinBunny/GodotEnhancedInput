@@ -56,56 +56,85 @@ and `Startup Contexts`. In **Project Settings**, assign the configuration to
 
 ## 4. Read input
 
-Create a scene with a **Node2D** named **Player** and attach the script for your preferred
-language. Add a visible child, such as a **Sprite2D** with a texture, so you can see it move.
-In either language, assign `move.tres` and `jump.tres` to the exported **Move** and **Jump**
-properties in the Inspector.
+    private InputUser _user;
 
-# [GDScript](#tab/gdscript)
+    public override void _Ready()
+    {
+        // A user for the game window's keyboard, mouse and touch.
+        _user = EnhancedInput.Instance.CreateUser(InputRoute.ForWindow(GetWindow()));
+        // Everything added to the scope is released when this node leaves the tree.
+        var input = _user.CreateScope(this);
+        input.PushContext(Gameplay);
+        input.OnTriggered(Jump, DoJump);
+    }
+
+    public override void _ExitTree() => _user.Close();
+
+    public override void _PhysicsProcess(double delta)
+    {
+        Vector2 move = _user.Physics.Read<Vector2>(Move);   // up is −Y, like Input.GetVector
+        Vector2 look = _user.Physics.Read<Vector2>(Look);
+        if (_user.Physics.WasPressed(Jump)) { /* … polling works too */ }
+    }
 
 ```gdscript
 extends Node2D
 
-@export var move: EnhancedInputAction
-@export var jump: EnhancedInputAction
+Every read goes through a user; for local multiplayer, make one per player with its own route
+([users](players-and-touch.md#users)). The autoload ticks once per frame before physics and process, so
+both see the same input; `user.Physics` is the physics loop's view of it (a press is seen once per step).
 
 func _physics_process(delta: float) -> void:
     var direction: Vector2 = EnhancedInput.get_vector(move)
     position += direction * 200.0 * delta
 
-    if EnhancedInput.was_pressed_in_physics(jump):
-        print("Jump pressed")
+```csharp
+var jump = EnhancedInputAction.Button("jump");
+var move = EnhancedInputAction.Axis2D("move");
+var fire = EnhancedInputAction.Button("fire");
+
+var gameplay = EnhancedInputMappingContext.Create("gameplay")
+    .Bind(move, "wasd", "pad:left_stick")
+    .Bind(jump, "key:space", "pad:a");
+gameplay.Add(fire, "mouse:left").Pressed();
+gameplay.Add(fire, "pad:rt").Hold(0.4f);
+
+user.PushContext(gameplay);
 ```
 
-# [C#](#tab/csharp)
+Source paths are listed in [sources and devices](sources-and-devices.md).
+
+### Or one configuration for the whole game
+
+*New Resource…* → `EnhancedInputConfig` (`game_input.tres`): list the actions, the contexts, the
+contexts active from the start, the control schemes (`InputMode`s), default settings, haptic effects
+and touch layouts. Set it on the autoload's *Configuration* and every user it makes is set up with it; switch
+contexts by id or name:
 
 ```csharp
-using Godot;
-using GodotEnhancedInput;
+var vehicle = user.PushContext("vehicle");   // a hold: vehicle.Release() ends it
+```
+
+## 5. Add a menu on top
 
 public partial class Player : Node2D
 {
     [Export] public EnhancedInputAction Move { get; set; }
     [Export] public EnhancedInputAction Jump { get; set; }
 
-    public override void _PhysicsProcess(double delta)
-    {
-        var input = EnhancedInput.DefaultPlayer;
-        Vector2 direction = input.ReadVector2(Move);
-        Position += direction * 200f * (float)delta;
-
-        if (input.PhysicsFrame.WasPressed(Jump))
-        {
-            GD.Print("Jump pressed");
-        }
-    }
-}
+```csharp
+_menuInput = _user.PushContext(Menu, priority: 100,
+    new ContextOptions { IgnoreHeldSourcesUntilReleased = true });
+// …
+_menuInput.Release();   // back to gameplay
 ```
 
 ---
 
-Run the scene. WASD or the left stick moves the sprite. Space or the gamepad's A button prints
-one message per press. The jump check uses the input edge for the current physics step.
+```csharp
+_hint.Text = $"Press {_user.Prompts.Text(Jump)} to jump";   // "Space", or "A" once a pad is used
+_user.Prompts.InputDeviceChanged += (kind, pad) => _hint.Text = $"Press {_user.Prompts.Text(Jump)} to jump";
+```
 
 > [!IMPORTANT]
 > If input stays idle, check these settings:
@@ -116,10 +145,10 @@ one message per press. The jump check uses the input edge for the current physic
 
 ## Next
 
-- [Concepts](concepts.md) explains action values, context priorities, scopes, and input events.
-- [Triggers](triggers.md) and [Modifiers](modifiers.md) cover when actions fire and how input values
-  change.
-- [Rebinding](rebinding.md) and [Prompts and debugging](prompts-and-debugging.md) cover settings
-  menus, button prompts, and the debug overlay.
-- Explore the generated [EnhancedInput](xref:GodotEnhancedInput.EnhancedInput) and
-  [InputPlayer](xref:GodotEnhancedInput.InputPlayer) API pages.
+- [Concepts](concepts.md) — how contexts, the tick, phases and events fit together; ids,
+  configurations, evaluation policies, where events came from, scopes
+- [Triggers](triggers.md) and [modifiers](modifiers.md) — the full sets
+- [Rebinding](rebinding.md), [users and touch](players-and-touch.md),
+  [prompts and debugging](prompts-and-debugging.md)
+- [Godot integration](godot-integration.md) — InputMap, `InputEventAction`, GUI focus, headless tests
+- The demo: `addons/godot_enhanced_input_demo/demo.tscn`

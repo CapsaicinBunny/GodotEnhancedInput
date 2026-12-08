@@ -6,15 +6,17 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A debug overlay: shows <see cref="InputPlayer.DescribeState"/> for one player or all of them,
-/// refreshed every frame, with the most recent action events underneath. Toggle it with
-/// <see cref="ToggleKey"/> (F3 by default); the key is not consumed. Drop it into any scene.
+/// A debug overlay: shows <see cref="InputUserDiagnostics.DescribeState"/> for one user (<see cref="User"/> set in code,
+/// else the <see cref="InputUserNode"/> at <see cref="UserNode"/>) or, with neither set, for every user of its host,
+/// refreshed every frame, with the most recent action events underneath. Toggle it with <see cref="ToggleKey"/> (F3 by
+/// default); the key is not consumed. Drop it into any scene. An adapter (api-proposal.md §6) built on the public user
+/// API only.
 /// </summary>
 [GlobalClass]
 public partial class InputDebugOverlay : CanvasLayer
 {
-    /// <summary>Which player to show; −1 for all.</summary>
-    [Export(PropertyHint.Range, "-1,15,1")] public int PlayerIndex { get; set; } = -1;
+    /// <summary>The <see cref="InputUserNode"/> whose user to show (when <see cref="User"/> is not set); empty: every user of the host.</summary>
+    [Export] public NodePath UserNode { get; set; } = new();
 
     /// <summary>Physical key that shows and hides the overlay. <see cref="Key.None"/> disables it.</summary>
     [Export] public Key ToggleKey { get; set; } = Key.F3;
@@ -31,8 +33,17 @@ public partial class InputDebugOverlay : CanvasLayer
     /// <summary>Font size of the overlay text.</summary>
     [Export] public int FontSize { get; set; } = 12;
 
-    /// <summary>The system to show; defaults to <see cref="EnhancedInput.Instance"/>.</summary>
-    public EnhancedInput System { get; set; }
+    private UserRef _user;
+
+    /// <summary>The user to show, set in code; wins over <see cref="UserNode"/>. Kept by its id: a disposed handle does not lose it.</summary>
+    public InputUser User
+    {
+        get => _user.Get();
+        set => _user = UserRef.Of(value);
+    }
+
+    /// <summary>The host whose users are shown when no user is set; defaults to <see cref="EnhancedInput.Instance"/>.</summary>
+    public EnhancedInput Host { get; set; }
 
     /// <summary>The text shown (also when hidden, after <see cref="Refresh"/>).</summary>
     public string Text { get; private set; } = string.Empty;
@@ -41,11 +52,10 @@ public partial class InputDebugOverlay : CanvasLayer
     public IReadOnlyList<string> History => _history;
 
     private readonly List<string> _history = new();
-    private readonly HashSet<InputPlayer> _watched = new();
-    private readonly Dictionary<InputPlayer, Action<ActionEventArgs>> _handlers = new();
+    private readonly Dictionary<InputUserId, (UserRef User, Action<ActionEventArgs> Handler)> _handlers = new();
+    private readonly List<InputUser> _targets = new();
     private PanelContainer _panel;
     private Label _label;
-    private EnhancedInput _connectedSystem;
 
     /// <summary>Creates the overlay (it draws above everything, on layer 128).</summary>
     public InputDebugOverlay()
@@ -68,15 +78,7 @@ public partial class InputDebugOverlay : CanvasLayer
     }
 
     /// <inheritdoc/>
-    public override void _ExitTree()
-    {
-        foreach (var pair in _handlers)
-            if (IsInstanceValid(pair.Key)) pair.Key.ActionEventRaised -= pair.Value;
-        _handlers.Clear();
-        _watched.Clear();
-        if (_connectedSystem != null && IsInstanceValid(_connectedSystem)) _connectedSystem.PlayerAdded -= Watch;
-        _connectedSystem = null;
-    }
+    public override void _ExitTree() => Unwatch(_ => true);
 
     /// <inheritdoc/>
     public override void _Input(InputEvent @event)
@@ -95,52 +97,79 @@ public partial class InputDebugOverlay : CanvasLayer
     /// <summary>Rebuilds <see cref="Text"/> (and the label) from the current state.</summary>
     public void Refresh()
     {
-        var system = System ?? EnhancedInput.Instance;
-        if (system == null || !IsInstanceValid(system))
+        _targets.Clear();
+        bool one = _user.IsSet || UserNode != null && !UserNode.IsEmpty;
+        var host = Host ?? EnhancedInput.Instance;
+        if (one)
         {
-            Text = "No EnhancedInput instance.";
+            if (InputUserNode.Resolve(this, _user, UserNode) is { } user) _targets.Add(user);
         }
-        else
-        {
-            ConnectTo(system);
-            var text = new StringBuilder();
-            if (PlayerIndex < 0) text.Append(system.DescribeState(OnlyActiveActions));
-            else text.Append(system.GetPlayer(PlayerIndex)?.DescribeState(OnlyActiveActions) ?? $"No player {PlayerIndex}.\n");
+        else if (host != null && IsInstanceValid(host)) _targets.AddRange(host.Users);
 
-            if (HistoryLength > 0 && _history.Count > 0)
-            {
-                text.AppendLine("recent events:");
-                foreach (var line in _history) text.Append("    ").AppendLine(line);
-            }
-            Text = text.ToString();
+        Unwatch(id => !_targets.Exists(u => u.Id == id));
+        foreach (var user in _targets) Watch(user);
+
+        var text = new StringBuilder();
+        if (_targets.Count == 0)
+            text.AppendLine(one ? "No open user." : host == null || !IsInstanceValid(host) ? "No EnhancedInput host." : "No users.");
+        foreach (var user in _targets) text.Append(user.Diagnostics.DescribeState(OnlyActiveActions));
+        if (HistoryLength > 0 && _history.Count > 0)
+        {
+            text.AppendLine("recent events:");
+            foreach (var line in _history) text.Append("    ").AppendLine(line);
         }
+        Text = text.ToString();
         if (_label != null) _label.Text = Text;
     }
 
-    private void ConnectTo(EnhancedInput system)
+    // Watched by id: the user's events reach the overlay whatever becomes of the handle it was found through.
+    private void Watch(InputUser user)
     {
-        if (_connectedSystem != system)
-        {
-            if (_connectedSystem != null && IsInstanceValid(_connectedSystem)) _connectedSystem.PlayerAdded -= Watch;
-            _connectedSystem = system;
-            system.PlayerAdded += Watch;
-        }
-        foreach (var player in system.Players) Watch(player);
+        if (_handlers.ContainsKey(user.Id)) return;
+        Action<ActionEventArgs> handler = Record;
+        _handlers[user.Id] = (UserRef.Of(user), handler);
+        user.ActionEvent += handler;
     }
 
-    private void Watch(InputPlayer player)
+    private void Unwatch(Predicate<InputUserId> which)
     {
-        if (player == null || !_watched.Add(player)) return;
-        Action<ActionEventArgs> handler = e => Record(e);
-        _handlers[player] = handler;
-        player.ActionEventRaised += handler;
+        bool any = false;
+        foreach (var id in _handlers.Keys)
+            if (which(id)) { any = true; break; }
+        if (!any) return;   // the usual frame: nothing to let go, nothing allocated
+        var gone = new List<InputUserId>();
+        foreach (var id in _handlers.Keys)
+            if (which(id)) gone.Add(id);
+        foreach (var id in gone)
+        {
+            var (user, handler) = _handlers[id];
+            var live = user.Get();
+            if (live != null) live.ActionEvent -= handler;   // a closed user dropped it by itself
+            _handlers.Remove(id);
+        }
     }
 
     private void Record(ActionEventArgs e)
     {
         if (e.Event == ActionEvents.Ongoing || HistoryLength <= 0) return;
-        if (PlayerIndex >= 0 && e.Player.PlayerIndex != PlayerIndex) return;
-        _history.Add($"P{e.Player.PlayerIndex} t{e.Player.TickCount} {e.Action?.Name} {e.Event} {e.Value}");
+        var user = e.User;
+        _history.Add($"{user?.Name} t{user?.Diagnostics.TickCount} {e.Action?.Name} {e.Event} {e.Value}");
         while (_history.Count > HistoryLength) _history.RemoveAt(0);
     }
+
+    // ------------------------------------------------------------------
+    //  GDScript
+    // ------------------------------------------------------------------
+
+    /// <summary>GDScript: the user set in code, or null.</summary>
+    public InputUser get_user() => User;
+
+    /// <summary>GDScript: shows one user (null: the <see cref="UserNode"/>'s, else every user of the host).</summary>
+    public void set_user(InputUser user) => User = user;
+
+    /// <summary>GDScript: the host set in code, or null (the autoload).</summary>
+    public EnhancedInput get_host() => Host;
+
+    /// <summary>GDScript: the host whose users are shown when no user is set (null: the autoload).</summary>
+    public void set_host(EnhancedInput host) => Host = host;
 }
