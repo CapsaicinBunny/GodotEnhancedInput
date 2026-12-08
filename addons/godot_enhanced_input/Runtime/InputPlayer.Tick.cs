@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -226,17 +227,10 @@ internal partial class InputPlayer
         if (PlanIsStale()) CompilePlan();
         _polledSensors.Clear();
         _fusionWanted.Clear();
-        bool mouseRay = false, touchRay = false;
-        for (int p = 0; p < _plan.Count; p++)
-        {
-            var compiled = _plan[p];
-            if (compiled.PollsSensors) PollSensors(compiled.Source);
-            if (compiled.PointerRay == 1) mouseRay = true;
-            else if (compiled.PointerRay == 2) touchRay = true;
-        }
+        for (int i = 0; i < _sensorSources.Count; i++) PollSensors(_sensorSources[i]);
         if (_fusionWanted.Count > 0) FuseOrientations(delta);
-        if (mouseRay) PollPointerRay(0);
-        if (touchRay) PollPointerRay(1);
+        if (_pollMouseRay) PollPointerRay(0);
+        if (_pollTouchRay) PollPointerRay(1);
     }
 
     /// <summary>
@@ -341,6 +335,8 @@ internal partial class InputPlayer
         OrderEntries();
         _plan.Clear();
         _planActions.Clear();
+        _sensorSources.Clear();
+        _pollMouseRay = _pollTouchRay = false;
         _consumptionDirty = true;
         foreach (var list in _bindingsByAction.Values) list.Clear();
 
@@ -352,6 +348,10 @@ internal partial class InputPlayer
             entry.PlanArray = bindings;
             int count = bindings.Count;
             entry.PlanCount = count;
+            var added = _layout?.AddedBindings(context);
+            int slots = count + (added?.Count ?? 0);
+            if (entry.CompiledSlots.Length < slots) Array.Resize(ref entry.CompiledSlots, slots);
+            else Array.Clear(entry.CompiledSlots, slots, entry.CompiledSlots.Length - slots);
 
             for (int i = 0; i < count; i++)
             {
@@ -360,11 +360,7 @@ internal partial class InputPlayer
                 CompileBinding(entry, binding, i);
             }
             // Bindings the layout adds: their memories follow the context's own.
-            if (_layout != null)
-            {
-                var added = _layout.AddedBindings(context);
-                for (int j = 0; j < added.Count; j++) CompileBinding(entry, added[j], count + j);
-            }
+            for (int i = count; i < slots; i++) CompileBinding(entry, added[i - count], i);
         }
 
         PairPointerTaps();
@@ -385,6 +381,8 @@ internal partial class InputPlayer
     }
 
     private readonly List<EnhancedInputAction> _keyActions = new();
+    private readonly List<InputSource> _sensorSources = new();
+    private bool _pollMouseRay, _pollTouchRay;
     private readonly HashSet<InputSource> _warnedSourceCycles = new();
 
     private void PairPointerTaps()
@@ -488,12 +486,20 @@ internal partial class InputPlayer
     // One binding into the plan, as the layout resolves it (skipped when disabled there or outside the mode's groups).
     private void CompileBinding(ContextEntry entry, ActionBinding binding, int index)
     {
+        ref var slot = ref entry.CompiledSlots[index];
         var action = binding?.Action;
-        if (action == null) return;
+        if (action == null)
+        {
+            slot = null;
+            return;
+        }
         var resolved = InputBindingLayout.Resolve(_layout, entry.Context, binding);
         binding.BelongsTo(resolved.AddedBy);   // also covers layout resources loaded from disk
-        if (!resolved.Enabled) return;
-        if (_activeMode != null && !_activeMode.Allows(resolved.Groups)) return;   // not in the active mode's groups (as the layout has them)
+        if (!resolved.Enabled || (_activeMode != null && !_activeMode.Allows(resolved.Groups)))
+        {
+            slot = null;
+            return;
+        }
 
         var source = EffectiveSource(resolved);
         if (source != null && source.Kind == SourceKind.Composite && source.FindPartCycle() is { } cycle)
@@ -505,22 +511,23 @@ internal partial class InputPlayer
         }
         _keyScratch.Clear();
         source?.CollectKeys(_keyScratch);
-        var compiled = new CompiledBinding
-        {
-            Entry = entry,
-            Index = index,
-            Binding = binding,
-            Action = action,
-            Source = source,
-            Keys = _keyScratch.ToArray(),
-            Controllers = resolved.Controllers,
-            Modifiers = ToArray(resolved.Modifiers),
-            Triggers = ToArray(resolved.Triggers),
-            PollsSensors = source != null && UsesSensors(source),
-            PointerRay = PointerRayOf(action, source),
-        };
+        // Re-resolve every resource as before. Keep the backing objects and snapshots for unchanged slots.
+        var compiled = slot ??= new CompiledBinding { Entry = entry, Index = index, Keys = Array.Empty<SourceKey>() };
+        compiled.Binding = binding;
+        compiled.Action = action;
+        compiled.Source = source;
+        if (!CollectionsMarshal.AsSpan(_keyScratch).SequenceEqual(compiled.Keys)) compiled.Keys = _keyScratch.ToArray();
+        compiled.Controllers = resolved.Controllers;
+        compiled.Modifiers = Snapshot(resolved.Modifiers, compiled.Modifiers);
+        compiled.Triggers = Snapshot(resolved.Triggers, compiled.Triggers);
         compiled.HasTriggers = HasTriggers(compiled.Triggers);
+        compiled.PairedTapDistance = 0;
         _plan.Add(compiled);
+
+        if (source != null && UsesSensors(source)) _sensorSources.Add(source);
+        int ray = PointerRayOf(action, source);
+        _pollMouseRay |= ray == 1;
+        _pollTouchRay |= ray == 2;
 
         if (!_bindingsByAction.TryGetValue(action, out var list))
             _bindingsByAction[action] = list = new List<CompiledBinding>();
@@ -528,11 +535,18 @@ internal partial class InputPlayer
         list.Add(compiled);
     }
 
-    private static T[] ToArray<[MustBeVariant] T>(Godot.Collections.Array<T> array) where T : GodotObject
+    private static T[] Snapshot<[MustBeVariant] T>(Godot.Collections.Array<T> array, T[] previous) where T : GodotObject
     {
-        if (array == null || array.Count == 0) return System.Array.Empty<T>();
-        var result = new T[array.Count];
-        for (int i = 0; i < result.Length; i++) result[i] = array[i];
+        int count = array?.Count ?? 0;
+        if (count == 0) return Array.Empty<T>();
+        if (previous?.Length == count)
+        {
+            int i = 0;
+            while (i < count && ReferenceEquals(previous[i], array[i])) i++;
+            if (i == count) return previous;
+        }
+        var result = new T[count];
+        for (int i = 0; i < count; i++) result[i] = array[i];
         return result;
     }
 

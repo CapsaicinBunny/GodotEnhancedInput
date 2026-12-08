@@ -133,6 +133,7 @@ internal partial class InputPlayer : Node, ISourceReader
         public bool Direct;
         public bool Removed;
         public BindingMemory[] Memories = System.Array.Empty<BindingMemory>();
+        public CompiledBinding[] CompiledSlots = System.Array.Empty<CompiledBinding>();
 
         // What the compiled plan saw of the context.
         public int PlanVersion = -1;
@@ -176,8 +177,6 @@ internal partial class InputPlayer : Node, ISourceReader
         public InputTrigger[] Triggers;
         public bool HasTriggers;
         public float PairedTapDistance;
-        public bool PollsSensors;
-        public int PointerRay;   // 0: none, 1: mouse ray, 2: finger ray (written by the player each tick)
     }
 
     private sealed class BindingMemory

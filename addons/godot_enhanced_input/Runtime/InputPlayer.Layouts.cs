@@ -195,14 +195,20 @@ internal partial class InputPlayer
         where TMemory : class, new()
     {
         int count = list?.Count ?? 0;
-        var current = new TEntry[count];
-        for (int i = 0; i < count; i++) current[i] = list[i];
         var before = entries ?? System.Array.Empty<TEntry>();
         bool same = before.Length == count && memories.Length >= count;
-        for (int i = 0; same && i < count; i++) same = ReferenceEquals(before[i], current[i]);
-        entries = current;
+        for (int i = 0; same && i < count; i++) same = ReferenceEquals(before[i], list[i]);
         if (same) return;
+        if (count == 0)
+        {
+            entries = System.Array.Empty<TEntry>();
+            memories = System.Array.Empty<TMemory>();
+            return;
+        }
 
+        var current = new TEntry[count];
+        for (int i = 0; i < count; i++) current[i] = list[i];
+        entries = current;
         var kept = new TMemory[count];
         var taken = new bool[before.Length];
         for (int i = 0; i < count; i++)
