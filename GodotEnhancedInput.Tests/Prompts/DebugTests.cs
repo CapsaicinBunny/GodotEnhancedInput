@@ -46,15 +46,16 @@ public class DebugTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void Dump_System_ListsEveryPlayer()
+    public void Dump_Host_ListsEveryUser()
     {
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var second = system.AddPlayer();
-            system.AssignJoypad(second, 4);
+            system.NotifyJoypadConnection(4, true, "guid-dump", "serial-dump", "Pad");
+            system.CreateUser(InputRoute.Manual(), new InputUserOptions { Name = "first" });
+            system.CreateUser(InputRoute.ForDevices(system.GetJoypadDevice(4)), new InputUserOptions { Name = "second" });
             var text = system.DescribeState();
-            text.Should().Contain("players: 2").And.Contain("Player 0").And.Contain("Player 1").And.Contain("joypads 4");
+            text.Should().Contain("users: 2").And.Contain("User first").And.Contain("User second").And.Contain("joypads 4");
         }
         finally { system.Free(); }
     }

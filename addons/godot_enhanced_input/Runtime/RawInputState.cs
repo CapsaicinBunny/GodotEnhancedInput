@@ -136,6 +136,14 @@ public sealed partial class RawInputState
     /// analog turning points are queued, so the tick evaluates them in order; other movement updates the
     /// latest value.
     /// </summary>
+    /// <summary>
+    /// While set, what is written is the game's own input (<see cref="InputUser.Feed"/>), not Godot's: the stuck-key
+    /// check (<see cref="ReleaseStuck"/>) leaves such a channel alone until Godot's input writes it again.
+    /// </summary>
+    internal bool WritingFed;
+
+    private readonly HashSet<SourceKey> _fed = new();
+
     public void Set(in SourceKey key, Vector4 value)
     {
         var before = GetCurrent(key);
@@ -169,6 +177,8 @@ public sealed partial class RawInputState
         }
 
         _current[key] = value;
+        if (WritingFed) _fed.Add(key);
+        else if (_fed.Count != 0) _fed.Remove(key);
         _present.Add(key);
         if (_sampleSequence != 0) _sequenceOf[key] = _sampleSequence;
         else if (_sequenceOf.Count != 0) _sequenceOf.Remove(key);
@@ -292,7 +302,7 @@ public sealed partial class RawInputState
         _scratch.Clear();
         foreach (var pair in _current)
         {
-            if (pair.Value == Vector4.Zero) continue;
+            if (pair.Value == Vector4.Zero || (_fed.Count != 0 && _fed.Contains(pair.Key))) continue;
             var key = pair.Key;
             bool held = key.Kind switch
             {
@@ -547,6 +557,7 @@ public sealed partial class RawInputState
             Frozen = frozen;
         }
         _present.Clear();
+        _fed.Clear();
         CutOff?.Invoke(null, reason);
         _wheel = Vector2.Zero;
         _gestureFingers.Clear();

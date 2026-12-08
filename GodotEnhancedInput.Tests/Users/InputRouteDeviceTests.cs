@@ -207,7 +207,7 @@ public sealed class InputRouteDeviceTests(EngineFixture fixture)
             User(host, InputRoute.ForWindow(window).Shared().WithPointerRegion(left), leftSeen, click);
             var r = User(host, InputRoute.ForWindow(window).Shared().WithPointerRegion(right), rightSeen, click);
             Assert.Same(right, r.Route.PointerRegion);
-            var relay = window.GetChildren(includeInternal: true).OfType<WindowInputRelay>().Single(x => x.UsersOnly);
+            var relay = window.GetChildren(includeInternal: true).OfType<WindowInputRelay>().Single();
             void Mouse(InputEvent ev)
             {
                 relay._Input(ev);
@@ -263,7 +263,7 @@ public sealed class InputRouteDeviceTests(EngineFixture fixture)
             var seenB = new List<Seen>();
             User(host, InputRoute.ForWindow(windowA).WithPointerRegion(regionA), seenA, touch);   // host.Users[0]
             User(host, InputRoute.ForWindow(windowB).WithPointerRegion(regionB), seenB, touch);
-            WindowInputRelay RelayOf(Window w) => w.GetChildren(includeInternal: true).OfType<WindowInputRelay>().Single(x => x.UsersOnly);
+            WindowInputRelay RelayOf(Window w) => w.GetChildren(includeInternal: true).OfType<WindowInputRelay>().Single();
             void Touch(Window w, bool pressed, float x) { var r = RelayOf(w); var e = new InputEventScreenTouch { Index = 0, Pressed = pressed, Position = new Vector2(x, 50) }; r._Input(e); r._UnhandledInput(e); }
 
             Touch(windowA, true, 50);
@@ -404,31 +404,88 @@ public sealed class InputRouteDeviceTests(EngineFixture fixture)
         finally { host.Free(); }
     }
 
+    // Two users each claimed a pad of one model without a serial number, and both pads are missing: the first to come
+    // back goes to the user who lost theirs first, and the game is asked (it may say the other user).
     [Fact]
-    public void APadThatWentBackToAUser_RaisesNoPlayersQuestion()
+    public void APadThatCouldBeEitherUsers_GoesToWhoLostTheirsFirst_AndCanBeGivenToTheOther()
     {
         var host = new EnhancedInput { TickMode = TickMode.Manual, ReconnectWithoutSerial = ReconnectPolicy.Automatic };
         try
         {
-            for (int i = 0; i < 3; i++) host.NotifyJoypadConnection(i, true, SameModel, "", "Pad");
-            var p0 = host.GetPlayer(0);
-            var p1 = host.AddPlayer();
-            host.AssignJoypad(p0, 0);
-            host.AssignJoypad(p1, 1);
-            var userPad = host.GetJoypadDevice(2);
-            var user = host.CreateUser(InputRoute.ForDevices(userPad));
-            int questions = 0;
-            host.JoypadReconnectAmbiguous += (_, _, _) => questions++;
-            host.NotifyJoypadConnection(2, false);   // the user's pad is lost first
-            host.NotifyJoypadConnection(0, false);
+            host.NotifyJoypadConnection(0, true, SameModel, "", "Pad");
+            host.NotifyJoypadConnection(1, true, SameModel, "", "Pad");
+            var padA = host.GetJoypadDevice(0);
+            var padB = host.GetJoypadDevice(1);
+            var seenA = new List<Seen>();
+            var a = User(host, InputRoute.ForDevices(padA), seenA);
+            var b = User(host, InputRoute.ForDevices(padB));
+            var questions = new List<(InputDeviceInfo Device, InputUser[] Candidates, InputUser Chosen)>();
+            host.JoypadReconnectAmbiguous += (device, candidates, chosen) => questions.Add((device, candidates.ToArray(), chosen));
+            var lost = new List<string>();
+            a.DeviceLost += d => lost.Add($"a {d.Id}");
+            host.NotifyJoypadConnection(0, false);   // a's pad is lost first
             host.NotifyJoypadConnection(1, false);
-            host.NotifyJoypadConnection(5, true, SameModel, "", "Pad");
-            Assert.Same(userPad, host.GetJoypadDevice(5));
+            lost.Clear();
+
+            host.NotifyJoypadConnection(3, true, SameModel, "", "Pad");
+            var back = host.GetJoypadDevice(3);
+            Assert.Same(padA, back);
+            Assert.True(a.HasDevices);
+            var question = Assert.Single(questions);
+            Assert.Same(padA, question.Device);
+            Assert.Equal(new[] { a, b }, question.Candidates);
+            Assert.Same(a, question.Chosen);
+            Assert.Equal(new[] { a, b }, host.GetReconnectCandidates(back));
+            Assert.False(host.IsJoypadReconnectPending(back));
+
+            // It was b's: the pad becomes b's record, and a misses its pad again (a physical loss for a).
+            host.FeedEvent(PadA(3, true));
+            host.Tick(Rig.Dt);
+            Assert.True(host.ResolveJoypadReconnect(back, b));
+            Assert.Same(padB, host.GetJoypadDevice(3));
+            Assert.True(b.HasDevices);
+            Assert.False(a.HasDevices);
+            Assert.Equal(new[] { $"a {padA.Id}" }, lost);
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started"), new Seen("Canceled", InputEndReason.DeviceDisconnected) }, seenA);
+            Assert.False(host.ResolveJoypadReconnect(padB, host.CreateUser(InputRoute.Manual())), "not a candidate");
+        }
+        finally { host.Free(); }
+    }
+
+    // With ReconnectPolicy.Ask the pad waits for the game: its input reaches nobody until the game says whose it is.
+    [Fact]
+    public void WithAsk_APadWaits_ThenGoesToTheUserTheGameNames()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual, ReconnectWithoutSerial = ReconnectPolicy.Ask };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, SameModel, "", "Pad");
+            var pad = host.GetJoypadDevice(0);
+            var seen = new List<Seen>();
+            var user = User(host, InputRoute.ForDevices(pad), seen);
+            InputUser chosen = user;
+            host.JoypadReconnectAmbiguous += (_, _, c) => chosen = c;
+            host.NotifyJoypadConnection(0, false);
+
+            host.NotifyJoypadConnection(2, true, SameModel, "", "Pad");
+            var arriving = host.GetJoypadDevice(2);
+            Assert.NotSame(pad, arriving);
+            Assert.Null(chosen);
+            Assert.True(host.IsJoypadReconnectPending(arriving));
+            Assert.False(user.HasDevices);
+            host.FeedEvent(PadA(2, true));
+            host.Tick(Rig.Dt);
+            Assert.Empty(seen);   // nobody's yet
+
+            Assert.True(host.ResolveJoypadReconnect(arriving, user));
+            Assert.Same(pad, host.GetJoypadDevice(2));
             Assert.True(user.HasDevices);
-            Assert.Equal(0, questions);
-            Assert.Empty(host.GetReconnectCandidates(5));
-            Assert.False(host.ResolveJoypadReconnect(5, p0));
-            Assert.Equal(5, userPad.Index);
+            Assert.DoesNotContain(arriving, host.Devices);   // the stand-in record is gone
+            host.FeedEvent(PadA(2, false));
+            host.FeedEvent(PadA(2, true));
+            host.Tick(Rig.Dt);
+            Assert.Equal(new[] { new Seen("Started") }, seen);
         }
         finally { host.Free(); }
     }
@@ -544,7 +601,7 @@ public sealed class InputRouteDeviceTests(EngineFixture fixture)
             var rightSeen = new List<Seen>();
             User(host, InputRoute.ForWindow(window).Shared().WithPointerRegion(left), leftSeen, click);
             User(host, InputRoute.ForWindow(window).Shared().WithPointerRegion(right), rightSeen, click);
-            var relay = window.GetChildren(includeInternal: true).OfType<WindowInputRelay>().Single(x => x.UsersOnly);
+            var relay = window.GetChildren(includeInternal: true).OfType<WindowInputRelay>().Single();
             void Mouse(InputEvent ev) { relay._Input(ev); relay._UnhandledInput(ev); }
 
             Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, ButtonMask = MouseButtonMask.Left, Position = new Vector2(50, 50) });

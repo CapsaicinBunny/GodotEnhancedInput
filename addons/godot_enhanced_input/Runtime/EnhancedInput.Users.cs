@@ -22,15 +22,19 @@ public partial class EnhancedInput
     /// (api-proposal.md §2.2), no user is created. A user that takes a device another user's filter selected cuts that
     /// user's held input on it (<see cref="InputEndReason.DeviceReassigned"/>). The user loads the options'
     /// configuration (null: the host's, as it is now: a later change of the host's configuration does not reach the
-    /// user) and, by default, activates its startup contexts. A user's actions are not mirrored to Godot's InputMap.
+    /// user) and, by default, activates its startup contexts. A user's actions are mirrored to Godot's InputMap only with
+    /// <see cref="InputUserOptions.MirrorsToInputMap"/>.
     /// </summary>
     /// <exception cref="ArgumentNullException">No route.</exception>
-    /// <exception cref="ArgumentException">An empty route, or a device of another host.</exception>
+    /// <exception cref="ArgumentException">An empty route, a device of another host, or mirroring asked of a host that is
+    /// not the main host.</exception>
     /// <exception cref="InputRouteConflictException">Another user claims what the route claims.</exception>
     /// <exception cref="InvalidOperationException">The host is being deleted.</exception>
     public InputUser CreateUser(InputRoute route, InputUserOptions options = null)
     {
         CheckRoute(route);
+        if (options?.MirrorsToInputMap == true && (!IsMainHost || Instance != this))
+            throw new ArgumentException("Only a user of the main host (IsMainHost, EnhancedInput.Instance) can mirror to Godot's InputMap.", nameof(options));
         if (_closingDown) throw new InvalidOperationException("The host is being deleted: it creates no more users.");
         var conflicts = FindConflicts(route, null);
         if (conflicts.Count > 0) throw new InputRouteConflictException(conflicts);
@@ -49,9 +53,12 @@ public partial class EnhancedInput
             AcceptActionEvents = false,
             ReceivesUnownedJoypads = false,
             PollInputMap = false,
-            MirrorsToInputMap = false,   // a user never presses Godot's InputMap actions for the whole game
+            MirrorsToInputMap = options?.MirrorsToInputMap ?? false,
+            RouteGameActionEvents = options?.RouteGameActionEvents ?? true,
+            AnalogSampling = options?.AnalogSampling ?? AnalogSampling.Extremes,
         };
         state.Runtime = runtime;
+        state.Mirrors = runtime.MirrorsToInputMap;
         runtime.OwningUser = state;
         AddChild(runtime);
         InputUser.ForwardFeatureSignals(runtime, state);
@@ -61,7 +68,7 @@ public partial class EnhancedInput
         state.PhysicsData = runtime.FrameDataOf(InputLoop.Physics);
         CommitRoutes(new Dictionary<UserState, InputRoute> { [state] = route });   // no handle yet: no RouteChanged
         var user = state.View();
-        var configuration = options?.Configuration ?? _configuration;
+        var configuration = options?.Configuration ?? Configuration;
         if (configuration != null) user.LoadConfiguration(configuration, options?.ActivateStartupContexts ?? true);
         EmitSignal(SignalName.UserCreated, user);
         return user;
@@ -215,26 +222,35 @@ public partial class EnhancedInput
         }
     }
 
-    // Ticks every open user's runtime, after the players. A user created during the tick is ticked from the next.
-    private void TickUsers(double delta)
+    // Ticks every open user's runtime. A user created during the tick is ticked from the next. With releaseStuck,
+    // keys and buttons Godot no longer reports as held are let go first, for the users that take Godot's own input.
+    private void TickUsers(double delta, bool releaseStuck = false)
     {
         var open = _world.Open;
         if (open.Count == 0) return;
-        var users = new UserState[open.Count];
-        for (int i = 0; i < users.Length; i++) users[i] = open[i];
-        foreach (var state in users)
+        int count = open.Count;
+        var users = System.Buffers.ArrayPool<UserState>.Shared.Rent(count);   // a copy without garbage: callbacks may open or close users
+        for (int i = 0; i < count; i++) users[i] = open[i];
+        try
         {
-            // A close asked for in a tick that ended elsewhere (a replay ticking the user itself): finished now.
-            if (state.CloseDeferred && state.Runtime is { IsBusy: false })
-            {
-                FinishClose(state);
-                continue;
-            }
-            // A user closing here was closed from its own callback in this very loop (the only place a runtime
-            // dispatches) and finished below; a nested host Tick from such a callback is skipped by this check too.
-            if (!state.IsOpen) continue;
-            TickUser(state, delta);
+            for (int i = 0; i < count; i++) TickOne(users[i], delta, releaseStuck);
         }
+        finally { System.Buffers.ArrayPool<UserState>.Shared.Return(users, clearArray: true); }
+    }
+
+    private void TickOne(UserState state, double delta, bool releaseStuck)
+    {
+        // A close asked for in a tick that ended elsewhere (a replay ticking the user itself): finished now.
+        if (state.CloseDeferred && state.Runtime is { IsBusy: false })
+        {
+            FinishClose(state);
+            return;
+        }
+        // A user closing here was closed from its own callback in this very loop (the only place a runtime
+        // dispatches) and finished below; a nested host Tick from such a callback is skipped by this check too.
+        if (!state.IsOpen) return;
+        if (releaseStuck && !state.Route.IsManual && !state.Runtime.IsReplaying) StuckInputReleased += state.Runtime.Raw.ReleaseStuck();
+        TickUser(state, delta);
     }
 
     /// <summary>

@@ -1211,7 +1211,7 @@ sealed class GodotEnhancedInput.Demo.DemoContent
 sealed class GodotEnhancedInput.Demo.DemoInput
   public .ctor()
   public .ctor(GodotEnhancedInput.EnhancedInputConfig config)
-  public Godot.Vector2 ReadMove(GodotEnhancedInput.InputPlayer player = null)
+  public Godot.Vector2 ReadMove(GodotEnhancedInput.InputUser user)
   public GodotEnhancedInput.Demo.DemoInput.GameplayContext Gameplay { get; }
   public GodotEnhancedInput.Demo.DemoInput.MenuContext Menu { get; }
   public GodotEnhancedInput.EnhancedInputAction Charge { get; }
@@ -1227,22 +1227,22 @@ sealed class GodotEnhancedInput.Demo.DemoInput
   public GodotEnhancedInput.EnhancedInputAction Sprint { get; }
   public GodotEnhancedInput.EnhancedInputAction ToggleTouch { get; }
   public GodotEnhancedInput.EnhancedInputConfig Config { get; }
-  public bool ReadCharge(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadDash(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadFire(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadInspect(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadJump(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadPause(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadPickUp(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadResume(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadSpin(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadSprint(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadToggleTouch(GodotEnhancedInput.InputPlayer player = null)
+  public bool ReadCharge(GodotEnhancedInput.InputUser user)
+  public bool ReadDash(GodotEnhancedInput.InputUser user)
+  public bool ReadFire(GodotEnhancedInput.InputUser user)
+  public bool ReadInspect(GodotEnhancedInput.InputUser user)
+  public bool ReadJump(GodotEnhancedInput.InputUser user)
+  public bool ReadPause(GodotEnhancedInput.InputUser user)
+  public bool ReadPickUp(GodotEnhancedInput.InputUser user)
+  public bool ReadResume(GodotEnhancedInput.InputUser user)
+  public bool ReadSpin(GodotEnhancedInput.InputUser user)
+  public bool ReadSprint(GodotEnhancedInput.InputUser user)
+  public bool ReadToggleTouch(GodotEnhancedInput.InputUser user)
   public const string ConfigPath = "res://addons/godot_enhanced_input_demo/demo_input.tres"
   public static GodotEnhancedInput.Demo.DemoInput Shared { get; }
 sealed class GodotEnhancedInput.Demo.DemoInput.GameplayContext
-  public Godot.Vector2 ReadMove(GodotEnhancedInput.InputPlayer player = null)
-  public GodotEnhancedInput.ContextHandle Push(GodotEnhancedInput.InputPlayer player = null, int? priority = null)
+  public Godot.Vector2 ReadMove(GodotEnhancedInput.InputUser user)
+  public GodotEnhancedInput.ContextHandle Push(GodotEnhancedInput.InputUser user, int? priority = null)
   public GodotEnhancedInput.EnhancedInputAction Charge { get; }
   public GodotEnhancedInput.EnhancedInputAction Dash { get; }
   public GodotEnhancedInput.EnhancedInputAction Fire { get; }
@@ -1255,25 +1255,25 @@ sealed class GodotEnhancedInput.Demo.DemoInput.GameplayContext
   public GodotEnhancedInput.EnhancedInputAction Sprint { get; }
   public GodotEnhancedInput.EnhancedInputAction ToggleTouch { get; }
   public GodotEnhancedInput.EnhancedInputMappingContext Context { get; }
-  public bool Deactivate(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadCharge(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadDash(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadFire(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadInspect(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadJump(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadPause(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadPickUp(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadSpin(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadSprint(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadToggleTouch(GodotEnhancedInput.InputPlayer player = null)
-  public void Activate(GodotEnhancedInput.InputPlayer player = null, int? priority = null)
+  public bool Deactivate(GodotEnhancedInput.InputUser user)
+  public bool ReadCharge(GodotEnhancedInput.InputUser user)
+  public bool ReadDash(GodotEnhancedInput.InputUser user)
+  public bool ReadFire(GodotEnhancedInput.InputUser user)
+  public bool ReadInspect(GodotEnhancedInput.InputUser user)
+  public bool ReadJump(GodotEnhancedInput.InputUser user)
+  public bool ReadPause(GodotEnhancedInput.InputUser user)
+  public bool ReadPickUp(GodotEnhancedInput.InputUser user)
+  public bool ReadSpin(GodotEnhancedInput.InputUser user)
+  public bool ReadSprint(GodotEnhancedInput.InputUser user)
+  public bool ReadToggleTouch(GodotEnhancedInput.InputUser user)
+  public void Activate(GodotEnhancedInput.InputUser user, int? priority = null)
 sealed class GodotEnhancedInput.Demo.DemoInput.MenuContext
-  public GodotEnhancedInput.ContextHandle Push(GodotEnhancedInput.InputPlayer player = null, int? priority = null)
+  public GodotEnhancedInput.ContextHandle Push(GodotEnhancedInput.InputUser user, int? priority = null)
   public GodotEnhancedInput.EnhancedInputAction Resume { get; }
   public GodotEnhancedInput.EnhancedInputMappingContext Context { get; }
-  public bool Deactivate(GodotEnhancedInput.InputPlayer player = null)
-  public bool ReadResume(GodotEnhancedInput.InputPlayer player = null)
-  public void Activate(GodotEnhancedInput.InputPlayer player = null, int? priority = null)
+  public bool Deactivate(GodotEnhancedInput.InputUser user)
+  public bool ReadResume(GodotEnhancedInput.InputUser user)
+  public void Activate(GodotEnhancedInput.InputUser user, int? priority = null)
 static class GodotEnhancedInput.DeviceCatalog
   public static GodotEnhancedInput.DeviceModel Find(string name)
   public static GodotEnhancedInput.DeviceModel For(GodotEnhancedInput.ControllerFamily family)
@@ -1500,16 +1500,8 @@ class GodotEnhancedInput.EndNode : GodotEnhancedInput.SequenceNode
   public override bool IsInstant { get; }
   public override string Describe()
 class GodotEnhancedInput.EnhancedInput : Godot.Node
-  protected void EmitSignalDeviceConnectionChanged(string deviceId, bool connected)
-  protected void EmitSignalJoypadAssigned(GodotEnhancedInput.InputPlayer player, int device)
-  protected void EmitSignalJoypadConnectionChanged(int device, bool connected)
-  protected void EmitSignalJoypadReconnectAmbiguous(int device, Godot.Collections.Array<GodotEnhancedInput.InputPlayer> candidates, GodotEnhancedInput.InputPlayer chosen)
-  protected void EmitSignalJoypadUnassigned(GodotEnhancedInput.InputPlayer player, int device)
-  protected void EmitSignalPlayerAdded(GodotEnhancedInput.InputPlayer player)
-  protected void EmitSignalPlayerDeviceLost(GodotEnhancedInput.InputPlayer player, string deviceId)
-  protected void EmitSignalPlayerDeviceRegained(GodotEnhancedInput.InputPlayer player, string deviceId)
-  protected void EmitSignalPlayerJoined(GodotEnhancedInput.InputPlayer player, int device)
-  protected void EmitSignalPlayerRemoved(GodotEnhancedInput.InputPlayer player)
+  protected void EmitSignalDeviceConnectionChanged(GodotEnhancedInput.InputDeviceInfo device, bool connected)
+  protected void EmitSignalJoypadReconnectAmbiguous(GodotEnhancedInput.InputDeviceInfo device, Godot.Collections.Array<GodotEnhancedInput.InputUser> candidates, GodotEnhancedInput.InputUser chosen)
   protected void EmitSignalUnclaimedDeviceUsed(GodotEnhancedInput.InputDeviceInfo device, Godot.InputEvent event)
   protected void EmitSignalUserClosed(GodotEnhancedInput.InputUser user)
   protected void EmitSignalUserCreated(GodotEnhancedInput.InputUser user)
@@ -1517,33 +1509,9 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public Godot.Collections.Array<GodotEnhancedInput.DeviceProfile> DeviceProfiles { get; set; }
   public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_devices()
   public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_device_users(GodotEnhancedInput.InputDeviceInfo device)
+  public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_reconnect_candidates(GodotEnhancedInput.InputDeviceInfo device)
   public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_users()
-  public Godot.Collections.Dictionary get_custom(Godot.Variant action)
-  public Godot.Collections.Dictionary get_custom_for(Godot.Variant action, int player)
-  public Godot.Collections.Dictionary get_pen(Godot.Variant action)
-  public Godot.Collections.Dictionary get_pen_for(Godot.Variant action, int player)
-  public Godot.Collections.Dictionary get_pose2d_data(Godot.Variant action)
-  public Godot.Collections.Dictionary get_pose2d_data_for(Godot.Variant action, int player)
-  public Godot.Collections.Dictionary get_pose_data(Godot.Variant action)
-  public Godot.Collections.Dictionary get_pose_data_for(Godot.Variant action, int player)
-  public Godot.Collections.Dictionary get_ray(Godot.Variant action)
-  public Godot.Collections.Dictionary get_ray_for(Godot.Variant action, int player)
-  public Godot.Collections.Dictionary get_skeleton(Godot.Variant action)
-  public Godot.Collections.Dictionary get_skeleton_for(Godot.Variant action, int player)
-  public Godot.Collections.Dictionary get_touch(Godot.Variant action)
-  public Godot.Collections.Dictionary get_touch_for(Godot.Variant action, int player)
-  public Godot.Quaternion get_rotation(Godot.Variant action)
-  public Godot.Quaternion get_rotation_for(Godot.Variant action, int player)
-  public Godot.Transform2D get_pose2d(Godot.Variant action)
-  public Godot.Transform2D get_pose2d_for(Godot.Variant action, int player)
-  public Godot.Transform3D get_joint(Godot.Variant action, string joint)
-  public Godot.Transform3D get_joint_for(Godot.Variant action, string joint, int player)
-  public Godot.Transform3D get_pose(Godot.Variant action)
-  public Godot.Transform3D get_pose_for(Godot.Variant action, int player)
-  public Godot.Vector2 get_vector(Godot.Variant action)
-  public Godot.Vector2 get_vector_for(Godot.Variant action, int player)
-  public Godot.Vector3 get_vector3(Godot.Variant action)
-  public Godot.Vector3 get_vector3_for(Godot.Variant action, int player)
+  public GodotEnhancedInput.EnhancedInputAction FindAction(string idOrName)
   public GodotEnhancedInput.EnhancedInputAction find_action(Godot.Variant action)
   public GodotEnhancedInput.EnhancedInputConfig Configuration { get; set; }
   public GodotEnhancedInput.GuiPolicy GuiPolicy { get; set; }
@@ -1552,94 +1520,40 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public GodotEnhancedInput.InputDeviceInfo GetDeviceForChannel(GodotEnhancedInput.SourceKey channel)
   public GodotEnhancedInput.InputDeviceInfo GetJoypadDevice(int index)
   public GodotEnhancedInput.InputDeviceInfo get_device(string id)
-  public GodotEnhancedInput.InputPlayer AddPlayer()
-  public GodotEnhancedInput.InputPlayer GetDeviceOwner(GodotEnhancedInput.InputDeviceInfo device)
-  public GodotEnhancedInput.InputPlayer GetJoypadOwner(int device)
-  public GodotEnhancedInput.InputPlayer GetPlayer(int index = 0)
-  public GodotEnhancedInput.InputPlayer get_player(int index)
   public GodotEnhancedInput.InputRoute device_route(Godot.Variant devices_or_filter)
   public GodotEnhancedInput.InputRoute manual_route()
   public GodotEnhancedInput.InputRoute window_route(Godot.Window window)
   public GodotEnhancedInput.InputUser CreateUser(GodotEnhancedInput.InputRoute route, GodotEnhancedInput.InputUserOptions options = null)
   public GodotEnhancedInput.InputUser GetUser(GodotEnhancedInput.InputUserId id)
   public GodotEnhancedInput.InputUser create_user(GodotEnhancedInput.InputRoute route, GodotEnhancedInput.InputUserOptions options)
-  public GodotEnhancedInput.JoinMode JoinMode { get; set; }
   public GodotEnhancedInput.ReconnectPolicy ReconnectWithoutSerial { get; set; }
   public GodotEnhancedInput.TickMode TickMode { get; set; }
-  public System.Collections.Generic.IReadOnlyList<Godot.Window> AttachedWindows { get; }
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputBackend> Backends { get; }
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputDeviceInfo> Devices { get; }
-  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputPlayer> Players { get; }
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputUser> GetDeviceUsers(GodotEnhancedInput.InputDeviceInfo device)
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputUser> GetReconnectCandidates(GodotEnhancedInput.InputDeviceInfo device)
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputUser> Users { get; }
-  public System.Collections.Generic.List<GodotEnhancedInput.InputPlayer> GetReconnectCandidates(int device)
   public System.Collections.Generic.List<int> ConnectedJoypads { get; }
-  public bool ConsumeJoinPress { get; set; }
   public bool FeedEvent(Godot.InputEvent event, GodotEnhancedInput.IntakeStage stage = 0)
-  public bool FeedEvent(Godot.InputEvent event, GodotEnhancedInput.IntakeStage stage, System.Collections.Generic.IReadOnlyCollection<GodotEnhancedInput.InputPlayer> onlyPlayers)
-  public bool IsJoypadReconnectPending(int device)
+  public bool IsJoypadReconnectPending(GodotEnhancedInput.InputDeviceInfo device)
   public bool IsMainHost { get; set; }
   public bool ReleaseStuckInput { get; set; }
-  public bool RemovePlayer(GodotEnhancedInput.InputPlayer player)
   public bool ResetInputOnFocusLoss { get; set; }
-  public bool ResolveJoypadReconnect(int device, GodotEnhancedInput.InputPlayer player)
+  public bool ResolveJoypadReconnect(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser user)
   public bool StopHapticsWhenInactive { get; set; }
-  public bool UnassignJoypad(int device)
-  public bool activate_context(Godot.Variant context)
-  public bool activate_context_for(Godot.Variant context, int player)
-  public bool consume_triggered(Godot.Variant action, double within_seconds)
-  public bool consume_triggered_for(Godot.Variant action, double within_seconds, int player)
-  public bool deactivate_context(Godot.Variant context)
-  public bool deactivate_context_for(Godot.Variant context, int player)
-  public bool is_present(Godot.Variant action)
-  public bool is_present_for(Godot.Variant action, int player)
-  public bool is_triggered(Godot.Variant action)
-  public bool is_triggered_for(Godot.Variant action, int player)
-  public bool is_value_valid(Godot.Variant action)
-  public bool is_value_valid_for(Godot.Variant action, int player)
-  public bool set_layout(string layout)
-  public bool set_layout_for(string layout, int player)
+  public bool feed_event(Godot.InputEvent event)
+  public bool is_joypad_reconnect_pending(GodotEnhancedInput.InputDeviceInfo device)
+  public bool resolve_joypad_reconnect(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser user)
   public bool transfer_device(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser user)
-  public bool was_completed(Godot.Variant action)
-  public bool was_completed_for(Godot.Variant action, int player)
-  public bool was_pressed(Godot.Variant action)
-  public bool was_pressed_for(Godot.Variant action, int player)
-  public bool was_pressed_in_physics(Godot.Variant action)
-  public bool was_pressed_in_physics_for(Godot.Variant action, int player)
-  public bool was_released(Godot.Variant action)
-  public bool was_released_for(Godot.Variant action, int player)
-  public bool was_released_in_physics(Godot.Variant action)
-  public bool was_released_in_physics_for(Godot.Variant action, int player)
-  public bool was_started(Godot.Variant action)
-  public bool was_started_for(Godot.Variant action, int player)
-  public bool was_triggered(Godot.Variant action)
-  public bool was_triggered_for(Godot.Variant action, int player)
   public const int MaxFramesPerMessage = 120
   public const string DebuggerCapture = "enhanced_input"
   public double DeviceCheckSeconds { get; set; }
   public event GodotEnhancedInput.EnhancedInput.DeviceConnectionChangedEventHandler DeviceConnectionChanged
-  public event GodotEnhancedInput.EnhancedInput.JoypadAssignedEventHandler JoypadAssigned
-  public event GodotEnhancedInput.EnhancedInput.JoypadConnectionChangedEventHandler JoypadConnectionChanged
   public event GodotEnhancedInput.EnhancedInput.JoypadReconnectAmbiguousEventHandler JoypadReconnectAmbiguous
-  public event GodotEnhancedInput.EnhancedInput.JoypadUnassignedEventHandler JoypadUnassigned
-  public event GodotEnhancedInput.EnhancedInput.PlayerAddedEventHandler PlayerAdded
-  public event GodotEnhancedInput.EnhancedInput.PlayerDeviceLostEventHandler PlayerDeviceLost
-  public event GodotEnhancedInput.EnhancedInput.PlayerDeviceRegainedEventHandler PlayerDeviceRegained
-  public event GodotEnhancedInput.EnhancedInput.PlayerJoinedEventHandler PlayerJoined
-  public event GodotEnhancedInput.EnhancedInput.PlayerRemovedEventHandler PlayerRemoved
   public event GodotEnhancedInput.EnhancedInput.UnclaimedDeviceUsedEventHandler UnclaimedDeviceUsed
   public event GodotEnhancedInput.EnhancedInput.UserClosedEventHandler UserClosed
   public event GodotEnhancedInput.EnhancedInput.UserCreatedEventHandler UserCreated
-  public event System.Action<GodotEnhancedInput.InputDeviceInfo> DeviceConnected
-  public event System.Action<GodotEnhancedInput.InputDeviceInfo> DeviceDisconnected
-  public float get_axis(Godot.Variant action)
-  public float get_axis_for(Godot.Variant action, int player)
-  public int MaxPlayers { get; set; }
   public int StuckInputReleased { get; }
-  public int get_int(Godot.Variant action)
-  public int get_int_for(Godot.Variant action, int player)
-  public int get_option(Godot.Variant action)
-  public int get_option_for(Godot.Variant action, int player)
   public override void _EnterTree()
   public override void _ExitTree()
   public override void _Input(Godot.InputEvent event)
@@ -1648,20 +1562,8 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public override void _Process(double delta)
   public override void _UnhandledInput(Godot.InputEvent event)
   public static GodotEnhancedInput.EnhancedInput Instance { get; }
-  public static GodotEnhancedInput.InputPlayer DefaultPlayer { get; }
   public string DescribeState(bool onlyActive = false)
-  public string get_layout()
-  public string get_layout_for(int player)
-  public string get_option_id(Godot.Variant action)
-  public string get_option_id_for(Godot.Variant action, int player)
-  public string get_prompt(Godot.Variant action)
-  public string get_prompt_for(Godot.Variant action, int player)
   public void AddBackend(GodotEnhancedInput.InputBackend backend)
-  public void AssignDevice(GodotEnhancedInput.InputPlayer player, GodotEnhancedInput.InputDeviceInfo device)
-  public void AssignJoypad(GodotEnhancedInput.InputPlayer player, int device)
-  public void AssignJoypad(GodotEnhancedInput.InputPlayer player, int device, string guid)
-  public void AttachWindow(Godot.Window window, params GodotEnhancedInput.InputPlayer[] players)
-  public void DetachWindow(Godot.Window window)
   public void NotifyJoypadConnection(int device, bool connected, string guid = null)
   public void NotifyJoypadConnection(int device, bool connected, string guid, string serial, string name)
   public void PublishFrames(GodotEnhancedInput.InputLoop loop)
@@ -1676,16 +1578,9 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public void Tick(double delta)
   public void TransferDevice(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser to)
   public void VerifyConnectedDevices()
-delegate GodotEnhancedInput.EnhancedInput.DeviceConnectionChangedEventHandler(string deviceId, bool connected) -> void
-delegate GodotEnhancedInput.EnhancedInput.JoypadAssignedEventHandler(GodotEnhancedInput.InputPlayer player, int device) -> void
-delegate GodotEnhancedInput.EnhancedInput.JoypadConnectionChangedEventHandler(int device, bool connected) -> void
-delegate GodotEnhancedInput.EnhancedInput.JoypadReconnectAmbiguousEventHandler(int device, Godot.Collections.Array<GodotEnhancedInput.InputPlayer> candidates, GodotEnhancedInput.InputPlayer chosen) -> void
-delegate GodotEnhancedInput.EnhancedInput.JoypadUnassignedEventHandler(GodotEnhancedInput.InputPlayer player, int device) -> void
-delegate GodotEnhancedInput.EnhancedInput.PlayerAddedEventHandler(GodotEnhancedInput.InputPlayer player) -> void
-delegate GodotEnhancedInput.EnhancedInput.PlayerDeviceLostEventHandler(GodotEnhancedInput.InputPlayer player, string deviceId) -> void
-delegate GodotEnhancedInput.EnhancedInput.PlayerDeviceRegainedEventHandler(GodotEnhancedInput.InputPlayer player, string deviceId) -> void
-delegate GodotEnhancedInput.EnhancedInput.PlayerJoinedEventHandler(GodotEnhancedInput.InputPlayer player, int device) -> void
-delegate GodotEnhancedInput.EnhancedInput.PlayerRemovedEventHandler(GodotEnhancedInput.InputPlayer player) -> void
+  public void tick(double delta)
+delegate GodotEnhancedInput.EnhancedInput.DeviceConnectionChangedEventHandler(GodotEnhancedInput.InputDeviceInfo device, bool connected) -> void
+delegate GodotEnhancedInput.EnhancedInput.JoypadReconnectAmbiguousEventHandler(GodotEnhancedInput.InputDeviceInfo device, Godot.Collections.Array<GodotEnhancedInput.InputUser> candidates, GodotEnhancedInput.InputUser chosen) -> void
 delegate GodotEnhancedInput.EnhancedInput.UnclaimedDeviceUsedEventHandler(GodotEnhancedInput.InputDeviceInfo device, Godot.InputEvent event) -> void
 delegate GodotEnhancedInput.EnhancedInput.UserClosedEventHandler(GodotEnhancedInput.InputUser user) -> void
 delegate GodotEnhancedInput.EnhancedInput.UserCreatedEventHandler(GodotEnhancedInput.InputUser user) -> void
@@ -1695,62 +1590,26 @@ class GodotEnhancedInput.EnhancedInputAction : GodotEnhancedInput.EnhancedInputR
   public Godot.Collections.Array<GodotEnhancedInput.InputEnumOption> Options { get; set; }
   public Godot.Collections.Array<GodotEnhancedInput.InputModifier> Modifiers { get; set; }
   public Godot.Collections.Array<GodotEnhancedInput.InputTrigger> Triggers { get; set; }
-  public Godot.Quaternion ReadRotation(GodotEnhancedInput.InputPlayer player = null)
-  public Godot.Vector2 ReadVector2(GodotEnhancedInput.InputPlayer player = null)
-  public Godot.Vector3 ReadVector3(GodotEnhancedInput.InputPlayer player = null)
   public GodotEnhancedInput.ActionEvaluation Evaluation { get; set; }
-  public GodotEnhancedInput.ActionSubscription On(GodotEnhancedInput.ActionEvents events, System.Action<GodotEnhancedInput.ActionEventArgs> callback, GodotEnhancedInput.InputPlayer player = null)
-  public GodotEnhancedInput.ActionSubscription OnCanceled(System.Action callback, GodotEnhancedInput.InputPlayer player = null)
-  public GodotEnhancedInput.ActionSubscription OnCompleted(System.Action callback, GodotEnhancedInput.InputPlayer player = null)
-  public GodotEnhancedInput.ActionSubscription OnStarted(System.Action callback, GodotEnhancedInput.InputPlayer player = null)
-  public GodotEnhancedInput.ActionSubscription OnTriggered(System.Action callback, GodotEnhancedInput.InputPlayer player = null)
-  public GodotEnhancedInput.ActionValue Read(GodotEnhancedInput.InputPlayer player = null)
   public GodotEnhancedInput.ActionValueKind ValueKind { get; set; }
   public GodotEnhancedInput.BindingOwnership EffectiveOwnership { get; }
   public GodotEnhancedInput.BindingOwnership Ownership { get; set; }
   public GodotEnhancedInput.EnumSelection Selection { get; set; }
   public GodotEnhancedInput.InputEnumOption GetOption(int index)
-  public GodotEnhancedInput.InputPose ReadPose(GodotEnhancedInput.InputPlayer player = null)
-  public GodotEnhancedInput.InputPose2D ReadPose2D(GodotEnhancedInput.InputPlayer player = null)
-  public GodotEnhancedInput.InputRay ReadRay(GodotEnhancedInput.InputPlayer player = null)
-  public GodotEnhancedInput.InputSample ReadSample(GodotEnhancedInput.InputPlayer player = null)
-  public GodotEnhancedInput.InputSkeleton ReadSkeleton(GodotEnhancedInput.InputPlayer player = null)
   public GodotEnhancedInput.IntegerRounding IntegerRounding { get; set; }
   public GodotEnhancedInput.InvalidOption InvalidOption { get; set; }
-  public GodotEnhancedInput.PenSample ReadPen(GodotEnhancedInput.InputPlayer player = null)
-  public GodotEnhancedInput.TouchContact ReadTouch(GodotEnhancedInput.InputPlayer player = null)
   public GodotEnhancedInput.ValueAccumulation Accumulation { get; set; }
-  public T ReadCustom<T>(GodotEnhancedInput.InputPlayer player = null) where T : class
   public bool ClampInteger { get; set; }
   public bool ConsumeInput { get; set; }
-  public bool ConsumeTriggered(double withinSeconds = 0, GodotEnhancedInput.InputPlayer player = null)
-  public bool IsTriggered(GodotEnhancedInput.InputPlayer player = null)
   public bool KeepBufferedWhenCanceled { get; set; }
   public bool Matches(string idOrName)
-  public bool ReadBool(GodotEnhancedInput.InputPlayer player = null)
   public bool TriggerWhenPaused { get; set; }
-  public bool WasCanceled(GodotEnhancedInput.InputLoop loop, GodotEnhancedInput.InputPlayer player = null)
-  public bool WasCanceled(GodotEnhancedInput.InputPlayer player = null)
-  public bool WasCompleted(GodotEnhancedInput.InputLoop loop, GodotEnhancedInput.InputPlayer player = null)
-  public bool WasCompleted(GodotEnhancedInput.InputPlayer player = null)
-  public bool WasPressed(GodotEnhancedInput.InputLoop loop, GodotEnhancedInput.InputPlayer player = null)
-  public bool WasPressed(GodotEnhancedInput.InputPlayer player = null)
-  public bool WasReleased(GodotEnhancedInput.InputLoop loop, GodotEnhancedInput.InputPlayer player = null)
-  public bool WasReleased(GodotEnhancedInput.InputPlayer player = null)
-  public bool WasStarted(GodotEnhancedInput.InputLoop loop, GodotEnhancedInput.InputPlayer player = null)
-  public bool WasStarted(GodotEnhancedInput.InputPlayer player = null)
-  public bool WasTriggered(GodotEnhancedInput.InputLoop loop, GodotEnhancedInput.InputPlayer player = null)
-  public bool WasTriggered(GodotEnhancedInput.InputPlayer player = null)
-  public bool WasTriggeredWithin(double withinSeconds, GodotEnhancedInput.InputPlayer player = null)
   public const int IntegerLimit = 16777216
-  public float ReadFloat(GodotEnhancedInput.InputPlayer player = null)
   public float ToInteger(float value)
   public int DefaultOptionIndex { get; }
   public int IndexOfOption(string id)
   public int IntegerMaximum { get; set; }
   public int IntegerMinimum { get; set; }
-  public int ReadInt(GodotEnhancedInput.InputPlayer player = null)
-  public int ReadOption(GodotEnhancedInput.InputPlayer player = null)
   public override string ToString()
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
   public static GodotEnhancedInput.BindingOwnership DefaultOwnershipFor(GodotEnhancedInput.ActionValueKind kind)
@@ -1776,7 +1635,6 @@ class GodotEnhancedInput.EnhancedInputAction : GodotEnhancedInput.EnhancedInputR
   public string Id { get; set; }
   public string MirrorToInputMap { get; set; }
   public string Name { get; set; }
-  public string ReadOptionId(GodotEnhancedInput.InputPlayer player = null)
   public string[] FormerIds { get; set; }
   public string[] IntentionalIssues { get; set; }
 class GodotEnhancedInput.EnhancedInputConfig : GodotEnhancedInput.EnhancedInputResource
@@ -1883,8 +1741,6 @@ abstract class GodotEnhancedInput.EnhancedInputResource : Godot.Resource
 static class GodotEnhancedInput.EnhancedInputSettings
   public const string Config = "enhanced_input/general/config"
   public const string Gui = "enhanced_input/general/gui_policy"
-  public const string Joining = "enhanced_input/players/join_mode"
-  public const string MaxPlayers = "enhanced_input/players/max_players"
   public const string MirrorActions = "enhanced_input/input_map/mirror_actions"
   public const string ResetOnFocusLoss = "enhanced_input/general/reset_input_on_focus_loss"
   public const string Ticking = "enhanced_input/general/tick_mode"
@@ -3721,8 +3577,11 @@ enum GodotEnhancedInput.InputUserNodeRoute : int
   Manual = 3
 sealed class GodotEnhancedInput.InputUserOptions : Godot.RefCounted
   public .ctor()
+  public GodotEnhancedInput.AnalogSampling AnalogSampling { get; set; }
   public GodotEnhancedInput.EnhancedInputConfig Configuration { get; set; }
   public bool ActivateStartupContexts { get; set; }
+  public bool MirrorsToInputMap { get; set; }
+  public bool RouteGameActionEvents { get; set; }
   public string Name { get; set; }
   public string ProfileId { get; set; }
 sealed class GodotEnhancedInput.InputUserOwnership : Godot.RefCounted
@@ -5132,15 +4991,6 @@ enum GodotEnhancedInput.TimeMeasure : int
 class GodotEnhancedInput.ToggleTrigger : GodotEnhancedInput.InputTrigger
   protected override GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
   public .ctor()
-class GodotEnhancedInput.ToolInputPlayer : GodotEnhancedInput.InputPlayer
-  public .ctor()
-  public Godot.Collections.Array<GodotEnhancedInput.EnhancedInputMappingContext> Contexts { get; set; }
-  public bool ListenToInput { get; set; }
-  public bool TickInProcess { get; set; }
-  public override void _Input(Godot.InputEvent event)
-  public override void _PhysicsProcess(double delta)
-  public override void _Process(double delta)
-  public override void _Ready()
 enum GodotEnhancedInput.TouchChannel : int
   Pressed = 0
   Position = 1
@@ -5409,13 +5259,6 @@ class GodotEnhancedInput.WaitNode : GodotEnhancedInput.SequenceNode
   public override bool HasWindow { get; }
   public override string Describe()
   public static GodotEnhancedInput.WaitNode For(float seconds)
-class GodotEnhancedInput.WindowInputRelay : Godot.Node
-  public .ctor()
-  public GodotEnhancedInput.EnhancedInput System { get; set; }
-  public System.Collections.Generic.IReadOnlyCollection<GodotEnhancedInput.InputPlayer> Players { get; set; }
-  public override void _Input(Godot.InputEvent event)
-  public override void _Notification(int what)
-  public override void _UnhandledInput(Godot.InputEvent event)
 class GodotEnhancedInput.WorldAxesModifier : GodotEnhancedInput.InputModifier
   public .ctor()
   public GodotEnhancedInput.WorldPlane Plane { get; set; }

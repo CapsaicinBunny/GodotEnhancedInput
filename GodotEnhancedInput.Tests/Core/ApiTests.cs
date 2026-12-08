@@ -24,19 +24,19 @@ public class ApiTests(EngineFixture fixture)
         using var rig = new Rig().Add(gameplay);
         var player = rig.Player;
         int jumps = 0;
-        jump.OnTriggered(() => jumps++, player);
+        player.Bind(jump, ActionEvents.Triggered, _ => jumps++);
 
         rig.Press(Key.Space).Press(Key.D).Press(Key.F).Tick();
-        jump.WasPressed(player).Should().BeTrue();
-        jump.IsTriggered(player).Should().BeTrue();
-        move.ReadVector2(player).Should().Be(new Vector2(1, 0));
+        player.WasPressed(jump).Should().BeTrue();
+        player.IsTriggered(jump).Should().BeTrue();
+        player.ReadVector2(move).Should().Be(new Vector2(1, 0));
         jumps.Should().Be(1);
-        charge.IsTriggered(player).Should().BeFalse("held 1/60 s of 0.3 s");
+        player.IsTriggered(charge).Should().BeFalse("held 1/60 s of 0.3 s");
         rig.TickFor(0.3);
-        charge.IsTriggered(player).Should().BeTrue();
+        player.IsTriggered(charge).Should().BeTrue();
 
         rig.Release(Key.Space).Tick();
-        jump.WasReleased(player).Should().BeTrue();
+        player.WasReleased(jump).Should().BeTrue();
         player.ReadVector2(move).Should().Be(new Vector2(1, 0));
     }
 
@@ -150,7 +150,7 @@ public class ApiTests(EngineFixture fixture)
     }
 
     [Fact]
-    public void TheAutoloadsConfiguration_ReachesEveryPlayer()
+    public void TheHostsConfiguration_ReachesEveryUser()
     {
         var onFoot = EnhancedInputMappingContext.Create("on_foot");
         var config = new EnhancedInputConfig();
@@ -158,8 +158,8 @@ public class ApiTests(EngineFixture fixture)
         var system = new EnhancedInput { TickMode = TickMode.Manual, Configuration = config };
         try
         {
-            system.GetPlayer(0).HasContext(onFoot).Should().BeTrue();
-            system.AddPlayer().HasContext(onFoot).Should().BeTrue("players added later get it too");
+            system.CreateUser(InputRoute.Manual()).Contexts.Should().Contain(onFoot);
+            system.CreateUser(InputRoute.Manual()).Contexts.Should().Contain(onFoot, "users created later get it too");
         }
         finally { system.Free(); }
     }
@@ -178,23 +178,24 @@ public class ApiTests(EngineFixture fixture)
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var player = system.GetPlayer(0);
-            player.AddContext(context);
+            // A user that is fed directly: provenance names the device all the same, as the host knows it.
+            var player = system.CreateUser(InputRoute.Manual());
+            player.PushContext(context);
             system.NotifyJoypadConnection(2, true, "x", "", "Xbox Series X Controller");
             var seen = new List<ActionEventArgs>();
-            player.Bind(fire, ActionEvents.Started | ActionEvents.Completed, e => seen.Add(e));
+            player.On(fire, ActionEvents.Started | ActionEvents.Completed, e => seen.Add(e));
 
-            system.FeedEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true });
+            player.Feed(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true });
             system.Tick(Rig.Dt);
             seen[0].Binding.Should().BeSameAs(mouse);
             seen[0].Source.Value.Kind.Should().Be(RawKind.MouseButton);
             seen[0].Device.Id.Should().Be("keyboard_mouse");
-            system.FeedEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false });
+            player.Feed(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false });
             system.Tick(Rig.Dt);
             seen[1].EndReason.Should().Be(InputEndReason.Released);
 
             seen.Clear();
-            system.FeedEvent(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = 1f, Device = 2 });
+            player.Feed(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = 1f, Device = 2 });
             system.Tick(Rig.Dt);
             seen[0].Binding.Should().BeSameAs(pad);
             seen[0].Device.Should().BeSameAs(system.GetJoypadDevice(2));
@@ -268,8 +269,8 @@ public class ApiTests(EngineFixture fixture)
         var backend = new PoseBackend();
         try
         {
-            var player = system.GetPlayer(0);
-            player.AddContext(EnhancedInputMappingContext.Create("C").Bind(aim, "@pose:orientation"));
+            var player = system.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyBackendDevice));
+            player.PushContext(EnhancedInputMappingContext.Create("C").Bind(aim, "@pose:orientation"));
             system.AddBackend(backend);
             backend.Track(Quaternion.Identity);
             system.Tick(Rig.Dt);

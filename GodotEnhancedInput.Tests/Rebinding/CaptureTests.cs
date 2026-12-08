@@ -150,12 +150,14 @@ public class CaptureTests
     [Fact]
     public void System_MarksOnlyCapturedEventsHandled()
     {
-        var system = new EnhancedInput { TickMode = TickMode.Manual };
+        // A host in the tree (not the main host), and a user of its window: the host's own events reach the user.
+        var system = new EnhancedInput { TickMode = TickMode.Manual, IsMainHost = false };
+        ((SceneTree)Engine.GetMainLoop()).Root.AddChild(system);
         try
         {
             var context = Make.Context("gameplay");
             context.Add(Make.Action("jump"), InputSource.ForKey(Key.Space)).Rebindable("jump_key");
-            var player = system.GetPlayer(0);
+            var player = Hosted.Runtime(system, InputRoute.ForWindow(system.GetWindow()));
             player.AddContext(context);
             player.StartCapture("jump_key");
 
@@ -165,6 +167,7 @@ public class CaptureTests
         }
         finally
         {
+            system.GetParent()?.RemoveChild(system);
             system.Free();
         }
     }

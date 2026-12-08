@@ -14,8 +14,7 @@ public sealed class RuntimeOutputTeardownTests(EngineFixture fixture)
         try
         {
             host.AddBackend(backend);
-            var runtime = host.GetPlayer(0);
-            host.AssignDevice(runtime, backend.Device);
+            var runtime = Hosted.Runtime(host, InputRoute.ForDevices(backend.Device));
             runtime.SetForceFeedback(new ForceFeedback { Spring = 0.5f });
             Assert.Equal(0.5f, backend.LastSpring);
 
@@ -29,13 +28,13 @@ public sealed class RuntimeOutputTeardownTests(EngineFixture fixture)
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void AHostLeaving_ReleasesItsMirrorsAndKeepsTheOtherHostsContributions(bool exitTree)
+    public void AHostLeaving_ReleasesItsMirrorsAndKeepsAnotherRuntimesContributions(bool exitTree)
     {
         const string onlyFirst = "gei_teardown_first";
         const string shared = "gei_teardown_shared";
         var initialHost = EnhancedInput.Instance;
         var first = new EnhancedInput { TickMode = TickMode.Manual };
-        var second = new EnhancedInput { TickMode = TickMode.Manual };
+        using var other = new Rig();   // another runtime mirroring to the same InputMap action
         try
         {
             if (exitTree)
@@ -44,8 +43,9 @@ public sealed class RuntimeOutputTeardownTests(EngineFixture fixture)
                 first.TickMode = TickMode.Manual;
                 first.ReleaseStuckInput = false;
             }
-            var firstRuntime = first.GetPlayer(0);
-            var secondRuntime = second.GetPlayer(0);
+            else SetInstance(first);   // only the main host's users mirror
+            var firstRuntime = first.CreateUser(InputRoute.Manual(), new InputUserOptions { MirrorsToInputMap = true }).State.Runtime;
+            var secondRuntime = other.Player;
             var firstOnlyAction = MirroredAction(onlyFirst);
             var sharedAction = MirroredAction(shared);
             firstRuntime.AddContext(Make.Context("both", Make.Bind(firstOnlyAction, Key.K), Make.Bind(sharedAction, Key.K)));
@@ -55,7 +55,7 @@ public sealed class RuntimeOutputTeardownTests(EngineFixture fixture)
             firstRuntime.FeedEvent(pressFirst);
             secondRuntime.FeedEvent(pressSecond);
             first.Tick(Rig.Dt);
-            second.Tick(Rig.Dt);
+            other.Tick();
             Assert.True(Input.IsActionPressed(onlyFirst));
             Assert.True(Input.IsActionPressed(shared));
 
@@ -78,14 +78,15 @@ public sealed class RuntimeOutputTeardownTests(EngineFixture fixture)
         finally
         {
             if (GodotObject.IsInstanceValid(first)) first.Free();
-            second.Free();
             InputMapBridge.ReleaseAll();
             if (InputMap.HasAction(onlyFirst)) InputMap.EraseAction(onlyFirst);
             if (InputMap.HasAction(shared)) InputMap.EraseAction(shared);
-            typeof(EnhancedInput).GetProperty(nameof(EnhancedInput.Instance))!.GetSetMethod(nonPublic: true)!
-                .Invoke(null, new object[] { initialHost });
+            SetInstance(initialHost);
         }
     }
+
+    private static void SetInstance(EnhancedInput host)
+        => typeof(EnhancedInput).GetProperty(nameof(EnhancedInput.Instance))!.GetSetMethod(nonPublic: true)!.Invoke(null, new object[] { host });
 
     [Fact]
     public void AFailedStop_DoesNotSkipPersistentForceOrTheNextDevice()
@@ -96,10 +97,8 @@ public sealed class RuntimeOutputTeardownTests(EngineFixture fixture)
         {
             for (int id = 0; id < 2; id++)
                 host.NotifyJoypadConnection(id, true, $"host-output-{id}", $"host-serial-{id}", "Xbox Wireless Controller");
-            var runtime = host.GetPlayer(0);
+            var runtime = Hosted.Runtime(host, InputRoute.ForDevices(host.GetJoypadDevice(0), host.GetJoypadDevice(1)));
             runtime.HapticsOutput = output;
-            host.AssignJoypad(runtime, 0);
-            host.AssignJoypad(runtime, 1);
             runtime.SetForceFeedback(new ForceFeedback { Spring = 0.5f });
             runtime.Rumble(0.6f, 0.6f, 10f);
             host.Tick(Rig.Dt);

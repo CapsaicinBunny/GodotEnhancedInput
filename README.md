@@ -120,29 +120,30 @@ tracked values, ownership by device identity). What is tested and what still nee
 
 ## Reading actions at a glance
 
+Input is read through a user: `var user = EnhancedInput.Instance.CreateUser(InputRoute.ForWindow(GetWindow()));`
+makes one for the game window's keyboard, mouse and touch ([users](docs/players-and-touch.md#users) cover pads and
+local multiplayer).
+
 | You want | Use |
 |---|---|
-| a stick, mouse look or movement vector | `move.ReadVector2()` |
-| a trigger or throttle amount | `throttle.ReadFloat()` |
-| "pressed this frame" (the input went down, whatever the triggers) | `jump.WasPressed()` |
-| "held" | `sprint.IsTriggered()` |
-| "released this frame" (the input was let go) | `sprint.WasReleased()` |
-| the triggers' lifecycle: started, completed (a Pressed trigger completes while the key is held) | `charge.WasStarted()`, `charge.WasCompleted()` |
+| a stick, mouse look or movement vector | `user.Read<Vector2>(move)` |
+| a trigger or throttle amount | `user.Read<float>(throttle)` |
+| "pressed this frame" (the input went down, whatever the triggers) | `user.WasPressed(jump)` |
+| "held" | `user.IsTriggered(sprint)` |
+| "released this frame" (the input was let go) | `user.WasReleased(sprint)` |
+| the triggers' lifecycle: started, completed (a Pressed trigger completes while the key is held) | `user.WasStarted(charge)`, `user.WasCompleted(charge)` |
 | hold for N seconds, tap, double-press, pulse while held | `.Hold(0.5f)`, `.Tap()`, `.Tap(0.2f, taps: 2)`, `PulseTrigger` |
 | only while another action is held, not with a gamepad, only in a context | `.When(ActionHeldCondition.Of(aim))`, `.Unless(new DeviceCondition())` ([conditions](docs/conditions.md)) |
-| a callback instead of polling, for as long as a node exists | `player.CreateScope(this).OnTriggered(jump, Jump)` (give Jump a Pressed trigger to fire once per press: Triggered repeats while a continuous action is held) |
+| a callback instead of polling, for as long as a node exists | `user.CreateScope(this).OnTriggered(jump, Jump)` (give Jump a Pressed trigger to fire once per press: Triggered repeats while a continuous action is held) |
 | which device or binding did it | `e.Device`, `e.Binding`, `e.Source` in the callback |
-| a context for as long as something lasts | `using var _ = player.PushContext(vehicle)` (at its default priority unless given one) |
-| a value with its own type from a generated class | `input.Gameplay.ReadMove()` is a `Vector2`, `input.Gameplay.ReadJump()` a `bool` |
-| a press kept for a moment (jump buffering) | `if (IsOnFloor() && jump.ConsumeTriggered(0.15)) Jump();` |
+| a context for as long as something lasts | `using var _ = user.PushContext(vehicle)` (at its default priority unless given one) |
+| a value with its own type from a generated class | `input.Gameplay.ReadMove(user)` is a `Vector2`, `input.Gameplay.ReadJump(user)` a `bool` |
+| a press kept for a moment (jump buffering) | `if (IsOnFloor() && user.ConsumeTriggered(jump, 0.15)) Jump();` |
 | a cooldown, a direction, a throw | `CooldownTrigger`, `DirectionTrigger`, `ReleaseVelocityTrigger` |
-| "pressed" in `_PhysicsProcess` without missing or doubling it | `jump.WasPressed(InputLoop.Physics)` |
+| "pressed" in `_PhysicsProcess` without missing or doubling it | `user.Physics.WasPressed(jump)` |
 | a context while a scene node exists | an `EnhancedInputContextNode` in the scene |
 | members instead of strings | a generated class: `GameInput.Shared.Gameplay.Jump` ([code generation](docs/code-generation.md)) |
-| a prompt such as "Press Space" | `player.GetPromptText(jump)` |
-
-These read the default player (player 0). For local multiplayer, pass the player:
-`move.ReadVector2(player2)`, or use the same methods on `InputPlayer`.
+| a prompt such as "Press Space" | `user.Prompts.Text(jump)` |
 
 ## Quick start
 
@@ -166,17 +167,21 @@ public partial class Hero : CharacterBody3D
     [Export] public EnhancedInputMappingContext Gameplay { get; set; }
     [Export] public EnhancedInputAction Jump { get; set; }
     [Export] public EnhancedInputAction Move { get; set; }
+    private InputUser _user;
 
     public override void _Ready()
     {
-        var input = EnhancedInput.DefaultPlayer.CreateScope(this);   // released when this node leaves the tree
+        _user = EnhancedInput.Instance.CreateUser(InputRoute.ForWindow(GetWindow()));
+        var input = _user.CreateScope(this);   // released when this node leaves the tree
         input.PushContext(Gameplay);
         input.OnTriggered(Jump, () => Velocity += Vector3.Up * 6f);
     }
 
+    public override void _ExitTree() => _user.Close();
+
     public override void _PhysicsProcess(double delta)
     {
-        Vector2 move = Move.ReadVector2();   // polling works too
+        Vector2 move = _user.Read<Vector2>(Move);   // polling works too
         // ...
     }
 }
@@ -217,12 +222,12 @@ touch controls (F2 on desktop). Open `demo.tscn` and press F6.
 | [Rebinding](docs/rebinding.md) | rebindable bindings, slots, conflicts, capture, composite parts, named profiles and presets |
 | [Binding layouts](docs/layouts.md) | alternate layouts (southpaw, one-handed, accessibility): sparse overrides, inheritance, switching at runtime, editing them in the dock |
 | [Modes and accessibility](docs/modes-and-accessibility.md) | input modes, player settings, hold-to-toggle, accessibility presets |
-| [Players and touch](docs/players-and-touch.md) | local multiplayer, joypad assignment, joining, touch sources, gestures, on-screen controls, safe area, touch layouts |
+| [Users and touch](docs/players-and-touch.md) | users and routes, local multiplayer, pads, joining, touch sources, gestures, on-screen controls, safe area, touch layouts |
 | [Prompts and debugging](docs/prompts-and-debugging.md) | button prompts, joypad styles, icon sets, text dump, F3 overlay |
 | [Recording, tools and performance](docs/recording-and-tools.md) | recording and replay, the profiler, calibration, hardware diagnostics, output testing, the device report, the editor dock, validation, performance and safety notes |
 | [Platforms and hardware](docs/platforms-and-hardware.md) | platform support table and a hardware test checklist |
 | [Godot integration](docs/godot-integration.md) | ticking, event times, stuck input, InputMap and `InputEventAction`, focus loss, physical keys, GUI focus, signals, headless tests |
-| [GDScript](docs/gdscript.md) | `EnhancedInput.was_pressed("jump")` and the rest of the GDScript API |
+| [GDScript](docs/gdscript.md) | `EnhancedInput.create_user(…)`, `user.was_pressed("jump")` and the rest of the GDScript API |
 | [Typed C# for a config](docs/code-generation.md) | generated classes: `input.Gameplay.Jump` instead of strings |
 | [Design and requirements](docs/design.md) | requirements with their tests, architecture, the staged plan |
 

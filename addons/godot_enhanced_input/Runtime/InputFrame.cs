@@ -320,8 +320,20 @@ internal sealed class FrameData
             entry.Presses += state.TickPresses;
             entry.Releases += state.TickReleases;
         }
-        if (logged) entry.Log.AddRange(state.TickLog);
+        if (logged)
+        {
+            entry.Log.AddRange(state.TickLog);
+            // Frames no one publishes (a host out of the tree, ticked by hand) keep only the latest events: bounded.
+            int over = entry.Log.Count - MaxPendingEvents;
+            if (over > 0) entry.Log.RemoveRange(0, over);
+        }
     }
+
+    /// <summary>
+    /// The most events of one action a publication holds: the latest, when more came since the last one. Past it, the
+    /// frame's event counts (started, triggered…) cover the events kept; its press and release counts stay exact.
+    /// </summary>
+    internal const int MaxPendingEvents = 256;
 
     /// <summary>A view made after a tick starts with that tick, so its first read is not empty (players only).</summary>
     public void Seed(EnhancedInputAction action, ActionState state, ulong tick, in ActionFacts facts)

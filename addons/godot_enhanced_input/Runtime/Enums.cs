@@ -325,9 +325,9 @@ public enum TouchChannel
 /// <summary>Whether a button press on a joypad nobody has makes someone join (<see cref="InputJoinAdapter.JoinMode"/>).</summary>
 public enum JoinMode
 {
-    /// <summary>A press joins nobody: the game creates users itself (or assigns joypads with <see cref="EnhancedInput.AssignJoypad(InputPlayer, int)"/>).</summary>
+    /// <summary>A press joins nobody: the game creates users itself (or gives pads with <see cref="EnhancedInput.TransferDevice"/>).</summary>
     Manual,
-    /// <summary>A button press on a joypad nobody has makes a user for it (a player, for the host's own players).</summary>
+    /// <summary>A button press on a joypad nobody has makes a user for it.</summary>
     OnButtonPress,
 }
 

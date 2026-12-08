@@ -26,7 +26,7 @@ public sealed class InputRouteEdgeTests(EngineFixture fixture)
     }
 
     private static WindowInputRelay UserRelay(Window window)
-        => window.GetChildren(includeInternal: true).OfType<WindowInputRelay>().SingleOrDefault(r => r.UsersOnly && !r.IsQueuedForDeletion());
+        => window.GetChildren(includeInternal: true).OfType<WindowInputRelay>().SingleOrDefault(r => !r.IsQueuedForDeletion());
 
     private static void Through(WindowInputRelay relay, InputEvent @event)
     {
@@ -58,17 +58,14 @@ public sealed class InputRouteEdgeTests(EngineFixture fixture)
             host.Tick(Rig.Dt);
             Assert.Equal(1, presses);
 
-            // A window attached for players too: its relay hands users the window's events, once.
-            host.AttachWindow(window);
+            // The window's own events reach its user through the relay, once.
             int windowPresses = 0;
             windowUser.On(Jump, ActionEvents.Started, _ => windowPresses++);
             using var space = Rig.KeyEvent(Key.Space, true);
             foreach (var relay in window.GetChildren(includeInternal: true).OfType<WindowInputRelay>()) Through(relay, space);
-            host.FeedEvent(PadA(0, false));
-            foreach (var relay in window.GetChildren(includeInternal: true).OfType<WindowInputRelay>()) Through(relay, PadA(0, true));
             host.Tick(Rig.Dt);
             Assert.Equal(1, windowPresses);
-            Assert.Equal(1, presses);   // the pad press through the players' relay did not reach the pad's user
+            Assert.Equal(1, presses);
         }
         finally { host.Free(); window.Free(); }
     }
@@ -76,10 +73,10 @@ public sealed class InputRouteEdgeTests(EngineFixture fixture)
     [Fact]
     public void TheHostsOwnWindow_IsRoutedWithoutARelay()
     {
-        // A host entering the tree takes EnhancedInput.Instance from the project's autoload (IsMainHost, api-proposal
-        // §2.1, is not built yet), so the test gives it back.
+        // A host entering the tree is a main host by default and takes EnhancedInput.Instance from the project's
+        // autoload, so the test gives it back. The key is fed, not pressed in Godot's Input: no stuck-input check.
         var instance = EnhancedInput.Instance;
-        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var host = new EnhancedInput { TickMode = TickMode.Manual, ReleaseStuckInput = false };
         fixture.Tree.Root.AddChild(host);
         try
         {

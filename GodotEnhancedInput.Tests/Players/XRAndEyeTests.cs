@@ -32,7 +32,7 @@ public class XRAndEyeTests
         {
             var aim = Make.Action("aim", ActionValueKind.Quaternion);
             var tilt = Make.Action("tilt", ActionValueKind.Euler);
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C",
                 Make.Bind(aim, InputSourcePath.Parse("@xr:aim/orientation")),
                 Make.Bind(tilt, InputSourcePath.Parse("@xr:aim/orientation"), new RotationConvertModifier { Conversion = RotationConversion.QuaternionToEuler })));
@@ -65,7 +65,7 @@ public class XRAndEyeTests
         {
             var pinch = Make.Action("pinch", ActionValueKind.Axis1D);
             var grab = Make.Action("grab", ActionValueKind.Axis1D);
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C",
                 Make.Bind(pinch, InputSourcePath.Parse("@xr:hand/pinch")),
                 Make.Bind(grab, InputSourcePath.Parse("@xr:hand/grab"))));
@@ -106,7 +106,7 @@ public class XRAndEyeTests
         {
             var gaze = Make.Action("gaze", ActionValueKind.Axis2D);
             var blink = Make.Action("blink");
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C",
                 Make.Bind(gaze, InputSourcePath.Parse("@xr:eyes/gaze")),
                 Make.Bind(blink, InputSourcePath.Parse("@xr:eyes/closed_left"))));
@@ -137,7 +137,7 @@ public class XRAndEyeTests
         {
             var look = Make.Action("look", ActionValueKind.Axis2D);
             var head = Make.Action("head", ActionValueKind.Quaternion);
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C",
                 Make.Bind(look, InputSourcePath.Parse("@eye:gaze_centered")),
                 Make.Bind(head, InputSourcePath.Parse("@eye:head/orientation"))));

@@ -96,6 +96,16 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - Validator rules `sequence-no-events` (a Press step on Any Of with no event picked) and `condition-no-events` (an
   Action Event condition with no event picked), both warnings: such a step is never done, such a condition never holds.
 
+- The host on users only (phase 3, slice 4e): `EnhancedInput.FindAction`, `FeedEvent(event, stage)` (routes the event
+  to users), `DeviceConnectionChanged(device, connected)` for every pad and backend device, joypad reconnection for
+  users (`GetReconnectCandidates`, `IsJoypadReconnectPending`, `ResolveJoypadReconnect(device, user)`,
+  `JoypadReconnectAmbiguous(device, candidates, chosen)`), and `InputUserOptions.MirrorsToInputMap` (main host only;
+  a host demoted from main stops mirroring and releases), `RouteGameActionEvents` and `AnalogSampling`.
+  `ReleaseStuckInput` applies to users whose routes take Godot's input. When the device a user used last
+  disconnects, its prompts fall back to another device it can use. Generated classes read through users
+  (`ReadMove(user)`, `Push(user)`; a null user throws). GDScript on the host: `find_action`, `feed_event`, `tick`,
+  `get_reconnect_candidates`, `is_joypad_reconnect_pending`, `resolve_joypad_reconnect`.
+
 ### Changed
 - `ContextHandle`, `InputScope` and `ActionSubscription` are `RefCounted` objects with `Release()` (disposing still
   releases); `InputPlayer.ActionSubscription` is now the top-level `ActionSubscription`. Each has a `User` (null for
@@ -123,6 +133,9 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - The Graph tab's test view says why a run broke (too late, cancelled, out of turn) also when a new run began at once.
 
 ### Fixed
+- A user's frame views no longer grow without bound when nobody publishes them (a host out of the tree, ticked by
+  hand): a publication keeps an action's latest 256 events. Routing a backend device's samples to users, and
+  publishing frames with backend-device actions, no longer allocate per sample or per publication.
 - A layout can give one binding a rebind slot of its own in each context that has it: slots, conflicts, prompts and
   the compiled bindings now resolve the slot, and the profile override it reads, in that context. Rebinding the slot
   in one context no longer changes the other. `GetEffectiveSource`, `GetEffectiveRebindId`, `GetEffectiveGroups`,
@@ -159,6 +172,15 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 - The dock and the prompts agree on every input's device kind (an InputMap action is *Other* in both).
 
 ### Removed
+- **The player API on the host** (phase 3, slice 4e): `DefaultPlayer`, `Players`, `GetPlayer`, `AddPlayer`,
+  `RemovePlayer`, `MaxPlayers`, `JoinMode` and joining on the host (use `InputJoinAdapter`), `PlayerAdded`/`PlayerRemoved`/
+  `PlayerJoined`, `AssignJoypad`/`UnassignJoypad`/`GetJoypadOwner`/`JoypadAssigned`/`JoypadUnassigned`,
+  `AssignDevice`/`GetDeviceOwner`, `PlayerDeviceLost`/`PlayerDeviceRegained` (a user's `DeviceLost`/`DeviceRegained`),
+  the C# `DeviceConnected`/`DeviceDisconnected` events (the `DeviceConnectionChanged` signal), `AttachWindow`/
+  `DetachWindow`/`AttachedWindows` (a route claims the window), `ToolInputPlayer` (`InputUserNode` with `OwnHost`),
+  the action shortcuts (`jump.WasPressed()`, `move.ReadVector2(player)`, `action.OnTriggered(…)`: read through a
+  user), the host's GDScript readers and their `_for` forms (`EnhancedInput.was_pressed("jump")`: a user's
+  `was_pressed`), and the `players/join_mode` and `players/max_players` project settings. Pre-1.0: no wrappers.
 - `RebindConflict`'s three-argument constructor, which took the binding's own rebind id whatever the layout and the
   context; pass the effective rebind id to the four-argument one (`InputPlayer.GetEffectiveRebindId(binding, context)`).
 - Dead editor and runtime leftovers (unused colours, icon and badge helpers in the dock, an unused flag and a

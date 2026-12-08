@@ -221,7 +221,6 @@ public sealed class InputRouteTests(EngineFixture fixture)
             rig.Tick();
             Assert.True(rig.Held(a));
             Assert.False(rig.Held(b), "a shortcut pressed in one window never reaches the other");
-            Assert.False(rig.Host.GetPlayer(0).Raw.GetCurrent(SourceKey.ForKey(Key.Space)).X > 0, "a users-only relay feeds no player");
 
             // Pads are not window input.
             rig.Press(0, true);
@@ -399,5 +398,5 @@ public sealed class InputRouteTests(EngineFixture fixture)
     }
 
     private static WindowInputRelay UserRelay(Window window)
-        => window.GetChildren(includeInternal: true).OfType<WindowInputRelay>().SingleOrDefault(r => r.UsersOnly && !r.IsQueuedForDeletion());
+        => window.GetChildren(includeInternal: true).OfType<WindowInputRelay>().SingleOrDefault(r => !r.IsQueuedForDeletion());
 }

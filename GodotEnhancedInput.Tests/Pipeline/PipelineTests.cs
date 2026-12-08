@@ -299,9 +299,9 @@ public class PipelineTests(EngineFixture fixture)
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Runtime(system);
             player.AddContext(Make.Context("C", Make.Bind(jump, Key.Space)));
-            system.FeedEvent(Rig.KeyEvent(Key.Space, true));
+            player.FeedEvent(Rig.KeyEvent(Key.Space, true));
             system.Tick(Rig.Dt);
             player.IsTriggered(jump).Should().BeTrue();
         }
@@ -318,12 +318,11 @@ public class PipelineTests(EngineFixture fixture)
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var first = system.GetPlayer(0);
-            first.JoypadDevices.Add(0);
-            var second = system.AddPlayer();
-            second.JoypadDevices.Add(1);
-            second.AcceptKeyboardMouse = false;
-            var context = Make.Context("C", Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A)), Make.Bind(jump, Key.Space));
+            system.NotifyJoypadConnection(0, true, "pad0");
+            system.NotifyJoypadConnection(1, true, "pad1");
+            var first = Hosted.Runtime(system, InputRoute.ForDevices(system.GetJoypadDevice(0)));
+            var second = Hosted.Runtime(system, InputRoute.ForDevices(system.GetJoypadDevice(1)));
+            var context = Make.Context("C", Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A)));
             first.AddContext(context);
             second.AddContext(context);
 
@@ -331,11 +330,6 @@ public class PipelineTests(EngineFixture fixture)
             system.Tick(Rig.Dt);
             first.IsTriggered(jump).Should().BeFalse();
             second.IsTriggered(jump).Should().BeTrue();
-
-            system.FeedEvent(Rig.KeyEvent(Key.Space, true));
-            system.Tick(Rig.Dt);
-            first.IsTriggered(jump).Should().BeTrue();
-            second.PlayerIndex.Should().Be(1);
         }
         finally
         {

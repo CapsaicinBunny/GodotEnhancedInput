@@ -9,7 +9,7 @@ namespace GodotEnhancedInput.Tests.Pipeline;
 /// those stages would.
 /// </summary>
 [Collection("Godot")]
-public class GuiTests
+public class GuiTests(EngineFixture fixture)
 {
     [Fact]
     public void PressConsumedByGui_IsIgnored()
@@ -83,26 +83,30 @@ public class GuiTests
     }
 
     [Fact]
-    public void System_NeverMarksEventsHandled_AndRespectsPolicy()
+    public void AUsersWindow_RespectsTheHostsPolicy()
     {
         var jump = Make.Action("Jump");
         var system = new EnhancedInput { TickMode = TickMode.Manual };
+        var window = new Window { Visible = false };
+        fixture.Tree.Root.AddChild(window);
         try
         {
-            var player = system.GetPlayer(0);
-            player.AddContext(Make.Context("C", Make.Bind(jump, Key.Space)));
+            var user = system.CreateUser(InputRoute.ForWindow(window));
+            user.PushContext(Make.Context("C", Make.Bind(jump, Key.Space)));
+            var relay = window.GetChildren(includeInternal: true).OfType<WindowInputRelay>().Single();
 
-            system._Input(Rig.KeyEvent(Key.Space, true));
+            relay._Input(Rig.KeyEvent(Key.Space, true));   // a control accepted it: _UnhandledInput never comes
             system.Tick(Rig.Dt);
-            player.IsTriggered(jump).Should().BeFalse("RespectGui reads presses only when unhandled");
+            user.IsTriggered(jump).Should().BeFalse("RespectGui reads presses only when unhandled");
 
             system.GuiPolicy = GuiPolicy.ReadEverything;
-            system._Input(Rig.KeyEvent(Key.Space, true));
+            relay._Input(Rig.KeyEvent(Key.Space, true));
             system.Tick(Rig.Dt);
-            player.IsTriggered(jump).Should().BeTrue();
+            user.IsTriggered(jump).Should().BeTrue();
         }
         finally
         {
+            window.Free();
             system.Free();
         }
     }

@@ -47,10 +47,9 @@ public sealed class InputUserLifecycleTests
             Assert.Equal(new[] { a, b }, created);
             Assert.Same(a, host.GetUser(a.Id));
             Assert.NotEqual(a.Id, b.Id);
-            Assert.DoesNotContain(host.Players, p => p == a.State.Runtime);   // a user is not a player
             Assert.Throws<ArgumentNullException>(() => host.CreateUser(null));
-            Assert.Throws<ArgumentException>(() => host.CreateUser(new InputRoute()));   // only manual routes exist yet
-            Assert.False(a.State.Runtime.MirrorsToInputMap, "a user never presses Godot's InputMap actions");
+            Assert.Throws<ArgumentException>(() => host.CreateUser(new InputRoute()));   // an unbuilt route
+            Assert.False(a.State.Runtime.MirrorsToInputMap, "a user presses Godot's InputMap actions only when its options ask");
             Assert.Contains("users: 2", host.DescribeState());
             Assert.Contains("User p2", host.DescribeState());
         }

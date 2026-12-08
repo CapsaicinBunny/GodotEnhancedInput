@@ -24,12 +24,6 @@ public static class EnhancedInputSettings
     /// <summary>Whether losing focus or being suspended releases all held input.</summary>
     public const string ResetOnFocusLoss = "enhanced_input/general/reset_input_on_focus_loss";
 
-    /// <summary>How unowned joypads become a player's (<see cref="JoinMode"/>).</summary>
-    public const string Joining = "enhanced_input/players/join_mode";
-
-    /// <summary>Most players joining may create.</summary>
-    public const string MaxPlayers = "enhanced_input/players/max_players";
-
     /// <summary>Whether actions with <see cref="EnhancedInputAction.MirrorToInputMap"/> press their Godot action.</summary>
     public const string MirrorActions = "enhanced_input/input_map/mirror_actions";
 
@@ -39,8 +33,6 @@ public static class EnhancedInputSettings
         (Ticking, Variant.From((int)TickMode.Auto), Variant.Type.Int, PropertyHint.Enum, string.Join(",", Enum.GetNames<TickMode>())),
         (Gui, Variant.From((int)GuiPolicy.RespectGui), Variant.Type.Int, PropertyHint.Enum, string.Join(",", Enum.GetNames<GuiPolicy>())),
         (ResetOnFocusLoss, Variant.From(true), Variant.Type.Bool, PropertyHint.None, string.Empty),
-        (Joining, Variant.From((int)JoinMode.Manual), Variant.Type.Int, PropertyHint.Enum, string.Join(",", Enum.GetNames<JoinMode>())),
-        (MaxPlayers, Variant.From(4), Variant.Type.Int, PropertyHint.Range, "1,16,1"),
         (MirrorActions, Variant.From(true), Variant.Type.Bool, PropertyHint.None, string.Empty),
     };
 
@@ -69,8 +61,6 @@ public static class EnhancedInputSettings
         if (Has(Ticking)) system.TickMode = (TickMode)ProjectSettings.GetSetting(Ticking).AsInt32();
         if (Has(Gui)) system.GuiPolicy = (GuiPolicy)ProjectSettings.GetSetting(Gui).AsInt32();
         if (Has(ResetOnFocusLoss)) system.ResetInputOnFocusLoss = ProjectSettings.GetSetting(ResetOnFocusLoss).AsBool();
-        if (Has(Joining)) system.JoinMode = (JoinMode)ProjectSettings.GetSetting(Joining).AsInt32();
-        if (Has(MaxPlayers)) system.MaxPlayers = ProjectSettings.GetSetting(MaxPlayers).AsInt32();
         if (Has(MirrorActions)) InputMapBridge.Enabled = ProjectSettings.GetSetting(MirrorActions).AsBool();
         if (system.Configuration == null && Has(Config))
         {

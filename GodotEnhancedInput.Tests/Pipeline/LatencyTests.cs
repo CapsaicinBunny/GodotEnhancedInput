@@ -7,7 +7,7 @@ namespace GodotEnhancedInput.Tests.Pipeline;
 /// RTV-7: latency in ticks and time (architecture.md §7.3), measured on the current runtime.
 /// <list type="bullet">
 /// <item><b>First eligible update</b>: events go through Godot's own input path (<c>Input.ParseInputEvent</c>) and
-/// real engine frames run; a consumer node reads the autoload's player in its process or physics callback. An event
+/// real engine frames run; a consumer node reads a user of the autoload in its process or physics callback. An event
 /// admitted before a frame is readable in that frame; one that arrives after the autoload ticked is readable in the next.</item>
 /// <item><b>Intra-tick order and timers</b>: timestamped edges at equal times and at known offsets inside long frames, with
 /// event timing on and off.</item>
@@ -25,7 +25,7 @@ public sealed class LatencyTests(EngineFixture fixture)
     /// <summary>
     /// A node that reads the probe in its callbacks, after the autoload (which processes first). It is GDScript, made at
     /// run time: the test assembly is built without Godot's source generators, so a C# node of its own would never be
-    /// called back. It reads through the autoload's script methods, as a GDScript game does.
+    /// called back. It reads through the user's script methods, as a GDScript game does.
     /// </summary>
     private sealed class Consumer
     {
@@ -38,12 +38,13 @@ public sealed class LatencyTests(EngineFixture fixture)
             var press_late := false
             var pressed_at := -1
             var tick_manually := false
+            var user: Object
 
             func _process(delta: float) -> void:
                 frame += 1
                 if tick_manually:
                     EnhancedInput.Tick(delta)
-                if seen_in_process < 0 and EnhancedInput.is_triggered("latency_probe") and EnhancedInput.was_pressed("latency_probe"):
+                if seen_in_process < 0 and user.is_triggered("latency_probe") and user.was_pressed("latency_probe"):
                     seen_in_process = frame
                 if press_late and pressed_at < 0:
                     pressed_at = frame
@@ -54,7 +55,7 @@ public sealed class LatencyTests(EngineFixture fixture)
 
             func _physics_process(_delta: float) -> void:
                 physics_step += 1
-                if seen_in_physics < 0 and EnhancedInput.was_pressed_in_physics("latency_probe"):
+                if seen_in_physics < 0 and user.physics.was_pressed("latency_probe"):
                     seen_in_physics = physics_step
             """;
 
@@ -76,6 +77,7 @@ public sealed class LatencyTests(EngineFixture fixture)
         public bool PressLate { set => Node.Set("press_late", value); }
         public int PressedAt => Node.Get("pressed_at").AsInt32();
         public bool TickManually { set => Node.Set("tick_manually", value); }
+        public InputUser User { set => Node.Set("user", value); }
     }
 
     private sealed class Probe : IDisposable
@@ -83,19 +85,20 @@ public sealed class LatencyTests(EngineFixture fixture)
         private readonly EngineFixture _fixture;
         private readonly EnhancedInputMappingContext _context;
         public readonly Consumer Consumer;
-        public readonly InputPlayer Player;
+        public readonly InputUser User;
 
         public Probe(EngineFixture fixture)
         {
             _fixture = fixture;
-            Player = EnhancedInput.Instance.GetPlayer(0);
             var action = Make.Action("latency_probe");
             _context = Make.Context("latency_probe", Make.Bind(action, Godot.Key.F12));
-            // The consumer first: if its script fails to compile, nothing is left on the shared autoload player.
+            // The consumer first: if its script fails to compile, nothing is left on the shared autoload.
             Consumer = new Consumer();
+            User = EnhancedInput.Instance.CreateUser(InputRoute.ForWindow(fixture.Tree.Root));
+            _ = User.Physics;   // the physics view exists before the first press
+            User.PushContext(_context, 1000);
+            Consumer.User = User;
             fixture.Tree.Root.AddChild(Consumer.Node);
-            Player.EnableFrameViews();   // stays on: the autoload's player keeps frame views for later tests too (harmless)
-            Player.AddContext(_context, 1000);
             Frame();
         }
 
@@ -117,7 +120,7 @@ public sealed class LatencyTests(EngineFixture fixture)
             Frame();
             Consumer.Node.GetParent()?.RemoveChild(Consumer.Node);
             Consumer.Node.Free();
-            Player.RemoveContext(_context);
+            User.Close();
         }
     }
 
@@ -276,9 +279,13 @@ public sealed class LatencyTests(EngineFixture fixture)
         foreach (var workload in new[] { "idle", "steady motion", "burst of 32 key events", "context switch every tick" })
         {
             var system = new EnhancedInput { TickMode = TickMode.Manual };
+            var window = new Window { Visible = false };
+            fixture.Tree.Root.AddChild(window);
             try
             {
-                var player = system.GetPlayer(0);
+                // Through the host's routing, as a window's events come: intake includes finding the user.
+                var player = system.CreateUser(InputRoute.ForWindow(window)).State.Runtime;
+                void Feed(InputEvent e) => system.FeedEvent(e, IntakeStage.Direct, window, viaRelay: true);
                 var contexts = PerformanceTests.NumericContexts(out _);
                 for (int c = 0; c < contexts.Length; c++) player.AddContext(contexts[c], c);
                 var probe = Make.Action("probe");
@@ -304,13 +311,13 @@ public sealed class LatencyTests(EngineFixture fixture)
                         if ((w & 1) == 0) player.AddContext(menu, 100);
                         else player.RemoveContext(menu);
                     }
-                    if (workload == "steady motion") system.FeedEvent(motion[w & 1]);
-                    if (workload == "burst of 32 key events") foreach (var e in burst) system.FeedEvent(e);
-                    system.FeedEvent((w & 1) == 0 ? down : up);
+                    if (workload == "steady motion") Feed(motion[w & 1]);
+                    if (workload == "burst of 32 key events") foreach (var e in burst) Feed(e);
+                    Feed((w & 1) == 0 ? down : up);
                     system.Tick(Rig.Dt);
                     system.PublishFrames(InputLoop.Process);
                 }
-                if (player.IsTriggered(probe)) { system.FeedEvent(up); system.Tick(Rig.Dt); }
+                if (player.IsTriggered(probe)) { Feed(up); system.Tick(Rig.Dt); }
 
                 const int samples = 400;
                 var intake = new double[samples];
@@ -329,9 +336,9 @@ public sealed class LatencyTests(EngineFixture fixture)
                         else player.RemoveContext(menu);
                     }
                     long start = Stopwatch.GetTimestamp();
-                    if (workload == "steady motion") system.FeedEvent(motion[s & 1]);
-                    if (workload == "burst of 32 key events") foreach (var e in burst) system.FeedEvent(e);
-                    system.FeedEvent(down);
+                    if (workload == "steady motion") Feed(motion[s & 1]);
+                    if (workload == "burst of 32 key events") foreach (var e in burst) Feed(e);
+                    Feed(down);
                     long fed = Stopwatch.GetTimestamp();
                     dispatchedAt = 0;
                     system.Tick(Rig.Dt);
@@ -344,7 +351,7 @@ public sealed class LatencyTests(EngineFixture fixture)
                     dispatch[s] = ((dispatchedAt == 0 ? ticked : dispatchedAt) - fed) * tickToUs;
                     evaluate[s] = (ticked - fed) * tickToUs;
                     publish[s] = (published - ticked) * tickToUs;
-                    system.FeedEvent(up);
+                    Feed(up);
                     system.Tick(Rig.Dt);
                     system.PublishFrames(InputLoop.Process);
                 }
@@ -355,7 +362,7 @@ public sealed class LatencyTests(EngineFixture fixture)
                 PerformanceTests.Report($"latency [{workload}]: {missed}/{samples} missed updates, {bytes} bytes per pressed tick at most", (0, bytes));
                 Assert.Equal(0, missed);
             }
-            finally { system.Free(); }
+            finally { window.Free(); system.Free(); }
         }
 
         static void Report(string workload, string stage, double[] us)

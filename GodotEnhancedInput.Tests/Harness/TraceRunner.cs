@@ -39,7 +39,7 @@ public static class TraceRunner
         {
             _trace = trace;
             _scenario = scenario;
-            _host = new EnhancedInput { TickMode = TickMode.Auto };   // Auto: players place events at their arrival time
+            _host = new EnhancedInput { TickMode = TickMode.Auto };   // Auto: the runtimes place events at their arrival time
             try { Setup(trace, scenario); }
             catch
             {
@@ -50,10 +50,21 @@ public static class TraceRunner
 
         private void Setup(InputTrace trace, TraceScenario scenario)
         {
+            // The runtimes the trace drives, under the host (whose devices they read), routed by the runner itself as the
+            // traces were recorded: the first takes the keyboard, the mouse and every pad nobody else has; runtime u
+            // takes pad u.
             for (int u = 0; u < Math.Max(1, trace.Users); u++)
             {
-                var player = u == 0 ? _host.GetPlayer(0) : _host.AddPlayer();
-                if (u > 0) _host.AssignJoypad(player, u);
+                var player = new InputPlayer { Name = $"Trace{u}" };
+                if (u > 0)
+                {
+                    player.AcceptKeyboardMouse = false;
+                    player.AcceptTouch = false;
+                    player.AcceptActionEvents = false;
+                    player.ReceivesUnownedJoypads = false;
+                    player.JoypadDevices.Add(u);
+                }
+                _host.AddChild(player);
                 player.Clock = () => _now;
                 player.UseEventTimes = true;
                 player.MirrorsToInputMap = false;
@@ -63,13 +74,20 @@ public static class TraceRunner
             }
             // A first tick at the start of the clock, unrecorded: every frame window of the trace then starts where the
             // previous tick ended.
-            _host.Tick(0.0);
+            TickAll(0.0);
             for (int u = 0; u < _users.Count; u++)
             {
                 var recorder = new StepRecorder(u, scenario, _log);
                 _recorders.Add(recorder);
                 recorder.Attach(_users[u]);
             }
+        }
+
+        private InputPlayer PadOwner(int device) => device > 0 && device < _users.Count ? _users[device] : _users[0];
+
+        private void TickAll(double delta)
+        {
+            foreach (var runtime in _users) runtime.Tick(delta);
         }
 
         public TraceLog Play()
@@ -85,25 +103,25 @@ public static class TraceRunner
             switch (op.Kind)
             {
                 case TraceOpKind.Tick:
-                    _host.Tick(op.Delta);
+                    TickAll(op.Delta);
                     break;
                 case TraceOpKind.Key:
-                    _host.FeedEvent(new InputEventKey { PhysicalKeycode = Enum.Parse<Key>(op.Name), Pressed = op.Pressed });
+                    _users[0].FeedEvent(new InputEventKey { PhysicalKeycode = Enum.Parse<Key>(op.Name), Pressed = op.Pressed });
                     break;
                 case TraceOpKind.MouseButton:
-                    _host.FeedEvent(new InputEventMouseButton { ButtonIndex = (MouseButton)op.Code, Pressed = op.Pressed });
+                    _users[0].FeedEvent(new InputEventMouseButton { ButtonIndex = (MouseButton)op.Code, Pressed = op.Pressed });
                     break;
                 case TraceOpKind.MouseMotion:
-                    _host.FeedEvent(new InputEventMouseMotion { Relative = new Vector2(op.X, op.Y), ScreenRelative = new Vector2(op.X, op.Y) });
+                    _users[0].FeedEvent(new InputEventMouseMotion { Relative = new Vector2(op.X, op.Y), ScreenRelative = new Vector2(op.X, op.Y) });
                     break;
                 case TraceOpKind.JoyButton:
-                    _host.FeedEvent(new InputEventJoypadButton { ButtonIndex = (JoyButton)op.Code, Pressed = op.Pressed, Device = op.Device });
+                    PadOwner(op.Device).FeedEvent(new InputEventJoypadButton { ButtonIndex = (JoyButton)op.Code, Pressed = op.Pressed, Device = op.Device });
                     break;
                 case TraceOpKind.JoyAxis:
-                    _host.FeedEvent(new InputEventJoypadMotion { Axis = (JoyAxis)op.Code, AxisValue = op.X, Device = op.Device });
+                    PadOwner(op.Device).FeedEvent(new InputEventJoypadMotion { Axis = (JoyAxis)op.Code, AxisValue = op.X, Device = op.Device });
                     break;
                 case TraceOpKind.Disconnect:
-                    _host.NotifyJoypadConnection(op.Device, false);
+                    foreach (var runtime in _users) runtime.Raw.ClearDevice(op.Device);   // what a pad's loss cuts off
                     break;
                 case TraceOpKind.Virtual:
                     player?.SetVirtualControl(op.Name, op.Value);

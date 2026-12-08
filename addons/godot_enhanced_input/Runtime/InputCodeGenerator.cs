@@ -10,10 +10,12 @@ namespace GodotEnhancedInput;
 /// mapping contexts as members instead of strings or hand-assigned resources:
 /// <code>
 /// var input = GameInput.Shared;
-/// if (input.Gameplay.Jump.WasPressed()) Jump();
-/// var move = input.Gameplay.Move.ReadVector2();
-/// using var driving = input.Vehicle.Push();
+/// if (user.WasPressed(input.Gameplay.Jump)) Jump();
+/// Vector2 move = input.Gameplay.ReadMove(user);
+/// using var driving = input.Vehicle.Push(user);
 /// </code>
+/// Every member that reads or holds takes the user explicitly: nothing in generated code defaults to a user
+/// (api-proposal.md §6).
 /// The class has one property per action and one nested class per mapping context (with that context's
 /// actions). Members are resolved by stable id when the class is created, so renaming a display name does
 /// not break code; renaming an id keeps working through its former ids. Regenerate after adding, removing
@@ -87,7 +89,7 @@ public static class InputCodeGenerator
             contextActions.Add(own);
         }
 
-        var top = new Names("Config", "ConfigPath", "Shared", className, "Resolve", "ResolveContext");
+        var top = new Names("Config", "ConfigPath", "Shared", className, "Resolve", "ResolveContext", "Required");
         var actionNames = new Dictionary<EnhancedInputAction, string>();
         foreach (var action in actions) actionNames[action] = top.Take(Identifier(action.Name));
         var contextNames = new List<(string Property, string Type)>();
@@ -160,6 +162,8 @@ public static class InputCodeGenerator
         w.Line("return action;");
         w.Close();
         w.Line();
+        w.Line("private static InputUser Required(InputUser user) => user ?? throw new System.ArgumentNullException(nameof(user));");
+        w.Line();
         w.Line("private static EnhancedInputMappingContext ResolveContext(EnhancedInputConfig config, string id)");
         w.Open();
         w.Line("var context = config?.FindContext(id);");
@@ -171,7 +175,7 @@ public static class InputCodeGenerator
         {
             var context = contexts[i];
             var (_, type) = contextNames[i];
-            var inner = new Names("Context", "Push", "Activate", "Deactivate", type);
+            var inner = new Names("Context", "Push", "Activate", "Deactivate", "Required", type);
             var names = new List<(EnhancedInputAction Action, string Name)>();
             foreach (var action in contextActions[i]) names.Add((action, inner.Take(Identifier(action.Name))));
             var readers = new List<string>();
@@ -197,16 +201,15 @@ public static class InputCodeGenerator
             foreach (var (action, name) in names) w.Line($"{name} = Resolve(config, {Literal(action.Id)});");
             w.Close();
             w.Line();
-            w.Line("/// <summary>Activates the mapping context on a player (the default player when null) until the handle is disposed.</summary>");
-            w.Line("public ContextHandle Push(InputPlayer player = null, int? priority = null)");
-            w.Line("    => (player ?? EnhancedInput.DefaultPlayer)?.PushContext(Context, priority ?? Context.DefaultPriority);");
+            w.Line("/// <summary>Holds the mapping context on a user until the hold is released (or the user closes).</summary>");
+            w.Line("public ContextHandle Push(InputUser user, int? priority = null)");
+            w.Line("    => Required(user).PushContext(Context, priority ?? Context.DefaultPriority);");
             w.Line();
-            w.Line("/// <summary>Activates the mapping context on a player (the default player when null) until it is deactivated.</summary>");
-            w.Line("public void Activate(InputPlayer player = null, int? priority = null)");
-            w.Line("    => (player ?? EnhancedInput.DefaultPlayer)?.AddContext(Context, priority ?? Context.DefaultPriority);");
+            w.Line("/// <summary>Holds the mapping context on a user for the user's whole life (or until it is deactivated).</summary>");
+            w.Line("public void Activate(InputUser user, int? priority = null) => Push(user, priority);");
             w.Line();
-            w.Line("/// <summary>Deactivates the mapping context on a player (the default player when null).</summary>");
-            w.Line("public bool Deactivate(InputPlayer player = null) => (player ?? EnhancedInput.DefaultPlayer)?.RemoveContext(Context) ?? false;");
+            w.Line("/// <summary>Removes the mapping context from a user, whatever holds it. False when it was not active.</summary>");
+            w.Line("public bool Deactivate(InputUser user) => Required(user).RemoveContext(Context);");
             w.Close();
         }
         w.Close();
@@ -219,29 +222,28 @@ public static class InputCodeGenerator
     {
         var (type, read, none) = ReaderOf(action.ValueKind);
         w.Line();
-        w.Line($"/// <summary>The value of {Doc(action.Name)} for a player (the default player when null).</summary>");
-        w.Line($"public {type} {reader}(InputPlayer player = null)");
-        w.Line($"    => (player ?? EnhancedInput.DefaultPlayer) is {{ }} p ? {string.Format(read, "p", property)} : {none};");
+        w.Line($"/// <summary>The value of {Doc(action.Name)} for a user (idle for a closed one).</summary>");
+        w.Line($"public {type} {reader}(InputUser user) => {string.Format(read, "Required(user)", property)};");
     }
 
     private static (string Type, string Read, string None) ReaderOf(ActionValueKind kind) => kind switch
     {
-        ActionValueKind.Digital => ("bool", "{0}.ReadBool({1})", "false"),
-        ActionValueKind.Axis1D => ("float", "{0}.ReadFloat({1})", "0f"),
-        ActionValueKind.Axis2D => ("Vector2", "{0}.ReadVector2({1})", "Vector2.Zero"),
-        ActionValueKind.Axis3D => ("Vector3", "{0}.ReadVector3({1})", "Vector3.Zero"),
-        ActionValueKind.Axis4D => ("Vector4", "{0}.GetValue({1}).Raw", "Vector4.Zero"),
-        ActionValueKind.Quaternion => ("Quaternion", "{0}.ReadRotation({1})", "Quaternion.Identity"),
-        ActionValueKind.Euler => ("Vector3", "{0}.GetValue({1}).AsEuler()", "Vector3.Zero"),
-        ActionValueKind.Integer => ("int", "{0}.ReadInt({1})", "0"),
-        ActionValueKind.Enum => ("string", "{0}.ReadOptionId({1})", "string.Empty"),
-        ActionValueKind.Pose2D => ("InputPose2D", "{0}.ReadPose2D({1})", "default"),
-        ActionValueKind.Pose3D => ("InputPose", "{0}.ReadPose({1})", "default"),
-        ActionValueKind.Ray3D => ("InputRay", "{0}.ReadRay({1})", "default"),
-        ActionValueKind.TouchContact => ("TouchContact", "{0}.ReadTouch({1})", "default"),
-        ActionValueKind.PenSample => ("PenSample", "{0}.ReadPen({1})", "default"),
-        ActionValueKind.Skeleton => ("InputSkeleton", "{0}.ReadSkeleton({1})", "null"),
-        _ => ("ActionValue", "{0}.GetValue({1})", $"ActionValue.Zero(ActionValueKind.{kind})"),
+        ActionValueKind.Digital => ("bool", "{0}.Read<bool>({1})", "false"),
+        ActionValueKind.Axis1D => ("float", "{0}.Read<float>({1})", "0f"),
+        ActionValueKind.Axis2D => ("Vector2", "{0}.Read<Vector2>({1})", "Vector2.Zero"),
+        ActionValueKind.Axis3D => ("Vector3", "{0}.Read<Vector3>({1})", "Vector3.Zero"),
+        ActionValueKind.Axis4D => ("Vector4", "{0}.Read<Vector4>({1})", "Vector4.Zero"),
+        ActionValueKind.Quaternion => ("Quaternion", "{0}.Read<Quaternion>({1})", "Quaternion.Identity"),
+        ActionValueKind.Euler => ("Vector3", "{0}.Read({1}).AsEuler()", "Vector3.Zero"),
+        ActionValueKind.Integer => ("int", "{0}.Read<int>({1})", "0"),
+        ActionValueKind.Enum => ("string", "{0}.Read<string>({1})", "string.Empty"),
+        ActionValueKind.Pose2D => ("InputPose2D", "{0}.Read<InputPose2D>({1})", "default"),
+        ActionValueKind.Pose3D => ("InputPose", "{0}.Read<InputPose>({1})", "default"),
+        ActionValueKind.Ray3D => ("InputRay", "{0}.Read<InputRay>({1})", "default"),
+        ActionValueKind.TouchContact => ("TouchContact", "{0}.Read<TouchContact>({1})", "default"),
+        ActionValueKind.PenSample => ("PenSample", "{0}.Read<PenSample>({1})", "default"),
+        ActionValueKind.Skeleton => ("InputSkeleton", "{0}.Read<InputSkeleton>({1})", "null"),
+        _ => ("ActionValue", "{0}.Read({1})", $"ActionValue.Zero(ActionValueKind.{kind})"),
     };
 
     private static string Literal(string text)

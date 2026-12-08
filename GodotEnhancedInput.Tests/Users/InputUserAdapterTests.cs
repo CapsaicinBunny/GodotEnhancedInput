@@ -77,6 +77,7 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
         try
         {
             fixture.Tree.Root.AddChild(node);
+            node.Host.ReleaseStuckInput = false;   // the keys are listened to here, not pressed in Godot's Input
             var user = node.User;
             Assert.NotNull(user);
             Assert.Equal(new[] { user }, created);
@@ -84,11 +85,6 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
             Assert.NotSame(instance, node.Host);
             Assert.Same(node.Host, user.Host);
             Assert.False(node.Host.IsMainHost);
-            node.Host.Tick(Rig.Dt);   // the host's own player (until players are retired) leaves the InputMap alone
-            var player = node.Host.GetPlayer(0);
-            Assert.False(player.PollInputMap);
-            Assert.False(player.MirrorsToInputMap);
-            Assert.False(player.ReceivesUnownedJoypads);
             Assert.Same(instance, EnhancedInput.Instance);
             Assert.Contains(tools, user.Contexts);
             Assert.Same(node.GetWindow(), user.Route.Window);
@@ -492,9 +488,6 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
             node.User.Feed(Rig.KeyEvent(Key.Space, true));
             host.Tick(Rig.Dt);
             Assert.True(node.User.IsTriggered(jump));
-            node.Host.GetPlayer(0).LoadConfiguration(new EnhancedInputConfig { Actions = { jump }, StartupContexts = { node.User.Contexts[0] } });
-            node.Host.GetPlayer(0).FeedEvent(Rig.KeyEvent(Key.Space, true));
-            host.Tick(Rig.Dt);
             Assert.Equal(0f, InputMapBridge.GetMirroredStrength("own_host_jump"));   // an own host mirrors nothing
             Assert.False(InputMap.HasAction("own_host_jump"));
         }

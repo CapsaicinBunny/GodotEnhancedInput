@@ -105,7 +105,7 @@ public partial class InputPlayer
                 InputDeviceKind.KeyboardMouse or InputDeviceKind.Pen => AcceptKeyboardMouse,
                 InputDeviceKind.Touch => AcceptTouch,
                 InputDeviceKind.Joypad => MayUseJoypad(device.Index, system),
-                InputDeviceKind.Custom => OwnedCustomDevices.Contains(device.Id) || (ReceivesUnownedJoypads && OwnedCustomDevices.Count == 0 && system.GetDeviceOwner(device) == null),
+                InputDeviceKind.Custom => OwnedCustomDevices.Contains(device.Id) || (ReceivesUnownedJoypads && OwnedCustomDevices.Count == 0),
                 _ => false,
             };
             if (usable) list.Add(device);

@@ -177,4 +177,30 @@ public sealed class InputUserRetirementTests
         }
         finally { host.Free(); }
     }
+
+    // A host nobody publishes (out of the tree, ticked by hand) keeps only an action's latest events for its users'
+    // frames: a held action does not grow them, or allocate, tick after tick.
+    [Fact]
+    public void UnpublishedFrames_KeepABoundedLog()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var jump = Make.Action("bounded_jump");
+            var user = host.CreateUser(InputRoute.Manual());
+            user.PushContext(Make.Context("c", Make.Bind(jump, Key.A)));
+            user.Feed(Rig.KeyEvent(Key.A, true));
+            for (int i = 0; i < 2 * FrameData.MaxPendingEvents; i++) host.Tick(Rig.Dt);
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 1100; i++) host.Tick(Rig.Dt);
+            Assert.True((GC.GetAllocatedBytesForCurrentThread() - before) / 1100 < 64, "a held action allocates nothing per tick");
+
+            host.PublishFrames(InputLoop.Process);
+            Assert.True(user.WasTriggeredWithin(jump, 1));
+            Assert.True(user.Process.WasTriggered(jump));
+            Assert.Equal(FrameData.MaxPendingEvents, user.State.ProcessData.Find(jump).Log.Count);   // the latest only
+        }
+        finally { host.Free(); }
+    }
 }

@@ -4,8 +4,9 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Joypads: assignment to players, connection and reconnection, and identity — a pad is recognised by its
-/// serial number or model and keeps its owner under any index.
+/// Joypads: connection and reconnection, and identity. A pad is recognised by its serial number or its model; a user
+/// whose route claims a pad keeps it while it is missing and gets it back wherever it reconnects (api-proposal.md §2.1,
+/// §2.2 rule 5). A serial-less pad that could be the missing pad of several users is a question the game can answer.
 /// </summary>
 public partial class EnhancedInput
 {
@@ -13,91 +14,20 @@ public partial class EnhancedInput
     private static string GuidOf(int device)
         => device >= 0 && Input.GetConnectedJoypads().Contains(device) ? Input.GetJoyGuid(device) : null;
 
-    /// <summary>Gives a joypad to a player, taking it from any other player. The joypad's identity is remembered.</summary>
-    public void AssignJoypad(InputPlayer player, int device) => AssignJoypad(player, device, GuidOf(device));
-
-    /// <summary>
-    /// Gives a joypad to a player and remembers its identity (<paramref name="guid"/>, as from
-    /// <c>Input.GetJoyGuid</c>), so a different pad that later receives the same device index does not
-    /// inherit the assignment.
-    /// </summary>
-    public void AssignJoypad(InputPlayer player, int device, string guid)
-    {
-        if (player == null || device < 0) return;
-        if (_ambiguous.TryGetValue(device, out var doubt))
-        {
-            // Assigning a doubtful pad to one of its candidates settles whose it is.
-            if (doubt.Entries.Exists(x => x.Owner == player)) ResolveJoypadReconnect(device, player);
-            _ambiguous.Remove(device);
-        }
-        var record = GetJoypadDevice(device);
-        if (record != null) record.Owner = player;   // ownership is kept by the pad's identity
-        foreach (var other in _players)
-            if (other != player && (other.JoypadDevices.Remove(device) || other.MayUseJoypad(device, this))) other.ReleaseHapticDevice(device);
-        if (!player.JoypadDevices.Contains(device)) player.JoypadDevices.Add(device);
-        if (string.IsNullOrEmpty(guid)) _joypadGuids.Remove(device);
-        else _joypadGuids[device] = guid;
-        // Whatever the joypad was doing belongs to its previous route: cut it off there.
-        foreach (var other in _players) other.Raw.ClearDevice(device, InputEndReason.DeviceReassigned);
-        EmitSignal(SignalName.JoypadAssigned, player, device);
-    }
-
-    /// <summary>Takes a joypad from whichever player owns it. Returns false if nobody did.</summary>
-    public bool UnassignJoypad(int device)
-    {
-        bool removed = false;
-        _joypadGuids.Remove(device);
-        _ambiguous.Remove(device);
-        var record = GetJoypadDevice(device);
-        if (record != null) record.Owner = null;   // a missing pad no longer returns to anyone either
-        foreach (var player in _players)
-            if (player.JoypadDevices.Remove(device))
-            {
-                removed = true;
-                player.ReleaseHapticDevice(device);
-                player.Raw.ClearDevice(device, InputEndReason.DeviceReassigned);
-                EmitSignal(SignalName.JoypadUnassigned, player, device);
-            }
-        return removed;
-    }
-
-    /// <summary>The player that owns a joypad, or null.</summary>
-    public InputPlayer GetJoypadOwner(int device)
-    {
-        foreach (var player in _players)
-            if (player.JoypadDevices.Contains(device)) return player;
-        return null;
-    }
-
-    private InputPlayer Join(int device)
-    {
-        InputPlayer target = null;
-        foreach (var player in _players)
-            if (player.JoypadDevices.Count == 0) { target = player; break; }
-        if (target == null && _players.Count < MaxPlayers) target = CreatePlayer();
-        if (target == null) return null;
-
-        AssignJoypad(target, device);
-        EmitSignal(SignalName.PlayerJoined, target, device);
-        return target;
-    }
-
     private void OnJoyConnectionChanged(long device, bool connected)
         => NotifyJoypadConnection((int)device, connected, connected ? GuidOf((int)device) : null);
 
     /// <summary>
-    /// Handles a joypad connecting or disconnecting (called from Godot's signal; public for tests and
-    /// custom backends). A disconnected pad keeps its owner. When a pad connects under a device index
-    /// whose remembered identity differs (<paramref name="guid"/>), the old assignment is dropped instead
-    /// of being inherited by the new pad.
+    /// Handles a joypad connecting or disconnecting (called from Godot's signal; public for tests and custom
+    /// backends).
     /// </summary>
     public void NotifyJoypadConnection(int device, bool connected, string guid = null) => NotifyJoypadConnection(device, connected, guid, null, null);
 
     /// <summary>
-    /// Handles a joypad connecting or disconnecting, with its serial number and name when known (tests and
-    /// backends can pass them). A pad that comes back — matched by serial, else identity — keeps its
-    /// owner even under a different device index; a player whose current device disconnects falls back
-    /// to another one it can use, and <see cref="PlayerDeviceLost"/> tells the game when none is left.
+    /// Handles a joypad connecting or disconnecting, with its serial number and name when known (tests and backends
+    /// can pass them). A pad that comes back (matched by serial, else by model) is the record a user's route claims,
+    /// under whatever index; one that could be several users' missing pads raises
+    /// <see cref="JoypadReconnectAmbiguous"/>.
     /// </summary>
     public void NotifyJoypadConnection(int device, bool connected, string guid, string serial, string name)
     {
@@ -105,73 +35,33 @@ public partial class EnhancedInput
         EnsureBuiltinDevices();
         if (!connected)
         {
-            foreach (var player in _players) player.Raw.ClearDevice(device);
             var losing = ConnectedJoypadAt(device);
             var losers = DeviceGoing(losing, InputEndReason.DeviceDisconnected);
             var gone = DisconnectJoypadRecord(device);
             DeviceGone(losing, losers);
-            bool wasPending = _ambiguous.Remove(device, out var pending) && pending.Pending == gone && gone != null;
-            if (gone != null && !wasPending)
-                foreach (var player in _players)
-                {
-                    bool owned = player.JoypadDevices.Contains(device);
-                    bool current = player.CurrentDevice == gone;
-                    if (!owned && !current) continue;
-                    player.OnDeviceLost(gone);
-                    if (owned && !player.HasOtherJoypad(device)) EmitSignal(SignalName.PlayerDeviceLost, player, gone.Id);
-                }
-            if (wasPending) _devices.Remove(gone);   // it never became anyone's
+            if (_ambiguous.Remove(device, out var pending) && pending.Pending == gone && gone != null)
+                _devices.Remove(gone);   // it never became anyone's
+            return;
         }
-        else
+
+        var reading = ReadJoypad(device, guid, serial, name);
+        bool refresh = ConnectedJoypadAt(device) is { } same && same.ModelKey == reading.Model;
+        var info = ConnectJoypadRecord(device, reading, out bool returning, out bool bySerial);
+        if (refresh) return;
+        bool ambiguous = !bySerial && (_claimed.Count >= 2 || (ReconnectWithoutSerial == ReconnectPolicy.Ask && _claimed.Count >= 1));
+        if (!ambiguous)
         {
-            var reading = ReadJoypad(device, guid, serial, name);
-            bool refresh = ConnectedJoypadAt(device) is { } same && same.ModelKey == reading.Model;
-            var info = ConnectJoypadRecord(device, reading, out bool returning, out bool bySerial);
-            if (!refresh)
-            {
-                var owner = returning ? AliveOwner(info) : null;
-                int oldIndex = info.PreviousIndex >= 0 ? info.PreviousIndex : device;
-                info.Owner = owner;
-                // A pad that went back to a user who claims it is no players' question.
-                bool ambiguous = !bySerial && !ClaimedByAUser(info)
-                    && (_owned.Count >= 2 || (ReconnectWithoutSerial == ReconnectPolicy.Ask && _owned.Count >= 1));
-                var candidates = ambiguous ? new List<(InputDeviceInfo, InputPlayer, int)>(_owned) : null;
-
-                // Nobody keeps a claim on this index for some other pad that is still missing, and a pad
-                // seen for the first time never inherits an assignment meant for a different one.
-                foreach (var player in _players.ToArray())
-                {
-                    if (player == owner || !player.JoypadDevices.Contains(device)) continue;
-                    bool stale = IsStaleClaim(player, device, info)
-                        || (!returning && !HasJoypadRecordAt(device, info) && !string.IsNullOrEmpty(reading.Guid)
-                            && _joypadGuids.TryGetValue(device, out var known) && known != reading.Guid);
-                    if (!stale) continue;
-                    player.JoypadDevices.Remove(device);
-                    _joypadGuids.Remove(device);
-                    EmitSignal(SignalName.JoypadUnassigned, player, device);
-                }
-
-                if (owner != null)
-                {
-                    GiveJoypadIndex(owner, oldIndex, device);
-                    EmitSignal(SignalName.PlayerDeviceRegained, owner, info.Id);
-                }
-                if (ambiguous)
-                {
-                    var a = new Ambiguity { Pending = returning ? null : info };
-                    var list = new Godot.Collections.Array<InputPlayer>();
-                    foreach (var c in candidates)
-                    {
-                        a.Entries.Add(c);
-                        list.Add(c.Item2);
-                    }
-                    _ambiguous[device] = a;
-                    EmitSignal(SignalName.JoypadReconnectAmbiguous, device, list, owner);
-                }
-                else _ambiguous.Remove(device);
-            }
+            _ambiguous.Remove(device);
+            return;
         }
-        EmitSignal(SignalName.JoypadConnectionChanged, device, connected);
+        var a = new Ambiguity { Pending = returning ? null : info };
+        a.Entries.AddRange(_claimed);
+        _ambiguous[device] = a;
+        UserState chosen = null;
+        if (returning)
+            foreach (var entry in a.Entries)
+                if (entry.Identity == info) { chosen = entry.Claimer; break; }
+        EmitSignal(SignalName.JoypadReconnectAmbiguous, info, Views(a), chosen?.View());
     }
 
     /// <summary>What Godot (or the caller) tells about a pad that just connected.</summary>
@@ -185,7 +75,8 @@ public partial class EnhancedInput
     /// <summary>The candidates for a pad without a serial number whose owner is unclear.</summary>
     private sealed class Ambiguity
     {
-        public readonly List<(InputDeviceInfo Identity, InputPlayer Owner, int OldIndex)> Entries = new();
+        /// <summary>Missing pads of the model, lost first, first: each with the first user claiming it and its index then.</summary>
+        public readonly List<(InputDeviceInfo Identity, UserState Claimer, int OldIndex)> Entries = new();
         /// <summary>The record standing in for the pad until it is resolved (<see cref="ReconnectPolicy.Ask"/>).</summary>
         public InputDeviceInfo Pending;
     }
@@ -194,56 +85,57 @@ public partial class EnhancedInput
 
     private readonly Dictionary<int, JoypadReading> _readings = new();
 
-    private readonly List<(InputDeviceInfo Identity, InputPlayer Owner, int OldIndex)> _owned = new();
+    // The missing, serial-less pads of an arriving pad's model that users claim (lost first, first): filled by
+    // FindReturningJoypad.
+    private readonly List<(InputDeviceInfo Identity, UserState Claimer, int OldIndex)> _claimed = new();
 
     private long _lostCounter;
 
     /// <summary>
-    /// What to do when a pad without a serial number connects and could be the missing pad of more than
-    /// one player (pads of one model cannot be told apart), or — with <see cref="ReconnectPolicy.Ask"/> —
-    /// of any player.
+    /// What to do when a pad without a serial number connects and could be the missing pad of more than one user (pads
+    /// of one model cannot be told apart), or — with <see cref="ReconnectPolicy.Ask"/> — of any user.
     /// </summary>
     [Export] public ReconnectPolicy ReconnectWithoutSerial { get; set; } = ReconnectPolicy.Automatic;
 
     /// <summary>
-    /// A pad without a serial number connected that could belong to several players (or, with
-    /// <see cref="ReconnectPolicy.Ask"/>, to any player who lost one of that model): the joypad index,
-    /// the candidates (who lost theirs first comes first), and the player it was given to (null while
-    /// it waits for <see cref="ResolveJoypadReconnect"/>).
+    /// A pad without a serial number connected that could be the missing pad of several users (or, with
+    /// <see cref="ReconnectPolicy.Ask"/>, of any user who lost one of that model): the pad as it connected, the
+    /// candidates (who lost theirs first comes first), and the user it went back to (null while it waits for
+    /// <see cref="ResolveJoypadReconnect"/>; its input reaches nobody meanwhile).
     /// </summary>
-    [Signal] public delegate void JoypadReconnectAmbiguousEventHandler(int device, Godot.Collections.Array<InputPlayer> candidates, InputPlayer chosen);
+    [Signal] public delegate void JoypadReconnectAmbiguousEventHandler(InputDeviceInfo device, Godot.Collections.Array<InputUser> candidates, InputUser chosen);
 
-    /// <summary>The players a just-connected pad could belong to (empty when there is no doubt).</summary>
-    public List<InputPlayer> GetReconnectCandidates(int device)
+    /// <summary>The users a just-connected pad could belong to (empty when there is no doubt).</summary>
+    public IReadOnlyList<InputUser> GetReconnectCandidates(InputDeviceInfo device)
     {
-        var list = new List<InputPlayer>();
-        if (_ambiguous.TryGetValue(device, out var a))
-            foreach (var e in a.Entries) list.Add(e.Owner);
-        return list;
+        var users = new List<InputUser>();
+        if (AmbiguityOf(device) is { } a)
+            foreach (var entry in a.Entries)
+                if (entry.Claimer.IsOpen) users.Add(entry.Claimer.View());
+        return users;
     }
 
-    /// <summary>True while a pad waits for <see cref="ResolveJoypadReconnect"/>; its input reaches nobody.</summary>
-    public bool IsJoypadReconnectPending(int device)
-        => _ambiguous.TryGetValue(device, out var a) && a.Pending != null && a.Pending.IsDeviceConnected;
+    /// <summary>True while a pad waits for <see cref="ResolveJoypadReconnect"/>: its input reaches nobody.</summary>
+    public bool IsJoypadReconnectPending(InputDeviceInfo device)
+        => device != null && AmbiguityOf(device) is { Pending: { } pending } && pending == device && pending.IsDeviceConnected;
 
     /// <summary>
-    /// Says whose pad a doubtful reconnection is (see <see cref="JoypadReconnectAmbiguous"/>): the pad
-    /// takes that player's identity and goes to it; a pad given to someone else by
-    /// <see cref="ReconnectPolicy.Automatic"/> goes back to being missing for its previous owner (who gets
-    /// <see cref="PlayerDeviceLost"/> again). Works until the pad disconnects. False when the player is
-    /// not a candidate.
+    /// Says whose pad a doubtful reconnection is (see <see cref="JoypadReconnectAmbiguous"/>): the pad becomes the
+    /// missing pad that user's route claims, and goes back to it; a pad given to another user by
+    /// <see cref="ReconnectPolicy.Automatic"/> is missing again for that user (a physical loss for it). Works until the
+    /// pad disconnects. False when the user is not a candidate.
     /// </summary>
-    public bool ResolveJoypadReconnect(int device, InputPlayer player)
+    public bool ResolveJoypadReconnect(InputDeviceInfo device, InputUser user)
     {
-        if (player == null || !_ambiguous.TryGetValue(device, out var a)) return false;
-        int e = a.Entries.FindIndex(x => x.Owner == player);
-        if (e < 0 || !_readings.TryGetValue(device, out var reading)) return false;
+        if (device == null || user == null || !IsInstanceValid(user) || !user.IsOpen || AmbiguityOf(device) is not { } a) return false;
+        int index = device.Index;
+        int e = a.Entries.FindIndex(x => x.Claimer == user.State || user.State.Route.ClaimsDevice(x.Identity));
+        if (e < 0 || !_readings.TryGetValue(index, out var reading)) return false;
         var target = a.Entries[e];
-        var current = ConnectedJoypadAt(device);
+        var current = ConnectedJoypadAt(index);
         if (current == target.Identity) return true;
 
-        foreach (var p in _players) p.Raw.ClearDevice(device, InputEndReason.DeviceReassigned);
-        // The pad now is another identity: for the users of the one it was, that is a physical loss.
+        // The pad now is another record: for the users of the one it was, that is a physical loss.
         var losers = DeviceGoing(current, InputEndReason.DeviceDisconnected);
         if (current != null)
         {
@@ -256,40 +148,43 @@ public partial class EnhancedInput
             else
             {
                 var back = a.Entries.Find(x => x.Identity == current);
-                if (back.Identity != null)   // a candidate's own record (a record outside the list keeps its index and owner)
-                {
-                    current.Index = back.OldIndex;
-                    current.Owner = back.Owner;
-                }
+                if (back.Identity != null) current.Index = back.OldIndex;   // a candidate's own record keeps its old index
                 current.LostOrder = ++_lostCounter;
-                if (back.Owner != null)
-                {
-                    int at = back.Owner.JoypadDevices.IndexOf(device);
-                    if (at >= 0) back.Owner.JoypadDevices[at] = back.OldIndex;
-                }
             }
             if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: no user drives the pad any more
-            DeviceDisconnected?.Invoke(current);
-            EmitSignal(SignalName.DeviceConnectionChanged, current.Id, false);
+            EmitSignal(SignalName.DeviceConnectionChanged, current, false);
             DeviceGone(current, losers);
-            if (current.Owner != null && IsPlayer(current.Owner))
-            {
-                current.Owner.OnDeviceLost(current);
-                EmitSignal(SignalName.PlayerDeviceLost, current.Owner, current.Id);
-            }
         }
-
-        var identity = target.Identity;
-        ActivateJoypad(identity, device, reading);
-        identity.Owner = player;
-        GiveJoypadIndex(player, target.OldIndex, device);
-        EmitSignal(SignalName.PlayerDeviceRegained, player, identity.Id);
+        ActivateJoypad(target.Identity, index, reading);
         return true;
     }
 
-    private bool IsPlayer(InputPlayer player) => player != null && _players.Contains(player) && GodotObject.IsInstanceValid(player);
+    // The question about the pad at the device's index, if the device is that pad.
+    private Ambiguity AmbiguityOf(InputDeviceInfo device)
+    {
+        if (device == null || device.Kind != InputDeviceKind.Joypad || !_ambiguous.TryGetValue(device.Index, out var a)) return null;
+        return a.Pending == device || ConnectedJoypadAt(device.Index) == device ? a : null;
+    }
 
-    private InputPlayer AliveOwner(InputDeviceInfo device) => IsPlayer(device.Owner) ? device.Owner : null;
+    /// <summary>Internal: whether the pad at a Godot index waits for <see cref="ResolveJoypadReconnect"/>.</summary>
+    internal bool IsJoypadReconnectPending(int index)
+        => _ambiguous.TryGetValue(index, out var a) && a.Pending != null && a.Pending.IsDeviceConnected;
+
+    private static Godot.Collections.Array<InputUser> Views(Ambiguity a)
+    {
+        var list = new Godot.Collections.Array<InputUser>();
+        foreach (var entry in a.Entries)
+            if (entry.Claimer.IsOpen) list.Add(entry.Claimer.View());
+        return list;
+    }
+
+    // The first open user whose route claims a device explicitly, or null.
+    private UserState ClaimerOf(InputDeviceInfo device)
+    {
+        foreach (var state in _world.Open)
+            if (state.IsOpen && state.Route.ClaimsDevice(device)) return state;
+        return null;
+    }
 
     private InputDeviceInfo ConnectedJoypadAt(int index)
     {
@@ -323,17 +218,15 @@ public partial class EnhancedInput
     }
 
     /// <summary>
-    /// The missing pad this one is: the same serial number and model if both have serials; otherwise a
-    /// missing pad of the same model. Fills <see cref="_owned"/> with the serial-less candidates that
-    /// had an owner (lost first, first). Returns null for a new pad — or, with
-    /// <see cref="ReconnectPolicy.Ask"/>, when only a guess would do.
+    /// The missing pad this one is: the same serial number and model if both have serials; otherwise a missing pad of
+    /// the same model. Fills <see cref="_claimed"/> with the serial-less candidates users claim (lost first, first).
+    /// Returns null for a new pad — or, with <see cref="ReconnectPolicy.Ask"/>, when only a guess would do.
     /// </summary>
     private InputDeviceInfo FindReturningJoypad(int index, in JoypadReading r, out bool bySerial)
     {
         bySerial = false;
-        _owned.Clear();
-        var userClaimed = new List<InputDeviceInfo>();
-        InputDeviceInfo unowned = null;
+        _claimed.Clear();
+        InputDeviceInfo unclaimed = null;
         foreach (var d in _devices)
         {
             if (d.Kind != InputDeviceKind.Joypad || d.IsDeviceConnected || d.ModelKey != r.Model) continue;
@@ -341,24 +234,17 @@ public partial class EnhancedInput
             {
                 if (d.Serial != r.Serial) continue;
                 bySerial = true;
-                _owned.Clear();
+                _claimed.Clear();
                 return d;
             }
             if (r.Model.Length == 0 && d.Index != index) continue;   // nothing to go by but the index
-            var owner = AliveOwner(d);
-            if (owner != null) _owned.Add((d, owner, d.Index));
-            else if (ClaimedByAUser(d)) userClaimed.Add(d);
-            else if (unowned == null || d.Index == index) unowned = d;
+            if (ClaimerOf(d) is { } claimer) _claimed.Add((d, claimer, d.Index));
+            else if (unclaimed == null || d.Index == index) unclaimed = d;
         }
-        if (_owned.Count == 0 && userClaimed.Count == 0) return unowned;
-        _owned.Sort((x, y) => x.Identity.LostOrder.CompareTo(y.Identity.LostOrder));
-        if (_owned.Count > 0 && ReconnectWithoutSerial != ReconnectPolicy.Automatic) return null;   // the players' question
-        // Lost first, among the pads players own and the pads users claim. (Users are not asked yet: the user forms
-        // of GetReconnectCandidates and ResolveJoypadReconnect come with the player API's retirement.)
-        InputDeviceInfo first = _owned.Count > 0 ? _owned[0].Identity : null;
-        foreach (var d in userClaimed)
-            if (first == null || d.LostOrder < first.LostOrder) first = d;
-        return first;
+        if (_claimed.Count == 0) return unclaimed;
+        _claimed.Sort((x, y) => x.Identity.LostOrder.CompareTo(y.Identity.LostOrder));
+        if (ReconnectWithoutSerial != ReconnectPolicy.Automatic) return null;   // the game's question
+        return _claimed[0].Identity;   // lost first
     }
 
     /// <summary>
@@ -375,7 +261,7 @@ public partial class EnhancedInput
             // Told twice about the same pad: refresh, do not count a reconnection.
             returning = true;
             bySerial = true;
-            _owned.Clear();
+            _claimed.Clear();
             RefreshJoypad(existing, index, r);
             return existing;
         }
@@ -405,8 +291,7 @@ public partial class EnhancedInput
         device.ConnectedAtMs = Time.GetTicksMsec();
         RefreshJoypad(device, index, r);
         if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: a handler finds the pad its users'
-        DeviceConnected?.Invoke(device);
-        EmitSignal(SignalName.DeviceConnectionChanged, device.Id, true);
+        EmitSignal(SignalName.DeviceConnectionChanged, device, true);
         DeviceCame(device);
     }
 
@@ -437,57 +322,16 @@ public partial class EnhancedInput
         device.HardwareFeatures = ControllerDetection.HardwareFeatures(device.Family);
     }
 
-    /// <summary>Marks the pad at an index disconnected, remembering who owned it. Returns its record.</summary>
+    /// <summary>Marks the pad at an index disconnected. Returns its record.</summary>
     private InputDeviceInfo DisconnectJoypadRecord(int index)
     {
         var gone = ConnectedJoypadAt(index);
         if (gone == null) return null;
-        gone.Owner = GetJoypadOwner(index) ?? gone.Owner;
         gone.LostOrder = ++_lostCounter;
         gone.IsDeviceConnected = false;
         if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: no user drives the pad any more
-        DeviceDisconnected?.Invoke(gone);
-        EmitSignal(SignalName.DeviceConnectionChanged, gone.Id, false);
+        EmitSignal(SignalName.DeviceConnectionChanged, gone, false);
         return gone;
-    }
-
-    /// <summary>
-    /// Gives a joypad index to a player for its returning pad: the pad's old index in the player's list
-    /// becomes the new one (same position), and nobody else keeps the index.
-    /// </summary>
-    private void GiveJoypadIndex(InputPlayer player, int oldIndex, int index)
-    {
-        var record = ConnectedJoypadAt(index);
-        if (record != null) record.Owner = player;
-        foreach (var other in _players)
-            if (other != player) other.JoypadDevices.Remove(index);
-        int at = oldIndex != index && ConnectedJoypadAt(oldIndex) == null ? player.JoypadDevices.IndexOf(oldIndex) : -1;
-        if (at >= 0)
-        {
-            player.JoypadDevices.Remove(index);
-            at = player.JoypadDevices.IndexOf(oldIndex);
-            player.JoypadDevices[at] = index;
-            if (_joypadGuids.Remove(oldIndex, out var g)) _joypadGuids[index] = g;
-        }
-        else if (!player.JoypadDevices.Contains(index)) player.JoypadDevices.Add(index);
-    }
-
-    /// <summary>
-    /// A player's claim on an index that belongs to a different, missing pad (the player keeps its claim
-    /// on that pad, which comes back to it wherever it reconnects).
-    /// </summary>
-    private bool IsStaleClaim(InputPlayer player, int index, InputDeviceInfo arriving)
-    {
-        foreach (var d in _devices)
-            if (d != arriving && d.Kind == InputDeviceKind.Joypad && !d.IsDeviceConnected && d.Index == index && d.Owner == player) return true;
-        return false;
-    }
-
-    private bool HasJoypadRecordAt(int index, InputDeviceInfo except)
-    {
-        foreach (var d in _devices)
-            if (d != except && d.Kind == InputDeviceKind.Joypad && d.Index == index) return true;
-        return false;
     }
 
     private string NewJoypadId(int index, string guid, string serial)

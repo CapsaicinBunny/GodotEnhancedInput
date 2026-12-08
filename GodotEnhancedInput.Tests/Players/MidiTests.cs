@@ -18,7 +18,7 @@ public class MidiTests
         try
         {
             system.AddBackend(new MidiInputBackend { OpenInputs = false });
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             var play = Make.Action("play", ActionValueKind.Axis1D);
             var kick = Make.Action("kick");
             var sustain = Make.Action("sustain", ActionValueKind.Axis1D);

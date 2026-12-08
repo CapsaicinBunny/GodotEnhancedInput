@@ -42,16 +42,16 @@ public class LayoutTests
         changedTo.Should().Be("southpaw");
         player.LayoutId.Should().Be("southpaw");
         rig.Press(Key.Space).Tick();
-        jump.IsTriggered(player).Should().BeFalse("the layout moved jump off Space");
+        player.IsTriggered(jump).Should().BeFalse("the layout moved jump off Space");
         rig.Release(Key.Space).Press(Key.J).Tick();
-        jump.IsTriggered(player).Should().BeTrue();
+        player.IsTriggered(jump).Should().BeTrue();
         jumpKey.Source.Should().Match<InputSource>(s => s.Describe() == InputSource.ForKey(Key.Space).Describe(), "the base binding is never changed");
 
         rig.Release(Key.J).Tick();
         player.ResetLayout();
         changedTo.Should().BeEmpty();
         rig.Press(Key.Space).Tick();
-        jump.IsTriggered(player).Should().BeTrue("back on the base bindings");
+        player.IsTriggered(jump).Should().BeTrue("back on the base bindings");
         player.SetLayout("no such layout").Should().BeFalse();
         player.Layout.Should().BeNull("an unknown id changes nothing");
     }
@@ -80,12 +80,12 @@ public class LayoutTests
         using var rig = Load(config);
         rig.Player.SetLayout("child");
         rig.Press(Key.Up).Tick();
-        move.ReadFloat(rig.Player).Should().Be(-1f, "the parent's source with the child's modifier");
+        rig.Player.ReadFloat(move).Should().Be(-1f, "the parent's source with the child's modifier");
 
         // A change to the parent reaches the child, which does not override the source.
         parent.SetSource(gameplay, binding, InputSource.ForKey(Key.Down));
         rig.Release(Key.Up).Press(Key.Down).Tick();
-        move.ReadFloat(rig.Player).Should().Be(-1f);
+        rig.Player.ReadFloat(move).Should().Be(-1f);
     }
 
     [Fact]
@@ -106,10 +106,10 @@ public class LayoutTests
         using var rig = Load(config);
         rig.Player.SetLayout("inherits");
         rig.Press(Key.A).Tick();
-        axis.ReadFloat(rig.Player).Should().Be(-1f, "the modifier chain is inherited");
+        rig.Player.ReadFloat(axis).Should().Be(-1f, "the modifier chain is inherited");
         rig.Player.SetLayout("plain");
         rig.Tick();
-        axis.ReadFloat(rig.Player).Should().Be(1f, "the layout overrides the chain with an empty one");
+        rig.Player.ReadFloat(axis).Should().Be(1f, "the layout overrides the chain with an empty one");
     }
 
     [Fact]
@@ -128,15 +128,15 @@ public class LayoutTests
         var player = rig.Player;
         player.SetLayout("child");
         rig.Press(Key.Space).Tick();
-        jump.IsTriggered(player).Should().BeFalse("disabled in the parent, inherited by the child");
+        player.IsTriggered(jump).Should().BeFalse("disabled in the parent, inherited by the child");
         rig.Release(Key.Space).Press(Key.K).Tick();
-        jump.IsTriggered(player).Should().BeTrue("added in the parent, inherited by the child");
+        player.IsTriggered(jump).Should().BeTrue("added in the parent, inherited by the child");
         player.GetBindings(gameplay).Should().Equal(extra);
 
         // The child disables the inherited added binding; the parent keeps it.
         child.SetEnabled(gameplay, extra, false);
         rig.Tick();
-        jump.IsTriggered(player).Should().BeFalse();
+        player.IsTriggered(jump).Should().BeFalse();
         child.RemoveAddedBinding(gameplay, extra).Should().BeFalse("it was added by the parent, not deleted by the child");
         parent.RemoveAddedBinding(gameplay, extra).Should().BeTrue();
         parent.AddedBindings(gameplay).Should().BeEmpty();
@@ -163,11 +163,11 @@ public class LayoutTests
         player.GetRebindSlot("jump").DefaultSource.Describe().Should().Be(InputSource.ForKey(Key.J).Describe(), "the layout's input is the slot's default");
         player.Rebind("jump", InputSource.ForKey(Key.L)).Applied.Should().BeTrue();
         rig.Press(Key.L).Tick();
-        jump.IsTriggered(player).Should().BeTrue("the player's rebind wins over the layout");
+        player.IsTriggered(jump).Should().BeTrue("the player's rebind wins over the layout");
         rig.Release(Key.L).Tick();
         player.ResetRebind("jump");
         rig.Press(Key.J).Tick();
-        jump.IsTriggered(player).Should().BeTrue("resetting a rebind goes back to the layout's input");
+        player.IsTriggered(jump).Should().BeTrue("resetting a rebind goes back to the layout's input");
     }
 
     [Fact]
@@ -187,13 +187,13 @@ public class LayoutTests
         player.SetLayout("other");
         rig.TickFor(0.1).Tick();
         player.PlanCompileCount.Should().Be(compiles + 1, "the bindings are compiled once when the layout changes");
-        charge.IsTriggered(player).Should().BeTrue("charge is the same in both layouts: its hold went on");
+        player.IsTriggered(charge).Should().BeTrue("charge is the same in both layouts: its hold went on");
 
         // A change made to the layout in place is noticed.
         other.SetTriggers(gameplay, chargeKey, new InputTrigger[] { new HoldTrigger { HoldSeconds = 1f } });
         rig.Tick();
         player.PlanCompileCount.Should().Be(compiles + 2);
-        charge.IsTriggered(player).Should().BeFalse("its triggers changed: the hold starts afresh");
+        player.IsTriggered(charge).Should().BeFalse("its triggers changed: the hold starts afresh");
     }
 
     [Fact]
@@ -436,7 +436,7 @@ public class LayoutTests
         player.GetRebindSlot("jump").Should().NotBeNull();
         player.UnlockMode();
         rig.Press(Key.Space).Tick();
-        jump.IsTriggered(player).Should().BeTrue("the layout's rebind does not reach the base");
+        player.IsTriggered(jump).Should().BeTrue("the layout's rebind does not reach the base");
     }
 
     [Fact]
@@ -464,17 +464,17 @@ public class LayoutTests
         player.SetLayout("easy");
         player.GetEffectiveActionSettings(jump).Events.Should().ContainSingle().Which.Name.ToString().Should().Be("jump_held");
         rig.Press(Key.Space).Tick();
-        jump.IsTriggered(player).Should().BeFalse("the layout makes jump a hold");
+        player.IsTriggered(jump).Should().BeFalse("the layout makes jump a hold");
         rig.TickFor(0.4).Tick();
-        jump.IsTriggered(player).Should().BeTrue("held long enough");
+        player.IsTriggered(jump).Should().BeTrue("held long enough");
         rig.Release(Key.Space).Press(Key.W).Press(Key.Up).Tick();
-        throttle.ReadFloat(player).Should().Be(2f, "the layout sums the bindings");
+        player.ReadFloat(throttle).Should().Be(2f, "the layout sums the bindings");
 
         player.ResetLayout();
         rig.Tick();
-        throttle.ReadFloat(player).Should().Be(1f, "the base takes the strongest");
+        player.ReadFloat(throttle).Should().Be(1f, "the base takes the strongest");
         rig.Press(Key.Space).Tick();
-        jump.IsTriggered(player).Should().BeTrue("the base jump fires on press");
+        player.IsTriggered(jump).Should().BeTrue("the base jump fires on press");
         easy.ResetAction(jump).Should().BeTrue();
         easy.ResetAction(throttle).Should().BeTrue();
         easy.Actions.Should().BeEmpty("an action override with nothing left is removed");
@@ -553,7 +553,7 @@ public class LayoutTests
         other.Player.Profile = InputProfile.FromJson(json);
         other.Player.LayoutId.Should().Be("southpaw");
         other.Press(Key.J).Tick();
-        jump.IsTriggered(other.Player).Should().BeTrue();
+        other.Player.IsTriggered(jump).Should().BeTrue();
 
         // A profile given before the configuration waits for it.
         using var early = new Rig();

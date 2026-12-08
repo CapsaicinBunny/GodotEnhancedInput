@@ -259,85 +259,6 @@ public class RobustnessTests(EngineFixture fixture)
     }
 
     // ------------------------------------------------------------------
-    //  ROB-7  Player isolation
-    // ------------------------------------------------------------------
-
-    [Fact]
-    public void AddedPlayers_DoNotPollTheInputMap_OrTakeUnownedPads()
-    {
-        const string mapAction = "gei_isolation_test";
-        InputMap.AddAction(mapAction);
-        var system = new EnhancedInput { TickMode = TickMode.Manual };
-        try
-        {
-            var jump = Make.Action("jump");
-            var context = Make.Context("C", Make.Bind(jump, InputSource.ForInputMapAction(mapAction)), Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A)));
-            var first = system.GetPlayer(0);
-            var second = system.AddPlayer();
-            first.AddContext(context);
-            second.AddContext(context);
-            second.PollInputMap.Should().BeFalse();
-            second.ReceivesUnownedJoypads.Should().BeFalse();
-
-            Input.ActionPress(mapAction);
-            system.Tick(Rig.Dt);
-            first.IsTriggered(jump).Should().BeTrue();
-            second.IsTriggered(jump).Should().BeFalse();
-            Input.ActionRelease(mapAction);
-
-            system.FeedEvent(Pad(6));
-            system.Tick(Rig.Dt);
-            second.IsTriggered(jump).Should().BeFalse("an unowned pad reaches player 0 only");
-        }
-        finally
-        {
-            Input.ActionRelease(mapAction);
-            InputMap.EraseAction(mapAction);
-            system.Free();
-        }
-    }
-
-    [Fact]
-    public void ReconnectedPadWithAnotherIdentity_DoesNotInheritTheAssignment()
-    {
-        var system = new EnhancedInput { TickMode = TickMode.Manual };
-        try
-        {
-            var second = system.AddPlayer();
-            InputPlayer lost = null;
-            system.JoypadUnassigned += (p, d) => lost = p;
-            system.AssignJoypad(second, 3, "pad-a");
-
-            system.NotifyJoypadConnection(3, false);
-            system.NotifyJoypadConnection(3, true, "pad-a");
-            system.GetJoypadOwner(3).Should().BeSameAs(second, "the same pad came back");
-
-            system.NotifyJoypadConnection(3, false);
-            system.NotifyJoypadConnection(3, true, "pad-b");
-            system.GetJoypadOwner(3).Should().BeNull("another pad got the same index");
-            lost.Should().BeSameAs(second);
-        }
-        finally { system.Free(); }
-    }
-
-    [Fact]
-    public void ProfileIds_SurviveReindexing()
-    {
-        var system = new EnhancedInput { TickMode = TickMode.Manual };
-        try
-        {
-            var second = system.AddPlayer();
-            var third = system.AddPlayer();
-            system.RemovePlayer(second);
-            third.PlayerIndex.Should().Be(1);
-            third.ProfileId.Should().Be("player_2");
-            third.DefaultProfilePath.Should().EndWith("player_2.json");
-            system.AddPlayer().ProfileId.Should().Be("player_3");
-        }
-        finally { system.Free(); }
-    }
-
-    // ------------------------------------------------------------------
     //  ROB-8  Focus loss
     // ------------------------------------------------------------------
 
@@ -348,9 +269,9 @@ public class RobustnessTests(EngineFixture fixture)
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Runtime(system);
             player.AddContext(Make.Context("C", Make.Bind(run, Key.Shift)));
-            system.FeedEvent(Rig.KeyEvent(Key.Shift, true));
+            player.FeedEvent(Rig.KeyEvent(Key.Shift, true));
             system.Tick(Rig.Dt);
             player.IsTriggered(run).Should().BeTrue();
 

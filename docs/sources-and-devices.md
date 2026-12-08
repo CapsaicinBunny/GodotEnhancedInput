@@ -120,7 +120,7 @@ Rebinding can replace a single part (`RebindPart`, see [rebinding](rebinding.md#
 
 ## Devices
 
-`EnhancedInput.Devices` lists every device the system knows about as `InputDeviceInfo`: keyboard and
+`EnhancedInput.Devices` lists every device the host knows about as `InputDeviceInfo`: keyboard and
 mouse, each joypad (name, GUID, guessed role), touch, pen, and devices added by backends.
 Backend devices are known by a persistent id — "type:guid" when the backend gives the hardware's
 identity, else "type:index" — separate from the runtime index that bindings and channels use
@@ -128,9 +128,9 @@ identity, else "type:index" — separate from the runtime index that bindings an
 second gets "type:namespace:index" and another runtime index, `InputBackend.Namespace`), and a
 device that reconnects through a replacement backend is taken over by it.
 
-`DeviceConnected` and `DeviceDisconnected` (and the `DeviceConnectionChanged` signal) report changes;
-`GetJoypadDevice(index)` and `GetDevice(id)` look one up; `AssignDevice(player, device)` and
-`GetDeviceOwner(device)` work for any device, not only joypads.
+The `DeviceConnectionChanged(device, connected)` signal reports changes; `GetJoypadDevice(index)` and
+`GetDevice(id)` look one up. Routes claim pads and backend devices alike ([users](players-and-touch.md#users)):
+`GetDeviceUsers(device)` and `TransferDevice(device, user)` work for any device, not only joypads.
 
 ### Device layouts
 
@@ -145,7 +145,7 @@ backends do), so tools and rebinding menus can list controls of hardware they ha
 
 Between ticks, analog channels (axes, pressure, backend and virtual controls) keep their **turning
 points**: a trigger squeezed from 0.2 to 0.9 and back to 0.2 within one frame is seen at 0.9, so a 0.5
-threshold fires. `player.AnalogSampling` chooses `Extremes` (default), `Latest` (only crossings of zero;
+threshold fires. A user's `AnalogSampling` (in `InputUserOptions`) chooses `Extremes` (default), `Latest` (only crossings of zero;
 cheapest) or `All` (every sample its own step); `Raw.AnalogBand` (0.02) keeps resting noise from making
 steps. Positions, motion sensors and tracked poses always keep their latest value.
 
@@ -159,39 +159,38 @@ PlayStation and Switch pads usually have one, Xbox pads often do not), and other
 from Bluetooth to a cable — which changes its GUID, and for some Xbox pads its product id — is still
 the same pad. Identical pads without serials get ids ending in `#2`, `#3`…
 
-Ownership is kept by identity: each record's `Owner` is the player it belongs to, connected or missing, and `player.GetOwnedDevices()` / `OwnedDeviceIds` list a player's devices by persistent id; `JoypadDevices` holds the indices its connected pads' input is routed by. Ownership follows the pad, not the index: a pad that comes back returns to the player that had it
-when it disconnected, under whatever index it gets (`PreviousIndex` shows where it was), and
-`PlayerDeviceRegained` fires. A pad of another model that receives a freed index never inherits the
-assignment (`JoypadUnassigned` tells the old owner its claim on that index is gone), but the missing
-pad still goes home when it reconnects. `UnassignJoypad` on a missing pad stops it coming back.
+Claims are kept by identity: a route claims a device record, connected or missing, and `user.Modes.GetOwnedDevices()`
+lists what reaches a user. A claim follows the pad, not the index: a pad that comes back returns to the user whose
+route claims it, under whatever index it gets (`PreviousIndex` shows where it was), and the user raises
+`DeviceRegained`. A pad of another model that receives a freed index never inherits the claim, and the missing pad
+still goes home when it reconnects. A route that gives up a missing pad (`WithoutDevices`) stops it coming back.
 
 **Pads that cannot be told apart.** Without serial numbers, two pads of one model look the same.
-When such a pad connects and only one player is missing a pad of that model, it goes to that player.
+When such a pad connects and only one user is missing a pad of that model, it goes to that user.
 When several are, `ReconnectWithoutSerial` decides:
 
 | `ReconnectPolicy` | What happens |
 |---|---|
-| `Automatic` (default) | the pad goes to the player who lost theirs first; `JoypadReconnectAmbiguous(device, candidates, chosen)` fires so the game can ask and correct it |
-| `Ask` | no guessing, even with only one candidate: the pad stays unassigned, its input reaches nobody (not even players that take unowned pads), and `JoypadReconnectAmbiguous` fires with `chosen` null |
+| `Automatic` (default) | the pad goes to the user who lost theirs first; `JoypadReconnectAmbiguous(device, candidates, chosen)` fires so the game can ask and correct it |
+| `Ask` | no guessing, even with only one candidate: the pad stays unclaimed, its input reaches nobody (not even users whose filters select pads), and `JoypadReconnectAmbiguous` fires with `chosen` null |
 
-Either way, `ResolveJoypadReconnect(device, player)` settles it — for example after "Player 2,
-press a button on your controller": the pad takes that player's identity and goes to it, and a player
-it had been given to by mistake is missing a pad again (`PlayerDeviceLost`).
+Either way, `ResolveJoypadReconnect(device, user)` settles it — for example after "Player 2,
+press a button on your controller": the pad takes that user's identity and goes to it, and a user
+it had been given to by mistake is missing a pad again (`DeviceLost`).
 `GetReconnectCandidates(device)` and `IsJoypadReconnectPending(device)` tell where things stand.
-Assigning the pad to one of its candidates with `AssignJoypad` resolves it too.
 
 Every few seconds (`DeviceCheckSeconds`) the registry is compared with Godot's list of pads, so a
 missed connection signal fixes itself; being told twice that a pad connected is not a reconnection.
 
-### What the player is using
+### What a user is using
 
-`player.CurrentDevice` is the device the player last gave deliberate input with — a pad, the keyboard
+`user.Prompts.CurrentDevice` is the device the user last gave deliberate input with — a pad, the keyboard
 and mouse, touch, or a backend device (a button or axis pushed past halfway; poses and sensors do not
 count). `DeviceSwitched` reports changes; prompts and [input modes](modes-and-accessibility.md)
-follow it. When the device in use disconnects, the player falls back to another one it can use
-(another pad, then keyboard and mouse, then touch). When a player loses its only pad,
-`EnhancedInput.PlayerDeviceLost(player, deviceId)` fires — pause and show "reconnect your
-controller" — and `PlayerDeviceRegained` when it is back.
+follow it. When the device in use disconnects, the user falls back to another one it can use
+(another pad, then keyboard and mouse, then touch). When a user loses a pad, it raises
+`DeviceLost(device)` — pause and show "reconnect your controller" — and `DeviceRegained` when it is back;
+`DevicesAvailableChanged` tells when it has no device left at all.
 
 ### Controller families
 

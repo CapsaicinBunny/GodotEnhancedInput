@@ -15,8 +15,8 @@ public sealed class RuntimeRetirementTests(EngineFixture fixture)
         var profile = new InputProfile();
         try
         {
-            var retired = first.GetPlayer(0);
-            var live = second.GetPlayer(0);
+            var retired = Hosted.Runtime(first);
+            var live = Hosted.Runtime(second);
             retired.Profile = profile;
             live.Profile = profile;
             int changed = 0;
@@ -100,9 +100,9 @@ public sealed class RuntimeRetirementTests(EngineFixture fixture)
         try
         {
             int baseline = tracker.GetSignalConnectionList(XRPositionalTracker.SignalName.ButtonPressed).Count;
-            host.DeviceConnected += device =>
+            host.DeviceConnectionChanged += (device, connected) =>
             {
-                if (device.Backend == backend) host.RemoveBackend(backend);
+                if (connected && device.Backend == backend) host.RemoveBackend(backend);
             };
             host.AddBackend(backend);
             XRServer.AddTracker(tracker);
@@ -122,7 +122,7 @@ public sealed class RuntimeRetirementTests(EngineFixture fixture)
         {
             host.AddBackend(backend);
             host.AddBackend(other);
-            var player = host.GetPlayer(0);
+            var player = Hosted.Backends(host);
             var action = Make.Action("retirement_control");
             player.AddContext(Make.Context("retirement", Make.Bind(action, InputSource.ForDeviceControl(backend.DeviceType, "temporary_0"))));
             for (int i = 0; i < 64; i++) backend.Publish("temporary_" + i);

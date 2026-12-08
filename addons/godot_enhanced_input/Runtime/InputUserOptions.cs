@@ -17,4 +17,20 @@ public sealed partial class InputUserOptions : RefCounted
 
     /// <summary>Whether the configuration's startup contexts are pushed when the user is created.</summary>
     public bool ActivateStartupContexts { get; set; } = true;
+
+    /// <summary>
+    /// Whether the user's actions with <see cref="EnhancedInputAction.MirrorToInputMap"/> press that Godot action while
+    /// triggered (<see cref="InputMapBridge"/>; several users mirroring one action give it the strongest). Off by
+    /// default. The InputMap is global state: only a user of the main host can mirror (<see cref="EnhancedInput.IsMainHost"/>).
+    /// </summary>
+    public bool MirrorsToInputMap { get; set; }
+
+    /// <summary>
+    /// Whether an <see cref="InputEventAction"/> the user receives drives the action of an active context with that
+    /// name, as injected input (on by default).
+    /// </summary>
+    public bool RouteGameActionEvents { get; set; } = true;
+
+    /// <summary>How the user's analog input between ticks is sampled (<see cref="AnalogSampling.Extremes"/> by default).</summary>
+    public AnalogSampling AnalogSampling { get; set; } = AnalogSampling.Extremes;
 }

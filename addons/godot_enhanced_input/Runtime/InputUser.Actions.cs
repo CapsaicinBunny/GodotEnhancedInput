@@ -196,12 +196,18 @@ public sealed partial class InputUser
 
     /// <summary>
     /// Gives the user an event, as if its route had delivered it (the only intake of a <see cref="InputRoute.Manual"/>
-    /// route). True when a running capture took it.
+    /// route). True when a running capture took it. What it holds is the game's: the host's stuck-input check
+    /// (<see cref="EnhancedInput.ReleaseStuckInput"/>) never lets it go, so feed the release too.
     /// </summary>
     public bool Feed(InputEvent @event, IntakeStage stage = IntakeStage.Direct)
     {
         var runtime = Changing();
-        return @event != null && runtime.FeedEvent(@event, stage);
+        if (@event == null) return false;
+        var raw = runtime.Raw;
+        bool was = raw.WritingFed;
+        raw.WritingFed = true;
+        try { return runtime.FeedEvent(@event, stage); }
+        finally { raw.WritingFed = was; }
     }
 
     /// <summary>

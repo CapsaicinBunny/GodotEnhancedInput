@@ -194,14 +194,13 @@ Per-device signals on the user: `DeviceLost(device)` and `DeviceRegained(device)
 - **Hotplug (rule 5).** `DeviceLost` and `DeviceRegained` are raised for devices that reach the user, claimed or
   selected. `HasDevices` is true while the user's window, the InputMap or a connected device it claims or selects
   gives it input (a window while it is in the tree); `DevicesAvailableChanged` is raised when that flips. A returning pad without a serial goes, among
-  the missing pads of its model that players own or users claim, to the one lost first. The question form of
-  that choice (`GetReconnectCandidates`, `ResolveJoypadReconnect`, `JoypadReconnectAmbiguous` with users) comes
-  with the player API's retirement in slice 4; until then it asks only about players' pads.
+  the missing pads of its model that users claim, to the one lost first. The question form of that choice is the
+  users' since slice 4e: `GetReconnectCandidates`, `IsJoypadReconnectPending`, `ResolveJoypadReconnect(device, user)`
+  and `JoypadReconnectAmbiguous(device, candidates, chosen)`.
 - **Joining (rule 6).** `UnclaimedDeviceUsed` is raised for a joypad button press or a stick or trigger pushed past
   half (once until it comes back), and for a backend device's control set past half (with a null event; tracked
   streams such as poses never count). The event reaches no user, at either of Godot's input stages. It is a
-  host-wide signal: it is raised for a pad the players own too (players are not routes), and with the players'
-  `JoinMode.OnButtonPress` the same press also makes a player join.
+  host-wide signal; `InputJoinAdapter` listens to it and makes a user for the pad.
 - **Pointer regions (rule 7).** A region narrows only its window's pointer events. Two users splitting one window
   share it: both routes are `Shared()`. A region that is freed or out of the tree takes no pointer events. A
   pressed pointer stays with its user within the window it was pressed in: a pointer is its window, device and id,
@@ -210,9 +209,6 @@ Per-device signals on the user: `DeviceLost(device)` and `DeviceRegained(device)
 - **InputMap (rule 10).** The main host is the one with `IsMainHost` that is `EnhancedInput.Instance`. Losing the InputMap
   is a cut like any other loss. Polled actions and a window's game action events share their channels, so a user
   that has both and loses one has those actions cut either way.
-- Until slice 4 retires the player entry points, players keep receiving as before: routes exclude other users,
-  not players. With the players' `JoinMode.OnButtonPress`, a joining press is consumed before routing, so a user
-  that claims the pad does not get that press.
 
 ### 2.3 `InputUser`: one independent consumer
 
@@ -1125,6 +1121,18 @@ Report arrival rates are merged across users, as before across players. `Diagnos
 users it reaches (`DeviceReportEntry.Users`); a serial number is left out of device ids and route text alike unless
 serials are included. The debugger's profile stream covers the host's users as well as its players. The editor dock's
 live profiler and recording replay run on users of a host of its own (not the main host, ticked and fed by the dock).
+
+**As built (phase 3, slice 4e, first part: the host on users).** The host's player API is gone: no default player,
+no player list, no joining, assignment, attached windows or per-player GDScript readers on the host, no action
+shortcuts, no `ToolInputPlayer` (an `InputUserNode` with `OwnHost`). Users are the only runtimes a host ticks, feeds,
+releases on focus loss and publishes. The host keeps `FindAction` (its configuration), `FeedEvent(event, stage)`
+(routes it to users), `Tick`, `ResetAllInput`, `ReleaseStuckInput` (for the users whose routes take Godot's input,
+on a host in the tree), `DeviceConnectionChanged(device, connected)` and the reconnection questions above.
+`InputUserOptions` gained `MirrorsToInputMap` (main host only; a host demoted from main stops it and releases what was
+pressed), `RouteGameActionEvents` and `AnalogSampling`. A device that disconnects makes each user it reached fall back,
+for prompts, to another device it can use. `InputPlayer` stays public until the second part of 4e makes it internal
+(the extension contexts and remaining members move to users there). A user's frame views are always on; a
+publication keeps an action's latest 256 events, so a host nobody publishes stays bounded.
 
 ## 7. Mapping from today's API
 

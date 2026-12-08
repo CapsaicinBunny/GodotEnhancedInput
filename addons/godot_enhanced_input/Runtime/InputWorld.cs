@@ -22,6 +22,9 @@ internal sealed class UserState
 {
     public InputUserId Id;
     public string Name = string.Empty;
+
+    /// <summary>The user asked to mirror to Godot's InputMap (<see cref="InputUserOptions.MirrorsToInputMap"/>): it does while its host is the main host.</summary>
+    public bool Mirrors;
     public UserLifecycle Lifecycle;
     public InputRoute Route;
     public EnhancedInput Host;

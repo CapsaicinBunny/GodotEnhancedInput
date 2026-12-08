@@ -6,7 +6,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// The running game's side of the editor's Enhanced Input debugger tab: when the editor asks, every
-/// player's pipeline is profiled and the recorded ticks are sent to the editor in batches; the editor can
+/// user's pipeline is profiled and the recorded ticks are sent to the editor in batches; the editor can
 /// also ask for a diagnostics report. Nothing is registered unless the game runs under the editor's
 /// debugger, and nothing is profiled until the editor asks.
 /// </summary>
@@ -98,9 +98,8 @@ public partial class EnhancedInput
     internal void StreamProfilerFrames(double delta)
     {
         if (!_streamingProfile) return;
-        // Users' runtimes as well as players: the debugger profiles every consumer of the host.
+        // Every user's runtime: the debugger profiles every consumer of the host.
         _streamTargets.Clear();
-        _streamTargets.AddRange(_players);
         var open = _world.Open;
         for (int i = 0; i < open.Count; i++)
             if (open[i].Runtime is { } runtime) _streamTargets.Add(runtime);
@@ -144,7 +143,7 @@ public partial class EnhancedInput
         foreach (var player in _streamTargets)
             if (IsInstanceValid(player) && player.Profiler is { } profiler)
                 foreach (var stats in profiler.Arrivals.Values)
-                    arrivals.Add(new JsonObject { ["user"] = player.OwningUser?.Name ?? $"player {player.PlayerIndex}", ["device"] = stats.Device, ["count"] = stats.Count, ["rate"] = System.Math.Round(stats.AverageRate, 2) });
+                    arrivals.Add(new JsonObject { ["user"] = player.OwningUser?.Name ?? string.Empty, ["device"] = stats.Device, ["count"] = stats.Count, ["rate"] = System.Math.Round(stats.AverageRate, 2) });
         message["arrivals"] = arrivals;
         _streamDropped = 0;
         EngineDebugger.SendMessage($"{DebuggerCapture}:frames", new Godot.Collections.Array { message.ToJsonString() });

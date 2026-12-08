@@ -163,7 +163,7 @@ public class DeviceTests
             system.GetDevice("keyboard_mouse").Should().NotBeNull();
             system.GetDevice("touch").Kind.Should().Be(InputDeviceKind.Touch);
             InputDeviceInfo connected = null;
-            system.DeviceConnected += d => connected = d;
+            system.DeviceConnectionChanged += (d, isConnected) => { if (isConnected) connected = d; };
             system.NotifyJoypadConnection(5, true, "abc");
             connected.Kind.Should().Be(InputDeviceKind.Joypad);
             system.GetJoypadDevice(5).Guid.Should().Be("abc");
@@ -197,13 +197,11 @@ public class DeviceTests
 
             var gas = Make.Action("gas", ActionValueKind.Axis1D);
             var shift = Make.Action("shift_up");
-            var player = system.GetPlayer(0);
+            var player = Hosted.Runtime(system, InputRoute.ForDevices(system.GetJoypadDevice(3)));
             player.AddContext(Make.Context("C", Make.Bind(gas, InputSource.ForJoyAxisIndex(1)), Make.Bind(shift, InputSource.ForJoyButtonIndex(12))));
             system.FeedEvent(new InputEventJoypadMotion { Axis = (JoyAxis)1, AxisValue = 0f, Device = 3 });
             system.Tick(Rig.Dt);
             player.GetValue(gas).AsFloat().Should().BeApproximately(0.5f, 1e-5f);
-
-            system.AssignJoypad(player, 3);
             player.GetPromptText(shift, InputDeviceKind.Joypad).Should().Be("Paddle Shift Up");
         }
         finally { system.Free(); }
@@ -218,24 +216,25 @@ public class DeviceTests
         {
             var steer = Make.Action("steer", ActionValueKind.Axis1D);
             var context = Make.Context("C", Make.Bind(steer, InputSource.ForDeviceControl("wheel", "steering")));
-            var first = system.GetPlayer(0);
-            var second = system.AddPlayer();
-            first.AddContext(context);
-            second.AddContext(context);
+            var first = system.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyBackendDevice));
+            var second = system.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyJoypad));
+            first.PushContext(context);
+            second.PushContext(context);
             system.AddBackend(backend);
 
             backend.Steering = 0.3f;
             system.Tick(Rig.Dt);
-            first.GetValue(steer).AsFloat().Should().BeApproximately(0.3f, 1e-6f, "unowned devices go to player 0");
-            second.GetValue(steer).AsFloat().Should().Be(0f);
+            first.Read(steer).AsFloat().Should().BeApproximately(0.3f, 1e-6f, "a device two filters select goes to the first user");
+            second.Read(steer).AsFloat().Should().Be(0f);
 
-            system.AssignDevice(second, backend.Device);
+            system.TransferDevice(backend.Device, second);
             backend.Steering = -0.5f;
             system.Tick(Rig.Dt);
-            second.GetValue(steer).AsFloat().Should().BeApproximately(-0.5f, 1e-6f);
-            system.GetDeviceOwner(backend.Device).Should().BeSameAs(second);
+            second.Read(steer).AsFloat().Should().BeApproximately(-0.5f, 1e-6f);
+            first.Read(steer).AsFloat().Should().Be(0f);
+            system.GetDeviceUsers(backend.Device).Should().Equal(second);
 
-            second.Rumble(0.2f, 0.4f, 0.1f);
+            second.Haptics.Rumble(0.2f, 0.4f, 0.1f);
             backend.Rumbles.Should().ContainSingle();
 
             backend.Unplug();
@@ -250,23 +249,6 @@ public class DeviceTests
     }
 
     [Fact]
-    public void AssignDevice_KeyboardAndTouchGoToOnePlayer()
-    {
-        var system = new EnhancedInput { TickMode = TickMode.Manual };
-        try
-        {
-            var second = system.AddPlayer();
-            system.AssignDevice(second, system.GetDevice("keyboard_mouse"));
-            second.AcceptKeyboardMouse.Should().BeTrue();
-            system.GetPlayer(0).AcceptKeyboardMouse.Should().BeFalse();
-            system.GetDeviceOwner(system.GetDevice("keyboard_mouse")).Should().BeSameAs(second);
-            system.AssignDevice(second, system.GetDevice("touch"));
-            system.GetPlayer(0).AcceptTouch.Should().BeFalse();
-        }
-        finally { system.Free(); }
-    }
-
-    [Fact]
     public void XRBackend_TurnsTrackerInputsAndPosesIntoControls()
     {
         var system = new EnhancedInput { TickMode = TickMode.Manual };
@@ -276,7 +258,8 @@ public class DeviceTests
         {
             var grab = Make.Action("grab", ActionValueKind.Axis1D);
             var hand = Make.Action("hand", ActionValueKind.Axis3D);
-            system.GetPlayer(0).AddContext(Make.Context("C",
+            var player = Hosted.Backends(system);
+            player.AddContext(Make.Context("C",
                 Make.Bind(grab, InputSource.ForDeviceControl(XRInputBackend.DeviceType, "trigger")),
                 Make.Bind(hand, InputSource.ForDeviceControl(XRInputBackend.DeviceType, "default/position"))));
             system.AddBackend(backend);
@@ -288,7 +271,6 @@ public class DeviceTests
             tracker.SetPose("default", new Transform3D(Basis.Identity, new Vector3(0.1f, 1.2f, -0.3f)), Vector3.Zero, Vector3.Zero, XRPose.TrackingConfidenceEnum.High);
             system.Tick(Rig.Dt);
 
-            var player = system.GetPlayer(0);
             player.GetValue(grab).AsFloat().Should().BeApproximately(0.75f, 1e-6f);
             player.GetValue(hand).AsVector3().Should().Be(new Vector3(0.1f, 1.2f, -0.3f));
             system.GetCustomDevice("xr", backend.IndexOf("gei_test_left_hand")).Role.Should().Be(DeviceRole.XRController);

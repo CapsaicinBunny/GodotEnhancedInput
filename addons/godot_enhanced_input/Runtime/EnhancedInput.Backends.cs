@@ -59,11 +59,14 @@ public partial class EnhancedInput
     private readonly Dictionary<(InputBackend Backend, string Type, int Local), int> _runtimeIndex = new();
 
     /// <summary>A backend device by its type and runtime index (the index bindings and channels use); the connected one first.</summary>
-    public InputDeviceInfo GetCustomDevice(string deviceType, int index)
+    public InputDeviceInfo GetCustomDevice(string deviceType, int index) => GetCustomDevice(deviceType.AsSpan(), index);
+
+    // By a span of the type, so a channel's "type/control" name finds its device without a substring.
+    internal InputDeviceInfo GetCustomDevice(ReadOnlySpan<char> deviceType, int index)
     {
         InputDeviceInfo found = null;
         foreach (var d in _devices)
-            if (d.Kind == InputDeviceKind.Custom && d.DeviceType == deviceType && d.Index == index && (found == null || d.IsDeviceConnected)) found = d;
+            if (d.Kind == InputDeviceKind.Custom && d.Index == index && deviceType.SequenceEqual(d.DeviceType) && (found == null || d.IsDeviceConnected)) found = d;
         return found;
     }
 
@@ -125,8 +128,7 @@ public partial class EnhancedInput
         device.Profile = FindProfile(name, guid);
         device.Role = device.Profile?.Role ?? GuessCustomRole(deviceType, name);
         if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: a handler finds the device its users'
-        DeviceConnected?.Invoke(device);
-        EmitSignal(SignalName.DeviceConnectionChanged, device.Id, true);
+        EmitSignal(SignalName.DeviceConnectionChanged, device, true);
         if (reconnect) DeviceCame(device);
         return device;
     }
@@ -152,18 +154,18 @@ public partial class EnhancedInput
 
     private void DisconnectCustomDevice(InputDeviceInfo device)
     {
-        // Persistent output must be stopped while the backend can still address the device.
-        foreach (var player in _players)
+        // Persistent output must be stopped while the backend can still address the device (a user's cut may wait for
+        // its step to end).
+        foreach (var runtime in UserRuntimes())
         {
-            try { player.ReleaseHapticDevice(device); }
+            if (!runtime.DrivesCustom(device.Id)) continue;
+            try { runtime.ReleaseHapticDevice(device); }
             catch (Exception e) { GD.PushError($"[GodotEnhancedInput] device {device.Id} failed to stop haptic output: {e}"); }
         }
         var losers = DeviceGoing(device, InputEndReason.DeviceDisconnected);
         device.IsDeviceConnected = false;
-        foreach (var player in _players) player.Raw.ClearCustomDevice(device.DeviceType, device.Index);
         if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: no user drives the device any more
-        DeviceDisconnected?.Invoke(device);
-        EmitSignal(SignalName.DeviceConnectionChanged, device.Id, false);
+        EmitSignal(SignalName.DeviceConnectionChanged, device, false);
         DeviceGone(device, losers);
     }
 
@@ -208,17 +210,14 @@ public partial class EnhancedInput
 
     private void RouteDevicePose(string deviceType, int runtime, string poseName, in InputPose pose)
     {
-        EnsureDefaultPlayer();
-        if (HasUsers)
+        if (!HasUsers) return;
+        int count = RentDeviceTargets(deviceType, runtime, out var targets);
+        try
         {
-            var copy = pose;
-            RouteDeviceToUsers(deviceType, runtime, r => r.ReceivePose(deviceType, runtime, poseName, copy));
+            for (int i = 0; i < count; i++)
+                if (targets[i].IsOpen) targets[i].Runtime.ReceivePose(deviceType, runtime, poseName, pose);
         }
-        var id = GetCustomDevice(deviceType, runtime)?.Id ?? $"{deviceType}:{runtime}";
-        foreach (var p in _players)
-            if (p.OwnedCustomDevices.Contains(id)) { p.ReceivePose(deviceType, runtime, poseName, pose); return; }
-        foreach (var p in _players)
-            if (p.ReceivesUnownedJoypads && p.OwnedCustomDevices.Count == 0) p.ReceivePose(deviceType, runtime, poseName, pose);
+        finally { ReturnDeviceTargets(targets); }
     }
 
     /// <summary>Commits a whole skeleton of a backend device (by its runtime index) as one sample (see <see cref="InputBackend.SetSkeleton"/>).</summary>
@@ -233,13 +232,14 @@ public partial class EnhancedInput
 
     private void RouteDeviceSkeleton(string deviceType, int runtime, string name, InputSkeleton skeleton)
     {
-        EnsureDefaultPlayer();
-        if (HasUsers) RouteDeviceToUsers(deviceType, runtime, r => r.ReceiveSkeleton(deviceType, runtime, name, skeleton));
-        var id = GetCustomDevice(deviceType, runtime)?.Id ?? $"{deviceType}:{runtime}";
-        foreach (var p in _players)
-            if (p.OwnedCustomDevices.Contains(id)) { p.ReceiveSkeleton(deviceType, runtime, name, skeleton); return; }
-        foreach (var p in _players)
-            if (p.ReceivesUnownedJoypads && p.OwnedCustomDevices.Count == 0) p.ReceiveSkeleton(deviceType, runtime, name, skeleton);
+        if (!HasUsers) return;
+        int count = RentDeviceTargets(deviceType, runtime, out var targets);
+        try
+        {
+            for (int i = 0; i < count; i++)
+                if (targets[i].IsOpen) targets[i].Runtime.ReceiveSkeleton(deviceType, runtime, name, skeleton);
+        }
+        finally { ReturnDeviceTargets(targets); }
     }
 
     /// <summary>Commits a custom value of a backend device's control (by runtime index) as one sample (see <see cref="InputBackend.SetCustom"/>).</summary>
@@ -254,17 +254,14 @@ public partial class EnhancedInput
 
     private void RouteDeviceCustom(string deviceType, int runtime, string control, in ActionValue sample)
     {
-        EnsureDefaultPlayer();
-        if (HasUsers)
+        if (!HasUsers) return;
+        int count = RentDeviceTargets(deviceType, runtime, out var targets);
+        try
         {
-            var copy = sample;
-            RouteDeviceToUsers(deviceType, runtime, r => r.ReceiveCustom(deviceType, runtime, control, copy));
+            for (int i = 0; i < count; i++)
+                if (targets[i].IsOpen) targets[i].Runtime.ReceiveCustom(deviceType, runtime, control, sample);
         }
-        var id = GetCustomDevice(deviceType, runtime)?.Id ?? $"{deviceType}:{runtime}";
-        foreach (var p in _players)
-            if (p.OwnedCustomDevices.Contains(id)) { p.ReceiveCustom(deviceType, runtime, control, sample); return; }
-        foreach (var p in _players)
-            if (p.ReceivesUnownedJoypads && p.OwnedCustomDevices.Count == 0) p.ReceiveCustom(deviceType, runtime, control, sample);
+        finally { ReturnDeviceTargets(targets); }
     }
 
     /// <summary>Another live backend holds this record (so a new device must take another id).</summary>
@@ -288,30 +285,20 @@ public partial class EnhancedInput
 
     private void RouteDeviceControl(string deviceType, int runtime, string control, Vector4 value, bool tracked, bool clear)
     {
-        EnsureDefaultPlayer();
         var key = SourceKey.ForDeviceControl(deviceType, control, runtime);
-        if (UnclaimedBackendUse(deviceType, runtime, control, value, tracked, clear)) { }   // reaches no user; players as before
-        else if (HasUsers) RouteDeviceToUsers(deviceType, runtime, r =>
+        if (UnclaimedBackendUse(deviceType, runtime, control, value, tracked, clear)) return;   // reaches no user
+        if (!HasUsers) return;
+        int count = RentDeviceTargets(deviceType, runtime, out var targets);
+        try
         {
-            if (clear) r.ClearDeviceControl(key);
-            else r.ReceiveDeviceControl(key, value, tracked);
-        });
-        var id = GetCustomDevice(deviceType, runtime)?.Id ?? $"{deviceType}:{runtime}";
-        InputPlayer owner = null;
-        foreach (var p in _players)
-            if (p.OwnedCustomDevices.Contains(id)) { owner = p; break; }
-        if (owner != null)
-        {
-            if (clear) owner.ClearDeviceControl(key);
-            else owner.ReceiveDeviceControl(key, value, tracked);
-            return;
-        }
-        foreach (var p in _players)
-            if (p.ReceivesUnownedJoypads && p.OwnedCustomDevices.Count == 0)
+            for (int i = 0; i < count; i++)
             {
-                if (clear) p.ClearDeviceControl(key);
-                else p.ReceiveDeviceControl(key, value, tracked);
+                if (!targets[i].IsOpen) continue;
+                if (clear) targets[i].Runtime.ClearDeviceControl(key);
+                else targets[i].Runtime.ReceiveDeviceControl(key, value, tracked);
             }
+        }
+        finally { ReturnDeviceTargets(targets); }
     }
 
     private readonly List<InputBackend> _pollingBackends = new();

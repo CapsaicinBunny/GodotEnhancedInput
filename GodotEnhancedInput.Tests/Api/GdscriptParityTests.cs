@@ -84,7 +84,8 @@ public sealed class GdscriptParityTests
     public void EveryFacadeMethod_IsCallableFromGDScript_AndDocumented()
     {
         var names = FacadeMethods();
-        Assert.Contains("get_vector", names);
+        Assert.Contains("create_user", names);
+        Assert.DoesNotContain("get_vector", names);   // reading actions is a user's
         var host = new EnhancedInput();
         try
         {
@@ -94,10 +95,9 @@ public sealed class GdscriptParityTests
         finally { host.Free(); }
 
         var docs = File.ReadAllText(Path.Combine(Path.GetDirectoryName(PublicApiTests.SnapshotPath)!, "..", "..", "docs", "gdscript.md"));
-        // Named in code spans: `name(…)` or `name`. A `_for` variant is documented by the rule that every reader has one,
-        // so its base name must be.
+        // Named in code spans: `name(…)` or `name`.
         bool Documented(string n) => docs.Contains($"`{n}(") || docs.Contains($"`{n}`");
-        var undocumented = names.Where(n => !Documented(n) && !(n.EndsWith("_for") && Documented(n[..^4]))).ToList();
+        var undocumented = names.Where(n => !Documented(n)).ToList();
         Assert.Empty(undocumented);
         // And the other way: every method the page names as a call exists.
         var named = System.Text.RegularExpressions.Regex.Matches(docs, @"`([a-z][a-z0-9_]*)\(").Select(m => m.Groups[1].Value).Distinct();
@@ -108,13 +108,8 @@ public sealed class GdscriptParityTests
             Assert.True(Documented(feature), $"user.{feature} is on the page");
         Assert.DoesNotContain(named, n => !names.Contains(n) && !objectNames.Contains(n));
         Assert.DoesNotContain(objectNames, n => !Documented(n));   // and every method of theirs is on the page
-        // Every reader of player 0 has a `_for` variant taking the player index.
-        // (The user API of phase 3 takes no player index: users, devices and the route constructors have none.)
-        var withoutFor = names.Where(n => !n.EndsWith("_for") && n is not ("find_action" or "get_player" or "create_user" or "get_users"
-                                              or "manual_route" or "window_route" or "device_route" or "get_device_users" or "transfer_device"
-                                              or "get_devices" or "get_device")
-                                          && !names.Contains(n + "_for")).ToList();
-        Assert.Empty(withoutFor);
+        // The host reads no actions and takes no player index: no `_for` forms are left.
+        Assert.DoesNotContain(names, n => n.EndsWith("_for"));
     }
 
     private static readonly Type[] UserApiTypes =

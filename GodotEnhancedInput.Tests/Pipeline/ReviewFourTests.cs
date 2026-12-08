@@ -86,7 +86,7 @@ public class ReviewFourTests
         var backend = new PositionBackend();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", Make.Bind(where, InputSource.ForDeviceControl("tracker", "position"))));
             system.AddBackend(backend);
             var recording = player.StartRecording();
@@ -136,12 +136,12 @@ public class ReviewFourTests
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var p0 = system.GetPlayer(0);
-            var p1 = system.AddPlayer();
+            system.NotifyJoypadConnection(0, true, "ds", "", "DualSense Wireless Controller");
+            var pad = system.GetJoypadDevice(0);
+            var p0 = Hosted.Runtime(system, InputRoute.ForDevices(pad));
+            var u1 = system.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyJoypad));
             var output = new Output();
             p0.HapticsOutput = output;
-            system.NotifyJoypadConnection(0, true, "ds", "", "DualSense Wireless Controller");
-            system.AssignJoypad(p0, 0, "ds");
             p0.SetTriggerResistance(TriggerSide.Right, TriggerResistance.Feedback(0.3f, 0.8f));
             p0.SetForceFeedback(new ForceFeedback { Spring = 0.6f });
 
@@ -152,7 +152,7 @@ public class ReviewFourTests
             output.Log.Should().Contain("resist 0 Right Feedback 0.4").And.Contain("force 0 0.3", "a comfort setting applies at once");
 
             output.Log.Clear();
-            system.AssignJoypad(p1, 0, "ds");
+            system.TransferDevice(pad, u1);
             output.Log.Should().Contain("resist 0 Left Off 0").And.Contain("resist 0 Right Off 0").And.Contain("force 0 0",
                 "the next owner starts from a free trigger and wheel");
         }
@@ -160,24 +160,25 @@ public class ReviewFourTests
     }
 
     [Fact]
-    public void RemovingAPlayer_AndLosingFocus_ReleaseEverything()
+    public void ClosingAUser_AndLosingFocus_ReleaseEverything()
     {
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var p0 = system.GetPlayer(0);
-            var p1 = system.AddPlayer();
+            system.NotifyJoypadConnection(0, true, "a", "", "Xbox Wireless Controller");   // pads with motors
+            system.NotifyJoypadConnection(1, true, "b", "", "Xbox Wireless Controller");
+            var p0 = Hosted.Runtime(system, InputRoute.ForDevices(system.GetJoypadDevice(0)));
+            var u1 = system.CreateUser(InputRoute.ForDevices(system.GetJoypadDevice(1)));
+            var p1 = u1.State.Runtime;
             var out0 = new Output();
             var out1 = new Output();
             p0.HapticsOutput = out0;
             p1.HapticsOutput = out1;
-            system.AssignJoypad(p0, 0, "a");
-            system.AssignJoypad(p1, 1, "b");
             p0.Rumble(0.5f, 0.5f, 0f);
             p1.SetForceFeedback(ForceFeedback.Centering());
 
             out1.Log.Clear();
-            system.RemovePlayer(p1);
+            u1.Close();
             out1.Log.Should().Contain("force 1 0");
 
             out0.Log.Clear();
@@ -211,15 +212,15 @@ public class ReviewFourTests
         var backend = new WheelBackend("w");
         try
         {
-            var p0 = system.GetPlayer(0);
-            var p1 = system.AddPlayer();
-            foreach (var p in new[] { p0, p1 }) p.AddContext(Make.Context("C", Make.Bind(steer, InputSource.ForDeviceControl("wheel", "steering"))));
+            var p0 = Hosted.Backends(system);
+            var u1 = system.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyJoypad));
+            foreach (var p in new[] { p0, u1.State.Runtime }) p.AddContext(Make.Context("C", Make.Bind(steer, InputSource.ForDeviceControl("wheel", "steering"))));
             system.AddBackend(backend);
             backend.Steer(0.8f);
             system.Tick(Rig.Dt);
-            p0.IsTriggered(steer).Should().BeTrue("player 0 takes devices nobody owns");
+            p0.IsTriggered(steer).Should().BeTrue("the first user whose filter selects it takes it");
 
-            system.AssignDevice(p1, backend.Device);
+            system.TransferDevice(backend.Device, u1);
             system.Tick(Rig.Dt);
             p0.IsTriggered(steer).Should().BeFalse("nothing stays held for the previous user");
             p0.GetState(steer).EndReason.Should().Be(InputEndReason.DeviceReassigned);
@@ -243,7 +244,7 @@ public class ReviewFourTests
             new[] { a.Device.Id, b.Device.Id, c.Device.Id }.Should().OnlyHaveUniqueItems();
             new[] { a.Device.Index, b.Device.Index, c.Device.Index }.Should().OnlyHaveUniqueItems();
 
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             player.AddContext(Make.Context("C", Make.Bind(steer, InputSource.ForDeviceControl("wheel", "steering", b.Device.Index))));
             b.Unplug();
             b.Steer(1f);   // a removed device still talking

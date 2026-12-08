@@ -15,11 +15,9 @@ public class ControllerLimitTests
     private static (EnhancedInput System, InputPlayer Player) TwoPads()
     {
         var system = new EnhancedInput { TickMode = TickMode.Manual };
-        var player = system.GetPlayer(0);
         system.NotifyJoypadConnection(0, true, "ds", "", "DualSense Wireless Controller");
         system.NotifyJoypadConnection(1, true, "xs", "", "Xbox Series X Controller");
-        system.AssignJoypad(player, 0, "ds");
-        system.AssignJoypad(player, 1, "xs");
+        var player = Hosted.Runtime(system, InputRoute.ForDevices(system.GetJoypadDevice(0), system.GetJoypadDevice(1)));
         return (system, player);
     }
 
@@ -235,7 +233,7 @@ public class ControllerLimitTests
         var backend = new XRControllers();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             system.AddBackend(backend);
             var grab = Make.Action("grab");
             var teleport = Make.Action("teleport");

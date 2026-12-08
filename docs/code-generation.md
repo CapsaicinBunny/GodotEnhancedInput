@@ -5,9 +5,9 @@ mapping context, so game code names them as members instead of strings or hand-a
 
 ```csharp
 var input = GameInput.Shared;                       // loads res://input/game_input.tres once
-if (input.Gameplay.Jump.WasPressed()) Jump();
-var move = input.Gameplay.ReadMove();               // a Vector2: the reader has the action's own type
-using var driving = input.Vehicle.Push();           // activate a mapping context for a while
+if (user.WasPressed(input.Gameplay.Jump)) Jump();
+var move = input.Gameplay.ReadMove(user);           // a Vector2: the reader has the action's own type
+var driving = input.Vehicle.Push(user);             // hold a mapping context for a while: driving.Release()
 ```
 
 ## Generating
@@ -32,8 +32,8 @@ returns the source; `InputCodeGenerator.ClassNameFor(config)` and `Identifier(na
 | `new GameInput()` / `new GameInput(config)` | load it, or resolve against a config you loaded (a modded copy with the same ids) |
 | `Config` | the config |
 | one `EnhancedInputAction` per action | every action of the config and of its mapping contexts |
-| one `Read…(player)` per action | the action's value with its own type: `ReadMove()` is a `Vector2`, `ReadJump()` a `bool`, `ReadAim()` an `InputRay`… (the default player when none is given), so reading a kind the action does not hold does not compile |
-| one property per mapping context | `Context`, the context's own actions and their readers, `Push(player, priority)`, `Activate(player, priority)`, `Deactivate(player)` |
+| one `Read…(user)` per action | the action's value with its own type: `ReadMove(user)` is a `Vector2`, `ReadJump(user)` a `bool`, `ReadAim(user)` an `InputRay`… (a user is required: null throws), so reading a kind the action does not hold does not compile |
+| one property per mapping context | `Context`, the context's own actions and their readers, `Push(user, priority)`, `Activate(user, priority)`, `Deactivate(user)` |
 
 Members are resolved by **stable id** (`Id`, then `FormerIds`) when the instance is made, so changing a
 display name never breaks code, and renaming an id keeps working through its former ids. A member that

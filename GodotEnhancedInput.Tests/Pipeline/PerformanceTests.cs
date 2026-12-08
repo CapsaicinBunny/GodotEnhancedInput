@@ -285,7 +285,7 @@ public class PerformanceTests
         var backend = new XRRig();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             var context = EnhancedInputMappingContext.Create("xr");
             string[] poses = { "aim", "grip", "palm", "default" };
             for (int d = 0; d < 2; d++)
@@ -337,7 +337,7 @@ public class PerformanceTests
         var backend = new SkeletonBench();
         try
         {
-            var player = system.GetPlayer(0);
+            var player = Hosted.Backends(system);
             var context = EnhancedInputMappingContext.Create("skeletons");
             context.Add(EnhancedInputAction.Skeleton("left"), InputSource.ForDeviceControl("bench", "hand", 0));
             context.Add(EnhancedInputAction.Skeleton("right"), InputSource.ForDeviceControl("bench", "hand", 1));

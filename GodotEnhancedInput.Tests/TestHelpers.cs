@@ -73,6 +73,23 @@ public sealed class UserRig : IDisposable
     }
 }
 
+/// <summary>
+/// Users of a host for tests of the runtime underneath them (the internal engine of a user): the user's runtime, made
+/// with a route, driven with the runtime's own members. The host's former player 0 took every device that nobody
+/// owned; a test now says which route stands for that.
+/// </summary>
+internal static class Hosted
+{
+    /// <summary>The runtime of a new user of <paramref name="host"/> with <paramref name="route"/> (manual when null).</summary>
+    public static InputPlayer Runtime(EnhancedInput host, InputRoute route = null) => host.CreateUser(route ?? InputRoute.Manual()).State.Runtime;
+
+    /// <summary>The runtime of a new user selecting every backend device (XR included).</summary>
+    public static InputPlayer Backends(EnhancedInput host) => Runtime(host, InputRoute.ForDevices(DeviceFilter.AnyBackendDevice));
+
+    /// <summary>The runtime of a new user selecting every joypad.</summary>
+    public static InputPlayer Joypads(EnhancedInput host) => Runtime(host, InputRoute.ForDevices(DeviceFilter.AnyJoypad));
+}
+
 public static class Make
 {
     public static EnhancedInputAction Action(string name, ActionValueKind kind = ActionValueKind.Digital) => EnhancedInputAction.Create(name, kind);

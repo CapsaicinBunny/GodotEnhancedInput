@@ -233,20 +233,23 @@ public partial class EnhancedInput
     }
 
     /// <summary>Hands a backend device's sample to the users its routes give it to.</summary>
-    private void RouteDeviceToUsers(string deviceType, int runtime, Action<InputPlayer> deliver)
+    // The users a backend device's sample goes to, as a rented copy (a handler may change routes): no closure, no
+    // garbage per sample. Give the array back with ReturnDeviceTargets.
+    private int RentDeviceTargets(string deviceType, int runtime, out UserState[] targets)
     {
-        if (_world.Open.Count == 0) return;
+        targets = null;
+        if (_world.Open.Count == 0) return 0;
         DeviceTargets(GetCustomDevice(deviceType, runtime), _routeTargets);
         int count = _routeTargets.Count;
-        if (count == 0) return;
-        var targets = ArrayPool<UserState>.Shared.Rent(count);
+        if (count == 0) return 0;
+        targets = ArrayPool<UserState>.Shared.Rent(count);
         _routeTargets.CopyTo(targets);
-        try
-        {
-            for (int i = 0; i < count; i++)
-                if (targets[i].IsOpen) deliver(targets[i].Runtime);
-        }
-        finally { ArrayPool<UserState>.Shared.Return(targets, clearArray: true); }
+        return count;
+    }
+
+    private static void ReturnDeviceTargets(UserState[] targets)
+    {
+        if (targets != null) ArrayPool<UserState>.Shared.Return(targets, clearArray: true);
     }
 
     // ------------------------------------------------------------------
@@ -367,6 +370,12 @@ public partial class EnhancedInput
         if (!HasUsers) return;
         foreach (var state in new List<UserState>(_world.Open))
         {
+            if (state.IsOpen && state.Mirrors)
+            {
+                // Mirroring is the main host's too: it stops (what it pressed is let go) and starts again with it.
+                state.Runtime.MirrorsToInputMap = IsMainHost;
+                if (!IsMainHost) state.Runtime.ReleaseInputMapOutput();
+            }
             if (!state.IsOpen || !state.Route.PollsInputMap) continue;
             if (IsMainHost) state.Runtime.PollInputMap = true;
             else CutOff(state, InputMapClaim, InputEndReason.DeviceReassigned);
@@ -461,6 +470,9 @@ public partial class EnhancedInput
         {
             if (!state.IsOpen) continue;
             (state.Missing ??= new()).Add(device);
+            // The device it used last is gone: its prompts fall back to another device it can use.
+            state.Runtime.OnDeviceLost(device);
+            if (!state.IsOpen) continue;   // a handler of the prompts' change may have closed the user
             state.ExistingView?.EmitSignal(InputUser.SignalName.DeviceLost, device);
         }
         RefreshAvailability();
@@ -625,7 +637,7 @@ public partial class EnhancedInput
         foreach (var window in wanted)
         {
             if (_userWindowRelays.ContainsKey(window)) continue;
-            var relay = new WindowInputRelay { System = this, UsersOnly = true, Name = "EnhancedInputUserRelay" };
+            var relay = new WindowInputRelay { System = this, Name = "EnhancedInputUserRelay" };
             System.Action exiting = () => OnUserWindowExiting(window);
             System.Action entered = RefreshAvailability;
             _userWindowRelays.Add(window, (relay, exiting, entered));
@@ -681,9 +693,6 @@ public partial class EnhancedInput
         try { RefreshAvailability(); }
         finally { _leavingWindow = null; }
     }
-
-    /// <summary>Whether players have a relay in this window (it then hands the window's events to users too).</summary>
-    internal bool HasPlayerRelay(Window window) => window != null && _windowRelays.ContainsKey(window);
 
     private void RemoveAllUserWindowRelays()
     {
