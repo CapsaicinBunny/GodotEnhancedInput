@@ -209,51 +209,108 @@ async function versionNavigation ()
   }
 }
 
-async function apiNavigation ()
+async function documentationNavigation ()
 {
   const root = document.querySelector( 'meta[name="docfx:rel"]' )?.content || "./";
-  const overview = new URL( root + "api-guide.html", location.href );
-  const toc = new URL( root + "api/toc.json", location.href );
-  const inApi = location.pathname.startsWith( new URL( "./", toc ).pathname );
-  if ( !inApi && location.pathname !== overview.pathname ) return;
+  const site = new URL( root, location.href );
+  const apiOverview = new URL( "api-guide.html", site );
+  const home = new URL( "index.html", site );
+  const page = location.pathname;
+  if ( [ site.pathname, home.pathname, new URL( "versions.html", site ).pathname ].includes( page ) ) return;
+  const inApi = page === apiOverview.pathname || page.startsWith( new URL( "api/", site ).pathname );
+  const overview = inApi ? apiOverview : new URL( "manual.html", site );
+  const toc = new URL( inApi ? "api/toc.json" : "toc.json", site );
   const main = document.querySelector( "main" );
-  if ( !main ) return;
-
+  if ( !main?.querySelector( "article" ) ) return;
   const response = await fetch( toc );
   if ( !response.ok ) return;
   const { items } = await response.json();
-  const nav = element( "nav", "gei-api-nav" );
-  nav.setAttribute( "aria-label", "API reference sections" );
-  const side = element( "details", "gei-api-sidebar" );
-  side.open = matchMedia( "(min-width: 992px)" ).matches;
-  side.append( element( "summary", "", "API reference" ), nav );
-  nav.append( link( "Overview", overview ) );
+  const entries = inApi ? items : items.find( item => item.name === "Manual" )?.items;
+  if ( !entries?.length ) return;
 
-  for ( const group of items )
-  {
-    const section = element( "details", "gei-api-category" );
-    const children = group.items || [];
-    const here = item => item.href && new URL( item.href, toc ).pathname === location.pathname;
-    section.open = here( group ) || children.some( here );
-    section.append( element( "summary", "", group.name ), link( "Section overview", new URL( group.href, toc ) ) );
-    const list = element( "ul" );
-    for ( const item of children )
-    {
-      const row = element( "li" );
-      row.append( link( item.name, new URL( item.href, toc ) ) );
-      list.append( row );
-    }
-    section.append( list );
-    nav.append( section );
-  }
-  main.classList.add( "gei-api-layout" );
+  const title = inApi ? "API reference" : "Manual";
+  const nav = element( "nav", "gei-doc-nav" );
+  nav.setAttribute( "aria-label", title + " sections" );
+  const side = element( "details", "gei-doc-sidebar" );
+  const desktop = matchMedia( "(min-width: 992px)" );
+  side.open = desktop.matches;
+  desktop.addEventListener( "change", event => { side.open = event.matches; } );
+  side.append( element( "summary", "", title + " navigation" ), nav );
+  nav.append( link( "Documentation home", home, "gei-doc-home" ) );
+  const filter = element( "input", "form-control gei-doc-filter" );
+  filter.type = "search";
+  filter.placeholder = "Filter by title";
+  filter.setAttribute( "aria-label", "Filter " + title + " by title" );
+  nav.append( filter, link( title, overview, "gei-doc-nav-title" ) );
+  const list = element( "ul", "gei-doc-tree" );
+  const roots = entries.map( item => buildItem( item, list ) );
+  const empty = element( "p", "gei-doc-no-matches", "No matching titles" );
+  empty.setAttribute( "role", "status" );
+  empty.hidden = true;
+  nav.append( list, empty );
+  main.classList.add( "gei-doc-layout" );
   main.prepend( side );
 
-  function link ( name, url )
+  filter.addEventListener( "input", () =>
   {
-    const anchor = element( "a", "", name );
+    const query = normalize( filter.value );
+    const matches = roots.map( node => filterItem( node, query, false ) );
+    empty.hidden = matches.some( Boolean );
+  } );
+
+  function buildItem ( item, parent )
+  {
+    const row = element( "li" );
+    const target = item.href ? new URL( item.href, toc ) : null;
+    const children = item.items || [];
+    parent.append( row );
+    if ( !children.length )
+    {
+      row.append( target ? link( item.name, target ) : element( "span", "", item.name ) );
+      return { row, title: normalize( item.name ), active: isCurrent( target ), children: [] };
+    }
+    const details = element( "details", "gei-doc-section" );
+    const heading = element( "summary", "", item.name );
+    const sublist = element( "ul" );
+    details.append( heading, sublist );
+    if ( target )
+    {
+      const intro = element( "li" );
+      intro.append( link( "Section overview", target ) );
+      sublist.append( intro );
+    }
+    const nested = children.map( child => buildItem( child, sublist ) );
+    const active = isCurrent( target ) || nested.some( node => node.active );
+    details.open = active;
+    row.append( details );
+    return { row, title: normalize( item.name ), active, details, children: nested };
+  }
+
+  function filterItem ( node, query, parentMatches )
+  {
+    const ownMatch = parentMatches || node.title.includes( query );
+    const childMatches = node.children.map( child => filterItem( child, query, ownMatch ) );
+    const visible = ownMatch || childMatches.some( Boolean );
+    node.row.hidden = !visible;
+    if ( node.details ) node.details.open = query ? visible : node.active;
+    return visible;
+  }
+
+  function normalize ( value )
+  {
+    return value.toLowerCase().replace( /\s+/g, "" );
+  }
+
+  function isCurrent ( url )
+  {
+    return url && url.pathname === page && ( !url.hash || url.hash === location.hash );
+  }
+
+  function link ( name, url, style )
+  {
+    const anchor = element( "a", style, name );
     anchor.href = url.href;
-    if ( url.pathname === location.pathname ) anchor.setAttribute( "aria-current", "page" );
+    if ( isCurrent( url ) ) anchor.setAttribute( "aria-current", "page" );
     return anchor;
   }
 }
@@ -570,7 +627,7 @@ export default {
   start ()
   {
     versionNavigation().catch( error => console.warn( "Could not load documentation versions.", error ) );
-    apiNavigation().catch( error => console.warn( "Could not load the API side menu.", error ) );
+    documentationNavigation().catch( error => console.warn( "Could not load the documentation side menu.", error ) );
     foldReferenceDetails();
     memberIndex();
     parameterTables();

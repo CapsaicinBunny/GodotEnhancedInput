@@ -1686,13 +1686,23 @@ article[data-uid="GodotEnhancedInput.EnhancedInput"] > h1 > .header-action {
   margin-block-start: 0.5rem;
 }
 
-main.gei-api-layout > .gei-api-sidebar {
+main.gei-doc-layout {
+  display: block;
+}
+
+main.gei-doc-layout > :has(#toc),
+main.gei-doc-layout > :has(> #affix) {
+  display: none;
+}
+
+main.gei-doc-layout > .gei-doc-sidebar {
   display: block;
   min-width: 0;
   margin-block: 0.75rem;
-  padding: 0.75rem;
+  padding: 0.55rem 0.75rem;
   border: 1px solid var(--bs-border-color);
-  border-radius: 0.5rem;
+  border-radius: 0.375rem;
+  background: var(--bs-tertiary-bg);
 }
 
 .gei-doc-version {
@@ -1811,51 +1821,100 @@ main.gei-api-layout > .gei-api-sidebar {
   }
 }
 
-.gei-api-sidebar summary {
+.gei-doc-sidebar summary {
   cursor: pointer;
   font-weight: 600;
 }
 
-.gei-api-nav {
+.gei-doc-nav {
+  max-height: 50dvh;
+  overflow-y: auto;
   overflow-wrap: anywhere;
+  padding-block: 0.35rem;
 }
 
-.gei-api-nav :is(a, .gei-api-category) {
+.gei-doc-nav :is(a, .gei-doc-section > summary) {
   display: block;
-  padding-block: 0.15rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: 0.25rem;
+  color: var(--bs-body-color);
+  text-decoration: none;
 }
 
-.gei-api-nav ul {
+.gei-doc-nav .gei-doc-home {
+  color: var(--bs-link-color);
+}
+
+.gei-doc-filter {
+  margin-block: 0.45rem 0.75rem;
+}
+
+.gei-doc-nav-title {
+  font-weight: 700;
+}
+
+.gei-doc-section > summary::before {
+  content: "›";
+  display: inline-block;
+  margin-inline-end: 0.45rem;
+  color: var(--bs-secondary-color);
+}
+
+.gei-doc-section[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.gei-doc-nav ul {
   list-style: none;
   margin: 0;
-  padding-inline-start: 1rem;
+  padding-inline-start: 0.8rem;
 }
 
-.gei-api-nav a[aria-current="page"] {
+.gei-doc-nav > ul {
+  padding-inline-start: 0;
+}
+
+.gei-doc-nav :is(a, summary):hover {
+  background: var(--bs-secondary-bg);
+}
+
+.gei-doc-nav a[aria-current="page"] {
   font-weight: 700;
-  color: var(--bs-emphasis-color);
+  color: var(--bs-primary-text-emphasis);
+  background: var(--bs-primary-bg-subtle);
+}
+
+.gei-doc-no-matches {
+  margin: 0.4rem;
+  color: var(--bs-secondary-color);
 }
 
 @media (min-width: 992px) {
-  main.gei-api-layout {
+  main.gei-doc-layout {
     display: grid;
-    grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
-    column-gap: 1.25rem;
+    grid-template-columns: clamp(16rem, 26vw, 21rem) minmax(0, 1fr);
+    column-gap: 1.5rem;
     align-items: start;
   }
 
-  .gei-api-sidebar {
+  main.gei-doc-layout > .gei-doc-sidebar {
     position: sticky;
     inset-block-start: 4.5rem;
-    max-height: calc(100dvh - 5.5rem);
-    overflow-y: auto;
+    border-radius: 0;
+    border-block: 0;
+    border-inline-start: 0;
   }
 
-  main.gei-api-layout > .content {
-    min-width: 0;
+  .gei-doc-sidebar > summary {
+    display: none;
   }
 
-  main.gei-api-layout > :has(> #affix) {
-    grid-column: 2;
+  .gei-doc-nav {
+    max-height: calc(100dvh - 6rem);
   }
+}
+
+main.gei-doc-layout > .content {
+  width: auto;
+  min-width: 0;
 }
