@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)] [string] $Directory,
-    [string] $StepSummary = $env:GITHUB_STEP_SUMMARY
+    [string] $StepSummary = $env:GITHUB_STEP_SUMMARY,
+    [switch] $Diagnostic
 )
 
 $ErrorActionPreference = 'Stop'
@@ -56,8 +57,9 @@ function Format-Range($first, $second) {
 $revisions = @(Get-Content -LiteralPath (Join-Path $Directory 'environment.txt') -TotalCount 2)
 if ($revisions.Count -ne 2) { throw 'Missing baseline or candidate commit information' }
 $report = [System.Collections.Generic.List[string]]::new()
+$title = if ($Diagnostic) { '## Runtime benchmark comparison with tiering disabled' } else { '## Runtime benchmark comparison' }
 $report.AddRange([string[]]@(
-    '## Runtime benchmark comparison', '',
+    $title, '',
     "Baseline $($revisions[0]) and candidate $($revisions[1])", '',
     'Ranges show both runs. Times are in µs. Allocation shows the larger reported B/tick.',
     'Pressed-tick allocation is a per-sample maximum. The other allocation rows are per-tick averages.', '',
@@ -86,7 +88,7 @@ foreach ($name in ($results.Keys | Sort-Object)) {
 
 if (!$results.ContainsKey('numeric steady')) { throw 'Missing numeric steady-state allocation results' }
 $steady = $results['numeric steady']
-if ($steady['candidate-1'].Bytes -gt 0 -and $steady['candidate-2'].Bytes -gt 0) {
+if (!$Diagnostic -and $steady['candidate-1'].Bytes -gt 0 -and $steady['candidate-2'].Bytes -gt 0) {
     $failures.Add('Both candidate runs allocated in the warmed numeric steady-state fixture.')
 }
 if ($warnings.Count -gt 0) {

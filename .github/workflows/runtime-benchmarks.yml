@@ -90,9 +90,28 @@ jobs:
           suite candidate-2 "$GITHUB_WORKSPACE"
           suite baseline-2 "$RUNNER_TEMP/gei-phase3"
 
+          # Keep the production-default result above. Repeat the fixtures with timing warnings
+          # under one fixed JIT tier to distinguish warm-up effects from steady execution costs.
+          default_reports="$reports"
+          reports="$reports/tiering-disabled"
+          mkdir -p "$reports"
+          cp "$default_reports/environment.txt" "$reports/environment.txt"
+          export DOTNET_TieredCompilation=0
+          diagnose() {
+            for fixture in Scaling_WithBindings Scaling_WithUsers Latency_EventToAction Latency_WallClock Numeric_Steady; do
+              measure "$1" "$2" "$fixture"
+            done
+          }
+          diagnose baseline-1 "$RUNNER_TEMP/gei-phase3"
+          diagnose candidate-1 "$GITHUB_WORKSPACE"
+          diagnose candidate-2 "$GITHUB_WORKSPACE"
+          diagnose baseline-2 "$RUNNER_TEMP/gei-phase3"
+
       - name: Summarize performance and check deterministic gates
         shell: pwsh
-        run: ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks
+        run: |
+          ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks
+          ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks/tiering-disabled -Diagnostic
 
       - name: Upload performance and allocation measurements
         if: always()
