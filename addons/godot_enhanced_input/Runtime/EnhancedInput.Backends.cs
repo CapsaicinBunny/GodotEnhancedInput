@@ -211,13 +211,8 @@ public partial class EnhancedInput
     private void RouteDevicePose(string deviceType, int runtime, string poseName, in InputPose pose)
     {
         if (!HasUsers) return;
-        int count = RentDeviceTargets(deviceType, runtime, out var targets);
-        try
-        {
-            for (int i = 0; i < count; i++)
-                if (targets[i].IsOpen) targets[i].Runtime.ReceivePose(deviceType, runtime, poseName, pose);
-        }
-        finally { ReturnDeviceTargets(targets); }
+        foreach (var state in RecipientsOf(GetCustomDevice(deviceType, runtime)))
+            if (state.IsOpen) state.Runtime.ReceivePose(deviceType, runtime, poseName, pose);
     }
 
     /// <summary>Commits a whole skeleton of a backend device (by its runtime index) as one sample (see <see cref="InputBackend.SetSkeleton"/>).</summary>
@@ -233,13 +228,8 @@ public partial class EnhancedInput
     private void RouteDeviceSkeleton(string deviceType, int runtime, string name, InputSkeleton skeleton)
     {
         if (!HasUsers) return;
-        int count = RentDeviceTargets(deviceType, runtime, out var targets);
-        try
-        {
-            for (int i = 0; i < count; i++)
-                if (targets[i].IsOpen) targets[i].Runtime.ReceiveSkeleton(deviceType, runtime, name, skeleton);
-        }
-        finally { ReturnDeviceTargets(targets); }
+        foreach (var state in RecipientsOf(GetCustomDevice(deviceType, runtime)))
+            if (state.IsOpen) state.Runtime.ReceiveSkeleton(deviceType, runtime, name, skeleton);
     }
 
     /// <summary>Commits a custom value of a backend device's control (by runtime index) as one sample (see <see cref="InputBackend.SetCustom"/>).</summary>
@@ -255,13 +245,8 @@ public partial class EnhancedInput
     private void RouteDeviceCustom(string deviceType, int runtime, string control, in ActionValue sample)
     {
         if (!HasUsers) return;
-        int count = RentDeviceTargets(deviceType, runtime, out var targets);
-        try
-        {
-            for (int i = 0; i < count; i++)
-                if (targets[i].IsOpen) targets[i].Runtime.ReceiveCustom(deviceType, runtime, control, sample);
-        }
-        finally { ReturnDeviceTargets(targets); }
+        foreach (var state in RecipientsOf(GetCustomDevice(deviceType, runtime)))
+            if (state.IsOpen) state.Runtime.ReceiveCustom(deviceType, runtime, control, sample);
     }
 
     /// <summary>Another live backend holds this record (so a new device must take another id).</summary>
@@ -285,20 +270,20 @@ public partial class EnhancedInput
 
     private void RouteDeviceControl(string deviceType, int runtime, string control, Vector4 value, bool tracked, bool clear)
     {
-        var key = SourceKey.ForDeviceControl(deviceType, control, runtime);
-        if (UnclaimedBackendUse(deviceType, runtime, control, value, tracked, clear)) return;   // reaches no user
-        if (!HasUsers) return;
-        int count = RentDeviceTargets(deviceType, runtime, out var targets);
-        try
+        var device = GetCustomDevice(deviceType, runtime);
+        var targets = RecipientsOf(device);
+        if (targets.Count == 0)
         {
-            for (int i = 0; i < count; i++)
-            {
-                if (!targets[i].IsOpen) continue;
-                if (clear) targets[i].Runtime.ClearDeviceControl(key);
-                else targets[i].Runtime.ReceiveDeviceControl(key, value, tracked);
-            }
+            if (!tracked) ReportUnclaimedBackendUse(device, control, value, clear);
+            return;
         }
-        finally { ReturnDeviceTargets(targets); }
+        var key = SourceKey.ForDeviceControl(deviceType, control, runtime);
+        foreach (var state in targets)
+        {
+            if (!state.IsOpen) continue;
+            if (clear) state.Runtime.ClearDeviceControl(key);
+            else state.Runtime.ReceiveDeviceControl(key, value, tracked);
+        }
     }
 
     private readonly List<InputBackend> _pollingBackends = new();

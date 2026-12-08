@@ -147,15 +147,6 @@ public sealed partial class InputRoute : RefCounted
 
     internal bool ClaimsDevice(InputDeviceInfo device) => Array.IndexOf(_devices, device) >= 0;
 
-    /// <summary>Whether the filter selects this device at all, before claims and other filters are considered.</summary>
-    internal static bool FilterMatches(DeviceFilter filter, InputDeviceInfo device) => filter switch
-    {
-        DeviceFilter.AnyJoypad or DeviceFilter.UnclaimedJoypads => device.Kind == InputDeviceKind.Joypad,
-        DeviceFilter.AnyXR => device.Kind == InputDeviceKind.Custom && device.DeviceType == XRInputBackend.DeviceType,
-        DeviceFilter.AnyBackendDevice => device.Kind == InputDeviceKind.Custom,
-        _ => false,
-    };
-
     /// <summary>
     /// Whether two filters can select the same device. UnclaimedJoypads yields to every other filter, so it overlaps
     /// only another UnclaimedJoypads route: those share the leftover pads only when both are shared, like any claim.

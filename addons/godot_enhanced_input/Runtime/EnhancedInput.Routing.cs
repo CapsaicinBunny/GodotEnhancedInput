@@ -1,17 +1,53 @@
 using System;
-using System.Buffers;
 using System.Collections.Generic;
 using Godot;
 
 namespace GodotEnhancedInput;
 
-// Routes (api-proposal.md §2.2): which user an event reaches. Claims are read from the open users' routes, so there is
-// no table to keep in step: a route change, a transfer or a close takes effect for the next event. Until the old entry
-// points are retired (phase 3, slice 4), the host's players keep receiving as before: a route's claims exclude other
-// users, not players.
+// Routes (api-proposal.md §2.2): a route commit replaces the recipient index. An event already
+// being delivered keeps its recipient list, and each subsequent event sees the committed routes.
 public partial class EnhancedInput
 {
-    private readonly List<UserState> _routeTargets = new();
+    private static readonly List<UserState> NoRouteTargets = new();
+    private RouteRecipients _recipients = new();
+
+    private sealed class RouteRecipients
+    {
+        public readonly Dictionary<Window, List<UserState>> Windows = new();
+        public readonly Dictionary<InputDeviceInfo, List<UserState>> Claims = new();
+        public readonly List<UserState> Joypads = new(), UnclaimedJoypads = new(), XR = new(), OtherBackends = new();
+    }
+
+    private void RebuildRouteRecipients()
+    {
+        var next = new RouteRecipients();
+        foreach (var state in _world.Open)
+        {
+            if (!state.IsOpen || state.Route.IsManual) continue;
+            var route = state.Route;
+            if (route.Window is { } window) AddRecipient(next.Windows, window, state);
+            var devices = route.Devices;
+            for (int i = 0; i < devices.Count; i++) AddRecipient(next.Claims, devices[i], state);
+            switch (route.Filter)
+            {
+                case DeviceFilter.AnyJoypad: next.Joypads.Add(state); break;
+                case DeviceFilter.UnclaimedJoypads: next.UnclaimedJoypads.Add(state); break;
+                case DeviceFilter.AnyXR: next.XR.Add(state); break;
+                case DeviceFilter.AnyBackendDevice:
+                    next.XR.Add(state);
+                    next.OtherBackends.Add(state);
+                    break;
+            }
+        }
+        // Once published these lists are immutable, including during a callback that changes routes.
+        _recipients = next;
+    }
+
+    private static void AddRecipient<TKey>(Dictionary<TKey, List<UserState>> routes, TKey key, UserState state)
+    {
+        if (!routes.TryGetValue(key, out var targets)) routes[key] = targets = new();
+        targets.Add(state);
+    }
     private readonly Dictionary<Window, (WindowInputRelay Relay, System.Action Exiting, System.Action Entered)> _userWindowRelays = new();
 
     /// <summary>Whether the host has open users (checked before anything is allocated for them on a hot path).</summary>
@@ -72,24 +108,19 @@ public partial class EnhancedInput
     private void DeviceTargets(InputDeviceInfo device, List<UserState> into)
     {
         into.Clear();
-        if (device == null) return;
-        foreach (var state in _world.Open)
-            if (state.IsOpen && state.Route.ClaimsDevice(device)) into.Add(state);
-        if (into.Count > 0) return;
-        foreach (var state in _world.Open)
-            if (state.IsOpen && state.Route.Filter is { } filter && filter != DeviceFilter.UnclaimedJoypads && InputRoute.FilterMatches(filter, device))
-                into.Add(state);
-        if (into.Count > 0 || device.Kind != InputDeviceKind.Joypad) return;
-        foreach (var state in _world.Open)
-            if (state.IsOpen && state.Route.Filter == DeviceFilter.UnclaimedJoypads) into.Add(state);
+        into.AddRange(RecipientsOf(device));
     }
 
-    private void WindowTargets(Window window, List<UserState> into)
+    private List<UserState> RecipientsOf(InputDeviceInfo device)
     {
-        into.Clear();
-        if (window == null) return;
-        foreach (var state in _world.Open)
-            if (state.IsOpen && state.Route.Window == window) into.Add(state);
+        if (device == null) return NoRouteTargets;
+        if (_recipients.Claims.TryGetValue(device, out var claims)) return claims;
+        return device.Kind switch
+        {
+            InputDeviceKind.Joypad => _recipients.Joypads.Count > 0 ? _recipients.Joypads : _recipients.UnclaimedJoypads,
+            InputDeviceKind.Custom => device.DeviceType == XRInputBackend.DeviceType ? _recipients.XR : _recipients.OtherBackends,
+            _ => NoRouteTargets,
+        };
     }
 
     /// <summary>The open users a device reaches now, by claim or by filter (in creation order).</summary>
@@ -122,6 +153,7 @@ public partial class EnhancedInput
     /// <summary>Hands an event of a window or a joypad to the users its routes give it to.</summary>
     private bool RouteToUsers(InputEvent @event, IntakeStage stage, Window window)
     {
+        List<UserState> targets;
         if (@event is InputEventJoypadButton or InputEventJoypadMotion)
         {
             if (_joinEvent != null && ReferenceEquals(@event, _joinEvent))
@@ -130,8 +162,8 @@ public partial class EnhancedInput
                 return false;
             }
             var device = GetJoypadDevice(@event.Device);
-            DeviceTargets(device, _routeTargets);
-            if (_routeTargets.Count == 0)
+            targets = RecipientsOf(device);
+            if (targets.Count == 0)
             {
                 if (device != null && device.IsDeviceConnected && stage != IntakeStage.Unhandled && IsUse(device, @event))
                 {
@@ -143,61 +175,52 @@ public partial class EnhancedInput
         }
         else
         {
-            if (!HasUsers) return false;
-            WindowTargets(window, _routeTargets);
+            if (window == null || !_recipients.Windows.TryGetValue(window, out targets)) return false;
         }
-        int count = _routeTargets.Count;
-        if (count == 0) return false;
-        var targets = ArrayPool<UserState>.Shared.Rent(count);   // a copy without garbage: a handler may change routes
-        _routeTargets.CopyTo(targets);
         bool captured = false;
-        try
+        int pointer = PointerId(@event);
+        var address = new PointerAddress(window != null && IsInstanceValid(window) ? window.GetInstanceId() : 0, @event.Device, pointer);
+        UserState holder = null, pressedFor = null;
+        if (pointer != NoPointer && _userPointerCapture.TryGetValue(address, out holder))
         {
-            int pointer = PointerId(@event);
-            var address = new PointerAddress(window != null && IsInstanceValid(window) ? window.GetInstanceId() : 0, @event.Device, pointer);
-            UserState holder = null, pressedFor = null;
-            if (pointer != NoPointer && _userPointerCapture.TryGetValue(address, out holder))
+            if (!holder.IsOpen || holder.Route.PointerRegion == null || holder.Route.Window != window)
             {
-                if (!holder.IsOpen || holder.Route.PointerRegion == null || holder.Route.Window != window)
-                {
-                    _userPointerCapture.Remove(address);
-                    holder = null;
-                }
-                else if (!holder.Runtime.HasPointerRegion)
-                {
-                    // The region the pointer was pressed in is gone (freed, out of the tree): what the pointer holds
-                    // there ends as cut off, never waiting for a release that will not reach the user.
-                    holder.Runtime.Raw.ClearPointer(pointer, InputEndReason.FocusLost);
-                    _userPointerCapture.Remove(address);
-                    holder = null;
-                }
+                _userPointerCapture.Remove(address);
+                holder = null;
             }
-            for (int i = 0; i < count; i++)
+            else if (!holder.Runtime.HasPointerRegion)
             {
-                var state = targets[i];
-                if (!state.IsOpen) continue;
-                var runtime = state.Runtime;
-                var local = @event;
-                if (pointer != NoPointer && state.Route.PointerRegion != null)
-                {
-                    // A region that is gone or out of the tree takes no pointer events (never the whole window).
-                    if (!runtime.HasPointerRegion) continue;
-                    // Split screen: a pressed pointer stays with the user it was pressed for until it is released,
-                    // wherever it moves; otherwise it goes to the user whose region it is in.
-                    if (holder != null)
-                    {
-                        if (holder != state) continue;
-                        local = runtime.ToRegion(@event);
-                    }
-                    else if (!runtime.TryLocalizePointer(@event, out local)) continue;
-                    else if (IsPointerPress(@event)) pressedFor = state;
-                }
-                if (runtime.FeedEvent(local, stage)) captured = true;
+                // The region the pointer was pressed in is gone (freed, out of the tree): what the pointer holds
+                // there ends as cut off, never waiting for a release that will not reach the user.
+                holder.Runtime.Raw.ClearPointer(pointer, InputEndReason.FocusLost);
+                _userPointerCapture.Remove(address);
+                holder = null;
             }
-            if (pressedFor != null) _userPointerCapture[address] = pressedFor;
-            if (pointer != NoPointer && IsPointerRelease(@event)) _userPointerCapture.Remove(address);
         }
-        finally { ArrayPool<UserState>.Shared.Return(targets, clearArray: true); }
+        for (int i = 0; i < targets.Count; i++)
+        {
+            var state = targets[i];
+            if (!state.IsOpen) continue;
+            var runtime = state.Runtime;
+            var local = @event;
+            if (pointer != NoPointer && state.Route.PointerRegion != null)
+            {
+                // A region that is gone or out of the tree takes no pointer events (never the whole window).
+                if (!runtime.HasPointerRegion) continue;
+                // Split screen: a pressed pointer stays with the user it was pressed for until it is released,
+                // wherever it moves; otherwise it goes to the user whose region it is in.
+                if (holder != null)
+                {
+                    if (holder != state) continue;
+                    local = runtime.ToRegion(@event);
+                }
+                else if (!runtime.TryLocalizePointer(@event, out local)) continue;
+                else if (IsPointerPress(@event)) pressedFor = state;
+            }
+            if (runtime.FeedEvent(local, stage)) captured = true;
+        }
+        if (pressedFor != null) _userPointerCapture[address] = pressedFor;
+        if (pointer != NoPointer && IsPointerRelease(@event)) _userPointerCapture.Remove(address);
         return captured;
     }
 
@@ -216,40 +239,13 @@ public partial class EnhancedInput
     private bool Pushed((InputDeviceInfo, string, int) control, bool past) => past ? _unclaimedPushed.Add(control) : _unclaimedPushed.Remove(control) && false;
 
     /// <summary>
-    /// A backend device's control was set while no route claims or selects the device: raises
-    /// <see cref="UnclaimedDeviceUsed"/> (with no event) for a value past half, and says the sample reaches no user.
-    /// Streams of tracked values (poses, tracked controls) are never a use.
+    /// Notifies a join listener when an unrouted backend control is pushed past half. Tracked
+    /// streams are excluded by the caller.
     /// </summary>
-    private bool UnclaimedBackendUse(string deviceType, int runtime, string control, Vector4 value, bool tracked, bool clear)
+    private void ReportUnclaimedBackendUse(InputDeviceInfo device, string control, Vector4 value, bool clear)
     {
-        if (tracked) return false;
-        var device = GetCustomDevice(deviceType, runtime);
-        if (device == null) return false;
-        DeviceTargets(device, _routeTargets);
-        if (_routeTargets.Count > 0) return false;
-        if (Pushed((device, control, -1), !clear && value.LengthSquared() >= 0.25f))
+        if (device != null && Pushed((device, control, -1), !clear && value.LengthSquared() >= 0.25f))
             EmitSignal(SignalName.UnclaimedDeviceUsed, device, default(Variant));
-        return true;   // a sample of an unclaimed device reaches no user
-    }
-
-    /// <summary>Hands a backend device's sample to the users its routes give it to.</summary>
-    // The users a backend device's sample goes to, as a rented copy (a handler may change routes): no closure, no
-    // garbage per sample. Give the array back with ReturnDeviceTargets.
-    private int RentDeviceTargets(string deviceType, int runtime, out UserState[] targets)
-    {
-        targets = null;
-        if (_world.Open.Count == 0) return 0;
-        DeviceTargets(GetCustomDevice(deviceType, runtime), _routeTargets);
-        int count = _routeTargets.Count;
-        if (count == 0) return 0;
-        targets = ArrayPool<UserState>.Shared.Rent(count);
-        _routeTargets.CopyTo(targets);
-        return count;
-    }
-
-    private static void ReturnDeviceTargets(UserState[] targets)
-    {
-        if (targets != null) ArrayPool<UserState>.Shared.Return(targets, clearArray: true);
     }
 
     // ------------------------------------------------------------------
@@ -306,6 +302,7 @@ public partial class EnhancedInput
     {
         var before = Reached();
         foreach (var (state, route) in changes) state.Route = route;
+        RebuildRouteRecipients();
         var after = Reached();
         foreach (var (state, had) in before)
         {
