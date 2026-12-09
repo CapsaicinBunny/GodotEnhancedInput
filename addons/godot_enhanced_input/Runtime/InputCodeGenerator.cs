@@ -102,6 +102,8 @@ public static class InputCodeGenerator
         // Typed readers come after every other name, so adding them never renames a property.
         var readerNames = new Dictionary<EnhancedInputAction, string>();
         foreach (var action in actions) readerNames[action] = top.Take("Read" + actionNames[action]);
+        var tryReaderNames = new Dictionary<EnhancedInputAction, string>();
+        foreach (var action in actions) tryReaderNames[action] = top.Take("TryRead" + actionNames[action]);
 
         var w = new Writer();
         w.Line(Marker + " from " + (string.IsNullOrEmpty(configPath) ? "a config" : configPath) + ".");
@@ -142,7 +144,7 @@ public static class InputCodeGenerator
             w.Line($"/// <summary>The mapping context {Doc(contexts[i].Name)} and its actions.</summary>");
             w.Line($"public {contextNames[i].Type} {contextNames[i].Property} {{ get; }}");
         }
-        foreach (var action in actions) WriteReader(w, action, actionNames[action], readerNames[action]);
+        foreach (var action in actions) WriteReaders(w, action, actionNames[action], readerNames[action], tryReaderNames[action]);
         w.Line();
         w.Line("/// <summary>Loads the config from <see cref=\"ConfigPath\"/>.</summary>");
         w.Line($"public {className}() : this(ResourceLoader.Load<EnhancedInputConfig>(ConfigPath)) {{ }}");
@@ -163,6 +165,7 @@ public static class InputCodeGenerator
         w.Close();
         w.Line();
         w.Line("private static InputUser Required(InputUser user) => user ?? throw new System.ArgumentNullException(nameof(user));");
+        w.Line("private static InputFrame Required(InputFrame frame) => frame ?? throw new System.ArgumentNullException(nameof(frame));");
         w.Line();
         w.Line("private static EnhancedInputMappingContext ResolveContext(EnhancedInputConfig config, string id)");
         w.Open();
@@ -180,6 +183,8 @@ public static class InputCodeGenerator
             foreach (var action in contextActions[i]) names.Add((action, inner.Take(Identifier(action.Name))));
             var readers = new List<string>();
             foreach (var (_, name) in names) readers.Add(inner.Take("Read" + name));
+            var tryReaders = new List<string>();
+            foreach (var (_, name) in names) tryReaders.Add(inner.Take("TryRead" + name));
 
             w.Line();
             w.Line($"/// <summary>The mapping context {Doc(context.Name)} and the actions it maps.</summary>");
@@ -193,7 +198,7 @@ public static class InputCodeGenerator
                 w.Line($"/// <summary>The action {Doc(action.Name)} ({action.ValueKind}).</summary>");
                 w.Line($"public EnhancedInputAction {name} {{ get; }}");
             }
-            for (int r = 0; r < names.Count; r++) WriteReader(w, names[r].Action, names[r].Name, readers[r]);
+            for (int r = 0; r < names.Count; r++) WriteReaders(w, names[r].Action, names[r].Name, readers[r], tryReaders[r]);
             w.Line();
             w.Line($"internal {type}(EnhancedInputConfig config)");
             w.Open();
@@ -203,10 +208,17 @@ public static class InputCodeGenerator
             w.Line();
             w.Line("/// <summary>Holds the mapping context on a user until the hold is released (or the user closes).</summary>");
             w.Line("public ContextHandle Push(InputUser user, int? priority = null)");
-            w.Line("    => Required(user).PushContext(Context, priority ?? Context.DefaultPriority);");
+            w.Line("    => Push(user, priority, default);");
+            w.Line();
+            w.Line("/// <summary>Holds the mapping context with explicit activation options.</summary>");
+            w.Line("public ContextHandle Push(InputUser user, int? priority, ContextOptions options)");
+            w.Line("    => Required(user).PushContext(Context, priority, options);");
             w.Line();
             w.Line("/// <summary>Holds the mapping context on a user for the user's whole life (or until it is deactivated).</summary>");
             w.Line("public void Activate(InputUser user, int? priority = null) => Push(user, priority);");
+            w.Line();
+            w.Line("/// <summary>Holds the mapping context for the user's lifetime with explicit activation options.</summary>");
+            w.Line("public void Activate(InputUser user, int? priority, ContextOptions options) => Push(user, priority, options);");
             w.Line();
             w.Line("/// <summary>Removes the mapping context from a user, whatever holds it. False when it was not active.</summary>");
             w.Line("public bool Deactivate(InputUser user) => Required(user).RemoveContext(Context);");
@@ -216,35 +228,56 @@ public static class InputCodeGenerator
         return w.ToString();
     }
 
-    // A reader with the action's own type: ReadMove() is a Vector2, ReadJump() a bool, so reading a kind the action does
-    // not hold no longer compiles.
-    private static void WriteReader(Writer w, EnhancedInputAction action, string property, string reader)
+    private static void WriteReaders(Writer w, EnhancedInputAction action, string property, string reader, string tryReader)
     {
-        var (type, read, none) = ReaderOf(action.ValueKind);
+        var (type, read) = ReaderOf(action.ValueKind);
         w.Line();
         w.Line($"/// <summary>The value of {Doc(action.Name)} for a user (idle for a closed one).</summary>");
         w.Line($"public {type} {reader}(InputUser user) => {string.Format(read, "Required(user)", property)};");
+        w.Line();
+        w.Line($"/// <summary>The value of {Doc(action.Name)} as of the frame's latest publication.</summary>");
+        w.Line($"public {type} {reader}(InputFrame frame) => {string.Format(read, "Required(frame)", property)};");
+        WriteTryReader(w, type, tryReader, "InputUser", "user", property);
+        WriteTryReader(w, type, tryReader, "InputFrame", "frame", property);
     }
 
-    private static (string Type, string Read, string None) ReaderOf(ActionValueKind kind) => kind switch
+    private static void WriteTryReader(Writer w, string type, string reader, string receiverType, string receiver, string property)
     {
-        ActionValueKind.Digital => ("bool", "{0}.Read<bool>({1})", "false"),
-        ActionValueKind.Axis1D => ("float", "{0}.Read<float>({1})", "0f"),
-        ActionValueKind.Axis2D => ("Vector2", "{0}.Read<Vector2>({1})", "Vector2.Zero"),
-        ActionValueKind.Axis3D => ("Vector3", "{0}.Read<Vector3>({1})", "Vector3.Zero"),
-        ActionValueKind.Axis4D => ("Vector4", "{0}.Read<Vector4>({1})", "Vector4.Zero"),
-        ActionValueKind.Quaternion => ("Quaternion", "{0}.Read<Quaternion>({1})", "Quaternion.Identity"),
-        ActionValueKind.Euler => ("Vector3", "{0}.Read({1}).AsEuler()", "Vector3.Zero"),
-        ActionValueKind.Integer => ("int", "{0}.Read<int>({1})", "0"),
-        ActionValueKind.Enum => ("string", "{0}.Read<string>({1})", "string.Empty"),
-        ActionValueKind.Pose2D => ("InputPose2D", "{0}.Read<InputPose2D>({1})", "default"),
-        ActionValueKind.Pose3D => ("InputPose", "{0}.Read<InputPose>({1})", "default"),
-        ActionValueKind.Ray3D => ("InputRay", "{0}.Read<InputRay>({1})", "default"),
-        ActionValueKind.TouchContact => ("TouchContact", "{0}.Read<TouchContact>({1})", "default"),
-        ActionValueKind.PenSample => ("PenSample", "{0}.Read<PenSample>({1})", "default"),
-        ActionValueKind.Skeleton => ("InputSkeleton", "{0}.Read<InputSkeleton>({1})", "null"),
-        _ => ("ActionValue", "{0}.Read({1})", $"ActionValue.Zero(ActionValueKind.{kind})"),
+        w.Line();
+        w.Line($"/// <summary>Tries to read the action value from the {receiver}.</summary>");
+        w.Line($"public bool {reader}({receiverType} {receiver}, out {type} value)");
+        if (type != "ActionValue")
+        {
+            w.Line($"    => Required({receiver}).TryRead({property}, out value);");
+            return;
+        }
+        w.Open();
+        w.Line($"var exists = Required({receiver}).TryRead({property}, out InputSample sample);");
+        w.Line("value = sample.Value;");
+        w.Line("return exists && value.IsPresent;");
+        w.Close();
+    }
+
+    private static (string Type, string Read) ReaderOf(ActionValueKind kind) => kind switch
+    {
+        ActionValueKind.Digital => TypedReader("bool"),
+        ActionValueKind.Axis1D => TypedReader("float"),
+        ActionValueKind.Axis2D => TypedReader("Vector2"),
+        ActionValueKind.Axis3D or ActionValueKind.Euler => TypedReader("Vector3"),
+        ActionValueKind.Axis4D => TypedReader("Vector4"),
+        ActionValueKind.Quaternion => TypedReader("Quaternion"),
+        ActionValueKind.Integer => TypedReader("int"),
+        ActionValueKind.Enum => TypedReader("string"),
+        ActionValueKind.Pose2D => TypedReader("InputPose2D"),
+        ActionValueKind.Pose3D => TypedReader("InputPose"),
+        ActionValueKind.Ray3D => TypedReader("InputRay"),
+        ActionValueKind.TouchContact => TypedReader("TouchContact"),
+        ActionValueKind.PenSample => TypedReader("PenSample"),
+        ActionValueKind.Skeleton => TypedReader("InputSkeleton"),
+        _ => ("ActionValue", "{0}.Read({1})"),
     };
+
+    private static (string Type, string Read) TypedReader(string type) => (type, $"{{0}}.Read<{type}>({{1}})");
 
     private static string Literal(string text)
     {
