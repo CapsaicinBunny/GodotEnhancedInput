@@ -179,7 +179,8 @@ public abstract partial class InputModifier : Resource
     /// <summary>Whether this modifier changes a field of a kind (<see cref="ValueField.Primary"/> resolved to the kind's first field).</summary>
     public bool Supports(ActionValueKind kind, ValueField field)
     {
-        if (!ValueFields.IsStructured(kind)) return field == ValueField.Primary || field == ValueField.None;
+        if (!ValueFields.IsStructured(kind))
+            return (field == ValueField.Primary || field == ValueField.None) && SupportsValueKind(kind);
         var resolved = ValueFields.Resolve(kind, field);
         return ValueFields.Has(kind, resolved) && (SupportedFieldsFor(kind) & resolved) == resolved;
     }

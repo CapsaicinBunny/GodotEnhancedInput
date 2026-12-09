@@ -64,6 +64,8 @@ Declare `ReadsOtherActions` when an extension reads another action. The runtime 
 
 A custom stage can run more than once in a tick. The final sample advances eligible time-based stages even when no new event arrives. Context blocking, consumption, pause policies, and disabled stages still apply. The settled-idle shortcut uses exact built-in type checks, so subclassing a built-in trigger does not opt a custom implementation into its shortcut.
 
+For modifiers, `SupportedFieldsFor(kind)` declares the supported fields. `SupportsValueKind(kind)` checks whether the declaration includes any fields, and `Supports(kind, field)` checks the requested field. For nonstructured values, the whole value is the primary field, and the field query respects an override that rejects the value kind.
+
 #### Memory and resource edits
 
 Keep authored settings on resources and mutable evaluation state in `ModifierMemory` or `TriggerMemory`. Memory is isolated per user and per evaluated stage slot, including when several bindings use the same resource. A plan rebuild can reuse binding memory when the slot, binding, effective source, and stage identities match. Replacing the effective source or changing the stage identities creates new binding memory. Releasing one of several context holds leaves its stages active.
