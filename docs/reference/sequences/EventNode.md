@@ -24,7 +24,7 @@ See [effect kinds](../events/SequenceEventKind.md) for the four marker effects.
 
 ## Example
 
-Give an Event marker the name `play_flares`. In PR #23, both listeners receive that name and run the same game callback. Register the listener once when entering the scene.
+Give an Event marker the name `play_flares`. Both listeners receive that name and run the same game callback. Register the listener once when entering the scene.
 
 # [C#](#tab/csharp)
 

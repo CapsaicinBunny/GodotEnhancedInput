@@ -6,7 +6,7 @@ Each local player is an `InputUser`, made by a host (the `EnhancedInput` autoloa
 route that says where its input comes from. Each user has its own contexts, raw input, action states and
 rebinding profile. Nothing exists until the game makes it: there is no default player.
 
-On main, add a player with `host.AddPlayer()` and activate a context with `player.AddContext(gameplay)`. The following PR #23 example instead creates an explicit user for the selected device record.
+Create a window user for keyboard and pointer input, and give the second user a route for its gamepad.
 
 # [C#](#tab/csharp)
 

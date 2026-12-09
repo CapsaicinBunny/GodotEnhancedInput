@@ -248,24 +248,8 @@
       href: events/CalibrationWizard.SaveRequestedEventHandler.md
     - name: EnhancedInput.DeviceConnectionChanged
       href: events/EnhancedInput.DeviceConnectionChangedEventHandler.md
-    - name: EnhancedInput.JoypadAssigned
-      href: events/EnhancedInput.JoypadAssignedEventHandler.md
-    - name: EnhancedInput.JoypadConnectionChanged
-      href: events/EnhancedInput.JoypadConnectionChangedEventHandler.md
     - name: EnhancedInput.JoypadReconnectAmbiguous
       href: events/EnhancedInput.JoypadReconnectAmbiguousEventHandler.md
-    - name: EnhancedInput.JoypadUnassigned
-      href: events/EnhancedInput.JoypadUnassignedEventHandler.md
-    - name: EnhancedInput.PlayerAdded
-      href: events/EnhancedInput.PlayerAddedEventHandler.md
-    - name: EnhancedInput.PlayerDeviceLost
-      href: events/EnhancedInput.PlayerDeviceLostEventHandler.md
-    - name: EnhancedInput.PlayerDeviceRegained
-      href: events/EnhancedInput.PlayerDeviceRegainedEventHandler.md
-    - name: EnhancedInput.PlayerJoined
-      href: events/EnhancedInput.PlayerJoinedEventHandler.md
-    - name: EnhancedInput.PlayerRemoved
-      href: events/EnhancedInput.PlayerRemovedEventHandler.md
     - name: EnhancedInput.UnclaimedDeviceUsed
       href: events/EnhancedInput.UnclaimedDeviceUsedEventHandler.md
     - name: EnhancedInput.UserClosed
@@ -274,36 +258,6 @@
       href: events/EnhancedInput.UserCreatedEventHandler.md
     - name: InputJoinAdapter.UserJoined
       href: events/InputJoinAdapter.UserJoinedEventHandler.md
-    - name: InputPlayer.ActionCanceled
-      href: events/InputPlayer.ActionCanceledEventHandler.md
-    - name: InputPlayer.ActionCompleted
-      href: events/InputPlayer.ActionCompletedEventHandler.md
-    - name: InputPlayer.ActionOngoing
-      href: events/InputPlayer.ActionOngoingEventHandler.md
-    - name: InputPlayer.ActionStarted
-      href: events/InputPlayer.ActionStartedEventHandler.md
-    - name: InputPlayer.ActionTriggered
-      href: events/InputPlayer.ActionTriggeredEventHandler.md
-    - name: InputPlayer.BindingsChanged
-      href: events/InputPlayer.BindingsChangedEventHandler.md
-    - name: InputPlayer.ContextAdded
-      href: events/InputPlayer.ContextAddedEventHandler.md
-    - name: InputPlayer.ContextRemoved
-      href: events/InputPlayer.ContextRemovedEventHandler.md
-    - name: InputPlayer.InputDeviceChanged
-      href: events/InputPlayer.InputDeviceChangedEventHandler.md
-    - name: InputPlayer.LayoutChanged
-      href: events/InputPlayer.LayoutChangedEventHandler.md
-    - name: InputPlayer.ModeChanged
-      href: events/InputPlayer.ModeChangedEventHandler.md
-    - name: InputPlayer.RebindCaptureCanceled
-      href: events/InputPlayer.RebindCaptureCanceledEventHandler.md
-    - name: InputPlayer.RebindCaptured
-      href: events/InputPlayer.RebindCapturedEventHandler.md
-    - name: InputPlayer.ReplayFinished
-      href: events/InputPlayer.ReplayFinishedEventHandler.md
-    - name: InputPlayer.SequenceEvent
-      href: events/InputPlayer.SequenceEventEventHandler.md
     - name: InputProfilerTimeline.CursorMoved
       href: events/InputProfilerTimeline.CursorMovedEventHandler.md
     - name: InputScopeView.SaveRequested
@@ -413,8 +367,6 @@
     href: nodes/InputJoinAdapter.md
   - name: InputPipelineView
     href: nodes/InputPipelineView.md
-  - name: InputPlayer
-    href: nodes/InputPlayer.md
   - name: InputProfilerTimeline
     href: nodes/InputProfilerTimeline.md
   - name: InputProfilerView
@@ -425,8 +377,6 @@
     href: nodes/InputUserNode.md
   - name: StickVisualizer
     href: nodes/StickVisualizer.md
-  - name: ToolInputPlayer
-    href: nodes/ToolInputPlayer.md
   - name: TouchControl
     href: nodes/TouchControl.md
   - name: TouchLayoutRoot
@@ -437,8 +387,6 @@
     href: nodes/VirtualButton.md
   - name: VirtualJoystick
     href: nodes/VirtualJoystick.md
-  - name: WindowInputRelay
-    href: nodes/WindowInputRelay.md
 - name: Actions and configuration
   href: actions/index.md
   items:
@@ -461,8 +409,6 @@
     href: runtime/ContextHandle.md
   - name: InputFrame
     href: runtime/InputFrame.md
-  - name: InputFrameView
-    href: runtime/InputFrameView.md
   - name: InputRoute
     href: runtime/InputRoute.md
   - name: InputScope

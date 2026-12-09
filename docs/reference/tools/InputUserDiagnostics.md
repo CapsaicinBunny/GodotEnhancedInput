@@ -2,11 +2,11 @@
 
 A user's diagnostics (api-proposal.md §2.3, module "Profiler & debug"): it observes and never steers. Its state as text, the opt-in profiler and hardware monitor, a binding's modifier memory, the tick counters and the raw input as read. A handle under the lifecycle contract of the user's feature objects.
 
-This type is part of the [PR #23 InputUser preview](../../users-getting-started.md). The generated API includes it when the site is built from that checkout.
+[Generated API reference](xref:GodotEnhancedInput.InputUserDiagnostics).
 
 ## Example
 
-In PR #23, trigger an action, then print the same user's active action state. Both calls omit idle entries.
+Trigger an action, then print the same user's active action state. Both calls omit idle entries.
 
 # [C#](#tab/csharp)
 

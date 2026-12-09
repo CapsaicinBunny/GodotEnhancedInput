@@ -1,6 +1,6 @@
 # EnhancedInput.DeviceConnectionChanged
 
-Raised when a device connects or disconnects (device id, connected).
+Raised after device availability is updated. The signal supplies the `InputDeviceInfo` and a Boolean indicating whether the device connected.
 
 Publisher: [EnhancedInput](../nodes/EnhancedInput.md).
 

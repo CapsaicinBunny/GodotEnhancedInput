@@ -2,7 +2,7 @@
 
 An optional adapter (api-proposal.md §6): joining as a game policy. While it is in the tree it listens to its host's `EnhancedInput.UnclaimedDeviceUsed`, and a button pressed on a joypad that no route claims or selects creates a user for that joypad (`InputRoute.ForDevices(device)`), up to `InputJoinAdapter.MaxUsers` of its users open at once. The joining press reaches no user (§2.2 rule 6), unless `InputJoinAdapter.ConsumeJoinPress` is off: then the new user is fed it, once. It only handles joining: a reconnecting pad goes back to its user through the host (`EnhancedInput.ReconnectWithoutSerial`), never through the adapter. The users it creates are the game's: leaving the tree does not close them.
 
-This type is part of the [PR #23 InputUser preview](../../users-getting-started.md). The generated API includes it when the site is built from that checkout.
+[Generated API reference](xref:GodotEnhancedInput.InputJoinAdapter).
 
 ## Inspector settings
 

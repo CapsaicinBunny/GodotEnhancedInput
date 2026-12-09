@@ -1,7 +1,5 @@
 # Creating users and routing devices
 
-This guide targets [the InputUser preview](users-getting-started.md).
-
 ## Create and close a user
 
 Use `InputUserNode` when the scene should own the user's lifetime. When a lobby or
@@ -64,9 +62,7 @@ new user once. The game closes those users when they leave.
 
 Use the user's `DeviceLost`, `DeviceRegained` and `DevicesAvailableChanged` signals,
 and `HasDevices`, to update a controller screen. Use the host's device records for
-identity and ownership across reconnects. PR #23 supports reconnecting devices routed
-to users. The interactive choice for an ambiguous joypad reconnect still has the
-player-shaped API. See [what remains in 4e](users-migration.md#work-remaining-in-4e).
+identity and ownership across reconnects. For an ambiguous reconnect, use `GetReconnectCandidates(device)` and `ResolveJoypadReconnect(device, user)`. `IsJoypadReconnectPending` reports a pad waiting for a choice, while `IsJoypadReconnectCorrectable` reports an automatic choice that can still be changed.
 
 ## Editor and headless input
 

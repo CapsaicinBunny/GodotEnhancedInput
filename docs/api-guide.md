@@ -24,6 +24,4 @@ GDScript spelling shown in the example, such as
 | [Rebinding, profiles and prompts](api/categories/customization.md) | [InputProfile](xref:GodotEnhancedInput.InputProfile) | [Layouts, profiles and prompts](reference/customization/index.md) |
 | [Diagnostics and editor tools](api/categories/tools.md) | [InputProfiler](xref:GodotEnhancedInput.InputProfiler) | [Diagnostics and tools](reference/tools/index.md) |
 
-For a task-based walkthrough, start with the [manual](manual.md). The API reference reflects the
-build you are viewing. The [InputUser preview](users-getting-started.md) identifies topics specific
-to the explicit-user development branch.
+See [Getting started with InputUser](users-getting-started.md) for setup examples and the [public input API design](api-proposal.md) for user lifetime, routing, and frame semantics.

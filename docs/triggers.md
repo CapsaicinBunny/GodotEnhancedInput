@@ -25,10 +25,10 @@ on the lower crossing. Structured values are actuated by their flags and ignore 
 | `ReleasedTrigger` | explicit | Ongoing while actuated; triggered on the tick it is released. | — |
 | `HoldTrigger` | explicit | Ongoing until held for `HoldSeconds`, then triggered (every tick, or once with `OneShot`). Released early → idle → the action is canceled. With `FireOnRelease` it is a charge: ongoing while held, triggered for one tick on release if held at least `HoldSeconds` — and, with `MaxSeconds`, no longer than that (held too long, the charge fizzles: idle until released). | `HoldSeconds`, `OneShot`, `FireOnRelease`, `MaxSeconds` |
 | `TapTrigger` | explicit | Ongoing while held; triggered on release if released within `TapSeconds`; held longer → canceled. With `Taps` above 1, triggered on the release that completes that many taps (2: a double tap); each press must be released within `TapSeconds` and the next must start within `GapSeconds`, otherwise it starts over; with `MaxDistance`, every tap must land within that many pixels of the first (a double-click on one spot), measured at the pointer that made it: a touch binding's finger, the mouse for a mouse button or an input without a pointer. `TapSeconds` 0 accepts presses of any length: with several taps, that counts mashing. With **`Exclusive`** it fires only for exactly `Taps` taps: after the last release it waits `GapSeconds` for another (see [single and double tap](#single-and-double-tap-on-one-key)). | `TapSeconds`, `Taps`, `GapSeconds`, `MaxDistance`, `Exclusive` |
-| `PulseTrigger` | explicit | While held: triggered on the first tick (`TriggerOnStart`), then every `IntervalSeconds`, ongoing in between; after `MaxPulses` (0 = unlimited, the start pulse counts) idle until released. With `InitialDelaySeconds` (−1: the interval) the second pulse waits longer — a held key in a text field: the press, a pause, then quick repeats. | `IntervalSeconds`, `TriggerOnStart`, `InitialDelaySeconds`, `MaxPulses` |
+| `PulseTrigger` | explicit | While held: triggered on the first tick (`TriggerOnStart`), then every `IntervalSeconds`, ongoing in between; after `MaxPulses` (0 = unlimited, the start pulse counts) idle until released. With `InitialDelaySeconds` (−1: the interval) the first delayed pulse uses that delay, and later pulses use the interval. With `TriggerOnStart`, the delay follows the immediate pulse. | `IntervalSeconds`, `TriggerOnStart`, `InitialDelaySeconds`, `MaxPulses` |
 | `ConditionTrigger` | by `Mode` | Asks an [`InputCondition`](conditions.md): **Require** (implicit) — the binding fires only while it holds (chords: "requires Sprint triggered"); **Block** (blocker) — quiet while it holds ("not while aiming"); **Fire** (explicit) — fires while it holds, whatever its own input. `CheckAt` **AtPress** asks once, when the binding's input goes down, and keeps the answer until release: modifier-first chords. | `Condition`, `Mode`, `CheckAt` |
 | `BufferTrigger` | explicit | Input buffering in data: a press stays triggered for `BufferSeconds`, held or not; a new press restarts it. Read it with `ConsumeTriggered` so one press is used once (see [buffering](#input-buffering)). | `BufferSeconds` |
-| `CooldownTrigger` | blocker | After the action fired, it cannot fire again for `CooldownSeconds`. Shared by all the action's bindings; never cuts an activation short. `Remaining(player, action)` for a cooldown display. | `CooldownSeconds` |
+| `CooldownTrigger` | blocker | After the action fired, it cannot fire again for `CooldownSeconds`. Shared by all the action's bindings; never cuts an activation short. `Remaining(user, action)` for a cooldown display. | `CooldownSeconds` |
 | `DirectionTrigger` | explicit | Triggered while a 2D value points into a sector (`Direction` ± `SectorDegrees`/2) and is actuated — directional attacks, 4/8-way gestures, radial menus. `Once` fires on entering the sector. Up is (0, −1). | `Direction`, `SectorDegrees`, `Once` |
 | `ReleaseVelocityTrigger` | explicit | Ongoing while actuated; on release, triggered for one tick if the value moved at least `MinSpeed` per second during the last `WindowSeconds` — throws, flings, quick swipes. The window is time, whatever the input rate: a fast move inside it counts at 60 and at 240 samples a second. `Measure`: a position (stick, pointer) or per-tick motion (mouse motion, drags). | `MinSpeed`, `WindowSeconds`, `Measure` |
 | `ToggleTrigger` | explicit | Each press flips it on or off; triggered while on (toggle crouch, toggle aim). Starts off again when the binding is suppressed. | — |
@@ -108,9 +108,9 @@ it when a step's action fires out of turn (off, a stray step action is ignored).
 A press that comes a little early should not be lost: Jump pressed just before landing, an attack
 pressed during the previous one's recovery. Every time an action becomes triggered counts as one
 activation; `ConsumeTriggered` uses each activation once, if it happened within a window of
-**input time** (`player.InputTime`, the sum of tick deltas — it pauses with the game and replays exactly):
+**input time** (`user.Diagnostics.InputTime`, the sum of tick deltas — it pauses with the game and replays exactly):
 
-In the PR #23 preview, consume a buffered Jump once and separately check whether Attack has triggered recently. The latter leaves the buffered event available.
+Consume a buffered Jump once and separately check whether Attack has triggered recently. The latter leaves the buffered event available.
 
 # [C#](#tab/csharp)
 
@@ -135,7 +135,7 @@ if user.was_triggered_within(attack, 0.2):
 Phases and events are not changed — the release still completes the action, so a variable jump height
 read from the release keeps working. To buffer in data instead, put a `BufferTrigger` on the binding:
 the action then stays triggered for the window and `jump.ConsumeTriggered()` needs no window.
-`ActionState.TriggerCount` and `LastTriggeredTime` hold the activation count and time.
+`ActionSnapshot.ActivationCount` and `LastTriggeredTime` hold the activation count and time.
 
 ## Tap and hold on one key
 
@@ -156,8 +156,7 @@ Implement a custom trigger as a C# `InputTrigger` override. For a latch, set the
 
 Mark it `[Tool]` and it appears in the Inspector's *Add Trigger…* menu (no `[GlobalClass]` needed).
 
-Override `Role` to make a trigger implicit or a blocker. Use `context.Player.GetPhaseThisTick(action)`
-or `GetEventsThisTick(action)` to depend on other actions, and override `ReadsOtherActions` so the action
+Override `Role` to make a trigger implicit or a blocker. Use `context.GetPhase(action)` or `context.GetEvents(action)` to depend on other actions, and override `ReadsOtherActions` so the action
 is evaluated at every step. A rule that is true or false rather than a phase is better written as an
 [`InputCondition`](conditions.md) on a `ConditionTrigger` (a `PredicateCondition` for code): triggers, the Branch
 modifier and later layers and macros can share it. Code that decides a phase of its own — ongoing while it charges,

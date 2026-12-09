@@ -1,9 +1,5 @@
 # Getting started with InputUser
 
-These examples target the explicit-user API in PR #23 at `f2985b7`. Use the
-[player setup guide](getting-started.md) for main at `afedfe5`. PR #23 includes both APIs
-during the transition. The [migration guide](users-migration.md) tracks the remaining 4e work.
-
 ## Set up a scene
 
 1. Install and enable the addon in a Godot .NET project, then create the Move and Jump

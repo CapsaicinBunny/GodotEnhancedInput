@@ -1,6 +1,6 @@
 # Feature reference
 
-Choose a feature for its behavior, configuration and related API. Start with [Getting started](../getting-started.md) for a first project or [InputUser preview](../users-getting-started.md) for the PR #23 runtime.
+Choose a feature for its behavior, configuration and related API. Start with [Getting started](../getting-started.md) for a first project or [Input users](../users-getting-started.md) for explicit routing and frame reads.
 
 - [Modifiers](modifiers/index.md)
 - [Triggers](triggers/index.md)

@@ -11,7 +11,7 @@
       topicHref: reference/index.md
     - name: Editor workspaces
       href: reference/editor/index.md
-    - name: InputUser preview
+    - name: Input users
       href: users-getting-started.md
       items:
         - name: Creating users and routing devices
@@ -65,3 +65,8 @@
           href: features.md
 - name: API reference
   href: api-guide.md
+  items:
+    - name: Public input API design
+      href: api-proposal.md
+    - name: Runtime architecture
+      href: architecture.md

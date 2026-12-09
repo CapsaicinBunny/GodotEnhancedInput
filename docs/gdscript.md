@@ -9,34 +9,42 @@ arguments, `null` for "none": GDScript gets no default arguments from C#.
 # [C#](#tab/csharp)
 
 ```csharp
-public override void _PhysicsProcess(double delta)
-{
-    var player = EnhancedInput.DefaultPlayer;
-    Velocity = new Vector3(player.ReadVector2(Move).X * Speed, Velocity.Y, Velocity.Z);
-    if (IsOnFloor() && player.ConsumeTriggered(Jump, 0.15))
-        Velocity = new Vector3(Velocity.X, JumpSpeed, Velocity.Z);
-    if (player.PhysicsFrame.WasPressed(DashAction))
-        Dash();
-}
+using Godot;
+using GodotEnhancedInput;
 
-public override void _Ready() => EnhancedInput.DefaultPlayer.AddContext(Gameplay);
+public partial class CharacterInput : Node
+{
+    [Export] public InputUserNode Input { get; set; }
+    [Export] public EnhancedInputAction Move { get; set; }
+    [Export] public EnhancedInputAction Jump { get; set; }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        var frame = Input.User.Physics;
+        Vector2 direction = frame.Read<Vector2>(Move);
+        bool jumpPressed = frame.WasPressed(Jump);
+        // Pass direction and jumpPressed to your character controller.
+    }
+}
 ```
 
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var input: InputUser = EnhancedInput.create_user(EnhancedInput.window_route(get_window()), null)
-input.push_context("gameplay")                         # a hold: released by the handle, or with the user
-input.on("jump", "triggered", func(e): print(e["event"], " at ", e["timestamp"]))
+extends Node
 
-func _physics_process(_delta):
-    velocity.x = input.physics.get_vector("move").x * speed   # the physics loop's view
-    if input.physics.was_pressed("jump"):
-        jump()
+@export var input: InputUserNode
+@export var move: EnhancedInputAction
+@export var jump: EnhancedInputAction
 
-func _exit_tree():
-    input.close()                                       # held input ends as cut off, never released
+func _physics_process(_delta: float) -> void:
+    var user: InputUser = input.get_user()
+    var direction := user.physics.get_vector(move)
+    var jump_pressed := user.physics.was_pressed(jump)
+    # Pass direction and jump_pressed to your character controller.
 ```
+
+---
 
 Routes take a window's keyboard, mouse, touch, pen and action events, joypads and backend devices named explicitly,
 or the devices a filter selects:

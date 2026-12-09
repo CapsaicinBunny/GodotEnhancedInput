@@ -1,9 +1,5 @@
 # Rebinding
 
-> [!NOTE]
-> The code below uses the player API on main. For PR #23, see
-> [User rebinding and profiles](users-features.md#build-a-controls-menu).
-
 Players can change which input drives a binding. The binding resources are never modified: each
 player has an `InputProfile` that replaces the source of chosen bindings, so defaults stay intact
 and a profile can be reset or swapped at any time.
@@ -30,7 +26,7 @@ the player binds it.
 
 ## 2. List the slots
 
-In these examples, `user` is from the PR #23 preview. On main, the player methods are `RegisterRebindContext` and `GetRebindSlots`.
+Use the `Rebinding` feature on the user whose bindings you want to edit.
 
 # [C#](#tab/csharp)
 
@@ -87,7 +83,7 @@ only store what differs.
 ### Conflicts
 
 Before changing anything, `Rebind` looks for other bindings whose current source reads any of the
-same input channels (`player.FindConflicts` does the same without changing anything). Opposite
+same input channels (`user.Rebinding.FindConflicts` does the same without changing anything). Opposite
 halves of one joypad axis do not conflict.
 
 | `ConflictScope` | Looks in |
@@ -106,7 +102,7 @@ Fixed bindings are reported but never changed.
 
 ## 4. Capture the next press
 
-Capture the whole slot in PR #23 with keyboard and mouse enabled and joypad input disabled. Handle success and cancellation through the same signals.
+Capture the whole slot with keyboard and mouse enabled and joypad input disabled. Handle success and cancellation through the same signals.
 
 # [C#](#tab/csharp)
 
@@ -154,7 +150,7 @@ user.rebinding.BindingsChanged.connect(func(): user.profiles.save(""))
 
 ---
 
-`SaveProfile(path)` / `LoadProfile(path)` accept any path; `InputProfile.ToJson()` /
+`user.Profiles.Save(path)` / `user.Profiles.Load(path)` accept any path; `InputProfile.ToJson()` /
 `InputProfile.FromJson(text, warnings)` work with strings (cloud saves, settings files). A file
 looks like this:
 
@@ -175,12 +171,12 @@ looks like this:
 - An entry saved under one of a binding's `RebindFormerIds` moves to its current id.
 - Malformed entries are skipped with a warning; a file with a newer `format` is refused and the
   current profile kept.
-- `layout` is the [binding layout](layouts.md) the player chose with `player.SetLayout` (`""`: the base
+- `layout` is the [binding layout](layouts.md) the player chose with `user.Layouts.Set` (`""`: the base
   bindings; left out when they never chose one). A player given the profile switches to it once its
   configuration has that layout, and a preset that names one switches to it too.
 - Profiles are plain JSON, never Godot resources, so loading one cannot run code.
 
-Each player has its own profile (`player.Profile`, never null). Assign a different `InputProfile`
+Each player has its own profile (`user.Profiles.Current`, never null). Assign a different `InputProfile`
 to switch presets.
 
 ## 6. More capture options
@@ -229,7 +225,7 @@ part (`Slots[i].Name`: "−X (left)") and where the source keeps it (`Stored`).
 ## Named profiles and presets
 
 Each player can keep several profiles — "default", "left-handed", "couch" — in
-`ProfileFolder` (`user://input/<ProfileId>/`):
+`user.Profiles.Folder` (`user://input/<ProfileId>/`):
 
 # [C#](#tab/csharp)
 
@@ -256,7 +252,7 @@ user.profiles.import_preset("res://input/presets/southpaw.json", false)
 ---
 
 Profiles hold player settings as well as rebinding choices ([modes and accessibility](modes-and-accessibility.md)).
-Several changes made inside `player.Profile.Batch(() => { … })` raise `BindingsChanged` once.
+Several changes made inside `user.Profiles.Current.Batch(() => { … })` raise `BindingsChanged` once.
 
 Files are written to a temporary file first and then moved over the old one, so a crash or power
 loss mid-save leaves the previous profile intact. Entries that cannot be read (an unknown source, say) are

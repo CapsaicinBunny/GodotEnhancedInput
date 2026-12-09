@@ -1,4 +1,6 @@
-# Project health audit
+# Historical project health audit
+
+This audit records the state at the revision below. Its findings and API names predate the shipped input user API. See the [current architecture](architecture.md) and [public input API design](api-proposal.md) for the current implementation.
 
 **Revision `4d82a91` (main after PR #18) · 253 plugin source files, 59,127 lines · tests 19,957 lines**
 

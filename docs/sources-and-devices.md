@@ -27,11 +27,11 @@ set in the Inspector (source paths do not spell it out).
 `pad:orientation` (or `pad0:orientation`) and `device:orientation` read an orientation as a quaternion,
 fused by the player each tick from the gyroscope and the accelerometer (pads) or gravity sensor (phones
 and tablets): the gyroscope turns it, and gravity slowly pulls its tilt back so it does not drift
-(`InputPlayer.OrientationGravityRate`, 1 per second by default; 0 = gyroscope only). It starts level with
+(`user.Sensors.OrientationGravityRate`, 1 per second by default; 0 = gyroscope only). It starts level with
 the measured tilt; heading has no reference and drifts slowly, so give players a recenter button —
-`player.ResetOrientation()`. Accelerometer readings far from 1 g (shaking) are not used for the tilt
+`user.Sensors.ResetOrientation()`. Accelerometer readings far from 1 g (shaking) are not used for the tilt
 correction. Use it on a Quaternion action (it counts as tracked input, so it is triggered even at the
-identity); `InputPlayer.FuseStep` is the filter on its own. The accelerometer is taken to read like
+identity). The accelerometer is taken to read like
 gravity (pointing to the ground at rest).
 
 ## Source kinds
@@ -281,14 +281,13 @@ Register the XR backend in the project's C# integration using `EnhancedInput.Ins
 # [C#](#tab/csharp)
 
 ```csharp
-var player = EnhancedInput.DefaultPlayer;
-Quaternion rotation = player.GetValue(aim).AsQuaternion();
+Quaternion rotation = user.Read<Quaternion>(aim);
 ```
 
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var rotation := EnhancedInput.get_rotation(aim)
+var rotation := user.get_rotation(aim)
 ```
 
 ---
@@ -333,14 +332,13 @@ Poses, tracked positions and gaze are **tracked** controls: while they have a va
 even at the origin or the identity rotation, and when tracking is lost they have no value at all
 rather than "zero". Backends set them with `SetTrackedControl` and remove them with `ClearControl`
 (the XR and eye-tracker backends do both). An action reading one is triggered while it is tracked
-(`ActionState.IsTracked`), ends canceled with `InputEndReason.TrackingLost` when tracking is lost,
-and `player.GetSample(action)` gives its value with `IsTracked`, `IsValid` and when it last changed:
+(`ActionSnapshot.IsTracked`), ends canceled with `InputEndReason.TrackingLost` when tracking is lost,
+and `user.Read<InputSample>(action)` gives its value, tracking, validity and last change time:
 
 # [C#](#tab/csharp)
 
 ```csharp
-var player = EnhancedInput.DefaultPlayer;
-var sample = player.GetSample(aim);
+var sample = user.Read<InputSample>(aim);
 if (sample.IsValid)
     hand.Quaternion = sample.Value.AsQuaternion();
 ```
@@ -348,15 +346,15 @@ if (sample.IsValid)
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-if EnhancedInput.is_value_valid(aim):
-    hand.quaternion = EnhancedInput.get_rotation(aim)
+if user.read(aim)["valid"]:
+    hand.quaternion = user.get_rotation(aim)
 ```
 
 ---
 
 ### Haptics and lights
 
-In the PR #23 preview, use the same user's haptics object and joypad device index. The handheld pulse uses the platform's default amplitude.
+Use the same user's haptics object and joypad device index. The handheld pulse uses the platform's default amplitude.
 
 # [C#](#tab/csharp)
 
@@ -385,27 +383,27 @@ effects only ever reach devices the player owns or may use.
 
 Everything scales by the player's `vibration_strength` setting, running effects included (0 turns
 haptics off; see [modes and accessibility](modes-and-accessibility.md)). Backends receive rumble for
-their devices. Swap `HapticsOutput` for a test double or another output.
+their devices. Swap `user.Haptics.Output` for a test double or another output.
 
 Haptics follow ownership: an effect aimed at a device stops when the device goes to another player,
 and the old owner stops its motors at the moment of the transfer (before the new owner commands
 them) and never commands them again. `StopRumble(device)` stops what is aimed at one pad and leaves
 it out of effects playing on all the player's pads; `StopRumbleOn(deviceId)` does the same for a
-backend device. Motor commands are repeated every `HapticRefreshSeconds`, each lasting a little
+backend device. Motor commands are repeated every `user.Haptics.RefreshSeconds`, each lasting a little
 longer, so motors stop on their own if the game stalls; small changes are sent once they add up.
 Lights only go to connected pads that have one. Handheld (phone) vibration is a one-off buzz per
 effect of finite length, not part of the per-motor mix.
 
 **Trigger rumble and adaptive triggers are different things.** `HapticEffect.TriggerLeft/Right` drive
 trigger motors (Xbox impulse triggers) and go only to pads whose hardware has
-`ControllerFeatures.TriggerRumble`. `player.SetTriggerResistance(side, TriggerResistance.Weapon(…))`
+`ControllerFeatures.TriggerRumble`. `user.Haptics.SetTriggerResistance(side, TriggerResistance.Weapon(…))`
 sets adaptive trigger resistance (DualSense: steady, weapon-click or vibrating) on pads with
 `ControllerFeatures.AdaptiveTriggers`, through an output that implements `IAdaptiveTriggerOutput`
 (Godot has no API for either; plug in the platform's).
 
 ### Force feedback
 
-For wheels: `player.SetForceFeedback(new ForceFeedback { Spring = 0.5f, Damper = 0.2f, Constant = slip })`
+For wheels: `user.Haptics.SetForceFeedback(new ForceFeedback { Spring = 0.5f, Damper = 0.2f, Constant = slip })`
 each physics step (or `ForceFeedback.Centering()`, `ForceFeedback.None` to release). It reaches the
-player's backend devices (`InputBackend.SetForceFeedback`) and pads whose `HapticsOutput` implements
+player's backend devices (`InputBackend.SetForceFeedback`) and pads whose `user.Haptics.Output` implements
 `IForceFeedbackOutput`, scaled by the `force_feedback_strength` setting.

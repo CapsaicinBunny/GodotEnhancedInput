@@ -10,15 +10,7 @@ Choose the signal on the object that owns the input, feature or tool. The signal
 ## EnhancedInput
 
 - [DeviceConnectionChanged](EnhancedInput.DeviceConnectionChangedEventHandler.md)
-- [JoypadAssigned](EnhancedInput.JoypadAssignedEventHandler.md)
-- [JoypadConnectionChanged](EnhancedInput.JoypadConnectionChangedEventHandler.md)
 - [JoypadReconnectAmbiguous](EnhancedInput.JoypadReconnectAmbiguousEventHandler.md)
-- [JoypadUnassigned](EnhancedInput.JoypadUnassignedEventHandler.md)
-- [PlayerAdded](EnhancedInput.PlayerAddedEventHandler.md)
-- [PlayerDeviceLost](EnhancedInput.PlayerDeviceLostEventHandler.md)
-- [PlayerDeviceRegained](EnhancedInput.PlayerDeviceRegainedEventHandler.md)
-- [PlayerJoined](EnhancedInput.PlayerJoinedEventHandler.md)
-- [PlayerRemoved](EnhancedInput.PlayerRemovedEventHandler.md)
 - [UnclaimedDeviceUsed](EnhancedInput.UnclaimedDeviceUsedEventHandler.md)
 - [UserClosed](EnhancedInput.UserClosedEventHandler.md)
 - [UserCreated](EnhancedInput.UserCreatedEventHandler.md)
@@ -26,24 +18,6 @@ Choose the signal on the object that owns the input, feature or tool. The signal
 ## InputJoinAdapter
 
 - [UserJoined](InputJoinAdapter.UserJoinedEventHandler.md)
-
-## InputPlayer
-
-- [ActionCanceled](InputPlayer.ActionCanceledEventHandler.md)
-- [ActionCompleted](InputPlayer.ActionCompletedEventHandler.md)
-- [ActionOngoing](InputPlayer.ActionOngoingEventHandler.md)
-- [ActionStarted](InputPlayer.ActionStartedEventHandler.md)
-- [ActionTriggered](InputPlayer.ActionTriggeredEventHandler.md)
-- [BindingsChanged](InputPlayer.BindingsChangedEventHandler.md)
-- [ContextAdded](InputPlayer.ContextAddedEventHandler.md)
-- [ContextRemoved](InputPlayer.ContextRemovedEventHandler.md)
-- [InputDeviceChanged](InputPlayer.InputDeviceChangedEventHandler.md)
-- [LayoutChanged](InputPlayer.LayoutChangedEventHandler.md)
-- [ModeChanged](InputPlayer.ModeChangedEventHandler.md)
-- [RebindCaptureCanceled](InputPlayer.RebindCaptureCanceledEventHandler.md)
-- [RebindCaptured](InputPlayer.RebindCapturedEventHandler.md)
-- [ReplayFinished](InputPlayer.ReplayFinishedEventHandler.md)
-- [SequenceEvent](InputPlayer.SequenceEventEventHandler.md)
 
 ## InputProfilerTimeline
 

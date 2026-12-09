@@ -6,7 +6,7 @@ An optional adapter (api-proposal.md §6): a node that creates an `InputUser` wh
 
 Enable **Own Host** to run an editor or tool input host. For a plugin that forwards viewport input, see [Editor and headless input](../../users-routing.md#editor-and-headless-input).
 
-This type is part of the [PR #23 InputUser preview](../../users-getting-started.md). The generated API includes it when the site is built from that checkout.
+[Generated API reference](xref:GodotEnhancedInput.InputUserNode).
 
 ## Inspector settings
 
@@ -22,7 +22,7 @@ This type is part of the [PR #23 InputUser preview](../../users-getting-started.
 
 ## Example
 
-In PR #23, add an **InputUserNode** named **LocalInput** under your gameplay
+Add an **InputUserNode** named **LocalInput** under your gameplay
 node. Leave **Route** as **Main Window** and add the Gameplay context under
 **Contexts**. Assign **LocalInput** and the Jump action resource to the exported
 fields in either script. Both scripts print once for a Jump press in the
