@@ -21,11 +21,28 @@ public partial class InputSource : Resource
     public SourceKind Kind
     {
         get => _kind;
-        set { _kind = value; NotifyPropertyListChanged(); }
+        set
+        {
+            if (_kind == SourceKind.Key || value == SourceKind.Key) EnhancedInputAction.InvalidateEvaluation();
+            _kind = value;
+            NotifyPropertyListChanged();
+        }
     }
 
     /// <summary>How keys are matched: by position (default), by key code, or by printed label.</summary>
-    [Export] public KeyMatch KeyMatch { get; set; } = KeyMatch.Physical;
+    [Export]
+    public KeyMatch KeyMatch
+    {
+        get => _keyMatch;
+        set
+        {
+            if (_keyMatch == value) return;
+            _keyMatch = value;
+            if (_kind == SourceKind.Key) EnhancedInputAction.InvalidateEvaluation();
+        }
+    }
+
+    private KeyMatch _keyMatch = KeyMatch.Physical;
 
     private Key _key = Key.None;
 
@@ -46,8 +63,10 @@ public partial class InputSource : Resource
         get => _key;
         set
         {
+            if (_key == value) return;
             bool sidedChanged = IsSidedKey(_key) != IsSidedKey(value);
             _key = value;
+            if (_kind == SourceKind.Key) EnhancedInputAction.InvalidateEvaluation();
             if (sidedChanged) NotifyPropertyListChanged();
         }
     }
@@ -59,7 +78,19 @@ public partial class InputSource : Resource
     /// For Shift, Ctrl, Alt and Meta: only the left or the right one. <see cref="KeyLocation.Unspecified"/>
     /// (the default) reads either.
     /// </summary>
-    [Export] public KeyLocation KeySide { get; set; } = KeyLocation.Unspecified;
+    [Export]
+    public KeyLocation KeySide
+    {
+        get => _keySide;
+        set
+        {
+            if (_keySide == value) return;
+            _keySide = value;
+            if (_kind == SourceKind.Key) EnhancedInputAction.InvalidateEvaluation();
+        }
+    }
+
+    private KeyLocation _keySide = KeyLocation.Unspecified;
 
     /// <summary>Key giving +1 for <see cref="SourceKind.KeyAxis1D"/>, or +X for <see cref="SourceKind.KeyAxis2D"/>.</summary>
     [Export] public Key PositiveKey { get; set; } = Key.D;

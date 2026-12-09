@@ -320,6 +320,8 @@ internal partial class InputPlayer : Node, ISourceReader
         public List<ActionProgram> Readers;
         public ActionState State;
         public ulong AffectedAt;
+        public int PlanIndex;
+        public bool CanSleep;
         public bool CanSettle;
         public bool SettledIdle;
         public ActionValueKind SettledKind;

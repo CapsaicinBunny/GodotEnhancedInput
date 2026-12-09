@@ -201,10 +201,13 @@ internal partial class InputPlayer
     public void SetActionEnabled(EnhancedInputAction action, bool enabled)
     {
         if (action == null) return;
-        if (enabled) _disabled.Remove(action);
+        if (enabled)
+        {
+            if (_disabled.Remove(action)) _actionEnableVersion++;
+        }
         else
         {
-            _disabled.Add(action);
+            if (_disabled.Add(action)) _actionEnableVersion++;
             ForgetBuffered(action);
         }
     }

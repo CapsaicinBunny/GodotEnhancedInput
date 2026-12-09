@@ -162,6 +162,9 @@ public sealed partial class RawInputState
         }
         else if (value != before && value != Vector4.Zero)
         {
+            // Backends may write a whole vector to a key channel. Its X component can change
+            // independently of the queue's zero-vector crossing test.
+            if (key.IsKey && before.X != value.X) KeyEvaluationVersion++;
             switch (SamplingOf(key))
             {
                 case AnalogSampling.Latest:

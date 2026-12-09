@@ -169,6 +169,7 @@ public class ContextTests
         rig.Tick(3);
         var state = rig.Player.GetState(action);
         Assert.Equal(rig.Player.TickCount, state.LastTick);
+        Assert.True(state.EvalTick < rig.Player.TickCount);
         Assert.Same(binding, state.SourceBinding);
         Assert.Equal(ActionEvents.None, state.Events);
 
@@ -192,6 +193,49 @@ public class ContextTests
         profiler.IncludeIdle = true;
         rig.Tick();
         Assert.NotNull(profiler.Latest.Final(action.Name));
+    }
+
+    [Fact]
+    public void FinalSchedulerPreservesOrderWhenAnExtensionMutatesDormantActions()
+    {
+        var before = Make.Action("before");
+        var edit = Make.Action("edit");
+        var after = Make.Action("after");
+        var modifier = new EditInputModifier();
+        var context = Make.Context("Gameplay", Make.Bind(before, Key.A), Make.Bind(edit, Key.B, modifier));
+        for (int i = 0; i < 70; i++) context.Add(Make.Action($"idle{i}"), InputSource.ForKey(Key.F));
+        context.Add(after, InputSource.ForKey(Key.C));
+        using var rig = new Rig().Add(context);
+        rig.Tick(3);
+        Assert.True(rig.Player.GetState(before).EvalTick < rig.Player.TickCount);
+        Assert.True(rig.Player.GetState(after).EvalTick < rig.Player.TickCount);
+
+        modifier.Edit = () =>
+        {
+            before.ValueKind = ActionValueKind.Axis1D;
+            after.ValueKind = ActionValueKind.Axis1D;
+        };
+        rig.Tick();
+
+        Assert.Equal(ActionValueKind.Digital, rig.Player.GetValue(before).Kind);
+        Assert.Equal(ActionValueKind.Axis1D, rig.Player.GetValue(after).Kind);
+
+        rig.Press(Key.C).Tick();
+        Assert.Equal(ActionValueKind.Axis1D, rig.Player.GetValue(before).Kind);
+        Assert.True(rig.Player.WasTriggered(after));
+    }
+
+    public partial class EditInputModifier : InputModifier
+    {
+        public Action Edit { get; set; }
+
+        public override Vector4 Apply(Vector4 value, in ModifierContext context)
+        {
+            var edit = Edit;
+            Edit = null;
+            edit?.Invoke();
+            return value;
+        }
     }
 
     [Fact]

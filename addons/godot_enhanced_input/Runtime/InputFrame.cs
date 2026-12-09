@@ -128,9 +128,9 @@ public sealed partial class InputFrame : RefCounted
     public ActionSnapshot GetState(EnhancedInputAction action)
     {
         var entry = Entry(action);
-        if (entry == null) return new ActionSnapshot(action, ActionFacts.None(action), ActionEvents.None, InputEdges.None, 0, 0, null, default);
-        // Every field, provenance included, is as it was at the publication: nothing is resolved again now.
+        // Every field, provenance included, is as it was at the publication.
         var facts = Facts(action);
+        if (entry == null) return new ActionSnapshot(action, facts, ActionEvents.None, InputEdges.None, 0, 0, null, facts.Provenance);
         return new ActionSnapshot(action, facts, entry.Events, entry.Edges, entry.Presses, entry.Releases, entry.Log, facts.Provenance,
             new EventCounts(entry.Started, entry.Triggered, entry.Completed, entry.Canceled, entry.Dropped));
     }
@@ -257,7 +257,6 @@ internal sealed class FrameData
         public int Presses, Releases;
         public int Started, Triggered, Completed, Canceled, Dropped;   // exact, whatever the log keeps
         public readonly EventRing Log = new(MaxPendingEvents);
-        public ActionFacts Facts;
 
         public void Clear()
         {
@@ -266,7 +265,6 @@ internal sealed class FrameData
             Presses = Releases = 0;
             Started = Triggered = Completed = Canceled = Dropped = 0;
             Log.Clear();
-            Facts = default;
         }
 
         public void Add(in ActionEventRecord record)
@@ -284,6 +282,13 @@ internal sealed class FrameData
 
     private Dictionary<EnhancedInputAction, Entry> _pending = new(), _published = new();
     private readonly Stack<Entry> _pool = new();
+    private readonly Dictionary<EnhancedInputAction, ActionFacts> _facts = new();
+    private readonly HashSet<EnhancedInputAction> _retireAtPublish = new();
+
+    private sealed class RetiredFacts(in ActionFacts facts)
+    {
+        public readonly ActionFacts Facts = facts;
+    }
 
     public FrameData(InputLoop loop) => Loop = loop;
 
@@ -294,10 +299,9 @@ internal sealed class FrameData
     // The facts of actions whose state the runtime retired (#27), taken once when they retired: a retired state is idle
     // and is never evaluated, so its facts stay as they were until it is brought back, and then a publication captures
     // it again (and shadows this). Kept weakly, as the runtime keeps the retired state.
-    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EnhancedInputAction, Entry> _retired = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EnhancedInputAction, RetiredFacts> _retired = new();
 
-    public Entry Find(EnhancedInputAction action)
-        => _published.TryGetValue(action, out var entry) ? entry : _retired.TryGetValue(action, out entry) ? entry : null;
+    public Entry Find(EnhancedInputAction action) => _published.GetValueOrDefault(action);
 
     /// <summary>
     /// The action's facts at the publication: captured if it was live then, else as it was when it retired (a
@@ -305,12 +309,16 @@ internal sealed class FrameData
     /// </summary>
     public ActionFacts FactsOf(EnhancedInputAction action)
     {
-        if (_published.TryGetValue(action, out var entry) && entry.Facts.Exists) return entry.Facts;
-        return _retired.TryGetValue(action, out entry) && entry.Facts.Exists ? entry.Facts : ActionFacts.None(action);
+        if (_facts.TryGetValue(action, out var facts)) return facts;
+        return _retired.TryGetValue(action, out var retired) ? retired.Facts : ActionFacts.None(action);
     }
 
     /// <summary>Keeps the facts of an action whose state was retired, for every publication until it is captured again.</summary>
-    public void Retire(EnhancedInputAction action, in ActionFacts facts) => _retired.AddOrUpdate(action, new Entry { Facts = facts });
+    public void Retire(EnhancedInputAction action, in ActionFacts facts)
+    {
+        _retired.AddOrUpdate(action, new RetiredFacts(facts));
+        if (_facts.ContainsKey(action)) _retireAtPublish.Add(action);
+    }
 
     private Entry Rent(Dictionary<EnhancedInputAction, Entry> into, EnhancedInputAction action)
     {
@@ -355,7 +363,7 @@ internal sealed class FrameData
         Collect(action, state, tick);
         if (_pending.Remove(action, out var entry))
         {
-            entry.Facts = facts;
+            _facts[action] = facts;
             _published[action] = entry;
         }
     }
@@ -370,11 +378,13 @@ internal sealed class FrameData
         }
         _published.Clear();
         (_published, _pending) = (_pending, _published);
+        foreach (var action in _retireAtPublish) _facts.Remove(action);
+        _retireAtPublish.Clear();
         Epoch++;
     }
 
     /// <summary>Records an action's state at the publication.</summary>
-    public void Capture(EnhancedInputAction action, in ActionFacts facts) => Rent(_published, action).Facts = facts;
+    public void Capture(EnhancedInputAction action, in ActionFacts facts) => _facts[action] = facts;
 }
 
 /// <summary>

@@ -449,8 +449,14 @@ public sealed partial class RawInputState
         return PresentObserved(key);
     }
 
+    // Key changes that can be visible without their own queued input step.
+    internal int KeyEvaluationVersion { get; private set; }
+
     /// <summary>Marks a channel as a tracked quantity (a pose, position or gaze): while present it counts as input even at zero or identity.</summary>
-    public void MarkTracked(in SourceKey key) => _absolute.Add(key);
+    public void MarkTracked(in SourceKey key)
+    {
+        if (_absolute.Add(key) && key.IsKey) KeyEvaluationVersion++;
+    }
 
     /// <summary>Whether a channel is a tracked quantity that currently has a value.</summary>
     public bool IsTracked(in SourceKey key)

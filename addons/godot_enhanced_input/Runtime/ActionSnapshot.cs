@@ -182,12 +182,8 @@ internal readonly struct ActionFacts
     public readonly InputEndReason EndReason;
     public readonly double ElapsedSeconds, TriggeredSeconds, LastTriggeredTime, LastChangeTime;
     public readonly ulong ActivationCount;
-    public readonly ActionBinding Binding;
-    public readonly EnhancedInputMappingContext Context;
-    public readonly SourceKey? Source;
-
-    /// <summary>The device of <see cref="Source"/>, resolved when the facts were taken (a later reconnect never changes it).</summary>
-    public readonly InputDeviceInfo Device;
+    /// <summary>The binding address, exact channel and device when the facts were taken.</summary>
+    public readonly InputProvenance Provenance;
 
     public readonly ExplicitOwner ExplicitOwner;
 
@@ -205,10 +201,7 @@ internal readonly struct ActionFacts
         LastTriggeredTime = state.LastTriggeredTime;
         LastChangeTime = state.LastChangeTime;
         ActivationCount = state.TriggerCount;
-        Binding = state.SourceBinding;
-        Context = state.SourceContext;
-        Source = source;
-        Device = device;
+        Provenance = new InputProvenance(state.SourceBinding, state.SourceContext, source, device, false);
         ExplicitOwner = state.ExplicitOwnerIsInjection ? ExplicitOwner.Injection
             : state.ExplicitOwnerAddress.IsValid ? ExplicitOwner.Of(state.ExplicitOwnerAddress) : default;
     }
@@ -222,9 +215,6 @@ internal readonly struct ActionFacts
         Value = ActionValue.Zero(action?.ValueKind ?? ActionValueKind.Digital);
         LastTriggeredTime = double.NegativeInfinity;
     }
-
-    /// <summary>Where the input came from, as the facts were taken.</summary>
-    public InputProvenance Provenance => new(Binding, Context, Source, Device, false);
 
     /// <summary>The value with its tracking, validity and change time.</summary>
     public InputSample Sample => Exists ? new InputSample(Value, IsTracked, IsTracked || Value.IsNonZero, LastChangeTime) : new InputSample(Value, false, false, 0);

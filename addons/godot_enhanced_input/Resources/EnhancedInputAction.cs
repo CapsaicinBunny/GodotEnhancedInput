@@ -78,6 +78,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
         {
             if (_valueKind == value) return;
             _valueKind = value;
+            InvalidateEvaluation();
             NotifyPropertyListChanged();   // show the settings of the new kind
         }
     }
@@ -130,10 +131,36 @@ public partial class EnhancedInputAction : EnhancedInputResource
     [Export] public bool TriggerWhenPaused { get; set; }
 
     /// <summary>Modifiers applied to the combined value of all bindings.</summary>
-    [Export] public Array<InputModifier> Modifiers { get; set; } = new();
+    [Export]
+    public Array<InputModifier> Modifiers
+    {
+        get { ShareStages(); return ModifierStages; }
+        set { ShareStages(); ModifierStages = value; }
+    }
 
     /// <summary>Triggers evaluated on the combined value; they gate the bindings' phase.</summary>
-    [Export] public Array<InputTrigger> Triggers { get; set; } = new();
+    [Export]
+    public Array<InputTrigger> Triggers
+    {
+        get { ShareStages(); return TriggerStages; }
+        set { ShareStages(); TriggerStages = value; }
+    }
+
+    internal Array<InputModifier> ModifierStages { get; private set; } = new();
+    internal Array<InputTrigger> TriggerStages { get; private set; } = new();
+    internal bool StagesShared { get; private set; }
+
+    private static int _evaluationVersion;
+    internal static int EvaluationVersion => System.Threading.Volatile.Read(ref _evaluationVersion);
+    internal static void InvalidateEvaluation() => System.Threading.Interlocked.Increment(ref _evaluationVersion);
+
+    // Godot arrays can change through any alias. Once exposed, an action keeps the polling path.
+    private void ShareStages()
+    {
+        if (StagesShared) return;
+        StagesShared = true;
+        InvalidateEvaluation();
+    }
 
     /// <summary>
     /// The action's events, shared by all its bindings: run at its moments (started, triggered…), at its macros' moments

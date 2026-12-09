@@ -129,7 +129,21 @@ public sealed class ActionState
     public double TriggeredSeconds { get; private set; }
 
     /// <summary>The player tick on which this state was last evaluated.</summary>
-    public ulong LastTick { get; internal set; }
+    public ulong LastTick
+    {
+        get => SettledClock == null ? _lastTick : System.Math.Max(_lastTick, SettledClock.Tick);
+        internal set { _lastTick = value; SettledClock = null; }
+    }
+
+    private ulong _lastTick;
+    internal SettledEvaluationClock SettledClock;
+
+    internal void StopSharingEvaluationClock()
+    {
+        if (SettledClock == null) return;
+        _lastTick = LastTick;
+        SettledClock = null;
+    }
 
     /// <summary>True when the phase is <see cref="TriggerPhase.Triggered"/>.</summary>
     public bool IsTriggered => Phase == TriggerPhase.Triggered;
@@ -541,4 +555,9 @@ public readonly struct ActionEventArgs
 
     /// <summary>See <see cref="ActionState.TriggeredSeconds"/>.</summary>
     public double TriggeredSeconds { get; }
+}
+
+internal sealed class SettledEvaluationClock
+{
+    public ulong Tick;
 }

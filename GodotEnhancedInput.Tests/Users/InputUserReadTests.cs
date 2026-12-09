@@ -369,18 +369,24 @@ public sealed class InputUserReadTests
             host.NotifyJoypadConnection(0, true, "guid-a", "serial-a", "Pad A");
             var padA = host.GetJoypadDevice(0);
             var user = host.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyJoypad));
-            user.PushContext(Make.Context("game", Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A))));
+            var binding = Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A));
+            binding.Id = "original";
+            var context = Make.Context("game", binding);
+            user.PushContext(context);
             host.FeedEvent(new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.A, Pressed = true });
             host.Tick(Rig.Dt);
             host.PublishFrames(InputLoop.Physics);
             var held = user.Physics.GetState(jump);
             Assert.Same(padA, held.Provenance.Device);
+            Assert.Equal(new BindingAddress(context, "original"), held.Provenance.Address);
 
+            binding.Id = "renamed";
             host.NotifyJoypadConnection(0, false);
             host.NotifyJoypadConnection(0, true, "guid-b", "serial-b", "Pad B");   // another pad, the same index
             Assert.NotSame(padA, host.GetJoypadDevice(0));
             var later = user.Physics.GetState(jump);
             Assert.Same(padA, later.Provenance.Device);
+            Assert.Equal(new BindingAddress(context, "original"), later.Provenance.Address);
             Assert.Equal(padA.Id, later.Provenance.DeviceId);
             Assert.Equal(padA.Id, held.Provenance.DeviceId);
         }

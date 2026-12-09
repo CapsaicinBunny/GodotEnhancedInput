@@ -200,18 +200,21 @@ public partial class EnhancedInput
     /// <see cref="InputBackend.SetPose"/>) and routes it like a control. A pose with no tracking clears it.
     /// </summary>
     public void SetDevicePose(string deviceType, int index, string poseName, in InputPose pose)
-        => RouteDevicePose(deviceType, index, poseName, pose);
+    {
+        if (HasUsers) RouteDevicePose(GetCustomDevice(deviceType, index), deviceType, index, poseName, pose);
+    }
 
     internal void SetDevicePose(InputBackend backend, string deviceType, int index, string poseName, in InputPose pose)
     {
+        if (!HasUsers) return;
         int runtime = RuntimeIndexOf(backend, deviceType, index);
-        if (IsCurrentDeviceOf(backend, deviceType, runtime)) RouteDevicePose(deviceType, runtime, poseName, pose);
+        var device = GetCustomDevice(deviceType, runtime);
+        if (IsCurrentDeviceOf(backend, device)) RouteDevicePose(device, deviceType, runtime, poseName, pose);
     }
 
-    private void RouteDevicePose(string deviceType, int runtime, string poseName, in InputPose pose)
+    private void RouteDevicePose(InputDeviceInfo device, string deviceType, int runtime, string poseName, in InputPose pose)
     {
-        if (!HasUsers) return;
-        foreach (var state in RecipientsOf(GetCustomDevice(deviceType, runtime)))
+        foreach (var state in RecipientsOf(device))
             if (state.IsOpen) state.Runtime.ReceivePose(deviceType, runtime, poseName, pose);
     }
 
@@ -263,10 +266,10 @@ public partial class EnhancedInput
     /// or that another backend has taken over, is ignored.
     /// </summary>
     private bool IsCurrentDeviceOf(InputBackend backend, string deviceType, int runtime)
-    {
-        var device = GetCustomDevice(deviceType, runtime);
-        return device != null && device.IsDeviceConnected && (backend == null || device.Backend == backend) && (backend == null || _backends.Contains(backend));
-    }
+        => IsCurrentDeviceOf(backend, GetCustomDevice(deviceType, runtime));
+
+    private bool IsCurrentDeviceOf(InputBackend backend, InputDeviceInfo device)
+        => device != null && device.IsDeviceConnected && (backend == null || device.Backend == backend && _backends.Contains(backend));
 
     private void RouteDeviceControl(string deviceType, int runtime, string control, Vector4 value, bool tracked, bool clear)
     {

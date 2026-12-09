@@ -29,7 +29,11 @@ internal partial class InputPlayer : IChannelMask
     /// </summary>
     private void Resolve(EnhancedInputAction action)
     {
-        if (_programs.TryGetValue(action, out var program)) Resolve(program);
+        if (_programs.TryGetValue(action, out var program))
+        {
+            if (_finalStep) ResolveFinal(program);
+            else Resolve(program);
+        }
         else Resolve(GetOrCreateState(action));
     }
 
@@ -38,12 +42,24 @@ internal partial class InputPlayer : IChannelMask
 
     private void Resolve(ActionProgram program) => Resolve(StateOf(program), program);
 
+    private void ResolveFinal(ActionProgram program)
+    {
+        var state = StateOf(program);
+        if (state.ResolvedTick == _step || state.Resolving) return;
+        if (program.SettledIdle && TryAdvanceSettled(program, state))
+        {
+            SleepFinalProgram(program, state, neutralChecked: true);
+            return;
+        }
+        Resolve(state, program);
+    }
+
     private void Resolve(ActionState state, ActionProgram program = null, bool scheduled = false)
     {
         if (state.ResolvedTick == _step || state.Resolving) return;
         if (program?.CanSettle == true)
         {
-            if (program.SettledIdle && TryAdvanceSettled(program, state)) return;
+            if (program.SettledIdle && program.CanSleep) WakeFinalProgram(program);
             program.SettledIdle = false;
         }
 
@@ -308,6 +324,7 @@ internal partial class InputPlayer : IChannelMask
             {
                 program.SettledIdle = true;
                 program.SettledKind = kind;
+                SleepFinalProgram(program, state);
             }
             if (trace != null) EndActionTrace(trace, state, cut);
         }
@@ -341,7 +358,7 @@ internal partial class InputPlayer : IChannelMask
         if (!_finalStep || _profileFrame != null || _layout != null || Raw.AnyCanceled) return false;
         var action = program.Action;
         if (action.ValueKind != program.SettledKind || IsDisabled(action) || (IsTreePaused && !action.TriggerWhenPaused) ||
-            (action.Modifiers?.Count ?? 0) != 0 || (action.Triggers?.Count ?? 0) != 0 ||
+            (action.ModifierStages?.Count ?? 0) != 0 || (action.TriggerStages?.Count ?? 0) != 0 ||
             (_injections.Count != 0 && _injections.ContainsKey(action)) ||
             (_injectionCuts.Count != 0 && _injectionCuts.ContainsKey(action)))
             return false;

@@ -114,7 +114,7 @@ internal partial class InputPlayer
             _finalStep = true;
             Raw.BeginFinalStep();
             UpdateIgnoredAll();
-            for (int i = 0; i < _planActions.Count; i++) Resolve(_planActions[i]);
+            ResolveFinalPrograms();
             for (int i = 0; i < _extraTickActions.Count; i++) Resolve(GetOrCreateState(_extraTickActions[i]), scheduled: true);
             Dispatch(final: true);
             Raw.EndStep();
@@ -344,6 +344,8 @@ internal partial class InputPlayer
         OrderEntries();
         _plan.Clear();
         _planActions.Clear();
+        _plannedStateCount = 0;
+        _hasSleepablePrograms = false;
         _sensorSources.Clear();
         _pollMouseRay = _pollTouchRay = false;
         _consumptionDirty = true;
@@ -374,11 +376,7 @@ internal partial class InputPlayer
         }
 
         PairPointerTaps();
-        foreach (var program in _planActions)
-        {
-            program.CanSettle = program.Bindings.TrueForAll(CanSettleBinding);
-            program.SettledIdle = false;
-        }
+        ResetFinalWork();
 
         // Which actions each channel drives, and which actions look at other actions.
         RecycleProgramLists(_actionsByKey);
@@ -398,12 +396,13 @@ internal partial class InputPlayer
         foreach (var pair in _programs)
             if (pair.Value.Bindings.Count == 0) _keyActions.Add(pair.Key);
         foreach (var action in _keyActions)
-            if (_programs.Remove(action, out var removed)) removed.State = null;
+            if (_programs.Remove(action, out var removed) && removed.State is { } retired)
+            {
+                retired.StopSharingEvaluationClock();
+                removed.State = null;
+            }
         _keyActions.Clear();
 
-        _plannedStateCount = 0;
-        foreach (var program in _planActions)
-            if (_states.TryGetValue(program.Action, out program.State)) _plannedStateCount++;
     }
 
     private readonly List<EnhancedInputAction> _keyActions = new();
@@ -496,13 +495,13 @@ internal partial class InputPlayer
                 foreach (var trigger in compiled.Triggers) collector.Trigger(trigger);
                 foreach (var modifier in compiled.Modifiers) collector.Modifier(modifier);
             }
-            var actionTriggers = ActionTriggers(action);
-            var actionModifiers = ActionModifiers(action);
+            var actionTriggers = _layout != null || action.StagesShared ? ActionTriggers(action) : null;
+            var actionModifiers = _layout != null || action.StagesShared ? ActionModifiers(action) : null;
             if (ReadsOtherActions(actionTriggers) || ModifiersReadOtherActions(actionModifiers))
             {
                 reads = true;
-                foreach (var trigger in actionTriggers) collector.Trigger(trigger);
-                foreach (var modifier in actionModifiers) collector.Modifier(modifier);
+                if (actionTriggers != null) foreach (var trigger in actionTriggers) collector.Trigger(trigger);
+                if (actionModifiers != null) foreach (var modifier in actionModifiers) collector.Modifier(modifier);
             }
             if (!reads) continue;
             if (!collector.Known)
@@ -566,17 +565,26 @@ internal partial class InputPlayer
         compiled.HasTriggers = HasTriggers(compiled.Triggers);
         compiled.PairedTapDistance = 0;
         compiled.MaskVersion = 0;
-        _plan.Add(compiled);
-
         if (source != null && UsesSensors(source)) _sensorSources.Add(source);
         int ray = PointerRayOf(action, source);
         _pollMouseRay |= ray == 1;
         _pollTouchRay |= ray == 2;
 
-        if (!_programs.TryGetValue(action, out var program))
-            _programs[action] = program = new ActionProgram(action);
-        if (program.Bindings.Count == 0) _planActions.Add(program);
+        ref var program = ref CollectionsMarshal.GetValueRefOrAddDefault(_programs, action, out _);
+        program ??= new ActionProgram(action);
+        if (program.Bindings.Count == 0)
+        {
+            program.PlanIndex = _planActions.Count;
+            program.CanSettle = program.CanSleep = true;
+            program.SettledIdle = false;
+            if (_states.TryGetValue(action, out program.State)) _plannedStateCount++;
+            _planActions.Add(program);
+        }
+        program.CanSettle &= CanSettleBinding(compiled);
+        program.CanSleep = program.CanSleep && program.CanSettle && IsPhysicalKeyBinding(compiled);
+        _hasSleepablePrograms |= program.CanSleep;
         program.Bindings.Add(compiled);
+        _plan.Add(compiled);
     }
 
     private static T[] Snapshot<[MustBeVariant] T>(Godot.Collections.Array<T> array, T[] previous) where T : GodotObject
@@ -604,6 +612,9 @@ internal partial class InputPlayer
             if (trigger != null && trigger.GetType() != typeof(PressedTrigger) && trigger.GetType() != typeof(HoldTrigger)) return false;
         return true;
     }
+
+    private static bool IsPhysicalKeyBinding(CompiledBinding binding)
+        => binding.Source.Kind == SourceKind.Key && binding.Keys.Length == 1 && binding.Keys[0].Kind == RawKind.PhysicalKey;
 
     // These sources can be observed without polling InputMap or visiting mutable composite parts.
     private static bool CanProbeNeutral(SourceKind kind)
@@ -717,6 +728,100 @@ internal partial class InputPlayer
                     _consumedBy.TryAdd(key, binding.Entry.Rank);
             }
         }
+    }
+
+    // The bit set is indexed by plan order. A slot stays scheduled until its settled result can
+    // be proven unchanged by everything except an event on its indexed keys or a policy edit.
+    private readonly SettledEvaluationClock _settledClock = new();
+    private ulong[] _finalWork = Array.Empty<ulong>();
+    private int _sleepingPrograms;
+    private int _actionEnableVersion;
+    private bool _canSleep, _hasSleepablePrograms;
+    private (int Settings, int Enabled, int Tracking, int BlockRank, ulong Mask) _sleepVersion;
+
+    private void ResetFinalWork()
+    {
+        int words = (_planActions.Count + 63) / 64;
+        if (_finalWork.Length < words) Array.Resize(ref _finalWork, words);
+        _finalWork.AsSpan(0, words).Fill(ulong.MaxValue);
+        if (words != 0 && (_planActions.Count & 63) != 0)
+            _finalWork[words - 1] = (1UL << (_planActions.Count & 63)) - 1;
+        _sleepingPrograms = 0;
+    }
+
+    private void RefreshFinalWork()
+    {
+        var version = (EnhancedInputAction.EvaluationVersion, _actionEnableVersion, Raw.KeyEvaluationVersion, _blockRank, _maskVersion);
+        _canSleep = _profileFrame == null && _layout == null && _injections.Count == 0 && _injectionCuts.Count == 0 && !IsTreePaused;
+        if (_sleepingPrograms != 0 && (!_canSleep || version != _sleepVersion)) ResetFinalWork();
+        _sleepVersion = version;
+    }
+
+    private void WakeFinalProgram(ActionProgram program)
+    {
+        int slot = program.PlanIndex;
+        // A BeforeEvent callback can replace the plan after this event selected its recipients.
+        if (slot >= _planActions.Count || !ReferenceEquals(_planActions[slot], program)) return;
+        ref ulong word = ref _finalWork[slot >> 6];
+        ulong bit = 1UL << (slot & 63);
+        if ((word & bit) == 0)
+        {
+            word |= bit;
+            _sleepingPrograms--;
+        }
+    }
+
+    private void SleepFinalProgram(ActionProgram program, ActionState state, bool neutralChecked = false)
+    {
+        if (!_canSleep || !program.CanSleep || program.Action.StagesShared || program.PlanIndex >= _planActions.Count ||
+            !ReferenceEquals(_planActions[program.PlanIndex], program)) return;
+
+        // Even an edit made without RefreshBindings can change which key the source actually reads.
+        if (!neutralChecked)
+            foreach (var binding in program.Bindings)
+                if (!IsNeutralBinding(binding)) return;
+
+        state.SettledClock = _settledClock;
+        ref ulong word = ref _finalWork[program.PlanIndex >> 6];
+        ulong bit = 1UL << (program.PlanIndex & 63);
+        if ((word & bit) != 0)
+        {
+            word &= ~bit;
+            _sleepingPrograms++;
+        }
+    }
+
+    private void ResolveFinalPrograms()
+    {
+        if (!_hasSleepablePrograms)
+        {
+            _canSleep = false;
+            for (int i = 0; i < _planActions.Count; i++) ResolveFinal(_planActions[i]);
+            return;
+        }
+
+        RefreshFinalWork();
+        int slot = 0;
+        while (slot < _planActions.Count)
+        {
+            int block = slot >> 6;
+            ulong remaining = _finalWork[block] & (ulong.MaxValue << (slot & 63));
+            if (remaining == 0)
+            {
+                slot = (block + 1) << 6;
+                continue;
+            }
+
+            slot = (block << 6) + System.Numerics.BitOperations.TrailingZeroCount(remaining);
+            var program = _planActions[slot++];
+            ResolveFinal(program);
+
+            // Custom code can edit settings, pause the tree or inject input during evaluation.
+            // Keep the original traversal order when such a change wakes the remaining slots.
+            if (_sleepingPrograms != 0 && (!program.CanSettle || program.Action.StagesShared))
+                RefreshFinalWork();
+        }
+        _settledClock.Tick = _tick;
     }
 
     private void UpdateIgnoredAll()
