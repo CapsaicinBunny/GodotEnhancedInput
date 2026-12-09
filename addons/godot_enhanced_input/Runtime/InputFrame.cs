@@ -429,6 +429,7 @@ internal sealed class FrameData
     {
         BeginPublish();
         bool physics = Loop == InputLoop.Physics;
+        bool fixedChannels = !raw.HasUnorderedKeyboardMouseValue;
         InputDeviceInfo keyboardMouse = null;
         foreach (var state in states)
         {
@@ -442,7 +443,12 @@ internal sealed class FrameData
 
             SourceKey? source = null;
             InputDeviceInfo device = null;
-            if (keys != null && raw.TryStrongestChannel(keys, out var key))
+            if (fixedChannels && keys is { Length: 1 } && keys[0].IsKeyboardMouse)
+            {
+                source = keys[0];
+                device = keyboardMouse ??= host?.GetDeviceForChannel(keys[0]);
+            }
+            else if (keys != null && raw.TryStrongestChannel(keys, out var key))
             {
                 source = key;
                 if (host is not null)
@@ -452,7 +458,7 @@ internal sealed class FrameData
             }
             slot.Capture(state, source, device);
             slot.CapturedSettled = settled;
-            slot.Step = state.ResolvedTick;
+            if (settled) slot.Step = state.ResolvedTick;
         }
     }
 

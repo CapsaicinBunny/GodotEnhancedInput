@@ -147,6 +147,7 @@ public sealed partial class RawInputState
 
     private readonly HashSet<SourceKey> _fed = new();
     private bool _hasUnorderedKeyboardMouseValue;
+    internal bool HasUnorderedKeyboardMouseValue => _hasUnorderedKeyboardMouseValue;
 
     public void Set(in SourceKey key, Vector4 value)
     {
