@@ -60,6 +60,24 @@ public sealed partial class InputScope : RefCounted
     /// <summary>Calls <paramref name="callback"/> when the action is canceled or cut off, until the scope ends.</summary>
     public ActionSubscription OnCanceled(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Canceled, Bare(callback));
 
+    /// <summary>Subscribes to the Triggered event with its arguments until the scope ends.</summary>
+    public ActionSubscription OnTriggered(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Triggered, callback);
+
+    /// <summary>Subscribes to the Started event with its arguments until the scope ends.</summary>
+    public ActionSubscription OnStarted(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Started, callback);
+
+    /// <summary>Subscribes to the Ongoing event with its arguments until the scope ends.</summary>
+    public ActionSubscription OnOngoing(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Ongoing, callback);
+
+    /// <summary>Subscribes to the Completed event with its arguments until the scope ends.</summary>
+    public ActionSubscription OnCompleted(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Completed, callback);
+
+    /// <summary>Subscribes to the Canceled event with its arguments until the scope ends.</summary>
+    public ActionSubscription OnCanceled(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Canceled, callback);
+
+    /// <summary>Calls the callback for each ongoing event until the scope ends.</summary>
+    public ActionSubscription OnOngoing(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Ongoing, Bare(callback));
+
     private static Action<ActionEventArgs> Bare(Action callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
@@ -169,6 +187,10 @@ public sealed partial class InputScope : RefCounted
     /// <summary>GDScript: calls <paramref name="callable"/> when the action starts, until the scope ends.</summary>
     public ActionSubscription on_started(Variant action, Variant callable)
         => ForUser("on_started", callable) is { } user ? Keep(user.on_started(action, callable)) : null;
+
+    /// <summary>GDScript: subscribes to ongoing events until the scope ends.</summary>
+    public ActionSubscription on_ongoing(Variant action, Variant callable)
+        => ForUser("on_ongoing", callable) is { } user ? Keep(user.on_ongoing(action, callable)) : null;
 
     /// <summary>GDScript: calls <paramref name="callable"/> when the action completes, until the scope ends.</summary>
     public ActionSubscription on_completed(Variant action, Variant callable)

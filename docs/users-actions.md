@@ -59,6 +59,8 @@ scope.on_triggered(jump, _on_jump)
 
 ---
 
+C# event-specific helpers on the user and scope accept either a parameterless callback or a callback receiving `ActionEventArgs`. Use `OnOngoing` during triggers such as a hold in progress. In GDScript, `on_ongoing` takes a parameterless callable, and `on(action, "ongoing", callable)` passes the event dictionary.
+
 For an individual callback, store the subscription returned by `user.OnTriggered(jump, OnJump)`
 and dispose it when the listener leaves. In GDScript, connect the `ActionTriggered` signal
 forwarded by `InputUserNode` and filter on the action resource. If connecting to `InputUser`

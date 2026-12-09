@@ -336,6 +336,9 @@ public sealed partial class InputUser
     /// <summary>GDScript: calls <paramref name="callable"/> (no arguments) each time the action starts.</summary>
     public ActionSubscription on_started(Variant action, Variant callable) => Subscribe(action, ActionEvents.Started, callable, "on_started");
 
+    /// <summary>GDScript: subscribes to ongoing events with a callable that takes no arguments.</summary>
+    public ActionSubscription on_ongoing(Variant action, Variant callable) => Subscribe(action, ActionEvents.Ongoing, callable, "on_ongoing");
+
     /// <summary>GDScript: calls <paramref name="callable"/> (no arguments) each time the action completes.</summary>
     public ActionSubscription on_completed(Variant action, Variant callable) => Subscribe(action, ActionEvents.Completed, callable, "on_completed");
 
