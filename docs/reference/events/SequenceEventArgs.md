@@ -1,6 +1,6 @@
 # SequenceEventArgs
 
-An event ran: a macro's event step, or an action's event (`InputPlayer.SequenceEventRaised`).
+An event ran: a macro's event step, or an action's event (`InputUser.SequenceEventRaised`).
 
 [API reference for SequenceEventArgs](xref:GodotEnhancedInput.SequenceEventArgs).
 

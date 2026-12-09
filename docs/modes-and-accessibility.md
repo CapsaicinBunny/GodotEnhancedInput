@@ -1,9 +1,5 @@
 # Modes, settings and accessibility
 
-> [!NOTE]
-> The code below uses the player API on main. For PR #23, see
-> [User modes and settings](users-features.md#choose-the-feature-for-the-job).
-
 ## Input modes
 
 An `InputMode` is a way of playing — "keyboard and mouse", "gamepad", "touch", "wheel" — with the
@@ -20,23 +16,23 @@ Create Keyboard and Gamepad `InputMode` resources. Set the appropriate device ki
 | `RequiredRoles` | roles that must each be a separate device, e.g. `Wheel` and `Pedals`, or `FlightStick` and `Throttle` |
 | `RequiredFeatures` | capabilities some usable device must have, e.g. `MotionSensors` for gyro aiming |
 
-`player.RequiredDevicesAvailable(mode)` checks all three against the devices the player can use
-right now — connected, and its own or unowned (`player.GetUsableDevices()`); a mode whose
+`user.Modes.RequiredDevicesAvailable(mode)` checks all three against the devices the player can use
+right now — connected, and its own or unowned (`user.Modes.GetUsableDevices()`); a mode whose
 requirements are not met is never chosen automatically.
 | `SwitchOn` | using one of these device kinds switches to this mode |
 | `SettingDefaults` | setting values for this mode when the profile has none (e.g. a higher `sensitivity` for sticks) |
 
-With `AutoSwitchModes` (on by default) the player switches to the first mode whose `SwitchOn` lists
-the device kind just used; `ModeChanged` reports it and prompts follow. `LockMode(mode)` keeps a mode
-the player chose in a menu; `UnlockMode()` lets devices switch again, starting from the device used
-last. With no `ActiveMode`, every binding is evaluated.
+With `user.Modes.AutoSwitch` (on by default) the player switches to the first mode whose `SwitchOn` lists
+the device kind just used; `ModeChanged` reports it and prompts follow. `user.Modes.Lock(mode)` keeps a mode
+the player chose in a menu; `user.Modes.Unlock()` lets devices switch again, starting from the device used
+last. With no `user.Modes.Active`, every binding is evaluated.
 
 ## Player settings
 
 Settings are named numbers and yes/no flags stored in the player's profile, so they are saved and
 loaded with the rebinding choices:
 
-In the PR #23 preview, both examples update the same two settings and read sensitivity with a fallback of 1.0.
+Both examples update the same two settings and read sensitivity with a fallback of 1.0.
 
 # [C#](#tab/csharp)
 
@@ -69,7 +65,7 @@ Built-in pieces that read settings:
 
 ## Accessibility
 
-- **Hold to toggle**: `player.SetHoldToToggle(aim, true)` turns any held action into press-on,
+- **Hold to toggle**: `user.Modes.SetHoldToToggle(aim, true)` turns any held action into press-on,
   press-off — whatever its bindings and triggers. Stored as `toggle:<action name>`.
 - **Timing**: the time scales above make taps more forgiving and holds shorter without touching
   the triggers.
@@ -79,6 +75,6 @@ Built-in pieces that read settings:
 
 Ready-made presets to apply to a profile:
 
-Apply the relevant accessibility preset to the profile. `RelaxedTiming` doubles tap windows, halves hold durations and slows repeats. `NoVibration` turns off vibration, and `HoldToToggle` selects the actions that switch to toggle behavior. These C# factories produce profile data. In the user preview, a settings UI can also call `user.modes.set_hold_to_toggle(action, true)` to select a single action.
+Apply the relevant accessibility preset to the profile. `RelaxedTiming` doubles tap windows, halves hold durations and slows repeats. `NoVibration` turns off vibration, and `HoldToToggle` selects the actions that switch to toggle behavior. These C# factories produce profile data. A settings UI can also call `user.modes.set_hold_to_toggle(action, true)` to select a single action.
 
 `Apply(preset, replace: true)` replaces the profile's settings instead of merging them.

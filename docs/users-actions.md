@@ -1,7 +1,5 @@
 # Reading actions in C# and GDScript
 
-This guide targets [the InputUser preview](users-getting-started.md).
-
 ## Values, edges and events
 
 An action resource describes an input. Read it through the user who owns the

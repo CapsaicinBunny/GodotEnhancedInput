@@ -1,13 +1,9 @@
 # Typed C# for a config
 
-> [!NOTE]
-> The generator on main and in PR #23 emits player-based helpers. See
-> [Migrating generated callers](users-migration.md#move-gameplay-code-to-users) for how to use the generated resources with a user.
-
 An `EnhancedInputConfig` can generate a C# class with one property per action and one nested class per
 mapping context, so game code names them as members instead of strings or hand-assigned resources:
 
-In C#, `GameInput.Shared` loads the configuration once. Generated members such as `Gameplay.Jump` and `Gameplay.ReadMove()` use the action resources and their value types. `Vehicle.Push()` returns a context handle you can dispose when leaving the vehicle. In GDScript, refer to the same actions and contexts by ID using the [autoload facade](gdscript.md), or pass resource references to the script.
+In C#, `GameInput.Shared` loads the configuration once. Generated members such as `Gameplay.Jump` and `Gameplay.ReadMove(user)` use the action resources and their value types. `Vehicle.Push(user)` returns a context handle you can dispose when leaving the vehicle. In GDScript, refer to the same actions and contexts by ID using the [user API](gdscript.md), or pass resource references to the script.
 
 ## Generating
 
@@ -31,7 +27,7 @@ returns the source; `InputCodeGenerator.ClassNameFor(config)` and `Identifier(na
 | `new GameInput()` / `new GameInput(config)` | load it, or resolve against a config you loaded (a modded copy with the same ids) |
 | `Config` | the config |
 | one `EnhancedInputAction` per action | every action of the config and of its mapping contexts |
-| one `Read…(user)` per action | the action's value with its own type: `ReadMove(user)` is a `Vector2`, `ReadJump(user)` a `bool`, `ReadAim(user)` an `InputRay`… (a user is required: null throws), so reading a kind the action does not hold does not compile |
+| one `Read…(user)` per action | the action's value with its own type: `ReadMove(user)` is a `Vector2`, `ReadJump(user)` a `bool`, `ReadAim(user)` an `InputRay`… (a user is required: null throws) |
 | one property per mapping context | `Context`, the context's own actions and their readers, `Push(user, priority)`, `Activate(user, priority)`, `Deactivate(user)` |
 
 Members are resolved by **stable id** (`Id`, then `FormerIds`) when the instance is made, so changing a

@@ -1,10 +1,6 @@
 # Godot Enhanced Input — design and requirements
 
-This document describes what Godot Enhanced Input does, how it is built, and how each
-requirement is checked. It is the reference for the staged plan at the end. The runtime and public API
-planned for 1.0 are described in [architecture.md](architecture.md) and
-[api-proposal.md](api-proposal.md); sections 4 and 5 below describe the runtime and API as they are now. It is written in
-this plugin's own terms; names that appear here are the plugin's own API.
+This document defines the add-on's behavior and maps requirements to tests. The [runtime architecture](architecture.md) and [public API design](api-proposal.md) describe the implementation after Phase 3 and Phase 4.
 
 ## 1. Goals
 
@@ -30,7 +26,7 @@ Non-goals: networking and replication.
 | **Game action** | Something the player wants to do, with a value kind. Resource: `EnhancedInputAction`. |
 | **Action binding** | "This source drives this action", plus binding-level modifiers and triggers. Resource: `ActionBinding`. |
 | **Binding context** | A set of bindings that are switched on and off together. Resource: `EnhancedInputMappingContext`. Added to a player with a priority. |
-| **Player** | One local player's input: its device filter, active contexts, raw input state and action states. Node: `InputPlayer`. |
+| **Player** | One local player's input: its device filter, active contexts, raw input state and action states. Public handle: `InputUser`. |
 | **System** | The autoload that owns the players, receives Godot input events and ticks the players. Node: `EnhancedInput`. |
 | **Tick** | One evaluation of every action of a player (normally once per process or physics frame). |
 | **Phase** | Per-tick result of an action's triggers: `Idle`, `Ongoing` or `Triggered` (`TriggerPhase`). |
@@ -134,11 +130,11 @@ player, never in the resource.
 |---|---|---|
 | EVT-1 | Each tick the player compares an action's new phase with the previous one and raises: Idle→Ongoing: `Started`+`Ongoing`; Idle→Triggered: `Started`+`Triggered`; Ongoing→Ongoing: `Ongoing`; Ongoing→Triggered: `Triggered`; Triggered→Triggered: `Triggered`; Triggered→Ongoing: `Ongoing`; Ongoing→Idle: `Canceled`; Triggered→Idle: `Completed`; Idle→Idle: nothing. | `StateMachineTests.*` (one test per transition) |
 | EVT-2 | An action's state reports its value, phase, the events of the last tick, the seconds since it started (elapsed) and the seconds spent triggered; both reset when it goes idle. | `StateMachineTests.Timing_ElapsedAndTriggeredSeconds` |
-| EVT-3 | Code can subscribe per action and per event set with C# callbacks (`Bind` returns a handle that unsubscribes), and can poll (`GetValue`, `GetPhase`, `IsTriggered`, `WasStarted`, `WasTriggered`, `WasCompleted`, `WasCanceled`). | `EventTests.Bind_*`, `EventTests.Poll_*` |
+| EVT-3 | Code can subscribe per action and per event set with C# callbacks (`user.On` returns a subscription handle), and can poll (`Read`, `GetPhase`, `IsTriggered`, `WasStarted`, `WasTriggered`, `WasCompleted`, `WasCanceled`). | `EventTests.Bind_*`, `EventTests.Poll_*` |
 | EVT-4 | The player node emits Godot signals for each event (`ActionStarted`, `ActionOngoing`, `ActionTriggered`, `ActionCompleted`, `ActionCanceled`). | `EventTests.Signals_AreEmitted` |
 | EVT-5 | Callbacks run after each evaluation step (EVT-8) has evaluated every action it touches, so a callback reading another action sees that step's state. | `EventTests.Callbacks_SeeConsistentState` |
 | EVT-6 | While the scene tree is paused, actions without *trigger when paused* receive no input (so they complete or cancel and stay idle). | `PipelineTests.Paused_OnlyPauseActionsRun` |
-| EVT-7 | Injected input: `InjectInput(action, value)` feeds one tick of value; `StartInjecting`/`StopInjecting` feed it every tick. Injected values go through the action's own modifiers and triggers. | `EventTests.Inject_*` |
+| EVT-7 | Injected input: `Inject(action, value)` feeds one tick of value; `StartInjecting`/`StopInjecting` feed it every tick. Injected values go through the action's own modifiers and triggers. | `EventTests.Inject_*` |
 
 ### 3.7 Godot integration (stage 1 unless noted)
 
@@ -250,7 +246,7 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | DEV-5 | **Device identity** survives reconnecting, also under another index (serial number, else identity); identical pads get separate identities; a different pad never inherits an assignment; the registry is checked against Godot every few seconds. | `DeviceRuntimeTests.Reconnecting_*`, `DeviceRuntimeTests.IdenticalPads_*`, `DeviceRuntimeTests.ADifferentPad_*` |
 | DEV-7 | A returning pad is matched by serial number and **model** (vendor and product ids grouped by family), not by GUID, so switching between a cable and Bluetooth keeps its identity and owner; ownership follows the pad, not the index, so a pad of another model on a freed index takes nothing and the missing pad still returns wherever it reconnects. | `ReconnectTests.Guids_*`, `ReconnectTests.SwitchingBetweenCableAndBluetooth_*`, `ReconnectTests.APadOfAnotherModel_*`, `ReconnectTests.UnassigningAMissingPad_*`, `ReconnectTests.BeingToldTwice_*` |
 | DEV-8 | **Pads that cannot be told apart** (same model, no serial): with several candidates the pad goes to the player who lost theirs first and the game is told (`Automatic`), or it waits unassigned with its input reaching nobody (`Ask`); the game can settle or correct it with `ResolveJoypadReconnect`. | `ReconnectTests.TwoIdenticalPadsLost_*`, `ReconnectTests.Ask_*` |
-| DEV-6 | **Device switching**: each player tracks the device it is using (pads, keyboard and mouse, touch, backend devices); losing it falls back to another usable device; `PlayerDeviceLost` and `PlayerDeviceRegained` report it. | `DeviceRuntimeTests.Switching_*`, `DeviceRuntimeTests.LosingTheCurrentPad_*`, `DeviceRuntimeTests.Reconnecting_*` |
+| DEV-6 | **Device switching**: each player tracks the device it is using (pads, keyboard and mouse, touch, backend devices); losing it falls back to another usable device; `InputUser.DeviceLost` and `InputUser.DeviceRegained` report it. | `DeviceRuntimeTests.Switching_*`, `DeviceRuntimeTests.LosingTheCurrentPad_*`, `DeviceRuntimeTests.Reconnecting_*` |
 | XR-1 | **XR**: controller and head poses as position, orientation (quaternion), Euler rotation and velocities; hands (joints, pinch, grab, tracked); face (eye gaze, blinks, jaw); per-hand vibration at the effect's frequency. | `XRAndEyeTests.XRPose_*`, `XRAndEyeTests.XRHand_*`, `XRAndEyeTests.XRFace_*`, `DeviceTests.XRBackend_*` |
 | EYE-1 | **Desktop eye trackers** through a small adapter (`IEyeTracker`): gaze (screen, pixels, centred), validity, presence and head pose as device controls; the device disconnects when the tracker is gone; a mouse-driven simulator for development. `DwellTrigger` selects by looking. | `XRAndEyeTests.EyeTracker_*`, `XRAndEyeTests.Dwell_*` |
 ### 3.14 Stabilization (third review)
@@ -263,7 +259,7 @@ changed, so the designer's defaults stay intact and one profile can be reset at 
 | EVT-11 | **Held through hiding.** A binding that returns from being hidden with its key held counts it as held all along (no fresh press); callbacks that change contexts mid-tick take effect for the rest of the tick. | `ReviewThreeTests.AKeyHeldThroughAMenu_*`, `DemoTests.DemoScene_Runs_AndOpensTheMenu` |
 | CUT-3 | Cut-offs are queued changes with reasons; injected input and touches the system canceled are cut off too. | `ReviewThreeTests.InjectedInput_*`, `ReviewThreeTests.ATouchTheSystemCanceled_*` |
 | REC-2 | Recordings carry cut-offs, sensor samples in the right frame, tracked device controls and each input's moment within its tick; live cut-offs do not reach a replay; a replay releases what it held when it ends. | `ReviewThreeTests.CutOffsAndArrivalMoments_*`, `ReviewThreeTests.AReplayThatEndsWithAKeyDown_*`, `CorrectnessTests.DeviceControls_*` |
-| TRK-1 | **Tracked values**: tracked controls are input while present, even at identity or origin; losing tracking cancels with `TrackingLost`; `GetSample` reports value, tracking, validity and change time. | `ReviewThreeTests.ATrackedIdentity_*` |
+| TRK-1 | **Tracked values**: tracked controls are input while present, even at identity or origin; losing tracking cancels with `TrackingLost`; `user.Read<InputSample>(action)` reports value, tracking, validity and change time. | `ReviewThreeTests.ATrackedIdentity_*` |
 | HAP-2 | Haptics follow ownership (transfers stop the old owner first, effects on a lost device end), per-device stops leave wildcard effects off that pad, slow changes are sent, lights and trigger motors only reach capable pads, adaptive trigger resistance is separate. | `ReviewThreeTests.GivingAPadAway_*`, `ReviewThreeTests.StoppingOnePad_*`, `ReviewThreeTests.ASlowRamp_*`, `ReviewThreeTests.LightsTriggerMotorsAndResistance_*` |
 | DEV-9 | **Ownership by identity**: a device's owner is kept on its registry record (`InputDeviceInfo.Owner`), connected or missing; players list their devices by persistent id (`GetOwnedDevices`, `OwnedDeviceIds`); joypad indices only route input. | `ReconnectTests.Ownership_*` |
 | BKD-1 | Backend devices have persistent ids separate from runtime indices; two backends with the same type and index stay apart; a replacement backend takes a device over. | `ReviewThreeTests.TwoBackends_*`, `ReviewThreeTests.AReplacementBackend_*` |
@@ -366,14 +362,14 @@ sequence, source). Numeric actions store only their kind and numbers, so their t
 | STV-11 | **Integers** round by the action's policy (round half away from zero, floor, ceiling, truncate) after its modifiers, clamp to an optional range, and saturate at ±2^24. | `StructuredValueTests.Integer_*` |
 | STV-12 | **Injection, recording and replay** keep whole structured values (every lane, flag, phase and sample; committed poses as one entry; enum selections at the start, none included; format 3, see STV-20); replays stamp samples with their recorded moments and start from the recorded enum selections; a malformed entry is skipped with a warning, and older and newer formats are refused with one. | `StructuredValueTests.InjectedPose_*`, `StructuredValueTests.BackendPose_*`, `StructuredValueTests.TouchAndPenSamples_*`, `StructuredValueTests.EnumLatch_*`, `StructuredValueTests.RecordingsOfAnotherFormat_*` |
 | STV-13 | The **validator** reports keys bound to poses and rays, parts from different devices, enum bindings without or with unknown options, enum actions without options, and modifiers or triggers pointed at fields a kind does not have. | `StructuredValueTests.Validator_*` |
-| STV-14 | C# readers (`ReadInt`, `ReadOption`, `ReadPose`, `ReadPose2D`, `ReadRay`, `ReadTouch`, `ReadPen`) and GDScript getters (`get_int`, `get_option`, `get_pose`, `get_pose_data`, `get_pose2d`, `get_ray`, `get_touch`, `get_pen`, `is_present`…) read structured values. | `StructuredValueTests.GDScript_*` |
+| STV-14 | C# typed reads (`user.Read<T>(action)`) and GDScript user getters (`get_int`, `get_option_id`, `get_pose`, `get_pose2d`, `get_ray`, `get_touch`, `get_pen`) read structured values. | `StructuredValueTests.GDScript_*` |
 | STV-15 | Text paths: `touch:contact`, `touch2:contact`, `touch:count`, `pen:sample`, `pose(…)`, `pose2d(…)`, `ray(…)`; `pose(@xr:aim)` and `ray(@xr:aim)` expand to the pose's parts. | `StructuredValueTests.Paths_*`, `StructuredValueTests.PoseShorthand_*` |
 | STV-16 | Structured ticks allocate nothing in steady state, and numeric ticks cost about what they did before structured values (the opt-in benchmarks report both; no threshold is enforced). | `StructuredValueTests.StructuredTicks_AllocateNothing`, `PerformanceTests.*` (explicit) |
 | STV-17 | **Skeletons.** A backend commits a whole hand or body (`SetSkeleton`) as one immutable `InputSkeleton` snapshot on one channel with one sequence; the action's value, events and readers refer to it without copying; joints carry position, rotation, radius, velocities and tracking; the root joint is the value's pose; "any device" follows one skeleton; losing tracking cancels; only the root's position can be scaled. | `SkeletonAndCustomTests.Skeleton_*`, `SkeletonAndCustomTests.TwoHands_*` |
 | STV-18 | The XR backend commits every hand tracker as `@xr:hand` (all 26 joints) and every body tracker as `@xr:body`, only when the joints changed. | `SkeletonAndCustomTests.XRHandAndBody_*` |
 | STV-19 | **Custom values** carry a device's record (`ICustomInputPayload`), four numeric lanes and the device's flags; triggers take actuation from its `Actuated` flag and can watch a lane; modifiers change chosen lanes. | `SkeletonAndCustomTests.Custom_*` |
 | STV-20 | Recording format 3 keeps committed skeletons and custom values and the records of injected ones; custom records are read back through registered readers; unknown payload types and layouts are skipped with a warning; other formats are refused. | `SkeletonAndCustomTests.SkeletonsAndCustomValues_*`, `SkeletonAndCustomTests.UnknownPayloadTypes_*`, `SkeletonAndCustomTests.InjectedSkeleton_*` |
-| STV-21 | GDScript getters (`get_skeleton`, `get_joint`, `get_custom`), validator rules (keys bound to skeletons, sources without a record) and the `skeleton(@xr:hand)` path. | `SkeletonAndCustomTests.GDScript_*`, `SkeletonAndCustomTests.Validator_*`, `SkeletonAndCustomTests.SkeletonPath_*` |
+| STV-21 | GDScript getters (`get_skeleton` (including joint data), `get_custom`), validator rules (keys bound to skeletons, sources without a record) and the `skeleton(@xr:hand)` path. | `SkeletonAndCustomTests.GDScript_*`, `SkeletonAndCustomTests.Validator_*`, `SkeletonAndCustomTests.SkeletonPath_*` |
 | STV-22 | Held skeletons and custom values allocate nothing per tick (they are read by reference). | `SkeletonAndCustomTests.HeldSkeletonsAndCustomValues_*` |
 | STV-23 | Parts on different devices are refused with the reason shown by the profiler; with **Allow Mixed Devices** each part that names a device is read from it. | `StructuredReviewTests.MixedDevices_*` |
 | STV-24 | Enum options can be injected (as a value or an index; numbers cannot make other structured kinds, which warn), and a binding with triggers selects only while they trigger. | `StructuredReviewTests.EnumOptions_CanBeInjected_*`, `StructuredReviewTests.EnumSelection_WaitsForTheBindingsTriggers` |
@@ -381,12 +377,12 @@ sequence, source). Numeric actions store only their kind and numbers, so their t
 | STV-26 | With `ContactSelection.Latest` a newer finger takes over only after the followed contact ends as canceled (`TakenOver`). | `StructuredReviewTests.LatestContact_*` |
 | STV-27 | The profiler marks modifiers that were skipped (unsupported field) and keeps that in its JSON. | `StructuredReviewTests.Profiler_ShowsModifiersThatWereSkipped` |
 | STV-28 | XR whole skeletons are opt-in (`XRInputBackend.Skeletons`, no body tracking by default); `AsInt` saturates; unknown joint names throw; a ray takes one or two parts. | `StructuredReviewTests.SmallEdges_*`, `SkeletonAndCustomTests.XRHandAndBody_*` |
-| STV-29 | **Ownership policies.** An action's `Ownership` decides which binding owns a structured action: `WhilePresent` (default for poses, contacts, pens, skeletons, custom values), `WhileActuated` (default for rays), `WhileTriggered`, `Strongest`, `Latest` or `Explicit` (`SetBindingOwner`). A present-but-idle owner yields to an actuated binding unless the policy keeps it; with nothing actuated, a still-present owner stays. | `OwnershipAndConversionTests.Ownership_*` |
+| STV-29 | **Ownership policies.** An action's `Ownership` decides which binding owns a structured action: `WhilePresent` (default for poses, contacts, pens, skeletons, custom values), `WhileActuated` (default for rays), `WhileTriggered`, `Strongest`, `Latest` or `Explicit` (`user.Ownership.SelectBinding`). A present-but-idle owner yields to an actuated binding unless the policy keeps it; with nothing actuated, a still-present owner stays. | `OwnershipAndConversionTests.Ownership_*` |
 | STV-30 | **Release velocity.** A contact's Ended sample keeps the finger's last velocity if it moved within `ReleaseVelocityWindow` of lifting, else zero; a Canceled sample has zero delta, velocity and pressure, its velocity marked not valid. | `OwnershipAndConversionTests.TouchRelease_*` |
 | STV-31 | **Partial poses.** A source tied to no device follows a rotation-only (or other partial) tracker when no device has the first part; the pose is valid and `Partial`, unavailable fields neutral; a device with the first part is preferred; parts are never combined across devices. | `OwnershipAndConversionTests.RotationOnlyPose_*` |
 | STV-32 | **Strict conversions.** Typed accessors read only the kinds that hold that meaning (`AsEuler` on a vector, a 2D pose, a ray or a skeleton throws), each with a `TryAs…` partner that returns false for another kind or no reading. | `OwnershipAndConversionTests.Conversions_*`, `SkeletonAndCustomTests.Skeleton_IsOneSnapshot_*` |
 | STV-33 | `Latest` ownership orders bindings by the frame's input events (evaluation steps), not by frame; a payload (a skeleton, a custom record) changes in the same step as its channel's value. | `OwnershipAndConversionTests.Latest_*` |
-| STV-34 | Injected input takes part in the ownership policy as one more candidate after the bound ones; `Explicit` actions take it only when it is the owner set in code (`SetInjectedInputOwner`). | `OwnershipAndConversionTests.InjectedInput_*` |
+| STV-34 | Injected input takes part in the ownership policy as one more candidate after the bound ones; `Explicit` actions take it only when it is the owner set in code (`user.Ownership.SelectInjection`). | `OwnershipAndConversionTests.InjectedInput_*` |
 | STV-35 | Only the owner's cut-offs and tracking end its activation: another binding's disconnect or replacement is ignored, and another tracked binding does not hide the owner's tracking loss. | `OwnershipAndConversionTests.AnotherBindingsDisconnect_*`, `OwnershipAndConversionTests.TheOwnersTrackingLoss_*` |
 | STV-36 | A ray is valid only with both an origin and a direction; a direction alone is a partial ray (`HasOrigin` false), never a ray from zero. | `OwnershipAndConversionTests.Ray_WithoutAnOrigin_*` |
 
@@ -433,7 +429,7 @@ mapping contexts and combination recognition. They keep no state: time comes fro
 | LAY-2 | **Inheritance**: each property comes from the nearest layout that overrides it, then the binding; a parent's later change reaches a child that does not override it. | `LayoutTests.Properties_AreInheritedOneByOne_ThroughParentLayouts` |
 | LAY-3 | **Added and disabled bindings**: a layout adds bindings of its own (with ids) and disables inherited ones; deleting an added binding is not disabling it, and neither touches the context. | `LayoutTests.Bindings_CanBeDisabled_AndAdded_PerLayout` |
 | LAY-4 | **Action settings**: a layout overrides an action's own modifiers, triggers, events and accumulation, inherited the same way; the action resource is never changed. | `LayoutTests.ALayout_ChangesTheActionsOwnTriggers_AndHowItsBindingsAddUp` |
-| LAY-5 | **Switching**: `SetLayout` by id or name compiles once; unchanged bindings keep their state, changed ones end with `LayoutChanged`; the player's rebinds apply on top, by the layout's rebind slots; modes and prompts follow the layout; GDScript `set_layout` / `get_layout`. | `LayoutTests.Switching_KeepsTheStateOfUnchangedBindings_AndRestartsChangedOnes`, `LayoutTests.ThePlayersOwnRebinds_ApplyOnTopOfTheLayout_AndResetToIt`, `LayoutTests.Prompts_ShowTheLayoutsInput_AndItsGlyph`, `InputUserScriptTests.GDScript_UsesTheFeatureObjects` |
+| LAY-5 | **Switching**: `user.Layouts.Set` by id or name compiles once; unchanged bindings keep their state, changed ones end with `LayoutChanged`; the player's rebinds apply on top, by the layout's rebind slots; modes and prompts follow the layout; GDScript `set_layout` / `get_layout`. | `LayoutTests.Switching_KeepsTheStateOfUnchangedBindings_AndRestartsChangedOnes`, `LayoutTests.ThePlayersOwnRebinds_ApplyOnTopOfTheLayout_AndResetToIt`, `LayoutTests.Prompts_ShowTheLayoutsInput_AndItsGlyph`, `InputUserScriptTests.GDScript_UsesTheFeatureObjects` |
 | LAY-6 | **The player's choice** is kept in their profile (JSON `layout`), restored when the profile is given or the configuration loads after it, and switched by presets. | `LayoutTests.ThePlayersLayout_IsKeptInTheirProfile_AndComesBackWithIt` |
 | LAY-7 | **Resources**: layouts save and load with their config; duplicates are independent siblings; copy on write copies nested resources (conditions, sequences) but shares actions; copying a binding to another layout gives it copies of its own. | `LayoutTests.Layouts_SurviveSavingAndLoading`, `LayoutTests.Duplicates_AreIndependentSiblings`, `LayoutTests.CopyOnWrite_CopiesEverythingInside_ButSharesActions`, `LayoutTests.CopyingToAnotherLayout_GivesItTheSameBinding_WithCopiesOfItsOwn` |
 | LAY-8 | **Undo**: the editor's snapshots put every layout back: overrides, added bindings, properties, binding settings and action overrides. | `LayoutTests.EditorSnapshots_PutEveryLayoutBack_ForUndo`, `LayoutTests.EditorSnapshots_PutBackActionOverrides_AndBindingSettings` |
@@ -448,7 +444,7 @@ mapping contexts and combination recognition. They keep no state: time comes fro
 | AUD-2 | **Controller-limited consumption**: a mapping limited to some controllers consumes a pad's channel only on those controllers, also after a reconnect. | `ReviewSixTests.AMappingForOneMake_ConsumesTheButtonOnlyOnItsControllers` |
 | AUD-3 | **Event loops**: an action's fire-action events that lead back to it at any moment of its phases — started, triggered, completed or canceled (a hold its injection never finishes cancels) — directly or through others, as a layout and its parents have them, are an error with the path, and players skip the event that closes the loop. | `ReviewSixTests.ALayoutWhoseEventsFireTheirOwnAction_IsAnError_AndDoesNotLoopInPlay`, `RobustnessTests.AHoldThatFiresItselfWhenCanceled_IsALoop_AndStops` |
 | AUD-4 | **Injections**: an injection made during a tick (an event-step or frame-step callback, a fire-action event) is for the next tick; injected input that was an action's only input and ends is a release for Released, Tap and charge triggers; a cut-off is not. | `ReviewSixTests.AnInjectionFromAnEventCallback_*`, `ReviewSixTests.AFireActionEvent_*`, `ReviewSixTests.InjectedInput_*` |
-| AUD-5 | **Current-step action reads**: Combine, Latch and Branch modifiers read another action as of the step (`GetStateThisTick`), whichever binding is listed first. | `ReviewSixTests.AModifierReadingAnotherAction_SeesItAsOfThisStep_WhicheverIsListedFirst` |
+| AUD-5 | **Current-step action reads**: Combine, Latch and Branch modifiers read another action as of the step through their evaluation context, whichever binding is listed first. | `ReviewSixTests.AModifierReadingAnotherAction_SeesItAsOfThisStep_WhicheverIsListedFirst` |
 | AUD-6 | **Rotation offset**: an all-zero (unreported) rotation stays unreported; a reported identity is turned. | `ReviewSixTests.ARotationOffset_DoesNotTurnAnUnreportedRotationIntoOne_ButTurnsTheIdentity` |
 | AUD-7 | **Action memories follow their resources**: when an action's own modifier or trigger list is swapped or compiled again, memories stay with the entries still there and new ones start afresh. | `ReviewSixTests.ReplacingAnActionsModifier_StartsItAfresh_AndOneThatOnlyMoved_KeepsItsMemory` |
 | AUD-8 | **Scheduling by reads**: an input event evaluates the actions reading its channels (macro steps' inputs included) and, transitively, the actions reading those; actions whose reads cannot be known are evaluated at every step; every action at the frame's end. | the whole suite; `PerformanceTests.Macros_BesideAnEventBurst` (opt-in benchmark) |
@@ -508,65 +504,13 @@ Expected results pinned before the runtime is rebuilt ([architecture.md](archite
 
 ## 4. Architecture (current runtime)
 
-The target runtime is in [architecture.md](architecture.md).
-
-```
-Godot events ──► on-screen controls (VirtualJoystick, VirtualButton, TouchZone: take their touches,
-   │              write virtual controls)
-   ▼
-                 EnhancedInput (autoload node)
-                   │ routes joypad events to the joypad's owner (joining on a button press if
-                   │ enabled), other events to the players that accept that kind of device
-                   ▼
-                 InputPlayer ── rebind capture (takes the next press, if running)
-                   │         ── last used device (for prompts)
-                   │         ── RawInputState (per source: current value, queued on/off changes,
-                   │                           motion and touch-drag accumulators, virtual controls)
-                   │         ── InputProfile (rebind id → replacement source; JSON on disk)
-                   │ Tick(delta):
-                   │   1. order active contexts (priority, then most recent)
-                   │   2. read each binding's sources; zero them if consumed/blocked/ignored
-                   │   3. per action, lazily: binding modifiers → binding triggers →
-                   │      combine bindings → action modifiers → action triggers → phase
-                   │   4. phase change → events, timings
-                   │   5. dispatch callbacks and signals; clear per-tick raw data
-                   ▼
-                 ActionState (per action per player): value, phase, events, timings
-                   │
-                   ▼
-                 read by gameplay (polling, callbacks, signals), prompts (GetPrompts) and the
-                 debug dump / overlay
-```
-
-Key decisions:
-
-* **Tick-driven.** Events only update the raw state. All evaluation happens in the tick, so
-  time-based triggers work while nothing new arrives.
-* **Resources are definitions only.** `EnhancedInputAction`, `EnhancedInputMappingContext`, `ActionBinding`,
-  `InputSource`, modifiers and triggers hold settings. Per-player memory (raw values, trigger
-  timers, smoothing buffers, action states) lives in the player, keyed by resource identity.
-  Modifiers and triggers receive a small memory object they may use.
-* **Consumption is decided before evaluation.** Which sources are consumed depends only on the
-  active contexts, never on this tick's trigger results. That lets actions be evaluated lazily
-  in any order, which is what chords and macros need (they ask for another action's
-  phase this tick; a dependency cycle falls back to last tick's phase).
-* **Value shape.** Sources yield a `Vector3`. It is shaped to the action's kind before binding
-  modifiers run. A digital action keeps the source strength in X, so trigger thresholds work
-  with analog triggers.
-* **Rebinding never edits resources.** A binding's source is resolved through the player's
-  profile every tick (`GetEffectiveSource`), so defaults stay intact, profiles are per player, and
-  consumption and prompts follow rebinds automatically.
-* **Few exceptions to "never handled".** The autoload never marks events handled except a press
-  taken by a rebind capture; on-screen controls mark the touches they use. Everything else reaches
-  the GUI and other nodes.
-* **Godot conventions.** Up is −Y for 2D input (as `Input.GetVector` does); `WorldAxesModifier`
-  maps X/Y onto X/Z, so "up on the stick" becomes −Z, Godot's forward.
+The host routes events to explicit users. Each user has its own compiled evaluation plan, raw state, action state and feature state. An input tick processes ordered changes and a final sample. The host publishes reusable loop views, and callers can retain immutable snapshots. See the [runtime architecture](architecture.md) for compilation, scheduling and Phase 4 publication details.
 
 ## 5. Public API sketch (current API)
 
 Input is read through `InputUser` handles made with input routes; the full design is in [api-proposal.md](api-proposal.md).
 
-For explicit timing in a C# test, feed the standalone player's event queue and call `Tick(1.0 / 60.0)`. The matching gameplay scripts below activate a resource, use the raw Look vector, and subscribe to Jump's trigger signal.
+For explicit timing in a C# test, feed a manual-route user and tick its host with `Tick(1.0 / 60.0)`. The example activates mapping contexts, reads Look, and subscribes to Jump.
 
 # [C#](#tab/csharp)
 
@@ -581,7 +525,7 @@ var subscription = user.On(jump, ActionEvents.Triggered, e => Jump());
 user.On(move, ActionEvents.Triggered | ActionEvents.Completed, e => _move = e.Value.AsVector2());
 
 // poll
-Vector2 look = user.Read<Vector2>(look);
+Vector2 lookValue = user.Read<Vector2>(look);
 if (user.WasTriggered(jump)) Jump();
 
 // tests
@@ -593,9 +537,9 @@ host.Tick(1.0 / 60.0);
 
 ---
 
-## 6. Staged plan
+## 6. Runtime changes
 
-All eight stages are done. The plugin is still pre-1.0: the API and runtime change as [architecture.md](architecture.md) §11 describes, without compatibility shims.
+See [merged runtime changes](architecture.md#10-merged-changes-and-remaining-work) for the Phase 3 cutover, Phase 4 optimization and follow-up work.
 
 | Stage | Content | Done when |
 |---|---|---|

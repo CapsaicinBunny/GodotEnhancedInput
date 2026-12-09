@@ -1,9 +1,5 @@
 # Godot integration
 
-> [!NOTE]
-> The runtime examples on this page use the player API on main. For PR #23, see
-> [InputUser setup](users-getting-started.md) and [routing and lifetime](users-routing.md).
-
 ## The autoload and ticking
 
 Enabling the plugin adds the `EnhancedInput` autoload. It processes while the tree is paused
@@ -50,7 +46,7 @@ Two independent paths connect Godot's own action system:
    active context injects input into that game action while pressed. Tests and tools can press
    game actions without knowing their keys:
 
-Send a Godot action event and read the result after the host ticks in either language. A C# headless test can instead feed and tick a standalone player directly.
+Send a Godot action event and read the result after the host ticks in either language. A headless test can feed a manual-route user and tick its host.
 
 # [C#](#tab/csharp)
 
@@ -160,7 +156,7 @@ public override void _PhysicsProcess(double delta)
 
 ```gdscript
 func _physics_process(_delta: float) -> void:
-    if EnhancedInput.was_pressed_in_physics(jump_action):
+    if user.physics.was_pressed(jump_action):
         jump()
 ```
 
@@ -170,9 +166,8 @@ A view collects the events of every tick and shows them for exactly one frame of
 rendered frame without a physics step is still seen by the next physics step, and a frame with two physics
 steps does not see it twice. The autoload starts a new physics frame at each physics step and a new process
 frame each rendered frame (an `InputUserNode` with its own host does the same for it; a host out of the tree,
-ticked by hand, is published with `PublishFrames`). Values and `IsTriggered` are states and read the same in every
-loop. A user's views exist from its creation. Two presses between frames read as one
-`WasPressed` (`ActionState.TriggerCount` counts them). `WasPressed` and `WasReleased` are the input's own edges
+ticked by hand, is published with `PublishFrames`). Values and `IsTriggered` reflect the latest publication of the loop you read. A user's views exist from its creation. Two presses between frames read as one
+`WasPressed` (`GetState(jump).PressCount` counts them). `WasPressed` and `WasReleased` are the input's own edges
 (`InputEdges`: it went down, it was let go, whatever the triggers do); `WasStarted`, `WasTriggered`, `WasCompleted` and
 `WasCanceled` are the triggers' lifecycle.
 
@@ -253,15 +248,15 @@ depend on the autoload, use an `InputUserNode` with *Own Host* on: it runs a hos
 holds its *Contexts* on its user, ticks it in `_Process`, and gives it the events the node receives (or that you
 feed it):
 
-In the PR #23 preview, configure the plugin's user node as described in [Editor and headless input](users-routing.md#editor-and-headless-input). Both callbacks forward the event and pass it along. Read evaluated input after the host ticks.
+Configure the plugin's user node as described in [Editor and headless input](users-routing.md#editor-and-headless-input). Both callbacks forward the event and pass it along. Read evaluated input after the host ticks.
 
 # [C#](#tab/csharp)
 
 ```csharp
 public override int _Forward3DGuiInput(Camera3D camera, InputEvent inputEvent)
 {
-    _input.User.Feed(e);
-    return _input.User.WasPressed(snap) ? (int)AfterGuiInput.Stop : (int)AfterGuiInput.Pass;
+    _input.User.Feed(inputEvent);
+    return (int)AfterGuiInput.Pass;
 }
 ```
 
@@ -274,4 +269,3 @@ func _forward_3d_gui_input(_camera: Camera3D, input_event: InputEvent) -> int:
 ```
 
 ---
-

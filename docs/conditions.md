@@ -22,7 +22,7 @@ condition resource can be shared by any number of bindings and players.
   modifier-first chords.
 - **In a Branch modifier**, `Condition` **Condition** with `When`: the modifier runs `Then` while the
   condition holds, else `Else`. For example, look slower "while aiming and on a gamepad".
-- **In code**: `condition.Evaluate(player)`.
+- **In code**: `condition.Evaluate(user)`.
 
 In the Inspector, add a **Condition** trigger to each binding. Require Sprint's **Action Triggered** condition on Dash, block Jump while Dash triggers, and require **Action Held** for LB at the input press on Special. For the aiming branch, use an **All Of** condition with **Action Held** for Aim and **Device** set to Joypad, then set **Then** to a Scale modifier with factors of 0.5. In C#, the binding helpers are `When` and `Unless`, with `atPress: true` for the press-time check.
 
@@ -51,7 +51,7 @@ The Graph tab uses the same builder for a step's **Only** and a macro's **Cancel
 | `ContextCondition` | A mapping context is active on the player, given as a resource or by id or name ("vehicle context active"). | `Context`, `ContextId` |
 | `SettingCondition` | A player setting is on (a flag) or compares with levels ("precision mode on"). | `Setting`, `Comparison`, `Level`, `UpperLevel` |
 | `RuleCondition` | A logic rule typed as an expression holds — see [rules](#rules). | `Rule` |
-| `PredicateCondition` | A C# function (`Evaluator`, `Func<ConditionContext, bool>`) or a GDScript `Callable` taking the player says so. Set in code. | `Evaluator`, `Callable`, `MayReadActions`, `Label` |
+| `PredicateCondition` | A C# function (`Evaluator`, `Func<ConditionContext, bool>`) or a GDScript `Callable` taking a `RuleScope` says so. Set in code. | `Evaluator`, `Callable`, `MayReadActions`, `Label` |
 | `AllOfCondition` | Every condition in the list holds. An empty list never holds. | `Conditions` |
 | `AnyOfCondition` | At least one condition in the list holds. | `Conditions` |
 | `NotCondition` | Its condition does not hold. With nothing to invert, it never holds. | `Condition` |
@@ -106,10 +106,7 @@ From GDScript:
 # [C#](#tab/csharp)
 
 ```csharp
-var onlyWhenReady = new PredicateCondition
-{
-    Callable = Callable.From<InputPlayer, bool>(_ => IsOnFloor()),
-};
+var onlyWhenReady = PredicateCondition.Of(_ => IsOnFloor());
 ```
 
 # [GDScript](#tab/gdscript)
@@ -117,7 +114,7 @@ var onlyWhenReady = new PredicateCondition
 ```gdscript
 const PredicateConditionScript = preload("res://addons/godot_enhanced_input/Conditions/PredicateCondition.cs")
 var only_when_ready := PredicateConditionScript.new()
-only_when_ready.Callable = func(player): return is_on_floor()
+only_when_ready.Callable = func(_scope): return is_on_floor()
 ```
 
 ---
@@ -156,8 +153,7 @@ For a game-state predicate, use the `PredicateCondition` shown above. When you n
 A condition that reads other actions should:
 - override `ReadsOtherActions` to return true;
 - list those actions in `CollectActions`, for the validator;
-- call `context.Player.GetPhaseThisTick(action)` before reading an action's state, so the action has
-  already been evaluated for this step.
+- Use `context.GetPhase(action)` or `context.Read(action)` to resolve and read another action in the current step.
 
 Keep `Evaluate` cheap and free of side effects, because it can be asked at every step.
 

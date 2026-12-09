@@ -2,7 +2,7 @@
 
 ![Godot Inspector showing the PredicateCondition settings](../../assets/editor/PredicateCondition.png)
 
-A condition the game decides: a C# function (`PredicateCondition.Evaluator`) or, from GDScript, a `PredicateCondition.Callable` that takes the player and returns a bool. Keep it cheap and free of side effects: it is asked every step.
+A condition the game decides: a C# function (`PredicateCondition.Evaluator`) or, from GDScript, a `PredicateCondition.Callable` that takes a `RuleScope` and returns a bool. Keep it cheap and free of side effects: it is asked every step.
 
 [API reference for PredicateCondition](xref:GodotEnhancedInput.PredicateCondition).
 

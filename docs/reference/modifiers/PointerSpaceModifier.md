@@ -2,7 +2,7 @@
 
 ![Godot Inspector showing the PointerSpaceModifier settings](../../assets/editor/PointerSpaceModifier.png)
 
-Converts a pointer position in viewport pixels (from `SourceKind.MousePosition` or a touch position) into another space: normalized or centred viewport coordinates, a rect (a panel, one half of a split screen), or 2D world coordinates. The viewport is the player's `InputPlayer.PointerViewport` (by default its own).
+Converts a pointer position in viewport pixels (from `SourceKind.MousePosition` or a touch position) into another space: normalized or centred viewport coordinates, a rect (a panel, one half of a split screen), or 2D world coordinates. The viewport is the player's `user.View.PointerViewport` (by default its own).
 
 [API reference for PointerSpaceModifier](xref:GodotEnhancedInput.PointerSpaceModifier).
 

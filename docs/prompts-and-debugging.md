@@ -1,9 +1,5 @@
 # Button prompts and debugging
 
-> [!NOTE]
-> The code below uses the player API on main. For PR #23, see
-> [User prompts and diagnostics](users-features.md#choose-the-feature-for-the-job).
-
 ## Prompts
 
 ### For an action
@@ -11,18 +7,18 @@
 # [C#](#tab/csharp)
 
 ```csharp
-label.Text = $"Press {EnhancedInput.DefaultPlayer.GetPromptText(jump)} to jump";
+label.Text = $"Press {user.Prompts.Text(jump)} to jump";
 ```
 
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-label.text = "Press %s to jump" % EnhancedInput.get_prompt(jump)
+label.text = "Press %s to jump" % user.prompts.text(jump)
 ```
 
 ---
 
-`GetPrompts(action, kind, style)` lists the sources that drive the action **right now**: bindings
+`user.Prompts.List(action, kind, style)` lists the sources that drive the action **right now**: bindings
 in the player's active contexts, with rebinds applied; cleared slots and empty sources are left out,
 and duplicates are merged.
 
@@ -31,23 +27,22 @@ and duplicates are merged.
   nothing matches, every source is listed.
 - **Chords.** A binding with a chord (a `ConditionTrigger` requiring another action triggered or held) reads "Shift + Space": the chord action's prompt for
   the same kind of device, then the source. `SourceText` and `ChordText` give the parts.
-- `GetPromptText(action, kind, separator)` joins the texts (" / " by default).
+- `user.Prompts.Text(action, kind, separator)` joins the texts (" / " by default).
 
 Refresh prompts when they can change:
 
 # [C#](#tab/csharp)
 
 ```csharp
-player.InputDeviceChanged += (kind, joypad) => UpdatePrompts();
-player.BindingsChanged += UpdatePrompts;
+user.Prompts.InputDeviceChanged += (kind, joypad) => UpdatePrompts();
+user.Rebinding.BindingsChanged += UpdatePrompts;
 ```
 
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var player := EnhancedInput.get_player(0)
-player.InputDeviceChanged.connect(func(_kind, _joypad): update_prompts())
-player.BindingsChanged.connect(update_prompts)
+user.Prompts.InputDeviceChanged.connect(func(_kind, _joypad): update_prompts())
+user.Rebinding.BindingsChanged.connect(update_prompts)
 ```
 
 ---
@@ -73,13 +68,13 @@ Joypad names follow a `JoypadStyle`:
 | triggers | Left/Right Trigger | LT / RT | L2 / R2 | ZL / ZR |
 | back / start | Back / Start | View / Menu | Create / Options | − / + |
 
-The style is detected from the joypad's name (`InputPrompts.DetectStyle`); `player.JoypadStyle`
-uses the last used joypad, or the player's first owned one. Set `player.JoypadStyleOverride` to let
-players choose, or pass a style to `GetPrompts`.
+The style is detected from the joypad's name (`InputPrompts.DetectStyle`); `user.Prompts.JoypadStyle`
+uses the last used joypad, or the player's first owned one. Set `user.Prompts.JoypadStyleOverride` to let
+players choose, or pass a style to `user.Prompts.List`.
 
 A mapping limited to some controllers (`ActionBinding.Controllers`, see
 [mappings for one kind of controller](sources-and-devices.md#mappings-for-one-kind-of-controller)) is listed by
-`GetPrompts` only when it fits: the pad in use, or the style asked for. With no pad known, each is listed in its
+`user.Prompts.List` only when it fits: the pad in use, or the style asked for. With no pad known, each is listed in its
 own family's style, so an Xbox and a PlayStation mapping of one action show "A" and "Cross".
 
 ### Source names
@@ -129,7 +124,7 @@ For a concrete glyph lookup, `InputGlyphs.GetGlyphPaths` with the bottom face bu
   `keyboard_mouse`, a joypad button in the style's family); `GetGlyphPaths(binding, …)`, `RenderStrip(binding, …)`,
   `RenderStrip(prompt, …)` and `PromptIconSet.GetIcon(prompt)` all use it.
 - For prompts in a running game (a settings menu, an on-screen hint), draw what is bound **now**:
-  `RenderStrip(prompt, height, tone, tint)` takes an `ActionPrompt` from `player.GetPrompts(action)` — the source
+  `RenderStrip(prompt, height, tone, tint)` takes an `ActionPrompt` from `user.Prompts.List(action)` — the source
   in use (rebinds applied) in the prompt's controller family. The binding's own glyph shows while it is not
   rebound; its tint and flair belong to the mapping and stay after a rebind.
 - **Flairs** are overlays drawn over a glyph — arrows, progress circles, numbers, small badges, the disabled
@@ -171,7 +166,7 @@ A `PromptIconSet` resource maps **icon keys** to textures — the glyphs above o
 Add style-specific entries as `xbox/joy_a`, `playstation/joy_a`, `nintendo/joy_a`, `generic/joy_a`;
 they are tried before the plain key, then the set's `Fallback`. For a `RichTextLabel`:
 
-In PR #23, assign the same icon set to the user before rendering the prompt. Both versions request an icon height of 28.
+Assign the same icon set to the user before rendering the prompt. Both versions request an icon height of 28.
 
 # [C#](#tab/csharp)
 
@@ -190,8 +185,8 @@ rich_label.text = "Press %s to jump" % user.prompts.bbcode(jump, 28)
 ---
 
 Put the set on the config (`EnhancedInputConfig.PromptIcons`) and every player that loads it uses it
-(`player.PromptIcons`, which a set given to the player overrides): `player.GetPromptIcon(jump)` is the first prompt's
-icon, and `player.GetPromptBBCode(jump, height: 28)` the whole prompt as BBCode (bold text where there is no icon).
+(`user.Prompts.IconSet`, which a set given to the player overrides): `user.Prompts.Icon(jump)` is the first prompt's
+icon, and `user.Prompts.BBCode(jump, height: 28)` the whole prompt as BBCode (bold text where there is no icon).
 
 `ToBBCode` writes an `[img]` for prompts that have an icon and bold text for the rest.
 
@@ -199,7 +194,7 @@ icon, and `player.GetPromptBBCode(jump, height: 28)` the whole prompt as BBCode 
 
 ### Text dump
 
-In PR #23, print the same text dump for one user. The player equivalents on main are `player.DescribeState()` for one player and `EnhancedInput.Instance.DescribeState(onlyActive: true)` for active actions across players.
+To inspect one user, print its diagnostics. `EnhancedInput.Instance.DescribeState(onlyActive: true)` covers all users on the host.
 
 # [C#](#tab/csharp)
 

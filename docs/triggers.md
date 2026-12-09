@@ -108,9 +108,9 @@ it when a step's action fires out of turn (off, a stray step action is ignored).
 A press that comes a little early should not be lost: Jump pressed just before landing, an attack
 pressed during the previous one's recovery. Every time an action becomes triggered counts as one
 activation; `ConsumeTriggered` uses each activation once, if it happened within a window of
-**input time** (`player.InputTime`, the sum of tick deltas — it pauses with the game and replays exactly):
+**input time** (`user.Diagnostics.InputTime`, the sum of tick deltas — it pauses with the game and replays exactly):
 
-In the PR #23 preview, consume a buffered Jump once and separately check whether Attack has triggered recently. The latter leaves the buffered event available.
+Consume a buffered Jump once and separately check whether Attack has triggered recently. The latter leaves the buffered event available.
 
 # [C#](#tab/csharp)
 
@@ -135,7 +135,7 @@ if user.was_triggered_within(attack, 0.2):
 Phases and events are not changed — the release still completes the action, so a variable jump height
 read from the release keeps working. To buffer in data instead, put a `BufferTrigger` on the binding:
 the action then stays triggered for the window and `jump.ConsumeTriggered()` needs no window.
-`ActionState.TriggerCount` and `LastTriggeredTime` hold the activation count and time.
+`ActionSnapshot.ActivationCount` and `LastTriggeredTime` hold the activation count and time.
 
 ## Tap and hold on one key
 
@@ -156,8 +156,7 @@ Implement a custom trigger as a C# `InputTrigger` override. For a latch, set the
 
 Mark it `[Tool]` and it appears in the Inspector's *Add Trigger…* menu (no `[GlobalClass]` needed).
 
-Override `Role` to make a trigger implicit or a blocker. Use `context.Player.GetPhaseThisTick(action)`
-or `GetEventsThisTick(action)` to depend on other actions, and override `ReadsOtherActions` so the action
+Override `Role` to make a trigger implicit or a blocker. Use `context.GetPhase(action)` or `context.GetEvents(action)` to depend on other actions, and override `ReadsOtherActions` so the action
 is evaluated at every step. A rule that is true or false rather than a phase is better written as an
 [`InputCondition`](conditions.md) on a `ConditionTrigger` (a `PredicateCondition` for code): triggers, the Branch
 modifier and later layers and macros can share it. Code that decides a phase of its own — ongoing while it charges,

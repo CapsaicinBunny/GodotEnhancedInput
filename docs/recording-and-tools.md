@@ -1,9 +1,5 @@
 # Recording, tools and performance
 
-> [!NOTE]
-> The runtime examples below use the player API on main. For PR #23, see
-> [User recording and diagnostics](users-features.md#choose-the-feature-for-the-job).
-
 Contents: [recording and replay](#recording-and-replay) · [inspecting recordings](#inspecting-and-replaying-captured-sessions) ·
 [profiler](#input-profiler) · [what is measured](#what-is-measured-and-what-is-not) ·
 [hardware diagnostics](#hardware-diagnostics) · [live input](#live-input-capture) · [calibration](#calibration) · [output testing](#output-testing) ·
@@ -16,7 +12,7 @@ A player can record everything it receives — events, virtual controls, injecti
 each tick's time step, and play it back so the same action values, phases and events happen on the
 same ticks. Use it for bug reports, automated tests of gameplay code, demos and attract modes.
 
-In the PR #23 preview, both versions record the same scenario, save it to the same path, and replay that file. C# exposes the recording object. GDScript's recording facade saves and loads the file directly.
+Both versions record the same scenario, save it to the same path, and replay that file. C# exposes the recording object. GDScript's recording facade saves and loads the file directly.
 
 # [C#](#tab/csharp)
 
@@ -51,7 +47,7 @@ user.recording.replay_file(PATH)
 - Everything goes through one ordered stream: events, virtual controls, injections, backend device
   controls (with whether they are tracked), motion sensor samples (polled before the frame is
   closed, so they replay in the same frame), and cut-offs with their reasons (focus lost, device
-  lost, tracking lost, `ClearRawInput`). Each input also keeps the moment within its tick it arrived
+  lost, tracking lost, `ClearInput`). Each input also keeps the moment within its tick it arrived
   (`At`), so time-based triggers replay the same.
 - Raw input is cleared when a replay starts, and whatever the replay still holds is released (as
   `InputEndReason.Replay`) when it ends or is stopped. For an exact match, start recording while
@@ -118,7 +114,7 @@ keep it that way. While attached, the profiler allocates its records, so use it 
 `profiler.Enabled = false` pauses it and keeps what it holds; `IncludeIdle` records idle actions too;
 `IncludeSuppressedBindings` (on by default) records left-out bindings.
 
-**Seeing it.** `InputProfilerView` is a control for a game's debug screen or a tool: set its `Player` (or
+**Seeing it.** `InputProfilerView` is a control for a game's debug screen or a tool: set its `User` (or
 `Profiler`), pick an action, and scrub its **timeline** (three lanes: *raw input*, *modified* value and
 *triggered* phase, with a mark where events were raised) by clicking or dragging. The moment under the
 cursor shows as bars: each raw component, the value after each modifier and the final value, with the
@@ -175,7 +171,7 @@ with each channel's current value, range and resting value. The dock's Live inpu
 triggers of every pad in these views ([live input capture](#live-input-capture)), and the
 [calibration wizard](#calibration) uses them too.
 
-`player.StopHardwareMonitor()` detaches it. Without a player (an editor tool), feed it events with
+`user.Diagnostics.StopHardwareMonitor()` detaches it. Without a player (an editor tool), feed it events with
 `monitor.Observe(inputEvent, Time.GetTicksUsec())`. Like the profiler it is opt-in:
 `RawInputState.Observer` is null by default and costs one null check per value.
 
@@ -333,7 +329,7 @@ tester.Play(user, HapticEffect.Thud());                  // through a user: its 
 
 Trigger motors and adaptive triggers reach only outputs that implement them (`IHapticsOutput.StartTriggers`,
 `IAdaptiveTriggerOutput`); Godot's own output has neither, and the tester says so in its log. Wheel force
-feedback goes through the player (`player.SetForceFeedback`) to a backend or `IForceFeedbackOutput`.
+feedback goes through the player (`user.Haptics.SetForceFeedback`) to a backend or `IForceFeedbackOutput`.
 
 ## Diagnostics report
 
@@ -525,28 +521,17 @@ Run the dock's **Problems** validation on the Gameplay and Menu resources and fi
   removed from an active context. After changing a binding **in place** while its context is active
   (its source, modifiers, triggers or groups, or what its triggers and modifiers read: a
   macro's steps and their inputs, a condition's actions), call `context.NotifyBindingsChanged()` or
-  `player.RefreshBindings()`. The editor does this whenever it saves a context.
-- **No garbage per tick.** Steady-state ticks allocate nothing, including while actions fire their
-  events. The test suite checks this with 1000 bindings over 500 actions (about 0.5 ms per tick in a
-  debug build on a desktop machine).
-- **Busy frames.** Each input event re-evaluates only the actions that read its channels — a macro's
-  steps' keys and sticks included — and the actions that read one of those (macros, chords,
-  conditions, Combine, Latch and Branch modifiers), followed through. Actions whose reads cannot be known
-  (code predicates, cooldowns, the project's own triggers, modifiers, conditions or macro steps that read
-  other actions) are re-evaluated at every event, and every action at the frame's end. The worst-case benchmark — 32 key events and mouse motion in
-  every frame over the same 1000 bindings — runs at about 2 ms per frame, with intake under 1 µs
-  per event (debug build). A tick evaluates at most `MaxStepsPerTick` (128) events one by one; more
-  wait for the next tick.
+  `user.RefreshBindings()`. The editor does this whenever it saves a context.
+- **Selective evaluation.** An event evaluates actions that read its channels and their dependents. Timers, custom extensions and mutable resource stages continue to run when needed. Settled actions can skip evaluation until affected input or policy changes wake them. Each tick processes up to 128 queued event steps before the final sample. Remaining changes stay queued. See the [runtime architecture](architecture.md#6-verification-and-performance) for benchmark results.
 - **Profiling and diagnostics are opt-in.** Without a profiler or hardware monitor attached the pipeline
   does no tracing work and allocates nothing for it (checked by the allocation benchmark above and
   `ProfilerTests.Profiling_Disabled_AddsNoAllocationsToATick`).
-- **Signals.** Each action event is also emitted as a Godot signal. If you only use `Bind` and
-  `ActionEventRaised`, set `EmitActionSignals` off to skip that work.
+- **Signals.** Set `user.EmitActionSignals = false` when the user only needs C# subscriptions through `user.On` or the `user.ActionEvent` stream. Those callbacks still run.
 
 ## Safety
 
 - `Tick` called from inside a tick — from a trigger, modifier or event callback — is ignored (once
-  with a warning; counted in `ReentrantTicksIgnored`), so state never advances half-way through an
+  with a warning; counted in `user.Diagnostics.ReentrantTicksIgnored`), so state never advances half-way through an
   evaluation.
 - A chord cycle (A waits for B, B waits for A) cannot hang: each action sees the other's previous
   phase, so neither fires.

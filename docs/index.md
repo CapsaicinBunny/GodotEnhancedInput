@@ -8,8 +8,7 @@ actions through binding contexts. Use the add-on from C# or GDScript in a Godot 
 - [Concepts](concepts.md) explains how actions, modifiers, triggers, and contexts work together.
 - [Feature reference](reference/index.md) has individual pages for modifiers, triggers, events,
   nodes, and other addon features. [Editor workspaces](reference/editor/index.md) explains each tab.
-- [InputUser preview](users-getting-started.md) covers the explicit-user API in PR #23 and the
-  migration from the player API on main.
+- [Input users](users-getting-started.md) covers routing, action reads, and migration from the player API.
 - The [API reference](api-guide.md) groups the generated type pages by feature.
 
 > [!NOTE]

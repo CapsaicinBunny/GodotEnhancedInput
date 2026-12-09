@@ -12,7 +12,7 @@ Press and hold across several updates, then release and press again. Only the tw
 
 ## Example
 
-Assign a Pressed trigger to Jump. Both PR #23 callbacks print once each time the configured input is freshly pressed, including when the input is held across several updates. Release the subscription when the listener leaves.
+Assign a Pressed trigger to Jump. Both callbacks print once each time the configured input is freshly pressed, including when the input is held across several updates. Release the subscription when the listener leaves.
 
 # [C#](#tab/csharp)
 

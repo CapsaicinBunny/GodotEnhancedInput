@@ -12,7 +12,7 @@
     "content": [
       {
         "files": ["*.md", "toc.yml", "reference/**/*.md", "reference/**/toc.yml"],
-        "exclude": ["*-audit.md", "runtime-architecture.md", "architecture.md", "api-proposal.md", "docfx-setup.md", "*-reference.md"]
+        "exclude": ["*-audit.md", "runtime-architecture.md", "docfx-setup.md", "*-reference.md"]
       },
       { "files": ["api/*.yml", "api/categories/*.md"] }
     ],

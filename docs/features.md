@@ -57,7 +57,7 @@ requirement IDs link the [design](design.md) to those tests).
 | Wheels, pedals, flight sticks, throttles (through profiles or backends) | ✅ / 🔌 | |
 | XR controllers and head: poses as position, quaternion, Euler, velocities | ✅ / 🔌 | Simulated trackers in tests |
 | XR hand tracking (joints, pinch, grab) and face (eye gaze, blinks, jaw) | ✅ / 🔌 | |
-| Tracked values: identity/origin are readings; tracking loss cancels; `GetSample` | ✅ | TRK-1 |
+| Tracked values: identity/origin are readings; tracking loss cancels; `user.Read<InputSample>(action)` | ✅ | TRK-1 |
 | Desktop eye trackers (Tobii and similar) | ⚙️ | `IEyeTracker` adapter around the vendor SDK; a mouse simulator is included |
 
 ## Output

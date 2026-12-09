@@ -1,9 +1,5 @@
 # Binding layouts
 
-> [!NOTE]
-> The code below uses the player API on main. For PR #23, see
-> [Resolving bindings through a user](users-features.md#build-a-controls-menu).
-
 A binding layout is an alternate set of bindings for the same actions: *Southpaw*, *Bumper jumper*,
 *One-handed*, a junior layout with holds turned into toggles. Gameplay code does not change: it reads
 `jump` and `move` whatever the layout. A player picks a layout; the contexts stay active and their
@@ -15,7 +11,7 @@ every layout that does not override that property gets the change.
 
 | | Changes | Chosen by |
 |---|---|---|
-| Binding layout | any binding's input, modifiers, triggers, glyph, modes, controllers, rebind slot; bindings on or off, or added; the actions' own modifiers, triggers, events and accumulation | the game or the player (`player.SetLayout`) |
+| Binding layout | any binding's input, modifiers, triggers, glyph, modes, controllers, rebind slot; bindings on or off, or added; the actions' own modifiers, triggers, events and accumulation | the game or the player (`user.Layouts.Set`) |
 | [Rebinding](rebinding.md) | the input of rebindable bindings, one at a time | the player, saved in their profile |
 | [Input mode](modes-and-accessibility.md) | which bindings are used (by their groups) | the device in use, or the player |
 
@@ -107,36 +103,35 @@ property comes from.
 # [C#](#tab/csharp)
 
 ```csharp
-var player = EnhancedInput.DefaultPlayer;
-player.SetLayout("southpaw");
+user.Layouts.Set("southpaw");
 // Return to the base bindings:
-player.ResetLayout();
+user.Layouts.UseBase();
 ```
 
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-EnhancedInput.set_layout("southpaw")
+user.layouts.set_layout("southpaw")
 # Return to the base bindings:
-EnhancedInput.set_layout("")
+user.layouts.use_base()
 ```
 
 ---
 
-The layout a player chooses is kept in their profile (`player.Profile.Layout`) and saved with their rebinds
-(`player.SaveProfile()`; see [Rebinding](rebinding.md#5-save-and-load)). Loading the profile, or giving it
+The layout a player chooses is kept in their profile (`user.Profiles.Current.Layout`) and saved with their rebinds
+(`user.Profiles.Save()`; see [Rebinding](rebinding.md#5-save-and-load)). Loading the profile, or giving it
 to the player, switches back to it once the configuration has that layout.
 
 Switching compiles the bindings once, before the next tick. A binding whose input, modifiers and triggers
 are the same in both layouts keeps its state (a hold under way goes on); one that changed starts afresh and
 ends as `InputEndReason.LayoutChanged`. Prompts, rebind slots, conflicts and modes all follow the layout:
-`player.GetBindings(context)`, `ResolveBinding`, `GetEffectiveRebindId`, `GetEffectiveGroups`,
+`user.Layouts.GetBindings(context)`, `ResolveBinding`, `GetEffectiveRebindId`, `GetEffectiveGroups`,
 `GetEffectiveControllers` and `GetEffectiveActionSettings` give what the player's layout makes of them.
 
 What a binding reads, in order: the player's own rebind, then the nearest layout that overrides it, then
 the binding.
 
-GDScript: `EnhancedInput.set_layout("southpaw")`, `get_layout()` ([GDScript](gdscript.md)).
+GDScript: `user.layouts.set_layout("southpaw")`, `get_layout()` ([GDScript](gdscript.md)).
 
 ## Validation
 

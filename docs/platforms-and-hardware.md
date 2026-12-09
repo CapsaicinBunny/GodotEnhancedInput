@@ -76,7 +76,7 @@ debug overlay (`InputDebugOverlay`) open. Tick a box only after seeing the behav
 - [ ] **Safe area**: controls stay clear of notches, rounded corners and system bars in portrait and landscape, after rotation.
 - [ ] **Touch layouts**: edit mode drag, save, reload, scale and opacity; layout survives a resolution change.
 - [ ] **App suspend/resume**: fingers held during a suspend are released.
-- [ ] **Handheld sensors**: `device:gyroscope` / accelerometer / gravity read sensible values and respect the player's `AcceptTouch`.
+- [ ] **Handheld sensors**: `device:gyroscope` / accelerometer / gravity read sensible values and follow the user's device route.
 
 ### Trackpad (laptops)
 
@@ -88,7 +88,7 @@ debug overlay (`InputDebugOverlay`) open. Tick a box only after seeing the behav
 - [ ] **Hand tracking**: `hand/pinch` and `hand/grab` reach 1 for a real pinch and fist and fall back to 0; `PinchRange` / `GrabRange` suit adult and child hands.
 - [ ] **Face and eye tracking** (headsets that have it): `eyes/gaze` follows the eyes; blinks reach `eyes/closed_*`.
 - [ ] **Per-hand haptics**: an effect played on the left controller buzzes only the left one, at the effect's frequency.
-- [ ] **Tracking loss**: cover a controller's sensors or leave the play area: its pose actions end canceled (`TrackingLost`) and `GetSample` reports no reading; they come back when tracked again.
+- [ ] **Tracking loss**: cover a controller's sensors or leave the play area: its pose actions end canceled (`TrackingLost`) and `user.Read<InputSample>(action)` reports no reading; they come back when tracked again.
 - [ ] **Adaptive triggers / impulse triggers**: with platform outputs plugged in, DualSense resistance and Xbox trigger rumble each reach only their own pads.
 
 ### Eye trackers (desktop)

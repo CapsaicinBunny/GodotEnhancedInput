@@ -2,7 +2,7 @@
 
 A user's binding layout (api-proposal.md §2.3, module "Layouts"): which layout it uses, and the effective binding the one resolver gives for a binding as one context has it (§2.7). A handle under the lifecycle contract of the user's feature objects: on a closed user, reads answer the base binding and changes throw `System.ObjectDisposedException`; a disposed handle throws on every member.
 
-This type is part of the [PR #23 InputUser preview](../../users-getting-started.md). The generated API includes it when the site is built from that checkout.
+[Generated API reference](xref:GodotEnhancedInput.InputUserLayouts).
 
 ## Example
 

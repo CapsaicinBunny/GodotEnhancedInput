@@ -6,7 +6,7 @@ Idle means waiting for input. Ongoing means the trigger is tracking input withou
 
 ## Example
 
-In the PR #23 preview, read the configured Jump action each physics step using these equivalent Boolean queries. The value becomes true while the phase is Triggered.
+Read the configured Jump action each physics step using these equivalent Boolean queries. The value becomes true while the phase is Triggered.
 
 # [C#](#tab/csharp)
 

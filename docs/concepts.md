@@ -5,7 +5,7 @@
  (what to read)  (+ modifiers,     (value kind,    value · phase · events · timings
                    triggers)        modifiers,
                                     triggers)
-        grouped in BindingContexts, added to an InputPlayer with a priority
+        grouped in BindingContexts, pushed on an InputUser with a priority
 ```
 
 ## Game actions and values
@@ -44,15 +44,12 @@ action-level **modifiers** and **triggers**, which apply to the combined value.
 
 Actions, contexts, bindings, modes and configurations have a stable **`Id`** (empty: the name). Saved
 settings, recordings and tools refer to ids, so renaming or moving a resource breaks nothing;
-`FormerIds` keeps old ids working. `player.FindAction(idOrName)` and `FindContext(idOrName)` look them up.
+`FormerIds` keeps old ids working. `user.FindAction(idOrName)` and `FindContext(idOrName)` look them up.
 
 An **`EnhancedInputConfig`** groups a game's input in one resource: actions, contexts, the contexts
 active from the start, control schemes (`InputMode`s) with the default one, default settings, haptic
-effects, touch layouts, prompt icons and profile presets. `player.LoadConfiguration(config)` (or the
-autoload's `Configuration`, for every player) sets a player up; `ActivateContext("vehicle")`,
-`DeactivateContext` and `PushContext("vehicle")` switch contexts by id or name, at each context's
-`DefaultPriority` — as `AddContext(context)`, `PushContext(context)` and `SwitchContext(from, to)` do with the resource
-when no priority is given (an explicit `0` stays 0). It is optional — loose resources and code work the same.
+effects, touch layouts, prompt icons and profile presets. `user.LoadConfiguration(config)` (or the
+host's `Configuration`, when it creates a user) sets up a user. Use `PushContext("vehicle")` by ID or name, or pass the context resource directly. `SwitchContext(from, to)` replaces the active context. Omitting a priority uses the context default. A configuration is optional.
 
 ## Sources
 
@@ -72,7 +69,7 @@ An `InputSource` says what to read. Kinds: `Key`, `KeyAxis1D` (two keys), `KeyAx
 An `EnhancedInputMappingContext` is a list of `ActionBinding`s that are switched on and off together. Add it to a
 player with a priority:
 
-The following example uses a user in the PR #23 preview. The menu activates at priority 100, ignores already held input, and releases its context when it closes.
+The following example uses an explicit input user. The menu activates at priority 100, ignores already held input, and releases its context when it closes.
 
 # [C#](#tab/csharp)
 
@@ -166,19 +163,16 @@ simply continue, and one-shots do not fire — closing a menu with Esc does not 
 
 ## Scopes and lifetimes
 
-`player.PushContext(context, priority)` activates a context and returns a handle; disposing it releases
+`user.PushContext(context, priority)` activates a context and returns a handle; disposing it releases
 the context (a vehicle, a menu, a cutscene). Handles are counted: if two scopes push the same context, it
-stays active until both handles are disposed, and a context also added with `AddContext` stays until
-`RemoveContext`. Pushing a context that is already active shares it and keeps its priority.
-`RemoveContext`, `DeactivateContext` and `SwitchContext` remove a context at once whoever holds it; the
-handles of that activation then report `IsActive == false` and disposing them does nothing.
+stays active until both handles are disposed. Pushing a context that is already active shares it and keeps its priority. `RemoveContext(context)` and switching by context resource remove the old context for every holder. Those handles become inactive.
 `SwitchContext(from, to)` swaps one for another. Context changes
 take effect together at the next tick (or the next step, when made from a callback), so there is never
 a frame with a half-switched set.
 
-`player.CreateScope(node)` collects subscriptions and contexts — `scope.OnTriggered(jump, Jump)`,
+`user.CreateScope(node)` collects subscriptions and contexts — `scope.OnTriggered(jump, Jump)`,
 `scope.PushContext(onFoot)` — and releases them all when the node leaves the tree, so changing scenes
-or characters leaves nothing behind. `player.SetActionEnabled(action, false)` turns one action off
+or characters leaves nothing behind. `user.SetActionEnabled(action, false)` turns one action off
 without touching contexts (held input ends canceled with `Blocked`).
 
 ## Phases and events
@@ -204,35 +198,33 @@ canceling tick and reset afterwards.
 
 ## Reading actions
 
-Both examples subscribe to Jump and read the same four action facts on main.
+With an explicit `InputUser`, both examples subscribe to Jump and read the same four action facts.
 
 # [C#](#tab/csharp)
 
 ```csharp
-var player = EnhancedInput.DefaultPlayer;
-player.ActionTriggered += action =>
+user.ActionTriggered += action =>
 {
     if (action == jump)
         DoJump();
 };
-Vector2 direction = player.ReadVector2(move);
-bool sprinting = player.IsTriggered(sprint);
-bool charging = player.WasStarted(charge);
-bool finished = player.WasCompleted(fire);
+Vector2 direction = user.Read<Vector2>(move);
+bool sprinting = user.IsTriggered(sprint);
+bool charging = user.WasStarted(charge);
+bool finished = user.WasCompleted(fire);
 ```
 
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var player := EnhancedInput.get_player(0)
-player.ActionTriggered.connect(func(action):
+user.ActionTriggered.connect(func(action):
     if action == jump:
         do_jump()
 )
-var direction := EnhancedInput.get_vector(move)
-var sprinting := EnhancedInput.is_triggered(sprint)
-var charging := EnhancedInput.was_started(charge)
-var finished := EnhancedInput.was_completed(fire)
+var direction := user.get_vector(move)
+var sprinting := user.is_triggered(sprint)
+var charging := user.was_started(charge)
+var finished := user.was_completed(fire)
 ```
 
 ---
@@ -240,19 +232,19 @@ var finished := EnhancedInput.was_completed(fire)
 Typical mappings: a "pressed" flag is `WasTriggered` on an action with a `PressedTrigger`; a "held"
 flag is `IsTriggered` on an action with no trigger (or a `DownTrigger`); a release is `WasCompleted`.
 
-To tell the player which input to use, ask for the action's prompts (`player.GetPromptText(jump)`);
-see [prompts and debugging](prompts-and-debugging.md). `player.DescribeState()` prints everything
+To tell the player which input to use, ask for the action's prompts (`user.Prompts.Text(jump)`);
+see [prompts and debugging](prompts-and-debugging.md). `user.Diagnostics.DescribeState()` prints everything
 above for every action.
 
 ## Injected input
 
-`InjectInput(action, value)` feeds a value for the next tick; `StartInjecting` / `StopInjecting`
+`Inject(action, value)` feeds a value for the next tick; `StartInjecting` / `StopInjecting`
 feed it every tick. Injected values skip binding modifiers and triggers but go through the action's
 own. They work whether or not the action is in an active context — useful for AI, replays, tutorials
 and tests. Injected while a tick runs — from an event callback, a fire-action event — the value is for the
 tick after, whichever step of the frame raised it. When injected input that was an action's only input ends,
 that is a release: Released, Tap and charge (hold on release) triggers fire for it; input cut off with
-`ClearRawInput` is not.
+`ClearInput` is not.
 
 ## Rebinding
 

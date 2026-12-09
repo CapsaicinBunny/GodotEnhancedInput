@@ -22,19 +22,19 @@ Create Hand, Point, Finger and Gear in the Inspector. Bind them to `pose(@xr:gri
 # [C#](#tab/csharp)
 
 ```csharp
-InputPose pose = hand.ReadPose();
-InputRay ray = point.ReadRay();
-TouchContact touch = finger.ReadTouch();
-string selected = gear.ReadOptionId();
+InputPose pose = user.Read<InputPose>(hand);
+InputRay ray = user.Read<InputRay>(point);
+TouchContact touch = user.Read<TouchContact>(finger);
+string selected = user.Read<string>(gear);
 ```
 
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var pose := EnhancedInput.get_pose_data(hand)
-var ray := EnhancedInput.get_ray(point)
-var touch := EnhancedInput.get_touch(finger)
-var selected := EnhancedInput.get_option_id(gear)
+var pose := user.get_pose(hand)
+var ray := user.get_ray(point)
+var touch := user.get_touch(finger)
+var selected := user.get_option_id(gear)
 ```
 
 ---
@@ -76,16 +76,16 @@ apply; the action's **Ownership** decides which binding owns it:
 | `WhileTriggered` | while its binding's triggers are Ongoing or Triggered (no triggers: while actuated) | as `WhileActuated` |
 | `Strongest` | — chosen every step: the actuated binding with the greatest `ActionValue.Strength` (pressure; for poses, how many fields are tracked) | ties: priority order; none actuated: a still-present owner stays |
 | `Latest` | — chosen every step: the binding that became actuated last, by the order of the frame's input events | in one event: priority order; none actuated: a still-present owner stays |
-| `Explicit` | — the binding set with `player.SetBindingOwner(action, binding)`, or the injected input (`SetInjectedInputOwner`), whatever its value | none set: nothing gives a value, injected input neither |
+| `Explicit` | — the binding set with `user.Ownership.SelectBinding(action, address)`, or the injected input (`user.Ownership.SelectInjection(action)`), whatever its value | none set: nothing gives a value, injected input neither |
 
 `Default` follows the kind: `WhilePresent` for poses, contacts, pens, skeletons and custom values, so a
 finger, a stroke or a controller never changes hands half-way and a contact's final Ended or Canceled sample
 is always delivered; `WhileActuated` for rays, so a pointer that stops aiming yields to one that aims. Only
-`WhilePresent` guarantees a contact's final sample reaches the action. The owner set with `SetBindingOwner`
+`WhilePresent` guarantees a contact's final sample reaches the action. The owner set with `user.Ownership.SelectBinding`
 is not recorded: set it again before a replay. Enum actions pick by their selection instead (for options:
 the selector pressed last wins).
 
-**Injected input** (`InjectInput`, `StartInjecting`) is one more candidate under the same policy, after the
+**Injected input** (`Inject`, `StartInjecting`) is one more candidate under the same policy, after the
 bound ones in priority order: it does not replace a present owner under `WhilePresent` (so it never cuts a
 contact's final sample short), takes over an idle one under `WhileActuated`, is compared by strength under
 `Strongest` and by when it became actuated under `Latest`, and reaches an `Explicit` action only when it is the
@@ -132,8 +132,7 @@ Each strict accessor throws `InvalidOperationException` for a kind that does not
 partner — `TryAsEuler`, `TryAsQuaternion`, `TryAsPose`, `TryAsPose2D`, `TryAsRay`, `TryAsTouch`, `TryAsPen` —
 that returns false for another kind **or** when there is no reading now (a pose's rotation not tracked, no
 contact, an invalid ray), giving the neutral value. `AsRay`, `AsTouch` and `AsPen` read their own kind only.
-The players' readers (`ReadRotation`, `ReadPose`…) read nothing for no action and throw for an action of
-another kind; the GDScript getters report the error and return the empty value instead of throwing.
+Use `user.Read<T>(action)` for typed reads or `TryRead<T>` when a value may be unavailable. GDScript getters report a type mismatch and return a neutral value.
 
 ## Touch contacts
 
@@ -168,7 +167,7 @@ A ray is an origin and a unit direction. `ray(origin, direction)` takes a direct
 (the ray points along its −Z, Godot's forward); `ray(@xr:aim)` is the aim pose's ray. `ray(mouse:position)`
 and `ray(touch:position)` project the pointer through the player's view camera **once per tick**; the
 projected ray is recorded, so a replay uses the rays that were seen even if the camera has moved since
-(`InputPlayer.PointerRayProjector` replaces the camera for tests and custom views). Hit testing stays in
+(`user.View.PointerRayProjector` replaces the camera for tests and custom views). Hit testing stays in
 the game.
 
 A ray is **valid** (and actuated) only with both an origin and a direction. A direction alone — a
@@ -190,7 +189,7 @@ Bind the Hand skeleton action to `@xr:hand`. Both scripts read the index fingert
 # [C#](#tab/csharp)
 
 ```csharp
-InputSkeleton skeleton = hand.ReadSkeleton();
+InputSkeleton skeleton = user.Read<InputSkeleton>(hand);
 Transform3D tip = skeleton != null && skeleton.TryGetJoint("index_finger_tip", out var joint) && joint.IsTracked
     ? joint.Transform
     : Transform3D.Identity;
@@ -199,7 +198,11 @@ Transform3D tip = skeleton != null && skeleton.TryGetJoint("index_finger_tip", o
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-var tip := EnhancedInput.get_joint(hand, "index_finger_tip")
+var tip := Transform3D.IDENTITY
+for joint in user.get_skeleton(hand).get("joints", []):
+    if joint["name"] == "index_finger_tip" and joint["tracked"]:
+        tip = Transform3D(Basis(joint["rotation"]), joint["position"])
+        break
 ```
 
 ---
@@ -249,7 +252,7 @@ switch" switches when the hold completes).
 
 When a selector is pressed while another is held, the one pressed last wins, and the change is a change
 (an `OnChange` action raises Triggered). An index or id the action does not have follows `InvalidOption`:
-`UseDefault`, `KeepCurrent` or `Clamp`. Read the option with `ReadOption()` (index), `ReadOptionId()`.
+`UseDefault`, `KeepCurrent` or `Clamp`. Read the option with `user.Read<int>(action)` for its index or `user.Read<string>(action)` for its ID.
 
 ## Integers
 
@@ -283,8 +286,8 @@ velocity.
 
 ## Recording, injection and tools
 
-`InjectInput(action, ActionValue)` and `StartInjecting` take whole structured values. Plain numbers
-(`InjectInput(action, 2f)`, an `InputEventAction`) select an enum option by index; other structured kinds cannot
+`Inject(action, ActionValue)` and `StartInjecting` take whole structured values. Plain numbers
+(`Inject(action, 2f)`, an `InputEventAction`) select an enum option by index; other structured kinds cannot
 be made from numbers, so those are ignored with a warning, as is a value of another kind (only its numbers are
 kept). Recordings (format 3)
 keep every lane, flag, the phase, the sample and the record (skeleton or custom payload) of injected values,

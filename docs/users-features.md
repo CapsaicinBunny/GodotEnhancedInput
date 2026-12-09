@@ -1,6 +1,6 @@
 # Rebinding, profiles and diagnostics
 
-This guide targets [the InputUser preview](users-getting-started.md). Each feature
+Each feature
 belongs to the user whose bindings, settings and devices it operates on.
 
 ## Build a controls menu
