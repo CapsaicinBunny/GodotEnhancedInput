@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)] [string] $Directory,
     [string] $StepSummary = $env:GITHUB_STEP_SUMMARY,
-    [switch] $Diagnostic
+    [switch] $Diagnostic,
+    [switch] $IsolatedLatency
 )
 
 $ErrorActionPreference = 'Stop'
@@ -45,7 +46,7 @@ foreach ($run in $runs) {
         if ($results[$name].ContainsKey($run)) { throw "Duplicate result for $name in $run" }
         $results[$name][$run] = @{ Median = $median; P95 = $p95; P99 = $p99; Worst = $worst; Bytes = $bytes; Missed = $missed }
     }
-    if ($sameTick -lt 1 -or $wallClockCases -ne 4) { throw "Incomplete latency results for $run" }
+    if ((!$IsolatedLatency -and $sameTick -lt 1) -or $wallClockCases -ne 4) { throw "Incomplete latency results for $run" }
 }
 
 function Format-Range($first, $second) {
@@ -57,7 +58,13 @@ function Format-Range($first, $second) {
 $revisions = @(Get-Content -LiteralPath (Join-Path $Directory 'environment.txt') -TotalCount 2)
 if ($revisions.Count -ne 2) { throw 'Missing baseline or candidate commit information' }
 $report = [System.Collections.Generic.List[string]]::new()
-$title = if ($Diagnostic) { '## Runtime benchmark comparison with tiering disabled' } else { '## Runtime benchmark comparison' }
+$title = if ($Diagnostic) {
+    '## Runtime benchmark comparison with tiering disabled'
+} elseif ($IsolatedLatency) {
+    '## Wall-clock latency in separate default-JIT processes'
+} else {
+    '## Runtime benchmark comparison'
+}
 $report.AddRange([string[]]@(
     $title, '',
     "Baseline $($revisions[0]) and candidate $($revisions[1])", '',
@@ -86,10 +93,12 @@ foreach ($name in ($results.Keys | Sort-Object)) {
     }
 }
 
-if (!$results.ContainsKey('numeric steady')) { throw 'Missing numeric steady-state allocation results' }
-$steady = $results['numeric steady']
-if (!$Diagnostic -and $steady['candidate-1'].Bytes -gt 0 -and $steady['candidate-2'].Bytes -gt 0) {
-    $failures.Add('Both candidate runs allocated in the warmed numeric steady-state fixture.')
+if (!$IsolatedLatency) {
+    if (!$results.ContainsKey('numeric steady')) { throw 'Missing numeric steady-state allocation results' }
+    $steady = $results['numeric steady']
+    if (!$Diagnostic -and $steady['candidate-1'].Bytes -gt 0 -and $steady['candidate-2'].Bytes -gt 0) {
+        $failures.Add('Both candidate runs allocated in the warmed numeric steady-state fixture.')
+    }
 }
 if ($warnings.Count -gt 0) {
     $report.AddRange([string[]]@('', '### Timing warnings', ''))

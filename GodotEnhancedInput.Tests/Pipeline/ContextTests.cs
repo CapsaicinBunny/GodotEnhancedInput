@@ -198,6 +198,33 @@ public class ContextTests
     }
 
     [Fact]
+    public void FinalSchedulerWakesASuppressedActionWhenItsKeyStopsBeingConsumed()
+    {
+        var lower = Make.Action("lower");
+        var higher = Make.Action("higher");
+        using var rig = new Rig()
+            .Add(Make.Context("Lower", Make.Bind(lower, Key.Space, new PressedTrigger())))
+            .Add(Make.Context("Higher", Make.Bind(higher, Key.Space)), 10);
+
+        rig.Tick(3);
+        var state = rig.Player.GetState(lower);
+        Assert.True(state.EvalTick < rig.Player.TickCount);
+        Assert.Equal(InputEndReason.Blocked, state.InputCut);
+
+        rig.Press(Key.Space).Tick(3);
+        Assert.False(rig.Player.WasTriggered(lower));
+
+        higher.ConsumeInput = false;
+        rig.Tick();
+        Assert.Null(state.InputCut);
+        Assert.True(state.IsInputDown);
+        Assert.False(rig.Player.WasTriggered(lower));
+
+        rig.Release(Key.Space).Tick().Press(Key.Space).Tick();
+        Assert.True(rig.Player.WasTriggered(lower));
+    }
+
+    [Fact]
     public void FinalSchedulerWakesWhenASourceChangesToAnAlreadyHeldKey()
     {
         var action = Make.Action("shortcut");

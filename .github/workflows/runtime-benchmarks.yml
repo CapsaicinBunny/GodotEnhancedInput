@@ -65,14 +65,14 @@ jobs:
             dotnet --info
           } > "$reports/environment.txt"
           measure() {
-            local label="$1" checkout="$2" fixture="$3"
-            export GEI_BENCH_OUT="$reports/$label-$fixture.txt"
+            local label="$1" checkout="$2" fixture="$3" suffix="${4-}"
+            export GEI_BENCH_OUT="$reports/$label-$fixture$suffix.txt"
             if ! (
               cd "$checkout"
               "${runner[@]}" dotnet run --project "$TEST_PROJECT" -c Debug --no-build -- \
                 --explicit only --parallel none --filter-method "*$fixture"
-            ) > "$reports/$label-$fixture.log" 2>&1; then
-              tail -n 50 "$reports/$label-$fixture.log"
+            ) > "$reports/$label-$fixture$suffix.log" 2>&1; then
+              tail -n 50 "$reports/$label-$fixture$suffix.log"
               return 1
             fi
             test -s "$GEI_BENCH_OUT"
@@ -90,10 +90,26 @@ jobs:
           suite candidate-2 "$GITHUB_WORKSPACE"
           suite baseline-2 "$RUNNER_TEMP/gei-phase3"
 
-          # Keep the production-default result above. Repeat the fixtures with timing warnings
-          # under one fixed JIT tier to distinguish warm-up effects from steady execution costs.
+          # Keep the shared-process results above and compare each latency workload from a fresh
+          # process under default JIT settings, so the previous workload cannot warm its code.
           default_reports="$reports"
-          reports="$reports/tiering-disabled"
+          reports="$default_reports/isolated-latency"
+          mkdir -p "$reports"
+          cp "$default_reports/environment.txt" "$reports/environment.txt"
+          isolate_latency() {
+            local workload suffix
+            for workload in idle "steady motion" "burst of 32 key events" "context switch every tick"; do
+              suffix="-${workload// /-}"
+              GEI_LATENCY_WORKLOAD="$workload" measure "$1" "$2" Latency_WallClock "$suffix"
+            done
+          }
+          isolate_latency baseline-1 "$RUNNER_TEMP/gei-phase3"
+          isolate_latency candidate-1 "$GITHUB_WORKSPACE"
+          isolate_latency candidate-2 "$GITHUB_WORKSPACE"
+          isolate_latency baseline-2 "$RUNNER_TEMP/gei-phase3"
+
+          # Repeat the latency fixtures under one fixed JIT tier.
+          reports="$default_reports/tiering-disabled"
           mkdir -p "$reports"
           cp "$default_reports/environment.txt" "$reports/environment.txt"
           export DOTNET_TieredCompilation=0
@@ -111,6 +127,7 @@ jobs:
         shell: pwsh
         run: |
           ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks
+          ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks/isolated-latency -IsolatedLatency
           ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks/tiering-disabled -Diagnostic
 
       - name: Upload performance and allocation measurements

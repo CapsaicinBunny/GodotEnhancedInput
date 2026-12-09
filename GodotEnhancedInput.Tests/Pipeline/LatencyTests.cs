@@ -276,8 +276,10 @@ public sealed class LatencyTests(EngineFixture fixture)
     [Fact(Explicit = true)]
     public void Latency_WallClock()
     {
+        string selectedWorkload = System.Environment.GetEnvironmentVariable("GEI_LATENCY_WORKLOAD");
         foreach (var workload in new[] { "idle", "steady motion", "burst of 32 key events", "context switch every tick" })
         {
+            if (!string.IsNullOrEmpty(selectedWorkload) && workload != selectedWorkload) continue;
             var system = new EnhancedInput { TickMode = TickMode.Manual };
             var window = new Window { Visible = false };
             fixture.Tree.Root.AddChild(window);

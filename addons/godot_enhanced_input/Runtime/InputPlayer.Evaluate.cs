@@ -326,6 +326,15 @@ internal partial class InputPlayer : IChannelMask
                 program.SettledKind = kind;
                 SleepFinalProgram(program, state);
             }
+            else if (_finalStep && _canSleep && program?.CanSleep == true && !anyEvaluated && cut == null &&
+                state.InputCut == InputEndReason.Blocked && state.PreviousPhase == TriggerPhase.Idle &&
+                state.Events == ActionEvents.None && state.InputEdges == InputEdges.None && !action.KeepBufferedWhenCanceled)
+            {
+                // Repeated suppression resets memories to the same state. A mask or enable change
+                // wakes this action, including when the key stays held across that change.
+                program.SettledIdle = true;
+                SleepFinalProgram(program, state, neutralChecked: true);
+            }
             if (trace != null) EndActionTrace(trace, state, cut);
         }
         finally
@@ -355,7 +364,7 @@ internal partial class InputPlayer : IChannelMask
     // visible. Check live configuration because scripts may edit resources between evaluations.
     private bool TryAdvanceSettled(ActionProgram program, ActionState state)
     {
-        if (!_finalStep || _profileFrame != null || _layout != null || Raw.AnyCanceled) return false;
+        if (state.InputCut != null || !_finalStep || _profileFrame != null || _layout != null || Raw.AnyCanceled) return false;
         var action = program.Action;
         if (action.ValueKind != program.SettledKind || IsDisabled(action) || (IsTreePaused && !action.TriggerWhenPaused) ||
             (action.Stages.Modifiers?.Count ?? 0) != 0 || (action.Stages.Triggers?.Count ?? 0) != 0 ||
