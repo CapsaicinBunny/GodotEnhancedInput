@@ -159,6 +159,9 @@ public readonly record struct SourceKey(RawKind Kind, long Code, int Device, str
     /// <summary>The pointer's ray through the view camera: its origin or its direction.</summary>
     public static SourceKey ForPointerRay(bool direction, long pointer = 0) => new(direction ? RawKind.PointerRayDirection : RawKind.PointerRayOrigin, pointer, AnyDevice, null);
 
+    internal bool IsKeyboardMouse => IsKey || Kind is RawKind.MouseButton or RawKind.MouseMotion or RawKind.MouseScreenMotion
+        or RawKind.MousePosition or RawKind.MouseWheel;
+
     /// <summary>True for joypad channels, which are stored per device.</summary>
     public bool IsJoypad => Kind is RawKind.JoyButton or RawKind.JoyAxis or RawKind.JoyTouchpad || (Kind == RawKind.Motion && Device != Handheld);
 

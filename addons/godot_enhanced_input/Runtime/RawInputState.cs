@@ -146,6 +146,7 @@ public sealed partial class RawInputState
     internal bool WritingFed;
 
     private readonly HashSet<SourceKey> _fed = new();
+    private bool _hasUnorderedKeyboardMouseValue;
 
     public void Set(in SourceKey key, Vector4 value)
     {
@@ -182,6 +183,10 @@ public sealed partial class RawInputState
             }
         }
 
+        // A fixed keyboard or mouse channel is its own provenance unless its magnitude
+        // can be unordered. Keep the general lookup after a raw write that can do so.
+        if (!_hasUnorderedKeyboardMouseValue && float.IsNaN(value.X + value.Y + value.Z + value.W) && key.IsKeyboardMouse)
+            _hasUnorderedKeyboardMouseValue = true;
         _current[key] = value;
         if (WritingFed) _fed.Add(key);
         else if (_fed.Count != 0) _fed.Remove(key);

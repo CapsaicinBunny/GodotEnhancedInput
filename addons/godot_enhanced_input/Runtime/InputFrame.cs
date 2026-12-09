@@ -287,7 +287,38 @@ internal sealed class FrameData
 
     internal sealed class PublishedFacts
     {
-        public ActionFacts Facts;
+        private ActionStateFacts _status;
+        private InputProvenance _provenance;
+        private StructuredValue _structured;
+
+        private sealed class StructuredValue
+        {
+            public ActionValue Value;
+        }
+
+        public ActionFacts Facts => new(_status, _structured is { } sample ? sample.Value : new ActionValue(_status.Kind, _status.NumericValue), _provenance);
+
+        public void Capture(ActionState state, SourceKey? source, InputDeviceInfo device)
+        {
+            _status = state.FrameFacts;
+            _provenance = new InputProvenance(state.SourceBinding, state.SourceContext, source, device, false);
+            if (state.HasStructuredValue)
+            {
+                (_structured ??= new StructuredValue()).Value = state.Value;
+                return;
+            }
+            _structured = null;
+        }
+
+        public void Clear()
+        {
+            _provenance = default;
+            _status = default;
+            _structured = null;
+            Registered = false;
+            CapturedSettled = false;
+        }
+
         public bool Registered;
         public bool CapturedSettled;
         public ulong Step;
@@ -366,18 +397,19 @@ internal sealed class FrameData
     internal const int MaxPendingEvents = 256;
 
     /// <summary>A view made after a tick starts with that tick, so its first read is not empty (players only).</summary>
-    public void Seed(EnhancedInputAction action, ActionState state, ulong tick, in ActionFacts facts)
+    public void Seed(EnhancedInputAction action, ActionState state, ulong tick, InputPlayer runtime)
     {
         Collect(action, state, tick);
         if (_pending.Remove(action, out var entry))
         {
-            FactsSlot(state).Facts = facts;
+            var source = runtime.SourceOf(state);
+            FactsSlot(state).Capture(state, source, runtime.DeviceOf(source));
             _published[action] = entry;
         }
     }
 
     /// <summary>Starts a publication: what was collected becomes visible; the facts of each action follow.</summary>
-    public void BeginPublish()
+    private void BeginPublish()
     {
         foreach (var entry in _published.Values)
         {
@@ -387,27 +419,41 @@ internal sealed class FrameData
         _published.Clear();
         (_published, _pending) = (_pending, _published);
         foreach (var action in _retireAtPublish)
-            if (_facts.Remove(action, out var retired))
-            {
-                retired.Registered = false;
-                retired.CapturedSettled = false;
-                retired.Facts = default;
-            }
+            if (_facts.Remove(action, out var retired)) retired.Clear();
         _retireAtPublish.Clear();
         Epoch++;
     }
 
-    /// <summary>Records an action's state at the publication.</summary>
-    public void Capture(ActionState state, SourceKey? source, InputDeviceInfo device)
+    /// <summary>Publishes the frame's events and facts together.</summary>
+    public void Publish(Dictionary<EnhancedInputAction, ActionState>.ValueCollection states, RawInputState raw, EnhancedInput host)
     {
-        var slot = FactsSlot(state);
-        // A settled action with no source has no live device or channel to resolve. Its facts
-        // stay valid until it evaluates again or an explicit ownership change invalidates them.
-        bool settled = state.SettledClock != null && state.SourceKeys == null;
-        if (settled && slot.CapturedSettled && slot.Step == state.ResolvedTick) return;
-        slot.Facts = new ActionFacts(state, source, device);
-        slot.CapturedSettled = settled;
-        slot.Step = state.ResolvedTick;
+        BeginPublish();
+        bool physics = Loop == InputLoop.Physics;
+        InputDeviceInfo keyboardMouse = null;
+        foreach (var state in states)
+        {
+            var slot = physics ? state.PhysicsFacts : state.ProcessFacts;
+            if (slot == null || !slot.Registered) slot = FactsSlot(state);
+
+            var keys = state.SourceKeys;
+            // Source-less settled actions have nothing to resolve until the next state or owner change.
+            bool settled = keys == null && state.SettledClock != null;
+            if (settled && slot.CapturedSettled && slot.Step == state.ResolvedTick) continue;
+
+            SourceKey? source = null;
+            InputDeviceInfo device = null;
+            if (keys != null && raw.TryStrongestChannel(keys, out var key))
+            {
+                source = key;
+                if (host is not null)
+                    device = key.IsKeyboardMouse
+                        ? keyboardMouse ??= host.GetDeviceForChannel(key)
+                        : host.GetDeviceForChannel(key);
+            }
+            slot.Capture(state, source, device);
+            slot.CapturedSettled = settled;
+            slot.Step = state.ResolvedTick;
+        }
     }
 
     private PublishedFacts FactsSlot(ActionState state)

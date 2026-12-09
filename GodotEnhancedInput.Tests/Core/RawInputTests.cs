@@ -46,6 +46,27 @@ public class RawInputTests
     }
 
     [Fact]
+    public void AKeyWithAnUnorderedMagnitudeUsesTheGeneralProvenanceLookup()
+    {
+        var raw = new RawInputState();
+        var key = SourceKey.ForKey(Key.W);
+        var keys = new[] { key };
+
+        Assert.True(raw.TryStrongestChannel(keys, out var known));
+        Assert.Equal(key, known);
+
+        raw.Set(key, new Vector4(0f, float.NaN, 0f, 0f));
+        Assert.True(raw.TryStrongestChannel(keys, out var unordered));
+        Assert.Equal(default(SourceKey), unordered);
+
+        raw.Set(key, Vector4.Zero);
+        var changed = new List<SourceKey>();
+        while (raw.NextEventStep(changed, out _)) raw.EndStep();
+        Assert.True(raw.TryStrongestChannel(keys, out var restored));
+        Assert.Equal(key, restored);
+    }
+
+    [Fact]
     public void Key_MatchesPhysicalKeycode_ByDefault()
     {
         var (rig, action) = Single(InputSource.ForKey(Key.W));

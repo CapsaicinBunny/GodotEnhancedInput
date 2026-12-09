@@ -175,35 +175,32 @@ public sealed class ActionSnapshot
 /// </summary>
 internal readonly struct ActionFacts
 {
-    public readonly bool Exists;
-    public readonly TriggerPhase Phase, PreviousPhase;
+    internal readonly ActionStateFacts Status;
     public readonly ActionValue Value;
-    public readonly bool IsInputDown, IsTracked;
-    public readonly InputEndReason EndReason;
-    public readonly double ElapsedSeconds, TriggeredSeconds, LastTriggeredTime, LastChangeTime;
-    public readonly ulong ActivationCount;
     /// <summary>The binding address, exact channel and device when the facts were taken.</summary>
     public readonly InputProvenance Provenance;
 
-    public readonly ExplicitOwner ExplicitOwner;
+    public bool Exists => Status.Exists;
+    public TriggerPhase Phase => Status.Phase;
+    public TriggerPhase PreviousPhase => Status.PreviousPhase;
+    public bool IsInputDown => Status.IsInputDown;
+    public bool IsTracked => Status.IsTracked;
+    public InputEndReason EndReason => Status.EndReason;
+    public double ElapsedSeconds => Status.ElapsedSeconds;
+    public double TriggeredSeconds => Status.TriggeredSeconds;
+    public double LastTriggeredTime => Status.LastTriggeredTime;
+    public double LastChangeTime => Status.LastChangeTime;
+    public ulong ActivationCount => Status.ActivationCount;
+    public ExplicitOwner ExplicitOwner => Status.ExplicitOwner;
 
     public ActionFacts(ActionState state, SourceKey? source, InputDeviceInfo device = null)
+        : this(state.FrameFacts, state.Value, new InputProvenance(state.SourceBinding, state.SourceContext, source, device, false)) { }
+
+    internal ActionFacts(in ActionStateFacts status, in ActionValue value, in InputProvenance provenance)
     {
-        Exists = true;
-        Phase = state.Phase;
-        PreviousPhase = state.PreviousPhase;
-        Value = state.Value;
-        IsInputDown = state.IsInputDown;
-        IsTracked = state.IsTracked;
-        EndReason = state.EndReason;
-        ElapsedSeconds = state.ElapsedSeconds;
-        TriggeredSeconds = state.TriggeredSeconds;
-        LastTriggeredTime = state.LastTriggeredTime;
-        LastChangeTime = state.LastChangeTime;
-        ActivationCount = state.TriggerCount;
-        Provenance = new InputProvenance(state.SourceBinding, state.SourceContext, source, device, false);
-        ExplicitOwner = state.ExplicitOwnerIsInjection ? ExplicitOwner.Injection
-            : state.ExplicitOwnerAddress.IsValid ? ExplicitOwner.Of(state.ExplicitOwnerAddress) : default;
+        Status = status;
+        Value = value;
+        Provenance = provenance;
     }
 
     /// <summary>An action with no state: idle, with the zero value of its kind.</summary>
@@ -213,11 +210,27 @@ internal readonly struct ActionFacts
     {
         this = default;
         Value = ActionValue.Zero(action?.ValueKind ?? ActionValueKind.Digital);
-        LastTriggeredTime = double.NegativeInfinity;
+        Status = new ActionStateFacts { LastTriggeredTime = double.NegativeInfinity };
     }
 
     /// <summary>The value with its tracking, validity and change time.</summary>
     public InputSample Sample => Exists ? new InputSample(Value, IsTracked, IsTracked || Value.IsNonZero, LastChangeTime) : new InputSample(Value, false, false, 0);
+}
+
+/// <summary>The small, value-independent part of an action read or frame publication.</summary>
+internal struct ActionStateFacts
+{
+    public bool Exists, IsInputDown, IsTracked, ExplicitOwnerIsInjection;
+    public TriggerPhase Phase, PreviousPhase;
+    public InputEndReason EndReason;
+    public double ElapsedSeconds, TriggeredSeconds, LastTriggeredTime, LastChangeTime;
+    public ulong ActivationCount;
+    public ActionValueKind Kind;
+    public Godot.Vector4 NumericValue;
+    public BindingAddress ExplicitOwnerAddress;
+
+    public readonly ExplicitOwner ExplicitOwner => ExplicitOwnerIsInjection ? ExplicitOwner.Injection
+        : ExplicitOwnerAddress.IsValid ? ExplicitOwner.Of(ExplicitOwnerAddress) : default;
 }
 
 /// <summary>Exact event counts kept beside a bounded log (<see cref="FrameData"/>).</summary>

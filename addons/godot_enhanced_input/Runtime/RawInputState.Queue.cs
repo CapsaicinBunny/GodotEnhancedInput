@@ -410,6 +410,11 @@ public sealed partial class RawInputState
     {
         exact = default;
         if (keys == null || keys.Length == 0) return false;
+        if (keys.Length == 1 && !_hasUnorderedKeyboardMouseValue && keys[0].IsKeyboardMouse)
+        {
+            exact = keys[0];
+            return true;
+        }
         float best = -1f;
         for (int i = 0; i < keys.Length; i++)
         {

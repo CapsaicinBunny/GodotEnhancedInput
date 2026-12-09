@@ -42,7 +42,7 @@ internal partial class InputPlayer
             data = new FrameData(loop);
             if (_tick > 0)
                 foreach (var pair in _states)
-                    if (pair.Value.LastTick == _tick) data.Seed(pair.Key, pair.Value, _tick, FactsOf(pair.Value));
+                    if (pair.Value.LastTick == _tick) data.Seed(pair.Key, pair.Value, _tick, this);
             foreach (var pair in _dormantStates) data.Retire(pair.Key, FactsOf(pair.Value));   // once, when the view is made
             if (physics) _physicsData = data;
             else _processData = data;
@@ -84,19 +84,7 @@ internal partial class InputPlayer
     {
         var data = loop == InputLoop.Physics ? _physicsData : _processData;
         if (data == null) return;
-        data.BeginPublish();
-        var host = IsInstanceValid(_host) ? _host : null;
-        InputDeviceInfo keyboardMouse = null;
-        foreach (var state in _states.Values)
-        {
-            var source = SourceOf(state);
-            InputDeviceInfo device = null;
-            if (host != null && source is { } key)
-                device = EnhancedInput.IsKeyboardMouseChannel(key)
-                    ? keyboardMouse ??= host.GetDeviceForChannel(key)
-                    : host.GetDeviceForChannel(key);
-            data.Capture(state, source, device);
-        }
+        data.Publish(_states.Values, Raw, IsInstanceValid(_host) ? _host : null);
     }
 
     /// <summary>
