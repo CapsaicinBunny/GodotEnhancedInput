@@ -6,6 +6,8 @@ While the value is actuated, triggers in pulses: on the first tick (if `PulseTri
 
 With `PulseTrigger.InitialDelaySeconds` it repeats like a held key in a text field: the press, a longer pause, then quick repeats. Without the start pulse it is a long press that then repeats.
 
+Each evaluation reports at most one pulse. When more than one interval elapses, the remaining time carries forward into later evaluations. Releasing the input clears that accumulated time.
+
 [API reference for PulseTrigger](xref:GodotEnhancedInput.PulseTrigger).
 
 ## Inspector settings
