@@ -20,9 +20,17 @@ rules, so a hold can trigger later. A canceled action may have lost its device o
 context while held. Use the snapshot and event reason to distinguish cancellation
 from normal completion. See [triggers](triggers.md) for the trigger rules.
 
+For gameplay that follows configured triggers, use `WasTriggered`. With a half-second
+Hold, `WasPressed` is true on the initial edge and `WasTriggered` becomes true once
+the hold requirement is met.
+
 Frame views follow the latest publication for their loop. Read `GetState(action)`
 to keep the action snapshot from one publication. Edges are accumulated between
 publications, so a press between physics steps can still be read at the next step.
+Keeping a reference to an `InputFrame` keeps the live view. Keep the `ActionSnapshot`
+returned by `GetState(action)` when you need to retain that publication's data.
+Buffered queries such as `user.WasTriggeredWithin` and `user.ConsumeTriggered`
+operate on the user's activation state shared by both loops.
 
 C# uses `Read<T>(action)` with the action's value type. Use `TryRead<T>(action, out var value)`
 when a sample may be absent. Use untyped `Read(action)` for an `ActionValue`. GDScript
@@ -55,6 +63,12 @@ For an individual callback, store the subscription returned by `user.OnTriggered
 and dispose it when the listener leaves. In GDScript, connect the `ActionTriggered` signal
 forwarded by `InputUserNode` and filter on the action resource. If connecting to `InputUser`
 directly, call `set_emit_action_signals(true)` to enable its action signals.
+
+Release a subscription to end that callback. `user.UnbindAll(action)` ends all
+subscriptions for that action on the user, including subscriptions held by other scopes.
+Release a context handle to end its individual hold. `user.RemoveContext(context)`
+ends every hold for that context, and `user.ClearContexts()` ends every active context
+on the user. Use the handle or scope when cleanup should affect only your own work.
 
 ## Feed input and inject values
 
