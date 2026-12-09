@@ -3,6 +3,11 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [1.0.0-alpha.2] — Phase 4 runtime and documentation
+
+- Optimized input routing, action evaluation, and frame publication while preserving the Phase 3 public API. [PR #29](https://github.com/CapsaicinBunny/GodotEnhancedInput/pull/29)
+- Updated the architecture, API reference, and C# and GDScript examples for the shipped runtime. [PR #49](https://github.com/CapsaicinBunny/GodotEnhancedInput/pull/49)
+
 ## [1.0.0-alpha.1] — Phase 3 and the user-based input API
 
 ### Added
