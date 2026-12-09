@@ -182,7 +182,9 @@ public class ContextTests
 
         // The action's own stack is live even when the compiled binding stays the same.
         int compiles = rig.Player.PlanCompileCount;
-        action.Modifiers.Add(new ConstantInputModifier());
+        var modifiers = action.Modifiers;
+        rig.Tick();
+        modifiers.Add(new ConstantInputModifier());
         rig.Tick();
         Assert.Equal(1f, state.Value.AsFloat());
         Assert.Equal(compiles, rig.Player.PlanCompileCount);
@@ -193,6 +195,24 @@ public class ContextTests
         profiler.IncludeIdle = true;
         rig.Tick();
         Assert.NotNull(profiler.Latest.Final(action.Name));
+    }
+
+    [Fact]
+    public void FinalSchedulerWakesWhenASourceChangesToAnAlreadyHeldKey()
+    {
+        var action = Make.Action("shortcut");
+        var source = InputSource.ForKey(Key.A);
+        using var rig = new Rig().Add(Make.Context("Gameplay", Make.Bind(action, source)));
+        rig.Tick(3);
+        rig.Press(Key.B).Tick();
+        var state = rig.Player.GetState(action);
+        Assert.True(state.EvalTick < rig.Player.TickCount);
+        Assert.False(rig.Player.WasTriggered(action));
+
+        source.Key = Key.B;
+        rig.Tick();
+        Assert.Equal(1, rig.Player.LastTickSteps);
+        Assert.True(rig.Player.WasTriggered(action));
     }
 
     [Fact]

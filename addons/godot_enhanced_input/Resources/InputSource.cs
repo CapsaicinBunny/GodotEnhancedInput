@@ -23,7 +23,7 @@ public partial class InputSource : Resource
         get => _kind;
         set
         {
-            if (_kind == SourceKind.Key || value == SourceKind.Key) EnhancedInputAction.InvalidateEvaluation();
+            if (_kind == SourceKind.Key || value == SourceKind.Key) ActionEvaluationStages.Invalidate();
             _kind = value;
             NotifyPropertyListChanged();
         }
@@ -33,18 +33,23 @@ public partial class InputSource : Resource
     [Export]
     public KeyMatch KeyMatch
     {
-        get => _keyMatch;
+        get => _keySettings.Match;
         set
         {
-            if (_keyMatch == value) return;
-            _keyMatch = value;
-            if (_kind == SourceKind.Key) EnhancedInputAction.InvalidateEvaluation();
+            if (_keySettings.Match == value) return;
+            _keySettings.Match = value;
+            if (_kind == SourceKind.Key) ActionEvaluationStages.Invalidate();
         }
     }
 
-    private KeyMatch _keyMatch = KeyMatch.Physical;
-
     private Key _key = Key.None;
+    private KeySettings _keySettings = new();
+
+    private struct KeySettings()
+    {
+        public KeyMatch Match = KeyMatch.Physical;
+        public KeyLocation Side = KeyLocation.Unspecified;
+    }
 
     /// <summary>
     /// For two opposing inputs on one axis (the left/right keys of <see cref="SourceKind.KeyAxis1D"/> and
@@ -66,7 +71,7 @@ public partial class InputSource : Resource
             if (_key == value) return;
             bool sidedChanged = IsSidedKey(_key) != IsSidedKey(value);
             _key = value;
-            if (_kind == SourceKind.Key) EnhancedInputAction.InvalidateEvaluation();
+            if (_kind == SourceKind.Key) ActionEvaluationStages.Invalidate();
             if (sidedChanged) NotifyPropertyListChanged();
         }
     }
@@ -81,16 +86,14 @@ public partial class InputSource : Resource
     [Export]
     public KeyLocation KeySide
     {
-        get => _keySide;
+        get => _keySettings.Side;
         set
         {
-            if (_keySide == value) return;
-            _keySide = value;
-            if (_kind == SourceKind.Key) EnhancedInputAction.InvalidateEvaluation();
+            if (_keySettings.Side == value) return;
+            _keySettings.Side = value;
+            if (_kind == SourceKind.Key) ActionEvaluationStages.Invalidate();
         }
     }
-
-    private KeyLocation _keySide = KeyLocation.Unspecified;
 
     /// <summary>Key giving +1 for <see cref="SourceKind.KeyAxis1D"/>, or +X for <see cref="SourceKind.KeyAxis2D"/>.</summary>
     [Export] public Key PositiveKey { get; set; } = Key.D;

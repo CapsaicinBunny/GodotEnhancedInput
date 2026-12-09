@@ -177,9 +177,9 @@ internal partial class InputPlayer
     }
 
     // The action's own lists and accumulation in the layout (the action's own when no layout is used: no lookup).
-    private Godot.Collections.Array<InputModifier> ActionModifiers(EnhancedInputAction action) => _layout == null ? action.ModifierStages : GetEffectiveActionSettings(action).Modifiers;
+    private Godot.Collections.Array<InputModifier> ActionModifiers(EnhancedInputAction action) => _layout == null ? action.Stages.Modifiers : GetEffectiveActionSettings(action).Modifiers;
 
-    private Godot.Collections.Array<InputTrigger> ActionTriggers(EnhancedInputAction action) => _layout == null ? action.TriggerStages : GetEffectiveActionSettings(action).Triggers;
+    private Godot.Collections.Array<InputTrigger> ActionTriggers(EnhancedInputAction action) => _layout == null ? action.Stages.Triggers : GetEffectiveActionSettings(action).Triggers;
 
     private Godot.Collections.Array<ActionEvent> ActionEventsOf(EnhancedInputAction action) => _layout == null ? action.Events : GetEffectiveActionSettings(action).Events;
 

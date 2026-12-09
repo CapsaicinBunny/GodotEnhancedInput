@@ -16,31 +16,31 @@ public partial class EnhancedInput
         public readonly Dictionary<Window, List<UserState>> Windows = new();
         public readonly Dictionary<InputDeviceInfo, List<UserState>> Claims = new();
         public readonly List<UserState> Joypads = new(), UnclaimedJoypads = new(), XR = new(), OtherBackends = new();
-    }
 
-    private void RebuildRouteRecipients()
-    {
-        var next = new RouteRecipients();
-        foreach (var state in _world.Open)
+        public static RouteRecipients Compile(IReadOnlyList<UserState> users)
         {
-            if (!state.IsOpen || state.Route.IsManual) continue;
-            var route = state.Route;
-            if (route.Window is { } window) AddRecipient(next.Windows, window, state);
-            var devices = route.Devices;
-            for (int i = 0; i < devices.Count; i++) AddRecipient(next.Claims, devices[i], state);
-            switch (route.Filter)
+            var next = new RouteRecipients();
+            foreach (var state in users)
             {
-                case DeviceFilter.AnyJoypad: next.Joypads.Add(state); break;
-                case DeviceFilter.UnclaimedJoypads: next.UnclaimedJoypads.Add(state); break;
-                case DeviceFilter.AnyXR: next.XR.Add(state); break;
-                case DeviceFilter.AnyBackendDevice:
-                    next.XR.Add(state);
-                    next.OtherBackends.Add(state);
-                    break;
+                if (!state.IsOpen || state.Route.IsManual) continue;
+                var route = state.Route;
+                if (route.Window is { } window) AddRecipient(next.Windows, window, state);
+                var devices = route.Devices;
+                for (int i = 0; i < devices.Count; i++) AddRecipient(next.Claims, devices[i], state);
+                switch (route.Filter)
+                {
+                    case DeviceFilter.AnyJoypad: next.Joypads.Add(state); break;
+                    case DeviceFilter.UnclaimedJoypads: next.UnclaimedJoypads.Add(state); break;
+                    case DeviceFilter.AnyXR: next.XR.Add(state); break;
+                    case DeviceFilter.AnyBackendDevice:
+                        next.XR.Add(state);
+                        next.OtherBackends.Add(state);
+                        break;
+                }
             }
+            // Once published these lists are immutable, including during a callback that changes routes.
+            return next;
         }
-        // Once published these lists are immutable, including during a callback that changes routes.
-        _recipients = next;
     }
 
     private static void AddRecipient<TKey>(Dictionary<TKey, List<UserState>> routes, TKey key, UserState state)
@@ -118,7 +118,7 @@ public partial class EnhancedInput
         return device.Kind switch
         {
             InputDeviceKind.Joypad => _recipients.Joypads.Count > 0 ? _recipients.Joypads : _recipients.UnclaimedJoypads,
-            InputDeviceKind.Custom => device.DeviceType == XRInputBackend.DeviceType ? _recipients.XR : _recipients.OtherBackends,
+            InputDeviceKind.Custom => InputRoute.FilterMatches(DeviceFilter.AnyXR, device) ? _recipients.XR : _recipients.OtherBackends,
             _ => NoRouteTargets,
         };
     }
@@ -239,13 +239,16 @@ public partial class EnhancedInput
     private bool Pushed((InputDeviceInfo, string, int) control, bool past) => past ? _unclaimedPushed.Add(control) : _unclaimedPushed.Remove(control) && false;
 
     /// <summary>
-    /// Notifies a join listener when an unrouted backend control is pushed past half. Tracked
-    /// streams are excluded by the caller.
+    /// Notifies a join listener when an unrouted backend control is pushed past half.
     /// </summary>
-    private void ReportUnclaimedBackendUse(InputDeviceInfo device, string control, Vector4 value, bool clear)
+    private bool UnclaimedBackendUse(string deviceType, int runtime, string control, Vector4 value, bool tracked, bool clear)
     {
-        if (device != null && Pushed((device, control, -1), !clear && value.LengthSquared() >= 0.25f))
+        if (tracked) return false;
+        var device = GetCustomDevice(deviceType, runtime);
+        if (device == null || RecipientsOf(device).Count != 0) return false;
+        if (Pushed((device, control, -1), !clear && value.LengthSquared() >= 0.25f))
             EmitSignal(SignalName.UnclaimedDeviceUsed, device, default(Variant));
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -302,7 +305,7 @@ public partial class EnhancedInput
     {
         var before = Reached();
         foreach (var (state, route) in changes) state.Route = route;
-        RebuildRouteRecipients();
+        _recipients = RouteRecipients.Compile(_world.Open);
         var after = Reached();
         foreach (var (state, had) in before)
         {

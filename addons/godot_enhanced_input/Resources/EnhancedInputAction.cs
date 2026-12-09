@@ -78,7 +78,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
         {
             if (_valueKind == value) return;
             _valueKind = value;
-            InvalidateEvaluation();
+            ActionEvaluationStages.Invalidate();
             NotifyPropertyListChanged();   // show the settings of the new kind
         }
     }
@@ -134,33 +134,19 @@ public partial class EnhancedInputAction : EnhancedInputResource
     [Export]
     public Array<InputModifier> Modifiers
     {
-        get { ShareStages(); return ModifierStages; }
-        set { ShareStages(); ModifierStages = value; }
+        get { Stages.Share(); return Stages.Modifiers; }
+        set { Stages.Share(); Stages.Modifiers = value; }
     }
 
     /// <summary>Triggers evaluated on the combined value; they gate the bindings' phase.</summary>
     [Export]
     public Array<InputTrigger> Triggers
     {
-        get { ShareStages(); return TriggerStages; }
-        set { ShareStages(); TriggerStages = value; }
+        get { Stages.Share(); return Stages.Triggers; }
+        set { Stages.Share(); Stages.Triggers = value; }
     }
 
-    internal Array<InputModifier> ModifierStages { get; private set; } = new();
-    internal Array<InputTrigger> TriggerStages { get; private set; } = new();
-    internal bool StagesShared { get; private set; }
-
-    private static int _evaluationVersion;
-    internal static int EvaluationVersion => System.Threading.Volatile.Read(ref _evaluationVersion);
-    internal static void InvalidateEvaluation() => System.Threading.Interlocked.Increment(ref _evaluationVersion);
-
-    // Godot arrays can change through any alias. Once exposed, an action keeps the polling path.
-    private void ShareStages()
-    {
-        if (StagesShared) return;
-        StagesShared = true;
-        InvalidateEvaluation();
-    }
+    internal ActionEvaluationStages Stages = new();
 
     /// <summary>
     /// The action's events, shared by all its bindings: run at its moments (started, triggered…), at its macros' moments
@@ -290,4 +276,24 @@ public partial class EnhancedInputAction : EnhancedInputResource
 
     /// <inheritdoc/>
     public override string ToString() => string.IsNullOrEmpty(Name) ? $"EnhancedInputAction#{GetInstanceId()}" : Name;
+}
+
+/// <summary>The action's stage settings and scheduler invalidation, kept off the Godot script surface.</summary>
+internal struct ActionEvaluationStages()
+{
+    public Array<InputModifier> Modifiers = new();
+    public Array<InputTrigger> Triggers = new();
+    public bool Shared;
+
+    private static int _version;
+    internal static int Version => System.Threading.Volatile.Read(ref _version);
+    internal static void Invalidate() => System.Threading.Interlocked.Increment(ref _version);
+
+    // Godot arrays can change through any alias. Once exposed, an action keeps polling the lists.
+    public void Share()
+    {
+        if (Shared) return;
+        Shared = true;
+        Invalidate();
+    }
 }

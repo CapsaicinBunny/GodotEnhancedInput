@@ -277,7 +277,7 @@ public partial class EnhancedInput
         var targets = RecipientsOf(device);
         if (targets.Count == 0)
         {
-            if (!tracked) ReportUnclaimedBackendUse(device, control, value, clear);
+            UnclaimedBackendUse(deviceType, runtime, control, value, tracked, clear);
             return;
         }
         var key = SourceKey.ForDeviceControl(deviceType, control, runtime);

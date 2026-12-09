@@ -495,8 +495,8 @@ internal partial class InputPlayer
                 foreach (var trigger in compiled.Triggers) collector.Trigger(trigger);
                 foreach (var modifier in compiled.Modifiers) collector.Modifier(modifier);
             }
-            var actionTriggers = _layout != null || action.StagesShared ? ActionTriggers(action) : null;
-            var actionModifiers = _layout != null || action.StagesShared ? ActionModifiers(action) : null;
+            var actionTriggers = _layout != null || action.Stages.Shared ? ActionTriggers(action) : null;
+            var actionModifiers = _layout != null || action.Stages.Shared ? ActionModifiers(action) : null;
             if (ReadsOtherActions(actionTriggers) || ModifiersReadOtherActions(actionModifiers))
             {
                 reads = true;
@@ -751,7 +751,7 @@ internal partial class InputPlayer
 
     private void RefreshFinalWork()
     {
-        var version = (EnhancedInputAction.EvaluationVersion, _actionEnableVersion, Raw.KeyEvaluationVersion, _blockRank, _maskVersion);
+        var version = (ActionEvaluationStages.Version, _actionEnableVersion, Raw.KeyEvaluationVersion, _blockRank, _maskVersion);
         _canSleep = _profileFrame == null && _layout == null && _injections.Count == 0 && _injectionCuts.Count == 0 && !IsTreePaused;
         if (_sleepingPrograms != 0 && (!_canSleep || version != _sleepVersion)) ResetFinalWork();
         _sleepVersion = version;
@@ -773,7 +773,7 @@ internal partial class InputPlayer
 
     private void SleepFinalProgram(ActionProgram program, ActionState state, bool neutralChecked = false)
     {
-        if (!_canSleep || !program.CanSleep || program.Action.StagesShared || program.PlanIndex >= _planActions.Count ||
+        if (!_canSleep || !program.CanSleep || program.Action.Stages.Shared || program.PlanIndex >= _planActions.Count ||
             !ReferenceEquals(_planActions[program.PlanIndex], program)) return;
 
         // Even an edit made without RefreshBindings can change which key the source actually reads.
@@ -818,7 +818,7 @@ internal partial class InputPlayer
 
             // Custom code can edit settings, pause the tree or inject input during evaluation.
             // Keep the original traversal order when such a change wakes the remaining slots.
-            if (_sleepingPrograms != 0 && (!program.CanSettle || program.Action.StagesShared))
+            if (_sleepingPrograms != 0 && (!program.CanSettle || program.Action.Stages.Shared))
                 RefreshFinalWork();
         }
         _settledClock.Tick = _tick;

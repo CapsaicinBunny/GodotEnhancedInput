@@ -358,7 +358,7 @@ internal partial class InputPlayer : IChannelMask
         if (!_finalStep || _profileFrame != null || _layout != null || Raw.AnyCanceled) return false;
         var action = program.Action;
         if (action.ValueKind != program.SettledKind || IsDisabled(action) || (IsTreePaused && !action.TriggerWhenPaused) ||
-            (action.ModifierStages?.Count ?? 0) != 0 || (action.TriggerStages?.Count ?? 0) != 0 ||
+            (action.Stages.Modifiers?.Count ?? 0) != 0 || (action.Stages.Triggers?.Count ?? 0) != 0 ||
             (_injections.Count != 0 && _injections.ContainsKey(action)) ||
             (_injectionCuts.Count != 0 && _injectionCuts.ContainsKey(action)))
             return false;
