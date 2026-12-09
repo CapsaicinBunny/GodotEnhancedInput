@@ -136,7 +136,10 @@ public sealed class RecordedTick
     /// <summary>The tick's time step, in seconds.</summary>
     public double Delta { get; set; }
     /// <summary>The inputs received before the tick, in order.</summary>
-    public List<RecordedInput> Inputs { get; } = new();
+    public List<RecordedInput> Inputs => _inputs ??= new();
+
+    private List<RecordedInput> _inputs;
+    internal List<RecordedInput> ExistingInputs => _inputs;
 }
 
 /// <summary>
@@ -209,14 +212,17 @@ public sealed class InputRecording
         var ticks = new JsonArray();
         foreach (var tick in Ticks)
         {
-            var inputs = new JsonArray();
-            foreach (var input in tick.Inputs)
-            {
-                var node = WriteInput(input);
-                if (node != null) inputs.Add(node);
-            }
             var t = new JsonObject { ["dt"] = tick.Delta };
-            if (inputs.Count > 0) t["in"] = inputs;
+            if (tick.ExistingInputs is { Count: > 0 } recorded)
+            {
+                var inputs = new JsonArray();
+                foreach (var input in recorded)
+                {
+                    var node = WriteInput(input);
+                    if (node != null) inputs.Add(node);
+                }
+                if (inputs.Count > 0) t["in"] = inputs;
+            }
             ticks.Add(t);
         }
         var root = new JsonObject { ["format"] = FormatVersion, ["notes"] = Notes, ["ticks"] = ticks };

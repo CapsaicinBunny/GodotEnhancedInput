@@ -103,7 +103,7 @@ internal partial class InputPlayer
     {
         if (binding == null || _layout == null) return null;
         foreach (var context in GetKnownContexts())
-            if (context.Bindings.Contains(binding) || _layout.AddedBindings(context).Contains(binding)) return context;
+            if (context.BindingList.Items.Contains(binding) || _layout.AddedBindings(context).Contains(binding)) return context;
         return null;
     }
 
@@ -114,13 +114,23 @@ internal partial class InputPlayer
     public List<ActionBinding> GetBindings(EnhancedInputMappingContext context)
     {
         var list = new List<ActionBinding>();
-        if (context == null) return list;
-        foreach (var binding in context.Bindings)
-            if (binding != null && (_layout == null || ResolveBinding(binding, context).Enabled)) list.Add(binding);
+        if (context != null) CollectContextBindings(context, list);
+        return list;
+    }
+
+    private void CollectContextBindings(EnhancedInputMappingContext context, List<ActionBinding> into)
+    {
+        into.Clear();
+        var bindings = context.BindingList.Items;
+        int count = bindings.Count;
+        for (int i = 0; i < count; i++)
+        {
+            var binding = bindings[i];
+            if (binding != null && (_layout == null || ResolveBinding(binding, context).Enabled)) into.Add(binding);
+        }
         if (_layout != null)
             foreach (var binding in _layout.AddedBindings(context))
-                if (ResolveBinding(binding, context).Enabled) list.Add(binding);
-        return list;
+                if (ResolveBinding(binding, context).Enabled) into.Add(binding);
     }
 
     /// <summary>The triggers a binding has in the player's layout. <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.</summary>
@@ -167,9 +177,9 @@ internal partial class InputPlayer
     }
 
     // The action's own lists and accumulation in the layout (the action's own when no layout is used: no lookup).
-    private Godot.Collections.Array<InputModifier> ActionModifiers(EnhancedInputAction action) => _layout == null ? action.Modifiers : GetEffectiveActionSettings(action).Modifiers;
+    private Godot.Collections.Array<InputModifier> ActionModifiers(EnhancedInputAction action) => _layout == null ? action.Stages.Modifiers : GetEffectiveActionSettings(action).Modifiers;
 
-    private Godot.Collections.Array<InputTrigger> ActionTriggers(EnhancedInputAction action) => _layout == null ? action.Triggers : GetEffectiveActionSettings(action).Triggers;
+    private Godot.Collections.Array<InputTrigger> ActionTriggers(EnhancedInputAction action) => _layout == null ? action.Stages.Triggers : GetEffectiveActionSettings(action).Triggers;
 
     private Godot.Collections.Array<ActionEvent> ActionEventsOf(EnhancedInputAction action) => _layout == null ? action.Events : GetEffectiveActionSettings(action).Events;
 
@@ -195,14 +205,20 @@ internal partial class InputPlayer
         where TMemory : class, new()
     {
         int count = list?.Count ?? 0;
-        var current = new TEntry[count];
-        for (int i = 0; i < count; i++) current[i] = list[i];
         var before = entries ?? System.Array.Empty<TEntry>();
         bool same = before.Length == count && memories.Length >= count;
-        for (int i = 0; same && i < count; i++) same = ReferenceEquals(before[i], current[i]);
-        entries = current;
+        for (int i = 0; same && i < count; i++) same = ReferenceEquals(before[i], list[i]);
         if (same) return;
+        if (count == 0)
+        {
+            entries = System.Array.Empty<TEntry>();
+            memories = System.Array.Empty<TMemory>();
+            return;
+        }
 
+        var current = new TEntry[count];
+        for (int i = 0; i < count; i++) current[i] = list[i];
+        entries = current;
         var kept = new TMemory[count];
         var taken = new bool[before.Length];
         for (int i = 0; i < count; i++)

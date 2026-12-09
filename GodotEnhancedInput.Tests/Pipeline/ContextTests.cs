@@ -97,6 +97,317 @@ public class ContextTests
     }
 
     [Fact]
+    public void ConsumptionChangesOnAnActiveActionWithoutRecompiling()
+    {
+        var upper = Make.Action("Upper");
+        var lower = Make.Action("Lower");
+        using var rig = new Rig()
+            .Add(Make.Context("Gameplay", Make.Bind(lower, Key.Space)))
+            .Add(Make.Context("Overlay", Make.Bind(upper, Key.Space)), 10);
+
+        rig.Tick();
+        int compiles = rig.Player.PlanCompileCount;
+        rig.Press(Key.Space).Tick();
+        Assert.True(rig.Player.IsTriggered(upper));
+        Assert.False(rig.Player.IsTriggered(lower));
+
+        upper.ConsumeInput = false;
+        rig.Tick();
+        Assert.True(rig.Player.IsTriggered(lower));
+
+        upper.ConsumeInput = true;
+        rig.Tick();
+        Assert.True(rig.Player.WasCanceled(lower));
+        Assert.Equal(InputEndReason.Blocked, rig.Player.GetState(lower).EndReason);
+        Assert.Equal(compiles, rig.Player.PlanCompileCount);
+    }
+
+    [Theory]
+    [InlineData(KeyMatch.Logical)]
+    [InlineData(KeyMatch.Label)]
+    public void ConsumptionFollowsAKeyAliasWhenItMoves(KeyMatch match)
+    {
+        var upper = Make.Action("Upper");
+        var first = Make.Action("First");
+        var second = Make.Action("Second");
+        using var rig = new Rig()
+            .Add(Make.Context("Gameplay", Make.Bind(first, Key.B), Make.Bind(second, Key.C)))
+            .Add(Make.Context("Overlay", Make.Bind(upper, InputSource.ForKey(Key.A, match))), 10);
+
+        void Feed(Key physical, bool pressed) => rig.Player.FeedEvent(new InputEventKey
+        {
+            PhysicalKeycode = physical,
+            Keycode = match == KeyMatch.Logical ? Key.A : Key.None,
+            KeyLabel = match == KeyMatch.Label ? Key.A : Key.None,
+            Pressed = pressed,
+        });
+
+        rig.Tick();
+        int compiles = rig.Player.PlanCompileCount;
+        Feed(Key.B, true);
+        rig.Tick();
+        Assert.True(rig.Player.IsTriggered(upper));
+        Assert.False(rig.Player.IsTriggered(first));
+
+        Feed(Key.B, false);
+        rig.Tick();
+        Feed(Key.C, true);
+        rig.Press(Key.B).Tick();
+        Assert.True(rig.Player.IsTriggered(upper));
+        Assert.True(rig.Player.IsTriggered(first));
+        Assert.False(rig.Player.IsTriggered(second));
+        Assert.Equal(compiles, rig.Player.PlanCompileCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EditingAnAliasedBindingArrayRecompilesBeforeTheNextEvent(bool assignArray)
+    {
+        var menu = EnhancedInputMappingContext.Create("menu");
+        var added = Make.Action("added");
+        var opener = Make.Action("opener");
+        menu.Add(opener, InputSource.ForKey(Key.A));
+        var alias = assignArray ? new Godot.Collections.Array<ActionBinding> { Make.Bind(opener, Key.A) } : null;
+        if (alias != null) menu.Bindings = alias;
+        using var rig = new Rig().Add(menu).Tick(3);
+        rig.Player.Bind(opener, ActionEvents.Started, _ =>
+            (alias ?? menu.Bindings).Add(Make.Bind(added, Key.B)));
+
+        rig.Press(Key.A).Press(Key.B).Tick();
+
+        Assert.True(rig.Player.WasTriggered(added));
+        Assert.Equal(1UL, rig.Player.GetState(added).TriggerCount);
+    }
+
+    [Fact]
+    public void SettledKeyActionKeepsIdleFactsAndWakesOnLiveChanges()
+    {
+        var action = Make.Action("Shortcut");
+        var binding = Make.Bind(action, Key.Space);
+        binding.Triggers.Add(new PressedTrigger());
+        using var rig = new Rig().Add(Make.Context("Gameplay", binding));
+        rig.Tick(3);
+        var state = rig.Player.GetState(action);
+        Assert.Equal(rig.Player.TickCount, state.LastTick);
+        Assert.True(state.EvalTick < rig.Player.TickCount);
+        Assert.Same(binding, state.SourceBinding);
+        Assert.Equal(ActionEvents.None, state.Events);
+
+        rig.Press(Key.Space).Tick();
+        Assert.True(rig.Player.WasTriggered(action));
+        rig.Release(Key.Space).Tick(3);
+        Assert.Equal(rig.Player.TickCount, state.LastTick);
+        Assert.Equal(ActionEvents.None, state.Events);
+        Assert.Equal(InputEdges.None, state.InputEdges);
+
+        // The action's own stack is live even when the compiled binding stays the same.
+        int compiles = rig.Player.PlanCompileCount;
+        var modifiers = action.Modifiers;
+        rig.Tick();
+        modifiers.Add(new ConstantInputModifier());
+        rig.Tick();
+        Assert.Equal(1f, state.Value.AsFloat());
+        Assert.Equal(compiles, rig.Player.PlanCompileCount);
+        action.Modifiers.Clear();
+        rig.Tick(3);
+
+        var profiler = rig.Player.StartProfiling();
+        profiler.IncludeIdle = true;
+        rig.Tick();
+        Assert.NotNull(profiler.Latest.Final(action.Name));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FinalSchedulerWakesASuppressedActionWhenItsKeyStopsBeingConsumed(bool withModifier)
+    {
+        var lower = Make.Action("lower");
+        var higher = Make.Action("higher");
+        int modifiersRun = 0;
+        var binding = Make.Bind(lower, Key.Space, new PressedTrigger());
+        if (withModifier) binding.Modifiers.Add(new EditInputModifier { Edit = () => modifiersRun++ });
+        using var rig = new Rig()
+            .Add(Make.Context("Lower", binding))
+            .Add(Make.Context("Higher", Make.Bind(higher, Key.Space)), 10);
+
+        rig.Tick(3);
+        var state = rig.Player.GetState(lower);
+        Assert.True(state.EvalTick < rig.Player.TickCount);
+        Assert.Equal(InputEndReason.Blocked, state.InputCut);
+
+        rig.Press(Key.Space).Tick(3);
+        Assert.False(rig.Player.WasTriggered(lower));
+        Assert.Equal(0, modifiersRun);
+
+        higher.ConsumeInput = false;
+        rig.Tick();
+        Assert.Null(state.InputCut);
+        Assert.True(state.IsInputDown);
+        Assert.Equal(withModifier ? 1 : 0, modifiersRun);
+        Assert.False(rig.Player.WasTriggered(lower));
+
+        rig.Release(Key.Space).Tick().Press(Key.Space).Tick();
+        Assert.True(rig.Player.WasTriggered(lower));
+    }
+
+    [Fact]
+    public void FinalSchedulerWakesWhenASourceChangesToAnAlreadyHeldKey()
+    {
+        var action = Make.Action("shortcut");
+        var source = InputSource.ForKey(Key.A);
+        using var rig = new Rig().Add(Make.Context("Gameplay", Make.Bind(action, source)));
+        rig.Tick(3);
+        rig.Press(Key.B).Tick();
+        var state = rig.Player.GetState(action);
+        Assert.True(state.EvalTick < rig.Player.TickCount);
+        Assert.False(rig.Player.WasTriggered(action));
+
+        source.Key = Key.B;
+        rig.Tick();
+        Assert.Equal(1, rig.Player.LastTickSteps);
+        Assert.True(rig.Player.WasTriggered(action));
+    }
+
+    [Fact]
+    public void FinalSchedulerPreservesOrderWhenAnExtensionMutatesDormantActions()
+    {
+        var before = Make.Action("before");
+        var edit = Make.Action("edit");
+        var after = Make.Action("after");
+        var modifier = new EditInputModifier();
+        var context = Make.Context("Gameplay", Make.Bind(before, Key.A), Make.Bind(edit, Key.B, modifier));
+        for (int i = 0; i < 70; i++) context.Add(Make.Action($"idle{i}"), InputSource.ForKey(Key.F));
+        context.Add(after, InputSource.ForKey(Key.C));
+        using var rig = new Rig().Add(context);
+        rig.Tick(3);
+        Assert.True(rig.Player.GetState(before).EvalTick < rig.Player.TickCount);
+        Assert.True(rig.Player.GetState(after).EvalTick < rig.Player.TickCount);
+
+        modifier.Edit = () =>
+        {
+            before.ValueKind = ActionValueKind.Axis1D;
+            after.ValueKind = ActionValueKind.Axis1D;
+        };
+        rig.Tick();
+
+        Assert.Equal(ActionValueKind.Digital, rig.Player.GetValue(before).Kind);
+        Assert.Equal(ActionValueKind.Axis1D, rig.Player.GetValue(after).Kind);
+
+        rig.Press(Key.C).Tick();
+        Assert.Equal(ActionValueKind.Axis1D, rig.Player.GetValue(before).Kind);
+        Assert.True(rig.Player.WasTriggered(after));
+    }
+
+    public partial class EditInputModifier : InputModifier
+    {
+        public Action Edit { get; set; }
+
+        public override Vector4 Apply(Vector4 value, in ModifierContext context)
+        {
+            var edit = Edit;
+            Edit = null;
+            edit?.Invoke();
+            return value;
+        }
+    }
+
+    [Fact]
+    public void SettledHoldKeepsTimingAndWakesForAChangedHoldMode()
+    {
+        var hold = new HoldTrigger { HoldSeconds = 0.04f, OneShot = true };
+        var action = Make.Action("Hold");
+        using var rig = new Rig().Add(Make.Context("Gameplay", Make.Bind(action, Key.Space, hold)));
+        rig.Tick(4);
+
+        rig.Press(Key.Space).Tick();
+        Assert.Equal(TriggerPhase.Ongoing, rig.Player.GetPhase(action));
+        rig.Tick(2);
+        Assert.True(rig.Player.WasTriggered(action));
+        rig.Release(Key.Space).Tick(4);
+
+        hold.FireOnRelease = true;
+        rig.Press(Key.Space).Tick(3);
+        Assert.Equal(TriggerPhase.Ongoing, rig.Player.GetPhase(action));
+        Assert.False(rig.Player.WasTriggered(action));
+        rig.Release(Key.Space).Tick();
+        Assert.True(rig.Player.WasTriggered(action));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LiveChangesKeepKeyResultsAcrossOptimizedAndProfiledEvaluation(bool profiling)
+    {
+        var action = Make.Action("Shortcut");
+        var trigger = new PressedTrigger();
+        var binding = Make.Bind(action, Key.K, trigger);
+        var gameplay = Make.Context("Gameplay", binding);
+        using var rig = new Rig().Add(gameplay);
+        if (profiling) rig.Player.StartProfiling().IncludeIdle = true;
+        rig.Tick(4);
+
+        trigger.ActuationThreshold = 1.1f;
+        rig.Press(Key.K).Tick();
+        Assert.True(rig.Player.GetState(action).IsInputDown);
+        Assert.False(rig.Player.WasTriggered(action));
+        rig.Release(Key.K).Tick(4);
+
+        trigger.ActuationThreshold = 0.5f;
+        action.Evaluation = ActionEvaluation.EventDriven;
+        rig.Press(Key.K).Tick();
+        Assert.True(rig.Player.WasTriggered(action));
+        rig.Release(Key.K).Tick(4);
+
+        var overlay = Make.Context("Overlay");
+        overlay.BlockLowerPriority = true;
+        rig.Add(overlay, 10).Tick();
+        rig.Press(Key.K).Tick();
+        Assert.False(rig.Player.GetState(action).IsInputDown);
+        Assert.False(rig.Player.WasTriggered(action));
+        rig.Release(Key.K).Tick();
+        rig.Player.RemoveContext(overlay);
+
+        var replacement = Make.Bind(action, Key.L, trigger);
+        gameplay.Bindings[0] = replacement;
+        gameplay.NotifyBindingsChanged();
+        action.ValueKind = ActionValueKind.Axis1D;
+        rig.Tick();
+        Assert.Equal(ActionValueKind.Axis1D, rig.Player.GetValue(action).Kind);
+        rig.Press(Key.K).Tick();
+        Assert.False(rig.Player.WasTriggered(action));
+        rig.Press(Key.L).Tick();
+        Assert.True(rig.Player.WasTriggered(action));
+        Assert.Same(replacement, rig.Player.GetState(action).SourceBinding);
+    }
+
+    [Fact]
+    public void SettledMultiBindingAxisWakesForAFinalStepOnlySample()
+    {
+        var action = Make.Action("move", ActionValueKind.Axis2D);
+        var context = Make.Context("Gameplay");
+        context.Add(action, InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D));
+        context.Add(action, InputSource.ForVirtual("motion"));
+        using var rig = new Rig().Add(context);
+        rig.Tick(4);
+
+        rig.Player.AddToVirtualControl("motion", new Vector2(2f, -1f));
+        rig.Tick();
+        Assert.Equal(1, rig.Player.LastTickSteps);
+        Assert.Equal(new Vector2(2f, -1f), rig.Player.GetValue(action).AsVector2());
+        Assert.True(rig.Player.WasTriggered(action));
+        rig.Tick();
+        Assert.Equal(Vector2.Zero, rig.Player.GetValue(action).AsVector2());
+        Assert.True(rig.Player.WasCompleted(action));
+    }
+
+    public partial class ConstantInputModifier : InputModifier
+    {
+        public override Vector4 Apply(Vector4 value, in ModifierContext context) => Vector4.One;
+    }
+
+    [Fact]
     public void SameContext_BothBindingsSeeKey()
     {
         var a = Make.Action("A");

@@ -48,6 +48,7 @@ internal partial class InputPlayer
         state.ExplicitOwner = null;
         state.ExplicitOwnerAddress = address;
         state.ExplicitOwnerIsInjection = injection;
+        state.InvalidatePublishedFacts();
     }
 
     /// <summary>A user's explicit owner of an action, as a value.</summary>

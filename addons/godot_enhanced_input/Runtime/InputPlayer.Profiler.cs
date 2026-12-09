@@ -14,7 +14,41 @@ internal partial class InputPlayer
     // reloads the assembly.
     private sealed class TraceScratch
     {
+        private const int PoolLimit = 128;
         public TriggerPhase[] Phases = Array.Empty<TriggerPhase>();
+        public readonly Stack<ProfiledAction> Actions = new();
+        public readonly Stack<ProfiledBinding> Bindings = new();
+        public readonly Stack<ProfiledModifierStage> Modifiers = new();
+        public readonly Stack<ProfiledTriggerResult> Triggers = new();
+
+        // The profiler exposes retained entries to callers. Only traces rejected by Keep can be reused.
+        public void Recycle(ProfiledAction action)
+        {
+            foreach (var binding in action.Bindings)
+            {
+                RecycleChildren(binding.ModifierStages, binding.TriggerResults);
+                binding.Sample = default;
+                if (Bindings.Count < PoolLimit && (binding.ModifierStages?.Capacity ?? 0) <= PoolLimit &&
+                    (binding.TriggerResults?.Capacity ?? 0) <= PoolLimit)
+                    Bindings.Push(binding);
+            }
+            action.Bindings.Clear();
+            RecycleChildren(action.ModifierStages, action.TriggerResults);
+            action.Sample = default;
+            if (Actions.Count < PoolLimit && action.Bindings.Capacity <= PoolLimit &&
+                (action.ModifierStages?.Capacity ?? 0) <= PoolLimit && (action.TriggerResults?.Capacity ?? 0) <= PoolLimit)
+                Actions.Push(action);
+        }
+
+        private void RecycleChildren(List<ProfiledModifierStage> modifiers, List<ProfiledTriggerResult> triggers)
+        {
+            int modifierCount = Math.Min(modifiers?.Count ?? 0, PoolLimit - Modifiers.Count);
+            for (int i = 0; i < modifierCount; i++) Modifiers.Push(modifiers[i]);
+            int triggerCount = Math.Min(triggers?.Count ?? 0, PoolLimit - Triggers.Count);
+            for (int i = 0; i < triggerCount; i++) Triggers.Push(triggers[i]);
+            modifiers?.Clear();
+            triggers?.Clear();
+        }
     }
 
     private readonly TraceScratch _trace = new();
@@ -120,15 +154,16 @@ internal partial class InputPlayer
     private ProfiledAction BeginActionTrace(EnhancedInputAction action)
     {
         if (!_profiler.Wants(action)) return null;
-        return new ProfiledAction
-        {
-            Action = action.Name ?? string.Empty,
-            Kind = action.ValueKind,
-            Step = _profileStep,
-            TimeInTick = _frameTime,
-            Clock = StepClock,
-            ConsumesInput = action.ConsumeInput,
-        };
+        var trace = _trace.Actions.TryPop(out var reuse) ? reuse : new ProfiledAction();
+        trace.Action = action.Name ?? string.Empty;
+        trace.Kind = action.ValueKind;
+        trace.Step = _profileStep;
+        trace.TimeInTick = _frameTime;
+        trace.Clock = StepClock;
+        trace.ConsumesInput = action.ConsumeInput;
+        trace.Combined = default;
+        trace.Injected = false;
+        return trace;
     }
 
     private void EndActionTrace(ProfiledAction trace, ActionState state, InputEndReason? cut)
@@ -141,16 +176,35 @@ internal partial class InputPlayer
         trace.Events = state.StepId == _step ? state.StepEvents : ActionEvents.None;
         trace.EndReason = cut;
         if (_profiler.Keep(trace)) _profileFrame.Actions.Add(trace);
+        else _trace.Recycle(trace);
     }
 
     private ProfiledBinding BindingTrace(CompiledBinding compiled)
-        => new()
-        {
-            Context = InputProfiler.ContextName(compiled.Entry.Context),
-            ContextPriority = compiled.Entry.Priority,
-            Index = compiled.Index,
-            Source = _profiler.SourceName(compiled.Binding, compiled.Source),
-        };
+    {
+        var trace = _trace.Bindings.TryPop(out var reuse) ? reuse : new ProfiledBinding();
+        trace.Context = InputProfiler.ContextName(compiled.Entry.Context);
+        trace.ContextPriority = compiled.Entry.Priority;
+        trace.Index = compiled.Index;
+        trace.Source = _profiler.SourceName(compiled.Binding, compiled.Source);
+        trace.Status = BindingTraceStatus.Evaluated;
+        trace.SuppressedBy = string.Empty;
+        trace.RawValue = trace.Value = default;
+        trace.Phase = TriggerPhase.Idle;
+        trace.Fires = false;
+        trace.Note = string.Empty;
+        return trace;
+    }
+
+    private void TraceModifier(List<ProfiledModifierStage> into, InputModifier modifier, Vector4 output, ValueField field = ValueField.None, bool skipped = false)
+    {
+        if (into == null) return;
+        var stage = _trace.Modifiers.TryPop(out var reuse) ? reuse : new ProfiledModifierStage();
+        stage.Modifier = InputProfiler.NameOf(modifier);
+        stage.Output = output;
+        stage.Field = field;
+        stage.Skipped = skipped;
+        into.Add(stage);
+    }
 
     private ProfiledBinding SuppressedTrace(CompiledBinding compiled, bool disabled, bool silenced)
     {
@@ -193,6 +247,13 @@ internal partial class InputPlayer
     {
         if (triggers == null) return;
         for (int i = 0; i < triggers.Count; i++)
-            if (triggers[i] != null) into.Add(new ProfiledTriggerResult { Trigger = InputProfiler.NameOf(triggers[i]), Phase = _trace.Phases[i] });
+        {
+            var trigger = triggers[i];
+            if (trigger == null) continue;
+            var result = _trace.Triggers.TryPop(out var reuse) ? reuse : new ProfiledTriggerResult();
+            result.Trigger = InputProfiler.NameOf(trigger);
+            result.Phase = _trace.Phases[i];
+            into.Add(result);
+        }
     }
 }

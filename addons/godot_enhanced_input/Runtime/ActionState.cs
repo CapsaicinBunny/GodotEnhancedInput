@@ -11,9 +11,11 @@ public sealed class ActionState
     internal ActionState(EnhancedInputAction action)
     {
         Action = action;
-        _kind = action?.ValueKind ?? ActionValueKind.Digital;
-        _structured = ValueFields.IsStructured(_kind);
-        _value = _rawValue = _inputValue = ActionValue.Zero(_kind);
+        _facts.Exists = true;
+        _facts.LastTriggeredTime = double.NegativeInfinity;
+        _facts.Kind = action?.ValueKind ?? ActionValueKind.Digital;
+        _structured = ValueFields.IsStructured(_facts.Kind);
+        if (_structured) _samples = new StructuredValues(_facts.Kind);
     }
 
     /// <summary>The action this state belongs to.</summary>
@@ -25,28 +27,37 @@ public sealed class ActionState
     /// held back by their triggers (a hold not reached, a chord missing, a threshold not met) do not
     /// add to it.
     /// </summary>
-    public ActionValue Value => _structured ? _value : new ActionValue(_kind, _valueRaw);
+    public ActionValue Value => _structured ? _samples.Value : new ActionValue(_facts.Kind, _facts.NumericValue);
 
     // Storage: numeric actions keep only their kind and numbers (the tick never builds or copies a whole
     // ActionValue for them); structured actions keep their whole samples. Readers get an ActionValue either way.
-    private ActionValueKind _kind;
+    private ActionStateFacts _facts;
+    internal ref readonly ActionStateFacts FrameFacts => ref _facts;
     private bool _structured;
-    private Vector4 _valueRaw, _rawRaw, _inputRaw;
-    private ActionValue _value, _rawValue, _inputValue;
+    internal bool HasStructuredValue => _structured;
+    private Vector4 _rawRaw, _inputRaw;
+    private StructuredValues _samples;
+
+    private sealed class StructuredValues(ActionValueKind kind)
+    {
+        public ActionValue Value = ActionValue.Zero(kind);
+        public ActionValue Raw = ActionValue.Zero(kind);
+        public ActionValue Input = ActionValue.Zero(kind);
+    }
 
     /// <summary>The value's primary lane, read without building an <see cref="ActionValue"/>.</summary>
-    internal Vector4 ValueRaw => _structured ? _value.Raw : _valueRaw;
+    internal Vector4 ValueRaw => _structured ? _samples.Value.Raw : _facts.NumericValue;
 
     /// <summary>The raw value's primary lane.</summary>
-    internal Vector4 RawValueRaw => _structured ? _rawValue.Raw : _rawRaw;
+    internal Vector4 RawValueRaw => _structured ? _samples.Raw.Raw : _rawRaw;
 
     /// <summary>The input value's primary lane.</summary>
-    internal Vector4 InputValueRaw => _structured ? _inputValue.Raw : _inputRaw;
+    internal Vector4 InputValueRaw => _structured ? _samples.Input.Raw : _inputRaw;
 
     /// <summary>Whether the stored value has the same numbers, flags and phase as <paramref name="other"/>.</summary>
     internal bool ValueContentEquals(in ActionValue other)
-        => _structured ? _value.ContentEquals(other)
-            : other.Kind == _kind && other.Raw == _valueRaw && other.Flags == ActionValueFlags.None && other.Phase == ContactPhase.None
+        => _structured ? _samples.Value.ContentEquals(other)
+            : other.Kind == _facts.Kind && other.Raw == _facts.NumericValue && other.Flags == ActionValueFlags.None && other.Phase == ContactPhase.None
               && other.Lane1 == Vector4.Zero && other.Lane2 == Vector4.Zero && other.Lane3 == Vector4.Zero;
 
     /// <summary>
@@ -54,7 +65,7 @@ public sealed class ActionState
     /// modifiers), whether or not its triggers fire — e.g. how far an analog trigger is pulled before it
     /// reaches the threshold, or the progress of a charge. Suppressed bindings are not included.
     /// </summary>
-    public ActionValue RawValue => _structured ? _rawValue : new ActionValue(_kind, _rawRaw);
+    public ActionValue RawValue => _structured ? _samples.Raw : new ActionValue(_facts.Kind, _rawRaw);
 
     /// <summary>
     /// The untouched input: the evaluated bindings' source values combined before any modifier, trigger
@@ -63,10 +74,10 @@ public sealed class ActionState
     /// </summary>
     public ActionValue InputValue
     {
-        get => _structured ? _inputValue : new ActionValue(_kind, _inputRaw);
+        get => _structured ? _samples.Input : new ActionValue(_facts.Kind, _inputRaw);
         internal set
         {
-            if (ValueFields.IsStructured(value.Kind)) _inputValue = value;
+            if (ValueFields.IsStructured(value.Kind)) (_samples ??= new StructuredValues(_facts.Kind)).Input = value;
             else _inputRaw = value.Raw;
         }
     }
@@ -75,10 +86,10 @@ public sealed class ActionState
     internal void SetInputRaw(Vector4 raw) => _inputRaw = raw;
 
     /// <summary>The phase this tick.</summary>
-    public TriggerPhase Phase { get; private set; }
+    public TriggerPhase Phase { get => _facts.Phase; private set => _facts.Phase = value; }
 
     /// <summary>The phase the tick before.</summary>
-    public TriggerPhase PreviousPhase { get; private set; }
+    public TriggerPhase PreviousPhase { get => _facts.PreviousPhase; private set => _facts.PreviousPhase = value; }
 
     /// <summary>
     /// The events raised during the last tick. When several changes arrived in one frame (a press and its
@@ -94,7 +105,7 @@ public sealed class ActionState
     /// Whether the action's input is down: its bindings combined after their own modifiers (and injected input) are
     /// non-zero, whatever its triggers do. See <see cref="InputEdges"/>.
     /// </summary>
-    public bool IsInputDown { get; private set; }
+    public bool IsInputDown { get => _facts.IsInputDown; private set => _facts.IsInputDown = value; }
 
     /// <summary>
     /// The input edges of the last tick: <see cref="GodotEnhancedInput.InputEdges.Pressed"/> when the input went down,
@@ -110,19 +121,33 @@ public sealed class ActionState
     /// <see cref="ActionEvents.Canceled"/>, never <see cref="ActionEvents.Completed"/>, and release-based
     /// triggers do not fire for them.
     /// </summary>
-    public InputEndReason EndReason { get; private set; }
+    public InputEndReason EndReason { get => _facts.EndReason; private set => _facts.EndReason = value; }
 
     /// <summary>
     /// Seconds since the action started (left idle), including the tick it started on. Kept on the
     /// tick it completes or cancels; zero while idle afterwards.
     /// </summary>
-    public double ElapsedSeconds { get; private set; }
+    public double ElapsedSeconds { get => _facts.ElapsedSeconds; private set => _facts.ElapsedSeconds = value; }
 
     /// <summary>Seconds spent triggered since the action started. Same lifetime as <see cref="ElapsedSeconds"/>.</summary>
-    public double TriggeredSeconds { get; private set; }
+    public double TriggeredSeconds { get => _facts.TriggeredSeconds; private set => _facts.TriggeredSeconds = value; }
 
     /// <summary>The player tick on which this state was last evaluated.</summary>
-    public ulong LastTick { get; internal set; }
+    public ulong LastTick
+    {
+        get => SettledClock == null ? _lastTick : System.Math.Max(_lastTick, SettledClock.Tick);
+        internal set { _lastTick = value; SettledClock = null; }
+    }
+
+    private ulong _lastTick;
+    internal SettledEvaluationClock SettledClock;
+
+    internal void StopSharingEvaluationClock()
+    {
+        if (SettledClock == null) return;
+        _lastTick = LastTick;
+        SettledClock = null;
+    }
 
     /// <summary>True when the phase is <see cref="TriggerPhase.Triggered"/>.</summary>
     public bool IsTriggered => Phase == TriggerPhase.Triggered;
@@ -138,6 +163,14 @@ public sealed class ActionState
     internal ulong EvalTick;
     internal ActionEvents FrameDispatched;
     internal ulong FrameDispatchTick;
+    internal ulong FrameCollectTick;
+    internal FrameData.PublishedFacts ProcessFacts, PhysicsFacts;
+
+    internal void InvalidatePublishedFacts()
+    {
+        if (ProcessFacts != null) ProcessFacts.CapturedSettled = false;
+        if (PhysicsFacts != null) PhysicsFacts.CapturedSettled = false;
+    }
     internal ActionValue LastDispatchedValue;
     internal ActionBinding PassBinding;
     internal EnhancedInputMappingContext PassContext;
@@ -163,22 +196,22 @@ public sealed class ActionState
     /// input (triggered, without triggers of its own) for as long as it is tracked. For a structured action, only
     /// its owner counts: another binding still tracked does not hide the owner's tracking loss.
     /// </summary>
-    public bool IsTracked { get; internal set; }
+    public bool IsTracked { get => _facts.IsTracked; internal set => _facts.IsTracked = value; }
 
     /// <summary>When the action's value last changed, in seconds on the player's clock.</summary>
-    public double LastChangeTime { get; internal set; }
+    public double LastChangeTime { get => _facts.LastChangeTime; internal set => _facts.LastChangeTime = value; }
 
     /// <summary>
     /// How many times the action has become triggered (entered <see cref="TriggerPhase.Triggered"/> from
     /// another phase). Each is one activation; <see cref="InputPlayer.ConsumeTriggered"/> uses each once.
     /// </summary>
-    public ulong TriggerCount { get; internal set; }
+    public ulong TriggerCount { get => _facts.ActivationCount; internal set => _facts.ActivationCount = value; }
 
     /// <summary>
     /// When the action last became triggered, in the player's input time (<see cref="InputPlayer.InputTime"/>);
     /// negative infinity if it never was.
     /// </summary>
-    public double LastTriggeredTime { get; internal set; } = double.NegativeInfinity;
+    public double LastTriggeredTime { get => _facts.LastTriggeredTime; internal set => _facts.LastTriggeredTime = value; }
 
     // Structured kinds: the binding whose sample is the action's value (kept while that sample is present, so a
     // contact or pose never changes hands half-way and its final Ended or Canceled sample is delivered).
@@ -194,10 +227,10 @@ public sealed class ActionState
     /// The owner set for an <see cref="BindingOwnership.Explicit"/> action is its injected input
     /// (<see cref="InputPlayer.SetInjectedInputOwner"/>) rather than a binding.
     /// </summary>
-    public bool ExplicitOwnerIsInjection { get; internal set; }
+    public bool ExplicitOwnerIsInjection { get => _facts.ExplicitOwnerIsInjection; internal set => _facts.ExplicitOwnerIsInjection = value; }
 
     /// <summary>A user's explicit owner, by address (context and binding id): set through <see cref="InputUserOwnership"/>.</summary>
-    internal BindingAddress ExplicitOwnerAddress;
+    internal BindingAddress ExplicitOwnerAddress { get => _facts.ExplicitOwnerAddress; set => _facts.ExplicitOwnerAddress = value; }
 
     // The injected input gave the value last time and owns the action (structured kinds).
     internal bool OwnerIsInjection;
@@ -243,16 +276,18 @@ public sealed class ActionState
 
     internal void Advance(TriggerPhase next, in ActionValue value, double delta, in ActionValue rawValue, ulong tick, InputEndReason? cut)
     {
-        _kind = value.Kind;
-        _structured = ValueFields.IsStructured(_kind);
+        _facts.Kind = value.Kind;
+        _structured = ValueFields.IsStructured(_facts.Kind);
         if (_structured)
         {
-            _value = value;
-            _rawValue = rawValue;
+            var samples = _samples ??= new StructuredValues(_facts.Kind);
+            samples.Value = value;
+            samples.Raw = rawValue;
         }
         else
         {
-            _valueRaw = value.Raw;
+            _samples = null;
+            _facts.NumericValue = value.Raw;
             _rawRaw = rawValue.Raw;
         }
         AdvancePhase(next, delta, tick, cut);
@@ -261,9 +296,10 @@ public sealed class ActionState
     /// <summary>Advances a numeric action: its kind and numbers only.</summary>
     internal void Advance(TriggerPhase next, ActionValueKind kind, Vector4 value, double delta, Vector4 rawValue, ulong tick, InputEndReason? cut)
     {
-        _kind = kind;
+        _facts.Kind = kind;
         _structured = false;
-        _valueRaw = value;
+        _samples = null;
+        _facts.NumericValue = value;
         _rawRaw = rawValue;
         AdvancePhase(next, delta, tick, cut);
     }
@@ -277,20 +313,20 @@ public sealed class ActionState
     private void AdvancePhase(TriggerPhase next, double delta, ulong tick, InputEndReason? cut)
     {
         InputCut = cut;
-        var previous = Phase;
-        PreviousPhase = previous;
-        Phase = next;
+        var previous = _facts.Phase;
+        _facts.PreviousPhase = previous;
+        _facts.Phase = next;
 
         var events = ActionEvents.None;
         if (next == TriggerPhase.Idle)
         {
-            if (previous != TriggerPhase.Idle) EndReason = cut ?? InputEndReason.Released;
+            if (previous != TriggerPhase.Idle) _facts.EndReason = cut ?? InputEndReason.Released;
             if (previous == TriggerPhase.Triggered) events = cut.HasValue ? ActionEvents.Canceled : ActionEvents.Completed;
             else if (previous == TriggerPhase.Ongoing) events = ActionEvents.Canceled;
             else
             {
-                ElapsedSeconds = 0;
-                TriggeredSeconds = 0;
+                _facts.ElapsedSeconds = 0;
+                _facts.TriggeredSeconds = 0;
             }
         }
         else
@@ -298,15 +334,15 @@ public sealed class ActionState
             if (previous == TriggerPhase.Idle)
             {
                 events |= ActionEvents.Started;
-                ElapsedSeconds = 0;
-                TriggeredSeconds = 0;
+                _facts.ElapsedSeconds = 0;
+                _facts.TriggeredSeconds = 0;
             }
 
-            ElapsedSeconds += delta;
+            _facts.ElapsedSeconds += delta;
             if (next == TriggerPhase.Triggered)
             {
                 events |= ActionEvents.Triggered;
-                TriggeredSeconds += delta;
+                _facts.TriggeredSeconds += delta;
             }
             else
             {
@@ -320,11 +356,11 @@ public sealed class ActionState
         else Events |= events;
 
         // The input's own edges: down while the bindings' combined value is non-zero; taken away is not let go.
-        bool down = _structured ? _rawValue.IsActuated : !ActionValue.IsZeroOf(_kind, _rawRaw);
+        bool down = _structured ? _samples.Raw.IsActuated : !ActionValue.IsZeroOf(_facts.Kind, _rawRaw);
         var edges = InputEdges.None;
-        if (down && !IsInputDown) edges = InputEdges.Pressed;
-        else if (!down && IsInputDown && !cut.HasValue) edges = InputEdges.Released;
-        IsInputDown = down;
+        if (down && !_facts.IsInputDown) edges = InputEdges.Pressed;
+        else if (!down && _facts.IsInputDown && !cut.HasValue) edges = InputEdges.Released;
+        _facts.IsInputDown = down;
         if (!sameTick)
         {
             InputEdges = edges;
@@ -338,17 +374,17 @@ public sealed class ActionState
     // Counts and the ordered log of the latest tick (api-proposal.md §2.5): edges counted as the input goes down or up,
     // events logged as they are dispatched (LogTick says which tick the log is of). Read through ActionSnapshot.
     internal int TickPresses, TickReleases;
-    internal readonly System.Collections.Generic.List<ActionEventRecord> TickLog = new();
+    internal System.Collections.Generic.List<ActionEventRecord> TickLog { get; private set; }
     internal ulong LogTick;
 
     internal void Log(ulong tick, in ActionEventRecord record)
     {
         if (LogTick != tick)
         {
-            TickLog.Clear();
+            TickLog?.Clear();
             LogTick = tick;
         }
-        TickLog.Add(record);
+        (TickLog ??= new()).Add(record);
     }
 
     /// <summary>This evaluation only carried an earlier state to the frame's end: it raises no new events.</summary>
@@ -357,20 +393,21 @@ public sealed class ActionState
     /// <summary>Back to idle without raising anything (used when a player is reset).</summary>
     internal void Reset()
     {
-        Phase = TriggerPhase.Idle;
-        PreviousPhase = TriggerPhase.Idle;
+        InvalidatePublishedFacts();
+        _facts.Phase = TriggerPhase.Idle;
+        _facts.PreviousPhase = TriggerPhase.Idle;
         Events = ActionEvents.None;
         StepEvents = ActionEvents.None;
-        IsInputDown = false;
+        _facts.IsInputDown = false;
         InputEdges = InputEdges.None;
         TickPresses = TickReleases = 0;
-        TickLog.Clear();
-        ElapsedSeconds = 0;
-        TriggeredSeconds = 0;
-        _kind = Action?.ValueKind ?? ActionValueKind.Digital;
-        _structured = ValueFields.IsStructured(_kind);
-        _value = _rawValue = _inputValue = ActionValue.Zero(_kind);
-        _valueRaw = _rawRaw = _inputRaw = Vector4.Zero;
+        TickLog?.Clear();
+        _facts.ElapsedSeconds = 0;
+        _facts.TriggeredSeconds = 0;
+        _facts.Kind = Action?.ValueKind ?? ActionValueKind.Digital;
+        _structured = ValueFields.IsStructured(_facts.Kind);
+        _samples = _structured ? new StructuredValues(_facts.Kind) : null;
+        _facts.NumericValue = _rawRaw = _inputRaw = Vector4.Zero;
         ConsumedActivation = TriggerCount;   // nothing from before the reset can be consumed
         Injected = false;
         ResetMemories();
@@ -432,6 +469,7 @@ public readonly struct InputProvenance
         Source = source;
         Device = device;
         DeviceId = device?.Id ?? string.Empty;
+        _bindingId = binding?.Id;
         PassThrough = passThrough;
     }
 
@@ -442,7 +480,9 @@ public readonly struct InputProvenance
     public EnhancedInputMappingContext Context { get; }
 
     /// <summary>The binding's address (context and binding id); empty for injected input.</summary>
-    public BindingAddress Address => BindingAddress.OrNone(Context, Binding);
+    public BindingAddress Address => Context != null && !string.IsNullOrEmpty(_bindingId) ? new BindingAddress(Context, _bindingId) : default;
+
+    private readonly string _bindingId;
 
     /// <summary>The exact channel (key, button, axis with its device or finger), when known.</summary>
     public SourceKey? Source { get; }
@@ -527,4 +567,9 @@ public readonly struct ActionEventArgs
 
     /// <summary>See <see cref="ActionState.TriggeredSeconds"/>.</summary>
     public double TriggeredSeconds { get; }
+}
+
+internal sealed class SettledEvaluationClock
+{
+    public ulong Tick;
 }

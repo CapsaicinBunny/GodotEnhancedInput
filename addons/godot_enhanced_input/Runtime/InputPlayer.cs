@@ -133,11 +133,11 @@ internal partial class InputPlayer : Node, ISourceReader
         public bool Direct;
         public bool Removed;
         public BindingMemory[] Memories = System.Array.Empty<BindingMemory>();
+        public CompiledBinding[] CompiledSlots = System.Array.Empty<CompiledBinding>();
 
         // What the compiled plan saw of the context.
         public int PlanVersion = -1;
         public int PlanCount = -1;
-        public Godot.Collections.Array<ActionBinding> PlanArray;
 
         /// <summary>
         /// The binding's memory; a fresh one when the binding, its effective source, or its modifier or
@@ -146,7 +146,6 @@ internal partial class InputPlayer : Node, ISourceReader
         public BindingMemory GetMemory(CompiledBinding compiled, out bool replaced)
         {
             int index = compiled.Index;
-            if (Memories.Length <= index) System.Array.Resize(ref Memories, index + 1);
             var memory = Memories[index];
             replaced = false;
             if (memory == null || !memory.Matches(compiled))
@@ -156,8 +155,8 @@ internal partial class InputPlayer : Node, ISourceReader
                 {
                     Binding = compiled.Binding, Source = compiled.Source, ModifierRefs = compiled.Modifiers, TriggerRefs = compiled.Triggers,
                 };
+                memory.Ensure(compiled.Modifiers.Length, compiled.Triggers.Length);
             }
-            memory.Ensure(compiled.Modifiers.Length, compiled.Triggers.Length);
             return memory;
         }
     }
@@ -176,8 +175,9 @@ internal partial class InputPlayer : Node, ISourceReader
         public InputTrigger[] Triggers;
         public bool HasTriggers;
         public float PairedTapDistance;
-        public bool PollsSensors;
-        public int PointerRay;   // 0: none, 1: mouse ray, 2: finger ray (written by the player each tick)
+        public ulong MaskVersion;
+        public int MaskPhysicalKeyVersion;
+        public bool FullySuppressed;
     }
 
     private sealed class BindingMemory
@@ -307,8 +307,25 @@ internal partial class InputPlayer : Node, ISourceReader
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, ActionState> _states = new();
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EnhancedInputAction, ActionState> _dormantStates = new();
     private readonly List<EnhancedInputAction> _retiredActions = new();
-    private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, List<CompiledBinding>> _bindingsByAction = new();
+    private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, ActionProgram> _programs = new();
     private readonly List<CompiledBinding> _plan = new();
+    private readonly List<ActionProgram> _planActions = new();
+    private int _plannedStateCount;
+
+    private sealed class ActionProgram(EnhancedInputAction action)
+    {
+        public EnhancedInputAction Action { get; } = action;
+        public readonly List<CompiledBinding> Bindings = new();
+        public List<ActionProgram> Readers;
+        public ActionState State;
+        public ulong AffectedAt;
+        public int PlanIndex;
+        public bool CanSleep;
+        public bool CanSettle;
+        public bool SettledIdle;
+        public bool SettledSuppressed;
+        public ActionValueKind SettledKind;
+    }
     private bool _planDirty = true;
     private InputEndReason _planChangeReason = InputEndReason.ContextRemoved;
     // Why a binding that is still bound but compiled differently (its memory replaced) is cut off: the layout switch
@@ -323,8 +340,8 @@ internal partial class InputPlayer : Node, ISourceReader
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, Injection> _injections = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, List<ActionSubscription>> _subscriptions = new();
     private readonly System.Collections.Generic.Dictionary<string, StringName> _inputMapNames = new(StringComparer.Ordinal);
-    private readonly List<EnhancedInputAction> _tickActions = new();
-    private readonly HashSet<EnhancedInputAction> _tickActionSet = new();
+    private readonly List<EnhancedInputAction> _extraTickActions = new();
+    private readonly HashSet<EnhancedInputAction> _extraTickActionSet = new();
     private readonly List<SourceKey> _keyScratch = new();
 
     private ulong _sequence;
@@ -401,14 +418,18 @@ internal partial class InputPlayer : Node, ISourceReader
         }
         else
         {
-            entry.Ignored.Clear();
+            if (entry.Ignored.Count != 0)
+            {
+                entry.Ignored.Clear();
+                _maskVersion++;
+            }
         }
 
         entry.Priority = priority;
         entry.Options = options;
         entry.Sequence = ++_sequence;
         if (direct) entry.Direct = true;
-        MigrateFormerRebindIds(new[] { context });   // the profile and the context meet: former rebind ids move now
+        if (_profile?.Count > 0) MigrateFormerRebindIds(new[] { context });   // former rebind ids move when the profile meets the context
 
         if (options.IgnoreHeldSourcesUntilReleased)
         {
@@ -429,7 +450,7 @@ internal partial class InputPlayer : Node, ISourceReader
                     foreach (var key in _keyScratch)
                     {
                         var channel = Raw.PhysicalOf(key);
-                        if (ReadRaw(channel, null) != Vector4.Zero) entry.Ignored.Add(channel);
+                        if (ReadRaw(channel, null) != Vector4.Zero && entry.Ignored.Add(channel)) _maskVersion++;
                     }
                 }
             }
@@ -453,7 +474,9 @@ internal partial class InputPlayer : Node, ISourceReader
         if (entry == null) return false;
         entry.Removed = true;
         _entries.Remove(entry);
-        foreach (var binding in GetBindings(context)) ForgetBuffered(binding?.Action);
+        CollectContextBindings(context, _bindingScratch);
+        foreach (var binding in _bindingScratch) ForgetBuffered(binding?.Action);
+        _bindingScratch.Clear();
         _planDirty = true;
         _planChangeReason = InputEndReason.ContextRemoved;
         RebuildNameIndex();
@@ -503,6 +526,9 @@ internal partial class InputPlayer : Node, ISourceReader
         for (int i = 0; i < _ordered.Count; i++) _ordered[i].Rank = i;
     }
 
+    private readonly List<ActionBinding> _bindingScratch = new();
+    private readonly HashSet<EnhancedInputAction> _indexedActions = new();
+
     private void RebuildNameIndex()
     {
         _actionsByName.Clear();
@@ -510,10 +536,14 @@ internal partial class InputPlayer : Node, ISourceReader
         _actionsByOwnName.Clear();
         _ambiguousActionNames.Clear();
         foreach (var entry in _entries)
-            foreach (var binding in GetBindings(entry.Context))
-                IndexAction(binding?.Action);
+        {
+            CollectContextBindings(entry.Context, _bindingScratch);
+            foreach (var binding in _bindingScratch) IndexAction(binding?.Action);
+        }
         if (Configuration != null)
             foreach (var action in Configuration.Actions) IndexAction(action);
+        _bindingScratch.Clear();
+        _indexedActions.Clear();
     }
 
     // A user's lookup (api-proposal.md §2.3): an exact id (or former id) first, then a name; a name two actions share is
@@ -534,16 +564,20 @@ internal partial class InputPlayer : Node, ISourceReader
 
     private void IndexAction(EnhancedInputAction action)
     {
-        if (action == null) return;
-        if (!string.IsNullOrEmpty(action.Id)) _actionsById.TryAdd(action.Id, action);
+        if (action == null || !_indexedActions.Add(action)) return;
+        var id = action.Id;
+        if (!string.IsNullOrEmpty(id)) _actionsById.TryAdd(id, action);
+        var name = action.Name;
+        if (!string.IsNullOrEmpty(name) && !_actionsByOwnName.TryAdd(name, action) && !ReferenceEquals(_actionsByOwnName[name], action))
+            _ambiguousActionNames.Add(name);
+        if (!string.IsNullOrEmpty(id)) _actionsByName.TryAdd(id, action);
+        if (!string.IsNullOrEmpty(name) && name != id) _actionsByName.TryAdd(name, action);
         foreach (var former in action.FormerIds)
-            if (!string.IsNullOrEmpty(former)) _actionsById.TryAdd(former, action);
-        if (!string.IsNullOrEmpty(action.Name) && !_actionsByOwnName.TryAdd(action.Name, action) && !ReferenceEquals(_actionsByOwnName[action.Name], action))
-            _ambiguousActionNames.Add(action.Name);
-        if (!string.IsNullOrEmpty(action.Id)) _actionsByName.TryAdd(action.Id, action);
-        if (!string.IsNullOrEmpty(action.Name)) _actionsByName.TryAdd(action.Name, action);
-        foreach (var former in action.FormerIds)
-            if (!string.IsNullOrEmpty(former)) _actionsByName.TryAdd(former, action);
+        {
+            if (string.IsNullOrEmpty(former)) continue;
+            _actionsById.TryAdd(former, action);
+            _actionsByName.TryAdd(former, action);
+        }
     }
 
     /// <summary>Finds an action by id, name or former id among the active contexts and the loaded configuration.</summary>
@@ -620,7 +654,7 @@ internal partial class InputPlayer : Node, ISourceReader
     public void SetVirtualControl(string name, Vector4 value)
     {
         if (LiveInputBlocked) return;
-        Record(new RecordedInput { Kind = RecordedInputKind.Virtual, Name = name ?? string.Empty, Value = value });
+        if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.Virtual, Name = name ?? string.Empty, Value = value });
         Raw.Set(SourceKey.ForVirtual(name), value);
     }
 
@@ -647,7 +681,7 @@ internal partial class InputPlayer : Node, ISourceReader
     public void AddToVirtualControl(string name, Vector4 delta)
     {
         if (LiveInputBlocked) return;
-        Record(new RecordedInput { Kind = RecordedInputKind.VirtualDelta, Name = name ?? string.Empty, Value = delta });
+        if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.VirtualDelta, Name = name ?? string.Empty, Value = delta });
         Raw.AddVirtualDelta(name, delta);
     }
 

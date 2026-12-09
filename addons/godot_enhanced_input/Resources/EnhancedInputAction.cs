@@ -78,6 +78,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
         {
             if (_valueKind == value) return;
             _valueKind = value;
+            ActionEvaluationStages.Invalidate();
             NotifyPropertyListChanged();   // show the settings of the new kind
         }
     }
@@ -104,20 +105,48 @@ public partial class EnhancedInputAction : EnhancedInputResource
     public static BindingOwnership DefaultOwnershipFor(ActionValueKind kind)
         => kind == ActionValueKind.Ray3D ? BindingOwnership.WhileActuated : BindingOwnership.WhilePresent;
 
+    private bool _consumeInput = true;
+    private static int _consumptionVersion;
+
+    // Actions are shared resources. Polling one version lets each runtime refresh its own consumption map.
+    internal static int ConsumptionVersion => System.Threading.Volatile.Read(ref _consumptionVersion);
+
     /// <summary>
     /// When on, the sources bound to this action in a context are hidden from all lower-priority
     /// contexts while that context is active.
     /// </summary>
-    [Export] public bool ConsumeInput { get; set; } = true;
+    [Export]
+    public bool ConsumeInput
+    {
+        get => _consumeInput;
+        set
+        {
+            if (_consumeInput == value) return;
+            _consumeInput = value;
+            System.Threading.Interlocked.Increment(ref _consumptionVersion);
+        }
+    }
 
     /// <summary>When off, the action receives no input while the scene tree is paused.</summary>
     [Export] public bool TriggerWhenPaused { get; set; }
 
     /// <summary>Modifiers applied to the combined value of all bindings.</summary>
-    [Export] public Array<InputModifier> Modifiers { get; set; } = new();
+    [Export]
+    public Array<InputModifier> Modifiers
+    {
+        get { Stages.Share(); return Stages.Modifiers; }
+        set { Stages.Share(); Stages.Modifiers = value; }
+    }
 
     /// <summary>Triggers evaluated on the combined value; they gate the bindings' phase.</summary>
-    [Export] public Array<InputTrigger> Triggers { get; set; } = new();
+    [Export]
+    public Array<InputTrigger> Triggers
+    {
+        get { Stages.Share(); return Stages.Triggers; }
+        set { Stages.Share(); Stages.Triggers = value; }
+    }
+
+    internal ActionEvaluationStages Stages = new();
 
     /// <summary>
     /// The action's events, shared by all its bindings: run at its moments (started, triggered…), at its macros' moments
@@ -247,4 +276,24 @@ public partial class EnhancedInputAction : EnhancedInputResource
 
     /// <inheritdoc/>
     public override string ToString() => string.IsNullOrEmpty(Name) ? $"EnhancedInputAction#{GetInstanceId()}" : Name;
+}
+
+/// <summary>The action's stage settings and scheduler invalidation, kept off the Godot script surface.</summary>
+internal struct ActionEvaluationStages()
+{
+    public Array<InputModifier> Modifiers = new();
+    public Array<InputTrigger> Triggers = new();
+    public bool Shared;
+
+    private static int _version;
+    internal static int Version => System.Threading.Volatile.Read(ref _version);
+    internal static void Invalidate() => System.Threading.Interlocked.Increment(ref _version);
+
+    // Godot arrays can change through any alias. Once exposed, an action keeps polling the lists.
+    public void Share()
+    {
+        if (Shared) return;
+        Shared = true;
+        Invalidate();
+    }
 }

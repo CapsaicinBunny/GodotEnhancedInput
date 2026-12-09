@@ -128,9 +128,9 @@ public sealed partial class InputFrame : RefCounted
     public ActionSnapshot GetState(EnhancedInputAction action)
     {
         var entry = Entry(action);
-        if (entry == null) return new ActionSnapshot(action, ActionFacts.None(action), ActionEvents.None, InputEdges.None, 0, 0, null, default);
-        // Every field, provenance included, is as it was at the publication: nothing is resolved again now.
+        // Every field, provenance included, is as it was at the publication.
         var facts = Facts(action);
+        if (entry == null) return new ActionSnapshot(action, facts, ActionEvents.None, InputEdges.None, 0, 0, null, facts.Provenance);
         return new ActionSnapshot(action, facts, entry.Events, entry.Edges, entry.Presses, entry.Releases, entry.Log, facts.Provenance,
             new EventCounts(entry.Started, entry.Triggered, entry.Completed, entry.Canceled, entry.Dropped));
     }
@@ -257,7 +257,6 @@ internal sealed class FrameData
         public int Presses, Releases;
         public int Started, Triggered, Completed, Canceled, Dropped;   // exact, whatever the log keeps
         public readonly EventRing Log = new(MaxPendingEvents);
-        public ActionFacts Facts;
 
         public void Clear()
         {
@@ -266,7 +265,6 @@ internal sealed class FrameData
             Presses = Releases = 0;
             Started = Triggered = Completed = Canceled = Dropped = 0;
             Log.Clear();
-            Facts = default;
         }
 
         public void Add(in ActionEventRecord record)
@@ -284,6 +282,52 @@ internal sealed class FrameData
 
     private Dictionary<EnhancedInputAction, Entry> _pending = new(), _published = new();
     private readonly Stack<Entry> _pool = new();
+    private readonly Dictionary<EnhancedInputAction, PublishedFacts> _facts = new();
+    private readonly HashSet<EnhancedInputAction> _retireAtPublish = new();
+
+    internal sealed class PublishedFacts
+    {
+        private ActionStateFacts _status;
+        private InputProvenance _provenance;
+        private StructuredValue _structured;
+
+        private sealed class StructuredValue
+        {
+            public ActionValue Value;
+        }
+
+        public ActionFacts Facts => new(_status, _structured is { } sample ? sample.Value : new ActionValue(_status.Kind, _status.NumericValue), _provenance);
+
+        public void Capture(ActionState state, SourceKey? source, InputDeviceInfo device)
+        {
+            _status = state.FrameFacts;
+            _provenance = new InputProvenance(state.SourceBinding, state.SourceContext, source, device, false);
+            if (state.HasStructuredValue)
+            {
+                (_structured ??= new StructuredValue()).Value = state.Value;
+                return;
+            }
+            _structured = null;
+        }
+
+        public void Clear()
+        {
+            _provenance = default;
+            _status = default;
+            _structured = null;
+            Registered = false;
+            CapturedSettled = false;
+        }
+
+        public bool Registered;
+        public bool CapturedSettled;
+        public ulong Step;
+    }
+
+    private sealed class RetiredFacts(in ActionFacts facts)
+    {
+        public readonly ActionFacts Facts = facts;
+    }
 
     public FrameData(InputLoop loop) => Loop = loop;
 
@@ -294,10 +338,9 @@ internal sealed class FrameData
     // The facts of actions whose state the runtime retired (#27), taken once when they retired: a retired state is idle
     // and is never evaluated, so its facts stay as they were until it is brought back, and then a publication captures
     // it again (and shadows this). Kept weakly, as the runtime keeps the retired state.
-    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EnhancedInputAction, Entry> _retired = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EnhancedInputAction, RetiredFacts> _retired = new();
 
-    public Entry Find(EnhancedInputAction action)
-        => _published.TryGetValue(action, out var entry) ? entry : _retired.TryGetValue(action, out entry) ? entry : null;
+    public Entry Find(EnhancedInputAction action) => _published.GetValueOrDefault(action);
 
     /// <summary>
     /// The action's facts at the publication: captured if it was live then, else as it was when it retired (a
@@ -305,12 +348,16 @@ internal sealed class FrameData
     /// </summary>
     public ActionFacts FactsOf(EnhancedInputAction action)
     {
-        if (_published.TryGetValue(action, out var entry) && entry.Facts.Exists) return entry.Facts;
-        return _retired.TryGetValue(action, out entry) && entry.Facts.Exists ? entry.Facts : ActionFacts.None(action);
+        if (_facts.TryGetValue(action, out var facts)) return facts.Facts;
+        return _retired.TryGetValue(action, out var retired) ? retired.Facts : ActionFacts.None(action);
     }
 
     /// <summary>Keeps the facts of an action whose state was retired, for every publication until it is captured again.</summary>
-    public void Retire(EnhancedInputAction action, in ActionFacts facts) => _retired.AddOrUpdate(action, new Entry { Facts = facts });
+    public void Retire(EnhancedInputAction action, in ActionFacts facts)
+    {
+        _retired.AddOrUpdate(action, new RetiredFacts(facts));
+        if (_facts.ContainsKey(action)) _retireAtPublish.Add(action);
+    }
 
     private Entry Rent(Dictionary<EnhancedInputAction, Entry> into, EnhancedInputAction action)
     {
@@ -324,7 +371,7 @@ internal sealed class FrameData
     public void Collect(EnhancedInputAction action, ActionState state, ulong tick)
     {
         bool evaluated = state.LastTick == tick && (state.Events != ActionEvents.None || state.InputEdges != InputEdges.None);
-        bool logged = state.LogTick == tick && state.TickLog.Count > 0;
+        bool logged = state.LogTick == tick && state.TickLog is { Count: > 0 };
         if (!evaluated && !logged) return;
         var entry = Rent(_pending, action);
         if (evaluated)
@@ -350,18 +397,19 @@ internal sealed class FrameData
     internal const int MaxPendingEvents = 256;
 
     /// <summary>A view made after a tick starts with that tick, so its first read is not empty (players only).</summary>
-    public void Seed(EnhancedInputAction action, ActionState state, ulong tick, in ActionFacts facts)
+    public void Seed(EnhancedInputAction action, ActionState state, ulong tick, InputPlayer runtime)
     {
         Collect(action, state, tick);
         if (_pending.Remove(action, out var entry))
         {
-            entry.Facts = facts;
+            var source = runtime.SourceOf(state);
+            FactsSlot(state).Capture(state, source, runtime.DeviceOf(source));
             _published[action] = entry;
         }
     }
 
     /// <summary>Starts a publication: what was collected becomes visible; the facts of each action follow.</summary>
-    public void BeginPublish()
+    private void BeginPublish()
     {
         foreach (var entry in _published.Values)
         {
@@ -370,11 +418,63 @@ internal sealed class FrameData
         }
         _published.Clear();
         (_published, _pending) = (_pending, _published);
+        foreach (var action in _retireAtPublish)
+            if (_facts.Remove(action, out var retired)) retired.Clear();
+        _retireAtPublish.Clear();
         Epoch++;
     }
 
-    /// <summary>Records an action's state at the publication.</summary>
-    public void Capture(EnhancedInputAction action, in ActionFacts facts) => Rent(_published, action).Facts = facts;
+    /// <summary>Publishes the frame's events and facts together.</summary>
+    public void Publish(Dictionary<EnhancedInputAction, ActionState>.ValueCollection states, RawInputState raw, EnhancedInput host)
+    {
+        BeginPublish();
+        bool physics = Loop == InputLoop.Physics;
+        bool fixedChannels = !raw.HasUnorderedKeyboardMouseValue;
+        InputDeviceInfo keyboardMouse = null;
+        foreach (var state in states)
+        {
+            var slot = physics ? state.PhysicsFacts : state.ProcessFacts;
+            if (slot == null || !slot.Registered) slot = FactsSlot(state);
+
+            var keys = state.SourceKeys;
+            // Source-less settled actions have nothing to resolve until the next state or owner change.
+            bool settled = keys == null && state.SettledClock != null;
+            if (settled && slot.CapturedSettled && slot.Step == state.ResolvedTick) continue;
+
+            SourceKey? source = null;
+            InputDeviceInfo device = null;
+            if (fixedChannels && keys is { Length: 1 } && keys[0].IsKeyboardMouse)
+            {
+                source = keys[0];
+                device = keyboardMouse ??= host?.GetDeviceForChannel(keys[0]);
+            }
+            else if (keys != null && raw.TryStrongestChannel(keys, out var key))
+            {
+                source = key;
+                if (host is not null)
+                    device = key.IsKeyboardMouse
+                        ? keyboardMouse ??= host.GetDeviceForChannel(key)
+                        : host.GetDeviceForChannel(key);
+            }
+            slot.Capture(state, source, device);
+            slot.CapturedSettled = settled;
+            if (settled) slot.Step = state.ResolvedTick;
+        }
+    }
+
+    private PublishedFacts FactsSlot(ActionState state)
+    {
+        // Lookups by action use the dictionary. Publication writes through the cached slot;
+        // registering again is needed only on the first publication or after state retirement.
+        ref var slot = ref (Loop == InputLoop.Physics ? ref state.PhysicsFacts : ref state.ProcessFacts);
+        slot ??= new PublishedFacts();
+        if (!slot.Registered)
+        {
+            _facts[state.Action] = slot;
+            slot.Registered = true;
+        }
+        return slot;
+    }
 }
 
 /// <summary>

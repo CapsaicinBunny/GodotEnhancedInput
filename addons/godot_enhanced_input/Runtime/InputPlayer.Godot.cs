@@ -42,7 +42,7 @@ internal partial class InputPlayer
             data = new FrameData(loop);
             if (_tick > 0)
                 foreach (var pair in _states)
-                    if (pair.Value.LastTick == _tick) data.Seed(pair.Key, pair.Value, _tick, FactsOf(pair.Value));
+                    if (pair.Value.LastTick == _tick) data.Seed(pair.Key, pair.Value, _tick, this);
             foreach (var pair in _dormantStates) data.Retire(pair.Key, FactsOf(pair.Value));   // once, when the view is made
             if (physics) _physicsData = data;
             else _processData = data;
@@ -84,9 +84,7 @@ internal partial class InputPlayer
     {
         var data = loop == InputLoop.Physics ? _physicsData : _processData;
         if (data == null) return;
-        data.BeginPublish();
-        // Live states only: a retired one was handed to the frame once, when it retired (RetireIntoFrames).
-        foreach (var pair in _states) data.Capture(pair.Key, FactsOf(pair.Value));
+        data.Publish(_states.Values, Raw, IsInstanceValid(_host) ? _host : null);
     }
 
     /// <summary>
@@ -150,11 +148,31 @@ internal partial class InputPlayer
     private int _mirrorPlan = -1;
     private bool _bridgeActive;
 
+    private readonly List<ActionState> _frameChanges = new();
+    private bool _captureFrameChanges;
+
+    private void MarkFrameChange(ActionState state)
+    {
+        if (state.FrameCollectTick == _tick) return;
+        state.FrameCollectTick = _tick;
+        _frameChanges.Add(state);
+    }
+
     /// <summary>After a tick: hands this tick's events to the loop views and the mirrored actions to the bridge.</summary>
     private void AfterTickOutputs()
     {
-        if (_physicsData != null || _processData != null)
+        if (_captureFrameChanges)
         {
+            foreach (var state in _frameChanges)
+            {
+                _physicsData?.Collect(state.Action, state, _tick);
+                _processData?.Collect(state.Action, state, _tick);
+            }
+            _frameChanges.Clear();
+        }
+        else if (_physicsData != null || _processData != null)
+        {
+            // A standalone runtime can create its first loop view in a callback during its tick.
             foreach (var pair in _states)
             {
                 _physicsData?.Collect(pair.Key, pair.Value, _tick);

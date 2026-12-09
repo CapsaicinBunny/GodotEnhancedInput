@@ -46,7 +46,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     /// <summary>Whether a text is this context's id, name or a former id.</summary>
     public bool Matches(string idOrName) => MatchesIdentity(idOrName, Id, Name, FormerIds);
 
-    private Array<ActionBinding> _bindings = new();
+    internal MappingBindingList BindingList = new();
 
     /// <summary>
     /// The bindings in this context. Players compile active contexts once and reuse the result; adding
@@ -58,11 +58,16 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     [Export]
     public Array<ActionBinding> Bindings
     {
-        get => _bindings;
+        get
+        {
+            BindingList.Shared = true;
+            return BindingList.Items;
+        }
         set
         {
-            _bindings = value ?? new();
-            foreach (var binding in _bindings)
+            BindingList.Items = value ?? new();
+            BindingList.Shared = value != null;
+            foreach (var binding in BindingList.Items)
                 binding?.BelongsTo(this);
             Version++;
         }
@@ -107,11 +112,19 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     private void Adopt(ActionBinding binding)
     {
         binding.BelongsTo(this);
-        Bindings.Add(binding);
+        BindingList.Items.Add(binding);
     }
 
     /// <inheritdoc/>
     public override string ToString() => string.IsNullOrEmpty(Name) ? $"EnhancedInputMappingContext#{GetInstanceId()}" : Name;
+}
+
+// Godot arrays can change through aliases. Contexts using only the tracked editing methods
+// can check the managed version without polling the native array's count on every input step.
+internal struct MappingBindingList()
+{
+    public Array<ActionBinding> Items = new();
+    public bool Shared;
 }
 
 /// <summary>Options for adding a context to a player.</summary>

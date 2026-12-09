@@ -29,11 +29,45 @@ internal partial class InputPlayer : IChannelMask
     /// </summary>
     private void Resolve(EnhancedInputAction action)
     {
-        var state = GetOrCreateState(action);
-        if (state.ResolvedTick == _step || state.Resolving) return;
+        if (_programs.TryGetValue(action, out var program))
+        {
+            if (_finalStep) ResolveFinal(program);
+            else Resolve(program);
+        }
+        else Resolve(GetOrCreateState(action));
+    }
 
-        AddTickAction(action);
-        _stepResolved.Add(action);
+    private ActionState StateOf(ActionProgram program)
+        => program.State ?? GetOrCreateState(program.Action);
+
+    private void Resolve(ActionProgram program) => Resolve(StateOf(program), program);
+
+    private void ResolveFinal(ActionProgram program)
+    {
+        var state = StateOf(program);
+        if (state.ResolvedTick == _step || state.Resolving) return;
+        if (program.SettledIdle && TryAdvanceSettled(program, state))
+        {
+            SleepFinalProgram(program, state, neutralChecked: true);
+            return;
+        }
+        Resolve(state, program);
+    }
+
+    private void Resolve(ActionState state, ActionProgram program = null, bool scheduled = false)
+    {
+        if (state.ResolvedTick == _step || state.Resolving) return;
+        if (program != null)
+        {
+            if (program.SettledSuppressed || (program.SettledIdle && program.CanSleep)) WakeFinalProgram(program);
+            program.SettledIdle = false;
+            program.SettledSuppressed = false;
+        }
+
+        var action = state.Action;
+        var list = program is { Bindings.Count: > 0 } ? program.Bindings : null;
+        if (list == null && !scheduled) AddExtraTickAction(action);
+        _stepResolved.Add(state);
         state.Resolving = true;
         // This action's own time: what passed since it was last evaluated in this tick.
         double savedDelta = _delta;
@@ -63,6 +97,7 @@ internal partial class InputPlayer : IChannelMask
             var bindingPhase = TriggerPhase.Idle;
             bool triggerlessNonZero = false;
             bool anyEvaluated = false;
+            bool allEvaluated = true, allNeutral = true;
             InputEndReason? cut = null;
             InputEndReason? hiddenCut = null;   // a binding that gave input was hidden: a cut unless another still gives it
             ValueNature? nature = null;          // of every binding evaluated
@@ -78,11 +113,11 @@ internal partial class InputPlayer : IChannelMask
             if (ValueFields.IsStructured(kind))
             {
                 // Poses, rays, contacts, pens and options: one whole sample from one binding (see InputPlayer.Structured.cs).
-                ResolveStructured(action, state, kind, disabled, silenced, wasTracked, evaluatedThisFrame, passThrough, trace);
+                ResolveStructured(action, state, list, kind, disabled, silenced, wasTracked, evaluatedThisFrame, passThrough, trace);
                 return;
             }
 
-            if (_bindingsByAction.TryGetValue(action, out var list))
+            if (list != null)
             {
                 for (int i = 0; i < list.Count; i++)
                 {
@@ -98,8 +133,9 @@ internal partial class InputPlayer : IChannelMask
                         cut ??= reason;
                     }
 
-                    if (silenced || entry.Rank > _blockRank || IsFullySuppressed(entry, source, compiled.Keys))
+                    if (silenced || entry.Rank > _blockRank || IsFullySuppressed(compiled))
                     {
+                        allEvaluated = false;
                         // Hidden while it gave the action input: taken away, never a release — also when another of the
                         // action's bindings is still read and the action goes on evaluating (applied after the loop).
                         if (!memory.Suppressed && memory.Held && state.Phase != TriggerPhase.Idle)
@@ -136,10 +172,12 @@ internal partial class InputPlayer : IChannelMask
                     var shaped = ActionValue.Shape(kind, value);
                     input = Accumulate(kind, input, shaped, mode);
                     if (kind != ActionValueKind.Euler) value = shaped;
-                    value = ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State, bindingTrace?.Modifiers);
+                    value = ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State,
+                        bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
                     if (kind == ActionValueKind.Euler) value = ActionValue.Shape(kind, value);
                     raw = Accumulate(kind, raw, value, mode);
                     memory.Held = !ActionValue.IsZeroOf(kind, value);   // after its modifiers: a stick inside its deadzone gives nothing
+                    allNeutral &= !memory.Held;
 
                     bool fires;
                     if (compiled.HasTriggers)
@@ -234,7 +272,8 @@ internal partial class InputPlayer : IChannelMask
                 // What the combined value is: the nature of the bindings that gave it (an idle alternate binding does
                 // not turn motion into held state), else of every binding evaluated. Mixed natures count as held state.
                 if (trace != null) trace.Combined = firing;
-                var value = Trim(kind, ApplyModifiers(actionModifiers, state.ModifierMemories, firing, kind, firingNature ?? nature ?? ValueNature.State, trace?.Modifiers));
+                var value = Trim(kind, ApplyModifiers(actionModifiers, state.ModifierMemories, firing, kind, firingNature ?? nature ?? ValueNature.State,
+                    trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null));
                 // Whole numbers are rounded (and limited) after the action's modifiers, the way the action says.
                 if (kind == ActionValueKind.Integer) value = new Vector4(action.ToInteger(value.X), 0f, 0f, 0f);
                 TriggerPhase finalPhase;
@@ -276,10 +315,34 @@ internal partial class InputPlayer : IChannelMask
             state.LastTick = _tick;
             state.ResolvedTick = _step;
             state.StepId = _step;
+            if (program?.CanSettle == true && _finalStep && anyEvaluated && allEvaluated && allNeutral && !injectedNow &&
+                (actionModifiers?.Count ?? 0) == 0 && (actionTriggers?.Count ?? 0) == 0 &&
+                state.Phase == TriggerPhase.Idle && state.PreviousPhase == TriggerPhase.Idle &&
+                state.Events == ActionEvents.None && state.InputEdges == InputEdges.None && state.InputCut == null &&
+                !state.IsInputDown && !state.IsTracked && !state.ToggleOn && !state.TogglePressed &&
+                state.InputValueRaw == Vector4.Zero && state.RawValueRaw == Vector4.Zero && state.ValueRaw == Vector4.Zero &&
+                program.Bindings.TrueForAll(CanReuseIdleTriggerResult))
+            {
+                program.SettledIdle = true;
+                program.SettledKind = kind;
+                SleepFinalProgram(program, state);
+            }
+            else if (_finalStep && _canSleep && program != null && !anyEvaluated && cut == null &&
+                _limitedConsumption.Count == 0 && state.InputCut == InputEndReason.Blocked &&
+                state.PreviousPhase == TriggerPhase.Idle && state.Events == ActionEvents.None &&
+                state.InputEdges == InputEdges.None && !action.KeepBufferedWhenCanceled)
+            {
+                // The stacks do not run while every binding is hidden by stable masks. A mask,
+                // enable or source-kind change wakes the action even while the input stays held.
+                program.SettledSuppressed = true;
+                SleepFinalProgram(program, state, neutralChecked: true);
+            }
             if (trace != null) EndActionTrace(trace, state, cut);
         }
         finally
         {
+            if (_captureFrameChanges && state.LastTick == _tick && (state.Events != ActionEvents.None || state.InputEdges != InputEdges.None))
+                MarkFrameChange(state);
             state.Resolving = false;
             state.EvalTime = _frameTime;
             _delta = savedDelta;
@@ -287,6 +350,64 @@ internal partial class InputPlayer : IChannelMask
             _readControllers = outerReadControllers;
             _readKeys = outerReadKeys;
             _actionKeys = outerActionKeys;
+        }
+    }
+
+    private static bool CanReuseIdleTriggerResult(CompiledBinding binding)
+    {
+        // A regular hold clears its timer and one-shot flag at zero. A release hold does not
+        // clear its one-shot flag, so evaluate it until the regular hold has cleared its history.
+        foreach (var trigger in binding.Triggers)
+            if (trigger is HoldTrigger { FireOnRelease: true }) return false;
+        return true;
+    }
+
+    // The result of a settled action stays neutral while each binding is still neutral and
+    // visible. Check live configuration because scripts may edit resources between evaluations.
+    private bool TryAdvanceSettled(ActionProgram program, ActionState state)
+    {
+        if (state.InputCut != null || !_finalStep || _profileFrame != null || _layout != null || Raw.AnyCanceled) return false;
+        var action = program.Action;
+        if (action.ValueKind != program.SettledKind || IsDisabled(action) || (IsTreePaused && !action.TriggerWhenPaused) ||
+            (action.Stages.Modifiers?.Count ?? 0) != 0 || (action.Stages.Triggers?.Count ?? 0) != 0 ||
+            (_injections.Count != 0 && _injections.ContainsKey(action)) ||
+            (_injectionCuts.Count != 0 && _injectionCuts.ContainsKey(action)))
+            return false;
+        foreach (var binding in program.Bindings)
+            if (!IsNeutralBinding(binding)) return false;
+
+        state.LastTick = state.EvalTick = _tick;
+        state.EvalTime = _frameTime;
+        state.ResolvedTick = state.StepId = _step;
+        return true;
+    }
+
+    private bool IsNeutralBinding(CompiledBinding binding)
+    {
+        var entry = binding.Entry;
+        var source = binding.Source;
+        if (entry.Rank > _blockRank || entry.Ignored.Count != 0 || !CanProbeNeutral(source.Kind)) return false;
+        if (source.Kind == SourceKind.Key && binding.Keys.Length == 1 && binding.Keys[0].Kind == RawKind.PhysicalKey)
+        {
+            var key = binding.Keys[0];
+            return SourceKey.ForKey(source.Key, source.KeyMatch, source.KeySide) == key &&
+                Raw.IsIdleDigitalChannel(key) && (entry.Rank == 0 || ConsumingRank(entry, key.WithoutSide()) < 0);
+        }
+        if (IsFullySuppressed(binding)) return false;
+        foreach (var key in binding.Keys)
+            if (Raw.IsTracked(key)) return false;
+
+        // A dependency can reach this action inside another binding's pipeline.
+        var previousEntry = _readEntry;
+        var previousControllers = _readControllers;
+        var previousKeys = _readKeys;
+        BeginBindingRead(binding);
+        try { return source.Read(this) == Vector4.Zero; }
+        finally
+        {
+            _readEntry = previousEntry;
+            _readControllers = previousControllers;
+            _readKeys = previousKeys;
         }
     }
 
@@ -444,12 +565,32 @@ internal partial class InputPlayer : IChannelMask
     }
 
     /// <summary>Whether every channel a source reads is consumed above this context or ignored in it.</summary>
-    private bool IsFullySuppressed(ContextEntry entry, InputSource source, SourceKey[] keys)
+    private bool IsFullySuppressed(CompiledBinding binding)
     {
-        if (source == null || source.Kind == SourceKind.None || keys.Length == 0) return false;
-        if (_consumedBy.Count == 0 && _limitedConsumption.Count == 0 && entry.Ignored.Count == 0) return false;
-        for (int i = 0; i < keys.Length; i++)
-            if (!ChannelHidden(entry, Raw.PhysicalOf(keys[i]))) return false;
+        var entry = binding.Entry;
+        if (HasNoChannelMask(entry) || binding.Source == null || binding.Source.Kind == SourceKind.None || binding.Keys.Length == 0)
+            return false;
+
+        // Controller-specific masks depend on live device families. All other masks depend on
+        // the compiled context order, the ignored-until-release set, and the raw key aliases.
+        if (_limitedConsumption.Count != 0) return AllChannelsHidden(binding);
+        int physicalKeys = Raw.PhysicalKeyVersion;
+        if (binding.MaskVersion != _maskVersion || binding.MaskPhysicalKeyVersion != physicalKeys)
+        {
+            binding.FullySuppressed = AllChannelsHidden(binding);
+            binding.MaskVersion = _maskVersion;
+            binding.MaskPhysicalKeyVersion = physicalKeys;
+        }
+        return binding.FullySuppressed;
+    }
+
+    private bool HasNoChannelMask(ContextEntry entry)
+        => entry.Ignored.Count == 0 && (entry.Rank == 0 || (_consumedBy.Count == 0 && _limitedConsumption.Count == 0));
+
+    private bool AllChannelsHidden(CompiledBinding binding)
+    {
+        foreach (var key in binding.Keys)
+            if (!ChannelHidden(binding.Entry, Raw.PhysicalOf(key))) return false;
         return true;
     }
 
@@ -474,6 +615,7 @@ internal partial class InputPlayer : IChannelMask
     /// </summary>
     private int ConsumingRank(ContextEntry entry, in SourceKey key)
     {
+        if (entry.Rank == 0) return -1;
         if (_consumedBy.TryGetValue(key, out var rank) && rank < entry.Rank) return rank;
         if (key.Device == SourceKey.AnyDevice) return -1;
         var wildcard = key with { Device = SourceKey.AnyDevice };
@@ -508,11 +650,11 @@ internal partial class InputPlayer : IChannelMask
             if (modifier == null) continue;
             if (kind == ActionValueKind.Integer && !modifier.SupportsValueKind(kind))
             {
-                stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value, Skipped = true });
+                TraceModifier(stages, modifier, value, skipped: true);
                 continue;
             }
             value = modifier.Run(value, ModifierEvaluation(kind, memories[i], nature));
-            stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value });
+            TraceModifier(stages, modifier, value);
         }
         return value;
     }
@@ -557,7 +699,7 @@ internal partial class InputPlayer : IChannelMask
     };
 
     bool IChannelMask.IsMasked(in SourceKey exactKey)
-        => _readEntry != null && (ChannelHidden(_readEntry, Raw.PhysicalOf(exactKey)) || OtherController(exactKey));
+        => _readEntry != null && ((!HasNoChannelMask(_readEntry) && ChannelHidden(_readEntry, Raw.PhysicalOf(exactKey))) || OtherController(exactKey));
 
     /// <summary>
     /// A pad's or XR controller's channel while reading a mapping limited to other kinds of controller
@@ -595,7 +737,7 @@ internal partial class InputPlayer : IChannelMask
     bool ISourceReader.WasCanceled(in SourceKey key, out InputEndReason reason) => Raw.WasCanceled(key, out reason);
 
     private bool HiddenFromRead(in SourceKey key)
-        => _readEntry != null && key.Device != SourceKey.AnyDevice && (ChannelHidden(_readEntry, Raw.PhysicalOf(key)) || OtherController(key));
+        => _readEntry != null && key.Device != SourceKey.AnyDevice && ((IChannelMask)this).IsMasked(key);
 
     Vector2 ISourceReader.ReadStick(JoyAxis x, JoyAxis y, int device) => Raw.ReadStick(x, y, device, _readEntry != null ? this : null);
 

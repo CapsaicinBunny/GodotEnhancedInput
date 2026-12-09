@@ -111,6 +111,38 @@ public class PerformanceTests
         if (!string.IsNullOrEmpty(file)) File.AppendAllText(file, line + System.Environment.NewLine);
     }
 
+    [Fact]
+    public void IdleTicks_DoNotAllocateForHaptics()
+    {
+        using var rig = new Rig();
+        rig.Tick(100);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        rig.Tick(400);
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void HeldVirtualInput_DoesNotAllocateWithRecordingOff()
+    {
+        var action = Make.Action("navigation", ActionValueKind.Axis1D);
+        using var rig = new Rig().Add(Make.Context("Navigation", Make.Bind(action, InputSource.ForVirtual("horizontal"))));
+        Sample(100);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        Sample(400);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, allocated);
+        Assert.Equal(0.25f, rig.Player.GetValue(action).AsFloat());
+
+        void Sample(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                rig.Player.SetVirtualControl("horizontal", 0.25f);
+                rig.Tick();
+            }
+        }
+    }
+
     [Fact(Explicit = true)]
     public void Numeric_Steady()
     {

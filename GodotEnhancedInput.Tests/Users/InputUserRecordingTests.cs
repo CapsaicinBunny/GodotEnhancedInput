@@ -38,6 +38,9 @@ public sealed class InputUserRecordingTests
             host.Tick(Rig.Dt);
             var recording = source.Recording.Stop();
             Assert.NotNull(recording);
+            Assert.Equal(3, recording.Ticks.Count);
+            Assert.Empty(recording.Ticks[1].Inputs);
+            Assert.NotSame(recording.Ticks[0].Inputs, recording.Ticks[2].Inputs);
             Assert.False(source.Recording.IsRecording);
 
             var replay = host.CreateUser(InputRoute.Manual());

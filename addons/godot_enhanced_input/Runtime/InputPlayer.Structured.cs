@@ -16,7 +16,7 @@ namespace GodotEnhancedInput;
 /// </summary>
 internal partial class InputPlayer
 {
-    private void ResolveStructured(EnhancedInputAction action, ActionState state, ActionValueKind kind, bool disabled, bool silenced,
+    private void ResolveStructured(EnhancedInputAction action, ActionState state, List<CompiledBinding> list, ActionValueKind kind, bool disabled, bool silenced,
         bool wasTracked, bool evaluatedThisFrame, bool passThrough, ProfiledAction trace)
     {
         bool isEnum = kind == ActionValueKind.Enum;
@@ -33,7 +33,7 @@ internal partial class InputPlayer
         ulong actuatedOrder = 0;
         float actuatedStrength = 0f;
 
-        if (_bindingsByAction.TryGetValue(action, out var list))
+        if (list != null)
         {
             for (int i = 0; i < list.Count; i++)
             {
@@ -55,7 +55,7 @@ internal partial class InputPlayer
                 // Only the owner's cut-offs end the action's activation: another binding's disconnect is not its business.
                 if (isOwner) ownerCut ??= bindingCut;
 
-                if (silenced || entry.Rank > _blockRank || IsFullySuppressed(entry, compiled.Source, compiled.Keys))
+                if (silenced || entry.Rank > _blockRank || IsFullySuppressed(compiled))
                 {
                     // The owner hidden: its activation is taken away, never let go (RTV-8, judged by ownership, not by a
                     // non-zero value). Hiding a binding that does not own the action changes nothing.
@@ -87,7 +87,8 @@ internal partial class InputPlayer
                 for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
                     bindingTracked = Raw.IsTracked(compiled.Keys[k]);
 
-                var value = ApplyFieldModifiers(compiled.Modifiers, memory.Modifiers, input, compiled.Source?.Nature ?? ValueNature.State, bindingTrace?.Modifiers);
+                var value = ApplyFieldModifiers(compiled.Modifiers, memory.Modifiers, input, compiled.Source?.Nature ?? ValueNature.State,
+                    bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
                 TriggerPhase phase;
                 if (compiled.HasTriggers)
                 {
@@ -249,7 +250,8 @@ internal partial class InputPlayer
             if (cut.HasValue && !chosenValue.IsActuated) state.ResetMemories();
             if (trace != null) trace.Combined = chosenValue.Raw;
             // A terminal contact sample is the last value as it was given, the action's modifiers already applied.
-            var value = terminal ?? ApplyFieldModifiers(actionModifiers, state.ModifierMemories, chosenValue, ValueNature.State, trace?.Modifiers);
+            var value = terminal ?? ApplyFieldModifiers(actionModifiers, state.ModifierMemories, chosenValue, ValueNature.State,
+                trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null);
 
             TriggerPhase finalPhase;
             if (HasTriggers(actionTriggers))
@@ -420,18 +422,18 @@ internal partial class InputPlayer
             {
                 // Works on the whole value: drops fields and their tracking flags.
                 value = mask.ApplyTo(value);
-                stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value.Raw, Field = ValueField.None });
+                TraceModifier(stages, modifier, value.Raw);
                 continue;
             }
             var field = ValueFields.Resolve(kind, modifier.Field);
             if (!modifier.Supports(kind, field))
             {
                 // Skipped (BindingValidator reports it); the profiler shows it as skipped rather than leaving it out.
-                stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value.Raw, Field = field, Skipped = true });
+                TraceModifier(stages, modifier, value.Raw, field, skipped: true);
                 continue;
             }
             value = ApplyFieldModifier(modifier, memories[i], value, field, nature);
-            stages?.Add(new ProfiledModifierStage { Modifier = InputProfiler.NameOf(modifier), Output = value.Raw, Field = field });
+            TraceModifier(stages, modifier, value.Raw, field);
         }
         return value;
     }

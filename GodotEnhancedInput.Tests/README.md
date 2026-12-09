@@ -64,7 +64,8 @@ Before any test, the fixture loads every script of the plugin (each class GDScri
   dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj -c Debug -- --explicit only --filter-method "*ComparePreCutoverCorpus"
   ```
 
-  The command uses the tracked archive. Set `GEI_DIFFERENTIAL_OUT` to compare against a separate directory, or
+  CI runs the complete comparison on every platform. The command uses the tracked archive. Set
+  `GEI_DIFFERENTIAL_OUT` to compare against a separate directory, or
   also set `GEI_DIFFERENTIAL_WRITE=1` to create a capture there. Preserve the archive as the historical baseline.
 - **A failing trace** (a golden mismatch or a property failure) is saved with both logs to `GEI_TRACE_OUT` (default:
   `gei-traces` in the temporary folder); the failure message has the replay command

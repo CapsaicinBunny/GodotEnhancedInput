@@ -21,13 +21,35 @@ public partial class InputSource : Resource
     public SourceKind Kind
     {
         get => _kind;
-        set { _kind = value; NotifyPropertyListChanged(); }
+        set
+        {
+            if (_kind != value) ActionEvaluationStages.Invalidate();
+            _kind = value;
+            NotifyPropertyListChanged();
+        }
     }
 
     /// <summary>How keys are matched: by position (default), by key code, or by printed label.</summary>
-    [Export] public KeyMatch KeyMatch { get; set; } = KeyMatch.Physical;
+    [Export]
+    public KeyMatch KeyMatch
+    {
+        get => _keySettings.Match;
+        set
+        {
+            if (_keySettings.Match == value) return;
+            _keySettings.Match = value;
+            if (_kind == SourceKind.Key) ActionEvaluationStages.Invalidate();
+        }
+    }
 
     private Key _key = Key.None;
+    private KeySettings _keySettings = new();
+
+    private struct KeySettings()
+    {
+        public KeyMatch Match = KeyMatch.Physical;
+        public KeyLocation Side = KeyLocation.Unspecified;
+    }
 
     /// <summary>
     /// For two opposing inputs on one axis (the left/right keys of <see cref="SourceKind.KeyAxis1D"/> and
@@ -46,8 +68,10 @@ public partial class InputSource : Resource
         get => _key;
         set
         {
+            if (_key == value) return;
             bool sidedChanged = IsSidedKey(_key) != IsSidedKey(value);
             _key = value;
+            if (_kind == SourceKind.Key) ActionEvaluationStages.Invalidate();
             if (sidedChanged) NotifyPropertyListChanged();
         }
     }
@@ -59,7 +83,17 @@ public partial class InputSource : Resource
     /// For Shift, Ctrl, Alt and Meta: only the left or the right one. <see cref="KeyLocation.Unspecified"/>
     /// (the default) reads either.
     /// </summary>
-    [Export] public KeyLocation KeySide { get; set; } = KeyLocation.Unspecified;
+    [Export]
+    public KeyLocation KeySide
+    {
+        get => _keySettings.Side;
+        set
+        {
+            if (_keySettings.Side == value) return;
+            _keySettings.Side = value;
+            if (_kind == SourceKind.Key) ActionEvaluationStages.Invalidate();
+        }
+    }
 
     /// <summary>Key giving +1 for <see cref="SourceKind.KeyAxis1D"/>, or +X for <see cref="SourceKind.KeyAxis2D"/>.</summary>
     [Export] public Key PositiveKey { get; set; } = Key.D;

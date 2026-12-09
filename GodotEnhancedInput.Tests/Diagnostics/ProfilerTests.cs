@@ -74,6 +74,38 @@ public class ProfilerTests
     }
 
     [Fact]
+    public void ProfilingKeepsPublishedStagesIndependentOfDiscardedTraces()
+    {
+        var (rig, _) = StickRig();
+        using (rig)
+        {
+            var profiler = rig.Player.StartProfiling(1);
+            rig.Tick(3);
+            Assert.Null(profiler.Latest.Final("move"));
+
+            rig.Player.SetVirtualControl("stick", new Vector3(0.6f, 0f, 0f));
+            rig.Tick();
+            var published = Assert.Single(profiler.Latest.Final("move").Bindings);
+            Assert.True(published.Fires);
+            Assert.Equal(2, published.Modifiers.Count);
+
+            rig.Player.SetVirtualControl("stick", Vector3.Zero);
+            rig.Tick(3);
+            Assert.Null(profiler.Latest.Final("move"));
+            rig.Player.SetVirtualControl("stick", new Vector3(0.9f, 0f, 0f));
+            rig.Tick();
+
+            var current = Assert.Single(profiler.Latest.Final("move").Bindings);
+            Assert.NotSame(published, current);
+            Assert.Equal(0.6f, published.RawValue.X);
+            Assert.Equal(0.9f, current.RawValue.X);
+            Assert.True(published.Fires);
+            Assert.Equal(2, published.Modifiers.Count);
+            Assert.NotSame(published.Modifiers[0], current.Modifiers[0]);
+        }
+    }
+
+    [Fact]
     public void Profiler_RecordsEachTriggersPhase_OverTime()
     {
         var jump = Make.Action("jump");
@@ -199,6 +231,38 @@ public class ProfilerTests
             stopped.Should().BeSameAs(profiler);
             rig.Player.Profiler.Should().BeNull();
         }
+    }
+
+    [Fact]
+    public void Profiler_RetainsOldTraceListsAndShowsLiveKeyEdits()
+    {
+        var action = Make.Action("navigate");
+        var source = InputSource.ForKey(Key.A);
+        using var rig = new Rig().Add(Make.Context("navigation", Make.Bind(action, source)));
+        var profiler = rig.Player.StartProfiling(capacity: 1);
+        profiler.IncludeIdle = true;
+
+        rig.Tick();
+        var original = profiler.Latest.Final("navigate");
+        var oldBinding = Assert.Single(original.Bindings);
+        var oldStages = oldBinding.Modifiers;
+        oldStages.Add(new ProfiledModifierStage { Modifier = "annotation" });
+        original.Triggers.Add(new ProfiledTriggerResult { Trigger = "annotation" });
+
+        source.Key = Key.Shift;
+        source.KeyMatch = KeyMatch.Logical;
+        source.KeySide = KeyLocation.Left;
+        rig.Tick(4);
+
+        var latest = profiler.Latest.Final("navigate");
+        var newBinding = Assert.Single(latest.Bindings);
+        Assert.Equal("keycode:left_shift", newBinding.Source);
+        Assert.Empty(newBinding.Modifiers);
+        Assert.Empty(latest.Triggers);
+        Assert.Equal("key:a", oldBinding.Source);
+        Assert.Same(oldStages, oldBinding.Modifiers);
+        Assert.Equal("annotation", Assert.Single(oldBinding.Modifiers).Modifier);
+        Assert.Equal("annotation", Assert.Single(original.Triggers).Trigger);
     }
 
     [Fact]

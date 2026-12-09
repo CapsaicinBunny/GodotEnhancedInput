@@ -410,10 +410,7 @@ internal partial class InputPlayer
         {
             // A pad that went to another player is theirs to command now: forget it without a stop.
             if (_hapticSent.Remove(d, out var sent) && output != null && DrivesJoypad(d, system))
-            {
-                StopHapticOutput(() => output.StopJoypad(d), pad: d);
-                if (sent.Z > 0f || sent.W > 0f) StopHapticOutput(() => output.StartTriggers(d, 0f, 0f, 0f), pad: d);
-            }
+                StopPadMotors(output, d, sent);
         }
 
         if (system == null) return;
@@ -489,12 +486,7 @@ internal partial class InputPlayer
                 if (_haptics[i].Device == joypad) { _haptics[i].IsPlaying = false; _haptics.RemoveAt(i); }
 
         if (output == null) return;
-        if (hadRumble)
-        {
-            StopHapticOutput(() => output.StopJoypad(joypad), pad: joypad);
-            if (sent.Z > 0f || sent.W > 0f)
-                StopHapticOutput(() => output.StartTriggers(joypad, 0f, 0f, 0f), pad: joypad);
-        }
+        if (hadRumble) StopPadMotors(output, joypad, sent);
         if (hadResistance && output is IAdaptiveTriggerOutput triggers)
         {
             StopHapticOutput(() => triggers.SetTriggerResistance(joypad, TriggerSide.Left, TriggerResistance.Off), pad: joypad);
@@ -502,6 +494,14 @@ internal partial class InputPlayer
         }
         if (hadForce && output is IForceFeedbackOutput forces)
             StopHapticOutput(() => forces.SetForceFeedback(joypad, ForceFeedback.None), pad: joypad);
+    }
+
+    // Keep the retry closures on the stop path. Capturing the output in the mixer allocated even on idle ticks.
+    private void StopPadMotors(IHapticsOutput output, int joypad, Vector4 sent)
+    {
+        StopHapticOutput(() => output.StopJoypad(joypad), pad: joypad);
+        if (sent.Z > 0f || sent.W > 0f)
+            StopHapticOutput(() => output.StartTriggers(joypad, 0f, 0f, 0f), pad: joypad);
     }
 
     /// <inheritdoc cref="ReleaseHapticDevice(int)"/>

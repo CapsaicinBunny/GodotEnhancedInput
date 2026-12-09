@@ -29,6 +29,50 @@ public sealed class InputRouteDeviceTests(EngineFixture fixture)
     private static InputEventJoypadButton PadA(int device, bool pressed) => new() { Device = device, ButtonIndex = JoyButton.A, Pressed = pressed };
 
     [Fact]
+    public void RecipientsChangedDuringIntakeTakeEffectOnTheNextEvent()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-routing", "serial-routing", "Pad");
+            var pad = host.GetJoypadDevice(0);
+            var shared = InputRoute.ForDevices(pad).Shared();
+            var first = User(host, shared);
+            var closingEvents = new List<Seen>();
+            var closing = User(host, shared, closingEvents);
+            InputUser joined = null;
+            first.State.Runtime.Raw.Observer = new IntakeObserver(() =>
+            {
+                if (joined != null) return;
+                closing.Close();
+                joined = User(host, shared);
+            });
+
+            host.FeedEvent(PadA(0, true));
+            host.Tick(Rig.Dt);
+            Assert.True(first.WasStarted(Jump));
+            Assert.False(closing.IsOpen);
+            Assert.Empty(closingEvents);
+            Assert.NotNull(joined);
+            Assert.False(joined.IsInputDown(Jump));
+
+            first.Close();
+            joined.SetRoute(InputRoute.ForDevices(pad));
+            host.FeedEvent(PadA(0, false));
+            host.FeedEvent(PadA(0, true));
+            host.Tick(Rig.Dt);
+            Assert.True(joined.WasStarted(Jump));
+            Assert.Same(joined, Assert.Single(host.GetDeviceUsers(pad)));
+        }
+        finally { host.Free(); }
+    }
+
+    private sealed class IntakeObserver(Action onInput) : IRawInputObserver
+    {
+        public void OnChannelSet(in SourceKey key, Vector4 value, ulong usec) => onInput();
+    }
+
+    [Fact]
     public void APadGoingAndComingBack_RaisesDeviceLostAndRegained_AndAvailability()
     {
         var host = new EnhancedInput { TickMode = TickMode.Manual };

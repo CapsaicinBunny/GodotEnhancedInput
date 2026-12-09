@@ -15,6 +15,58 @@ public class RawInputTests
     }
 
     [Fact]
+    public void TrackedSamplePublishesSequenceBeforeStampingAndRetiresItsMetadata()
+    {
+        var raw = new RawInputState();
+        var key = SourceKey.ForDeviceControl("probe", "position", 1);
+        var observedSequences = new List<uint>();
+        raw.Clock = () =>
+        {
+            observedSequences.Add(raw.SequenceOf(key));
+            return (ulong)(100 + observedSequences.Count);
+        };
+        raw.MarkTracked(key);
+        raw.BeginSample(7);
+        raw.Set(key, Vector4.Zero);
+        raw.EndSample();
+
+        Assert.Equal(new uint[] { 0, 7 }, observedSequences);
+        Assert.Equal(7u, raw.SequenceOf(key));
+        Assert.Equal(102ul, raw.StampOf(key));
+        Assert.True(raw.IsPresent(key));
+
+        raw.ClearCustomDevice("probe", 1);
+        var changed = new List<SourceKey>();
+        while (raw.NextEventStep(changed, out _)) raw.EndStep();
+        raw.EndTick();
+
+        Assert.False(raw.IsPresent(key));
+        Assert.Equal(0u, raw.SequenceOf(key));
+        Assert.Equal(0ul, raw.StampOf(key));
+    }
+
+    [Fact]
+    public void AKeyWithAnUnorderedMagnitudeUsesTheGeneralProvenanceLookup()
+    {
+        var raw = new RawInputState();
+        var key = SourceKey.ForKey(Key.W);
+        var keys = new[] { key };
+
+        Assert.True(raw.TryStrongestChannel(keys, out var known));
+        Assert.Equal(key, known);
+
+        raw.Set(key, new Vector4(0f, float.NaN, 0f, 0f));
+        Assert.True(raw.TryStrongestChannel(keys, out var unordered));
+        Assert.Equal(default(SourceKey), unordered);
+
+        raw.Set(key, Vector4.Zero);
+        var changed = new List<SourceKey>();
+        while (raw.NextEventStep(changed, out _)) raw.EndStep();
+        Assert.True(raw.TryStrongestChannel(keys, out var restored));
+        Assert.Equal(key, restored);
+    }
+
+    [Fact]
     public void Key_MatchesPhysicalKeycode_ByDefault()
     {
         var (rig, action) = Single(InputSource.ForKey(Key.W));

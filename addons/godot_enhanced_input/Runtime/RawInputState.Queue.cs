@@ -14,7 +14,7 @@ public sealed partial class RawInputState
         public SourceKey Key;
         public Vector4 Base;          // the value observed before the first queued change
         public bool BasePresent;      // whether the channel had a value before the first queued change
-        public bool BaseFresh;        // Base was taken at the start of this run of samples
+        public ulong BaseRun;        // the frame that started this run of samples; zero means it ended
         public object BasePayload;    // the record attached before the first queued change (skeletons, custom values)
         public Vector4 Peak;          // the most extreme value of the current run (analog extremes)
         public int Trend;             // +1 moving away from zero, −1 towards it, 0 not yet known
@@ -118,7 +118,7 @@ public sealed partial class RawInputState
                 queue.Clear();
             }
             queue.Active = false;
-            queue.BaseFresh = false;
+            queue.BaseRun = 0;
             if (match != null) _active.RemoveAt(i);
         }
     }
@@ -147,8 +147,7 @@ public sealed partial class RawInputState
         _pending.Remove(key);
         _current.Remove(key);
         _pressOrder.Remove(key);
-        _sequenceOf.Remove(key);
-        _stampOf.Remove(key);
+        _sampleMetadata.Remove(key);
         _payloadOf.Remove(key);
         _payloadBefore.Remove(key);
         if (key.Kind == RawKind.DeviceControl)
@@ -182,11 +181,11 @@ public sealed partial class RawInputState
         }
         if (queue.Count == 0)
         {
-            if (!queue.BaseFresh) queue.Base = before;
+            if (queue.BaseRun != _analogRun) queue.Base = before;
             queue.BasePresent = presentBefore;
             queue.BasePayload = payloadBefore;
         }
-        queue.BaseFresh = false;
+        queue.BaseRun = 0;
         queue.Push(value, ++_sequence, NextGroup(), Clock(), FractionOverride, cancel, present, payload);
         if (!queue.Active) { queue.Active = true; _active.Add(queue); }
     }
@@ -198,11 +197,11 @@ public sealed partial class RawInputState
     /// </summary>
     private void TrackExtreme(ChannelQueue q, Vector4 before, Vector4 value, bool presentBefore)
     {
-        if (q.Count == 0 && !q.BaseFresh)
+        if (q.Count == 0 && q.BaseRun != _analogRun)
         {
             // A new run starts from the value already seen: earlier peaks are history, not turning points.
             q.Base = before;
-            q.BaseFresh = true;
+            q.BaseRun = _analogRun;
             q.Peak = before;
             q.Trend = 0;
         }
@@ -233,14 +232,14 @@ public sealed partial class RawInputState
     /// <summary>Whether a channel has a value in the step being evaluated (tracking gained or lost is queued like any change).</summary>
     private bool PresentObserved(in SourceKey key)
     {
-        if (_pending.TryGetValue(key, out var queue) && queue.Count > 0) return queue.FirstSeq < _boundary ? queue.FirstPresent : queue.BasePresent;
+        if (_active.Count > 0 && _pending.TryGetValue(key, out var queue) && queue.Count > 0) return queue.FirstSeq < _boundary ? queue.FirstPresent : queue.BasePresent;
         return _present.Contains(key);
     }
 
     /// <summary>The value the current step observes: its first queued change if it belongs to this step, else the last observed value.</summary>
     private Vector4 Observed(in SourceKey key)
     {
-        if (!_pending.TryGetValue(key, out var queue) || queue.Count == 0) return GetCurrent(key);
+        if (_active.Count == 0 || !_pending.TryGetValue(key, out var queue) || queue.Count == 0) return GetCurrent(key);
         return queue.FirstSeq < _boundary ? queue.First : queue.Base;
     }
 
@@ -350,7 +349,7 @@ public sealed partial class RawInputState
             if (q.Count == 0)
             {
                 q.Active = false;
-                q.BaseFresh = false;
+                q.BaseRun = 0;
                 _active[i] = _active[^1];
                 _active.RemoveAt(_active.Count - 1);
             }
@@ -372,6 +371,9 @@ public sealed partial class RawInputState
     /// <summary>Whether any channel was cut off this step.</summary>
     public bool AnyCanceled => _canceled.Count > 0;
 
+    internal bool IsIdleDigitalChannel(in SourceKey key)
+        => Observed(key).X == 0f && !IsTracked(key);
+
     /// <summary>
     /// Cuts a channel off: it goes to zero as a queued change that carries <paramref name="reason"/>, so the
     /// tick sees it in order with everything else and actions end canceled instead of released. The
@@ -384,8 +386,7 @@ public sealed partial class RawInputState
         bool wasPresent = _present.Remove(key);
         var last = GetCurrent(key);
         _current[key] = Vector4.Zero;
-        if (_sampleSequence != 0) _sequenceOf[key] = _sampleSequence;
-        if (IsStamped(key.Kind)) _stampOf[key] = Stamp();
+        SetSampleMetadata(key, preserveSequence: true);
         if (_payloadOf.Count != 0)
         {
             NotePayloadBefore(key);
@@ -409,6 +410,11 @@ public sealed partial class RawInputState
     {
         exact = default;
         if (keys == null || keys.Length == 0) return false;
+        if (keys.Length == 1 && !_hasUnorderedKeyboardMouseValue && keys[0].IsKeyboardMouse)
+        {
+            exact = keys[0];
+            return true;
+        }
         float best = -1f;
         for (int i = 0; i < keys.Length; i++)
         {
@@ -446,8 +452,14 @@ public sealed partial class RawInputState
         return PresentObserved(key);
     }
 
+    // Key changes that can be visible without their own queued input step.
+    internal int KeyEvaluationVersion { get; private set; }
+
     /// <summary>Marks a channel as a tracked quantity (a pose, position or gaze): while present it counts as input even at zero or identity.</summary>
-    public void MarkTracked(in SourceKey key) => _absolute.Add(key);
+    public void MarkTracked(in SourceKey key)
+    {
+        if (_absolute.Add(key) && key.IsKey) KeyEvaluationVersion++;
+    }
 
     /// <summary>Whether a channel is a tracked quantity that currently has a value.</summary>
     public bool IsTracked(in SourceKey key)

@@ -98,6 +98,7 @@ public partial class EnhancedInput
     {
         if (state == null || state.Host != this || state.Lifecycle != UserLifecycle.Open) return;
         state.Lifecycle = UserLifecycle.Closing;   // from here every change is rejected
+        _recipients = RouteRecipients.Compile(_world.Open);
         if (state.Runtime.IsBusy)
         {
             // From the user's own callback: no further callbacks from this tick; the rest when the tick ends.
