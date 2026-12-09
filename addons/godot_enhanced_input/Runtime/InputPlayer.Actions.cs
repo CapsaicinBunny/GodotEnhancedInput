@@ -121,6 +121,7 @@ internal partial class InputPlayer
         var state = GetOrCreateState(action);
         state.ExplicitOwner = binding;
         state.ExplicitOwnerIsInjection = false;
+        state.InvalidatePublishedFacts();
     }
 
     /// <summary>
@@ -135,6 +136,7 @@ internal partial class InputPlayer
         var state = GetOrCreateState(action);
         state.ExplicitOwner = null;
         state.ExplicitOwnerIsInjection = true;
+        state.InvalidatePublishedFacts();
     }
 
     private static void WarnUnlessExplicit(EnhancedInputAction action)

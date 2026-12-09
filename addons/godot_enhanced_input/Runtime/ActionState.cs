@@ -160,6 +160,13 @@ public sealed class ActionState
     internal ActionEvents FrameDispatched;
     internal ulong FrameDispatchTick;
     internal ulong FrameCollectTick;
+    internal FrameData.PublishedFacts ProcessFacts, PhysicsFacts;
+
+    internal void InvalidatePublishedFacts()
+    {
+        if (ProcessFacts != null) ProcessFacts.CapturedSettled = false;
+        if (PhysicsFacts != null) PhysicsFacts.CapturedSettled = false;
+    }
     internal ActionValue LastDispatchedValue;
     internal ActionBinding PassBinding;
     internal EnhancedInputMappingContext PassContext;
@@ -382,6 +389,7 @@ public sealed class ActionState
     /// <summary>Back to idle without raising anything (used when a player is reset).</summary>
     internal void Reset()
     {
+        InvalidatePublishedFacts();
         Phase = TriggerPhase.Idle;
         PreviousPhase = TriggerPhase.Idle;
         Events = ActionEvents.None;

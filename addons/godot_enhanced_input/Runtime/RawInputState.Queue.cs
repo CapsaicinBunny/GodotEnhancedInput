@@ -147,8 +147,7 @@ public sealed partial class RawInputState
         _pending.Remove(key);
         _current.Remove(key);
         _pressOrder.Remove(key);
-        _sequenceOf.Remove(key);
-        _stampOf.Remove(key);
+        _sampleMetadata.Remove(key);
         _payloadOf.Remove(key);
         _payloadBefore.Remove(key);
         if (key.Kind == RawKind.DeviceControl)
@@ -387,8 +386,7 @@ public sealed partial class RawInputState
         bool wasPresent = _present.Remove(key);
         var last = GetCurrent(key);
         _current[key] = Vector4.Zero;
-        if (_sampleSequence != 0) _sequenceOf[key] = _sampleSequence;
-        if (IsStamped(key.Kind)) _stampOf[key] = Stamp();
+        SetSampleMetadata(key, preserveSequence: true);
         if (_payloadOf.Count != 0)
         {
             NotePayloadBefore(key);

@@ -103,7 +103,7 @@ internal partial class InputPlayer
     {
         if (binding == null || _layout == null) return null;
         foreach (var context in GetKnownContexts())
-            if (context.Bindings.Contains(binding) || _layout.AddedBindings(context).Contains(binding)) return context;
+            if (context.BindingList.Items.Contains(binding) || _layout.AddedBindings(context).Contains(binding)) return context;
         return null;
     }
 
@@ -121,7 +121,7 @@ internal partial class InputPlayer
     private void CollectContextBindings(EnhancedInputMappingContext context, List<ActionBinding> into)
     {
         into.Clear();
-        var bindings = context.Bindings;
+        var bindings = context.BindingList.Items;
         int count = bindings.Count;
         for (int i = 0; i < count; i++)
         {

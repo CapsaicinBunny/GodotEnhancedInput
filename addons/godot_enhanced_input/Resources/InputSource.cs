@@ -23,7 +23,7 @@ public partial class InputSource : Resource
         get => _kind;
         set
         {
-            if (_kind == SourceKind.Key || value == SourceKind.Key) ActionEvaluationStages.Invalidate();
+            if (_kind != value) ActionEvaluationStages.Invalidate();
             _kind = value;
             NotifyPropertyListChanged();
         }

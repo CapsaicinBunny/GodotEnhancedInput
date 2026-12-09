@@ -57,10 +57,11 @@ internal partial class InputPlayer : IChannelMask
     private void Resolve(ActionState state, ActionProgram program = null, bool scheduled = false)
     {
         if (state.ResolvedTick == _step || state.Resolving) return;
-        if (program?.CanSettle == true)
+        if (program != null)
         {
-            if (program.SettledIdle && program.CanSleep) WakeFinalProgram(program);
+            if (program.SettledSuppressed || (program.SettledIdle && program.CanSleep)) WakeFinalProgram(program);
             program.SettledIdle = false;
+            program.SettledSuppressed = false;
         }
 
         var action = state.Action;
@@ -326,13 +327,14 @@ internal partial class InputPlayer : IChannelMask
                 program.SettledKind = kind;
                 SleepFinalProgram(program, state);
             }
-            else if (_finalStep && _canSleep && program?.CanSleep == true && !anyEvaluated && cut == null &&
-                state.InputCut == InputEndReason.Blocked && state.PreviousPhase == TriggerPhase.Idle &&
-                state.Events == ActionEvents.None && state.InputEdges == InputEdges.None && !action.KeepBufferedWhenCanceled)
+            else if (_finalStep && _canSleep && program != null && !anyEvaluated && cut == null &&
+                _limitedConsumption.Count == 0 && state.InputCut == InputEndReason.Blocked &&
+                state.PreviousPhase == TriggerPhase.Idle && state.Events == ActionEvents.None &&
+                state.InputEdges == InputEdges.None && !action.KeepBufferedWhenCanceled)
             {
-                // Repeated suppression resets memories to the same state. A mask or enable change
-                // wakes this action, including when the key stays held across that change.
-                program.SettledIdle = true;
+                // The stacks do not run while every binding is hidden by stable masks. A mask,
+                // enable or source-kind change wakes the action even while the input stays held.
+                program.SettledSuppressed = true;
                 SleepFinalProgram(program, state, neutralChecked: true);
             }
             if (trace != null) EndActionTrace(trace, state, cut);

@@ -320,9 +320,8 @@ internal partial class InputPlayer
         foreach (var entry in _ordered)
         {
             var context = entry.Context;
-            var bindings = context.Bindings;
-            if (entry.PlanVersion != context.Version || !ReferenceEquals(entry.PlanArray, bindings) || entry.PlanCount != bindings.Count)
-                return true;
+            if (entry.PlanVersion != context.Version) return true;
+            if (context.BindingList.Shared && entry.PlanCount != context.BindingList.Items.Count) return true;
         }
         return false;
     }
@@ -349,14 +348,14 @@ internal partial class InputPlayer
         _sensorSources.Clear();
         _pollMouseRay = _pollTouchRay = false;
         _consumptionDirty = true;
+        RecycleProgramLists(_actionsByKey);
         foreach (var program in _programs.Values) program.Bindings.Clear();
 
         foreach (var entry in _ordered)
         {
             var context = entry.Context;
-            var bindings = context.Bindings;
+            var bindings = context.BindingList.Items;
             entry.PlanVersion = context.Version;
-            entry.PlanArray = bindings;
             int count = bindings.Count;
             entry.PlanCount = count;
             var added = _layout?.AddedBindings(context);
@@ -379,14 +378,8 @@ internal partial class InputPlayer
         ResetFinalWork();
 
         // Which actions each channel drives, and which actions look at other actions.
-        RecycleProgramLists(_actionsByKey);
         _alwaysEvaluate.Clear();
         RecycleProgramLists(_readers);
-        foreach (var compiled in _plan)
-        {
-            var program = _programs[compiled.Action];
-            for (int k = 0; k < compiled.Keys.Length; k++) AddKeyAction(compiled.Keys[k], program);
-        }
         ScheduleReaders();
         foreach (var (action, program) in _programs)
             _readers.TryGetValue(action, out program.Readers);
@@ -577,13 +570,15 @@ internal partial class InputPlayer
             program.PlanIndex = _planActions.Count;
             program.CanSettle = program.CanSleep = true;
             program.SettledIdle = false;
+            program.SettledSuppressed = false;
             if (_states.TryGetValue(action, out program.State)) _plannedStateCount++;
             _planActions.Add(program);
         }
         program.CanSettle &= CanSettleBinding(compiled);
         program.CanSleep = program.CanSleep && program.CanSettle && IsPhysicalKeyBinding(compiled);
-        _hasSleepablePrograms |= program.CanSleep;
+        _hasSleepablePrograms |= program.CanSleep || entry.Rank > 0;
         program.Bindings.Add(compiled);
+        for (int k = 0; k < compiled.Keys.Length; k++) AddKeyAction(compiled.Keys[k], program);
         _plan.Add(compiled);
     }
 
@@ -773,7 +768,7 @@ internal partial class InputPlayer
 
     private void SleepFinalProgram(ActionProgram program, ActionState state, bool neutralChecked = false)
     {
-        if (!_canSleep || !program.CanSleep || program.Action.Stages.Shared || program.PlanIndex >= _planActions.Count ||
+        if (!_canSleep || !(program.CanSleep || program.SettledSuppressed) || program.Action.Stages.Shared || program.PlanIndex >= _planActions.Count ||
             !ReferenceEquals(_planActions[program.PlanIndex], program)) return;
 
         // Even an edit made without RefreshBindings can change which key the source actually reads.

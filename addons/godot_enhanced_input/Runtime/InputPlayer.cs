@@ -138,7 +138,6 @@ internal partial class InputPlayer : Node, ISourceReader
         // What the compiled plan saw of the context.
         public int PlanVersion = -1;
         public int PlanCount = -1;
-        public Godot.Collections.Array<ActionBinding> PlanArray;
 
         /// <summary>
         /// The binding's memory; a fresh one when the binding, its effective source, or its modifier or
@@ -324,6 +323,7 @@ internal partial class InputPlayer : Node, ISourceReader
         public bool CanSleep;
         public bool CanSettle;
         public bool SettledIdle;
+        public bool SettledSuppressed;
         public ActionValueKind SettledKind;
     }
     private bool _planDirty = true;
@@ -567,15 +567,17 @@ internal partial class InputPlayer : Node, ISourceReader
         if (action == null || !_indexedActions.Add(action)) return;
         var id = action.Id;
         if (!string.IsNullOrEmpty(id)) _actionsById.TryAdd(id, action);
-        foreach (var former in action.FormerIds)
-            if (!string.IsNullOrEmpty(former)) _actionsById.TryAdd(former, action);
         var name = action.Name;
         if (!string.IsNullOrEmpty(name) && !_actionsByOwnName.TryAdd(name, action) && !ReferenceEquals(_actionsByOwnName[name], action))
             _ambiguousActionNames.Add(name);
         if (!string.IsNullOrEmpty(id)) _actionsByName.TryAdd(id, action);
-        if (!string.IsNullOrEmpty(name)) _actionsByName.TryAdd(name, action);
+        if (!string.IsNullOrEmpty(name) && name != id) _actionsByName.TryAdd(name, action);
         foreach (var former in action.FormerIds)
-            if (!string.IsNullOrEmpty(former)) _actionsByName.TryAdd(former, action);
+        {
+            if (string.IsNullOrEmpty(former)) continue;
+            _actionsById.TryAdd(former, action);
+            _actionsByName.TryAdd(former, action);
+        }
     }
 
     /// <summary>Finds an action by id, name or former id among the active contexts and the loaded configuration.</summary>

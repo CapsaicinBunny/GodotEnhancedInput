@@ -135,7 +135,24 @@ internal partial class InputPlayer
     }
 
     private uint _poseSequence;
-    private readonly System.Collections.Generic.Dictionary<(string Type, string Pose, int Device), SourceKey[]> _poseKeys = new();
+    private readonly System.Collections.Generic.Dictionary<(string Type, string Pose, int Device), PoseChannels> _poseKeys = new();
+
+    private sealed class PoseChannels(SourceKey[] keys)
+    {
+        public readonly SourceKey[] Keys = keys;
+        private Quaternion _rotation;
+        private Vector4 _euler;
+
+        public Vector4 Euler(Quaternion rotation)
+        {
+            if (_rotation != rotation)
+            {
+                _rotation = rotation;
+                _euler = V4(rotation.GetEuler());
+            }
+            return _euler;
+        }
+    }
 
     private static readonly string[] PoseParts = { "/position", "/orientation", "/rotation", "/linear_velocity", "/angular_velocity" };
 
@@ -159,20 +176,23 @@ internal partial class InputPlayer
 
     private void ApplyPose(string deviceType, int device, string poseName, in InputPose pose, uint sequence)
     {
-        if (!_poseKeys.TryGetValue((deviceType, poseName, device), out var keys))
+        if (!_poseKeys.TryGetValue((deviceType, poseName, device), out var channels))
         {
-            keys = new SourceKey[PoseParts.Length];
-            for (int i = 0; i < keys.Length; i++) keys[i] = SourceKey.ForDeviceControl(deviceType, poseName + PoseParts[i], device);
-            _poseKeys[(deviceType, poseName, device)] = keys;
+            var newKeys = new SourceKey[PoseParts.Length];
+            for (int i = 0; i < newKeys.Length; i++)
+                newKeys[i] = SourceKey.ForDeviceControl(deviceType, poseName + PoseParts[i], device);
+            _poseKeys[(deviceType, poseName, device)] = channels = new PoseChannels(newKeys);
         }
+        var keys = channels.Keys;
         var rotation = pose.Rotation == default ? Quaternion.Identity : pose.Rotation;
         var tracking = pose.Tracking;
+        bool hasRotation = (tracking & TrackingFlags.Rotation) != 0;
         Raw.BeginSample(sequence);
         try
         {
             PosePart(keys[0], (tracking & TrackingFlags.Position) != 0, V4(pose.Position));
-            PosePart(keys[1], (tracking & TrackingFlags.Rotation) != 0, ActionValue.FromQuaternion(rotation));
-            PosePart(keys[2], (tracking & TrackingFlags.Rotation) != 0, V4(rotation.GetEuler()));
+            PosePart(keys[1], hasRotation, ActionValue.FromQuaternion(rotation));
+            PosePart(keys[2], hasRotation, hasRotation ? channels.Euler(rotation) : default);
             PosePart(keys[3], (tracking & TrackingFlags.LinearVelocity) != 0, V4(pose.LinearVelocity));
             PosePart(keys[4], (tracking & TrackingFlags.AngularVelocity) != 0, V4(pose.AngularVelocity));
         }

@@ -33,7 +33,7 @@ internal partial class InputPlayer
         text.AppendLine(entries.Count == 0 ? "  contexts: none" : "  contexts:");
         foreach (var entry in entries)
         {
-            text.Append($"    {entry.Priority,5}  {entry.Context.Name}  ({entry.Context.Bindings.Count} bindings)");
+            text.Append($"    {entry.Priority,5}  {entry.Context.Name}  ({entry.Context.BindingList.Items.Count} bindings)");
             if (entry.Context.BlockLowerPriority) text.Append("  [blocks lower]");
             if (entry.Ignored.Count > 0) text.Append("  ignoring until released: ").Append(string.Join(", ", entry.Ignored));
             text.AppendLine();

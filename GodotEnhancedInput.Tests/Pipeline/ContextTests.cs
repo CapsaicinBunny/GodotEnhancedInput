@@ -159,6 +159,27 @@ public class ContextTests
         Assert.Equal(compiles, rig.Player.PlanCompileCount);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EditingAnAliasedBindingArrayRecompilesBeforeTheNextEvent(bool assignArray)
+    {
+        var menu = EnhancedInputMappingContext.Create("menu");
+        var added = Make.Action("added");
+        var opener = Make.Action("opener");
+        menu.Add(opener, InputSource.ForKey(Key.A));
+        var alias = assignArray ? new Godot.Collections.Array<ActionBinding> { Make.Bind(opener, Key.A) } : null;
+        if (alias != null) menu.Bindings = alias;
+        using var rig = new Rig().Add(menu).Tick(3);
+        rig.Player.Bind(opener, ActionEvents.Started, _ =>
+            (alias ?? menu.Bindings).Add(Make.Bind(added, Key.B)));
+
+        rig.Press(Key.A).Press(Key.B).Tick();
+
+        Assert.True(rig.Player.WasTriggered(added));
+        Assert.Equal(1UL, rig.Player.GetState(added).TriggerCount);
+    }
+
     [Fact]
     public void SettledKeyActionKeepsIdleFactsAndWakesOnLiveChanges()
     {
@@ -197,13 +218,18 @@ public class ContextTests
         Assert.NotNull(profiler.Latest.Final(action.Name));
     }
 
-    [Fact]
-    public void FinalSchedulerWakesASuppressedActionWhenItsKeyStopsBeingConsumed()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FinalSchedulerWakesASuppressedActionWhenItsKeyStopsBeingConsumed(bool withModifier)
     {
         var lower = Make.Action("lower");
         var higher = Make.Action("higher");
+        int modifiersRun = 0;
+        var binding = Make.Bind(lower, Key.Space, new PressedTrigger());
+        if (withModifier) binding.Modifiers.Add(new EditInputModifier { Edit = () => modifiersRun++ });
         using var rig = new Rig()
-            .Add(Make.Context("Lower", Make.Bind(lower, Key.Space, new PressedTrigger())))
+            .Add(Make.Context("Lower", binding))
             .Add(Make.Context("Higher", Make.Bind(higher, Key.Space)), 10);
 
         rig.Tick(3);
@@ -213,11 +239,13 @@ public class ContextTests
 
         rig.Press(Key.Space).Tick(3);
         Assert.False(rig.Player.WasTriggered(lower));
+        Assert.Equal(0, modifiersRun);
 
         higher.ConsumeInput = false;
         rig.Tick();
         Assert.Null(state.InputCut);
         Assert.True(state.IsInputDown);
+        Assert.Equal(withModifier ? 1 : 0, modifiersRun);
         Assert.False(rig.Player.WasTriggered(lower));
 
         rig.Release(Key.Space).Tick().Press(Key.Space).Tick();

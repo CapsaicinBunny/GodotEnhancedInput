@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -43,7 +44,9 @@ public sealed partial class RawInputState
     private readonly HashSet<SourceKey> _absolute = new();
 
     /// <summary>The clock changes are stamped with, in microseconds (Godot's monotonic clock by default).</summary>
-    public System.Func<ulong> Clock { get; set; } = Time.GetTicksUsec;
+    public System.Func<ulong> Clock { get; set; } = EngineClock;
+
+    private static readonly System.Func<ulong> EngineClock = Time.GetTicksUsec;
 
     /// <summary>When set (not NaN), changes are placed at this fraction of the coming tick instead of by their arrival time (replays).</summary>
     public double FractionOverride { get; set; } = double.NaN;
@@ -183,12 +186,13 @@ public sealed partial class RawInputState
         if (WritingFed) _fed.Add(key);
         else if (_fed.Count != 0) _fed.Remove(key);
         _present.Add(key);
-        if (_sampleSequence != 0) _sequenceOf[key] = _sampleSequence;
-        else if (_sequenceOf.Count != 0) _sequenceOf.Remove(key);
-        if (IsStamped(key.Kind)) _stampOf[key] = Stamp();
+        SetSampleMetadata(key, preserveSequence: false);
         var observer = Observer;
         if (observer != null) observer.OnChannelSet(key, value, Clock());
-        if (key.Device >= 0 && key.IsPerDevice)
+        // A present backend control already registered its device. A route or backend removal
+        // clears presence before it can remove the device from the index.
+        if (key.Device >= 0 && key.IsPerDevice && (key.Kind != RawKind.DeviceControl || !presentBefore ||
+            observer != null || !ReferenceEquals(Clock, EngineClock)))
         {
             if (!_devices.TryGetValue(key.Kind, out var set)) _devices[key.Kind] = set = new SortedSet<int>();
             if (set.Add(key.Device)) _devicesVersion++;
@@ -198,7 +202,13 @@ public sealed partial class RawInputState
     }
 
     private uint _sampleSequence;
-    private readonly Dictionary<SourceKey, uint> _sequenceOf = new();
+    private struct SampleMetadata
+    {
+        public uint Sequence;
+        public ulong Stamp;
+    }
+
+    private readonly Dictionary<SourceKey, SampleMetadata> _sampleMetadata = new();
     private readonly Dictionary<SourceKey, object> _payloadOf = new();
 
     /// <summary>
@@ -230,7 +240,30 @@ public sealed partial class RawInputState
         if (_pending.TryGetValue(key, out var queue) && queue.Count > 0) return queue.FirstSeq < _boundary ? queue.FirstPayload : queue.BasePayload;
         return _payloadOf.TryGetValue(key, out var payload) ? payload : null;
     }
-    private readonly Dictionary<SourceKey, ulong> _stampOf = new();
+    private void SetSampleMetadata(in SourceKey key, bool preserveSequence)
+    {
+        if (!IsStamped(key.Kind))
+        {
+            if (_sampleSequence != 0)
+                CollectionsMarshal.GetValueRefOrAddDefault(_sampleMetadata, key, out _).Sequence = _sampleSequence;
+            else if (!preserveSequence && _sampleMetadata.Count != 0)
+                _sampleMetadata.Remove(key);
+            return;
+        }
+
+        ref var metadata = ref CollectionsMarshal.GetValueRefOrAddDefault(_sampleMetadata, key, out _);
+        if (!preserveSequence || _sampleSequence != 0) metadata.Sequence = _sampleSequence;
+        if (StampOverride != 0)
+            metadata.Stamp = StampOverride;
+        else if (ReferenceEquals(Clock, EngineClock))
+            metadata.Stamp = Time.GetTicksUsec();
+        else
+        {
+            // User clocks can read or modify this state. Reacquire the slot after invoking one.
+            ulong stamp = Clock();
+            CollectionsMarshal.GetValueRefOrAddDefault(_sampleMetadata, key, out _).Stamp = stamp;
+        }
+    }
 
     // Channels whose write times structured samples report (touch, pens, backend controls, the pointer ray).
     private static bool IsStamped(RawKind kind) => kind is RawKind.TouchPressed or RawKind.TouchPosition or RawKind.TouchPressure
@@ -255,13 +288,13 @@ public sealed partial class RawInputState
     }
 
     /// <summary>The sequence of the whole sample a channel was last written with (0: written on its own).</summary>
-    public uint SequenceOf(in SourceKey key) => _sequenceOf.TryGetValue(key, out var sequence) ? sequence : 0;
+    public uint SequenceOf(in SourceKey key) => _sampleMetadata.TryGetValue(key, out var metadata) ? metadata.Sequence : 0;
 
     /// <summary>When a touch, pen, backend or pointer-ray channel (or the mouse position) was last written, in microseconds on <see cref="Clock"/> (0: never).</summary>
     public ulong StampOf(in SourceKey key)
     {
         if (key.Kind == RawKind.MousePosition) return _positionStamp;
-        return _stampOf.TryGetValue(key, out var stamp) ? stamp : 0;
+        return _sampleMetadata.TryGetValue(key, out var metadata) ? metadata.Stamp : 0;
     }
 
     private ulong _positionStamp;

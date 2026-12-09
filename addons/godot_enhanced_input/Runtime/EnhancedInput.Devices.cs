@@ -89,6 +89,7 @@ public partial class EnhancedInput
     public InputDeviceInfo GetDeviceForChannel(SourceKey channel)
     {
         EnsureBuiltinDevices();
+        if (IsKeyboardMouseChannel(channel)) return GetDevice("keyboard_mouse");
         switch (channel.Kind)
         {
             case RawKind.JoyButton:
@@ -103,15 +104,6 @@ public partial class EnhancedInput
                 int slash = name.IndexOf('/');
                 return slash > 0 && channel.Device >= 0 ? GetCustomDevice(name.AsSpan(0, slash), channel.Device) : null;
             }
-            case RawKind.PhysicalKey:
-            case RawKind.LogicalKey:
-            case RawKind.KeyLabel:
-            case RawKind.MouseButton:
-            case RawKind.MouseMotion:
-            case RawKind.MouseScreenMotion:
-            case RawKind.MousePosition:
-            case RawKind.MouseWheel:
-                return GetDevice("keyboard_mouse");
             case RawKind.TouchPressed:
             case RawKind.TouchPosition:
             case RawKind.TouchDrag:
@@ -128,6 +120,10 @@ public partial class EnhancedInput
                 return null;
         }
     }
+
+    internal static bool IsKeyboardMouseChannel(in SourceKey key)
+        => key.IsKey || key.Kind is RawKind.MouseButton or RawKind.MouseMotion or RawKind.MouseScreenMotion
+            or RawKind.MousePosition or RawKind.MouseWheel;
 
     // ------------------------------------------------------------------
     //  Custom backends

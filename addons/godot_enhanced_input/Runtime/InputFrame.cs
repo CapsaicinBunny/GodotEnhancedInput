@@ -282,8 +282,16 @@ internal sealed class FrameData
 
     private Dictionary<EnhancedInputAction, Entry> _pending = new(), _published = new();
     private readonly Stack<Entry> _pool = new();
-    private readonly Dictionary<EnhancedInputAction, ActionFacts> _facts = new();
+    private readonly Dictionary<EnhancedInputAction, PublishedFacts> _facts = new();
     private readonly HashSet<EnhancedInputAction> _retireAtPublish = new();
+
+    internal sealed class PublishedFacts
+    {
+        public ActionFacts Facts;
+        public bool Registered;
+        public bool CapturedSettled;
+        public ulong Step;
+    }
 
     private sealed class RetiredFacts(in ActionFacts facts)
     {
@@ -309,7 +317,7 @@ internal sealed class FrameData
     /// </summary>
     public ActionFacts FactsOf(EnhancedInputAction action)
     {
-        if (_facts.TryGetValue(action, out var facts)) return facts;
+        if (_facts.TryGetValue(action, out var facts)) return facts.Facts;
         return _retired.TryGetValue(action, out var retired) ? retired.Facts : ActionFacts.None(action);
     }
 
@@ -363,7 +371,7 @@ internal sealed class FrameData
         Collect(action, state, tick);
         if (_pending.Remove(action, out var entry))
         {
-            _facts[action] = facts;
+            FactsSlot(state).Facts = facts;
             _published[action] = entry;
         }
     }
@@ -378,13 +386,43 @@ internal sealed class FrameData
         }
         _published.Clear();
         (_published, _pending) = (_pending, _published);
-        foreach (var action in _retireAtPublish) _facts.Remove(action);
+        foreach (var action in _retireAtPublish)
+            if (_facts.Remove(action, out var retired))
+            {
+                retired.Registered = false;
+                retired.CapturedSettled = false;
+                retired.Facts = default;
+            }
         _retireAtPublish.Clear();
         Epoch++;
     }
 
     /// <summary>Records an action's state at the publication.</summary>
-    public void Capture(EnhancedInputAction action, in ActionFacts facts) => _facts[action] = facts;
+    public void Capture(ActionState state, SourceKey? source, InputDeviceInfo device)
+    {
+        var slot = FactsSlot(state);
+        // A settled action with no source has no live device or channel to resolve. Its facts
+        // stay valid until it evaluates again or an explicit ownership change invalidates them.
+        bool settled = state.SettledClock != null && state.SourceKeys == null;
+        if (settled && slot.CapturedSettled && slot.Step == state.ResolvedTick) return;
+        slot.Facts = new ActionFacts(state, source, device);
+        slot.CapturedSettled = settled;
+        slot.Step = state.ResolvedTick;
+    }
+
+    private PublishedFacts FactsSlot(ActionState state)
+    {
+        // Lookups by action use the dictionary. Publication writes through the cached slot;
+        // registering again is needed only on the first publication or after state retirement.
+        ref var slot = ref (Loop == InputLoop.Physics ? ref state.PhysicsFacts : ref state.ProcessFacts);
+        slot ??= new PublishedFacts();
+        if (!slot.Registered)
+        {
+            _facts[state.Action] = slot;
+            slot.Registered = true;
+        }
+        return slot;
+    }
 }
 
 /// <summary>

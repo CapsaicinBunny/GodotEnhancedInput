@@ -85,8 +85,18 @@ internal partial class InputPlayer
         var data = loop == InputLoop.Physics ? _physicsData : _processData;
         if (data == null) return;
         data.BeginPublish();
-        // Live states only: a retired one was handed to the frame once, when it retired (RetireIntoFrames).
-        foreach (var pair in _states) data.Capture(pair.Key, FactsOf(pair.Value));
+        var host = IsInstanceValid(_host) ? _host : null;
+        InputDeviceInfo keyboardMouse = null;
+        foreach (var state in _states.Values)
+        {
+            var source = SourceOf(state);
+            InputDeviceInfo device = null;
+            if (host != null && source is { } key)
+                device = EnhancedInput.IsKeyboardMouseChannel(key)
+                    ? keyboardMouse ??= host.GetDeviceForChannel(key)
+                    : host.GetDeviceForChannel(key);
+            data.Capture(state, source, device);
+        }
     }
 
     /// <summary>
