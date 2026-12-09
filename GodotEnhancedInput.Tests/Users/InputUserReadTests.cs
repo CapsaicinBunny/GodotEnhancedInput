@@ -20,6 +20,56 @@ public sealed class InputUserReadTests
     }
 
     [Fact]
+    public void SharedCustomStagesKeepSeparateMemoryAcrossUsersAndBindingSlots()
+    {
+        var host = Host();
+        try
+        {
+            var modifier = new MemoryProbeModifier();
+            var trigger = new MemoryProbeTrigger();
+            var left = Make.Action("left");
+            var right = Make.Action("right");
+            var context = Make.Context("shared",
+                Make.Bind(left, Key.A, modifier, trigger), Make.Bind(right, Key.D, modifier, trigger));
+            var first = host.CreateUser(InputRoute.Manual());
+            var second = host.CreateUser(InputRoute.Manual());
+            first.PushContext(context);
+            second.PushContext(context);
+
+            host.Tick(Rig.Dt);
+
+            Assert.Equal(4, modifier.Seen.Count);
+            Assert.Equal(4, trigger.Seen.Count);
+            host.Tick(Rig.Dt);
+            Assert.Equal(4, modifier.Seen.Count);
+            Assert.Equal(4, trigger.Seen.Count);
+        }
+        finally { host.Free(); }
+    }
+
+    public partial class MemoryProbeModifier : InputModifier
+    {
+        public HashSet<ModifierMemory> Seen { get; } = new();
+
+        public override Vector4 Apply(Vector4 value, in ModifierContext context)
+        {
+            Seen.Add(context.Memory);
+            return value;
+        }
+    }
+
+    public partial class MemoryProbeTrigger : InputTrigger
+    {
+        public HashSet<TriggerMemory> Seen { get; } = new();
+
+        protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
+        {
+            Seen.Add(context.Memory);
+            return TriggerPhase.Idle;
+        }
+    }
+
+    [Fact]
     public void TheQueries_AnswerForTheLatestTick()
     {
         var host = Host();

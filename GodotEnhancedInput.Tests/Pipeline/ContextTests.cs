@@ -338,6 +338,55 @@ public class ContextTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void CustomHoldSubclassObservesExternalStateOnIdleTicks(bool profiling)
+    {
+        var trigger = new ExternalHoldTrigger();
+        var action = Make.Action("External");
+        using var rig = new Rig().Add(Make.Context("Gameplay", Make.Bind(action, Key.Space, trigger)));
+        if (profiling) rig.Player.StartProfiling().IncludeIdle = true;
+        rig.Tick(4);
+        Assert.Equal(TriggerPhase.Idle, rig.Player.GetPhase(action));
+
+        trigger.Ready = true;
+        rig.Tick();
+        Assert.True(rig.Player.WasTriggered(action));
+    }
+
+    public partial class ExternalHoldTrigger : HoldTrigger
+    {
+        public bool Ready { get; set; }
+
+        protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
+            => Ready ? TriggerPhase.Triggered : TriggerPhase.Idle;
+    }
+
+    [Fact]
+    public void CustomActionReaderSeesAnUpstreamEventWithinTheTick()
+    {
+        var upstream = Make.Action("Upstream");
+        var downstream = Make.Action("Downstream");
+        var trigger = new UpstreamEventTrigger { Upstream = upstream };
+        using var rig = new Rig().Add(Make.Context("Gameplay",
+            Make.Bind(downstream, Key.D, trigger),
+            Make.Bind(upstream, Key.A, new PressedTrigger())));
+
+        rig.Press(Key.A).Release(Key.A).Tick();
+
+        Assert.True(rig.Player.WasTriggered(downstream));
+    }
+
+    public partial class UpstreamEventTrigger : InputTrigger
+    {
+        public EnhancedInputAction Upstream { get; set; }
+        public override bool ReadsOtherActions => true;
+
+        protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
+            => (context.GetEvents(Upstream) & ActionEvents.Triggered) != 0 ? TriggerPhase.Triggered : TriggerPhase.Idle;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void LiveChangesKeepKeyResultsAcrossOptimizedAndProfiledEvaluation(bool profiling)
     {
         var action = Make.Action("Shortcut");
