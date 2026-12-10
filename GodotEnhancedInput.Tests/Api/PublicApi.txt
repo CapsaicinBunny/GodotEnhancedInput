@@ -1218,6 +1218,7 @@ sealed class GodotEnhancedInput.Demo.DemoInput
   public .ctor(GodotEnhancedInput.EnhancedInputConfig config)
   public Godot.Vector2 ReadMove(GodotEnhancedInput.InputFrame frame)
   public Godot.Vector2 ReadMove(GodotEnhancedInput.InputUser user)
+  public GodotEnhancedInput.Demo.DemoInput.ForUser For(GodotEnhancedInput.InputUser user)
   public GodotEnhancedInput.Demo.DemoInput.GameplayContext Gameplay { get; }
   public GodotEnhancedInput.Demo.DemoInput.MenuContext Menu { get; }
   public GodotEnhancedInput.EnhancedInputAction Charge { get; }
@@ -1281,6 +1282,59 @@ sealed class GodotEnhancedInput.Demo.DemoInput
   public bool TryReadToggleTouch(GodotEnhancedInput.InputUser user, out bool value)
   public const string ConfigPath = "res://addons/godot_enhanced_input_demo/demo_input.tres"
   public static GodotEnhancedInput.Demo.DemoInput Shared { get; }
+readonly struct GodotEnhancedInput.Demo.DemoInput.ForUser
+  public Godot.Vector2 ReadMove()
+  public Godot.Vector2 ReadMove(GodotEnhancedInput.InputFrame frame)
+  public GodotEnhancedInput.ContextHandle PushGameplay(int? priority = null, GodotEnhancedInput.ContextOptions options = null)
+  public GodotEnhancedInput.ContextHandle PushMenu(int? priority = null, GodotEnhancedInput.ContextOptions options = null)
+  public GodotEnhancedInput.Demo.DemoInput Input { get; }
+  public GodotEnhancedInput.EnhancedInputAction Charge { get; }
+  public GodotEnhancedInput.EnhancedInputAction Dash { get; }
+  public GodotEnhancedInput.EnhancedInputAction Fire { get; }
+  public GodotEnhancedInput.EnhancedInputAction Inspect { get; }
+  public GodotEnhancedInput.EnhancedInputAction Jump { get; }
+  public GodotEnhancedInput.EnhancedInputAction Move { get; }
+  public GodotEnhancedInput.EnhancedInputAction Pause { get; }
+  public GodotEnhancedInput.EnhancedInputAction PickUp { get; }
+  public GodotEnhancedInput.EnhancedInputAction Resume { get; }
+  public GodotEnhancedInput.EnhancedInputAction Spin { get; }
+  public GodotEnhancedInput.EnhancedInputAction Sprint { get; }
+  public GodotEnhancedInput.EnhancedInputAction ToggleTouch { get; }
+  public GodotEnhancedInput.InputUser User { get; }
+  public bool ReadCharge()
+  public bool ReadCharge(GodotEnhancedInput.InputFrame frame)
+  public bool ReadDash()
+  public bool ReadDash(GodotEnhancedInput.InputFrame frame)
+  public bool ReadFire()
+  public bool ReadFire(GodotEnhancedInput.InputFrame frame)
+  public bool ReadInspect()
+  public bool ReadInspect(GodotEnhancedInput.InputFrame frame)
+  public bool ReadJump()
+  public bool ReadJump(GodotEnhancedInput.InputFrame frame)
+  public bool ReadPause()
+  public bool ReadPause(GodotEnhancedInput.InputFrame frame)
+  public bool ReadPickUp()
+  public bool ReadPickUp(GodotEnhancedInput.InputFrame frame)
+  public bool ReadResume()
+  public bool ReadResume(GodotEnhancedInput.InputFrame frame)
+  public bool ReadSpin()
+  public bool ReadSpin(GodotEnhancedInput.InputFrame frame)
+  public bool ReadSprint()
+  public bool ReadSprint(GodotEnhancedInput.InputFrame frame)
+  public bool ReadToggleTouch()
+  public bool ReadToggleTouch(GodotEnhancedInput.InputFrame frame)
+  public bool TryReadCharge(out bool value)
+  public bool TryReadDash(out bool value)
+  public bool TryReadFire(out bool value)
+  public bool TryReadInspect(out bool value)
+  public bool TryReadJump(out bool value)
+  public bool TryReadMove(out Godot.Vector2 value)
+  public bool TryReadPause(out bool value)
+  public bool TryReadPickUp(out bool value)
+  public bool TryReadResume(out bool value)
+  public bool TryReadSpin(out bool value)
+  public bool TryReadSprint(out bool value)
+  public bool TryReadToggleTouch(out bool value)
 sealed class GodotEnhancedInput.Demo.DemoInput.GameplayContext
   public Godot.Vector2 ReadMove(GodotEnhancedInput.InputFrame frame)
   public Godot.Vector2 ReadMove(GodotEnhancedInput.InputUser user)

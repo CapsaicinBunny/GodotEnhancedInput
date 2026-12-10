@@ -104,6 +104,11 @@ public static class InputCodeGenerator
         foreach (var action in actions) readerNames[action] = top.Take("Read" + actionNames[action]);
         var tryReaderNames = new Dictionary<EnhancedInputAction, string>();
         foreach (var action in actions) tryReaderNames[action] = top.Take("TryRead" + actionNames[action]);
+        // The user-bound view comes last of all, for the same reason.
+        var forName = top.Take("For");
+        var boundType = top.Take("ForUser");
+        var findName = top.Take("Find");
+        var findContextName = top.Take("FindContext");
 
         var w = new Writer();
         w.Line(Marker + " from " + (string.IsNullOrEmpty(configPath) ? "a config" : configPath) + ".");
@@ -173,6 +178,7 @@ public static class InputCodeGenerator
         w.Line($"if (context == null) GD.PushError($\"{className}: no mapping context '{{id}}' in {{config?.ResourcePath ?? \"the config\"}}; regenerate the class.\");");
         w.Line("return context;");
         w.Close();
+        WriteUserView(w, className, forName, boundType, findName, findContextName, actions, actionNames, contexts, contextNames);
 
         for (int i = 0; i < contexts.Count; i++)
         {
@@ -228,6 +234,82 @@ public static class InputCodeGenerator
         return w.ToString();
     }
 
+    // For(user): a value that resolves the actions and contexts through the user (its configuration, matched by stable
+    // id at every read, so a configuration loaded later is followed), with readers and context holds for that user.
+    private static void WriteUserView(Writer w, string className, string forName, string boundType, string findName, string findContextName,
+        List<EnhancedInputAction> actions, Dictionary<EnhancedInputAction, string> actionNames,
+        List<EnhancedInputMappingContext> contexts, List<(string Property, string Type)> contextNames)
+    {
+        var inner = new Names("User", "Input", boundType);
+        var names = new List<(EnhancedInputAction Action, string Name)>();
+        foreach (var action in actions) names.Add((action, inner.Take(actionNames[action])));
+        var readers = new List<string>();
+        foreach (var (_, name) in names) readers.Add(inner.Take("Read" + name));
+        var tryReaders = new List<string>();
+        foreach (var (_, name) in names) tryReaders.Add(inner.Take("TryRead" + name));
+        var pushes = new List<string>();
+        foreach (var (property, _) in contextNames) pushes.Add(inner.Take("Push" + property));
+
+        w.Line();
+        w.Line("// The user's own action or context with this id; this class's when the user has none (never throws).");
+        w.Line($"private static EnhancedInputAction {findName}(InputUser user, string id, EnhancedInputAction own)");
+        w.Open();
+        w.Line("try { return user.FindAction(id) ?? own; }");
+        w.Line("catch (System.ArgumentException) { return own; }");
+        w.Close();
+        w.Line();
+        w.Line($"private static EnhancedInputMappingContext {findContextName}(InputUser user, string id, EnhancedInputMappingContext own)");
+        w.Open();
+        w.Line("try { return user.FindContext(id) ?? own; }");
+        w.Line("catch (System.ArgumentException) { return own; }");
+        w.Close();
+        w.Line();
+        w.Line("/// <summary>");
+        w.Line("/// The actions and mapping contexts as a user's configuration has them, with readers and context holds for that user.");
+        w.Line("/// Members are matched by stable id each time they are read, so they follow a configuration the user loads later;");
+        w.Line("/// one the user does not have is this class's own. A small value: make one where it is needed.");
+        w.Line("/// </summary>");
+        w.Line($"public {boundType} {forName}(InputUser user) => new {boundType}(this, Required(user));");
+        w.Line();
+        w.Line($"/// <summary>The actions and mapping contexts of <see cref=\"{className}\"/> for one user (see <see cref=\"{forName}\"/>).</summary>");
+        w.Line($"public readonly struct {boundType}");
+        w.Open();
+        w.Line("/// <summary>The class the members fall back to.</summary>");
+        w.Line($"public {className} Input {{ get; }}");
+        w.Line();
+        w.Line("/// <summary>The user.</summary>");
+        w.Line("public InputUser User { get; }");
+        w.Line();
+        w.Line($"internal {boundType}({className} input, InputUser user)");
+        w.Open();
+        w.Line("Input = input;");
+        w.Line("User = user;");
+        w.Close();
+        for (int i = 0; i < names.Count; i++)
+        {
+            var (action, name) = names[i];
+            var (type, read) = ReaderOf(action.ValueKind);
+            w.Line();
+            w.Line($"/// <summary>The action {Doc(action.Name)} ({action.ValueKind}) as the user's configuration has it.</summary>");
+            w.Line($"public EnhancedInputAction {name} => {findName}(User, {Literal(action.Id)}, Input.{actionNames[action]});");
+            w.Line();
+            w.Line($"/// <summary>The value of {Doc(action.Name)} for the user (idle once it is closed).</summary>");
+            w.Line($"public {type} {readers[i]}() => {string.Format(read, "User", name)};");
+            w.Line();
+            w.Line($"/// <summary>The value of {Doc(action.Name)} as of a frame's latest publication.</summary>");
+            w.Line($"public {type} {readers[i]}(InputFrame frame) => {string.Format(read, "Required(frame)", name)};");
+            WriteTryReader(w, type, tryReaders[i], null, "User", name);
+        }
+        for (int i = 0; i < contexts.Count; i++)
+        {
+            w.Line();
+            w.Line($"/// <summary>Holds the mapping context {Doc(contexts[i].Name)} (as the user's configuration has it) on the user until the hold is released.</summary>");
+            w.Line($"public ContextHandle {pushes[i]}(int? priority = null, ContextOptions options = default)");
+            w.Line($"    => User.PushContext({findContextName}(User, {Literal(contexts[i].Id)}, Input.{contextNames[i].Property}.Context), priority, options);");
+        }
+        w.Close();
+    }
+
     private static void WriteReaders(Writer w, EnhancedInputAction action, string property, string reader, string tryReader)
     {
         var (type, read) = ReaderOf(action.ValueKind);
@@ -241,18 +323,20 @@ public static class InputCodeGenerator
         WriteTryReader(w, type, tryReader, "InputFrame", "frame", property);
     }
 
+    // A TryRead method: on a receiver passed in (receiverType given), or on a member of the view (receiverType null).
     private static void WriteTryReader(Writer w, string type, string reader, string receiverType, string receiver, string property)
     {
         w.Line();
-        w.Line($"/// <summary>Tries to read the action value from the {receiver}.</summary>");
-        w.Line($"public bool {reader}({receiverType} {receiver}, out {type} value)");
+        w.Line($"/// <summary>Tries to read the action value from the {(receiverType == null ? receiver.ToLowerInvariant() : receiver)}.</summary>");
+        w.Line(receiverType == null ? $"public bool {reader}(out {type} value)" : $"public bool {reader}({receiverType} {receiver}, out {type} value)");
+        var target = receiverType == null ? receiver : $"Required({receiver})";
         if (type != "ActionValue")
         {
-            w.Line($"    => Required({receiver}).TryRead({property}, out value);");
+            w.Line($"    => {target}.TryRead({property}, out value);");
             return;
         }
         w.Open();
-        w.Line($"var exists = Required({receiver}).TryRead({property}, out InputSample sample);");
+        w.Line($"var exists = {target}.TryRead({property}, out InputSample sample);");
         w.Line("value = sample.Value;");
         w.Line("return exists && value.IsPresent;");
         w.Close();

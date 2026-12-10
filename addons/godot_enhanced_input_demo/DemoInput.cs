@@ -271,6 +271,206 @@ public sealed partial class DemoInput
         return context;
     }
 
+    // The user's own action or context with this id; this class's when the user has none (never throws).
+    private static EnhancedInputAction Find(InputUser user, string id, EnhancedInputAction own)
+    {
+        try { return user.FindAction(id) ?? own; }
+        catch (System.ArgumentException) { return own; }
+    }
+
+    private static EnhancedInputMappingContext FindContext(InputUser user, string id, EnhancedInputMappingContext own)
+    {
+        try { return user.FindContext(id) ?? own; }
+        catch (System.ArgumentException) { return own; }
+    }
+
+    /// <summary>
+    /// The actions and mapping contexts as a user's configuration has them, with readers and context holds for that user.
+    /// Members are matched by stable id each time they are read, so they follow a configuration the user loads later;
+    /// one the user does not have is this class's own. A small value: make one where it is needed.
+    /// </summary>
+    public ForUser For(InputUser user) => new ForUser(this, Required(user));
+
+    /// <summary>The actions and mapping contexts of <see cref="DemoInput"/> for one user (see <see cref="For"/>).</summary>
+    public readonly struct ForUser
+    {
+        /// <summary>The class the members fall back to.</summary>
+        public DemoInput Input { get; }
+
+        /// <summary>The user.</summary>
+        public InputUser User { get; }
+
+        internal ForUser(DemoInput input, InputUser user)
+        {
+            Input = input;
+            User = user;
+        }
+
+        /// <summary>The action <c>move</c> (Axis2D) as the user's configuration has it.</summary>
+        public EnhancedInputAction Move => Find(User, "move", Input.Move);
+
+        /// <summary>The value of <c>move</c> for the user (idle once it is closed).</summary>
+        public Vector2 ReadMove() => User.Read<Vector2>(Move);
+
+        /// <summary>The value of <c>move</c> as of a frame's latest publication.</summary>
+        public Vector2 ReadMove(InputFrame frame) => Required(frame).Read<Vector2>(Move);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadMove(out Vector2 value)
+            => User.TryRead(Move, out value);
+
+        /// <summary>The action <c>sprint</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Sprint => Find(User, "sprint", Input.Sprint);
+
+        /// <summary>The value of <c>sprint</c> for the user (idle once it is closed).</summary>
+        public bool ReadSprint() => User.Read<bool>(Sprint);
+
+        /// <summary>The value of <c>sprint</c> as of a frame's latest publication.</summary>
+        public bool ReadSprint(InputFrame frame) => Required(frame).Read<bool>(Sprint);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadSprint(out bool value)
+            => User.TryRead(Sprint, out value);
+
+        /// <summary>The action <c>dash</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Dash => Find(User, "dash", Input.Dash);
+
+        /// <summary>The value of <c>dash</c> for the user (idle once it is closed).</summary>
+        public bool ReadDash() => User.Read<bool>(Dash);
+
+        /// <summary>The value of <c>dash</c> as of a frame's latest publication.</summary>
+        public bool ReadDash(InputFrame frame) => Required(frame).Read<bool>(Dash);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadDash(out bool value)
+            => User.TryRead(Dash, out value);
+
+        /// <summary>The action <c>jump</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Jump => Find(User, "jump", Input.Jump);
+
+        /// <summary>The value of <c>jump</c> for the user (idle once it is closed).</summary>
+        public bool ReadJump() => User.Read<bool>(Jump);
+
+        /// <summary>The value of <c>jump</c> as of a frame's latest publication.</summary>
+        public bool ReadJump(InputFrame frame) => Required(frame).Read<bool>(Jump);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadJump(out bool value)
+            => User.TryRead(Jump, out value);
+
+        /// <summary>The action <c>charge</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Charge => Find(User, "charge", Input.Charge);
+
+        /// <summary>The value of <c>charge</c> for the user (idle once it is closed).</summary>
+        public bool ReadCharge() => User.Read<bool>(Charge);
+
+        /// <summary>The value of <c>charge</c> as of a frame's latest publication.</summary>
+        public bool ReadCharge(InputFrame frame) => Required(frame).Read<bool>(Charge);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadCharge(out bool value)
+            => User.TryRead(Charge, out value);
+
+        /// <summary>The action <c>spin</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Spin => Find(User, "spin", Input.Spin);
+
+        /// <summary>The value of <c>spin</c> for the user (idle once it is closed).</summary>
+        public bool ReadSpin() => User.Read<bool>(Spin);
+
+        /// <summary>The value of <c>spin</c> as of a frame's latest publication.</summary>
+        public bool ReadSpin(InputFrame frame) => Required(frame).Read<bool>(Spin);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadSpin(out bool value)
+            => User.TryRead(Spin, out value);
+
+        /// <summary>The action <c>inspect</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Inspect => Find(User, "inspect", Input.Inspect);
+
+        /// <summary>The value of <c>inspect</c> for the user (idle once it is closed).</summary>
+        public bool ReadInspect() => User.Read<bool>(Inspect);
+
+        /// <summary>The value of <c>inspect</c> as of a frame's latest publication.</summary>
+        public bool ReadInspect(InputFrame frame) => Required(frame).Read<bool>(Inspect);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadInspect(out bool value)
+            => User.TryRead(Inspect, out value);
+
+        /// <summary>The action <c>pick_up</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction PickUp => Find(User, "pick_up", Input.PickUp);
+
+        /// <summary>The value of <c>pick_up</c> for the user (idle once it is closed).</summary>
+        public bool ReadPickUp() => User.Read<bool>(PickUp);
+
+        /// <summary>The value of <c>pick_up</c> as of a frame's latest publication.</summary>
+        public bool ReadPickUp(InputFrame frame) => Required(frame).Read<bool>(PickUp);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadPickUp(out bool value)
+            => User.TryRead(PickUp, out value);
+
+        /// <summary>The action <c>fire</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Fire => Find(User, "fire", Input.Fire);
+
+        /// <summary>The value of <c>fire</c> for the user (idle once it is closed).</summary>
+        public bool ReadFire() => User.Read<bool>(Fire);
+
+        /// <summary>The value of <c>fire</c> as of a frame's latest publication.</summary>
+        public bool ReadFire(InputFrame frame) => Required(frame).Read<bool>(Fire);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadFire(out bool value)
+            => User.TryRead(Fire, out value);
+
+        /// <summary>The action <c>pause</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Pause => Find(User, "pause", Input.Pause);
+
+        /// <summary>The value of <c>pause</c> for the user (idle once it is closed).</summary>
+        public bool ReadPause() => User.Read<bool>(Pause);
+
+        /// <summary>The value of <c>pause</c> as of a frame's latest publication.</summary>
+        public bool ReadPause(InputFrame frame) => Required(frame).Read<bool>(Pause);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadPause(out bool value)
+            => User.TryRead(Pause, out value);
+
+        /// <summary>The action <c>toggle_touch</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction ToggleTouch => Find(User, "toggle_touch", Input.ToggleTouch);
+
+        /// <summary>The value of <c>toggle_touch</c> for the user (idle once it is closed).</summary>
+        public bool ReadToggleTouch() => User.Read<bool>(ToggleTouch);
+
+        /// <summary>The value of <c>toggle_touch</c> as of a frame's latest publication.</summary>
+        public bool ReadToggleTouch(InputFrame frame) => Required(frame).Read<bool>(ToggleTouch);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadToggleTouch(out bool value)
+            => User.TryRead(ToggleTouch, out value);
+
+        /// <summary>The action <c>resume</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Resume => Find(User, "resume", Input.Resume);
+
+        /// <summary>The value of <c>resume</c> for the user (idle once it is closed).</summary>
+        public bool ReadResume() => User.Read<bool>(Resume);
+
+        /// <summary>The value of <c>resume</c> as of a frame's latest publication.</summary>
+        public bool ReadResume(InputFrame frame) => Required(frame).Read<bool>(Resume);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadResume(out bool value)
+            => User.TryRead(Resume, out value);
+
+        /// <summary>Holds the mapping context <c>gameplay</c> (as the user's configuration has it) on the user until the hold is released.</summary>
+        public ContextHandle PushGameplay(int? priority = null, ContextOptions options = default)
+            => User.PushContext(FindContext(User, "gameplay", Input.Gameplay.Context), priority, options);
+
+        /// <summary>Holds the mapping context <c>menu</c> (as the user's configuration has it) on the user until the hold is released.</summary>
+        public ContextHandle PushMenu(int? priority = null, ContextOptions options = default)
+            => User.PushContext(FindContext(User, "menu", Input.Menu.Context), priority, options);
+    }
+
     /// <summary>The mapping context <c>gameplay</c> and the actions it maps.</summary>
     public sealed partial class GameplayContext
     {

@@ -95,6 +95,56 @@ public class CodeGenTests
         input.Gameplay.Move.ValueKind.Should().Be(ActionValueKind.Axis2D);
     }
 
+    // Two loads of one config: the same ids, different resources (a modded or duplicated config). The class resolves its
+    // own; For(user) resolves through the user, so it reads the actions the user really has.
+    [Fact]
+    public void For_ResolvesThroughTheUsersConfiguration_AndFollowsAReload()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var classConfig = LoadDemoConfig();
+            var userConfig = LoadDemoConfig();
+            var input = new GodotEnhancedInput.Demo.DemoInput(classConfig);
+            var user = host.CreateUser(InputRoute.Manual());
+            user.LoadConfiguration(userConfig);
+            var view = input.For(user);
+
+            view.Jump.Should().NotBeSameAs(input.Jump, "the user's configuration has its own resource with that id");
+            view.Jump.Should().BeSameAs(userConfig.FindAction(input.Jump.Id));
+            user.Inject(view.Jump, true);
+            host.Tick(Rig.Dt);
+            view.ReadJump().Should().BeTrue();
+            view.TryReadJump(out bool jump).Should().BeTrue();
+            jump.Should().BeTrue();
+            input.ReadJump(user).Should().BeFalse("the class's own resource is not the user's action");
+
+            var reloaded = LoadDemoConfig();
+            user.LoadConfiguration(reloaded);
+            view.Jump.Should().BeSameAs(reloaded.FindAction(input.Jump.Id), "members are matched each time they are read");
+
+            using var menu = view.PushMenu();
+            user.Contexts.Should().Contain(reloaded.FindContext(input.Menu.Context.Id));
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void For_FallsBackToTheClassesOwnMembers_WhenTheUserHasNone()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var input = new GodotEnhancedInput.Demo.DemoInput(LoadDemoConfig());
+            var user = host.CreateUser(InputRoute.Manual());   // no configuration
+            var view = input.For(user);
+            view.Jump.Should().BeSameAs(input.Jump);
+            view.ReadJump().Should().BeFalse();
+            FluentActions.Invoking(() => input.For(null)).Should().Throw<ArgumentNullException>();
+        }
+        finally { host.Free(); }
+    }
+
     [Fact]
     public void DemoClass_IsUpToDate()
     {
