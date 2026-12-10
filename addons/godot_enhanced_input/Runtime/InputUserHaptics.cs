@@ -117,13 +117,17 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
         return IsBackendOf(runtime, device) ? runtime.PlayHapticOn(device.Id, effect, strength, loop) : null;
     }
 
-    /// <summary>Rumbles one of the user's pads for <paramref name="seconds"/>. Null when it is not a connected pad of the user's.</summary>
+    /// <summary>
+    /// Rumbles one of the user's devices (a pad, or a backend device) for <paramref name="seconds"/>. Null when the
+    /// device is disconnected, is not the user's to use, or is neither a pad nor a backend device.
+    /// </summary>
     [UserChange]
     public HapticHandle Rumble(InputDeviceInfo device, float weak, float strong, float seconds)
     {
         var runtime = _a.Changing();
         ArgumentNullException.ThrowIfNull(device);
-        return PadOf(runtime, device) is { } pad ? runtime.Rumble(weak, strong, seconds, pad) : null;
+        if (PadOf(runtime, device) is { } pad) return runtime.Rumble(weak, strong, seconds, pad);
+        return IsBackendOf(runtime, device) ? runtime.PlayHapticOn(device.Id, HapticEffect.Constant(weak, strong, seconds)) : null;
     }
 
     /// <summary>Stops rumbling one of the user's devices (a pad, or a backend device).</summary>
@@ -166,14 +170,17 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
         if (PadOf(runtime, device) is { } pad) runtime.SetForceFeedback(force, pad);
     }
 
-    // The device's current pad index, when it is a connected pad the user may use.
+    // The device's current pad index, when it is a connected pad of the user's host that the user may use.
     private int? PadOf(InputPlayer runtime, InputDeviceInfo device)
-        => device.IsJoypad && device.IsDeviceConnected && device.Index >= 0 && runtime.MayUseJoypad(device.Index, _a.State.Host)
+        => device.IsJoypad && device.IsDeviceConnected && device.Index >= 0 && IsOfHost(device) && runtime.MayUseJoypad(device.Index, _a.State.Host)
             ? device.Index : null;
 
-    // Whether the device is a connected backend device the user owns.
-    private static bool IsBackendOf(InputPlayer runtime, InputDeviceInfo device)
-        => device.Backend != null && device.IsDeviceConnected && runtime.OwnedCustomDevices.Contains(device.Id);
+    // Whether the device is a connected backend device of the user's host that the user owns.
+    private bool IsBackendOf(InputPlayer runtime, InputDeviceInfo device)
+        => device.Backend != null && device.IsDeviceConnected && IsOfHost(device) && runtime.OwnedCustomDevices.Contains(device.Id);
+
+    // A device object of another host can carry the same index or id as one of this host's: it is never this host's.
+    private bool IsOfHost(InputDeviceInfo device) => _a.State.Host is not { } host || host.IsOwnDevice(device);
 
     // Whether a device overload reaches the device (for the GDScript forms' results).
     private bool Reaches(InputDeviceInfo device, bool backendToo)
@@ -363,19 +370,23 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
             && (info == null || Reaches(info, backendToo: false));
     }
 
-    // A GDScript device argument: a joypad index (−1: every pad of the user's) or an InputDeviceInfo. With a device the
-    // result says whether it was reached (false for a disconnected one, or one not the user's).
-    private static bool DeviceArg(Variant device, string method, out int index, out InputDeviceInfo info)
+    // A GDScript device argument: a joypad index (−1: every pad of the user's) or an InputDeviceInfo; null is an error.
+    // With a device the result says whether the request was accepted for it: a connected device of the user's host that
+    // the user may use. It does not confirm the hardware output (a pad without a light, or one another user drives).
+    private bool DeviceArg(Variant device, string method, out int index, out InputDeviceInfo info)
     {
         index = SourceKey.AnyDevice;
         info = null;
+        if (!_a.Open(method)) return false;   // a closed or disposed handle is reported first, whatever the device
         switch (device.VariantType)
         {
             case Variant.Type.Int:
                 index = device.AsInt32();
                 return true;
             case Variant.Type.Nil:
-                return true;
+                // A failed device lookup must not turn into "every pad": that takes an explicit -1.
+                GD.PushError($"[GodotEnhancedInput] haptics.{method}: no device (null); pass -1 for every pad of the user's.");
+                return false;
             case Variant.Type.Object when device.AsGodotObject() is InputDeviceInfo d:
                 info = d;
                 return true;

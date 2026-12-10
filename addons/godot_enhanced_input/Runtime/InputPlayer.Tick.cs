@@ -619,7 +619,7 @@ internal partial class InputPlayer
     {
         if (triggers == null) return false;
         for (int i = 0; i < triggers.Count; i++)
-            if (triggers[i] != null && triggers[i].ReadsOtherActions) return true;
+            if (triggers[i] is TriggerGroup || (triggers[i] != null && triggers[i].ReadsOtherActions)) return true;
         return false;
     }
 
@@ -1111,16 +1111,18 @@ internal sealed class ReadCollector
     // a new plan, and a trigger switched back on must already be evaluated at the steps it needs.
     public void Trigger(InputTrigger trigger)
     {
+        // A group's triggers can be edited after the plan is made (adding a chord to it), which no plan would notice:
+        // its action is evaluated at every step instead, whatever the group reads now.
+        if (trigger is TriggerGroup)
+        {
+            Known = false;
+            return;
+        }
         if (trigger == null || !trigger.ReadsOtherActions) return;
         var type = trigger.GetType();
         if (type == typeof(SequenceTrigger)) Sequence(((SequenceTrigger)trigger).Sequence);
         else if (type == typeof(ConditionTrigger)) Condition(((ConditionTrigger)trigger).Condition);
-        else if (type == typeof(TriggerGroup))
-        {
-            var group = (TriggerGroup)trigger;
-            if (!_visiting.Add(group)) return;   // inside itself: walked once
-            foreach (var inner in group.Triggers) Trigger(inner);
-        }
+
         else Known = false;   // a cooldown's own timing, or a trigger of the project's own
     }
 

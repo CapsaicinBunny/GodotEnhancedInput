@@ -213,18 +213,79 @@ public class TriggerTests
         watch.ElapsedMilliseconds.Should().BeLessThan(1000);
     }
 
+    // A group's triggers can be edited after the plan is made: its action is evaluated at every step, whatever it reads.
     [Fact]
-    public void Group_TheSchedulerSeesWhatItsTriggersRead()
+    public void Group_IsScheduledAsUnknown_SoEditsInsideItNeedNoNewPlan()
     {
         var aim = Make.Action("Aim");
-        var chord = new ConditionTrigger { Condition = new ActionHeldCondition { Action = aim } };
-        var group = TriggerGroup.Of(TriggerGroupMode.All, new HoldTrigger(), chord);
+        var group = TriggerGroup.Of(TriggerGroupMode.All, new HoldTrigger(), new ConditionTrigger { Condition = new ActionHeldCondition { Action = aim } });
         var collector = new ReadCollector(null);
         collector.Trigger(group);
-        collector.Known.Should().BeTrue("a group of known triggers reads known actions");
-        collector.Actions.Should().Contain(aim);
+        collector.Known.Should().BeFalse();
+        var quiet = new ReadCollector(null);
+        quiet.Trigger(TriggerGroup.Of(TriggerGroupMode.All, new HoldTrigger()));
+        quiet.Known.Should().BeFalse("even a group that reads nothing now may read something after an edit");
     }
 
+    // The same trigger resource in two slots: each slot keeps a memory of its own, also when the group is resized.
+    [Fact]
+    public void Group_SameTriggerTwice_NeverSharesMemory_WhenTheGroupChanges()
+    {
+        var hold = new HoldTrigger { HoldSeconds = 0.45f };
+        var group = TriggerGroup.Of(TriggerGroupMode.All, hold, hold);
+        var triggers = new InputTrigger[] { group };
+        var memories = new[] { new TriggerMemory() };
+        TriggerPhase Tick() => TriggerSet.Evaluate(triggers, memories, new Vector3(1, 0, 0), ActionValueKind.Digital, Step, null);
+        Tick().Should().Be(Ongoing);
+        Tick().Should().Be(Ongoing);   // 0.2 s on each slot
+        group.Triggers.Add(new DownTrigger());
+        Tick().Should().Be(Ongoing);   // 0.3 s
+        Tick().Should().Be(Ongoing, "0.4 s: a shared memory would have advanced twice per tick and fired by now");
+        Tick().Should().Be(Triggered, "0.5 s on each slot");
+    }
+
+    [Fact]
+    public void Group_ReorderedTriggers_KeepTheirOwnMemory()
+    {
+        var shortHold = new HoldTrigger { HoldSeconds = 0.15f };
+        var longHold = new HoldTrigger { HoldSeconds = 0.35f };
+        var group = TriggerGroup.Of(TriggerGroupMode.All, shortHold, longHold);
+        var triggers = new InputTrigger[] { group };
+        var memories = new[] { new TriggerMemory() };
+        TriggerPhase Tick() => TriggerSet.Evaluate(triggers, memories, new Vector3(1, 0, 0), ActionValueKind.Digital, Step, null);
+        Tick();
+        Tick();
+        Tick();   // 0.3 s
+        group.Triggers.Clear();
+        group.Triggers.Add(longHold);
+        group.Triggers.Add(shortHold);
+        Tick().Should().Be(Triggered, "both holds carried their time over the swap (0.4 s)");
+    }
+
+    [Fact]
+    public void Group_BlockerWithNothingEnabled_NeverBlocks()
+    {
+        var blocker = TriggerGroup.Of(TriggerGroupMode.Any, new FixedTrigger(TriggerRole.Explicit, Triggered) { Enabled = false });
+        blocker.GroupRole = TriggerRole.Blocker;
+        Set(1f, new DownTrigger(), blocker).Should().Be(Triggered);
+    }
+
+    // A project's subclass of a built-in stage that reads another action itself is scheduled as unknown, even though the
+    // built-in's own answer (no action set) would say it reads nothing.
+    [Fact]
+    public void ProjectSubclassesOfBuiltInStages_CountAsReadingOtherActions()
+    {
+        new CombineModifier().ReadsOtherActions.Should().BeFalse("no action: the built-in reads nothing");
+        new CombineSubclass().ReadsOtherActions.Should().BeTrue();
+        new ActionHeldCondition().ReadsOtherActions.Should().BeFalse();
+        new HeldSubclass().ReadsOtherActions.Should().BeTrue();
+        new ConditionTrigger { Condition = new HeldSubclass() }.ReadsOtherActions.Should().BeTrue();
+        new NotCondition { Condition = new HeldSubclass() }.ReadsOtherActions.Should().BeTrue();
+    }
+
+    public partial class CombineSubclass : CombineModifier { }
+
+    public partial class HeldSubclass : ActionHeldCondition { }
     [Fact]
     public void Group_Validator_ReportsACycle_AnEmptyGroup_AndChecksTheTriggersInside()
     {

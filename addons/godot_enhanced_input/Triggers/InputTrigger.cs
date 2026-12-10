@@ -203,10 +203,11 @@ public abstract partial class InputTrigger : Resource
 
     /// <summary>
     /// A disabled trigger is left out of its set, as if it were not there: a disabled implicit trigger no longer holds
-    /// its action back, and a set whose triggers are all disabled fires while its value is non-zero (unlike a binding with
-    /// no triggers at all, a tracked value at rest does not count). Its memory is cleared while it is disabled, so it
-    /// starts afresh when enabled again: a Pressed trigger switched back on while its input is held fires at once. A macro
-    /// Trigger step whose triggers are all disabled is never done. Switching it needs no new plan.
+    /// its action back, and a binding or action whose triggers are all disabled is evaluated exactly as one with no
+    /// triggers (a tracked value at rest included). Its memory is cleared while it is disabled, so it starts afresh when
+    /// enabled again: a Pressed trigger switched back on while its input is held fires at once. A macro Trigger step whose
+    /// triggers are all disabled is never done. Switching it needs no new plan. It is a setting of the trigger resource,
+    /// so it applies to every binding and user that share the resource.
     /// </summary>
     [Help("Off: the trigger is left out of its set, as if it were not there.")]
     [Export] public bool Enabled { get; set; } = true;

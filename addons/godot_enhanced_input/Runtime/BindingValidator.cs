@@ -327,7 +327,7 @@ public static class BindingValidator
             }
         if (triggers != null)
             for (int t = 0; t < triggers.Count; t++)
-                foreach (var trigger in TriggerGroup.Leaves(new[] { triggers[t] }))   // a group's triggers are at its slot
+                foreach (var trigger in TriggerGroup.Leaves(new[] { triggers[t] }, enabledOnly: true))   // a group's triggers are at its slot
                     if (trigger.SupportsFieldTargeting && !ValueFields.Has(kind, ValueFields.Resolve(kind, trigger.Field)))
                         add(IssueSeverity.Warning, IssueRules.MissingTriggerField, $"{InputProfiler.NameOf(trigger)} looks at {trigger.Field}, which a {kind} value does not have (it reads zero).", $"trigger {t + 1}");
     }
@@ -369,6 +369,13 @@ public static class BindingValidator
                 case null:
                     add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty trigger slot.", at);
                     break;
+                // A disabled trigger is not part of the configuration now: what it holds is checked when it is enabled.
+                // A group that holds itself is still a broken resource, enabled or not.
+                case TriggerGroup { Enabled: false } group:
+                    if (FindGroupCycle(group) is { } disabledCycle) ReportGroupCycle(disabledCycle, at, add);
+                    break;
+                case { Enabled: false }:
+                    break;
                 case ConditionTrigger condition:
                     CheckCondition(condition.Condition, at, "A Condition trigger", self, bound, add);
                     break;
@@ -388,21 +395,27 @@ public static class BindingValidator
         }
     }
 
+    private static List<InputTrigger> FindGroupCycle(TriggerGroup group)
+        => ResourceGraph.FindCycle<InputTrigger>(group, t => t is TriggerGroup g ? g.Triggers : System.Array.Empty<InputTrigger>());
+
+    private static void ReportGroupCycle(List<InputTrigger> cycle, string at, AddIssue add)
+        => add(IssueSeverity.Error, IssueRules.TriggerGroupCycle, $"A trigger group holds itself ({string.Join(" → ", cycle.ConvertAll(InputProfiler.NameOf))}): it stays idle.", at);
+
     // A group must not hold itself, should combine something, and its triggers are checked as a set's are.
     private static void CheckGroup(TriggerGroup group, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
     {
-        var cycle = ResourceGraph.FindCycle<InputTrigger>(group, t => t is TriggerGroup g && g.Triggers != null ? g.Triggers : System.Array.Empty<InputTrigger>());
-        if (cycle != null)
+        if (FindGroupCycle(group) is { } cycle)
         {
-            add(IssueSeverity.Error, IssueRules.TriggerGroupCycle, $"A trigger group holds itself ({string.Join(" → ", cycle.ConvertAll(InputProfiler.NameOf))}): it stays idle.", at);
+            ReportGroupCycle(cycle, at, add);
             return;
         }
         bool anyEnabled = false;
-        if (group.Triggers != null)
-            foreach (var trigger in group.Triggers)
-                if (trigger is { Enabled: true }) anyEnabled = true;
+        foreach (var trigger in group.Triggers)
+            if (trigger is { Enabled: true }) anyEnabled = true;
         if (!anyEnabled)
-            add(IssueSeverity.Warning, IssueRules.EmptyTriggerGroup, "A trigger group with no enabled trigger acts as no trigger: it fires while its value is actuated.", at);
+            add(IssueSeverity.Warning, IssueRules.EmptyTriggerGroup, group.GroupRole == TriggerRole.Blocker
+                ? "A blocker trigger group with no enabled trigger never blocks."
+                : "A trigger group with no enabled trigger acts as no trigger: it fires while its value is non-zero.", at);
         CheckLists(null, group.Triggers, self, bound, (severity, rule, message, where) => add(severity, rule, message, $"{at}, {where}"));
     }
 
@@ -855,13 +868,13 @@ public static class BindingValidator
             foreach (var binding in context.Bindings)
             {
                 if (binding?.Action == null) continue;
-                foreach (var trigger in binding.Triggers) if (trigger is { Enabled: true }) collector.Trigger(trigger);
+                foreach (var trigger in TriggerGroup.Leaves(binding.Triggers, enabledOnly: true)) collector.Trigger(trigger);
                 foreach (var modifier in binding.Modifiers) collector.Modifier(modifier);
                 Note(binding.Action);
             }
         foreach (var action in actions)
         {
-            foreach (var trigger in action.Triggers) if (trigger is { Enabled: true }) collector.Trigger(trigger);
+            foreach (var trigger in TriggerGroup.Leaves(action.Triggers, enabledOnly: true)) collector.Trigger(trigger);
             foreach (var modifier in action.Modifiers) collector.Modifier(modifier);
             Note(action);
         }

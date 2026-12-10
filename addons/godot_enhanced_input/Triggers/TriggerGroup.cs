@@ -9,10 +9,10 @@ namespace GodotEnhancedInput;
 public enum TriggerGroupMode
 {
     /// <summary>Every explicit trigger in it must be triggered (held long enough <em>and</em> pointing up).</summary>
-    All,
+    All = 0,
 
     /// <summary>One explicit trigger in it is enough (a hold <em>or</em> a double tap), as in any set of triggers.</summary>
-    Any,
+    Any = 1,
 }
 
 /// <summary>
@@ -22,7 +22,8 @@ public enum TriggerGroupMode
 /// so a Hold and a Direction there fire on either; in an All group they need both. The group's result then counts in
 /// the set it is in as <see cref="GroupRole"/>.
 /// <para>
-/// A group with no enabled trigger acts as an empty set: triggered while its value is non-zero. Groups nest, and each
+/// A group with no enabled trigger acts as an empty set: triggered while its value is non-zero (a blocker group then
+/// never blocks). Groups nest, and each
 /// trigger in them keeps its own memory. A group met again inside itself, directly or through others, is idle there
 /// (the validator reports it). Inside a group a Tap is not paired by pointer position, a chord's condition gives no
 /// prompt glyph, and the profiler shows the group's phase only.
@@ -33,10 +34,12 @@ public partial class TriggerGroup : InputTrigger
 {
     // The groups being evaluated or walked on this thread, innermost last: meeting one again is a cycle, cut at once.
     [ThreadStatic] private static List<TriggerGroup> _active;
+    private bool _warnedCycle;
+    private Array<InputTrigger> _triggers = new();
 
     /// <summary>The triggers combined, each with its own memory.</summary>
     [Help("The triggers to combine, with their own roles: a blocker blocks the group, an implicit trigger is required.")]
-    [Export] public Array<InputTrigger> Triggers { get; set; } = new();
+    [Export] public Array<InputTrigger> Triggers { get => _triggers; set => _triggers = value ?? new(); }
 
     /// <summary>Whether the explicit triggers in the group are all needed or one is enough.</summary>
     [Help("All: every explicit trigger in the group must fire (held long enough and pointing up). Any: one is enough.")]
@@ -58,10 +61,21 @@ public partial class TriggerGroup : InputTrigger
     public override TriggerRole Role => GroupRole;
 
     /// <inheritdoc/>
+    public override void _ValidateProperty(Godot.Collections.Dictionary property)
+    {
+        base._ValidateProperty(property);
+        // The group has no threshold of its own: its triggers have theirs, and an empty group goes by a non-zero value.
+        var name = property["name"].AsString();
+        if (name == nameof(ActuationThreshold) || name == nameof(ReleaseThreshold))
+            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+    }
+
+    /// <inheritdoc/>
     public override bool ReadsOtherActions
     {
         get
         {
+            if (BuiltInTypes.MayReadOtherActions(this)) return true;   // a project's subclass: what it reads is not known
             if (!Enter()) return false;   // inside itself: what it reads is already being asked
             try
             {
@@ -115,7 +129,16 @@ public partial class TriggerGroup : InputTrigger
     {
         // An empty group is an empty set: it goes by whether the value is non-zero, not by the group's own threshold.
         bool nonZero = context.IsStructured ? context.Sample.IsActuated : !ActionValue.IsZeroOf(context.Kind, context.Value4);
-        if (!Enter()) return TriggerPhase.Idle;   // met again inside itself
+        if (!Enter())
+        {
+            // Met again inside itself: idle there (the validator reports the cycle; warn once for one made in code).
+            if (!_warnedCycle)
+            {
+                _warnedCycle = true;
+                GD.PushWarning($"[GodotEnhancedInput] A trigger group holds itself, directly or through others: it stays idle there ({ResourcePath}).");
+            }
+            return TriggerPhase.Idle;
+        }
         try
         {
             var triggers = Triggers;
@@ -123,6 +146,7 @@ public partial class TriggerGroup : InputTrigger
             var memories = GroupMemory.Of(context.Memory).For(triggers, count);
             var box = context.SampleBox;
             var reduction = new TriggerReduction();
+            bool any = false;
             for (int i = 0; i < count; i++)
             {
                 var trigger = triggers[i];
@@ -135,7 +159,10 @@ public partial class TriggerGroup : InputTrigger
                 var value = box == null ? context.Value4 : trigger.SupportsFieldTargeting ? box.Value.GetField(trigger.Field) : box.Value.Raw;
                 var phase = trigger.Evaluate(new TriggerContext(value, context.Kind, context.Delta, context.Player, memories[i], context.Action, box));
                 reduction.Add(trigger.Role, phase);
+                any = true;
             }
+            // A blocker group with nothing enabled has nothing to block on: it never blocks.
+            if (!any && GroupRole == TriggerRole.Blocker) return TriggerPhase.Idle;
             return reduction.Result(nonZero, everyExplicit: Mode == TriggerGroupMode.All);
         }
         finally { Leave(); }
@@ -152,8 +179,9 @@ public partial class TriggerGroup : InputTrigger
 
     private static void Leave() => _active.RemoveAt(_active.Count - 1);
 
-    // The memories of the triggers in a group, kept in the group's own memory: one per slot, made afresh when the slot's
-    // trigger is another one (so a replaced trigger never gets the old one's memory, and its neighbours keep theirs).
+    // The memories of the triggers in a group, kept in the group's own memory: one per slot, never shared by two slots
+    // (the same trigger resource can sit in two). When the slots change, each old memory goes to at most one slot holding
+    // the same trigger, in order, so an inserted, removed or moved trigger keeps its own and its neighbours keep theirs.
     private sealed class GroupMemory
     {
         private InputTrigger[] _owners = System.Array.Empty<InputTrigger>();
@@ -169,28 +197,32 @@ public partial class TriggerGroup : InputTrigger
 
         public TriggerMemory[] For(Array<InputTrigger> triggers, int count)
         {
-            if (_memories.Length != count)
-            {
-                var owners = new InputTrigger[count];
-                var memories = new TriggerMemory[count];
-                for (int i = 0; i < count; i++)
-                {
-                    owners[i] = triggers[i];
-                    int old = System.Array.IndexOf(_owners, owners[i]);
-                    memories[i] = old >= 0 && owners[i] != null ? _memories[old] : new TriggerMemory();
-                }
-                _owners = owners;
-                _memories = memories;
-                return _memories;
-            }
+            if (Unchanged(triggers, count)) return _memories;
+            var owners = new InputTrigger[count];
+            var memories = new TriggerMemory[count];
+            var taken = new bool[_owners.Length];
             for (int i = 0; i < count; i++)
             {
-                var trigger = triggers[i];
-                if (ReferenceEquals(_owners[i], trigger)) continue;
-                _owners[i] = trigger;
-                _memories[i] = new TriggerMemory();
+                var trigger = owners[i] = triggers[i];
+                int old = -1;
+                if (trigger != null)
+                    for (int j = 0; j < _owners.Length; j++)
+                        if (!taken[j] && ReferenceEquals(_owners[j], trigger)) { old = j; break; }
+                if (old >= 0) taken[old] = true;
+                memories[i] = old >= 0 ? _memories[old] : new TriggerMemory();
             }
+            _owners = owners;
+            _memories = memories;
             return _memories;
+        }
+
+        // The steady case, every tick: the same triggers in the same slots (no allocation).
+        private bool Unchanged(Array<InputTrigger> triggers, int count)
+        {
+            if (_owners.Length != count) return false;
+            for (int i = 0; i < count; i++)
+                if (!ReferenceEquals(_owners[i], triggers[i])) return false;
+            return true;
         }
     }
 }

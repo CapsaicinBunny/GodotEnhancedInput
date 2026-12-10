@@ -384,6 +384,25 @@ public class ContextTests
             => (context.GetEvents(Upstream) & ActionEvents.Triggered) != 0 ? TriggerPhase.Triggered : TriggerPhase.Idle;
     }
 
+    // A chord added to a trigger group after the plan was made still sees an upstream event within the tick: a group's
+    // action is evaluated at every step, so no new plan is needed.
+    [Fact]
+    public void AChordAddedToAGroupAfterThePlan_SeesAnUpstreamEventWithinTheTick()
+    {
+        var upstream = Make.Action("Upstream");
+        var downstream = Make.Action("Downstream");
+        var group = TriggerGroup.Of(TriggerGroupMode.Any, new GodotEnhancedInput.Tests.Core.FixedTrigger(TriggerRole.Explicit, TriggerPhase.Idle));
+        using var rig = new Rig().Add(Make.Context("Gameplay",
+            Make.Bind(downstream, Key.D, group),
+            Make.Bind(upstream, Key.A, new PressedTrigger())));
+        rig.Tick();   // the plan is made
+
+        group.Triggers.Add(new ConditionTrigger { Condition = new ActionTriggeredCondition { Action = upstream }, Mode = ConditionTriggerMode.Fire });
+        rig.Press(Key.A).Release(Key.A).Tick();
+
+        Assert.True(rig.Player.WasTriggered(downstream));
+    }
+
     // A project's own stage that reads another action without saying so is scheduled as if it did: what it reads cannot
     // be known, so its action is evaluated at every step and sees the upstream event within the tick.
     [Fact]

@@ -13,8 +13,9 @@ releases where it presses) makes a band: pressed at 0.55, an analog trigger stay
 on the lower crossing. Structured values are actuated by their flags and ignore both.
 
 Turn a trigger's **`Enabled`** off to leave it out of its set, as if it were not there: a disabled implicit trigger no
-longer holds its action back, and with every trigger disabled the action fires while its value is non-zero. A disabled
-trigger's memory is cleared, so a hold starts again when it is enabled.
+longer holds its action back, and a binding or action whose triggers are all disabled works exactly as one with no
+triggers. A disabled trigger's memory is cleared, so a hold starts again when it is enabled. `Enabled` belongs to the
+trigger resource: every binding and user sharing it sees the change.
 
 ## Built-in triggers
 
@@ -81,8 +82,10 @@ default; Implicit to require it beside other triggers, Blocker to stop them). Wi
 enough, as in a binding's own set: use it for a group that is itself implicit or a blocker ("a hold or a double tap,
 counted as one requirement").
 
-Groups nest, each trigger in them keeps its own memory, and a disabled trigger is left out; a group with nothing
-enabled fires while its value is non-zero, like an empty set. A group met again inside itself is idle there, and the
+Groups nest, each trigger in them keeps its own memory (also the same trigger resource in two slots), and a disabled
+trigger is left out; a group with nothing enabled fires while its value is non-zero, like an empty set, and a blocker
+group with nothing enabled never blocks. An action with a group is evaluated at every step of a tick, so triggers can
+be added to or removed from a group while it is in use without refreshing anything. A group met again inside itself is idle there, and the
 validator reports it (`trigger-group-cycle`), as it does a group with no enabled trigger (`empty-trigger-group`).
 Inside a group a Tap is not paired by pointer position, a chord gives no prompt glyph ("Shift + Space"), and the
 profiler shows the group's phase only.

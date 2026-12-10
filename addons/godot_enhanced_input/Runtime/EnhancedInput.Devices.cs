@@ -16,6 +16,9 @@ public partial class EnhancedInput
     [Export] public Godot.Collections.Array<DeviceProfile> DeviceProfiles { get; set; } = new();
 
     private readonly List<InputDeviceInfo> _devices = new();
+
+    // Whether a device object is one of this host's (another host's can carry the same index or id).
+    internal bool IsOwnDevice(InputDeviceInfo device) => device != null && _devices.Contains(device);
     private readonly List<InputBackend> _backends = new();
     private bool _builtinDevicesAdded;
 

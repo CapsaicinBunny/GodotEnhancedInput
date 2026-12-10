@@ -24,7 +24,7 @@ public partial class OptionCondition : InputCondition
     }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => Action != null;
+    public override bool ReadsOtherActions => (Action != null) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     public override void CollectActions(List<EnhancedInputAction> into)

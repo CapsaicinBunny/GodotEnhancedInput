@@ -52,7 +52,7 @@ public partial class LatchModifier : InputModifier
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => _mode == LatchMode.Sample && Action != null;
+    public override bool ReadsOtherActions => (_mode == LatchMode.Sample && Action != null) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     public override Vector4 Apply(Vector4 value, in ModifierContext context)

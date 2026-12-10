@@ -142,6 +142,7 @@ public partial class BranchModifier : InputModifier
     {
         get
         {
+            if (BuiltInTypes.MayReadOtherActions(this)) return true;   // a project's subclass: what it reads is not known
             if (Action != null && UsesAction) return true;
             if (_mix == BranchMix.Switch && _condition == BranchCondition.Condition && When != null && When.ReadsOtherActions) return true;
             if (!Enter()) return false;   // inside itself: what it reads is already being asked

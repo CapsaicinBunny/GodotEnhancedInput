@@ -174,6 +174,38 @@ public class CodeGenTests
         finally { host.Free(); }
     }
 
+    // A view reads only its own user's frames, holds only contexts the user's configuration has, and has TryRead on frames.
+    [Fact]
+    public void For_TakesOnlyItsUsersFrames_AndRefusesAContextTheConfigurationLacks()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var input = new GodotEnhancedInput.Demo.DemoInput(LoadDemoConfig());
+            var a = host.CreateUser(InputRoute.Manual());
+            var b = host.CreateUser(InputRoute.Manual());
+            a.LoadConfiguration(LoadDemoConfig());
+            b.LoadConfiguration(LoadDemoConfig());
+            var view = input.For(a);
+
+            a.Inject(view.Jump, true);
+            host.Tick(Rig.Dt);
+            host.PublishFrames(InputLoop.Process);
+            view.TryReadJump(a.Process, out bool jump).Should().BeTrue();
+            jump.Should().BeTrue();
+            view.ReadJump(a.Process).Should().BeTrue();
+            FluentActions.Invoking(() => view.ReadJump(b.Process)).Should().Throw<ArgumentException>().WithMessage("*another user*");
+            FluentActions.Invoking(() => view.TryReadJump(b.Physics, out _)).Should().Throw<ArgumentException>();
+
+            var other = new EnhancedInputConfig { Name = "other" };
+            other.Contexts.Add(Make.Context("Other", Make.Bind(Make.Action("Other"), Key.O)));
+            a.LoadConfiguration(other);
+            FluentActions.Invoking(() => input.For(a).PushMenu()).Should().Throw<InvalidOperationException>().WithMessage("*no mapping context*");
+            input.For(a).ReadJump().Should().BeFalse("an action the configuration lacks reads idle (with a warning)");
+        }
+        finally { host.Free(); }
+    }
+
     // The view's names come after every other one, so an action named like a helper keeps its own name.
     [Fact]
     public void For_NamesNeverRenameAProperty()

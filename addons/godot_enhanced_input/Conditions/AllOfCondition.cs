@@ -51,7 +51,7 @@ public partial class AllOfCondition : InputCondition
     }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => CompositeConditions.ReadOtherActions(this, Conditions);
+    public override bool ReadsOtherActions => (CompositeConditions.ReadOtherActions(this, Conditions)) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     public override void CollectActions(List<EnhancedInputAction> into) => CompositeConditions.Collect(this, Conditions, into);

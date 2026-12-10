@@ -49,7 +49,7 @@ public partial class PredicateCondition : InputCondition
     private readonly RuleScope _scope = new();
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => MayReadActions;
+    public override bool ReadsOtherActions => (MayReadActions) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     public override string Describe() => string.IsNullOrEmpty(Label) ? "code decides" : Label;

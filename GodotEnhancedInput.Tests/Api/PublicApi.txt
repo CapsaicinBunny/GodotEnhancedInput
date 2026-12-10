@@ -1323,17 +1323,29 @@ readonly struct GodotEnhancedInput.Demo.DemoInput.ForUser
   public bool ReadSprint(GodotEnhancedInput.InputFrame frame)
   public bool ReadToggleTouch()
   public bool ReadToggleTouch(GodotEnhancedInput.InputFrame frame)
+  public bool TryReadCharge(GodotEnhancedInput.InputFrame frame, out bool value)
   public bool TryReadCharge(out bool value)
+  public bool TryReadDash(GodotEnhancedInput.InputFrame frame, out bool value)
   public bool TryReadDash(out bool value)
+  public bool TryReadFire(GodotEnhancedInput.InputFrame frame, out bool value)
   public bool TryReadFire(out bool value)
+  public bool TryReadInspect(GodotEnhancedInput.InputFrame frame, out bool value)
   public bool TryReadInspect(out bool value)
+  public bool TryReadJump(GodotEnhancedInput.InputFrame frame, out bool value)
   public bool TryReadJump(out bool value)
+  public bool TryReadMove(GodotEnhancedInput.InputFrame frame, out Godot.Vector2 value)
   public bool TryReadMove(out Godot.Vector2 value)
+  public bool TryReadPause(GodotEnhancedInput.InputFrame frame, out bool value)
   public bool TryReadPause(out bool value)
+  public bool TryReadPickUp(GodotEnhancedInput.InputFrame frame, out bool value)
   public bool TryReadPickUp(out bool value)
+  public bool TryReadResume(GodotEnhancedInput.InputFrame frame, out bool value)
   public bool TryReadResume(out bool value)
+  public bool TryReadSpin(GodotEnhancedInput.InputFrame frame, out bool value)
   public bool TryReadSpin(out bool value)
+  public bool TryReadSprint(GodotEnhancedInput.InputFrame frame, out bool value)
   public bool TryReadSprint(out bool value)
+  public bool TryReadToggleTouch(GodotEnhancedInput.InputFrame frame, out bool value)
   public bool TryReadToggleTouch(out bool value)
 sealed class GodotEnhancedInput.Demo.DemoInput.GameplayContext
   public Godot.Vector2 ReadMove(GodotEnhancedInput.InputFrame frame)
@@ -4987,6 +4999,7 @@ class GodotEnhancedInput.TriggerGroup : GodotEnhancedInput.InputTrigger
   public GodotEnhancedInput.TriggerRole GroupRole { get; set; }
   public override GodotEnhancedInput.TriggerRole Role { get; }
   public override bool ReadsOtherActions { get; }
+  public override void _ValidateProperty(Godot.Collections.Dictionary property)
   public static GodotEnhancedInput.TriggerGroup Of(GodotEnhancedInput.TriggerGroupMode mode, params GodotEnhancedInput.InputTrigger[] triggers)
 enum GodotEnhancedInput.TriggerGroupMode : int
   All = 0

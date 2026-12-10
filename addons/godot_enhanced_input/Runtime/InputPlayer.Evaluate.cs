@@ -180,7 +180,7 @@ internal partial class InputPlayer : IChannelMask
                     allNeutral &= !memory.Held;
 
                     bool fires;
-                    if (compiled.HasTriggers)
+                    if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
                     {
                         var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
                         var phase = TriggerSet.Evaluate(compiled.Triggers, memory.Triggers, value, kind, _delta, this, action, phases, compiled.PairedTapDistance);
@@ -277,7 +277,7 @@ internal partial class InputPlayer : IChannelMask
                 // Whole numbers are rounded (and limited) after the action's modifiers, the way the action says.
                 if (kind == ActionValueKind.Integer) value = new Vector4(action.ToInteger(value.X), 0f, 0f, 0f);
                 TriggerPhase finalPhase;
-                if (HasTriggers(actionTriggers))
+                if (HasEnabledTriggers(actionTriggers))
                 {
                     var phases = trace == null ? null : TracePhases(actionTriggers.Count);
                     finalPhase = TriggerSet.Evaluate(actionTriggers, state.TriggerMemories, value, kind, _delta, this, action, phases);
@@ -544,6 +544,16 @@ internal partial class InputPlayer : IChannelMask
         if (triggers == null) return false;
         for (int i = 0; i < triggers.Count; i++)
             if (triggers[i] != null) return true;
+        return false;
+    }
+
+    // Asked when evaluating (Enabled can be switched without a new plan): a set whose triggers are all disabled is
+    // evaluated exactly as one with no triggers, a tracked value at rest included.
+    private static bool HasEnabledTriggers(IList<InputTrigger> triggers)
+    {
+        if (triggers == null) return false;
+        for (int i = 0; i < triggers.Count; i++)
+            if (triggers[i] is { Enabled: true }) return true;
         return false;
     }
 

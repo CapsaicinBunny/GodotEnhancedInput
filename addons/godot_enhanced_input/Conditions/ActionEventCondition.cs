@@ -32,7 +32,7 @@ public partial class ActionEventCondition : InputCondition
         => Action != null && context.Player != null && (context.Player.GetEventsThisTick(Action) & Events) != 0;
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => Action != null;
+    public override bool ReadsOtherActions => (Action != null) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     public override void CollectActions(List<EnhancedInputAction> into)
