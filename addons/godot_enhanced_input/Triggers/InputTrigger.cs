@@ -199,6 +199,14 @@ public abstract partial class InputTrigger : Resource
     protected const double TimeEpsilon = 1e-6;
 
     /// <summary>
+    /// A disabled trigger is left out of its set, as if it were not there: a disabled implicit trigger no longer holds
+    /// its action back, and an action whose triggers are all disabled fires while its value is non-zero. Its memory is
+    /// cleared while it is disabled, so it starts afresh when enabled again.
+    /// </summary>
+    [Help("Off: the trigger is left out of its set, as if it were not there.")]
+    [Export] public bool Enabled { get; set; } = true;
+
+    /// <summary>
     /// The magnitude at which a value counts as actuated. Zero is never actuated, whatever the threshold.
     /// </summary>
     [Help("How far the input must be pushed to count as pressed (0…1). Zero never counts.")]

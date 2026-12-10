@@ -15,7 +15,8 @@ namespace GodotEnhancedInput;
 /// (an explicit trigger ongoing or triggered, or a non-zero value when there are no explicit triggers)
 /// or an implicit trigger is ongoing; else <see cref="TriggerPhase.Idle"/>.</item>
 /// </list>
-/// An empty set is triggered while the value is non-zero.
+/// An empty set is triggered while the value is non-zero. A disabled trigger (<see cref="InputTrigger.Enabled"/>) is not
+/// in the set.
 /// </summary>
 public static class TriggerSet
 {
@@ -26,7 +27,7 @@ public static class TriggerSet
     public static TriggerPhase Evaluate(IReadOnlyList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, Vector3 value, ActionValueKind kind, double delta)
         => Evaluate(triggers, memories, new Vector4(value.X, value.Y, value.Z, 0f), kind, delta, (InputPlayer)null);
 
-    /// <summary>Evaluates every trigger (none are skipped, so each keeps its memory current) and combines them, for no user.</summary>
+    /// <summary>Evaluates every enabled trigger (none are skipped, so each keeps its memory current) and combines them, for no user.</summary>
     public static TriggerPhase Evaluate(IReadOnlyList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, Vector4 value, ActionValueKind kind, double delta, EnhancedInputAction action = null)
         => Evaluate(triggers, memories, value, kind, delta, (InputPlayer)null, action);
 
@@ -78,6 +79,11 @@ public static class TriggerSet
         {
             var trigger = triggers[i];
             if (trigger == null) continue;
+            if (!trigger.Enabled)
+            {
+                Skip(memories, phases, i);
+                continue;
+            }
             var field = trigger.SupportsFieldTargeting ? sample.GetField(trigger.Field) : sample.Raw;
             var phase = trigger.Evaluate(new TriggerContext(field, sample.Kind, delta, player, memories[i], action, box));
             if (phases != null) phases[i] = phase;
@@ -104,11 +110,23 @@ public static class TriggerSet
         {
             var trigger = triggers[i];
             if (trigger == null) continue;
+            if (!trigger.Enabled)
+            {
+                Skip(memories, phases, i);
+                continue;
+            }
             var phase = trigger.Evaluate(new TriggerContext(value, kind, delta, player, memories[i], action, null, pairedTapDistance));
             if (phases != null) phases[i] = phase;
             reduction.Add(trigger.Role, phase);
         }
         return reduction.Result(!ActionValue.IsZeroOf(kind, value));
+    }
+
+    // A disabled trigger is not in the set: it adds no phase, and its memory starts afresh when it is enabled again.
+    private static void Skip(IReadOnlyList<TriggerMemory> memories, TriggerPhase[] phases, int i)
+    {
+        memories[i]?.Reset();
+        if (phases != null) phases[i] = TriggerPhase.Idle;
     }
 }
 

@@ -7,6 +7,7 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 
 ### Added
 - GDScript: `get_float` and `get_vector2` on users and frames, the same reads as `get_axis` and `get_vector`, named like `get_vector3` and `get_vector4`. [#38](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/38)
+- `InputTrigger.Enabled`: a disabled trigger is left out of its set, as if it were not there (a disabled implicit trigger no longer holds its action back; with every trigger disabled the action fires on its value). Its memory is cleared while disabled. [#43](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/43)
 
 ### Changed
 - A project's own triggers, modifiers and conditions (including subclasses of built-in ones) that do not override `ReadsOtherActions` now count as reading other actions, so their action is evaluated at every step of a tick and sees other actions' changes in order, as before Phase 4. Override `ReadsOtherActions` to return false for one that reads only its own value. [#31](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/31)

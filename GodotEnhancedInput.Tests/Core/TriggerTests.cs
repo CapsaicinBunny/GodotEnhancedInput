@@ -122,6 +122,49 @@ public class TriggerTests
         => Set(0f, new DownTrigger(), new FixedTrigger(TriggerRole.Implicit, Ongoing)).Should().Be(Ongoing);
 
     [Fact]
+    public void Disabled_IsLeftOutOfTheSet()
+    {
+        var never = new FixedTrigger(TriggerRole.Implicit, Idle) { Enabled = false };
+        Set(1f, new DownTrigger(), never).Should().Be(Triggered, "a disabled implicit trigger does not hold the set back");
+        var blocker = new FixedTrigger(TriggerRole.Blocker, Triggered) { Enabled = false };
+        Set(1f, new DownTrigger(), blocker).Should().Be(Triggered, "a disabled blocker blocks nothing");
+        var explicitNever = new FixedTrigger(TriggerRole.Explicit, Idle) { Enabled = false };
+        Set(1f, explicitNever).Should().Be(Triggered, "with every trigger disabled the set acts as an empty one");
+        Set(0f, explicitNever).Should().Be(Idle);
+    }
+
+    [Fact]
+    public void Disabled_ClearsItsMemory_SoItStartsAfreshWhenEnabled()
+    {
+        var hold = new HoldTrigger { HoldSeconds = 0.25f };
+        var triggers = new InputTrigger[] { hold };
+        var memories = new[] { new TriggerMemory() };
+        TriggerPhase Tick(float value) => TriggerSet.Evaluate(triggers, memories, new Vector3(value, 0, 0), ActionValueKind.Digital, Step, null);
+
+        Tick(1f).Should().Be(Ongoing);
+        Tick(1f).Should().Be(Ongoing);   // 0.2 s held
+        hold.Enabled = false;
+        Tick(1f).Should().Be(Triggered, "disabled: the set is empty and the value is non-zero");
+        hold.Enabled = true;
+        Tick(1f).Should().Be(Ongoing, "the hold starts again instead of carrying its 0.2 s over");
+        Tick(1f).Should().Be(Ongoing);
+        Tick(1f).Should().Be(Triggered);
+    }
+
+    [Fact]
+    public void Disabled_InABinding_LetsTheActionFireOnItsValue()
+    {
+        var action = Make.Action("Fire");
+        var hold = new HoldTrigger { HoldSeconds = 10f };
+        using var rig = new Rig().Add(Make.Context("Gameplay", Make.Bind(action, Key.F, hold)));
+        rig.Press(Key.F).Tick();
+        rig.Player.IsTriggered(action).Should().BeFalse();
+        hold.Enabled = false;
+        rig.Tick();
+        rig.Player.IsTriggered(action).Should().BeTrue();
+    }
+
+    [Fact]
     public void Memory_IsPerInstance_SoSharedResourcesDoNotInterfere()
     {
         var hold = new HoldTrigger { HoldSeconds = 0.2f };

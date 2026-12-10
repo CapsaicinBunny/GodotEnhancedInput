@@ -12,6 +12,10 @@ releases where it presses) makes a band: pressed at 0.55, an analog trigger stay
 0.45, so noise around 0.5 does not press twice. A Pressed trigger fires once, a Hold keeps its progress, a Tap ends
 on the lower crossing. Structured values are actuated by their flags and ignore both.
 
+Turn a trigger's **`Enabled`** off to leave it out of its set, as if it were not there: a disabled implicit trigger no
+longer holds its action back, and with every trigger disabled the action fires while its value is non-zero. A disabled
+trigger's memory is cleared, so a hold starts again when it is enabled.
+
 ## Built-in triggers
 
 ![Hold trigger settings in the Godot Inspector](assets/editor/HoldTrigger.png)

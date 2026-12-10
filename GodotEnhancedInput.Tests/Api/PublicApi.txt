@@ -2943,6 +2943,7 @@ abstract class GodotEnhancedInput.InputTrigger : Godot.Resource
   protected static double Scaled(in GodotEnhancedInput.TriggerContext context, double seconds, string setting)
   public GodotEnhancedInput.TriggerPhase Evaluate(in GodotEnhancedInput.TriggerContext context)
   public GodotEnhancedInput.ValueField Field { get; set; }
+  public bool Enabled { get; set; }
   public bool IsActuated(Godot.Vector3 value)
   public bool IsActuated(float magnitude)
   public bool IsActuated(float magnitude, bool wasActuated)
