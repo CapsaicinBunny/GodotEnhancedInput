@@ -110,9 +110,9 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public HapticHandle Play(InputDeviceInfo device, HapticEffect effect, float strength = 1f, bool loop = false)
     {
+        var runtime = _a.Changing();   // a closed user rejects the change before its arguments are looked at
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(effect);
-        var runtime = _a.Changing();
         if (PadOf(device) is { } pad) return runtime.PlayHaptic(effect, strength, pad, loop);
         return IsBackend(device) ? runtime.PlayHapticOn(device.Id, effect, strength, loop) : null;
     }
@@ -121,8 +121,8 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public HapticHandle Rumble(InputDeviceInfo device, float weak, float strong, float seconds)
     {
-        ArgumentNullException.ThrowIfNull(device);
         var runtime = _a.Changing();
+        ArgumentNullException.ThrowIfNull(device);
         return PadOf(device) is { } pad ? runtime.Rumble(weak, strong, seconds, pad) : null;
     }
 
@@ -130,8 +130,8 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public void StopRumble(InputDeviceInfo device)
     {
-        ArgumentNullException.ThrowIfNull(device);
         var runtime = _a.Changing();
+        ArgumentNullException.ThrowIfNull(device);
         if (PadOf(device) is { } pad) runtime.StopRumble(pad);
         else if (IsBackend(device)) runtime.StopRumbleOn(device.Id);
     }
@@ -140,8 +140,8 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public void SetLight(InputDeviceInfo device, Color color)
     {
-        ArgumentNullException.ThrowIfNull(device);
         var runtime = _a.Changing();
+        ArgumentNullException.ThrowIfNull(device);
         if (PadOf(device) is { } pad) runtime.SetJoypadLight(color, pad);
     }
 
@@ -149,8 +149,8 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public void SetTriggerResistance(InputDeviceInfo device, TriggerSide side, TriggerResistance resistance)
     {
-        ArgumentNullException.ThrowIfNull(device);
         var runtime = _a.Changing();
+        ArgumentNullException.ThrowIfNull(device);
         if (PadOf(device) is { } pad) runtime.SetTriggerResistance(side, resistance, pad);
     }
 
@@ -158,8 +158,8 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public void SetForceFeedback(InputDeviceInfo device, ForceFeedback force)
     {
-        ArgumentNullException.ThrowIfNull(device);
         var runtime = _a.Changing();
+        ArgumentNullException.ThrowIfNull(device);
         if (PadOf(device) is { } pad) runtime.SetForceFeedback(force, pad);
     }
 
