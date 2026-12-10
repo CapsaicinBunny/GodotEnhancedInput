@@ -39,6 +39,24 @@ has typed methods such as `get_bool`, `get_axis`, `get_vector3`, `get_rotation` 
 The GDScript API also accepts an action ID or name resolved through the user's configuration
 and contexts.
 
+### When a read has no usable value
+
+A read always returns something; these are the cases, and what `TryRead(action, out value, out status)` (on a user or a
+frame) says for each:
+
+| Case | Value read | `TryRead` | `ReadStatus` |
+|---|---|---|---|
+| A value, including a neutral one (an idle stick reads zero, a released button `false`) | the value | true | `Value` |
+| A closed user, or an action the user has no state for (not in its contexts) | the kind's neutral value | false | `NoState` |
+| A structured, option or custom value that is not there (no pose tracked, no contact, no option chosen, no payload) | the absent value | false | `Absent` |
+| A structured value that is there but not usable (present, with nothing readable in it) | the absent value | false | `Invalid` |
+| A type the action's kind does not read as (a button as a `Vector2`) | default (`Read<T>` throws) | false | `Incompatible` |
+| A type actions are not read as at all | default (`Read<T>` throws) | false | `NotSupported` |
+
+`TryRead<T>(action, out value)` is the same without the status. Neither allocates for value types. In GDScript, the
+typed getters report a wrong type as an error and return the neutral value; `has_value` and `get_sample` (with its
+`present` and `valid` flags) tell the other cases apart.
+
 ## Subscribe for the life of a scene
 
 In C#, use a scope to tie subscriptions and temporary contexts to a scene node:

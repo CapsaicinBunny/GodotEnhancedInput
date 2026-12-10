@@ -90,7 +90,16 @@ public sealed partial class InputUser
 
     /// <summary>Like <see cref="Read{T}"/>, but never throws for a conversion: false when there is no usable value.</summary>
     /// <exception cref="ArgumentNullException">No action.</exception>
-    public bool TryRead<T>(EnhancedInputAction action, out T value) => ValueReads.TryConvert(action, ValueFacts(action), out value, out _);
+    public bool TryRead<T>(EnhancedInputAction action, out T value) => ValueReads.TryConvert(action, ValueFacts(action), out value, out Exception _);
+
+    /// <summary>
+    /// Like <see cref="TryRead{T}(EnhancedInputAction, out T)"/>, also saying why there is no usable value: no state (a
+    /// closed user, an action it has no state for), a value that is absent or present but not usable, or a type that does
+    /// not fit. Never throws for a conversion; no allocation for value types.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public bool TryRead<T>(EnhancedInputAction action, out T value, out ReadStatus status)
+        => ValueReads.TryConvertWithStatus(action, ValueFacts(action), out value, out status);
 
     private ActionFacts ValueFacts(EnhancedInputAction action) => Reading(action)?.ValueFactsOf(action) ?? ActionFacts.None(action);
 

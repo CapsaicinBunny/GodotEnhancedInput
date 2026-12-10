@@ -6,6 +6,7 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 ## Unreleased — v1.0 API stabilization
 
 ### Added
+- `TryRead(action, out value, out ReadStatus status)` on users and frames: why a read has no usable value (`NoState`, `Absent`, `Invalid`, `Incompatible`, `NotSupported`), without allocating; the user guide has a table of the cases. [#39](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/39)
 - Generated classes: `Read…(frame)` and `TryRead…(user | frame, out value)` per action, `Push`/`Activate` with `ContextOptions`, and `For(user)`, a small value whose members are matched through the user's own configuration by stable id (never by name) each time they are read (so a modded or reloaded configuration is followed), with readers (frames of that user only, and `TryRead…(frame, out value)`) and context holds for that user; an action its configuration lacks reads idle with a warning once, and holding a context it lacks throws. [#33](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/33)
 - `OnTriggered`, `OnStarted`, `OnCompleted` and `OnCanceled` overloads taking `Action<ActionEventArgs>`, and `OnOngoing`, on `InputUser` and `InputScope` (GDScript `on_ongoing`). [#35](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/35)
 - GDScript: `get_float` and `get_vector2` on users and frames, the same reads as `get_axis` and `get_vector`, named like `get_vector3` and `get_vector4`. [#38](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/38)

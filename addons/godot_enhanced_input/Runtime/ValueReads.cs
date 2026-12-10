@@ -159,6 +159,27 @@ internal static class ValueReads
         return facts.Exists && there;
     }
 
+    /// <summary>
+    /// <see cref="TryConvert{T}(EnhancedInputAction, in ActionFacts, out T, out Exception)"/> with why: a usable value, no
+    /// state, a value that is absent or present but not usable, or a type that does not fit. No allocation for value types.
+    /// </summary>
+    public static bool TryConvertWithStatus<T>(EnhancedInputAction action, in ActionFacts facts, out T result, out ReadStatus status)
+    {
+        if (TryConvert(action, facts, out result, out Exception error))
+        {
+            status = ReadStatus.Value;
+            return true;
+        }
+        if (error != null) status = error is NotSupportedException ? ReadStatus.NotSupported : ReadStatus.Incompatible;
+        else if (!facts.Exists) status = ReadStatus.NoState;
+        else
+        {
+            var value = facts.Value.Kind == action.ValueKind ? facts.Value : ActionValue.Zero(action.ValueKind);
+            status = ValueFields.IsStructured(action.ValueKind) && value.IsPresent ? ReadStatus.Invalid : ReadStatus.Absent;
+        }
+        return false;
+    }
+
     private static bool IsNumeric(ActionValueKind kind)
         => kind is ActionValueKind.Digital or ActionValueKind.Axis1D or ActionValueKind.Axis2D or ActionValueKind.Axis3D or ActionValueKind.Axis4D;
 
