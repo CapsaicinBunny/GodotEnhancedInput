@@ -123,15 +123,27 @@ public class TriggerTests
 
     // Two explicit triggers in a set fire on either; in an All group they need both.
     [Fact]
-    public void Group_All_NeedsEveryTrigger_WhereTheSetNeedsOnlyOne()
+    public void Group_All_NeedsEveryExplicitTrigger_WhereTheSetNeedsOnlyOne()
     {
         var both = new InputTrigger[] { new FixedTrigger(TriggerRole.Explicit, Triggered), new FixedTrigger(TriggerRole.Explicit, Ongoing) };
         Set(1f, both).Should().Be(Triggered, "a set fires on any explicit trigger");
         Set(1f, TriggerGroup.Of(TriggerGroupMode.All, both)).Should().Be(Ongoing, "the group needs both; one shows progress");
         Set(1f, TriggerGroup.Of(TriggerGroupMode.Any, both)).Should().Be(Triggered);
         Set(1f, TriggerGroup.Of(TriggerGroupMode.All, new FixedTrigger(TriggerRole.Explicit, Idle))).Should().Be(Idle);
-        Set(1f, TriggerGroup.Of(TriggerGroupMode.All, new FixedTrigger(TriggerRole.Blocker, Triggered), new DownTrigger()))
-            .Should().Be(Triggered, "roles inside a group are not used");
+    }
+
+    // Inside a group the triggers keep their roles: a cooldown (a blocker) still blocks, a chord still requires.
+    [Fact]
+    public void Group_KeepsTheRolesOfItsTriggers()
+    {
+        Set(1f, TriggerGroup.Of(TriggerGroupMode.All, new DownTrigger(), new FixedTrigger(TriggerRole.Blocker, Triggered)))
+            .Should().Be(Idle, "a triggered blocker in the group blocks it");
+        Set(1f, TriggerGroup.Of(TriggerGroupMode.All, new DownTrigger(), new FixedTrigger(TriggerRole.Blocker, Idle)))
+            .Should().Be(Triggered, "a blocker that is not blocking is not needed");
+        Set(1f, TriggerGroup.Of(TriggerGroupMode.Any, new FixedTrigger(TriggerRole.Explicit, Triggered), new FixedTrigger(TriggerRole.Implicit, Idle)))
+            .Should().Be(Ongoing, "an implicit trigger in the group is required");
+        Set(0f, TriggerGroup.Of(TriggerGroupMode.Any, new FixedTrigger(TriggerRole.Implicit, Triggered)))
+            .Should().Be(Idle, "an implicit trigger alone does not fire without input, as in a set");
     }
 
     [Fact]
@@ -152,28 +164,65 @@ public class TriggerTests
         var triggers = new InputTrigger[] { group };
         var memories = new[] { new TriggerMemory() };
         TriggerPhase Tick(Vector2 v) => TriggerSet.Evaluate(triggers, memories, new Vector4(v.X, v.Y, 0, 0), ActionValueKind.Axis2D, Step);
-        var direction = (DirectionTrigger)group.Triggers[1];
-        var up = direction.Direction.Normalized();
+        var up = ((DirectionTrigger)group.Triggers[1]).Direction.Normalized();
         Tick(up).Should().Be(Ongoing);
         Tick(up).Should().Be(Ongoing);
         Tick(up).Should().Be(Triggered, "0.3 s held, pointing the right way");
-        Tick(-up).Should().NotBe(Triggered, "held, but pointing the wrong way");
+        Tick(-up).Should().Be(Ongoing, "still held, but pointing the wrong way");
     }
 
     [Fact]
-    public void Group_NestsKeepsSeparateMemories_SkipsDisabled_AndStopsAtItself()
+    public void Group_EachTriggerKeepsItsOwnMemory_AndADisabledOneStartsAfresh()
+    {
+        var shortHold = new HoldTrigger { HoldSeconds = 0.15f };
+        var longHold = new HoldTrigger { HoldSeconds = 0.35f };
+        var group = TriggerGroup.Of(TriggerGroupMode.All, shortHold, longHold);
+        var triggers = new InputTrigger[] { group };
+        var memories = new[] { new TriggerMemory() };
+        TriggerPhase Tick() => TriggerSet.Evaluate(triggers, memories, new Vector3(1, 0, 0), ActionValueKind.Digital, Step, null);
+        Tick().Should().Be(Ongoing);
+        Tick().Should().Be(Ongoing);   // 0.2 s: the short hold is done, the long one is not
+        Tick().Should().Be(Ongoing);
+        Tick().Should().Be(Triggered, "0.4 s: both holds done, each on its own timer");
+
+        longHold.Enabled = false;
+        Tick().Should().Be(Triggered, "the long hold is left out");
+        longHold.Enabled = true;
+        Tick().Should().Be(Ongoing, "switched back on, it starts again");
+    }
+
+    [Fact]
+    public void Group_WithNothingEnabled_GoesByANonZeroValue_NotItsOwnThreshold()
+    {
+        var group = TriggerGroup.Of(TriggerGroupMode.All, new FixedTrigger(TriggerRole.Explicit, Idle) { Enabled = false });
+        Set(0.3f, group).Should().Be(Triggered, "an empty set fires on any non-zero value");
+        Set(0f, group).Should().Be(Idle);
+    }
+
+    [Fact]
+    public void Group_Nested_AndAGroupInsideItselfStaysIdleQuickly()
     {
         var inner = TriggerGroup.Of(TriggerGroupMode.Any, new FixedTrigger(TriggerRole.Explicit, Triggered));
         Set(1f, TriggerGroup.Of(TriggerGroupMode.All, inner, new DownTrigger())).Should().Be(Triggered);
-        Set(1f, TriggerGroup.Of(TriggerGroupMode.All, new DownTrigger(), new FixedTrigger(TriggerRole.Explicit, Idle) { Enabled = false }))
-            .Should().Be(Triggered, "a disabled trigger is not in the group");
-        Set(1f, TriggerGroup.Of(TriggerGroupMode.All, new FixedTrigger(TriggerRole.Explicit, Idle) { Enabled = false }))
-            .Should().Be(Triggered, "with nothing enabled the group acts as no trigger");
 
         var loop = TriggerGroup.Of(TriggerGroupMode.Any);
-        loop.Triggers.Add(loop);
-        Set(1f, loop).Should().Be(Idle, "a group holding itself stays idle instead of overflowing");
-        _ = loop.ReadsOtherActions;   // and asking what it reads ends too
+        for (int i = 0; i < 8; i++) loop.Triggers.Add(loop);   // fanned out: met again at once, not explored
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Set(1f, loop).Should().Be(Idle);
+        loop.ReadsOtherActions.Should().BeFalse();
+        watch.ElapsedMilliseconds.Should().BeLessThan(1000);
+    }
+
+    [Fact]
+    public void Group_TheSchedulerSeesWhatItsTriggersRead()
+    {
+        var aim = Make.Action("Aim");
+        var chord = new ConditionTrigger { Condition = new ActionHeldCondition { Action = aim } };
+        var group = TriggerGroup.Of(TriggerGroupMode.All, new HoldTrigger(), chord);
+        var collector = new ReadCollector(null);
+        collector.Trigger(group);
+        collector.Known.Should().BeTrue("a group of known triggers reads known actions");
+        collector.Actions.Should().Contain(aim);
     }
 
     [Fact]
@@ -189,8 +238,13 @@ public class TriggerTests
         issues.Should().Contain(i => i.Rule == IssueRules.TriggerGroupCycle);
         issues.Should().Contain(i => i.Rule == IssueRules.EmptyTriggerGroup);
         issues.Should().Contain(i => i.Rule == IssueRules.MissingCondition && i.Subject.Contains("trigger 1, trigger 1"));
-    }
 
+        // A macro inside a group fires its binding: no "no input" for it.
+        var special = Make.Action("Special");
+        var macro = TriggerGroup.Of(TriggerGroupMode.Any, new SequenceTrigger { Sequence = InputSequence.Chain(TriggerNode.Of(InputSource.ForKey(Key.A), new PressedTrigger())) });
+        BindingValidator.Validate(new[] { Make.Context("M", Make.Bind(special, InputSource.Nothing(), macro)) })
+            .Should().NotContain(i => i.Rule == IssueRules.NoInput);
+    }
     [Fact]
     public void Disabled_IsLeftOutOfTheSet()
     {

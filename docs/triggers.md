@@ -30,7 +30,7 @@ trigger's memory is cleared, so a hold starts again when it is enabled.
 | `HoldTrigger` | explicit | Ongoing until held for `HoldSeconds`, then triggered (every tick, or once with `OneShot`). Released early → idle → the action is canceled. With `FireOnRelease` it is a charge: ongoing while held, triggered for one tick on release if held at least `HoldSeconds` — and, with `MaxSeconds`, no longer than that (held too long, the charge fizzles: idle until released). | `HoldSeconds`, `OneShot`, `FireOnRelease`, `MaxSeconds` |
 | `TapTrigger` | explicit | Ongoing while held; triggered on release if released within `TapSeconds`; held longer → canceled. With `Taps` above 1, triggered on the release that completes that many taps (2: a double tap); each press must be released within `TapSeconds` and the next must start within `GapSeconds`, otherwise it starts over; with `MaxDistance`, every tap must land within that many pixels of the first (a double-click on one spot), measured at the pointer that made it: a touch binding's finger, the mouse for a mouse button or an input without a pointer. `TapSeconds` 0 accepts presses of any length: with several taps, that counts mashing. With **`Exclusive`** it fires only for exactly `Taps` taps: after the last release it waits `GapSeconds` for another (see [single and double tap](#single-and-double-tap-on-one-key)). | `TapSeconds`, `Taps`, `GapSeconds`, `MaxDistance`, `Exclusive` |
 | `PulseTrigger` | explicit | While held: triggered on the first tick (`TriggerOnStart`), then every `IntervalSeconds`, ongoing in between; after `MaxPulses` (0 = unlimited, the start pulse counts) idle until released. With `InitialDelaySeconds` (−1: the interval) the first delayed pulse uses that delay, and later pulses use the interval. With `TriggerOnStart`, the delay follows the immediate pulse. | `IntervalSeconds`, `TriggerOnStart`, `InitialDelaySeconds`, `MaxPulses` |
-| `TriggerGroup` | by `GroupRole` | Combines the triggers in it by `Mode`: **All** — triggered when every enabled one is (held long enough *and* pointing up); **Any** — when one is. Ongoing while one shows progress. The roles of the triggers inside are not used; the group counts in its own set as `GroupRole`. See [combining triggers](#combining-triggers). | `Triggers`, `Mode`, `GroupRole` |
+| `TriggerGroup` | by `GroupRole` | A set inside a set: its triggers combine as a binding's do (blockers block, implicit triggers are required), except that with `Mode` **All** every explicit trigger must fire (held long enough *and* pointing up); **Any** needs one. The group counts in its own set as `GroupRole`. See [combining triggers](#combining-triggers). | `Triggers`, `Mode`, `GroupRole` |
 | `ConditionTrigger` | by `Mode` | Asks an [`InputCondition`](conditions.md): **Require** (implicit) — the binding fires only while it holds (chords: "requires Sprint triggered"); **Block** (blocker) — quiet while it holds ("not while aiming"); **Fire** (explicit) — fires while it holds, whatever its own input. `CheckAt` **AtPress** asks once, when the binding's input goes down, and keeps the answer until release: modifier-first chords. | `Condition`, `Mode`, `CheckAt` |
 | `BufferTrigger` | explicit | Input buffering in data: a press stays triggered for `BufferSeconds`, held or not; a new press restarts it. Read it with `ConsumeTriggered` so one press is used once (see [buffering](#input-buffering)). | `BufferSeconds` |
 | `CooldownTrigger` | blocker | After the action fired, it cannot fire again for `CooldownSeconds`. Shared by all the action's bindings; never cuts an activation short. `Remaining(user, action)` for a cooldown display. | `CooldownSeconds` |
@@ -74,14 +74,18 @@ triggered while both are down, and idle while only Shift is down.
 ### Combining triggers
 
 Two explicit triggers in one set fire on **either**: a Hold and a Direction on one stick fire on a long hold in any
-direction, or on a quick flick up. To need **both**, put them in a `TriggerGroup` with `Mode` **All**: the group is
-triggered only when every trigger in it is, and it counts in the binding's set as its `GroupRole` (Explicit by
-default; Implicit to require it beside other triggers, Blocker to stop them). **Any** does the opposite inside a group
-that is itself implicit or a blocker ("fire on a hold or a double tap, but only while Aim is held").
+direction, or on a quick flick up. To need **both**, put them in a `TriggerGroup` with `Mode` **All**: its explicit
+triggers must all fire. The other roles work in a group as in any set: a Cooldown or a blocking condition in it still
+blocks it, and a chord in it is still required. The group counts in the binding's set as its `GroupRole` (Explicit by
+default; Implicit to require it beside other triggers, Blocker to stop them). With **Any**, one explicit trigger is
+enough, as in a binding's own set: use it for a group that is itself implicit or a blocker ("a hold or a double tap,
+counted as one requirement").
 
-Groups nest, each trigger in them keeps its own memory, and a disabled trigger is left out. A group that holds
-itself stays idle, and the validator reports it (`trigger-group-cycle`), as it does a group with no enabled trigger
-(`empty-trigger-group`).
+Groups nest, each trigger in them keeps its own memory, and a disabled trigger is left out; a group with nothing
+enabled fires while its value is non-zero, like an empty set. A group met again inside itself is idle there, and the
+validator reports it (`trigger-group-cycle`), as it does a group with no enabled trigger (`empty-trigger-group`).
+Inside a group a Tap is not paired by pointer position, a chord gives no prompt glyph ("Shift + Space"), and the
+profiler shows the group's phase only.
 
 ## Chords and conditions
 

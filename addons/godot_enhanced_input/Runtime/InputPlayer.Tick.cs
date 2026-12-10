@@ -1115,6 +1115,12 @@ internal sealed class ReadCollector
         var type = trigger.GetType();
         if (type == typeof(SequenceTrigger)) Sequence(((SequenceTrigger)trigger).Sequence);
         else if (type == typeof(ConditionTrigger)) Condition(((ConditionTrigger)trigger).Condition);
+        else if (type == typeof(TriggerGroup))
+        {
+            var group = (TriggerGroup)trigger;
+            if (!_visiting.Add(group)) return;   // inside itself: walked once
+            foreach (var inner in group.Triggers) Trigger(inner);
+        }
         else Known = false;   // a cooldown's own timing, or a trigger of the project's own
     }
 

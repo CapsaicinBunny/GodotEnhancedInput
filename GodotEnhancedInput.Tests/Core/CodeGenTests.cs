@@ -145,6 +145,51 @@ public class CodeGenTests
         finally { host.Free(); }
     }
 
+    // Matched by stable id only: an action of the user's that merely has the id as its name is not the class's action.
+    [Fact]
+    public void For_MatchesByIdNotByName_AndHandlesClosedAndDefault()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var input = new GodotEnhancedInput.Demo.DemoInput(LoadDemoConfig());
+            var impostor = EnhancedInputAction.Button(input.Jump.Id);
+            impostor.Id = "something-else";
+            var other = new EnhancedInputConfig { Name = "other" };
+            other.Contexts.Add(Make.Context("Other", Make.Bind(impostor, Key.J)));
+            var user = host.CreateUser(InputRoute.Manual());
+            user.LoadConfiguration(other);
+            user.PushContext(other.Contexts[0]);
+            user.FindAction(input.Jump.Id).Should().BeSameAs(impostor, "the user's own lookup also matches names");
+            input.For(user).Jump.Should().BeSameAs(input.Jump, "For(user) matches ids only");
+
+            var view = input.For(user);
+            user.Close();
+            view.Jump.Should().BeSameAs(input.Jump, "a closed user has nothing of its own");
+            view.ReadJump().Should().BeFalse();
+
+            FluentActions.Invoking(() => default(GodotEnhancedInput.Demo.DemoInput.ForUser).Jump)
+                .Should().Throw<InvalidOperationException>().WithMessage("*For(user)*");
+        }
+        finally { host.Free(); }
+    }
+
+    // The view's names come after every other one, so an action named like a helper keeps its own name.
+    [Fact]
+    public void For_NamesNeverRenameAProperty()
+    {
+        var context = EnhancedInputMappingContext.Create("main");
+        foreach (var name in new[] { "for", "for user", "find", "find context", "user", "input" })
+            context.Bind(EnhancedInputAction.Button(name), "key:a");
+        var config = new EnhancedInputConfig { Name = "x" };
+        config.Contexts.Add(context);
+        var code = InputCodeGenerator.Generate(config);
+        code.Should().Contain("public EnhancedInputAction For { get; }").And.Contain("public EnhancedInputAction ForUser { get; }")
+            .And.Contain("public EnhancedInputAction Find { get; }").And.Contain("public EnhancedInputAction FindContext { get; }");
+        code.Should().Contain("public ForUser2 For2(InputUser user)");
+        code.Should().Contain("public EnhancedInputAction User2 =>").And.Contain("public EnhancedInputAction Input2 =>");
+    }
+
     [Fact]
     public void DemoClass_IsUpToDate()
     {

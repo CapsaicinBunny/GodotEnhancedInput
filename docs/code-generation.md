@@ -35,7 +35,7 @@ returns the source; `InputCodeGenerator.ClassNameFor(config)` and `Identifier(na
 Members are resolved by **stable id** (`Id`, then `FormerIds`) when the instance is made, so changing a
 display name never breaks code, and renaming an id keeps working through its former ids. A member that
 cannot be found logs an error naming it. Property names are the names in PascalCase (`pick_up` →
-`PickUp`); clashes get a number (`Config2`); readers are named last (`Read` and the property, then `TryRead`, then `For` and its value type `ForUser`), so
+`PickUp`); clashes get a number (`Config2`); readers are named last (`Read` and the property, then `TryRead`, then `For`, its value type `ForUser` and the helpers `Find` and `FindContext`), so
 adding them never renamed a property. The output is deterministic, so it diffs cleanly.
 
 ## One user's actions: `For(user)`
@@ -43,8 +43,9 @@ adding them never renamed a property. The output is deterministic, so it diffs c
 The class's own members are the resources of the config it was made from. A user can load another configuration
 with the same ids (a modded or duplicated copy): its actions are then other resources, and reading the class's
 `Jump` on that user reads an action the user does not have. `For(user)` gives a small value whose members are
-matched through the user, by stable id, each time they are read, so they also follow a configuration the user loads
-later; a member the user has no match for is the class's own.
+matched through the user by stable id (an id or a former id, never a name) each time they are read, so they also
+follow a configuration the user loads later. A member the user has no match for, and every member once the user is
+closed, is the class's own. A `default` value has no user: its members throw, naming `For(user)`.
 
 ```csharp
 var input = GameInput.Shared.For(user);

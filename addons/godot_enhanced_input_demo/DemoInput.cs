@@ -271,23 +271,33 @@ public sealed partial class DemoInput
         return context;
     }
 
-    // The user's own action or context with this id; this class's when the user has none (never throws).
+    // The user's own action or context with this stable id (its id or a former one, never a name); this class's when the
+    // user has none or is closed.
     private static EnhancedInputAction Find(InputUser user, string id, EnhancedInputAction own)
     {
-        try { return user.FindAction(id) ?? own; }
-        catch (System.ArgumentException) { return own; }
+        if (user == null) throw new System.InvalidOperationException("This ForUser has no user: get one from DemoInput.For(user).");
+        if (!user.IsOpen) return own;
+        EnhancedInputAction found;
+        try { found = user.FindAction(id); }
+        catch (System.ArgumentException) { return own; }   // no such id, and a name several actions have
+        return found != null && (found.Id == id || System.Array.IndexOf(found.FormerIds, id) >= 0) ? found : own;
     }
 
     private static EnhancedInputMappingContext FindContext(InputUser user, string id, EnhancedInputMappingContext own)
     {
-        try { return user.FindContext(id) ?? own; }
+        if (user == null) throw new System.InvalidOperationException("This ForUser has no user: get one from DemoInput.For(user).");
+        if (!user.IsOpen) return own;
+        EnhancedInputMappingContext found;
+        try { found = user.FindContext(id); }
         catch (System.ArgumentException) { return own; }
+        return found != null && (found.Id == id || System.Array.IndexOf(found.FormerIds, id) >= 0) ? found : own;
     }
 
     /// <summary>
     /// The actions and mapping contexts as a user's configuration has them, with readers and context holds for that user.
-    /// Members are matched by stable id each time they are read, so they follow a configuration the user loads later;
-    /// one the user does not have is this class's own. A small value: make one where it is needed.
+    /// Members are matched by stable id (an id or a former id, never a name) each time they are read, so they follow a
+    /// configuration the user loads later; one the user does not have, or any once the user is closed, is this class's own.
+    /// A small value: make one where it is needed (a default one has no user, and its members throw).
     /// </summary>
     public ForUser For(InputUser user) => new ForUser(this, Required(user));
 
@@ -307,7 +317,7 @@ public sealed partial class DemoInput
         }
 
         /// <summary>The action <c>move</c> (Axis2D) as the user's configuration has it.</summary>
-        public EnhancedInputAction Move => Find(User, "move", Input.Move);
+        public EnhancedInputAction Move => Find(User, "move", Input?.Move);
 
         /// <summary>The value of <c>move</c> for the user (idle once it is closed).</summary>
         public Vector2 ReadMove() => User.Read<Vector2>(Move);
@@ -320,7 +330,7 @@ public sealed partial class DemoInput
             => User.TryRead(Move, out value);
 
         /// <summary>The action <c>sprint</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Sprint => Find(User, "sprint", Input.Sprint);
+        public EnhancedInputAction Sprint => Find(User, "sprint", Input?.Sprint);
 
         /// <summary>The value of <c>sprint</c> for the user (idle once it is closed).</summary>
         public bool ReadSprint() => User.Read<bool>(Sprint);
@@ -333,7 +343,7 @@ public sealed partial class DemoInput
             => User.TryRead(Sprint, out value);
 
         /// <summary>The action <c>dash</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Dash => Find(User, "dash", Input.Dash);
+        public EnhancedInputAction Dash => Find(User, "dash", Input?.Dash);
 
         /// <summary>The value of <c>dash</c> for the user (idle once it is closed).</summary>
         public bool ReadDash() => User.Read<bool>(Dash);
@@ -346,7 +356,7 @@ public sealed partial class DemoInput
             => User.TryRead(Dash, out value);
 
         /// <summary>The action <c>jump</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Jump => Find(User, "jump", Input.Jump);
+        public EnhancedInputAction Jump => Find(User, "jump", Input?.Jump);
 
         /// <summary>The value of <c>jump</c> for the user (idle once it is closed).</summary>
         public bool ReadJump() => User.Read<bool>(Jump);
@@ -359,7 +369,7 @@ public sealed partial class DemoInput
             => User.TryRead(Jump, out value);
 
         /// <summary>The action <c>charge</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Charge => Find(User, "charge", Input.Charge);
+        public EnhancedInputAction Charge => Find(User, "charge", Input?.Charge);
 
         /// <summary>The value of <c>charge</c> for the user (idle once it is closed).</summary>
         public bool ReadCharge() => User.Read<bool>(Charge);
@@ -372,7 +382,7 @@ public sealed partial class DemoInput
             => User.TryRead(Charge, out value);
 
         /// <summary>The action <c>spin</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Spin => Find(User, "spin", Input.Spin);
+        public EnhancedInputAction Spin => Find(User, "spin", Input?.Spin);
 
         /// <summary>The value of <c>spin</c> for the user (idle once it is closed).</summary>
         public bool ReadSpin() => User.Read<bool>(Spin);
@@ -385,7 +395,7 @@ public sealed partial class DemoInput
             => User.TryRead(Spin, out value);
 
         /// <summary>The action <c>inspect</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Inspect => Find(User, "inspect", Input.Inspect);
+        public EnhancedInputAction Inspect => Find(User, "inspect", Input?.Inspect);
 
         /// <summary>The value of <c>inspect</c> for the user (idle once it is closed).</summary>
         public bool ReadInspect() => User.Read<bool>(Inspect);
@@ -398,7 +408,7 @@ public sealed partial class DemoInput
             => User.TryRead(Inspect, out value);
 
         /// <summary>The action <c>pick_up</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction PickUp => Find(User, "pick_up", Input.PickUp);
+        public EnhancedInputAction PickUp => Find(User, "pick_up", Input?.PickUp);
 
         /// <summary>The value of <c>pick_up</c> for the user (idle once it is closed).</summary>
         public bool ReadPickUp() => User.Read<bool>(PickUp);
@@ -411,7 +421,7 @@ public sealed partial class DemoInput
             => User.TryRead(PickUp, out value);
 
         /// <summary>The action <c>fire</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Fire => Find(User, "fire", Input.Fire);
+        public EnhancedInputAction Fire => Find(User, "fire", Input?.Fire);
 
         /// <summary>The value of <c>fire</c> for the user (idle once it is closed).</summary>
         public bool ReadFire() => User.Read<bool>(Fire);
@@ -424,7 +434,7 @@ public sealed partial class DemoInput
             => User.TryRead(Fire, out value);
 
         /// <summary>The action <c>pause</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Pause => Find(User, "pause", Input.Pause);
+        public EnhancedInputAction Pause => Find(User, "pause", Input?.Pause);
 
         /// <summary>The value of <c>pause</c> for the user (idle once it is closed).</summary>
         public bool ReadPause() => User.Read<bool>(Pause);
@@ -437,7 +447,7 @@ public sealed partial class DemoInput
             => User.TryRead(Pause, out value);
 
         /// <summary>The action <c>toggle_touch</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction ToggleTouch => Find(User, "toggle_touch", Input.ToggleTouch);
+        public EnhancedInputAction ToggleTouch => Find(User, "toggle_touch", Input?.ToggleTouch);
 
         /// <summary>The value of <c>toggle_touch</c> for the user (idle once it is closed).</summary>
         public bool ReadToggleTouch() => User.Read<bool>(ToggleTouch);
@@ -450,7 +460,7 @@ public sealed partial class DemoInput
             => User.TryRead(ToggleTouch, out value);
 
         /// <summary>The action <c>resume</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Resume => Find(User, "resume", Input.Resume);
+        public EnhancedInputAction Resume => Find(User, "resume", Input?.Resume);
 
         /// <summary>The value of <c>resume</c> for the user (idle once it is closed).</summary>
         public bool ReadResume() => User.Read<bool>(Resume);
@@ -464,11 +474,11 @@ public sealed partial class DemoInput
 
         /// <summary>Holds the mapping context <c>gameplay</c> (as the user's configuration has it) on the user until the hold is released.</summary>
         public ContextHandle PushGameplay(int? priority = null, ContextOptions options = default)
-            => User.PushContext(FindContext(User, "gameplay", Input.Gameplay.Context), priority, options);
+            => User.PushContext(FindContext(User, "gameplay", Input?.Gameplay.Context), priority, options);
 
         /// <summary>Holds the mapping context <c>menu</c> (as the user's configuration has it) on the user until the hold is released.</summary>
         public ContextHandle PushMenu(int? priority = null, ContextOptions options = default)
-            => User.PushContext(FindContext(User, "menu", Input.Menu.Context), priority, options);
+            => User.PushContext(FindContext(User, "menu", Input?.Menu.Context), priority, options);
     }
 
     /// <summary>The mapping context <c>gameplay</c> and the actions it maps.</summary>

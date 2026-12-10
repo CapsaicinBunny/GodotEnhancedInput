@@ -251,23 +251,33 @@ public static class InputCodeGenerator
         foreach (var (property, _) in contextNames) pushes.Add(inner.Take("Push" + property));
 
         w.Line();
-        w.Line("// The user's own action or context with this id; this class's when the user has none (never throws).");
+        w.Line("// The user's own action or context with this stable id (its id or a former one, never a name); this class's when the");
+        w.Line("// user has none or is closed.");
         w.Line($"private static EnhancedInputAction {findName}(InputUser user, string id, EnhancedInputAction own)");
         w.Open();
-        w.Line("try { return user.FindAction(id) ?? own; }");
-        w.Line("catch (System.ArgumentException) { return own; }");
+        w.Line($"if (user == null) throw new System.InvalidOperationException(\"This {boundType} has no user: get one from {className}.{forName}(user).\");");
+        w.Line("if (!user.IsOpen) return own;");
+        w.Line("EnhancedInputAction found;");
+        w.Line("try { found = user.FindAction(id); }");
+        w.Line("catch (System.ArgumentException) { return own; }   // no such id, and a name several actions have");
+        w.Line("return found != null && (found.Id == id || System.Array.IndexOf(found.FormerIds, id) >= 0) ? found : own;");
         w.Close();
         w.Line();
         w.Line($"private static EnhancedInputMappingContext {findContextName}(InputUser user, string id, EnhancedInputMappingContext own)");
         w.Open();
-        w.Line("try { return user.FindContext(id) ?? own; }");
+        w.Line($"if (user == null) throw new System.InvalidOperationException(\"This {boundType} has no user: get one from {className}.{forName}(user).\");");
+        w.Line("if (!user.IsOpen) return own;");
+        w.Line("EnhancedInputMappingContext found;");
+        w.Line("try { found = user.FindContext(id); }");
         w.Line("catch (System.ArgumentException) { return own; }");
+        w.Line("return found != null && (found.Id == id || System.Array.IndexOf(found.FormerIds, id) >= 0) ? found : own;");
         w.Close();
         w.Line();
         w.Line("/// <summary>");
         w.Line("/// The actions and mapping contexts as a user's configuration has them, with readers and context holds for that user.");
-        w.Line("/// Members are matched by stable id each time they are read, so they follow a configuration the user loads later;");
-        w.Line("/// one the user does not have is this class's own. A small value: make one where it is needed.");
+        w.Line("/// Members are matched by stable id (an id or a former id, never a name) each time they are read, so they follow a");
+        w.Line("/// configuration the user loads later; one the user does not have, or any once the user is closed, is this class's own.");
+        w.Line("/// A small value: make one where it is needed (a default one has no user, and its members throw).");
         w.Line("/// </summary>");
         w.Line($"public {boundType} {forName}(InputUser user) => new {boundType}(this, Required(user));");
         w.Line();
@@ -291,7 +301,7 @@ public static class InputCodeGenerator
             var (type, read) = ReaderOf(action.ValueKind);
             w.Line();
             w.Line($"/// <summary>The action {Doc(action.Name)} ({action.ValueKind}) as the user's configuration has it.</summary>");
-            w.Line($"public EnhancedInputAction {name} => {findName}(User, {Literal(action.Id)}, Input.{actionNames[action]});");
+            w.Line($"public EnhancedInputAction {name} => {findName}(User, {Literal(action.Id)}, Input?.{actionNames[action]});");
             w.Line();
             w.Line($"/// <summary>The value of {Doc(action.Name)} for the user (idle once it is closed).</summary>");
             w.Line($"public {type} {readers[i]}() => {string.Format(read, "User", name)};");
@@ -305,7 +315,7 @@ public static class InputCodeGenerator
             w.Line();
             w.Line($"/// <summary>Holds the mapping context {Doc(contexts[i].Name)} (as the user's configuration has it) on the user until the hold is released.</summary>");
             w.Line($"public ContextHandle {pushes[i]}(int? priority = null, ContextOptions options = default)");
-            w.Line($"    => User.PushContext({findContextName}(User, {Literal(contexts[i].Id)}, Input.{contextNames[i].Property}.Context), priority, options);");
+            w.Line($"    => User.PushContext({findContextName}(User, {Literal(contexts[i].Id)}, Input?.{contextNames[i].Property}.Context), priority, options);");
         }
         w.Close();
     }

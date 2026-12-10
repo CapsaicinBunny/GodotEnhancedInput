@@ -327,11 +327,9 @@ public static class BindingValidator
             }
         if (triggers != null)
             for (int t = 0; t < triggers.Count; t++)
-            {
-                var trigger = triggers[t];
-                if (trigger != null && trigger.SupportsFieldTargeting && !ValueFields.Has(kind, ValueFields.Resolve(kind, trigger.Field)))
-                    add(IssueSeverity.Warning, IssueRules.MissingTriggerField, $"{InputProfiler.NameOf(trigger)} looks at {trigger.Field}, which a {kind} value does not have (it reads zero).", $"trigger {t + 1}");
-            }
+                foreach (var trigger in TriggerGroup.Leaves(new[] { triggers[t] }))   // a group's triggers are at its slot
+                    if (trigger.SupportsFieldTargeting && !ValueFields.Has(kind, ValueFields.Resolve(kind, trigger.Field)))
+                        add(IssueSeverity.Warning, IssueRules.MissingTriggerField, $"{InputProfiler.NameOf(trigger)} looks at {trigger.Field}, which a {kind} value does not have (it reads zero).", $"trigger {t + 1}");
     }
 
     private static bool NamesSeveralDevices(InputSource source)
@@ -905,8 +903,8 @@ public static class BindingValidator
     public static bool FiresWithoutInput(IEnumerable<InputTrigger> triggers)
     {
         if (triggers == null) return false;
-        foreach (var trigger in triggers)
-            if (trigger is SequenceTrigger { Enabled: true }) return true;
+        foreach (var trigger in TriggerGroup.Leaves(triggers, enabledOnly: true))
+            if (trigger is SequenceTrigger) return true;
         return false;
     }
 

@@ -137,7 +137,7 @@ public static class TriggerSet
 /// </summary>
 internal struct TriggerReduction
 {
-    private bool _any, _hasExplicit, _explicitTriggered, _explicitProgress, _implicitMissing, _implicitOngoing, _blocked;
+    private bool _any, _hasExplicit, _explicitTriggered, _explicitMissing, _explicitProgress, _implicitMissing, _implicitOngoing, _blocked;
 
     /// <summary>One trigger's phase, with its role.</summary>
     public void Add(TriggerRole role, TriggerPhase phase)
@@ -148,6 +148,7 @@ internal struct TriggerReduction
             case TriggerRole.Explicit:
                 _hasExplicit = true;
                 if (phase == TriggerPhase.Triggered) _explicitTriggered = true;
+                else _explicitMissing = true;
                 if (phase != TriggerPhase.Idle) _explicitProgress = true;
                 break;
             case TriggerRole.Implicit:
@@ -162,13 +163,15 @@ internal struct TriggerReduction
 
     /// <summary>
     /// The set's phase. <paramref name="actuated"/> (the value is non-zero, or a structured sample is actuated) stands
-    /// in for the explicit side when there are no explicit triggers, and decides an empty set.
+    /// in for the explicit side when there are no explicit triggers, and decides an empty set. With
+    /// <paramref name="everyExplicit"/> (a <see cref="TriggerGroup"/> in <see cref="TriggerGroupMode.All"/>) the explicit
+    /// side needs every explicit trigger triggered, not one.
     /// </summary>
-    public readonly TriggerPhase Result(bool actuated)
+    public readonly TriggerPhase Result(bool actuated, bool everyExplicit = false)
     {
         if (!_any) return actuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
         if (_blocked) return TriggerPhase.Idle;
-        bool explicitSatisfied = _hasExplicit ? _explicitTriggered : actuated;
+        bool explicitSatisfied = _hasExplicit ? everyExplicit ? !_explicitMissing : _explicitTriggered : actuated;
         bool explicitProgress = _hasExplicit ? _explicitProgress : actuated;
         if (explicitSatisfied && !_implicitMissing) return TriggerPhase.Triggered;
         if (explicitProgress || _implicitOngoing) return TriggerPhase.Ongoing;
