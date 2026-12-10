@@ -42,8 +42,8 @@ public partial class GameplayInput : Node
     public override void _PhysicsProcess(double delta)
     {
         var user = LocalInput.User;
-        if (user != null && user.Physics.WasPressed(Jump))
-            GD.Print("Jump pressed");
+        if (user != null && user.Physics.WasTriggered(Jump))
+            GD.Print("Jump triggered");
     }
 }
 ```
@@ -58,8 +58,8 @@ extends Node
 
 func _physics_process(_delta: float) -> void:
     var user := local_input.get_user()
-    if user != null and user.physics.was_pressed(jump):
-        print("Jump pressed")
+    if user != null and user.physics.was_triggered(jump):
+        print("Jump triggered")
 ```
 
 ---

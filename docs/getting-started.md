@@ -67,8 +67,8 @@ public partial class CharacterInput : Node
     {
         var frame = Input.User.Physics;
         Vector2 direction = frame.Read<Vector2>(Move);
-        bool jumpPressed = frame.WasPressed(Jump);
-        // Pass direction and jumpPressed to your character controller.
+        bool jump = frame.WasTriggered(Jump);   // honours Jump's triggers (a Hold, a Tap…)
+        // Pass direction and jump to your character controller.
     }
 }
 ```
@@ -85,8 +85,8 @@ extends Node
 func _physics_process(_delta: float) -> void:
     var user: InputUser = input.get_user()
     var direction := user.physics.get_vector(move)
-    var jump_pressed := user.physics.was_pressed(jump)
-    # Pass direction and jump_pressed to your character controller.
+    var jump_triggered := user.physics.was_triggered(jump)  # honours Jump's triggers
+    # Pass direction and jump_triggered to your character controller.
 ```
 
 ---

@@ -139,7 +139,7 @@ flicks). Use them for on-screen controls, network or replay input, and tests. Th
 ## Physics and process frames
 
 Users tick at one rate (see `TickMode`), but game code reads input in two loops at different rates.
-Read edges ("pressed this frame") through the view of the loop you are in:
+Read what happened this frame (an action triggered, an input pressed) through the view of the loop you are in:
 
 Both callbacks use the Jump action resource.
 
@@ -148,7 +148,7 @@ Both callbacks use the Jump action resource.
 ```csharp
 public override void _PhysicsProcess(double delta)
 {
-    if (user.Physics.WasPressed(jump)) Jump();
+    if (user.Physics.WasTriggered(jump)) Jump();
 }
 ```
 
@@ -156,7 +156,7 @@ public override void _PhysicsProcess(double delta)
 
 ```gdscript
 func _physics_process(_delta: float) -> void:
-    if user.physics.was_pressed(jump_action):
+    if user.physics.was_triggered(jump_action):
         jump()
 ```
 
