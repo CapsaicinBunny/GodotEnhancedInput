@@ -66,38 +66,170 @@ public sealed partial class DemoInput
     /// <summary>The value of <c>move</c> for a user (idle for a closed one).</summary>
     public Vector2 ReadMove(InputUser user) => Required(user).Read<Vector2>(Move);
 
+    /// <summary>The value of <c>move</c> as of the frame's latest publication.</summary>
+    public Vector2 ReadMove(InputFrame frame) => Required(frame).Read<Vector2>(Move);
+
+    /// <summary>Tries to read the action value from the user.</summary>
+    public bool TryReadMove(InputUser user, out Vector2 value)
+        => Required(user).TryRead(Move, out value);
+
+    /// <summary>Tries to read the action value from the frame.</summary>
+    public bool TryReadMove(InputFrame frame, out Vector2 value)
+        => Required(frame).TryRead(Move, out value);
+
     /// <summary>The value of <c>sprint</c> for a user (idle for a closed one).</summary>
     public bool ReadSprint(InputUser user) => Required(user).Read<bool>(Sprint);
+
+    /// <summary>The value of <c>sprint</c> as of the frame's latest publication.</summary>
+    public bool ReadSprint(InputFrame frame) => Required(frame).Read<bool>(Sprint);
+
+    /// <summary>Tries to read the action value from the user.</summary>
+    public bool TryReadSprint(InputUser user, out bool value)
+        => Required(user).TryRead(Sprint, out value);
+
+    /// <summary>Tries to read the action value from the frame.</summary>
+    public bool TryReadSprint(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Sprint, out value);
 
     /// <summary>The value of <c>dash</c> for a user (idle for a closed one).</summary>
     public bool ReadDash(InputUser user) => Required(user).Read<bool>(Dash);
 
+    /// <summary>The value of <c>dash</c> as of the frame's latest publication.</summary>
+    public bool ReadDash(InputFrame frame) => Required(frame).Read<bool>(Dash);
+
+    /// <summary>Tries to read the action value from the user.</summary>
+    public bool TryReadDash(InputUser user, out bool value)
+        => Required(user).TryRead(Dash, out value);
+
+    /// <summary>Tries to read the action value from the frame.</summary>
+    public bool TryReadDash(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Dash, out value);
+
     /// <summary>The value of <c>jump</c> for a user (idle for a closed one).</summary>
     public bool ReadJump(InputUser user) => Required(user).Read<bool>(Jump);
+
+    /// <summary>The value of <c>jump</c> as of the frame's latest publication.</summary>
+    public bool ReadJump(InputFrame frame) => Required(frame).Read<bool>(Jump);
+
+    /// <summary>Tries to read the action value from the user.</summary>
+    public bool TryReadJump(InputUser user, out bool value)
+        => Required(user).TryRead(Jump, out value);
+
+    /// <summary>Tries to read the action value from the frame.</summary>
+    public bool TryReadJump(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Jump, out value);
 
     /// <summary>The value of <c>charge</c> for a user (idle for a closed one).</summary>
     public bool ReadCharge(InputUser user) => Required(user).Read<bool>(Charge);
 
+    /// <summary>The value of <c>charge</c> as of the frame's latest publication.</summary>
+    public bool ReadCharge(InputFrame frame) => Required(frame).Read<bool>(Charge);
+
+    /// <summary>Tries to read the action value from the user.</summary>
+    public bool TryReadCharge(InputUser user, out bool value)
+        => Required(user).TryRead(Charge, out value);
+
+    /// <summary>Tries to read the action value from the frame.</summary>
+    public bool TryReadCharge(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Charge, out value);
+
     /// <summary>The value of <c>spin</c> for a user (idle for a closed one).</summary>
     public bool ReadSpin(InputUser user) => Required(user).Read<bool>(Spin);
+
+    /// <summary>The value of <c>spin</c> as of the frame's latest publication.</summary>
+    public bool ReadSpin(InputFrame frame) => Required(frame).Read<bool>(Spin);
+
+    /// <summary>Tries to read the action value from the user.</summary>
+    public bool TryReadSpin(InputUser user, out bool value)
+        => Required(user).TryRead(Spin, out value);
+
+    /// <summary>Tries to read the action value from the frame.</summary>
+    public bool TryReadSpin(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Spin, out value);
 
     /// <summary>The value of <c>inspect</c> for a user (idle for a closed one).</summary>
     public bool ReadInspect(InputUser user) => Required(user).Read<bool>(Inspect);
 
+    /// <summary>The value of <c>inspect</c> as of the frame's latest publication.</summary>
+    public bool ReadInspect(InputFrame frame) => Required(frame).Read<bool>(Inspect);
+
+    /// <summary>Tries to read the action value from the user.</summary>
+    public bool TryReadInspect(InputUser user, out bool value)
+        => Required(user).TryRead(Inspect, out value);
+
+    /// <summary>Tries to read the action value from the frame.</summary>
+    public bool TryReadInspect(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Inspect, out value);
+
     /// <summary>The value of <c>pick_up</c> for a user (idle for a closed one).</summary>
     public bool ReadPickUp(InputUser user) => Required(user).Read<bool>(PickUp);
+
+    /// <summary>The value of <c>pick_up</c> as of the frame's latest publication.</summary>
+    public bool ReadPickUp(InputFrame frame) => Required(frame).Read<bool>(PickUp);
+
+    /// <summary>Tries to read the action value from the user.</summary>
+    public bool TryReadPickUp(InputUser user, out bool value)
+        => Required(user).TryRead(PickUp, out value);
+
+    /// <summary>Tries to read the action value from the frame.</summary>
+    public bool TryReadPickUp(InputFrame frame, out bool value)
+        => Required(frame).TryRead(PickUp, out value);
 
     /// <summary>The value of <c>fire</c> for a user (idle for a closed one).</summary>
     public bool ReadFire(InputUser user) => Required(user).Read<bool>(Fire);
 
+    /// <summary>The value of <c>fire</c> as of the frame's latest publication.</summary>
+    public bool ReadFire(InputFrame frame) => Required(frame).Read<bool>(Fire);
+
+    /// <summary>Tries to read the action value from the user.</summary>
+    public bool TryReadFire(InputUser user, out bool value)
+        => Required(user).TryRead(Fire, out value);
+
+    /// <summary>Tries to read the action value from the frame.</summary>
+    public bool TryReadFire(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Fire, out value);
+
     /// <summary>The value of <c>pause</c> for a user (idle for a closed one).</summary>
     public bool ReadPause(InputUser user) => Required(user).Read<bool>(Pause);
+
+    /// <summary>The value of <c>pause</c> as of the frame's latest publication.</summary>
+    public bool ReadPause(InputFrame frame) => Required(frame).Read<bool>(Pause);
+
+    /// <summary>Tries to read the action value from the user.</summary>
+    public bool TryReadPause(InputUser user, out bool value)
+        => Required(user).TryRead(Pause, out value);
+
+    /// <summary>Tries to read the action value from the frame.</summary>
+    public bool TryReadPause(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Pause, out value);
 
     /// <summary>The value of <c>toggle_touch</c> for a user (idle for a closed one).</summary>
     public bool ReadToggleTouch(InputUser user) => Required(user).Read<bool>(ToggleTouch);
 
+    /// <summary>The value of <c>toggle_touch</c> as of the frame's latest publication.</summary>
+    public bool ReadToggleTouch(InputFrame frame) => Required(frame).Read<bool>(ToggleTouch);
+
+    /// <summary>Tries to read the action value from the user.</summary>
+    public bool TryReadToggleTouch(InputUser user, out bool value)
+        => Required(user).TryRead(ToggleTouch, out value);
+
+    /// <summary>Tries to read the action value from the frame.</summary>
+    public bool TryReadToggleTouch(InputFrame frame, out bool value)
+        => Required(frame).TryRead(ToggleTouch, out value);
+
     /// <summary>The value of <c>resume</c> for a user (idle for a closed one).</summary>
     public bool ReadResume(InputUser user) => Required(user).Read<bool>(Resume);
+
+    /// <summary>The value of <c>resume</c> as of the frame's latest publication.</summary>
+    public bool ReadResume(InputFrame frame) => Required(frame).Read<bool>(Resume);
+
+    /// <summary>Tries to read the action value from the user.</summary>
+    public bool TryReadResume(InputUser user, out bool value)
+        => Required(user).TryRead(Resume, out value);
+
+    /// <summary>Tries to read the action value from the frame.</summary>
+    public bool TryReadResume(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Resume, out value);
 
     /// <summary>Loads the config from <see cref="ConfigPath"/>.</summary>
     public DemoInput() : this(ResourceLoader.Load<EnhancedInputConfig>(ConfigPath)) { }
@@ -130,6 +262,7 @@ public sealed partial class DemoInput
     }
 
     private static InputUser Required(InputUser user) => user ?? throw new System.ArgumentNullException(nameof(user));
+    private static InputFrame Required(InputFrame frame) => frame ?? throw new System.ArgumentNullException(nameof(frame));
 
     private static EnhancedInputMappingContext ResolveContext(EnhancedInputConfig config, string id)
     {
@@ -180,35 +313,156 @@ public sealed partial class DemoInput
         /// <summary>The value of <c>move</c> for a user (idle for a closed one).</summary>
         public Vector2 ReadMove(InputUser user) => Required(user).Read<Vector2>(Move);
 
+        /// <summary>The value of <c>move</c> as of the frame's latest publication.</summary>
+        public Vector2 ReadMove(InputFrame frame) => Required(frame).Read<Vector2>(Move);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadMove(InputUser user, out Vector2 value)
+            => Required(user).TryRead(Move, out value);
+
+        /// <summary>Tries to read the action value from the frame.</summary>
+        public bool TryReadMove(InputFrame frame, out Vector2 value)
+            => Required(frame).TryRead(Move, out value);
+
         /// <summary>The value of <c>sprint</c> for a user (idle for a closed one).</summary>
         public bool ReadSprint(InputUser user) => Required(user).Read<bool>(Sprint);
+
+        /// <summary>The value of <c>sprint</c> as of the frame's latest publication.</summary>
+        public bool ReadSprint(InputFrame frame) => Required(frame).Read<bool>(Sprint);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadSprint(InputUser user, out bool value)
+            => Required(user).TryRead(Sprint, out value);
+
+        /// <summary>Tries to read the action value from the frame.</summary>
+        public bool TryReadSprint(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Sprint, out value);
 
         /// <summary>The value of <c>dash</c> for a user (idle for a closed one).</summary>
         public bool ReadDash(InputUser user) => Required(user).Read<bool>(Dash);
 
+        /// <summary>The value of <c>dash</c> as of the frame's latest publication.</summary>
+        public bool ReadDash(InputFrame frame) => Required(frame).Read<bool>(Dash);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadDash(InputUser user, out bool value)
+            => Required(user).TryRead(Dash, out value);
+
+        /// <summary>Tries to read the action value from the frame.</summary>
+        public bool TryReadDash(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Dash, out value);
+
         /// <summary>The value of <c>jump</c> for a user (idle for a closed one).</summary>
         public bool ReadJump(InputUser user) => Required(user).Read<bool>(Jump);
+
+        /// <summary>The value of <c>jump</c> as of the frame's latest publication.</summary>
+        public bool ReadJump(InputFrame frame) => Required(frame).Read<bool>(Jump);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadJump(InputUser user, out bool value)
+            => Required(user).TryRead(Jump, out value);
+
+        /// <summary>Tries to read the action value from the frame.</summary>
+        public bool TryReadJump(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Jump, out value);
 
         /// <summary>The value of <c>charge</c> for a user (idle for a closed one).</summary>
         public bool ReadCharge(InputUser user) => Required(user).Read<bool>(Charge);
 
+        /// <summary>The value of <c>charge</c> as of the frame's latest publication.</summary>
+        public bool ReadCharge(InputFrame frame) => Required(frame).Read<bool>(Charge);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadCharge(InputUser user, out bool value)
+            => Required(user).TryRead(Charge, out value);
+
+        /// <summary>Tries to read the action value from the frame.</summary>
+        public bool TryReadCharge(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Charge, out value);
+
         /// <summary>The value of <c>spin</c> for a user (idle for a closed one).</summary>
         public bool ReadSpin(InputUser user) => Required(user).Read<bool>(Spin);
+
+        /// <summary>The value of <c>spin</c> as of the frame's latest publication.</summary>
+        public bool ReadSpin(InputFrame frame) => Required(frame).Read<bool>(Spin);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadSpin(InputUser user, out bool value)
+            => Required(user).TryRead(Spin, out value);
+
+        /// <summary>Tries to read the action value from the frame.</summary>
+        public bool TryReadSpin(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Spin, out value);
 
         /// <summary>The value of <c>inspect</c> for a user (idle for a closed one).</summary>
         public bool ReadInspect(InputUser user) => Required(user).Read<bool>(Inspect);
 
+        /// <summary>The value of <c>inspect</c> as of the frame's latest publication.</summary>
+        public bool ReadInspect(InputFrame frame) => Required(frame).Read<bool>(Inspect);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadInspect(InputUser user, out bool value)
+            => Required(user).TryRead(Inspect, out value);
+
+        /// <summary>Tries to read the action value from the frame.</summary>
+        public bool TryReadInspect(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Inspect, out value);
+
         /// <summary>The value of <c>pick_up</c> for a user (idle for a closed one).</summary>
         public bool ReadPickUp(InputUser user) => Required(user).Read<bool>(PickUp);
+
+        /// <summary>The value of <c>pick_up</c> as of the frame's latest publication.</summary>
+        public bool ReadPickUp(InputFrame frame) => Required(frame).Read<bool>(PickUp);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadPickUp(InputUser user, out bool value)
+            => Required(user).TryRead(PickUp, out value);
+
+        /// <summary>Tries to read the action value from the frame.</summary>
+        public bool TryReadPickUp(InputFrame frame, out bool value)
+            => Required(frame).TryRead(PickUp, out value);
 
         /// <summary>The value of <c>fire</c> for a user (idle for a closed one).</summary>
         public bool ReadFire(InputUser user) => Required(user).Read<bool>(Fire);
 
+        /// <summary>The value of <c>fire</c> as of the frame's latest publication.</summary>
+        public bool ReadFire(InputFrame frame) => Required(frame).Read<bool>(Fire);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadFire(InputUser user, out bool value)
+            => Required(user).TryRead(Fire, out value);
+
+        /// <summary>Tries to read the action value from the frame.</summary>
+        public bool TryReadFire(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Fire, out value);
+
         /// <summary>The value of <c>pause</c> for a user (idle for a closed one).</summary>
         public bool ReadPause(InputUser user) => Required(user).Read<bool>(Pause);
 
+        /// <summary>The value of <c>pause</c> as of the frame's latest publication.</summary>
+        public bool ReadPause(InputFrame frame) => Required(frame).Read<bool>(Pause);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadPause(InputUser user, out bool value)
+            => Required(user).TryRead(Pause, out value);
+
+        /// <summary>Tries to read the action value from the frame.</summary>
+        public bool TryReadPause(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Pause, out value);
+
         /// <summary>The value of <c>toggle_touch</c> for a user (idle for a closed one).</summary>
         public bool ReadToggleTouch(InputUser user) => Required(user).Read<bool>(ToggleTouch);
+
+        /// <summary>The value of <c>toggle_touch</c> as of the frame's latest publication.</summary>
+        public bool ReadToggleTouch(InputFrame frame) => Required(frame).Read<bool>(ToggleTouch);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadToggleTouch(InputUser user, out bool value)
+            => Required(user).TryRead(ToggleTouch, out value);
+
+        /// <summary>Tries to read the action value from the frame.</summary>
+        public bool TryReadToggleTouch(InputFrame frame, out bool value)
+            => Required(frame).TryRead(ToggleTouch, out value);
 
         internal GameplayContext(EnhancedInputConfig config)
         {
@@ -228,10 +482,17 @@ public sealed partial class DemoInput
 
         /// <summary>Holds the mapping context on a user until the hold is released (or the user closes).</summary>
         public ContextHandle Push(InputUser user, int? priority = null)
-            => Required(user).PushContext(Context, priority ?? Context.DefaultPriority);
+            => Push(user, priority, default);
+
+        /// <summary>Holds the mapping context with explicit activation options.</summary>
+        public ContextHandle Push(InputUser user, int? priority, ContextOptions options)
+            => Required(user).PushContext(Context, priority, options);
 
         /// <summary>Holds the mapping context on a user for the user's whole life (or until it is deactivated).</summary>
         public void Activate(InputUser user, int? priority = null) => Push(user, priority);
+
+        /// <summary>Holds the mapping context for the user's lifetime with explicit activation options.</summary>
+        public void Activate(InputUser user, int? priority, ContextOptions options) => Push(user, priority, options);
 
         /// <summary>Removes the mapping context from a user, whatever holds it. False when it was not active.</summary>
         public bool Deactivate(InputUser user) => Required(user).RemoveContext(Context);
@@ -249,6 +510,17 @@ public sealed partial class DemoInput
         /// <summary>The value of <c>resume</c> for a user (idle for a closed one).</summary>
         public bool ReadResume(InputUser user) => Required(user).Read<bool>(Resume);
 
+        /// <summary>The value of <c>resume</c> as of the frame's latest publication.</summary>
+        public bool ReadResume(InputFrame frame) => Required(frame).Read<bool>(Resume);
+
+        /// <summary>Tries to read the action value from the user.</summary>
+        public bool TryReadResume(InputUser user, out bool value)
+            => Required(user).TryRead(Resume, out value);
+
+        /// <summary>Tries to read the action value from the frame.</summary>
+        public bool TryReadResume(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Resume, out value);
+
         internal MenuContext(EnhancedInputConfig config)
         {
             Context = ResolveContext(config, "menu");
@@ -257,10 +529,17 @@ public sealed partial class DemoInput
 
         /// <summary>Holds the mapping context on a user until the hold is released (or the user closes).</summary>
         public ContextHandle Push(InputUser user, int? priority = null)
-            => Required(user).PushContext(Context, priority ?? Context.DefaultPriority);
+            => Push(user, priority, default);
+
+        /// <summary>Holds the mapping context with explicit activation options.</summary>
+        public ContextHandle Push(InputUser user, int? priority, ContextOptions options)
+            => Required(user).PushContext(Context, priority, options);
 
         /// <summary>Holds the mapping context on a user for the user's whole life (or until it is deactivated).</summary>
         public void Activate(InputUser user, int? priority = null) => Push(user, priority);
+
+        /// <summary>Holds the mapping context for the user's lifetime with explicit activation options.</summary>
+        public void Activate(InputUser user, int? priority, ContextOptions options) => Push(user, priority, options);
 
         /// <summary>Removes the mapping context from a user, whatever holds it. False when it was not active.</summary>
         public bool Deactivate(InputUser user) => Required(user).RemoveContext(Context);
