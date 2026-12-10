@@ -381,7 +381,10 @@ public sealed partial class InputUser
     //  Input
     // ------------------------------------------------------------------
 
-    /// <summary>GDScript: feeds a value (bool, number, Vector2/3/4 or Quaternion) to an action for one tick.</summary>
+    /// <summary>
+    /// GDScript: feeds a value to an action for one tick: a bool, number, Vector2/3/4 or Quaternion, or for a pose, 2D
+    /// pose, ray, touch contact or pen sample a Dictionary with the keys its getter returns (get_pose…).
+    /// </summary>
     public bool inject(Variant action, Variant value) => Inject(action, value, "inject", continuous: false);
 
     /// <summary>GDScript: feeds a value to an action on every tick until <see cref="stop_injecting"/>.</summary>
@@ -391,9 +394,20 @@ public sealed partial class InputUser
     {
         var a = A(action, method);
         if (a == null || !Open(method)) return false;
+        if (value.VariantType == Variant.Type.Dictionary)
+        {
+            if (!ScriptSamples.TryFrom(a.ValueKind, value.AsGodotDictionary(), out var sample, out var why))
+            {
+                GD.PushError($"[GodotEnhancedInput] {method}: {why}.");
+                return false;
+            }
+            if (continuous) StartInjecting(a, sample);
+            else Inject(a, sample);
+            return true;
+        }
         if (!ScriptReads.Numbers(value, out var whole, out var numbers))
         {
-            GD.PushError($"[GodotEnhancedInput] {method}: expected a bool, a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
+            GD.PushError($"[GodotEnhancedInput] {method}: expected a bool, a number, a Vector2, Vector3, Vector4, a Quaternion or a Dictionary (a structured sample); got {value.VariantType}.");
             return false;
         }
         if (whole is { } w)

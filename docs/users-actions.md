@@ -95,4 +95,7 @@ on the user. Use the handle or scope when cleanup should affect only your own wo
 Use `user.Feed(event)` to exercise device events and bindings. Use `user.Inject(action, value)`
 to supply an action value for one tick. For a continuous synthetic action, pair
 `StartInjecting(action, value)` with `StopInjecting(action)`. Keep test ticking on the host
-when you need to control which publication observes an event.
+when you need to control which publication observes an event. In C#, build structured samples with
+`ActionValue.FromPose`, `FromPose2D`, `FromRay`, `FromTouch`, `FromPen`, `FromSkeleton` or `FromCustom`. In GDScript,
+`inject` and `start_injecting` take a pose, 2D pose, ray, touch contact or pen sample as a Dictionary with the keys its
+getter returns (`get_pose`, `get_ray`…), so a value read can be injected back as it is.

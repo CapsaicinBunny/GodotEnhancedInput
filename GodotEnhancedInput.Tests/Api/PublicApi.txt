@@ -2425,6 +2425,7 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public bool IsInputDown(GodotEnhancedInput.EnhancedInputAction action)
   public bool IsTriggered(GodotEnhancedInput.EnhancedInputAction action)
   public bool TryRead<T>(GodotEnhancedInput.EnhancedInputAction action, out T value)
+  public bool TryRead<T>(GodotEnhancedInput.EnhancedInputAction action, out T value, out GodotEnhancedInput.ReadStatus status)
   public bool WasCanceled(GodotEnhancedInput.EnhancedInputAction action)
   public bool WasCompleted(GodotEnhancedInput.EnhancedInputAction action)
   public bool WasPressed(GodotEnhancedInput.EnhancedInputAction action)
@@ -3121,6 +3122,7 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public bool IsTriggered(GodotEnhancedInput.EnhancedInputAction action)
   public bool RemoveContext(GodotEnhancedInput.EnhancedInputMappingContext context)
   public bool TryRead<T>(GodotEnhancedInput.EnhancedInputAction action, out T value)
+  public bool TryRead<T>(GodotEnhancedInput.EnhancedInputAction action, out T value, out GodotEnhancedInput.ReadStatus status)
   public bool TrySetRoute(GodotEnhancedInput.InputRoute route, out System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputRouteConflict> conflicts)
   public bool WasCanceled(GodotEnhancedInput.EnhancedInputAction action)
   public bool WasCompleted(GodotEnhancedInput.EnhancedInputAction action)
@@ -4272,6 +4274,13 @@ enum GodotEnhancedInput.RawKind : int
   PointerRayOrigin = 24
   PointerRayDirection = 25
   MouseScreenMotion = 26
+enum GodotEnhancedInput.ReadStatus : int
+  Value = 0
+  NoState = 1
+  Absent = 2
+  Invalid = 3
+  Incompatible = 4
+  NotSupported = 5
 readonly struct GodotEnhancedInput.RebindConflict
   public .ctor(GodotEnhancedInput.EnhancedInputMappingContext context, GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.InputSource source, string rebindId)
   public GodotEnhancedInput.ActionBinding Binding { get; }
