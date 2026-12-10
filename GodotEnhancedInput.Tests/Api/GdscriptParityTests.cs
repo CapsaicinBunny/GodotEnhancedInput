@@ -40,8 +40,12 @@ public sealed class GdscriptParityTests
             for a in axes:
                 out[a + ":get_axis"] = user.get_axis(a)
                 out[a + ":physics.get_axis"] = user.physics.get_axis(a)
+                out[a + ":get_float"] = user.get_float(a)
+                out[a + ":physics.get_float"] = user.physics.get_float(a)
             for a in axes + planar:
                 out[a + ":get_vector"] = user.get_vector(a)
+                out[a + ":get_vector2"] = user.get_vector2(a)
+                out[a + ":physics.get_vector2"] = user.physics.get_vector2(a)
                 out[a + ":get_vector3"] = user.get_vector3(a)
                 out[a + ":get_vector4"] = user.get_vector4(a)
             for a in poses:
@@ -311,10 +315,14 @@ public sealed class GdscriptParityTests
         {
             e[a.Name + ":get_axis"] = u.Read<float>(a);
             e[a.Name + ":physics.get_axis"] = u.Physics.Read<float>(a);
+            e[a.Name + ":get_float"] = u.Read<float>(a);
+            e[a.Name + ":physics.get_float"] = u.Physics.Read<float>(a);
         }
         foreach (var a in axes.Concat(planar))
         {
             e[a.Name + ":get_vector"] = u.Read<Vector2>(a);
+            e[a.Name + ":get_vector2"] = u.Read<Vector2>(a);
+            e[a.Name + ":physics.get_vector2"] = u.Physics.Read<Vector2>(a);
             e[a.Name + ":get_vector3"] = u.Read<Vector3>(a);
             e[a.Name + ":get_vector4"] = u.Read<Vector4>(a);
         }

@@ -123,10 +123,13 @@ public abstract partial class InputCondition : Resource
     internal bool Evaluate(InputPlayer player, EnhancedInputAction action = null) => Evaluate(new ConditionContext(player, action));
 
     /// <summary>
-    /// True for conditions that read other actions: whoever holds them (a trigger, a modifier) is evaluated at every step
-    /// of a tick, so it sees the other actions' changes in order.
+    /// True for conditions that read other actions: whoever holds them (a trigger, a modifier) is evaluated at the steps
+    /// where what they read changes (at every step when that cannot be known), so it sees the other actions' changes in
+    /// order. A project's own condition that does not override this
+    /// counts as reading other actions, since what it reads cannot be known; override it to return false when the
+    /// condition reads no action.
     /// </summary>
-    public virtual bool ReadsOtherActions => false;
+    public virtual bool ReadsOtherActions => BuiltInTypes.MayReadOtherActions(this);
 
     /// <summary>Adds the actions this condition reads (for the validator and tools).</summary>
     public virtual void CollectActions(List<EnhancedInputAction> into) { }

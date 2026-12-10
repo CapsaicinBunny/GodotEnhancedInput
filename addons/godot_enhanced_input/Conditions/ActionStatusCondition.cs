@@ -39,6 +39,7 @@ public enum ActionStatus
 /// Touchscreen/Fingers, compared the same way.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ActionStatusCondition : InputCondition
 {
     private ActionStatus _status = ActionStatus.Present;
@@ -110,7 +111,7 @@ public partial class ActionStatusCondition : InputCondition
     };
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => Action != null;
+    public override bool ReadsOtherActions => (Action != null) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     public override void CollectActions(List<EnhancedInputAction> into)

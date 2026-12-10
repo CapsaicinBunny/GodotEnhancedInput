@@ -67,6 +67,177 @@ public sealed class InputUserHapticsTests
         finally { host.Free(); }
     }
 
+    // A device as the routing API gives it addresses the pad under its current index, reaches only the user's own pads,
+    // and is skipped once disconnected (never sent to whatever pad takes its old index).
+    [Fact]
+    public void DeviceOverloads_FollowThePadsCurrentIndex_AndSkipOthersAndDisconnected()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-0", "serial-0", "DualSense Wireless Controller");
+            host.NotifyJoypadConnection(1, true, "guid-1", "serial-1", "DualSense Wireless Controller");
+            var pad0 = host.GetJoypadDevice(0);
+            var pad1 = host.GetJoypadDevice(1);
+            var a = host.CreateUser(InputRoute.ForDevices(pad1));
+            var recorder = new Recorder();
+            a.Haptics.Output = recorder;
+
+            Assert.NotNull(a.Haptics.Rumble(0.5f, 0.5f, 10f, pad1));
+            Assert.True(a.Haptics.SetLight(Colors.Red, pad1));
+            host.Tick(Rig.Dt);
+            Assert.Contains("start 1", recorder.Calls);
+            Assert.Contains("light 1", recorder.Calls);
+
+            recorder.Calls.Clear();
+            Assert.Null(a.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f), pad0));   // not a's: no handle at all
+            host.Tick(Rig.Dt);
+            Assert.DoesNotContain("start 0", recorder.Calls);   // pad 0 is not a's
+
+            Assert.True(a.Haptics.StopRumble(pad1));
+            Assert.Contains("stop 1", recorder.Calls);
+
+            recorder.Calls.Clear();
+            host.NotifyJoypadConnection(1, false);
+            Assert.Null(a.Haptics.Rumble(1f, 1f, 1f, pad1));       // disconnected: skipped, not "every pad"
+            Assert.Null(a.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f), pad1));
+            Assert.False(a.Haptics.SetLight(Colors.Blue, pad1));
+            Assert.DoesNotContain(recorder.Calls, c => c.StartsWith("light"));
+            Assert.Throws<ArgumentNullException>(() => a.Haptics.Rumble(1f, 1f, 1f, (InputDeviceInfo)null));
+        }
+        finally { host.Free(); }
+    }
+
+    // Two hosts can each have a pad at index 0: another host's device object never reaches this host's pad.
+    [Fact]
+    public void DeviceOverloads_RejectAnotherHostsDevice()
+    {
+        var hostA = new EnhancedInput { TickMode = TickMode.Manual };
+        var hostB = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            hostA.NotifyJoypadConnection(0, true, "guid-a", "serial-a", "DualSense Wireless Controller");
+            hostB.NotifyJoypadConnection(0, true, "guid-b", "serial-b", "DualSense Wireless Controller");
+            var user = hostB.CreateUser(InputRoute.ForDevices(hostB.GetJoypadDevice(0)));
+            var recorder = new Recorder();
+            user.Haptics.Output = recorder;
+            var foreign = hostA.GetJoypadDevice(0);
+
+            Assert.Null(user.Haptics.Rumble(1f, 1f, 1f, foreign));
+            Assert.Null(user.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f), foreign));
+            Assert.False(user.Haptics.SetLight(Colors.Red, foreign));
+            Assert.False(user.Haptics.rumble(1f, 1f, 1f, foreign));
+            hostB.Tick(Rig.Dt);
+            Assert.Empty(recorder.Calls);
+            Assert.NotNull(user.Haptics.Rumble(1f, 1f, 1f, hostB.GetJoypadDevice(0)));   // its own pad at the same index
+        }
+        finally
+        {
+            hostA.Free();
+            hostB.Free();
+        }
+    }
+
+    // A pad that comes back under another index is followed there; whatever took its old index is never reached.
+    [Fact]
+    public void DeviceOverload_FollowsAReconnectedPad_AndNeverReachesItsOldIndex()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(1, true, "guid-1", "serial-1", "DualSense Wireless Controller");
+            var pad = host.GetJoypadDevice(1);
+            var user = host.CreateUser(InputRoute.ForDevices(pad));
+            var recorder = new Recorder();
+            user.Haptics.Output = recorder;
+
+            host.NotifyJoypadConnection(1, false);
+            host.NotifyJoypadConnection(1, true, "guid-2", "serial-2", "DualSense Wireless Controller");   // another pad, at the old index
+            Assert.Null(user.Haptics.Rumble(1f, 1f, 10f, pad));
+            host.Tick(Rig.Dt);
+            Assert.DoesNotContain("start 1", recorder.Calls);
+
+            host.NotifyJoypadConnection(2, true, "guid-1", "serial-1", "DualSense Wireless Controller");   // the user's pad, back at 2
+            Assert.Equal(2, pad.Index);
+            Assert.NotNull(user.Haptics.Rumble(1f, 1f, 10f, pad));
+            host.Tick(Rig.Dt);
+            Assert.Contains("start 2", recorder.Calls);
+            Assert.DoesNotContain("start 1", recorder.Calls);
+        }
+        finally { host.Free(); }
+    }
+
+    // Called by name, as a script does: the snake_case forms take a device or an index. (Godot tells C# overloads apart
+    // only by their number of arguments, so a script must not call the PascalCase SetLight with a device: that runs the
+    // joypad-index form. docs/gdscript.md says so.)
+    [Fact]
+    public void SnakeCaseForms_CalledByName_TakeTheDevice()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-0", "serial-0", "DualSense Wireless Controller");
+            host.NotifyJoypadConnection(1, true, "guid-1", "serial-1", "DualSense Wireless Controller");
+            var pad1 = host.GetJoypadDevice(1);
+            var user = host.CreateUser(InputRoute.ForDevices(host.GetJoypadDevice(0), pad1));
+            var recorder = new Recorder();
+            user.Haptics.Output = recorder;
+            Assert.True(user.Haptics.Call("set_light", Colors.Red, pad1).AsBool());
+            Assert.Contains("light 1", recorder.Calls);
+            Assert.DoesNotContain("light 0", recorder.Calls);
+            Assert.True(user.Haptics.Call("stop_rumble", pad1).AsBool());
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void GdscriptNullDevice_IsAnError_NotEveryPad()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-0", "serial-0", "DualSense Wireless Controller");
+            var user = host.CreateUser(InputRoute.ForDevices(host.GetJoypadDevice(0)));
+            var recorder = new Recorder();
+            user.Haptics.Output = recorder;
+            Assert.False(user.Haptics.rumble(1f, 1f, 1f, default(Variant)));
+            Assert.False(user.Haptics.play(HapticEffect.Constant(1f, 1f, 1f), 1f, default(Variant), false));
+            host.Tick(Rig.Dt);
+            Assert.Empty(recorder.Calls);
+            Assert.True(user.Haptics.rumble(1f, 1f, 1f, -1));   // every pad takes an explicit -1
+            host.Tick(Rig.Dt);
+            Assert.Contains("start 0", recorder.Calls);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void GdscriptDeviceArgument_TakesAnIndexOrADevice()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-0", "serial-0", "DualSense Wireless Controller");
+            var pad0 = host.GetJoypadDevice(0);
+            var a = host.CreateUser(InputRoute.ForDevices(pad0));
+            var recorder = new Recorder();
+            a.Haptics.Output = recorder;
+
+            Assert.True(a.Haptics.rumble(0.5f, 0.5f, 10f, pad0));
+            host.Tick(Rig.Dt);
+            Assert.Contains("start 0", recorder.Calls);
+            Assert.True(a.Haptics.stop_rumble(0));
+            Assert.Contains("stop 0", recorder.Calls);
+            Assert.True(a.Haptics.set_light(Colors.Red, pad0));
+            Assert.Contains("light 0", recorder.Calls);
+            Assert.False(a.Haptics.set_light(Colors.Red, "pad zero"));   // neither: an error, nothing sent
+            host.NotifyJoypadConnection(0, false);
+            Assert.False(a.Haptics.rumble(1f, 1f, 1f, pad0), "a disconnected device is not reached");
+            Assert.False(a.Haptics.set_light(Colors.Red, pad0));
+        }
+        finally { host.Free(); }
+    }
+
     [Fact]
     public void ModesAndSensors_SeeTheUsersPads()
     {

@@ -1,6 +1,8 @@
 # GDScript
 
-The plugin is written in C#, and GDScript uses it through snake_case methods: the `EnhancedInput` autoload (the
+The plugin is written in C#, and GDScript uses it through snake_case methods. (Godot also lets a script call the
+C# PascalCase methods, but it tells overloads apart only by their number of arguments, so a C# overload called from
+GDScript can run the wrong one: call the snake_case forms.) The `EnhancedInput` autoload (the
 host) makes users, and a user reads actions, holds contexts, takes subscriptions and input from code, and has a view
 per loop. The host reads no actions and takes no player index. An action or a context is given as the resource, its
 id or its name (an id first, then a name; a name two of them share is an error). Every method takes all its
@@ -22,8 +24,8 @@ public partial class CharacterInput : Node
     {
         var frame = Input.User.Physics;
         Vector2 direction = frame.Read<Vector2>(Move);
-        bool jumpPressed = frame.WasPressed(Jump);
-        // Pass direction and jumpPressed to your character controller.
+        bool jump = frame.WasTriggered(Jump);   // honours Jump's triggers (a Hold, a Tap…)
+        // Pass direction and jump to your character controller.
     }
 }
 ```
@@ -40,8 +42,8 @@ extends Node
 func _physics_process(_delta: float) -> void:
     var user: InputUser = input.get_user()
     var direction := user.physics.get_vector(move)
-    var jump_pressed := user.physics.was_pressed(jump)
-    # Pass direction and jump_pressed to your character controller.
+    var jump_triggered := user.physics.was_triggered(jump)  # honours Jump's triggers
+    # Pass direction and jump_triggered to your character controller.
 ```
 
 ---
@@ -84,8 +86,9 @@ now: a user that closed or dropped the claim is none, and answering closes the q
 nothing connected to `JoypadReconnectAmbiguous`, the host warns that the pad waits.
 The host's `DeviceConnectionChanged(device, connected)` reports every pad and backend device that comes or goes.
 
-**Values.** There is one getter per type C# reads with `Read<T>`: `get_bool`, `get_axis` (a float), `get_int` (an
-Enum action's option index), `get_option_id`, `get_vector`, `get_vector3`, `get_vector4`, `get_rotation`, and for
+**Values.** There is one getter per type C# reads with `Read<T>`: `get_bool`, `get_axis` (a float; also
+`get_float`), `get_int` (an Enum action's option index), `get_option_id`, `get_vector` (also `get_vector2`), `get_vector3`,
+`get_vector4`, `get_rotation`, and for
 structured values dictionaries with `present`, `valid`, `actuated`, `flags` and `timestamp` (`get_pose` also has its
 `transform`). The conversion is strict: `get_vector` on a button reports an error and returns the neutral value.
 `has_value` is whether there is a usable value of the action's kind; `read` is the whole value as a dictionary.
@@ -108,10 +111,10 @@ scopes and subscriptions end when it closes.
 | `is_open()`, `get_id()`, `get_name()`, `set_name(name)`, `get_host()`, `get_route()`, `set_route(route)`, `try_set_route(route)`, `has_devices()`, `feed(event)`, `close()` | on a user; signals `Closed`, `RouteChanged`, `DeviceLost`, `DeviceRegained`, `DevicesAvailableChanged` |
 | `is_triggered(action)`, `is_input_down(action)`, `was_pressed(action)`, `was_released(action)`, `was_started(action)`, `was_triggered(action)`, `was_completed(action)`, `was_canceled(action)`, `was_triggered_within(action, seconds)`, `consume_triggered(action, within_seconds)`, `get_phase(action)` | on a user, for the latest tick (`get_phase`: 0 idle, 1 ongoing, 2 triggered) |
 | `get_state(action)`, `get_all_states()` | on a user: a copy of the state as a dictionary: `phase`, `value`, `is_input_down`, `press_count`, `release_count`, `started_count`, `triggered_count`, `completed_count`, `canceled_count`, the ordered `event_log`, `end_reason`, timings and where the input came from |
-| `get_bool(action)`, `get_axis(action)`, `get_int(action)`, `get_option_id(action)`, `get_vector(action)`, `get_vector3(action)`, `get_vector4(action)`, `get_rotation(action)`, `get_pose(action)`, `get_pose2d(action)`, `get_ray(action)`, `get_touch(action)`, `get_pen(action)`, `get_skeleton(action)`, `get_custom(action)`, `get_sample(action)`, `has_value(action)`, `read(action)` | on a user or a frame: values |
+| `get_bool(action)`, `get_axis(action)`, `get_float(action)`, `get_int(action)`, `get_option_id(action)`, `get_vector(action)`, `get_vector2(action)`, `get_vector3(action)`, `get_vector4(action)`, `get_rotation(action)`, `get_pose(action)`, `get_pose2d(action)`, `get_ray(action)`, `get_touch(action)`, `get_pen(action)`, `get_skeleton(action)`, `get_custom(action)`, `get_sample(action)`, `has_value(action)`, `read(action)` | on a user or a frame: values |
 | `load_configuration(config, activate_startup_contexts)`, `get_configuration()`, `find_action(id_or_name)`, `find_context(id_or_name)` | on a user: its configuration (its startup contexts are held by it), lookups |
 | `push_context(context)`, `push_context_at(context, priority, options)`, `switch_context(from, to)`, `remove_context(context)`, `clear_contexts()`, `get_contexts()`, `get_context_priority(context)`, `refresh_bindings()` | on a user: holds (`push_context_at` takes a priority or null, and null or `{"ignore_held_sources_until_released": true}`); `switch_context` takes a handle or a context to replace; signal `ContextsChanged` |
-| `on(action, events, callable)`, `on_triggered(action, callable)`, `on_started(action, callable)`, `on_completed(action, callable)`, `on_canceled(action, callable)`, `unbind_all(action)`, `create_scope(owner)` | on a user: subscriptions. `events` is a name (`"triggered"`), an array of names or flags; `on` calls with a dictionary (`event`, `action`, `phase`, `value`, `end_reason`, `timestamp`, `device`…), the others with nothing. Signals `ActionStarted`, `ActionOngoing`, `ActionTriggered`, `ActionCompleted`, `ActionCanceled`, `SequenceEvent` |
+| `on(action, events, callable)`, `on_triggered(action, callable)`, `on_started(action, callable)`, `on_ongoing(action, callable)`, `on_completed(action, callable)`, `on_canceled(action, callable)`, `unbind_all(action)`, `create_scope(owner)` | on a user: subscriptions. `events` is a name (`"triggered"`), an array of names or flags; `on` calls with a dictionary (`event`, `action`, `phase`, `value`, `end_reason`, `timestamp`, `device`…), the others with nothing. Signals `ActionStarted`, `ActionOngoing`, `ActionTriggered`, `ActionCompleted`, `ActionCanceled`, `SequenceEvent` |
 | `get_emit_action_signals()`, `set_emit_action_signals(emit)`, `set_action_enabled(action, enabled)`, `is_action_enabled(action)` | on a user |
 | `inject(action, value)`, `start_injecting(action, value)`, `stop_injecting(action)`, `set_virtual_control(name, value)`, `add_to_virtual_control(name, delta)`, `cancel_virtual_control(name)`, `clear_input()` | on a user: input from code (a bool, a number, a Vector2/3/4 or a Quaternion) |
 | `process`, `physics` | properties of a user: its loop views. On a frame: the readers and getters above, `get_state(action)` with the frame's counts, `get_user()`, `get_loop()`, `get_epoch()` |
@@ -124,11 +127,11 @@ scopes and subscriptions end when it closes.
 | `get_slots()`, `get_slot(id)`, `find_conflicts(id, source, scope)`, `rebind(id, source, policy, scope)`, `rebind_part(id, part, source, policy, scope)`, `clear(id)`, `reset(id)`, `reset_all()`, `register_context(context)`, `unregister_context(context)`, `get_known_contexts()`, `get_effective_source(binding, context)`, `start_capture(id, options, part)`, `cancel_capture()`, `is_capturing()`, `get_capture_id()`, `get_capture_part()`, `get_last_capture_timed_out()` | on `rebinding` (a source is an `InputSource`, its path or null; slots, conflicts and results are dictionaries); signals `BindingsChanged`, `RebindCaptured`, `RebindCaptureCanceled` |
 | `get_id()`, `get_default_path()`, `get_folder()`, `save(path)`, `load(path)`, `list()`, `save_as(name)`, `load_named(name)`, `delete(name)`, `import_preset(path, replace)`, `get_presets()`, `apply_preset(name_or_path, replace)`, `export(path)` | on `profiles` (the profile itself, `Profiles.Current`, is C# only; `""` for the default path; `save`, `save_as` and `export` return Godot's error code) |
 | `select_binding(action, context, binding_id)`, `select_injection(action)`, `clear(action)`, `get_owner(action)` | on `ownership`: the explicit owner of a structured action, by context and binding id (`get_owner`, not `get`: a script method named `get` hides `Object.get` from typed code) |
-| `play(effect, strength, device, loop)`, `play_on(device_id, effect, strength, loop)`, `bind(action, events, effect, strength)`, `stop(effect)`, `stop_all()`, `get_playing()`, `rumble(weak, strong, seconds, device)`, `stop_rumble(device)`, `stop_rumble_on(device_id)`, `set_light(color, device)`, `set_trigger_resistance(side, resistance, device)`, `vibrate_handheld(milliseconds, amplitude)`, `set_force_feedback(force, device)`, `get_vibration_strength_setting()`, `set_vibration_strength_setting(name)`, `get_force_feedback_strength_setting()`, `set_force_feedback_strength_setting(name)`, `get_refresh_seconds()`, `set_refresh_seconds(seconds)`, `get_owned_custom_devices()` | on `haptics` (`device` −1: every device of the user's; resistance and force are dictionaries, null for none) |
+| `play(effect, strength, device, loop)`, `play_on(device_id, effect, strength, loop)`, `bind(action, events, effect, strength)`, `stop(effect)`, `stop_all()`, `get_playing()`, `rumble(weak, strong, seconds, device)`, `stop_rumble(device)`, `stop_rumble_on(device_id)`, `set_light(color, device)`, `set_trigger_resistance(side, resistance, device)`, `vibrate_handheld(milliseconds, amplitude)`, `set_force_feedback(force, device)`, `get_vibration_strength_setting()`, `set_vibration_strength_setting(name)`, `get_force_feedback_strength_setting()`, `set_force_feedback_strength_setting(name)`, `get_refresh_seconds()`, `set_refresh_seconds(seconds)`, `get_owned_custom_devices()` | on `haptics` (`device`: an `InputDeviceInfo`, or a joypad index, −1 for every device of the user's (every pad for lights, trigger resistance and force feedback); `null` is an error; with a device the result says whether the request was accepted for a connected device of the user's, not that the hardware applied it; resistance and force are dictionaries, null for none) |
 | `start(notes)`, `stop(path)`, `replay_file(path)`, `stop_replay()`, `is_recording()`, `is_replaying()`, `get_replay_position()` | on `recording` (recordings travel as files: `stop` saves to `path`, `""` drops it, and returns Godot's error code); signal `ReplayFinished` |
 | `describe_state(only_active)`, `is_profiling()`, `start_profiling(capacity)`, `stop_profiling(path)`, `start_hardware_monitor()`, `stop_hardware_monitor()`, `get_tick_count()`, `get_last_delta()`, `get_last_tick_steps()`, `get_plan_compile_count()`, `get_reentrant_ticks_ignored()`, `get_input_time()`, `is_tree_paused()` | on `diagnostics` (it observes, never steers; `stop_profiling` saves the profile as JSON to `path`, `""` drops it) |
 | `release()`, `is_active()`, `get_context()`, `get_user()` | on a context hold |
-| `on(action, events, callable)`, `on_triggered(…)`, `on_started(…)`, `on_completed(…)`, `on_canceled(…)`, `push_context(context)`, `push_context_at(…)`, `release()`, `is_active()`, `get_user()` | on a scope: released together, and when its owner node leaves the tree |
+| `on(action, events, callable)`, `on_triggered(…)`, `on_started(…)`, `on_ongoing(…)`, `on_completed(…)`, `on_canceled(…)`, `push_context(context)`, `push_context_at(…)`, `release()`, `is_active()`, `get_user()` | on a scope: released together, and when its owner node leaves the tree |
 | `release()`, `is_active()`, `get_action()`, `get_user()` | on a subscription |
 | `with_devices(devices)`, `without_devices(devices)`, `replace(from, to)`, `shared()`, `with_pointer_region(control)`, `with_input_map()`, `is_manual()`, `is_shared()`, `get_window()`, `get_devices()`, `get_filter()`, `get_pointer_region()`, `polls_input_map()` | on a route (each change returns a new route) |
 | `get_id()`, `get_kind()`, `is_joypad()`, `get_index()`, `get_name()`, `get_display_name()`, `get_guid()`, `get_serial()`, `get_device_type()`, `get_role()`, `is_device_connected()` | on a device (`is_connected` is Godot's signal query, hence `is_device_connected`) |

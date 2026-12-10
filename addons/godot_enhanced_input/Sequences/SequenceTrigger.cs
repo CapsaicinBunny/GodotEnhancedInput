@@ -9,6 +9,7 @@ namespace GodotEnhancedInput;
 /// step, so presses within one frame are seen in order.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class SequenceTrigger : InputTrigger
 {
     /// <summary>The sequence.</summary>

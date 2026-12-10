@@ -393,7 +393,7 @@ public partial class InputSequence : Resource
     {
         foreach (var node in sequence.Nodes)
             if (node is TriggerNode step && step.Triggers != null)
-                foreach (var trigger in step.Triggers)
+                foreach (var trigger in TriggerGroup.Leaves(step.Triggers))
                     if (trigger is SequenceTrigger { Sequence: { } inner }) yield return inner;
     }
 

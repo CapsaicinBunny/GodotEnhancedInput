@@ -50,6 +50,28 @@ Runtime compilation, prompts, rebinding and diagnostics use the same rules to re
 
 `TriggerContext`, `ModifierContext`, `ConditionContext` and `SequenceContext` expose the current `User` and step reads such as `Read`, `GetPhase` and `GetEvents`. The evaluator resolves dependencies as needed. A recursive read uses the previous evaluation of the action already being evaluated. Extension contexts constructed outside evaluation can have no associated user.
 
+#### Scheduling and dependencies
+
+The runtime indexes the specific dependencies it recognizes in built-in stages. A custom stage (a project's own trigger, modifier or condition, including a subclass of a built-in one) counts as reading other actions unless it overrides `ReadsOtherActions`: its dependencies are opaque, so its action is scheduled on each queued input step, as before Phase 4. A stage counts as the plugin's own when its own class carries the plugin's internal built-in marker; the namespace does not matter, and the marker is not inherited. A project's subclass of a built-in stage counts as unknown even when the built-in overrides `ReadsOtherActions`, unless the subclass overrides it itself. An action with a `TriggerGroup` is scheduled at every step, so edits inside the group need no new plan (only pairing a Tap by pointer position is decided when the plan is made). A custom stage that reads only its own value can override `ReadsOtherActions` to return false, so its action is evaluated only when its own inputs change and at the frame's final sample. Read another action through the evaluation context to get its step-local result.
+
+| Dependency | How to use it |
+|---|---|
+| Source value | Use the modifier's input value or the trigger context's value. The input may be neutral. |
+| Time | Use the supplied delta. For modifier sample windows, use `IsFrameSample` and `FrameDelta` to distinguish the final sample from intermediate evaluations. |
+| Another action | Read it through the evaluation context. A custom stage is scheduled at every step unless it overrides `ReadsOtherActions` to return false; never return false from a stage that reads another action. |
+| User settings, view, devices, or external state | Read the current value when invoked. These inputs do not independently queue an input step. |
+| Previous evaluation | Store state in the memory supplied by the context. |
+
+A custom stage can run more than once in a tick. The final sample advances eligible time-based stages even when no new event arrives. Context blocking, consumption, pause policies, and disabled stages still apply. The settled-idle shortcut uses exact built-in type checks, so subclassing a built-in trigger does not opt a custom implementation into its shortcut.
+
+For modifiers, `SupportedFieldsFor(kind)` declares the supported fields. `SupportsValueKind(kind)` checks whether the declaration includes any fields, and `Supports(kind, field)` checks the requested field. For nonstructured values, the whole value is the primary field, and the field query respects an override that rejects the value kind.
+
+#### Memory and resource edits
+
+Keep authored settings on resources and mutable evaluation state in `ModifierMemory` or `TriggerMemory`. Memory is isolated per user and per evaluated stage slot, including when several bindings use the same resource. A plan rebuild can reuse binding memory when the slot, binding, effective source, and stage identities match. Replacing the effective source or changing the stage identities creates new binding memory. Releasing one of several context holds leaves its stages active.
+
+Input cuts can clear memory. Treat `Memory.Custom` as optional state and initialize it lazily after a reset. Neither the memory object nor its custom payload is a persistent identifier. If an edit changes what an active binding reads, notify the context with `NotifyBindingsChanged()` or call `user.RefreshBindings()` after the edit.
+
 ### 2.9 Core value types
 
 `ActionValue` represents the action's numeric or structured value, including presence and tracking flags where applicable. An `ActionSnapshot` also carries phase, counts, event records and provenance. Provenance identifies the effective source and can include a binding address and device identity. Phase 4 preserved these public facts while making publication cheaper.

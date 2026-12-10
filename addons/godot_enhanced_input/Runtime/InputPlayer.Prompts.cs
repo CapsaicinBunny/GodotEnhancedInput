@@ -186,7 +186,7 @@ internal partial class InputPlayer
                 // A chord ("Shift + Space") is shown in front of the source, using the chord action's prompt
                 // for the same kind of device.
                 string chord = null;
-                foreach (var trigger in GetEffectiveTriggers(binding, context))
+                foreach (var trigger in TriggerGroup.Leaves(GetEffectiveTriggers(binding, context), enabledOnly: true, skipBlockerGroups: true))
                 {
                     if (trigger is not ConditionTrigger condition || condition.RequiredAction is not { } chordAction) continue;
                     var chordPrompts = GetPrompts(chordAction, InputPrompts.DeviceKindOf(source), joypadStyle, depth + 1);

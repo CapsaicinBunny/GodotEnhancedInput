@@ -8,6 +8,7 @@ namespace GodotEnhancedInput;
 /// later. Radial keeps the direction; axial works per component.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class AntiDeadzoneModifier : InputModifier
 {
     /// <summary>Per component (axial) or on the vector's length (radial).</summary>

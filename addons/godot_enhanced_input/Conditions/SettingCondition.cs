@@ -7,6 +7,7 @@ namespace GodotEnhancedInput;
 /// "sensitivity at least 1.5". See <see cref="InputPlayer.GetSetting"/>.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class SettingCondition : InputCondition
 {
     /// <summary>The setting's name.</summary>

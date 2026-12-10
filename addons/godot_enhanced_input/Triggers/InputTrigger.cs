@@ -98,6 +98,9 @@ public readonly struct TriggerContext
     private readonly SampleBox _sample;
     internal float PairedTapDistance { get; }
 
+    // The structured value as the set holds it (null for numbers): a trigger group hands it on to the triggers inside.
+    internal SampleBox SampleBox => _sample;
+
     /// <summary>True when the action's value is structured: actuation then comes from <see cref="Sample"/>'s flags, never from a magnitude.</summary>
     public bool IsStructured => _sample != null;
 
@@ -199,6 +202,17 @@ public abstract partial class InputTrigger : Resource
     protected const double TimeEpsilon = 1e-6;
 
     /// <summary>
+    /// A disabled trigger is left out of its set, as if it were not there: a disabled implicit trigger no longer holds
+    /// its action back, and a binding or action whose triggers are all disabled is evaluated exactly as one with no
+    /// triggers (a tracked value at rest included). Its memory is cleared while it is disabled, so it starts afresh when
+    /// enabled again: a Pressed trigger switched back on while its input is held fires at once. A macro Trigger step whose
+    /// triggers are all disabled is never done. Switching it needs no new plan. It is a setting of the trigger resource,
+    /// so it applies to every binding and user that share the resource.
+    /// </summary>
+    [Help("Off: the trigger is left out of its set, as if it were not there.")]
+    [Export] public bool Enabled { get; set; } = true;
+
+    /// <summary>
     /// The magnitude at which a value counts as actuated. Zero is never actuated, whatever the threshold.
     /// </summary>
     [Help("How far the input must be pushed to count as pressed (0…1). Zero never counts.")]
@@ -249,10 +263,14 @@ public abstract partial class InputTrigger : Resource
     public virtual TriggerRole Role => TriggerRole.Explicit;
 
     /// <summary>
-    /// True for triggers that look at other actions (conditions, macros, cooldowns, code): their action is
-    /// evaluated at every step of a tick, so it sees the other actions' changes in order.
+    /// True for triggers that look at other actions (conditions, macros, cooldowns, code): their action is evaluated at
+    /// the steps where what they read changes (at every step when that cannot be known), so it sees the other actions'
+    /// changes in order. A project's own trigger that
+    /// does not override this counts as reading other actions, since what it reads cannot be known; override it to return
+    /// false when the trigger reads only its own value, so its action is evaluated at the steps where its own inputs change
+    /// and at the frame's final sample, not at every step.
     /// </summary>
-    public virtual bool ReadsOtherActions => false;
+    public virtual bool ReadsOtherActions => BuiltInTypes.MayReadOtherActions(this);
 
     /// <summary>
     /// Adds the raw inputs the trigger reads itself, apart from the value it is given (a macro's keys and sticks), so the

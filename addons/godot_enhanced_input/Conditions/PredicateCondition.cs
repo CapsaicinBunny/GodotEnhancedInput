@@ -11,6 +11,7 @@ namespace GodotEnhancedInput;
 /// (<c>scope.held("aim")</c>, <c>scope.value("brake")</c>…; <c>scope.user()</c> is the user).
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class PredicateCondition : InputCondition
 {
     /// <summary>The C# function (wins over <see cref="Callable"/>).</summary>
@@ -49,7 +50,7 @@ public partial class PredicateCondition : InputCondition
     private readonly RuleScope _scope = new();
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => MayReadActions;
+    public override bool ReadsOtherActions => (MayReadActions) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     public override string Describe() => string.IsNullOrEmpty(Label) ? "code decides" : Label;

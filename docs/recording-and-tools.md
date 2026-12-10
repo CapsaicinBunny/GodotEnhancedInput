@@ -498,7 +498,11 @@ errors, warnings or notes:
 - a composite input nesting composites deeper than players read (`source-too-deep`; it cannot be saved either);
 - resources that hold themselves: a composite input among its own parts (`source-cycle`; it reads nothing), a
   Branch modifier in its own chains (`modifier-cycle`; met inside itself it passes its value through), a macro
-  inside itself (`sequence-nested-cycle`), a condition inside itself (`condition-cycle`) — each with the path;
+  inside itself (`sequence-nested-cycle`), a condition inside itself (`condition-cycle`), a trigger group inside
+  itself (`trigger-group-cycle`; it stays idle) — each with the path;
+- a trigger group with no enabled trigger (`empty-trigger-group`; it acts as an empty set, triggered whenever its value
+  is non-zero, and a blocker group never blocks), with the triggers inside a
+  group checked as a set's are;
 - action events that fire their own action again when it starts, triggers, completes or is canceled
   (`action-event-loop`; players skip the event that closes the
   loop). `InputBindingLayout.Validate` checks the same with each layout's own events, and runs these checks on

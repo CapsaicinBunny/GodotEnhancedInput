@@ -20,6 +20,7 @@ namespace GodotEnhancedInput;
 /// and kept, so no level overwrites another's player.</para>
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class RuleCondition : InputCondition
 {
     // The functions whose first argument names an action.
@@ -149,7 +150,7 @@ public partial class RuleCondition : InputCondition
     }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => ActionNames.Count > 0;
+    public override bool ReadsOtherActions => (ActionNames.Count > 0) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     public override string Describe()

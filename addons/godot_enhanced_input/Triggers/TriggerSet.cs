@@ -15,7 +15,8 @@ namespace GodotEnhancedInput;
 /// (an explicit trigger ongoing or triggered, or a non-zero value when there are no explicit triggers)
 /// or an implicit trigger is ongoing; else <see cref="TriggerPhase.Idle"/>.</item>
 /// </list>
-/// An empty set is triggered while the value is non-zero.
+/// An empty set is triggered while the value is non-zero. A disabled trigger (<see cref="InputTrigger.Enabled"/>) is not
+/// in the set.
 /// </summary>
 public static class TriggerSet
 {
@@ -26,7 +27,7 @@ public static class TriggerSet
     public static TriggerPhase Evaluate(IReadOnlyList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, Vector3 value, ActionValueKind kind, double delta)
         => Evaluate(triggers, memories, new Vector4(value.X, value.Y, value.Z, 0f), kind, delta, (InputPlayer)null);
 
-    /// <summary>Evaluates every trigger (none are skipped, so each keeps its memory current) and combines them, for no user.</summary>
+    /// <summary>Evaluates every enabled trigger (no enabled one is skipped, so each keeps its memory current; a disabled one's memory is cleared) and combines them, for no user.</summary>
     public static TriggerPhase Evaluate(IReadOnlyList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, Vector4 value, ActionValueKind kind, double delta, EnhancedInputAction action = null)
         => Evaluate(triggers, memories, value, kind, delta, (InputPlayer)null, action);
 
@@ -78,6 +79,11 @@ public static class TriggerSet
         {
             var trigger = triggers[i];
             if (trigger == null) continue;
+            if (!trigger.Enabled)
+            {
+                Skip(memories, phases, i);
+                continue;
+            }
             var field = trigger.SupportsFieldTargeting ? sample.GetField(trigger.Field) : sample.Raw;
             var phase = trigger.Evaluate(new TriggerContext(field, sample.Kind, delta, player, memories[i], action, box));
             if (phases != null) phases[i] = phase;
@@ -104,11 +110,23 @@ public static class TriggerSet
         {
             var trigger = triggers[i];
             if (trigger == null) continue;
+            if (!trigger.Enabled)
+            {
+                Skip(memories, phases, i);
+                continue;
+            }
             var phase = trigger.Evaluate(new TriggerContext(value, kind, delta, player, memories[i], action, null, pairedTapDistance));
             if (phases != null) phases[i] = phase;
             reduction.Add(trigger.Role, phase);
         }
         return reduction.Result(!ActionValue.IsZeroOf(kind, value));
+    }
+
+    // A disabled trigger is not in the set: it adds no phase, and its memory starts afresh when it is enabled again.
+    private static void Skip(IReadOnlyList<TriggerMemory> memories, TriggerPhase[] phases, int i)
+    {
+        memories[i]?.Reset();
+        if (phases != null) phases[i] = TriggerPhase.Idle;
     }
 }
 
@@ -119,7 +137,7 @@ public static class TriggerSet
 /// </summary>
 internal struct TriggerReduction
 {
-    private bool _any, _hasExplicit, _explicitTriggered, _explicitProgress, _implicitMissing, _implicitOngoing, _blocked;
+    private bool _any, _hasExplicit, _explicitTriggered, _explicitMissing, _explicitProgress, _implicitMissing, _implicitOngoing, _blocked;
 
     /// <summary>One trigger's phase, with its role.</summary>
     public void Add(TriggerRole role, TriggerPhase phase)
@@ -130,6 +148,7 @@ internal struct TriggerReduction
             case TriggerRole.Explicit:
                 _hasExplicit = true;
                 if (phase == TriggerPhase.Triggered) _explicitTriggered = true;
+                else _explicitMissing = true;
                 if (phase != TriggerPhase.Idle) _explicitProgress = true;
                 break;
             case TriggerRole.Implicit:
@@ -144,13 +163,15 @@ internal struct TriggerReduction
 
     /// <summary>
     /// The set's phase. <paramref name="actuated"/> (the value is non-zero, or a structured sample is actuated) stands
-    /// in for the explicit side when there are no explicit triggers, and decides an empty set.
+    /// in for the explicit side when there are no explicit triggers, and decides an empty set. With
+    /// <paramref name="everyExplicit"/> (a <see cref="TriggerGroup"/> in <see cref="TriggerGroupMode.All"/>) the explicit
+    /// side needs every explicit trigger triggered, not one.
     /// </summary>
-    public readonly TriggerPhase Result(bool actuated)
+    public readonly TriggerPhase Result(bool actuated, bool everyExplicit = false)
     {
         if (!_any) return actuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
         if (_blocked) return TriggerPhase.Idle;
-        bool explicitSatisfied = _hasExplicit ? _explicitTriggered : actuated;
+        bool explicitSatisfied = _hasExplicit ? everyExplicit ? !_explicitMissing : _explicitTriggered : actuated;
         bool explicitProgress = _hasExplicit ? _explicitProgress : actuated;
         if (explicitSatisfied && !_implicitMissing) return TriggerPhase.Triggered;
         if (explicitProgress || _implicitOngoing) return TriggerPhase.Ongoing;

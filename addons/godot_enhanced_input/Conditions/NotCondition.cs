@@ -5,6 +5,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>True when the condition is not: "LB not held". Without a condition it is false.</summary>
 [Tool]
+[BuiltInStage]
 public partial class NotCondition : InputCondition
 {
     /// <summary>The condition to invert.</summary>
@@ -36,6 +37,7 @@ public partial class NotCondition : InputCondition
     {
         get
         {
+            if (BuiltInTypes.MayReadOtherActions(this)) return true;   // a project's subclass: what it reads is not known
             if (Condition == null || !ConditionGuard.Enter(this, ConditionGuard.Reads)) return false;
             try { return Condition.ReadsOtherActions; }
             finally { ConditionGuard.Exit(); }

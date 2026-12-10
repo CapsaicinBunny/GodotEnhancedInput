@@ -424,10 +424,28 @@ internal partial class InputPlayer
 
     private bool SimplePointerTap(CompiledBinding binding, out TapTrigger tap)
     {
-        tap = binding.Triggers.Length == 1 ? binding.Triggers[0] as TapTrigger : null;
+        tap = SoleTap(binding.Triggers);
         return tap != null && binding.Keys.Length == 1 && binding.Keys[0].Kind is RawKind.MouseButton or RawKind.TouchPressed
             && binding.Action.ValueKind == ActionValueKind.Digital && binding.Modifiers.Length == 0
             && !HasTriggers(ActionTriggers(binding.Action)) && (ActionModifiers(binding.Action)?.Count ?? 0) == 0;
+    }
+
+    // The binding's one trigger when it is a Tap, or a group (at any depth) whose only trigger is one: inside a group a
+    // tap pairs with a double tap by pointer position as it does outside one (the group hands the distance down).
+    // Decided when the plan is made, so Enabled is not asked: switching it never rebuilds the plan, and a disabled tap
+    // evaluates nothing, so pairing it costs nothing.
+    private static TapTrigger SoleTap(InputTrigger[] triggers)
+    {
+        if (triggers.Length != 1) return null;
+        if (triggers[0] is TapTrigger direct) return direct;
+        if (triggers[0] is not TriggerGroup group) return null;
+        TapTrigger found = null;
+        foreach (var leaf in TriggerGroup.Leaves(group.Triggers))
+        {
+            if (found != null || leaf is not TapTrigger tap) return null;
+            found = tap;
+        }
+        return found;
     }
 
     private static (ContextEntry, SourceKey, ControllerTypes, float, float, float, float, bool) TapPairKey(CompiledBinding binding, TapTrigger tap)
@@ -619,7 +637,7 @@ internal partial class InputPlayer
     {
         if (triggers == null) return false;
         for (int i = 0; i < triggers.Count; i++)
-            if (triggers[i] != null && triggers[i].ReadsOtherActions) return true;
+            if (triggers[i] is TriggerGroup || (triggers[i] != null && triggers[i].ReadsOtherActions)) return true;
         return false;
     }
 
@@ -1107,12 +1125,22 @@ internal sealed class ReadCollector
         Known = true;
     }
 
+    // A disabled trigger is still scheduled (unlike a disabled modifier): Enabled can be switched at run time without
+    // a new plan, and a trigger switched back on must already be evaluated at the steps it needs.
     public void Trigger(InputTrigger trigger)
     {
+        // A group's triggers can be edited after the plan is made (adding a chord to it), which no plan would notice:
+        // its action is evaluated at every step instead, whatever the group reads now.
+        if (trigger is TriggerGroup)
+        {
+            Known = false;
+            return;
+        }
         if (trigger == null || !trigger.ReadsOtherActions) return;
         var type = trigger.GetType();
         if (type == typeof(SequenceTrigger)) Sequence(((SequenceTrigger)trigger).Sequence);
         else if (type == typeof(ConditionTrigger)) Condition(((ConditionTrigger)trigger).Condition);
+
         else Known = false;   // a cooldown's own timing, or a trigger of the project's own
     }
 

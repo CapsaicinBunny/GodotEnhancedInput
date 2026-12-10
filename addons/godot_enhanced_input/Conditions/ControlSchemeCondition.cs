@@ -7,6 +7,7 @@ namespace GodotEnhancedInput;
 /// <see cref="InputMode"/> is active (a configuration's control schemes become the player's modes).
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ControlSchemeCondition : InputCondition
 {
     /// <summary>The control scheme's (input mode's) id or name.</summary>

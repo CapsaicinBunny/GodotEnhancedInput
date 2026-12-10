@@ -8,6 +8,7 @@ namespace GodotEnhancedInput;
 /// magnitude of a field (for numeric actions: of the whole value), or one component of it.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ActionValueCondition : InputCondition
 {
     /// <summary>The action whose value is compared.</summary>
@@ -51,7 +52,7 @@ public partial class ActionValueCondition : InputCondition
     }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => Action != null;
+    public override bool ReadsOtherActions => (Action != null) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     public override void CollectActions(List<EnhancedInputAction> into)

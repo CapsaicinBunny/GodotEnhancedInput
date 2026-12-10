@@ -4,6 +4,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>Ongoing while the value is actuated; triggered on the tick it stops being actuated.</summary>
 [Tool]
+[BuiltInStage]
 public partial class ReleasedTrigger : InputTrigger
 {
     /// <inheritdoc/>

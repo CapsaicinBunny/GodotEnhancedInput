@@ -27,6 +27,7 @@ public enum LatchMode
 /// had when another action began (held while it is triggered). Memory is kept per binding and player.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class LatchModifier : InputModifier
 {
     private LatchMode _mode = LatchMode.LastNonZero;
@@ -52,7 +53,7 @@ public partial class LatchModifier : InputModifier
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => _mode == LatchMode.Sample && Action != null;
+    public override bool ReadsOtherActions => (_mode == LatchMode.Sample && Action != null) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     public override Vector4 Apply(Vector4 value, in ModifierContext context)

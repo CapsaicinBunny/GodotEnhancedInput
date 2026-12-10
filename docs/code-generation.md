@@ -27,14 +27,34 @@ returns the source; `InputCodeGenerator.ClassNameFor(config)` and `Identifier(na
 | `new GameInput()` / `new GameInput(config)` | load it, or resolve against a config you loaded (a modded copy with the same ids) |
 | `Config` | the config |
 | one `EnhancedInputAction` per action | every action of the config and of its mapping contexts |
-| one `Read…(user)` per action | the action's value with its own type: `ReadMove(user)` is a `Vector2`, `ReadJump(user)` a `bool`, `ReadAim(user)` an `InputRay`… (a user is required: null throws) |
-| one property per mapping context | `Context`, the context's own actions and their readers, `Push(user, priority)`, `Activate(user, priority)`, `Deactivate(user)` |
+| one `Read…(user)` and `Read…(frame)` per action | the action's value with its own type: `ReadMove(user)` is a `Vector2`, `ReadJump(user)` a `bool`, `ReadAim(user)` an `InputRay`… (a user or frame is required: null throws) |
+| one `TryRead…(user, out value)` and `TryRead…(frame, out value)` per action | false when the action has no value to read |
+| one property per mapping context | `Context`, the context's own actions and their readers, `Push(user, priority[, options])`, `Activate(user, priority[, options])`, `Deactivate(user)` |
+| `For(user)` | the actions and contexts **as that user's configuration has them**, with `Read…()`, `Read…(frame)`, `TryRead…(out value)`, `TryRead…(frame, out value)` and `Push…(priority, options)` for that user (see below) |
 
 Members are resolved by **stable id** (`Id`, then `FormerIds`) when the instance is made, so changing a
 display name never breaks code, and renaming an id keeps working through its former ids. A member that
 cannot be found logs an error naming it. Property names are the names in PascalCase (`pick_up` →
-`PickUp`); clashes get a number (`Config2`); readers are named last (`Read` and the property), so adding them
-never renamed a property. The output is deterministic, so it diffs cleanly.
+`PickUp`); clashes get a number (`Config2`); readers are named last (`Read` and the property, then `TryRead`, then `For`, its value type `ForUser` and the helpers `Find`, `FindContext` and `Owned`), so
+adding them never renamed a property. The output is deterministic, so it diffs cleanly.
+
+## One user's actions: `For(user)`
+
+The class's own members are the resources of the config it was made from. A user can load another configuration
+with the same ids (a modded or duplicated copy): its actions are then other resources, and reading the class's
+`Jump` on that user reads an action the user does not have. `For(user)` gives a small value whose members are
+matched through the user by stable id (an id or a former id, never a name) each time they are read, so they also
+follow a configuration the user loads later. A user without a configuration of its own, or a closed one, gets the
+class's own members. When the user's configuration lacks an action, the class's own is used and reads idle, with a
+warning once; `Push…` for a context it lacks throws. `Read…(frame)` and `TryRead…(frame, out value)` take only the
+user's own frames (they read idle once the user is closed): another user's throws, also once the view's user has closed. A `default` value has no user: its members throw, naming `For(user)`.
+
+```csharp
+var input = GameInput.Shared.For(user);
+Vector2 move = input.ReadMove(user.Physics);
+if (user.Physics.WasTriggered(input.Jump)) Jump();
+using var driving = input.PushVehicle();
+```
 
 The demo's `addons/godot_enhanced_input_demo/DemoInput.cs` is generated from `demo_input.tres`; a test
 checks that it is up to date.

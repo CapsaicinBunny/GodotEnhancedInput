@@ -12,6 +12,7 @@ namespace GodotEnhancedInput;
 /// in the later steps of the frame it fired in, with no new event there.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ActionEventCondition : InputCondition
 {
     /// <summary>The action whose events are watched.</summary>
@@ -32,7 +33,7 @@ public partial class ActionEventCondition : InputCondition
         => Action != null && context.Player != null && (context.Player.GetEventsThisTick(Action) & Events) != 0;
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => Action != null;
+    public override bool ReadsOtherActions => (Action != null) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     public override void CollectActions(List<EnhancedInputAction> into)

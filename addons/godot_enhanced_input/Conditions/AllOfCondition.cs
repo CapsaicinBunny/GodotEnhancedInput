@@ -6,6 +6,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>True when every condition is (an empty list is never true): "Aim held and a gamepad in use".</summary>
 [Tool]
+[BuiltInStage]
 public partial class AllOfCondition : InputCondition
 {
     /// <summary>The conditions, asked in order until one is false.</summary>
@@ -51,7 +52,7 @@ public partial class AllOfCondition : InputCondition
     }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => CompositeConditions.ReadOtherActions(this, Conditions);
+    public override bool ReadsOtherActions => (CompositeConditions.ReadOtherActions(this, Conditions)) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     public override void CollectActions(List<EnhancedInputAction> into) => CompositeConditions.Collect(this, Conditions, into);

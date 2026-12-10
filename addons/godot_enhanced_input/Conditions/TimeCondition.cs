@@ -10,6 +10,7 @@ namespace GodotEnhancedInput;
 /// game and replay exactly.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class TimeCondition : InputCondition
 {
     /// <summary>The action whose time is measured (empty: the action asking).</summary>
@@ -48,7 +49,7 @@ public partial class TimeCondition : InputCondition
     }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => Action != null;
+    public override bool ReadsOtherActions => (Action != null) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     public override void CollectActions(List<EnhancedInputAction> into)

@@ -26,6 +26,7 @@ public enum CombineOperation
 /// composes the two, Blend turns part of the way.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class CombineModifier : InputModifier
 {
     private CombineOperation _operation = CombineOperation.Multiply;
@@ -45,7 +46,7 @@ public partial class CombineModifier : InputModifier
     [Export(PropertyHint.Range, "0,1,0.01")] public float Weight { get; set; } = 0.5f;
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => Action != null;
+    public override bool ReadsOtherActions => (Action != null) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     public override Vector4 Apply(Vector4 value, in ModifierContext context)

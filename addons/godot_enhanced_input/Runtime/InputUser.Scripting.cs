@@ -139,6 +139,9 @@ public sealed partial class InputUser
     /// <summary>GDScript: <c>Read&lt;float&gt;</c>.</summary>
     public float get_axis(Variant action) { var a = A(action, "get_axis"); return ScriptReads.Get<float>(a, F(a), "get_axis"); }
 
+    /// <summary>GDScript: <c>Read&lt;float&gt;</c> (the same as <see cref="get_axis"/>, named after the type it returns).</summary>
+    public float get_float(Variant action) { var a = A(action, "get_float"); return ScriptReads.Get<float>(a, F(a), "get_float"); }
+
     /// <summary>GDScript: <c>Read&lt;int&gt;</c> (an Enum action's option index).</summary>
     public int get_int(Variant action) { var a = A(action, "get_int"); return ScriptReads.Get<int>(a, F(a), "get_int"); }
 
@@ -147,6 +150,9 @@ public sealed partial class InputUser
 
     /// <summary>GDScript: <c>Read&lt;Vector2&gt;</c>.</summary>
     public Vector2 get_vector(Variant action) { var a = A(action, "get_vector"); return ScriptReads.Get<Vector2>(a, F(a), "get_vector"); }
+
+    /// <summary>GDScript: <c>Read&lt;Vector2&gt;</c> (the same as <see cref="get_vector"/>, named like get_vector3 and get_vector4).</summary>
+    public Vector2 get_vector2(Variant action) { var a = A(action, "get_vector2"); return ScriptReads.Get<Vector2>(a, F(a), "get_vector2"); }
 
     /// <summary>GDScript: <c>Read&lt;Vector3&gt;</c>.</summary>
     public Vector3 get_vector3(Variant action) { var a = A(action, "get_vector3"); return ScriptReads.Get<Vector3>(a, F(a), "get_vector3"); }
@@ -335,6 +341,9 @@ public sealed partial class InputUser
 
     /// <summary>GDScript: calls <paramref name="callable"/> (no arguments) each time the action starts.</summary>
     public ActionSubscription on_started(Variant action, Variant callable) => Subscribe(action, ActionEvents.Started, callable, "on_started");
+
+    /// <summary>GDScript: subscribes to ongoing events with a callable that takes no arguments.</summary>
+    public ActionSubscription on_ongoing(Variant action, Variant callable) => Subscribe(action, ActionEvents.Ongoing, callable, "on_ongoing");
 
     /// <summary>GDScript: calls <paramref name="callable"/> (no arguments) each time the action completes.</summary>
     public ActionSubscription on_completed(Variant action, Variant callable) => Subscribe(action, ActionEvents.Completed, callable, "on_completed");

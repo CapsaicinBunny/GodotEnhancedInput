@@ -8,6 +8,7 @@ namespace GodotEnhancedInput;
 /// gyroscope binding. The first tick only learns (outputs zero).
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class GyroCalibrationModifier : InputModifier
 {
     /// <summary>Readings within this distance of the bias (per component) count as still.</summary>

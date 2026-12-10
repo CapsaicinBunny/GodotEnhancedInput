@@ -177,6 +177,24 @@ public sealed partial class InputUser
     /// <summary>Calls <paramref name="callback"/> each time the action is canceled or cut off.</summary>
     public ActionSubscription OnCanceled(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Canceled, Bare(callback));
 
+    /// <summary>Subscribes to the Triggered event with its arguments.</summary>
+    public ActionSubscription OnTriggered(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Triggered, callback);
+
+    /// <summary>Subscribes to the Started event with its arguments.</summary>
+    public ActionSubscription OnStarted(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Started, callback);
+
+    /// <summary>Subscribes to the Ongoing event with its arguments.</summary>
+    public ActionSubscription OnOngoing(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Ongoing, callback);
+
+    /// <summary>Subscribes to the Completed event with its arguments.</summary>
+    public ActionSubscription OnCompleted(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Completed, callback);
+
+    /// <summary>Subscribes to the Canceled event with its arguments.</summary>
+    public ActionSubscription OnCanceled(EnhancedInputAction action, Action<ActionEventArgs> callback) => On(action, ActionEvents.Canceled, callback);
+
+    /// <summary>Calls the callback for each ongoing event.</summary>
+    public ActionSubscription OnOngoing(EnhancedInputAction action, Action callback) => On(action, ActionEvents.Ongoing, Bare(callback));
+
     private static Action<ActionEventArgs> Bare(Action callback)
     {
         ArgumentNullException.ThrowIfNull(callback);

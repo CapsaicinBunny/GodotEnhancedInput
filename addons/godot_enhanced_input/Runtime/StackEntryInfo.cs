@@ -92,6 +92,7 @@ public static class StackEntryInfo
         [nameof(PulseTrigger)] = ("Timing", "In pulses while held; with a first delay, repeats like a key in a text field."),
         [nameof(BufferTrigger)] = ("Timing", "Keeps a press for a moment, so an early press is not lost."),
         [nameof(CooldownTrigger)] = ("Timing", "Cannot fire again for a while after it fired."),
+        [nameof(TriggerGroup)] = ("Other actions and conditions", "Combines triggers: All (held long enough and pointing up) or Any (a hold or a double tap)."),
         [nameof(ConditionTrigger)] = ("Other actions and conditions", "Requires, blocks on or fires by a condition: chords, \"not while aiming\", \"only with a gamepad\"."),
         [nameof(SequenceTrigger)] = ("Other actions and conditions", "A macro or combo: a graph of presses, chords, stick motions, waits and events, edited in the Graph tab."),
         [nameof(DirectionTrigger)] = ("Motion and pointing", "While a 2D value points into a sector (up-attack, 8-way)."),

@@ -108,16 +108,46 @@ public sealed class LayoutAndTapRegressionTests
         Assert.Equal(Key.K, sibling.Resolve(vehicle, shared).Source.Key);
     }
 
-    [Theory]
-    [InlineData(5, 0, 1)]
-    [InlineData(500, 2, 0)]
-    public void ExclusiveSingleTapAndDoubleTapUseTheSameDistance(int separation, int expectedSingles, int expectedDoubles)
+    // Pairing is decided when the plan is made: a double tap disabled then and switched on later still pairs.
+    [Fact]
+    public void ADoubleTapEnabledAfterThePlan_StillPairsWithTheSingleTap()
     {
         var select = Make.Action("select");
         var open = Make.Action("open");
+        var doubleTap = new TapTrigger { Taps = 2, GapSeconds = 0.25f, MaxDistance = 10, Enabled = false };
         using var rig = new Rig().Add(Make.Context("game",
             Make.Bind(select, InputSource.ForTouch(TouchChannel.Pressed), new TapTrigger { Exclusive = true, GapSeconds = 0.25f }),
-            Make.Bind(open, InputSource.ForTouch(TouchChannel.Pressed), new TapTrigger { Taps = 2, GapSeconds = 0.25f, MaxDistance = 10 })));
+            Make.Bind(open, InputSource.ForTouch(TouchChannel.Pressed), doubleTap)));
+        int selections = 0, opens = 0;
+        using var s = rig.Player.Bind(select, ActionEvents.Triggered, _ => selections++);
+        using var o = rig.Player.Bind(open, ActionEvents.Triggered, _ => opens++);
+        rig.Tick();   // the plan is made with the double tap disabled
+        doubleTap.Enabled = true;
+        foreach (var pos in new[] { new Vector2(10, 10), new Vector2(510, 10) })
+        {
+            rig.Player.FeedEvent(new InputEventScreenTouch { Index = 0, Position = pos, Pressed = true });
+            rig.Tick(2);
+            rig.Player.FeedEvent(new InputEventScreenTouch { Index = 0, Position = pos, Pressed = false });
+            rig.Tick(3);
+        }
+        rig.Tick(30);
+        Assert.Equal(2, selections);   // far apart: two single taps, not a double
+        Assert.Equal(0, opens);
+    }
+
+    [Theory]
+    [InlineData(5, 0, 1, false)]
+    [InlineData(500, 2, 0, false)]
+    [InlineData(5, 0, 1, true)]
+    [InlineData(500, 2, 0, true)]
+    public void ExclusiveSingleTapAndDoubleTapUseTheSameDistance(int separation, int expectedSingles, int expectedDoubles, bool inGroups)
+    {
+        var select = Make.Action("select");
+        var open = Make.Action("open");
+        InputTrigger Wrap(InputTrigger tap) => inGroups ? TriggerGroup.Of(TriggerGroupMode.All, tap) : tap;   // a group changes nothing
+        using var rig = new Rig().Add(Make.Context("game",
+            Make.Bind(select, InputSource.ForTouch(TouchChannel.Pressed), Wrap(new TapTrigger { Exclusive = true, GapSeconds = 0.25f })),
+            Make.Bind(open, InputSource.ForTouch(TouchChannel.Pressed), Wrap(new TapTrigger { Taps = 2, GapSeconds = 0.25f, MaxDistance = 10 }))));
         int selections = 0, opens = 0;
         using var s = rig.Player.Bind(select, ActionEvents.Triggered, _ => selections++);
         using var o = rig.Player.Bind(open, ActionEvents.Triggered, _ => opens++);

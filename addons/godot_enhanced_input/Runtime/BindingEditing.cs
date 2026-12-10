@@ -97,7 +97,7 @@ public static class BindingEditing
     /// <summary>Whether a binding is a macro: no input of its own, and a Sequence trigger whose steps fire it.</summary>
     public static bool IsMacro(ActionBinding binding)
         => binding != null && (binding.Source == null || binding.Source.Kind == SourceKind.None)
-           && binding.Triggers != null && binding.Triggers.Any(t => t is SequenceTrigger);
+           && binding.Triggers != null && TriggerGroup.Leaves(binding.Triggers).Any(t => t is SequenceTrigger);
 
     /// <summary>What kind of macro a binding is, from its steps: "Chord macro", "Motion macro", "Charge macro", "Sequence macro".</summary>
     public static string MacroType(ActionBinding binding)

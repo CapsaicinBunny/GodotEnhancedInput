@@ -354,19 +354,22 @@ if user.read(aim)["valid"]:
 
 ### Haptics and lights
 
-Use the same user's haptics object and joypad device index. The handheld pulse uses the platform's default amplitude.
+Use the same user's haptics object. Address one device with the `InputDeviceInfo` the routing API gives you (it
+follows a pad that comes back under another index, and skips a disconnected one, one the user may not use, or another
+host's), or with a joypad index; leave the device out in C#, or pass -1 in GDScript, for all of the user's devices (a
+GDScript `null` is an error, so a failed lookup never reaches every device). The handheld pulse uses the platform's default amplitude.
 
 # [C#](#tab/csharp)
 
 ```csharp
-user.Haptics.Rumble(0.3f, 0.8f, 0.25f, deviceIndex);
+user.Haptics.Rumble(0.3f, 0.8f, 0.25f, device);   // device: an InputDeviceInfo of the user's, or a joypad index
 user.Haptics.VibrateHandheld(200, -1f);
 ```
 
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-user.haptics.rumble(0.3, 0.8, 0.25, device_index)
+user.haptics.rumble(0.3, 0.8, 0.25, device)  # an InputDeviceInfo, or a joypad index
 user.haptics.vibrate_handheld(200, -1.0)
 ```
 

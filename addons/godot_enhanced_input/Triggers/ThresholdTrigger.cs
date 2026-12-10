@@ -26,6 +26,7 @@ public enum CrossingDirection
 /// at <c>Threshold - Band / 2</c>.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ThresholdTrigger : InputTrigger
 {
     /// <summary>The magnitude to cross.</summary>

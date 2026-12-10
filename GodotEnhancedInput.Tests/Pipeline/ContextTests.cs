@@ -338,6 +338,182 @@ public class ContextTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void CustomHoldSubclassObservesExternalStateOnIdleTicks(bool profiling)
+    {
+        var trigger = new ExternalHoldTrigger();
+        var action = Make.Action("External");
+        using var rig = new Rig().Add(Make.Context("Gameplay", Make.Bind(action, Key.Space, trigger)));
+        if (profiling) rig.Player.StartProfiling().IncludeIdle = true;
+        rig.Tick(4);
+        Assert.Equal(TriggerPhase.Idle, rig.Player.GetPhase(action));
+
+        trigger.Ready = true;
+        rig.Tick();
+        Assert.True(rig.Player.WasTriggered(action));
+    }
+
+    public partial class ExternalHoldTrigger : HoldTrigger
+    {
+        public bool Ready { get; set; }
+
+        protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
+            => Ready ? TriggerPhase.Triggered : TriggerPhase.Idle;
+    }
+
+    [Fact]
+    public void CustomActionReaderSeesAnUpstreamEventWithinTheTick()
+    {
+        var upstream = Make.Action("Upstream");
+        var downstream = Make.Action("Downstream");
+        var trigger = new UpstreamEventTrigger { Upstream = upstream };
+        using var rig = new Rig().Add(Make.Context("Gameplay",
+            Make.Bind(downstream, Key.D, trigger),
+            Make.Bind(upstream, Key.A, new PressedTrigger())));
+
+        rig.Press(Key.A).Release(Key.A).Tick();
+
+        Assert.True(rig.Player.WasTriggered(downstream));
+    }
+
+    public partial class UpstreamEventTrigger : InputTrigger
+    {
+        public EnhancedInputAction Upstream { get; set; }
+        public override bool ReadsOtherActions => true;
+
+        protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
+            => (context.GetEvents(Upstream) & ActionEvents.Triggered) != 0 ? TriggerPhase.Triggered : TriggerPhase.Idle;
+    }
+
+    // A chord added to a trigger group after the plan was made still sees an upstream event within the tick: a group's
+    // action is evaluated at every step, so no new plan is needed.
+    [Fact]
+    public void AChordAddedToAGroupAfterThePlan_SeesAnUpstreamEventWithinTheTick()
+    {
+        var upstream = Make.Action("Upstream");
+        var downstream = Make.Action("Downstream");
+        var group = TriggerGroup.Of(TriggerGroupMode.Any, new GodotEnhancedInput.Tests.Core.FixedTrigger(TriggerRole.Explicit, TriggerPhase.Idle));
+        using var rig = new Rig().Add(Make.Context("Gameplay",
+            Make.Bind(downstream, Key.D, group),
+            Make.Bind(upstream, Key.A, new PressedTrigger())));
+        rig.Tick();   // the plan is made
+
+        group.Triggers.Add(new ConditionTrigger { Condition = new ActionTriggeredCondition { Action = upstream }, Mode = ConditionTriggerMode.Fire });
+        rig.Press(Key.A).Release(Key.A).Tick();
+
+        Assert.True(rig.Player.WasTriggered(downstream));
+    }
+
+    // A project's own stage that reads another action without saying so is scheduled as if it did: what it reads cannot
+    // be known, so its action is evaluated at every step and sees the upstream event within the tick.
+    [Fact]
+    public void UndeclaredCustomTriggerSeesAnUpstreamEventWithinTheTick()
+    {
+        var upstream = Make.Action("Upstream");
+        var downstream = Make.Action("Downstream");
+        using var rig = new Rig().Add(Make.Context("Gameplay",
+            Make.Bind(downstream, Key.D, new UndeclaredUpstreamTrigger { Upstream = upstream }),
+            Make.Bind(upstream, Key.A, new PressedTrigger())));
+
+        rig.Press(Key.A).Release(Key.A).Tick();
+
+        Assert.True(rig.Player.WasTriggered(downstream));
+    }
+
+    [Fact]
+    public void UndeclaredCustomConditionSeesAnUpstreamEventWithinTheTick()
+    {
+        var upstream = Make.Action("Upstream");
+        var downstream = Make.Action("Downstream");
+        var trigger = new ConditionTrigger { Condition = new UndeclaredUpstreamCondition { Upstream = upstream }, Mode = ConditionTriggerMode.Fire };
+        using var rig = new Rig().Add(Make.Context("Gameplay",
+            Make.Bind(downstream, Key.D, trigger),
+            Make.Bind(upstream, Key.A, new PressedTrigger())));
+
+        rig.Press(Key.A).Release(Key.A).Tick();
+
+        Assert.True(rig.Player.WasTriggered(downstream));
+    }
+
+    [Fact]
+    public void UndeclaredCustomModifierSeesAnUpstreamEventWithinTheTick()
+    {
+        var upstream = Make.Action("Upstream");
+        var downstream = Make.Action("Downstream");
+        using var rig = new Rig().Add(Make.Context("Gameplay",
+            Make.Bind(downstream, Key.D, new UndeclaredUpstreamModifier { Upstream = upstream }, new PressedTrigger()),
+            Make.Bind(upstream, Key.A, new PressedTrigger())));
+
+        rig.Press(Key.A).Release(Key.A).Tick();
+
+        Assert.True(rig.Player.WasTriggered(downstream));
+    }
+
+    [Fact]
+    public void ReadsOtherActions_DefaultsToTrueOnlyForUndeclaredCustomTypes()
+    {
+        Assert.False(new PressedTrigger().ReadsOtherActions);
+        Assert.False(new HoldTrigger().ReadsOtherActions);
+        Assert.False(new DeadzoneModifier().ReadsOtherActions);
+        Assert.False(new ActionHeldCondition().ReadsOtherActions);   // no action set: reads nothing
+        Assert.True(new UndeclaredUpstreamTrigger().ReadsOtherActions);
+        Assert.True(new UndeclaredUpstreamModifier().ReadsOtherActions);
+        Assert.True(new UndeclaredUpstreamCondition().ReadsOtherActions);
+        Assert.True(new ExternalHoldTrigger().ReadsOtherActions, "a subclass of a built-in trigger is the project's own");
+        Assert.False(new SelfOnlyTrigger().ReadsOtherActions, "an override that says it reads nothing is kept");
+        Assert.True(new ConditionTrigger { Condition = new UndeclaredUpstreamCondition() }.ReadsOtherActions);
+    }
+
+    // The plugin's stages carry BuiltInStage; nothing else counts (in a game the plugin compiles into the game's own
+    // assembly, and a project's stage may sit in the plugin's namespace). The inventory here does not use the marker.
+    [Fact]
+    public void EveryBuiltInStage_IsMarked_AndNothingElseCounts()
+    {
+        var stages = typeof(InputTrigger).Assembly.GetTypes().Where(t => !t.IsAbstract && t.Namespace == "GodotEnhancedInput" &&
+            (typeof(InputTrigger).IsAssignableFrom(t) || typeof(InputModifier).IsAssignableFrom(t) || typeof(InputCondition).IsAssignableFrom(t))).ToList();
+        Assert.Equal(63, stages.Count);   // 19 triggers, 28 modifiers, 16 conditions: update when one is added
+        foreach (var type in stages) Assert.True(BuiltInTypes.Contains(type), $"{type.FullName} lacks [BuiltInStage]");
+        Assert.False(BuiltInTypes.Contains(typeof(GodotEnhancedInput.ProjectTriggerInPluginNamespace)), "a project's stage in the plugin's namespace is the project's");
+        Assert.True(new GodotEnhancedInput.ProjectTriggerInPluginNamespace().ReadsOtherActions);
+        Assert.False(BuiltInTypes.Contains(typeof(ExternalHoldTrigger)), "a subclass of a built-in is the project's");
+    }
+
+    public partial class UndeclaredUpstreamTrigger : InputTrigger
+    {
+        public EnhancedInputAction Upstream { get; set; }
+
+        protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
+            => (context.GetEvents(Upstream) & ActionEvents.Triggered) != 0 ? TriggerPhase.Triggered : TriggerPhase.Idle;
+    }
+
+    public partial class UndeclaredUpstreamCondition : InputCondition
+    {
+        public EnhancedInputAction Upstream { get; set; }
+
+        public override bool Evaluate(in ConditionContext context) => (context.GetEvents(Upstream) & ActionEvents.Triggered) != 0;
+
+        public override string Describe() => "upstream triggered";
+    }
+
+    // Presses its own action at the step the upstream action triggers, whatever its own key does.
+    public partial class UndeclaredUpstreamModifier : InputModifier
+    {
+        public EnhancedInputAction Upstream { get; set; }
+
+        public override Vector4 Apply(Vector4 value, in ModifierContext context)
+            => (context.GetEvents(Upstream) & ActionEvents.Triggered) != 0 ? Vector4.One : value;
+    }
+
+    public partial class SelfOnlyTrigger : InputTrigger
+    {
+        public override bool ReadsOtherActions => false;
+
+        protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
+            => actuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void LiveChangesKeepKeyResultsAcrossOptimizedAndProfiledEvaluation(bool profiling)
     {
         var action = Make.Action("Shortcut");

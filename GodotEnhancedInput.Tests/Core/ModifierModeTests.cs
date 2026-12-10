@@ -342,7 +342,12 @@ public class ModifierModeTests(EngineFixture fixture)
         masked.GetField(ValueField.Rotation).Should().Be(Vector4.Zero);
         masked.Has(ActionValueFlags.RotationTracked).Should().BeFalse();
         masked.Has(ActionValueFlags.PositionTracked).Should().BeTrue();
-        new FieldMaskModifier().SupportsValueKind(ActionValueKind.Axis2D).Should().BeFalse("structured values only");
+        var fieldMask = new FieldMaskModifier();
+        fieldMask.SupportsValueKind(ActionValueKind.Axis2D).Should().BeFalse("structured values only");
+        fieldMask.Supports(ActionValueKind.Axis2D, ValueField.Primary).Should().BeFalse();
+        fieldMask.Supports(ActionValueKind.Axis2D, ValueField.None).Should().BeFalse();
+        new ScaleModifier().Supports(ActionValueKind.Axis2D, ValueField.Primary).Should().BeTrue();
+        BindingEditing.ModifierTypesFor(ActionValueKind.Axis2D).Should().NotContain(typeof(FieldMaskModifier));
         BindingEditing.ModifierTypesFor(ActionValueKind.Pose3D).Should().Contain(typeof(FieldMaskModifier));
     }
 

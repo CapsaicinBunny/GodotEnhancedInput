@@ -12,6 +12,11 @@ releases where it presses) makes a band: pressed at 0.55, an analog trigger stay
 0.45, so noise around 0.5 does not press twice. A Pressed trigger fires once, a Hold keeps its progress, a Tap ends
 on the lower crossing. Structured values are actuated by their flags and ignore both.
 
+Turn a trigger's **`Enabled`** off to leave it out of its set, as if it were not there: a disabled implicit trigger no
+longer holds its action back, and a binding or action whose triggers are all disabled works exactly as one with no
+triggers. A disabled trigger's memory is cleared, so a hold starts again when it is enabled. `Enabled` belongs to the
+trigger resource: every binding and user sharing it sees the change.
+
 ## Built-in triggers
 
 ![Hold trigger settings in the Godot Inspector](assets/editor/HoldTrigger.png)
@@ -26,6 +31,7 @@ on the lower crossing. Structured values are actuated by their flags and ignore 
 | `HoldTrigger` | explicit | Ongoing until held for `HoldSeconds`, then triggered (every tick, or once with `OneShot`). Released early → idle → the action is canceled. With `FireOnRelease` it is a charge: ongoing while held, triggered for one tick on release if held at least `HoldSeconds` — and, with `MaxSeconds`, no longer than that (held too long, the charge fizzles: idle until released). | `HoldSeconds`, `OneShot`, `FireOnRelease`, `MaxSeconds` |
 | `TapTrigger` | explicit | Ongoing while held; triggered on release if released within `TapSeconds`; held longer → canceled. With `Taps` above 1, triggered on the release that completes that many taps (2: a double tap); each press must be released within `TapSeconds` and the next must start within `GapSeconds`, otherwise it starts over; with `MaxDistance`, every tap must land within that many pixels of the first (a double-click on one spot), measured at the pointer that made it: a touch binding's finger, the mouse for a mouse button or an input without a pointer. `TapSeconds` 0 accepts presses of any length: with several taps, that counts mashing. With **`Exclusive`** it fires only for exactly `Taps` taps: after the last release it waits `GapSeconds` for another (see [single and double tap](#single-and-double-tap-on-one-key)). | `TapSeconds`, `Taps`, `GapSeconds`, `MaxDistance`, `Exclusive` |
 | `PulseTrigger` | explicit | While held: triggered on the first tick (`TriggerOnStart`), then every `IntervalSeconds`, ongoing in between; after `MaxPulses` (0 = unlimited, the start pulse counts) idle until released. With `InitialDelaySeconds` (−1: the interval) the first delayed pulse uses that delay, and later pulses use the interval. With `TriggerOnStart`, the delay follows the immediate pulse. | `IntervalSeconds`, `TriggerOnStart`, `InitialDelaySeconds`, `MaxPulses` |
+| `TriggerGroup` | by `GroupRole` | A set inside a set: its triggers combine as a binding's do (blockers block, implicit triggers are required), except that with `Mode` **All** every explicit trigger must fire (held long enough *and* pointing up); **Any** needs one. The group counts in its own set as `GroupRole`. See [combining triggers](#combining-triggers). | `Triggers`, `Mode`, `GroupRole` |
 | `ConditionTrigger` | by `Mode` | Asks an [`InputCondition`](conditions.md): **Require** (implicit) — the binding fires only while it holds (chords: "requires Sprint triggered"); **Block** (blocker) — quiet while it holds ("not while aiming"); **Fire** (explicit) — fires while it holds, whatever its own input. `CheckAt` **AtPress** asks once, when the binding's input goes down, and keeps the answer until release: modifier-first chords. | `Condition`, `Mode`, `CheckAt` |
 | `BufferTrigger` | explicit | Input buffering in data: a press stays triggered for `BufferSeconds`, held or not; a new press restarts it. Read it with `ConsumeTriggered` so one press is used once (see [buffering](#input-buffering)). | `BufferSeconds` |
 | `CooldownTrigger` | blocker | After the action fired, it cannot fire again for `CooldownSeconds`. Shared by all the action's bindings; never cuts an activation short. `Remaining(user, action)` for a cooldown display. | `CooldownSeconds` |
@@ -65,6 +71,27 @@ is ongoing; else **idle**.
 
 So a binding on Space with only a chord (a Condition trigger requiring Shift) is ongoing while Space alone is down,
 triggered while both are down, and idle while only Shift is down.
+
+### Combining triggers
+
+Two explicit triggers in one set fire on **either**: a Hold and a Direction on one stick fire on a long hold in any
+direction, or as soon as it points up. To need **both**, put them in a `TriggerGroup` with `Mode` **All**: its explicit
+triggers must all fire. The other roles work in a group as in any set: a Cooldown or a blocking condition in it still
+blocks it, and a chord in it is still required. The group counts in the binding's set as its `GroupRole` (Explicit by
+default; Implicit to require it beside other triggers, Blocker to stop them). With **Any**, one explicit trigger is
+enough, as in a binding's own set: use it for a group that is itself implicit or a blocker ("a hold or a double tap,
+counted as one requirement").
+
+Groups nest, each trigger in them keeps its own memory (also the same trigger resource in two slots), and a disabled
+trigger is left out; a group with nothing enabled fires while its value is non-zero, like an empty set, and a blocker
+group with nothing enabled never blocks. An action with a group is evaluated at every step of a tick, so triggers can
+be added to or removed from a group while it is in use without refreshing anything. A group met again inside itself is idle there, and the
+validator reports it (`trigger-group-cycle`), as it does a group with no enabled trigger (`empty-trigger-group`).
+A Tap that is a binding's only trigger pairs with a double tap by pointer position inside a group as outside one
+(decided when the plan is made: refresh bindings after adding or removing triggers in its group; switching `Enabled`
+needs none), and
+a chord inside a group shows in prompts ("Shift + Space"), unless the group is a blocker. The profiler shows the
+group's phase only.
 
 ## Chords and conditions
 
@@ -156,8 +183,9 @@ Implement a custom trigger as a C# `InputTrigger` override. For a latch, set the
 
 Mark it `[Tool]` and it appears in the Inspector's *Add Trigger…* menu (no `[GlobalClass]` needed).
 
-Override `Role` to make a trigger implicit or a blocker. Use `context.GetPhase(action)` or `context.GetEvents(action)` to depend on other actions, and override `ReadsOtherActions` so the action
-is evaluated at every step. A rule that is true or false rather than a phase is better written as an
+Override `Role` to make a trigger implicit or a blocker. Use `context.GetPhase(action)` or `context.GetEvents(action)` to depend on other actions; its action is then evaluated at every step. A trigger of your own counts as reading other actions until it overrides
+`ReadsOtherActions`; override it to return false when the trigger reads only its own value, so its action is not
+evaluated at every step. A rule that is true or false rather than a phase is better written as an
 [`InputCondition`](conditions.md) on a `ConditionTrigger` (a `PredicateCondition` for code): triggers, the Branch
 modifier and later layers and macros can share it. Code that decides a phase of its own — ongoing while it charges,
 then triggered — or reads the binding's value is a trigger of your own, as above: `Update` gets the whole context

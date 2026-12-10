@@ -327,11 +327,9 @@ public static class BindingValidator
             }
         if (triggers != null)
             for (int t = 0; t < triggers.Count; t++)
-            {
-                var trigger = triggers[t];
-                if (trigger != null && trigger.SupportsFieldTargeting && !ValueFields.Has(kind, ValueFields.Resolve(kind, trigger.Field)))
-                    add(IssueSeverity.Warning, IssueRules.MissingTriggerField, $"{InputProfiler.NameOf(trigger)} looks at {trigger.Field}, which a {kind} value does not have (it reads zero).", $"trigger {t + 1}");
-            }
+                foreach (var trigger in TriggerGroup.Leaves(new[] { triggers[t] }, enabledOnly: true))   // a group's triggers are at its slot
+                    if (trigger.SupportsFieldTargeting && !ValueFields.Has(kind, ValueFields.Resolve(kind, trigger.Field)))
+                        add(IssueSeverity.Warning, IssueRules.MissingTriggerField, $"{InputProfiler.NameOf(trigger)} looks at {trigger.Field}, which a {kind} value does not have (it reads zero).", $"trigger {t + 1}");
     }
 
     private static bool NamesSeveralDevices(InputSource source)
@@ -371,6 +369,13 @@ public static class BindingValidator
                 case null:
                     add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty trigger slot.", at);
                     break;
+                // A disabled trigger is not part of the configuration now: what it holds is checked by validations run while it is enabled.
+                // A group that holds itself is still a broken resource, enabled or not.
+                case TriggerGroup { Enabled: false } group:
+                    if (FindGroupCycle(group) is { } disabledCycle) ReportGroupCycle(disabledCycle, at, add);
+                    break;
+                case { Enabled: false }:
+                    break;
                 case ConditionTrigger condition:
                     CheckCondition(condition.Condition, at, "A Condition trigger", self, bound, add);
                     break;
@@ -383,8 +388,35 @@ public static class BindingValidator
                 case SequenceTrigger sequence:
                     CheckSequence(sequence.Sequence, at, self, bound, add);
                     break;
+                case TriggerGroup group:
+                    CheckGroup(group, at, self, bound, add);
+                    break;
             }
         }
+    }
+
+    private static List<InputTrigger> FindGroupCycle(TriggerGroup group)
+        => ResourceGraph.FindCycle<InputTrigger>(group, t => t is TriggerGroup g ? g.Triggers : System.Array.Empty<InputTrigger>());
+
+    private static void ReportGroupCycle(List<InputTrigger> cycle, string at, AddIssue add)
+        => add(IssueSeverity.Error, IssueRules.TriggerGroupCycle, $"A trigger group holds itself ({string.Join(" → ", cycle.ConvertAll(InputProfiler.NameOf))}): it stays idle.", at);
+
+    // A group must not hold itself, should combine something, and its triggers are checked as a set's are.
+    private static void CheckGroup(TriggerGroup group, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
+    {
+        if (FindGroupCycle(group) is { } cycle)
+        {
+            ReportGroupCycle(cycle, at, add);
+            return;
+        }
+        bool anyEnabled = false;
+        foreach (var trigger in group.Triggers)
+            if (trigger is { Enabled: true }) anyEnabled = true;
+        if (!anyEnabled)
+            add(IssueSeverity.Warning, IssueRules.EmptyTriggerGroup, group.GroupRole == TriggerRole.Blocker
+                ? "A blocker trigger group with no enabled trigger never blocks."
+                : "A trigger group with no enabled trigger acts as an empty set: it is triggered whenever its value is non-zero (beside other explicit triggers, the binding then fires on any press).", at);
+        CheckLists(null, group.Triggers, self, bound, (severity, rule, message, where) => add(severity, rule, message, $"{at}, {where}"));
     }
 
     // A sequence must start and end, reach every node, and have its steps filled in.
@@ -435,8 +467,8 @@ public static class BindingValidator
                 case MotionNode motion when motion.Source == StepSource.Input ? motion.Input == null || motion.Input.Kind == SourceKind.None : motion.Action == null:
                     add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This step has no input or action to wait for.", where);
                     break;
-                case TriggerNode step when step.Triggers == null || step.Triggers.Count == 0 || (step.Source == StepSource.Input ? step.Input == null || step.Input.Kind == SourceKind.None : step.Action == null):
-                    add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This trigger step has no trigger, or nothing to watch.", where);
+                case TriggerNode step when !step.HasTrigger() || (step.Source == StepSource.Input ? step.Input == null || step.Input.Kind == SourceKind.None : step.Action == null):
+                    add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This trigger step has no enabled trigger, or nothing to watch.", where);
                     break;
                 case ChordNode chord when chord.Parts == 0:
                     add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This chord has nothing to press.", where);
@@ -836,13 +868,13 @@ public static class BindingValidator
             foreach (var binding in context.Bindings)
             {
                 if (binding?.Action == null) continue;
-                foreach (var trigger in binding.Triggers) collector.Trigger(trigger);
+                foreach (var trigger in TriggerGroup.Leaves(binding.Triggers, enabledOnly: true)) collector.Trigger(trigger);
                 foreach (var modifier in binding.Modifiers) collector.Modifier(modifier);
                 Note(binding.Action);
             }
         foreach (var action in actions)
         {
-            foreach (var trigger in action.Triggers) collector.Trigger(trigger);
+            foreach (var trigger in TriggerGroup.Leaves(action.Triggers, enabledOnly: true)) collector.Trigger(trigger);
             foreach (var modifier in action.Modifiers) collector.Modifier(modifier);
             Note(action);
         }
@@ -884,7 +916,7 @@ public static class BindingValidator
     public static bool FiresWithoutInput(IEnumerable<InputTrigger> triggers)
     {
         if (triggers == null) return false;
-        foreach (var trigger in triggers)
+        foreach (var trigger in TriggerGroup.Leaves(triggers, enabledOnly: true))
             if (trigger is SequenceTrigger) return true;
         return false;
     }
@@ -1018,6 +1050,12 @@ public static class IssueRules
     public const string SequenceNoEvents = "sequence-no-events";
     public const string ConditionNoEvents = "condition-no-events";
     public const string ConditionCycle = "condition-cycle";
+
+    /// <summary>A trigger group holds itself, directly or through others: it stays idle.</summary>
+    public const string TriggerGroupCycle = "trigger-group-cycle";
+
+    /// <summary>A trigger group has no enabled trigger: it acts as an empty set (a blocker group never blocks).</summary>
+    public const string EmptyTriggerGroup = "empty-trigger-group";
     public const string DynamicRuleAction = "rule-dynamic-action";
     public const string StatusKindMismatch = "condition-status-kind";
     public const string SourceCycle = "source-cycle";
@@ -1090,6 +1128,8 @@ public static class IssueRules
         [SequenceNoEvents] = "Sequence step waits for no event",
         [ConditionNoEvents] = "Condition waits for no event",
         [ConditionCycle] = "Condition holds itself",
+        [TriggerGroupCycle] = "Trigger group holds itself",
+        [EmptyTriggerGroup] = "Trigger group with no enabled trigger",
         [DynamicRuleAction] = "Rule names an action at run time",
         [StatusKindMismatch] = "Status the action's kind never has",
         [SourceCycle] = "Input holds itself",

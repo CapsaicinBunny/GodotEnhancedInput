@@ -5,6 +5,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>True while an <see cref="ActionValueKind.Enum"/> action's option is a given one: "fire mode is burst".</summary>
 [Tool]
+[BuiltInStage]
 public partial class OptionCondition : InputCondition
 {
     /// <summary>The Enum action.</summary>
@@ -24,7 +25,7 @@ public partial class OptionCondition : InputCondition
     }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => Action != null;
+    public override bool ReadsOtherActions => (Action != null) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     public override void CollectActions(List<EnhancedInputAction> into)

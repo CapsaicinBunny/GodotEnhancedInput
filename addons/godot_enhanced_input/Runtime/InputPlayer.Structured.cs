@@ -90,7 +90,7 @@ internal partial class InputPlayer
                 var value = ApplyFieldModifiers(compiled.Modifiers, memory.Modifiers, input, compiled.Source?.Nature ?? ValueNature.State,
                     bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
                 TriggerPhase phase;
-                if (compiled.HasTriggers)
+                if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
                 {
                     var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
                     memory.Box ??= new SampleBox();
@@ -98,7 +98,11 @@ internal partial class InputPlayer
                     phase = TriggerSet.EvaluateStructured(compiled.Triggers, memory.Triggers, memory.Box, _delta, this, action, phases);
                     if (bindingTrace != null) CopyTriggerPhases(compiled.Triggers, bindingTrace.Triggers);
                 }
-                else phase = value.IsActuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
+                else
+                {
+                    if (compiled.HasTriggers) ClearDisabled(compiled.Triggers, memory.Triggers);
+                    phase = value.IsActuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
+                }
                 if (bindingTrace != null)
                 {
                     bindingTrace.Value = value.Raw;
@@ -108,7 +112,7 @@ internal partial class InputPlayer
                 }
                 // An option is selected only while its binding fires: a binding with triggers ("hold to switch") selects
                 // once they trigger, not on the press.
-                if (isEnum && compiled.HasTriggers && phase != TriggerPhase.Triggered && value.IsActuated)
+                if (isEnum && compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers) && phase != TriggerPhase.Triggered && value.IsActuated)
                     value = ActionValue.Zero(ActionValueKind.Enum);
 
                 var candidate = new OwnerCandidate { Compiled = compiled, Value = value, Input = input, Phase = phase, Cut = bindingCut, Tracked = bindingTracked };
@@ -254,7 +258,7 @@ internal partial class InputPlayer
                 trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null);
 
             TriggerPhase finalPhase;
-            if (HasTriggers(actionTriggers))
+            if (HasEnabledTriggers(actionTriggers))
             {
                 var phases = trace == null ? null : TracePhases(actionTriggers.Count);
                 state.Box ??= new SampleBox();
@@ -263,7 +267,11 @@ internal partial class InputPlayer
                 if (trace != null) CopyTriggerPhases(actionTriggers, trace.Triggers);
                 if (finalPhase == TriggerPhase.Idle && bindingPhase == TriggerPhase.Ongoing) finalPhase = TriggerPhase.Ongoing;
             }
-            else finalPhase = bindingPhase;
+            else
+            {
+                ClearDisabled(actionTriggers, state.TriggerMemories);
+                finalPhase = bindingPhase;
+            }
             if (action.Evaluation == ActionEvaluation.Tracked) finalPhase = tracked ? TriggerPhase.Triggered : TriggerPhase.Idle;
 
             bool latched = LatchToFrameEnd(state, ref finalPhase, cut, evaluatedThisFrame);

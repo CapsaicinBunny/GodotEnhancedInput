@@ -7,6 +7,7 @@ namespace GodotEnhancedInput;
 /// inverts the rotation; W is never flipped there (it would describe the same rotation).
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class NegateModifier : InputModifier
 {
     /// <summary>Flip X.</summary>

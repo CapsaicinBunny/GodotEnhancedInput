@@ -36,6 +36,7 @@ public enum ConditionCheck
 /// binding's value, write your own <see cref="InputTrigger"/>.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ConditionTrigger : InputTrigger
 {
     /// <summary>The condition (empty: never holds).</summary>
@@ -71,7 +72,7 @@ public partial class ConditionTrigger : InputTrigger
     };
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => Condition?.ReadsOtherActions ?? false;
+    public override bool ReadsOtherActions => (Condition?.ReadsOtherActions ?? false) || BuiltInTypes.MayReadOtherActions(this);
 
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)

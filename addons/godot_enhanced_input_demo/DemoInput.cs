@@ -66,38 +66,170 @@ public sealed partial class DemoInput
     /// <summary>The value of <c>move</c> for a user (idle for a closed one).</summary>
     public Vector2 ReadMove(InputUser user) => Required(user).Read<Vector2>(Move);
 
+    /// <summary>The value of <c>move</c> as of the frame's latest publication.</summary>
+    public Vector2 ReadMove(InputFrame frame) => Required(frame).Read<Vector2>(Move);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadMove(InputUser user, out Vector2 value)
+        => Required(user).TryRead(Move, out value);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadMove(InputFrame frame, out Vector2 value)
+        => Required(frame).TryRead(Move, out value);
+
     /// <summary>The value of <c>sprint</c> for a user (idle for a closed one).</summary>
     public bool ReadSprint(InputUser user) => Required(user).Read<bool>(Sprint);
+
+    /// <summary>The value of <c>sprint</c> as of the frame's latest publication.</summary>
+    public bool ReadSprint(InputFrame frame) => Required(frame).Read<bool>(Sprint);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadSprint(InputUser user, out bool value)
+        => Required(user).TryRead(Sprint, out value);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadSprint(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Sprint, out value);
 
     /// <summary>The value of <c>dash</c> for a user (idle for a closed one).</summary>
     public bool ReadDash(InputUser user) => Required(user).Read<bool>(Dash);
 
+    /// <summary>The value of <c>dash</c> as of the frame's latest publication.</summary>
+    public bool ReadDash(InputFrame frame) => Required(frame).Read<bool>(Dash);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadDash(InputUser user, out bool value)
+        => Required(user).TryRead(Dash, out value);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadDash(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Dash, out value);
+
     /// <summary>The value of <c>jump</c> for a user (idle for a closed one).</summary>
     public bool ReadJump(InputUser user) => Required(user).Read<bool>(Jump);
+
+    /// <summary>The value of <c>jump</c> as of the frame's latest publication.</summary>
+    public bool ReadJump(InputFrame frame) => Required(frame).Read<bool>(Jump);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadJump(InputUser user, out bool value)
+        => Required(user).TryRead(Jump, out value);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadJump(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Jump, out value);
 
     /// <summary>The value of <c>charge</c> for a user (idle for a closed one).</summary>
     public bool ReadCharge(InputUser user) => Required(user).Read<bool>(Charge);
 
+    /// <summary>The value of <c>charge</c> as of the frame's latest publication.</summary>
+    public bool ReadCharge(InputFrame frame) => Required(frame).Read<bool>(Charge);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadCharge(InputUser user, out bool value)
+        => Required(user).TryRead(Charge, out value);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadCharge(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Charge, out value);
+
     /// <summary>The value of <c>spin</c> for a user (idle for a closed one).</summary>
     public bool ReadSpin(InputUser user) => Required(user).Read<bool>(Spin);
+
+    /// <summary>The value of <c>spin</c> as of the frame's latest publication.</summary>
+    public bool ReadSpin(InputFrame frame) => Required(frame).Read<bool>(Spin);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadSpin(InputUser user, out bool value)
+        => Required(user).TryRead(Spin, out value);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadSpin(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Spin, out value);
 
     /// <summary>The value of <c>inspect</c> for a user (idle for a closed one).</summary>
     public bool ReadInspect(InputUser user) => Required(user).Read<bool>(Inspect);
 
+    /// <summary>The value of <c>inspect</c> as of the frame's latest publication.</summary>
+    public bool ReadInspect(InputFrame frame) => Required(frame).Read<bool>(Inspect);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadInspect(InputUser user, out bool value)
+        => Required(user).TryRead(Inspect, out value);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadInspect(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Inspect, out value);
+
     /// <summary>The value of <c>pick_up</c> for a user (idle for a closed one).</summary>
     public bool ReadPickUp(InputUser user) => Required(user).Read<bool>(PickUp);
+
+    /// <summary>The value of <c>pick_up</c> as of the frame's latest publication.</summary>
+    public bool ReadPickUp(InputFrame frame) => Required(frame).Read<bool>(PickUp);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadPickUp(InputUser user, out bool value)
+        => Required(user).TryRead(PickUp, out value);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadPickUp(InputFrame frame, out bool value)
+        => Required(frame).TryRead(PickUp, out value);
 
     /// <summary>The value of <c>fire</c> for a user (idle for a closed one).</summary>
     public bool ReadFire(InputUser user) => Required(user).Read<bool>(Fire);
 
+    /// <summary>The value of <c>fire</c> as of the frame's latest publication.</summary>
+    public bool ReadFire(InputFrame frame) => Required(frame).Read<bool>(Fire);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadFire(InputUser user, out bool value)
+        => Required(user).TryRead(Fire, out value);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadFire(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Fire, out value);
+
     /// <summary>The value of <c>pause</c> for a user (idle for a closed one).</summary>
     public bool ReadPause(InputUser user) => Required(user).Read<bool>(Pause);
+
+    /// <summary>The value of <c>pause</c> as of the frame's latest publication.</summary>
+    public bool ReadPause(InputFrame frame) => Required(frame).Read<bool>(Pause);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadPause(InputUser user, out bool value)
+        => Required(user).TryRead(Pause, out value);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadPause(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Pause, out value);
 
     /// <summary>The value of <c>toggle_touch</c> for a user (idle for a closed one).</summary>
     public bool ReadToggleTouch(InputUser user) => Required(user).Read<bool>(ToggleTouch);
 
+    /// <summary>The value of <c>toggle_touch</c> as of the frame's latest publication.</summary>
+    public bool ReadToggleTouch(InputFrame frame) => Required(frame).Read<bool>(ToggleTouch);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadToggleTouch(InputUser user, out bool value)
+        => Required(user).TryRead(ToggleTouch, out value);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadToggleTouch(InputFrame frame, out bool value)
+        => Required(frame).TryRead(ToggleTouch, out value);
+
     /// <summary>The value of <c>resume</c> for a user (idle for a closed one).</summary>
     public bool ReadResume(InputUser user) => Required(user).Read<bool>(Resume);
+
+    /// <summary>The value of <c>resume</c> as of the frame's latest publication.</summary>
+    public bool ReadResume(InputFrame frame) => Required(frame).Read<bool>(Resume);
+
+    /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadResume(InputUser user, out bool value)
+        => Required(user).TryRead(Resume, out value);
+
+    /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+    public bool TryReadResume(InputFrame frame, out bool value)
+        => Required(frame).TryRead(Resume, out value);
 
     /// <summary>Loads the config from <see cref="ConfigPath"/>.</summary>
     public DemoInput() : this(ResourceLoader.Load<EnhancedInputConfig>(ConfigPath)) { }
@@ -130,12 +262,298 @@ public sealed partial class DemoInput
     }
 
     private static InputUser Required(InputUser user) => user ?? throw new System.ArgumentNullException(nameof(user));
+    private static InputFrame Required(InputFrame frame) => frame ?? throw new System.ArgumentNullException(nameof(frame));
 
     private static EnhancedInputMappingContext ResolveContext(EnhancedInputConfig config, string id)
     {
         var context = config?.FindContext(id);
         if (context == null) GD.PushError($"DemoInput: no mapping context '{id}' in {config?.ResourcePath ?? "the config"}; regenerate the class.");
         return context;
+    }
+
+    private static readonly System.Collections.Generic.HashSet<string> _missingWarned = new();
+
+    // The user's own action with this stable id (its id or a former one, never a name). This class's own when the user is
+    // closed, or has no configuration of its own; when its configuration lacks the id, this class's own too, with a
+    // warning once (reads of it are idle).
+    private static EnhancedInputAction Find(InputUser user, string id, EnhancedInputAction own)
+    {
+        if (user == null) throw new System.InvalidOperationException("This ForUser has no user: get one from DemoInput.For(user).");
+        if (!user.IsOpen) return own;
+        EnhancedInputAction found = null;
+        try { found = user.FindAction(id); }
+        catch (System.ArgumentException) { }   // the id is not there, and the lookup went on to a name several actions have
+        if (found != null && (found.Id == id || System.Array.IndexOf(found.FormerIds, id) >= 0)) return found;
+        if (user.Configuration != null)
+        {
+            lock (_missingWarned)
+                if (_missingWarned.Add(id))
+                    GD.PushWarning($"DemoInput: the user's configuration has no action '{id}'; its reads through For(user) are idle. Regenerate the class, or keep the id among the action's former ids.");
+        }
+        return own;
+    }
+
+    // The user's own mapping context with this stable id; this class's own when the user has no configuration of its own.
+    // A configuration without it is an error: holding this class's context would hold one the user does not have.
+    private static EnhancedInputMappingContext FindContext(InputUser user, string id, EnhancedInputMappingContext own)
+    {
+        if (user == null) throw new System.InvalidOperationException("This ForUser has no user: get one from DemoInput.For(user).");
+        if (!user.IsOpen) return own;
+        EnhancedInputMappingContext found = null;
+        try { found = user.FindContext(id); }
+        catch (System.ArgumentException) { }
+        if (found != null && (found.Id == id || System.Array.IndexOf(found.FormerIds, id) >= 0)) return found;
+        if (user.Configuration == null) return own;
+        throw new System.InvalidOperationException($"DemoInput: the user's configuration has no mapping context '{id}'. Regenerate the class, or keep the id among the context's former ids.");
+    }
+
+    // A frame of the view's own user (it reads idle once the user is closed); another user's is an error, also once the
+    // view's user has closed (user ids are never reused).
+    private static InputFrame Owned(InputUser user, InputFrame frame)
+    {
+        if (user == null) throw new System.InvalidOperationException("This ForUser has no user: get one from DemoInput.For(user).");
+        Required(frame);
+        if (frame.User is { } owner && !owner.Id.Equals(user.Id))
+            throw new System.ArgumentException("The frame is another user's: read it through that user's For(user).", nameof(frame));
+        return frame;
+    }
+
+    /// <summary>
+    /// The actions and mapping contexts as a user's configuration has them, with readers and context holds for that user.
+    /// Members are matched by stable id (an id or a former id, never a name) each time they are read, so they follow a
+    /// configuration the user loads later. A user without a configuration of its own, or a closed one, gets this class's
+    /// own; an action its configuration lacks is this class's own too (idle, with a warning once), and holding a context
+    /// it lacks throws. Frame readers take only the user's own frames. A small value: make one where it is needed (a
+    /// default one has no user, and its members other than User throw).
+    /// </summary>
+    public ForUser For(InputUser user) => new ForUser(this, Required(user));
+
+    /// <summary>The actions and mapping contexts of <see cref="DemoInput"/> for one user (see <see cref="For"/>).</summary>
+    public readonly struct ForUser
+    {
+        // The class the members fall back to (not public: the view is about the user).
+        private readonly DemoInput _generated;
+
+        /// <summary>The user.</summary>
+        public InputUser User { get; }
+
+        internal ForUser(DemoInput input, InputUser user)
+        {
+            _generated = input;
+            User = user;
+        }
+
+        /// <summary>The action <c>move</c> (Axis2D) as the user's configuration has it.</summary>
+        public EnhancedInputAction Move => Find(User, "move", _generated?.Move);
+
+        /// <summary>The value of <c>move</c> for the user (idle once it is closed).</summary>
+        public Vector2 ReadMove() => User.Read<Vector2>(Move);
+
+        /// <summary>The value of <c>move</c> as of the latest publication of one of the user's frames.</summary>
+        public Vector2 ReadMove(InputFrame frame) => Owned(User, frame).Read<Vector2>(Move);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadMove(out Vector2 value)
+            => User.TryRead(Move, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadMove(InputFrame frame, out Vector2 value)
+            => Owned(User, frame).TryRead(Move, out value);
+
+        /// <summary>The action <c>sprint</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Sprint => Find(User, "sprint", _generated?.Sprint);
+
+        /// <summary>The value of <c>sprint</c> for the user (idle once it is closed).</summary>
+        public bool ReadSprint() => User.Read<bool>(Sprint);
+
+        /// <summary>The value of <c>sprint</c> as of the latest publication of one of the user's frames.</summary>
+        public bool ReadSprint(InputFrame frame) => Owned(User, frame).Read<bool>(Sprint);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSprint(out bool value)
+            => User.TryRead(Sprint, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSprint(InputFrame frame, out bool value)
+            => Owned(User, frame).TryRead(Sprint, out value);
+
+        /// <summary>The action <c>dash</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Dash => Find(User, "dash", _generated?.Dash);
+
+        /// <summary>The value of <c>dash</c> for the user (idle once it is closed).</summary>
+        public bool ReadDash() => User.Read<bool>(Dash);
+
+        /// <summary>The value of <c>dash</c> as of the latest publication of one of the user's frames.</summary>
+        public bool ReadDash(InputFrame frame) => Owned(User, frame).Read<bool>(Dash);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadDash(out bool value)
+            => User.TryRead(Dash, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadDash(InputFrame frame, out bool value)
+            => Owned(User, frame).TryRead(Dash, out value);
+
+        /// <summary>The action <c>jump</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Jump => Find(User, "jump", _generated?.Jump);
+
+        /// <summary>The value of <c>jump</c> for the user (idle once it is closed).</summary>
+        public bool ReadJump() => User.Read<bool>(Jump);
+
+        /// <summary>The value of <c>jump</c> as of the latest publication of one of the user's frames.</summary>
+        public bool ReadJump(InputFrame frame) => Owned(User, frame).Read<bool>(Jump);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadJump(out bool value)
+            => User.TryRead(Jump, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadJump(InputFrame frame, out bool value)
+            => Owned(User, frame).TryRead(Jump, out value);
+
+        /// <summary>The action <c>charge</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Charge => Find(User, "charge", _generated?.Charge);
+
+        /// <summary>The value of <c>charge</c> for the user (idle once it is closed).</summary>
+        public bool ReadCharge() => User.Read<bool>(Charge);
+
+        /// <summary>The value of <c>charge</c> as of the latest publication of one of the user's frames.</summary>
+        public bool ReadCharge(InputFrame frame) => Owned(User, frame).Read<bool>(Charge);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadCharge(out bool value)
+            => User.TryRead(Charge, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadCharge(InputFrame frame, out bool value)
+            => Owned(User, frame).TryRead(Charge, out value);
+
+        /// <summary>The action <c>spin</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Spin => Find(User, "spin", _generated?.Spin);
+
+        /// <summary>The value of <c>spin</c> for the user (idle once it is closed).</summary>
+        public bool ReadSpin() => User.Read<bool>(Spin);
+
+        /// <summary>The value of <c>spin</c> as of the latest publication of one of the user's frames.</summary>
+        public bool ReadSpin(InputFrame frame) => Owned(User, frame).Read<bool>(Spin);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSpin(out bool value)
+            => User.TryRead(Spin, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSpin(InputFrame frame, out bool value)
+            => Owned(User, frame).TryRead(Spin, out value);
+
+        /// <summary>The action <c>inspect</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Inspect => Find(User, "inspect", _generated?.Inspect);
+
+        /// <summary>The value of <c>inspect</c> for the user (idle once it is closed).</summary>
+        public bool ReadInspect() => User.Read<bool>(Inspect);
+
+        /// <summary>The value of <c>inspect</c> as of the latest publication of one of the user's frames.</summary>
+        public bool ReadInspect(InputFrame frame) => Owned(User, frame).Read<bool>(Inspect);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadInspect(out bool value)
+            => User.TryRead(Inspect, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadInspect(InputFrame frame, out bool value)
+            => Owned(User, frame).TryRead(Inspect, out value);
+
+        /// <summary>The action <c>pick_up</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction PickUp => Find(User, "pick_up", _generated?.PickUp);
+
+        /// <summary>The value of <c>pick_up</c> for the user (idle once it is closed).</summary>
+        public bool ReadPickUp() => User.Read<bool>(PickUp);
+
+        /// <summary>The value of <c>pick_up</c> as of the latest publication of one of the user's frames.</summary>
+        public bool ReadPickUp(InputFrame frame) => Owned(User, frame).Read<bool>(PickUp);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPickUp(out bool value)
+            => User.TryRead(PickUp, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPickUp(InputFrame frame, out bool value)
+            => Owned(User, frame).TryRead(PickUp, out value);
+
+        /// <summary>The action <c>fire</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Fire => Find(User, "fire", _generated?.Fire);
+
+        /// <summary>The value of <c>fire</c> for the user (idle once it is closed).</summary>
+        public bool ReadFire() => User.Read<bool>(Fire);
+
+        /// <summary>The value of <c>fire</c> as of the latest publication of one of the user's frames.</summary>
+        public bool ReadFire(InputFrame frame) => Owned(User, frame).Read<bool>(Fire);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadFire(out bool value)
+            => User.TryRead(Fire, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadFire(InputFrame frame, out bool value)
+            => Owned(User, frame).TryRead(Fire, out value);
+
+        /// <summary>The action <c>pause</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Pause => Find(User, "pause", _generated?.Pause);
+
+        /// <summary>The value of <c>pause</c> for the user (idle once it is closed).</summary>
+        public bool ReadPause() => User.Read<bool>(Pause);
+
+        /// <summary>The value of <c>pause</c> as of the latest publication of one of the user's frames.</summary>
+        public bool ReadPause(InputFrame frame) => Owned(User, frame).Read<bool>(Pause);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPause(out bool value)
+            => User.TryRead(Pause, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPause(InputFrame frame, out bool value)
+            => Owned(User, frame).TryRead(Pause, out value);
+
+        /// <summary>The action <c>toggle_touch</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction ToggleTouch => Find(User, "toggle_touch", _generated?.ToggleTouch);
+
+        /// <summary>The value of <c>toggle_touch</c> for the user (idle once it is closed).</summary>
+        public bool ReadToggleTouch() => User.Read<bool>(ToggleTouch);
+
+        /// <summary>The value of <c>toggle_touch</c> as of the latest publication of one of the user's frames.</summary>
+        public bool ReadToggleTouch(InputFrame frame) => Owned(User, frame).Read<bool>(ToggleTouch);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadToggleTouch(out bool value)
+            => User.TryRead(ToggleTouch, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadToggleTouch(InputFrame frame, out bool value)
+            => Owned(User, frame).TryRead(ToggleTouch, out value);
+
+        /// <summary>The action <c>resume</c> (Digital) as the user's configuration has it.</summary>
+        public EnhancedInputAction Resume => Find(User, "resume", _generated?.Resume);
+
+        /// <summary>The value of <c>resume</c> for the user (idle once it is closed).</summary>
+        public bool ReadResume() => User.Read<bool>(Resume);
+
+        /// <summary>The value of <c>resume</c> as of the latest publication of one of the user's frames.</summary>
+        public bool ReadResume(InputFrame frame) => Owned(User, frame).Read<bool>(Resume);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResume(out bool value)
+            => User.TryRead(Resume, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResume(InputFrame frame, out bool value)
+            => Owned(User, frame).TryRead(Resume, out value);
+
+        /// <summary>Holds the mapping context <c>gameplay</c> (as the user's configuration has it) on the user until the hold is released.</summary>
+        public ContextHandle PushGameplay(int? priority = null, ContextOptions options = default)
+            => User.PushContext(FindContext(User, "gameplay", _generated?.Gameplay.Context), priority, options);
+
+        /// <summary>Holds the mapping context <c>menu</c> (as the user's configuration has it) on the user until the hold is released.</summary>
+        public ContextHandle PushMenu(int? priority = null, ContextOptions options = default)
+            => User.PushContext(FindContext(User, "menu", _generated?.Menu.Context), priority, options);
     }
 
     /// <summary>The mapping context <c>gameplay</c> and the actions it maps.</summary>
@@ -180,35 +598,156 @@ public sealed partial class DemoInput
         /// <summary>The value of <c>move</c> for a user (idle for a closed one).</summary>
         public Vector2 ReadMove(InputUser user) => Required(user).Read<Vector2>(Move);
 
+        /// <summary>The value of <c>move</c> as of the frame's latest publication.</summary>
+        public Vector2 ReadMove(InputFrame frame) => Required(frame).Read<Vector2>(Move);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadMove(InputUser user, out Vector2 value)
+            => Required(user).TryRead(Move, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadMove(InputFrame frame, out Vector2 value)
+            => Required(frame).TryRead(Move, out value);
+
         /// <summary>The value of <c>sprint</c> for a user (idle for a closed one).</summary>
         public bool ReadSprint(InputUser user) => Required(user).Read<bool>(Sprint);
+
+        /// <summary>The value of <c>sprint</c> as of the frame's latest publication.</summary>
+        public bool ReadSprint(InputFrame frame) => Required(frame).Read<bool>(Sprint);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSprint(InputUser user, out bool value)
+            => Required(user).TryRead(Sprint, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSprint(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Sprint, out value);
 
         /// <summary>The value of <c>dash</c> for a user (idle for a closed one).</summary>
         public bool ReadDash(InputUser user) => Required(user).Read<bool>(Dash);
 
+        /// <summary>The value of <c>dash</c> as of the frame's latest publication.</summary>
+        public bool ReadDash(InputFrame frame) => Required(frame).Read<bool>(Dash);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadDash(InputUser user, out bool value)
+            => Required(user).TryRead(Dash, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadDash(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Dash, out value);
+
         /// <summary>The value of <c>jump</c> for a user (idle for a closed one).</summary>
         public bool ReadJump(InputUser user) => Required(user).Read<bool>(Jump);
+
+        /// <summary>The value of <c>jump</c> as of the frame's latest publication.</summary>
+        public bool ReadJump(InputFrame frame) => Required(frame).Read<bool>(Jump);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadJump(InputUser user, out bool value)
+            => Required(user).TryRead(Jump, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadJump(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Jump, out value);
 
         /// <summary>The value of <c>charge</c> for a user (idle for a closed one).</summary>
         public bool ReadCharge(InputUser user) => Required(user).Read<bool>(Charge);
 
+        /// <summary>The value of <c>charge</c> as of the frame's latest publication.</summary>
+        public bool ReadCharge(InputFrame frame) => Required(frame).Read<bool>(Charge);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadCharge(InputUser user, out bool value)
+            => Required(user).TryRead(Charge, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadCharge(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Charge, out value);
+
         /// <summary>The value of <c>spin</c> for a user (idle for a closed one).</summary>
         public bool ReadSpin(InputUser user) => Required(user).Read<bool>(Spin);
+
+        /// <summary>The value of <c>spin</c> as of the frame's latest publication.</summary>
+        public bool ReadSpin(InputFrame frame) => Required(frame).Read<bool>(Spin);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSpin(InputUser user, out bool value)
+            => Required(user).TryRead(Spin, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSpin(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Spin, out value);
 
         /// <summary>The value of <c>inspect</c> for a user (idle for a closed one).</summary>
         public bool ReadInspect(InputUser user) => Required(user).Read<bool>(Inspect);
 
+        /// <summary>The value of <c>inspect</c> as of the frame's latest publication.</summary>
+        public bool ReadInspect(InputFrame frame) => Required(frame).Read<bool>(Inspect);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadInspect(InputUser user, out bool value)
+            => Required(user).TryRead(Inspect, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadInspect(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Inspect, out value);
+
         /// <summary>The value of <c>pick_up</c> for a user (idle for a closed one).</summary>
         public bool ReadPickUp(InputUser user) => Required(user).Read<bool>(PickUp);
+
+        /// <summary>The value of <c>pick_up</c> as of the frame's latest publication.</summary>
+        public bool ReadPickUp(InputFrame frame) => Required(frame).Read<bool>(PickUp);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPickUp(InputUser user, out bool value)
+            => Required(user).TryRead(PickUp, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPickUp(InputFrame frame, out bool value)
+            => Required(frame).TryRead(PickUp, out value);
 
         /// <summary>The value of <c>fire</c> for a user (idle for a closed one).</summary>
         public bool ReadFire(InputUser user) => Required(user).Read<bool>(Fire);
 
+        /// <summary>The value of <c>fire</c> as of the frame's latest publication.</summary>
+        public bool ReadFire(InputFrame frame) => Required(frame).Read<bool>(Fire);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadFire(InputUser user, out bool value)
+            => Required(user).TryRead(Fire, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadFire(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Fire, out value);
+
         /// <summary>The value of <c>pause</c> for a user (idle for a closed one).</summary>
         public bool ReadPause(InputUser user) => Required(user).Read<bool>(Pause);
 
+        /// <summary>The value of <c>pause</c> as of the frame's latest publication.</summary>
+        public bool ReadPause(InputFrame frame) => Required(frame).Read<bool>(Pause);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPause(InputUser user, out bool value)
+            => Required(user).TryRead(Pause, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPause(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Pause, out value);
+
         /// <summary>The value of <c>toggle_touch</c> for a user (idle for a closed one).</summary>
         public bool ReadToggleTouch(InputUser user) => Required(user).Read<bool>(ToggleTouch);
+
+        /// <summary>The value of <c>toggle_touch</c> as of the frame's latest publication.</summary>
+        public bool ReadToggleTouch(InputFrame frame) => Required(frame).Read<bool>(ToggleTouch);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadToggleTouch(InputUser user, out bool value)
+            => Required(user).TryRead(ToggleTouch, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadToggleTouch(InputFrame frame, out bool value)
+            => Required(frame).TryRead(ToggleTouch, out value);
 
         internal GameplayContext(EnhancedInputConfig config)
         {
@@ -228,10 +767,17 @@ public sealed partial class DemoInput
 
         /// <summary>Holds the mapping context on a user until the hold is released (or the user closes).</summary>
         public ContextHandle Push(InputUser user, int? priority = null)
-            => Required(user).PushContext(Context, priority ?? Context.DefaultPriority);
+            => Push(user, priority, default);
+
+        /// <summary>Holds the mapping context with explicit activation options.</summary>
+        public ContextHandle Push(InputUser user, int? priority, ContextOptions options)
+            => Required(user).PushContext(Context, priority, options);
 
         /// <summary>Holds the mapping context on a user for the user's whole life (or until it is deactivated).</summary>
         public void Activate(InputUser user, int? priority = null) => Push(user, priority);
+
+        /// <summary>Holds the mapping context for the user's lifetime with explicit activation options.</summary>
+        public void Activate(InputUser user, int? priority, ContextOptions options) => Push(user, priority, options);
 
         /// <summary>Removes the mapping context from a user, whatever holds it. False when it was not active.</summary>
         public bool Deactivate(InputUser user) => Required(user).RemoveContext(Context);
@@ -249,6 +795,17 @@ public sealed partial class DemoInput
         /// <summary>The value of <c>resume</c> for a user (idle for a closed one).</summary>
         public bool ReadResume(InputUser user) => Required(user).Read<bool>(Resume);
 
+        /// <summary>The value of <c>resume</c> as of the frame's latest publication.</summary>
+        public bool ReadResume(InputFrame frame) => Required(frame).Read<bool>(Resume);
+
+        /// <summary>The value read from the user; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResume(InputUser user, out bool value)
+            => Required(user).TryRead(Resume, out value);
+
+        /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResume(InputFrame frame, out bool value)
+            => Required(frame).TryRead(Resume, out value);
+
         internal MenuContext(EnhancedInputConfig config)
         {
             Context = ResolveContext(config, "menu");
@@ -257,10 +814,17 @@ public sealed partial class DemoInput
 
         /// <summary>Holds the mapping context on a user until the hold is released (or the user closes).</summary>
         public ContextHandle Push(InputUser user, int? priority = null)
-            => Required(user).PushContext(Context, priority ?? Context.DefaultPriority);
+            => Push(user, priority, default);
+
+        /// <summary>Holds the mapping context with explicit activation options.</summary>
+        public ContextHandle Push(InputUser user, int? priority, ContextOptions options)
+            => Required(user).PushContext(Context, priority, options);
 
         /// <summary>Holds the mapping context on a user for the user's whole life (or until it is deactivated).</summary>
         public void Activate(InputUser user, int? priority = null) => Push(user, priority);
+
+        /// <summary>Holds the mapping context for the user's lifetime with explicit activation options.</summary>
+        public void Activate(InputUser user, int? priority, ContextOptions options) => Push(user, priority, options);
 
         /// <summary>Removes the mapping context from a user, whatever holds it. False when it was not active.</summary>
         public bool Deactivate(InputUser user) => Required(user).RemoveContext(Context);

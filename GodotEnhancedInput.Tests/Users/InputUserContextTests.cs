@@ -199,6 +199,41 @@ public sealed class InputUserContextTests
     }
 
     [Fact]
+    public void EventOverloadsPassArgumentsAndAllowScopedReleaseDuringDispatch()
+    {
+        var host = Host();
+        try
+        {
+            var charge = Make.Action("charge");
+            var user = host.CreateUser(InputRoute.Manual());
+            user.PushContext(Make.Context("game", Make.Bind(charge, Key.Space, new HoldTrigger { HoldSeconds = 1f })));
+            var scope = user.CreateScope();
+            int started = 0, ongoing = 0;
+            user.OnStarted(charge, e =>
+            {
+                Assert.Same(user, e.User);
+                Assert.Equal(ActionEvents.Started, e.Event);
+                started++;
+            });
+            var subscription = scope.OnOngoing(charge, e =>
+            {
+                Assert.Same(charge, e.Action);
+                Assert.Equal(ActionEvents.Ongoing, e.Event);
+                ongoing++;
+                scope.Release();
+            });
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            host.Tick(Rig.Dt);
+            host.Tick(Rig.Dt);
+            Assert.Equal(1, started);
+            Assert.Equal(1, ongoing);
+            Assert.False(subscription.IsActive);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
     public void InputFromCode_ReachesTheActions_AndClearingCutsItOff()
     {
         var host = Host();

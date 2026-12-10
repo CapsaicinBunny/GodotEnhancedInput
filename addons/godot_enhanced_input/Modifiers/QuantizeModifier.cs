@@ -21,6 +21,7 @@ public enum QuantizeMode
 /// angle), or to its strongest axis only.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class QuantizeModifier : InputModifier
 {
     private QuantizeMode _mode = QuantizeMode.Steps;

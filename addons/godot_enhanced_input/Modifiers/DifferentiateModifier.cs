@@ -11,6 +11,7 @@ namespace GodotEnhancedInput;
 /// evaluation outputs zero (it sets the baseline).
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class DifferentiateModifier : InputModifier
 {
     /// <summary>Divide the change by the time it took (a rate per second).</summary>
