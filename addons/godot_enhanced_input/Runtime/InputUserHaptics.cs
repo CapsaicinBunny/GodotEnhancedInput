@@ -99,6 +99,75 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public void SetForceFeedback(ForceFeedback force, int device = SourceKey.AnyDevice) => _a.Changing().SetForceFeedback(force, device);
 
+    // Device overloads: a device as the routing API gives it, rather than a joypad index or a backend id. A pad is
+    // addressed by its current index (it can come back under another one), a backend device by its id; a device that is
+    // not connected, or has no such output, is skipped, never sent to whatever now has its old index.
+
+    /// <summary>
+    /// Plays an effect on one of the user's devices: a pad, or a backend device. Null when the device is disconnected,
+    /// has no vibration output here, or is not the user's.
+    /// </summary>
+    [UserChange]
+    public HapticHandle Play(InputDeviceInfo device, HapticEffect effect, float strength = 1f, bool loop = false)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        ArgumentNullException.ThrowIfNull(effect);
+        var runtime = _a.Changing();
+        if (PadOf(device) is { } pad) return runtime.PlayHaptic(effect, strength, pad, loop);
+        return IsBackend(device) ? runtime.PlayHapticOn(device.Id, effect, strength, loop) : null;
+    }
+
+    /// <summary>Rumbles one of the user's pads for <paramref name="seconds"/>. Null when it is not a connected pad.</summary>
+    [UserChange]
+    public HapticHandle Rumble(InputDeviceInfo device, float weak, float strong, float seconds)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        var runtime = _a.Changing();
+        return PadOf(device) is { } pad ? runtime.Rumble(weak, strong, seconds, pad) : null;
+    }
+
+    /// <summary>Stops rumbling one of the user's devices (a pad, or a backend device).</summary>
+    [UserChange]
+    public void StopRumble(InputDeviceInfo device)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        var runtime = _a.Changing();
+        if (PadOf(device) is { } pad) runtime.StopRumble(pad);
+        else if (IsBackend(device)) runtime.StopRumbleOn(device.Id);
+    }
+
+    /// <summary>Sets the light of one of the user's pads (nothing when it is not a connected pad).</summary>
+    [UserChange]
+    public void SetLight(InputDeviceInfo device, Color color)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        var runtime = _a.Changing();
+        if (PadOf(device) is { } pad) runtime.SetJoypadLight(color, pad);
+    }
+
+    /// <summary>Sets the adaptive resistance of a trigger on one of the user's pads (nothing when it is not a connected pad).</summary>
+    [UserChange]
+    public void SetTriggerResistance(InputDeviceInfo device, TriggerSide side, TriggerResistance resistance)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        var runtime = _a.Changing();
+        if (PadOf(device) is { } pad) runtime.SetTriggerResistance(side, resistance, pad);
+    }
+
+    /// <summary>Sets the force feedback of one of the user's wheels (nothing when it is not a connected pad).</summary>
+    [UserChange]
+    public void SetForceFeedback(InputDeviceInfo device, ForceFeedback force)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        var runtime = _a.Changing();
+        if (PadOf(device) is { } pad) runtime.SetForceFeedback(force, pad);
+    }
+
+    private static int? PadOf(InputDeviceInfo device)
+        => device.IsJoypad && device.IsDeviceConnected && device.Index >= 0 ? device.Index : null;
+
+    private static bool IsBackend(InputDeviceInfo device) => device.Backend != null && device.IsDeviceConnected;
+
     /// <summary>Where effects are sent (Godot's joypad vibration by default; tests and tools can capture them). C# only.</summary>
     public IHapticsOutput Output
     {
@@ -150,8 +219,9 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// C# <see cref="HapticHandle"/>: GDScript stops an effect's instances together (<see cref="stop"/>) or everything.
     /// </summary>
     [UserChange]
-    public bool play(HapticEffect effect, float strength, int device, bool loop)
-        => Effect(effect, "play") && Change("play", () => Play(effect, strength, device, loop));
+    public bool play(HapticEffect effect, float strength, Variant device, bool loop)
+        => Effect(effect, "play") && DeviceArg(device, "play", out var index, out var info)
+           && Change("play", () => { if (info != null) Play(info, effect, strength, loop); else Play(effect, strength, index, loop); });
 
     /// <summary>GDScript: plays an effect on one backend device; false when the user has no such device.</summary>
     [UserChange]
@@ -203,11 +273,15 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>GDScript: rumbles for <paramref name="seconds"/>.</summary>
     [UserChange]
-    public bool rumble(float weak, float strong, float seconds, int device) => Change("rumble", () => Rumble(weak, strong, seconds, device));
+    public bool rumble(float weak, float strong, float seconds, Variant device)
+        => DeviceArg(device, "rumble", out var index, out var info)
+           && Change("rumble", () => { if (info != null) Rumble(info, weak, strong, seconds); else Rumble(weak, strong, seconds, index); });
 
     /// <summary>GDScript: stops rumbling.</summary>
     [UserChange]
-    public bool stop_rumble(int device) => Change("stop_rumble", () => StopRumble(device));
+    public bool stop_rumble(Variant device)
+        => DeviceArg(device, "stop_rumble", out var index, out var info)
+           && Change("stop_rumble", () => { if (info != null) StopRumble(info); else StopRumble(index); });
 
     /// <summary>GDScript: stops rumbling one backend device.</summary>
     [UserChange]
@@ -215,16 +289,19 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>GDScript: sets the pads' light.</summary>
     [UserChange]
-    public bool set_light(Color color, int device) => Change("set_light", () => SetLight(color, device));
+    public bool set_light(Color color, Variant device)
+        => DeviceArg(device, "set_light", out var index, out var info)
+           && Change("set_light", () => { if (info != null) SetLight(info, color); else SetLight(color, index); });
 
     /// <summary>
     /// GDScript: sets a trigger's resistance (<paramref name="side"/>: 0 left, 1 right) from a Dictionary with mode (a
     /// <see cref="TriggerResistanceMode"/>), start, end, strength and frequency; null turns it off.
     /// </summary>
     [UserChange]
-    public bool set_trigger_resistance(int side, Variant resistance, int device)
+    public bool set_trigger_resistance(int side, Variant resistance, Variant device)
     {
         _ = _a.Live;
+        if (!DeviceArg(device, "set_trigger_resistance", out var index, out var info)) return false;
         if (!Enum.IsDefined(typeof(TriggerSide), side))
         {
             GD.PushError($"[GodotEnhancedInput] haptics.set_trigger_resistance: no trigger side {side} (0 left, 1 right).");
@@ -244,7 +321,11 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
                 Frequency = d.TryGetValue("frequency", out var f) ? (float)f.AsDouble() : 0f,
             };
         }
-        return Change("set_trigger_resistance", () => SetTriggerResistance((TriggerSide)side, r, device));
+        return Change("set_trigger_resistance", () =>
+        {
+            if (info != null) SetTriggerResistance(info, (TriggerSide)side, r);
+            else SetTriggerResistance((TriggerSide)side, r, index);
+        });
     }
 
     /// <summary>GDScript: vibrates the handheld device (amplitude −1: the default).</summary>
@@ -253,8 +334,9 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>GDScript: sets force feedback from a Dictionary with constant, spring, damper, friction, center and jolt (null: none).</summary>
     [UserChange]
-    public bool set_force_feedback(Variant force, int device)
+    public bool set_force_feedback(Variant force, Variant device)
     {
+        if (!DeviceArg(device, "set_force_feedback", out var index, out var info)) return false;
         var f = ForceFeedback.None;
         if (force.VariantType == Variant.Type.Dictionary)
         {
@@ -262,7 +344,28 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
             float Get(string key) => d.TryGetValue(key, out var v) ? (float)v.AsDouble() : 0f;
             f = new ForceFeedback { Constant = Get("constant"), Spring = Get("spring"), Damper = Get("damper"), Friction = Get("friction"), Center = Get("center"), Jolt = Get("jolt") };
         }
-        return Change("set_force_feedback", () => SetForceFeedback(f, device));
+        return Change("set_force_feedback", () => { if (info != null) SetForceFeedback(info, f); else SetForceFeedback(f, index); });
+    }
+
+    // A GDScript device argument: a joypad index (−1: every pad of the user's) or an InputDeviceInfo.
+    private static bool DeviceArg(Variant device, string method, out int index, out InputDeviceInfo info)
+    {
+        index = SourceKey.AnyDevice;
+        info = null;
+        switch (device.VariantType)
+        {
+            case Variant.Type.Int:
+                index = device.AsInt32();
+                return true;
+            case Variant.Type.Nil:
+                return true;
+            case Variant.Type.Object when device.AsGodotObject() is InputDeviceInfo d:
+                info = d;
+                return true;
+            default:
+                GD.PushError($"[GodotEnhancedInput] haptics.{method}: expected a joypad index or an InputDeviceInfo; got {device.VariantType}.");
+                return false;
+        }
     }
 
     /// <summary>GDScript: the vibration strength setting's name.</summary>
