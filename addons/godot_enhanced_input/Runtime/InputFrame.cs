@@ -180,6 +180,9 @@ public sealed partial class InputFrame : RefCounted
     /// <summary>GDScript: <c>Read&lt;float&gt;</c> at the publication.</summary>
     public float get_axis(Variant action) { var a = A(action, "get_axis"); return ScriptReads.Get<float>(a, F(a), "get_axis"); }
 
+    /// <summary>GDScript: <c>Read&lt;float&gt;</c> at the publication (the same as <see cref="get_axis"/>).</summary>
+    public float get_float(Variant action) { var a = A(action, "get_float"); return ScriptReads.Get<float>(a, F(a), "get_float"); }
+
     /// <summary>GDScript: <c>Read&lt;int&gt;</c> at the publication.</summary>
     public int get_int(Variant action) { var a = A(action, "get_int"); return ScriptReads.Get<int>(a, F(a), "get_int"); }
 
@@ -188,6 +191,9 @@ public sealed partial class InputFrame : RefCounted
 
     /// <summary>GDScript: <c>Read&lt;Vector2&gt;</c> at the publication.</summary>
     public Vector2 get_vector(Variant action) { var a = A(action, "get_vector"); return ScriptReads.Get<Vector2>(a, F(a), "get_vector"); }
+
+    /// <summary>GDScript: <c>Read&lt;Vector2&gt;</c> at the publication (the same as <see cref="get_vector"/>).</summary>
+    public Vector2 get_vector2(Variant action) { var a = A(action, "get_vector2"); return ScriptReads.Get<Vector2>(a, F(a), "get_vector2"); }
 
     /// <summary>GDScript: <c>Read&lt;Vector3&gt;</c> at the publication.</summary>
     public Vector3 get_vector3(Variant action) { var a = A(action, "get_vector3"); return ScriptReads.Get<Vector3>(a, F(a), "get_vector3"); }

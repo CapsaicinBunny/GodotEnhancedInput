@@ -2347,6 +2347,7 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public Godot.Collections.Dictionary read(Godot.Variant action)
   public Godot.Quaternion get_rotation(Godot.Variant action)
   public Godot.Vector2 get_vector(Godot.Variant action)
+  public Godot.Vector2 get_vector2(Godot.Variant action)
   public Godot.Vector3 get_vector3(Godot.Variant action)
   public Godot.Vector4 get_vector4(Godot.Variant action)
   public GodotEnhancedInput.ActionSnapshot GetState(GodotEnhancedInput.EnhancedInputAction action)
@@ -2376,6 +2377,7 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public bool was_started(Godot.Variant action)
   public bool was_triggered(Godot.Variant action)
   public float get_axis(Godot.Variant action)
+  public float get_float(Godot.Variant action)
   public int get_int(Godot.Variant action)
   public int get_loop()
   public int get_phase(Godot.Variant action)
@@ -2971,6 +2973,7 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public Godot.Quaternion get_rotation(Godot.Variant action)
   public Godot.Variant get_context_priority(Godot.Variant context)
   public Godot.Vector2 get_vector(Godot.Variant action)
+  public Godot.Vector2 get_vector2(Godot.Variant action)
   public Godot.Vector3 get_vector3(Godot.Variant action)
   public Godot.Vector4 get_vector4(Godot.Variant action)
   public GodotEnhancedInput.ActionSnapshot GetState(GodotEnhancedInput.EnhancedInputAction action)
@@ -3107,6 +3110,7 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public event System.Action<GodotEnhancedInput.ActionEventArgs> ActionEvent
   public event System.Action<GodotEnhancedInput.SequenceEventArgs> SequenceEventRaised
   public float get_axis(Godot.Variant action)
+  public float get_float(Godot.Variant action)
   public int get_int(Godot.Variant action)
   public int get_phase(Godot.Variant action)
   public int? GetContextPriority(GodotEnhancedInput.EnhancedInputMappingContext context)
