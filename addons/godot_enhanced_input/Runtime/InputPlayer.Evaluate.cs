@@ -549,9 +549,6 @@ internal partial class InputPlayer : IChannelMask
         return false;
     }
 
-    // Asked when evaluating (Enabled can be switched without a new plan): a set whose triggers are all disabled is
-    // evaluated exactly as one with no triggers, a tracked value at rest included (their memories are cleared, see
-    // ClearDisabled).
     // A set whose triggers are all disabled is evaluated as having none: their memories are cleared as a disabled
     // trigger's always is, so one switched back on starts afresh (a few field writes per trigger).
     private static void ClearDisabled(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories)
@@ -561,6 +558,8 @@ internal partial class InputPlayer : IChannelMask
             if (triggers[i] != null) memories[i]?.Reset();
     }
 
+    // Asked when evaluating (Enabled can be switched without a new plan): a set whose triggers are all disabled is
+    // evaluated exactly as one with no triggers, a tracked value at rest included (see ClearDisabled for its memories).
     private static bool HasEnabledTriggers(IList<InputTrigger> triggers)
     {
         if (triggers == null) return false;

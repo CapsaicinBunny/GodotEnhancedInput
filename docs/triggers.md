@@ -88,7 +88,8 @@ group with nothing enabled never blocks. An action with a group is evaluated at 
 be added to or removed from a group while it is in use without refreshing anything. A group met again inside itself is idle there, and the
 validator reports it (`trigger-group-cycle`), as it does a group with no enabled trigger (`empty-trigger-group`).
 A Tap that is a binding's only trigger pairs with a double tap by pointer position inside a group as outside one
-(decided when the plan is made: refresh bindings after changing which triggers its group holds), and
+(decided when the plan is made: refresh bindings after adding or removing triggers in its group; switching `Enabled`
+needs none), and
 a chord inside a group shows in prompts ("Shift + Space"), unless the group is a blocker. The profiler shows the
 group's phase only.
 

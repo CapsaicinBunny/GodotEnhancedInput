@@ -47,7 +47,7 @@ matched through the user by stable id (an id or a former id, never a name) each 
 follow a configuration the user loads later. A user without a configuration of its own, or a closed one, gets the
 class's own members. When the user's configuration lacks an action, the class's own is used and reads idle, with a
 warning once; `Push…` for a context it lacks throws. `Read…(frame)` and `TryRead…(frame, out value)` take only the
-user's own frames: another open user's throws, also once the view's user has closed. A `default` value has no user: its members throw, naming `For(user)`.
+user's own frames (they read idle once the user is closed): another user's throws, also once the view's user has closed. A `default` value has no user: its members throw, naming `For(user)`.
 
 ```csharp
 var input = GameInput.Shared.For(user);

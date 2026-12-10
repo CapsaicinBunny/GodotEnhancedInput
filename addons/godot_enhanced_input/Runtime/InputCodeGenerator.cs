@@ -289,13 +289,13 @@ public static class InputCodeGenerator
         w.Line($"throw new System.InvalidOperationException($\"{className}: the user's configuration has no mapping context '{{id}}'. Regenerate the class, or keep the id among the context's former ids.\");");
         w.Close();
         w.Line();
-        w.Line("// A frame of the view's user (a closed user's frame reads idle); a frame of any other open user is an error, also once");
-        w.Line("// the view's user has closed.");
+        w.Line("// A frame of the view's own user (it reads idle once the user is closed); another user's is an error, also once the");
+        w.Line("// view's user has closed (user ids are never reused).");
         w.Line($"private static InputFrame {ownedName}(InputUser user, InputFrame frame)");
         w.Open();
         w.Line($"if (user == null) {noUser}");
         w.Line("Required(frame);");
-        w.Line("if (frame.User is { } owner && !(user.IsOpen && owner.Id.Equals(user.Id)))");
+        w.Line("if (frame.User is { } owner && !owner.Id.Equals(user.Id))");
         w.Line($"    throw new System.ArgumentException(\"The frame is another user's: read it through that user's {forName}(user).\", nameof(frame));");
         w.Line("return frame;");
         w.Close();

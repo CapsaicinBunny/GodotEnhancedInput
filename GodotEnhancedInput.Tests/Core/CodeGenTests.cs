@@ -197,7 +197,9 @@ public class CodeGenTests
             FluentActions.Invoking(() => view.ReadJump(b.Process)).Should().Throw<ArgumentException>().WithMessage("*another user*");
             FluentActions.Invoking(() => view.TryReadJump(b.Physics, out _)).Should().Throw<ArgumentException>();
             var closedView = input.For(host.CreateUser(InputRoute.Manual()));
+            var ownFrame = closedView.User.Process;
             closedView.User.Close();
+            closedView.ReadJump(ownFrame).Should().BeFalse("its own frame reads idle once it is closed");
             FluentActions.Invoking(() => closedView.ReadJump(b.Process)).Should().Throw<ArgumentException>("a closed view still never reads another open user's frame");
 
             var other = new EnhancedInputConfig { Name = "other" };

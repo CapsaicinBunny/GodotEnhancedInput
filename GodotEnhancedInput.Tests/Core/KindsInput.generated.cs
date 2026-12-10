@@ -379,13 +379,13 @@ public sealed partial class KindsInput
         throw new System.InvalidOperationException($"KindsInput: the user's configuration has no mapping context '{id}'. Regenerate the class, or keep the id among the context's former ids.");
     }
 
-    // A frame of the view's user (a closed user's frame reads idle); a frame of any other open user is an error, also once
-    // the view's user has closed.
+    // A frame of the view's own user (it reads idle once the user is closed); another user's is an error, also once the
+    // view's user has closed (user ids are never reused).
     private static InputFrame Owned(InputUser user, InputFrame frame)
     {
         if (user == null) throw new System.InvalidOperationException("This ForUser has no user: get one from KindsInput.For(user).");
         Required(frame);
-        if (frame.User is { } owner && !(user.IsOpen && owner.Id.Equals(user.Id)))
+        if (frame.User is { } owner && !owner.Id.Equals(user.Id))
             throw new System.ArgumentException("The frame is another user's: read it through that user's For(user).", nameof(frame));
         return frame;
     }

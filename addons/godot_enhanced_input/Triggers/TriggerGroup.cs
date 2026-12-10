@@ -26,8 +26,8 @@ public enum TriggerGroupMode
 /// never blocks). Groups nest, and each
 /// trigger in them keeps its own memory. A group met again inside itself, directly or through others, is idle there
 /// (the validator reports it). A Tap that is a binding's only trigger pairs with a double tap by pointer position inside a
-/// group as outside one (decided when the plan is made: refresh bindings after changing which triggers a Tap's group
-/// holds), and a chord inside a group shows in prompts ("Shift + Space"), unless the group is a blocker; the profiler
+/// group as outside one (decided when the plan is made: refresh bindings after adding or removing triggers in a Tap's
+/// group), and a chord inside a group shows in prompts ("Shift + Space"), unless the group is a blocker; the profiler
 /// shows the group's phase only.
 /// </para>
 /// </summary>
