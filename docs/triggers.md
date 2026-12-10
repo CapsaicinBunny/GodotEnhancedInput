@@ -75,7 +75,7 @@ triggered while both are down, and idle while only Shift is down.
 ### Combining triggers
 
 Two explicit triggers in one set fire on **either**: a Hold and a Direction on one stick fire on a long hold in any
-direction, or on a quick flick up. To need **both**, put them in a `TriggerGroup` with `Mode` **All**: its explicit
+direction, or as soon as it points up. To need **both**, put them in a `TriggerGroup` with `Mode` **All**: its explicit
 triggers must all fire. The other roles work in a group as in any set: a Cooldown or a blocking condition in it still
 blocks it, and a chord in it is still required. The group counts in the binding's set as its `GroupRole` (Explicit by
 default; Implicit to require it beside other triggers, Blocker to stop them). With **Any**, one explicit trigger is
@@ -87,7 +87,8 @@ trigger is left out; a group with nothing enabled fires while its value is non-z
 group with nothing enabled never blocks. An action with a group is evaluated at every step of a tick, so triggers can
 be added to or removed from a group while it is in use without refreshing anything. A group met again inside itself is idle there, and the
 validator reports it (`trigger-group-cycle`), as it does a group with no enabled trigger (`empty-trigger-group`).
-A Tap that is a binding's only trigger pairs with a double tap by pointer position inside a group as outside one, and
+A Tap that is a binding's only trigger pairs with a double tap by pointer position inside a group as outside one
+(decided when the plan is made: refresh bindings after changing which triggers its group holds), and
 a chord inside a group shows in prompts ("Shift + Space"), unless the group is a blocker. The profiler shows the
 group's phase only.
 

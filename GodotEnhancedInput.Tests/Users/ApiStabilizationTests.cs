@@ -31,6 +31,25 @@ public sealed class ApiStabilizationTests
         Assert.True(rig.Player.WasTriggered(downstream), "switched on, it sees the press within the same tick");
     }
 
+    // A binding's only trigger, disabled, leaves the binding with none: its memory is still cleared, so a hold switched back
+    // on while held starts again instead of carrying its time over.
+    [Fact]
+    public void ASoleTriggerDisabled_ClearsItsMemory_EvenThoughTheBindingThenHasNone()
+    {
+        var charge = Make.Action("Charge");
+        var hold = new HoldTrigger { HoldSeconds = 0.3f };
+        using var rig = new Rig().Add(Make.Context("Gameplay", Make.Bind(charge, Key.C, hold)));
+        rig.Press(Key.C).TickFor(0.2);
+        hold.Enabled = false;
+        rig.Tick();
+        Assert.True(rig.Player.IsTriggered(charge), "no enabled trigger: the binding fires on its value");
+        hold.Enabled = true;
+        rig.TickFor(0.2);
+        Assert.False(rig.Player.IsTriggered(charge), "the hold started again when switched back on");
+        rig.TickFor(0.15);
+        Assert.True(rig.Player.IsTriggered(charge));
+    }
+
     // ---- Structured values: a set whose triggers are all disabled, and an empty group, go by the sample's actuation ----
 
     [Fact]

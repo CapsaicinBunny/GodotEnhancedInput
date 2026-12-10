@@ -195,6 +195,7 @@ internal partial class InputPlayer : IChannelMask
                     }
                     else
                     {
+                        if (compiled.HasTriggers) ClearDisabled(compiled.Triggers, memory.Triggers);
                         firing = Accumulate(kind, firing, value, mode);
                         // A tracked pose is input even at the origin or the identity rotation.
                         fires = bindingTracked || !ActionValue.IsZeroOf(kind, value);
@@ -286,6 +287,7 @@ internal partial class InputPlayer : IChannelMask
                 }
                 else
                 {
+                    ClearDisabled(actionTriggers, state.TriggerMemories);
                     finalPhase = bindingPhase;
                     if (triggerlessNonZero) finalPhase = TriggerPhase.Triggered;
                 }
@@ -548,7 +550,17 @@ internal partial class InputPlayer : IChannelMask
     }
 
     // Asked when evaluating (Enabled can be switched without a new plan): a set whose triggers are all disabled is
-    // evaluated exactly as one with no triggers, a tracked value at rest included.
+    // evaluated exactly as one with no triggers, a tracked value at rest included (their memories are cleared, see
+    // ClearDisabled).
+    // A set whose triggers are all disabled is evaluated as having none: their memories are cleared as a disabled
+    // trigger's always is, so one switched back on starts afresh (a few field writes per trigger).
+    private static void ClearDisabled(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories)
+    {
+        if (triggers == null || memories == null) return;
+        for (int i = 0; i < triggers.Count && i < memories.Count; i++)
+            if (triggers[i] != null) memories[i]?.Reset();
+    }
+
     private static bool HasEnabledTriggers(IList<InputTrigger> triggers)
     {
         if (triggers == null) return false;

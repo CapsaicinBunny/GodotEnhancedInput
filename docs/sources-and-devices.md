@@ -355,9 +355,9 @@ if user.read(aim)["valid"]:
 ### Haptics and lights
 
 Use the same user's haptics object. Address one device with the `InputDeviceInfo` the routing API gives you (it
-follows a pad that comes back under another index, and skips a disconnected one, another user's, or another host's),
-or with a joypad index; leave the device out in C#, or pass -1 in GDScript, for all of the user's pads (a GDScript
-`null` is an error, so a failed lookup never reaches every pad). The handheld pulse uses the platform's default amplitude.
+follows a pad that comes back under another index, and skips a disconnected one, one the user may not use, or another
+host's), or with a joypad index; leave the device out in C#, or pass -1 in GDScript, for all of the user's devices (a
+GDScript `null` is an error, so a failed lookup never reaches every device). The handheld pulse uses the platform's default amplitude.
 
 # [C#](#tab/csharp)
 

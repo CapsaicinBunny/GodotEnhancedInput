@@ -369,7 +369,7 @@ public static class BindingValidator
                 case null:
                     add(IssueSeverity.Warning, IssueRules.EmptySlot, "Empty trigger slot.", at);
                     break;
-                // A disabled trigger is not part of the configuration now: what it holds is checked when it is enabled.
+                // A disabled trigger is not part of the configuration now: what it holds is checked by validations run while it is enabled.
                 // A group that holds itself is still a broken resource, enabled or not.
                 case TriggerGroup { Enabled: false } group:
                     if (FindGroupCycle(group) is { } disabledCycle) ReportGroupCycle(disabledCycle, at, add);
@@ -415,7 +415,7 @@ public static class BindingValidator
         if (!anyEnabled)
             add(IssueSeverity.Warning, IssueRules.EmptyTriggerGroup, group.GroupRole == TriggerRole.Blocker
                 ? "A blocker trigger group with no enabled trigger never blocks."
-                : "A trigger group with no enabled trigger acts as no trigger: it fires while its value is non-zero.", at);
+                : "A trigger group with no enabled trigger acts as an empty set: it is triggered whenever its value is non-zero (beside other explicit triggers, the binding then fires on any press).", at);
         CheckLists(null, group.Triggers, self, bound, (severity, rule, message, where) => add(severity, rule, message, $"{at}, {where}"));
     }
 
@@ -1054,7 +1054,7 @@ public static class IssueRules
     /// <summary>A trigger group holds itself, directly or through others: it stays idle.</summary>
     public const string TriggerGroupCycle = "trigger-group-cycle";
 
-    /// <summary>A trigger group has no enabled trigger: it acts as no trigger.</summary>
+    /// <summary>A trigger group has no enabled trigger: it acts as an empty set (a blocker group never blocks).</summary>
     public const string EmptyTriggerGroup = "empty-trigger-group";
     public const string DynamicRuleAction = "rule-dynamic-action";
     public const string StatusKindMismatch = "condition-status-kind";
@@ -1129,7 +1129,7 @@ public static class IssueRules
         [ConditionNoEvents] = "Condition waits for no event",
         [ConditionCycle] = "Condition holds itself",
         [TriggerGroupCycle] = "Trigger group holds itself",
-        [EmptyTriggerGroup] = "Trigger group with no trigger",
+        [EmptyTriggerGroup] = "Trigger group with no enabled trigger",
         [DynamicRuleAction] = "Rule names an action at run time",
         [StatusKindMismatch] = "Status the action's kind never has",
         [SourceCycle] = "Input holds itself",

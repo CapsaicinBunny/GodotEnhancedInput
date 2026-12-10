@@ -430,11 +430,12 @@ internal partial class InputPlayer
             && !HasTriggers(ActionTriggers(binding.Action)) && (ActionModifiers(binding.Action)?.Count ?? 0) == 0;
     }
 
-    // The binding's one trigger when it is a Tap, or a group (at any depth) whose only trigger is one: inside a group a
-    // tap pairs with a double tap by pointer position as it does outside one (the group hands the distance down).
+    // The binding's one trigger when it is an enabled Tap, or an enabled group (at any depth) whose only enabled trigger
+    // is one: inside a group a tap pairs with a double tap by pointer position as it does outside one (the group hands
+    // the distance down). Decided when the plan is made.
     private static TapTrigger SoleTap(InputTrigger[] triggers)
     {
-        if (triggers.Length != 1) return null;
+        if (triggers.Length != 1 || triggers[0] is not { Enabled: true }) return null;
         if (triggers[0] is TapTrigger direct) return direct;
         if (triggers[0] is not TriggerGroup group) return null;
         TapTrigger found = null;

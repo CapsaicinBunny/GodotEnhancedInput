@@ -121,8 +121,8 @@ only_when_ready.Callable = func(_scope): return is_on_floor()
 
 ## Order within a frame
 
-Conditions that read other actions (`ReadsOtherActions`) have their action evaluated at every step of
-a tick, like chords. A condition asking about another action gets that action's result for this step,
+Conditions that read other actions (`ReadsOtherActions`) have their action evaluated at the steps of a tick where
+what they read changes (at every step when that cannot be known), like chords. A condition asking about another action gets that action's result for this step,
 evaluating it first if needed, so the order of bindings does not matter.
 
 A condition on its own action, or a cycle of actions asking about each other, sees the previous step

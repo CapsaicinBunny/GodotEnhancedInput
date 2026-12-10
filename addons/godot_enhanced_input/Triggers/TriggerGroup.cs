@@ -26,8 +26,9 @@ public enum TriggerGroupMode
 /// never blocks). Groups nest, and each
 /// trigger in them keeps its own memory. A group met again inside itself, directly or through others, is idle there
 /// (the validator reports it). A Tap that is a binding's only trigger pairs with a double tap by pointer position inside a
-/// group as outside one, and a chord inside a group shows in prompts ("Shift + Space"); the profiler shows the group's
-/// phase only.
+/// group as outside one (decided when the plan is made: refresh bindings after changing which triggers a Tap's group
+/// holds), and a chord inside a group shows in prompts ("Shift + Space"), unless the group is a blocker; the profiler
+/// shows the group's phase only.
 /// </para>
 /// </summary>
 [Tool]
@@ -48,7 +49,7 @@ public partial class TriggerGroup : InputTrigger
     [Export] public TriggerGroupMode Mode { get; set; } = TriggerGroupMode.All;
 
     /// <summary>How the group counts in the set it is in (a binding's or an action's triggers, or an outer group).</summary>
-    [Help("How the group counts among the other triggers: Explicit (one of them must fire), Implicit (it must fire), or Blocker (it stops the others).")]
+    [Help("How the group counts among the other triggers: Explicit (as one explicit trigger of the set it is in), Implicit (it must fire), or Blocker (it stops the others).")]
     [Export] public TriggerRole GroupRole { get; set; } = TriggerRole.Explicit;
 
     /// <summary>A group of triggers combined by <paramref name="mode"/>.</summary>

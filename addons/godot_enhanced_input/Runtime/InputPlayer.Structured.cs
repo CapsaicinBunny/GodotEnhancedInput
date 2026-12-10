@@ -98,7 +98,11 @@ internal partial class InputPlayer
                     phase = TriggerSet.EvaluateStructured(compiled.Triggers, memory.Triggers, memory.Box, _delta, this, action, phases);
                     if (bindingTrace != null) CopyTriggerPhases(compiled.Triggers, bindingTrace.Triggers);
                 }
-                else phase = value.IsActuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
+                else
+                {
+                    if (compiled.HasTriggers) ClearDisabled(compiled.Triggers, memory.Triggers);
+                    phase = value.IsActuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
+                }
                 if (bindingTrace != null)
                 {
                     bindingTrace.Value = value.Raw;
@@ -263,7 +267,11 @@ internal partial class InputPlayer
                 if (trace != null) CopyTriggerPhases(actionTriggers, trace.Triggers);
                 if (finalPhase == TriggerPhase.Idle && bindingPhase == TriggerPhase.Ongoing) finalPhase = TriggerPhase.Ongoing;
             }
-            else finalPhase = bindingPhase;
+            else
+            {
+                ClearDisabled(actionTriggers, state.TriggerMemories);
+                finalPhase = bindingPhase;
+            }
             if (action.Evaluation == ActionEvaluation.Tracked) finalPhase = tracked ? TriggerPhase.Triggered : TriggerPhase.Idle;
 
             bool latched = LatchToFrameEnd(state, ref finalPhase, cut, evaluatedThisFrame);

@@ -27,7 +27,7 @@ public static class TriggerSet
     public static TriggerPhase Evaluate(IReadOnlyList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, Vector3 value, ActionValueKind kind, double delta)
         => Evaluate(triggers, memories, new Vector4(value.X, value.Y, value.Z, 0f), kind, delta, (InputPlayer)null);
 
-    /// <summary>Evaluates every enabled trigger (none are skipped, so each keeps its memory current) and combines them, for no user.</summary>
+    /// <summary>Evaluates every enabled trigger (no enabled one is skipped, so each keeps its memory current; a disabled one's memory is cleared) and combines them, for no user.</summary>
     public static TriggerPhase Evaluate(IReadOnlyList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, Vector4 value, ActionValueKind kind, double delta, EnhancedInputAction action = null)
         => Evaluate(triggers, memories, value, kind, delta, (InputPlayer)null, action);
 

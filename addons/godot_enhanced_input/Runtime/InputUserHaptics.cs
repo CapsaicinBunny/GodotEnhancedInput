@@ -107,7 +107,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>
     /// Plays an effect on one of the user's devices: a pad, or a backend device. Null when the device is disconnected,
-    /// is not the user's to use, or is neither a pad nor a backend device.
+    /// is not the user's to use, belongs to another host, or is neither a pad nor a backend device.
     /// </summary>
     [UserChange]
     public HapticHandle Play(HapticEffect effect, InputDeviceInfo device, float strength = 1f, bool loop = false)
@@ -121,7 +121,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>
     /// Rumbles one of the user's devices (a pad, or a backend device) for <paramref name="seconds"/>. Null when the
-    /// device is disconnected, is not the user's to use, or is neither a pad nor a backend device.
+    /// device is disconnected, is not the user's to use, belongs to another host, or is neither a pad nor a backend device.
     /// </summary>
     [UserChange]
     public HapticHandle Rumble(float weak, float strong, float seconds, InputDeviceInfo device)
@@ -369,7 +369,8 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
         return info != null ? SetForceFeedback(f, info) : Change("set_force_feedback", () => SetForceFeedback(f, index));
     }
 
-    // A GDScript device argument: a joypad index (−1: every pad of the user's) or an InputDeviceInfo; null is an error.
+    // A GDScript device argument: a joypad index (−1: every device of the user's; for lights, trigger resistance and force
+    // feedback, every pad) or an InputDeviceInfo; null is an error.
     // With a device the result says whether the request was accepted for it: a connected device of the user's host that
     // the user may use. It does not confirm the hardware output (a pad without a light, or one another user drives).
     private bool DeviceArg(Variant device, string method, out int index, out InputDeviceInfo info)
@@ -384,7 +385,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
                 return true;
             case Variant.Type.Nil:
                 // A failed device lookup must not turn into "every pad": that takes an explicit -1.
-                GD.PushError($"[GodotEnhancedInput] haptics.{method}: no device (null); pass -1 for every pad of the user's.");
+                GD.PushError($"[GodotEnhancedInput] haptics.{method}: no device (null); pass -1 for every device of the user's.");
                 return false;
             case Variant.Type.Object when device.AsGodotObject() is InputDeviceInfo d:
                 info = d;

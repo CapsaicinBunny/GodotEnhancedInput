@@ -41,8 +41,9 @@ one modifier resource can be shared.
 | `BranchModifier` | Runs one of two modifier chains, `Then` or `Else`, as a condition holds: another action triggered, an Enum action on an option, a player setting on, an input mode active, or any [`InputCondition`](conditions.md) (`Condition` **Condition**, `When`: "Aim held and a gamepad in use"). **OptionCases** runs one chain per option of an Enum action (`Cases`: each an option id and its modifiers; `Else` when none is for it) — a switch over a fire mode, a gear, a stance. Or **Blend**s `Then` and `Else` by a weight from `WeightFrom`: another action's strength, a fixed `Weight`, or a player setting (0…1, a slider). An empty chain passes the value through. | `Condition`, `Action`, `Option`, `Setting`, `InputMode`, `When`, `Mix`, `WeightFrom`, `Weight`, `Then`, `Cases`, `Else` |
 | `LatchModifier` | Keeps a value: **LastNonZero** (a facing direction that stays after the stick is let go, optionally forgotten after `ForgetAfter`), **Peak** (the strongest recent value, held `HoldSeconds`, then falling at `DecayRate`), **Sample** (while `Action` is triggered, the value it began with). | `Mode`, `ForgetAfter`, `HoldSeconds`, `DecayRate`, `Action` |
 
-A modifier that reads another action (`ReadsOtherActions`) makes its action be evaluated at every step of a
-tick, as condition triggers do, so it sees the other action's changes in order. The validator reports one with no
+A modifier that reads another action (`ReadsOtherActions`) makes its action be evaluated at the steps of a tick
+where what it reads changes (at every step when that cannot be known), as condition triggers do, so it sees the other
+action's changes in order. The validator reports one with no
 action, or whose action is bound nowhere. A modifier of your own counts as reading other actions until it overrides
 `ReadsOtherActions`; override it to return false when it reads only its own value.
 

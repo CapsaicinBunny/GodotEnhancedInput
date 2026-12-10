@@ -167,6 +167,29 @@ public sealed class InputUserHapticsTests
         finally { host.Free(); }
     }
 
+    // Called by name, as a script does: the snake_case forms take a device or an index. (Godot tells C# overloads apart
+    // only by their number of arguments, so a script must not call the PascalCase SetLight with a device: that runs the
+    // joypad-index form. docs/gdscript.md says so.)
+    [Fact]
+    public void SnakeCaseForms_CalledByName_TakeTheDevice()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            host.NotifyJoypadConnection(0, true, "guid-0", "serial-0", "DualSense Wireless Controller");
+            host.NotifyJoypadConnection(1, true, "guid-1", "serial-1", "DualSense Wireless Controller");
+            var pad1 = host.GetJoypadDevice(1);
+            var user = host.CreateUser(InputRoute.ForDevices(host.GetJoypadDevice(0), pad1));
+            var recorder = new Recorder();
+            user.Haptics.Output = recorder;
+            Assert.True(user.Haptics.Call("set_light", Colors.Red, pad1).AsBool());
+            Assert.Contains("light 1", recorder.Calls);
+            Assert.DoesNotContain("light 0", recorder.Calls);
+            Assert.True(user.Haptics.Call("stop_rumble", pad1).AsBool());
+        }
+        finally { host.Free(); }
+    }
+
     [Fact]
     public void GdscriptNullDevice_IsAnError_NotEveryPad()
     {

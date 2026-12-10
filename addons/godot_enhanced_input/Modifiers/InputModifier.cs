@@ -199,7 +199,8 @@ public abstract partial class InputModifier : Resource
 
     /// <summary>
     /// True for modifiers that read other actions (<see cref="CombineModifier"/>, <see cref="BranchModifier"/>…): their
-    /// action is evaluated at every step of a tick, so it sees the other actions' changes in order. A project's own
+    /// action is evaluated at the steps where what they read changes (at every step when that cannot be known), so it
+    /// sees the other actions' changes in order. A project's own
     /// modifier that does not override this counts as reading other actions, since what it reads cannot be known;
     /// override it to return false when the modifier reads only its own value.
     /// </summary>

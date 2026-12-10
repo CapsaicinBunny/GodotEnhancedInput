@@ -206,7 +206,8 @@ public abstract partial class InputTrigger : Resource
     /// its action back, and a binding or action whose triggers are all disabled is evaluated exactly as one with no
     /// triggers (a tracked value at rest included). Its memory is cleared while it is disabled, so it starts afresh when
     /// enabled again: a Pressed trigger switched back on while its input is held fires at once. A macro Trigger step whose
-    /// triggers are all disabled is never done. Switching it needs no new plan. It is a setting of the trigger resource,
+    /// triggers are all disabled is never done. Switching it needs no new plan (only pairing a Tap by pointer position is
+    /// decided when the plan is made). It is a setting of the trigger resource,
     /// so it applies to every binding and user that share the resource.
     /// </summary>
     [Help("Off: the trigger is left out of its set, as if it were not there.")]
@@ -263,10 +264,12 @@ public abstract partial class InputTrigger : Resource
     public virtual TriggerRole Role => TriggerRole.Explicit;
 
     /// <summary>
-    /// True for triggers that look at other actions (conditions, macros, cooldowns, code): their action is
-    /// evaluated at every step of a tick, so it sees the other actions' changes in order. A project's own trigger that
+    /// True for triggers that look at other actions (conditions, macros, cooldowns, code): their action is evaluated at
+    /// the steps where what they read changes (at every step when that cannot be known), so it sees the other actions'
+    /// changes in order. A project's own trigger that
     /// does not override this counts as reading other actions, since what it reads cannot be known; override it to return
-    /// false when the trigger reads only its own value, so its action is evaluated only when its inputs change.
+    /// false when the trigger reads only its own value, so its action is evaluated at the steps where its own inputs change
+    /// and at the frame's final sample, not at every step.
     /// </summary>
     public virtual bool ReadsOtherActions => BuiltInTypes.MayReadOtherActions(this);
 

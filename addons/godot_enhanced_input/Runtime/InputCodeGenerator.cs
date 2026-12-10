@@ -289,12 +289,13 @@ public static class InputCodeGenerator
         w.Line($"throw new System.InvalidOperationException($\"{className}: the user's configuration has no mapping context '{{id}}'. Regenerate the class, or keep the id among the context's former ids.\");");
         w.Close();
         w.Line();
-        w.Line("// A frame of the view's user (a closed user's frame reads idle, whoever it was); another user's is an error.");
+        w.Line("// A frame of the view's user (a closed user's frame reads idle); a frame of any other open user is an error, also once");
+        w.Line("// the view's user has closed.");
         w.Line($"private static InputFrame {ownedName}(InputUser user, InputFrame frame)");
         w.Open();
         w.Line($"if (user == null) {noUser}");
         w.Line("Required(frame);");
-        w.Line("if (frame.User is { } owner && user.IsOpen && !owner.Id.Equals(user.Id))");
+        w.Line("if (frame.User is { } owner && !(user.IsOpen && owner.Id.Equals(user.Id)))");
         w.Line($"    throw new System.ArgumentException(\"The frame is another user's: read it through that user's {forName}(user).\", nameof(frame));");
         w.Line("return frame;");
         w.Close();
@@ -305,7 +306,7 @@ public static class InputCodeGenerator
         w.Line("/// configuration the user loads later. A user without a configuration of its own, or a closed one, gets this class's");
         w.Line("/// own; an action its configuration lacks is this class's own too (idle, with a warning once), and holding a context");
         w.Line("/// it lacks throws. Frame readers take only the user's own frames. A small value: make one where it is needed (a");
-        w.Line("/// default one has no user, and its members throw).");
+        w.Line("/// default one has no user, and its members other than User throw).");
         w.Line("/// </summary>");
         w.Line($"public {boundType} {forName}(InputUser user) => new {boundType}(this, Required(user));");
         w.Line();
@@ -366,7 +367,7 @@ public static class InputCodeGenerator
     private static void WriteTryReader(Writer w, string type, string reader, string receiverType, string receiver, string property, string targetOverride = null)
     {
         w.Line();
-        w.Line($"/// <summary>Tries to read the action value from the {(receiverType == null ? receiver.ToLowerInvariant() : receiver)}.</summary>");
+        w.Line($"/// <summary>The value read from the {(receiverType == null ? receiver.ToLowerInvariant() : receiver)}; false when there is no usable value (a conversion never throws; a null receiver does).</summary>");
         w.Line(receiverType == null ? $"public bool {reader}(out {type} value)" : $"public bool {reader}({receiverType} {receiver}, out {type} value)");
         var target = targetOverride ?? (receiverType == null ? receiver : $"Required({receiver})");
         if (type != "ActionValue")
