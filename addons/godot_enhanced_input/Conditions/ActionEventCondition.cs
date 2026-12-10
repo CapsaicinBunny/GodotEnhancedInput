@@ -12,6 +12,7 @@ namespace GodotEnhancedInput;
 /// in the later steps of the frame it fired in, with no new event there.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ActionEventCondition : InputCondition
 {
     /// <summary>The action whose events are watched.</summary>

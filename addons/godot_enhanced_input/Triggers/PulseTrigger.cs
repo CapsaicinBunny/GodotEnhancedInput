@@ -10,6 +10,7 @@ namespace GodotEnhancedInput;
 /// pause, then quick repeats. Without the start pulse it is a long press that then repeats.</para>
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class PulseTrigger : InputTrigger
 {
     /// <summary>Time between pulses (scaled by <see cref="InputTrigger.RepeatTimeScaleSetting"/>).</summary>

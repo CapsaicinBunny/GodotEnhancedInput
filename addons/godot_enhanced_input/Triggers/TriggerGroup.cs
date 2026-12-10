@@ -25,11 +25,13 @@ public enum TriggerGroupMode
 /// A group with no enabled trigger acts as an empty set: triggered while its value is non-zero (a blocker group then
 /// never blocks). Groups nest, and each
 /// trigger in them keeps its own memory. A group met again inside itself, directly or through others, is idle there
-/// (the validator reports it). Inside a group a Tap is not paired by pointer position, a chord's condition gives no
-/// prompt glyph, and the profiler shows the group's phase only.
+/// (the validator reports it). A Tap that is a binding's only trigger pairs with a double tap by pointer position inside a
+/// group as outside one, and a chord inside a group shows in prompts ("Shift + Space"); the profiler shows the group's
+/// phase only.
 /// </para>
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class TriggerGroup : InputTrigger
 {
     // The groups being evaluated or walked on this thread, innermost last: meeting one again is a cycle, cut at once.
@@ -104,12 +106,13 @@ public partial class TriggerGroup : InputTrigger
 
     /// <summary>
     /// The triggers of a list and of the groups in it, at any depth (each group once; with <paramref name="enabledOnly"/>,
-    /// neither a disabled trigger nor what a disabled group holds). The groups themselves are left out.
+    /// neither a disabled trigger nor what a disabled group holds; with <paramref name="skipBlockerGroups"/>, not what a
+    /// blocker group holds). The groups themselves are left out.
     /// </summary>
-    internal static IEnumerable<InputTrigger> Leaves(IEnumerable<InputTrigger> triggers, bool enabledOnly = false)
-        => Leaves(triggers, enabledOnly, new HashSet<TriggerGroup>());
+    internal static IEnumerable<InputTrigger> Leaves(IEnumerable<InputTrigger> triggers, bool enabledOnly = false, bool skipBlockerGroups = false)
+        => Leaves(triggers, enabledOnly, skipBlockerGroups, new HashSet<TriggerGroup>());
 
-    private static IEnumerable<InputTrigger> Leaves(IEnumerable<InputTrigger> triggers, bool enabledOnly, HashSet<TriggerGroup> seen)
+    private static IEnumerable<InputTrigger> Leaves(IEnumerable<InputTrigger> triggers, bool enabledOnly, bool skipBlockerGroups, HashSet<TriggerGroup> seen)
     {
         if (triggers == null) yield break;
         foreach (var trigger in triggers)
@@ -117,8 +120,8 @@ public partial class TriggerGroup : InputTrigger
             if (trigger == null || (enabledOnly && !trigger.Enabled)) continue;
             if (trigger is TriggerGroup group)
             {
-                if (!seen.Add(group)) continue;
-                foreach (var inner in Leaves(group.Triggers, enabledOnly, seen)) yield return inner;
+                if ((skipBlockerGroups && group.GroupRole == TriggerRole.Blocker) || !seen.Add(group)) continue;
+                foreach (var inner in Leaves(group.Triggers, enabledOnly, skipBlockerGroups, seen)) yield return inner;
             }
             else yield return trigger;
         }
@@ -157,7 +160,7 @@ public partial class TriggerGroup : InputTrigger
                     continue;
                 }
                 var value = box == null ? context.Value4 : trigger.SupportsFieldTargeting ? box.Value.GetField(trigger.Field) : box.Value.Raw;
-                var phase = trigger.Evaluate(new TriggerContext(value, context.Kind, context.Delta, context.Player, memories[i], context.Action, box));
+                var phase = trigger.Evaluate(new TriggerContext(value, context.Kind, context.Delta, context.Player, memories[i], context.Action, box, context.PairedTapDistance));
                 reduction.Add(trigger.Role, phase);
                 any = true;
             }

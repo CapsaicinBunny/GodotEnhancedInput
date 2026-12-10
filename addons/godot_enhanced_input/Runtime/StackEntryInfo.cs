@@ -138,7 +138,7 @@ public static class StackEntryInfo
     /// <summary>What a modifier or trigger type does, in a line; empty for the project's own.</summary>
     public static string SummaryOf(Type type) => IsBuiltIn(type) && Known.TryGetValue(type.Name, out var info) ? info.Summary : string.Empty;
 
-    private static bool IsBuiltIn(Type type) => BuiltInTypes.Contains(type);
+    private static bool IsBuiltIn(Type type) => type != null && type.Assembly == typeof(StackEntryInfo).Assembly && type.Namespace == typeof(StackEntryInfo).Namespace;
 
     /// <summary>
     /// Whether a search text finds a type: every word of it in the type's short name, its line or its category

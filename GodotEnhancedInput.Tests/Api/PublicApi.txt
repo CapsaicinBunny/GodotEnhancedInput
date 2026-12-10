@@ -1287,7 +1287,6 @@ readonly struct GodotEnhancedInput.Demo.DemoInput.ForUser
   public Godot.Vector2 ReadMove(GodotEnhancedInput.InputFrame frame)
   public GodotEnhancedInput.ContextHandle PushGameplay(int? priority = null, GodotEnhancedInput.ContextOptions options = null)
   public GodotEnhancedInput.ContextHandle PushMenu(int? priority = null, GodotEnhancedInput.ContextOptions options = null)
-  public GodotEnhancedInput.Demo.DemoInput Input { get; }
   public GodotEnhancedInput.EnhancedInputAction Charge { get; }
   public GodotEnhancedInput.EnhancedInputAction Dash { get; }
   public GodotEnhancedInput.EnhancedInputAction Fire { get; }
@@ -3271,16 +3270,20 @@ sealed class GodotEnhancedInput.InputUserHaptics : Godot.RefCounted
   public Godot.Collections.Array<Godot.Collections.Dictionary> get_playing()
   public GodotEnhancedInput.ActionSubscription Bind(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.ActionEvents events, GodotEnhancedInput.HapticEffect effect, float strength = 1f)
   public GodotEnhancedInput.ActionSubscription bind(Godot.Variant action, Godot.Variant events, GodotEnhancedInput.HapticEffect effect, float strength)
+  public GodotEnhancedInput.HapticHandle Play(GodotEnhancedInput.HapticEffect effect, GodotEnhancedInput.InputDeviceInfo device, float strength = 1f, bool loop = false)
   public GodotEnhancedInput.HapticHandle Play(GodotEnhancedInput.HapticEffect effect, float strength = 1f, int device = -1, bool loop = false)
-  public GodotEnhancedInput.HapticHandle Play(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.HapticEffect effect, float strength = 1f, bool loop = false)
   public GodotEnhancedInput.HapticHandle PlayOn(string deviceId, GodotEnhancedInput.HapticEffect effect, float strength = 1f, bool loop = false)
-  public GodotEnhancedInput.HapticHandle Rumble(GodotEnhancedInput.InputDeviceInfo device, float weak, float strong, float seconds)
+  public GodotEnhancedInput.HapticHandle Rumble(float weak, float strong, float seconds, GodotEnhancedInput.InputDeviceInfo device)
   public GodotEnhancedInput.HapticHandle Rumble(float weak, float strong, float seconds, int device = -1)
   public GodotEnhancedInput.IHapticsOutput Output { get; set; }
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public System.Collections.Generic.IReadOnlyCollection<string> OwnedCustomDevices { get; }
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.HapticHandle> Playing { get; }
+  public bool SetForceFeedback(GodotEnhancedInput.ForceFeedback force, GodotEnhancedInput.InputDeviceInfo device)
+  public bool SetLight(Godot.Color color, GodotEnhancedInput.InputDeviceInfo device)
+  public bool SetTriggerResistance(GodotEnhancedInput.TriggerSide side, GodotEnhancedInput.TriggerResistance resistance, GodotEnhancedInput.InputDeviceInfo device)
+  public bool StopRumble(GodotEnhancedInput.InputDeviceInfo device)
   public bool play(GodotEnhancedInput.HapticEffect effect, float strength, Godot.Variant device, bool loop)
   public bool play_on(string device_id, GodotEnhancedInput.HapticEffect effect, float strength, bool loop)
   public bool rumble(float weak, float strong, float seconds, Godot.Variant device)
@@ -3303,15 +3306,11 @@ sealed class GodotEnhancedInput.InputUserHaptics : Godot.RefCounted
   public string get_vibration_strength_setting()
   public string[] get_owned_custom_devices()
   public void SetForceFeedback(GodotEnhancedInput.ForceFeedback force, int device = -1)
-  public void SetForceFeedback(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.ForceFeedback force)
   public void SetLight(Godot.Color color, int device = -1)
-  public void SetLight(GodotEnhancedInput.InputDeviceInfo device, Godot.Color color)
-  public void SetTriggerResistance(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.TriggerSide side, GodotEnhancedInput.TriggerResistance resistance)
   public void SetTriggerResistance(GodotEnhancedInput.TriggerSide side, GodotEnhancedInput.TriggerResistance resistance, int device = -1)
   public void Stop(GodotEnhancedInput.HapticEffect effect)
   public void Stop(GodotEnhancedInput.HapticHandle handle)
   public void StopAll()
-  public void StopRumble(GodotEnhancedInput.InputDeviceInfo device)
   public void StopRumble(int device = -1)
   public void StopRumbleOn(string deviceId)
   public void VibrateHandheld(int milliseconds = 200, float amplitude = -1f)

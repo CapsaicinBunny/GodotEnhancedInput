@@ -30,6 +30,7 @@ public enum DeadzoneShape
 /// </para>
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class DeadzoneModifier : InputModifier
 {
     private bool _adaptive;

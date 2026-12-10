@@ -20,6 +20,7 @@ public enum VelocityMeasure
 /// movement to the next sample.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ReleaseVelocityTrigger : InputTrigger
 {
     /// <summary>The slowest release that counts, in value units per second (stick: 1 = full travel in a second; pointer: pixels per second).</summary>

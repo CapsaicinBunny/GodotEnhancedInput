@@ -241,7 +241,7 @@ public static class InputCodeGenerator
         string ownedName, List<EnhancedInputAction> actions, Dictionary<EnhancedInputAction, string> actionNames,
         List<EnhancedInputMappingContext> contexts, List<(string Property, string Type)> contextNames)
     {
-        var inner = new Names("User", "Input", boundType);
+        var inner = new Names("User", boundType);
         var names = new List<(EnhancedInputAction Action, string Name)>();
         foreach (var action in actions) names.Add((action, inner.Take(actionNames[action])));
         var readers = new List<string>();
@@ -312,15 +312,15 @@ public static class InputCodeGenerator
         w.Line($"/// <summary>The actions and mapping contexts of <see cref=\"{className}\"/> for one user (see <see cref=\"{forName}\"/>).</summary>");
         w.Line($"public readonly struct {boundType}");
         w.Open();
-        w.Line("/// <summary>The class the members fall back to.</summary>");
-        w.Line($"public {className} Input {{ get; }}");
+        w.Line("// The class the members fall back to (not public: the view is about the user).");
+        w.Line($"private readonly {className} _generated;");
         w.Line();
         w.Line("/// <summary>The user.</summary>");
         w.Line("public InputUser User { get; }");
         w.Line();
         w.Line($"internal {boundType}({className} input, InputUser user)");
         w.Open();
-        w.Line("Input = input;");
+        w.Line("_generated = input;");
         w.Line("User = user;");
         w.Close();
         for (int i = 0; i < names.Count; i++)
@@ -330,7 +330,7 @@ public static class InputCodeGenerator
             var frame = $"{ownedName}(User, frame)";
             w.Line();
             w.Line($"/// <summary>The action {Doc(action.Name)} ({action.ValueKind}) as the user's configuration has it.</summary>");
-            w.Line($"public EnhancedInputAction {name} => {findName}(User, {Literal(action.Id)}, Input?.{actionNames[action]});");
+            w.Line($"public EnhancedInputAction {name} => {findName}(User, {Literal(action.Id)}, _generated?.{actionNames[action]});");
             w.Line();
             w.Line($"/// <summary>The value of {Doc(action.Name)} for the user (idle once it is closed).</summary>");
             w.Line($"public {type} {readers[i]}() => {string.Format(read, "User", name)};");
@@ -345,7 +345,7 @@ public static class InputCodeGenerator
             w.Line();
             w.Line($"/// <summary>Holds the mapping context {Doc(contexts[i].Name)} (as the user's configuration has it) on the user until the hold is released.</summary>");
             w.Line($"public ContextHandle {pushes[i]}(int? priority = null, ContextOptions options = default)");
-            w.Line($"    => User.PushContext({findContextName}(User, {Literal(contexts[i].Id)}, Input?.{contextNames[i].Property}.Context), priority, options);");
+            w.Line($"    => User.PushContext({findContextName}(User, {Literal(contexts[i].Id)}, _generated?.{contextNames[i].Property}.Context), priority, options);");
         }
         w.Close();
     }

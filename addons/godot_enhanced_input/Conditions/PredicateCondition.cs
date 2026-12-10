@@ -11,6 +11,7 @@ namespace GodotEnhancedInput;
 /// (<c>scope.held("aim")</c>, <c>scope.value("brake")</c>…; <c>scope.user()</c> is the user).
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class PredicateCondition : InputCondition
 {
     /// <summary>The C# function (wins over <see cref="Callable"/>).</summary>

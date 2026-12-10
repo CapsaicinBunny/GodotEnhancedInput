@@ -36,6 +36,7 @@ public enum ConditionCheck
 /// binding's value, write your own <see cref="InputTrigger"/>.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ConditionTrigger : InputTrigger
 {
     /// <summary>The condition (empty: never holds).</summary>

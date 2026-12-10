@@ -6,6 +6,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>True when at least one condition is: "LB or RB held".</summary>
 [Tool]
+[BuiltInStage]
 public partial class AnyOfCondition : InputCondition
 {
     /// <summary>The conditions, asked in order until one is true.</summary>

@@ -10,6 +10,7 @@ namespace GodotEnhancedInput;
 /// game and replay exactly.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class TimeCondition : InputCondition
 {
     /// <summary>The action whose time is measured (empty: the action asking).</summary>

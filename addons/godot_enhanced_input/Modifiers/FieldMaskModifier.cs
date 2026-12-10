@@ -8,6 +8,7 @@ namespace GodotEnhancedInput;
 /// it works on the whole value, so its <see cref="InputModifier.Field"/> does not matter.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class FieldMaskModifier : InputModifier
 {
     /// <summary>The fields dropped.</summary>

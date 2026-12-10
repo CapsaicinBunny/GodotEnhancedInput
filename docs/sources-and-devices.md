@@ -362,7 +362,7 @@ or with a joypad index; leave the device out in C#, or pass -1 in GDScript, for 
 # [C#](#tab/csharp)
 
 ```csharp
-user.Haptics.Rumble(device, 0.3f, 0.8f, 0.25f);   // device: an InputDeviceInfo of the user's
+user.Haptics.Rumble(0.3f, 0.8f, 0.25f, device);   // device: an InputDeviceInfo of the user's, or a joypad index
 user.Haptics.VibrateHandheld(200, -1f);
 ```
 

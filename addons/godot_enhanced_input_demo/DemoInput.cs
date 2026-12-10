@@ -330,20 +330,20 @@ public sealed partial class DemoInput
     /// <summary>The actions and mapping contexts of <see cref="DemoInput"/> for one user (see <see cref="For"/>).</summary>
     public readonly struct ForUser
     {
-        /// <summary>The class the members fall back to.</summary>
-        public DemoInput Input { get; }
+        // The class the members fall back to (not public: the view is about the user).
+        private readonly DemoInput _generated;
 
         /// <summary>The user.</summary>
         public InputUser User { get; }
 
         internal ForUser(DemoInput input, InputUser user)
         {
-            Input = input;
+            _generated = input;
             User = user;
         }
 
         /// <summary>The action <c>move</c> (Axis2D) as the user's configuration has it.</summary>
-        public EnhancedInputAction Move => Find(User, "move", Input?.Move);
+        public EnhancedInputAction Move => Find(User, "move", _generated?.Move);
 
         /// <summary>The value of <c>move</c> for the user (idle once it is closed).</summary>
         public Vector2 ReadMove() => User.Read<Vector2>(Move);
@@ -360,7 +360,7 @@ public sealed partial class DemoInput
             => Owned(User, frame).TryRead(Move, out value);
 
         /// <summary>The action <c>sprint</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Sprint => Find(User, "sprint", Input?.Sprint);
+        public EnhancedInputAction Sprint => Find(User, "sprint", _generated?.Sprint);
 
         /// <summary>The value of <c>sprint</c> for the user (idle once it is closed).</summary>
         public bool ReadSprint() => User.Read<bool>(Sprint);
@@ -377,7 +377,7 @@ public sealed partial class DemoInput
             => Owned(User, frame).TryRead(Sprint, out value);
 
         /// <summary>The action <c>dash</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Dash => Find(User, "dash", Input?.Dash);
+        public EnhancedInputAction Dash => Find(User, "dash", _generated?.Dash);
 
         /// <summary>The value of <c>dash</c> for the user (idle once it is closed).</summary>
         public bool ReadDash() => User.Read<bool>(Dash);
@@ -394,7 +394,7 @@ public sealed partial class DemoInput
             => Owned(User, frame).TryRead(Dash, out value);
 
         /// <summary>The action <c>jump</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Jump => Find(User, "jump", Input?.Jump);
+        public EnhancedInputAction Jump => Find(User, "jump", _generated?.Jump);
 
         /// <summary>The value of <c>jump</c> for the user (idle once it is closed).</summary>
         public bool ReadJump() => User.Read<bool>(Jump);
@@ -411,7 +411,7 @@ public sealed partial class DemoInput
             => Owned(User, frame).TryRead(Jump, out value);
 
         /// <summary>The action <c>charge</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Charge => Find(User, "charge", Input?.Charge);
+        public EnhancedInputAction Charge => Find(User, "charge", _generated?.Charge);
 
         /// <summary>The value of <c>charge</c> for the user (idle once it is closed).</summary>
         public bool ReadCharge() => User.Read<bool>(Charge);
@@ -428,7 +428,7 @@ public sealed partial class DemoInput
             => Owned(User, frame).TryRead(Charge, out value);
 
         /// <summary>The action <c>spin</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Spin => Find(User, "spin", Input?.Spin);
+        public EnhancedInputAction Spin => Find(User, "spin", _generated?.Spin);
 
         /// <summary>The value of <c>spin</c> for the user (idle once it is closed).</summary>
         public bool ReadSpin() => User.Read<bool>(Spin);
@@ -445,7 +445,7 @@ public sealed partial class DemoInput
             => Owned(User, frame).TryRead(Spin, out value);
 
         /// <summary>The action <c>inspect</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Inspect => Find(User, "inspect", Input?.Inspect);
+        public EnhancedInputAction Inspect => Find(User, "inspect", _generated?.Inspect);
 
         /// <summary>The value of <c>inspect</c> for the user (idle once it is closed).</summary>
         public bool ReadInspect() => User.Read<bool>(Inspect);
@@ -462,7 +462,7 @@ public sealed partial class DemoInput
             => Owned(User, frame).TryRead(Inspect, out value);
 
         /// <summary>The action <c>pick_up</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction PickUp => Find(User, "pick_up", Input?.PickUp);
+        public EnhancedInputAction PickUp => Find(User, "pick_up", _generated?.PickUp);
 
         /// <summary>The value of <c>pick_up</c> for the user (idle once it is closed).</summary>
         public bool ReadPickUp() => User.Read<bool>(PickUp);
@@ -479,7 +479,7 @@ public sealed partial class DemoInput
             => Owned(User, frame).TryRead(PickUp, out value);
 
         /// <summary>The action <c>fire</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Fire => Find(User, "fire", Input?.Fire);
+        public EnhancedInputAction Fire => Find(User, "fire", _generated?.Fire);
 
         /// <summary>The value of <c>fire</c> for the user (idle once it is closed).</summary>
         public bool ReadFire() => User.Read<bool>(Fire);
@@ -496,7 +496,7 @@ public sealed partial class DemoInput
             => Owned(User, frame).TryRead(Fire, out value);
 
         /// <summary>The action <c>pause</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Pause => Find(User, "pause", Input?.Pause);
+        public EnhancedInputAction Pause => Find(User, "pause", _generated?.Pause);
 
         /// <summary>The value of <c>pause</c> for the user (idle once it is closed).</summary>
         public bool ReadPause() => User.Read<bool>(Pause);
@@ -513,7 +513,7 @@ public sealed partial class DemoInput
             => Owned(User, frame).TryRead(Pause, out value);
 
         /// <summary>The action <c>toggle_touch</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction ToggleTouch => Find(User, "toggle_touch", Input?.ToggleTouch);
+        public EnhancedInputAction ToggleTouch => Find(User, "toggle_touch", _generated?.ToggleTouch);
 
         /// <summary>The value of <c>toggle_touch</c> for the user (idle once it is closed).</summary>
         public bool ReadToggleTouch() => User.Read<bool>(ToggleTouch);
@@ -530,7 +530,7 @@ public sealed partial class DemoInput
             => Owned(User, frame).TryRead(ToggleTouch, out value);
 
         /// <summary>The action <c>resume</c> (Digital) as the user's configuration has it.</summary>
-        public EnhancedInputAction Resume => Find(User, "resume", Input?.Resume);
+        public EnhancedInputAction Resume => Find(User, "resume", _generated?.Resume);
 
         /// <summary>The value of <c>resume</c> for the user (idle once it is closed).</summary>
         public bool ReadResume() => User.Read<bool>(Resume);
@@ -548,11 +548,11 @@ public sealed partial class DemoInput
 
         /// <summary>Holds the mapping context <c>gameplay</c> (as the user's configuration has it) on the user until the hold is released.</summary>
         public ContextHandle PushGameplay(int? priority = null, ContextOptions options = default)
-            => User.PushContext(FindContext(User, "gameplay", Input?.Gameplay.Context), priority, options);
+            => User.PushContext(FindContext(User, "gameplay", _generated?.Gameplay.Context), priority, options);
 
         /// <summary>Holds the mapping context <c>menu</c> (as the user's configuration has it) on the user until the hold is released.</summary>
         public ContextHandle PushMenu(int? priority = null, ContextOptions options = default)
-            => User.PushContext(FindContext(User, "menu", Input?.Menu.Context), priority, options);
+            => User.PushContext(FindContext(User, "menu", _generated?.Menu.Context), priority, options);
     }
 
     /// <summary>The mapping context <c>gameplay</c> and the actions it maps.</summary>

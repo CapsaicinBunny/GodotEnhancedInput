@@ -83,27 +83,27 @@ public sealed class InputUserHapticsTests
             var recorder = new Recorder();
             a.Haptics.Output = recorder;
 
-            Assert.NotNull(a.Haptics.Rumble(pad1, 0.5f, 0.5f, 10f));
-            a.Haptics.SetLight(pad1, Colors.Red);
+            Assert.NotNull(a.Haptics.Rumble(0.5f, 0.5f, 10f, pad1));
+            Assert.True(a.Haptics.SetLight(Colors.Red, pad1));
             host.Tick(Rig.Dt);
             Assert.Contains("start 1", recorder.Calls);
             Assert.Contains("light 1", recorder.Calls);
 
             recorder.Calls.Clear();
-            Assert.Null(a.Haptics.Play(pad0, HapticEffect.Constant(1f, 1f, 1f)));   // not a's: no handle at all
+            Assert.Null(a.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f), pad0));   // not a's: no handle at all
             host.Tick(Rig.Dt);
             Assert.DoesNotContain("start 0", recorder.Calls);   // pad 0 is not a's
 
-            a.Haptics.StopRumble(pad1);
+            Assert.True(a.Haptics.StopRumble(pad1));
             Assert.Contains("stop 1", recorder.Calls);
 
             recorder.Calls.Clear();
             host.NotifyJoypadConnection(1, false);
-            Assert.Null(a.Haptics.Rumble(pad1, 1f, 1f, 1f));       // disconnected: skipped, not "every pad"
-            Assert.Null(a.Haptics.Play(pad1, HapticEffect.Constant(1f, 1f, 1f)));
-            a.Haptics.SetLight(pad1, Colors.Blue);
+            Assert.Null(a.Haptics.Rumble(1f, 1f, 1f, pad1));       // disconnected: skipped, not "every pad"
+            Assert.Null(a.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f), pad1));
+            Assert.False(a.Haptics.SetLight(Colors.Blue, pad1));
             Assert.DoesNotContain(recorder.Calls, c => c.StartsWith("light"));
-            Assert.Throws<ArgumentNullException>(() => a.Haptics.Rumble((InputDeviceInfo)null, 1f, 1f, 1f));
+            Assert.Throws<ArgumentNullException>(() => a.Haptics.Rumble(1f, 1f, 1f, (InputDeviceInfo)null));
         }
         finally { host.Free(); }
     }
@@ -123,13 +123,13 @@ public sealed class InputUserHapticsTests
             user.Haptics.Output = recorder;
             var foreign = hostA.GetJoypadDevice(0);
 
-            Assert.Null(user.Haptics.Rumble(foreign, 1f, 1f, 1f));
-            Assert.Null(user.Haptics.Play(foreign, HapticEffect.Constant(1f, 1f, 1f)));
-            user.Haptics.SetLight(foreign, Colors.Red);
+            Assert.Null(user.Haptics.Rumble(1f, 1f, 1f, foreign));
+            Assert.Null(user.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f), foreign));
+            Assert.False(user.Haptics.SetLight(Colors.Red, foreign));
             Assert.False(user.Haptics.rumble(1f, 1f, 1f, foreign));
             hostB.Tick(Rig.Dt);
             Assert.Empty(recorder.Calls);
-            Assert.NotNull(user.Haptics.Rumble(hostB.GetJoypadDevice(0), 1f, 1f, 1f));   // its own pad at the same index
+            Assert.NotNull(user.Haptics.Rumble(1f, 1f, 1f, hostB.GetJoypadDevice(0)));   // its own pad at the same index
         }
         finally
         {
@@ -153,13 +153,13 @@ public sealed class InputUserHapticsTests
 
             host.NotifyJoypadConnection(1, false);
             host.NotifyJoypadConnection(1, true, "guid-2", "serial-2", "DualSense Wireless Controller");   // another pad, at the old index
-            Assert.Null(user.Haptics.Rumble(pad, 1f, 1f, 10f));
+            Assert.Null(user.Haptics.Rumble(1f, 1f, 10f, pad));
             host.Tick(Rig.Dt);
             Assert.DoesNotContain("start 1", recorder.Calls);
 
             host.NotifyJoypadConnection(2, true, "guid-1", "serial-1", "DualSense Wireless Controller");   // the user's pad, back at 2
             Assert.Equal(2, pad.Index);
-            Assert.NotNull(user.Haptics.Rumble(pad, 1f, 1f, 10f));
+            Assert.NotNull(user.Haptics.Rumble(1f, 1f, 10f, pad));
             host.Tick(Rig.Dt);
             Assert.Contains("start 2", recorder.Calls);
             Assert.DoesNotContain("start 1", recorder.Calls);

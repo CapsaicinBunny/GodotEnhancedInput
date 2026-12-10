@@ -26,6 +26,7 @@ public enum CombineOperation
 /// composes the two, Blend turns part of the way.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class CombineModifier : InputModifier
 {
     private CombineOperation _operation = CombineOperation.Multiply;

@@ -8,6 +8,7 @@ namespace GodotEnhancedInput;
 /// waits for (see <see cref="ConditionTrigger"/>).
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ActionTriggeredCondition : InputCondition
 {
     /// <summary>The action that must be triggered.</summary>

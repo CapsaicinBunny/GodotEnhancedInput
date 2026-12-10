@@ -4,6 +4,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>True while a mapping context is active on the player: "the vehicle context is active".</summary>
 [Tool]
+[BuiltInStage]
 public partial class ContextCondition : InputCondition
 {
     /// <summary>The context (when set, it wins over <see cref="ContextId"/>).</summary>

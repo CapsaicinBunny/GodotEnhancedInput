@@ -10,6 +10,7 @@ namespace GodotEnhancedInput;
 /// opened while the stick was held) must come back to rest first. A macro's Flick step recognizes flicks the same way.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class FlickTrigger : InputTrigger
 {
     /// <summary>Below this magnitude the value is at rest.</summary>

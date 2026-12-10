@@ -219,7 +219,62 @@ public class CodeGenTests
         code.Should().Contain("public EnhancedInputAction For { get; }").And.Contain("public EnhancedInputAction ForUser { get; }")
             .And.Contain("public EnhancedInputAction Find { get; }").And.Contain("public EnhancedInputAction FindContext { get; }");
         code.Should().Contain("public ForUser2 For2(InputUser user)");
-        code.Should().Contain("public EnhancedInputAction User2 =>").And.Contain("public EnhancedInputAction Input2 =>");
+        code.Should().Contain("public EnhancedInputAction User2 =>").And.Contain("public EnhancedInputAction Input =>", "nothing public is named Input in the view any more");
+    }
+
+    // One action of every value kind: KindsInput.generated.cs (in this test project) is generated from it, so every
+    // reader shape the generator writes is compiled, and run by the tests below.
+    internal static EnhancedInputConfig KindsConfig()
+    {
+        var config = new EnhancedInputConfig { Name = "kinds" };
+        foreach (ActionValueKind kind in System.Enum.GetValues(typeof(ActionValueKind)))
+            config.Actions.Add(EnhancedInputAction.Create("kind_" + kind.ToString().ToLowerInvariant(), kind));
+        return config;
+    }
+
+    private const string KindsClassFile = "res://GodotEnhancedInput.Tests/Core/KindsInput.generated.cs";
+
+    [Fact]
+    public void KindsClass_IsUpToDate()
+    {
+        var code = InputCodeGenerator.Generate(KindsConfig(), "KindsInput", "GodotEnhancedInput.Tests.Core", "res://kinds.tres");
+        var path = ProjectSettings.GlobalizePath(KindsClassFile);
+        if (System.Environment.GetEnvironmentVariable("GEI_WRITE_GENERATED") == "1") System.IO.File.WriteAllText(path, code);
+        System.IO.File.ReadAllText(path).Replace("\r\n", "\n").Should().Be(code, "regenerate KindsInput.generated.cs (GEI_WRITE_GENERATED=1) after changing the generator");
+    }
+
+    private sealed class Payload : ICustomInputPayload
+    {
+        public string TypeId => "test.codegen/v1";
+        public System.Text.Json.Nodes.JsonNode ToJson() => new System.Text.Json.Nodes.JsonObject();
+        public Variant ToVariant() => default;
+    }
+
+    // The readers generated for a Custom action (an ActionValue, with TryRead going by presence) and an Euler one run.
+    [Fact]
+    public void GeneratedReaders_ForCustomAndEulerActions_Run()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var config = KindsConfig();
+            var input = new KindsInput(config);
+            var user = host.CreateUser(InputRoute.Manual());
+            user.LoadConfiguration(config);
+            host.Tick(Rig.Dt);
+            input.TryReadKindCustom(user, out _).Should().BeFalse("no payload yet");
+            input.For(user).TryReadKindCustom(out _).Should().BeFalse();
+
+            var payload = new Payload();
+            user.Inject(input.KindCustom, ActionValue.FromCustom(payload, ActionValueFlags.Present | ActionValueFlags.Valid | ActionValueFlags.Actuated));
+            user.Inject(input.KindEuler, new Vector3(0.1f, 0.2f, 0.3f));
+            host.Tick(Rig.Dt);
+            input.TryReadKindCustom(user, out var custom).Should().BeTrue();
+            custom.Payload.Should().BeSameAs(payload);
+            input.For(user).ReadKindCustom().Payload.Should().BeSameAs(payload);
+            input.ReadKindEuler(user).Should().Be(new Vector3(0.1f, 0.2f, 0.3f));
+        }
+        finally { host.Free(); }
     }
 
     [Fact]

@@ -424,10 +424,26 @@ internal partial class InputPlayer
 
     private bool SimplePointerTap(CompiledBinding binding, out TapTrigger tap)
     {
-        tap = binding.Triggers.Length == 1 ? binding.Triggers[0] as TapTrigger : null;
+        tap = SoleTap(binding.Triggers);
         return tap != null && binding.Keys.Length == 1 && binding.Keys[0].Kind is RawKind.MouseButton or RawKind.TouchPressed
             && binding.Action.ValueKind == ActionValueKind.Digital && binding.Modifiers.Length == 0
             && !HasTriggers(ActionTriggers(binding.Action)) && (ActionModifiers(binding.Action)?.Count ?? 0) == 0;
+    }
+
+    // The binding's one trigger when it is a Tap, or a group (at any depth) whose only trigger is one: inside a group a
+    // tap pairs with a double tap by pointer position as it does outside one (the group hands the distance down).
+    private static TapTrigger SoleTap(InputTrigger[] triggers)
+    {
+        if (triggers.Length != 1) return null;
+        if (triggers[0] is TapTrigger direct) return direct;
+        if (triggers[0] is not TriggerGroup group) return null;
+        TapTrigger found = null;
+        foreach (var leaf in TriggerGroup.Leaves(group.Triggers, enabledOnly: true))
+        {
+            if (found != null || leaf is not TapTrigger tap) return null;
+            found = tap;
+        }
+        return found;
     }
 
     private static (ContextEntry, SourceKey, ControllerTypes, float, float, float, float, bool) TapPairKey(CompiledBinding binding, TapTrigger tap)

@@ -463,17 +463,18 @@ public class ContextTests
         Assert.True(new ConditionTrigger { Condition = new UndeclaredUpstreamCondition() }.ReadsOtherActions);
     }
 
-    // What tells the plugin's stages from a project's is the root namespace (in a game the plugin's sources compile into
-    // the game's own assembly): a built-in trigger, modifier or condition moved elsewhere would be scheduled as unknown.
+    // The plugin's stages carry BuiltInStage; nothing else counts (in a game the plugin compiles into the game's own
+    // assembly, and a project's stage may sit in the plugin's namespace). The inventory here does not use the marker.
     [Fact]
-    public void EveryBuiltInStage_IsInTheRootNamespace()
+    public void EveryBuiltInStage_IsMarked_AndNothingElseCounts()
     {
-        var stages = typeof(InputTrigger).Assembly.GetTypes().Where(t => !t.IsAbstract &&
-            (typeof(InputTrigger).IsAssignableFrom(t) || typeof(InputModifier).IsAssignableFrom(t) || typeof(InputCondition).IsAssignableFrom(t)));
-        var outside = stages.Where(t => t.Namespace != "GodotEnhancedInput" && t.Namespace?.StartsWith("GodotEnhancedInput.Demo") != true).ToList();
-        Assert.Empty(outside);
-        Assert.NotEmpty(stages);
-        foreach (var type in stages.Where(t => t.Namespace == "GodotEnhancedInput")) Assert.True(BuiltInTypes.Contains(type), type.FullName);
+        var stages = typeof(InputTrigger).Assembly.GetTypes().Where(t => !t.IsAbstract && t.Namespace == "GodotEnhancedInput" &&
+            (typeof(InputTrigger).IsAssignableFrom(t) || typeof(InputModifier).IsAssignableFrom(t) || typeof(InputCondition).IsAssignableFrom(t))).ToList();
+        Assert.Equal(63, stages.Count);   // 19 triggers, 28 modifiers, 16 conditions: update when one is added
+        foreach (var type in stages) Assert.True(BuiltInTypes.Contains(type), $"{type.FullName} lacks [BuiltInStage]");
+        Assert.False(BuiltInTypes.Contains(typeof(GodotEnhancedInput.ProjectTriggerInPluginNamespace)), "a project's stage in the plugin's namespace is the project's");
+        Assert.True(new GodotEnhancedInput.ProjectTriggerInPluginNamespace().ReadsOtherActions);
+        Assert.False(BuiltInTypes.Contains(typeof(ExternalHoldTrigger)), "a subclass of a built-in is the project's");
     }
 
     public partial class UndeclaredUpstreamTrigger : InputTrigger

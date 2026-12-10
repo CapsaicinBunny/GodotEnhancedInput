@@ -5,6 +5,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>True while an <see cref="ActionValueKind.Enum"/> action's option is a given one: "fire mode is burst".</summary>
 [Tool]
+[BuiltInStage]
 public partial class OptionCondition : InputCondition
 {
     /// <summary>The Enum action.</summary>

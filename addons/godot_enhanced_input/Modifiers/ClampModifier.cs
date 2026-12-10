@@ -4,6 +4,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>Clamps each component to a range.</summary>
 [Tool]
+[BuiltInStage]
 public partial class ClampModifier : InputModifier
 {
     /// <summary>Lowest value per component.</summary>

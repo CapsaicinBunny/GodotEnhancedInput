@@ -39,6 +39,7 @@ public enum ActionStatus
 /// Touchscreen/Fingers, compared the same way.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ActionStatusCondition : InputCondition
 {
     private ActionStatus _status = ActionStatus.Present;

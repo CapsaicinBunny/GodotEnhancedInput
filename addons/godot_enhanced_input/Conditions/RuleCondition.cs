@@ -20,6 +20,7 @@ namespace GodotEnhancedInput;
 /// and kept, so no level overwrites another's player.</para>
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class RuleCondition : InputCondition
 {
     // The functions whose first argument names an action.

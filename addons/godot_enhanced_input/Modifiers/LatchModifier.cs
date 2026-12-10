@@ -27,6 +27,7 @@ public enum LatchMode
 /// had when another action began (held while it is triggered). Memory is kept per binding and player.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class LatchModifier : InputModifier
 {
     private LatchMode _mode = LatchMode.LastNonZero;

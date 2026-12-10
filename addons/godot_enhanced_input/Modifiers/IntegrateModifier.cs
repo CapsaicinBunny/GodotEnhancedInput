@@ -10,6 +10,7 @@ namespace GodotEnhancedInput;
 /// while there is no input.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class IntegrateModifier : InputModifier
 {
     /// <summary>Lowest accumulated value per component.</summary>

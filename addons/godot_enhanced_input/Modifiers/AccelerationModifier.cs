@@ -23,6 +23,7 @@ public enum AccelerationMode
 /// while the stick is held at its edge (<see cref="AccelerationMode.EdgeRamp"/>).
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class AccelerationModifier : InputModifier
 {
     private AccelerationMode _mode = AccelerationMode.Speed;

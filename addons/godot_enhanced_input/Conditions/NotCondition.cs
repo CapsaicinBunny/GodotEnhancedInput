@@ -5,6 +5,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>True when the condition is not: "LB not held". Without a condition it is false.</summary>
 [Tool]
+[BuiltInStage]
 public partial class NotCondition : InputCondition
 {
     /// <summary>The condition to invert.</summary>

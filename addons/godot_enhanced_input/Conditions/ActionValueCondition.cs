@@ -8,6 +8,7 @@ namespace GodotEnhancedInput;
 /// magnitude of a field (for numeric actions: of the whole value), or one component of it.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ActionValueCondition : InputCondition
 {
     /// <summary>The action whose value is compared.</summary>

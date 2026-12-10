@@ -205,6 +205,24 @@ public class PromptTests
         prompt.ChordText.Should().Be("Shift", "the chord uses the same kind of device");
     }
 
+    // A chord inside a trigger group shows as it does at top level; inside a blocker group it means "not while", so not.
+    [Fact]
+    public void ActionPrompts_ShowChordsInsideAGroup_ButNotInsideABlockerGroup()
+    {
+        var sprint = Make.Action("sprint");
+        var dash = Make.Action("dash");
+        var roll = Make.Action("roll");
+        var blocker = TriggerGroup.Of(TriggerGroupMode.All, new ConditionTrigger { Condition = ActionTriggeredCondition.Of(sprint) });
+        blocker.GroupRole = TriggerRole.Blocker;
+        using var rig = new Rig().Add(Make.Context("C",
+            Make.Bind(sprint, Key.Shift),
+            Make.Bind(dash, Key.Space, TriggerGroup.Of(TriggerGroupMode.All, new PressedTrigger(), new ConditionTrigger { Condition = ActionTriggeredCondition.Of(sprint) })),
+            Make.Bind(roll, Key.R, blocker)));
+
+        rig.Player.GetPrompts(dash, InputDeviceKind.KeyboardMouse).Single().Text.Should().Be("Shift + Space");
+        rig.Player.GetPrompts(roll, InputDeviceKind.KeyboardMouse).Single().Text.Should().Be("R");
+    }
+
     [Fact]
     public void Icons_StyledKeyFirst_ThenPlain_ThenFallback()
     {

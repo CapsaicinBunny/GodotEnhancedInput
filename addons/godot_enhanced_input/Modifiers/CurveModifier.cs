@@ -19,6 +19,7 @@ public enum CurveShape
 /// diagonals a per-axis curve would bend.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class CurveModifier : InputModifier
 {
     private CurveShape _shape = CurveShape.Custom;

@@ -54,6 +54,7 @@ public enum BranchWeight
 /// player; a chain not chosen is not run.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class BranchModifier : InputModifier
 {
     private BranchCondition _condition = BranchCondition.ActionTriggered;

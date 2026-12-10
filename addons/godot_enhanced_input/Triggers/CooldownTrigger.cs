@@ -10,6 +10,7 @@ namespace GodotEnhancedInput;
 /// fires whenever its value is non-zero and the cooldown allows.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class CooldownTrigger : InputTrigger
 {
     /// <summary>How long the action cannot fire again after it fired.</summary>

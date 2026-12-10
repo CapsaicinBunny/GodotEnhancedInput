@@ -21,6 +21,7 @@ public enum RelativeTo
 /// <see cref="WorldAxesModifier"/>. A Node2D turns a 2D value by its rotation.
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class ViewRelativeModifier : InputModifier
 {
     private RelativeTo _relativeTo = RelativeTo.View;

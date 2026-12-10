@@ -10,6 +10,7 @@ namespace GodotEnhancedInput;
 /// (0, −1), right is (1, 0).
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class DirectionTrigger : InputTrigger
 {
     /// <summary>The sector's centre direction (need not be normalized).</summary>

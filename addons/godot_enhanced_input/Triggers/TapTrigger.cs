@@ -21,6 +21,7 @@ namespace GodotEnhancedInput;
 /// ("press 5 times within the gaps").</para>
 /// </summary>
 [Tool]
+[BuiltInStage]
 public partial class TapTrigger : InputTrigger
 {
     /// <summary>The longest press that still counts as a tap (0: any length).</summary>
