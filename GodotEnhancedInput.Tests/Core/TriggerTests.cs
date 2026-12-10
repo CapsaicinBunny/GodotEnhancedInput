@@ -121,6 +121,76 @@ public class TriggerTests
     public void Roles_ImplicitOngoing_KeepsSetOngoing()
         => Set(0f, new DownTrigger(), new FixedTrigger(TriggerRole.Implicit, Ongoing)).Should().Be(Ongoing);
 
+    // Two explicit triggers in a set fire on either; in an All group they need both.
+    [Fact]
+    public void Group_All_NeedsEveryTrigger_WhereTheSetNeedsOnlyOne()
+    {
+        var both = new InputTrigger[] { new FixedTrigger(TriggerRole.Explicit, Triggered), new FixedTrigger(TriggerRole.Explicit, Ongoing) };
+        Set(1f, both).Should().Be(Triggered, "a set fires on any explicit trigger");
+        Set(1f, TriggerGroup.Of(TriggerGroupMode.All, both)).Should().Be(Ongoing, "the group needs both; one shows progress");
+        Set(1f, TriggerGroup.Of(TriggerGroupMode.Any, both)).Should().Be(Triggered);
+        Set(1f, TriggerGroup.Of(TriggerGroupMode.All, new FixedTrigger(TriggerRole.Explicit, Idle))).Should().Be(Idle);
+        Set(1f, TriggerGroup.Of(TriggerGroupMode.All, new FixedTrigger(TriggerRole.Blocker, Triggered), new DownTrigger()))
+            .Should().Be(Triggered, "roles inside a group are not used");
+    }
+
+    [Fact]
+    public void Group_CountsAsItsGroupRole()
+    {
+        var blocking = TriggerGroup.Of(TriggerGroupMode.Any, new FixedTrigger(TriggerRole.Explicit, Triggered));
+        blocking.GroupRole = TriggerRole.Blocker;
+        Set(1f, new DownTrigger(), blocking).Should().Be(Idle);
+        var required = TriggerGroup.Of(TriggerGroupMode.All, new FixedTrigger(TriggerRole.Explicit, Idle));
+        required.GroupRole = TriggerRole.Implicit;
+        Set(1f, new DownTrigger(), required).Should().Be(Ongoing, "an implicit group that does not fire holds the set back");
+    }
+
+    [Fact]
+    public void Group_HoldAndDirection_FiresOnlyWhenHeldLongEnoughWhilePointingThatWay()
+    {
+        var group = TriggerGroup.Of(TriggerGroupMode.All, new HoldTrigger { HoldSeconds = 0.25f }, new DirectionTrigger());
+        var triggers = new InputTrigger[] { group };
+        var memories = new[] { new TriggerMemory() };
+        TriggerPhase Tick(Vector2 v) => TriggerSet.Evaluate(triggers, memories, new Vector4(v.X, v.Y, 0, 0), ActionValueKind.Axis2D, Step);
+        var direction = (DirectionTrigger)group.Triggers[1];
+        var up = direction.Direction.Normalized();
+        Tick(up).Should().Be(Ongoing);
+        Tick(up).Should().Be(Ongoing);
+        Tick(up).Should().Be(Triggered, "0.3 s held, pointing the right way");
+        Tick(-up).Should().NotBe(Triggered, "held, but pointing the wrong way");
+    }
+
+    [Fact]
+    public void Group_NestsKeepsSeparateMemories_SkipsDisabled_AndStopsAtItself()
+    {
+        var inner = TriggerGroup.Of(TriggerGroupMode.Any, new FixedTrigger(TriggerRole.Explicit, Triggered));
+        Set(1f, TriggerGroup.Of(TriggerGroupMode.All, inner, new DownTrigger())).Should().Be(Triggered);
+        Set(1f, TriggerGroup.Of(TriggerGroupMode.All, new DownTrigger(), new FixedTrigger(TriggerRole.Explicit, Idle) { Enabled = false }))
+            .Should().Be(Triggered, "a disabled trigger is not in the group");
+        Set(1f, TriggerGroup.Of(TriggerGroupMode.All, new FixedTrigger(TriggerRole.Explicit, Idle) { Enabled = false }))
+            .Should().Be(Triggered, "with nothing enabled the group acts as no trigger");
+
+        var loop = TriggerGroup.Of(TriggerGroupMode.Any);
+        loop.Triggers.Add(loop);
+        Set(1f, loop).Should().Be(Idle, "a group holding itself stays idle instead of overflowing");
+        _ = loop.ReadsOtherActions;   // and asking what it reads ends too
+    }
+
+    [Fact]
+    public void Group_Validator_ReportsACycle_AnEmptyGroup_AndChecksTheTriggersInside()
+    {
+        var action = Make.Action("Fire");
+        var loop = TriggerGroup.Of(TriggerGroupMode.Any);
+        loop.Triggers.Add(loop);
+        var empty = TriggerGroup.Of(TriggerGroupMode.All, new DownTrigger { Enabled = false });
+        var holding = TriggerGroup.Of(TriggerGroupMode.All, new ConditionTrigger());   // a Condition trigger without a condition
+        var context = Make.Context("C", Make.Bind(action, Key.F, loop), Make.Bind(action, Key.G, empty), Make.Bind(action, Key.H, holding));
+        var issues = BindingValidator.Validate(new[] { context }).ToList();
+        issues.Should().Contain(i => i.Rule == IssueRules.TriggerGroupCycle);
+        issues.Should().Contain(i => i.Rule == IssueRules.EmptyTriggerGroup);
+        issues.Should().Contain(i => i.Rule == IssueRules.MissingCondition && i.Subject.Contains("trigger 1, trigger 1"));
+    }
+
     [Fact]
     public void Disabled_IsLeftOutOfTheSet()
     {

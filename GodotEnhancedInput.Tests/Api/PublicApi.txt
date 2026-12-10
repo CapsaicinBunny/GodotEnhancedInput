@@ -3620,6 +3620,7 @@ static class GodotEnhancedInput.IssueRules
   public const string DynamicRuleAction = "rule-dynamic-action"
   public const string EmptyContext = "empty-context"
   public const string EmptySlot = "empty-slot"
+  public const string EmptyTriggerGroup = "empty-trigger-group"
   public const string FewerAxes = "fewer-axes"
   public const string IncompleteCondition = "incomplete-condition"
   public const string InputDrivesTwoActions = "input-drives-two-actions"
@@ -3663,6 +3664,7 @@ static class GodotEnhancedInput.IssueRules
   public const string SourceTooDeep = "source-too-deep"
   public const string StatusKindMismatch = "condition-status-kind"
   public const string TapOfAnyLength = "tap-of-any-length"
+  public const string TriggerGroupCycle = "trigger-group-cycle"
   public const string UnboundConditionAction = "unbound-condition-action"
   public const string UnboundModifierAction = "unbound-modifier-action"
   public const string UnboundTriggerAction = "unbound-trigger-action"
@@ -4923,6 +4925,18 @@ readonly struct GodotEnhancedInput.TriggerContext
   public double Delta { get; }
   public double GetSetting(string name, double fallback = 0)
   public float Magnitude { get; }
+class GodotEnhancedInput.TriggerGroup : GodotEnhancedInput.InputTrigger
+  protected override GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
+  public .ctor()
+  public Godot.Collections.Array<GodotEnhancedInput.InputTrigger> Triggers { get; set; }
+  public GodotEnhancedInput.TriggerGroupMode Mode { get; set; }
+  public GodotEnhancedInput.TriggerRole GroupRole { get; set; }
+  public override GodotEnhancedInput.TriggerRole Role { get; }
+  public override bool ReadsOtherActions { get; }
+  public static GodotEnhancedInput.TriggerGroup Of(GodotEnhancedInput.TriggerGroupMode mode, params GodotEnhancedInput.InputTrigger[] triggers)
+enum GodotEnhancedInput.TriggerGroupMode : int
+  All = 0
+  Any = 1
 sealed class GodotEnhancedInput.TriggerMemory
   public .ctor()
   public Godot.Vector3 PreviousValue

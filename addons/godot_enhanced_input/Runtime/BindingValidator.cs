@@ -383,8 +383,29 @@ public static class BindingValidator
                 case SequenceTrigger sequence:
                     CheckSequence(sequence.Sequence, at, self, bound, add);
                     break;
+                case TriggerGroup group:
+                    CheckGroup(group, at, self, bound, add);
+                    break;
             }
         }
+    }
+
+    // A group must not hold itself, should combine something, and its triggers are checked as a set's are.
+    private static void CheckGroup(TriggerGroup group, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
+    {
+        var cycle = ResourceGraph.FindCycle<InputTrigger>(group, t => t is TriggerGroup g && g.Triggers != null ? g.Triggers : System.Array.Empty<InputTrigger>());
+        if (cycle != null)
+        {
+            add(IssueSeverity.Error, IssueRules.TriggerGroupCycle, $"A trigger group holds itself ({string.Join(" → ", cycle.ConvertAll(InputProfiler.NameOf))}): it stays idle.", at);
+            return;
+        }
+        bool anyEnabled = false;
+        if (group.Triggers != null)
+            foreach (var trigger in group.Triggers)
+                if (trigger is { Enabled: true }) anyEnabled = true;
+        if (!anyEnabled)
+            add(IssueSeverity.Warning, IssueRules.EmptyTriggerGroup, "A trigger group with no enabled trigger acts as no trigger: it fires while its value is actuated.", at);
+        CheckLists(null, group.Triggers, self, bound, (severity, rule, message, where) => add(severity, rule, message, $"{at}, {where}"));
     }
 
     // A sequence must start and end, reach every node, and have its steps filled in.
@@ -1018,6 +1039,12 @@ public static class IssueRules
     public const string SequenceNoEvents = "sequence-no-events";
     public const string ConditionNoEvents = "condition-no-events";
     public const string ConditionCycle = "condition-cycle";
+
+    /// <summary>A trigger group holds itself, directly or through others: it stays idle.</summary>
+    public const string TriggerGroupCycle = "trigger-group-cycle";
+
+    /// <summary>A trigger group has no enabled trigger: it acts as no trigger.</summary>
+    public const string EmptyTriggerGroup = "empty-trigger-group";
     public const string DynamicRuleAction = "rule-dynamic-action";
     public const string StatusKindMismatch = "condition-status-kind";
     public const string SourceCycle = "source-cycle";
@@ -1090,6 +1117,8 @@ public static class IssueRules
         [SequenceNoEvents] = "Sequence step waits for no event",
         [ConditionNoEvents] = "Condition waits for no event",
         [ConditionCycle] = "Condition holds itself",
+        [TriggerGroupCycle] = "Trigger group holds itself",
+        [EmptyTriggerGroup] = "Trigger group with no trigger",
         [DynamicRuleAction] = "Rule names an action at run time",
         [StatusKindMismatch] = "Status the action's kind never has",
         [SourceCycle] = "Input holds itself",

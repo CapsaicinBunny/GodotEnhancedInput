@@ -98,6 +98,9 @@ public readonly struct TriggerContext
     private readonly SampleBox _sample;
     internal float PairedTapDistance { get; }
 
+    // The structured value as the set holds it (null for numbers): a trigger group hands it on to the triggers inside.
+    internal SampleBox SampleBox => _sample;
+
     /// <summary>True when the action's value is structured: actuation then comes from <see cref="Sample"/>'s flags, never from a magnitude.</summary>
     public bool IsStructured => _sample != null;
 
