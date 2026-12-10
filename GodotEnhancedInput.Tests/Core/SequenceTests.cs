@@ -418,6 +418,37 @@ public class SequenceTests
         loose.IsStep.Should().BeFalse();
     }
 
+    // A disabled trigger is not there (InputTrigger.Enabled): a step left with only disabled triggers has none, and a
+    // binding whose only macro trigger is disabled has no input that fires it.
+    [Fact]
+    public void Validator_TreatsDisabledTriggersAsAbsent()
+    {
+        var step = TriggerNode.Of(Key(Godot.Key.A), new PressedTrigger { Enabled = false });
+        var sequence = InputSequence.Chain(step);
+        var special = Make.Action("special");
+        var macro = new SequenceTrigger { Sequence = sequence };
+        var context = Make.Context("C", Make.Bind(special, InputSource.Nothing(), macro));
+        var issues = BindingValidator.Validate(new[] { context }).ToList();
+        issues.Should().Contain(i => i.Rule == IssueRules.SequenceMissingInput && i.Message.Contains("no enabled trigger"));
+        issues.Should().NotContain(i => i.Rule == IssueRules.NoInput, "the enabled macro fires the binding");
+
+        macro.Enabled = false;
+        BindingValidator.Validate(new[] { context }).Should().Contain(i => i.Rule == IssueRules.NoInput, "a disabled macro fires nothing");
+    }
+
+    [Fact]
+    public void TriggerStep_WithOnlyDisabledTriggers_IsNeverDone()
+    {
+        var step = TriggerNode.Of(Key(Godot.Key.A), new DownTrigger { Enabled = false });
+        var action = Make.Action("special");
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(action, InputSource.Nothing(), new SequenceTrigger { Sequence = InputSequence.Chain(step) })));
+        rig.Press(Godot.Key.A).Tick(3);
+        rig.Player.WasTriggered(action).Should().BeFalse("an all-disabled step is not an empty set that fires on its value");
+        ((DownTrigger)step.Triggers[0]).Enabled = true;
+        rig.Release(Godot.Key.A).Tick().Press(Godot.Key.A).Tick();
+        rig.Player.WasTriggered(action).Should().BeTrue();
+    }
+
     [Fact]
     public void Stages_ReadAndWriteALayeredSequence()
     {

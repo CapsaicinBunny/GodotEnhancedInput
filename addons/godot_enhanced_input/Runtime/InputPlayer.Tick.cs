@@ -1107,6 +1107,8 @@ internal sealed class ReadCollector
         Known = true;
     }
 
+    // A disabled trigger is still scheduled (unlike a disabled modifier): Enabled can be switched at run time without
+    // a new plan, and a trigger switched back on must already be evaluated at the steps it needs.
     public void Trigger(InputTrigger trigger)
     {
         if (trigger == null || !trigger.ReadsOtherActions) return;

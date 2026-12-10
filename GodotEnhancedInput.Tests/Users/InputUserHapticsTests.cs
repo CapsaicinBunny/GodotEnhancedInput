@@ -90,7 +90,7 @@ public sealed class InputUserHapticsTests
             Assert.Contains("light 1", recorder.Calls);
 
             recorder.Calls.Clear();
-            a.Haptics.Play(pad0, HapticEffect.Constant(1f, 1f, 1f));
+            Assert.Null(a.Haptics.Play(pad0, HapticEffect.Constant(1f, 1f, 1f)));   // not a's: no handle at all
             host.Tick(Rig.Dt);
             Assert.DoesNotContain("start 0", recorder.Calls);   // pad 0 is not a's
 
@@ -128,6 +128,9 @@ public sealed class InputUserHapticsTests
             Assert.True(a.Haptics.set_light(Colors.Red, pad0));
             Assert.Contains("light 0", recorder.Calls);
             Assert.False(a.Haptics.set_light(Colors.Red, "pad zero"));   // neither: an error, nothing sent
+            host.NotifyJoypadConnection(0, false);
+            Assert.False(a.Haptics.rumble(1f, 1f, 1f, pad0), "a disconnected device is not reached");
+            Assert.False(a.Haptics.set_light(Colors.Red, pad0));
         }
         finally { host.Free(); }
     }

@@ -435,8 +435,8 @@ public static class BindingValidator
                 case MotionNode motion when motion.Source == StepSource.Input ? motion.Input == null || motion.Input.Kind == SourceKind.None : motion.Action == null:
                     add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This step has no input or action to wait for.", where);
                     break;
-                case TriggerNode step when step.Triggers == null || step.Triggers.Count == 0 || (step.Source == StepSource.Input ? step.Input == null || step.Input.Kind == SourceKind.None : step.Action == null):
-                    add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This trigger step has no trigger, or nothing to watch.", where);
+                case TriggerNode step when !step.HasTrigger() || (step.Source == StepSource.Input ? step.Input == null || step.Input.Kind == SourceKind.None : step.Action == null):
+                    add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This trigger step has no enabled trigger, or nothing to watch.", where);
                     break;
                 case ChordNode chord when chord.Parts == 0:
                     add(IssueSeverity.Error, IssueRules.SequenceMissingInput, "This chord has nothing to press.", where);
@@ -836,13 +836,13 @@ public static class BindingValidator
             foreach (var binding in context.Bindings)
             {
                 if (binding?.Action == null) continue;
-                foreach (var trigger in binding.Triggers) collector.Trigger(trigger);
+                foreach (var trigger in binding.Triggers) if (trigger is { Enabled: true }) collector.Trigger(trigger);
                 foreach (var modifier in binding.Modifiers) collector.Modifier(modifier);
                 Note(binding.Action);
             }
         foreach (var action in actions)
         {
-            foreach (var trigger in action.Triggers) collector.Trigger(trigger);
+            foreach (var trigger in action.Triggers) if (trigger is { Enabled: true }) collector.Trigger(trigger);
             foreach (var modifier in action.Modifiers) collector.Modifier(modifier);
             Note(action);
         }
@@ -885,7 +885,7 @@ public static class BindingValidator
     {
         if (triggers == null) return false;
         foreach (var trigger in triggers)
-            if (trigger is SequenceTrigger) return true;
+            if (trigger is SequenceTrigger { Enabled: true }) return true;
         return false;
     }
 

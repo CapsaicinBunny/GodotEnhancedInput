@@ -58,12 +58,13 @@ public partial class TriggerNode : InputStepNode
     /// <inheritdoc/>
     internal override bool StepKindFromSamples => Source != StepSource.Action && Input != null && Input.Axes == null;
 
-    // Whether the step has a trigger at all: a step without one is never done (the validator reports it).
-    private bool HasTrigger()
+    // Whether the step has a trigger at all: a step without one (or with only disabled ones) is never done, and the
+    // validator reports it.
+    internal bool HasTrigger()
     {
         if (Triggers == null) return false;
         foreach (var trigger in Triggers)
-            if (trigger != null) return true;
+            if (trigger != null && trigger.Enabled) return true;
         return false;
     }
 

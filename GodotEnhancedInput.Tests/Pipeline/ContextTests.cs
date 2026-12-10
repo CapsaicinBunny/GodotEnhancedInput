@@ -444,6 +444,19 @@ public class ContextTests
         Assert.True(new ConditionTrigger { Condition = new UndeclaredUpstreamCondition() }.ReadsOtherActions);
     }
 
+    // What tells the plugin's stages from a project's is the root namespace (in a game the plugin's sources compile into
+    // the game's own assembly): a built-in trigger, modifier or condition moved elsewhere would be scheduled as unknown.
+    [Fact]
+    public void EveryBuiltInStage_IsInTheRootNamespace()
+    {
+        var stages = typeof(InputTrigger).Assembly.GetTypes().Where(t => !t.IsAbstract &&
+            (typeof(InputTrigger).IsAssignableFrom(t) || typeof(InputModifier).IsAssignableFrom(t) || typeof(InputCondition).IsAssignableFrom(t)));
+        var outside = stages.Where(t => t.Namespace != "GodotEnhancedInput" && t.Namespace?.StartsWith("GodotEnhancedInput.Demo") != true).ToList();
+        Assert.Empty(outside);
+        Assert.NotEmpty(stages);
+        foreach (var type in stages.Where(t => t.Namespace == "GodotEnhancedInput")) Assert.True(BuiltInTypes.Contains(type), type.FullName);
+    }
+
     public partial class UndeclaredUpstreamTrigger : InputTrigger
     {
         public EnhancedInputAction Upstream { get; set; }

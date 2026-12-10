@@ -52,7 +52,7 @@ Runtime compilation, prompts, rebinding and diagnostics use the same rules to re
 
 #### Scheduling and dependencies
 
-The runtime indexes the specific dependencies it recognizes in built-in stages. A custom stage (a project's own trigger, modifier or condition, including a subclass of a built-in one) counts as reading other actions unless it overrides `ReadsOtherActions`: its dependencies are opaque, so its action is scheduled on each queued input step, as before Phase 4. A custom stage that reads only its own value can override `ReadsOtherActions` to return false, so its action is evaluated only when its own inputs change and at the frame's final sample. Read another action through the evaluation context to get its step-local result.
+The runtime indexes the specific dependencies it recognizes in built-in stages. A custom stage (a project's own trigger, modifier or condition, including a subclass of a built-in one) counts as reading other actions unless it overrides `ReadsOtherActions`: its dependencies are opaque, so its action is scheduled on each queued input step, as before Phase 4. A stage counts as the plugin's own when its type is in the `GodotEnhancedInput` namespace, so keep a project's stages out of it. A custom stage that reads only its own value can override `ReadsOtherActions` to return false, so its action is evaluated only when its own inputs change and at the frame's final sample. Read another action through the evaluation context to get its step-local result.
 
 | Dependency | How to use it |
 |---|---|
