@@ -124,9 +124,11 @@ public abstract partial class InputCondition : Resource
 
     /// <summary>
     /// True for conditions that read other actions: whoever holds them (a trigger, a modifier) is evaluated at every step
-    /// of a tick, so it sees the other actions' changes in order.
+    /// of a tick, so it sees the other actions' changes in order. A project's own condition that does not override this
+    /// counts as reading other actions, since what it reads cannot be known; override it to return false when the
+    /// condition reads no action.
     /// </summary>
-    public virtual bool ReadsOtherActions => false;
+    public virtual bool ReadsOtherActions => BuiltInTypes.MayReadOtherActions(this);
 
     /// <summary>Adds the actions this condition reads (for the validator and tools).</summary>
     public virtual void CollectActions(List<EnhancedInputAction> into) { }

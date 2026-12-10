@@ -384,6 +384,100 @@ public class ContextTests
             => (context.GetEvents(Upstream) & ActionEvents.Triggered) != 0 ? TriggerPhase.Triggered : TriggerPhase.Idle;
     }
 
+    // A project's own stage that reads another action without saying so is scheduled as if it did: what it reads cannot
+    // be known, so its action is evaluated at every step and sees the upstream event within the tick.
+    [Fact]
+    public void UndeclaredCustomTriggerSeesAnUpstreamEventWithinTheTick()
+    {
+        var upstream = Make.Action("Upstream");
+        var downstream = Make.Action("Downstream");
+        using var rig = new Rig().Add(Make.Context("Gameplay",
+            Make.Bind(downstream, Key.D, new UndeclaredUpstreamTrigger { Upstream = upstream }),
+            Make.Bind(upstream, Key.A, new PressedTrigger())));
+
+        rig.Press(Key.A).Release(Key.A).Tick();
+
+        Assert.True(rig.Player.WasTriggered(downstream));
+    }
+
+    [Fact]
+    public void UndeclaredCustomConditionSeesAnUpstreamEventWithinTheTick()
+    {
+        var upstream = Make.Action("Upstream");
+        var downstream = Make.Action("Downstream");
+        var trigger = new ConditionTrigger { Condition = new UndeclaredUpstreamCondition { Upstream = upstream }, Mode = ConditionTriggerMode.Fire };
+        using var rig = new Rig().Add(Make.Context("Gameplay",
+            Make.Bind(downstream, Key.D, trigger),
+            Make.Bind(upstream, Key.A, new PressedTrigger())));
+
+        rig.Press(Key.A).Release(Key.A).Tick();
+
+        Assert.True(rig.Player.WasTriggered(downstream));
+    }
+
+    [Fact]
+    public void UndeclaredCustomModifierSeesAnUpstreamEventWithinTheTick()
+    {
+        var upstream = Make.Action("Upstream");
+        var downstream = Make.Action("Downstream");
+        using var rig = new Rig().Add(Make.Context("Gameplay",
+            Make.Bind(downstream, Key.D, new UndeclaredUpstreamModifier { Upstream = upstream }, new PressedTrigger()),
+            Make.Bind(upstream, Key.A, new PressedTrigger())));
+
+        rig.Press(Key.A).Release(Key.A).Tick();
+
+        Assert.True(rig.Player.WasTriggered(downstream));
+    }
+
+    [Fact]
+    public void ReadsOtherActions_DefaultsToTrueOnlyForUndeclaredCustomTypes()
+    {
+        Assert.False(new PressedTrigger().ReadsOtherActions);
+        Assert.False(new HoldTrigger().ReadsOtherActions);
+        Assert.False(new DeadzoneModifier().ReadsOtherActions);
+        Assert.False(new ActionHeldCondition().ReadsOtherActions);   // no action set: reads nothing
+        Assert.True(new UndeclaredUpstreamTrigger().ReadsOtherActions);
+        Assert.True(new UndeclaredUpstreamModifier().ReadsOtherActions);
+        Assert.True(new UndeclaredUpstreamCondition().ReadsOtherActions);
+        Assert.True(new ExternalHoldTrigger().ReadsOtherActions, "a subclass of a built-in trigger is the project's own");
+        Assert.False(new SelfOnlyTrigger().ReadsOtherActions, "an override that says it reads nothing is kept");
+        Assert.True(new ConditionTrigger { Condition = new UndeclaredUpstreamCondition() }.ReadsOtherActions);
+    }
+
+    public partial class UndeclaredUpstreamTrigger : InputTrigger
+    {
+        public EnhancedInputAction Upstream { get; set; }
+
+        protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
+            => (context.GetEvents(Upstream) & ActionEvents.Triggered) != 0 ? TriggerPhase.Triggered : TriggerPhase.Idle;
+    }
+
+    public partial class UndeclaredUpstreamCondition : InputCondition
+    {
+        public EnhancedInputAction Upstream { get; set; }
+
+        public override bool Evaluate(in ConditionContext context) => (context.GetEvents(Upstream) & ActionEvents.Triggered) != 0;
+
+        public override string Describe() => "upstream triggered";
+    }
+
+    // Presses its own action at the step the upstream action triggers, whatever its own key does.
+    public partial class UndeclaredUpstreamModifier : InputModifier
+    {
+        public EnhancedInputAction Upstream { get; set; }
+
+        public override Vector4 Apply(Vector4 value, in ModifierContext context)
+            => (context.GetEvents(Upstream) & ActionEvents.Triggered) != 0 ? Vector4.One : value;
+    }
+
+    public partial class SelfOnlyTrigger : InputTrigger
+    {
+        public override bool ReadsOtherActions => false;
+
+        protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
+            => actuated ? TriggerPhase.Triggered : TriggerPhase.Idle;
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

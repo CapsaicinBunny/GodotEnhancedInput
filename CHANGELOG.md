@@ -3,6 +3,10 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## Unreleased — v1.0 API stabilization
+
+### Changed
+- A project's own triggers, modifiers and conditions (including subclasses of built-in ones) that do not override `ReadsOtherActions` now count as reading other actions, so their action is evaluated at every step of a tick and sees other actions' changes in order, as before Phase 4. Override `ReadsOtherActions` to return false for one that reads only its own value. [#31](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/31)
 ## [1.0.0-alpha.2] — Phase 4 runtime and documentation
 
 - Optimized input routing, action evaluation, and frame publication while preserving the Phase 3 public API. [PR #29](https://github.com/CapsaicinBunny/GodotEnhancedInput/pull/29)

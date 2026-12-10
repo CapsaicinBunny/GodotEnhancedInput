@@ -151,7 +151,7 @@ combinations, on bindings and actions:
 For a game-state predicate, use the `PredicateCondition` shown above. When you need the full `ConditionContext`, implement an `InputCondition` in C# and override `Evaluate` and `Describe`. For example, evaluate the grounded state of the `CharacterBody3D` that owns the input, and describe it as “on the ground.” Assign the resulting resource to the binding in the Inspector.
 
 A condition that reads other actions should:
-- override `ReadsOtherActions` to return true;
+- leave `ReadsOtherActions` as it is (a condition of your own counts as reading other actions), or override it to return true when the actions are set; override it to return false only for a condition that reads no action;
 - list those actions in `CollectActions`, for the validator;
 - Use `context.GetPhase(action)` or `context.Read(action)` to resolve and read another action in the current step.
 

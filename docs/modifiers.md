@@ -43,7 +43,8 @@ one modifier resource can be shared.
 
 A modifier that reads another action (`ReadsOtherActions`) makes its action be evaluated at every step of a
 tick, as condition triggers do, so it sees the other action's changes in order. The validator reports one with no
-action, or whose action is bound nowhere.
+action, or whose action is bound nowhere. A modifier of your own counts as reading other actions until it overrides
+`ReadsOtherActions`; override it to return false when it reads only its own value.
 
 Modifiers know the **nature** of what they receive (`context.Nature`: state, delta or absolute; see
 [sources](sources-and-devices.md#value-natures)), so the same modifier can treat a held stick and a

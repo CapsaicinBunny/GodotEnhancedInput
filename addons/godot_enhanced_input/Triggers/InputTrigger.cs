@@ -250,9 +250,11 @@ public abstract partial class InputTrigger : Resource
 
     /// <summary>
     /// True for triggers that look at other actions (conditions, macros, cooldowns, code): their action is
-    /// evaluated at every step of a tick, so it sees the other actions' changes in order.
+    /// evaluated at every step of a tick, so it sees the other actions' changes in order. A project's own trigger that
+    /// does not override this counts as reading other actions, since what it reads cannot be known; override it to return
+    /// false when the trigger reads only its own value, so its action is evaluated only when its inputs change.
     /// </summary>
-    public virtual bool ReadsOtherActions => false;
+    public virtual bool ReadsOtherActions => BuiltInTypes.MayReadOtherActions(this);
 
     /// <summary>
     /// Adds the raw inputs the trigger reads itself, apart from the value it is given (a macro's keys and sticks), so the

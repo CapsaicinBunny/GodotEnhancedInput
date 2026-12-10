@@ -52,13 +52,13 @@ Runtime compilation, prompts, rebinding and diagnostics use the same rules to re
 
 #### Scheduling and dependencies
 
-Declare `ReadsOtherActions` when an extension reads another action. The runtime indexes the specific dependencies it recognizes in built-in stages. For a custom stage that declares action reads, the runtime schedules its action on each queued input step because the dependencies are opaque. Read the other action through the evaluation context to get its step-local result.
+The runtime indexes the specific dependencies it recognizes in built-in stages. A custom stage (a project's own trigger, modifier or condition, including a subclass of a built-in one) counts as reading other actions unless it overrides `ReadsOtherActions`: its dependencies are opaque, so its action is scheduled on each queued input step, as before Phase 4. A custom stage that reads only its own value can override `ReadsOtherActions` to return false, so its action is evaluated only when its own inputs change and at the frame's final sample. Read another action through the evaluation context to get its step-local result.
 
 | Dependency | How to use it |
 |---|---|
 | Source value | Use the modifier's input value or the trigger context's value. The input may be neutral. |
 | Time | Use the supplied delta. For modifier sample windows, use `IsFrameSample` and `FrameDelta` to distinguish the final sample from intermediate evaluations. |
-| Another action | Declare `ReadsOtherActions` and read it through the evaluation context. |
+| Another action | Read it through the evaluation context. A custom stage is scheduled at every step unless it overrides `ReadsOtherActions` to return false; never return false from a stage that reads another action. |
 | User settings, view, devices, or external state | Read the current value when invoked. These inputs do not independently queue an input step. |
 | Previous evaluation | Store state in the memory supplied by the context. |
 

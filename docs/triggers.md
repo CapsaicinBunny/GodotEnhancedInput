@@ -156,8 +156,9 @@ Implement a custom trigger as a C# `InputTrigger` override. For a latch, set the
 
 Mark it `[Tool]` and it appears in the Inspector's *Add Trigger…* menu (no `[GlobalClass]` needed).
 
-Override `Role` to make a trigger implicit or a blocker. Use `context.GetPhase(action)` or `context.GetEvents(action)` to depend on other actions, and override `ReadsOtherActions` so the action
-is evaluated at every step. A rule that is true or false rather than a phase is better written as an
+Override `Role` to make a trigger implicit or a blocker. Use `context.GetPhase(action)` or `context.GetEvents(action)` to depend on other actions; its action is then evaluated at every step. A trigger of your own counts as reading other actions until it overrides
+`ReadsOtherActions`; override it to return false when the trigger reads only its own value, so its action is not
+evaluated at every step. A rule that is true or false rather than a phase is better written as an
 [`InputCondition`](conditions.md) on a `ConditionTrigger` (a `PredicateCondition` for code): triggers, the Branch
 modifier and later layers and macros can share it. Code that decides a phase of its own — ongoing while it charges,
 then triggered — or reads the binding's value is a trigger of your own, as above: `Update` gets the whole context
