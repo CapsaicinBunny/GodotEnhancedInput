@@ -429,28 +429,46 @@ internal partial class InputPlayer
         return names;
     }
 
-    /// <summary>Saves the current profile under a name (e.g. "default", "left-handed", "couch").</summary>
+    private static readonly char[] NotInProfileNames = { '/', '\\', ':', '.' };
+
+    /// <summary>
+    /// Whether a name can name a profile in <see cref="ProfileFolder"/>: not blank, and no folder separator, drive colon or
+    /// dot, so it cannot reach outside the folder ("..", "../other-user/x"). Saving, loading and deleting by name all check it.
+    /// </summary>
+    internal static bool IsValidProfileName(string name)
+        => !string.IsNullOrWhiteSpace(name) && name.IndexOfAny(NotInProfileNames) < 0;
+
+    /// <summary>
+    /// Saves the current profile under a name (e.g. "default", "left-handed", "couch"). The profile takes the name only
+    /// when the save succeeds. <see cref="Error.InvalidParameter"/> for a name <see cref="IsValidProfileName"/> refuses.
+    /// </summary>
     public Error SaveProfileAs(string name)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(new[] { '/', '\\', ':', '.' }) >= 0) return Error.InvalidParameter;
+        if (!IsValidProfileName(name)) return Error.InvalidParameter;
         WarnIfProfileIdGenerated();
-        Profile.Name = name;
-        return Profile.Save($"{ProfileFolder}/{name}.json");
+        var previous = Profile.Name;
+        Profile.Name = name;   // written into the file
+        var saved = Profile.Save($"{ProfileFolder}/{name}.json");
+        if (saved != Error.Ok) Profile.Name = previous;
+        return saved;
     }
 
-    /// <summary>Loads a named profile. Returns false (keeping the current one) if it is missing or unreadable.</summary>
+    /// <summary>
+    /// Loads a named profile. Returns false (keeping the current one) if it is missing or unreadable, or if the name is not
+    /// one a profile can have (<see cref="ProfileLoadStatus.InvalidName"/>).
+    /// </summary>
     public bool LoadProfileNamed(string name)
     {
-        if (!string.IsNullOrWhiteSpace(name)) return LoadProfile($"{ProfileFolder}/{name}.json");
-        LastProfileLoadStatus = ProfileLoadStatus.Missing;   // no name: no file, and the last load's report is not this one's
+        if (IsValidProfileName(name)) return LoadProfile($"{ProfileFolder}/{name}.json");
+        LastProfileLoadStatus = ProfileLoadStatus.InvalidName;   // the last load's report is not this one's
         LastProfileLoadWarnings = System.Array.Empty<string>();
         return false;
     }
 
-    /// <summary>Deletes a named profile file.</summary>
+    /// <summary>Deletes a named profile file. False when there is none, or the name is not one a profile can have.</summary>
     public bool DeleteProfile(string name)
     {
-        if (string.IsNullOrWhiteSpace(name)) return false;
+        if (!IsValidProfileName(name)) return false;
         var absolute = ProjectSettings.GlobalizePath($"{ProfileFolder}/{name}.json");
         return FileAccess.FileExists(absolute) && DirAccess.RemoveAbsolute(absolute) == Error.Ok;
     }

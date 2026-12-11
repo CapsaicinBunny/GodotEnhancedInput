@@ -15,7 +15,8 @@ belongs to the user whose bindings, settings and devices it operates on.
    creating the user so you can load it again in a later session. Without one the id is made from the user's slot
    (`user.Profiles.IsIdPersistent` is false), and saving under it warns once. After a load,
    `user.Profiles.LastLoadStatus` says whether it loaded, found no file, could not read it, found something that is
-   not a profile, or found a newer format; `LastLoadWarnings` lists the entries it skipped.
+   not a profile, found a newer format, or (for `LoadNamed`) was given a name no profile can have; `LastLoadWarnings`
+   lists the entries it skipped.
 
 # [C#](#tab/csharp)
 

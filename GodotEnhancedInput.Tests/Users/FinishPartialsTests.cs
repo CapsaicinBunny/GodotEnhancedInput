@@ -92,6 +92,119 @@ public sealed class FinishPartialsTests
         finally { host.Free(); }
     }
 
+    // The buffer across the user's lifecycle (#34 review): what a frame published is forgotten by a cut-off after the
+    // publication, survives what does not cut the action off, and is consumed at most once whatever happens in between.
+
+    [Fact]
+    public void ABufferedActivation_IsForgottenWhenItsContextGoesAfterThePublication()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            var jump = Make.Action("jump");
+            var context = Make.Context("C", Make.Bind(jump, InputSource.Nothing()));
+            user.PushContext(context);
+            _ = user.Physics;
+            Press(host, user, jump);
+            host.PublishFrames(InputLoop.Physics);
+            user.Physics.WasTriggeredWithin(jump, 1.0).Should().BeTrue();
+
+            user.RemoveContext(context).Should().BeTrue();
+            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeFalse("removing the context cut the action off");
+            user.PushContext(context);
+            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeFalse("bringing it back does not bring the press back");
+
+            for (int i = 0; i < 40; i++) host.Tick(Rig.Dt);   // long enough for an unbound action's state to be put away
+            host.PublishFrames(InputLoop.Physics);
+            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeFalse();
+            Press(host, user, jump);
+            host.PublishFrames(InputLoop.Physics);
+            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeTrue("a new press after it counts");
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void ABufferedActivation_IsForgottenByClearInputAfterThePublication()
+    {
+        var (host, user, jump) = Setup();
+        try
+        {
+            Press(host, user, jump);
+            host.PublishFrames(InputLoop.Physics);
+            host.PublishFrames(InputLoop.Process);
+            user.ClearInput();
+            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeFalse("a clear cuts the action off at once");
+            user.Process.WasTriggeredWithin(jump, 1.0).Should().BeFalse();
+            user.WasTriggeredWithin(jump, 1.0).Should().BeFalse();
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void ABufferedActivation_IsKeptAcrossARebind_AndConsumedOnce()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            var jump = Make.Action("jump");
+            var binding = Make.Bind(jump, InputSource.ForKey(Key.Space));
+            binding.RebindId = "jump";
+            user.PushContext(Make.Context("C", binding));
+            _ = user.Physics;
+            _ = user.Process;
+            Press(host, user, jump);
+            host.PublishFrames(InputLoop.Physics);
+            host.PublishFrames(InputLoop.Process);
+
+            user.Rebinding.Rebind("jump", InputSource.ForKey(Key.K));
+            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeTrue("the press happened; a new key for later presses does not undo it");
+            user.Process.ConsumeTriggered(jump, 1.0).Should().BeFalse("once, for the user");
+            user.ConsumeTriggered(jump, 1.0).Should().BeFalse();
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void SeveralActivationsInOnePublication_AreConsumedOnce()
+    {
+        var (host, user, jump) = Setup();
+        try
+        {
+            Press(host, user, jump);
+            Press(host, user, jump);
+            Press(host, user, jump);
+            host.PublishFrames(InputLoop.Physics);
+            user.Physics.GetState(jump).ActivationCount.Should().Be(3UL);
+            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeTrue();
+            user.Physics.ConsumeTriggered(jump, 1.0).Should().BeFalse("the buffer holds the latest activation, not a queue");
+            user.WasTriggeredWithin(jump, 1.0).Should().BeFalse();
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void AFrameKeptAfterItsUserCloses_ReadsAsEmpty()
+    {
+        var (host, user, jump) = Setup();
+        try
+        {
+            Press(host, user, jump);
+            host.PublishFrames(InputLoop.Physics);
+            var frame = user.Physics;
+            user.Close();
+            frame.WasTriggeredWithin(jump, 1.0).Should().BeFalse();
+            frame.ConsumeTriggered(jump, 1.0).Should().BeFalse();
+            frame.WasTriggered(jump).Should().BeFalse();
+            host.Tick(Rig.Dt);
+            host.PublishFrames(InputLoop.Physics);
+            frame.ConsumeTriggered(jump, 1.0).Should().BeFalse("nor after later publications");
+        }
+        finally { host.Free(); }
+    }
+
     // A frame made after input happened (an internal runtime's view, made on first use) starts with the latest tick's
     // facts, and with that tick's input time: an old press nobody consumed is old, not "within the window". (A user's
     // views exist from its creation and take facts and time together at each publication.)
@@ -112,7 +225,7 @@ public sealed class FinishPartialsTests
         frame.WasTriggeredWithin(jump, 1.0).Should().BeTrue("within a long enough window it is still there");
     }
     [Fact]
-    public void LoadWarnings_AreASnapshot_AndABlankNameIsMissing()
+    public void LoadWarnings_AreASnapshot_AndABlankNameIsInvalid()
     {
         var host = new EnhancedInput { TickMode = TickMode.Manual };
         var folder = Path.Combine(Path.GetTempPath(), "gei-profile-snap-" + System.Guid.NewGuid().ToString("N"));
@@ -132,12 +245,75 @@ public sealed class FinishPartialsTests
             profiles.LastLoadWarnings.Should().BeEmpty();
 
             profiles.LoadNamed("  ").Should().BeFalse();
-            profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.Missing);
+            profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.InvalidName);
+            profiles.Call("get_last_load_status").AsInt32().Should().Be(6);
         }
         finally
         {
             host.Free();
             Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public void NamedProfiles_StayInTheUsersFolder()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var alice = host.CreateUser(InputRoute.Manual(), new InputUserOptions { ProfileId = "gei-test-alice" }).Profiles;
+        var bob = host.CreateUser(InputRoute.Manual(), new InputUserOptions { ProfileId = "gei-test-bob" }).Profiles;
+        var bobsFile = ProjectSettings.GlobalizePath($"{bob.Folder}/main.json");
+        try
+        {
+            bob.SaveAs("main").Should().Be(Error.Ok);
+            File.Exists(bobsFile).Should().BeTrue();
+            alice.Current.Name = "mine";
+
+            foreach (var name in new[] { "", "  ", null, "..", "../gei-test-bob/main", "..\\gei-test-bob\\main", "a/b", "c:main", "main.json" })
+            {
+                alice.LoadNamed(name).Should().BeFalse(name ?? "null");
+                alice.LastLoadStatus.Should().Be(ProfileLoadStatus.InvalidName, name ?? "null");
+                alice.Delete(name).Should().BeFalse(name ?? "null");
+                alice.SaveAs(name).Should().Be(Error.InvalidParameter, name ?? "null");
+            }
+            alice.Current.Name.Should().Be("mine", "nothing was loaded, and a refused save does not rename");
+            File.Exists(bobsFile).Should().BeTrue("another user's profile is out of reach");
+
+            alice.LoadNamed("main").Should().BeFalse("alice has no profile of that name");
+            alice.LastLoadStatus.Should().Be(ProfileLoadStatus.Missing);
+            alice.SaveAs("left-handed").Should().Be(Error.Ok);
+            alice.LoadNamed("left-handed").Should().BeTrue();
+            alice.Delete("left-handed").Should().BeTrue();
+            bob.Delete("main").Should().BeTrue();
+        }
+        finally
+        {
+            host.Free();
+            foreach (var id in new[] { "gei-test-alice", "gei-test-bob" })
+            {
+                var dir = ProjectSettings.GlobalizePath($"user://input/{id}");
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        }
+    }
+
+    [Fact]
+    public void AFailedSaveAs_KeepsTheProfilesName()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var profiles = host.CreateUser(InputRoute.Manual(), new InputUserOptions { ProfileId = "gei-test-blocked" }).Profiles;
+        var blocker = ProjectSettings.GlobalizePath(profiles.Folder);   // a file where the folder would go: the save cannot write
+        Directory.CreateDirectory(Path.GetDirectoryName(blocker)!);
+        File.WriteAllText(blocker, "not a folder");
+        try
+        {
+            profiles.Current.Name = "before";
+            profiles.SaveAs("after").Should().NotBe(Error.Ok);
+            profiles.Current.Name.Should().Be("before");
+        }
+        finally
+        {
+            host.Free();
+            File.Delete(blocker);
         }
     }
 
@@ -228,5 +404,21 @@ public sealed class FinishPartialsTests
         var cycle = new TriggerGroup();
         cycle.Triggers.Add(cycle);
         SequenceWorkspace.TriggerLabel(cycle).Should().Contain("…", "a group inside itself stops");
+    }
+
+    [Fact]
+    public void ATriggerGroupsLabel_ShowsItsChildrensRoles()
+    {
+        var group = TriggerGroup.Of(TriggerGroupMode.All,
+            new HoldTrigger(),
+            new ConditionTrigger { Mode = ConditionTriggerMode.Require },   // implicit
+            new CooldownTrigger { Enabled = false });             // a blocker, off
+        var inner = TriggerGroup.Of(TriggerGroupMode.Any, new TapTrigger());
+        inner.GroupRole = TriggerRole.Implicit;
+        group.Triggers.Add(inner);
+
+        SequenceWorkspace.TriggerLabel(group).Should().Be("All of Hold, Condition (required), Cooldown (off) (blocks), [Any of Tap] (required)");
+        SequenceWorkspace.TriggerLabel(TriggerGroup.Of(TriggerGroupMode.All, new HoldTrigger(), new TapTrigger()))
+            .Should().Be("All of Hold, Tap", "explicit children need no mark");
     }
 }

@@ -85,7 +85,9 @@ public partial class SequenceWorkspace
     private readonly Dictionary<StringName, string> _nodeKeys = new();
 
     // A trigger's block caption: its name, marked when disabled; a group says how its triggers combine and lists them
-    // (a group inside one in brackets, a group met again inside itself as "…").
+    // (a group inside one in brackets, a group met again inside itself as "…"), each child with its role when it is not
+    // explicit: All and Any combine only the explicit ones, so "All of Hold, Cooldown (blocks)" differs from "All of
+    // Hold, Cooldown". The block's own role is shown beside the caption.
     internal static string TriggerLabel(InputTrigger trigger) => TriggerLabel(trigger, new HashSet<TriggerGroup>());
 
     // open: the groups being named on the way here (one met again inside itself is "…"); deep nesting is cut short too.
@@ -100,12 +102,20 @@ public partial class SequenceWorkspace
             else if (open.Count > 3 || !open.Add(group)) parts = "…";
             else
             {
-                parts = string.Join(", ", group.Triggers.Select(t => t is TriggerGroup ? $"[{TriggerLabel(t, open)}]" : TriggerLabel(t, open)));
+                parts = string.Join(", ", group.Triggers.Select(t => ChildLabel(t, open)));
                 open.Remove(group);
             }
             name = $"{(group.Mode == TriggerGroupMode.All ? "All" : "Any")} of {parts}";
         }
         return trigger.Enabled ? name : name + " (off)";
+    }
+
+    // A trigger inside a group: its caption (a group in brackets), then its role when it is not explicit.
+    private static string ChildLabel(InputTrigger trigger, HashSet<TriggerGroup> open)
+    {
+        if (trigger == null) return "(empty)";
+        string caption = trigger is TriggerGroup ? $"[{TriggerLabel(trigger, open)}]" : TriggerLabel(trigger, open);
+        return trigger.Role == TriggerRole.Explicit ? caption : $"{caption} ({RoleOf(trigger)})";
     }
 
     private static string RoleOf(InputTrigger trigger) => trigger.Role switch

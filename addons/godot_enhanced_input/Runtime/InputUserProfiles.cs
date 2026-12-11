@@ -70,15 +70,21 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     [UserRead]
     public IReadOnlyList<string> List() => _a.Reading?.ListProfiles() ?? new List<string>();
 
-    /// <summary>Saves the profile under a name in <see cref="Folder"/>.</summary>
+    /// <summary>
+    /// Saves the profile under a name in <see cref="Folder"/>; the profile takes the name only when saved.
+    /// <see cref="Error.InvalidParameter"/> for a blank name or one with a folder separator, colon or dot.
+    /// </summary>
     [UserChange]
     public Error SaveAs(string name) => _a.Changing().SaveProfileAs(name);
 
-    /// <summary>Loads a named profile. False when there is none.</summary>
+    /// <summary>
+    /// Loads a named profile. False when there is none, or for a name no profile can have
+    /// (<see cref="ProfileLoadStatus.InvalidName"/>).
+    /// </summary>
     [UserChange]
     public bool LoadNamed(string name) => _a.Changing().LoadProfileNamed(name);
 
-    /// <summary>Deletes a named profile file. False when there is none.</summary>
+    /// <summary>Deletes a named profile file. False when there is none, or for a name no profile can have.</summary>
     [UserChange]
     public bool Delete(string name) => _a.Changing().DeleteProfile(name);
 
@@ -116,7 +122,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     [UserRead]
     public bool is_id_persistent() => IsIdPersistent;
 
-    /// <summary>GDScript: how the last load went (<see cref="LastLoadStatus"/>: 0 none, 1 loaded, 2 missing, 3 unreadable, 4 not a profile, 5 unsupported format).</summary>
+    /// <summary>GDScript: how the last load went (<see cref="LastLoadStatus"/>: 0 none, 1 loaded, 2 missing, 3 unreadable, 4 not a profile, 5 unsupported format, 6 invalid name).</summary>
     [UserRead]
     public int get_last_load_status() => (int)LastLoadStatus;
 

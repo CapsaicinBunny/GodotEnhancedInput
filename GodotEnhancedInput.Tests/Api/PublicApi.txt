@@ -4205,6 +4205,7 @@ enum GodotEnhancedInput.ProfileLoadStatus : int
   Unreadable = 3
   NotAProfile = 4
   UnsupportedFormat = 5
+  InvalidName = 6
 sealed class GodotEnhancedInput.ProfiledAction
   public .ctor()
   public Godot.Vector4 Combined { get; set; }
