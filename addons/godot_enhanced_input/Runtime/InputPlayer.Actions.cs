@@ -68,8 +68,8 @@ internal partial class InputPlayer
     public void StartInjecting(EnhancedInputAction action, ActionValue value)
     {
         if (action == null || LiveInputBlocked) return;
-        if (IsRecording) Record(RecordedInput.Injection(RecordedInputKind.InjectStart, action.Id, value));
         StartInjectingCore(action, value);
+        RecordContinuous(action);
     }
 
     private void StartInjectingCore(EnhancedInputAction action, ActionValue value)
@@ -80,17 +80,81 @@ internal partial class InputPlayer
         injection.AddPeak(value);
     }
 
-    /// <summary>Stops a continuous injection. A press that started this tick is still seen once.</summary>
+    /// <summary>
+    /// Stops the plain continuous injection (<see cref="StartInjecting(EnhancedInputAction, ActionValue)"/>). Injection
+    /// handles (<see cref="BeginInjection"/>) go on. A press that started this tick is still seen once.
+    /// </summary>
     public void StopInjecting(EnhancedInputAction action)
     {
         if (action == null || LiveInputBlocked) return;
-        if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.InjectStop, Name = action.Id });
         StopInjectingCore(action);
+        RecordContinuous(action);
     }
 
     private void StopInjectingCore(EnhancedInputAction action)
     {
         if (_injections.TryGetValue(action, out var injection)) injection.Continuous = false;
+    }
+
+    // A recording keeps what all continuous contributors give together, as one plain continuous injection: a replay
+    // holds what the action was held at, whoever held it. With only the plain injection, that is its own value.
+    private void RecordContinuous(EnhancedInputAction action)
+    {
+        if (!IsRecording) return;
+        if (_injections.TryGetValue(action, out var injection) && injection.IsHeld)
+            Record(RecordedInput.Injection(RecordedInputKind.InjectStart, action.Id, injection.Held()));
+        else
+            Record(new RecordedInput { Kind = RecordedInputKind.InjectStop, Name = action.Id });
+    }
+
+    /// <summary>
+    /// Starts a continuous injection owned by the returned handle: the action gets <paramref name="value"/> on every
+    /// tick until the handle is released or canceled. Each handle is its own contributor, so several systems can feed one
+    /// action and none ends another's input (see <see cref="Injection.Held"/> for how they combine). While a replay plays,
+    /// live input is ignored: the handle comes back inactive.
+    /// </summary>
+    internal InjectionHandle BeginInjection(EnhancedInputAction action, ActionValue value)
+    {
+        var handle = new InjectionHandle(this, action, value);
+        if (LiveInputBlocked)
+        {
+            handle.Ended = true;
+            return handle;
+        }
+        var injection = GetInjection(action);
+        (injection.Handles ??= new List<InjectionHandle>()).Add(handle);
+        injection.AddPeak(value);
+        RecordContinuous(action);
+        return handle;
+    }
+
+    /// <summary>A handle's new value; false (and nothing changes) when it no longer injects.</summary>
+    internal bool UpdateInjection(InjectionHandle handle, ActionValue value)
+    {
+        if (handle.Ended || LiveInputBlocked) return false;
+        handle.HeldValue = value;
+        GetInjection(handle.InjectedAction).AddPeak(value);
+        RecordContinuous(handle.InjectedAction);
+        return true;
+    }
+
+    /// <summary>
+    /// Ends a handle's injection. Released (<paramref name="cut"/> null), the action ends as when its input is let go,
+    /// unless another contributor still holds it; cut, it ends canceled with that reason when nothing else holds it.
+    /// </summary>
+    internal void EndInjection(InjectionHandle handle, InputEndReason? cut)
+    {
+        if (handle.Ended) return;
+        handle.Ended = true;
+        var action = handle.InjectedAction;
+        if (!_injections.TryGetValue(action, out var injection)) return;
+        injection.Handles?.Remove(handle);
+        if (cut is { } reason && !injection.IsHeld)
+        {
+            _injectionCuts[action] = reason;
+            injection.ClearUnowned();
+        }
+        RecordContinuous(action);
     }
 
     private Injection GetInjection(EnhancedInputAction action)

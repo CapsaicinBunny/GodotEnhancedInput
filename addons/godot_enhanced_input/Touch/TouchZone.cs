@@ -44,7 +44,7 @@ public partial class TouchZone : TouchControl
     {
         if (_pointer != int.MinValue) return false;
         _pointer = pointer;
-        if (!string.IsNullOrEmpty(PressedControlName)) Writer?.SetVirtualControl(PressedControlName, 1f);
+        HoldControl(PressedControlName, new Vector4(1f, 0f, 0f, 0f));
         return true;
     }
 
@@ -59,7 +59,7 @@ public partial class TouchZone : TouchControl
     {
         if (pointer != _pointer) return;
         _pointer = int.MinValue;
-        if (!string.IsNullOrEmpty(PressedControlName)) Writer?.SetVirtualControl(PressedControlName, 0f);
+        LetGoControl(PressedControlName);
     }
 
     /// <inheritdoc/>

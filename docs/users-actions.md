@@ -99,3 +99,27 @@ when you need to control which publication observes an event. In C#, build struc
 `ActionValue.FromPose`, `FromPose2D`, `FromRay`, `FromTouch`, `FromPen`, `FromSkeleton` or `FromCustom`. In GDScript,
 `inject` and `start_injecting` take a pose, 2D pose, ray, touch contact or pen sample as a Dictionary with the keys its
 getter returns (`get_pose`, `get_ray`…), so a value read can be injected back as it is.
+
+### Injection that several systems share
+
+`StartInjecting` keeps one continuous value per action, and one `StopInjecting` ends it for everyone. When more than
+one system feeds an action (an assist and a cutscene, say), give each its own handle:
+
+```csharp
+using var boost = user.BeginInjection(throttle, 1f);   // held until released or disposed
+boost.Update(0.6f);                                     // false once the handle has ended
+boost.Release();                                        // let go; Cancel(reason) cuts it off instead
+```
+
+Each handle is a contributor of its own: the action gets the strongest numeric value (for a structured kind, the newest
+actuated sample), and one handle ending leaves the others' input alone. The action ends only when the last contributor
+lets go, as a release (`Release`) or canceled with the reason (`Cancel`). `StartInjecting` counts as one more
+contributor and `StopInjecting` stops only that one. `ClearInput` and closing the user end every handle; an
+`InputScope` can keep handles so they are released with it. While a replay plays, live input is ignored and
+`BeginInjection` returns an inactive handle. A recording keeps what the contributors gave together.
+
+Virtual controls work the same way: `user.HoldVirtualControl(name, value)` returns a handle with `SetValue`, `Release`
+and `Cancel`, so two on-screen buttons sharing a name each hold it. The control gives the strongest value (the largest
+length); `SetVirtualControl` counts as one more contributor, and `CancelVirtualControl` cuts the control off and ends
+every handle on it. In GDScript, use `begin_injection(action, value)` and `hold_virtual_control(name, value)` on a user
+or a scope.

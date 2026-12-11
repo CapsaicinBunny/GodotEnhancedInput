@@ -2106,6 +2106,29 @@ sealed class GodotEnhancedInput.ImportedInputMap
   public System.Collections.Generic.List<GodotEnhancedInput.EnhancedInputAction> Actions { get; }
   public System.Collections.Generic.List<string> Approximated { get; }
   public System.Collections.Generic.List<string> Skipped { get; }
+sealed class GodotEnhancedInput.InjectionHandle : Godot.RefCounted
+  protected override void Dispose(bool disposing)
+  public .ctor()
+  public GodotEnhancedInput.ActionValue Value { get; }
+  public GodotEnhancedInput.EnhancedInputAction Action { get; }
+  public GodotEnhancedInput.EnhancedInputAction get_action()
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public bool IsActive { get; }
+  public bool Update(Godot.Quaternion value)
+  public bool Update(Godot.Vector2 value)
+  public bool Update(Godot.Vector3 value)
+  public bool Update(Godot.Vector4 value)
+  public bool Update(GodotEnhancedInput.ActionValue value)
+  public bool Update(bool value)
+  public bool Update(float value)
+  public bool is_active()
+  public bool update(Godot.Variant value)
+  public override string ToString()
+  public void Cancel(GodotEnhancedInput.InputEndReason reason = 10)
+  public void Release()
+  public void cancel()
+  public void release()
 abstract class GodotEnhancedInput.InputBackend
   protected .ctor()
   protected GodotEnhancedInput.InputDeviceInfo AddDevice(string deviceType, int index, string name, string guid = null)
@@ -2794,8 +2817,10 @@ sealed class GodotEnhancedInput.InputScope : Godot.RefCounted
   public GodotEnhancedInput.ContextHandle PushContext(GodotEnhancedInput.EnhancedInputMappingContext context, int? priority = null, GodotEnhancedInput.ContextOptions options = null)
   public GodotEnhancedInput.ContextHandle push_context(Godot.Variant context)
   public GodotEnhancedInput.ContextHandle push_context_at(Godot.Variant context, Godot.Variant priority, Godot.Variant options)
+  public GodotEnhancedInput.InjectionHandle begin_injection(Godot.Variant action, Godot.Variant value)
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
+  public GodotEnhancedInput.VirtualControlHandle hold_virtual_control(string name, Godot.Variant value)
   public T Keep<T>(T item) where T : class
   public bool IsActive { get; }
   public bool is_active()
@@ -3077,6 +3102,14 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public GodotEnhancedInput.EnhancedInputConfig get_configuration()
   public GodotEnhancedInput.EnhancedInputMappingContext FindContext(string idOrName)
   public GodotEnhancedInput.EnhancedInputMappingContext find_context(string id_or_name)
+  public GodotEnhancedInput.InjectionHandle BeginInjection(GodotEnhancedInput.EnhancedInputAction action, Godot.Quaternion value)
+  public GodotEnhancedInput.InjectionHandle BeginInjection(GodotEnhancedInput.EnhancedInputAction action, Godot.Vector2 value)
+  public GodotEnhancedInput.InjectionHandle BeginInjection(GodotEnhancedInput.EnhancedInputAction action, Godot.Vector3 value)
+  public GodotEnhancedInput.InjectionHandle BeginInjection(GodotEnhancedInput.EnhancedInputAction action, Godot.Vector4 value)
+  public GodotEnhancedInput.InjectionHandle BeginInjection(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.ActionValue value)
+  public GodotEnhancedInput.InjectionHandle BeginInjection(GodotEnhancedInput.EnhancedInputAction action, bool value)
+  public GodotEnhancedInput.InjectionHandle BeginInjection(GodotEnhancedInput.EnhancedInputAction action, float value)
+  public GodotEnhancedInput.InjectionHandle begin_injection(Godot.Variant action, Godot.Variant value)
   public GodotEnhancedInput.InputFrame Physics { get; }
   public GodotEnhancedInput.InputFrame Process { get; }
   public GodotEnhancedInput.InputFrame physics { get; }
@@ -3109,6 +3142,12 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public GodotEnhancedInput.InputUserView View { get; }
   public GodotEnhancedInput.InputUserView view { get; }
   public GodotEnhancedInput.TriggerPhase GetPhase(GodotEnhancedInput.EnhancedInputAction action)
+  public GodotEnhancedInput.VirtualControlHandle HoldVirtualControl(string name, Godot.Quaternion value)
+  public GodotEnhancedInput.VirtualControlHandle HoldVirtualControl(string name, Godot.Vector2 value)
+  public GodotEnhancedInput.VirtualControlHandle HoldVirtualControl(string name, Godot.Vector3 value)
+  public GodotEnhancedInput.VirtualControlHandle HoldVirtualControl(string name, Godot.Vector4 value)
+  public GodotEnhancedInput.VirtualControlHandle HoldVirtualControl(string name, float value)
+  public GodotEnhancedInput.VirtualControlHandle hold_virtual_control(string name, Godot.Variant value)
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionSnapshot> GetAllStates()
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.EnhancedInputMappingContext> Contexts { get; }
   public T Read<T>(GodotEnhancedInput.EnhancedInputAction action)
@@ -4909,6 +4948,8 @@ abstract class GodotEnhancedInput.TouchControl : Godot.Control
   protected readonly System.Collections.Generic.HashSet<int> Pointers
   protected virtual System.Collections.Generic.IEnumerable<string> WrittenControls { get; }
   protected virtual void OnPointerMove(int pointer, Godot.Vector2 localPosition, Godot.Vector2 relative)
+  protected void HoldControl(string name, Godot.Vector4 value)
+  protected void LetGoControl(string name)
   public Godot.NodePath UserNode { get; set; }
   public Godot.Rect2 GetSafeArea()
   public Godot.Rect2? SafeAreaOverride { get; set; }
@@ -5150,6 +5191,27 @@ class GodotEnhancedInput.VirtualButton : GodotEnhancedInput.TouchControl
   public bool IsPressed { get; }
   public override void _Draw()
   public string Text { get; set; }
+sealed class GodotEnhancedInput.VirtualControlHandle : Godot.RefCounted
+  protected override void Dispose(bool disposing)
+  public .ctor()
+  public Godot.Vector4 Value { get; }
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public bool IsActive { get; }
+  public bool SetValue(Godot.Quaternion value)
+  public bool SetValue(Godot.Vector2 value)
+  public bool SetValue(Godot.Vector3 value)
+  public bool SetValue(Godot.Vector4 value)
+  public bool SetValue(float value)
+  public bool is_active()
+  public bool set_value(Godot.Variant value)
+  public override string ToString()
+  public string ControlName { get; }
+  public string get_control_name()
+  public void Cancel(GodotEnhancedInput.InputEndReason reason = 10)
+  public void Release()
+  public void cancel()
+  public void release()
 class GodotEnhancedInput.VirtualJoystick : GodotEnhancedInput.TouchControl
   protected override bool OnPointerDown(int pointer, Godot.Vector2 localPosition)
   protected override void OnPointerMove(int pointer, Godot.Vector2 localPosition, Godot.Vector2 relative)

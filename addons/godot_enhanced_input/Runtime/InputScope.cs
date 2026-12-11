@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Subscriptions and context holds of one owner, released together (api-proposal.md §2.3), made by
+/// Subscriptions, context holds and injection or virtual-control handles of one owner, released together (api-proposal.md §2.3), made by
 /// <see cref="InputUser.CreateScope"/>. With an owner node, it is released when the node leaves the tree, so a
 /// character or a screen never leaves callbacks or contexts behind. <see cref="Release"/> releases it, once; disposing
 /// it in C# releases it too. Closing its user releases it.
@@ -155,6 +155,8 @@ public sealed partial class InputScope : RefCounted
             case ContextHandle handle: return handle.ReleaseHold();
             case ActionSubscription subscription: subscription.ReleaseCore(); break;
             case InputScope scope: scope.ReleaseCore(); break;
+            case InjectionHandle injection: injection.End(null); break;     // released, the wrapper kept
+            case VirtualControlHandle hold: hold.End(null); break;
             case IDisposable disposable: disposable.Dispose(); break;
         }
         return false;
@@ -217,6 +219,14 @@ public sealed partial class InputScope : RefCounted
     /// <summary>GDScript: holds a context at a priority, with options, until the scope ends (see <see cref="InputUser.push_context_at"/>).</summary>
     public ContextHandle push_context_at(Variant context, Variant priority, Variant options)
         => ForUser("push_context_at", default) is { } user ? Keep(user.push_context_at(context, priority, options)) : null;
+
+    /// <summary>GDScript: starts an injection (see <see cref="InputUser.begin_injection"/>) released when the scope ends.</summary>
+    public InjectionHandle begin_injection(Variant action, Variant value)
+        => ForUser("begin_injection", default) is { } user ? Keep(user.begin_injection(action, value)) : null;
+
+    /// <summary>GDScript: holds a virtual control (see <see cref="InputUser.hold_virtual_control"/>) until the scope ends.</summary>
+    public VirtualControlHandle hold_virtual_control(string name, Variant value)
+        => ForUser("hold_virtual_control", default) is { } user ? Keep(user.hold_virtual_control(name, value)) : null;
 
     /// <summary>GDScript: releases everything in the scope (<see cref="Release"/>).</summary>
     public void release()

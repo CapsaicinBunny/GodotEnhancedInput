@@ -11,6 +11,31 @@ namespace GodotEnhancedInput;
 /// </summary>
 internal static class ScriptSamples
 {
+    /// <summary>
+    /// A whole value for <paramref name="action"/> from what GDScript gives: a Dictionary (a structured sample), or a bool,
+    /// number, vector or Quaternion (numbers; for a structured kind other than an option, an error).
+    /// </summary>
+    public static bool TryValue(EnhancedInputAction action, Variant value, out ActionValue result, out string error)
+    {
+        result = default;
+        error = null;
+        var kind = action.ValueKind;
+        if (value.VariantType == Variant.Type.Dictionary) return TryFrom(kind, value.AsGodotDictionary(), out result, out error);
+        if (!ScriptReads.Numbers(value, out var rotation, out var numbers))
+        {
+            error = $"expected a bool, a number, a Vector2, Vector3, Vector4, a Quaternion or a Dictionary (a structured sample); got {value.VariantType}";
+            return false;
+        }
+        if (rotation is { } r) numbers = ActionValue.FromQuaternion(r);
+        if (kind != ActionValueKind.Enum && ValueFields.IsStructured(kind))
+        {
+            error = $"{action} is a {kind} action: give a Dictionary with its sample's keys, not plain numbers";
+            return false;
+        }
+        result = InjectionHandle.FromNumbers(action, numbers);
+        return true;
+    }
+
     /// <summary>The sample for <paramref name="kind"/> from a dictionary; false, with why, for a kind built otherwise.</summary>
     public static bool TryFrom(ActionValueKind kind, Godot.Collections.Dictionary data, out ActionValue value, out string error)
     {

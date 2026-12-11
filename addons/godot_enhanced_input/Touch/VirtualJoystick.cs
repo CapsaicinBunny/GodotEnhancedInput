@@ -56,7 +56,8 @@ public partial class VirtualJoystick : TouchControl
     {
         if (pointer != _pointer) return;
         _pointer = int.MinValue;
-        Write(Vector2.Zero);
+        Value = Vector2.Zero;
+        LetGoControl(ControlName);
     }
 
     private void Move(Vector2 localPosition)
@@ -68,7 +69,7 @@ public partial class VirtualJoystick : TouchControl
     private void Write(Vector2 value)
     {
         Value = value;
-        Writer?.SetVirtualControl(ControlName, value);
+        HoldControl(ControlName, new Vector4(value.X, value.Y, 0f, 0f));
     }
 
     /// <inheritdoc/>

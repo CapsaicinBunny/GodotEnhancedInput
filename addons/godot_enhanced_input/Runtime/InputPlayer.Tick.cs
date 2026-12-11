@@ -687,7 +687,7 @@ internal partial class InputPlayer
             if (entry.Context.BlockLowerPriority && _blockRank == int.MaxValue) _blockRank = entry.Rank;
 
         foreach (var pair in _injections)
-            if (pair.Value.Continuous || pair.Value.HasPeak) AddTickAction(pair.Key);
+            if (pair.Value.IsHeld || pair.Value.HasPeak) AddTickAction(pair.Key);
 
         // Bound state is owned by the current programs. Only look for detached states when one exists.
         if (_states.Count == _plannedStateCount) return;
@@ -1073,7 +1073,7 @@ internal partial class InputPlayer
         foreach (var (action, injection) in _injections)
         {
             injection.EndTick();
-            if (!injection.Continuous && !injection.HasPeak) _retiredActions.Add(action);
+            if (!injection.IsHeld && !injection.HasPeak) _retiredActions.Add(action);
         }
         foreach (var action in _retiredActions) _injections.Remove(action);
         _retiredActions.Clear();

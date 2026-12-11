@@ -80,15 +80,52 @@ public abstract partial class TouchControl : Control
     }
 
     // Ends a press that will not be released where it started: its pointers are let go without writing, and what the
-    // control held on its user is cut off, never released.
+    // control held on its user is cut off, never released. A control it holds through a handle is cut off for this
+    // control only: another control holding the same name goes on.
     private void CutOff(InputEndReason reason)
     {
         if (Pointers.Count == 0) return;
         var writer = Writer;
         _writer = default;   // the pointers' ends write nowhere
         ReleaseAll();
-        if (writer == null) return;
-        foreach (var name in WrittenControls) writer.CancelVirtualControl(name, reason);
+        foreach (var name in WrittenControls)
+        {
+            if (_holds.Remove(name, out var hold)) hold.Cancel(reason);
+            else writer?.CancelVirtualControl(name, reason);
+        }
+        foreach (var hold in _holds.Values) hold.Cancel(reason);
+        _holds.Clear();
+    }
+
+    // This control's holds on virtual controls, by name.
+    private readonly Dictionary<string, VirtualControlHandle> _holds = new();
+
+    /// <summary>
+    /// Holds a virtual control at <paramref name="value"/> on <see cref="Writer"/>, through a handle of this control's own
+    /// (<see cref="InputUser.HoldVirtualControl(string, Vector4)"/>): controls sharing a name each hold it, and one letting go
+    /// does not release the others. Changes the value when the control already holds it.
+    /// </summary>
+    protected void HoldControl(string name, Vector4 value)
+    {
+        if (string.IsNullOrEmpty(name)) return;
+        if (_holds.TryGetValue(name, out var hold) && hold.SetValue(value)) return;
+        var writer = Writer;
+        if (writer == null)
+        {
+            _holds.Remove(name);
+            return;
+        }
+        _holds[name] = writer.HoldVirtualControl(name, value);
+    }
+
+    /// <summary>
+    /// Lets go of a virtual control <see cref="HoldControl"/> holds: it gives what other contributors hold, or zero (a
+    /// release). While the control is being cut off, this does nothing: the cut-off cancels the hold instead.
+    /// </summary>
+    protected void LetGoControl(string name)
+    {
+        if (string.IsNullOrEmpty(name) || Writer == null || !_holds.Remove(name, out var hold)) return;
+        hold.Release();
     }
 
     /// <summary>Keep the control inside the screen's safe area (notches, rounded corners, system bars). On by default.</summary>

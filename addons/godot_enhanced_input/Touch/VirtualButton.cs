@@ -3,8 +3,8 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// An on-screen button. Writes 1 to its virtual control while any finger that started on it is down,
-/// and 0 when the last one lifts. Triggers on the bound action decide what a press means.
+/// An on-screen button. Holds its virtual control at 1 while any finger that started on it is down, and lets go when the
+/// last one lifts (buttons sharing a name each hold it: the control is 0 once all are up). Triggers on the bound action decide what a press means.
 /// </summary>
 [Tool]
 [GlobalClass]
@@ -31,14 +31,14 @@ public partial class VirtualButton : TouchControl
     /// <inheritdoc/>
     protected override bool OnPointerDown(int pointer, Vector2 localPosition)
     {
-        Writer?.SetVirtualControl(ControlName, 1f);
+        HoldControl(ControlName, new Vector4(1f, 0f, 0f, 0f));
         return true;
     }
 
     /// <inheritdoc/>
     protected override void OnPointerUp(int pointer)
     {
-        if (Pointers.Count == 0) Writer?.SetVirtualControl(ControlName, 0f);
+        if (Pointers.Count == 0) LetGoControl(ControlName);
     }
 
     /// <inheritdoc/>
