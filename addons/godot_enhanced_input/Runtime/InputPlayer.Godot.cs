@@ -39,7 +39,7 @@ internal partial class InputPlayer
         var data = physics ? _physicsData : _processData;
         if (data == null)
         {
-            data = new FrameData(loop);
+            data = new FrameData(loop) { InputTime = InputTime };   // the time of the facts it starts with, not "never"
             if (_tick > 0)
                 foreach (var pair in _states)
                     if (pair.Value.LastTick == _tick) data.Seed(pair.Key, pair.Value, _tick, this);
@@ -84,7 +84,7 @@ internal partial class InputPlayer
     {
         var data = loop == InputLoop.Physics ? _physicsData : _processData;
         if (data == null) return;
-        data.Publish(_states.Values, Raw, IsInstanceValid(_host) ? _host : null);
+        data.Publish(_states.Values, Raw, IsInstanceValid(_host) ? _host : null, InputTime);
     }
 
     /// <summary>

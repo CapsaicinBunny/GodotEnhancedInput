@@ -82,6 +82,8 @@ default; Implicit to require it beside other triggers, Blocker to stop them). Wi
 enough, as in a binding's own set: use it for a group that is itself implicit or a blocker ("a hold or a double tap,
 counted as one requirement").
 
+The dock's Graph tab and the Mappings list show a group by how it combines and what it holds: "All of Hold, Direction", with a group inside it in brackets and a disabled trigger marked "(off)". A group that is required (Implicit) or blocks (Blocker) also says so in the Mappings list.
+
 Groups nest, each trigger in them keeps its own memory (also the same trigger resource in two slots), and a disabled
 trigger is left out; a group with nothing enabled fires while its value is non-zero, like an empty set, and a blocker
 group with nothing enabled never blocks. An action with a group is evaluated at every step of a tick, so triggers can
@@ -163,6 +165,11 @@ Phases and events are not changed — the release still completes the action, so
 read from the release keeps working. To buffer in data instead, put a `BufferTrigger` on the binding:
 the action then stays triggered for the window and `jump.ConsumeTriggered()` needs no window.
 `ActionSnapshot.ActivationCount` and `LastTriggeredTime` hold the activation count and time.
+
+In `_PhysicsProcess`, read the buffer through the loop's frame: `user.Physics.ConsumeTriggered(jumpAction, 0.15)` (GDScript
+`user.physics.consume_triggered(jump_action, 0.15)`) uses only what that frame published, so a press that arrived after
+the publication waits for the next physics step instead of being taken early. Consumption is shared: an activation
+used through a frame is used for the user and the other loop too.
 
 ## Tap and hold on one key
 

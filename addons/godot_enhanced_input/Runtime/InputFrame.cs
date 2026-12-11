@@ -140,6 +140,43 @@ public sealed partial class InputFrame : RefCounted
     }
 
     // ------------------------------------------------------------------
+    //  Input buffering, as of the publication
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Input buffering as this frame saw it: whether the action became triggered within <paramref name="seconds"/> of
+    /// input time before the publication (or was triggered at it), and that activation has not been consumed. The
+    /// consumption is the user's, shared with <see cref="InputUser.ConsumeTriggered"/> and the other loop's frame.
+    /// </summary>
+    public bool WasTriggeredWithin(EnhancedInputAction action, double seconds) => Buffered(action, seconds, out _, out _);
+
+    /// <summary>
+    /// Input buffering, once per activation, as this frame saw it: true when <see cref="WasTriggeredWithin"/>, and that
+    /// activation is then used up for the user (both loops and <see cref="InputUser.ConsumeTriggered"/>). Only what the
+    /// frame published is used up: an activation that came after the publication is still there for the next one, so a
+    /// physics step never takes a press its frame has not shown yet. False for a closed or closing user.
+    /// </summary>
+    public bool ConsumeTriggered(EnhancedInputAction action, double withinSeconds = 0.0)
+    {
+        if (!Buffered(action, withinSeconds, out var state, out ulong activation) || _owner is { IsOpen: false }) return false;
+        if (state.ConsumedActivation < activation) state.ConsumedActivation = activation;
+        return true;
+    }
+
+    // The published activation of the action that buffering may use, and the live state that keeps its consumption.
+    private bool Buffered(EnhancedInputAction action, double seconds, out ActionState state, out ulong activation)
+    {
+        state = null;
+        var facts = Facts(action);
+        activation = facts.ActivationCount;
+        if (activation == 0 || !IsInstanceValid(_runtime) || !_runtime.TryPeekState(action, out state)) return false;
+        // Consumed up to it or past it (a newer activation used live, or a cut-off forgot it): not again.
+        if (state.ConsumedActivation >= activation) return false;
+        return facts.Phase == TriggerPhase.Triggered
+               || Live.InputTime - facts.LastTriggeredTime <= Math.Max(0.0, seconds) + 1e-9;
+    }
+
+    // ------------------------------------------------------------------
     //  GDScript (api-proposal.md §5): the user's readers, for this frame. An action is the resource, its id or its name.
     // ------------------------------------------------------------------
 
@@ -171,6 +208,12 @@ public sealed partial class InputFrame : RefCounted
 
     /// <summary>GDScript: the action was canceled or cut off since the previous publication.</summary>
     public bool was_canceled(Variant action) => A(action, "was_canceled") is { } a && WasCanceled(a);
+
+    /// <summary>GDScript: input buffering as of the publication (<see cref="WasTriggeredWithin"/>).</summary>
+    public bool was_triggered_within(Variant action, double seconds) => A(action, "was_triggered_within") is { } a && WasTriggeredWithin(a, seconds);
+
+    /// <summary>GDScript: input buffering, once per activation, as of the publication (<see cref="ConsumeTriggered"/>).</summary>
+    public bool consume_triggered(Variant action, double within_seconds) => A(action, "consume_triggered") is { } a && ConsumeTriggered(a, within_seconds);
 
     /// <summary>GDScript: the action's phase at the publication (0 idle, 1 ongoing, 2 triggered).</summary>
     public int get_phase(Variant action) => A(action, "get_phase") is { } a ? (int)GetPhase(a) : 0;
@@ -345,6 +388,9 @@ internal sealed class FrameData
 
     public ulong Epoch { get; private set; }
 
+    /// <summary>The player's input time at the publication (input buffering measures windows from it).</summary>
+    public double InputTime { get; set; } = double.NegativeInfinity;
+
     // The facts of actions whose state the runtime retired (#27), taken once when they retired: a retired state is idle
     // and is never evaluated, so its facts stay as they were until it is brought back, and then a publication captures
     // it again (and shadows this). Kept weakly, as the runtime keeps the retired state.
@@ -435,9 +481,10 @@ internal sealed class FrameData
     }
 
     /// <summary>Publishes the frame's events and facts together.</summary>
-    public void Publish(Dictionary<EnhancedInputAction, ActionState>.ValueCollection states, RawInputState raw, EnhancedInput host)
+    public void Publish(Dictionary<EnhancedInputAction, ActionState>.ValueCollection states, RawInputState raw, EnhancedInput host, double inputTime)
     {
         BeginPublish();
+        InputTime = inputTime;
         bool physics = Loop == InputLoop.Physics;
         bool fixedChannels = !raw.HasUnorderedKeyboardMouseValue;
         InputDeviceInfo keyboardMouse = null;

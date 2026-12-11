@@ -210,7 +210,10 @@ public sealed partial class InputUser
         return _ => callback();
     }
 
-    /// <summary>Ends every subscription to one action.</summary>
+    /// <summary>
+    /// Ends every subscription to one action, whoever made it. A forceful operation: to end only your own callbacks, release
+    /// their <see cref="ActionSubscription"/> or the <see cref="InputScope"/> that keeps them.
+    /// </summary>
     public void UnbindAll(EnhancedInputAction action)
     {
         ArgumentNullException.ThrowIfNull(action);
