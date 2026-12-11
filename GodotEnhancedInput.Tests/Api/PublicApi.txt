@@ -2518,6 +2518,7 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public GodotEnhancedInput.InputUser get_user()
   public GodotEnhancedInput.TriggerPhase GetPhase(GodotEnhancedInput.EnhancedInputAction action)
   public T Read<T>(GodotEnhancedInput.EnhancedInputAction action)
+  public bool ConsumeTriggered(GodotEnhancedInput.EnhancedInputAction action, double withinSeconds = 0)
   public bool IsInputDown(GodotEnhancedInput.EnhancedInputAction action)
   public bool IsTriggered(GodotEnhancedInput.EnhancedInputAction action)
   public bool TryRead<T>(GodotEnhancedInput.EnhancedInputAction action, out T value)
@@ -2528,6 +2529,8 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public bool WasReleased(GodotEnhancedInput.EnhancedInputAction action)
   public bool WasStarted(GodotEnhancedInput.EnhancedInputAction action)
   public bool WasTriggered(GodotEnhancedInput.EnhancedInputAction action)
+  public bool WasTriggeredWithin(GodotEnhancedInput.EnhancedInputAction action, double seconds)
+  public bool consume_triggered(Godot.Variant action, double within_seconds)
   public bool get_bool(Godot.Variant action)
   public bool has_value(Godot.Variant action)
   public bool is_input_down(Godot.Variant action)
@@ -2538,6 +2541,7 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public bool was_released(Godot.Variant action)
   public bool was_started(Godot.Variant action)
   public bool was_triggered(Godot.Variant action)
+  public bool was_triggered_within(Godot.Variant action, double seconds)
   public float get_axis(Godot.Variant action)
   public float get_float(Godot.Variant action)
   public int get_int(Godot.Variant action)
@@ -3136,6 +3140,8 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public .ctor()
   public Godot.Collections.Array get_all_states()
   public Godot.Collections.Array<GodotEnhancedInput.EnhancedInputMappingContext> get_contexts()
+  public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_owned_devices()
+  public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_usable_devices()
   public Godot.Collections.Array<GodotEnhancedInput.InputRouteConflict> try_set_route(GodotEnhancedInput.InputRoute route)
   public Godot.Collections.Dictionary get_custom(Godot.Variant action)
   public Godot.Collections.Dictionary get_pen(Godot.Variant action)
@@ -3235,6 +3241,8 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public GodotEnhancedInput.VirtualControlHandle hold_virtual_control(string name, Godot.Variant value)
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionSnapshot> GetAllStates()
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.EnhancedInputMappingContext> Contexts { get; }
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputDeviceInfo> GetOwnedDevices()
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputDeviceInfo> GetUsableDevices()
   public T Read<T>(GodotEnhancedInput.EnhancedInputAction action)
   public bool ConsumeTriggered(GodotEnhancedInput.EnhancedInputAction action, double withinSeconds = 0)
   public bool EmitActionSignals { get; set; }
@@ -3598,19 +3606,24 @@ sealed class GodotEnhancedInput.InputUserProfiles : Godot.RefCounted
   public GodotEnhancedInput.InputProfile Current { get; set; }
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
+  public GodotEnhancedInput.ProfileLoadStatus LastLoadStatus { get; }
   public System.Collections.Generic.IReadOnlyList<string> GetPresets()
+  public System.Collections.Generic.IReadOnlyList<string> LastLoadWarnings { get; }
   public System.Collections.Generic.IReadOnlyList<string> List()
   public bool ApplyPreset(string nameOrPath, bool replace = false)
   public bool Delete(string name)
   public bool ImportPreset(string path, bool replace = false)
+  public bool IsIdPersistent { get; }
   public bool Load(string path = null)
   public bool LoadNamed(string name)
   public bool apply_preset(string name_or_path, bool replace)
   public bool delete(string name)
   public bool import_preset(string path, bool replace)
+  public bool is_id_persistent()
   public bool load(string path)
   public bool load_named(string name)
   public int export(string path)
+  public int get_last_load_status()
   public int save(string path)
   public int save_as(string name)
   public string DefaultPath { get; }
@@ -3619,6 +3632,7 @@ sealed class GodotEnhancedInput.InputUserProfiles : Godot.RefCounted
   public string get_default_path()
   public string get_folder()
   public string get_id()
+  public string[] get_last_load_warnings()
   public string[] get_presets()
   public string[] list()
 sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
@@ -4184,6 +4198,13 @@ class GodotEnhancedInput.PressNode : GodotEnhancedInput.InputStepNode
 class GodotEnhancedInput.PressedTrigger : GodotEnhancedInput.InputTrigger
   protected override GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
   public .ctor()
+enum GodotEnhancedInput.ProfileLoadStatus : int
+  None = 0
+  Loaded = 1
+  Missing = 2
+  Unreadable = 3
+  NotAProfile = 4
+  UnsupportedFormat = 5
 sealed class GodotEnhancedInput.ProfiledAction
   public .ctor()
   public Godot.Vector4 Combined { get; set; }

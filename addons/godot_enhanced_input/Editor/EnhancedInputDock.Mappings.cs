@@ -572,6 +572,12 @@ public partial class EnhancedInputDock
             string text = $"{mode}: {condition.Condition?.Describe() ?? "(no condition)"}";
             return condition.CheckAt == ConditionCheck.AtPress ? text + " · checked at press" : text;
         }
+        // A trigger group by how its triggers combine and which they are: "All of Hold, Tap".
+        if (item is TriggerGroup group)
+        {
+            string text = SequenceWorkspace.TriggerLabel(group);
+            return group.GroupRole == TriggerRole.Explicit ? text : $"{text} · {group.GroupRole.ToString().ToLowerInvariant()}";
+        }
         Resource fresh = null;
         try { fresh = Activator.CreateInstance(item.GetType()) as Resource; }
         catch (Exception) { /* a type that cannot be created fresh: every setting counts as its own */ }

@@ -85,13 +85,41 @@ internal partial class InputPlayer
         set => _profileId = value;
     }
 
+    /// <summary>The profile id was made from the user's slot (none was given): it is not the same from one run to the next.</summary>
+    internal bool ProfileIdGenerated { get; set; }
+
+    private bool _warnedGeneratedProfileId;
+
+    /// <summary>How the last load went, and what it warned about (entries skipped, why nothing loaded).</summary>
+    internal ProfileLoadStatus LastProfileLoadStatus { get; private set; }
+
+    internal IReadOnlyList<string> LastProfileLoadWarnings => _lastProfileLoadWarnings;
+
+    private readonly List<string> _lastProfileLoadWarnings = new();
+
     /// <summary>Saves the profile (to <see cref="DefaultProfilePath"/> when no path is given).</summary>
-    public Error SaveProfile(string path = null) => Profile.Save(path ?? DefaultProfilePath);
+    public Error SaveProfile(string path = null)
+    {
+        if (path == null) WarnIfProfileIdGenerated();
+        return Profile.Save(path ?? DefaultProfilePath);
+    }
+
+    // Saving under a made-up id stores rebinds a later run will not find: said once per user.
+    private void WarnIfProfileIdGenerated()
+    {
+        if (!ProfileIdGenerated || _warnedGeneratedProfileId) return;
+        _warnedGeneratedProfileId = true;
+        GD.PushWarning($"[GodotEnhancedInput] Saving the input profile under the id \"{ProfileId}\", which was made from the user's slot: "
+                       + "a later run may give it to another user, or none. Give users a stable InputUserOptions.ProfileId "
+                       + "(InputUserNode.ProfileId) to keep their rebinds.");
+    }
 
     /// <summary>Loads a profile and uses it. Returns false (and keeps the current one) if the file is missing or unreadable.</summary>
     public bool LoadProfile(string path = null)
     {
-        var loaded = InputProfile.Load(path ?? DefaultProfilePath);
+        _lastProfileLoadWarnings.Clear();
+        var loaded = InputProfile.Load(path ?? DefaultProfilePath, _lastProfileLoadWarnings, out var status);
+        LastProfileLoadStatus = status;
         if (loaded == null) return false;
         Profile = loaded;
         return true;
@@ -405,6 +433,7 @@ internal partial class InputPlayer
     /// <summary>Saves the current profile under a name (e.g. "default", "left-handed", "couch").</summary>
     public Error SaveProfileAs(string name)
     {
+        WarnIfProfileIdGenerated();
         if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(new[] { '/', '\\', ':', '.' }) >= 0) return Error.InvalidParameter;
         Profile.Name = name;
         return Profile.Save($"{ProfileFolder}/{name}.json");

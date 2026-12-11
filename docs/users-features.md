@@ -12,7 +12,10 @@ belongs to the user whose bindings, settings and devices it operates on.
    capture completion, cancellation and conflicts so the user can retry. For a
    direct assignment, call `Rebind` with your chosen conflict policy and scope.
 4. Save the user's profile after confirming changes. Set a stable `ProfileId` when
-   creating the user so you can load it again in a later session.
+   creating the user so you can load it again in a later session. Without one the id is made from the user's slot
+   (`user.Profiles.IsIdPersistent` is false), and saving under it warns once. After a load,
+   `user.Profiles.LastLoadStatus` says whether it loaded, found no file, could not read it, found something that is
+   not a profile, or found a newer format; `LastLoadWarnings` lists the entries it skipped.
 
 # [C#](#tab/csharp)
 

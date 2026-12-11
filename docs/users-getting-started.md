@@ -55,6 +55,32 @@ The node creates the user as it enters the tree and closes it on exit. A window 
 alone covers keyboard, mouse and touch. To include a gamepad, add it to the user's route
 or give the pad its own user. See [device routing](users-routing.md).
 
+## Tie input to a node
+
+Subscribe and hold contexts through a scope owned by the node that needs them. The scope releases everything it holds
+when the node leaves the tree, so a freed character never leaves callbacks or contexts behind:
+
+# [C#](#tab/csharp)
+
+```csharp
+public override void _Ready()
+{
+    var scope = user.CreateScope(this);
+    scope.OnTriggered(jump, Jump);
+    scope.PushContext(onFoot);
+}
+```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+func _ready() -> void:
+    var scope := user.create_scope(self)
+    scope.on_triggered(jump, _jump)
+    scope.push_context(on_foot)
+```
+
+---
 ## Add a menu context
 
 Keep a context handle while a menu is open. This example gives the menu a higher

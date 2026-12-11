@@ -84,6 +84,24 @@ public partial class SequenceWorkspace
     private readonly Dictionary<string, (Color Colour, bool Wide)> _blockLooks = new();
     private readonly Dictionary<StringName, string> _nodeKeys = new();
 
+    // A trigger's block caption: its name, marked when disabled; a group says how its triggers combine and lists them
+    // (a group inside one in brackets, a group met again inside itself as "…").
+    internal static string TriggerLabel(InputTrigger trigger) => TriggerLabel(trigger, 0);
+
+    private static string TriggerLabel(InputTrigger trigger, int depth)
+    {
+        if (trigger == null) return "(empty)";
+        string name = InspectorName(trigger.GetType());
+        if (trigger is TriggerGroup group)
+        {
+            var parts = group.Triggers.Count == 0 || depth > 3
+                ? (group.Triggers.Count == 0 ? "nothing" : "…")
+                : string.Join(", ", group.Triggers.Select(t => t is TriggerGroup ? $"[{TriggerLabel(t, depth + 1)}]" : TriggerLabel(t, depth + 1)));
+            name = $"{(group.Mode == TriggerGroupMode.All ? "All" : "Any")} of {parts}";
+        }
+        return trigger.Enabled ? name : name + " (off)";
+    }
+
     private static string RoleOf(InputTrigger trigger) => trigger.Role switch
     {
         TriggerRole.Implicit => "required",
@@ -446,7 +464,7 @@ public partial class SequenceWorkspace
             if (trigger is SequenceTrigger) continue;
             var item = new GraphItem($"t{key}|{t}", GraphKind.Trigger, path, binding, t, trigger);
             int index = t;
-            triggerBlocks.Add(Block(item, trigger == null ? "(empty)" : InspectorName(trigger.GetType()), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger,
+            triggerBlocks.Add(Block(item, trigger == null ? "(empty)" : TriggerLabel(trigger), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger,
                 () => { _selectedKey = string.Empty; EditList(item, true, "Remove trigger", l => l.RemoveAt(index)); }));
         }
         node.AddChild(Group("Triggers", ui.Trigger, anchor => OpenChainList(anchor, null, inputItem, -1, modifiers: false), triggerBlocks));
@@ -675,7 +693,7 @@ public partial class SequenceWorkspace
                 var trigger = list[i];
                 int index = i;
                 var sub = item with { Key = $"{item.Key}|t{i}", Kind = GraphKind.StepTrigger, Target = trigger, Sub = i };
-                blocks.Add(Block(sub, trigger == null ? "(empty)" : InspectorName(trigger.GetType()), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger,
+                blocks.Add(Block(sub, trigger == null ? "(empty)" : TriggerLabel(trigger), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger,
                     () => SetStepTriggers(sub, triggerStep, l => l.RemoveAt(index), "Remove trigger")));
             }
             column.AddChild(Group("Triggers", ui.Trigger, anchor => PickStepTrigger(anchor, item, triggerStep), blocks));
@@ -1028,7 +1046,7 @@ public partial class SequenceWorkspace
             var trigger = ownTriggers[t];
             var item = new GraphItem($"at{t}", GraphKind.ActionTrigger, null, null, t, trigger);
             int index = t;
-            triggerBlocks.Add(Block(item, trigger == null ? "(empty)" : InspectorName(trigger.GetType()), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger,
+            triggerBlocks.Add(Block(item, trigger == null ? "(empty)" : TriggerLabel(trigger), trigger == null ? string.Empty : RoleOf(trigger), ui.Trigger,
                 () => { _selectedKey = string.Empty; EditList(item, true, "Remove trigger", l => l.RemoveAt(index)); }));
         }
         master.AddChild(Group("Triggers", ui.Trigger, anchor => OpenChainList(anchor, null, actionItem, -1, modifiers: false), triggerBlocks));

@@ -84,7 +84,7 @@ internal partial class InputPlayer
     {
         var data = loop == InputLoop.Physics ? _physicsData : _processData;
         if (data == null) return;
-        data.Publish(_states.Values, Raw, IsInstanceValid(_host) ? _host : null);
+        data.Publish(_states.Values, Raw, IsInstanceValid(_host) ? _host : null, InputTime);
     }
 
     /// <summary>

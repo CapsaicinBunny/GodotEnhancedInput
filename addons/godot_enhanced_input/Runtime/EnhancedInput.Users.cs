@@ -47,6 +47,7 @@ public partial class EnhancedInput
             Name = $"User{state.Id.Slot}_{state.Id.Generation}",
             PlayerIndex = -1,
             ProfileId = string.IsNullOrEmpty(options?.ProfileId) ? $"user_{state.Id.World}_{state.Id.Slot}_{state.Id.Generation}" : options.ProfileId,
+            ProfileIdGenerated = string.IsNullOrEmpty(options?.ProfileId),
             UseEventTimes = TickMode != TickMode.Manual,
             AcceptKeyboardMouse = false,
             AcceptTouch = false,

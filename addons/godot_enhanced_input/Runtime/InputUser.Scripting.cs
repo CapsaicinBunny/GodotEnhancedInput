@@ -64,6 +64,12 @@ public sealed partial class InputUser
     /// <summary>GDScript: whether anything gives the user input from Godot (<see cref="HasDevices"/>).</summary>
     public bool has_devices() => HasDevices;
 
+    /// <summary>GDScript: the devices the user owns now (<see cref="GetOwnedDevices"/>).</summary>
+    public Godot.Collections.Array<InputDeviceInfo> get_owned_devices() => new(GetOwnedDevices());
+
+    /// <summary>GDScript: the connected devices the user may read now (<see cref="GetUsableDevices"/>).</summary>
+    public Godot.Collections.Array<InputDeviceInfo> get_usable_devices() => new(GetUsableDevices());
+
     /// <summary>GDScript: ends the user (idempotent).</summary>
     public void close() => Close();
 
@@ -282,10 +288,10 @@ public sealed partial class InputUser
     public ContextHandle switch_context(Variant from, Variant to)
         => Try("switch_context", () => from.AsGodotObject() is ContextHandle handle ? SwitchContext(handle, Context(to)) : SwitchContext(Context(from), Context(to)));
 
-    /// <summary>GDScript: ends a context's activation for every holder. False when it was not active.</summary>
+    /// <summary>GDScript: ends a context's activation for every holder, whoever pushed it (forceful: release your own handle or scope to end only yours). False when it was not active.</summary>
     public bool remove_context(Variant context) => Try("remove_context", () => RemoveContext(Context(context)));
 
-    /// <summary>GDScript: ends every context's activation.</summary>
+    /// <summary>GDScript: ends every context's activation, for every holder (forceful: release your own handles or scope to end only yours).</summary>
     public bool clear_contexts() => Try("clear_contexts", () => { ClearContexts(); return true; });
 
     /// <summary>GDScript: the active contexts, highest priority first.</summary>
@@ -368,7 +374,7 @@ public sealed partial class InputUser
         return Live.Runtime.BindScript(action, events, callable, withArgs);
     }
 
-    /// <summary>GDScript: ends every subscription to one action.</summary>
+    /// <summary>GDScript: ends every subscription to one action, whoever made it (forceful: release your own subscription or scope to end only yours).</summary>
     public bool unbind_all(Variant action) => A(action, "unbind_all") is { } a && Try("unbind_all", () => { UnbindAll(a); return true; });
 
     /// <summary>GDScript: whether the action signals are emitted.</summary>
