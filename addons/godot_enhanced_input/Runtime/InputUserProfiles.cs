@@ -72,7 +72,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
 
     /// <summary>
     /// Saves the profile under a name in <see cref="Folder"/>; the profile takes the name only when saved.
-    /// <see cref="Error.InvalidParameter"/> for a blank name or one with a folder separator, colon or dot.
+    /// <see cref="Error.InvalidParameter"/> for a blank name or one with a folder separator or colon.
     /// </summary>
     [UserChange]
     public Error SaveAs(string name) => _a.Changing().SaveProfileAs(name);

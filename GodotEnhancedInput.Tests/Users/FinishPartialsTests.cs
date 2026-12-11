@@ -268,7 +268,7 @@ public sealed class FinishPartialsTests
             File.Exists(bobsFile).Should().BeTrue();
             alice.Current.Name = "mine";
 
-            foreach (var name in new[] { "", "  ", null, "..", "../gei-test-bob/main", "..\\gei-test-bob\\main", "a/b", "c:main", "main.json" })
+            foreach (var name in new[] { "", "  ", null, "../gei-test-bob/main", "..\\gei-test-bob\\main", "a/b", "c:main" })
             {
                 alice.LoadNamed(name).Should().BeFalse(name ?? "null");
                 alice.LastLoadStatus.Should().Be(ProfileLoadStatus.InvalidName, name ?? "null");
@@ -278,11 +278,17 @@ public sealed class FinishPartialsTests
             alice.Current.Name.Should().Be("mine", "nothing was loaded, and a refused save does not rename");
             File.Exists(bobsFile).Should().BeTrue("another user's profile is out of reach");
 
+            alice.LoadNamed("..").Should().BeFalse();
+            alice.LastLoadStatus.Should().Be(ProfileLoadStatus.Missing, "\"..\" alone is a file name in the folder, not a step out of it");
             alice.LoadNamed("main").Should().BeFalse("alice has no profile of that name");
             alice.LastLoadStatus.Should().Be(ProfileLoadStatus.Missing);
             alice.SaveAs("left-handed").Should().Be(Error.Ok);
             alice.LoadNamed("left-handed").Should().BeTrue();
             alice.Delete("left-handed").Should().BeTrue();
+            alice.SaveAs("my.backup").Should().Be(Error.Ok, "a dot stays in the folder");
+            alice.List().Should().Contain("my.backup");
+            alice.LoadNamed("my.backup").Should().BeTrue("every listed name loads");
+            alice.Delete("my.backup").Should().BeTrue();
             bob.Delete("main").Should().BeTrue();
         }
         finally

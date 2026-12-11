@@ -16,7 +16,7 @@ public enum ProfileLoadStatus
     /// <summary>The profile was written in a format this version does not read (a newer one): the current profile was kept.</summary>
     UnsupportedFormat = 5,
     /// <summary>
-    /// A named load was given a name no profile can have (blank, or with a folder separator, colon or dot): nothing was
+    /// A named load was given a name no profile can have (blank, or with a folder separator or colon): nothing was
     /// read, and the current profile was kept.
     /// </summary>
     InvalidName = 6,

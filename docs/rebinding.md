@@ -225,7 +225,7 @@ part (`Slots[i].Name`: "−X (left)") and where the source keeps it (`Stored`).
 ## Named profiles and presets
 
 Each player can keep several profiles — "default", "left-handed", "couch" — in
-`user.Profiles.Folder` (`user://input/<ProfileId>/`). A name cannot be blank or hold a folder separator, colon or dot,
+`user.Profiles.Folder` (`user://input/<ProfileId>/`). A name cannot be blank or hold a folder separator or colon,
 so `SaveAs`, `LoadNamed` and `Delete` stay in that folder; to read or write a file elsewhere, use `Load`, `Save` or
 `Export` with a path:
 

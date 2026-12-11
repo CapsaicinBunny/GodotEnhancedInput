@@ -429,11 +429,13 @@ internal partial class InputPlayer
         return names;
     }
 
-    private static readonly char[] NotInProfileNames = { '/', '\\', ':', '.' };
+    private static readonly char[] NotInProfileNames = { '/', '\\', ':' };
 
     /// <summary>
-    /// Whether a name can name a profile in <see cref="ProfileFolder"/>: not blank, and no folder separator, drive colon or
-    /// dot, so it cannot reach outside the folder ("..", "../other-user/x"). Saving, loading and deleting by name all check it.
+    /// Whether a name can name a profile in <see cref="ProfileFolder"/>: not blank, and no folder separator or drive colon,
+    /// so it cannot reach outside the folder ("../other-user/x"; ".." alone is the file "...json" in it). Dots are allowed,
+    /// so every name <see cref="ListProfiles"/> gives ("my.backup") loads and deletes. Saving, loading and deleting by
+    /// name all check it.
     /// </summary>
     internal static bool IsValidProfileName(string name)
         => !string.IsNullOrWhiteSpace(name) && name.IndexOfAny(NotInProfileNames) < 0;
