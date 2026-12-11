@@ -144,6 +144,55 @@ public sealed class PromptChangeTests
     }
 
     [Fact]
+    public void AContextPushedFromAnActionCallback_IsSignaledInThatTick_WithTheNewText()
+    {
+        using var s = new Setup();
+        var openMenu = Make.Action("prompt_change_open_menu");
+        s.Game.Add(openMenu, InputSource.ForKey(Key.M));
+        s.Host.Tick(Rig.Dt);   // the edit's own change
+        s.Raised = 0;
+        string seen = null;
+        s.User.Prompts.Changed += () => seen = s.User.Prompts.Text(s.Jump);
+        s.User.ActionTriggered += action => { if (action == openMenu) s.User.PushContext(s.Menu, priority: 100); };
+
+        s.User.Feed(Rig.KeyEvent(Key.M, true));
+        s.Host.Tick(Rig.Dt);   // the callback pushes mid-tick; the plan is rebuilt in the same tick
+
+        Assert.Equal(1, s.Raised);
+        Assert.Equal("Enter / Space", seen);
+        s.Host.Tick(Rig.Dt);
+        Assert.Equal(1, s.Raised);
+    }
+
+    [Fact]
+    public void AHandler_ClosingTheUser_FinishesWhenTheTickEnds()
+    {
+        using var s = new Setup();
+        bool openInHandler = false;
+        s.User.Prompts.Changed += () => { s.User.Close(); openInHandler = s.User.State.Runtime != null; };
+        s.User.PushContext(s.Menu);
+        s.Host.Tick(Rig.Dt);
+        Assert.True(openInHandler, "the runtime is kept until its tick returns to the host");
+        Assert.False(s.User.IsOpen);
+        Assert.Null(s.User.State.Runtime);
+        s.Host.Tick(Rig.Dt);   // and the host goes on
+    }
+
+    [Fact]
+    public void AHandler_TickingTheHost_IsIgnored()
+    {
+        using var s = new Setup();
+        var runtime = s.User.State.Runtime;
+        ulong ticks = runtime.TickCount;
+        int ignored = runtime.ReentrantTicksIgnored;
+        s.User.Prompts.Changed += () => s.Host.Tick(Rig.Dt);
+        s.User.PushContext(s.Menu);
+        s.Host.Tick(Rig.Dt);
+        Assert.Equal(ticks + 1, runtime.TickCount);
+        Assert.Equal(ignored + 1, runtime.ReentrantTicksIgnored);
+    }
+
+    [Fact]
     public void AJoypadConnecting_OrTheRoutesPads_RaiseIt()
     {
         var host = new EnhancedInput { TickMode = TickMode.Manual, IsMainHost = false };

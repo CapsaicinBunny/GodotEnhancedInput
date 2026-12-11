@@ -49,8 +49,8 @@ update_prompts()   # once now, for what is already active
 
 ---
 
-`Changed` is raised at the end of a tick in which anything a prompt is read from changed, **at most once per
-tick**, however many changes the tick saw:
+`Changed` is raised at the end of a tick in which one of these changed, **at most once per tick**, however many
+changes the tick saw:
 
 | Change | Examples |
 |---|---|
@@ -67,6 +67,18 @@ tick**, however many changes the tick saw:
 - `user.Prompts.Version` (GDScript `get_version()`) counts how often `Changed` was raised: a UI that polls
   instead of connecting compares it with the version it drew.
 - A closed user raises nothing, and its version reads 0.
+- Handlers run as action callbacks do: closing the user from one finishes when its tick returns, and a nested
+  `Tick` is ignored. In C#, `Changed` is a Godot signal of the `user.Prompts` object, like `InputDeviceChanged`:
+  disposing that object drops its handlers (unlike `DeviceSwitched`, which is kept with the user).
+
+Some changes are **not** seen, because the plugin does not own what changed. After one of them, call
+`user.RefreshBindings()`: prompts are signaled at the end of the next tick.
+
+- Godot's `InputMap` edited (`InputMap.ActionAddEvent` and the like) when a binding reads an `InputMapAction`
+  source: its prompt names the action's first event.
+- The OS keyboard layout switched: physical keys are named by what the layout prints on them.
+- An `InputSource` edited in place, the loaded configuration's `PromptIcons` replaced, or the host's
+  `DeviceProfiles` (button names) edited.
 
 The narrower signals stay: `InputDeviceChanged` for the device itself, `Rebinding.BindingsChanged` to save a
 profile, `Layouts.LayoutChanged` and `Modes.ModeChanged` for the settings they show.

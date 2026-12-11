@@ -43,7 +43,11 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// override, the icon set or the configuration that supplies it, the devices the user's route gives it, and a
     /// device connecting or disconnecting. It can be raised when the text stays the same. A change made between ticks
     /// is raised at the end of the next tick; the reads (<see cref="Text"/>, <see cref="List"/>...) answer for the
-    /// change at once.
+    /// change at once. Not seen: Godot's InputMap edited (InputMap action sources), the OS keyboard layout switched,
+    /// a source, the configuration's icons or the host's device profiles edited in place; call
+    /// <see cref="InputUser.RefreshBindings"/> after one. Handlers run like action callbacks (a Close from one finishes
+    /// when the tick ends). Like <see cref="InputDeviceChanged"/>, the handlers belong to this object: disposing it
+    /// drops them (unlike <see cref="DeviceSwitched"/>, kept with the user).
     /// </summary>
     [Signal] public delegate void ChangedEventHandler();
 

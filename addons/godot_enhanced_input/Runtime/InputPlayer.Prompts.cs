@@ -62,8 +62,13 @@ internal partial class InputPlayer
         if (_promptChanges == _promptChangesRaised || CallbacksSuspended) return;
         _promptChangesRaised = _promptChanges;
         PromptsVersion++;
+        // Busy while handlers run, as for every other callback: a Close from one is finished when the tick returns to
+        // the host, and a nested Tick is ignored.
+        _dispatching = true;
         try { PromptsChanged?.Invoke(); }
         catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] a PromptsChanged handler failed: {e}"); }
+        finally { _dispatching = false; }
+        RunAfterStep();   // a routing change a handler asked for commits now
     }
 
     // The kind of device (or the joypad) in use changed.
