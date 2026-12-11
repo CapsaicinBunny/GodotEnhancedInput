@@ -116,7 +116,8 @@ sample updated most recently, whichever contributor began first), and one handle
 The action ends only when the contributors gave input and give none any more: as a release (`Release`), or canceled with
 the reason (`Cancel`). Canceling a handle that gave nothing changes nothing. After a handle's cancel, input injected
 before the next tick starts a new activation on the tick after the canceled one ends, as with raw input. A handle
-begun, changed or ended while a tick runs (from a callback or a trigger) counts from the next tick. `StartInjecting` counts as one more
+begun, changed or ended while a tick runs (from a callback or a trigger) counts from the next tick, even when the
+callback also changes contexts; `ClearInput` is the exception and cuts every handle's input at once. `StartInjecting` counts as one more
 contributor and `StopInjecting` stops only that one. `ClearInput` and closing the user end every handle; an
 `InputScope` can keep handles so they are released with it, and `scope.BeginInjection` and `scope.HoldVirtualControl`
 make one kept in the scope. While a replay plays, live input is ignored and

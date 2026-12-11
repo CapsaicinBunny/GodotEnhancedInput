@@ -90,7 +90,7 @@ public sealed partial class InputUser
 
     /// <summary>Like <see cref="Read{T}"/>, but never throws for a conversion: false when there is no usable value.</summary>
     /// <exception cref="ArgumentNullException">No action.</exception>
-    public bool TryRead<T>(EnhancedInputAction action, out T value) => ValueReads.TryConvert(action, ValueFacts(action), out value, out Exception _);
+    public bool TryRead<T>(EnhancedInputAction action, out T value) => ValueReads.TryConvert(action, ValueFacts(action), out value);
 
     /// <summary>
     /// Like <see cref="TryRead{T}(EnhancedInputAction, out T)"/>, also saying why there is no usable value: no state (a

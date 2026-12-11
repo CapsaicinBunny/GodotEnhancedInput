@@ -63,6 +63,7 @@ internal partial class InputPlayer
         try
         {
             PrepareTick();
+            SnapshotInjections();
 
             // Input events, one at a time.
             int steps = 0;
@@ -674,6 +675,13 @@ internal partial class InputPlayer
         finally { InputSource.LeaveParts(); }
     }
 
+    // Once per tick, at its start: what handles give for the tick (and which are held off behind a handle's cut). Not
+    // part of PrepareTick, which a mid-tick replan runs again: a handle changed during the tick must stay unseen until the next.
+    private void SnapshotInjections()
+    {
+        foreach (var pair in _injections) pair.Value.BeginTick(HandleCutWaits(pair.Key));
+    }
+
     private void PrepareTick()
     {
         if (PlanIsStale()) CompilePlan();
@@ -687,10 +695,7 @@ internal partial class InputPlayer
             if (entry.Context.BlockLowerPriority && _blockRank == int.MaxValue) _blockRank = entry.Rank;
 
         foreach (var pair in _injections)
-        {
-            pair.Value.BeginTick(HandleCutWaits(pair.Key));
             if (pair.Value.IsHeld || pair.Value.HasPeak) AddTickAction(pair.Key);
-        }
 
         // Bound state is owned by the current programs. Only look for detached states when one exists.
         if (_states.Count == _plannedStateCount) return;

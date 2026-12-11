@@ -112,7 +112,7 @@ public sealed partial class InputFrame : RefCounted
 
     /// <summary>Like <see cref="Read{T}"/>, but false instead of an exception, and false when there is no usable value.</summary>
     public bool TryRead<T>(EnhancedInputAction action, out T value)
-        => ValueReads.TryConvert(action, Facts(action), out value, out Exception _);
+        => ValueReads.TryConvert(action, Facts(action), out value);
 
     /// <summary>Like <see cref="TryRead{T}(EnhancedInputAction, out T)"/>, also saying why there is no usable value (see <see cref="ReadStatus"/>).</summary>
     public bool TryRead<T>(EnhancedInputAction action, out T value, out ReadStatus status)

@@ -352,10 +352,17 @@ internal partial class InputPlayer : Node, ISourceReader
             Pending = default;
         }
 
-        /// <summary>Forgets everything injected (cut off); every handle ends.</summary>
+        /// <summary>
+        /// Forgets everything injected (cut off); every handle ends, and what they gave the tick under way goes too: a cut-off
+        /// of everything is seen at once, not on the next tick like a handle's own change.
+        /// </summary>
         public void Clear()
         {
             ClearUnowned();
+            _tickHandles = false;
+            _tickHandlesValue = default;
+            _tickHandlesSequence = 0;
+            _heldOff = false;
             if (Handles == null) return;
             foreach (var handle in Handles) handle.Ended = true;
             Handles.Clear();
@@ -912,6 +919,11 @@ internal partial class InputPlayer : Node, ISourceReader
         if (replayOwnsIt) return;   // live cut-offs (focus loss…) do not reach a replay
         Raw.Clear(reason, force: true);
         _heldByActionEvents.Clear();
+        // Everything is cut now: a handle's cut-off still waiting for the next tick is made now with the rest (with its own
+        // reason when this cut-off finds nothing else on the action to cut), and none holds input off afterwards.
+        foreach (var (action, why) in _injectionCutsNextTick) _injectionCuts.TryAdd(action, why);
+        _injectionCutsNextTick.Clear();
+        _handleCuts.Clear();
         foreach (var state in GetAllStates()) ForgetBuffered(state.Action);
         foreach (var pair in _injections)
         {

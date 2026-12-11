@@ -28,7 +28,7 @@ internal static class StepReads
     }
 
     public static bool TryRead<T>(InputPlayer runtime, EnhancedInputAction action, out T value)
-        => ValueReads.TryConvert(action, Facts(runtime, action), out value, out _);
+        => ValueReads.TryConvert(action, Facts(runtime, action), out value);
 
     public static TriggerPhase Phase(InputPlayer runtime, EnhancedInputAction action)
     {

@@ -26,6 +26,13 @@ internal static class ValueReads
         return ok;
     }
 
+    /// <summary>
+    /// <see cref="TryConvert{T}(EnhancedInputAction, in ActionFacts, out T, out Exception)"/> for reads that do not say why:
+    /// no exception is built, so nothing is allocated for value types on any path.
+    /// </summary>
+    public static bool TryConvert<T>(EnhancedInputAction action, in ActionFacts facts, out T result)
+        => TryConvertCore(action, facts, out result, out _);
+
     // Why a conversion makes no sense; the exceptions are built only for the reads that throw or report them.
     private enum ConvertFailure { None, Incompatible, NotSupported, PayloadType }
 

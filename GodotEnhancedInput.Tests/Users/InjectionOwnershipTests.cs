@@ -793,6 +793,107 @@ public sealed class InjectionOwnershipTests(EngineFixture fixture)
         reason.Should().Be(InputEndReason.SystemCanceled);
     }
 
+    // ---------------------------------------------------------------- PR #51 second review
+
+    // Two key presses queued before one tick: the tick evaluates them as two steps, dispatching callbacks (and replanning
+    // when a callback changed contexts) between them, and the follower is evaluated again in the second step.
+    private static (UserRig Rig, EnhancedInputAction Trigger, EnhancedInputAction Follower) TwoSteps()
+    {
+        var trigger = Make.Action("trigger");
+        var other = Make.Action("other");
+        var follower = Make.Action("follower", ActionValueKind.Axis1D);
+        var rig = new UserRig().Add(Make.Context("C",
+            Make.Bind(trigger, Key.A), Make.Bind(other, Key.B), Make.Bind(follower, InputSource.Nothing())));
+        return (rig, trigger, follower);
+    }
+
+    private static void PressBoth(UserRig rig)
+    {
+        rig.User.Feed(Rig.KeyEvent(Key.A, true));
+        rig.User.Feed(Rig.KeyEvent(Key.B, true));
+    }
+
+    [Fact]
+    public void AMidTickReplan_DoesNotShowAHandlesChangeBeforeTheNextTick()
+    {
+        var (rig, trigger, follower) = TwoSteps();
+        using var _ = rig;
+        var handle = rig.User.BeginInjection(follower, 1f);
+        rig.Tick();
+        var values = new List<float>();
+        rig.User.On(follower, ActionEvents.Triggered, e => values.Add(e.Value.Raw.X));
+        rig.User.On(trigger, ActionEvents.Started, _ =>
+        {
+            handle.Update(0.5f);
+            rig.User.PushContext(Make.Context("vehicle", Make.Bind(Make.Action("steer"), Key.C)));   // the plan goes stale: a replan
+        });
+        PressBoth(rig);
+        rig.Tick();
+        values.Should().NotBeEmpty().And.OnlyContain(v => v == 1f, "the change made during the tick waits for the next, replan or not");
+        rig.Tick();
+        rig.User.Read(follower).Raw.X.Should().Be(0.5f);
+    }
+
+    [Fact]
+    public void ClearInputDuringATick_CutsAHandlesInputAtOnce()
+    {
+        var (rig, trigger, follower) = TwoSteps();
+        using var _ = rig;
+        var reasons = new List<InputEndReason?>();
+        rig.User.On(follower, ActionEvents.Canceled, e => reasons.Add(e.EndReason));
+        var handle = rig.User.BeginInjection(follower, 1f);
+        rig.Tick();
+        rig.User.On(trigger, ActionEvents.Started, _ => rig.User.ClearInput(InputEndReason.FocusLost));
+        PressBoth(rig);
+        rig.Tick();
+        handle.IsActive.Should().BeFalse();
+        reasons.Should().Equal((InputEndReason?)InputEndReason.FocusLost);
+        rig.User.IsTriggered(follower).Should().BeFalse("a cut-off of everything is not deferred like a handle's change");
+        rig.Tick();
+        reasons.Should().HaveCount(1);
+        rig.User.WasCompleted(follower).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AHandleCutWaitingForTheNextTick_IsMadeByAClearInputBeforeIt()
+    {
+        var (rig, trigger, follower) = TwoSteps();
+        using var _ = rig;
+        var events = Events(rig.User, follower);
+        var handle = rig.User.BeginInjection(follower, 1f);
+        rig.Tick();
+        rig.User.On(trigger, ActionEvents.Started, _ =>
+        {
+            handle.Cancel(InputEndReason.DeviceReassigned);   // during the tick: for the next one
+            rig.User.ClearInput(InputEndReason.FocusLost);    // then everything is cut now
+        });
+        PressBoth(rig);
+        rig.Tick();
+        rig.Tick();
+        rig.Tick();
+        events.Should().ContainSingle(e => e.StartsWith("Canceled"));
+        events.Should().NotContain("Completed", "it was cut off, never let go");
+        events.Should().Contain("Canceled:DeviceReassigned", "the handle's own cut, made with the rest");
+    }
+
+    [Fact]
+    public void TheTwoArgumentTryRead_AllocatesNothingEither()
+    {
+        var jump = Make.Action("jump");
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(jump, InputSource.Nothing())));
+        rig.Tick();
+        void ReadAll()
+        {
+            rig.User.TryRead(jump, out Vector2 _);   // incompatible
+            rig.User.TryRead(jump, out Rect2 _);     // not supported
+            rig.User.TryRead(jump, out bool _);
+        }
+        ReadAll();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++) ReadAll();
+        (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
+    }
+
     private T Place<T>(T control, UserRig rig, Vector2 position) where T : TouchControl
     {
         control.User = rig.User;
