@@ -190,3 +190,9 @@ evaluated at every step. A rule that is true or false rather than a phase is bet
 modifier and later layers and macros can share it. Code that decides a phase of its own — ongoing while it charges,
 then triggered — or reads the binding's value is a trigger of your own, as above: `Update` gets the whole context
 (value, magnitude, delta, player, memory) and returns any phase.
+
+Keep a trigger's state in `context.Memory`, never in fields of the resource (one resource can sit in several slots).
+Besides its timers, counters and flag, a `TriggerMemory` holds a state of your own:
+`context.Memory.GetCustom<MyState>()` creates it the first time and keeps it per binding and per player, and
+`TryGetCustom<MyState>(out var state)` reads it without creating it. It is dropped when the memory resets (the trigger
+disabled, the binding cut off or hidden), as on a modifier's memory ([modifiers](modifiers.md#writing-your-own)).

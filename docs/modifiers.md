@@ -85,10 +85,15 @@ read from it and nothing else, and every part of the plug-in follows them alike:
 - **the runtime** runs a modifier only on a kind it supports, numeric or structured, and skips it otherwise (the
   profiler shows it as skipped);
 - **the validator** reports a modifier on a kind it does not support (*Modifier cannot apply*), on a binding or on the
-  action, for numeric and structured actions alike, and inside a `BranchModifier` on a numeric action (on a structured
-  one, a branch's modifiers see the field's own kind, a number, a vector or a rotation, and skip what does not fit);
+  action, for numeric and structured actions alike, and inside a `BranchModifier`, against the kind the branch hands
+  its chains: the action's on a numeric action, the field's on a structured one (a number, a vector or a rotation). A
+  disabled modifier, or any inside a disabled branch, is not reported: it never runs;
 - **the editor** offers a modifier type only for the kinds it supports, and a sequence graph warns about a modifier
   wired into a step whose value it cannot take.
+
+`FieldMaskModifier` is the one exception to fields: on a structured action it works on the whole value (it drops the
+fields in `Fields`), so its own `Field` is not read and the validator does not check it. It works on every structured
+kind and on no numeric one.
 
 A modifier never claims a field its kind does not have (a pen sample has no velocity, so no modifier offers one there).
 Triggers look at the whole value, except those that measure one quantity (`ThresholdTrigger`, `DistanceTrigger`,
@@ -179,8 +184,16 @@ once (every step of a tick); `context.IsFrameSample` is true on the tick's last.
 The memory starts over by itself (everything forgotten, the custom state dropped) when the binding's input is cut off
 rather than released (a device lost), while the binding is hidden (a blocking context, a pause, a disabled mapping)
 and, for an action's own modifiers, when the action is cut off with no input left or all its bindings are hidden. A
-binding whose source or modifier list changes gets a new memory. An ordinary release does not reset it. Diagnostics hand out copies of a memory (`InputUser.Diagnostics`); make the custom state `ICloneable` if a copy
-must not share it with the live one.
+binding whose source or modifier list changes gets a new memory. An ordinary release does not reset it. A state that is
+dropped or replaced is not disposed, so keep nothing in it that needs releasing.
+
+Diagnostics hand out copies of a memory (`InputUser.Diagnostics.GetModifierMemory`); the plug-in never runs a modifier
+on a copy. A copy holds the same custom state object as the live memory, unless the state implements `ICloneable`, in
+which case the copy holds its `Clone()`. That is only as deep as your `Clone` makes it: clone the lists and objects the
+state changes too.
+
+Triggers have the same typed state: `context.Memory.GetCustom<MyState>()` and `TryGetCustom` on a `TriggerMemory`,
+dropped when the memory resets.
 
 ```csharp
 [Tool]

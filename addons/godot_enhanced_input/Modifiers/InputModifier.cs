@@ -45,7 +45,10 @@ public sealed class ModifierMemory
     /// This memory's custom state as a <typeparamref name="T"/>, created the first time (and again after a
     /// <see cref="Reset"/>, which drops it). Keep a modifier's own state in one class and read it with this.
     /// </summary>
-    /// <remarks>A <see cref="Custom"/> of another type is replaced: one modifier owns its memory.</remarks>
+    /// <remarks>
+    /// A <see cref="Custom"/> of another type is replaced: one modifier owns its memory. A dropped or replaced state is
+    /// not disposed; hold nothing in it that needs releasing.
+    /// </remarks>
     public T GetCustom<T>() where T : class, new()
     {
         if (Custom is T state) return state;
@@ -63,8 +66,13 @@ public sealed class ModifierMemory
 
     /// <summary>
     /// A copy: its arrays are copied too. <see cref="Custom"/> is cloned when it implements <see cref="ICloneable"/>,
-    /// otherwise it is the same object (implement <see cref="ICloneable"/> on a custom state for copies that do not share it).
+    /// otherwise the copy holds the same object, and a change through either one shows in both.
     /// </summary>
+    /// <remarks>
+    /// <see cref="ICloneable.Clone"/> copies only as deeply as the state's own implementation does: a state holding a
+    /// list, an array or another object it changes should clone those too. The plugin copies memory only to hand it to
+    /// diagnostics (<see cref="InputUserDiagnostics.GetModifierMemory"/>); it never evaluates a modifier on a copy.
+    /// </remarks>
     public ModifierMemory Copy()
     {
         var copy = (ModifierMemory)MemberwiseClone();
@@ -239,6 +247,26 @@ public abstract partial class InputModifier : Resource
     /// <see cref="WorksOnRotations"/>, none otherwise. Override for modifiers that smooth or snap rotations and vectors alike.
     /// </summary>
     public virtual bool TreatsAsRotation(ValueField field) => WorksOnRotations;
+
+    /// <summary>
+    /// The kind this modifier's <c>Apply</c> sees for <paramref name="field"/> of a <paramref name="kind"/> value
+    /// (<see cref="ModifierContext.Kind"/>): the action's kind when numeric; for a structured one, a rotation when the
+    /// field is handed over as one (<see cref="TreatsAsRotation"/>), else the axis kind of the field's size. The runtime
+    /// and <see cref="BindingValidator"/> both read it, so they agree on what a Branch's chains receive.
+    /// </summary>
+    internal ActionValueKind ContextKindFor(ActionValueKind kind, ValueField field)
+    {
+        if (!ValueFields.IsStructured(kind)) return kind;
+        field = ValueFields.Resolve(kind, field);
+        if (TreatsAsRotation(field)) return ActionValueKind.Quaternion;
+        return ValueFields.Slot(kind, field).Count switch
+        {
+            1 => ActionValueKind.Axis1D,
+            2 => ActionValueKind.Axis2D,
+            4 => ActionValueKind.Axis4D,
+            _ => ActionValueKind.Axis3D,
+        };
+    }
 
     /// <summary>
     /// True for modifiers that read other actions (<see cref="CombineModifier"/>, <see cref="BranchModifier"/>…): their

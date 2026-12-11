@@ -54,6 +54,40 @@ public class ModifierAuthoringTests
         memory.GetCustom<Counter>().Ticks.Should().Be(0, "and the next use starts fresh");
     }
 
+    /// <summary>Fires on the third tick in a row its input is down, counting in its typed memory.</summary>
+    public partial class ThirdTickTrigger : InputTrigger
+    {
+        public override bool ReadsOtherActions => false;
+
+        protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
+        {
+            var counter = context.Memory.GetCustom<Counter>();
+            if (!actuated) { counter.Ticks = 0; return TriggerPhase.Idle; }
+            return ++counter.Ticks >= 3 ? TriggerPhase.Triggered : TriggerPhase.Ongoing;
+        }
+    }
+
+    [Fact]
+    public void TriggerMemory_HasTheSameTypedCustomState()
+    {
+        var memory = new TriggerMemory();
+        memory.TryGetCustom<Counter>(out _).Should().BeFalse();
+        var trigger = new ThirdTickTrigger();
+        TriggerPhase Step() => trigger.Evaluate(new TriggerContext(Vector3.One, ActionValueKind.Axis1D, 1.0 / 60, memory));
+        Step().Should().Be(TriggerPhase.Ongoing);
+        Step().Should().Be(TriggerPhase.Ongoing);
+        Step().Should().Be(TriggerPhase.Triggered);
+        memory.TryGetCustom<Counter>(out var counter).Should().BeTrue();
+        counter.Ticks.Should().Be(3);
+
+        memory.Reset();
+        memory.TryGetCustom<Counter>(out _).Should().BeFalse("a reset drops it");
+        Step().Should().Be(TriggerPhase.Ongoing, "and counting starts over");
+
+        memory.Custom = "something else";
+        memory.GetCustom<Counter>().Ticks.Should().Be(0, "another type is replaced");
+    }
+
     [Fact]
     public void GetCustom_ReplacesStateOfAnotherType()
     {
@@ -126,6 +160,30 @@ public class ModifierAuthoringTests
             .Should().Be(new Vector4(1, 2, 0, 0), "any other index gives zero");
         new SwizzleModifier { Order = SwizzleOrder.Custom }.Run(value, context).Should().Be(value, "the default picks each component in place");
         new SwizzleModifier { Order = SwizzleOrder.YXZ }.Run(value, context).Should().Be(new Vector4(2, 1, 3, 4), "the named orders leave W");
+    }
+
+    [Fact]
+    public void Swizzle_EveryOrder_AgreesAcrossTheOverloads()
+    {
+        var context = new ModifierContext(ActionValueKind.Axis3D, 1.0 / 60, new ModifierMemory());
+        var three = new Vector3(1, 2, 3);
+        foreach (var order in Enum.GetValues<SwizzleOrder>())
+            foreach (var picks in new[] { new Vector4I(2, 0, 1, 3), new Vector4I(3, 1, -1, 0) })
+            {
+                var swizzle = new SwizzleModifier { Order = order, Components = picks };
+                var four = swizzle.Apply(new Vector4(1, 2, 3, 0), context);
+                var expected = new Vector3(four.X, four.Y, four.Z);
+                swizzle.Apply(three, context).Should().Be(expected, $"{order} {picks}: the three-component form is the four-component one with W zero");
+                swizzle.Run(three, context).Should().Be(expected);
+                swizzle.Run(new Vector4(1, 2, 3, 0), context).Should().Be(four);
+                swizzle.Enabled = false;
+                swizzle.Run(three, context).Should().Be(three);
+                swizzle.Run(new Vector4(1, 2, 3, 4), context).Should().Be(new Vector4(1, 2, 3, 4));
+            }
+        new SwizzleModifier { Order = SwizzleOrder.Custom, Components = new Vector4I(2, 0, 1, 3) }.Apply(three, context)
+            .Should().Be(new Vector3(3, 1, 2));
+        new SwizzleModifier { Order = SwizzleOrder.Custom, Components = new Vector4I(3, 0, 1, 2) }.Apply(three, context)
+            .Should().Be(new Vector3(0, 1, 2), "W reads as zero in the three-component form");
     }
 
     [Fact]

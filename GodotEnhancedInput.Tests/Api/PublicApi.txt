@@ -5152,8 +5152,10 @@ sealed class GodotEnhancedInput.TriggerMemory
   public Godot.Vector4 PreviousValue4
   public GodotEnhancedInput.ActionValue PreviousSample
   public GodotEnhancedInput.TriggerPhase LastPhase
+  public T GetCustom<T>() where T : class, new()
   public bool Flag
   public bool HasPreviousSample
+  public bool TryGetCustom<T>(out T state) where T : class
   public bool WasActuated
   public double Timer
   public double Timer2

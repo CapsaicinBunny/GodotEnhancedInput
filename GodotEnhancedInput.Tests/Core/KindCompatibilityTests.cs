@@ -156,6 +156,129 @@ public class KindCompatibilityTests
         issues.Should().ContainSingle("the mask is skipped there; the scale is not").Which.Subject.Should().Contain("then 1");
     }
 
+    /// <summary>Records the kind it was handed; passes the value through.</summary>
+    public partial class KindProbeModifier : InputModifier
+    {
+        public ActionValueKind? Seen;
+
+        public override bool ReadsOtherActions => false;
+
+        public override Vector4 Apply(Vector4 value, in ModifierContext context)
+        {
+            Seen = context.Kind;
+            return value;
+        }
+    }
+
+    /// <summary>An unusual set: the whole of a 2D value, a pose's rotation only, a touch's pressure and position.</summary>
+    public partial class OddSetModifier : InputModifier
+    {
+        public override ValueField SupportedFieldsFor(ActionValueKind kind) => kind switch
+        {
+            ActionValueKind.Axis2D => ValueField.Primary,
+            ActionValueKind.Pose3D => ValueField.Rotation,
+            ActionValueKind.TouchContact => ValueField.Pressure | ValueField.Position,
+            _ => ValueField.None,
+        };
+
+        public override Vector4 Apply(Vector4 value, in ModifierContext context) => value;
+    }
+
+    [Fact]
+    public void AModifierWithAnUnusualSet_IsReportedExactlyWhereItDoesNotRun()
+    {
+        foreach (var kind in Kinds)
+            foreach (var field in SingleFields.Append(ValueField.Primary))
+            {
+                var action = Make.Action("a", kind);
+                var context = Make.Context("C", Make.Bind(action, InputSource.ForVirtual("v"), new OddSetModifier { Field = field }));
+                bool reported = BindingValidator.Validate(new[] { context }).Any(i => i.Rule == IssueRules.UnsupportedModifier);
+                bool runs = ValueFields.IsStructured(kind)
+                    ? new OddSetModifier().Supports(kind, ValueFields.Resolve(kind, field))
+                    : new OddSetModifier().SupportsValueKind(kind);
+                reported.Should().Be(!runs, $"{kind} {field}");
+            }
+    }
+
+    [Fact]
+    public void ADisabledModifier_IsNotReported_AnywhereItWouldBeSkipped()
+    {
+        var action = Make.Action("a", ActionValueKind.Axis2D);
+        var branch = new BranchModifier { Condition = BranchCondition.Setting, Setting = "x" };
+        branch.Then.Add(new FieldMaskModifier { Enabled = false });
+        var off = new BranchModifier { Condition = BranchCondition.Setting, Setting = "x", Enabled = false };
+        off.Else.Add(new FieldMaskModifier());                                 // inside a branch that never runs
+        action.Modifiers.Add(new OneAxisOnlyModifier { Enabled = false });
+        var pose = Make.Action("p", ActionValueKind.Pose3D);
+        var context = Make.Context("C",
+            Make.Bind(action, InputSource.ForVirtual("v"), new FieldMaskModifier { Enabled = false }, branch, off),
+            Make.Bind(pose, InputSource.ForVirtual("w"), new ScaleModifier { Field = ValueField.Rotation, Enabled = false }));
+        BindingValidator.Validate(new[] { context }).Should().NotContain(i => i.Rule == IssueRules.UnsupportedModifier);
+
+        ((FieldMaskModifier)branch.Then[0]).Enabled = true;
+        BindingValidator.Validate(new[] { context }).Should().ContainSingle(i => i.Rule == IssueRules.UnsupportedModifier, "enabled again, it is");
+    }
+
+    [Fact]
+    public void ABranchOnACustomLane_HandsItsChainsTheLanesKind_AndTheValidatorChecksThatKind()
+    {
+        var glove = Make.Action("glove", ActionValueKind.Custom);
+        var probe = new KindProbeModifier();
+        var branch = new BranchModifier { Condition = BranchCondition.Setting, Setting = "x", Field = ValueField.Lane1 };
+        branch.Else.Add(probe);
+        branch.Else.Add(new OneAxisOnlyModifier());   // a lane is four numbers: skipped
+        branch.Else.Add(new ScaleModifier { Scale = new Vector3(2f, 2f, 2f) });
+        glove.Modifiers.Add(branch);   // the action's own: they run on injected values too
+        var context = Make.Context("C", Make.Bind(glove, InputSource.ForVirtual("v")));
+
+        branch.ContextKindFor(ActionValueKind.Custom, ValueField.Lane1).Should().Be(ActionValueKind.Axis4D);
+        var issues = BindingValidator.Validate(new[] { context }).Where(i => i.Rule == IssueRules.UnsupportedModifier).ToList();
+        issues.Should().ContainSingle().Which.Subject.Should().Contain("else 2");
+        issues[0].Message.Should().Contain("Axis4D");
+
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            user.PushContext(context);
+            user.Inject(glove, ActionValue.FromCustom(null, ActionValueFlags.Present | ActionValueFlags.Valid | ActionValueFlags.Actuated,
+                lane1: new Vector4(0.1f, 0.2f, 0.3f, 0.4f)));
+            host.Tick(Rig.Dt);
+            probe.Seen.Should().Be(ActionValueKind.Axis4D, "the runtime hands the chain what the validator checked");
+            user.Read(glove).GetField(ValueField.Lane1).X.Should().BeApproximately(0.2f, 1e-5f, "scaled, and not doubled");
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void AFieldMask_TakesTheWholeValue_WhateverItsFieldSays()
+    {
+        foreach (var kind in Kinds)
+            foreach (var field in SingleFields)
+            {
+                var action = Make.Action("a", kind);
+                var context = Make.Context("C", Make.Bind(action, InputSource.ForVirtual("v"), new FieldMaskModifier { Field = field }));
+                bool reported = BindingValidator.Validate(new[] { context }).Any(i => i.Rule == IssueRules.UnsupportedModifier);
+                reported.Should().Be(!new FieldMaskModifier().SupportsValueKind(kind), $"{kind} {field}: only the kind counts");
+            }
+
+        var head = Make.Action("head", ActionValueKind.Pose3D);
+        head.Modifiers.Add(new FieldMaskModifier { Field = ValueField.Pressure, Fields = ValueField.Rotation });   // a pose has no pressure
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            user.PushContext(Make.Context("C", Make.Bind(head, InputSource.ForVirtual("v"))));
+            user.Inject(head, ActionValue.FromPose(new InputPose
+                { Position = new Vector3(0, 1.7f, 0), Rotation = new Quaternion(Vector3.Up, 0.5f), Tracking = TrackingFlags.Position | TrackingFlags.Rotation }));
+            host.Tick(Rig.Dt);
+            var value = user.Read(head);
+            value.Has(ActionValueFlags.RotationTracked).Should().BeFalse("the mask ran on the whole value");
+            value.Has(ActionValueFlags.PositionTracked).Should().BeTrue();
+        }
+        finally { host.Free(); }
+    }
+
     [Fact]
     public void EveryBuiltInModifier_OnANumericKindItSupports_IsNotReported()
     {

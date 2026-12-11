@@ -71,6 +71,10 @@ public partial class SwizzleModifier : InputModifier
         SwizzleOrder.ZYX => new Vector3(v.Z, v.Y, v.X),
         SwizzleOrder.YZX => new Vector3(v.Y, v.Z, v.X),
         SwizzleOrder.ZXY => new Vector3(v.Z, v.X, v.Y),
+        // The three-component form has no W: it reads as zero, and what lands in W is dropped.
+        SwizzleOrder.Custom => new Vector3(Pick(v, Components.X), Pick(v, Components.Y), Pick(v, Components.Z)),
         _ => v,
     };
+
+    private static float Pick(Vector3 value, int index) => index switch { 0 => value.X, 1 => value.Y, 2 => value.Z, _ => 0f };
 }
