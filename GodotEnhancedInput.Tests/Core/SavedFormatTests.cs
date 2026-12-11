@@ -229,7 +229,7 @@ public class SavedFormatTests
 
     private static GodotObject Create(string type) => type switch
     {
-        nameof(EnhancedInputAction) => new EnhancedInputAction(),
+        nameof(EnhancedInputAction) => WithLists(new EnhancedInputAction()),   // empty lists are not saved
         nameof(EnhancedInputMappingContext) => new EnhancedInputMappingContext(),
         nameof(EnhancedInputConfig) => new EnhancedInputConfig(),
         nameof(PressNode) => new PressNode(),
@@ -237,6 +237,13 @@ public class SavedFormatTests
         nameof(InputSequence) => new InputSequence(),
         _ => new TriggerNode(),
     };
+
+    private static EnhancedInputAction WithLists(EnhancedInputAction action)
+    {
+        action.Modifiers.Add(new NegateModifier());
+        action.Triggers.Add(new PressedTrigger());
+        return action;
+    }
 
     [Theory]
     [MemberData(nameof(DeclaredOrders))]

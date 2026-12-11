@@ -167,7 +167,18 @@ public partial class InputSource : Resource
     [Export] public CompositeMode CompositeMode { get; set; } = CompositeMode.WithModifiers;
 
     /// <summary>The parts of a <see cref="SourceKind.Composite"/> source, in the order the mode describes.</summary>
-    [Export] public Godot.Collections.Array<InputSource> Parts { get; set; } = new();
+    [Export]
+    public Godot.Collections.Array<InputSource> Parts
+    {
+        get => _parts ??= new();
+        set => _parts = value;
+    }
+
+    // Made on first read: most sources are not composites. A typed array holds this script, and its C# wrapper keeps it
+    // until the garbage collector runs, so one made for every source left the editor reporting the script still in use
+    // when it closed. An empty list is not saved (_ValidateProperty), so saving reads no list from an ordinary source and
+    // files keep the form they had.
+    private Godot.Collections.Array<InputSource> _parts;
 
     /// <summary>Whether putting <paramref name="child"/> among <paramref name="parent"/>'s parts would make it hold itself.</summary>
     public static bool WouldCycle(InputSource parent, InputSource child) => ResourceGraph.WouldCycle(parent, child, PartsOf);
@@ -942,5 +953,9 @@ public partial class InputSource : Resource
         };
 
         if (!visible) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+
+        // No parts, nothing saved (as when the empty list was the default), and no list made to find out.
+        if (name == nameof(Parts) && (_parts?.Count ?? 0) == 0)
+            property["usage"] = property["usage"].AsInt64() & ~(long)PropertyUsageFlags.Storage;
     }
 }
