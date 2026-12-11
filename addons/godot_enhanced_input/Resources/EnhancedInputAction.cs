@@ -265,6 +265,12 @@ public partial class EnhancedInputAction : EnhancedInputResource
             _ => true,
         };
         if (!visible) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+
+        // An empty list is not saved. Their getters share the lists with the scheduler, which hides the empty-list
+        // default from Godot's generator: without this every saved action gained "Modifiers = []" and "Triggers = []".
+        // Read here without sharing them, as the property list is built for every save and inspection.
+        if ((name == nameof(Modifiers) && (Stages.Modifiers?.Count ?? 0) == 0) || (name == nameof(Triggers) && (Stages.Triggers?.Count ?? 0) == 0))
+            property["usage"] = property["usage"].AsInt64() & ~(long)PropertyUsageFlags.Storage;
     }
 
     /// <summary>Creates an action in code.</summary>
