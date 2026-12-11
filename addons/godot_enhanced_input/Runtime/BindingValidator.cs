@@ -606,7 +606,7 @@ public static class BindingValidator
                 var kind = node.StepValueKind;
                 foreach (var wired in chain)
                 {
-                    if (wired.Modifier == null) continue;
+                    if (wired.Modifier is not { Enabled: true }) continue;   // a disabled modifier never runs: nothing to skip
                     if (kind == null)
                         add(IssueSeverity.Warning, IssueRules.SequenceModifierKind, $"{BindingEditing.ShortName(wired.Modifier)} is wired into a step that runs no modifiers (it waits for an action's input or events).", Where(node));
                     else if (!node.StepKindFromSamples && !wired.Modifier.SupportsValueKind(kind.Value))

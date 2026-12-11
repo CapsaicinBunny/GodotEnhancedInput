@@ -259,6 +259,8 @@ public class SequenceReviewTests
         var wired = mismatch.Add(new ModifierNode { Modifier = new NegateModifier() });
         mismatch.LinkValue(wired.Id, mismatch.Nodes[1].Id);
         Check(mismatch, Make.Bind(jump, Godot.Key.Space)).Should().Contain(i => i.Rule == IssueRules.SequenceModifierKind, "a step on an action's events runs no modifiers");
+        ((ModifierNode)wired).Modifier.Enabled = false;
+        Check(mismatch, Make.Bind(jump, Godot.Key.Space)).Should().NotContain(i => i.Rule == IssueRules.SequenceModifierKind, "a disabled modifier never runs");
 
         // A branch that never reaches the end, and alternatives that wait for the same thing.
         var branches = InputSequence.Chain(PressNode.Of(Key(Godot.Key.A)), PressNode.Of(Key(Godot.Key.B)));

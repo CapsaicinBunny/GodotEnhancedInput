@@ -184,6 +184,61 @@ public class KindCompatibilityTests
         public override Vector4 Apply(Vector4 value, in ModifierContext context) => value;
     }
 
+    /// <summary>Doubles the value; names only Primary, whatever the kind.</summary>
+    public partial class PrimaryOnlyModifier : InputModifier
+    {
+        public override ValueField SupportedFieldsFor(ActionValueKind kind) => ValueField.Primary;
+
+        public override Vector4 Apply(Vector4 value, in ModifierContext context) => value * 2f;
+    }
+
+    /// <summary>Names a velocity, which a pen sample does not have.</summary>
+    public partial class PenVelocityModifier : InputModifier
+    {
+        public override ValueField SupportedFieldsFor(ActionValueKind kind) => ValueField.Velocity;
+
+        public override Vector4 Apply(Vector4 value, in ModifierContext context) => value;
+    }
+
+    [Fact]
+    public void Primary_InAStructuredKindsSet_StandsForItsFirstField_AndRuns()
+    {
+        var modifier = new PrimaryOnlyModifier();
+        foreach (var kind in new[] { ActionValueKind.Pose2D, ActionValueKind.Pose3D, ActionValueKind.Ray3D, ActionValueKind.TouchContact, ActionValueKind.PenSample, ActionValueKind.Skeleton })
+        {
+            modifier.SupportsValueKind(kind).Should().BeTrue($"{kind}: Primary is its {ValueFields.PrimaryOf(kind)}");
+            modifier.Supports(kind, ValueFields.PrimaryOf(kind)).Should().BeTrue();
+            var action = Make.Action("a", kind);
+            BindingValidator.Validate(new[] { Make.Context("C", Make.Bind(action, InputSource.ForVirtual("v"), new PrimaryOnlyModifier())) })
+                .Should().NotContain(i => i.Rule == IssueRules.UnsupportedModifier, kind.ToString());
+        }
+
+        var head = Make.Action("head", ActionValueKind.Pose3D);
+        head.Modifiers.Add(new PrimaryOnlyModifier());
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            user.PushContext(Make.Context("C", Make.Bind(head, InputSource.ForVirtual("v"))));
+            user.Inject(head, ActionValue.FromPose(new InputPose
+                { Position = new Vector3(1, 2, 3), Rotation = Quaternion.Identity, Tracking = TrackingFlags.Position | TrackingFlags.Rotation }));
+            host.Tick(Rig.Dt);
+            var position = user.Read(head).GetField(ValueField.Position);
+            new Vector3(position.X, position.Y, position.Z).Should().Be(new Vector3(2, 4, 6), "it ran on the pose's position");
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void AModifierNamingOnlyAFieldTheKindLacks_IsNotSupported_AndReported()
+    {
+        new PenVelocityModifier().SupportsValueKind(ActionValueKind.PenSample).Should().BeFalse("a pen sample has no velocity");
+        new PenVelocityModifier().SupportsValueKind(ActionValueKind.Pose3D).Should().BeTrue();
+        var pen = Make.Action("pen", ActionValueKind.PenSample);
+        BindingValidator.Validate(new[] { Make.Context("C", Make.Bind(pen, InputSource.ForVirtual("v"), new PenVelocityModifier())) })
+            .Should().Contain(i => i.Rule == IssueRules.UnsupportedModifier);
+    }
+
     [Fact]
     public void AModifierWithAnUnusualSet_IsReportedExactlyWhereItDoesNotRun()
     {
