@@ -92,6 +92,55 @@ public sealed class FinishPartialsTests
         finally { host.Free(); }
     }
 
+    // A frame made after input happened (an internal runtime's view, made on first use) starts with the latest tick's
+    // facts, and with that tick's input time: an old press nobody consumed is old, not "within the window". (A user's
+    // views exist from its creation and take facts and time together at each publication.)
+    [Fact]
+    public void AFrameMadeLater_DoesNotTakeAnOldPressAsRecent()
+    {
+        var jump = Make.Action("jump");
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, InputSource.Nothing())));
+        rig.Player.StartInjecting(jump, new Vector4(1f, 0f, 0f, 0f));   // held for half a second, never consumed
+        for (int i = 0; i < 30; i++) rig.Tick();
+        rig.Player.StopInjecting(jump);
+        for (int i = 0; i < 5 && !rig.Player.WasCompleted(jump); i++) rig.Tick();   // let go in the latest tick
+        rig.Player.WasCompleted(jump).Should().BeTrue();
+
+        var frame = rig.Player.PhysicsFrame;   // made now: it starts with the release
+        frame.GetState(jump).ActivationCount.Should().Be(1UL, "the view starts with the latest tick's facts");
+        frame.ConsumeTriggered(jump, 0.15).Should().BeFalse("the press is half a second old");
+        frame.WasTriggeredWithin(jump, 1.0).Should().BeTrue("within a long enough window it is still there");
+    }
+    [Fact]
+    public void LoadWarnings_AreASnapshot_AndABlankNameIsMissing()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var folder = Path.Combine(Path.GetTempPath(), "gei-profile-snap-" + System.Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var profiles = host.CreateUser(InputRoute.Manual(), new InputUserOptions { ProfileId = "p" }).Profiles;
+            var path = Path.Combine(folder, "partial.json");
+            File.WriteAllText(path, "{\"format\": 1, \"overrides\": [{\"source\": {}}]}");
+            profiles.Load(path.Replace('\\', '/')).Should().BeTrue();
+            var kept = profiles.LastLoadWarnings;
+            kept.Should().HaveCount(1);
+            (kept is System.Collections.Generic.List<string>).Should().BeFalse("not the runtime's own list");
+
+            profiles.Load(Path.Combine(folder, "none.json").Replace('\\', '/')).Should().BeFalse();
+            kept.Should().HaveCount(1, "a later load does not change what an earlier one reported");
+            profiles.LastLoadWarnings.Should().BeEmpty();
+
+            profiles.LoadNamed("  ").Should().BeFalse();
+            profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.Missing);
+        }
+        finally
+        {
+            host.Free();
+            Directory.Delete(folder, true);
+        }
+    }
+
     [Fact]
     public void TheUsersDeviceLists_MatchModes()
     {

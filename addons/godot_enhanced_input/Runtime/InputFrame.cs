@@ -389,7 +389,7 @@ internal sealed class FrameData
     public ulong Epoch { get; private set; }
 
     /// <summary>The player's input time at the publication (input buffering measures windows from it).</summary>
-    public double InputTime { get; private set; } = double.NegativeInfinity;
+    public double InputTime { get; set; } = double.NegativeInfinity;
 
     // The facts of actions whose state the runtime retired (#27), taken once when they retired: a retired state is idle
     // and is never evaluated, so its facts stay as they were until it is brought back, and then a publication captures

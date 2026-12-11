@@ -82,7 +82,7 @@ default; Implicit to require it beside other triggers, Blocker to stop them). Wi
 enough, as in a binding's own set: use it for a group that is itself implicit or a blocker ("a hold or a double tap,
 counted as one requirement").
 
-The dock's Graph tab and the Mappings list show a group by how it combines and what it holds: "All of Hold, Direction", with a group inside it in brackets and a disabled trigger marked "(off)". A group that is not Explicit also shows its role in the Mappings list.
+The dock's Graph tab and the Mappings list show a group by how it combines and what it holds: "All of Hold, Direction", with a group inside it in brackets and a disabled trigger marked "(off)". A group that is required (Implicit) or blocks (Blocker) also says so in the Mappings list.
 
 Groups nest, each trigger in them keeps its own memory (also the same trigger resource in two slots), and a disabled
 trigger is left out; a group with nothing enabled fires while its value is non-zero, like an empty set, and a blocker

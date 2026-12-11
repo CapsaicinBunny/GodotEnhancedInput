@@ -81,6 +81,7 @@ func _ready() -> void:
 ```
 
 ---
+
 ## Add a menu context
 
 Keep a context handle while a menu is open. This example gives the menu a higher

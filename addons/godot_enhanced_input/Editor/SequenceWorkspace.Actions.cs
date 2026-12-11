@@ -86,17 +86,23 @@ public partial class SequenceWorkspace
 
     // A trigger's block caption: its name, marked when disabled; a group says how its triggers combine and lists them
     // (a group inside one in brackets, a group met again inside itself as "…").
-    internal static string TriggerLabel(InputTrigger trigger) => TriggerLabel(trigger, 0);
+    internal static string TriggerLabel(InputTrigger trigger) => TriggerLabel(trigger, new HashSet<TriggerGroup>());
 
-    private static string TriggerLabel(InputTrigger trigger, int depth)
+    // open: the groups being named on the way here (one met again inside itself is "…"); deep nesting is cut short too.
+    private static string TriggerLabel(InputTrigger trigger, HashSet<TriggerGroup> open)
     {
         if (trigger == null) return "(empty)";
         string name = InspectorName(trigger.GetType());
         if (trigger is TriggerGroup group)
         {
-            var parts = group.Triggers.Count == 0 || depth > 3
-                ? (group.Triggers.Count == 0 ? "nothing" : "…")
-                : string.Join(", ", group.Triggers.Select(t => t is TriggerGroup ? $"[{TriggerLabel(t, depth + 1)}]" : TriggerLabel(t, depth + 1)));
+            string parts;
+            if (group.Triggers.Count == 0) parts = "nothing";
+            else if (open.Count > 3 || !open.Add(group)) parts = "…";
+            else
+            {
+                parts = string.Join(", ", group.Triggers.Select(t => t is TriggerGroup ? $"[{TriggerLabel(t, open)}]" : TriggerLabel(t, open)));
+                open.Remove(group);
+            }
             name = $"{(group.Mode == TriggerGroupMode.All ? "All" : "Any")} of {parts}";
         }
         return trigger.Enabled ? name : name + " (off)";

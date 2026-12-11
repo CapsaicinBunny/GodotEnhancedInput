@@ -576,7 +576,7 @@ public partial class EnhancedInputDock
         if (item is TriggerGroup group)
         {
             string text = SequenceWorkspace.TriggerLabel(group);
-            return group.GroupRole == TriggerRole.Explicit ? text : $"{text} · {group.GroupRole.ToString().ToLowerInvariant()}";
+            return group.GroupRole switch { TriggerRole.Implicit => $"{text} · required", TriggerRole.Blocker => $"{text} · blocks", _ => text };   // as the graph says it
         }
         Resource fresh = null;
         try { fresh = Activator.CreateInstance(item.GetType()) as Resource; }

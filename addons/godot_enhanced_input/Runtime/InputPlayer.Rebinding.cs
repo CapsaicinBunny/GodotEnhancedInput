@@ -93,9 +93,7 @@ internal partial class InputPlayer
     /// <summary>How the last load went, and what it warned about (entries skipped, why nothing loaded).</summary>
     internal ProfileLoadStatus LastProfileLoadStatus { get; private set; }
 
-    internal IReadOnlyList<string> LastProfileLoadWarnings => _lastProfileLoadWarnings;
-
-    private readonly List<string> _lastProfileLoadWarnings = new();
+    internal IReadOnlyList<string> LastProfileLoadWarnings { get; private set; } = System.Array.Empty<string>();
 
     /// <summary>Saves the profile (to <see cref="DefaultProfilePath"/> when no path is given).</summary>
     public Error SaveProfile(string path = null)
@@ -117,9 +115,10 @@ internal partial class InputPlayer
     /// <summary>Loads a profile and uses it. Returns false (and keeps the current one) if the file is missing or unreadable.</summary>
     public bool LoadProfile(string path = null)
     {
-        _lastProfileLoadWarnings.Clear();
-        var loaded = InputProfile.Load(path ?? DefaultProfilePath, _lastProfileLoadWarnings, out var status);
+        var warnings = new List<string>();
+        var loaded = InputProfile.Load(path ?? DefaultProfilePath, warnings, out var status);
         LastProfileLoadStatus = status;
+        LastProfileLoadWarnings = warnings.AsReadOnly();   // this load's, kept as they were (a later load does not change them)
         if (loaded == null) return false;
         Profile = loaded;
         return true;
@@ -433,14 +432,20 @@ internal partial class InputPlayer
     /// <summary>Saves the current profile under a name (e.g. "default", "left-handed", "couch").</summary>
     public Error SaveProfileAs(string name)
     {
-        WarnIfProfileIdGenerated();
         if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(new[] { '/', '\\', ':', '.' }) >= 0) return Error.InvalidParameter;
+        WarnIfProfileIdGenerated();
         Profile.Name = name;
         return Profile.Save($"{ProfileFolder}/{name}.json");
     }
 
     /// <summary>Loads a named profile. Returns false (keeping the current one) if it is missing or unreadable.</summary>
-    public bool LoadProfileNamed(string name) => !string.IsNullOrWhiteSpace(name) && LoadProfile($"{ProfileFolder}/{name}.json");
+    public bool LoadProfileNamed(string name)
+    {
+        if (!string.IsNullOrWhiteSpace(name)) return LoadProfile($"{ProfileFolder}/{name}.json");
+        LastProfileLoadStatus = ProfileLoadStatus.Missing;   // no name: no file, and the last load's report is not this one's
+        LastProfileLoadWarnings = System.Array.Empty<string>();
+        return false;
+    }
 
     /// <summary>Deletes a named profile file.</summary>
     public bool DeleteProfile(string name)
