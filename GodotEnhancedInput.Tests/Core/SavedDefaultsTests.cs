@@ -118,6 +118,88 @@ public class SavedDefaultsTests
     }
 
     [Fact]
+    public void AListClearedAfterASave_IsLeftOutWhenSavedOver()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gei-cleared-" + System.Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string Save(Resource resource, string file)
+            {
+                var path = Path.Combine(dir, file).Replace('\\', '/');
+                ResourceSaver.Save(resource, path).Should().Be(Error.Ok);
+                return path;
+            }
+            static int Lines(string path, string property) => File.ReadAllLines(path).Count(l => l.StartsWith(property + " = "));
+
+            var action = Make.Action("move", ActionValueKind.Axis2D);
+            action.Modifiers.Add(new NegateModifier());
+            action.Triggers.Add(new PressedTrigger());
+            var actionPath = Save(action, "action.tres");
+            Lines(actionPath, "Modifiers").Should().Be(1);
+            Lines(actionPath, "Triggers").Should().Be(1);
+            action.Modifiers.Clear();
+            action.Triggers.Clear();
+            Save(action, "action.tres");
+            Lines(actionPath, "Modifiers").Should().Be(0, "cleared, then saved over the same file");
+            Lines(actionPath, "Triggers").Should().Be(0);
+            var reloaded = (EnhancedInputAction)ResourceLoader.Load(actionPath, null, ResourceLoader.CacheMode.IgnoreDeep);
+            reloaded.Modifiers.Should().BeEmpty();
+            reloaded.Triggers.Should().BeEmpty();
+
+            var composite = InputSource.Composite(CompositeMode.WithModifiers, InputSource.ForKey(Key.W), InputSource.ForKey(Key.S));
+            var sourcePath = Save(composite, "source.tres");
+            Lines(sourcePath, "Parts").Should().Be(1);
+            composite.Parts.Clear();
+            Save(composite, "source.tres");
+            Lines(sourcePath, "Parts").Should().Be(0);
+            ((InputSource)ResourceLoader.Load(sourcePath, null, ResourceLoader.CacheMode.IgnoreDeep)).Parts.Should().BeEmpty();
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // Resources saved inside a scene are written by the same rule: an embedded action or source stores its lists only when
+    // they hold something, and the scene loads them back.
+    [Fact]
+    public void ListsInsideASavedScene_AreStoredOnlyWhenTheyHoldSomething()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "gei-scene-" + System.Guid.NewGuid().ToString("N") + ".tscn").Replace('\\', '/');
+        var root = new Node { Name = "Root" };
+        try
+        {
+            var plain = Make.Action("jump");
+            var shaped = Make.Action("move", ActionValueKind.Axis2D);
+            shaped.Modifiers.Add(new NegateModifier());
+            var composite = InputSource.Composite(CompositeMode.WithModifiers, InputSource.ForKey(Key.W), InputSource.ForKey(Key.S));
+            root.SetMeta("plain", plain);
+            root.SetMeta("shaped", shaped);
+            root.SetMeta("composite", composite);
+            var scene = new PackedScene();
+            scene.Pack(root).Should().Be(Error.Ok);
+            ResourceSaver.Save(scene, path).Should().Be(Error.Ok);
+
+            var lines = File.ReadAllLines(path);
+            lines.Count(l => l.StartsWith("Modifiers = ")).Should().Be(1, "only the action with a modifier");
+            lines.Count(l => l.StartsWith("Triggers = ")).Should().Be(0);
+            lines.Count(l => l.StartsWith("Parts = ")).Should().Be(1, "only the composite: its keys have no parts");
+
+            var loaded = ((PackedScene)ResourceLoader.Load(path, null, ResourceLoader.CacheMode.IgnoreDeep)).Instantiate();
+            try
+            {
+                ((EnhancedInputAction)loaded.GetMeta("plain").AsGodotObject()).Modifiers.Should().BeEmpty();
+                ((EnhancedInputAction)loaded.GetMeta("shaped").AsGodotObject()).Modifiers.Should().ContainSingle().Which.Should().BeOfType<NegateModifier>();
+                ((InputSource)loaded.GetMeta("composite").AsGodotObject()).Parts.Select(p => p.Key).Should().Equal(Key.W, Key.S);
+            }
+            finally { loaded.Free(); }
+        }
+        finally
+        {
+            root.Free();
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Duplicating_KeepsListsApart()
     {
         var action = Make.Action("move", ActionValueKind.Axis2D);
