@@ -2,3 +2,59 @@ root = true
 
 [*]
 charset = utf-8
+end_of_line = lf
+
+[*.{csproj,props,targets,xml,json,yml,yaml}]
+indent_style = space
+indent_size = 2
+
+[*.gd]
+indent_style = tab
+
+# Checked by `dotnet format whitespace --folder --verify-no-changes` (.github/workflows/lint.yml); fix with
+# `dotnet format whitespace GodotEnhancedInput.sln`.
+[*.cs]
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+# The code keeps short initializers, statements and blocks on one line.
+csharp_new_line_before_members_in_object_initializers = false
+csharp_new_line_before_members_in_anonymous_types = false
+csharp_preserve_single_line_statements = true
+csharp_preserve_single_line_blocks = true
+csharp_indent_case_contents_when_block = false
+
+# Lint: analyzer rules that find real bugs in the plugin (not style), checked by the Tests build (.github/workflows/
+# tests.yml) and the export builds (lint.yml), with warnings as errors except the rules listed in their PHASE_IN
+# variable: those still have hits, so they report without failing until fixed. Not enabled: CA2213 and CA1001, because a Godot object is IDisposable but the scene tree,
+# not its owner, frees it.
+[addons/**.cs]
+# Culture: text parsed or formatted with the player's locale (a decimal comma, "85 %") or compared by culture.
+dotnet_diagnostic.CA1304.severity = warning
+dotnet_diagnostic.CA1305.severity = warning
+dotnet_diagnostic.CA1310.severity = warning
+# Equality and hashing.
+dotnet_diagnostic.CA2231.severity = warning
+dotnet_diagnostic.CA1065.severity = warning
+dotnet_diagnostic.CA2013.severity = warning
+dotnet_diagnostic.CA1821.severity = warning
+# Exceptions.
+dotnet_diagnostic.CA2200.severity = warning
+dotnet_diagnostic.CA2201.severity = warning
+dotnet_diagnostic.CA2208.severity = warning
+dotnet_diagnostic.CA2219.severity = warning
+# Mistakes the compiler accepts.
+dotnet_diagnostic.CA1069.severity = warning
+dotnet_diagnostic.CA1806.severity = warning
+dotnet_diagnostic.CA2011.severity = warning
+dotnet_diagnostic.CA2014.severity = warning
+dotnet_diagnostic.CA2017.severity = warning
+dotnet_diagnostic.CA2241.severity = warning
+dotnet_diagnostic.CA2245.severity = warning
+dotnet_diagnostic.CA2246.severity = warning
+dotnet_diagnostic.CA1018.severity = warning
+# Dispose patterns of types that really own native or managed resources.
+dotnet_diagnostic.CA1063.severity = warning
+dotnet_diagnostic.CA1816.severity = warning
+dotnet_diagnostic.CA2215.severity = warning

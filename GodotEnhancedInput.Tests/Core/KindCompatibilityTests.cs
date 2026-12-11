@@ -221,7 +221,7 @@ public class KindCompatibilityTests
             var user = host.CreateUser(InputRoute.Manual());
             user.PushContext(Make.Context("C", Make.Bind(head, InputSource.ForVirtual("v"))));
             user.Inject(head, ActionValue.FromPose(new InputPose
-                { Position = new Vector3(1, 2, 3), Rotation = Quaternion.Identity, Tracking = TrackingFlags.Position | TrackingFlags.Rotation }));
+            { Position = new Vector3(1, 2, 3), Rotation = Quaternion.Identity, Tracking = TrackingFlags.Position | TrackingFlags.Rotation }));
             host.Tick(Rig.Dt);
             var position = user.Read(head).GetField(ValueField.Position);
             new Vector3(position.X, position.Y, position.Z).Should().Be(new Vector3(2, 4, 6), "it ran on the pose's position");
@@ -325,7 +325,7 @@ public class KindCompatibilityTests
             var user = host.CreateUser(InputRoute.Manual());
             user.PushContext(Make.Context("C", Make.Bind(head, InputSource.ForVirtual("v"))));
             user.Inject(head, ActionValue.FromPose(new InputPose
-                { Position = new Vector3(0, 1.7f, 0), Rotation = new Quaternion(Vector3.Up, 0.5f), Tracking = TrackingFlags.Position | TrackingFlags.Rotation }));
+            { Position = new Vector3(0, 1.7f, 0), Rotation = new Quaternion(Vector3.Up, 0.5f), Tracking = TrackingFlags.Position | TrackingFlags.Rotation }));
             host.Tick(Rig.Dt);
             var value = user.Read(head);
             value.Has(ActionValueFlags.RotationTracked).Should().BeFalse("the mask ran on the whole value");

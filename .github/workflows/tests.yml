@@ -1,89 +1,128 @@
 name: Tests
 
-# Runs the GodotEnhancedInput.Tests suite on every push to a non-main branch, and on pull
-# requests to main. Pushes to main itself are not built: main is protected and only
-# reached via PR, which already ran this suite — re-running on the merge commit would
-# just repeat a green result. The PR run is the gate (wire it up as a required check
-# in branch protection).
-# The suite executes against a REAL headless Godot runtime embedded by the 2dog
-# NuGet package — no separate Godot install step is needed; restoring the test
-# project pulls the matching Godot binary down with it.
+# The GodotEnhancedInput.Tests suite on Linux, Windows and macOS against a REAL headless Godot runtime embedded by the
+# 2dog NuGet package (restoring the test project pulls the matching Godot binary; no separate install).
+#
+# Called by CI (ci.yml: every push to a pull request into main, each commit on main), by the release check and by the
+# weekly verification; run it alone by hand from the Actions tab.
+#
+# The build is also the C# lint's analyzer gate: warnings are errors, except the rules in PHASE_IN, which still have hits
+# and are reported (annotations, and their counts in the Linux job's summary) until fixed. The rules are in
+# .editorconfig's [addons/**.cs] section; remove a rule from PHASE_IN once it reaches zero.
+#
+# CI passes `platforms` to leave macOS out of pushes to a pull request after it was marked ready (see ci.yml).
+#
+# Each run must execute at least MIN_TESTS tests (raise it as the suite grows): a discovery problem that silently runs
+# fewer fails instead of passing. Reports (CTRF JSON and JUnit XML) are uploaded as test-results-<os>.
 
 on:
-  pull_request:
-    branches: [ main ]
-  push:
-    branches-ignore: [ main ]
+  workflow_call:
+    inputs:
+      platforms:
+        description: JSON list of runners to test on
+        type: string
+        default: '["ubuntu-latest", "windows-latest", "macos-latest"]'
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: JSON list of runners to test on
+        type: string
+        default: '["ubuntu-latest", "windows-latest", "macos-latest"]'
 
-# Cancel an in-progress run if the same PR/branch gets a newer push.
-concurrency:
-  group: tests-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
+
+env:
+  PHASE_IN: CA1305;CA1310;CA2231
+  MIN_TESTS: '1500'
+  TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
+  DOTNET_NOLOGO: true
 
 jobs:
   test:
-    name: Test (.NET 10 + headless Godot, ${{ matrix.os }})
+    name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       # One failing platform should not hide the result of the others.
       fail-fast: false
       matrix:
-        os: [ ubuntu-latest, windows-latest, macos-latest ]
+        os: ${{ fromJSON(inputs.platforms) }}
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
+        uses: ./.github/actions/setup-dotnet
 
-      # Cache the NuGet package store. Keyed on the project/lock files so the cache is
-      # reused until a dependency version changes.
+      # Keyed on the lock files: the cache changes exactly when a resolved package does.
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/global.json') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json', '**/*.csproj', '**/global.json') }}
           restore-keys: |
             nuget-${{ runner.os }}-
 
+      # --locked-mode: fail if a package would resolve differently from packages.lock.json, rather than test other code.
       - name: Restore
-        run: dotnet restore GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
+        run: dotnet restore "$TEST_PROJECT" --locked-mode
 
-      - name: Build
-        run: dotnet build GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj --configuration Debug --no-restore
+      - name: Build (warnings are errors, except the phase-in rules)
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet build "$TEST_PROJECT" --configuration Debug --no-restore \
+            -p:TreatWarningsAsErrors=true "-p:WarningsNotAsErrors=${PHASE_IN//;/%3B}" | tee build.log
 
-      # The tests run through Microsoft Testing Platform (xUnit v3's self-hosting runner), NOT the
-      # VSTest adapter: VSTest's out-of-process launcher (vstest.console reading JSON over stdout)
-      # breaks on .NET 10 + 2dog/Godot ("Test process did not return valid JSON"). `dotnet run`
-      # launches the test executable directly, sidestepping it — the process exit code gates the job.
-      #
-      # 2dog boots Godot headless with the dummy rendering/audio drivers (set in
-      # EngineFixture), so no real display is required; on Linux xvfb-run is a belt-and-braces
-      # wrapper in case a Godot subsystem still probes for X11 on init.
-      - name: Test (Linux)
-        if: runner.os == 'Linux'
-        run: >
-          xvfb-run --auto-servernum
-          dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
-          --configuration Debug
-          --no-build
-
-      - name: Test (Windows, macOS)
-        if: runner.os != 'Linux'
-        run: >
-          dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
-          --configuration Debug
-          --no-build
+      # The tests run through Microsoft Testing Platform (xUnit v3's self-hosting runner), NOT the VSTest adapter:
+      # VSTest's out-of-process launcher breaks on .NET 10 + 2dog/Godot ("Test process did not return valid JSON").
+      # `dotnet run` launches the test executable directly; its exit code gates the job (8: no test ran, 9: fewer than
+      # --minimum-expected-tests). 2dog boots Godot headless with dummy drivers (EngineFixture); on Linux xvfb-run is a
+      # belt-and-braces wrapper in case a Godot subsystem still probes for X11.
+      - name: Test
+        shell: bash
+        run: |
+          runner=()
+          if [[ "$RUNNER_OS" == "Linux" ]]; then runner=(xvfb-run --auto-servernum); fi
+          "${runner[@]}" dotnet run --project "$TEST_PROJECT" --configuration Debug --no-build -- \
+            --minimum-expected-tests "$MIN_TESTS" --results-directory "$GITHUB_WORKSPACE/test-results" \
+            --report-ctrf --report-ctrf-filename tests.json --report-junit --report-junit-filename tests.xml
 
       - name: Compare the full differential baseline
         shell: bash
         run: |
           runner=()
-          if [[ "$RUNNER_OS" == "Linux" ]]; then
-            runner=(xvfb-run --auto-servernum)
-          fi
-          "${runner[@]}" dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj \
-            --configuration Debug --no-build -- --explicit only --filter-method '*ComparePreCutoverCorpus'
+          if [[ "$RUNNER_OS" == "Linux" ]]; then runner=(xvfb-run --auto-servernum); fi
+          "${runner[@]}" dotnet run --project "$TEST_PROJECT" --configuration Debug --no-build -- \
+            --explicit only --filter-method '*ComparePreCutoverCorpus' --minimum-expected-tests 1 \
+            --results-directory "$GITHUB_WORKSPACE/test-results" \
+            --report-ctrf --report-ctrf-filename differential.json --report-junit --report-junit-filename differential.xml
+
+      - name: Summary
+        if: always()
+        shell: pwsh
+        run: |
+          $platform = @{ Linux = 'Linux'; Windows = 'Windows'; macOS = 'macOS' }[$env:RUNNER_OS]
+          ./.github/scripts/Write-TestSummary.ps1 -Path test-results -Platform $platform -Title "Tests: $platform" -Summary $env:GITHUB_STEP_SUMMARY
+          if ($env:RUNNER_OS -eq 'Linux' -and (Test-Path build.log)) {
+            $log = Get-Content build.log
+            $rows = foreach ($rule in $env:PHASE_IN -split ';') {
+              $count = @($log | Select-String -Pattern "\S+\.cs\(\d+,\d+\): warning $rule" | ForEach-Object { $_.Matches[0].Value } | Sort-Object -Unique).Count
+              "| $rule | $count | [docs](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/$($rule.ToLowerInvariant())) |"
+            }
+            @('', '### Analyzer rules being phased in', '', 'Reported, not failing. Remove a rule from PHASE_IN in tests.yml once it reaches zero.', '',
+              '| Rule | Hits | |', '| --- | ---: | --- |') + $rows | Add-Content $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ matrix.os }}
+          path: test-results/*.*
+          if-no-files-found: warn
+          retention-days: 14

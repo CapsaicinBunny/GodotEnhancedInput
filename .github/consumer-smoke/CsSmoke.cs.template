@@ -1,0 +1,43 @@
+using Godot;
+using GodotEnhancedInput;
+
+// The C# half of the clean-project smoke test (.github/consumer-smoke/run.sh): makes an action and a context in code,
+// checks that Space triggers the action through a manual host, and saves the context for the GDScript half to load.
+// Children are ready before their parent, so this runs before smoke.gd.
+public partial class CsSmoke : Node
+{
+    public override void _Ready()
+    {
+        bool ok = false;
+        var jump = EnhancedInputAction.Create("jump");
+        var context = EnhancedInputMappingContext.Create("game");
+        context.Bindings.Add(ActionBinding.Create(jump, InputSource.ForKey(Key.Space)));
+        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            user.PushContext(context);
+            user.Feed(new InputEventKey { Keycode = Key.Space, PhysicalKeycode = Key.Space, Pressed = true });
+            host.Tick(1.0 / 60.0);
+            host.PublishFrames(InputLoop.Physics);
+            ok = user.IsTriggered(jump) && user.WasPressed(jump);
+            if (!ok) GD.PrintErr("GEI_CONSUMER_SMOKE csharp: Space did not trigger jump");
+        }
+        catch (System.Exception e)
+        {
+            GD.PrintErr($"GEI_CONSUMER_SMOKE csharp: {e}");
+        }
+        finally
+        {
+            host.Free();
+        }
+        var saved = ResourceSaver.Save(context, "user://gei_smoke_context.tres");
+        if (saved != Error.Ok)
+        {
+            GD.PrintErr($"GEI_CONSUMER_SMOKE csharp: saving the context failed ({saved})");
+            ok = false;
+        }
+        GetTree().Root.SetMeta("gei_csharp_ok", ok);
+        GD.Print($"GEI_CONSUMER_SMOKE {(ok ? "PASS" : "FAIL")} csharp");
+    }
+}

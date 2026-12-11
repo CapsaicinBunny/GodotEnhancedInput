@@ -1,0 +1,35 @@
+name: Set up the pinned .NET SDK
+description: >-
+  Installs the exact .NET SDK every workflow builds with and makes it the one the dotnet CLI uses, in the workspace and
+  in the runner's temp folder (other revisions' checkouts, the clean consumer project), by writing a global.json in the
+  folder above both. That file is not part of the repository, so local builds keep the developer's own SDK. Runner
+  images ship newer SDKs, so without it "10.0.x" builds with whatever the image has that week. Update the version by
+  hand (https://dotnet.microsoft.com/download/dotnet/10.0); Dependabot moves the setup-dotnet action, not this.
+
+inputs:
+  sdk-version:
+    description: Exact .NET SDK version
+    default: 10.0.405
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        dotnet-version: ${{ inputs.sdk-version }}
+
+    - name: Pin it for this job
+      shell: pwsh
+      env:
+        SDK_VERSION: ${{ inputs.sdk-version }}
+      run: |
+        $root = Split-Path (Split-Path $env:GITHUB_WORKSPACE)
+        $pin = @{ sdk = @{ version = $env:SDK_VERSION; rollForward = 'disable' } } | ConvertTo-Json
+        Set-Content -LiteralPath (Join-Path $root 'global.json') -Value $pin -Encoding utf8
+        Push-Location $env:GITHUB_WORKSPACE; $workspace = dotnet --version; Pop-Location
+        Push-Location $env:RUNNER_TEMP; $temp = dotnet --version; Pop-Location
+        if ($workspace -ne $env:SDK_VERSION -or $temp -ne $env:SDK_VERSION) {
+          Write-Output "::error::The .NET SDK is $workspace in the workspace and $temp in the temp folder, not $env:SDK_VERSION."
+          exit 1
+        }
+        Write-Output ".NET SDK $env:SDK_VERSION pinned in $root"

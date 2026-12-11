@@ -1,0 +1,58 @@
+name: Set up the Godot .NET editor
+description: >-
+  Downloads the Godot .NET editor for Linux x86_64 once per version (cached), verifies it against a pinned SHA-512,
+  and outputs the path of its binary (godot). Used by Editor smoke, the release check and the weekly verification.
+  To move to another Godot version, change both defaults: the hash is the line for the
+  Godot_v<version>_mono_linux_x86_64.zip in that release's SHA512-SUMS.txt.
+
+inputs:
+  version:
+    description: Godot release tag, e.g. 4.8-stable
+    default: 4.8-stable
+  sha512:
+    description: SHA-512 of Godot_v<version>_mono_linux_x86_64.zip
+    default: 1f1c74707951bb597000bdeaabf5b2ce3df30db558abb5c6a8acd626893bd2cce17b53bca544e1f5ef7431e24670195220e77c236cf4c6eb84e07b0dd337ca6c
+
+outputs:
+  godot:
+    description: Path of the Godot binary
+    value: ${{ steps.path.outputs.godot }}
+
+runs:
+  using: composite
+  steps:
+    - name: Restore the Godot editor from the cache
+      id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/gei-godot/${{ inputs.version }}
+        key: godot-mono-linux-x86_64-${{ inputs.version }}-${{ inputs.sha512 }}
+
+    - name: Download and verify the Godot editor
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        SHA512: ${{ inputs.sha512 }}
+      run: |
+        name="Godot_v${VERSION}_mono_linux_x86_64"
+        dir="$HOME/.cache/gei-godot/$VERSION"
+        mkdir -p "$dir"
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "https://github.com/godotengine/godot/releases/download/${VERSION}/${name}.zip"
+        if ! echo "$SHA512  $RUNNER_TEMP/godot.zip" | sha512sum --check --strict -; then
+          echo "::error::The Godot download does not match the pinned SHA-512 for $VERSION."
+          exit 1
+        fi
+        unzip -q "$RUNNER_TEMP/godot.zip" -d "$dir"
+        rm "$RUNNER_TEMP/godot.zip"
+
+    - name: Find the Godot binary
+      id: path
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        godot="$HOME/.cache/gei-godot/$VERSION/Godot_v${VERSION}_mono_linux_x86_64/Godot_v${VERSION}_mono_linux.x86_64"
+        test -x "$godot"
+        echo "godot=$godot" >> "$GITHUB_OUTPUT"
+        "$godot" --version

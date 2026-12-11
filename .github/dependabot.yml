@@ -1,0 +1,42 @@
+# Weekly dependency updates as pull requests, which CI then tests like any other. A release is only proposed once it is
+# a week old (cooldown), so a compromised or broken release has time to be caught and pulled first.
+# - GitHub Actions: the workflows pin actions to commit SHAs (with the version in a comment); Dependabot moves both.
+#   Not covered: versions pinned inside workflows and actions (actionlint and zizmor in lint.yml, the Godot editor in
+#   .github/actions/setup-godot, the .NET SDK in .github/actions/setup-dotnet): update those by hand.
+# - NuGet: the test project's packages and both lock files. Godot itself (Godot.NET.Sdk, GodotSharp, 2dog) is not
+#   updated here: moving Godot is a deliberate change that also updates setup-godot, the 2dog version and the docs.
+#   FluentAssertions stays below 8: version 8 changed to a commercial licence.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: [ /, /.github/actions/setup-dotnet, /.github/actions/setup-godot ]
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: [ "*" ]
+    commit-message:
+      prefix: ci
+
+  - package-ecosystem: nuget
+    directories: [ /, /GodotEnhancedInput.Tests ]
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: Godot.NET.Sdk
+      - dependency-name: GodotSharp*
+      - dependency-name: Godot.SourceGenerators
+      - dependency-name: 2dog.*
+      - dependency-name: FluentAssertions
+        versions: [ ">= 8.0.0" ]
+    groups:
+      test-packages:
+        patterns: [ "*" ]
+    commit-message:
+      prefix: deps

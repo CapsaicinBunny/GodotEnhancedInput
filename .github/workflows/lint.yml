@@ -1,0 +1,84 @@
+name: Lint
+
+# The counterpart of a formatter plus linter (oxfmt + oxlint in TypeScript), with the .NET SDK's own tools configured
+# in .editorconfig, and linters for these workflow files:
+# - Format: `dotnet format whitespace --folder --verify-no-changes` (no restore needed, a few seconds). Fix locally
+#   with `dotnet format whitespace GodotEnhancedInput.sln`.
+# - Analyzers: run by the Tests build (tests.yml), warnings as errors except the phase-in rules, so the code is built
+#   once per platform, not twice.
+# - Export builds: the plugin in ExportDebug and ExportRelease, the configurations an exported game builds; the tests
+#   only build Debug, where the editor-only (TOOLS) code is compiled in.
+# - Workflows: actionlint (syntax, expressions, and shellcheck on every run script) and zizmor (Actions security:
+#   template injection, credential persistence, excessive permissions, unpinned actions).
+#
+# Called by CI (ci.yml) and the release check; run it alone by hand from the Actions tab.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PHASE_IN: CA1305;CA1310;CA2231
+  DOTNET_NOLOGO: true
+  ACTIONLINT_VERSION: 1.7.12
+  ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+  ZIZMOR_VERSION: 1.33.1
+
+jobs:
+  csharp:
+    name: C# format and export builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-dotnet
+
+      - name: Format
+        run: |
+          if ! dotnet format whitespace --folder --verify-no-changes \
+              --exclude .godot bin obj GodotEnhancedInput.Tests/bin GodotEnhancedInput.Tests/obj; then
+            echo "::error::Formatting differs from .editorconfig (lines above). Run: dotnet format whitespace GodotEnhancedInput.sln"
+            exit 1
+          fi
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-plugin-${{ runner.os }}-${{ hashFiles('packages.lock.json', 'GodotEnhancedInput.csproj') }}
+          restore-keys: |
+            nuget-plugin-${{ runner.os }}-
+
+      - name: Export builds (ExportDebug, ExportRelease)
+        run: |
+          for configuration in ExportDebug ExportRelease; do
+            dotnet build GodotEnhancedInput.csproj -c "$configuration" \
+              -p:TreatWarningsAsErrors=true "-p:WarningsNotAsErrors=${PHASE_IN//;/%3B}"
+          done
+
+  workflows:
+    name: Workflow files (actionlint, zizmor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: actionlint
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$archive"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+
+      - name: zizmor
+        run: pipx run "zizmor==${ZIZMOR_VERSION}" --offline --format github .github

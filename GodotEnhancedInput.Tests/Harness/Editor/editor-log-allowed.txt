@@ -1,0 +1,3 @@
+# Godot ERROR: lines check-editor-log.sh accepts in a headless editor run, as extended regular expressions matched
+# against "<line number>:ERROR: ...". Keep each entry narrow and say why it is harmless. Empty: every ERROR: fails.
+# (A clean run on Godot 4.8-stable printed none on Linux or Windows, 2026-12-11.)

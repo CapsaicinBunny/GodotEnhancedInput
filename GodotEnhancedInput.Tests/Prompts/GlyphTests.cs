@@ -74,8 +74,8 @@ public class GlyphTests
             for (var button = JoyButton.A; button <= JoyButton.Touchpad; button++)
                 ShouldAllExist(InputGlyphs.GetGlyphPaths(InputSource.ForJoyButton(button), style));
             foreach (var axis in new[] { JoyAxis.LeftX, JoyAxis.LeftY, JoyAxis.RightX, JoyAxis.RightY, JoyAxis.TriggerLeft, JoyAxis.TriggerRight })
-            foreach (var range in System.Enum.GetValues<JoyAxisRange>())
-                InputGlyphs.GetGlyphPaths(InputSource.ForJoyAxis(axis, range: range), style).Should().ContainSingle().Which.Should().Match(p => FileAccess.FileExists(p));
+                foreach (var range in System.Enum.GetValues<JoyAxisRange>())
+                    InputGlyphs.GetGlyphPaths(InputSource.ForJoyAxis(axis, range: range), style).Should().ContainSingle().Which.Should().Match(p => FileAccess.FileExists(p));
             foreach (var side in System.Enum.GetValues<JoyStickSide>())
                 InputGlyphs.GetGlyphPaths(InputSource.ForJoyStick(side), style).Should().ContainSingle().Which.Should().Match(p => FileAccess.FileExists(p));
             ShouldAllExist(InputGlyphs.GetGlyphPaths(InputSource.ForJoyTouchpad(TouchpadChannel.Position), style));
@@ -233,19 +233,19 @@ public class GlyphTests
 
         int checkedPixels = 0;
         for (int y = 0; y < 16; y++)
-        for (int x = 0; x < 16; x++)
-        {
-            var l = light.GetPixel(x, y);
-            if (l.A8 == 0) continue;
-            checkedPixels++;
-            var d = dark.GetPixel(x, y);
-            d.R8.Should().Be(255 - l.R8);
-            d.A8.Should().Be(l.A8, "only the colour is inverted");
-            var r = red.GetPixel(x, y);
-            r.R8.Should().Be(l.R8);
-            r.G8.Should().Be(0);
-            r.B8.Should().Be(0);
-        }
+            for (int x = 0; x < 16; x++)
+            {
+                var l = light.GetPixel(x, y);
+                if (l.A8 == 0) continue;
+                checkedPixels++;
+                var d = dark.GetPixel(x, y);
+                d.R8.Should().Be(255 - l.R8);
+                d.A8.Should().Be(l.A8, "only the colour is inverted");
+                var r = red.GetPixel(x, y);
+                r.R8.Should().Be(l.R8);
+                r.G8.Should().Be(0);
+                r.B8.Should().Be(0);
+            }
         checkedPixels.Should().BePositive();
     }
 
@@ -262,14 +262,14 @@ public class GlyphTests
         var green = InputGlyphs.RenderStrip(binding, JoypadStyle.Generic, 16, GlyphTone.Dark, Colors.Red).GetImage();
         var light = plain.GetImage();
         for (int y = 0; y < 16; y++)
-        for (int x = 0; x < 16; x++)
-        {
-            var l = light.GetPixel(x, y);
-            if (l.A8 == 0) continue;
-            var g = green.GetPixel(x, y);
-            g.R8.Should().Be(0, "its own tint wins over the dark tone and the red tint");
-            g.G8.Should().Be(l.G8);
-        }
+            for (int x = 0; x < 16; x++)
+            {
+                var l = light.GetPixel(x, y);
+                if (l.A8 == 0) continue;
+                var g = green.GetPixel(x, y);
+                g.R8.Should().Be(0, "its own tint wins over the dark tone and the red tint");
+                g.G8.Should().Be(l.G8);
+            }
 
         binding.PromptTint = ActionBinding.NoTint;
         InputGlyphs.RenderStrip(binding, JoypadStyle.Generic, 16, GlyphTone.Light, Colors.White).Should().BeSameAs(plain);
@@ -301,8 +301,8 @@ public class GlyphTests
         bool Same(int x0, int x1)
         {
             for (int y = 0; y < 16; y++)
-            for (int x = x0; x < x1; x++)
-                if (plain.GetPixel(x, y) != flaired.GetPixel(x, y)) return false;
+                for (int x = x0; x < x1; x++)
+                    if (plain.GetPixel(x, y) != flaired.GetPixel(x, y)) return false;
             return true;
         }
         Same(0, 48).Should().BeTrue("the first three glyphs are untouched");
@@ -316,11 +316,11 @@ public class GlyphTests
         var dark = InputGlyphs.RenderStrip(e, 32, GlyphTone.Dark, Colors.White, flair: InputGlyphs.PathOf("flairs/flair_disabled")).GetImage();
         bool red = false;
         for (int y = 0; y < 32 && !red; y++)
-        for (int x = 0; x < 32 && !red; x++)
-        {
-            var c = dark.GetPixel(x, y);
-            red = c.A8 > 200 && c.R8 > 180 && c.G8 < 100;
-        }
+            for (int x = 0; x < 32 && !red; x++)
+            {
+                var c = dark.GetPixel(x, y);
+                red = c.A8 > 200 && c.R8 > 180 && c.G8 < 100;
+            }
         red.Should().BeTrue("the disabled sign stays red where the glyph is inverted");
     }
 
@@ -443,13 +443,13 @@ public class GlyphTests
         var dark = InputGlyphs.RenderStrip(paths, 32, GlyphTone.Dark, Colors.White).GetImage();
         int coloured = 0;
         for (int y = 0; y < 32; y++)
-        for (int x = 0; x < 32; x++)
-        {
-            var l = light.GetPixel(x, y);
-            if (l.A8 < 250 || l.G8 - l.R8 < 40 || l.B8 > 60) continue;   // the green of the button (#7DB700)
-            coloured++;
-            dark.GetPixel(x, y).Should().Be(l, "coloured parts keep their colour in the dark tone");
-        }
+            for (int x = 0; x < 32; x++)
+            {
+                var l = light.GetPixel(x, y);
+                if (l.A8 < 250 || l.G8 - l.R8 < 40 || l.B8 > 60) continue;   // the green of the button (#7DB700)
+                coloured++;
+                dark.GetPixel(x, y).Should().Be(l, "coloured parts keep their colour in the dark tone");
+            }
         coloured.Should().BePositive();
     }
 

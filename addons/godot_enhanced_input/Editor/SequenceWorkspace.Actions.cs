@@ -504,8 +504,11 @@ public partial class SequenceWorkspace
 
         var footer = new HBoxContainer();
         Button step = null;
-        step = new Button { Text = macro || triggers.Any(t => t is SequenceTrigger) ? "+ Step" : "+ Macro step", Flat = true, FocusMode = FocusModeEnum.None,
-            TooltipText = "A macro step: an input with its own triggers and modifiers, a condition, a timer or an event. The first makes this binding a macro." };
+        step = new Button
+        {
+            Text = macro || triggers.Any(t => t is SequenceTrigger) ? "+ Step" : "+ Macro step", Flat = true, FocusMode = FocusModeEnum.None,
+            TooltipText = "A macro step: an input with its own triggers and modifiers, a condition, a timer or an event. The first makes this binding a macro."
+        };
         step.Pressed += () => OpenStepPicker(step, inputItem, -1);
         footer.AddChild(step);
         node.AddChild(footer);
@@ -552,8 +555,11 @@ public partial class SequenceWorkspace
             else if (resolved.Inherited != BindingOverrideFields.None) text = $"No local changes  ·  {FieldNames(resolved.Inherited)} from {parent}";
             else text = "No local changes";
         }
-        var label = new Label { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(ui.Px(260), 0),
-            TooltipText = layout == null ? "Layouts that override this binding. Pick one in the action's layout button to edit it there." : "Right-click the node for this layout's operations: reset, disable, copy to another layout." };
+        var label = new Label
+        {
+            Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(ui.Px(260), 0),
+            TooltipText = layout == null ? "Layouts that override this binding. Pick one in the action's layout button to edit it there." : "Right-click the node for this layout's operations: reset, disable, copy to another layout."
+        };
         label.AddThemeColorOverride("font_color", colour);
         label.AddThemeFontSizeOverride("font_size", ui.Px(11));
         return label;

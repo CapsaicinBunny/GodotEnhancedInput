@@ -1,0 +1,21 @@
+; A fresh Godot .NET project that installs the packaged add-on as a user does (see run.sh). Only the add-on's own
+; files are added to it: no demo, no tests.
+config_version=5
+
+[application]
+
+config/name="GEI consumer smoke"
+run/main_scene="res://smoke.tscn"
+config/features=PackedStringArray("4.8", "C#")
+
+[autoload]
+
+EnhancedInput="*res://addons/godot_enhanced_input/Runtime/EnhancedInput.cs"
+
+[dotnet]
+
+project/assembly_name="ConsumerSmoke"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot_enhanced_input/plugin.cfg")

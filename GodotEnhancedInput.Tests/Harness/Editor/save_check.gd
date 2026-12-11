@@ -8,6 +8,8 @@ extends SceneTree
 #   godot --headless --path . -s res://GodotEnhancedInput.Tests/Harness/Editor/save_check.gd
 
 const ROOT := "res://addons/godot_enhanced_input_demo"
+# The demo has 15 saved resources; fewer than this means the check looked in the wrong place, not that all is well.
+const MIN_FILES := 10
 
 # Lines a file of a class may gain when saved again: an asset writes its id when saved (by design). Anything else fails,
 # such as an empty list a getter hid from the generator (#56).
@@ -21,6 +23,9 @@ func _init() -> void:
 	var files: Array[String] = []
 	_collect(ROOT, files)
 	var failures := 0
+	if files.size() < MIN_FILES:
+		printerr("GEI_SAVE_CHECK found %d resource files under %s, expected at least %d" % [files.size(), ROOT, MIN_FILES])
+		failures += 1
 	for path in files:
 		var resource := load(path)
 		if resource == null:

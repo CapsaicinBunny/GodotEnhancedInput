@@ -1,0 +1,153 @@
+name: Weekly verification
+
+# Once a week on main (Monday 05:00 UTC), and by hand: the checks too slow or too rarely useful for every pull request.
+# - Tests and Editor smoke on main as it is now (tests.yml, editor-smoke.yml).
+# - Fuzzing: the explicit RotatingSeeds_KeepEveryProperty test with 2000 generated traces per platform, a different
+#   seed range on each platform and each week (the range is in the job summary; rerun one locally with GEI_FUZZ_START
+#   and GEI_FUZZ_RUNS).
+# - Package: main's add-on zipped as a release would be, installed in a fresh Godot project, C# and GDScript smoke tests
+#   (.github/consumer-smoke/run.sh), so a packaging problem shows before release day.
+# - Benchmark baselines: if main or the latest release tag has no stored benchmark results on some platform, or they
+#   expire within 14 days, starts Runtime benchmarks for it, so pull requests always have a baseline to compare with.
+#   Nothing is measured when the stored results are current.
+
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-verification
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    name: Tests
+    uses: ./.github/workflows/tests.yml
+
+  editor:
+    name: Editor smoke
+    uses: ./.github/workflows/editor-smoke.yml
+
+  fuzz:
+    name: Fuzz traces (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            slot: 0
+          - os: windows-latest
+            slot: 1
+          - os: macos-latest
+            slot: 2
+    env:
+      GEI_FUZZ_RUNS: '2000'
+      TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-dotnet
+
+      - name: Build
+        run: dotnet build "$TEST_PROJECT" --configuration Debug
+
+      - name: Run the rotating-seed fuzz test
+        shell: bash
+        env:
+          SLOT: ${{ matrix.slot }}
+        run: |
+          # A different range of seeds per day and platform: days since 1970 × 6000 + platform × 2000.
+          start=$(( $(date -u +%s) / 86400 * 6000 + SLOT * GEI_FUZZ_RUNS ))
+          export GEI_FUZZ_START="$start"
+          echo "Seeds $start to $(( start + GEI_FUZZ_RUNS - 1 ))" | tee -a "$GITHUB_STEP_SUMMARY"
+          runner=()
+          if [[ "$RUNNER_OS" == "Linux" ]]; then runner=(xvfb-run --auto-servernum); fi
+          "${runner[@]}" dotnet run --project "$TEST_PROJECT" --configuration Debug --no-build -- \
+            --explicit only --filter-method '*RotatingSeeds_KeepEveryProperty' --minimum-expected-tests 1
+          echo "Reproduce locally: GEI_FUZZ_START=$start GEI_FUZZ_RUNS=$GEI_FUZZ_RUNS dotnet run --project $TEST_PROJECT -- --explicit only --filter-method '*RotatingSeeds_KeepEveryProperty'" >> "$GITHUB_STEP_SUMMARY"
+
+  package:
+    name: Package main and test it in a clean project
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-dotnet
+
+      - name: Package the add-on as a release would
+        run: git archive --format=zip --output=godot_enhanced_input-main.zip HEAD addons/godot_enhanced_input
+
+      - name: Set up the Godot .NET editor (cached, SHA-512 checked)
+        id: godot
+        uses: ./.github/actions/setup-godot
+
+      - name: Install the package in a clean project and run the C# and GDScript smoke tests
+        env:
+          GODOT: ${{ steps.godot.outputs.godot }}
+        run: bash .github/consumer-smoke/run.sh godot_enhanced_input-main.zip "$GODOT"
+
+  benchmark-baselines:
+    name: Keep benchmark baselines stored
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write   # read stored results and start Runtime benchmarks
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Measure main and the latest release where results are missing or expiring
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BENCH_LABEL: ${{ vars.BENCHMARK_RUNNER_LABEL }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          soon=$(( $(date -u +%s) + 14 * 86400 ))
+          # Whether every platform has stored results for this tree that outlive the next two weeks.
+          stored() {
+            local tree="$1" os expires
+            for os in ubuntu-latest windows-latest macos-latest ${BENCH_LABEL:+"self-hosted-$BENCH_LABEL"}; do
+              expires=$(gh api "$repo/actions/artifacts?name=benchmark-runs-$os-$tree&per_page=20" \
+                --jq '[.artifacts[] | select(.expired | not) | .expires_at] | max // empty')
+              if [[ -z "$expires" ]] || (( $(date -u -d "$expires" +%s) < soon )); then
+                echo "  $os: $([[ -z "$expires" ]] && echo 'no stored results' || echo "expires $expires")"
+                return 1
+              fi
+            done
+          }
+          {
+            echo "## Benchmark baselines"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          main_tree=$(git rev-parse "origin/main^{tree}")
+          if stored "$main_tree"; then
+            echo "- main: stored results are current." >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh workflow run runtime-benchmarks.yml --ref main
+            echo "- main: started Runtime benchmarks on main." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          tag=$(git -c versionsort.suffix=- tag --list 'v*' --sort=-v:refname | sed -n 1p)
+          if [[ -z "$tag" ]]; then
+            echo "- release: no v* tag yet." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$(git rev-parse "$tag^{tree}")" == "$main_tree" ]]; then
+            echo "- $tag: the same code as main." >> "$GITHUB_STEP_SUMMARY"
+          elif stored "$(git rev-parse "$tag^{tree}")"; then
+            echo "- $tag: stored results are current." >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh workflow run runtime-benchmarks.yml --ref main -f "ref=$tag"
+            echo "- $tag: started Runtime benchmarks for it." >> "$GITHUB_STEP_SUMMARY"
+          fi

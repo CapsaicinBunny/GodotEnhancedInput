@@ -20,13 +20,16 @@
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
     <!-- 2dog.xunit adds source files written with nullable annotations; this project keeps nullable off. -->
     <NoWarn>$(NoWarn);CS8632</NoWarn>
+    <!-- Exact versions in packages.lock.json: CI restores what was reviewed, and its cache key changes exactly when a
+         package does. Dependabot (.github/dependabot.yml) updates the versions and the lock file together. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="xunit.v3" Version="3.*" />
+    <PackageReference Include="xunit.v3" Version="3.2.2" />
     <PackageReference Include="2dog.engine" Version="4.8.0.233" />
     <PackageReference Include="2dog.xunit" Version="4.8.0.233" />
-    <PackageReference Include="FluentAssertions" Version="6.*" />
+    <PackageReference Include="FluentAssertions" Version="6.12.2" />
   </ItemGroup>
 
   <ItemGroup>

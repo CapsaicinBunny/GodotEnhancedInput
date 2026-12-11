@@ -1,65 +1,71 @@
 name: Editor smoke
 
 # Opens the project in the Godot .NET editor, headless, as a user does: the plugin's C# loads, the editor runs and
-# quits with success, and it reports no exception and holds nothing at exit
+# quits with success, and its log has no exception, no Godot ERROR: line outside the allow-list and nothing held at exit
 # (GodotEnhancedInput.Tests/Harness/Editor/check-editor-log.sh). Then saves the demo assets again with the editor's own
-# saver (save_check.gd), where a C# script's default values apply, and checks the saved property layout: which properties
-# each file writes, and how often. The 2dog runtime the tests use does not apply those defaults, so a change that rewrites
-# every saved asset passes the tests and fails here. Values are checked by the C# save and load tests, not here.
+# saver (save_check.gd, which needs at least 10 of them), where a C# script's default values apply, and checks the
+# saved property layout: which properties each file writes, and how often. The 2dog runtime the tests use does not
+# apply those defaults, so a change that rewrites every saved asset passes the tests and fails here. Values are checked
+# by the C# save and load tests, not here.
 #
-# Runs on pull requests and branch pushes, on pushes to main (the merged commit a release is tagged from), and by hand.
+# Runs when a pull request into main is opened or marked ready for review (not on every push), from the release check
+# and the weekly verification, and by hand on any branch (Actions › Editor smoke › Run workflow).
 
 on:
   pull_request:
     branches: [ main ]
-  push:
+    types: [ opened, reopened, ready_for_review ]
+  workflow_call:
   workflow_dispatch:
 
-concurrency:
-  group: editor-smoke-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
 
-env:
-  GODOT_VERSION: 4.8-stable
+# github.workflow is the caller's name when called, so the release check and a pull request never cancel each other.
+concurrency:
+  group: editor-smoke-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   editor:
     name: Editor smoke (Godot 4.8 .NET, headless)
+    # A pull request opened as a draft waits for "Ready for review".
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
+        uses: ./.github/actions/setup-dotnet
 
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
-          key: nuget-editor-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/global.json') }}
+          key: nuget-editor-${{ runner.os }}-${{ hashFiles('packages.lock.json', 'GodotEnhancedInput.csproj') }}
           restore-keys: |
             nuget-editor-${{ runner.os }}-
 
-      - name: Download the Godot .NET editor
-        run: |
-          name="Godot_v${GODOT_VERSION}_mono_linux_x86_64"
-          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${name}.zip"
-          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
-          rm godot.zip
-          echo "GODOT=$RUNNER_TEMP/godot/${name}/Godot_v${GODOT_VERSION}_mono_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Set up the Godot .NET editor (cached, SHA-512 checked)
+        id: godot
+        uses: ./.github/actions/setup-godot
 
       - name: Build the plugin
         run: dotnet build GodotEnhancedInput.csproj --configuration Debug
 
       - name: Import the project
+        env:
+          GODOT: ${{ steps.godot.outputs.godot }}
         run: timeout 300 "$GODOT" --headless --path . --import
 
       - name: Open and close the editor
+        env:
+          GODOT: ${{ steps.godot.outputs.godot }}
         run: |
           status=0
           timeout 300 "$GODOT" -e --headless --verbose --path . --quit-after 120 > editor.log 2>&1 || status=$?
@@ -73,12 +79,15 @@ jobs:
           exit "$checked"
 
       - name: Check the saved property layout
+        env:
+          GODOT: ${{ steps.godot.outputs.godot }}
         run: timeout 300 "$GODOT" --headless --path . -s res://GodotEnhancedInput.Tests/Harness/Editor/save_check.gd
 
       - name: Upload the editor log
-        if: failure()
-        uses: actions/upload-artifact@v4
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: editor-log
           path: editor.log
           if-no-files-found: ignore
+          retention-days: 14

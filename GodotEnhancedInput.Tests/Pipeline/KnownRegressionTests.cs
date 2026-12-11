@@ -24,9 +24,9 @@ public sealed class KnownRegressionTests
         var swim = Make.Context("swim", binding);
         var layout = new InputBindingLayout { Id = "split" };
         layout.ContextOverride(ground, true).Bindings.Add(new BindingLayoutOverride
-            { BindingId = binding.Id, Fields = BindingOverrideFields.RebindId, RebindId = "jump_ground" });
+        { BindingId = binding.Id, Fields = BindingOverrideFields.RebindId, RebindId = "jump_ground" });
         layout.ContextOverride(swim, true).Bindings.Add(new BindingLayoutOverride
-            { BindingId = binding.Id, Fields = BindingOverrideFields.RebindId, RebindId = "jump_swim" });
+        { BindingId = binding.Id, Fields = BindingOverrideFields.RebindId, RebindId = "jump_swim" });
         return (layout, ground, swim, jump);
     }
 
@@ -82,7 +82,7 @@ public sealed class KnownRegressionTests
         var swim = Make.Context("swim", binding);
         var layout = new InputBindingLayout { Id = "split" };
         layout.ContextOverride(ground, true).Bindings.Add(new BindingLayoutOverride
-            { BindingId = binding.Id, Fields = BindingOverrideFields.RebindId, RebindId = "jump_ground" });
+        { BindingId = binding.Id, Fields = BindingOverrideFields.RebindId, RebindId = "jump_ground" });
         using var rig = new Rig().Add(swim);
         rig.Player.SetLayout(layout);
         rig.Player.Profile.SetOverride("jump_ground", InputSource.ForKey(Key.S));
@@ -103,7 +103,7 @@ public sealed class KnownRegressionTests
         // The child changes only the ground slot; swim keeps the slot its parent gives it there.
         var child = new InputBindingLayout { Id = "child", Parent = parent };
         child.ContextOverride(ground, true).Bindings.Add(new BindingLayoutOverride
-            { BindingId = binding.Id, Fields = BindingOverrideFields.RebindId, RebindId = "jump_ground_child" });
+        { BindingId = binding.Id, Fields = BindingOverrideFields.RebindId, RebindId = "jump_ground_child" });
 
         var inSwim = child.Resolve(swim, binding);
         Assert.Equal("jump_swim", inSwim.RebindId);
@@ -128,9 +128,9 @@ public sealed class KnownRegressionTests
         var binding = ground.Bindings[0];
         var layout = new InputBindingLayout { Id = "one" };
         layout.ContextOverride(ground, true).Bindings.Add(new BindingLayoutOverride
-            { BindingId = binding.Id, Fields = BindingOverrideFields.RebindId, RebindId = "jump_ground" });
+        { BindingId = binding.Id, Fields = BindingOverrideFields.RebindId, RebindId = "jump_ground" });
         layout.ContextOverride(swim, true).Bindings.Add(new BindingLayoutOverride
-            { BindingId = binding.Id, Fields = BindingOverrideFields.Source, Source = InputSource.ForKey(Key.S) });
+        { BindingId = binding.Id, Fields = BindingOverrideFields.Source, Source = InputSource.ForKey(Key.S) });
 
         var inGround = layout.Resolve(ground, binding);
         Assert.Equal(Key.Space, inGround.Source.Key);

@@ -1,0 +1,5 @@
+# zizmor (Actions security linter, run by lint.yml) configuration.
+rules:
+  # Suggests a newer "$/" syntax for this repository's own workflows and actions; the documented "./" form is kept.
+  self-repository:
+    disable: true

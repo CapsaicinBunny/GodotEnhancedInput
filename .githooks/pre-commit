@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Checks staged files before a commit, as CI's Lint job would, so a formatting or workflow mistake never costs a CI run:
+# - C# files: `dotnet format whitespace --verify-no-changes` on just the staged ones (fix: dotnet format whitespace
+#   GodotEnhancedInput.sln, then stage again).
+# - Workflow files: actionlint, if it is installed (https://github.com/rhysd/actionlint); otherwise CI checks them.
+# Turn it on once per clone:   git config core.hooksPath .githooks
+# Skip it for one commit:      git commit --no-verify
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)" || exit 1
+status=0
+mapfile -t staged < <(git diff --cached --name-only --diff-filter=ACMR)
+
+cs=()
+workflows=()
+for file in "${staged[@]}"; do
+  case "$file" in
+    *.cs) cs+=("$file") ;;
+    .github/workflows/*.yml | .github/workflows/*.yaml | .github/actions/*/action.yml) workflows+=("$file") ;;
+  esac
+done
+
+if ((${#cs[@]})); then
+  if ! dotnet format whitespace --folder --verify-no-changes --include "${cs[@]}" -v q; then
+    echo "pre-commit: formatting differs from .editorconfig (above). Run: dotnet format whitespace GodotEnhancedInput.sln" >&2
+    status=1
+  fi
+fi
+
+if ((${#workflows[@]})); then
+  if command -v actionlint > /dev/null; then
+    actionlint || { echo "pre-commit: actionlint found problems (above)." >&2; status=1; }
+  else
+    echo "pre-commit: actionlint is not installed; CI's Lint job checks the workflow files." >&2
+  fi
+fi
+exit "$status"
