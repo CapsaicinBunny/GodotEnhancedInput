@@ -138,7 +138,7 @@ public sealed class ScriptInjectionTests
             Godot.Collections.Dictionary D(string key, Variant value) => new() { [key] = value };
             foreach (var bad in new[]
             {
-                D("position", "invalid"), D("rotation", 12), D("tracking", -1), D("tracking", 1 << 20), D("timestamp", -100),
+                D("position", "invalid"), D("rotation", 12), D("tracking", -1), D("tracking", 1 << 20), D("tracking", 1L << 32), D("timestamp", -100),
                 D("timestamp", double.NaN), D("linear_velocity", new Vector2(1, 1)), D("present", "no"),
             })
                 Assert.False(user.Call("inject", hand, bad).AsBool(), $"{bad}");

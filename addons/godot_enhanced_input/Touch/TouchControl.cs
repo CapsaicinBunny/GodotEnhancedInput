@@ -88,14 +88,17 @@ public abstract partial class TouchControl : Control
         var writer = Writer;
         _writer = default;   // the pointers' ends write nowhere
         ReleaseAll();
-        foreach (var name in WrittenControls)
-        {
-            if (_holds.Remove(name, out var hold)) hold.Cancel(reason);
-            else writer?.CancelVirtualControl(name, reason);
-        }
+        // This press's own holds are canceled first; then the names it wrote without a handle (a drag's deltas), as they
+        // were when it began, so a control renamed while pressed does not cut off another control's name.
         foreach (var hold in _holds.Values) hold.Cancel(reason);
+        foreach (var name in _pressNames ?? System.Array.Empty<string>())
+            if (!_holds.ContainsKey(name)) writer?.CancelVirtualControl(name, reason);
         _holds.Clear();
+        _pressNames = null;
     }
+
+    // The virtual controls a press writes, as they were when its first pointer went down.
+    private string[] _pressNames;
 
     // This control's holds on virtual controls, by name.
     private readonly Dictionary<string, VirtualControlHandle> _holds = new();
@@ -228,7 +231,11 @@ public abstract partial class TouchControl : Control
         if (isPress && down)
         {
             if (following || !new Rect2(Vector2.Zero, Size).HasPoint(local)) return following;
-            if (Pointers.Count == 0) _writer = UserRef.Of(TargetUser);   // the press's user, until its last pointer is up
+            if (Pointers.Count == 0)
+            {
+                _writer = UserRef.Of(TargetUser);   // the press's user, until its last pointer is up
+                _pressNames = System.Linq.Enumerable.ToArray(WrittenControls);
+            }
             if (!OnPointerDown(id, local))
             {
                 if (Pointers.Count == 0) _writer = default;

@@ -333,6 +333,17 @@ internal partial class InputPlayer : Node, ISourceReader
         /// <summary>Like <see cref="AddPeak"/>, for the tick after the one under way.</summary>
         public void AddPending(in ActionValue value) => Keep(ref HasPending, ref Pending, value);
 
+        /// <summary>
+        /// A cut-off made during a held-off tick with nothing left holding: this tick's batch (never read, held off) is
+        /// forgotten instead of carried to the next tick, so it does not come back after the cut as a press.
+        /// </summary>
+        public void DropHeldOffPeak()
+        {
+            if (!_heldOff) return;
+            HasPeak = false;
+            Peak = default;
+        }
+
         /// <summary>The tick is over: its batch is spent (unless held off), and what was injected during it is the next tick's.</summary>
         public void EndTick()
         {

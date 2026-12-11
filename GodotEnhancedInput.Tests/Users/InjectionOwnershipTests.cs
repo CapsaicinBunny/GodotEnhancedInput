@@ -894,6 +894,79 @@ public sealed class InjectionOwnershipTests(EngineFixture fixture)
         (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
     }
 
+    // ---------------------------------------------------------------- observer review
+
+    [Fact]
+    public void AHandleCanceledDuringAHeldOffTick_DoesNotComeBackAsAPress()
+    {
+        var events = RecordAndReplay(ActionValueKind.Digital, (user, act, tick) =>
+        {
+            var first = user.BeginInjection(act, true);
+            tick();
+            first.Cancel(InputEndReason.FocusLost);
+            var second = user.BeginInjection(act, true);   // waits behind the cut
+            var sub = user.On(act, ActionEvents.Canceled, _ => second.Cancel(InputEndReason.FocusLost));
+            tick();   // held off: ends canceled, and the callback cancels the waiting handle too
+            sub.Release();
+            tick();
+            tick();
+        });
+        events.Should().Equal("Started", "Triggered:1", "Canceled:FocusLost");
+    }
+
+    [Fact]
+    public void AHandleCut_OnAPressedTriggerActionHeldButIdle_StillLetsTheNewHandlePress()
+    {
+        var events = RecordAndReplay(ActionValueKind.Digital, (user, act, tick) =>
+        {
+            act.Triggers = new Godot.Collections.Array<InputTrigger> { new PressedTrigger() };
+            var first = user.BeginInjection(act, true);
+            tick();   // fires once, then idle while held
+            tick();
+            first.Cancel(InputEndReason.FocusLost);
+            user.BeginInjection(act, true);
+            tick();
+            tick();
+        });
+        events.Count(e => e.StartsWith("Triggered")).Should().Be(2, "the new handle's press fires as a new press");
+    }
+
+    [Fact]
+    public void ARenamedPressCutOff_DoesNotCutAnotherControlsHoldOnTheNewName()
+    {
+        var jump = Make.Action("jump");
+        var interact = Make.Action("interact");
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(jump, InputSource.ForVirtual("jump")), Make.Bind(interact, InputSource.ForVirtual("interact"))));
+        var renamed = Place(new VirtualButton { ControlName = "jump" }, rig, Vector2.Zero);
+        var other = Place(new VirtualButton { ControlName = "interact" }, rig, new Vector2(200, 0));
+        try
+        {
+            renamed.HandlePointerEvent(Touch(0, 50, 50));
+            other.HandlePointerEvent(Touch(1, 250, 50));
+            rig.Tick();
+            renamed.ControlName = "interact";
+            renamed.Hide();   // cut off
+            rig.Tick();
+            rig.User.WasCanceled(jump).Should().BeTrue("the press's own hold is cut off");
+            rig.User.IsTriggered(interact).Should().BeTrue("the other button still holds its name");
+            rig.User.WasCanceled(interact).Should().BeFalse();
+        }
+        finally
+        {
+            Free(renamed);
+            Free(other);
+        }
+    }
+
+    [Fact]
+    public void RecordingInspector_DescribesTheNewRecords()
+    {
+        RecordingInspector.DeviceOf(new RecordedInput { Kind = RecordedInputKind.InjectHold, Name = "a" }).Should().Be("injected");
+        RecordingInspector.DeviceOf(new RecordedInput { Kind = RecordedInputKind.InjectCut, Name = "a" }).Should().Be("injected");
+        RecordingInspector.Describe(new RecordedInput { Kind = RecordedInputKind.InjectCut, Name = "a", Reason = InputEndReason.FocusLost }).Should().Contain("cut off injected a");
+        RecordingInspector.Describe(new RecordedInput { Kind = RecordedInputKind.InjectHold, Name = "a", Value = Vector4.One }).Should().StartWith("hold a");
+    }
+
     private T Place<T>(T control, UserRig rig, Vector2 position) where T : TouchControl
     {
         control.User = rig.User;

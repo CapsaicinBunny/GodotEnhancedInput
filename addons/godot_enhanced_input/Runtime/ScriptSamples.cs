@@ -181,7 +181,8 @@ internal static class ScriptSamples
         {
             const TrackingFlags fallback = TrackingFlags.Position | TrackingFlags.Rotation;
             if (!Has("tracking", out var v)) return fallback;
-            if (v.VariantType == Variant.Type.Int && v.AsInt64() >= 0 && ((TrackingFlags)v.AsInt64() & ~AllTracking) == 0) return (TrackingFlags)v.AsInt64();
+            long bits = v.VariantType == Variant.Type.Int ? v.AsInt64() : -1;
+            if (bits >= 0 && (bits & ~(long)AllTracking) == 0) return (TrackingFlags)bits;
             Fail($"\"tracking\" must be TrackingFlags as an int (0 to {(int)AllTracking}), not {v}");
             return fallback;
         }
