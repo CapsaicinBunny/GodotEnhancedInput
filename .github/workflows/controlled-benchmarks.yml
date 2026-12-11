@@ -5,14 +5,14 @@ on:
   workflow_dispatch:
     inputs:
       baseline:
-        description: Baseline tag or commit (use a stable-engine revision for regression decisions)
+        description: Optional baseline tag or commit (empty selects the latest reachable release tag before the candidate)
         type: string
-        default: v1.0.0-alpha.3
+        default: ''
   workflow_call:
     inputs:
       baseline:
         type: string
-        default: v1.0.0-alpha.3
+        default: ''
 
 permissions:
   contents: read
@@ -22,8 +22,52 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  baseline:
+    name: Resolve benchmark baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select baseline
+        id: resolve
+        shell: bash
+        env:
+          REQUESTED: ${{ inputs.baseline }}
+        run: |
+          candidate=$(git rev-parse HEAD)
+          ref="$REQUESTED"
+          if [[ -z "$ref" ]]; then
+            # Do not benchmark a newly tagged release against itself.
+            while IFS= read -r tag; do
+              [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || continue
+              sha=$(git rev-parse --verify "refs/tags/$tag^{commit}")
+              if [[ "$sha" != "$candidate" ]]; then
+                ref="refs/tags/$tag"
+                break
+              fi
+            done < <(git -c versionsort.suffix=- tag --merged HEAD --list 'v*' --sort=-v:refname)
+          fi
+          if [[ -z "$ref" ]]; then
+            echo "::error::No earlier reachable release tag. Specify an explicit baseline commit."
+            exit 1
+          fi
+          sha=$(git rev-parse --verify --end-of-options "$ref^{commit}")
+          if [[ "$sha" == "$candidate" ]]; then
+            echo "::error::Baseline and candidate are the same commit."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Baseline: $ref ($sha)" | tee -a "$GITHUB_STEP_SUMMARY"
+
   compare:
     name: Compare baseline and candidate (${{ matrix.os }})
+    needs: baseline
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -31,7 +75,7 @@ jobs:
       matrix:
         os: [ ubuntu-latest, windows-latest, macos-latest ]
     env:
-      BASELINE_COMMIT: ${{ inputs.baseline }}
+      BASELINE_COMMIT: ${{ needs.baseline.outputs.sha }}
       TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
