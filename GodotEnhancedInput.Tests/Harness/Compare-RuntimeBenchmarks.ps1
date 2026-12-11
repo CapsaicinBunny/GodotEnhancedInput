@@ -93,6 +93,40 @@ foreach ($name in ($results.Keys | Sort-Object)) {
     }
 }
 
+# A chart of each workload's median, candidate against baseline (the mean of each side's two runs): a square for every
+# 10 % faster (green) or slower (red), up to ten; a change under 5 % counts as the same. Emoji squares, because a job
+# summary shows Markdown but no images or scripts.
+function Get-Mean($first, $second) { if ($null -eq $first -or $null -eq $second) { return $null }; return ($first + $second) / 2 }
+$changes = foreach ($name in $results.Keys) {
+    $row = $results[$name]
+    $before = Get-Mean $row['baseline-1'].Median $row['baseline-2'].Median
+    $after = Get-Mean $row['candidate-1'].Median $row['candidate-2'].Median
+    if ($null -eq $before -or $null -eq $after -or $before -le 0) { continue }
+    [pscustomobject]@{ Name = $name; Before = $before; After = $after; Change = $after / $before - 1 }
+}
+if ($changes) {
+    $faster = @($changes | Where-Object Change -le -0.05).Count
+    $slower = @($changes | Where-Object Change -ge 0.05).Count
+    $glance = [System.Collections.Generic.List[string]]::new()
+    $glance.AddRange([string[]]@(
+        '### At a glance', '',
+        "Median time per workload, candidate against baseline: $faster faster, $slower slower, $(@($changes).Count - $faster - $slower) within 5 %.",
+        'Each square is 10 % (at most ten): 🟩 faster, 🟥 slower, ⬜ within 5 %.', '',
+        '| Workload | Baseline → candidate (µs) | Change | |',
+        '| --- | ---: | ---: | --- |'
+    ))
+    foreach ($item in ($changes | Sort-Object Change)) {
+        $percent = [math]::Round($item.Change * 100)
+        $squares = [math]::Min(10, [math]::Max(1, [math]::Round([math]::Abs($item.Change) * 10)))
+        $bar = if ([math]::Abs($item.Change) -lt 0.05) { '⬜' } elseif ($item.Change -lt 0) { '🟩' * $squares } else { '🟥' * $squares }
+        $sign = if ($percent -gt 0) { '+' } else { '' }
+        $times = '{0} → {1}' -f [math]::Round($item.Before, 2).ToString($culture), [math]::Round($item.After, 2).ToString($culture)
+        $glance.Add("| $($item.Name) | $times | $sign$percent % | $bar |")
+    }
+    $glance.AddRange([string[]]@('', '### All measurements', ''))
+    $report.InsertRange(4, $glance)   # after the title and the commits, before the full table
+}
+
 if (!$IsolatedLatency) {
     if (!$results.ContainsKey('numeric steady')) { throw 'Missing numeric steady-state allocation results' }
     $steady = $results['numeric steady']
