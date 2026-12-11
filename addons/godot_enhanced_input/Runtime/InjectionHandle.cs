@@ -22,6 +22,7 @@ public sealed partial class InjectionHandle : RefCounted
     private readonly UserState _owner;
     private readonly EnhancedInputAction _action;
     internal ActionValue HeldValue;
+    internal long Sequence;   // when its value was last set, among the action's continuous contributors
     internal bool Ended;
 
     /// <summary>For Godot only: a handle made this way injects nothing.</summary>
@@ -154,6 +155,42 @@ public sealed partial class InjectionHandle : RefCounted
 
     /// <summary>GDScript: stops injecting, cut off (<see cref="Cancel"/> with <see cref="InputEndReason.Cleared"/>).</summary>
     public void cancel() => Cancel();
+
+    /// <summary>
+    /// GDScript: stops injecting, cut off with a reason (<see cref="Cancel"/>): an <see cref="InputEndReason"/> as an int
+    /// or by name ("FocusLost"). False, with an error, for no such reason (the handle then goes on).
+    /// </summary>
+    public bool cancel_with_reason(Variant reason)
+    {
+        _ = Live;
+        if (!TryReason(reason, out var why))
+        {
+            GD.PushError($"[GodotEnhancedInput] cancel_with_reason: no end reason \"{reason}\".");
+            return false;
+        }
+        Cancel(why);
+        return true;
+    }
+
+    /// <summary>An end reason from GDScript: its int, or its name in any case (a number written as a string is no name).</summary>
+    internal static bool TryReason(Variant value, out InputEndReason reason)
+    {
+        reason = InputEndReason.Cleared;
+        if (value.VariantType == Variant.Type.Int)
+        {
+            reason = (InputEndReason)value.AsInt32();
+            return Enum.IsDefined(reason);
+        }
+        if (value.VariantType is not (Variant.Type.String or Variant.Type.StringName)) return false;
+        string name = value.AsString();
+        foreach (var defined in Enum.GetNames<InputEndReason>())
+        {
+            if (!string.Equals(defined, name, StringComparison.OrdinalIgnoreCase)) continue;
+            reason = Enum.Parse<InputEndReason>(defined);
+            return true;
+        }
+        return false;
+    }
 
     /// <summary>GDScript: whether the handle still injects.</summary>
     public bool is_active() => IsActive;

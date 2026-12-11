@@ -474,6 +474,12 @@ internal partial class InputPlayer
             case RecordedInputKind.InjectStop:
                 StopInjecting(FindAction(input.Name));
                 break;
+            case RecordedInputKind.InjectHold:
+            {
+                var action = FindAction(input.Name);
+                if (action != null) HoldInjected(action, input.InjectedValue(action.ValueKind));
+                break;
+            }
             case RecordedInputKind.InjectCut:
             {
                 var action = FindAction(input.Name);

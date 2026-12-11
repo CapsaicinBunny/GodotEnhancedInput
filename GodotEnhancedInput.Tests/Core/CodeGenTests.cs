@@ -282,6 +282,37 @@ public class CodeGenTests
         finally { host.Free(); }
     }
 
+    // The generated readers also say why there is no value (ReadStatus), on users, frames and For(user).
+    [Fact]
+    public void GeneratedReaders_SayWhyThereIsNoValue()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var config = KindsConfig();
+            var input = new KindsInput(config);
+            var user = host.CreateUser(InputRoute.Manual());
+            user.LoadConfiguration(config);
+            host.Tick(Rig.Dt);
+            input.TryReadKindCustom(user, out _, out var status).Should().BeFalse();
+            status.Should().Be(ReadStatus.NoState, "never evaluated yet");
+            user.Inject(input.KindCustom, ActionValue.FromCustom(new Payload(), ActionValueFlags.None));   // there, but no payload present
+            user.Inject(input.KindAxis2d, new Vector2(1f, 0f));
+            host.Tick(Rig.Dt);
+            input.For(user).TryReadKindCustom(out _, out status).Should().BeFalse();
+            status.Should().Be(ReadStatus.Absent);
+
+            input.TryReadKindAxis2d(user, out _, out status).Should().BeTrue();
+            status.Should().Be(ReadStatus.Value);
+            input.For(user).TryReadKindAxis2d(out _, out status).Should().BeTrue();
+
+            user.Close();
+            input.TryReadKindAxis2d(user, out _, out status).Should().BeFalse();
+            status.Should().Be(ReadStatus.NoState);
+        }
+        finally { host.Free(); }
+    }
+
     [Fact]
     public void DemoClass_IsUpToDate()
     {

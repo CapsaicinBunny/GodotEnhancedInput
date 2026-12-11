@@ -73,9 +73,17 @@ public sealed partial class DemoInput
     public bool TryReadMove(InputUser user, out Vector2 value)
         => Required(user).TryRead(Move, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadMove(InputUser user, out Vector2 value, out ReadStatus status)
+        => Required(user).TryRead(Move, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadMove(InputFrame frame, out Vector2 value)
         => Required(frame).TryRead(Move, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadMove(InputFrame frame, out Vector2 value, out ReadStatus status)
+        => Required(frame).TryRead(Move, out value, out status);
 
     /// <summary>The value of <c>sprint</c> for a user (idle for a closed one).</summary>
     public bool ReadSprint(InputUser user) => Required(user).Read<bool>(Sprint);
@@ -87,9 +95,17 @@ public sealed partial class DemoInput
     public bool TryReadSprint(InputUser user, out bool value)
         => Required(user).TryRead(Sprint, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadSprint(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(Sprint, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadSprint(InputFrame frame, out bool value)
         => Required(frame).TryRead(Sprint, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadSprint(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(Sprint, out value, out status);
 
     /// <summary>The value of <c>dash</c> for a user (idle for a closed one).</summary>
     public bool ReadDash(InputUser user) => Required(user).Read<bool>(Dash);
@@ -101,9 +117,17 @@ public sealed partial class DemoInput
     public bool TryReadDash(InputUser user, out bool value)
         => Required(user).TryRead(Dash, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadDash(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(Dash, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadDash(InputFrame frame, out bool value)
         => Required(frame).TryRead(Dash, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadDash(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(Dash, out value, out status);
 
     /// <summary>The value of <c>jump</c> for a user (idle for a closed one).</summary>
     public bool ReadJump(InputUser user) => Required(user).Read<bool>(Jump);
@@ -115,9 +139,17 @@ public sealed partial class DemoInput
     public bool TryReadJump(InputUser user, out bool value)
         => Required(user).TryRead(Jump, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadJump(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(Jump, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadJump(InputFrame frame, out bool value)
         => Required(frame).TryRead(Jump, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadJump(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(Jump, out value, out status);
 
     /// <summary>The value of <c>charge</c> for a user (idle for a closed one).</summary>
     public bool ReadCharge(InputUser user) => Required(user).Read<bool>(Charge);
@@ -129,9 +161,17 @@ public sealed partial class DemoInput
     public bool TryReadCharge(InputUser user, out bool value)
         => Required(user).TryRead(Charge, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadCharge(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(Charge, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadCharge(InputFrame frame, out bool value)
         => Required(frame).TryRead(Charge, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadCharge(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(Charge, out value, out status);
 
     /// <summary>The value of <c>spin</c> for a user (idle for a closed one).</summary>
     public bool ReadSpin(InputUser user) => Required(user).Read<bool>(Spin);
@@ -143,9 +183,17 @@ public sealed partial class DemoInput
     public bool TryReadSpin(InputUser user, out bool value)
         => Required(user).TryRead(Spin, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadSpin(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(Spin, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadSpin(InputFrame frame, out bool value)
         => Required(frame).TryRead(Spin, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadSpin(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(Spin, out value, out status);
 
     /// <summary>The value of <c>inspect</c> for a user (idle for a closed one).</summary>
     public bool ReadInspect(InputUser user) => Required(user).Read<bool>(Inspect);
@@ -157,9 +205,17 @@ public sealed partial class DemoInput
     public bool TryReadInspect(InputUser user, out bool value)
         => Required(user).TryRead(Inspect, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadInspect(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(Inspect, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadInspect(InputFrame frame, out bool value)
         => Required(frame).TryRead(Inspect, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadInspect(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(Inspect, out value, out status);
 
     /// <summary>The value of <c>pick_up</c> for a user (idle for a closed one).</summary>
     public bool ReadPickUp(InputUser user) => Required(user).Read<bool>(PickUp);
@@ -171,9 +227,17 @@ public sealed partial class DemoInput
     public bool TryReadPickUp(InputUser user, out bool value)
         => Required(user).TryRead(PickUp, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadPickUp(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(PickUp, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadPickUp(InputFrame frame, out bool value)
         => Required(frame).TryRead(PickUp, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadPickUp(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(PickUp, out value, out status);
 
     /// <summary>The value of <c>fire</c> for a user (idle for a closed one).</summary>
     public bool ReadFire(InputUser user) => Required(user).Read<bool>(Fire);
@@ -185,9 +249,17 @@ public sealed partial class DemoInput
     public bool TryReadFire(InputUser user, out bool value)
         => Required(user).TryRead(Fire, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadFire(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(Fire, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadFire(InputFrame frame, out bool value)
         => Required(frame).TryRead(Fire, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadFire(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(Fire, out value, out status);
 
     /// <summary>The value of <c>pause</c> for a user (idle for a closed one).</summary>
     public bool ReadPause(InputUser user) => Required(user).Read<bool>(Pause);
@@ -199,9 +271,17 @@ public sealed partial class DemoInput
     public bool TryReadPause(InputUser user, out bool value)
         => Required(user).TryRead(Pause, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadPause(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(Pause, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadPause(InputFrame frame, out bool value)
         => Required(frame).TryRead(Pause, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadPause(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(Pause, out value, out status);
 
     /// <summary>The value of <c>toggle_touch</c> for a user (idle for a closed one).</summary>
     public bool ReadToggleTouch(InputUser user) => Required(user).Read<bool>(ToggleTouch);
@@ -213,9 +293,17 @@ public sealed partial class DemoInput
     public bool TryReadToggleTouch(InputUser user, out bool value)
         => Required(user).TryRead(ToggleTouch, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadToggleTouch(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(ToggleTouch, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadToggleTouch(InputFrame frame, out bool value)
         => Required(frame).TryRead(ToggleTouch, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadToggleTouch(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(ToggleTouch, out value, out status);
 
     /// <summary>The value of <c>resume</c> for a user (idle for a closed one).</summary>
     public bool ReadResume(InputUser user) => Required(user).Read<bool>(Resume);
@@ -227,9 +315,17 @@ public sealed partial class DemoInput
     public bool TryReadResume(InputUser user, out bool value)
         => Required(user).TryRead(Resume, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadResume(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(Resume, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadResume(InputFrame frame, out bool value)
         => Required(frame).TryRead(Resume, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadResume(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(Resume, out value, out status);
 
     /// <summary>Loads the config from <see cref="ConfigPath"/>.</summary>
     public DemoInput() : this(ResourceLoader.Load<EnhancedInputConfig>(ConfigPath)) { }
@@ -356,9 +452,17 @@ public sealed partial class DemoInput
         public bool TryReadMove(out Vector2 value)
             => User.TryRead(Move, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadMove(out Vector2 value, out ReadStatus status)
+            => User.TryRead(Move, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadMove(InputFrame frame, out Vector2 value)
             => Owned(User, frame).TryRead(Move, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadMove(InputFrame frame, out Vector2 value, out ReadStatus status)
+            => Owned(User, frame).TryRead(Move, out value, out status);
 
         /// <summary>The action <c>sprint</c> (Digital) as the user's configuration has it.</summary>
         public EnhancedInputAction Sprint => Find(User, "sprint", _generated?.Sprint);
@@ -373,9 +477,17 @@ public sealed partial class DemoInput
         public bool TryReadSprint(out bool value)
             => User.TryRead(Sprint, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSprint(out bool value, out ReadStatus status)
+            => User.TryRead(Sprint, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadSprint(InputFrame frame, out bool value)
             => Owned(User, frame).TryRead(Sprint, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSprint(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(Sprint, out value, out status);
 
         /// <summary>The action <c>dash</c> (Digital) as the user's configuration has it.</summary>
         public EnhancedInputAction Dash => Find(User, "dash", _generated?.Dash);
@@ -390,9 +502,17 @@ public sealed partial class DemoInput
         public bool TryReadDash(out bool value)
             => User.TryRead(Dash, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadDash(out bool value, out ReadStatus status)
+            => User.TryRead(Dash, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadDash(InputFrame frame, out bool value)
             => Owned(User, frame).TryRead(Dash, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadDash(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(Dash, out value, out status);
 
         /// <summary>The action <c>jump</c> (Digital) as the user's configuration has it.</summary>
         public EnhancedInputAction Jump => Find(User, "jump", _generated?.Jump);
@@ -407,9 +527,17 @@ public sealed partial class DemoInput
         public bool TryReadJump(out bool value)
             => User.TryRead(Jump, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadJump(out bool value, out ReadStatus status)
+            => User.TryRead(Jump, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadJump(InputFrame frame, out bool value)
             => Owned(User, frame).TryRead(Jump, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadJump(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(Jump, out value, out status);
 
         /// <summary>The action <c>charge</c> (Digital) as the user's configuration has it.</summary>
         public EnhancedInputAction Charge => Find(User, "charge", _generated?.Charge);
@@ -424,9 +552,17 @@ public sealed partial class DemoInput
         public bool TryReadCharge(out bool value)
             => User.TryRead(Charge, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadCharge(out bool value, out ReadStatus status)
+            => User.TryRead(Charge, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadCharge(InputFrame frame, out bool value)
             => Owned(User, frame).TryRead(Charge, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadCharge(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(Charge, out value, out status);
 
         /// <summary>The action <c>spin</c> (Digital) as the user's configuration has it.</summary>
         public EnhancedInputAction Spin => Find(User, "spin", _generated?.Spin);
@@ -441,9 +577,17 @@ public sealed partial class DemoInput
         public bool TryReadSpin(out bool value)
             => User.TryRead(Spin, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSpin(out bool value, out ReadStatus status)
+            => User.TryRead(Spin, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadSpin(InputFrame frame, out bool value)
             => Owned(User, frame).TryRead(Spin, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSpin(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(Spin, out value, out status);
 
         /// <summary>The action <c>inspect</c> (Digital) as the user's configuration has it.</summary>
         public EnhancedInputAction Inspect => Find(User, "inspect", _generated?.Inspect);
@@ -458,9 +602,17 @@ public sealed partial class DemoInput
         public bool TryReadInspect(out bool value)
             => User.TryRead(Inspect, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadInspect(out bool value, out ReadStatus status)
+            => User.TryRead(Inspect, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadInspect(InputFrame frame, out bool value)
             => Owned(User, frame).TryRead(Inspect, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadInspect(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(Inspect, out value, out status);
 
         /// <summary>The action <c>pick_up</c> (Digital) as the user's configuration has it.</summary>
         public EnhancedInputAction PickUp => Find(User, "pick_up", _generated?.PickUp);
@@ -475,9 +627,17 @@ public sealed partial class DemoInput
         public bool TryReadPickUp(out bool value)
             => User.TryRead(PickUp, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPickUp(out bool value, out ReadStatus status)
+            => User.TryRead(PickUp, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadPickUp(InputFrame frame, out bool value)
             => Owned(User, frame).TryRead(PickUp, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPickUp(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(PickUp, out value, out status);
 
         /// <summary>The action <c>fire</c> (Digital) as the user's configuration has it.</summary>
         public EnhancedInputAction Fire => Find(User, "fire", _generated?.Fire);
@@ -492,9 +652,17 @@ public sealed partial class DemoInput
         public bool TryReadFire(out bool value)
             => User.TryRead(Fire, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadFire(out bool value, out ReadStatus status)
+            => User.TryRead(Fire, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadFire(InputFrame frame, out bool value)
             => Owned(User, frame).TryRead(Fire, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadFire(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(Fire, out value, out status);
 
         /// <summary>The action <c>pause</c> (Digital) as the user's configuration has it.</summary>
         public EnhancedInputAction Pause => Find(User, "pause", _generated?.Pause);
@@ -509,9 +677,17 @@ public sealed partial class DemoInput
         public bool TryReadPause(out bool value)
             => User.TryRead(Pause, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPause(out bool value, out ReadStatus status)
+            => User.TryRead(Pause, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadPause(InputFrame frame, out bool value)
             => Owned(User, frame).TryRead(Pause, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPause(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(Pause, out value, out status);
 
         /// <summary>The action <c>toggle_touch</c> (Digital) as the user's configuration has it.</summary>
         public EnhancedInputAction ToggleTouch => Find(User, "toggle_touch", _generated?.ToggleTouch);
@@ -526,9 +702,17 @@ public sealed partial class DemoInput
         public bool TryReadToggleTouch(out bool value)
             => User.TryRead(ToggleTouch, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadToggleTouch(out bool value, out ReadStatus status)
+            => User.TryRead(ToggleTouch, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadToggleTouch(InputFrame frame, out bool value)
             => Owned(User, frame).TryRead(ToggleTouch, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadToggleTouch(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(ToggleTouch, out value, out status);
 
         /// <summary>The action <c>resume</c> (Digital) as the user's configuration has it.</summary>
         public EnhancedInputAction Resume => Find(User, "resume", _generated?.Resume);
@@ -543,9 +727,17 @@ public sealed partial class DemoInput
         public bool TryReadResume(out bool value)
             => User.TryRead(Resume, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResume(out bool value, out ReadStatus status)
+            => User.TryRead(Resume, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadResume(InputFrame frame, out bool value)
             => Owned(User, frame).TryRead(Resume, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResume(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(Resume, out value, out status);
 
         /// <summary>Holds the mapping context <c>gameplay</c> (as the user's configuration has it) on the user until the hold is released.</summary>
         public ContextHandle PushGameplay(int? priority = null, ContextOptions options = default)
@@ -605,9 +797,17 @@ public sealed partial class DemoInput
         public bool TryReadMove(InputUser user, out Vector2 value)
             => Required(user).TryRead(Move, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadMove(InputUser user, out Vector2 value, out ReadStatus status)
+            => Required(user).TryRead(Move, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadMove(InputFrame frame, out Vector2 value)
             => Required(frame).TryRead(Move, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadMove(InputFrame frame, out Vector2 value, out ReadStatus status)
+            => Required(frame).TryRead(Move, out value, out status);
 
         /// <summary>The value of <c>sprint</c> for a user (idle for a closed one).</summary>
         public bool ReadSprint(InputUser user) => Required(user).Read<bool>(Sprint);
@@ -619,9 +819,17 @@ public sealed partial class DemoInput
         public bool TryReadSprint(InputUser user, out bool value)
             => Required(user).TryRead(Sprint, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSprint(InputUser user, out bool value, out ReadStatus status)
+            => Required(user).TryRead(Sprint, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadSprint(InputFrame frame, out bool value)
             => Required(frame).TryRead(Sprint, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSprint(InputFrame frame, out bool value, out ReadStatus status)
+            => Required(frame).TryRead(Sprint, out value, out status);
 
         /// <summary>The value of <c>dash</c> for a user (idle for a closed one).</summary>
         public bool ReadDash(InputUser user) => Required(user).Read<bool>(Dash);
@@ -633,9 +841,17 @@ public sealed partial class DemoInput
         public bool TryReadDash(InputUser user, out bool value)
             => Required(user).TryRead(Dash, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadDash(InputUser user, out bool value, out ReadStatus status)
+            => Required(user).TryRead(Dash, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadDash(InputFrame frame, out bool value)
             => Required(frame).TryRead(Dash, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadDash(InputFrame frame, out bool value, out ReadStatus status)
+            => Required(frame).TryRead(Dash, out value, out status);
 
         /// <summary>The value of <c>jump</c> for a user (idle for a closed one).</summary>
         public bool ReadJump(InputUser user) => Required(user).Read<bool>(Jump);
@@ -647,9 +863,17 @@ public sealed partial class DemoInput
         public bool TryReadJump(InputUser user, out bool value)
             => Required(user).TryRead(Jump, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadJump(InputUser user, out bool value, out ReadStatus status)
+            => Required(user).TryRead(Jump, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadJump(InputFrame frame, out bool value)
             => Required(frame).TryRead(Jump, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadJump(InputFrame frame, out bool value, out ReadStatus status)
+            => Required(frame).TryRead(Jump, out value, out status);
 
         /// <summary>The value of <c>charge</c> for a user (idle for a closed one).</summary>
         public bool ReadCharge(InputUser user) => Required(user).Read<bool>(Charge);
@@ -661,9 +885,17 @@ public sealed partial class DemoInput
         public bool TryReadCharge(InputUser user, out bool value)
             => Required(user).TryRead(Charge, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadCharge(InputUser user, out bool value, out ReadStatus status)
+            => Required(user).TryRead(Charge, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadCharge(InputFrame frame, out bool value)
             => Required(frame).TryRead(Charge, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadCharge(InputFrame frame, out bool value, out ReadStatus status)
+            => Required(frame).TryRead(Charge, out value, out status);
 
         /// <summary>The value of <c>spin</c> for a user (idle for a closed one).</summary>
         public bool ReadSpin(InputUser user) => Required(user).Read<bool>(Spin);
@@ -675,9 +907,17 @@ public sealed partial class DemoInput
         public bool TryReadSpin(InputUser user, out bool value)
             => Required(user).TryRead(Spin, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSpin(InputUser user, out bool value, out ReadStatus status)
+            => Required(user).TryRead(Spin, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadSpin(InputFrame frame, out bool value)
             => Required(frame).TryRead(Spin, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadSpin(InputFrame frame, out bool value, out ReadStatus status)
+            => Required(frame).TryRead(Spin, out value, out status);
 
         /// <summary>The value of <c>inspect</c> for a user (idle for a closed one).</summary>
         public bool ReadInspect(InputUser user) => Required(user).Read<bool>(Inspect);
@@ -689,9 +929,17 @@ public sealed partial class DemoInput
         public bool TryReadInspect(InputUser user, out bool value)
             => Required(user).TryRead(Inspect, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadInspect(InputUser user, out bool value, out ReadStatus status)
+            => Required(user).TryRead(Inspect, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadInspect(InputFrame frame, out bool value)
             => Required(frame).TryRead(Inspect, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadInspect(InputFrame frame, out bool value, out ReadStatus status)
+            => Required(frame).TryRead(Inspect, out value, out status);
 
         /// <summary>The value of <c>pick_up</c> for a user (idle for a closed one).</summary>
         public bool ReadPickUp(InputUser user) => Required(user).Read<bool>(PickUp);
@@ -703,9 +951,17 @@ public sealed partial class DemoInput
         public bool TryReadPickUp(InputUser user, out bool value)
             => Required(user).TryRead(PickUp, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPickUp(InputUser user, out bool value, out ReadStatus status)
+            => Required(user).TryRead(PickUp, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadPickUp(InputFrame frame, out bool value)
             => Required(frame).TryRead(PickUp, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPickUp(InputFrame frame, out bool value, out ReadStatus status)
+            => Required(frame).TryRead(PickUp, out value, out status);
 
         /// <summary>The value of <c>fire</c> for a user (idle for a closed one).</summary>
         public bool ReadFire(InputUser user) => Required(user).Read<bool>(Fire);
@@ -717,9 +973,17 @@ public sealed partial class DemoInput
         public bool TryReadFire(InputUser user, out bool value)
             => Required(user).TryRead(Fire, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadFire(InputUser user, out bool value, out ReadStatus status)
+            => Required(user).TryRead(Fire, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadFire(InputFrame frame, out bool value)
             => Required(frame).TryRead(Fire, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadFire(InputFrame frame, out bool value, out ReadStatus status)
+            => Required(frame).TryRead(Fire, out value, out status);
 
         /// <summary>The value of <c>pause</c> for a user (idle for a closed one).</summary>
         public bool ReadPause(InputUser user) => Required(user).Read<bool>(Pause);
@@ -731,9 +995,17 @@ public sealed partial class DemoInput
         public bool TryReadPause(InputUser user, out bool value)
             => Required(user).TryRead(Pause, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPause(InputUser user, out bool value, out ReadStatus status)
+            => Required(user).TryRead(Pause, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadPause(InputFrame frame, out bool value)
             => Required(frame).TryRead(Pause, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadPause(InputFrame frame, out bool value, out ReadStatus status)
+            => Required(frame).TryRead(Pause, out value, out status);
 
         /// <summary>The value of <c>toggle_touch</c> for a user (idle for a closed one).</summary>
         public bool ReadToggleTouch(InputUser user) => Required(user).Read<bool>(ToggleTouch);
@@ -745,9 +1017,17 @@ public sealed partial class DemoInput
         public bool TryReadToggleTouch(InputUser user, out bool value)
             => Required(user).TryRead(ToggleTouch, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadToggleTouch(InputUser user, out bool value, out ReadStatus status)
+            => Required(user).TryRead(ToggleTouch, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadToggleTouch(InputFrame frame, out bool value)
             => Required(frame).TryRead(ToggleTouch, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadToggleTouch(InputFrame frame, out bool value, out ReadStatus status)
+            => Required(frame).TryRead(ToggleTouch, out value, out status);
 
         internal GameplayContext(EnhancedInputConfig config)
         {
@@ -802,9 +1082,17 @@ public sealed partial class DemoInput
         public bool TryReadResume(InputUser user, out bool value)
             => Required(user).TryRead(Resume, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResume(InputUser user, out bool value, out ReadStatus status)
+            => Required(user).TryRead(Resume, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadResume(InputFrame frame, out bool value)
             => Required(frame).TryRead(Resume, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadResume(InputFrame frame, out bool value, out ReadStatus status)
+            => Required(frame).TryRead(Resume, out value, out status);
 
         internal MenuContext(EnhancedInputConfig config)
         {

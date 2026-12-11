@@ -36,99 +36,169 @@ internal static class ScriptSamples
         return true;
     }
 
-    /// <summary>The sample for <paramref name="kind"/> from a dictionary; false, with why, for a kind built otherwise.</summary>
+    /// <summary>
+    /// The sample for <paramref name="kind"/> from a dictionary; false, with why, for a kind built otherwise or a field
+    /// given with the wrong type or an impossible value (a missing field takes its neutral value; a field set to null
+    /// counts as missing).
+    /// </summary>
     public static bool TryFrom(ActionValueKind kind, Godot.Collections.Dictionary data, out ActionValue value, out string error)
     {
-        error = null;
         value = default;
         bool sampled = kind is ActionValueKind.Pose3D or ActionValueKind.Pose2D or ActionValueKind.Ray3D or ActionValueKind.TouchContact or ActionValueKind.PenSample;
-        if (sampled && data.TryGetValue("present", out var present) && !present.AsBool())
+        if (!sampled)
+        {
+            error = kind is ActionValueKind.Skeleton or ActionValueKind.Custom
+                ? $"a {kind} sample comes from C# (ActionValue.From{kind}): GDScript injects poses, 2D poses, rays, touch contacts and pen samples as dictionaries"
+                : $"a {kind} action takes a bool, a number, a Vector2, Vector3, Vector4 or a Quaternion, not a dictionary";
+            return false;
+        }
+        var f = new Fields(data);
+        if (!f.Bool("present", true))
         {
             value = ActionValue.Zero(kind);
-            return true;
+            return f.Done(out error);
         }
-        var info = data.TryGetValue("timestamp", out var t) ? new InputSampleInfo((ulong)Math.Max(0, t.AsDouble() * 1_000_000.0), 0, 0) : default;
+        double seconds = f.Number("timestamp", 0.0);
+        if (f.Error == null && seconds < 0.0) f.Fail("\"timestamp\" must be a number of seconds, 0 or more");
+        var info = data.ContainsKey("timestamp") && f.Error == null ? new InputSampleInfo((ulong)(seconds * 1_000_000.0), 0, 0) : default;
         switch (kind)
         {
             case ActionValueKind.Pose3D:
                 value = ActionValue.FromPose(new InputPose
                 {
-                    Position = Get(data, "position", Vector3.Zero),
-                    Rotation = Get(data, "rotation", Quaternion.Identity),
-                    LinearVelocity = Get(data, "linear_velocity", Vector3.Zero),
-                    AngularVelocity = Get(data, "angular_velocity", Vector3.Zero),
-                    Tracking = Tracking(data),
+                    Position = f.Get("position", Vector3.Zero, Variant.Type.Vector3),
+                    Rotation = f.Get("rotation", Quaternion.Identity, Variant.Type.Quaternion),
+                    LinearVelocity = f.Get("linear_velocity", Vector3.Zero, Variant.Type.Vector3),
+                    AngularVelocity = f.Get("angular_velocity", Vector3.Zero, Variant.Type.Vector3),
+                    Tracking = f.Tracking(),
                 }, info);
-                return true;
+                break;
             case ActionValueKind.Pose2D:
                 value = ActionValue.FromPose2D(new InputPose2D
                 {
-                    Position = Get(data, "position", Vector2.Zero),
-                    Heading = Get(data, "heading", 0f),
-                    Velocity = Get(data, "velocity", Vector2.Zero),
-                    AngularVelocity = Get(data, "angular_velocity", 0f),
-                    Tracking = Tracking(data),
+                    Position = f.Get("position", Vector2.Zero, Variant.Type.Vector2),
+                    Heading = (float)f.Number("heading", 0.0),
+                    Velocity = f.Get("velocity", Vector2.Zero, Variant.Type.Vector2),
+                    AngularVelocity = (float)f.Number("angular_velocity", 0.0),
+                    Tracking = f.Tracking(),
                 }, info);
-                return true;
+                break;
             case ActionValueKind.Ray3D:
-                value = ActionValue.FromRay(Get(data, "origin", Vector3.Zero), Get(data, "direction", Vector3.Zero), info,
-                    hasOrigin: !data.TryGetValue("has_origin", out var hasOrigin) || hasOrigin.AsBool());
-                return true;
+                value = ActionValue.FromRay(f.Get("origin", Vector3.Zero, Variant.Type.Vector3), f.Get("direction", Vector3.Zero, Variant.Type.Vector3), info,
+                    hasOrigin: f.Bool("has_origin", true));
+                break;
             case ActionValueKind.TouchContact:
-                if (!TryPhase(data, out var phase, out error)) return false;
                 value = ActionValue.FromTouch(new TouchContact
                 {
-                    FingerId = Get(data, "finger", 0),
-                    Position = Get(data, "position", Vector2.Zero),
-                    Delta = Get(data, "delta", Vector2.Zero),
-                    Velocity = Get(data, "velocity", Vector2.Zero),
-                    VelocityValid = data.TryGetValue("velocity_valid", out var velocityValid) ? velocityValid.AsBool() : data.ContainsKey("velocity"),
-                    Pressure = Get(data, "pressure", 1f),
-                    Phase = phase,
+                    FingerId = f.Integer("finger", 0),
+                    Position = f.Get("position", Vector2.Zero, Variant.Type.Vector2),
+                    Delta = f.Get("delta", Vector2.Zero, Variant.Type.Vector2),
+                    Velocity = f.Get("velocity", Vector2.Zero, Variant.Type.Vector2),
+                    VelocityValid = f.Bool("velocity_valid", data.ContainsKey("velocity")),
+                    Pressure = (float)f.Number("pressure", 1.0),
+                    Phase = f.Phase(),
                     TimestampUsec = info.TimestampUsec,
                 });
-                return true;
+                break;
             case ActionValueKind.PenSample:
                 value = ActionValue.FromPen(new PenSample
                 {
-                    Position = Get(data, "position", Vector2.Zero),
-                    Delta = Get(data, "delta", Vector2.Zero),
-                    Pressure = Get(data, "pressure", 0f),
-                    Tilt = Get(data, "tilt", Vector2.Zero),
-                    Eraser = Get(data, "eraser", false),
-                    InContact = Get(data, "in_contact", false),
-                    Hovering = Get(data, "hovering", false),
-                    BarrelRotation = Get(data, "barrel_rotation", 0f),
+                    Position = f.Get("position", Vector2.Zero, Variant.Type.Vector2),
+                    Delta = f.Get("delta", Vector2.Zero, Variant.Type.Vector2),
+                    Pressure = (float)f.Number("pressure", 0.0),
+                    Tilt = f.Get("tilt", Vector2.Zero, Variant.Type.Vector2),
+                    Eraser = f.Bool("eraser", false),
+                    InContact = f.Bool("in_contact", false),
+                    Hovering = f.Bool("hovering", false),
+                    BarrelRotation = (float)f.Number("barrel_rotation", 0.0),
                     TimestampUsec = info.TimestampUsec,
                 });
-                return true;
-            default:
-                error = kind is ActionValueKind.Skeleton or ActionValueKind.Custom
-                    ? $"a {kind} sample comes from C# (ActionValue.From{kind}): GDScript injects poses, 2D poses, rays, touch contacts and pen samples as dictionaries"
-                    : $"a {kind} action takes a bool, a number, a Vector2, Vector3, Vector4 or a Quaternion, not a dictionary";
-                return false;
+                break;
         }
+        if (f.Done(out error)) return true;
+        value = default;
+        return false;
     }
 
-    // A pose's tracking: the "tracking" flags as get_pose gives them; without them, position and rotation tracked.
-    private static TrackingFlags Tracking(Godot.Collections.Dictionary data)
-        => data.TryGetValue("tracking", out var t) ? (TrackingFlags)t.AsInt32() : TrackingFlags.Position | TrackingFlags.Rotation;
+    private static readonly TrackingFlags AllTracking = AllFlags();
 
-    private static bool TryPhase(Godot.Collections.Dictionary data, out ContactPhase phase, out string error)
+    private static TrackingFlags AllFlags()
     {
-        error = null;
-        phase = ContactPhase.Stationary;
-        if (!data.TryGetValue("phase", out var p)) return true;
-        if (p.VariantType == Variant.Type.Int && Enum.IsDefined(typeof(ContactPhase), p.AsInt32())) phase = (ContactPhase)p.AsInt32();
-        else if (p.VariantType is Variant.Type.String or Variant.Type.StringName && Enum.TryParse(p.AsString(), true, out ContactPhase named) && Enum.IsDefined(named)) phase = named;
-        else
-        {
-            error = $"no contact phase \"{p}\" (Began, Moved, Stationary, Ended or Canceled)";
-            return false;
-        }
-        return true;
+        TrackingFlags all = 0;
+        foreach (TrackingFlags flag in Enum.GetValues<TrackingFlags>()) all |= flag;
+        return all;
     }
 
-    private static T Get<[MustBeVariant] T>(Godot.Collections.Dictionary data, string key, T fallback)
-        => data.TryGetValue(key, out var v) && v.VariantType != Variant.Type.Nil ? v.As<T>() : fallback;
+    // A dictionary's fields, read with their types checked: the first wrong one is the error.
+    private sealed class Fields(Godot.Collections.Dictionary data)
+    {
+        public string Error { get; private set; }
+
+        public void Fail(string why) => Error ??= why;
+
+        public bool Done(out string error)
+        {
+            error = Error;
+            return Error == null;
+        }
+
+        private bool Has(string key, out Variant v) => data.TryGetValue(key, out v) && v.VariantType != Variant.Type.Nil;
+
+        public T Get<[MustBeVariant] T>(string key, T fallback, Variant.Type type)
+        {
+            if (!Has(key, out var v)) return fallback;
+            if (v.VariantType == type) return v.As<T>();
+            Fail($"\"{key}\" must be a {type}, not {v.VariantType}");
+            return fallback;
+        }
+
+        public double Number(string key, double fallback)
+        {
+            if (!Has(key, out var v)) return fallback;
+            if (v.VariantType is Variant.Type.Int or Variant.Type.Float && double.IsFinite(v.AsDouble())) return v.AsDouble();
+            Fail($"\"{key}\" must be a finite number, not {(v.VariantType == Variant.Type.Float ? v.AsDouble().ToString() : v.VariantType.ToString())}");
+            return fallback;
+        }
+
+        public int Integer(string key, int fallback)
+        {
+            if (!Has(key, out var v)) return fallback;
+            if (v.VariantType == Variant.Type.Int) return v.AsInt32();
+            Fail($"\"{key}\" must be an int, not {v.VariantType}");
+            return fallback;
+        }
+
+        public bool Bool(string key, bool fallback)
+        {
+            if (!Has(key, out var v)) return fallback;
+            if (v.VariantType == Variant.Type.Bool) return v.AsBool();
+            Fail($"\"{key}\" must be a bool, not {v.VariantType}");
+            return fallback;
+        }
+
+        // A pose's tracking: the "tracking" flags as get_pose gives them; without them, position and rotation tracked.
+        public TrackingFlags Tracking()
+        {
+            const TrackingFlags fallback = TrackingFlags.Position | TrackingFlags.Rotation;
+            if (!Has("tracking", out var v)) return fallback;
+            if (v.VariantType == Variant.Type.Int && v.AsInt64() >= 0 && ((TrackingFlags)v.AsInt64() & ~AllTracking) == 0) return (TrackingFlags)v.AsInt64();
+            Fail($"\"tracking\" must be TrackingFlags as an int (0 to {(int)AllTracking}), not {v}");
+            return fallback;
+        }
+
+        // A contact phase: its name (any case) or its number; a number written as a string is no name.
+        public ContactPhase Phase()
+        {
+            if (!Has("phase", out var p)) return ContactPhase.Stationary;
+            if (p.VariantType == Variant.Type.Int && Enum.IsDefined(typeof(ContactPhase), p.AsInt32())) return (ContactPhase)p.AsInt32();
+            if (p.VariantType is Variant.Type.String or Variant.Type.StringName)
+            {
+                string name = p.AsString();
+                foreach (var defined in Enum.GetNames<ContactPhase>())
+                    if (string.Equals(defined, name, StringComparison.OrdinalIgnoreCase)) return Enum.Parse<ContactPhase>(defined);
+            }
+            Fail($"no contact phase \"{p}\" (Began, Moved, Stationary, Ended or Canceled, or their number)");
+            return ContactPhase.Stationary;
+        }
+    }
 }

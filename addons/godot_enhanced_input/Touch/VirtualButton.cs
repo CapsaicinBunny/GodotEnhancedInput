@@ -28,17 +28,20 @@ public partial class VirtualButton : TouchControl
         CustomMinimumSize = new Vector2(72, 72);
     }
 
+    private string _held;
+
     /// <inheritdoc/>
     protected override bool OnPointerDown(int pointer, Vector2 localPosition)
     {
-        HoldControl(ControlName, new Vector4(1f, 0f, 0f, 0f));
+        if (Pointers.Count == 0) _held = ControlName;   // the press holds the name it began with until its last finger lifts
+        HoldControl(_held, new Vector4(1f, 0f, 0f, 0f));
         return true;
     }
 
     /// <inheritdoc/>
     protected override void OnPointerUp(int pointer)
     {
-        if (Pointers.Count == 0) LetGoControl(ControlName);
+        if (Pointers.Count == 0) LetGoControl(_held);
     }
 
     /// <inheritdoc/>

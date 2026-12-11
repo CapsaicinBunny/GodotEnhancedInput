@@ -88,6 +88,53 @@ public sealed partial class InputScope : RefCounted
     public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
         => Live.Keep(_user != null ? _user.View().PushContext(context, priority, options) : _runtime.PushContext(context, priority, options));
 
+    /// <summary>Starts an injection (<see cref="InputUser.BeginInjection(EnhancedInputAction, ActionValue)"/>) released when the scope ends.</summary>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, ActionValue value)
+    {
+        _ = Live;
+        if (_user != null) return Keep(_user.View().BeginInjection(action, value));
+        ArgumentNullException.ThrowIfNull(action);
+        return Keep(_runtime.BeginInjection(action, value));
+    }
+
+    /// <inheritdoc cref="InputUser.BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector4 value)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        return BeginInjection(action, InjectionHandle.FromNumbers(action, value));
+    }
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, bool value) => BeginInjection(action, new Vector4(value ? 1f : 0f, 0f, 0f, 0f));
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, float value) => BeginInjection(action, new Vector4(value, 0f, 0f, 0f));
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector2 value) => BeginInjection(action, new Vector4(value.X, value.Y, 0f, 0f));
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector3 value) => BeginInjection(action, new Vector4(value.X, value.Y, value.Z, 0f));
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Quaternion value) => BeginInjection(action, ActionValue.FromQuaternion(value));
+
+    /// <summary>Holds a virtual control (<see cref="InputUser.HoldVirtualControl(string, Vector4)"/>) until the scope ends.</summary>
+    public VirtualControlHandle HoldVirtualControl(string name, Vector4 value)
+        => Live.Keep(_user != null ? _user.View().HoldVirtualControl(name, value) : _runtime.HoldVirtualControl(name, value));
+
+    /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    public VirtualControlHandle HoldVirtualControl(string name, float value) => HoldVirtualControl(name, new Vector4(value, 0f, 0f, 0f));
+
+    /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    public VirtualControlHandle HoldVirtualControl(string name, Vector2 value) => HoldVirtualControl(name, new Vector4(value.X, value.Y, 0f, 0f));
+
+    /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    public VirtualControlHandle HoldVirtualControl(string name, Vector3 value) => HoldVirtualControl(name, new Vector4(value.X, value.Y, value.Z, 0f));
+
+    /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    public VirtualControlHandle HoldVirtualControl(string name, Quaternion value) => HoldVirtualControl(name, ActionValue.FromQuaternion(value));
+
     /// <summary>
     /// Keeps a handle, a subscription or anything disposable in the scope: released (or disposed) with it. Kept after
     /// the scope ended, it is released at once.

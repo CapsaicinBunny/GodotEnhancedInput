@@ -39,12 +39,15 @@ public partial class TouchZone : TouchControl
         }
     }
 
+    private string _pressedHeld;
+
     /// <inheritdoc/>
     protected override bool OnPointerDown(int pointer, Vector2 localPosition)
     {
         if (_pointer != int.MinValue) return false;
         _pointer = pointer;
-        HoldControl(PressedControlName, new Vector4(1f, 0f, 0f, 0f));
+        _pressedHeld = PressedControlName;   // the press lets go of the name it began with
+        HoldControl(_pressedHeld, new Vector4(1f, 0f, 0f, 0f));
         return true;
     }
 
@@ -59,7 +62,7 @@ public partial class TouchZone : TouchControl
     {
         if (pointer != _pointer) return;
         _pointer = int.MinValue;
-        LetGoControl(PressedControlName);
+        LetGoControl(_pressedHeld);
     }
 
     /// <inheritdoc/>

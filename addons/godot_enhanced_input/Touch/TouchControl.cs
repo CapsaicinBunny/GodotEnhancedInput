@@ -245,7 +245,11 @@ public abstract partial class TouchControl : Control
         {
             Pointers.Remove(id);
             OnPointerUp(id);
-            if (Pointers.Count == 0) _writer = default;
+            if (Pointers.Count == 0)
+            {
+                LetGoLeftovers();
+                _writer = default;
+            }
         }
         else
         {
@@ -283,8 +287,18 @@ public abstract partial class TouchControl : Control
             Pointers.Remove(id);
             OnPointerUp(id);
         }
+        LetGoLeftovers();
         _writer = default;
         QueueRedraw();
+    }
+
+    // The press is over: whatever the control still holds is let go (a hold a subclass kept under a name it no longer
+    // lets go of, say), so no press stays stuck. During a cut-off this does nothing: the cut-off cancels the holds.
+    private void LetGoLeftovers()
+    {
+        if (_holds.Count == 0 || Writer == null) return;
+        foreach (var hold in _holds.Values) hold.Release();
+        _holds.Clear();
     }
 
     /// <summary>A pointer touched down inside the control. Return false to ignore it.</summary>

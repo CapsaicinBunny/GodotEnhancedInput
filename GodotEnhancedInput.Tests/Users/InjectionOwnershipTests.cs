@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FluentAssertions;
 using Godot;
 
@@ -459,6 +460,337 @@ public sealed class InjectionOwnershipTests(EngineFixture fixture)
         var handle = rig.User.BeginInjection(hand, ActionValue.FromPose(new InputPose { Tracking = TrackingFlags.Position }));
         handle.Release();
         handle.Update(Vector4.One).Should().BeFalse("ended: refused before the value is looked at");
+    }
+
+    // ---------------------------------------------------------------- PR #51 review
+
+    // Live and replayed, as events with the value of each Triggered (exact count, order and reasons).
+    private static List<string> Events(InputUser user, EnhancedInputAction action)
+    {
+        var seen = new List<string>();
+        user.On(action, ActionEvents.Started | ActionEvents.Triggered | ActionEvents.Completed | ActionEvents.Canceled, e => seen.Add(e.Event switch
+        {
+            ActionEvents.Canceled => $"Canceled:{e.EndReason}",
+            ActionEvents.Triggered => $"Triggered:{e.Value.Raw.X:0.###}",
+            _ => e.Event.ToString(),
+        }));
+        return seen;
+    }
+
+    // Runs the script on a recording user, then replays the recording (through the file format) into a fresh user:
+    // both see the same events.
+    private static List<string> RecordAndReplay(ActionValueKind kind, Action<InputUser, EnhancedInputAction, Action> script)
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var action = Make.Action("act", kind);
+            var game = Make.Context("game", Make.Bind(action, InputSource.Nothing()));
+            var source = host.CreateUser(InputRoute.Manual());
+            source.PushContext(game);
+            var live = Events(source, action);
+            source.Recording.Start("review");
+            script(source, action, () => host.Tick(Rig.Dt));
+            host.Tick(Rig.Dt);
+            var recording = source.Recording.Stop();
+            live = live.ToList();   // the host goes on ticking the source while the replay plays
+
+            var replay = host.CreateUser(InputRoute.Manual());
+            replay.PushContext(game);
+            var replayed = Events(replay, action);
+            replay.Recording.StartReplay(InputRecording.FromJson(recording.ToJson()));
+            for (int i = 0; i < 40 && replay.Recording.IsReplaying; i++) host.Tick(Rig.Dt);
+            replayed.Should().Equal(live, "a replay sees what the live user saw");
+            return live;
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void B1_CancelThenANewHandle_EndsTheOldActivationBeforeTheNewOneStarts()
+    {
+        var events = RecordAndReplay(ActionValueKind.Digital, (user, act, tick) =>
+        {
+            var first = user.BeginInjection(act, true);
+            tick();
+            first.Cancel(InputEndReason.FocusLost);
+            user.BeginInjection(act, true);
+            tick();
+            tick();
+        });
+        events.Should().Equal("Started", "Triggered:1", "Canceled:FocusLost", "Started", "Triggered:1", "Triggered:1");
+    }
+
+    [Fact]
+    public void B1_CancelThenThePlainInjection_AlsoStartsANewActivation()
+    {
+        var events = RecordAndReplay(ActionValueKind.Digital, (user, act, tick) =>
+        {
+            var first = user.BeginInjection(act, true);
+            tick();
+            first.Cancel(InputEndReason.FocusLost);
+            user.StartInjecting(act, true);
+            tick();
+            tick();
+            user.StopInjecting(act);
+        });
+        events.Take(5).Should().Equal("Started", "Triggered:1", "Canceled:FocusLost", "Started", "Triggered:1");
+        events.Should().EndWith("Completed");
+    }
+
+    [Fact]
+    public void B1_CancelThenAnIdleHandleUpdated_EndsCanceledThenStartsAgain()
+    {
+        var events = RecordAndReplay(ActionValueKind.Axis1D, (user, act, tick) =>
+        {
+            var pushing = user.BeginInjection(act, 1f);
+            var idle = user.BeginInjection(act, 0f);
+            tick();
+            pushing.Cancel(InputEndReason.FocusLost);
+            idle.Update(0.5f);
+            tick();
+            tick();
+            idle.Release();
+        });
+        events.Should().ContainInOrder("Triggered:1", "Canceled:FocusLost", "Started", "Triggered:0.5", "Completed");
+    }
+
+    [Fact]
+    public void B1_CancelAndRestartFromACallback_EndsTheOldActivationFirst()
+    {
+        var events = RecordAndReplay(ActionValueKind.Digital, (user, act, tick) =>
+        {
+            InjectionHandle first = user.BeginInjection(act, true), second = null;
+            var subscription = user.On(act, ActionEvents.Triggered, _ =>
+            {
+                if (second != null) return;
+                first.Cancel(InputEndReason.FocusLost);
+                second = user.BeginInjection(act, true);
+            });
+            tick();
+            subscription.Release();
+            tick();
+            tick();
+            second.Release();
+        });
+        events.Should().ContainInOrder("Triggered:1", "Canceled:FocusLost", "Started", "Triggered:1", "Completed");
+        events.Count(e => e == "Canceled:FocusLost").Should().Be(1);
+    }
+
+    [Fact]
+    public void B2_OverlappingHandlesAndOneShots_ReplayToTheSameEvents()
+    {
+        var events = RecordAndReplay(ActionValueKind.Axis1D, (user, act, tick) =>
+        {
+            var strong = user.BeginInjection(act, 1f);
+            tick();
+            // All within one tick: a weaker handle comes and goes, the strong one lets go, a one-shot is injected.
+            var weak = user.BeginInjection(act, 0.3f);
+            strong.Release();
+            weak.Update(0.4f);
+            weak.Release();
+            tick();
+            user.StartInjecting(act, 0.2f);
+            var other = user.BeginInjection(act, 0.6f);
+            user.Inject(act, 0.9f);
+            tick();
+            other.Release();
+            user.StopInjecting(act);
+            tick();
+        });
+        events.Should().ContainInOrder("Triggered:1", "Triggered:0.4");
+    }
+
+    [Fact]
+    public void S2_CancelingAnIdleHandle_DoesNotCutAPhysicalPress()
+    {
+        var (rig, throttle) = Axis("pedal");
+        using var _ = rig;
+        var reasons = Watch(rig.User, throttle);
+        rig.User.SetVirtualControl("pedal", 1f);   // the bound control, held
+        var idle = rig.User.BeginInjection(throttle, 0f);
+        var idleHold = rig.User.HoldVirtualControl("pedal", 0f);
+        rig.Tick();
+        idle.Cancel(InputEndReason.FocusLost);
+        idleHold.Cancel(InputEndReason.FocusLost);
+        rig.Tick();
+        rig.Tick();
+        rig.User.IsTriggered(throttle).Should().BeTrue();
+        reasons.Should().NotContain(e => e.StartsWith("Canceled"));
+    }
+
+    [Fact]
+    public void B4_TheLatestUpdatedStructuredSampleWins()
+    {
+        var hand = Make.Action("hand", ActionValueKind.Pose3D);
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(hand, InputSource.Nothing())));
+        static ActionValue At(Vector3 p) => ActionValue.FromPose(new InputPose { Position = p, Tracking = TrackingFlags.Position });
+        var a = rig.User.BeginInjection(hand, At(Vector3.Up));
+        var b = rig.User.BeginInjection(hand, At(Vector3.Right));
+        rig.Tick();
+        rig.User.Read<InputPose>(hand).Position.Should().Be(Vector3.Right, "b's sample is the newer");
+        a.Update(At(Vector3.Back));
+        rig.Tick();
+        rig.User.Read<InputPose>(hand).Position.Should().Be(Vector3.Back, "a was updated last, though begun first");
+        rig.User.StartInjecting(hand, At(Vector3.Down));
+        rig.Tick();
+        rig.User.Read<InputPose>(hand).Position.Should().Be(Vector3.Down, "the plain injection counts in the same order");
+        b.Update(At(Vector3.Forward));
+        rig.Tick();
+        rig.User.Read<InputPose>(hand).Position.Should().Be(Vector3.Forward);
+    }
+
+    [Fact]
+    public void S3_AHandleBegunOrChangedDuringATick_CountsFromTheNext()
+    {
+        var trigger = Make.Action("trigger");
+        var follower = Make.Action("follower", ActionValueKind.Axis1D);
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(trigger, InputSource.Nothing()), Make.Bind(follower, InputSource.Nothing())));
+        InjectionHandle handle = null;
+        rig.User.On(trigger, ActionEvents.Started, _ => handle = rig.User.BeginInjection(follower, 1f));
+        rig.User.Inject(trigger, true);
+        rig.Tick();
+        handle.Should().NotBeNull();
+        rig.User.Read(follower).Raw.X.Should().Be(0f, "begun during the tick: from the next one");
+        rig.Tick();
+        rig.User.Read(follower).Raw.X.Should().Be(1f);
+
+        var update = rig.User.On(follower, ActionEvents.Triggered, _ => handle.Update(0.5f));
+        rig.Tick();
+        rig.User.Read(follower).Raw.X.Should().Be(1f, "changed during the tick: from the next one");
+        update.Release();
+        rig.Tick();
+        rig.User.Read(follower).Raw.X.Should().Be(0.5f);
+    }
+
+    [Fact]
+    public void B3_RenamingAPressedButton_LetsGoOfTheNameItHeld()
+    {
+        var jump = Make.Action("jump");
+        var interact = Make.Action("interact");
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(jump, InputSource.ForVirtual("jump")), Make.Bind(interact, InputSource.ForVirtual("interact"))));
+        var button = Place(new VirtualButton { ControlName = "jump" }, rig, Vector2.Zero);
+        var stick = Place(new VirtualJoystick { ControlName = "jump", Radius = 50 }, rig, new Vector2(200, 0));
+        try
+        {
+            button.HandlePointerEvent(Touch(0, 50, 50));
+            rig.Tick();
+            rig.User.IsTriggered(jump).Should().BeTrue();
+            button.ControlName = "interact";
+            button.HandlePointerEvent(Touch(0, 50, 50, pressed: false));
+            rig.Tick();
+            rig.User.IsTriggered(jump).Should().BeFalse("the press let go of the name it held");
+            rig.User.IsTriggered(interact).Should().BeFalse();
+
+            stick.HandlePointerEvent(Touch(1, 250, 50));
+            stick.HandlePointerEvent(new InputEventScreenDrag { Index = 1, Position = new Vector2(290, 50) });
+            stick.ControlName = "interact";
+            stick.HandlePointerEvent(new InputEventScreenDrag { Index = 1, Position = new Vector2(295, 50) });
+            stick.HandlePointerEvent(Touch(1, 295, 50, pressed: false));
+            rig.Tick();
+            rig.User.IsTriggered(jump).Should().BeFalse("the stick wrote the name it began with, and let it go");
+            rig.User.IsTriggered(interact).Should().BeFalse();
+        }
+        finally
+        {
+            Free(button);
+            Free(stick);
+        }
+    }
+
+    [Fact]
+    public void ClearInput_WithTwoButtonsHeld_CutsBoth_AndAFreshPressHoldsAgain()
+    {
+        var jump = Make.Action("jump");
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(jump, InputSource.ForVirtual("touch_jump"))));
+        var left = Place(new VirtualButton { ControlName = "touch_jump" }, rig, Vector2.Zero);
+        var right = Place(new VirtualButton { ControlName = "touch_jump" }, rig, new Vector2(200, 0));
+        try
+        {
+            left.HandlePointerEvent(Touch(0, 50, 50));
+            right.HandlePointerEvent(Touch(1, 250, 50));
+            rig.Tick();
+            rig.User.ClearInput();
+            rig.Tick();
+            rig.User.WasCanceled(jump).Should().BeTrue();
+            left.HandlePointerEvent(Touch(0, 50, 50, pressed: false));
+            right.HandlePointerEvent(Touch(1, 250, 50, pressed: false));
+            rig.Tick();
+            rig.User.IsTriggered(jump).Should().BeFalse();
+            left.HandlePointerEvent(Touch(2, 50, 50));
+            rig.Tick();
+            rig.User.IsTriggered(jump).Should().BeTrue("a new press holds the control again");
+        }
+        finally
+        {
+            Free(left);
+            Free(right);
+        }
+    }
+
+    [Fact]
+    public void S1_TryReadWithStatus_AllocatesNothingOnAnyPath()
+    {
+        var jump = Make.Action("jump");
+        var hand = Make.Action("hand", ActionValueKind.Pose3D);
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(jump, InputSource.Nothing()), Make.Bind(hand, InputSource.Nothing())));
+        var unknown = Make.Action("unknown");
+        rig.Tick();
+        void ReadAll()
+        {
+            rig.User.TryRead(jump, out bool _, out _);            // a value
+            rig.User.TryRead(jump, out Vector2 _, out _);         // incompatible
+            rig.User.TryRead(jump, out Rect2 _, out _);           // not supported
+            rig.User.TryRead(hand, out InputPose _, out _);       // absent
+            rig.User.TryRead(unknown, out bool _, out _);         // no state
+        }
+        ReadAll();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++) ReadAll();
+        (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
+        rig.User.TryRead(jump, out Vector2 _, out var status);
+        status.Should().Be(ReadStatus.Incompatible);
+        rig.User.TryRead(jump, out Rect2 _, out status);
+        status.Should().Be(ReadStatus.NotSupported);
+    }
+
+    [Fact]
+    public void S8_AScopeBeginsAndHoldsInCSharp()
+    {
+        var (rig, throttle) = Axis("pedal");
+        using var _ = rig;
+        var scope = rig.User.CreateScope();
+        var injection = scope.BeginInjection(throttle, 0.5f);
+        var pedal = scope.HoldVirtualControl("pedal", 0.8f);
+        rig.Tick();
+        rig.User.Read(throttle).Raw.X.Should().BeApproximately(0.8f, 1e-6f);
+        scope.Release();
+        injection.IsActive.Should().BeFalse();
+        pedal.IsActive.Should().BeFalse();
+        scope.Invoking(s => s.BeginInjection(throttle, 1f)).Should().NotThrow("kept after the scope ended: released at once");
+    }
+
+    [Fact]
+    public void S6_GDScriptCancelsWithAReason()
+    {
+        var (rig, throttle) = Axis("pedal");
+        using var _ = rig;
+        InputEndReason? reason = null;
+        rig.User.On(throttle, ActionEvents.Canceled, e => reason = e.EndReason);
+        var handle = rig.User.BeginInjection(throttle, 1f);
+        rig.Tick();
+        handle.Call("cancel_with_reason", "nonsense").AsBool().Should().BeFalse();
+        handle.Call("cancel_with_reason", "7").AsBool().Should().BeFalse("a number spelled out is no name");
+        handle.IsActive.Should().BeTrue();
+        handle.Call("cancel_with_reason", "focuslost").AsBool().Should().BeTrue();
+        rig.Tick();
+        reason.Should().Be(InputEndReason.FocusLost);
+
+        var hold = rig.User.HoldVirtualControl("pedal", 1f);
+        rig.Tick();
+        hold.Call("cancel_with_reason", (int)InputEndReason.SystemCanceled).AsBool().Should().BeTrue();
+        rig.Tick();
+        reason.Should().Be(InputEndReason.SystemCanceled);
     }
 
     private T Place<T>(T control, UserRig rig, Vector2 position) where T : TouchControl

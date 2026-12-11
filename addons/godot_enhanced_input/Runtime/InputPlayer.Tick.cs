@@ -687,7 +687,10 @@ internal partial class InputPlayer
             if (entry.Context.BlockLowerPriority && _blockRank == int.MaxValue) _blockRank = entry.Rank;
 
         foreach (var pair in _injections)
+        {
+            pair.Value.BeginTick(HandleCutWaits(pair.Key));
             if (pair.Value.IsHeld || pair.Value.HasPeak) AddTickAction(pair.Key);
+        }
 
         // Bound state is owned by the current programs. Only look for detached states when one exists.
         if (_states.Count == _plannedStateCount) return;
@@ -1077,6 +1080,17 @@ internal partial class InputPlayer
         }
         foreach (var action in _retiredActions) _injections.Remove(action);
         _retiredActions.Clear();
+        // Cut-offs made during the tick are for the next one, as what was injected during it is.
+        _handleCuts.Clear();
+        if (_injectionCutsNextTick.Count != 0)
+        {
+            foreach (var (action, reason) in _injectionCutsNextTick)
+            {
+                _injectionCuts[action] = reason;
+                _handleCuts.Add(action);
+            }
+            _injectionCutsNextTick.Clear();
+        }
     }
 }
 

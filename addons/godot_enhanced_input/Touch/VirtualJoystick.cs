@@ -40,6 +40,7 @@ public partial class VirtualJoystick : TouchControl
     {
         if (_pointer != int.MinValue) return false;
         _pointer = pointer;
+        _held = ControlName;   // the press writes the name it began with, even if the name changes meanwhile
         _center = Floating ? localPosition : Size / 2f;
         Move(localPosition);
         return true;
@@ -57,7 +58,7 @@ public partial class VirtualJoystick : TouchControl
         if (pointer != _pointer) return;
         _pointer = int.MinValue;
         Value = Vector2.Zero;
-        LetGoControl(ControlName);
+        LetGoControl(_held);
     }
 
     private void Move(Vector2 localPosition)
@@ -66,10 +67,12 @@ public partial class VirtualJoystick : TouchControl
         Write(Radius > 0f ? offset / Radius : Vector2.Zero);
     }
 
+    private string _held;
+
     private void Write(Vector2 value)
     {
         Value = value;
-        HoldControl(ControlName, new Vector4(value.X, value.Y, 0f, 0f));
+        HoldControl(_held, new Vector4(value.X, value.Y, 0f, 0f));
     }
 
     /// <inheritdoc/>

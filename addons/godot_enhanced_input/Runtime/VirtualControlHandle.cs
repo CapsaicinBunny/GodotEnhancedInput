@@ -128,6 +128,22 @@ public sealed partial class VirtualControlHandle : RefCounted
     /// <summary>GDScript: lets go, cut off (<see cref="Cancel"/> with <see cref="InputEndReason.Cleared"/>).</summary>
     public void cancel() => Cancel();
 
+    /// <summary>
+    /// GDScript: lets go, cut off with a reason (<see cref="Cancel"/>): an <see cref="InputEndReason"/> as an int or by
+    /// name ("FocusLost"). False, with an error, for no such reason (the handle then goes on).
+    /// </summary>
+    public bool cancel_with_reason(Variant reason)
+    {
+        _ = Live;
+        if (!InjectionHandle.TryReason(reason, out var why))
+        {
+            GD.PushError($"[GodotEnhancedInput] cancel_with_reason: no end reason \"{reason}\".");
+            return false;
+        }
+        Cancel(why);
+        return true;
+    }
+
     /// <summary>GDScript: whether the handle still holds the control.</summary>
     public bool is_active() => IsActive;
 

@@ -111,11 +111,15 @@ boost.Update(0.6f);                                     // false once the handle
 boost.Release();                                        // let go; Cancel(reason) cuts it off instead
 ```
 
-Each handle is a contributor of its own: the action gets the strongest numeric value (for a structured kind, the newest
-actuated sample), and one handle ending leaves the others' input alone. The action ends only when the last contributor
-lets go, as a release (`Release`) or canceled with the reason (`Cancel`). `StartInjecting` counts as one more
+Each handle is a contributor of its own: the action gets the strongest numeric value (for a structured kind, the actuated
+sample updated most recently, whichever contributor began first), and one handle ending leaves the others' input alone.
+The action ends only when the contributors gave input and give none any more: as a release (`Release`), or canceled with
+the reason (`Cancel`). Canceling a handle that gave nothing changes nothing. After a handle's cancel, input injected
+before the next tick starts a new activation on the tick after the canceled one ends, as with raw input. A handle
+begun, changed or ended while a tick runs (from a callback or a trigger) counts from the next tick. `StartInjecting` counts as one more
 contributor and `StopInjecting` stops only that one. `ClearInput` and closing the user end every handle; an
-`InputScope` can keep handles so they are released with it. While a replay plays, live input is ignored and
+`InputScope` can keep handles so they are released with it, and `scope.BeginInjection` and `scope.HoldVirtualControl`
+make one kept in the scope. While a replay plays, live input is ignored and
 `BeginInjection` returns an inactive handle. A recording keeps what the contributors gave together, and their cut-offs.
 
 Virtual controls work the same way: `user.HoldVirtualControl(name, value)` returns a handle with `SetValue`, `Release`

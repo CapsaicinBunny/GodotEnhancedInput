@@ -93,6 +93,8 @@ public sealed class ScriptInjectionTests
             Assert.False(user.Call("inject", skeleton, new Godot.Collections.Dictionary()).AsBool());
             Assert.False(user.Call("inject", touch, new Godot.Collections.Dictionary { ["phase"] = "Sideways" }).AsBool());
             Assert.False(user.Call("inject", touch, new Godot.Collections.Dictionary { ["phase"] = "42" }).AsBool());   // a number spelled out is no phase name
+            Assert.False(user.Call("inject", touch, new Godot.Collections.Dictionary { ["phase"] = "1" }).AsBool());    // not even a defined one
+            Assert.True(user.Call("inject", touch, new Godot.Collections.Dictionary { ["phase"] = (int)ContactPhase.Moved }).AsBool());   // its number as an int is
             Assert.False(user.Call("inject", jump, new Godot.Collections.Dictionary { ["present"] = false }).AsBool());   // still not a dictionary kind
             host.Tick(Rig.Dt);
             Assert.False(user.Read(jump).IsNonZero);
@@ -121,6 +123,34 @@ public sealed class ScriptInjectionTests
             Assert.True(user.Read<InputRay>(aimCopy).HasOrigin == false, "a direction-only ray stays one");
             Assert.Equal(ray.IsActuated, user.Read(aimCopy).IsActuated);
             Assert.Equal(contact.VelocityValid, user.Read<TouchContact>(touchCopy).VelocityValid);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void AFieldOfTheWrongTypeOrAnImpossibleValue_IsAnError()
+    {
+        var hand = EnhancedInputAction.Create("hand", ActionValueKind.Pose3D);
+        var touch = EnhancedInputAction.Create("touch", ActionValueKind.TouchContact);
+        var (host, user) = Host(hand, touch);
+        try
+        {
+            Godot.Collections.Dictionary D(string key, Variant value) => new() { [key] = value };
+            foreach (var bad in new[]
+            {
+                D("position", "invalid"), D("rotation", 12), D("tracking", -1), D("tracking", 1 << 20), D("timestamp", -100),
+                D("timestamp", double.NaN), D("linear_velocity", new Vector2(1, 1)), D("present", "no"),
+            })
+                Assert.False(user.Call("inject", hand, bad).AsBool(), $"{bad}");
+            Assert.False(user.Call("inject", touch, D("finger", 1.5)).AsBool());
+            Assert.False(user.Call("inject", touch, D("pressure", "hard")).AsBool());
+            host.Tick(Rig.Dt);
+            Assert.False(user.Read(hand).IsPresent, "nothing was injected");
+
+            // Missing keys and nulls keep their neutral values; ints are numbers.
+            Assert.True(user.Call("inject", hand, new Godot.Collections.Dictionary { ["position"] = new Vector3(1, 2, 3), ["rotation"] = default(Variant), ["timestamp"] = 2 }).AsBool());
+            host.Tick(Rig.Dt);
+            Assert.Equal(new Vector3(1, 2, 3), user.Read<InputPose>(hand).Position);
         }
         finally { host.Free(); }
     }
