@@ -141,6 +141,7 @@ internal partial class InputPlayer
         EndTick();   // injections made during the tick (fire-action markers included) become the next tick's
         EndTickRecording();
         UpdateHaptics(frameDelta);
+        RaisePromptsChanged();   // once, after everything the tick changed
     }
 
     /// <summary>
@@ -335,6 +336,7 @@ internal partial class InputPlayer
     private void CompilePlan()
     {
         _planDirty = false;
+        InvalidatePrompts();   // contexts, bindings, rebinds, layouts and modes all reach prompts through the plan
         _replacedReason = _layoutSwitched ? InputEndReason.LayoutChanged : InputEndReason.BindingChanged;
         _layoutSwitched = false;
         _layoutSignature = _layout?.Signature ?? 0;

@@ -24,14 +24,34 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
 
     StringName[] IUserFeature.Signals => FeatureSignals;
 
-    internal static readonly StringName[] FeatureSignals = { SignalName.InputDeviceChanged };
+    internal static readonly StringName[] FeatureSignals = { SignalName.InputDeviceChanged, SignalName.Changed };
 
     internal static void Forward(InputPlayer runtime, UserState state)
     {
         runtime.InputDeviceChanged += (kind, joypad)
             => (state.IsOpen ? state.ExistingFeature<InputUserPrompts>() : null)?.EmitSignal(SignalName.InputDeviceChanged, (int)kind, joypad);
         runtime.DeviceSwitched += (from, to) => { if (state.IsOpen) state.DeviceSwitched?.Invoke(from, to); };
+        runtime.PromptsChanged += ()
+            => (state.IsOpen ? state.ExistingFeature<InputUserPrompts>() : null)?.EmitSignal(SignalName.Changed);
     }
+
+    /// <summary>
+    /// Raised when the user's prompts may read differently: the one signal a label, glyph or hint connects to. Raised
+    /// at the end of a tick in which anything a prompt is read from changed, at most once per tick: the active
+    /// contexts or their bindings (pushing or releasing a context, a rebind, a profile load, a layout, a mode, an edit),
+    /// the device in use (<see cref="InputDeviceChanged"/>, <see cref="DeviceSwitched"/>), the joypad style or its
+    /// override, the icon set or the configuration that supplies it, the devices the user's route gives it, and a
+    /// device connecting or disconnecting. It can be raised when the text stays the same. A change made between ticks
+    /// is raised at the end of the next tick; the reads (<see cref="Text"/>, <see cref="List"/>...) answer for the
+    /// change at once.
+    /// </summary>
+    [Signal] public delegate void ChangedEventHandler();
+
+    /// <summary>
+    /// How many times <see cref="Changed"/> was raised: a UI that polls instead of connecting compares it with the
+    /// value it drew with. 0 on a closed user.
+    /// </summary>
+    public ulong Version => _a.Reading?.PromptsVersion ?? 0;
 
     /// <summary>Raised when the kind of device the user last used deliberately changed (and the joypad, for a pad).</summary>
     [Signal] public delegate void InputDeviceChangedEventHandler(InputDeviceKind kind, int joypad);
@@ -168,6 +188,10 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// <summary>GDScript: the action's prompts as BBCode, icons <paramref name="height"/> pixels high (0: the text's).</summary>
     [UserRead]
     public string bbcode(Variant action, int height) => _a.Action(action, "prompts.bbcode") is { } a ? BBCode(a, null, " / ", height) : string.Empty;
+
+    /// <summary>GDScript: how many times <c>Changed</c> was raised (see <see cref="Version"/>).</summary>
+    [UserRead]
+    public long get_version() => (long)Version;
 
     /// <summary>GDScript: the icon set.</summary>
     [UserRead]

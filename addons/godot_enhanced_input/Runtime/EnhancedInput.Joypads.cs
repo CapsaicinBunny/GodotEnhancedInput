@@ -191,7 +191,7 @@ public partial class EnhancedInput
                 current.LostOrder = ++_lostCounter;
             }
             if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: no user drives the pad any more
-            EmitSignal(SignalName.DeviceConnectionChanged, current, false);
+            RaiseDeviceConnectionChanged(current, false);
             DeviceGone(current, losers);
         }
         ActivateJoypad(target.Identity, index, reading);
@@ -345,7 +345,7 @@ public partial class EnhancedInput
         device.ConnectedAtMs = Time.GetTicksMsec();
         RefreshJoypad(device, index, r);
         if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: a handler finds the pad its users'
-        EmitSignal(SignalName.DeviceConnectionChanged, device, true);
+        RaiseDeviceConnectionChanged(device, true);
         DeviceCame(device);
     }
 
@@ -384,7 +384,7 @@ public partial class EnhancedInput
         gone.LostOrder = ++_lostCounter;
         gone.IsDeviceConnected = false;
         if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: no user drives the pad any more
-        EmitSignal(SignalName.DeviceConnectionChanged, gone, false);
+        RaiseDeviceConnectionChanged(gone, false);
         return gone;
     }
 

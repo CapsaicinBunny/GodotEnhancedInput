@@ -12,6 +12,14 @@ public partial class EnhancedInput
     /// </summary>
     [Signal] public delegate void DeviceConnectionChangedEventHandler(InputDeviceInfo device, bool connected);
 
+    // A device came or went: every user's prompts may name it (its style, its profile's button names) differently now.
+    private void RaiseDeviceConnectionChanged(InputDeviceInfo device, bool connected)
+    {
+        var open = _world.Open;
+        for (int i = 0; i < open.Count; i++) open[i].Runtime?.InvalidatePrompts();
+        EmitSignal(SignalName.DeviceConnectionChanged, device, connected);
+    }
+
     /// <summary>Profiles for wheels, pedals, flight sticks and other devices (first match wins).</summary>
     [Export] public Godot.Collections.Array<DeviceProfile> DeviceProfiles { get; set; } = new();
 

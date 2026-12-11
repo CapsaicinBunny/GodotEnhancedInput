@@ -3,6 +3,11 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased]
+
+### Added
+- `InputUserPrompts.Changed` (GDScript `user.prompts.Changed`): one signal to refresh prompts from. It is raised at the end of a tick in which anything a prompt is read from changed, at most once per tick: the active contexts (pushing or releasing one), their bindings (a rebind or reset, a profile, a layout, a mode, an edit to an active context, `RefreshBindings`), the device in use, `JoypadStyleOverride`, `IconSet`, loading a configuration, the pads and window the user's route gives it, and a device connecting or disconnecting. `InputUserPrompts.Version` (GDScript `get_version()`) counts how often it was raised, for a UI that polls. Before, a UI had to connect `InputDeviceChanged`, `BindingsChanged`, `LayoutChanged`, `ModeChanged` and `ContextsChanged`, and still missed style, icon and hotplug changes; the prompts guide named only the first two. [#41](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/41)
+
 ## [1.0.0-alpha.3] — v1.0 API stabilization and Godot 4.8
 
 Built against Godot 4.8 stable: `Godot.NET.Sdk` 4.8.0 (was 4.8.0-rc.2), and the tests run on the 2dog 4.8.0.233 engine

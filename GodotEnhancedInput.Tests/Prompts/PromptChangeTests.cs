@@ -1,0 +1,241 @@
+using Godot;
+
+namespace GodotEnhancedInput.Tests.Prompts;
+
+/// <summary>
+/// #41: one notification for prompts. <see cref="InputUserPrompts.Changed"/> is raised once at the end of a tick in
+/// which anything a prompt is read from changed (contexts, rebinds, layouts, modes, the device in use, the joypad style,
+/// the icons, the configuration, the route's devices, a device connecting), and not in a tick where nothing did.
+/// </summary>
+[Collection("Godot")]
+public sealed class PromptChangeTests
+{
+    private sealed class Setup : IDisposable
+    {
+        public readonly EnhancedInput Host = new() { TickMode = TickMode.Manual };
+        public readonly EnhancedInputAction Jump = Make.Action("prompt_change_jump");
+        public readonly EnhancedInputMappingContext Game;
+        public readonly EnhancedInputMappingContext Menu;
+        public readonly InputUser User;
+        public readonly ActionBinding KeyJump;
+        public int Raised;
+
+        public Setup()
+        {
+            KeyJump = Make.Bind(Jump, Key.Space).Rebindable("jump");
+            Game = Make.Context("game", KeyJump, Make.Bind(Jump, InputSource.ForJoyButton(JoyButton.A)));
+            Menu = Make.Context("menu", Make.Bind(Jump, Key.Enter));
+            User = Host.CreateUser(InputRoute.Manual());
+            User.PushContext(Game);
+            User.Prompts.Changed += () => Raised++;
+            User.Feed(Rig.KeyEvent(Key.Q, true));   // the keyboard is the device in use: prompts list its sources
+            User.Feed(Rig.KeyEvent(Key.Q, false));
+            Host.Tick(Rig.Dt);   // the first plan: prompts exist now
+            Raised = 0;
+        }
+
+        /// <summary>Makes a change between ticks, ticks twice, and returns how often Changed was raised in each tick.</summary>
+        public (int First, int Second) Count(Action change)
+        {
+            Raised = 0;
+            change();
+            Host.Tick(Rig.Dt);
+            int first = Raised;
+            Raised = 0;
+            Host.Tick(Rig.Dt);
+            return (first, Raised);
+        }
+
+        public void Dispose() => Host.Free();
+    }
+
+    [Fact]
+    public void NothingChanged_RaisesNothing()
+    {
+        using var s = new Setup();
+        ulong version = s.User.Prompts.Version;
+        s.Host.Tick(Rig.Dt);
+        s.User.Feed(Rig.KeyEvent(Key.Space, true));   // input on the device already in use is not a prompt change
+        s.Host.Tick(Rig.Dt);
+        s.User.Feed(Rig.KeyEvent(Key.Space, false));
+        s.Host.Tick(Rig.Dt);
+        Assert.Equal(0, s.Raised);
+        Assert.Equal(version, s.User.Prompts.Version);
+    }
+
+    [Fact]
+    public void SeveralChangesInOneTick_RaiseOnce_AndTheReadsAnswerAtOnce()
+    {
+        using var s = new Setup();
+        ulong version = s.User.Prompts.Version;
+        Assert.Equal("Space", s.User.Prompts.Text(s.Jump));
+
+        var menu = s.User.PushContext(s.Menu, priority: 100);
+        s.User.Prompts.JoypadStyleOverride = JoypadStyle.PlayStation;
+        s.User.Rebinding.Rebind("jump", InputSource.ForKey(Key.J));
+        Assert.Equal("Enter / J", s.User.Prompts.Text(s.Jump));   // the reads follow at once; the signal waits for the tick
+        Assert.Equal(0, s.Raised);
+
+        s.Host.Tick(Rig.Dt);
+        Assert.Equal(1, s.Raised);
+        Assert.Equal(version + 1, s.User.Prompts.Version);
+
+        menu.Release();
+        s.Host.Tick(Rig.Dt);
+        Assert.Equal(2, s.Raised);
+        Assert.Equal("J", s.User.Prompts.Text(s.Jump));
+        Assert.Equal(version + 2, s.User.Prompts.Version);
+    }
+
+    [Fact]
+    public void EverythingAPromptIsReadFrom_RaisesItOnce()
+    {
+        using var s = new Setup();
+        var layout = new InputBindingLayout { Id = "lefty" };
+        layout.SetSource(s.Game, s.KeyJump, InputSource.ForKey(Key.L));
+        var kbm = InputMode.Create("kbm", DeviceKinds.KeyboardMouse, new[] { "kbm" }, DeviceKinds.KeyboardMouse);
+        var pad = InputMode.Create("pad", DeviceKinds.Joypad, new[] { "pad" }, DeviceKinds.Joypad);
+        var config = new EnhancedInputConfig { DefaultMode = kbm, PromptIcons = new PromptIconSet() };
+        config.Modes.Add(kbm);
+        config.Modes.Add(pad);
+        config.Layouts.Add(layout);
+        ContextHandle menu = null;
+
+        var cases = new (string What, Action Change)[]
+        {
+            ("pushing a context", () => menu = s.User.PushContext(s.Menu, priority: 100)),
+            ("releasing it", () => menu.Release()),
+            ("a rebind", () => s.User.Rebinding.Rebind("jump", InputSource.ForKey(Key.K))),
+            ("resetting it", () => s.User.Rebinding.Reset("jump")),
+            ("applying a profile", () =>
+            {
+                var profile = new InputProfile();
+                profile.SetOverride("jump", InputSource.ForKey(Key.P));
+                s.User.Profiles.Current = profile;
+            }),
+            ("a change to the current profile", () => s.User.Profiles.Current.RemoveOverride("jump")),
+            ("loading a configuration", () => s.User.LoadConfiguration(config, activateStartupContexts: false)),
+            ("a layout", () => s.User.Layouts.Set(layout)),
+            ("the base layout", () => s.User.Layouts.UseBase()),
+            ("a mode", () => s.User.Modes.Lock(pad)),
+            ("a joypad style override", () => s.User.Prompts.JoypadStyleOverride = JoypadStyle.Nintendo),
+            ("clearing it", () => s.User.Prompts.JoypadStyleOverride = null),
+            ("an icon set", () => s.User.Prompts.IconSet = new PromptIconSet()),
+            ("using a joypad", () => s.User.Feed(new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.A, Pressed = true })),
+            ("using the keyboard again", () => s.User.Feed(Rig.KeyEvent(Key.Q, true))),
+            ("an edit to an active context", () => s.Game.Add(s.Jump, InputSource.ForKey(Key.H))),
+            ("RefreshBindings", () => s.User.RefreshBindings()),
+        };
+        foreach (var (what, change) in cases)
+        {
+            var (first, second) = s.Count(change);
+            Assert.True(first == 1, $"{what}: raised {first} times in its tick, expected once");
+            Assert.True(second == 0, $"{what}: raised again in the tick after ({second})");
+        }
+
+        // Setting what is already set is no change.
+        foreach (var (what, change) in new (string, Action)[]
+        {
+            ("the same style override", () => s.User.Prompts.JoypadStyleOverride = null),
+            ("the same icon set", () => s.User.Prompts.IconSet = s.User.Prompts.IconSet),
+            ("the same layout", () => s.User.Layouts.UseBase()),
+        })
+            Assert.True(s.Count(change).First == 0, $"{what}: raised");
+    }
+
+    [Fact]
+    public void AJoypadConnecting_OrTheRoutesPads_RaiseIt()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual, IsMainHost = false };
+        try
+        {
+            var jump = Make.Action("prompt_change_pad_jump");
+            var user = host.CreateUser(InputRoute.Manual());
+            user.PushContext(Make.Context("game", Make.Bind(jump, InputSource.ForJoyButton(JoyButton.A))));
+            int raised = 0;
+            user.Prompts.Changed += () => raised++;
+            host.Tick(Rig.Dt);
+
+            raised = 0;
+            host.NotifyJoypadConnection(7, true, "guid-7", "serial-7", "PS5 Controller");
+            host.Tick(Rig.Dt);
+            Assert.Equal(1, raised);
+
+            raised = 0;
+            user.SetRoute(InputRoute.ForDevices(host.GetJoypadDevice(7)));
+            host.Tick(Rig.Dt);
+            Assert.Equal(1, raised);
+            Assert.Equal(JoypadStyle.PlayStation, user.Prompts.JoypadStyle);
+            Assert.Equal("Cross", user.Prompts.Text(jump, InputDeviceKind.Joypad));
+
+            raised = 0;
+            host.NotifyJoypadConnection(7, false);
+            host.Tick(Rig.Dt);
+            Assert.Equal(1, raised);
+        }
+        finally
+        {
+            host.Free();
+        }
+    }
+
+    [Fact]
+    public void AFailingHandler_IsReported_AndTheTickCompletes()
+    {
+        using var s = new Setup();
+        ulong version = s.User.Prompts.Version;
+        s.User.Prompts.Changed += () => throw new InvalidOperationException("a failing prompt handler");
+        s.User.PushContext(s.Menu);
+        s.User.Feed(Rig.KeyEvent(Key.Enter, true));
+        s.Host.Tick(Rig.Dt);
+        Assert.True(s.User.IsTriggered(s.Jump), "the tick evaluated its input");
+        Assert.Equal(version + 1, s.User.Prompts.Version);
+        s.User.Prompts.JoypadStyleOverride = JoypadStyle.Xbox;
+        s.Host.Tick(Rig.Dt);
+        Assert.Equal(version + 2, s.User.Prompts.Version);   // and it keeps being raised
+    }
+
+    [Fact]
+    public void AClosedUser_RaisesNothing_AndReadsVersionZero()
+    {
+        using var s = new Setup();
+        var prompts = s.User.Prompts;
+        s.User.PushContext(s.Menu);
+        s.User.Close();
+        s.Host.Tick(Rig.Dt);
+        Assert.Equal(0, s.Raised);
+        Assert.Equal(0u, prompts.Version);
+    }
+
+    private const string ScriptSource = """
+        extends RefCounted
+        var seen := []
+        func watch(user) -> void:
+            user.prompts.Changed.connect(func(): seen.append(user.prompts.text("prompt_change_jump")))
+        func version(user) -> int:
+            return user.prompts.get_version()
+        """;
+
+    [Fact]
+    public void GDScript_ConnectsToChanged_AndReadsTheVersion()
+    {
+        using var s = new Setup();
+        var script = new GDScript { SourceCode = ScriptSource };
+        Assert.Equal(Error.Ok, script.Reload());
+        var runner = new RefCounted();
+        runner.SetScript(script);
+        runner.Call("watch", s.User);
+        long before = runner.Call("version", s.User).AsInt64();
+
+        s.User.PushContext(s.Menu, priority: 100);
+        s.Host.Tick(Rig.Dt);
+        s.Host.Tick(Rig.Dt);
+
+        var seen = runner.Get("seen").AsGodotArray();
+        Assert.Single(seen);
+        Assert.Equal("Enter / Space", seen[0].AsString());
+        Assert.Equal(before + 1, runner.Call("version", s.User).AsInt64());
+        Assert.Equal((long)s.User.Prompts.Version, runner.Call("version", s.User).AsInt64());
+        s.User.Close();   // lets the script's lambda go before the runner does
+    }
+}

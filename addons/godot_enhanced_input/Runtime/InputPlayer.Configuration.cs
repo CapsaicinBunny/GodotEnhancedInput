@@ -15,6 +15,7 @@ internal partial class InputPlayer
     public void LoadConfiguration(EnhancedInputConfig configuration, bool activateStartupContexts = true)
     {
         Configuration = configuration;
+        InvalidatePrompts();   // its prompt icons, when the player has none of its own
         if (configuration != null)
         {
             foreach (var context in configuration.Contexts)

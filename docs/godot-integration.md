@@ -125,7 +125,7 @@ flicks). Use them for on-screen controls, network or replay input, and tests. Th
 `ActionCanceled` (each with the `EnhancedInputAction`), `SequenceEvent`, `ContextsChanged`, `Closed`,
 `RouteChanged`, `DeviceLost`, `DeviceRegained`, `DevicesAvailableChanged`; its feature objects have their own
 (`user.Rebinding`: `BindingsChanged`, `RebindCaptured`, `RebindCaptureCanceled`; `user.Prompts`:
-`InputDeviceChanged`…). `EnhancedInput` signals: `UserCreated`, `UserClosed`, `DeviceConnectionChanged`,
+`Changed`, `InputDeviceChanged`…). `EnhancedInput` signals: `UserCreated`, `UserClosed`, `DeviceConnectionChanged`,
 `UnclaimedDeviceUsed`, `JoypadReconnectAmbiguous`. In C#, the signals are also events
 (`user.ActionTriggered += …`), and `user.ActionEvent` streams every event with its full `ActionEventArgs`.
 
