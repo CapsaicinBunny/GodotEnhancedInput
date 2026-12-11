@@ -8,10 +8,6 @@ All notable changes to Godot Enhanced Input are documented here. Versions follow
 Built against Godot 4.8 stable: `Godot.NET.Sdk` 4.8.0 (was 4.8.0-rc.2), and the tests run on the 2dog 4.8.0.233 engine
 packages. Godot 4.8 (.NET edition) is still the minimum.
 
-Fixed: the editor no longer reports `InputSource.cs` still in use when it closes. Every source made an empty, typed
-`Parts` list, which keeps the script until the garbage collector runs; a source now makes it when it is first read (a
-composite's), and its default and saved form are unchanged.
-
 ### Added
 - Input buffering through a loop's frame: `InputFrame.WasTriggeredWithin` and `ConsumeTriggered` (GDScript `was_triggered_within`, `consume_triggered`) answer as of the frame's publication, measuring the window from its input time. Consumption is shared with the user and the other loop's frame, and a frame uses only an activation it has published, so `user.Physics.ConsumeTriggered(jump, 0.15)` never takes a press its step has not shown. [#34](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/34)
 - `InputUser.GetOwnedDevices()` and `GetUsableDevices()` (GDScript `get_owned_devices`, `get_usable_devices`), the same lists as on `Modes`, where the user's devices are easier to find. [#40](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/40)
