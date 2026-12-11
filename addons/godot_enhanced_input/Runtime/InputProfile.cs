@@ -210,8 +210,12 @@ public sealed class InputProfile
     /// Reads a profile from JSON text. Returns null when the text is not a profile or was written by a
     /// newer format. Malformed entries are skipped and reported through <paramref name="warnings"/>.
     /// </summary>
-    public static InputProfile FromJson(string text, List<string> warnings = null)
+    public static InputProfile FromJson(string text, List<string> warnings = null) => FromJson(text, warnings, out _);
+
+    // FromJson, saying why there is no profile.
+    internal static InputProfile FromJson(string text, List<string> warnings, out ProfileLoadStatus status)
     {
+        status = ProfileLoadStatus.NotAProfile;
         JsonNode root;
         try { root = JsonNode.Parse(text ?? string.Empty); }
         catch (JsonException e) { warnings?.Add($"not JSON: {e.Message}"); return null; }
@@ -224,8 +228,10 @@ public sealed class InputProfile
         if (format > FormatVersion || format < 1)
         {
             warnings?.Add($"profile format {format} is not supported (this version reads up to {FormatVersion})");
+            status = ProfileLoadStatus.UnsupportedFormat;
             return null;
         }
+        status = ProfileLoadStatus.Loaded;
 
         var profile = new InputProfile();
         if (obj["name"] is JsonValue nameValue && nameValue.TryGetValue<string>(out var name)) profile.Name = name;
@@ -295,15 +301,29 @@ public sealed class InputProfile
     }
 
     /// <summary>Reads a profile file, or returns null if it is missing or unreadable (warnings are pushed to Godot's log).</summary>
-    public static InputProfile Load(string path)
-    {
-        if (!FileAccess.FileExists(path)) return null;
-        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
-        if (file == null) return null;
+    public static InputProfile Load(string path) => Load(path, null, out _);
 
-        var warnings = new List<string>();
-        var profile = FromJson(file.GetAsText(), warnings);
-        foreach (var warning in warnings) GD.PushWarning($"[GodotEnhancedInput] {path}: {warning}");
+    // Load, saying how it went and keeping what it warned about.
+    internal static InputProfile Load(string path, List<string> warnings, out ProfileLoadStatus status)
+    {
+        if (!FileAccess.FileExists(path))
+        {
+            status = ProfileLoadStatus.Missing;
+            return null;
+        }
+        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
+        if (file == null)
+        {
+            status = ProfileLoadStatus.Unreadable;
+            warnings?.Add($"could not open the file ({FileAccess.GetOpenError()})");
+            GD.PushWarning($"[GodotEnhancedInput] {path}: could not open the file ({FileAccess.GetOpenError()})");
+            return null;
+        }
+
+        warnings ??= new List<string>();
+        int before = warnings.Count;
+        var profile = FromJson(file.GetAsText(), warnings, out status);
+        for (int i = before; i < warnings.Count; i++) GD.PushWarning($"[GodotEnhancedInput] {path}: {warnings[i]}");
         return profile;
     }
 }

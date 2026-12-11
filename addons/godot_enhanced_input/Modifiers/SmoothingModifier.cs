@@ -259,7 +259,8 @@ public partial class SmoothingModifier : InputModifier
         ActionValueKind.Pose3D => ValueField.Position | ValueField.Rotation | ValueField.Velocity | ValueField.AngularVelocity,
         ActionValueKind.Pose2D => ValueField.Position | ValueField.Heading | ValueField.Velocity | ValueField.AngularVelocity,
         ActionValueKind.Ray3D => ValueField.Origin | ValueField.Direction,
-        ActionValueKind.TouchContact or ActionValueKind.PenSample => ValueField.Position | ValueField.Velocity | ValueField.Pressure,
+        ActionValueKind.TouchContact => ValueField.Position | ValueField.Velocity | ValueField.Pressure,
+        ActionValueKind.PenSample => ValueField.Position | ValueField.Pressure,   // a pen sample has no velocity
         _ => base.SupportedFieldsFor(kind),
     };
 

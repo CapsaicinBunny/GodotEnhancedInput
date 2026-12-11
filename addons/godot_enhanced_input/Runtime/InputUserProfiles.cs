@@ -40,6 +40,18 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     /// <summary>The profile id the user's files are named after (fixed when the user is created).</summary>
     public string Id => _a.Reading?.ProfileId ?? string.Empty;
 
+    /// <summary>
+    /// Whether <see cref="Id"/> was given (<see cref="InputUserOptions.ProfileId"/>, <see cref="InputUserNode.ProfileId"/>)
+    /// and so names the same profile in every run. False for an id made from the user's slot: saving under it warns once.
+    /// </summary>
+    public bool IsIdPersistent => _a.Reading is { } runtime && !runtime.ProfileIdGenerated;
+
+    /// <summary>How the last <see cref="Load"/> or <see cref="LoadNamed"/> went (<see cref="ProfileLoadStatus.None"/> before any).</summary>
+    public ProfileLoadStatus LastLoadStatus => _a.Reading?.LastProfileLoadStatus ?? ProfileLoadStatus.None;
+
+    /// <summary>What the last load warned about: entries it skipped, or why it loaded nothing.</summary>
+    public IReadOnlyList<string> LastLoadWarnings => _a.Reading?.LastProfileLoadWarnings ?? System.Array.Empty<string>();
+
     /// <summary>Where <see cref="Save"/> and <see cref="Load"/> write and read by default.</summary>
     public string DefaultPath => _a.Reading?.DefaultProfilePath ?? string.Empty;
 
@@ -58,15 +70,21 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     [UserRead]
     public IReadOnlyList<string> List() => _a.Reading?.ListProfiles() ?? new List<string>();
 
-    /// <summary>Saves the profile under a name in <see cref="Folder"/>.</summary>
+    /// <summary>
+    /// Saves the profile under a name in <see cref="Folder"/>; the profile takes the name only when saved.
+    /// <see cref="Error.InvalidParameter"/> for a blank name or one with a folder separator or colon.
+    /// </summary>
     [UserChange]
     public Error SaveAs(string name) => _a.Changing().SaveProfileAs(name);
 
-    /// <summary>Loads a named profile. False when there is none.</summary>
+    /// <summary>
+    /// Loads a named profile. False when there is none, or for a name no profile can have
+    /// (<see cref="ProfileLoadStatus.InvalidName"/>).
+    /// </summary>
     [UserChange]
     public bool LoadNamed(string name) => _a.Changing().LoadProfileNamed(name);
 
-    /// <summary>Deletes a named profile file. False when there is none.</summary>
+    /// <summary>Deletes a named profile file. False when there is none, or for a name no profile can have.</summary>
     [UserChange]
     public bool Delete(string name) => _a.Changing().DeleteProfile(name);
 
@@ -99,6 +117,18 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     /// <summary>GDScript: the profile id.</summary>
     [UserRead]
     public string get_id() => Id;
+
+    /// <summary>GDScript: whether the profile id was given and so lasts from run to run (<see cref="IsIdPersistent"/>).</summary>
+    [UserRead]
+    public bool is_id_persistent() => IsIdPersistent;
+
+    /// <summary>GDScript: how the last load went (<see cref="LastLoadStatus"/>: 0 none, 1 loaded, 2 missing, 3 unreadable, 4 not a profile, 5 unsupported format, 6 invalid name).</summary>
+    [UserRead]
+    public int get_last_load_status() => (int)LastLoadStatus;
+
+    /// <summary>GDScript: what the last load warned about (<see cref="LastLoadWarnings"/>).</summary>
+    [UserRead]
+    public string[] get_last_load_warnings() => new List<string>(LastLoadWarnings).ToArray();
 
     /// <summary>GDScript: the default path.</summary>
     [UserRead]

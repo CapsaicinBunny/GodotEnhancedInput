@@ -172,7 +172,11 @@ public sealed partial class InputUser
         return handle;
     }
 
-    /// <summary>Ends a context's activation for every holder (their handles report <c>IsActive == false</c>). False when it was not active.</summary>
+    /// <summary>
+    /// Ends a context's activation for every holder, whoever pushed it (their handles report <c>IsActive == false</c>).
+    /// False when it was not active. A forceful operation, for resets and tools: to end only your own hold, release the
+    /// <see cref="ContextHandle"/> or the <see cref="InputScope"/> that keeps it.
+    /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
     public bool RemoveContext(EnhancedInputMappingContext context)
     {
@@ -182,7 +186,10 @@ public sealed partial class InputUser
         return removed;
     }
 
-    /// <summary>Ends every context's activation, for every holder.</summary>
+    /// <summary>
+    /// Ends every context's activation, for every holder, whoever pushed it. A forceful operation (a reset, a return to the
+    /// title screen): to end only your own holds, release their handles or the <see cref="InputScope"/> that keeps them.
+    /// </summary>
     public void ClearContexts()
     {
         var runtime = Changing();

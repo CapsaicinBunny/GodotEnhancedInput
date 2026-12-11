@@ -30,7 +30,10 @@ publications, so a press between physics steps can still be read at the next ste
 Keeping a reference to an `InputFrame` keeps the live view. Keep the `ActionSnapshot`
 returned by `GetState(action)` when you need to retain that publication's data.
 Buffered queries such as `user.WasTriggeredWithin` and `user.ConsumeTriggered`
-operate on the user's activation state shared by both loops.
+operate on the user's activation state shared by both loops. A frame has them too, as of its publication:
+`user.Physics.ConsumeTriggered(jump, 0.15)` in `_PhysicsProcess` uses only an activation that frame has published,
+measured from the publication's input time, so a press made after it is left for the next step. Consuming through
+either loop's frame or through the user uses the activation up for all of them.
 
 C# uses `Read<T>(action)` with the action's value type. Use `TryRead<T>(action, out var value)`
 when a sample may be absent. Use untyped `Read(action)` for an `ActionValue`. GDScript
@@ -89,6 +92,23 @@ subscriptions for that action on the user, including subscriptions held by other
 Release a context handle to end its individual hold. `user.RemoveContext(context)`
 ends every hold for that context, and `user.ClearContexts()` ends every active context
 on the user. Use the handle or scope when cleanup should affect only your own work.
+
+## Lifetimes
+
+- **A node's input with the node:** `user.CreateScope(this)` (GDScript `user.create_scope(self)`) returns a scope that
+  is released when the node leaves the tree. Push contexts, subscribe and begin injections through the scope, and none
+  outlives the node, whatever else holds the same context or action.
+- **A user with a node:** `InputUserNode` creates its user when it enters the tree and closes it when it leaves. Use it
+  when a node should own a user's whole life (a local player's character, a split-screen viewport); no separate lease
+  is needed.
+- **Close versus Dispose:** `user.Close()` ends the user: it releases its devices, contexts, scopes and handles, and
+  every handle to it reads as closed. Disposing an `InputUser` wrapper in C# only invalidates that wrapper; the user goes
+  on, and `host.GetUser(id)` gives a fresh wrapper.
+- **Identity:** compare users by `user.Id` (`InputUserId`), not by wrapper. An id names one user for good: a new user
+  never reuses it, even in the same slot.
+- **Dropped handles:** a context handle, subscription or injection handle that is dropped without being released stays
+  in effect until its user closes. Release it, dispose it, or keep it in a scope.
+
 
 ## Feed input and inject values
 

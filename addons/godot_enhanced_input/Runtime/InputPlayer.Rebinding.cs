@@ -85,13 +85,40 @@ internal partial class InputPlayer
         set => _profileId = value;
     }
 
+    /// <summary>The profile id was made from the user's slot (none was given): it is not the same from one run to the next.</summary>
+    internal bool ProfileIdGenerated { get; set; }
+
+    private bool _warnedGeneratedProfileId;
+
+    /// <summary>How the last load went, and what it warned about (entries skipped, why nothing loaded).</summary>
+    internal ProfileLoadStatus LastProfileLoadStatus { get; private set; }
+
+    internal IReadOnlyList<string> LastProfileLoadWarnings { get; private set; } = System.Array.Empty<string>();
+
     /// <summary>Saves the profile (to <see cref="DefaultProfilePath"/> when no path is given).</summary>
-    public Error SaveProfile(string path = null) => Profile.Save(path ?? DefaultProfilePath);
+    public Error SaveProfile(string path = null)
+    {
+        if (path == null) WarnIfProfileIdGenerated();
+        return Profile.Save(path ?? DefaultProfilePath);
+    }
+
+    // Saving under a made-up id stores rebinds a later run will not find: said once per user.
+    private void WarnIfProfileIdGenerated()
+    {
+        if (!ProfileIdGenerated || _warnedGeneratedProfileId) return;
+        _warnedGeneratedProfileId = true;
+        GD.PushWarning($"[GodotEnhancedInput] Saving the input profile under the id \"{ProfileId}\", which was made from the user's slot: "
+                       + "a later run may give it to another user, or none. Give users a stable InputUserOptions.ProfileId "
+                       + "(InputUserNode.ProfileId) to keep their rebinds.");
+    }
 
     /// <summary>Loads a profile and uses it. Returns false (and keeps the current one) if the file is missing or unreadable.</summary>
     public bool LoadProfile(string path = null)
     {
-        var loaded = InputProfile.Load(path ?? DefaultProfilePath);
+        var warnings = new List<string>();
+        var loaded = InputProfile.Load(path ?? DefaultProfilePath, warnings, out var status);
+        LastProfileLoadStatus = status;
+        LastProfileLoadWarnings = warnings.AsReadOnly();   // this load's, kept as they were (a later load does not change them)
         if (loaded == null) return false;
         Profile = loaded;
         return true;
@@ -402,21 +429,48 @@ internal partial class InputPlayer
         return names;
     }
 
-    /// <summary>Saves the current profile under a name (e.g. "default", "left-handed", "couch").</summary>
+    private static readonly char[] NotInProfileNames = { '/', '\\', ':' };
+
+    /// <summary>
+    /// Whether a name can name a profile in <see cref="ProfileFolder"/>: not blank, and no folder separator or drive colon,
+    /// so it cannot reach outside the folder ("../other-user/x"; ".." alone is the file "...json" in it). Dots are allowed,
+    /// so every name <see cref="ListProfiles"/> gives ("my.backup") loads and deletes. Saving, loading and deleting by
+    /// name all check it.
+    /// </summary>
+    internal static bool IsValidProfileName(string name)
+        => !string.IsNullOrWhiteSpace(name) && name.IndexOfAny(NotInProfileNames) < 0;
+
+    /// <summary>
+    /// Saves the current profile under a name (e.g. "default", "left-handed", "couch"). The profile takes the name only
+    /// when the save succeeds. <see cref="Error.InvalidParameter"/> for a name <see cref="IsValidProfileName"/> refuses.
+    /// </summary>
     public Error SaveProfileAs(string name)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(new[] { '/', '\\', ':', '.' }) >= 0) return Error.InvalidParameter;
-        Profile.Name = name;
-        return Profile.Save($"{ProfileFolder}/{name}.json");
+        if (!IsValidProfileName(name)) return Error.InvalidParameter;
+        WarnIfProfileIdGenerated();
+        var previous = Profile.Name;
+        Profile.Name = name;   // written into the file
+        var saved = Profile.Save($"{ProfileFolder}/{name}.json");
+        if (saved != Error.Ok) Profile.Name = previous;
+        return saved;
     }
 
-    /// <summary>Loads a named profile. Returns false (keeping the current one) if it is missing or unreadable.</summary>
-    public bool LoadProfileNamed(string name) => !string.IsNullOrWhiteSpace(name) && LoadProfile($"{ProfileFolder}/{name}.json");
+    /// <summary>
+    /// Loads a named profile. Returns false (keeping the current one) if it is missing or unreadable, or if the name is not
+    /// one a profile can have (<see cref="ProfileLoadStatus.InvalidName"/>).
+    /// </summary>
+    public bool LoadProfileNamed(string name)
+    {
+        if (IsValidProfileName(name)) return LoadProfile($"{ProfileFolder}/{name}.json");
+        LastProfileLoadStatus = ProfileLoadStatus.InvalidName;   // the last load's report is not this one's
+        LastProfileLoadWarnings = System.Array.Empty<string>();
+        return false;
+    }
 
-    /// <summary>Deletes a named profile file.</summary>
+    /// <summary>Deletes a named profile file. False when there is none, or the name is not one a profile can have.</summary>
     public bool DeleteProfile(string name)
     {
-        if (string.IsNullOrWhiteSpace(name)) return false;
+        if (!IsValidProfileName(name)) return false;
         var absolute = ProjectSettings.GlobalizePath($"{ProfileFolder}/{name}.json");
         return FileAccess.FileExists(absolute) && DirAccess.RemoveAbsolute(absolute) == Error.Ok;
     }
