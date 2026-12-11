@@ -1,16 +1,14 @@
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using FluentAssertions;
 using Godot;
 
 namespace GodotEnhancedInput.Tests.Core;
 
 /// <summary>
-/// How a source's parts are saved, loaded and copied: an ordinary source stores no parts (its empty list is the editor's
-/// default), a composite stores its parts, composites nest, files written by 1.0.0-alpha.2 load the same, and a deep
-/// copy copies the parts. The editor's own save is checked in CI (editor-smoke.yml), where the editor's defaults apply.
+/// How a source's parts are saved, loaded and copied: a composite stores its parts, composites nest, files written by
+/// 1.0.0-alpha.2 load the same, and a deep copy copies the parts. Empty lists are not stored (SavedDefaultsTests); the
+/// editor's own save is checked in CI (editor-smoke.yml).
 /// </summary>
 [Collection("Godot")]
 public class InputSourcePartsTests
@@ -29,21 +27,6 @@ public class InputSourcePartsTests
         composite.Parts = parts;
         composite.Parts.Should().BeSameAs(parts);
         InputSourcePath.Parse(InputSourcePath.Format(composite)).Parts.Should().HaveCount(2, "a composite still round-trips");
-    }
-
-    // The editor leaves a property out of a saved file when it holds its default, and takes the defaults from the
-    // generated table: Parts must default to an empty list there, or every saved source gains an empty Parts line
-    // (a getter that makes the list on first read hides the default from the generator: that happened, and was undone).
-    [Fact]
-    public void EditorDefault_IsAnEmptyList()
-    {
-        var table = typeof(InputSource).GetMethod("GetGodotPropertyDefaultValues", BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly);
-        table.Should().NotBeNull("the plug-in's Debug build has the editor's default values");
-        var defaults = (Dictionary<StringName, Variant>)table.Invoke(null, null);
-        defaults.Should().ContainKey(InputSource.PropertyName.Parts);
-        var parts = defaults[InputSource.PropertyName.Parts];
-        parts.VariantType.Should().Be(Variant.Type.Array);
-        parts.AsGodotArray().Count.Should().Be(0);
     }
 
     // A composite written as 1.0.0-alpha.2 wrote it (a typed array of the source script, holding its parts).
@@ -82,8 +65,7 @@ public class InputSourcePartsTests
                 return ((InputSource)ResourceLoader.Load(PathOf(file), null, ResourceLoader.CacheMode.IgnoreDeep), File.ReadAllText(PathOf(file)));
             }
 
-            // An ordinary source. (Outside the editor Godot does not know a C# script's defaults and writes every
-            // property, an empty list too; EditorDefault_IsAnEmptyList and the editor smoke check cover the editor.)
+            // An ordinary source.
             var (key, _) = RoundTrip(InputSource.ForKey(Key.Space), "key.tres");
             key.Kind.Should().Be(SourceKind.Key);
             key.Key.Should().Be(Key.Space);

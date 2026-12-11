@@ -7,13 +7,12 @@ extends SceneTree
 
 const ROOT := "res://addons/godot_enhanced_input_demo"
 
-# Lines a file of a class gains when saved again, known and allowed: an asset writes its id when saved (by design), and an
-# action writes its empty Modifiers and Triggers lists (since 1.0.0-alpha.2, whose getters hide the default from the
-# generator). Anything else fails.
+# Lines a file of a class may gain when saved again: an asset writes its id when saved (by design). Anything else fails,
+# such as an empty list a getter hid from the generator (#56).
 const KNOWN := {
 	"EnhancedInputConfig": ["Id"],
 	"EnhancedInputMappingContext": ["Id"],
-	"EnhancedInputAction": ["Id", "Modifiers", "Triggers"],
+	"EnhancedInputAction": ["Id"],
 }
 
 func _init() -> void:
