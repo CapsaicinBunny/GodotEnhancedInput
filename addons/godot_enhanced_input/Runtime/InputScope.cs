@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Subscriptions and context holds of one owner, released together (api-proposal.md §2.3), made by
+/// Subscriptions, context holds and injection or virtual-control handles of one owner, released together (api-proposal.md §2.3), made by
 /// <see cref="InputUser.CreateScope"/>. With an owner node, it is released when the node leaves the tree, so a
 /// character or a screen never leaves callbacks or contexts behind. <see cref="Release"/> releases it, once; disposing
 /// it in C# releases it too. Closing its user releases it.
@@ -88,6 +88,53 @@ public sealed partial class InputScope : RefCounted
     public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
         => Live.Keep(_user != null ? _user.View().PushContext(context, priority, options) : _runtime.PushContext(context, priority, options));
 
+    /// <summary>Starts an injection (<see cref="InputUser.BeginInjection(EnhancedInputAction, ActionValue)"/>) released when the scope ends.</summary>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, ActionValue value)
+    {
+        _ = Live;
+        if (_user != null) return Keep(_user.View().BeginInjection(action, value));
+        ArgumentNullException.ThrowIfNull(action);
+        return Keep(_runtime.BeginInjection(action, value));
+    }
+
+    /// <inheritdoc cref="InputUser.BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector4 value)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        return BeginInjection(action, InjectionHandle.FromNumbers(action, value));
+    }
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, bool value) => BeginInjection(action, new Vector4(value ? 1f : 0f, 0f, 0f, 0f));
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, float value) => BeginInjection(action, new Vector4(value, 0f, 0f, 0f));
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector2 value) => BeginInjection(action, new Vector4(value.X, value.Y, 0f, 0f));
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector3 value) => BeginInjection(action, new Vector4(value.X, value.Y, value.Z, 0f));
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Quaternion value) => BeginInjection(action, ActionValue.FromQuaternion(value));
+
+    /// <summary>Holds a virtual control (<see cref="InputUser.HoldVirtualControl(string, Vector4)"/>) until the scope ends.</summary>
+    public VirtualControlHandle HoldVirtualControl(string name, Vector4 value)
+        => Live.Keep(_user != null ? _user.View().HoldVirtualControl(name, value) : _runtime.HoldVirtualControl(name, value));
+
+    /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    public VirtualControlHandle HoldVirtualControl(string name, float value) => HoldVirtualControl(name, new Vector4(value, 0f, 0f, 0f));
+
+    /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    public VirtualControlHandle HoldVirtualControl(string name, Vector2 value) => HoldVirtualControl(name, new Vector4(value.X, value.Y, 0f, 0f));
+
+    /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    public VirtualControlHandle HoldVirtualControl(string name, Vector3 value) => HoldVirtualControl(name, new Vector4(value.X, value.Y, value.Z, 0f));
+
+    /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    public VirtualControlHandle HoldVirtualControl(string name, Quaternion value) => HoldVirtualControl(name, ActionValue.FromQuaternion(value));
+
     /// <summary>
     /// Keeps a handle, a subscription or anything disposable in the scope: released (or disposed) with it. Kept after
     /// the scope ended, it is released at once.
@@ -155,6 +202,8 @@ public sealed partial class InputScope : RefCounted
             case ContextHandle handle: return handle.ReleaseHold();
             case ActionSubscription subscription: subscription.ReleaseCore(); break;
             case InputScope scope: scope.ReleaseCore(); break;
+            case InjectionHandle injection: injection.End(null); break;     // released, the wrapper kept
+            case VirtualControlHandle hold: hold.End(null); break;
             case IDisposable disposable: disposable.Dispose(); break;
         }
         return false;
@@ -217,6 +266,14 @@ public sealed partial class InputScope : RefCounted
     /// <summary>GDScript: holds a context at a priority, with options, until the scope ends (see <see cref="InputUser.push_context_at"/>).</summary>
     public ContextHandle push_context_at(Variant context, Variant priority, Variant options)
         => ForUser("push_context_at", default) is { } user ? Keep(user.push_context_at(context, priority, options)) : null;
+
+    /// <summary>GDScript: starts an injection (see <see cref="InputUser.begin_injection"/>) released when the scope ends.</summary>
+    public InjectionHandle begin_injection(Variant action, Variant value)
+        => ForUser("begin_injection", default) is { } user ? Keep(user.begin_injection(action, value)) : null;
+
+    /// <summary>GDScript: holds a virtual control (see <see cref="InputUser.hold_virtual_control"/>) until the scope ends.</summary>
+    public VirtualControlHandle hold_virtual_control(string name, Variant value)
+        => ForUser("hold_virtual_control", default) is { } user ? Keep(user.hold_virtual_control(name, value)) : null;
 
     /// <summary>GDScript: releases everything in the scope (<see cref="Release"/>).</summary>
     public void release()

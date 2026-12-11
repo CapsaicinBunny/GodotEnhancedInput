@@ -79,9 +79,17 @@ public sealed partial class KindsInput
     public bool TryReadKindDigital(InputUser user, out bool value)
         => Required(user).TryRead(KindDigital, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindDigital(InputUser user, out bool value, out ReadStatus status)
+        => Required(user).TryRead(KindDigital, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindDigital(InputFrame frame, out bool value)
         => Required(frame).TryRead(KindDigital, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindDigital(InputFrame frame, out bool value, out ReadStatus status)
+        => Required(frame).TryRead(KindDigital, out value, out status);
 
     /// <summary>The value of <c>kind_axis1d</c> for a user (idle for a closed one).</summary>
     public float ReadKindAxis1d(InputUser user) => Required(user).Read<float>(KindAxis1d);
@@ -93,9 +101,17 @@ public sealed partial class KindsInput
     public bool TryReadKindAxis1d(InputUser user, out float value)
         => Required(user).TryRead(KindAxis1d, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindAxis1d(InputUser user, out float value, out ReadStatus status)
+        => Required(user).TryRead(KindAxis1d, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindAxis1d(InputFrame frame, out float value)
         => Required(frame).TryRead(KindAxis1d, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindAxis1d(InputFrame frame, out float value, out ReadStatus status)
+        => Required(frame).TryRead(KindAxis1d, out value, out status);
 
     /// <summary>The value of <c>kind_axis2d</c> for a user (idle for a closed one).</summary>
     public Vector2 ReadKindAxis2d(InputUser user) => Required(user).Read<Vector2>(KindAxis2d);
@@ -107,9 +123,17 @@ public sealed partial class KindsInput
     public bool TryReadKindAxis2d(InputUser user, out Vector2 value)
         => Required(user).TryRead(KindAxis2d, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindAxis2d(InputUser user, out Vector2 value, out ReadStatus status)
+        => Required(user).TryRead(KindAxis2d, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindAxis2d(InputFrame frame, out Vector2 value)
         => Required(frame).TryRead(KindAxis2d, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindAxis2d(InputFrame frame, out Vector2 value, out ReadStatus status)
+        => Required(frame).TryRead(KindAxis2d, out value, out status);
 
     /// <summary>The value of <c>kind_axis3d</c> for a user (idle for a closed one).</summary>
     public Vector3 ReadKindAxis3d(InputUser user) => Required(user).Read<Vector3>(KindAxis3d);
@@ -121,9 +145,17 @@ public sealed partial class KindsInput
     public bool TryReadKindAxis3d(InputUser user, out Vector3 value)
         => Required(user).TryRead(KindAxis3d, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindAxis3d(InputUser user, out Vector3 value, out ReadStatus status)
+        => Required(user).TryRead(KindAxis3d, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindAxis3d(InputFrame frame, out Vector3 value)
         => Required(frame).TryRead(KindAxis3d, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindAxis3d(InputFrame frame, out Vector3 value, out ReadStatus status)
+        => Required(frame).TryRead(KindAxis3d, out value, out status);
 
     /// <summary>The value of <c>kind_axis4d</c> for a user (idle for a closed one).</summary>
     public Vector4 ReadKindAxis4d(InputUser user) => Required(user).Read<Vector4>(KindAxis4d);
@@ -135,9 +167,17 @@ public sealed partial class KindsInput
     public bool TryReadKindAxis4d(InputUser user, out Vector4 value)
         => Required(user).TryRead(KindAxis4d, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindAxis4d(InputUser user, out Vector4 value, out ReadStatus status)
+        => Required(user).TryRead(KindAxis4d, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindAxis4d(InputFrame frame, out Vector4 value)
         => Required(frame).TryRead(KindAxis4d, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindAxis4d(InputFrame frame, out Vector4 value, out ReadStatus status)
+        => Required(frame).TryRead(KindAxis4d, out value, out status);
 
     /// <summary>The value of <c>kind_quaternion</c> for a user (idle for a closed one).</summary>
     public Quaternion ReadKindQuaternion(InputUser user) => Required(user).Read<Quaternion>(KindQuaternion);
@@ -149,9 +189,17 @@ public sealed partial class KindsInput
     public bool TryReadKindQuaternion(InputUser user, out Quaternion value)
         => Required(user).TryRead(KindQuaternion, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindQuaternion(InputUser user, out Quaternion value, out ReadStatus status)
+        => Required(user).TryRead(KindQuaternion, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindQuaternion(InputFrame frame, out Quaternion value)
         => Required(frame).TryRead(KindQuaternion, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindQuaternion(InputFrame frame, out Quaternion value, out ReadStatus status)
+        => Required(frame).TryRead(KindQuaternion, out value, out status);
 
     /// <summary>The value of <c>kind_euler</c> for a user (idle for a closed one).</summary>
     public Vector3 ReadKindEuler(InputUser user) => Required(user).Read<Vector3>(KindEuler);
@@ -163,9 +211,17 @@ public sealed partial class KindsInput
     public bool TryReadKindEuler(InputUser user, out Vector3 value)
         => Required(user).TryRead(KindEuler, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindEuler(InputUser user, out Vector3 value, out ReadStatus status)
+        => Required(user).TryRead(KindEuler, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindEuler(InputFrame frame, out Vector3 value)
         => Required(frame).TryRead(KindEuler, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindEuler(InputFrame frame, out Vector3 value, out ReadStatus status)
+        => Required(frame).TryRead(KindEuler, out value, out status);
 
     /// <summary>The value of <c>kind_integer</c> for a user (idle for a closed one).</summary>
     public int ReadKindInteger(InputUser user) => Required(user).Read<int>(KindInteger);
@@ -177,9 +233,17 @@ public sealed partial class KindsInput
     public bool TryReadKindInteger(InputUser user, out int value)
         => Required(user).TryRead(KindInteger, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindInteger(InputUser user, out int value, out ReadStatus status)
+        => Required(user).TryRead(KindInteger, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindInteger(InputFrame frame, out int value)
         => Required(frame).TryRead(KindInteger, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindInteger(InputFrame frame, out int value, out ReadStatus status)
+        => Required(frame).TryRead(KindInteger, out value, out status);
 
     /// <summary>The value of <c>kind_enum</c> for a user (idle for a closed one).</summary>
     public string ReadKindEnum(InputUser user) => Required(user).Read<string>(KindEnum);
@@ -191,9 +255,17 @@ public sealed partial class KindsInput
     public bool TryReadKindEnum(InputUser user, out string value)
         => Required(user).TryRead(KindEnum, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindEnum(InputUser user, out string value, out ReadStatus status)
+        => Required(user).TryRead(KindEnum, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindEnum(InputFrame frame, out string value)
         => Required(frame).TryRead(KindEnum, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindEnum(InputFrame frame, out string value, out ReadStatus status)
+        => Required(frame).TryRead(KindEnum, out value, out status);
 
     /// <summary>The value of <c>kind_pose2d</c> for a user (idle for a closed one).</summary>
     public InputPose2D ReadKindPose2d(InputUser user) => Required(user).Read<InputPose2D>(KindPose2d);
@@ -205,9 +277,17 @@ public sealed partial class KindsInput
     public bool TryReadKindPose2d(InputUser user, out InputPose2D value)
         => Required(user).TryRead(KindPose2d, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindPose2d(InputUser user, out InputPose2D value, out ReadStatus status)
+        => Required(user).TryRead(KindPose2d, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindPose2d(InputFrame frame, out InputPose2D value)
         => Required(frame).TryRead(KindPose2d, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindPose2d(InputFrame frame, out InputPose2D value, out ReadStatus status)
+        => Required(frame).TryRead(KindPose2d, out value, out status);
 
     /// <summary>The value of <c>kind_pose3d</c> for a user (idle for a closed one).</summary>
     public InputPose ReadKindPose3d(InputUser user) => Required(user).Read<InputPose>(KindPose3d);
@@ -219,9 +299,17 @@ public sealed partial class KindsInput
     public bool TryReadKindPose3d(InputUser user, out InputPose value)
         => Required(user).TryRead(KindPose3d, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindPose3d(InputUser user, out InputPose value, out ReadStatus status)
+        => Required(user).TryRead(KindPose3d, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindPose3d(InputFrame frame, out InputPose value)
         => Required(frame).TryRead(KindPose3d, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindPose3d(InputFrame frame, out InputPose value, out ReadStatus status)
+        => Required(frame).TryRead(KindPose3d, out value, out status);
 
     /// <summary>The value of <c>kind_ray3d</c> for a user (idle for a closed one).</summary>
     public InputRay ReadKindRay3d(InputUser user) => Required(user).Read<InputRay>(KindRay3d);
@@ -233,9 +321,17 @@ public sealed partial class KindsInput
     public bool TryReadKindRay3d(InputUser user, out InputRay value)
         => Required(user).TryRead(KindRay3d, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindRay3d(InputUser user, out InputRay value, out ReadStatus status)
+        => Required(user).TryRead(KindRay3d, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindRay3d(InputFrame frame, out InputRay value)
         => Required(frame).TryRead(KindRay3d, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindRay3d(InputFrame frame, out InputRay value, out ReadStatus status)
+        => Required(frame).TryRead(KindRay3d, out value, out status);
 
     /// <summary>The value of <c>kind_touchcontact</c> for a user (idle for a closed one).</summary>
     public TouchContact ReadKindTouchcontact(InputUser user) => Required(user).Read<TouchContact>(KindTouchcontact);
@@ -247,9 +343,17 @@ public sealed partial class KindsInput
     public bool TryReadKindTouchcontact(InputUser user, out TouchContact value)
         => Required(user).TryRead(KindTouchcontact, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindTouchcontact(InputUser user, out TouchContact value, out ReadStatus status)
+        => Required(user).TryRead(KindTouchcontact, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindTouchcontact(InputFrame frame, out TouchContact value)
         => Required(frame).TryRead(KindTouchcontact, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindTouchcontact(InputFrame frame, out TouchContact value, out ReadStatus status)
+        => Required(frame).TryRead(KindTouchcontact, out value, out status);
 
     /// <summary>The value of <c>kind_pensample</c> for a user (idle for a closed one).</summary>
     public PenSample ReadKindPensample(InputUser user) => Required(user).Read<PenSample>(KindPensample);
@@ -261,9 +365,17 @@ public sealed partial class KindsInput
     public bool TryReadKindPensample(InputUser user, out PenSample value)
         => Required(user).TryRead(KindPensample, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindPensample(InputUser user, out PenSample value, out ReadStatus status)
+        => Required(user).TryRead(KindPensample, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindPensample(InputFrame frame, out PenSample value)
         => Required(frame).TryRead(KindPensample, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindPensample(InputFrame frame, out PenSample value, out ReadStatus status)
+        => Required(frame).TryRead(KindPensample, out value, out status);
 
     /// <summary>The value of <c>kind_skeleton</c> for a user (idle for a closed one).</summary>
     public InputSkeleton ReadKindSkeleton(InputUser user) => Required(user).Read<InputSkeleton>(KindSkeleton);
@@ -275,9 +387,17 @@ public sealed partial class KindsInput
     public bool TryReadKindSkeleton(InputUser user, out InputSkeleton value)
         => Required(user).TryRead(KindSkeleton, out value);
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindSkeleton(InputUser user, out InputSkeleton value, out ReadStatus status)
+        => Required(user).TryRead(KindSkeleton, out value, out status);
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindSkeleton(InputFrame frame, out InputSkeleton value)
         => Required(frame).TryRead(KindSkeleton, out value);
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindSkeleton(InputFrame frame, out InputSkeleton value, out ReadStatus status)
+        => Required(frame).TryRead(KindSkeleton, out value, out status);
 
     /// <summary>The value of <c>kind_custom</c> for a user (idle for a closed one).</summary>
     public ActionValue ReadKindCustom(InputUser user) => Required(user).Read(KindCustom);
@@ -293,12 +413,32 @@ public sealed partial class KindsInput
         return exists && value.IsPresent;
     }
 
+    /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindCustom(InputUser user, out ActionValue value, out ReadStatus status)
+    {
+        var exists = Required(user).TryRead(KindCustom, out InputSample sample, out status);
+        value = sample.Value;
+        if (!exists || value.IsPresent) return exists;
+        status = ReadStatus.Absent;
+        return false;
+    }
+
     /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
     public bool TryReadKindCustom(InputFrame frame, out ActionValue value)
     {
         var exists = Required(frame).TryRead(KindCustom, out InputSample sample);
         value = sample.Value;
         return exists && value.IsPresent;
+    }
+
+    /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+    public bool TryReadKindCustom(InputFrame frame, out ActionValue value, out ReadStatus status)
+    {
+        var exists = Required(frame).TryRead(KindCustom, out InputSample sample, out status);
+        value = sample.Value;
+        if (!exists || value.IsPresent) return exists;
+        status = ReadStatus.Absent;
+        return false;
     }
 
     /// <summary>Loads the config from <see cref="ConfigPath"/>.</summary>
@@ -428,9 +568,17 @@ public sealed partial class KindsInput
         public bool TryReadKindDigital(out bool value)
             => User.TryRead(KindDigital, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindDigital(out bool value, out ReadStatus status)
+            => User.TryRead(KindDigital, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindDigital(InputFrame frame, out bool value)
             => Owned(User, frame).TryRead(KindDigital, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindDigital(InputFrame frame, out bool value, out ReadStatus status)
+            => Owned(User, frame).TryRead(KindDigital, out value, out status);
 
         /// <summary>The action <c>kind_axis1d</c> (Axis1D) as the user's configuration has it.</summary>
         public EnhancedInputAction KindAxis1d => Find(User, "kind_axis1d", _generated?.KindAxis1d);
@@ -445,9 +593,17 @@ public sealed partial class KindsInput
         public bool TryReadKindAxis1d(out float value)
             => User.TryRead(KindAxis1d, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindAxis1d(out float value, out ReadStatus status)
+            => User.TryRead(KindAxis1d, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindAxis1d(InputFrame frame, out float value)
             => Owned(User, frame).TryRead(KindAxis1d, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindAxis1d(InputFrame frame, out float value, out ReadStatus status)
+            => Owned(User, frame).TryRead(KindAxis1d, out value, out status);
 
         /// <summary>The action <c>kind_axis2d</c> (Axis2D) as the user's configuration has it.</summary>
         public EnhancedInputAction KindAxis2d => Find(User, "kind_axis2d", _generated?.KindAxis2d);
@@ -462,9 +618,17 @@ public sealed partial class KindsInput
         public bool TryReadKindAxis2d(out Vector2 value)
             => User.TryRead(KindAxis2d, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindAxis2d(out Vector2 value, out ReadStatus status)
+            => User.TryRead(KindAxis2d, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindAxis2d(InputFrame frame, out Vector2 value)
             => Owned(User, frame).TryRead(KindAxis2d, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindAxis2d(InputFrame frame, out Vector2 value, out ReadStatus status)
+            => Owned(User, frame).TryRead(KindAxis2d, out value, out status);
 
         /// <summary>The action <c>kind_axis3d</c> (Axis3D) as the user's configuration has it.</summary>
         public EnhancedInputAction KindAxis3d => Find(User, "kind_axis3d", _generated?.KindAxis3d);
@@ -479,9 +643,17 @@ public sealed partial class KindsInput
         public bool TryReadKindAxis3d(out Vector3 value)
             => User.TryRead(KindAxis3d, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindAxis3d(out Vector3 value, out ReadStatus status)
+            => User.TryRead(KindAxis3d, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindAxis3d(InputFrame frame, out Vector3 value)
             => Owned(User, frame).TryRead(KindAxis3d, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindAxis3d(InputFrame frame, out Vector3 value, out ReadStatus status)
+            => Owned(User, frame).TryRead(KindAxis3d, out value, out status);
 
         /// <summary>The action <c>kind_axis4d</c> (Axis4D) as the user's configuration has it.</summary>
         public EnhancedInputAction KindAxis4d => Find(User, "kind_axis4d", _generated?.KindAxis4d);
@@ -496,9 +668,17 @@ public sealed partial class KindsInput
         public bool TryReadKindAxis4d(out Vector4 value)
             => User.TryRead(KindAxis4d, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindAxis4d(out Vector4 value, out ReadStatus status)
+            => User.TryRead(KindAxis4d, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindAxis4d(InputFrame frame, out Vector4 value)
             => Owned(User, frame).TryRead(KindAxis4d, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindAxis4d(InputFrame frame, out Vector4 value, out ReadStatus status)
+            => Owned(User, frame).TryRead(KindAxis4d, out value, out status);
 
         /// <summary>The action <c>kind_quaternion</c> (Quaternion) as the user's configuration has it.</summary>
         public EnhancedInputAction KindQuaternion => Find(User, "kind_quaternion", _generated?.KindQuaternion);
@@ -513,9 +693,17 @@ public sealed partial class KindsInput
         public bool TryReadKindQuaternion(out Quaternion value)
             => User.TryRead(KindQuaternion, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindQuaternion(out Quaternion value, out ReadStatus status)
+            => User.TryRead(KindQuaternion, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindQuaternion(InputFrame frame, out Quaternion value)
             => Owned(User, frame).TryRead(KindQuaternion, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindQuaternion(InputFrame frame, out Quaternion value, out ReadStatus status)
+            => Owned(User, frame).TryRead(KindQuaternion, out value, out status);
 
         /// <summary>The action <c>kind_euler</c> (Euler) as the user's configuration has it.</summary>
         public EnhancedInputAction KindEuler => Find(User, "kind_euler", _generated?.KindEuler);
@@ -530,9 +718,17 @@ public sealed partial class KindsInput
         public bool TryReadKindEuler(out Vector3 value)
             => User.TryRead(KindEuler, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindEuler(out Vector3 value, out ReadStatus status)
+            => User.TryRead(KindEuler, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindEuler(InputFrame frame, out Vector3 value)
             => Owned(User, frame).TryRead(KindEuler, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindEuler(InputFrame frame, out Vector3 value, out ReadStatus status)
+            => Owned(User, frame).TryRead(KindEuler, out value, out status);
 
         /// <summary>The action <c>kind_integer</c> (Integer) as the user's configuration has it.</summary>
         public EnhancedInputAction KindInteger => Find(User, "kind_integer", _generated?.KindInteger);
@@ -547,9 +743,17 @@ public sealed partial class KindsInput
         public bool TryReadKindInteger(out int value)
             => User.TryRead(KindInteger, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindInteger(out int value, out ReadStatus status)
+            => User.TryRead(KindInteger, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindInteger(InputFrame frame, out int value)
             => Owned(User, frame).TryRead(KindInteger, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindInteger(InputFrame frame, out int value, out ReadStatus status)
+            => Owned(User, frame).TryRead(KindInteger, out value, out status);
 
         /// <summary>The action <c>kind_enum</c> (Enum) as the user's configuration has it.</summary>
         public EnhancedInputAction KindEnum => Find(User, "kind_enum", _generated?.KindEnum);
@@ -564,9 +768,17 @@ public sealed partial class KindsInput
         public bool TryReadKindEnum(out string value)
             => User.TryRead(KindEnum, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindEnum(out string value, out ReadStatus status)
+            => User.TryRead(KindEnum, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindEnum(InputFrame frame, out string value)
             => Owned(User, frame).TryRead(KindEnum, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindEnum(InputFrame frame, out string value, out ReadStatus status)
+            => Owned(User, frame).TryRead(KindEnum, out value, out status);
 
         /// <summary>The action <c>kind_pose2d</c> (Pose2D) as the user's configuration has it.</summary>
         public EnhancedInputAction KindPose2d => Find(User, "kind_pose2d", _generated?.KindPose2d);
@@ -581,9 +793,17 @@ public sealed partial class KindsInput
         public bool TryReadKindPose2d(out InputPose2D value)
             => User.TryRead(KindPose2d, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindPose2d(out InputPose2D value, out ReadStatus status)
+            => User.TryRead(KindPose2d, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindPose2d(InputFrame frame, out InputPose2D value)
             => Owned(User, frame).TryRead(KindPose2d, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindPose2d(InputFrame frame, out InputPose2D value, out ReadStatus status)
+            => Owned(User, frame).TryRead(KindPose2d, out value, out status);
 
         /// <summary>The action <c>kind_pose3d</c> (Pose3D) as the user's configuration has it.</summary>
         public EnhancedInputAction KindPose3d => Find(User, "kind_pose3d", _generated?.KindPose3d);
@@ -598,9 +818,17 @@ public sealed partial class KindsInput
         public bool TryReadKindPose3d(out InputPose value)
             => User.TryRead(KindPose3d, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindPose3d(out InputPose value, out ReadStatus status)
+            => User.TryRead(KindPose3d, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindPose3d(InputFrame frame, out InputPose value)
             => Owned(User, frame).TryRead(KindPose3d, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindPose3d(InputFrame frame, out InputPose value, out ReadStatus status)
+            => Owned(User, frame).TryRead(KindPose3d, out value, out status);
 
         /// <summary>The action <c>kind_ray3d</c> (Ray3D) as the user's configuration has it.</summary>
         public EnhancedInputAction KindRay3d => Find(User, "kind_ray3d", _generated?.KindRay3d);
@@ -615,9 +843,17 @@ public sealed partial class KindsInput
         public bool TryReadKindRay3d(out InputRay value)
             => User.TryRead(KindRay3d, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindRay3d(out InputRay value, out ReadStatus status)
+            => User.TryRead(KindRay3d, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindRay3d(InputFrame frame, out InputRay value)
             => Owned(User, frame).TryRead(KindRay3d, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindRay3d(InputFrame frame, out InputRay value, out ReadStatus status)
+            => Owned(User, frame).TryRead(KindRay3d, out value, out status);
 
         /// <summary>The action <c>kind_touchcontact</c> (TouchContact) as the user's configuration has it.</summary>
         public EnhancedInputAction KindTouchcontact => Find(User, "kind_touchcontact", _generated?.KindTouchcontact);
@@ -632,9 +868,17 @@ public sealed partial class KindsInput
         public bool TryReadKindTouchcontact(out TouchContact value)
             => User.TryRead(KindTouchcontact, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindTouchcontact(out TouchContact value, out ReadStatus status)
+            => User.TryRead(KindTouchcontact, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindTouchcontact(InputFrame frame, out TouchContact value)
             => Owned(User, frame).TryRead(KindTouchcontact, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindTouchcontact(InputFrame frame, out TouchContact value, out ReadStatus status)
+            => Owned(User, frame).TryRead(KindTouchcontact, out value, out status);
 
         /// <summary>The action <c>kind_pensample</c> (PenSample) as the user's configuration has it.</summary>
         public EnhancedInputAction KindPensample => Find(User, "kind_pensample", _generated?.KindPensample);
@@ -649,9 +893,17 @@ public sealed partial class KindsInput
         public bool TryReadKindPensample(out PenSample value)
             => User.TryRead(KindPensample, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindPensample(out PenSample value, out ReadStatus status)
+            => User.TryRead(KindPensample, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindPensample(InputFrame frame, out PenSample value)
             => Owned(User, frame).TryRead(KindPensample, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindPensample(InputFrame frame, out PenSample value, out ReadStatus status)
+            => Owned(User, frame).TryRead(KindPensample, out value, out status);
 
         /// <summary>The action <c>kind_skeleton</c> (Skeleton) as the user's configuration has it.</summary>
         public EnhancedInputAction KindSkeleton => Find(User, "kind_skeleton", _generated?.KindSkeleton);
@@ -666,9 +918,17 @@ public sealed partial class KindsInput
         public bool TryReadKindSkeleton(out InputSkeleton value)
             => User.TryRead(KindSkeleton, out value);
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindSkeleton(out InputSkeleton value, out ReadStatus status)
+            => User.TryRead(KindSkeleton, out value, out status);
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindSkeleton(InputFrame frame, out InputSkeleton value)
             => Owned(User, frame).TryRead(KindSkeleton, out value);
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindSkeleton(InputFrame frame, out InputSkeleton value, out ReadStatus status)
+            => Owned(User, frame).TryRead(KindSkeleton, out value, out status);
 
         /// <summary>The action <c>kind_custom</c> (Custom) as the user's configuration has it.</summary>
         public EnhancedInputAction KindCustom => Find(User, "kind_custom", _generated?.KindCustom);
@@ -687,12 +947,32 @@ public sealed partial class KindsInput
             return exists && value.IsPresent;
         }
 
+        /// <summary>The value read from the user, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindCustom(out ActionValue value, out ReadStatus status)
+        {
+            var exists = User.TryRead(KindCustom, out InputSample sample, out status);
+            value = sample.Value;
+            if (!exists || value.IsPresent) return exists;
+            status = ReadStatus.Absent;
+            return false;
+        }
+
         /// <summary>The value read from the frame; false when there is no usable value (a conversion never throws; a null receiver does).</summary>
         public bool TryReadKindCustom(InputFrame frame, out ActionValue value)
         {
             var exists = Owned(User, frame).TryRead(KindCustom, out InputSample sample);
             value = sample.Value;
             return exists && value.IsPresent;
+        }
+
+        /// <summary>The value read from the frame, and why there is none when there is none (<see cref="ReadStatus"/>; a conversion never throws; a null receiver does).</summary>
+        public bool TryReadKindCustom(InputFrame frame, out ActionValue value, out ReadStatus status)
+        {
+            var exists = Owned(User, frame).TryRead(KindCustom, out InputSample sample, out status);
+            value = sample.Value;
+            if (!exists || value.IsPresent) return exists;
+            status = ReadStatus.Absent;
+            return false;
         }
     }
 }

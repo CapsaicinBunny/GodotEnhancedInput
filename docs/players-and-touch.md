@@ -118,9 +118,13 @@ through. Hiding a control releases whatever it was holding.
 
 Assign `virtual:touch_move`, `virtual:touch_look` and `virtual:touch_jump` to the Move, Look and Jump bindings in the Inspector. Scale Look's X and Y by 0.2 and give Jump a Pressed trigger. Both languages then read the same actions.
 
-Your own widgets can do the same with `user.SetVirtualControl(name, value)` (held values) and
-`user.AddToVirtualControl(name, delta)` (values for the next tick only), or by deriving from
-`TouchControl`.
+Controls that share a name each hold it through a handle of their own: two jump buttons give the
+press until both are up, and hiding one cuts off only what it held.
+
+Your own widgets can do the same with `user.HoldVirtualControl(name, value)` (a handle that holds a value until it is
+released or canceled), `user.SetVirtualControl(name, value)` (a held value with no owner) and
+`user.AddToVirtualControl(name, delta)` (values for the next tick only), or by deriving from `TouchControl`, whose
+`HoldControl(name, value)` and `LetGoControl(name)` keep a handle per name for the control.
 
 ### Gestures
 

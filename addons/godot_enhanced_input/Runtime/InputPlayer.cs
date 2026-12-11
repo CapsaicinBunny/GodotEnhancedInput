@@ -251,22 +251,81 @@ internal partial class InputPlayer : Node, ISourceReader
 
     private sealed class Injection
     {
+        // The plain StartInjecting's continuous value (one per action, with no owner) and when it was last set.
         public bool Continuous;
         public ActionValue ContinuousValue;
+        public long ContinuousSequence;
+        // Handles that inject continuously (BeginInjection); null until the first.
+        public List<InjectionHandle> Handles;
         // The batch the coming (or current) tick reads.
         public bool HasPeak;
         public ActionValue Peak;
         // Injected during a tick (a callback, a fire-action event): for the next tick, never cleared with this one's.
         public bool HasPending;
         public ActionValue Pending;
+        // What the handles gave when the tick started: a handle begun, changed or ended during a tick counts from the next.
+        private bool _tickHandles;
+        private ActionValue _tickHandlesValue;
+        private long _tickHandlesSequence;
+        // A handle's cut-off was waiting when the tick started, its action still active: the tick sees no injected input,
+        // so the activation ends canceled, and what was injected after the cut waits for the next tick (a new activation).
+        private bool _heldOff;
+
+        public bool HasHandles => Handles is { Count: > 0 };
+
+        /// <summary>Whether something injects continuously now: the plain continuous injection or a handle.</summary>
+        public bool IsHeld => Continuous || HasHandles;
+
+        /// <summary>The tick starts: takes what the handles give for it, and holds everything off behind a handle's waiting cut.</summary>
+        public void BeginTick(bool cutWaiting)
+        {
+            _heldOff = cutWaiting;
+            _tickHandles = HasHandles;
+            if (!_tickHandles) return;
+            bool has = false;
+            _tickHandlesValue = default;
+            _tickHandlesSequence = 0;
+            foreach (var handle in Handles) Combine(ref has, ref _tickHandlesValue, ref _tickHandlesSequence, handle.HeldValue, handle.Sequence);
+        }
 
         public bool TryRead(out ActionValue value)
         {
-            if (Continuous) { value = ContinuousValue; return true; }
-            if (HasPeak) { value = Peak; return true; }
             value = default;
+            if (_heldOff) return false;
+            if (Continuous || _tickHandles)
+            {
+                if (!_tickHandles) value = ContinuousValue;
+                else if (!Continuous) value = _tickHandlesValue;
+                else
+                {
+                    bool has = false;
+                    long sequence = 0;
+                    Combine(ref has, ref value, ref sequence, ContinuousValue, ContinuousSequence);
+                    Combine(ref has, ref value, ref sequence, _tickHandlesValue, _tickHandlesSequence);
+                }
+                return true;
+            }
+            if (HasPeak) { value = Peak; return true; }
             return false;
         }
+
+        /// <summary>
+        /// What the continuous contributors give together now: the strongest numeric value, or the actuated structured
+        /// sample set most recently (by update, not by when its contributor began; the plain injection counts too).
+        /// </summary>
+        public ActionValue Held()
+        {
+            if (!HasHandles) return ContinuousValue;
+            bool has = false;
+            long sequence = 0;
+            ActionValue kept = default;
+            if (Continuous) Combine(ref has, ref kept, ref sequence, ContinuousValue, ContinuousSequence);
+            foreach (var handle in Handles) Combine(ref has, ref kept, ref sequence, handle.HeldValue, handle.Sequence);
+            return kept;
+        }
+
+        /// <summary>Whether the continuous contributors give any input now.</summary>
+        public bool HeldActuated => IsHeld && Held().IsActuated;
 
         /// <summary>Keeps the strongest numeric value of the tick, or the latest actuated structured sample.</summary>
         public void AddPeak(in ActionValue value) => Keep(ref HasPeak, ref Peak, value);
@@ -274,17 +333,54 @@ internal partial class InputPlayer : Node, ISourceReader
         /// <summary>Like <see cref="AddPeak"/>, for the tick after the one under way.</summary>
         public void AddPending(in ActionValue value) => Keep(ref HasPending, ref Pending, value);
 
-        /// <summary>The tick is over: its batch is spent, and what was injected during it is the next tick's.</summary>
+        /// <summary>
+        /// A cut-off made during a held-off tick with nothing left holding: this tick's batch (never read, held off) is
+        /// forgotten instead of carried to the next tick, so it does not come back after the cut as a press.
+        /// </summary>
+        public void DropHeldOffPeak()
+        {
+            if (!_heldOff) return;
+            HasPeak = false;
+            Peak = default;
+        }
+
+        /// <summary>The tick is over: its batch is spent (unless held off), and what was injected during it is the next tick's.</summary>
         public void EndTick()
         {
+            if (_heldOff && HasPeak)
+            {
+                // Held off: this tick's batch waits for the next, before what was injected during the tick.
+                var merged = Peak;
+                bool has = true;
+                if (HasPending) Keep(ref has, ref merged, Pending);
+                Pending = merged;
+                HasPending = true;
+            }
+            _heldOff = false;
             HasPeak = HasPending;
             Peak = Pending;
             HasPending = false;
             Pending = default;
         }
 
-        /// <summary>Forgets everything injected (cut off).</summary>
+        /// <summary>
+        /// Forgets everything injected (cut off); every handle ends, and what they gave the tick under way goes too: a cut-off
+        /// of everything is seen at once, not on the next tick like a handle's own change.
+        /// </summary>
         public void Clear()
+        {
+            ClearUnowned();
+            _tickHandles = false;
+            _tickHandlesValue = default;
+            _tickHandlesSequence = 0;
+            _heldOff = false;
+            if (Handles == null) return;
+            foreach (var handle in Handles) handle.Ended = true;
+            Handles.Clear();
+        }
+
+        /// <summary>Forgets what no handle owns: the plain continuous injection and this tick's and the next's.</summary>
+        public void ClearUnowned()
         {
             Continuous = false;
             HasPeak = HasPending = false;
@@ -300,8 +396,31 @@ internal partial class InputPlayer : Node, ISourceReader
             if (replace) kept = value;
             has = true;
         }
+
+        // Continuous contributors: the strongest numeric value (the later update on a tie); for a structured kind, an
+        // actuated sample over one that is not, then the later update.
+        private static void Combine(ref bool has, ref ActionValue kept, ref long keptSequence, in ActionValue value, long sequence)
+        {
+            bool replace;
+            if (!has) replace = true;
+            else if (ValueFields.IsStructured(value.Kind))
+                replace = value.IsActuated != kept.IsActuated ? value.IsActuated : sequence > keptSequence;
+            else
+            {
+                float a = value.Raw.LengthSquared(), b = kept.Raw.LengthSquared();
+                replace = a > b || (a == b && sequence > keptSequence);
+            }
+            if (replace)
+            {
+                kept = value;
+                keptSequence = sequence;
+            }
+            has = true;
+        }
     }
 
+    // Orders the updates of continuous contributors (newest wins among structured samples).
+    private long _injectionSequence;
     private readonly List<ContextEntry> _entries = new();
     private readonly List<ContextEntry> _ordered = new();
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, ActionState> _states = new();
@@ -642,6 +761,9 @@ internal partial class InputPlayer : Node, ISourceReader
                         StartInjectingCore(action, injected);
                         _heldByActionEvents.Add(action);
                     }
+                    // The event shares the plain continuous slot, which a replay also fills with what handles held: keep
+                    // what they all give together after it, so the replayed event does not end the handles' input.
+                    if (IsRecording && _injections.TryGetValue(action, out var shared) && shared.HasHandles) RecordShared(action, null);
                 }
             }
         }
@@ -650,12 +772,115 @@ internal partial class InputPlayer : Node, ISourceReader
         return false;
     }
 
-    /// <summary>Sets a named virtual control (on-screen sticks, touch, tests).</summary>
+    /// <summary>
+    /// Sets a named virtual control (on-screen sticks, touch, tests). With handles holding the name
+    /// (<see cref="HoldVirtualControl"/>), this is one more contributor: the control gives the strongest of them.
+    /// </summary>
     public void SetVirtualControl(string name, Vector4 value)
     {
         if (LiveInputBlocked) return;
-        if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.Virtual, Name = name ?? string.Empty, Value = value });
+        name ??= string.Empty;
+        if (_virtualHolds.Count != 0 && _virtualHolds.TryGetValue(name, out var hold))
+        {
+            hold.Plain = value;
+            value = hold.Combined();
+        }
+        if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.Virtual, Name = name, Value = value });
         Raw.Set(SourceKey.ForVirtual(name), value);
+    }
+
+    // The contributors of a virtual control that handles hold (none listed: SetVirtualControl alone writes it).
+    private sealed class VirtualHold
+    {
+        public Vector4 Plain;   // SetVirtualControl's value, or what the control held when the first handle came
+        public readonly List<VirtualControlHandle> Handles = new();
+
+        /// <summary>The strongest contributor's value (the largest length; the earlier one on a tie).</summary>
+        public Vector4 Combined()
+        {
+            var kept = Plain;
+            foreach (var handle in Handles)
+                if (handle.HeldValue.LengthSquared() > kept.LengthSquared()) kept = handle.HeldValue;
+            return kept;
+        }
+    }
+
+    private readonly System.Collections.Generic.Dictionary<string, VirtualHold> _virtualHolds = new();
+
+    /// <summary>
+    /// Holds a named virtual control at <paramref name="value"/> through the returned handle, until it is released or
+    /// canceled. Several handles (and <see cref="SetVirtualControl(string, Vector4)"/>) can hold one name: the control gives
+    /// the strongest, and one letting go leaves the others' input alone. While a replay plays, the handle comes back inactive.
+    /// </summary>
+    internal VirtualControlHandle HoldVirtualControl(string name, Vector4 value)
+    {
+        name ??= string.Empty;
+        var handle = new VirtualControlHandle(this, name, value);
+        if (LiveInputBlocked)
+        {
+            handle.Ended = true;
+            return handle;
+        }
+        if (!_virtualHolds.TryGetValue(name, out var hold))
+            _virtualHolds[name] = hold = new VirtualHold { Plain = Raw.GetCurrent(SourceKey.ForVirtual(name)) };
+        hold.Handles.Add(handle);
+        WriteVirtual(name, hold.Combined());
+        return handle;
+    }
+
+    /// <summary>A handle's new value; false (and nothing changes) when it no longer holds the control.</summary>
+    internal bool UpdateVirtualHold(VirtualControlHandle handle, Vector4 value)
+    {
+        if (handle.Ended || LiveInputBlocked || !_virtualHolds.TryGetValue(handle.ControlKey, out var hold)) return false;
+        handle.HeldValue = value;
+        WriteVirtual(handle.ControlKey, hold.Combined());
+        return true;
+    }
+
+    /// <summary>
+    /// Ends a handle's hold. The control then gives what the others (and the plain value) hold — or, when
+    /// <paramref name="cut"/> is given and that is zero, it is cut off (release-based triggers do not fire).
+    /// </summary>
+    internal void EndVirtualHold(VirtualControlHandle handle, InputEndReason? cut)
+    {
+        if (handle.Ended) return;
+        handle.Ended = true;
+        var name = handle.ControlKey;
+        if (!_virtualHolds.TryGetValue(name, out var hold)) return;
+        var before = hold.Combined();
+        if (!hold.Handles.Remove(handle)) return;
+        if (hold.Handles.Count == 0) _virtualHolds.Remove(name);
+        if (LiveInputBlocked) return;
+        var left = hold.Combined();
+        // Cut off when the control gave something and gives nothing now (another holder at zero does not turn the cut
+        // into a release); canceling a hold that changes nothing leaves the control alone.
+        if (cut is { } reason && before != Vector4.Zero && left == Vector4.Zero) Raw.Cancel(SourceKey.ForVirtual(name), reason);
+        else if (left != before) WriteVirtual(name, left);
+    }
+
+    private void WriteVirtual(string name, Vector4 value)
+    {
+        if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.Virtual, Name = name, Value = value });
+        Raw.Set(SourceKey.ForVirtual(name), value);
+    }
+
+    // Every handle on the virtual controls ends (the raw input they wrote is being cut off).
+    private void EndVirtualHolds(string name = null)
+    {
+        if (_virtualHolds.Count == 0) return;
+        if (name != null)
+        {
+            if (_virtualHolds.Remove(name, out var one)) EndAll(one);
+            return;
+        }
+        foreach (var hold in _virtualHolds.Values) EndAll(hold);
+        _virtualHolds.Clear();
+
+        static void EndAll(VirtualHold hold)
+        {
+            foreach (var handle in hold.Handles) handle.Ended = true;
+            hold.Handles.Clear();
+        }
     }
 
     /// <summary>Sets a named virtual control.</summary>
@@ -670,10 +895,14 @@ internal partial class InputPlayer : Node, ISourceReader
     /// <summary>Sets a named virtual control.</summary>
     public void SetVirtualControl(string name, float value) => SetVirtualControl(name, new Vector4(value, 0f, 0f, 0f));
 
-    /// <summary>Sets a virtual control to zero as cut off (not released): release-based triggers do not fire.</summary>
+    /// <summary>
+    /// Sets a virtual control to zero as cut off (not released): release-based triggers do not fire. Every handle holding
+    /// it ends too (to let one contributor go, cancel its handle instead).
+    /// </summary>
     public void CancelVirtualControl(string name, InputEndReason reason = InputEndReason.Cleared)
     {
         if (LiveInputBlocked) return;
+        EndVirtualHolds(name ?? string.Empty);
         Raw.Cancel(SourceKey.ForVirtual(name), reason);
     }
 
@@ -701,13 +930,19 @@ internal partial class InputPlayer : Node, ISourceReader
         if (replayOwnsIt) return;   // live cut-offs (focus loss…) do not reach a replay
         Raw.Clear(reason, force: true);
         _heldByActionEvents.Clear();
+        // Everything is cut now: a handle's cut-off still waiting for the next tick is made now with the rest (with its own
+        // reason when this cut-off finds nothing else on the action to cut), and none holds input off afterwards.
+        foreach (var (action, why) in _injectionCutsNextTick) _injectionCuts.TryAdd(action, why);
+        _injectionCutsNextTick.Clear();
+        _handleCuts.Clear();
         foreach (var state in GetAllStates()) ForgetBuffered(state.Action);
         foreach (var pair in _injections)
         {
             // Injected input is cut off like any other: its action ends canceled, with the reason.
-            if (pair.Value.Continuous || pair.Value.HasPeak || pair.Value.HasPending) _injectionCuts[pair.Key] = reason;
+            if (pair.Value.IsHeld || pair.Value.HasPeak || pair.Value.HasPending) _injectionCuts[pair.Key] = reason;
             pair.Value.Clear();
         }
+        EndVirtualHolds();
     }
 
     private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, InputEndReason> _injectionCuts = new();
@@ -749,8 +984,10 @@ internal partial class InputPlayer : Node, ISourceReader
         foreach (var action in _heldByActionEvents)
         {
             if (!_injections.TryGetValue(action, out var injection)) continue;
-            if (injection.Continuous || injection.HasPeak || injection.HasPending) _injectionCuts[action] = reason;
-            injection.Clear();
+            // The game's own handles go on holding the action: it is cut only when what is left gives no input.
+            bool had = injection.Continuous || injection.HasPeak || injection.HasPending;
+            injection.ClearUnowned();
+            if (had && !injection.HeldActuated) _injectionCuts[action] = reason;
         }
         _heldByActionEvents.Clear();
     }

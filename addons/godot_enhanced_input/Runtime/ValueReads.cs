@@ -21,8 +21,33 @@ internal static class ValueReads
     /// <exception cref="ArgumentNullException">No action.</exception>
     public static bool TryConvert<T>(EnhancedInputAction action, in ActionFacts facts, out T result, out Exception error)
     {
+        bool ok = TryConvertCore(action, facts, out result, out var failure);
+        error = failure == ConvertFailure.None ? null : ErrorOf<T>(action, facts, failure);
+        return ok;
+    }
+
+    /// <summary>
+    /// <see cref="TryConvert{T}(EnhancedInputAction, in ActionFacts, out T, out Exception)"/> for reads that do not say why:
+    /// no exception is built, so nothing is allocated for value types on any path.
+    /// </summary>
+    public static bool TryConvert<T>(EnhancedInputAction action, in ActionFacts facts, out T result)
+        => TryConvertCore(action, facts, out result, out _);
+
+    // Why a conversion makes no sense; the exceptions are built only for the reads that throw or report them.
+    private enum ConvertFailure { None, Incompatible, NotSupported, PayloadType }
+
+    private static Exception ErrorOf<T>(EnhancedInputAction action, in ActionFacts facts, ConvertFailure failure) => failure switch
+    {
+        ConvertFailure.NotSupported => new NotSupportedException($"Actions are not read as {typeof(T).Name}: read a bool, float, int, string, Vector2, Vector3, Vector4, Quaternion, a structured value, an InputSample or a custom payload type."),
+        ConvertFailure.PayloadType => new InvalidCastException($"{action}'s custom payload is a {facts.Value.Payload?.GetType().Name}, not a {typeof(T).Name}."),
+        _ => new InvalidCastException($"{action} is a {action.ValueKind} action: it does not read as {typeof(T).Name}."),
+    };
+
+    // The conversion itself, allocating nothing for value types (and no exception for a failure).
+    private static bool TryConvertCore<T>(EnhancedInputAction action, in ActionFacts facts, out T result, out ConvertFailure failure)
+    {
         ArgumentNullException.ThrowIfNull(action);
-        error = null;
+        failure = ConvertFailure.None;
         var kind = action.ValueKind;
         // An action with no state reads its kind's zero: the neutral answer, made by the same conversion.
         var value = facts.Exists && facts.Value.Kind == kind ? facts.Value : ActionValue.Zero(kind);
@@ -30,7 +55,7 @@ internal static class ValueReads
 
         if (typeof(T) == typeof(bool))
         {
-            if (!(IsNumeric(kind) || kind == ActionValueKind.Integer)) return Incompatible(action, out result, out error);
+            if (!(IsNumeric(kind) || kind == ActionValueKind.Integer)) return Incompatible(out result, out failure);
             result = Put<bool, T>(kind == ActionValueKind.Integer ? value.AsInt() != 0 : value.IsNonZero);
             there = true;
         }
@@ -42,7 +67,7 @@ internal static class ValueReads
                 case ActionValueKind.Digital: x = value.IsNonZero ? 1f : 0f; break;
                 case ActionValueKind.Axis1D: x = value.Raw.X; break;
                 case ActionValueKind.Integer: x = value.AsInt(); break;
-                default: return Incompatible(action, out result, out error);
+                default: return Incompatible(out result, out failure);
             }
             result = Put<float, T>(x);
             there = true;
@@ -59,69 +84,69 @@ internal static class ValueReads
                 there = value.IsPresent;
                 result = Put<int, T>(there ? value.AsOptionIndex() : action.DefaultOptionIndex);
             }
-            else return Incompatible(action, out result, out error);
+            else return Incompatible(out result, out failure);
         }
         else if (typeof(T) == typeof(string))
         {
-            if (kind != ActionValueKind.Enum) return Incompatible(action, out result, out error);
+            if (kind != ActionValueKind.Enum) return Incompatible(out result, out failure);
             there = value.IsPresent;
             int index = there ? value.AsOptionIndex() : action.DefaultOptionIndex;
             result = (T)(object)(action.GetOption(index)?.Id ?? string.Empty);
         }
         else if (typeof(T) == typeof(Vector2))
         {
-            if (kind is not (ActionValueKind.Axis1D or ActionValueKind.Axis2D)) return Incompatible(action, out result, out error);
+            if (kind is not (ActionValueKind.Axis1D or ActionValueKind.Axis2D)) return Incompatible(out result, out failure);
             result = Put<Vector2, T>(value.AsVector2());
             there = true;
         }
         else if (typeof(T) == typeof(Vector3))
         {
             if (kind is not (ActionValueKind.Axis1D or ActionValueKind.Axis2D or ActionValueKind.Axis3D or ActionValueKind.Euler))
-                return Incompatible(action, out result, out error);
+                return Incompatible(out result, out failure);
             result = Put<Vector3, T>(value.AsVector3());
             there = true;
         }
         else if (typeof(T) == typeof(Vector4))
         {
             if (kind is not (ActionValueKind.Axis1D or ActionValueKind.Axis2D or ActionValueKind.Axis3D or ActionValueKind.Axis4D))
-                return Incompatible(action, out result, out error);
+                return Incompatible(out result, out failure);
             result = Put<Vector4, T>(value.Raw);
             there = true;
         }
         else if (typeof(T) == typeof(Quaternion))
         {
-            if (kind is not (ActionValueKind.Quaternion or ActionValueKind.Euler)) return Incompatible(action, out result, out error);
+            if (kind is not (ActionValueKind.Quaternion or ActionValueKind.Euler)) return Incompatible(out result, out failure);
             value.TryAsQuaternion(out var rotation);
             result = Put<Quaternion, T>(rotation);
             there = true;
         }
         else if (typeof(T) == typeof(InputPose))
         {
-            if (kind != ActionValueKind.Pose3D) return Incompatible(action, out result, out error);
+            if (kind != ActionValueKind.Pose3D) return Incompatible(out result, out failure);
             there = value.TryAsPose(out var pose);
             result = Put<InputPose, T>(pose);
         }
         else if (typeof(T) == typeof(InputPose2D))
         {
-            if (kind != ActionValueKind.Pose2D) return Incompatible(action, out result, out error);
+            if (kind != ActionValueKind.Pose2D) return Incompatible(out result, out failure);
             there = value.TryAsPose2D(out var pose);
             result = Put<InputPose2D, T>(pose);
         }
         else if (typeof(T) == typeof(InputRay))
         {
-            if (kind != ActionValueKind.Ray3D) return Incompatible(action, out result, out error);
+            if (kind != ActionValueKind.Ray3D) return Incompatible(out result, out failure);
             there = value.TryAsRay(out var ray);
             result = Put<InputRay, T>(ray);
         }
         else if (typeof(T) == typeof(TouchContact))
         {
-            if (kind != ActionValueKind.TouchContact) return Incompatible(action, out result, out error);
+            if (kind != ActionValueKind.TouchContact) return Incompatible(out result, out failure);
             there = value.TryAsTouch(out var contact);
             result = Put<TouchContact, T>(contact);
         }
         else if (typeof(T) == typeof(PenSample))
         {
-            if (kind != ActionValueKind.PenSample) return Incompatible(action, out result, out error);
+            if (kind != ActionValueKind.PenSample) return Incompatible(out result, out failure);
             there = value.TryAsPen(out var pen);
             result = Put<PenSample, T>(pen);
         }
@@ -132,7 +157,7 @@ internal static class ValueReads
         }
         else if (typeof(T) == typeof(InputSkeleton))
         {
-            if (kind != ActionValueKind.Skeleton) return Incompatible(action, out result, out error);
+            if (kind != ActionValueKind.Skeleton) return Incompatible(out result, out failure);
             var skeleton = value.AsSkeleton();
             result = (T)(object)skeleton;
             there = skeleton != null;
@@ -140,11 +165,11 @@ internal static class ValueReads
         else if (!typeof(T).IsValueType)
         {
             // A custom payload: an immutable reference type, read by reference.
-            if (kind != ActionValueKind.Custom) return Incompatible(action, out result, out error);
+            if (kind != ActionValueKind.Custom) return Incompatible(out result, out failure);
             if (value.Payload != null && value.Payload is not T)
             {
                 result = default;
-                error = new InvalidCastException($"{action}'s custom payload is a {value.Payload.GetType().Name}, not a {typeof(T).Name}.");
+                failure = ConvertFailure.PayloadType;
                 return false;
             }
             result = value.Payload is T payload ? payload : default;
@@ -153,19 +178,41 @@ internal static class ValueReads
         else
         {
             result = default;
-            error = new NotSupportedException($"Actions are not read as {typeof(T).Name}: read a bool, float, int, string, Vector2, Vector3, Vector4, Quaternion, a structured value, an InputSample or a custom payload type.");
+            failure = ConvertFailure.NotSupported;
             return false;
         }
         return facts.Exists && there;
     }
 
+    /// <summary>
+    /// <see cref="TryConvert{T}(EnhancedInputAction, in ActionFacts, out T, out Exception)"/> with why: a usable value, no
+    /// state, a value that is absent or present but not usable, or a type that does not fit. No allocation for value types,
+    /// on every path (a type that does not fit builds no exception).
+    /// </summary>
+    public static bool TryConvertWithStatus<T>(EnhancedInputAction action, in ActionFacts facts, out T result, out ReadStatus status)
+    {
+        if (TryConvertCore(action, facts, out result, out var failure))
+        {
+            status = ReadStatus.Value;
+            return true;
+        }
+        if (failure != ConvertFailure.None) status = failure == ConvertFailure.NotSupported ? ReadStatus.NotSupported : ReadStatus.Incompatible;
+        else if (!facts.Exists) status = ReadStatus.NoState;
+        else
+        {
+            var value = facts.Value.Kind == action.ValueKind ? facts.Value : ActionValue.Zero(action.ValueKind);
+            status = ValueFields.IsStructured(action.ValueKind) && value.IsPresent ? ReadStatus.Invalid : ReadStatus.Absent;
+        }
+        return false;
+    }
+
     private static bool IsNumeric(ActionValueKind kind)
         => kind is ActionValueKind.Digital or ActionValueKind.Axis1D or ActionValueKind.Axis2D or ActionValueKind.Axis3D or ActionValueKind.Axis4D;
 
-    private static bool Incompatible<T>(EnhancedInputAction action, out T result, out Exception error)
+    private static bool Incompatible<T>(out T result, out ConvertFailure failure)
     {
         result = default;
-        error = new InvalidCastException($"{action} is a {action.ValueKind} action: it does not read as {typeof(T).Name}.");
+        failure = ConvertFailure.Incompatible;
         return false;
     }
 
@@ -240,6 +287,7 @@ internal static class ScriptValues
         var data = Common(value);
         data["origin"] = ray.Origin;
         data["direction"] = ray.Direction;
+        data["has_origin"] = ray.HasOrigin;
         return data;
     }
 
@@ -251,6 +299,7 @@ internal static class ScriptValues
         data["position"] = touch.Position;
         data["delta"] = touch.Delta;
         data["velocity"] = touch.Velocity;
+        data["velocity_valid"] = touch.VelocityValid;
         data["pressure"] = touch.Pressure;
         data["phase"] = touch.Phase.ToString();
         return data;

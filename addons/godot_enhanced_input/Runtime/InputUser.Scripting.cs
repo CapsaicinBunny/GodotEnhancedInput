@@ -381,7 +381,10 @@ public sealed partial class InputUser
     //  Input
     // ------------------------------------------------------------------
 
-    /// <summary>GDScript: feeds a value (bool, number, Vector2/3/4 or Quaternion) to an action for one tick.</summary>
+    /// <summary>
+    /// GDScript: feeds a value to an action for one tick: a bool, number, Vector2/3/4 or Quaternion, or for a pose, 2D
+    /// pose, ray, touch contact or pen sample a Dictionary with the keys its getter returns (get_pose…).
+    /// </summary>
     public bool inject(Variant action, Variant value) => Inject(action, value, "inject", continuous: false);
 
     /// <summary>GDScript: feeds a value to an action on every tick until <see cref="stop_injecting"/>.</summary>
@@ -391,9 +394,20 @@ public sealed partial class InputUser
     {
         var a = A(action, method);
         if (a == null || !Open(method)) return false;
+        if (value.VariantType == Variant.Type.Dictionary)
+        {
+            if (!ScriptSamples.TryFrom(a.ValueKind, value.AsGodotDictionary(), out var sample, out var why))
+            {
+                GD.PushError($"[GodotEnhancedInput] {method}: {why}.");
+                return false;
+            }
+            if (continuous) StartInjecting(a, sample);
+            else Inject(a, sample);
+            return true;
+        }
         if (!ScriptReads.Numbers(value, out var whole, out var numbers))
         {
-            GD.PushError($"[GodotEnhancedInput] {method}: expected a bool, a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
+            GD.PushError($"[GodotEnhancedInput] {method}: expected a bool, a number, a Vector2, Vector3, Vector4, a Quaternion or a Dictionary (a structured sample); got {value.VariantType}.");
             return false;
         }
         if (whole is { } w)
@@ -406,8 +420,25 @@ public sealed partial class InputUser
         return true;
     }
 
-    /// <summary>GDScript: stops a continuous injection.</summary>
+    /// <summary>GDScript: stops the continuous injection start_injecting started (handles go on).</summary>
     public bool stop_injecting(Variant action) => A(action, "stop_injecting") is { } a && Try("stop_injecting", () => { StopInjecting(a); return true; });
+
+    /// <summary>
+    /// GDScript: starts a continuous injection owned by the returned handle (<see cref="BeginInjection(EnhancedInputAction, ActionValue)"/>),
+    /// with a value as <see cref="inject"/> takes it; <c>release()</c> or <c>cancel()</c> on the handle ends it. Null, with
+    /// an error, when the action or value is wrong or the user is not open.
+    /// </summary>
+    public InjectionHandle begin_injection(Variant action, Variant value)
+    {
+        var a = A(action, "begin_injection");
+        if (a == null || !Open("begin_injection")) return null;
+        if (!ScriptSamples.TryValue(a, value, out var v, out var why))
+        {
+            GD.PushError($"[GodotEnhancedInput] begin_injection: {why}.");
+            return null;
+        }
+        return BeginInjection(a, v);
+    }
 
     /// <summary>GDScript: sets a named virtual control (a number, Vector2/3/4 or Quaternion).</summary>
     public bool set_virtual_control(string name, Variant value)
@@ -438,6 +469,22 @@ public sealed partial class InputUser
 
     /// <summary>GDScript: cuts a virtual control off (canceled with Cleared, never released).</summary>
     public bool cancel_virtual_control(string name) => Try("cancel_virtual_control", () => { CancelVirtualControl(name); return true; });
+
+    /// <summary>
+    /// GDScript: holds a named virtual control (a number, Vector2/3/4 or Quaternion) through the returned handle
+    /// (<see cref="HoldVirtualControl(string, Vector4)"/>); <c>release()</c> or <c>cancel()</c> on it lets go. Null, with
+    /// an error, for a wrong value or a user that is not open.
+    /// </summary>
+    public VirtualControlHandle hold_virtual_control(string name, Variant value)
+    {
+        if (!Open("hold_virtual_control")) return null;
+        if (!ScriptReads.Numbers(value, out var rotation, out var numbers))
+        {
+            GD.PushError($"[GodotEnhancedInput] hold_virtual_control: expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
+            return null;
+        }
+        return HoldVirtualControl(name, rotation is { } r ? ActionValue.FromQuaternion(r) : numbers);
+    }
 
     /// <summary>GDScript: cuts off everything the user holds (canceled with Cleared).</summary>
     public bool clear_input() => Try("clear_input", () => { ClearInput(); return true; });

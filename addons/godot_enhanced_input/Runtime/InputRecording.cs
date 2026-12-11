@@ -39,6 +39,13 @@ public enum RecordedInputKind
     Skeleton,
     /// <summary>A backend committed a custom value (<see cref="InputBackend.SetCustom"/>): lanes, flags and its record.</summary>
     Custom,
+    /// <summary>Injected input into an action was cut off with a reason (an injection handle canceled): the action ends canceled.</summary>
+    InjectCut,
+    /// <summary>
+    /// What an action's continuous contributors (injection handles and the plain injection) give together changed: held
+    /// from now on, with no press of its own (each contribution's press is a <see cref="Inject"/> beside it).
+    /// </summary>
+    InjectHold,
 }
 
 /// <summary>One input that reached a player between two ticks.</summary>
@@ -360,6 +367,7 @@ public sealed class InputRecording
             case RecordedInputKind.VirtualDelta: return new JsonObject { ["t"] = "virtual_delta", ["name"] = input.Name, ["v"] = V3(input.Value) };
             case RecordedInputKind.Inject: return WriteStructured(new JsonObject { ["t"] = "inject", ["name"] = input.Name, ["v"] = V3(input.Value) }, input);
             case RecordedInputKind.InjectStart: return WriteStructured(new JsonObject { ["t"] = "inject_start", ["name"] = input.Name, ["v"] = V3(input.Value) }, input);
+            case RecordedInputKind.InjectHold: return WriteStructured(new JsonObject { ["t"] = "inject_hold", ["name"] = input.Name, ["v"] = V3(input.Value) }, input);
             case RecordedInputKind.Pose:
                 return new JsonObject
                 {
@@ -385,6 +393,7 @@ public sealed class InputRecording
                 return node;
             }
             case RecordedInputKind.InjectStop: return new JsonObject { ["t"] = "inject_stop", ["name"] = input.Name };
+            case RecordedInputKind.InjectCut: return new JsonObject { ["t"] = "inject_cut", ["name"] = input.Name, ["why"] = input.Reason.ToString() };
             case RecordedInputKind.DeviceControl:
                 var dc = new JsonObject { ["t"] = "device_control", ["name"] = input.Name, ["dev"] = input.Device, ["v"] = V3(input.Value) };
                 if (input.Tracked) dc["tracked"] = true;
@@ -462,6 +471,7 @@ public sealed class InputRecording
             case "virtual_delta": return new RecordedInput { Kind = RecordedInputKind.VirtualDelta, Name = name, Value = value };
             case "inject": return ReadStructured(RecordedInputKind.Inject, name, value, node);
             case "inject_start": return ReadStructured(RecordedInputKind.InjectStart, name, value, node);
+            case "inject_hold": return ReadStructured(RecordedInputKind.InjectHold, name, value, node);
             case "pose":
                 return new RecordedInput
                 {
@@ -494,6 +504,7 @@ public sealed class InputRecording
                 };
             }
             case "inject_stop": return new RecordedInput { Kind = RecordedInputKind.InjectStop, Name = name };
+            case "inject_cut": return new RecordedInput { Kind = RecordedInputKind.InjectCut, Name = name, Reason = ReasonOf(node) };
             case "device_control": return new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = name, Device = (int?)node["dev"] ?? -1, Value = value, Tracked = (bool?)node["tracked"] ?? false };
             case "sensor":
                 return new RecordedInput

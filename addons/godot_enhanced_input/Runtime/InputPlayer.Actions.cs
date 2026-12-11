@@ -68,8 +68,11 @@ internal partial class InputPlayer
     public void StartInjecting(EnhancedInputAction action, ActionValue value)
     {
         if (action == null || LiveInputBlocked) return;
-        if (IsRecording) Record(RecordedInput.Injection(RecordedInputKind.InjectStart, action.Id, value));
+        bool shared = _injections.TryGetValue(action, out var before) && before.HasHandles;
         StartInjectingCore(action, value);
+        if (!IsRecording) return;
+        if (!shared) Record(RecordedInput.Injection(RecordedInputKind.InjectStart, action.Id, value));
+        else RecordShared(action, value);
     }
 
     private void StartInjectingCore(EnhancedInputAction action, ActionValue value)
@@ -77,15 +80,21 @@ internal partial class InputPlayer
         var injection = GetInjection(action);
         injection.Continuous = true;
         injection.ContinuousValue = value;
+        injection.ContinuousSequence = ++_injectionSequence;
         injection.AddPeak(value);
     }
 
-    /// <summary>Stops a continuous injection. A press that started this tick is still seen once.</summary>
+    /// <summary>
+    /// Stops the plain continuous injection (<see cref="StartInjecting(EnhancedInputAction, ActionValue)"/>). Injection
+    /// handles (<see cref="BeginInjection"/>) go on. A press that started this tick is still seen once.
+    /// </summary>
     public void StopInjecting(EnhancedInputAction action)
     {
         if (action == null || LiveInputBlocked) return;
-        if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.InjectStop, Name = action.Id });
         StopInjectingCore(action);
+        if (!IsRecording) return;
+        if (_injections.TryGetValue(action, out var injection) && injection.HasHandles) RecordShared(action, null);
+        else Record(new RecordedInput { Kind = RecordedInputKind.InjectStop, Name = action.Id });
     }
 
     private void StopInjectingCore(EnhancedInputAction action)
@@ -93,6 +102,124 @@ internal partial class InputPlayer
         if (_injections.TryGetValue(action, out var injection)) injection.Continuous = false;
     }
 
+    // With handles, a recording keeps what all continuous contributors give together, as one plain injection held with no
+    // press of its own (InjectHold), and each contribution's own press beside it (Inject): a replay then holds what the
+    // action was held at, whoever held it, and sees the same press when everything lets go within one tick. With only the
+    // plain injection, the records are StartInjecting's own (InjectStart, InjectStop), as before handles existed.
+    private void RecordShared(EnhancedInputAction action, ActionValue? press)
+    {
+        if (!IsRecording) return;
+        if (_injections.TryGetValue(action, out var injection) && injection.IsHeld)
+            Record(RecordedInput.Injection(RecordedInputKind.InjectHold, action.Id, injection.Held()));
+        else
+            Record(new RecordedInput { Kind = RecordedInputKind.InjectStop, Name = action.Id });
+        if (press is { } value) Record(RecordedInput.Injection(RecordedInputKind.Inject, action.Id, value));
+    }
+
+    /// <summary>A replayed <see cref="RecordedInputKind.InjectHold"/>: the plain injection holds the value, with no press of its own.</summary>
+    private void HoldInjected(EnhancedInputAction action, ActionValue value)
+    {
+        var injection = GetInjection(action);
+        injection.Continuous = true;
+        injection.ContinuousValue = value;
+        injection.ContinuousSequence = ++_injectionSequence;
+    }
+
+    /// <summary>
+    /// Starts a continuous injection owned by the returned handle: the action gets <paramref name="value"/> on every
+    /// tick until the handle is released or canceled. Each handle is its own contributor, so several systems can feed one
+    /// action and none ends another's input (see <see cref="Injection.Held"/> for how they combine). Begun, changed or
+    /// ended while a tick runs (a callback, a trigger), it counts from the next tick. While a replay plays, live input is
+    /// ignored: the handle comes back inactive.
+    /// </summary>
+    internal InjectionHandle BeginInjection(EnhancedInputAction action, ActionValue value)
+    {
+        var handle = new InjectionHandle(this, action, value);
+        if (LiveInputBlocked)
+        {
+            handle.Ended = true;
+            return handle;
+        }
+        handle.Sequence = ++_injectionSequence;
+        var injection = GetInjection(action);
+        (injection.Handles ??= new List<InjectionHandle>()).Add(handle);
+        AddHandlePress(injection, value);
+        RecordShared(action, value);
+        return handle;
+    }
+
+    /// <summary>A handle's new value; false (and nothing changes) when it no longer injects.</summary>
+    internal bool UpdateInjection(InjectionHandle handle, ActionValue value)
+    {
+        if (handle.Ended || LiveInputBlocked) return false;
+        handle.HeldValue = value;
+        handle.Sequence = ++_injectionSequence;
+        AddHandlePress(GetInjection(handle.InjectedAction), value);
+        RecordShared(handle.InjectedAction, value);
+        return true;
+    }
+
+    // A handle's value is also a press of the coming tick (seen once even when let go before it); during a tick, of the next.
+    private void AddHandlePress(Injection injection, in ActionValue value)
+    {
+        if (_ticking) injection.AddPending(value);
+        else injection.AddPeak(value);
+    }
+
+    /// <summary>
+    /// Ends a handle's injection. Released (<paramref name="cut"/> null), the action ends as when its input is let go,
+    /// unless another contributor still holds it. Cut, it ends canceled with that reason when the contributors gave input
+    /// before and give none now; canceling a handle that gave nothing changes nothing.
+    /// </summary>
+    internal void EndInjection(InjectionHandle handle, InputEndReason? cut)
+    {
+        if (handle.Ended) return;
+        handle.Ended = true;
+        var action = handle.InjectedAction;
+        if (!_injections.TryGetValue(action, out var injection)) return;
+        bool gave = injection.HeldActuated;
+        injection.Handles?.Remove(handle);
+        RecordShared(action, null);
+        if (cut is { } reason && gave && !injection.HeldActuated)
+        {
+            if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.InjectCut, Name = action.Id, Reason = reason });
+            CutInjection(action, reason);
+        }
+    }
+
+    // The action's injected input ends canceled with the reason. One-shot input injected before the cut is forgotten when
+    // nothing holds the action; what is injected after it waits for the tick after the cut-off. During a tick, the cut is
+    // for the next tick, like everything injected during it.
+    private void CutInjection(EnhancedInputAction action, InputEndReason reason)
+    {
+        _injections.TryGetValue(action, out var injection);
+        if (_ticking)
+        {
+            _injectionCutsNextTick[action] = reason;
+            if (injection is { IsHeld: false })
+            {
+                injection.HasPending = false;
+                injection.Pending = default;
+                injection.DropHeldOffPeak();   // a held-off tick would carry it past the cut
+            }
+            return;
+        }
+        _injectionCuts[action] = reason;
+        _handleCuts.Add(action);
+        if (injection is { IsHeld: false }) injection.ClearUnowned();
+    }
+
+    // Actions whose waiting cut-off came from a handle's Cancel (live or replayed).
+    private readonly HashSet<EnhancedInputAction> _handleCuts = new();
+
+    // A handle's cut-off waits while its action is still active or its input still down (a Pressed trigger is idle while held): that tick sees no injected input, so the activation
+    // ends canceled, and what was injected after the cut starts a new one on the next tick. Other cut-offs (ClearInput,
+    // focus loss) keep their behaviour: input injected after them is seen on the same tick.
+    private bool HandleCutWaits(EnhancedInputAction action)
+        => _handleCuts.Count != 0 && _handleCuts.Contains(action) && _injectionCuts.ContainsKey(action)
+           && TryPeekState(action, out var state) && (state.Phase != TriggerPhase.Idle || state.IsInputDown);
+
+    private readonly System.Collections.Generic.Dictionary<EnhancedInputAction, InputEndReason> _injectionCutsNextTick = new();
     private Injection GetInjection(EnhancedInputAction action)
     {
         if (!_injections.TryGetValue(action, out var injection))

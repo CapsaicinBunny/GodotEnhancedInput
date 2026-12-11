@@ -371,14 +371,30 @@ public static class InputCodeGenerator
         w.Line(receiverType == null ? $"public bool {reader}(out {type} value)" : $"public bool {reader}({receiverType} {receiver}, out {type} value)");
         var target = targetOverride ?? (receiverType == null ? receiver : $"Required({receiver})");
         if (type != "ActionValue")
-        {
             w.Line($"    => {target}.TryRead({property}, out value);");
+        else
+        {
+            w.Open();
+            w.Line($"var exists = {target}.TryRead({property}, out InputSample sample);");
+            w.Line("value = sample.Value;");
+            w.Line("return exists && value.IsPresent;");
+            w.Close();
+        }
+
+        w.Line();
+        w.Line($"/// <summary>The value read from the {(receiverType == null ? receiver.ToLowerInvariant() : receiver)}, and why there is none when there is none (<see cref=\"ReadStatus\"/>; a conversion never throws; a null receiver does).</summary>");
+        w.Line(receiverType == null ? $"public bool {reader}(out {type} value, out ReadStatus status)" : $"public bool {reader}({receiverType} {receiver}, out {type} value, out ReadStatus status)");
+        if (type != "ActionValue")
+        {
+            w.Line($"    => {target}.TryRead({property}, out value, out status);");
             return;
         }
         w.Open();
-        w.Line($"var exists = {target}.TryRead({property}, out InputSample sample);");
+        w.Line($"var exists = {target}.TryRead({property}, out InputSample sample, out status);");
         w.Line("value = sample.Value;");
-        w.Line("return exists && value.IsPresent;");
+        w.Line("if (!exists || value.IsPresent) return exists;");
+        w.Line("status = ReadStatus.Absent;");
+        w.Line("return false;");
         w.Close();
     }
 

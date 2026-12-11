@@ -80,15 +80,55 @@ public abstract partial class TouchControl : Control
     }
 
     // Ends a press that will not be released where it started: its pointers are let go without writing, and what the
-    // control held on its user is cut off, never released.
+    // control held on its user is cut off, never released. A control it holds through a handle is cut off for this
+    // control only: another control holding the same name goes on.
     private void CutOff(InputEndReason reason)
     {
         if (Pointers.Count == 0) return;
         var writer = Writer;
         _writer = default;   // the pointers' ends write nowhere
         ReleaseAll();
-        if (writer == null) return;
-        foreach (var name in WrittenControls) writer.CancelVirtualControl(name, reason);
+        // This press's own holds are canceled first; then the names it wrote without a handle (a drag's deltas), as they
+        // were when it began, so a control renamed while pressed does not cut off another control's name.
+        foreach (var hold in _holds.Values) hold.Cancel(reason);
+        foreach (var name in _pressNames ?? System.Array.Empty<string>())
+            if (!_holds.ContainsKey(name)) writer?.CancelVirtualControl(name, reason);
+        _holds.Clear();
+        _pressNames = null;
+    }
+
+    // The virtual controls a press writes, as they were when its first pointer went down.
+    private string[] _pressNames;
+
+    // This control's holds on virtual controls, by name.
+    private readonly Dictionary<string, VirtualControlHandle> _holds = new();
+
+    /// <summary>
+    /// Holds a virtual control at <paramref name="value"/> on <see cref="Writer"/>, through a handle of this control's own
+    /// (<see cref="InputUser.HoldVirtualControl(string, Vector4)"/>): controls sharing a name each hold it, and one letting go
+    /// does not release the others. Changes the value when the control already holds it.
+    /// </summary>
+    protected void HoldControl(string name, Vector4 value)
+    {
+        if (string.IsNullOrEmpty(name)) return;
+        if (_holds.TryGetValue(name, out var hold) && hold.SetValue(value)) return;
+        var writer = Writer;
+        if (writer == null)
+        {
+            _holds.Remove(name);
+            return;
+        }
+        _holds[name] = writer.HoldVirtualControl(name, value);
+    }
+
+    /// <summary>
+    /// Lets go of a virtual control <see cref="HoldControl"/> holds: it gives what other contributors hold, or zero (a
+    /// release). While the control is being cut off, this does nothing: the cut-off cancels the hold instead.
+    /// </summary>
+    protected void LetGoControl(string name)
+    {
+        if (string.IsNullOrEmpty(name) || Writer == null || !_holds.Remove(name, out var hold)) return;
+        hold.Release();
     }
 
     /// <summary>Keep the control inside the screen's safe area (notches, rounded corners, system bars). On by default.</summary>
@@ -191,7 +231,11 @@ public abstract partial class TouchControl : Control
         if (isPress && down)
         {
             if (following || !new Rect2(Vector2.Zero, Size).HasPoint(local)) return following;
-            if (Pointers.Count == 0) _writer = UserRef.Of(TargetUser);   // the press's user, until its last pointer is up
+            if (Pointers.Count == 0)
+            {
+                _writer = UserRef.Of(TargetUser);   // the press's user, until its last pointer is up
+                _pressNames = System.Linq.Enumerable.ToArray(WrittenControls);
+            }
             if (!OnPointerDown(id, local))
             {
                 if (Pointers.Count == 0) _writer = default;
@@ -208,7 +252,11 @@ public abstract partial class TouchControl : Control
         {
             Pointers.Remove(id);
             OnPointerUp(id);
-            if (Pointers.Count == 0) _writer = default;
+            if (Pointers.Count == 0)
+            {
+                LetGoLeftovers();
+                _writer = default;
+            }
         }
         else
         {
@@ -246,8 +294,18 @@ public abstract partial class TouchControl : Control
             Pointers.Remove(id);
             OnPointerUp(id);
         }
+        LetGoLeftovers();
         _writer = default;
         QueueRedraw();
+    }
+
+    // The press is over: whatever the control still holds is let go (a hold a subclass kept under a name it no longer
+    // lets go of, say), so no press stays stuck. During a cut-off this does nothing: the cut-off cancels the holds.
+    private void LetGoLeftovers()
+    {
+        if (_holds.Count == 0 || Writer == null) return;
+        foreach (var hold in _holds.Values) hold.Release();
+        _holds.Clear();
     }
 
     /// <summary>A pointer touched down inside the control. Return false to ignore it.</summary>

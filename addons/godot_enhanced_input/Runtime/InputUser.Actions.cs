@@ -90,7 +90,16 @@ public sealed partial class InputUser
 
     /// <summary>Like <see cref="Read{T}"/>, but never throws for a conversion: false when there is no usable value.</summary>
     /// <exception cref="ArgumentNullException">No action.</exception>
-    public bool TryRead<T>(EnhancedInputAction action, out T value) => ValueReads.TryConvert(action, ValueFacts(action), out value, out _);
+    public bool TryRead<T>(EnhancedInputAction action, out T value) => ValueReads.TryConvert(action, ValueFacts(action), out value);
+
+    /// <summary>
+    /// Like <see cref="TryRead{T}(EnhancedInputAction, out T)"/>, also saying why there is no usable value: no state (a
+    /// closed user, an action it has no state for), a value that is absent or present but not usable, or a type that does
+    /// not fit. Never throws for a conversion; no allocation for value types.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No action.</exception>
+    public bool TryRead<T>(EnhancedInputAction action, out T value, out ReadStatus status)
+        => ValueReads.TryConvertWithStatus(action, ValueFacts(action), out value, out status);
 
     private ActionFacts ValueFacts(EnhancedInputAction action) => Reading(action)?.ValueFactsOf(action) ?? ActionFacts.None(action);
 
@@ -273,8 +282,44 @@ public sealed partial class InputUser
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
     public void StartInjecting(EnhancedInputAction action, Quaternion value) => Injecting(action).StartInjecting(action, value);
 
-    /// <summary>Stops a continuous injection. A press that started this tick is still seen once.</summary>
+    /// <summary>
+    /// Stops the continuous injection <see cref="StartInjecting(EnhancedInputAction, ActionValue)"/> started. Handles
+    /// (<see cref="BeginInjection(EnhancedInputAction, ActionValue)"/>) go on injecting. A press that started this tick is
+    /// still seen once.
+    /// </summary>
     public void StopInjecting(EnhancedInputAction action) => Injecting(action).StopInjecting(action);
+
+    /// <summary>
+    /// Starts a continuous injection that the returned handle owns: the action gets <paramref name="value"/> on every
+    /// tick until the handle is released or canceled, and <see cref="InjectionHandle.Update(ActionValue)"/> changes it.
+    /// Unlike <see cref="StartInjecting(EnhancedInputAction, ActionValue)"/>, which one call to <see cref="StopInjecting"/>
+    /// ends for everyone, each handle is its own contributor: several systems can feed one action without ending each
+    /// other's input. While a replay plays, the handle comes back inactive (live input is ignored).
+    /// </summary>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, ActionValue value) => Injecting(action).BeginInjection(action, value);
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, ActionValue)"/>
+    /// <exception cref="ArgumentException">The action is a structured kind (other than an option) that numbers cannot make.</exception>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector4 value)
+    {
+        var runtime = Injecting(action);
+        return runtime.BeginInjection(action, InjectionHandle.FromNumbers(action, value));
+    }
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, bool value) => BeginInjection(action, new Vector4(value ? 1f : 0f, 0f, 0f, 0f));
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, float value) => BeginInjection(action, new Vector4(value, 0f, 0f, 0f));
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector2 value) => BeginInjection(action, new Vector4(value.X, value.Y, 0f, 0f));
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector3 value) => BeginInjection(action, new Vector4(value.X, value.Y, value.Z, 0f));
+
+    /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Quaternion value) => BeginInjection(action, ActionValue.FromQuaternion(value));
 
     private InputPlayer Injecting(EnhancedInputAction action)
     {
@@ -306,8 +351,31 @@ public sealed partial class InputUser
     /// <inheritdoc cref="AddToVirtualControl(string, Vector4)"/>
     public void AddToVirtualControl(string name, Vector2 delta) => Changing().AddToVirtualControl(name, delta);
 
-    /// <summary>Cuts a virtual control off: what it held ends canceled with <paramref name="reason"/>, never released.</summary>
+    /// <summary>
+    /// Cuts a virtual control off: what it held ends canceled with <paramref name="reason"/>, never released. Every handle
+    /// holding it (<see cref="HoldVirtualControl(string, Vector4)"/>) ends too; to let one go, cancel its handle.
+    /// </summary>
     public void CancelVirtualControl(string name, InputEndReason reason = InputEndReason.Cleared) => Changing().CancelVirtualControl(name, reason);
+
+    /// <summary>
+    /// Holds a named virtual control at <paramref name="value"/> through the returned handle, until it is released or
+    /// canceled. Several handles (and <see cref="SetVirtualControl(string, Vector4)"/>) can hold one name: the control
+    /// gives the strongest value, and one letting go does not release the others. While a replay plays, the handle comes
+    /// back inactive (live input is ignored).
+    /// </summary>
+    public VirtualControlHandle HoldVirtualControl(string name, Vector4 value) => Changing().HoldVirtualControl(name, value);
+
+    /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    public VirtualControlHandle HoldVirtualControl(string name, float value) => HoldVirtualControl(name, new Vector4(value, 0f, 0f, 0f));
+
+    /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    public VirtualControlHandle HoldVirtualControl(string name, Vector2 value) => HoldVirtualControl(name, new Vector4(value.X, value.Y, 0f, 0f));
+
+    /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    public VirtualControlHandle HoldVirtualControl(string name, Vector3 value) => HoldVirtualControl(name, new Vector4(value.X, value.Y, value.Z, 0f));
+
+    /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
+    public VirtualControlHandle HoldVirtualControl(string name, Quaternion value) => HoldVirtualControl(name, ActionValue.FromQuaternion(value));
 
     /// <summary>Cuts off everything the user holds (raw input, injections, virtual controls): actions end canceled with <paramref name="reason"/>.</summary>
     public void ClearInput(InputEndReason reason = InputEndReason.Cleared) => Changing().ClearRawInput(reason);

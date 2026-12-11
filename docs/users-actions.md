@@ -39,6 +39,24 @@ has typed methods such as `get_bool`, `get_axis`, `get_vector3`, `get_rotation` 
 The GDScript API also accepts an action ID or name resolved through the user's configuration
 and contexts.
 
+### When a read has no usable value
+
+A read always returns something; these are the cases, and what `TryRead(action, out value, out status)` (on a user or a
+frame) says for each:
+
+| Case | Value read | `TryRead` | `ReadStatus` |
+|---|---|---|---|
+| A value, including a neutral one (an idle stick reads zero, a released button `false`) | the value | true | `Value` |
+| A closed user, or an action the user has no state for (not in its contexts) | the kind's neutral value | false | `NoState` |
+| A structured, option or custom value that is not there (no pose tracked, no contact, no option chosen, no payload) | the absent value | false | `Absent` |
+| A structured value that is there but not usable (present, with nothing readable in it) | the absent value | false | `Invalid` |
+| A type the action's kind does not read as (a button as a `Vector2`) | default (`Read<T>` throws) | false | `Incompatible` |
+| A type actions are not read as at all | default (`Read<T>` throws) | false | `NotSupported` |
+
+`TryRead<T>(action, out value)` is the same without the status. Neither allocates for value types. In GDScript, the
+typed getters report a wrong type as an error and return the neutral value; `has_value` and `get_sample` (with its
+`present` and `valid` flags) tell the other cases apart.
+
 ## Subscribe for the life of a scene
 
 In C#, use a scope to tie subscriptions and temporary contexts to a scene node:
@@ -77,4 +95,36 @@ on the user. Use the handle or scope when cleanup should affect only your own wo
 Use `user.Feed(event)` to exercise device events and bindings. Use `user.Inject(action, value)`
 to supply an action value for one tick. For a continuous synthetic action, pair
 `StartInjecting(action, value)` with `StopInjecting(action)`. Keep test ticking on the host
-when you need to control which publication observes an event.
+when you need to control which publication observes an event. In C#, build structured samples with
+`ActionValue.FromPose`, `FromPose2D`, `FromRay`, `FromTouch`, `FromPen`, `FromSkeleton` or `FromCustom`. In GDScript,
+`inject` and `start_injecting` take a pose, 2D pose, ray, touch contact or pen sample as a Dictionary with the keys its
+getter returns (`get_pose`, `get_ray`…), so a value read can be injected back as it is.
+
+### Injection that several systems share
+
+`StartInjecting` keeps one continuous value per action, and one `StopInjecting` ends it for everyone. When more than
+one system feeds an action (an assist and a cutscene, say), give each its own handle:
+
+```csharp
+using var boost = user.BeginInjection(throttle, 1f);   // held until released or disposed
+boost.Update(0.6f);                                     // false once the handle has ended
+boost.Release();                                        // let go; Cancel(reason) cuts it off instead
+```
+
+Each handle is a contributor of its own: the action gets the strongest numeric value (for a structured kind, the actuated
+sample updated most recently, whichever contributor began first), and one handle ending leaves the others' input alone.
+The action ends only when the contributors gave input and give none any more: as a release (`Release`), or canceled with
+the reason (`Cancel`). Canceling a handle that gave nothing changes nothing. After a handle's cancel, input injected
+before the next tick starts a new activation on the tick after the canceled one ends, as with raw input. A handle
+begun, changed or ended while a tick runs (from a callback or a trigger) counts from the next tick, even when the
+callback also changes contexts; `ClearInput` is the exception and cuts every handle's input at once. `StartInjecting` counts as one more
+contributor and `StopInjecting` stops only that one. `ClearInput` and closing the user end every handle; an
+`InputScope` can keep handles so they are released with it, and `scope.BeginInjection` and `scope.HoldVirtualControl`
+make one kept in the scope. While a replay plays, live input is ignored and
+`BeginInjection` returns an inactive handle. A recording keeps what the contributors gave together, and their cut-offs.
+
+Virtual controls work the same way: `user.HoldVirtualControl(name, value)` returns a handle with `SetValue`, `Release`
+and `Cancel`, so two on-screen buttons sharing a name each hold it. The control gives the strongest value (the largest
+length); `SetVirtualControl` counts as one more contributor, and `CancelVirtualControl` cuts the control off and ends
+every handle on it. In GDScript, use `begin_injection(action, value)` and `hold_virtual_control(name, value)` on a user
+or a scope.
