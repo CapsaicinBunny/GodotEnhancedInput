@@ -1,5 +1,5 @@
 <Project>
   <PropertyGroup>
-    <GodotSdkVersion Condition="'$(GodotSdkVersion)' == ''">4.8.0-rc.2</GodotSdkVersion>
+    <GodotSdkVersion Condition="'$(GodotSdkVersion)' == ''">4.8.0</GodotSdkVersion>
   </PropertyGroup>
 </Project>

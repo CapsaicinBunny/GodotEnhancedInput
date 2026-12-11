@@ -24,8 +24,8 @@
 
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="3.*" />
-    <PackageReference Include="2dog.engine" Version="4.8.0.228-rc2" />
-    <PackageReference Include="2dog.xunit" Version="4.8.0.228-rc2" />
+    <PackageReference Include="2dog.engine" Version="4.8.0.233" />
+    <PackageReference Include="2dog.xunit" Version="4.8.0.233" />
     <PackageReference Include="FluentAssertions" Version="6.*" />
   </ItemGroup>
 

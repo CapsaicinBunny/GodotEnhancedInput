@@ -3,7 +3,10 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
-## Unreleased — v1.0 API stabilization
+## [1.0.0-alpha.3] — v1.0 API stabilization and Godot 4.8
+
+Built against Godot 4.8 stable: `Godot.NET.Sdk` 4.8.0 (was 4.8.0-rc.2), and the tests run on the 2dog 4.8.0.233 engine
+packages. Godot 4.8 (.NET edition) is still the minimum.
 
 ### Added
 - Input buffering through a loop's frame: `InputFrame.WasTriggeredWithin` and `ConsumeTriggered` (GDScript `was_triggered_within`, `consume_triggered`) answer as of the frame's publication, measuring the window from its input time. Consumption is shared with the user and the other loop's frame, and a frame uses only an activation it has published, so `user.Physics.ConsumeTriggered(jump, 0.15)` never takes a press its step has not shown. [#34](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/34)
