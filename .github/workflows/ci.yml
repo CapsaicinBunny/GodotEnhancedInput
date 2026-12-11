@@ -45,7 +45,6 @@ jobs:
         id: decide
         env:
           EVENT: ${{ github.event_name }}
-          ACTION: ${{ github.event.action }}
           DRAFT: ${{ github.event.pull_request.draft }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
