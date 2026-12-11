@@ -34,6 +34,23 @@ try {
     foreach ($run in $runs) {
         $files = @(Get-ChildItem -LiteralPath $Directory -Filter "$run-*.txt")
         if ($files.Count -eq 0) { throw "No results for $run" }
+        if ($run -like 'candidate-*') {
+            $expected = if ($IsolatedLatency) {
+                @('Latency_WallClock-idle', 'Latency_WallClock-steady-motion', 'Latency_WallClock-burst-of-32-key-events', 'Latency_WallClock-context-switch-every-tick')
+            } elseif ($Diagnostic) {
+                @('Scaling_WithBindings', 'Scaling_WithUsers', 'Latency_EventToAction', 'Latency_WallClock', 'Numeric_Steady')
+            } else {
+                @('Scaling_WithBindings', 'Scaling_WithUsers', 'ContextSwitch_Recompile', 'Latency_EventToAction', 'Latency_WallClock',
+                  'Numeric_Steady', 'Numeric_EventBursts', 'Numeric_RecordingAndReplay', 'Numeric_Profiling', 'Structured_Steady',
+                  'XR_PosesAt1kHz', 'Skeletons_TwoHandsAndABodyAt90Hz')
+            }
+            foreach ($fixture in $expected) {
+                $file = Join-Path $Directory "$run-$fixture.txt"
+                if (!(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-Item -LiteralPath $file).Length -eq 0) {
+                    throw "Missing required fixture $run-$fixture"
+                }
+            }
+        }
         $sameTick = $wallClockCases = 0
         foreach ($line in $files | Get-Content -Encoding utf8) {
             if ($line -notmatch '^(?<name>.*): (?<median>[\d.]+) µs per tick \(.*\), (?<bytes>\d+) bytes per tick$') {
@@ -67,12 +84,21 @@ try {
                 $name = $name -replace ', \d+ bytes per committed snapshot', ''
             }
             # The baseline's own gates were checked when it was measured.
+            if ($null -ne $missed -and $missed -lt 0) { throw "Invalid negative missed count for $name" }
             if ($missed -gt 0 -and $run -like 'candidate-*') { $failures.Add("$run missed $missed updates in $name") }
             if (!$results.ContainsKey($name)) { $results[$name] = @{} }
             if ($results[$name].ContainsKey($run)) { throw "Duplicate result for $name in $run" }
             $results[$name][$run] = @{ Median = $median; P95 = $p95; P99 = $p99; Worst = $worst; Bytes = $bytes; Missed = $missed }
         }
-        if ($run -like 'candidate-*' -and ((!$IsolatedLatency -and $sameTick -lt 1) -or $wallClockCases -ne 4)) { throw "Incomplete latency results for $run" }
+        if ($run -like 'candidate-*') {
+            if ((!$IsolatedLatency -and $sameTick -lt 1) -or $wallClockCases -ne 4) { throw "Incomplete latency results for $run" }
+            foreach ($workload in @('idle', 'steady motion', 'burst of 32 key events', 'context switch every tick')) {
+                foreach ($stage in @('intake', 'event to Started callback', 'tick (evaluation + dispatch)', 'frame publication', 'pressed tick')) {
+                    $key = "latency [$workload] $stage"
+                    if (!$results.ContainsKey($key) -or !$results[$key].ContainsKey($run)) { throw "Missing $key in $run" }
+                }
+            }
+        }
     }
 
     $revisions = @(Get-Content -LiteralPath (Join-Path $Directory 'environment.txt') -TotalCount 2)

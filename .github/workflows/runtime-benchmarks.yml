@@ -252,6 +252,9 @@ jobs:
             echo "run=$GITHUB_RUN_ID"
             echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo "suite=$SUITE"
+            echo "schema=2"
+            echo "configuration=Debug-Optimize"
+            echo "engine=$(sed -nE 's/.*Include="2dog.engine" Version="([^"]+)".*/\1/p' "$TARGET_DIR/$TEST_PROJECT" | sed -n 1p)"
             # Changes to the measurement code make timings incomparable; the report flags a different hash.
             echo "fixtures=$(cat "$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs" "$pipeline/PerformanceTests.cs" | git hash-object --stdin)"
             cat "$raw/machine.txt"
@@ -273,7 +276,7 @@ jobs:
             if ! (
               cd "$TARGET_DIR"
               "${runner[@]}" dotnet run --project "$TEST_PROJECT" -c Debug --no-build -- \
-                --explicit only --parallel none --filter-method "*$fixture"
+                --explicit only --parallel none --filter-method "*$fixture" --minimum-expected-tests 1
             ) > "$out/$label-$fixture$suffix.log" 2>&1; then
               tail -n 50 "$out/$label-$fixture$suffix.log"
               return 1
@@ -309,6 +312,20 @@ jobs:
         shell: bash
         run: |
           raw="$GITHUB_WORKSPACE/benchmark-raw"
+          for dir in "$raw"/vs-*; do
+            [[ -f "$dir/stored/measured.txt" ]] || continue
+            for key in schema configuration engine os arch cpu cores dotnet godot-sdk fixtures; do
+              a=$(sed -n "s/^$key=//p" "$dir/stored/measured.txt")
+              b=$(sed -n "s/^$key=//p" "$raw/measured.txt")
+              if [[ -z "$a" || -z "$b" || "$a" != "$b" ]]; then
+                printf "%s: %s != %s\n" "$key" "$a" "$b" >> "$dir/incompatible.txt"
+              fi
+            done
+            if [[ -f "$dir/incompatible.txt" ]]; then
+              echo "skipped=stored environment or measurement schema is incompatible; use controlled benchmarks" >> "$dir/baseline.txt"
+              cat "$dir/incompatible.txt"
+            fi
+          done
           for mode in shared isolated-latency tiering-disabled; do
             sub=""; [[ "$mode" != shared ]] && sub="/$mode"
             # A mode this run's suite does not measure is left out everywhere.
@@ -318,6 +335,7 @@ jobs:
             printf 'none\n%s\n' "$TARGET_SHA" > "$raw/candidate$sub/environment.txt"
             for dir in "$raw"/vs-*; do
               [[ -d "$dir/stored" ]] || continue
+              if [[ -f "$dir/incompatible.txt" ]]; then continue; fi
               if ! compgen -G "$dir/stored/runs/$mode/candidate-*.txt" > /dev/null; then
                 mkdir -p "$dir$sub"
                 echo "the stored measurement ran the $(sed -n 's/^suite=//p' "$dir/stored/measured.txt" | grep . || echo fast) suite, without this mode" > "$dir$sub/not-measured.txt"
@@ -369,6 +387,7 @@ jobs:
             benchmark-raw/runs/
             benchmark-raw/measured.txt
             benchmark-raw/machine.txt
+          if-no-files-found: error
           retention-days: 90
 
       - name: Upload raw measurements and comparisons

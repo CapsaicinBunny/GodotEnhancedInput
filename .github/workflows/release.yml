@@ -80,6 +80,11 @@ jobs:
     needs: version
     uses: ./.github/workflows/editor-smoke.yml
 
+  benchmarks:
+    name: Controlled benchmark verification
+    needs: version
+    uses: ./.github/workflows/controlled-benchmarks.yml
+
   package:
     name: Package and test in a clean project
     needs: version
@@ -146,7 +151,7 @@ jobs:
 
   publish:
     name: Publish the release
-    needs: [ version, lint, tests, editor, package ]
+    needs: [ version, lint, tests, editor, benchmarks, package ]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -200,9 +205,24 @@ jobs:
         # to it instead of failing: that is how v1.0.0-alpha.3 was published without its zip. Re-running is safe.
         run: |
           zip="godot_enhanced_input-${VERSION}.zip"
+          remote=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha 2>/dev/null || true)
+          if [[ -n "$remote" && "$remote" != "$COMMIT" ]]; then
+            echo "::error::Release tag moved or points to a different commit"; exit 1
+          fi
           if gh release view "$TAG" > /dev/null 2>&1; then
+            [[ "$remote" == "$COMMIT" ]] || { echo "::error::Cannot verify existing release tag"; exit 1; }
             echo "::notice::Release ${TAG} already exists; uploading ${zip} and its checksum to it."
-            gh release upload "$TAG" "$zip" "$zip.sha256" --clobber
+            # Never overwrite published assets. Retry can attach missing assets only.
+            for asset in "$zip" "$zip.sha256"; do
+              if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$asset"; then
+                existing="$RUNNER_TEMP/existing-release"
+                mkdir -p "$existing"
+                gh release download "$TAG" --pattern "$asset" --dir "$existing" --clobber
+                cmp "$asset" "$existing/$asset" || { echo "::error::Existing release asset differs: $asset"; exit 1; }
+              else
+                gh release upload "$TAG" "$asset"
+              fi
+            done
             exit 0
           fi
           title="Godot Enhanced Input ${VERSION}${TITLE_SUFFIX:+ — $TITLE_SUFFIX}"
