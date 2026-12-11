@@ -8,8 +8,8 @@
 # Never deletes a run that has not finished (queued, in progress, waiting) or the run executing this script.
 param(
     [Parameter(Mandatory)] [string] $Repo,
-    [switch] $DryRun,
-    [int] $OlderThanDays = 0,
+    [switch] $DryRun = $true,
+    [int] $OlderThanDays = 30,
     [string] $Workflows = '',
     [ValidateSet('any', 'success', 'failure', 'cancelled', 'skipped', 'timed_out', 'startup_failure')] [string] $Conclusion = 'any',
     [bool] $KeepBenchmarkResults = $true,
@@ -45,12 +45,19 @@ $cutoff = [DateTimeOffset]::UtcNow.AddDays(-$OlderThanDays)
 function Get-Decision($run) {
     if ([long]$run.id -eq $CurrentRunId) { return 'keep: this cleanup run' }
     if ($run.status -ne 'completed') { return 'keep: not finished' }
+    if ($recent.Contains([long]$run.id)) { return 'keep: latest success or failure' }
     if ($OlderThanDays -gt 0 -and [DateTimeOffset]::Parse($run.created_at) -gt $cutoff) { return "keep: newer than $OlderThanDays day(s)" }
     if ($only.Count -and $only -notcontains [IO.Path]::GetFileName($run.path)) { return 'keep: another workflow' }
     if ($Conclusion -ne 'any' -and $run.conclusion -ne $Conclusion) { return "keep: not $Conclusion" }
     if ($KeepBenchmarkResults -and $benchmarkRuns.Contains([long]$run.id)) { return 'keep: stored benchmark results' }
     if ($KeepTaggedReleases -and (($run.head_branch -and $tagNames.Contains($run.head_branch)) -or $tagShas.Contains($run.head_sha))) { return 'keep: tagged release' }
     return 'delete'
+}
+
+$recent = [System.Collections.Generic.HashSet[long]]::new()
+foreach ($group in ($runs | Where-Object { $_.status -eq 'completed' -and $_.conclusion -in 'success', 'failure' } | Group-Object path, conclusion)) {
+    $latest = $group.Group | Sort-Object created_at -Descending | Select-Object -First 1
+    [void]$recent.Add([long]$latest.id)
 }
 
 $plan = foreach ($run in $runs) { [pscustomobject]@{ Run = $run; Decision = Get-Decision $run } }

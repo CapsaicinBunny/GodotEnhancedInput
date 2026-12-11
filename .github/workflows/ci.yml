@@ -8,8 +8,7 @@ name: CI
 # To save runner time without losing coverage where it matters:
 # - Docs-only pull requests (every changed file under docs/ or a Markdown file, except docs/gdscript.md, which a test
 #   reads) skip Tests; "CI passed" accepts that skip. Lint always runs.
-# - macOS runs when a pull request is opened, reopened or marked ready for review, and on main, the merge queue and by
-#   hand; later pushes to a pull request test on Linux and Windows only, and drafts never run macOS.
+# - Drafts run Linux and Windows; every ready PR revision, main, merge queue and manual run includes macOS.
 
 on:
   pull_request:
@@ -60,7 +59,7 @@ jobs:
                ! grep -qxF 'docs/gdscript.md' <<< "$changed"; then
               code=false
             fi
-            if [[ "$DRAFT" == true || "$ACTION" == synchronize ]]; then
+            if [[ "$DRAFT" == true ]]; then
               platforms='["ubuntu-latest", "windows-latest"]'
             fi
             echo "Changed files:"; sed 's/^/  /' <<< "$changed"
@@ -96,7 +95,6 @@ jobs:
       - name: Download every platform's test reports
         if: needs.tests.result != 'skipped'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        continue-on-error: true   # missing reports are reported below, and the tests job's result decides
         with:
           pattern: test-results-*
           path: test-results
@@ -105,6 +103,16 @@ jobs:
         if: needs.tests.result != 'skipped'
         shell: pwsh
         run: ./.github/scripts/Write-TestSummary.ps1 -Path test-results -Title 'Test results, every platform' -Summary $env:GITHUB_STEP_SUMMARY
+
+      - name: Verify reports for every scheduled platform
+        if: needs.tests.result == 'success'
+        shell: pwsh
+        env:
+          PLATFORMS: ${{ needs.changes.outputs.platforms }}
+        run: |
+          foreach ($os in ($env:PLATFORMS | ConvertFrom-Json)) {
+            ./.github/scripts/Test-TestReports.ps1 -Directory "test-results/test-results-$os"
+          }
 
       - name: Every check passed
         env:

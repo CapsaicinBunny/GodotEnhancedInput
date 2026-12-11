@@ -10,7 +10,7 @@ name: Tests
 # and are reported (annotations, and their counts in the Linux job's summary) until fixed. The rules are in
 # .editorconfig's [addons/**.cs] section; remove a rule from PHASE_IN once it reaches zero.
 #
-# CI passes `platforms` to leave macOS out of pushes to a pull request after it was marked ready (see ci.yml).
+# CI passes `platforms` to leave macOS out of draft pull requests only (see ci.yml).
 #
 # Each run must execute at least MIN_TESTS tests (raise it as the suite grows): a discovery problem that silently runs
 # fewer fails instead of passing. Reports (CTRF JSON and JUnit XML) are uploaded as test-results-<os>.
@@ -102,6 +102,10 @@ jobs:
             --results-directory "$GITHUB_WORKSPACE/test-results" \
             --report-ctrf --report-ctrf-filename differential.json --report-junit --report-junit-filename differential.xml
 
+      - name: Verify required test reports
+        shell: pwsh
+        run: ./.github/scripts/Test-TestReports.ps1 -Directory test-results -MinimumPassed ([int]$env:MIN_TESTS - 22)
+
       - name: Summary
         if: always()
         shell: pwsh
@@ -124,5 +128,5 @@ jobs:
         with:
           name: test-results-${{ matrix.os }}
           path: test-results/*.*
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
