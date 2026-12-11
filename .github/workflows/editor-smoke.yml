@@ -1,15 +1,19 @@
 name: Editor smoke
 
 # Opens the project in the Godot .NET editor, headless, as a user does: the plugin's C# loads, the editor runs and
-# quits, and nothing it reports is new (GodotEnhancedInput.Tests/Harness/Editor/check-editor-log.sh). Then saves the
-# demo assets again with the editor's own saver (save_check.gd), where a C# script's default values apply. The 2dog
-# runtime the tests use does not apply them, so a change that rewrites every saved asset passes the tests and fails here.
+# quits with success, and it reports no exception and holds nothing at exit
+# (GodotEnhancedInput.Tests/Harness/Editor/check-editor-log.sh). Then saves the demo assets again with the editor's own
+# saver (save_check.gd), where a C# script's default values apply, and checks the saved property layout: which properties
+# each file writes, and how often. The 2dog runtime the tests use does not apply those defaults, so a change that rewrites
+# every saved asset passes the tests and fails here. Values are checked by the C# save and load tests, not here.
+#
+# Runs on pull requests and branch pushes, on pushes to main (the merged commit a release is tagged from), and by hand.
 
 on:
   pull_request:
     branches: [ main ]
   push:
-    branches-ignore: [ main ]
+  workflow_dispatch:
 
 concurrency:
   group: editor-smoke-${{ github.ref }}
@@ -57,10 +61,18 @@ jobs:
 
       - name: Open and close the editor
         run: |
-          timeout 300 "$GODOT" -e --headless --verbose --path . --quit-after 120 > editor.log 2>&1 || echo "::warning::The editor exited with $?"
-          bash GodotEnhancedInput.Tests/Harness/Editor/check-editor-log.sh editor.log
+          status=0
+          timeout 300 "$GODOT" -e --headless --verbose --path . --quit-after 120 > editor.log 2>&1 || status=$?
+          checked=0
+          bash GodotEnhancedInput.Tests/Harness/Editor/check-editor-log.sh editor.log || checked=$?
+          if [ "$status" -ne 0 ]; then
+            echo "::error::The editor exited with $status (124: timed out)."
+            tail -n 40 editor.log
+            exit "$status"
+          fi
+          exit "$checked"
 
-      - name: Save the demo assets again
+      - name: Check the saved property layout
         run: timeout 300 "$GODOT" --headless --path . -s res://GodotEnhancedInput.Tests/Harness/Editor/save_check.gd
 
       - name: Upload the editor log

@@ -1,7 +1,9 @@
 extends SceneTree
 
-# Saves every resource of the demo again with the editor's own saver, where a script's default values apply, and fails if
-# a file gains or loses a property line: a change to a type's defaults would rewrite every saved asset that uses it.
+# A saved-property layout check: saves every resource of the demo again with the editor's own saver, where a script's
+# default values apply, and fails if a file gains or loses a property line (an empty list a getter hid from the generator
+# gave every saved asset one more). It compares which properties are written and how often, not their values: the C#
+# save and load tests check values.
 # Run by .github/workflows/editor-smoke.yml with the .NET editor:
 #   godot --headless --path . -s res://GodotEnhancedInput.Tests/Harness/Editor/save_check.gd
 
