@@ -16,15 +16,17 @@ the Godot Inspector and read actions from GDScript or C#.
 Requires **Godot 4.8 or later (.NET edition)** and the .NET SDK required by your Godot version.
 The .NET edition is required even when your gameplay scripts use GDScript.
 
-1. Copy `addons/godot_enhanced_input` into your project.
+1. Copy `addons/godot_enhanced_input` into your project, from this repository or from the zip on the
+   [Releases](https://github.com/CapsaicinBunny/GodotEnhancedInput/releases) page. The 1.0.0 alphas are
+   pre-releases: the API may still change until 1.0.0.
 2. Build the project with Godot's **Build** button or `dotnet build`.
 3. Enable **Godot Enhanced Input** under **Project → Project Settings → Plugins**.
 
 ## Documentation
 
 - [Getting Started](docs/getting-started.md) walks through setting up Move and Jump in GDScript or C#.
-- The [documentation site](https://capsaicinbunny.github.io/GodotEnhancedInput/) will host the
-  manual and API reference after the first tagged release deploys.
+- The [documentation site](https://capsaicinbunny.github.io/GodotEnhancedInput/) has the manual and
+  API reference for each release; pick a version from its version menu.
 - [Build and preview the docs locally](docs/docfx-setup.md).
 
 ## Credits

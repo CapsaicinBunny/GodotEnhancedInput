@@ -3,7 +3,10 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
-## Unreleased — v1.0 API stabilization
+## [1.0.0-alpha.3] — v1.0 API stabilization and Godot 4.8
+
+Built against Godot 4.8 stable: `Godot.NET.Sdk` 4.8.0 (was 4.8.0-rc.2), and the tests run on the 2dog 4.8.0.233 engine
+packages. Godot 4.8 (.NET edition) is still the minimum.
 
 ### Added
 - Injection and virtual-control handles: `BeginInjection(action, value)` returns an `InjectionHandle` and `HoldVirtualControl(name, value)` a `VirtualControlHandle`, each with `Update`/`SetValue`, `Release` and `Cancel(reason)` (GDScript `begin_injection` and `hold_virtual_control` on users and scopes). Each handle is its own contributor, so systems feeding one action or one control name no longer end each other's input: the strongest value wins (for a structured kind, the actuated sample updated most recently), and the action or control ends only when the contributors gave input and give none any more; canceling a handle that gave nothing changes nothing. After a handle's cancel, input injected before the next tick starts a new activation after the canceled one ends. A handle begun, changed or ended during a tick counts from the next tick. GDScript handles also have `cancel_with_reason`; C# scopes have `BeginInjection` and `HoldVirtualControl`. `StartInjecting`/`StopInjecting` and `SetVirtualControl` keep working and count as one more contributor; a cut-off ends the input canceled only when what is left gives none, and recordings keep cut-offs and what handles hold apart from their presses (new `RecordedInputKind.InjectCut` and `InjectHold`), so a replay sees the same events; `StopInjecting` stops only its own; `CancelVirtualControl`, `ClearInput` and closing the user end every handle. Scopes release the handles they keep. [#37](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/37)

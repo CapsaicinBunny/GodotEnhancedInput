@@ -108,7 +108,7 @@ edit / validate / migrate partials; the wizard's UI from its measurement logic.
   Make the three test jobs required.
 - **Build**: the test project builds only in Debug (it uses editor-only types such as `LayoutSnapshot`); moving
   those few types out of `#if TOOLS` would let Release CI catch runtime-only compile errors.
-- **Engine pin**: Godot 4.8 **rc2** SDK and 2dog packages; update to the 4.8 release when it ships.
+- **Engine pin**: Godot 4.8 stable: `Godot.NET.Sdk` 4.8.0 and the 2dog 4.8.0.233 packages for the tests (done in 1.0.0-alpha.3).
 - `Dummy.tscn` is the project's main scene only so the project runs; harmless, but say so in it or the README.
 - Editor code (`Editor/*`, ~14k lines) is excluded from coverage and has no automated tests; the recent UI fixes
   were verified only by hand.
