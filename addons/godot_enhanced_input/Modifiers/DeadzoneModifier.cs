@@ -185,7 +185,8 @@ public partial class DeadzoneModifier : InputModifier
     public override ValueField SupportedFieldsFor(ActionValueKind kind) => kind switch
     {
         ActionValueKind.Pose2D or ActionValueKind.Pose3D => ValueField.Velocity | ValueField.AngularVelocity,
-        ActionValueKind.TouchContact or ActionValueKind.PenSample => ValueField.Delta | ValueField.Velocity | ValueField.Pressure,
+        ActionValueKind.TouchContact => ValueField.Delta | ValueField.Velocity | ValueField.Pressure,
+        ActionValueKind.PenSample => ValueField.Delta | ValueField.Pressure,   // a pen sample has no velocity
         _ => base.SupportedFieldsFor(kind),
     };
 

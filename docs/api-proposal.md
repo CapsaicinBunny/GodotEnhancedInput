@@ -64,7 +64,7 @@ The runtime indexes the specific dependencies it recognizes in built-in stages. 
 
 A custom stage can run more than once in a tick. The final sample advances eligible time-based stages even when no new event arrives. Context blocking, consumption, pause policies, and disabled stages still apply. The settled-idle shortcut uses exact built-in type checks, so subclassing a built-in trigger does not opt a custom implementation into its shortcut.
 
-For modifiers, `SupportedFieldsFor(kind)` declares the supported fields. `SupportsValueKind(kind)` checks whether the declaration includes any fields, and `Supports(kind, field)` checks the requested field. For nonstructured values, the whole value is the primary field, and the field query respects an override that rejects the value kind.
+For modifiers, `SupportedFieldsFor(kind)` declares the supported fields. `SupportsValueKind(kind)` reads only that declaration: for a nonstructured kind it must include `Primary` (the whole value); for a structured kind, a field the kind has, with `Primary` standing for the kind's first field. `Supports(kind, field)` checks the requested field the same way. The runtime skips an unsupported modifier, numeric or structured, and the validator reports it.
 
 #### Memory and resource edits
 

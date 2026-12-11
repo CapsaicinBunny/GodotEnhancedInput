@@ -310,19 +310,30 @@ public static class BindingValidator
             add(IssueSeverity.Warning, IssueRules.IntegerRangeSwapped, "The integer minimum is larger than its maximum (they are swapped).");
     }
 
-    /// <summary>Modifiers and triggers pointed at fields the kind does not have, or that cannot change them.</summary>
+    /// <summary>
+    /// Enabled modifiers and triggers pointed at fields the kind does not have, or that cannot change them (a disabled
+    /// modifier is not reported: it never runs).
+    /// </summary>
     private static void CheckFields(ActionValueKind kind, Godot.Collections.Array<InputModifier> modifiers, Godot.Collections.Array<InputTrigger> triggers, AddIssue add)
     {
-        if (!ValueFields.IsStructured(kind)) return;
+        if (!ValueFields.IsStructured(kind))
+        {
+            // A numeric kind has only the whole value: a modifier either takes it or is skipped.
+            if (modifiers != null)
+                for (int m = 0; m < modifiers.Count; m++)
+                    if (modifiers[m] is { Enabled: true } modifier && !modifier.SupportsValueKind(kind))
+                        add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} does not work on {kind} values (it is skipped).", $"modifier {m + 1}");
+            return;
+        }
         if (modifiers != null)
             for (int m = 0; m < modifiers.Count; m++)
             {
                 var modifier = modifiers[m];
-                if (modifier == null) continue;
+                if (modifier is not { Enabled: true }) continue;   // a disabled modifier never runs: nothing to skip
                 var field = ValueFields.Resolve(kind, modifier.Field);
                 if (!modifier.SupportsValueKind(kind))
                     add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} does not work on {kind} values (it is skipped).", $"modifier {m + 1}");
-                else if (!modifier.Supports(kind, field))
+                else if (modifier is not FieldMaskModifier && !modifier.Supports(kind, field))   // a mask takes the whole value: its Field is not read
                     add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} cannot change the {field} of a {kind} value (it is skipped; it can change: {modifier.SupportedFieldsFor(kind)}).", $"modifier {m + 1}");
             }
         if (triggers != null)
@@ -359,7 +370,7 @@ public static class BindingValidator
     {
         if (modifiers != null)
             for (int m = 0; m < modifiers.Count; m++)
-                CheckModifier(modifiers[m], $"modifier {m + 1}", self, bound, add);
+                CheckModifier(modifiers[m], $"modifier {m + 1}", self, bound, add, KindSeenBy(modifiers[m], self));
         if (triggers == null) return;
         for (int t = 0; t < triggers.Count; t++)
         {
@@ -595,7 +606,7 @@ public static class BindingValidator
                 var kind = node.StepValueKind;
                 foreach (var wired in chain)
                 {
-                    if (wired.Modifier == null) continue;
+                    if (wired.Modifier is not { Enabled: true }) continue;   // a disabled modifier never runs: nothing to skip
                     if (kind == null)
                         add(IssueSeverity.Warning, IssueRules.SequenceModifierKind, $"{BindingEditing.ShortName(wired.Modifier)} is wired into a step that runs no modifiers (it waits for an action's input or events).", Where(node));
                     else if (!node.StepKindFromSamples && !wired.Modifier.SupportsValueKind(kind.Value))
@@ -775,8 +786,20 @@ public static class BindingValidator
         if (!any) add(IssueSeverity.Error, IssueRules.MissingCondition, $"{owner} has no conditions (it never holds).", at);
     }
 
-    // A modifier that reads another action needs one, bound somewhere; a branch's chains are checked too.
-    private static void CheckModifier(InputModifier modifier, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
+    // The kind a modifier in an action's list sees when it runs (null when it does not run, or the action is unknown):
+    // the action's own for a numeric action; for a structured one, that of the field it changes.
+    private static ActionValueKind? KindSeenBy(InputModifier modifier, EnhancedInputAction self)
+    {
+        if (modifier is not { Enabled: true } || self == null) return null;
+        var kind = self.ValueKind;
+        if (!ValueFields.IsStructured(kind)) return modifier.SupportsValueKind(kind) ? kind : null;
+        var field = ValueFields.Resolve(kind, modifier.Field);
+        return modifier is not FieldMaskModifier && modifier.Supports(kind, field) ? modifier.ContextKindFor(kind, field) : null;
+    }
+
+    // A modifier that reads another action needs one, bound somewhere; a branch's chains are checked too. seen: the
+    // kind the modifier receives when it runs (null when unknown or never), which a branch hands on to its chains.
+    private static void CheckModifier(InputModifier modifier, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add, ActionValueKind? seen = null)
     {
         EnhancedInputAction needed = null;
         bool needs = false;
@@ -797,7 +820,7 @@ public static class BindingValidator
                 add(IssueSeverity.Error, IssueRules.ModifierCycle, $"A Branch modifier holds itself ({DescribeCycle(cycle)}): there it passes its value through.", at);
                 return;
             case BranchModifier branch:
-                CheckBranch(branch, at, self, bound, add);
+                CheckBranch(branch, at, self, bound, add, seen);
                 if (branch.UsesAction) (needs, needed, what) = (true, branch.Action, "A Branch modifier");
                 break;
         }
@@ -807,7 +830,7 @@ public static class BindingValidator
     }
 
     // A branch's options must be its Enum action's, and the chains it runs are checked like any list.
-    private static void CheckBranch(BranchModifier branch, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add)
+    private static void CheckBranch(BranchModifier branch, string at, EnhancedInputAction self, HashSet<EnhancedInputAction> bound, AddIssue add, ActionValueKind? seen)
     {
         bool blend = branch.Mix == BranchMix.Blend;
         bool cases = !blend && branch.Condition == BranchCondition.OptionCases;
@@ -832,15 +855,30 @@ public static class BindingValidator
                 add(IssueSeverity.Warning, IssueRules.UnknownOption, $"Option \"{branch.Option}\" is not one of {action.Name}'s options (Then never runs).", at);
         }
         if (!cases)
-            for (int i = 0; i < branch.Then.Count; i++) CheckModifier(branch.Then[i], $"{at} then {i + 1}", self, bound, add);
+            for (int i = 0; i < branch.Then.Count; i++) CheckNested(branch.Then[i], $"{at} then {i + 1}");
         else
             for (int c = 0; c < branch.Cases.Count; c++)
             {
                 var modifiers = branch.Cases[c]?.Modifiers;
                 if (modifiers == null) continue;
-                for (int i = 0; i < modifiers.Count; i++) CheckModifier(modifiers[i], $"{at} case {c + 1}.{i + 1}", self, bound, add);
+                for (int i = 0; i < modifiers.Count; i++) CheckNested(modifiers[i], $"{at} case {c + 1}.{i + 1}");
             }
-        for (int i = 0; i < branch.Else.Count; i++) CheckModifier(branch.Else[i], $"{at} else {i + 1}", self, bound, add);
+        for (int i = 0; i < branch.Else.Count; i++) CheckNested(branch.Else[i], $"{at} else {i + 1}");
+
+        // A branch hands its chains the value it receives, and skips a nested modifier that does not take its kind: the
+        // action's on a numeric action, the field's on a structured one (a number, a vector or a rotation). A disabled
+        // modifier, or any inside a branch that does not run, is not reported.
+        void CheckNested(InputModifier modifier, string where)
+        {
+            var kind = seen;
+            bool runs = kind != null && modifier is { Enabled: true };
+            CheckModifier(modifier, where, self, bound, add, runs ? kind : null);
+            if (runs && !modifier.SupportsValueKind(kind.Value))
+                add(IssueSeverity.Error, IssueRules.UnsupportedModifier,
+                    ValueFields.IsStructured(self.ValueKind)
+                        ? $"{InputProfiler.NameOf(modifier)} inside a Branch modifier receives {kind.Value} values here (a field of the {self.ValueKind} value) and does not work on them (it is skipped)."
+                        : $"{InputProfiler.NameOf(modifier)} inside a Branch modifier does not work on {kind.Value} values (it is skipped).", where);
+        }
     }
 
     // Actions that read each other in a loop (a chord on one reads the other, whose Combine modifier reads it back…): a

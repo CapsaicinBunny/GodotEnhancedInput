@@ -33,8 +33,32 @@ public sealed class TriggerMemory
     /// <summary>A four-component value remembered from an earlier tick.</summary>
     public Vector4 PreviousValue4;
 
-    /// <summary>Free slot for custom triggers.</summary>
+    /// <summary>Free slot for custom triggers (see <see cref="GetCustom{T}"/> for a typed way to use it).</summary>
     public object Custom;
+
+    /// <summary>
+    /// This memory's custom state as a <typeparamref name="T"/>, created the first time (and again after a
+    /// <see cref="Reset"/>, which drops it). Keep a trigger's own state in one class and read it with this, as a
+    /// modifier does with <see cref="ModifierMemory.GetCustom{T}"/>.
+    /// </summary>
+    /// <remarks>
+    /// A <see cref="Custom"/> of another type is replaced: one trigger owns its memory. A dropped or replaced state is
+    /// not disposed; hold nothing in it that needs releasing.
+    /// </remarks>
+    public T GetCustom<T>() where T : class, new()
+    {
+        if (Custom is T state) return state;
+        state = new T();
+        Custom = state;
+        return state;
+    }
+
+    /// <summary>This memory's custom state if it is a <typeparamref name="T"/> (false before the first <see cref="GetCustom{T}"/> and after a reset).</summary>
+    public bool TryGetCustom<T>(out T state) where T : class
+    {
+        state = Custom as T;
+        return state != null;
+    }
 
     /// <summary>A whole structured value remembered from an earlier tick (fields, flags and phase).</summary>
     public ActionValue PreviousSample;

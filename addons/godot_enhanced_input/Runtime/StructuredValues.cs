@@ -308,6 +308,10 @@ public static class ValueFields
     /// <summary>Resolves <see cref="ValueField.Primary"/> to the kind's primary field.</summary>
     public static ValueField Resolve(ActionValueKind kind, ValueField field) => field == ValueField.Primary ? PrimaryOf(kind) : field;
 
+    /// <summary>A set of fields with <see cref="ValueField.Primary"/> (if in it) replaced by the kind's primary field.</summary>
+    internal static ValueField ResolveSet(ActionValueKind kind, ValueField fields)
+        => (fields & ValueField.Primary) == 0 ? fields : (fields & ~ValueField.Primary) | PrimaryOf(kind);
+
     /// <summary>Whether a kind has a field.</summary>
     public static bool Has(ActionValueKind kind, ValueField field) => field != ValueField.None && (Of(kind) & field) == field;
 

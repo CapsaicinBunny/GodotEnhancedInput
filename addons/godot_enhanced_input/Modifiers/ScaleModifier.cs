@@ -95,7 +95,8 @@ public partial class ScaleModifier : InputModifier
         ActionValueKind.Pose2D or ActionValueKind.Pose3D => ValueField.Position | ValueField.Velocity | ValueField.AngularVelocity,
         ActionValueKind.Ray3D => ValueField.Direction | ValueField.Origin,
         ActionValueKind.Skeleton => ValueField.Position,
-        ActionValueKind.TouchContact or ActionValueKind.PenSample => ValueField.Position | ValueField.Delta | ValueField.Velocity | ValueField.Pressure,
+        ActionValueKind.TouchContact => ValueField.Position | ValueField.Delta | ValueField.Velocity | ValueField.Pressure,
+        ActionValueKind.PenSample => ValueField.Position | ValueField.Delta | ValueField.Pressure,   // a pen sample has no velocity
         _ => base.SupportedFieldsFor(kind),
     };
 

@@ -451,7 +451,6 @@ internal partial class InputPlayer
     {
         var kind = value.Kind;
         var v = value.GetField(field);
-        var (_, _, count) = ValueFields.Slot(kind, field);
         if (modifier.TreatsAsRotation(field))
         {
             // A rotation lane of all zero is no rotation (not reported), not the identity: rotation modifiers leave it so.
@@ -475,8 +474,7 @@ internal partial class InputPlayer
         }
         else
         {
-            var fieldKind = count switch { 1 => ActionValueKind.Axis1D, 2 => ActionValueKind.Axis2D, 4 => ActionValueKind.Axis4D, _ => ActionValueKind.Axis3D };
-            v = modifier.Run(v, ModifierEvaluation(fieldKind, memory, NatureOf(field, nature)));
+            v = modifier.Run(v, ModifierEvaluation(modifier.ContextKindFor(kind, field), memory, NatureOf(field, nature)));
         }
         if (field == ValueField.Direction)
         {
