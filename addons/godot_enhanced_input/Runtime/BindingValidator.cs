@@ -313,7 +313,15 @@ public static class BindingValidator
     /// <summary>Modifiers and triggers pointed at fields the kind does not have, or that cannot change them.</summary>
     private static void CheckFields(ActionValueKind kind, Godot.Collections.Array<InputModifier> modifiers, Godot.Collections.Array<InputTrigger> triggers, AddIssue add)
     {
-        if (!ValueFields.IsStructured(kind)) return;
+        if (!ValueFields.IsStructured(kind))
+        {
+            // A numeric kind has only the whole value: a modifier either takes it or is skipped.
+            if (modifiers != null)
+                for (int m = 0; m < modifiers.Count; m++)
+                    if (modifiers[m] is { } modifier && !modifier.SupportsValueKind(kind))
+                        add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} does not work on {kind} values (it is skipped).", $"modifier {m + 1}");
+            return;
+        }
         if (modifiers != null)
             for (int m = 0; m < modifiers.Count; m++)
             {
@@ -832,15 +840,24 @@ public static class BindingValidator
                 add(IssueSeverity.Warning, IssueRules.UnknownOption, $"Option \"{branch.Option}\" is not one of {action.Name}'s options (Then never runs).", at);
         }
         if (!cases)
-            for (int i = 0; i < branch.Then.Count; i++) CheckModifier(branch.Then[i], $"{at} then {i + 1}", self, bound, add);
+            for (int i = 0; i < branch.Then.Count; i++) CheckNested(branch.Then[i], $"{at} then {i + 1}");
         else
             for (int c = 0; c < branch.Cases.Count; c++)
             {
                 var modifiers = branch.Cases[c]?.Modifiers;
                 if (modifiers == null) continue;
-                for (int i = 0; i < modifiers.Count; i++) CheckModifier(modifiers[i], $"{at} case {c + 1}.{i + 1}", self, bound, add);
+                for (int i = 0; i < modifiers.Count; i++) CheckNested(modifiers[i], $"{at} case {c + 1}.{i + 1}");
             }
-        for (int i = 0; i < branch.Else.Count; i++) CheckModifier(branch.Else[i], $"{at} else {i + 1}", self, bound, add);
+        for (int i = 0; i < branch.Else.Count; i++) CheckNested(branch.Else[i], $"{at} else {i + 1}");
+
+        // A branch skips a nested modifier that does not take the value's kind. On a numeric action that kind is the
+        // action's; on a structured one it is the field's (a number, a vector or a rotation), checked at run time.
+        void CheckNested(InputModifier modifier, string where)
+        {
+            CheckModifier(modifier, where, self, bound, add);
+            if (modifier != null && self != null && !ValueFields.IsStructured(self.ValueKind) && !modifier.SupportsValueKind(self.ValueKind))
+                add(IssueSeverity.Error, IssueRules.UnsupportedModifier, $"{InputProfiler.NameOf(modifier)} inside a Branch modifier does not work on {self.ValueKind} values (it is skipped).", where);
+        }
     }
 
     // Actions that read each other in a loop (a chord on one reads the other, whose Combine modifier reads it back…): a

@@ -659,8 +659,9 @@ internal partial class InputPlayer : IChannelMask
     private readonly record struct LimitedConsumption(SourceKey Key, int Rank, ControllerTypes Controllers);
 
     /// <summary>
-    /// Runs a modifier chain on a numeric value, in order (an Integer action skips the modifiers that cannot take
-    /// whole numbers). With <paramref name="stages"/> (profiling), each step's output is recorded there too.
+    /// Runs a modifier chain on a numeric value, in order, skipping the modifiers that do not support the action's kind
+    /// (<see cref="InputModifier.SupportsValueKind"/>; <see cref="BindingValidator"/> reports them). With
+    /// <paramref name="stages"/> (profiling), each step's output is recorded there too.
     /// </summary>
     private Vector4 ApplyModifiers(IList<InputModifier> modifiers, ModifierMemory[] memories, Vector4 value, ActionValueKind kind, ValueNature nature, List<ProfiledModifierStage> stages = null)
     {
@@ -669,7 +670,7 @@ internal partial class InputPlayer : IChannelMask
         {
             var modifier = modifiers[i];
             if (modifier == null) continue;
-            if (kind == ActionValueKind.Integer && !modifier.SupportsValueKind(kind))
+            if (!modifier.SupportsValueKind(kind))
             {
                 TraceModifier(stages, modifier, value, skipped: true);
                 continue;

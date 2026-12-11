@@ -7,6 +7,14 @@ namespace GodotEnhancedInput;
 /// Per-binding, per-player memory a modifier may keep between ticks. Modifier resources are shared,
 /// so anything that changes over time belongs here, never in the resource.
 /// </summary>
+/// <remarks>
+/// The memory is reset (<see cref="Reset"/>: everything forgotten, <see cref="Custom"/> dropped) when its binding's
+/// input is cut off rather than released (a device lost, for one), while the binding is hidden (a blocking context, a
+/// pause, a disabled mapping) and, for an action's own modifiers, when the action is cut off with no input left or all
+/// its bindings are hidden. A binding whose source or stages change gets a new memory. A modifier never needs to clear
+/// it itself on those occasions; it starts again from a fresh memory. An ordinary release does not reset it:
+/// smoothing, for one, follows the value back to zero.
+/// </remarks>
 public sealed class ModifierMemory
 {
     /// <summary>The value this modifier produced last tick.</summary>
@@ -30,15 +38,39 @@ public sealed class ModifierMemory
     /// <summary>Where the next sample goes.</summary>
     public int SampleIndex;
 
-    /// <summary>Free slot for custom modifiers.</summary>
+    /// <summary>Free slot for custom modifiers (see <see cref="GetCustom{T}"/> for a typed way to use it).</summary>
     public object Custom;
 
-    /// <summary>A copy: its arrays are copied too; <see cref="Custom"/> is the same object (a custom modifier's own).</summary>
+    /// <summary>
+    /// This memory's custom state as a <typeparamref name="T"/>, created the first time (and again after a
+    /// <see cref="Reset"/>, which drops it). Keep a modifier's own state in one class and read it with this.
+    /// </summary>
+    /// <remarks>A <see cref="Custom"/> of another type is replaced: one modifier owns its memory.</remarks>
+    public T GetCustom<T>() where T : class, new()
+    {
+        if (Custom is T state) return state;
+        state = new T();
+        Custom = state;
+        return state;
+    }
+
+    /// <summary>This memory's custom state if it is a <typeparamref name="T"/> (false before the first <see cref="GetCustom{T}"/> and after a reset).</summary>
+    public bool TryGetCustom<T>(out T state) where T : class
+    {
+        state = Custom as T;
+        return state != null;
+    }
+
+    /// <summary>
+    /// A copy: its arrays are copied too. <see cref="Custom"/> is cloned when it implements <see cref="ICloneable"/>,
+    /// otherwise it is the same object (implement <see cref="ICloneable"/> on a custom state for copies that do not share it).
+    /// </summary>
     public ModifierMemory Copy()
     {
         var copy = (ModifierMemory)MemberwiseClone();
         copy.Samples = (Vector3[])Samples?.Clone();
         copy.Samples4 = (Vector4[])Samples4?.Clone();
+        if (Custom is ICloneable cloneable) copy.Custom = cloneable.Clone();
         return copy;
     }
 
@@ -173,16 +205,27 @@ public abstract partial class InputModifier : Resource
         => kind == ActionValueKind.Custom ? ValueField.Primary | ValueField.Lane1 | ValueField.Lane2 | ValueField.Lane3   // a device's own numbers
             : ValueFields.IsStructured(kind) ? ValueField.None : ValueField.Primary;
 
-    /// <summary>Whether this modifier can be used on actions of a kind at all.</summary>
-    public bool SupportsValueKind(ActionValueKind kind) => SupportedFieldsFor(kind) != ValueField.None;
+    /// <summary>
+    /// Whether this modifier can be used on actions of a kind at all: for a numeric kind, whether
+    /// <see cref="SupportedFieldsFor"/> includes <see cref="ValueField.Primary"/> (the whole value); for a structured
+    /// kind, whether it names at least one field the kind has. The runtime skips a modifier on a kind it does not
+    /// support, and <see cref="BindingValidator"/> reports it.
+    /// </summary>
+    public bool SupportsValueKind(ActionValueKind kind)
+        => ValueFields.IsStructured(kind) ? (ValueFields.ResolveSet(kind, SupportedFieldsFor(kind)) & ValueFields.Of(kind)) != ValueField.None
+            : (SupportedFieldsFor(kind) & ValueField.Primary) != ValueField.None;
 
-    /// <summary>Whether this modifier changes a field of a kind (<see cref="ValueField.Primary"/> resolved to the kind's first field).</summary>
+    /// <summary>
+    /// Whether this modifier changes a field of a kind (<see cref="ValueField.Primary"/> resolved to the kind's first field).
+    /// A numeric kind has only the whole value: <see cref="ValueField.Primary"/> or <see cref="ValueField.None"/>, as
+    /// <see cref="SupportsValueKind"/> says.
+    /// </summary>
     public bool Supports(ActionValueKind kind, ValueField field)
     {
         if (!ValueFields.IsStructured(kind))
             return (field == ValueField.Primary || field == ValueField.None) && SupportsValueKind(kind);
         var resolved = ValueFields.Resolve(kind, field);
-        return ValueFields.Has(kind, resolved) && (SupportedFieldsFor(kind) & resolved) == resolved;
+        return ValueFields.Has(kind, resolved) && (ValueFields.ResolveSet(kind, SupportedFieldsFor(kind)) & resolved) == resolved;
     }
 
     /// <summary>
@@ -217,26 +260,38 @@ public abstract partial class InputModifier : Resource
     }
 
     /// <summary>
-    /// Returns the changed value for the first three components. Most modifiers only override this;
-    /// the fourth component (W of a 4D value or a quaternion) then passes through unchanged.
+    /// The three-component shorthand: returns the changed X, Y and Z, and W (of a 4D value or a quaternion) passes
+    /// through unchanged. Kept for modifiers that only ever see vectors up to 3D; a new modifier should override
+    /// <see cref="Apply(Vector4, in ModifierContext)"/> instead.
     /// </summary>
     public virtual Vector3 Apply(Vector3 value, in ModifierContext context) => value;
 
     /// <summary>
-    /// Returns the changed value for all four components. The default applies
-    /// <see cref="Apply(Vector3, in ModifierContext)"/> to X, Y and Z and keeps W. Override for modifiers that
-    /// need all four (4D vectors, quaternions).
+    /// What the modifier does: returns the changed value for all four components. This is the one the pipeline calls
+    /// (through <see cref="Run(Vector4, in ModifierContext)"/>) and the one a new modifier overrides. The default applies
+    /// <see cref="Apply(Vector3, in ModifierContext)"/> to X, Y and Z and keeps W.
     /// </summary>
+    /// <remarks>
+    /// A new modifier needs only this one. Apply is never called for a disabled modifier. On a numeric action it is
+    /// called only when the action's kind is supported (<see cref="SupportsValueKind"/>); on a structured action, only
+    /// for a field it supports (<see cref="Supports"/>), and then <see cref="ModifierContext.Kind"/> is the field's own
+    /// kind (<see cref="ActionValueKind.Axis1D"/> to <see cref="ActionValueKind.Axis4D"/>, or
+    /// <see cref="ActionValueKind.Quaternion"/> for a field handed over as a rotation). A
+    /// <see cref="ActionValueKind.Quaternion"/> action's value is made a unit rotation again once all its modifiers ran.
+    /// </remarks>
     public virtual Vector4 Apply(Vector4 value, in ModifierContext context)
     {
         var xyz = Apply(new Vector3(value.X, value.Y, value.Z), context);
         return new Vector4(xyz.X, xyz.Y, xyz.Z, value.W);
     }
 
-    /// <summary>Applies this modifier if it is enabled.</summary>
+    /// <summary>
+    /// Applies this modifier if it is <see cref="Enabled"/> (otherwise the value as it is). Call this, not Apply, to run a
+    /// modifier from code — another modifier's chain, a tool, a test; override Apply, not this, to write one.
+    /// </summary>
     public Vector4 Run(Vector4 value, in ModifierContext context) => Enabled ? Apply(value, context) : value;
 
-    /// <summary>Applies this modifier to a three-component value if it is enabled.</summary>
+    /// <summary>Applies this modifier to a three-component value if it is enabled (W is zero going in and dropped coming out).</summary>
     public Vector3 Run(Vector3 value, in ModifierContext context)
     {
         if (!Enabled) return value;

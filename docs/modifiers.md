@@ -13,7 +13,7 @@ one modifier resource can be shared.
 | `DeadzoneModifier` | Below `Lower` → 0; between `Lower` and `Upper` → stretched to 0…1; above `Upper` → 1. **Axial** works per component, **Radial** on the vector's length. With **`Adaptive`** it learns where a drifting stick rests and how much it jitters there, and centres a radial deadzone on that point with a radius just above the jitter (between `MinDeadzone` and `MaxDeadzone`); it learns only while the stick rests near the centre and still. | `Shape`, `Lower`, `Upper`, `LowerSetting`; `Adaptive`, `MinDeadzone`, `MaxDeadzone`, `LearnRadius`, `LearnRate`, `Margin`, `RestSeconds`, `StillThreshold`, `MaxCenterOffset`, `FreezeLearning` |
 | `ScaleModifier` | Multiplies per component (sensitivity, axis weighting). Also, when on: by `ReferenceDpi / screen DPI` (**`ByScreenDpi`**: the same hand movement turns the camera equally on any screen; `user.View.ScreenDpiOverride` wins), by `tan(fov/2) / tan(reference/2)` of the view camera (**`ByFieldOfView`**: aiming feels the same zoomed), by the tick's delta time (**`ByDeltaTime`**: a rate into a per-tick amount; delta sources are left alone unless `ScaleDeltaValues`). Put a delta-time scale on the held inputs' bindings when an action mixes them with mouse motion: on the action it cannot tell them apart and slows the mouse too (the validator warns). | `Scale`, `ScaleW`, `ByScreenDpi`, `ReferenceDpi` (96), `ByFieldOfView`, `ReferenceFov` (75), `ByDeltaTime`, `ScaleDeltaValues` |
 | `NegateModifier` | Flips the sign of the chosen components: "invert Y" in a settings menu (X becomes −X). Swapping X and Y is `SwizzleModifier`. | `X`, `Y`, `Z` |
-| `SwizzleModifier` | Reorders or swaps components (`XYZ`, `YXZ`, `XZY`, `ZYX`, `YZX`, `ZXY`). A key feeds X; `YXZ` puts it on Y. | `Order` |
+| `SwizzleModifier` | Reorders or swaps components (`XYZ`, `YXZ`, `XZY`, `ZYX`, `YZX`, `ZXY`). A key feeds X; `YXZ` puts it on Y. The named orders leave W; **`Custom`** picks all four from `Components`, each the index of the component it takes (0 = X … 3 = W; any other number gives zero): `(3, 0, 1, 2)` moves W to the front, `(0, 1, -1, -1)` keeps X and Y only. | `Order`, `Components` |
 | `SmoothingModifier` | **Average** or **Median** (single spikes ignored) of the last N ticks; **Exponential** follow at a rate per second (a low-pass); **RateLimit**: at most `MaxRate` units per second (with `ReturnRate`, a different rate back towards the centre: keyboard steering that reaches full lock in 0.3 s and centres in 0.1 s; crossing from one side to the other returns at `ReturnRate`, then rises at `MaxRate`); **HighPass**: the input minus its slow drift (a creeping bias fades); **Adaptive** (a 1€ filter): steady at rest, quick in a fast move — for pointers, aim and tracked values. Rotations (quaternion actions, a pose's rotation, a ray's direction) are followed along the shortest arc. Works on poses, rays, contacts and pens too. **`Predict`** (seconds) moves the output on by its estimated velocity, making up for the lag smoothing adds — for tracked hands and pointers (values, not rotations; not HighPass). | `Mode`, `Samples`, `Rate`, `MaxRate`, `ReturnRate`, `MinCutoff`, `SpeedResponse`, `Predict` |
 | `CurveModifier` | Remaps each component through a response curve: a Godot `Curve` (Bezier, straight pieces; sampled at the magnitude with the sign kept, or at the signed value when `Symmetric` is off), or with **`Shape` Exponent** `sign(v)·|v|^e` (>1 fine control near the centre, <1 boosts small inputs). **`Radial`** shapes the vector's length instead (with `CurveX` or `Exponent.X`) and keeps its direction — for sticks, whose diagonals a per-axis curve bends towards the axes; a 4D value's length includes W. | `Shape`, `CurveX`, `CurveY`, `CurveZ`, `Symmetric`, `Exponent`, `Radial` |
 | `NormalizeModifier` | **Unit**: scales to unit length; very short vectors become zero. With `OnlyIfLonger`, only shortens vectors longer than 1 (stops fast diagonals without changing analog magnitudes). Or a stick's gate shape, on X and Y (Z passes through): **CircleToSquare** — a full diagonal of a round gate reaches (1, 1), as fast on each axis as straight; **SquareToCircle** — a square gate's (or keys') corner comes onto the circle, so diagonals are not faster. | `Mode`, `MinLength`, `OnlyIfLonger` |
@@ -76,6 +76,39 @@ whether a pose is tracked. Enum actions take no modifiers. To support structured
 override `SupportedFieldsFor(kind)` (and `WorksOnRotations`, or `TreatsAsRotation(field)` per field, if it works on
 rotations).
 
+## Which kinds a modifier works on
+
+Every modifier says which value kinds it works on with `SupportedFieldsFor(kind)`: `Primary` for a numeric kind (the
+whole value), the fields it can change for a structured one. `SupportsValueKind(kind)` and `Supports(kind, field)` are
+read from it and nothing else, and every part of the plug-in follows them alike:
+
+- **the runtime** runs a modifier only on a kind it supports, numeric or structured, and skips it otherwise (the
+  profiler shows it as skipped);
+- **the validator** reports a modifier on a kind it does not support (*Modifier cannot apply*), on a binding or on the
+  action, for numeric and structured actions alike, and inside a `BranchModifier` on a numeric action (on a structured
+  one, a branch's modifiers see the field's own kind, a number, a vector or a rotation, and skip what does not fit);
+- **the editor** offers a modifier type only for the kinds it supports, and a sequence graph warns about a modifier
+  wired into a step whose value it cannot take.
+
+A modifier never claims a field its kind does not have (a pen sample has no velocity, so no modifier offers one there).
+Triggers look at the whole value, except those that measure one quantity (`ThresholdTrigger`, `DistanceTrigger`,
+`FlickTrigger`, `ReleaseVelocityTrigger`): their `Field` picks it on a structured action, and the validator warns when
+the kind does not have that field (the trigger then reads zero).
+
+On a `Quaternion` action every modifier gives a rotation or none: whatever the modifiers do to the four numbers, the
+action's value is made a unit quaternion again (a zero result stays no rotation). Only the rotation-aware modifiers listed
+under [Rotations](#rotations) treat the value as a rotation; the others work on the raw numbers.
+
+## Four components
+
+A modifier works on four components (X, Y, Z, W). On a 4D action, W is changed only by the modifiers that work on all
+four: `ScaleModifier` (`ScaleW`), `NegateModifier` (`W`), `CurveModifier` (**Radial**), `NormalizeModifier` (**Unit**),
+`RotationOffsetModifier` (a non-zero offset turns the value as a quaternion),
+`DeadzoneModifier` (unless **Adaptive**, which works on a stick's X and Y), `DifferentiateModifier`, `SpringDamperModifier`, `LatchModifier`,
+`CombineModifier`, `BranchModifier`, `RotationConvertModifier` and `SwizzleModifier` (**Custom** order). The others —
+Acceleration, AntiDeadzone, Calibration, Clamp, GyroCalibration, Hysteresis, Integrate, PointerSpace, Quantize, Remap,
+Sensitivity, Smoothing (outside rotations), ViewRelative and WorldAxes — change X, Y and Z and leave W as it is.
+
 `FieldMaskModifier` works on the whole value instead: it drops the fields in `Fields` (a pose's rotation, a contact's
 pressure, a ray's origin) — they read as zero and their tracking flag is cleared, so a pose without its rotation reads
 as position-only. It is offered for structured actions only.
@@ -125,8 +158,41 @@ see [opposing inputs](sources-and-devices.md#opposing-inputs).
 
 To snap a stick to eight directions, add a Quantize modifier in **Directions** mode and set **Directions** to 8. For custom C# behavior, override `InputModifier.Apply`. Preserve the zero vector, snap the input angle in increments of π/4, and return a vector at that angle with the original magnitude.
 
+Override **`Apply(Vector4 value, in ModifierContext context)`**: it is the one the pipeline calls and it sees all four
+components. `Apply(Vector3, …)` is the older shorthand for modifiers that only ever change X, Y and Z (W then passes
+through); a new modifier needs only the four-component one. **`Run`** is for calling a modifier, not for writing one: it applies the
+modifier only when it is `Enabled`, which is what the pipeline does; call `Run` when you chain modifiers yourself (a tool,
+a test, another modifier).
+
+Override `SupportedFieldsFor(kind)` to say which kinds your modifier works on (see
+[above](#which-kinds-a-modifier-works-on)): by default every numeric kind and the lanes of a custom value.
+
 Mark it `[Tool]` and it appears in the Inspector's *Add Modifier…* menu. Leave out `[GlobalClass]`
 unless you also want it in *Create New Resource*.
 
 `context` gives the action's value kind, the tick's delta, the player and a `ModifierMemory` for
-anything that must survive between ticks (never store it in fields of the resource).
+anything that must survive between ticks (never store it in fields of the resource). Keep your own state in one class
+and read it with `context.Memory.GetCustom<MyState>()`: it is created the first time and kept per binding and per
+player; `TryGetCustom<MyState>(out var state)` reads it without creating it. A tick may evaluate a modifier more than
+once (every step of a tick); `context.IsFrameSample` is true on the tick's last.
+
+The memory starts over by itself (everything forgotten, the custom state dropped) when the binding's input is cut off
+rather than released (a device lost), while the binding is hidden (a blocking context, a pause, a disabled mapping)
+and, for an action's own modifiers, when the action is cut off with no input left or all its bindings are hidden. A
+binding whose source or modifier list changes gets a new memory. An ordinary release does not reset it. Diagnostics hand out copies of a memory (`InputUser.Diagnostics`); make the custom state `ICloneable` if a copy
+must not share it with the live one.
+
+```csharp
+[Tool]
+public partial class PeakHoldModifier : InputModifier
+{
+    private sealed class Peak { public float Value; }
+
+    public override Vector4 Apply(Vector4 value, in ModifierContext context)
+    {
+        var peak = context.Memory.GetCustom<Peak>();
+        peak.Value = Mathf.Max(peak.Value - (float)context.Delta, value.Length());   // falls one unit per second
+        return value.Length() > 0f ? value.Normalized() * peak.Value : value;
+    }
+}
+```

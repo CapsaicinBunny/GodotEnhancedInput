@@ -3949,7 +3949,9 @@ sealed class GodotEnhancedInput.ModifierMemory
   public Godot.Vector4 Previous4
   public Godot.Vector4[] Samples4
   public GodotEnhancedInput.ModifierMemory Copy()
+  public T GetCustom<T>() where T : class, new()
   public bool HasPrevious
+  public bool TryGetCustom<T>(out T state) where T : class
   public int SampleCount
   public int SampleIndex
   public object Custom
@@ -4962,8 +4964,11 @@ sealed class GodotEnhancedInput.StructuredReadMemory
   public void Reset()
 class GodotEnhancedInput.SwizzleModifier : GodotEnhancedInput.InputModifier
   public .ctor()
+  public Godot.Vector4I Components { get; set; }
   public GodotEnhancedInput.SwizzleOrder Order { get; set; }
   public override Godot.Vector3 Apply(Godot.Vector3 v, in GodotEnhancedInput.ModifierContext context)
+  public override Godot.Vector4 Apply(Godot.Vector4 value, in GodotEnhancedInput.ModifierContext context)
+  public override void _ValidateProperty(Godot.Collections.Dictionary property)
 enum GodotEnhancedInput.SwizzleOrder : int
   XYZ = 0
   YXZ = 1
@@ -4971,6 +4976,7 @@ enum GodotEnhancedInput.SwizzleOrder : int
   ZYX = 3
   YZX = 4
   ZXY = 5
+  Custom = 6
 class GodotEnhancedInput.TapTrigger : GodotEnhancedInput.InputTrigger
   protected override GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
   public .ctor()
