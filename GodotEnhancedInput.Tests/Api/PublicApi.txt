@@ -3653,6 +3653,7 @@ sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionPrompt> List(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null, GodotEnhancedInput.JoypadStyle? style = null)
   public bool HasOtherJoypad(int except)
   public bool has_other_joypad(int except)
+  public bool refresh()
   public bool set_icon_set(GodotEnhancedInput.PromptIconSet icons)
   public bool set_joy_axis_threshold(float threshold)
   public bool set_joypad_style_override(Godot.Variant style)
@@ -3674,6 +3675,7 @@ sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public string bbcode(Godot.Variant action, int height)
   public string text(Godot.Variant action)
   public ulong Version { get; }
+  public void Refresh()
 delegate GodotEnhancedInput.InputUserPrompts.ChangedEventHandler() -> void
 delegate GodotEnhancedInput.InputUserPrompts.InputDeviceChangedEventHandler(GodotEnhancedInput.InputDeviceKind kind, int joypad) -> void
 sealed class GodotEnhancedInput.InputUserRebinding : Godot.RefCounted

@@ -65,6 +65,7 @@ internal partial class InputPlayer
     private void OnProfileChanged()
     {
         _planDirty = true;
+        InvalidatePrompts();
         _planChangeReason = InputEndReason.BindingChanged;
         EmitSignal(SignalName.BindingsChanged);
         ApplyProfileLayout();

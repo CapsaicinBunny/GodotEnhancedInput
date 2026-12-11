@@ -26,6 +26,7 @@ internal partial class InputPlayer
             if (ReferenceEquals(_activeMode, value)) return;
             _activeMode = value;
             _planDirty = true;
+            InvalidatePrompts();
             _planChangeReason = InputEndReason.ModeChanged;
             EmitSignal(SignalName.ModeChanged, value);
         }

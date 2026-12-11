@@ -43,9 +43,12 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// override, the icon set or the configuration that supplies it, the devices the user's route gives it, and a
     /// device connecting or disconnecting. It can be raised when the text stays the same. A change made between ticks
     /// is raised at the end of the next tick; the reads (<see cref="Text"/>, <see cref="List"/>...) answer for the
-    /// change at once. Not seen: Godot's InputMap edited (InputMap action sources), the OS keyboard layout switched,
-    /// a source, the configuration's icons or the host's device profiles edited in place; call
-    /// <see cref="InputUser.RefreshBindings"/> after one. Handlers run like action callbacks (a Close from one finishes
+    /// change at once. Also raised for an edit to a chord: a condition trigger or a trigger group turned on or off,
+    /// its condition, mode or role, or the action a condition requires (any user's prompts, as those resources may be
+    /// shared). Not seen: Godot's InputMap edited (InputMap action sources), the OS keyboard layout switched, an icon set
+    /// or the host's device profiles edited in place, a group's trigger list edited in place (call <see cref="Refresh"/>),
+    /// and a source edited in place (call <see cref="InputUser.RefreshBindings"/>). A change made by a handler is
+    /// raised at the end of the next tick. Handlers run like action callbacks (a Close from one finishes
     /// when the tick ends). Like <see cref="InputDeviceChanged"/>, the handlers belong to this object: disposing it
     /// drops them (unlike <see cref="DeviceSwitched"/>, kept with the user).
     /// </summary>
@@ -56,6 +59,15 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// value it drew with. 0 on a closed user.
     /// </summary>
     public ulong Version => _a.Reading?.PromptsVersion ?? 0;
+
+    /// <summary>
+    /// Raises <see cref="Changed"/> at the end of the next tick, for a change the user's prompts cannot see: Godot's
+    /// InputMap edited, the OS keyboard layout switched, an icon set or device profile edited in place. Rebuilds no
+    /// bindings (after editing a source in place, use <see cref="InputUser.RefreshBindings"/>, which also raises it).
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The user is closed.</exception>
+    [UserChange]
+    public void Refresh() => _a.Changing().InvalidatePrompts();
 
     /// <summary>Raised when the kind of device the user last used deliberately changed (and the joypad, for a pad).</summary>
     [Signal] public delegate void InputDeviceChangedEventHandler(InputDeviceKind kind, int joypad);
@@ -196,6 +208,15 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// <summary>GDScript: how many times <c>Changed</c> was raised (see <see cref="Version"/>).</summary>
     [UserRead]
     public long get_version() => (long)Version;
+
+    /// <summary>GDScript: raises <c>Changed</c> at the end of the next tick (see <see cref="Refresh"/>). False, with an error, on a closed user.</summary>
+    [UserChange]
+    public bool refresh()
+    {
+        if (!_a.Open("refresh")) return false;
+        Refresh();
+        return true;
+    }
 
     /// <summary>GDScript: the icon set.</summary>
     [UserRead]

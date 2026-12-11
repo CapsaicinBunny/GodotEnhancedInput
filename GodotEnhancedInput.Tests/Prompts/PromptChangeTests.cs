@@ -193,6 +193,145 @@ public sealed class PromptChangeTests
     }
 
     [Fact]
+    public void AChordEdited_InPlace_IsSignaled_WithTheNewText()
+    {
+        using var s = new Setup();
+        var sprint = Make.Action("prompt_change_sprint");
+        var crouch = Make.Action("prompt_change_crouch");
+        var dash = Make.Action("prompt_change_dash");
+        var roll = Make.Action("prompt_change_roll");
+        var held = ActionTriggeredCondition.Of(sprint);
+        var chord = new ConditionTrigger { Condition = held };
+        var inner = new ConditionTrigger { Condition = ActionTriggeredCondition.Of(sprint) };
+        var group = TriggerGroup.Of(TriggerGroupMode.All, new PressedTrigger(), inner);
+        s.User.PushContext(Make.Context("chords",
+            Make.Bind(sprint, Key.Shift), Make.Bind(crouch, Key.C),
+            Make.Bind(dash, Key.Space, chord), Make.Bind(roll, Key.R, group)));
+        s.Host.Tick(Rig.Dt);
+        Assert.Equal("Shift + Space", s.User.Prompts.Text(dash));
+        Assert.Equal("Shift + R", s.User.Prompts.Text(roll));
+
+        var cases = new (string What, Action Change, EnhancedInputAction Action, string Text)[]
+        {
+            ("the chord turned off", () => chord.Enabled = false, dash, "Space"),
+            ("and on again", () => chord.Enabled = true, dash, "Shift + Space"),
+            ("its required action", () => held.Action = crouch, dash, "C + Space"),
+            ("its condition", () => chord.Condition = ActionHeldCondition.Of(sprint), dash, "Shift + Space"),
+            ("its mode", () => chord.Mode = ConditionTriggerMode.Block, dash, "Space"),
+            ("a group made a blocker", () => group.GroupRole = TriggerRole.Blocker, roll, "R"),
+            ("an explicit group again", () => group.GroupRole = TriggerRole.Explicit, roll, "Shift + R"),
+            ("the group turned off", () => group.Enabled = false, roll, "R"),
+            ("the group turned on", () => group.Enabled = true, roll, "Shift + R"),
+            ("a chord inside the group turned off", () => inner.Enabled = false, roll, "R"),
+            ("the group's trigger list replaced", () => group.Triggers = new Godot.Collections.Array<InputTrigger> { new ConditionTrigger { Condition = ActionTriggeredCondition.Of(crouch) } }, roll, "C + R"),
+        };
+        foreach (var (what, change, action, text) in cases)
+        {
+            var (first, second) = s.Count(change);
+            Assert.True(first == 1 && second == 0, $"{what}: raised {first} then {second} times");
+            Assert.True(text == s.User.Prompts.Text(action), $"{what}: reads {s.User.Prompts.Text(action)}");
+        }
+        Assert.True(s.Count(() => chord.Enabled = chord.Enabled).First == 0, "setting the same value is no change");
+    }
+
+    [Fact]
+    public void AContextPushedByAHold_CompletingInTheFrameStep_IsSignaledInThatTick()
+    {
+        using var s = new Setup();
+        var openMenu = Make.Action("prompt_change_hold_menu");
+        s.Game.Add(openMenu, InputSource.ForKey(Key.M)).Triggers.Add(new HoldTrigger { HoldSeconds = 0.1f });
+        s.Host.Tick(Rig.Dt);
+        s.Raised = 0;
+        bool pushed = false;
+        string seen = null;
+        s.User.Prompts.Changed += () => seen = s.User.Prompts.Text(s.Jump);
+        s.User.ActionTriggered += action =>
+        {
+            if (action != openMenu || pushed) return;
+            pushed = true;
+            s.User.PushContext(s.Menu, priority: 100);
+        };
+
+        s.User.Feed(Rig.KeyEvent(Key.M, true));
+        s.Host.Tick(Rig.Dt);   // the press: the hold starts
+        s.Raised = 0;
+        int ticks = 0;
+        while (!pushed && ticks++ < 30) s.Host.Tick(Rig.Dt);   // no event: the hold completes in a frame step
+        Assert.True(pushed, "the hold completed");
+        Assert.Equal(1, s.Raised);
+        Assert.Equal("Enter / Space", seen);
+    }
+
+    [Fact]
+    public void AChangeMadeByAHandler_IsSignaledInTheNextTick_NotAgainInThisOne()
+    {
+        using var s = new Setup();
+        ulong version = s.User.Prompts.Version;
+        var versions = new List<ulong>();
+        int calls = 0;
+        s.User.Prompts.Changed += () =>
+        {
+            versions.Add(s.User.Prompts.Version);
+            if (calls++ == 0) s.User.Prompts.IconSet = new PromptIconSet();   // a change of its own
+        };
+        s.User.PushContext(s.Menu);
+        s.Host.Tick(Rig.Dt);
+        Assert.Equal(1, s.Raised);
+        s.Host.Tick(Rig.Dt);
+        Assert.Equal(2, s.Raised);
+        s.Host.Tick(Rig.Dt);
+        Assert.Equal(2, s.Raised);
+        Assert.Equal(new[] { version + 1, version + 2 }, versions);
+    }
+
+    [Fact]
+    public void Refresh_RaisesItOnce_WithoutRebuildingBindings()
+    {
+        using var s = new Setup();
+        int compiles = s.User.State.Runtime.PlanCompileCount;
+        var (first, second) = s.Count(() => s.User.Prompts.Refresh());
+        Assert.Equal((1, 0), (first, second));
+        Assert.Equal(compiles, s.User.State.Runtime.PlanCompileCount);
+        var prompts = s.User.Prompts;
+        s.User.Close();
+        Assert.Throws<ObjectDisposedException>(() => prompts.Refresh());
+    }
+
+    [Fact]
+    public void Version_CountsWithoutAnyHandler_AndOutlivesTheWrapper()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var jump = Make.Action("prompt_change_version_jump");
+            var user = host.CreateUser(InputRoute.Manual());   // its prompts object is never asked for until below
+            user.PushContext(Make.Context("game", Make.Bind(jump, Key.Space)));
+            host.Tick(Rig.Dt);
+            user.PushContext(Make.Context("menu", Make.Bind(jump, Key.Enter)));
+            host.Tick(Rig.Dt);
+            host.Tick(Rig.Dt);
+            Assert.Equal(2u, user.Prompts.Version);   // the first plan, then the push
+
+            var old = user.Prompts;
+            int oldCalls = 0, newCalls = 0;
+            old.Changed += () => oldCalls++;
+            old.Dispose();
+            var fresh = user.Prompts;
+            Assert.NotSame(old, fresh);
+            Assert.Equal(2u, fresh.Version);
+            fresh.Changed += () => newCalls++;
+            fresh.Refresh();
+            host.Tick(Rig.Dt);
+            Assert.Equal((0, 1), (oldCalls, newCalls));   // the disposed object's handlers went with it
+            Assert.Equal(3u, fresh.Version);
+        }
+        finally
+        {
+            host.Free();
+        }
+    }
+
+    [Fact]
     public void AJoypadConnecting_OrTheRoutesPads_RaiseIt()
     {
         var host = new EnhancedInput { TickMode = TickMode.Manual, IsMainHost = false };

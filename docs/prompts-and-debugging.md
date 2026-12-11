@@ -56,29 +56,38 @@ changes the tick saw:
 |---|---|
 | Active contexts | pushing or releasing a context (a menu, a vehicle), `SwitchContext`, a configuration's startup contexts |
 | Their bindings | a rebind, a reset, loading a profile, a layout, a mode (binding groups), an edit to an active context, `RefreshBindings` |
+| Chords | a `ConditionTrigger` or `TriggerGroup` turned on or off (`Enabled`), its condition, mode or group role, a group's trigger list replaced, the action an `ActionTriggeredCondition` or `ActionHeldCondition` requires. These resources can be shared, so every user is signaled |
 | The device in use | the user switching between keyboard and mouse, a joypad, touch, or another pad (`InputDeviceChanged`, `DeviceSwitched`) |
 | How it is drawn | `JoypadStyleOverride`, `IconSet`, loading a configuration (its `PromptIcons`) |
 | The user's devices | a route change that gives it other pads or takes its window, a device connecting or disconnecting (its style and button names) |
 
 - It can be raised when the text stays the same (a context pushed with no binding for the action you show);
   redrawing is cheap, or compare with what you drew.
-- The reads (`Text`, `List`, `Icon`, `BBCode`) answer for a change at once. A change made between ticks is
-  signaled at the end of the next tick, so a UI built in the same frame should draw once itself.
+- The reads (`Text`, `List`, `Icon`, `BBCode`) answer for a change at once. A change made during a tick (from an
+  action callback, also one raised in the frame step, such as a hold completing) is signaled at the end of that
+  tick; a change made between ticks at the end of the next one, so a UI built in the same frame should draw once
+  itself.
 - `user.Prompts.Version` (GDScript `get_version()`) counts how often `Changed` was raised: a UI that polls
   instead of connecting compares it with the version it drew.
 - A closed user raises nothing, and its version reads 0.
 - Handlers run as action callbacks do: closing the user from one finishes when its tick returns, and a nested
-  `Tick` is ignored. In C#, `Changed` is a Godot signal of the `user.Prompts` object, like `InputDeviceChanged`:
+  `Tick` is ignored. A change a handler makes (another icon set, another context) is signaled at the end of the
+  next tick, never twice in one. In C#, `Changed` is a Godot signal of the `user.Prompts` object, like `InputDeviceChanged`:
   disposing that object drops its handlers (unlike `DeviceSwitched`, which is kept with the user).
 
-Some changes are **not** seen, because the plugin does not own what changed. After one of them, call
-`user.RefreshBindings()`: prompts are signaled at the end of the next tick.
+Some changes are **not** seen, because the plugin does not own what changed or cannot see an edit in place.
+After one of them, call `user.Prompts.Refresh()` (GDScript `user.prompts.refresh()`): `Changed` is raised at the end
+of the next tick, and no binding is rebuilt.
 
 - Godot's `InputMap` edited (`InputMap.ActionAddEvent` and the like) when a binding reads an `InputMapAction`
   source: its prompt names the action's first event.
 - The OS keyboard layout switched: physical keys are named by what the layout prints on them.
-- An `InputSource` edited in place, the loaded configuration's `PromptIcons` replaced, or the host's
+- A `PromptIconSet` edited in place, the loaded configuration's `PromptIcons` replaced, or the host's
   `DeviceProfiles` (button names) edited.
+- A `TriggerGroup`'s `Triggers` list edited in place (`group.Triggers.Add(...)`; replacing the list is seen).
+
+An `InputSource` edited in place changes what the binding reads, too: call `user.RefreshBindings()`, which also
+raises `Changed`.
 
 The narrower signals stay: `InputDeviceChanged` for the device itself, `Rebinding.BindingsChanged` to save a
 profile, `Layouts.LayoutChanged` and `Modes.ModeChanged` for the settings they show.

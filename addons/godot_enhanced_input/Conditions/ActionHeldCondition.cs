@@ -13,7 +13,19 @@ public partial class ActionHeldCondition : InputCondition
 {
     /// <summary>The action whose input must be held.</summary>
     [Help("The other action whose input must be held (pressed, or pushed past zero), whatever its own triggers say.")]
-    [Export] public EnhancedInputAction Action { get; set; }
+    [Export]
+    public EnhancedInputAction Action
+    {
+        get => _action;
+        set
+        {
+            if (ReferenceEquals(_action, value)) return;
+            _action = value;
+            InputPlayer.ChordResourceEdited();   // the action a chord prompt names
+        }
+    }
+
+    private EnhancedInputAction _action;
 
     /// <summary>A condition on an action being held.</summary>
     public static ActionHeldCondition Of(EnhancedInputAction action) => new() { Action = action };

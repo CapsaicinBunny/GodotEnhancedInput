@@ -41,6 +41,15 @@ internal partial class InputPlayer
 
     private ulong _promptChanges, _promptChangesRaised;
 
+    // Edits to the resources a chord prompt is read from that rebuild no plan (a condition trigger or a trigger group
+    // turned off, its condition or mode, the action a condition requires): counted for every player, compared once
+    // per tick.
+    private static int _chordEdits;
+    private int _chordEditsSeen;
+
+    /// <summary>Notes an edit to a resource a chord prompt is read from (every player's prompts are signaled).</summary>
+    internal static void ChordResourceEdited() => _chordEdits++;
+
     /// <summary>
     /// Notes that something a prompt is read from may have changed: the active contexts or their bindings (rebinds,
     /// layouts, modes and edits arrive through a new plan), the device in use, the joypad style, the icons, or the
@@ -59,6 +68,11 @@ internal partial class InputPlayer
 
     private void RaisePromptsChanged()
     {
+        if (_chordEditsSeen != _chordEdits)
+        {
+            _chordEditsSeen = _chordEdits;
+            _promptChanges++;
+        }
         if (_promptChanges == _promptChangesRaised || CallbacksSuspended) return;
         _promptChangesRaised = _promptChanges;
         PromptsVersion++;
