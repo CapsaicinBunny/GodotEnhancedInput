@@ -64,10 +64,10 @@ public sealed partial class InjectionHandle : RefCounted
 
     /// <summary>
     /// Changes the value given from the next tick on (numbers as in <see cref="InputUser.Inject(EnhancedInputAction, Vector4)"/>).
-    /// False when the handle is not active. A structured action other than an option takes a whole <see cref="ActionValue"/>.
+    /// False when the handle is not active (checked first). A structured action other than an option takes a whole <see cref="ActionValue"/>.
     /// </summary>
     /// <exception cref="ArgumentException">The action is a structured kind numbers cannot make.</exception>
-    public bool Update(Vector4 value) => Update(FromNumbers(Live._action, value));
+    public bool Update(Vector4 value) => Live.Injects && Update(FromNumbers(_action, value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
     public bool Update(bool value) => Update(new Vector4(value ? 1f : 0f, 0f, 0f, 0f));

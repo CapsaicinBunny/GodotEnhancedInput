@@ -41,7 +41,8 @@ internal static class ScriptSamples
     {
         error = null;
         value = default;
-        if (data.TryGetValue("present", out var present) && !present.AsBool())
+        bool sampled = kind is ActionValueKind.Pose3D or ActionValueKind.Pose2D or ActionValueKind.Ray3D or ActionValueKind.TouchContact or ActionValueKind.PenSample;
+        if (sampled && data.TryGetValue("present", out var present) && !present.AsBool())
         {
             value = ActionValue.Zero(kind);
             return true;
@@ -81,7 +82,7 @@ internal static class ScriptSamples
                     Position = Get(data, "position", Vector2.Zero),
                     Delta = Get(data, "delta", Vector2.Zero),
                     Velocity = Get(data, "velocity", Vector2.Zero),
-                    VelocityValid = data.ContainsKey("velocity"),
+                    VelocityValid = data.TryGetValue("velocity_valid", out var velocityValid) ? velocityValid.AsBool() : data.ContainsKey("velocity"),
                     Pressure = Get(data, "pressure", 1f),
                     Phase = phase,
                     TimestampUsec = info.TimestampUsec,
@@ -119,7 +120,7 @@ internal static class ScriptSamples
         phase = ContactPhase.Stationary;
         if (!data.TryGetValue("phase", out var p)) return true;
         if (p.VariantType == Variant.Type.Int && Enum.IsDefined(typeof(ContactPhase), p.AsInt32())) phase = (ContactPhase)p.AsInt32();
-        else if (p.VariantType is Variant.Type.String or Variant.Type.StringName && Enum.TryParse(p.AsString(), true, out ContactPhase named)) phase = named;
+        else if (p.VariantType is Variant.Type.String or Variant.Type.StringName && Enum.TryParse(p.AsString(), true, out ContactPhase named) && Enum.IsDefined(named)) phase = named;
         else
         {
             error = $"no contact phase \"{p}\" (Began, Moved, Stationary, Ended or Canceled)";

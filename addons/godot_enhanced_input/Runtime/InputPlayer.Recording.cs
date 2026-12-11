@@ -474,6 +474,12 @@ internal partial class InputPlayer
             case RecordedInputKind.InjectStop:
                 StopInjecting(FindAction(input.Name));
                 break;
+            case RecordedInputKind.InjectCut:
+            {
+                var action = FindAction(input.Name);
+                if (action != null) CutInjection(action, input.Reason);
+                break;
+            }
             case RecordedInputKind.DeviceControl:
             {
                 var key = new SourceKey(RawKind.DeviceControl, 0, input.Device, input.Name);

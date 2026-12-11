@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using FluentAssertions;
 using Godot;
 
@@ -342,6 +343,122 @@ public sealed class InjectionOwnershipTests(EngineFixture fixture)
         handle.Should().NotBeNull();
         handle.Call("update", "nonsense").AsBool().Should().BeFalse();
         handle.IsActive.Should().BeTrue("a refused update leaves the handle as it was");
+    }
+
+    [Fact]
+    public void CancelingTheLastActuatedHandle_CutsOff_EvenWithAnIdleOneLeft()
+    {
+        var (rig, throttle) = Axis();
+        using var _ = rig;
+        InputEndReason? reason = null;
+        rig.User.On(throttle, ActionEvents.Canceled, e => reason = e.EndReason);
+        var pushing = rig.User.BeginInjection(throttle, 1f);
+        var idle = rig.User.BeginInjection(throttle, 0f);   // an assist that gives nothing now
+        rig.Tick();
+        pushing.Cancel(InputEndReason.FocusLost);
+        rig.Tick();
+        rig.User.WasCanceled(throttle).Should().BeTrue();
+        rig.User.WasCompleted(throttle).Should().BeFalse("what is left gives no input: a cut, not a release");
+        reason.Should().Be(InputEndReason.FocusLost);
+        idle.IsActive.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AVirtualHandleCancel_CutsOff_EvenWithAnIdleHolderLeft()
+    {
+        var (rig, throttle) = Axis("pedal");
+        using var _ = rig;
+        var pressed = rig.User.HoldVirtualControl("pedal", 1f);
+        rig.User.HoldVirtualControl("pedal", 0f);
+        rig.Tick();
+        pressed.Cancel(InputEndReason.FocusLost);
+        rig.Tick();
+        rig.User.WasCanceled(throttle).Should().BeTrue();
+        rig.User.WasCompleted(throttle).Should().BeFalse();
+    }
+
+    private static List<string> Watch(InputUser user, EnhancedInputAction action)
+    {
+        var seen = new List<string>();
+        user.On(action, ActionEvents.Triggered | ActionEvents.Completed | ActionEvents.Canceled,
+            e => seen.Add(e.Event == ActionEvents.Canceled ? $"Canceled:{e.EndReason}" : e.Event.ToString()));
+        return seen;
+    }
+
+    private static List<string> Replay(EnhancedInput host, EnhancedInputMappingContext context, EnhancedInputAction action, InputRecording recording)
+    {
+        var replay = host.CreateUser(InputRoute.Manual());
+        replay.PushContext(context);
+        var seen = Watch(replay, action);
+        replay.Recording.StartReplay(InputRecording.FromJson(recording.ToJson()));   // through the file format too
+        for (int i = 0; i < 20 && replay.Recording.IsReplaying; i++) host.Tick(Rig.Dt);
+        return seen;
+    }
+
+    [Fact]
+    public void ARecording_ReplaysAHandleCancel_AsACut()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var fire = Make.Action("fire");
+            var game = Make.Context("game", Make.Bind(fire, InputSource.Nothing()));
+            var source = host.CreateUser(InputRoute.Manual());
+            source.PushContext(game);
+            var live = Watch(source, fire);
+            source.Recording.Start("cut");
+            var handle = source.BeginInjection(fire, true);
+            host.Tick(Rig.Dt);
+            handle.Cancel(InputEndReason.FocusLost);
+            host.Tick(Rig.Dt);
+            host.Tick(Rig.Dt);
+            var recording = source.Recording.Stop();
+            live.Should().Contain("Canceled:FocusLost").And.NotContain("Completed");
+
+            Replay(host, game, fire, recording).Should().Equal(live);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void ARecording_KeepsAHandle_ThroughAGameActionEventsRelease()
+    {
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        try
+        {
+            var jump = Make.Action("jump");
+            var game = Make.Context("game", Make.Bind(jump, InputSource.Nothing()));
+            var source = host.CreateUser(InputRoute.Manual());
+            source.PushContext(game);
+            var live = Watch(source, jump);
+            source.Recording.Start("shared");
+            var handle = source.BeginInjection(jump, true);
+            host.Tick(Rig.Dt);
+            source.Feed(new InputEventAction { Action = jump.Id, Pressed = true, Strength = 1f });
+            host.Tick(Rig.Dt);
+            source.Feed(new InputEventAction { Action = jump.Id, Pressed = false });
+            host.Tick(Rig.Dt);
+            source.IsTriggered(jump).Should().BeTrue("the handle still holds it live");
+            handle.Release();
+            host.Tick(Rig.Dt);
+            var recording = source.Recording.Stop();
+            live.Should().ContainSingle(e => e == "Completed");
+
+            Replay(host, game, jump, recording).Should().Equal(live);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void ADefaultHandle_AndAnEndedOne_RefuseUpdates()
+    {
+        new InjectionHandle().Update(1f).Should().BeFalse();
+        new VirtualControlHandle().SetValue(1f).Should().BeFalse();
+        var hand = Make.Action("hand", ActionValueKind.Pose3D);
+        using var rig = new UserRig().Add(Make.Context("C", Make.Bind(hand, InputSource.Nothing())));
+        var handle = rig.User.BeginInjection(hand, ActionValue.FromPose(new InputPose { Tracking = TrackingFlags.Position }));
+        handle.Release();
+        handle.Update(Vector4.One).Should().BeFalse("ended: refused before the value is looked at");
     }
 
     private T Place<T>(T control, UserRig rig, Vector2 position) where T : TouchControl

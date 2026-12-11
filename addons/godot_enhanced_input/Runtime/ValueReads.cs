@@ -261,6 +261,7 @@ internal static class ScriptValues
         var data = Common(value);
         data["origin"] = ray.Origin;
         data["direction"] = ray.Direction;
+        data["has_origin"] = ray.HasOrigin;
         return data;
     }
 
@@ -272,6 +273,7 @@ internal static class ScriptValues
         data["position"] = touch.Position;
         data["delta"] = touch.Delta;
         data["velocity"] = touch.Velocity;
+        data["velocity_valid"] = touch.VelocityValid;
         data["pressure"] = touch.Pressure;
         data["phase"] = touch.Phase.ToString();
         return data;

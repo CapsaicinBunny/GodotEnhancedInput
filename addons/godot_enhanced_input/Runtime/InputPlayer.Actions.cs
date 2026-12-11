@@ -149,12 +149,21 @@ internal partial class InputPlayer
         var action = handle.InjectedAction;
         if (!_injections.TryGetValue(action, out var injection)) return;
         injection.Handles?.Remove(handle);
-        if (cut is { } reason && !injection.IsHeld)
-        {
-            _injectionCuts[action] = reason;
-            injection.ClearUnowned();
-        }
         RecordContinuous(action);
+        // Cut off when what is left gives no input: the action then ends canceled, not released (another contributor
+        // holding a zero does not turn the cut into a release).
+        if (cut is { } reason && !(injection.IsHeld && injection.Held().IsActuated))
+        {
+            if (IsRecording) Record(new RecordedInput { Kind = RecordedInputKind.InjectCut, Name = action.Id, Reason = reason });
+            CutInjection(action, reason);
+        }
+    }
+
+    // The action's injected input ends canceled with the reason; what no contributor holds is forgotten.
+    private void CutInjection(EnhancedInputAction action, InputEndReason reason)
+    {
+        _injectionCuts[action] = reason;
+        if (_injections.TryGetValue(action, out var injection) && !injection.IsHeld) injection.ClearUnowned();
     }
 
     private Injection GetInjection(EnhancedInputAction action)

@@ -673,6 +673,9 @@ internal partial class InputPlayer : Node, ISourceReader
                         StartInjectingCore(action, injected);
                         _heldByActionEvents.Add(action);
                     }
+                    // The event shares the plain continuous slot, which a replay also fills with what handles held: keep
+                    // what they all give together after it, so the replayed event does not end the handles' input.
+                    if (IsRecording && _injections.TryGetValue(action, out var shared) && shared.HasHandles) RecordContinuous(action);
                 }
             }
         }
@@ -747,7 +750,7 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>
-    /// Ends a handle's hold. The control then gives what the others hold; with none left, the plain value — or, when
+    /// Ends a handle's hold. The control then gives what the others (and the plain value) hold — or, when
     /// <paramref name="cut"/> is given and that is zero, it is cut off (release-based triggers do not fire).
     /// </summary>
     internal void EndVirtualHold(VirtualControlHandle handle, InputEndReason? cut)
@@ -756,16 +759,12 @@ internal partial class InputPlayer : Node, ISourceReader
         handle.Ended = true;
         var name = handle.ControlKey;
         if (!_virtualHolds.TryGetValue(name, out var hold) || !hold.Handles.Remove(handle)) return;
-        if (hold.Handles.Count == 0)
-        {
-            _virtualHolds.Remove(name);
-            if (cut is { } reason && hold.Plain == Vector4.Zero && !LiveInputBlocked)
-            {
-                Raw.Cancel(SourceKey.ForVirtual(name), reason);
-                return;
-            }
-        }
-        if (!LiveInputBlocked) WriteVirtual(name, hold.Combined());
+        if (hold.Handles.Count == 0) _virtualHolds.Remove(name);
+        if (LiveInputBlocked) return;
+        var left = hold.Combined();
+        // Cut off when what is left gives nothing (another holder at zero does not turn the cut into a release).
+        if (cut is { } reason && left == Vector4.Zero) Raw.Cancel(SourceKey.ForVirtual(name), reason);
+        else WriteVirtual(name, left);
     }
 
     private void WriteVirtual(string name, Vector4 value)
@@ -889,9 +888,10 @@ internal partial class InputPlayer : Node, ISourceReader
         foreach (var action in _heldByActionEvents)
         {
             if (!_injections.TryGetValue(action, out var injection)) continue;
-            // The game's own handles go on holding the action: it is cut only when nothing holds it any more.
-            if (!injection.HasHandles && (injection.Continuous || injection.HasPeak || injection.HasPending)) _injectionCuts[action] = reason;
+            // The game's own handles go on holding the action: it is cut only when what is left gives no input.
+            bool had = injection.Continuous || injection.HasPeak || injection.HasPending;
             injection.ClearUnowned();
+            if (had && !(injection.IsHeld && injection.Held().IsActuated)) _injectionCuts[action] = reason;
         }
         _heldByActionEvents.Clear();
     }

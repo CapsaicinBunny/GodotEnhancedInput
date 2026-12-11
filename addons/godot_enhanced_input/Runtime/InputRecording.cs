@@ -39,6 +39,8 @@ public enum RecordedInputKind
     Skeleton,
     /// <summary>A backend committed a custom value (<see cref="InputBackend.SetCustom"/>): lanes, flags and its record.</summary>
     Custom,
+    /// <summary>Injected input into an action was cut off with a reason (an injection handle canceled): the action ends canceled.</summary>
+    InjectCut,
 }
 
 /// <summary>One input that reached a player between two ticks.</summary>
@@ -385,6 +387,7 @@ public sealed class InputRecording
                 return node;
             }
             case RecordedInputKind.InjectStop: return new JsonObject { ["t"] = "inject_stop", ["name"] = input.Name };
+            case RecordedInputKind.InjectCut: return new JsonObject { ["t"] = "inject_cut", ["name"] = input.Name, ["why"] = input.Reason.ToString() };
             case RecordedInputKind.DeviceControl:
                 var dc = new JsonObject { ["t"] = "device_control", ["name"] = input.Name, ["dev"] = input.Device, ["v"] = V3(input.Value) };
                 if (input.Tracked) dc["tracked"] = true;
@@ -494,6 +497,7 @@ public sealed class InputRecording
                 };
             }
             case "inject_stop": return new RecordedInput { Kind = RecordedInputKind.InjectStop, Name = name };
+            case "inject_cut": return new RecordedInput { Kind = RecordedInputKind.InjectCut, Name = name, Reason = ReasonOf(node) };
             case "device_control": return new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = name, Device = (int?)node["dev"] ?? -1, Value = value, Tracked = (bool?)node["tracked"] ?? false };
             case "sensor":
                 return new RecordedInput

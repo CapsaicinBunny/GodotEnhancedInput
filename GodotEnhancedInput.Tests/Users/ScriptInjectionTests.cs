@@ -92,8 +92,35 @@ public sealed class ScriptInjectionTests
             Assert.False(user.Call("inject", jump, new Godot.Collections.Dictionary()).AsBool());
             Assert.False(user.Call("inject", skeleton, new Godot.Collections.Dictionary()).AsBool());
             Assert.False(user.Call("inject", touch, new Godot.Collections.Dictionary { ["phase"] = "Sideways" }).AsBool());
+            Assert.False(user.Call("inject", touch, new Godot.Collections.Dictionary { ["phase"] = "42" }).AsBool());   // a number spelled out is no phase name
+            Assert.False(user.Call("inject", jump, new Godot.Collections.Dictionary { ["present"] = false }).AsBool());   // still not a dictionary kind
             host.Tick(Rig.Dt);
             Assert.False(user.Read(jump).IsNonZero);
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void ARayWithoutOrigin_AndATouchWithoutVelocity_RoundTripAsTheyWere()
+    {
+        var aim = EnhancedInputAction.Create("aim", ActionValueKind.Ray3D);
+        var aimCopy = EnhancedInputAction.Create("aim_copy", ActionValueKind.Ray3D);
+        var touch = EnhancedInputAction.Create("touch", ActionValueKind.TouchContact);
+        var touchCopy = EnhancedInputAction.Create("touch_copy", ActionValueKind.TouchContact);
+        var (host, user) = Host(aim, aimCopy, touch, touchCopy);
+        try
+        {
+            user.Inject(aim, ActionValue.FromRay(Vector3.Zero, Vector3.Forward, hasOrigin: false));
+            user.Inject(touch, ActionValue.FromTouch(new TouchContact { FingerId = 1, Position = new Vector2(3, 3), Phase = ContactPhase.Began }));
+            host.Tick(Rig.Dt);
+            var ray = user.Read(aim);
+            var contact = user.Read<TouchContact>(touch);
+            Assert.True(user.Call("inject", aimCopy, user.Call("get_ray", aim)).AsBool());
+            Assert.True(user.Call("inject", touchCopy, user.Call("get_touch", touch)).AsBool());
+            host.Tick(Rig.Dt);
+            Assert.True(user.Read<InputRay>(aimCopy).HasOrigin == false, "a direction-only ray stays one");
+            Assert.Equal(ray.IsActuated, user.Read(aimCopy).IsActuated);
+            Assert.Equal(contact.VelocityValid, user.Read<TouchContact>(touchCopy).VelocityValid);
         }
         finally { host.Free(); }
     }

@@ -4394,6 +4394,7 @@ enum GodotEnhancedInput.RecordedInputKind : int
   EnumInitial = 12
   Skeleton = 13
   Custom = 14
+  InjectCut = 15
 readonly struct GodotEnhancedInput.RecordedPress
   public .ctor(GodotEnhancedInput.InputSource input, double at, Godot.Vector2 direction = null)
   public Godot.Vector2 Direction { get; }

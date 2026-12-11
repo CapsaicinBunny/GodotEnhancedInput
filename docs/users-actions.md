@@ -116,7 +116,7 @@ actuated sample), and one handle ending leaves the others' input alone. The acti
 lets go, as a release (`Release`) or canceled with the reason (`Cancel`). `StartInjecting` counts as one more
 contributor and `StopInjecting` stops only that one. `ClearInput` and closing the user end every handle; an
 `InputScope` can keep handles so they are released with it. While a replay plays, live input is ignored and
-`BeginInjection` returns an inactive handle. A recording keeps what the contributors gave together.
+`BeginInjection` returns an inactive handle. A recording keeps what the contributors gave together, and their cut-offs.
 
 Virtual controls work the same way: `user.HoldVirtualControl(name, value)` returns a handle with `SetValue`, `Release`
 and `Cancel`, so two on-screen buttons sharing a name each hold it. The control gives the strongest value (the largest
