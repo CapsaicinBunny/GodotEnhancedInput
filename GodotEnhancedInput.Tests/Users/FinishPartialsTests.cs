@@ -83,9 +83,16 @@ public sealed class FinishPartialsTests
             user.Physics.Call("was_triggered_within", jump, 0.5).AsBool().Should().BeTrue();
             user.Physics.Call("consume_triggered", jump, 0.5).AsBool().Should().BeTrue();
 
+            Press(host, user, jump);
+            host.PublishFrames(InputLoop.Physics);
+            for (int i = 0; i < 20; i++) host.Tick(Rig.Dt);   // input time moves on; no publication
+            user.WasTriggeredWithin(jump, 0.1).Should().BeFalse("live, the press is a third of a second old");
+            user.Physics.WasTriggeredWithin(jump, 0.1).Should().BeTrue("the frame measures from its publication, right after the press");
+
             user.Inject(jump, true);
             host.Tick(Rig.Dt);
             host.PublishFrames(InputLoop.Physics);
+            user.Physics.ConsumeTriggered(jump).Should().BeTrue("triggered at the publication: no window needed");
             user.Close();
             user.Physics.ConsumeTriggered(jump, 1.0).Should().BeFalse("a closed user consumes nothing");
         }
@@ -244,8 +251,11 @@ public sealed class FinishPartialsTests
             kept.Should().HaveCount(1, "a later load does not change what an earlier one reported");
             profiles.LastLoadWarnings.Should().BeEmpty();
 
+            profiles.Load(path.Replace('\\', '/')).Should().BeTrue();
+            profiles.LastLoadWarnings.Should().HaveCount(1);
             profiles.LoadNamed("  ").Should().BeFalse();
             profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.InvalidName);
+            profiles.LastLoadWarnings.Should().BeEmpty("a refused load does not keep the previous load's warnings");
             profiles.Call("get_last_load_status").AsInt32().Should().Be(6);
         }
         finally
@@ -283,6 +293,7 @@ public sealed class FinishPartialsTests
             alice.LoadNamed("main").Should().BeFalse("alice has no profile of that name");
             alice.LastLoadStatus.Should().Be(ProfileLoadStatus.Missing);
             alice.SaveAs("left-handed").Should().Be(Error.Ok);
+            alice.Current.Name.Should().Be("left-handed", "a successful save takes the name");
             alice.LoadNamed("left-handed").Should().BeTrue();
             alice.Delete("left-handed").Should().BeTrue();
             alice.SaveAs("my.backup").Should().Be(Error.Ok, "a dot stays in the folder");
@@ -329,12 +340,24 @@ public sealed class FinishPartialsTests
         var host = new EnhancedInput { TickMode = TickMode.Manual };
         try
         {
-            var user = host.CreateUser(InputRoute.Manual());
+            host.NotifyJoypadConnection(0, true, "guid-0", "serial-0", "Pad 0");
+            host.NotifyJoypadConnection(1, true, "guid-1", "serial-1", "Pad 1");
+            var pad = host.GetJoypadDevice(1);
+            var user = host.CreateUser(InputRoute.ForDevices(pad));
+            user.GetOwnedDevices().Should().Contain(pad).And.NotContain(host.GetJoypadDevice(0));
+            user.GetUsableDevices().Should().Contain(pad);
             user.GetOwnedDevices().Should().BeEquivalentTo(user.Modes.GetOwnedDevices());
             user.GetUsableDevices().Should().BeEquivalentTo(user.Modes.GetUsableDevices());
             user.Call("get_owned_devices").AsGodotArray().Count.Should().Be(user.GetOwnedDevices().Count);
             user.Call("get_usable_devices").AsGodotArray().Count.Should().Be(user.GetUsableDevices().Count);
+
+            host.NotifyJoypadConnection(1, false);
+            user.GetOwnedDevices().Should().Contain(pad, "a claimed pad stays the user's while unplugged");
+            user.GetUsableDevices().Should().NotContain(pad, "but cannot be used");
+            user.GetUsableDevices().Should().BeEquivalentTo(user.Modes.GetUsableDevices());
+
             user.Close();
+            user.GetOwnedDevices().Should().BeEmpty();
             user.GetUsableDevices().Should().BeEmpty();
         }
         finally { host.Free(); }
