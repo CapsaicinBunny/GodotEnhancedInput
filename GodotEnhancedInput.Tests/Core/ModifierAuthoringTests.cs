@@ -220,7 +220,7 @@ public class ModifierAuthoringTests
     public void EveryBuiltInNumericModifier_IsInExactlyOneWList()
     {
         var numeric = BindingEditing.ModifierTypes
-            .Where(t => t.Assembly == typeof(InputModifier).Assembly && BindingEditing.ModifierSupports(t, ActionValueKind.Axis4D));
+            .Where(t => BuiltInTypes.Contains(t) && BindingEditing.ModifierSupports(t, ActionValueKind.Axis4D));
         numeric.Should().BeEquivalentTo(LeaveW.Concat(ChangeW), "modifiers.md lists every built-in modifier that works on 4D values once");
         LeaveW.Intersect(ChangeW).Should().BeEmpty();
     }

@@ -1,6 +1,6 @@
 using FluentAssertions;
 using Godot;
-using GodotEnhancedInput.Samples.Platformer;
+using GodotEnhancedInput.Demo.Platformer;
 
 namespace GodotEnhancedInput.Tests.Samples;
 

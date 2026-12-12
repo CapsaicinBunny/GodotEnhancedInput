@@ -1,7 +1,7 @@
 using Godot;
 using GodotEnhancedInput;
 
-namespace GodotEnhancedInput.Samples.TouchKart;
+namespace GodotEnhancedInput.Demo.TouchKart;
 
 /// <summary>
 /// A phone-friendly kart: an on-screen stick steers and an on-screen button accelerates (the mouse drives them on

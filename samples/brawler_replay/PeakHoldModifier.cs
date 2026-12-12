@@ -1,7 +1,7 @@
 using Godot;
 using GodotEnhancedInput;
 
-namespace GodotEnhancedInput.Samples.Brawler;
+namespace GodotEnhancedInput.Demo.Brawler;
 
 /// <summary>The custom modifier from docs/modifiers.md, as written there: the value's length falls slowly after a peak.</summary>
 [Tool]

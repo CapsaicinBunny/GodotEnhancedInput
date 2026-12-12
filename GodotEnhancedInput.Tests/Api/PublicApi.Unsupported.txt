@@ -1,3 +1,65 @@
+class GodotEnhancedInput.Demo.Brawler.Brawler : Godot.Node2D
+  public .ctor()
+  public Godot.Error LastSave { get; }
+  public GodotEnhancedInput.EnhancedInputAction Punch { get; }
+  public GodotEnhancedInput.EnhancedInputAction Record { get; }
+  public GodotEnhancedInput.EnhancedInputAction Replay { get; }
+  public GodotEnhancedInput.EnhancedInputAction Struggle { get; }
+  public GodotEnhancedInput.EnhancedInputMappingContext Grabbed { get; }
+  public GodotEnhancedInput.EnhancedInputMappingContext Tools { get; }
+  public GodotEnhancedInput.InputUserNode Player { get; }
+  public bool ReplayFinished { get; }
+  public const string ReplayPath = "user://brawler_replay/last.json"
+  public float PunchStrength { get; }
+  public int Escapes { get; }
+  public int StruggleFlips { get; }
+  public override void _EnterTree()
+  public override void _PhysicsProcess(double delta)
+  public override void _Ready()
+class GodotEnhancedInput.Demo.Brawler.PeakHoldModifier : GodotEnhancedInput.InputModifier
+  public .ctor()
+  public override Godot.Vector4 Apply(Godot.Vector4 value, in GodotEnhancedInput.ModifierContext context)
+class GodotEnhancedInput.Demo.Brawler.WaggleTrigger : GodotEnhancedInput.InputTrigger
+  protected override GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
+  public .ctor()
+  public float GapSeconds { get; set; }
+  public int Flips { get; set; }
+  public override bool ReadsOtherActions { get; }
+  public override bool TryGetProgress(in GodotEnhancedInput.TriggerContext context, out GodotEnhancedInput.TriggerProgress progress)
+class GodotEnhancedInput.Demo.CouchCoop.CouchCoop : Godot.Node2D
+  public .ctor()
+  public Godot.HBoxContainer SeatRow { get; }
+  public GodotEnhancedInput.EnhancedInputAction Attack { get; }
+  public GodotEnhancedInput.EnhancedInputAction Move { get; }
+  public GodotEnhancedInput.EnhancedInputAction UiCancel { get; }
+  public GodotEnhancedInput.EnhancedInputAction UiNavigate { get; }
+  public GodotEnhancedInput.EnhancedInputAction UiSubmit { get; }
+  public GodotEnhancedInput.EnhancedInputMappingContext Gameplay { get; }
+  public GodotEnhancedInput.EnhancedInputMappingContext SeatMenu { get; }
+  public GodotEnhancedInput.InputJoinAdapter Joining { get; }
+  public System.Collections.Generic.List<GodotEnhancedInput.Demo.CouchCoop.Seat> Seats { get; }
+  public bool MatchStarted { get; }
+  public override void _ExitTree()
+  public override void _Ready()
+  public static readonly string[] Colors
+  public void CheckAllReady()
+  public void Leave(GodotEnhancedInput.Demo.CouchCoop.Seat seat)
+class GodotEnhancedInput.Demo.CouchCoop.Seat : Godot.VBoxContainer
+  public .ctor()
+  public Godot.Button ReadyButton { get; }
+  public Godot.Vector2 CharacterPosition { get; }
+  public GodotEnhancedInput.Demo.CouchCoop.CouchCoop Game { get; set; }
+  public GodotEnhancedInput.InputDeviceInfo Device { get; set; }
+  public GodotEnhancedInput.InputUIAdapter Menu { get; }
+  public GodotEnhancedInput.InputUser User { get; set; }
+  public System.Collections.Generic.List<Godot.Button> ColorButtons { get; }
+  public bool Disconnected { get; set; }
+  public bool IsReady { get; }
+  public int Attacks { get; }
+  public override void _PhysicsProcess(double delta)
+  public override void _Ready()
+  public string Color { get; }
+  public void StartPlaying()
 class GodotEnhancedInput.Demo.Demo : Godot.Node2D
   public .ctor()
   public GodotEnhancedInput.EnhancedInputMappingContext Gameplay { get; set; }
@@ -304,3 +366,66 @@ sealed class GodotEnhancedInput.Demo.DemoInput.MenuContext
   public bool TryReadResume(GodotEnhancedInput.InputUser user, out bool value, out GodotEnhancedInput.ReadStatus status)
   public void Activate(GodotEnhancedInput.InputUser user, int? priority = null)
   public void Activate(GodotEnhancedInput.InputUser user, int? priority, GodotEnhancedInput.ContextOptions options)
+class GodotEnhancedInput.Demo.Platformer.Hero : Godot.Node2D
+  public .ctor()
+  public Godot.Vector2 Velocity
+  public GodotEnhancedInput.Demo.Platformer.Platformer Game { get; set; }
+  public bool OnFloor
+  public double AirTime { get; }
+  public int Jumps { get; }
+  public override void _PhysicsProcess(double delta)
+class GodotEnhancedInput.Demo.Platformer.Platformer : Godot.Node2D
+  public .ctor()
+  public Godot.Label Hud { get; }
+  public GodotEnhancedInput.Demo.Platformer.Hero Hero { get; }
+  public GodotEnhancedInput.Demo.Platformer.PlatformerInput Input { get; }
+  public GodotEnhancedInput.InputUserNode Player { get; }
+  public bool Paused { get; }
+  public const double CoyoteSeconds = 0.1
+  public const double JumpBufferSeconds = 0.15
+  public const float Gravity = 1200f
+  public const float JumpVelocity = -420f
+  public const float SprintSpeed = 350f
+  public const float WalkSpeed = 200f
+  public float ChargeFraction { get; }
+  public int ChargeShots { get; }
+  public int Inspections { get; }
+  public int PickUps { get; }
+  public override void _EnterTree()
+  public override void _ExitTree()
+  public override void _Process(double delta)
+  public override void _Ready()
+sealed class GodotEnhancedInput.Demo.Platformer.PlatformerInput
+  public .ctor()
+  public GodotEnhancedInput.EnhancedInputAction Charge { get; }
+  public GodotEnhancedInput.EnhancedInputAction Inspect { get; }
+  public GodotEnhancedInput.EnhancedInputAction Jump { get; }
+  public GodotEnhancedInput.EnhancedInputAction Pause { get; }
+  public GodotEnhancedInput.EnhancedInputAction PickUp { get; }
+  public GodotEnhancedInput.EnhancedInputAction Resume { get; }
+  public GodotEnhancedInput.EnhancedInputAction Run { get; }
+  public GodotEnhancedInput.EnhancedInputAction Sprint { get; }
+  public GodotEnhancedInput.EnhancedInputConfig Config { get; }
+  public GodotEnhancedInput.EnhancedInputMappingContext Gameplay { get; }
+  public GodotEnhancedInput.EnhancedInputMappingContext PauseMenu { get; }
+  public const float ChargeSeconds = 0.5f
+class GodotEnhancedInput.Demo.TouchKart.TouchKart : Godot.Node2D
+  public .ctor()
+  public Godot.Vector2 KartPosition { get; }
+  public GodotEnhancedInput.EnhancedInputAction Gas { get; }
+  public GodotEnhancedInput.EnhancedInputAction Steer { get; }
+  public GodotEnhancedInput.EnhancedInputMappingContext Driving { get; }
+  public GodotEnhancedInput.HapticEffect Crash { get; }
+  public GodotEnhancedInput.HapticEffect Engine { get; }
+  public GodotEnhancedInput.HapticHandle EngineRumble { get; }
+  public GodotEnhancedInput.InputUserNode Player { get; }
+  public GodotEnhancedInput.VirtualButton GasButton { get; }
+  public GodotEnhancedInput.VirtualJoystick Stick { get; }
+  public const float MaxSpeed = 400f
+  public const float Wall = 1000f
+  public float Heading { get; }
+  public float Speed { get; }
+  public int Crashes { get; }
+  public override void _EnterTree()
+  public override void _PhysicsProcess(double delta)
+  public override void _Ready()

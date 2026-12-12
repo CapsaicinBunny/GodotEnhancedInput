@@ -1,6 +1,6 @@
 using FluentAssertions;
 using Godot;
-using GodotEnhancedInput.Samples.CouchCoop;
+using GodotEnhancedInput.Demo.CouchCoop;
 
 namespace GodotEnhancedInput.Tests.Samples;
 
@@ -81,7 +81,7 @@ public sealed class CouchCoopSampleTests(EngineFixture fixture) : IDisposable
             for (int i = 0; i < 3; i++) Push(rig, JoyButton.DpadDown, pad);   // to Ready
             Push(rig, JoyButton.A, pad);
         }
-        game.Seats.Should().OnlyContain(s => s.Ready);
+        game.Seats.Should().OnlyContain(s => s.IsReady);
         game.MatchStarted.Should().BeTrue();
 
         rig.Axis(JoyAxis.LeftX, 1f, PadB).For(0.5);

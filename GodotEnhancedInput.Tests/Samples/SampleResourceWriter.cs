@@ -1,6 +1,6 @@
 using FluentAssertions;
 using Godot;
-using GodotEnhancedInput.Samples.Platformer;
+using GodotEnhancedInput.Demo.Platformer;
 
 namespace GodotEnhancedInput.Tests.Samples;
 
@@ -26,7 +26,7 @@ public sealed class SampleResourceWriter(EngineFixture fixture)
     }
 
     /// <summary>The controls-menu sample's input: rebindable keyboard and pad slots, and an empty secondary slot.</summary>
-    public static EnhancedInputConfig ControlsMenuInput()
+    internal static EnhancedInputConfig ControlsMenuInput()
     {
         var jump = EnhancedInputAction.Create("jump");
         var fire = EnhancedInputAction.Create("fire");
@@ -48,7 +48,7 @@ public sealed class SampleResourceWriter(EngineFixture fixture)
         };
     }
 
-    public static void SaveConfig(string folder, EnhancedInputConfig config)
+    private static void SaveConfig(string folder, EnhancedInputConfig config)
     {
         DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(folder + "/actions"));
         foreach (var action in config.Actions) Save(action, $"{folder}/actions/{action.Id}.tres");

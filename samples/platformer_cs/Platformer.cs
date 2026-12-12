@@ -2,7 +2,7 @@ using System.Linq;
 using Godot;
 using GodotEnhancedInput;
 
-namespace GodotEnhancedInput.Samples.Platformer;
+namespace GodotEnhancedInput.Demo.Platformer;
 
 /// <summary>
 /// A single-player side-scroller written the way a game would: an <see cref="InputUserNode"/> owns the player,

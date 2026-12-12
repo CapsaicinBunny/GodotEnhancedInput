@@ -1,6 +1,6 @@
 using FluentAssertions;
 using Godot;
-using GodotEnhancedInput.Samples.Brawler;
+using GodotEnhancedInput.Demo.Brawler;
 
 namespace GodotEnhancedInput.Tests.Samples;
 

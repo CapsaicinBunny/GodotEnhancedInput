@@ -3,7 +3,7 @@ using System.Linq;
 using Godot;
 using GodotEnhancedInput;
 
-namespace GodotEnhancedInput.Samples.CouchCoop;
+namespace GodotEnhancedInput.Demo.CouchCoop;
 
 /// <summary>One player's corner of the screen: a colour menu, then their character.</summary>
 public partial class Seat : VBoxContainer
@@ -12,7 +12,7 @@ public partial class Seat : VBoxContainer
     public InputUser User { get; set; }
     public InputDeviceInfo Device { get; set; }
     public string Color { get; private set; }
-    public bool Ready { get; private set; }
+    public bool IsReady { get; private set; }
     public bool Disconnected { get; set; }
     public int Attacks { get; private set; }
     public Vector2 CharacterPosition { get; private set; }
@@ -32,8 +32,8 @@ public partial class Seat : VBoxContainer
         ReadyButton = new Button { Name = "Ready", Text = "Ready", ToggleMode = true, FocusMode = FocusModeEnum.All };
         ReadyButton.Toggled += on =>
         {
-            Ready = on && Color != null;
-            if (!Ready) ReadyButton.SetPressedNoSignal(false);
+            IsReady = on && Color != null;
+            if (!IsReady) ReadyButton.SetPressedNoSignal(false);
             Game.CheckAllReady();
         };
         AddChild(ReadyButton);

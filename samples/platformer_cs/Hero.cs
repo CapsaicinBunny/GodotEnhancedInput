@@ -2,7 +2,7 @@ using System.Linq;
 using Godot;
 using GodotEnhancedInput;
 
-namespace GodotEnhancedInput.Samples.Platformer;
+namespace GodotEnhancedInput.Demo.Platformer;
 
 /// <summary>The player character: reads input in the physics loop.</summary>
 public partial class Hero : Node2D

@@ -1,7 +1,7 @@
 using Godot;
 using GodotEnhancedInput;
 
-namespace GodotEnhancedInput.Samples.Brawler;
+namespace GodotEnhancedInput.Demo.Brawler;
 
 /// <summary>
 /// Triggers once a 1D input has flipped direction <see cref="Flips"/> times with no gap longer than

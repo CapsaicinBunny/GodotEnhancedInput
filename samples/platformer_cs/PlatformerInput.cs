@@ -1,7 +1,7 @@
 using Godot;
 using GodotEnhancedInput;
 
-namespace GodotEnhancedInput.Samples.Platformer;
+namespace GodotEnhancedInput.Demo.Platformer;
 
 /// <summary>
 /// The platformer's actions and contexts, built in code. A game would usually make these as .tres files in the

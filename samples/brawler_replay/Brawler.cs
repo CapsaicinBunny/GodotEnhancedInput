@@ -1,7 +1,7 @@
 using Godot;
 using GodotEnhancedInput;
 
-namespace GodotEnhancedInput.Samples.Brawler;
+namespace GodotEnhancedInput.Demo.Brawler;
 
 /// <summary>
 /// A grab-and-escape moment from a brawler, with a replay button: F9 starts and stops recording the player's input to a

@@ -1,6 +1,6 @@
 using FluentAssertions;
 using Godot;
-using GodotEnhancedInput.Samples.TouchKart;
+using GodotEnhancedInput.Demo.TouchKart;
 
 namespace GodotEnhancedInput.Tests.Samples;
 

@@ -76,7 +76,7 @@ public sealed class SampleRig : IDisposable
     public SampleRig Button(JoyButton button, bool pressed, int device = 0)
     {
         if (pressed) _heldButtons.Add((button, device)); else _heldButtons.Remove((button, device));
-        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = pressed, Device = device, Pressure = pressed ? 1 : 0 });
+        Input.ParseInputEvent(new InputEventJoypadButton { ButtonIndex = button, Pressed = pressed, Device = device });
         return this;
     }
 

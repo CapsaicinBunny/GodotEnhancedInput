@@ -3,7 +3,7 @@ using System.Linq;
 using Godot;
 using GodotEnhancedInput;
 
-namespace GodotEnhancedInput.Samples.CouchCoop;
+namespace GodotEnhancedInput.Demo.CouchCoop;
 
 /// <summary>
 /// Local multiplayer: players join by pressing a button on an unclaimed pad, pick a colour in their own seat menu
@@ -69,7 +69,7 @@ public partial class CouchCoop : Node2D
 
     public void CheckAllReady()
     {
-        if (MatchStarted || Seats.Count == 0 || Seats.Any(s => !s.Ready)) return;
+        if (MatchStarted || Seats.Count == 0 || Seats.Any(s => !s.IsReady)) return;
         MatchStarted = true;
         foreach (var seat in Seats) seat.StartPlaying();
     }
