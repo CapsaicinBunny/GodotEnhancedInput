@@ -319,20 +319,14 @@ public sealed class InputRecording
     /// <summary>Saves the recording as JSON (e.g. under user://).</summary>
     public Error Save(string path)
     {
-        var folder = path.GetBaseDir();
-        if (!string.IsNullOrEmpty(folder)) DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(folder));
-        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
-        if (file == null) return FileAccess.GetOpenError();
-        file.StoreString(ToJson());
-        return Error.Ok;
+        return TextFiles.Write(path, ToJson());
     }
 
     /// <summary>Loads a recording saved with <see cref="Save"/>, or returns null.</summary>
     public static InputRecording Load(string path)
     {
-        if (!FileAccess.FileExists(path)) return null;
-        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
-        return file == null ? null : FromJson(file.GetAsText());
+        var text = TextFiles.ReadOrNull(path);
+        return text == null ? null : FromJson(text);
     }
 
     private static JsonArray V2(Vector2 v) => new(v.X, v.Y);

@@ -413,12 +413,7 @@ public sealed class DiagnosticsReport
     /// <summary>Saves the report: JSON when the path ends in ".json", text otherwise.</summary>
     public Error Save(string path)
     {
-        var folder = path.GetBaseDir();
-        if (!string.IsNullOrEmpty(folder)) DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(folder));
-        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
-        if (file == null) return FileAccess.GetOpenError();
-        file.StoreString(path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? ToJson() : ToText());
-        return Error.Ok;
+        return TextFiles.Write(path, path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? ToJson() : ToText());
     }
 
     /// <inheritdoc/>
