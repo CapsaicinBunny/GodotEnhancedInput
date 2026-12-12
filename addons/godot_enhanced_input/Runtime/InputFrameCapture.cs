@@ -71,7 +71,7 @@ public sealed partial class InputFrameCapture : RefCounted
     /// <summary>The latest tick's delta, in seconds.</summary>
     public double Delta { get; }
 
-    /// <summary>Every action the user held a state for, in the order the user lists them.</summary>
+    /// <summary>Every action the user held a state for (for a publication: when its loop published), in the order the user lists them.</summary>
     public IReadOnlyList<ActionSnapshot> Actions => _actionsView;
 
     /// <summary>The action's state in this capture, or null when the user held none for it.</summary>
@@ -125,7 +125,11 @@ public sealed partial class InputFrameCapture : RefCounted
     /// <summary>GDScript: the latest tick's delta.</summary>
     public double get_delta() => Delta;
 
-    /// <summary>GDScript: an action's state (an action, its id or its name) as <c>user.get_state</c> gives it, or null.</summary>
+    /// <summary>
+    /// GDScript: an action's state (an action, its id or its name) as <c>user.get_state</c> gives it, or null. A string
+    /// is looked up like <see cref="InputUser.FindAction"/>, among the captured actions: an exact id first, then a former
+    /// id, then a name; a name two captured actions share is an error (null).
+    /// </summary>
     public Godot.Collections.Dictionary get_state(Variant action)
         => ScriptReads.Action(action, Find, "get_state") is { } a && GetState(a) is { } s ? ScriptValues.SnapshotData(s) : null;
 
@@ -140,10 +144,12 @@ public sealed partial class InputFrameCapture : RefCounted
     /// <summary>GDScript: <see cref="ToText"/>.</summary>
     public string to_text() => ToText();
 
+    // The user's lookup rules over the capture's own actions: an exact id first, then a former id, then a name (an
+    // ambiguous name is an ArgumentException, reported as an error by ScriptReads, as it is for the user).
     private EnhancedInputAction Find(string idOrName)
     {
-        foreach (var snapshot in _actions)
-            if (snapshot.Action is { } a && (a.Id == idOrName || a.Name == idOrName)) return a;
-        return null;
+        var candidates = new List<EnhancedInputAction>(_actions.Count);
+        foreach (var snapshot in _actions) candidates.Add(snapshot.Action);
+        return InputUser.Lookup(candidates, idOrName, a => a?.Id, a => a?.FormerIds, a => a?.Name, "action");
     }
 }

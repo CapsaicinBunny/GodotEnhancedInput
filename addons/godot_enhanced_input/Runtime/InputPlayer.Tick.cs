@@ -720,6 +720,7 @@ internal partial class InputPlayer
             if (_states.Remove(action, out var state))
             {
                 _dormantStates.Add(action, state);
+                StateSetVersion++;
                 RetireIntoFrames(action, state);
             }
         _retiredActions.Clear();

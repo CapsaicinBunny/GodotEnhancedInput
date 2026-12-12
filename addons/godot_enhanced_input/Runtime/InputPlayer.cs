@@ -655,6 +655,7 @@ internal partial class InputPlayer : Node, ISourceReader
     {
         _actionsByName.Clear();
         _actionsById.Clear();
+        _actionsByFormerId.Clear();
         _actionsByOwnName.Clear();
         _ambiguousActionNames.Clear();
         foreach (var entry in _entries)
@@ -671,6 +672,7 @@ internal partial class InputPlayer : Node, ISourceReader
     // A user's lookup (api-proposal.md §2.3): an exact id (or former id) first, then a name; a name two actions share is
     // ambiguous. Kept beside the players' index, which takes the first match of any of them.
     private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsById = new(StringComparer.Ordinal);
+    private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsByFormerId = new(StringComparer.Ordinal);
     private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsByOwnName = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ambiguousActionNames = new(StringComparer.Ordinal);
 
@@ -679,7 +681,8 @@ internal partial class InputPlayer : Node, ISourceReader
     {
         ambiguous = false;
         if (string.IsNullOrEmpty(key)) return null;
-        if (_actionsById.TryGetValue(key, out var byId)) return byId;
+        // An exact id wins over a former id wherever either was indexed (InputUser.Lookup's order).
+        if (_actionsById.TryGetValue(key, out var byId) || _actionsByFormerId.TryGetValue(key, out byId)) return byId;
         ambiguous = _ambiguousActionNames.Contains(key);
         return !ambiguous && _actionsByOwnName.TryGetValue(key, out var byName) ? byName : null;
     }
@@ -697,7 +700,7 @@ internal partial class InputPlayer : Node, ISourceReader
         foreach (var former in action.FormerIds)
         {
             if (string.IsNullOrEmpty(former)) continue;
-            _actionsById.TryAdd(former, action);
+            _actionsByFormerId.TryAdd(former, action);
             _actionsByName.TryAdd(former, action);
         }
     }

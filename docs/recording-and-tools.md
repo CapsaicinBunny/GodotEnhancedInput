@@ -119,7 +119,15 @@ it. `user.Physics.Capture()` (GDScript `user.physics.capture()`) copies that pub
 the frame reads, with the events and counts since the publication before it, its `Loop` and `Epoch`, and
 `IsPublication` true. The two differ when ticks ran since the loop last published (several ticks in a rendered frame,
 or manual ticking): sample the physics capture for network input or a deterministic check of what physics code saw,
-and `CaptureFrame()` for the runtime's latest state.
+and `CaptureFrame()` for the runtime's latest state. The actions it lists are the publication's too: those the user
+held a state for when the loop published (before its first publication: none for a user), in that order. A context
+pushed or removed, or an action retired, since then changes neither the list nor a value until the loop publishes
+again, and the frame reads an action its publication did not hold as having no state. The physics and process
+captures are independent: each lists its own loop's publication.
+
+A capture's GDScript `get_state` takes an action, its id or its name and looks it up among the captured actions with
+the user's rules (`find_action`): an exact id first, then a former id, then a name; a name two captured actions share
+is an error (null), reported as the user reports it.
 
 A capture is opt-in and allocates; the ordinary reads (`IsTriggered`, `Read`, a frame's `WasPressed`…) do not and
 need none of it. It records what the actions were and does not restore them: a game that rolls back keeps its own

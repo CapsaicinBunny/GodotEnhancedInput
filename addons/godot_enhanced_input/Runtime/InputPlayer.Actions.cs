@@ -321,6 +321,12 @@ internal partial class InputPlayer
         return new InputSample(s.Value, s.IsTracked, s.IsTracked || s.Value.IsNonZero, s.LastChangeTime);
     }
 
+    /// <summary>
+    /// Counts changes to the states this player holds or their order (<see cref="GetAllStates"/>): a state made, retired
+    /// or brought back. A loop's frame records its publication's actions again only when it moved.
+    /// </summary>
+    internal int StateSetVersion { get; private set; }
+
     /// <summary>Every action state this player holds.</summary>
     public IEnumerable<ActionState> GetAllStates()
     {
@@ -371,6 +377,7 @@ internal partial class InputPlayer
         if (_dormantStates.TryGetValue(action, out state)) _dormantStates.Remove(action);
         else state = new ActionState(action);
         _states.Add(action, state);
+        StateSetVersion++;
         if (_programs.TryGetValue(action, out var program))
         {
             program.State = state;
