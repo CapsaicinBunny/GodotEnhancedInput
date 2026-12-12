@@ -266,31 +266,28 @@ public partial class InputBindingLayout : Resource
         var overridden = BindingOverrideFields.None;
         var inherited = BindingOverrideFields.None;
         InputBindingLayout addedBy = null;
-        if (layout != null)
+        var done = BindingOverrideFields.None;
+        // The same walk as ResolveAction: a cycle only revisits layouts, which then take nothing new.
+        for (int depth = 0; layout != null && depth < MaxDepth; depth++, layout = layout.Parent)
         {
-            var chain = layout.Chain();
-            var done = BindingOverrideFields.None;
-            for (int at = 0; at < chain.Count; at++)
+            var ownContext = layout.ForContext(context);
+            var o = ownContext?.Find(binding.Id);
+            if (o != null)
             {
-                var ownContext = chain[at].ForContext(context);
-                var o = ownContext?.Find(binding.Id);
-                if (o != null)
-                {
-                    var take = o.Fields & ~done;
-                    if ((take & BindingOverrideFields.Source) != 0) source = o.Source;
-                    if ((take & BindingOverrideFields.Modifiers) != 0) modifiers = o.Modifiers;
-                    if ((take & BindingOverrideFields.Triggers) != 0) triggers = o.Triggers;
-                    if ((take & BindingOverrideFields.Enabled) != 0) enabled = o.Enabled;
-                    if ((take & BindingOverrideFields.Glyph) != 0) glyph = o.PromptGlyph;
-                    if ((take & BindingOverrideFields.Groups) != 0) groups = o.Groups ?? System.Array.Empty<string>();
-                    if ((take & BindingOverrideFields.Controllers) != 0) controllers = o.Controllers;
-                    if ((take & BindingOverrideFields.RebindId) != 0) rebindId = o.RebindId ?? string.Empty;
-                    if (at == 0) overridden |= take;
-                    else inherited |= take;
-                    done |= take;
-                }
-                if (addedBy == null && ownContext != null && ownContext.Added.Contains(binding)) addedBy = chain[at];
+                var take = o.Fields & ~done;
+                if ((take & BindingOverrideFields.Source) != 0) source = o.Source;
+                if ((take & BindingOverrideFields.Modifiers) != 0) modifiers = o.Modifiers;
+                if ((take & BindingOverrideFields.Triggers) != 0) triggers = o.Triggers;
+                if ((take & BindingOverrideFields.Enabled) != 0) enabled = o.Enabled;
+                if ((take & BindingOverrideFields.Glyph) != 0) glyph = o.PromptGlyph;
+                if ((take & BindingOverrideFields.Groups) != 0) groups = o.Groups ?? System.Array.Empty<string>();
+                if ((take & BindingOverrideFields.Controllers) != 0) controllers = o.Controllers;
+                if ((take & BindingOverrideFields.RebindId) != 0) rebindId = o.RebindId ?? string.Empty;
+                if (depth == 0) overridden |= take;
+                else inherited |= take;
+                done |= take;
             }
+            if (addedBy == null && ownContext != null && ownContext.Added.Contains(binding)) addedBy = layout;
         }
         return new ResolvedBinding
         {
@@ -487,7 +484,7 @@ public partial class InputBindingLayout : Resource
         foreach (var (layout, owner, found) in copies)
         {
             var own = layout.ContextOverride(owner, true);
-            own.Bindings.Add(CopyOverride(found, id));
+            own.Bindings.Add(CopyOverride(found, id, deep: true));
             layout.NotifyChanged();
         }
     }
@@ -500,74 +497,59 @@ public partial class InputBindingLayout : Resource
         return scope;
     }
 
+    /// <summary>
+    /// The override a setter edits (made when missing), already marked as overriding <paramref name="field"/> and
+    /// counted as a change; null when the binding cannot be overridden.
+    /// </summary>
+    private BindingLayoutOverride EditOverride(EnhancedInputMappingContext context, ActionBinding binding, BindingOverrideFields field)
+    {
+        var o = GetOverride(context, binding, true);
+        if (o == null) return null;
+        o.Fields |= field;
+        Version++;
+        return o;
+    }
+
     /// <summary>Overrides what a binding reads in this layout.</summary>
     public void SetSource(EnhancedInputMappingContext context, ActionBinding binding, InputSource source)
     {
-        var o = GetOverride(context, binding, true);
-        if (o == null) return;
-        o.Source = source;
-        o.Fields |= BindingOverrideFields.Source;
-        Version++;
+        if (EditOverride(context, binding, BindingOverrideFields.Source) is { } o) o.Source = source;
     }
 
     /// <summary>Overrides a binding's modifier chain in this layout (an empty chain is an override too).</summary>
     public void SetModifiers(EnhancedInputMappingContext context, ActionBinding binding, IEnumerable<InputModifier> modifiers)
     {
-        var o = GetOverride(context, binding, true);
-        if (o == null) return;
-        o.Modifiers = new Array<InputModifier>(modifiers ?? System.Array.Empty<InputModifier>());
-        o.Fields |= BindingOverrideFields.Modifiers;
-        Version++;
+        if (EditOverride(context, binding, BindingOverrideFields.Modifiers) is { } o) o.Modifiers = new Array<InputModifier>(modifiers ?? System.Array.Empty<InputModifier>());
     }
 
     /// <summary>Overrides a binding's triggers in this layout (an empty list is an override too).</summary>
     public void SetTriggers(EnhancedInputMappingContext context, ActionBinding binding, IEnumerable<InputTrigger> triggers)
     {
-        var o = GetOverride(context, binding, true);
-        if (o == null) return;
-        o.Triggers = new Array<InputTrigger>(triggers ?? System.Array.Empty<InputTrigger>());
-        o.Fields |= BindingOverrideFields.Triggers;
-        Version++;
+        if (EditOverride(context, binding, BindingOverrideFields.Triggers) is { } o) o.Triggers = new Array<InputTrigger>(triggers ?? System.Array.Empty<InputTrigger>());
     }
 
     /// <summary>Uses or disables a binding in this layout (disabling never removes the binding itself).</summary>
     public void SetEnabled(EnhancedInputMappingContext context, ActionBinding binding, bool enabled)
     {
-        var o = GetOverride(context, binding, true);
-        if (o == null) return;
-        o.Enabled = enabled;
-        o.Fields |= BindingOverrideFields.Enabled;
-        Version++;
+        if (EditOverride(context, binding, BindingOverrideFields.Enabled) is { } o) o.Enabled = enabled;
     }
 
     /// <summary>Overrides the glyph a binding's prompts show in this layout (null: automatic).</summary>
     public void SetGlyph(EnhancedInputMappingContext context, ActionBinding binding, Texture2D glyph)
     {
-        var o = GetOverride(context, binding, true);
-        if (o == null) return;
-        o.PromptGlyph = glyph;
-        o.Fields |= BindingOverrideFields.Glyph;
-        Version++;
+        if (EditOverride(context, binding, BindingOverrideFields.Glyph) is { } o) o.PromptGlyph = glyph;
     }
 
     /// <summary>Overrides the input modes a binding belongs to in this layout (empty: every mode).</summary>
     public void SetGroups(EnhancedInputMappingContext context, ActionBinding binding, string[] groups)
     {
-        var o = GetOverride(context, binding, true);
-        if (o == null) return;
-        o.Groups = groups ?? System.Array.Empty<string>();
-        o.Fields |= BindingOverrideFields.Groups;
-        Version++;
+        if (EditOverride(context, binding, BindingOverrideFields.Groups) is { } o) o.Groups = groups ?? System.Array.Empty<string>();
     }
 
     /// <summary>Overrides the controllers a binding works on in this layout (none: every controller).</summary>
     public void SetControllers(EnhancedInputMappingContext context, ActionBinding binding, ControllerTypes controllers)
     {
-        var o = GetOverride(context, binding, true);
-        if (o == null) return;
-        o.Controllers = controllers;
-        o.Fields |= BindingOverrideFields.Controllers;
-        Version++;
+        if (EditOverride(context, binding, BindingOverrideFields.Controllers) is { } o) o.Controllers = controllers;
     }
 
     /// <summary>
@@ -576,11 +558,7 @@ public partial class InputBindingLayout : Resource
     /// </summary>
     public void SetRebindId(EnhancedInputMappingContext context, ActionBinding binding, string rebindId)
     {
-        var o = GetOverride(context, binding, true);
-        if (o == null) return;
-        o.RebindId = rebindId ?? string.Empty;
-        o.Fields |= BindingOverrideFields.RebindId;
-        Version++;
+        if (EditOverride(context, binding, BindingOverrideFields.RebindId) is { } o) o.RebindId = rebindId ?? string.Empty;
     }
 
     /// <summary>This layout's override of an action, made when <paramref name="create"/> and missing.</summary>
@@ -594,44 +572,41 @@ public partial class InputBindingLayout : Resource
         return found;
     }
 
+    /// <summary>
+    /// The action override a setter edits (made when missing), already marked as overriding <paramref name="field"/>
+    /// and counted as a change; null without an action.
+    /// </summary>
+    private ActionLayoutOverride EditActionOverride(EnhancedInputAction action, ActionOverrideFields field)
+    {
+        var o = GetActionOverride(action, true);
+        if (o == null) return null;
+        o.Fields |= field;
+        Version++;
+        return o;
+    }
+
     /// <summary>Overrides an action's own modifier chain in this layout (an empty chain is an override too).</summary>
     public void SetActionModifiers(EnhancedInputAction action, IEnumerable<InputModifier> modifiers)
     {
-        var o = GetActionOverride(action, true);
-        if (o == null) return;
-        o.Modifiers = new Array<InputModifier>(modifiers ?? System.Array.Empty<InputModifier>());
-        o.Fields |= ActionOverrideFields.Modifiers;
-        Version++;
+        if (EditActionOverride(action, ActionOverrideFields.Modifiers) is { } o) o.Modifiers = new Array<InputModifier>(modifiers ?? System.Array.Empty<InputModifier>());
     }
 
     /// <summary>Overrides an action's own triggers in this layout (Hold → Toggle for an accessibility layout, say).</summary>
     public void SetActionTriggers(EnhancedInputAction action, IEnumerable<InputTrigger> triggers)
     {
-        var o = GetActionOverride(action, true);
-        if (o == null) return;
-        o.Triggers = new Array<InputTrigger>(triggers ?? System.Array.Empty<InputTrigger>());
-        o.Fields |= ActionOverrideFields.Triggers;
-        Version++;
+        if (EditActionOverride(action, ActionOverrideFields.Triggers) is { } o) o.Triggers = new Array<InputTrigger>(triggers ?? System.Array.Empty<InputTrigger>());
     }
 
     /// <summary>Overrides an action's events in this layout.</summary>
     public void SetActionEvents(EnhancedInputAction action, IEnumerable<ActionEvent> events)
     {
-        var o = GetActionOverride(action, true);
-        if (o == null) return;
-        o.Events = new Array<ActionEvent>(events ?? System.Array.Empty<ActionEvent>());
-        o.Fields |= ActionOverrideFields.Events;
-        Version++;
+        if (EditActionOverride(action, ActionOverrideFields.Events) is { } o) o.Events = new Array<ActionEvent>(events ?? System.Array.Empty<ActionEvent>());
     }
 
     /// <summary>Overrides how an action's bindings add up in this layout.</summary>
     public void SetActionAccumulation(EnhancedInputAction action, ValueAccumulation accumulation)
     {
-        var o = GetActionOverride(action, true);
-        if (o == null) return;
-        o.Accumulation = accumulation;
-        o.Fields |= ActionOverrideFields.Accumulation;
-        Version++;
+        if (EditActionOverride(action, ActionOverrideFields.Accumulation) is { } o) o.Accumulation = accumulation;
     }
 
     /// <summary>Inherits some (default: all) of an action's settings again. False when there was nothing to reset.</summary>
@@ -726,13 +701,7 @@ public partial class InputBindingLayout : Resource
             if (context == null) continue;
             var c = new ContextLayoutOverride { ContextId = context.ContextId };
             foreach (var o in context.Bindings)
-                if (o != null)
-                    c.Bindings.Add(new BindingLayoutOverride
-                    {
-                        BindingId = o.BindingId, Fields = o.Fields, Source = o.Source, Enabled = o.Enabled, PromptGlyph = o.PromptGlyph,
-                        Modifiers = new Array<InputModifier>(o.Modifiers), Triggers = new Array<InputTrigger>(o.Triggers),
-                        Groups = (string[])(o.Groups ?? System.Array.Empty<string>()).Clone(), Controllers = o.Controllers, RebindId = o.RebindId,
-                    });
+                if (o != null) c.Bindings.Add(CopyOverride(o, o.BindingId, deep: false));
             foreach (var binding in context.Added)
                 if (binding != null) c.Added.Add(binding.CopyBinding());
             copy.Overrides.Add(c);
@@ -981,16 +950,29 @@ public partial class InputBindingLayout : Resource
         return changes;
     }
 
-    // An override for another binding id, doing the same, with copies of the resources inside it.
-    private static BindingLayoutOverride CopyOverride(BindingLayoutOverride o, string bindingId)
+    /// <summary>
+    /// A copy of an override for <paramref name="bindingId"/>: with <paramref name="deep"/>, its source, modifiers
+    /// and triggers are copies too (<see cref="LayoutCopy"/>); without, the copy shares them in lists of its own.
+    /// </summary>
+    private static BindingLayoutOverride CopyOverride(BindingLayoutOverride o, string bindingId, bool deep)
     {
-        var modifiers = new Array<InputModifier>();
-        foreach (var m in o.Modifiers) modifiers.Add(LayoutCopy.Of(m));
-        var triggers = new Array<InputTrigger>();
-        foreach (var t in o.Triggers) triggers.Add(LayoutCopy.Of(t));
+        Array<InputModifier> modifiers;
+        Array<InputTrigger> triggers;
+        if (deep)
+        {
+            modifiers = new Array<InputModifier>();
+            foreach (var m in o.Modifiers) modifiers.Add(LayoutCopy.Of(m));
+            triggers = new Array<InputTrigger>();
+            foreach (var t in o.Triggers) triggers.Add(LayoutCopy.Of(t));
+        }
+        else
+        {
+            modifiers = new Array<InputModifier>(o.Modifiers);
+            triggers = new Array<InputTrigger>(o.Triggers);
+        }
         return new BindingLayoutOverride
         {
-            BindingId = bindingId, Fields = o.Fields, Source = LayoutCopy.Of(o.Source), Modifiers = modifiers, Triggers = triggers,
+            BindingId = bindingId, Fields = o.Fields, Source = deep ? LayoutCopy.Of(o.Source) : o.Source, Modifiers = modifiers, Triggers = triggers,
             Enabled = o.Enabled, PromptGlyph = o.PromptGlyph, Groups = (string[])(o.Groups ?? System.Array.Empty<string>()).Clone(),
             Controllers = o.Controllers, RebindId = o.RebindId,
         };
