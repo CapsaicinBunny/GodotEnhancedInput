@@ -55,10 +55,9 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public HapticHandle Play(HapticEffect effect, InputDeviceInfo device, float strength = 1f, bool loop = false)
     {
-        var runtime = _a.Changing();   // a closed user rejects the change before its arguments are looked at
-        ArgumentNullException.ThrowIfNull(device);
+        var runtime = OnDevice(device, out var pad);
         ArgumentNullException.ThrowIfNull(effect);
-        if (PadOf(runtime, device) is { } pad) return runtime.PlayHaptic(effect, strength, pad, loop);
+        if (pad is { } index) return runtime.PlayHaptic(effect, strength, index, loop);
         return IsBackendOf(runtime, device) ? runtime.PlayHapticOn(device.Id, effect, strength, loop) : null;
     }
 
@@ -97,9 +96,8 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public HapticHandle Rumble(float weak, float strong, float seconds, InputDeviceInfo device)
     {
-        var runtime = _a.Changing();
-        ArgumentNullException.ThrowIfNull(device);
-        if (PadOf(runtime, device) is { } pad) return runtime.Rumble(weak, strong, seconds, pad);
+        var runtime = OnDevice(device, out var pad);
+        if (pad is { } index) return runtime.Rumble(weak, strong, seconds, index);
         return IsBackendOf(runtime, device) ? runtime.PlayHapticOn(device.Id, HapticEffect.Constant(weak, strong, seconds)) : null;
     }
 
@@ -111,9 +109,8 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public bool StopRumble(InputDeviceInfo device)
     {
-        var runtime = _a.Changing();
-        ArgumentNullException.ThrowIfNull(device);
-        if (PadOf(runtime, device) is { } pad) runtime.StopRumble(pad);
+        var runtime = OnDevice(device, out var pad);
+        if (pad is { } index) runtime.StopRumble(index);
         else if (IsBackendOf(runtime, device)) runtime.StopRumbleOn(device.Id);
         else return false;
         return true;
@@ -127,10 +124,9 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public bool SetLight(Color color, InputDeviceInfo device)
     {
-        var runtime = _a.Changing();
-        ArgumentNullException.ThrowIfNull(device);
-        if (PadOf(runtime, device) is not { } pad) return false;
-        runtime.SetJoypadLight(color, pad);
+        var runtime = OnDevice(device, out var pad);
+        if (pad is not { } index) return false;
+        runtime.SetJoypadLight(color, index);
         return true;
     }
 
@@ -143,10 +139,9 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public bool SetTriggerResistance(TriggerSide side, TriggerResistance resistance, InputDeviceInfo device)
     {
-        var runtime = _a.Changing();
-        ArgumentNullException.ThrowIfNull(device);
-        if (PadOf(runtime, device) is not { } pad) return false;
-        runtime.SetTriggerResistance(side, resistance, pad);
+        var runtime = OnDevice(device, out var pad);
+        if (pad is not { } index) return false;
+        runtime.SetTriggerResistance(side, resistance, index);
         return true;
     }
 
@@ -165,11 +160,20 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public bool SetForceFeedback(ForceFeedback force, InputDeviceInfo device)
     {
+        var runtime = OnDevice(device, out var pad);
+        if (pad is not { } index) return false;
+        runtime.SetForceFeedback(force, index);
+        return true;
+    }
+
+    // The runtime a command for one device goes through, with the device's pad index when it is a pad the user may use
+    // (null otherwise). A closed user rejects the change before its arguments are looked at.
+    private InputPlayer OnDevice(InputDeviceInfo device, out int? pad)
+    {
         var runtime = _a.Changing();
         ArgumentNullException.ThrowIfNull(device);
-        if (PadOf(runtime, device) is not { } pad) return false;
-        runtime.SetForceFeedback(force, pad);
-        return true;
+        pad = PadOf(runtime, device);
+        return runtime;
     }
 
     // The device's current pad index, when it is a connected pad of the user's host that the user may use.
