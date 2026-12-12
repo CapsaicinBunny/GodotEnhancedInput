@@ -242,18 +242,18 @@ public sealed class FinishPartialsTests
             var profiles = host.CreateUser(InputRoute.Manual(), new InputUserOptions { ProfileId = "p" }).Profiles;
             var path = Path.Combine(folder, "partial.json");
             File.WriteAllText(path, "{\"format\": 1, \"overrides\": [{\"source\": {}}]}");
-            profiles.Load(path.Replace('\\', '/')).Should().BeTrue();
+            profiles.Load(path.Replace('\\', '/')).Should().Be(ProfileLoadStatus.Loaded);
             var kept = profiles.LastLoadWarnings;
             kept.Should().HaveCount(1);
             (kept is System.Collections.Generic.List<string>).Should().BeFalse("not the runtime's own list");
 
-            profiles.Load(Path.Combine(folder, "none.json").Replace('\\', '/')).Should().BeFalse();
+            profiles.Load(Path.Combine(folder, "none.json").Replace('\\', '/')).Should().NotBe(ProfileLoadStatus.Loaded);
             kept.Should().HaveCount(1, "a later load does not change what an earlier one reported");
             profiles.LastLoadWarnings.Should().BeEmpty();
 
-            profiles.Load(path.Replace('\\', '/')).Should().BeTrue();
+            profiles.Load(path.Replace('\\', '/')).Should().Be(ProfileLoadStatus.Loaded);
             profiles.LastLoadWarnings.Should().HaveCount(1);
-            profiles.LoadNamed("  ").Should().BeFalse();
+            profiles.LoadNamed("  ").Should().NotBe(ProfileLoadStatus.Loaded);
             profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.InvalidName);
             profiles.LastLoadWarnings.Should().BeEmpty("a refused load does not keep the previous load's warnings");
             profiles.Call("get_last_load_status").AsInt32().Should().Be(6);
@@ -280,27 +280,27 @@ public sealed class FinishPartialsTests
 
             foreach (var name in new[] { "", "  ", null, "../gei-test-bob/main", "..\\gei-test-bob\\main", "a/b", "c:main" })
             {
-                alice.LoadNamed(name).Should().BeFalse(name ?? "null");
+                alice.LoadNamed(name).Should().NotBe(ProfileLoadStatus.Loaded, name ?? "null");
                 alice.LastLoadStatus.Should().Be(ProfileLoadStatus.InvalidName, name ?? "null");
-                alice.Delete(name).Should().BeFalse(name ?? "null");
+                alice.Delete(name).Should().NotBe(Error.Ok, name ?? "null");
                 alice.SaveAs(name).Should().Be(Error.InvalidParameter, name ?? "null");
             }
             alice.Current.Name.Should().Be("mine", "nothing was loaded, and a refused save does not rename");
             File.Exists(bobsFile).Should().BeTrue("another user's profile is out of reach");
 
-            alice.LoadNamed("..").Should().BeFalse();
+            alice.LoadNamed("..").Should().NotBe(ProfileLoadStatus.Loaded);
             alice.LastLoadStatus.Should().Be(ProfileLoadStatus.Missing, "\"..\" alone is a file name in the folder, not a step out of it");
-            alice.LoadNamed("main").Should().BeFalse("alice has no profile of that name");
+            alice.LoadNamed("main").Should().NotBe(ProfileLoadStatus.Loaded, "alice has no profile of that name");
             alice.LastLoadStatus.Should().Be(ProfileLoadStatus.Missing);
             alice.SaveAs("left-handed").Should().Be(Error.Ok);
             alice.Current.Name.Should().Be("left-handed", "a successful save takes the name");
-            alice.LoadNamed("left-handed").Should().BeTrue();
-            alice.Delete("left-handed").Should().BeTrue();
+            alice.LoadNamed("left-handed").Should().Be(ProfileLoadStatus.Loaded);
+            alice.Delete("left-handed").Should().Be(Error.Ok);
             alice.SaveAs("my.backup").Should().Be(Error.Ok, "a dot stays in the folder");
             alice.List().Should().Contain("my.backup");
-            alice.LoadNamed("my.backup").Should().BeTrue("every listed name loads");
-            alice.Delete("my.backup").Should().BeTrue();
-            bob.Delete("main").Should().BeTrue();
+            alice.LoadNamed("my.backup").Should().Be(ProfileLoadStatus.Loaded, "every listed name loads");
+            alice.Delete("my.backup").Should().Be(Error.Ok);
+            bob.Delete("main").Should().Be(Error.Ok);
         }
         finally
         {
@@ -395,17 +395,17 @@ public sealed class FinishPartialsTests
                 return path.Replace('\\', '/');
             }
 
-            profiles.Load(Path.Combine(folder, "nothing.json").Replace('\\', '/')).Should().BeFalse();
+            profiles.Load(Path.Combine(folder, "nothing.json").Replace('\\', '/')).Should().NotBe(ProfileLoadStatus.Loaded);
             profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.Missing);
 
-            profiles.Load(Write("text.json", "hello")).Should().BeFalse();
+            profiles.Load(Write("text.json", "hello")).Should().NotBe(ProfileLoadStatus.Loaded);
             profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.NotAProfile);
             profiles.LastLoadWarnings.Should().ContainSingle(w => w.StartsWith("not JSON"));
 
-            profiles.Load(Write("future.json", "{\"format\": 999}")).Should().BeFalse();
+            profiles.Load(Write("future.json", "{\"format\": 999}")).Should().NotBe(ProfileLoadStatus.Loaded);
             profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.UnsupportedFormat);
 
-            profiles.Load(Write("partial.json", "{\"format\": 1, \"overrides\": [{\"source\": {}}]}")).Should().BeTrue();
+            profiles.Load(Write("partial.json", "{\"format\": 1, \"overrides\": [{\"source\": {}}]}")).Should().Be(ProfileLoadStatus.Loaded);
             profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.Loaded);
             profiles.LastLoadWarnings.Should().ContainSingle(w => w.Contains("without an id"));
             profiles.Call("get_last_load_status").AsInt32().Should().Be((int)ProfileLoadStatus.Loaded);

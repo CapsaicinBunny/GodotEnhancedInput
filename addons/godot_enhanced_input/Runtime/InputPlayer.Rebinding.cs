@@ -119,16 +119,15 @@ internal partial class InputPlayer
                        + "(InputUserNode.ProfileId) to keep their rebinds.");
     }
 
-    /// <summary>Loads a profile and uses it. Returns false (and keeps the current one) if the file is missing or unreadable.</summary>
-    public bool LoadProfile(string path = null)
+    /// <summary>Loads a profile and uses it. Anything but <see cref="ProfileLoadStatus.Loaded"/> keeps the current one.</summary>
+    public ProfileLoadStatus LoadProfile(string path = null)
     {
         var warnings = new List<string>();
         var loaded = InputProfile.Load(path ?? DefaultProfilePath, warnings, out var status);
         LastProfileLoadStatus = status;
         LastProfileLoadWarnings = warnings.AsReadOnly();   // this load's, kept as they were (a later load does not change them)
-        if (loaded == null) return false;
-        Profile = loaded;
-        return true;
+        if (loaded != null) Profile = loaded;
+        return status;
     }
 
     /// <summary>
@@ -463,32 +462,34 @@ internal partial class InputPlayer
     }
 
     /// <summary>
-    /// Loads a named profile. Returns false (keeping the current one) if it is missing or unreadable, or if the name is not
-    /// one a profile can have (<see cref="ProfileLoadStatus.InvalidName"/>).
+    /// Loads a named profile. Anything but <see cref="ProfileLoadStatus.Loaded"/> keeps the current one; a name no profile
+    /// can have is <see cref="ProfileLoadStatus.InvalidName"/>.
     /// </summary>
-    public bool LoadProfileNamed(string name)
+    public ProfileLoadStatus LoadProfileNamed(string name)
     {
         if (IsValidProfileName(name)) return LoadProfile($"{ProfileFolder}/{name}.json");
         LastProfileLoadStatus = ProfileLoadStatus.InvalidName;   // the last load's report is not this one's
         LastProfileLoadWarnings = System.Array.Empty<string>();
-        return false;
+        return ProfileLoadStatus.InvalidName;
     }
 
-    /// <summary>Deletes a named profile file. False when there is none, or the name is not one a profile can have.</summary>
-    public bool DeleteProfile(string name)
+    /// <summary>
+    /// Deletes a named profile file: <see cref="Error.Ok"/>, <see cref="Error.FileNotFound"/> when there is none,
+    /// <see cref="Error.InvalidParameter"/> for a name no profile can have, or the file system's error.
+    /// </summary>
+    public Error DeleteProfile(string name)
     {
-        if (!IsValidProfileName(name)) return false;
+        if (!IsValidProfileName(name)) return Error.InvalidParameter;
         var absolute = ProjectSettings.GlobalizePath($"{ProfileFolder}/{name}.json");
-        return FileAccess.FileExists(absolute) && DirAccess.RemoveAbsolute(absolute) == Error.Ok;
+        return FileAccess.FileExists(absolute) ? DirAccess.RemoveAbsolute(absolute) : Error.FileNotFound;
     }
 
-    /// <summary>Applies a preset file (overrides and settings) on top of the current profile, or replacing it.</summary>
-    public bool ImportPreset(string path, bool replace = false)
+    /// <summary>Applies a preset file (overrides and settings) on top of the current profile, or replacing it. Anything but Loaded changes nothing.</summary>
+    public ProfileLoadStatus ImportPreset(string path, bool replace = false)
     {
-        var preset = InputProfile.Load(path);
-        if (preset == null) return false;
-        Profile.Apply(preset, replace);
-        return true;
+        var preset = InputProfile.Load(path, null, out var status);
+        if (preset != null) Profile.Apply(preset, replace);
+        return status;
     }
 
     /// <summary>
@@ -506,11 +507,12 @@ internal partial class InputPlayer
 
     /// <summary>
     /// Applies one of the configuration's presets by name (see <see cref="GetPresets"/>), or a preset file by path, on top
-    /// of the current profile or replacing it. False when there is no such preset or it does not load.
+    /// of the current profile or replacing it. <see cref="ProfileLoadStatus.Missing"/> when there is no such preset;
+    /// anything but Loaded changes nothing.
     /// </summary>
-    public bool ApplyPreset(string nameOrPath, bool replace = false)
+    public ProfileLoadStatus ApplyPreset(string nameOrPath, bool replace = false)
     {
-        if (string.IsNullOrEmpty(nameOrPath)) return false;
+        if (string.IsNullOrEmpty(nameOrPath)) return ProfileLoadStatus.InvalidName;
         if (Configuration?.ProfilePresets != null)
             foreach (var path in Configuration.ProfilePresets)
                 if (!string.IsNullOrEmpty(path) && (path == nameOrPath || path.GetFile().GetBaseName() == nameOrPath))

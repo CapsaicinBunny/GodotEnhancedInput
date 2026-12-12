@@ -44,9 +44,17 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     /// <summary>The layouts the user's configuration offers.</summary>
     public IReadOnlyList<InputBindingLayout> Available => _a.Reading?.GetLayouts() ?? new List<InputBindingLayout>();
 
+    /// <summary>Switches to a layout of the user's configuration by id or display name (empty: the base bindings).</summary>
+    /// <exception cref="ArgumentException">The configuration has no such layout (nothing changes).</exception>
+    [UserChange]
+    public void Set(string idOrName)
+    {
+        if (!TrySet(idOrName)) throw new ArgumentException($"The configuration has no layout \"{idOrName}\".", nameof(idOrName));
+    }
+
     /// <summary>Switches to a layout of the user's configuration by id or display name (empty: the base bindings). False, and nothing changes, when there is none.</summary>
     [UserChange]
-    public bool Set(string idOrName) => _a.Changing().SetLayout(idOrName);
+    public bool TrySet(string idOrName) => _a.Changing().SetLayout(idOrName);
 
     /// <summary>Switches to a layout (null: the base bindings). Held bindings it changes end as <see cref="InputEndReason.LayoutChanged"/>.</summary>
     [UserChange]
@@ -158,7 +166,7 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
             return true;
         }
         var key = layout.VariantType == Variant.Type.Nil ? string.Empty : layout.AsString();
-        if (Set(key)) return true;
+        if (TrySet(key)) return true;
         GD.PushError($"[GodotEnhancedInput] layouts.set_layout: the configuration has no layout \"{key}\".");
         return false;
     }

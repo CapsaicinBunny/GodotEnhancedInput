@@ -62,9 +62,12 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     [UserChange]
     public Error Save(string path = null) => _a.Changing().SaveProfile(path);
 
-    /// <summary>Loads a profile (null: <see cref="DefaultPath"/>). False when there is none or it cannot be read.</summary>
+    /// <summary>
+    /// Loads a profile (null: <see cref="DefaultPath"/>) and says how it went: <see cref="ProfileLoadStatus.Loaded"/>, or
+    /// why the current profile was kept (<see cref="ProfileLoadStatus.Missing"/> on a first run, for one).
+    /// </summary>
     [UserChange]
-    public bool Load(string path = null) => _a.Changing().LoadProfile(path);
+    public ProfileLoadStatus Load(string path = null) => _a.Changing().LoadProfile(path);
 
     /// <summary>The names of the user's saved named profiles.</summary>
     [UserRead]
@@ -78,27 +81,30 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     public Error SaveAs(string name) => _a.Changing().SaveProfileAs(name);
 
     /// <summary>
-    /// Loads a named profile. False when there is none, or for a name no profile can have
-    /// (<see cref="ProfileLoadStatus.InvalidName"/>).
+    /// Loads a named profile and says how it went (<see cref="ProfileLoadStatus.InvalidName"/> for a name no profile can
+    /// have); anything but Loaded keeps the current profile.
     /// </summary>
     [UserChange]
-    public bool LoadNamed(string name) => _a.Changing().LoadProfileNamed(name);
+    public ProfileLoadStatus LoadNamed(string name) => _a.Changing().LoadProfileNamed(name);
 
-    /// <summary>Deletes a named profile file. False when there is none, or for a name no profile can have.</summary>
+    /// <summary>
+    /// Deletes a named profile file: <see cref="Error.Ok"/>, <see cref="Error.FileNotFound"/> when there is none,
+    /// <see cref="Error.InvalidParameter"/> for a name no profile can have, or the file system's error.
+    /// </summary>
     [UserChange]
-    public bool Delete(string name) => _a.Changing().DeleteProfile(name);
+    public Error Delete(string name) => _a.Changing().DeleteProfile(name);
 
-    /// <summary>Merges a preset file into the profile (or replaces it). False when it cannot be read.</summary>
+    /// <summary>Merges a preset file into the profile (or replaces it) and says how reading it went; anything but Loaded changes nothing.</summary>
     [UserChange]
-    public bool ImportPreset(string path, bool replace = false) => _a.Changing().ImportPreset(path, replace);
+    public ProfileLoadStatus ImportPreset(string path, bool replace = false) => _a.Changing().ImportPreset(path, replace);
 
     /// <summary>The presets the configuration offers.</summary>
     [UserRead]
     public IReadOnlyList<string> GetPresets() => _a.Reading?.GetPresets() ?? new List<string>();
 
-    /// <summary>Applies a preset by name or path, as one change. False when there is none.</summary>
+    /// <summary>Applies a preset by name or path, as one change; <see cref="ProfileLoadStatus.Missing"/> when there is none.</summary>
     [UserChange]
-    public bool ApplyPreset(string nameOrPath, bool replace = false) => _a.Changing().ApplyPreset(nameOrPath, replace);
+    public ProfileLoadStatus ApplyPreset(string nameOrPath, bool replace = false) => _a.Changing().ApplyPreset(nameOrPath, replace);
 
     /// <summary>Writes the profile to a file elsewhere (a share, a backup).</summary>
     [UserChange]
@@ -142,9 +148,9 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     [UserChange]
     public int save(string path) => _a.Open("save") ? (int)Save(PathOrDefault(path)) : (int)Error.Unavailable;
 
-    /// <summary>GDScript: loads a profile ("" for the default path).</summary>
+    /// <summary>GDScript: loads a profile ("" for the default path); a <see cref="ProfileLoadStatus"/> (1 loaded). 0 on a closed user.</summary>
     [UserChange]
-    public bool load(string path) => _a.Open("load") && Load(PathOrDefault(path));
+    public int load(string path) => _a.Open("load") ? (int)Load(PathOrDefault(path)) : (int)ProfileLoadStatus.None;
 
     /// <summary>GDScript: the names of the saved named profiles.</summary>
     [UserRead]
@@ -154,25 +160,25 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     [UserChange]
     public int save_as(string name) => _a.Open("save_as") ? (int)SaveAs(name) : (int)Error.Unavailable;
 
-    /// <summary>GDScript: loads a named profile.</summary>
+    /// <summary>GDScript: loads a named profile; a <see cref="ProfileLoadStatus"/> (1 loaded). 0 on a closed user.</summary>
     [UserChange]
-    public bool load_named(string name) => _a.Open("load_named") && LoadNamed(name);
+    public int load_named(string name) => _a.Open("load_named") ? (int)LoadNamed(name) : (int)ProfileLoadStatus.None;
 
-    /// <summary>GDScript: deletes a named profile.</summary>
+    /// <summary>GDScript: deletes a named profile; the error code (0 when deleted). ERR_UNAVAILABLE on a closed user.</summary>
     [UserChange]
-    public bool delete(string name) => _a.Open("delete") && Delete(name);
+    public int delete(string name) => _a.Open("delete") ? (int)Delete(name) : (int)Error.Unavailable;
 
-    /// <summary>GDScript: merges (or with <paramref name="replace"/>, replaces) from a preset file.</summary>
+    /// <summary>GDScript: merges (or with <paramref name="replace"/>, replaces) from a preset file; a <see cref="ProfileLoadStatus"/>.</summary>
     [UserChange]
-    public bool import_preset(string path, bool replace) => _a.Open("import_preset") && ImportPreset(path, replace);
+    public int import_preset(string path, bool replace) => _a.Open("import_preset") ? (int)ImportPreset(path, replace) : (int)ProfileLoadStatus.None;
 
     /// <summary>GDScript: the presets offered.</summary>
     [UserRead]
     public string[] get_presets() => new List<string>(GetPresets()).ToArray();
 
-    /// <summary>GDScript: applies a preset by name or path.</summary>
+    /// <summary>GDScript: applies a preset by name or path; a <see cref="ProfileLoadStatus"/>.</summary>
     [UserChange]
-    public bool apply_preset(string name_or_path, bool replace) => _a.Open("apply_preset") && ApplyPreset(name_or_path, replace);
+    public int apply_preset(string name_or_path, bool replace) => _a.Open("apply_preset") ? (int)ApplyPreset(name_or_path, replace) : (int)ProfileLoadStatus.None;
 
     /// <summary>GDScript: writes the profile elsewhere; the error code.</summary>
     [UserChange]

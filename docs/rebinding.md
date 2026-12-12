@@ -150,7 +150,10 @@ user.rebinding.BindingsChanged.connect(func(): user.profiles.save(""))
 
 ---
 
-`user.Profiles.Save(path)` / `user.Profiles.Load(path)` accept any path; `InputProfile.ToJson()` /
+`user.Profiles.Save(path)` / `user.Profiles.Load(path)` accept any path. `Save`, `SaveAs`, `Export` and `Delete`
+return Godot's `Error`; `Load`, `LoadNamed`, `ImportPreset` and `ApplyPreset` return a `ProfileLoadStatus` (`Loaded`,
+or why the current profile was kept: `Missing` on a first run, `Unreadable`, `NotAProfile`, `UnsupportedFormat`,
+`InvalidName`), the same values in GDScript as integers. `InputProfile.ToJson()` /
 `InputProfile.FromJson(text, warnings)` work with strings (cloud saves, settings files). A file
 looks like this:
 

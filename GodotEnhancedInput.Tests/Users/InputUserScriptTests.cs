@@ -313,12 +313,12 @@ public sealed class InputUserScriptTests
             Assert.Equal((int)Error.Ok, r["export"].AsInt32());
             Assert.True(r["removed"].AsBool());
             Assert.Equal(1.0, r["after_remove"].AsDouble());
-            Assert.True(r["load"].AsBool());
+            Assert.Equal((int)ProfileLoadStatus.Loaded, r["load"].AsInt32());
             Assert.Equal(2.5, r["loaded"].AsDouble());
             Assert.Equal((int)Error.Ok, r["typed_save"].AsInt32());
-            Assert.True(r["typed_load"].AsBool());
-            Assert.False(r["delete_missing"].AsBool());
-            Assert.False(r["untyped_delete"].AsBool());
+            Assert.Equal((int)ProfileLoadStatus.Loaded, r["typed_load"].AsInt32());
+            Assert.Equal((int)Error.FileNotFound, r["delete_missing"].AsInt32());
+            Assert.Equal((int)Error.FileNotFound, r["untyped_delete"].AsInt32());
         }
         finally
         {

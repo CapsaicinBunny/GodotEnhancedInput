@@ -89,12 +89,12 @@ public sealed class InputUserConfigurationFeatureTests
             var reader = host.CreateUser(InputRoute.Manual(), new InputUserOptions { ProfileId = id });
             reader.PushContext(context);
             Assert.False(reader.Rebinding.GetSlot("jump").IsOverridden);
-            Assert.True(reader.Profiles.Load());
+            Assert.Equal(ProfileLoadStatus.Loaded, reader.Profiles.Load());
             Assert.True(reader.Rebinding.GetSlot("jump").IsOverridden);
             reader.Rebinding.ResetAll();
-            Assert.True(reader.Profiles.LoadNamed("left"));
+            Assert.Equal(ProfileLoadStatus.Loaded, reader.Profiles.LoadNamed("left"));
             Assert.Equal(Key.K, reader.Rebinding.GetSlot("jump").CurrentSource.Key);
-            Assert.True(reader.Profiles.Delete("left"));
+            Assert.Equal(Error.Ok, reader.Profiles.Delete("left"));
             Assert.DoesNotContain("left", reader.Profiles.List());
         }
         finally
@@ -239,7 +239,7 @@ public sealed class InputUserConfigurationFeatureTests
             gloves.Reading(0, 0.6f);
             host.Tick(Rig.Dt);
             Assert.False(user.Read(grip).IsPresent);
-            Assert.True(user.Layouts.Set("left_handed"));
+            Assert.True(user.Layouts.TrySet("left_handed"));
             gloves.Reading(0, 0.7f);
             host.Tick(Rig.Dt);
             Assert.True(user.Read(grip).IsPresent, "the layout's binding owns once the layout is chosen");

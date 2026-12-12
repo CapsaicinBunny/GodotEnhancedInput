@@ -103,7 +103,8 @@ property comes from.
 # [C#](#tab/csharp)
 
 ```csharp
-user.Layouts.Set("southpaw");
+user.Layouts.Set("southpaw");                 // throws for a layout the configuration does not have
+if (!user.Layouts.TrySet(savedLayoutId)) { }  // the Try form when it may be missing
 // Return to the base bindings:
 user.Layouts.UseBase();
 ```

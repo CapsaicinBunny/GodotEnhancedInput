@@ -125,9 +125,9 @@ public class ProfileTests
 
         using (var rig = new Rig().Add(context))
         {
-            rig.Player.LoadProfile(path).Should().BeTrue();
+            rig.Player.LoadProfile(path).Should().Be(ProfileLoadStatus.Loaded);
             rig.Player.GetRebindSlot("jump_key").CurrentSource.Describe().Should().Be("Joy TriggerLeft+");
-            rig.Player.LoadProfile("user://gei_tests/missing.json").Should().BeFalse();
+            rig.Player.LoadProfile("user://gei_tests/missing.json").Should().NotBe(ProfileLoadStatus.Loaded);
         }
 
         DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path));

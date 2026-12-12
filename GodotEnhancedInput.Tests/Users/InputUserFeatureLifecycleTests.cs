@@ -99,6 +99,7 @@ public sealed class InputUserFeatureLifecycleTests
         ["InputUserView.PointerRayProjector"] = "",          // a C# delegate
         ["InputUserModes.Lock"] = "lock",
         ["InputUserLayouts.Set"] = "set_layout",                // `set` would hide Object.set from typed GDScript
+        ["InputUserLayouts.TrySet"] = "set_layout",             // GDScript reports a failure the Try way already
         ["InputUserOwnership.Get"] = "get_owner",              // `get` would hide Object.get from typed GDScript
         ["InputUserRebinding.RebindCompleted"] = "",           // a C# event: GDScript has the result of rebind()
         ["InputUserProfiles.Current"] = "",                     // an InputProfile is a plain C# object, not a Godot one
@@ -116,6 +117,9 @@ public sealed class InputUserFeatureLifecycleTests
 
     private static IEnumerable<EventInfo> PlainEvents(Type type)
         => type.GetEvents(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(e => !IsSignalEvent(e));
+
+    private static bool LoadsAProfile(MethodInfo m)
+        => m.DeclaringType == typeof(InputUserProfiles) && m.Name is "load" or "load_named" or "import_preset" or "apply_preset";
 
     private static string Snake(string name) => string.Concat(name.Select((c, i) => char.IsUpper(c) ? (i > 0 ? "_" : "") + char.ToLowerInvariant(c) : c.ToString()));
 
@@ -184,8 +188,10 @@ public sealed class InputUserFeatureLifecycleTests
                     else if (char.IsUpper(m.Name[0]))
                         Assert.True(error is ObjectDisposedException, $"{Name(feature, m)}, a change, on a closed user: {error?.GetType().Name ?? "no error"}");
                     else
-                        // The neutral result: false, null, or ERR_UNAVAILABLE (a GDScript save returns Godot's Error).
-                        Assert.True(error == null && (result is null or false || result is int code && code == (int)Error.Unavailable),
+                        // The neutral result: false, null, ERR_UNAVAILABLE (a GDScript save returns Godot's Error), or
+                        // ProfileLoadStatus.None (a GDScript load returns how it went).
+                        Assert.True(error == null && (result is null or false || result is int code
+                                && (code == (int)Error.Unavailable || (LoadsAProfile(m) && code == (int)ProfileLoadStatus.None))),
                             $"{Name(feature, m)}, a GDScript change, on a closed user gave {result} / {error}");
                 }
                 foreach (var p in Properties(feature.GetType()))
@@ -294,7 +300,7 @@ public sealed class InputUserFeatureLifecycleTests
                 runner.SetScript(script);
                 Assert.True(runner.Call("run", signals).AsInt32() > 0);
                 runner.Call("on_closed", host, signals);
-                Assert.True(user.Layouts.Set("alt"));
+                Assert.True(user.Layouts.TrySet("alt"));
                 Assert.True(runner.Get("count").AsInt32() > 0, "a feature signal reached its lambda");
                 runner.Dispose();
                 if (i % 2 == 0) user.Close();
