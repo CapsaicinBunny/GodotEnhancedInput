@@ -27,7 +27,7 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     internal static readonly StringName[] FeatureSignals = { SignalName.LayoutChanged };
 
     internal static void Forward(InputPlayer runtime, UserState state)
-        => runtime.LayoutChanged += id => (state.IsOpen ? state.ExistingFeature<InputUserLayouts>() : null)?.EmitSignal(SignalName.LayoutChanged, id);
+        => runtime.LayoutChanged += id => FeatureAccess.Signaled<InputUserLayouts>(state)?.EmitSignal(SignalName.LayoutChanged, id);
 
     /// <summary>Raised when the user's layout changed (empty: the base bindings).</summary>
     [Signal] public delegate void LayoutChangedEventHandler(string layoutId);

@@ -29,10 +29,10 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     internal static void Forward(InputPlayer runtime, UserState state)
     {
         runtime.InputDeviceChanged += (kind, joypad)
-            => (state.IsOpen ? state.ExistingFeature<InputUserPrompts>() : null)?.EmitSignal(SignalName.InputDeviceChanged, (int)kind, joypad);
+            => FeatureAccess.Signaled<InputUserPrompts>(state)?.EmitSignal(SignalName.InputDeviceChanged, (int)kind, joypad);
         runtime.DeviceSwitched += (from, to) => { if (state.IsOpen) state.DeviceSwitched?.Invoke(from, to); };
         runtime.PromptsChanged += ()
-            => (state.IsOpen ? state.ExistingFeature<InputUserPrompts>() : null)?.EmitSignal(SignalName.Changed);
+            => FeatureAccess.Signaled<InputUserPrompts>(state)?.EmitSignal(SignalName.Changed);
     }
 
     /// <summary>

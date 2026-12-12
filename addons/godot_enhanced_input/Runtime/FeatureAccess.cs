@@ -86,6 +86,12 @@ internal sealed class FeatureAccess
         }
     }
 
+    /// <summary>
+    /// The feature of type <typeparamref name="T"/> handed out for an open user, which its runtime's events are forwarded
+    /// to as signals: null once the user is closing or closed, or while no valid one was handed out.
+    /// </summary>
+    public static T Signaled<T>(UserState state) where T : GodotObject, IUserFeature => state.IsOpen ? state.ExistingFeature<T>() : null;
+
     /// <summary>GDScript: an action as the resource, its id or its name, looked up as the user looks it up.</summary>
     public EnhancedInputAction Action(Variant action, string method)
     {

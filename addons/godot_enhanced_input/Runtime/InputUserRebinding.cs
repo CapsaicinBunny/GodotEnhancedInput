@@ -28,10 +28,9 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
 
     internal static void Forward(InputPlayer runtime, UserState state)
     {
-        InputUserRebinding Open() => state.IsOpen ? state.ExistingFeature<InputUserRebinding>() : null;
-        runtime.BindingsChanged += () => Open()?.EmitSignal(SignalName.BindingsChanged);
-        runtime.RebindCaptured += (id, source) => Open()?.EmitSignal(SignalName.RebindCaptured, id, source);
-        runtime.RebindCaptureCanceled += id => Open()?.EmitSignal(SignalName.RebindCaptureCanceled, id);
+        runtime.BindingsChanged += () => FeatureAccess.Signaled<InputUserRebinding>(state)?.EmitSignal(SignalName.BindingsChanged);
+        runtime.RebindCaptured += (id, source) => FeatureAccess.Signaled<InputUserRebinding>(state)?.EmitSignal(SignalName.RebindCaptured, id, source);
+        runtime.RebindCaptureCanceled += id => FeatureAccess.Signaled<InputUserRebinding>(state)?.EmitSignal(SignalName.RebindCaptureCanceled, id);
         runtime.RebindCompleted += result => { if (state.IsOpen) state.RebindCompleted?.Invoke(result); };
     }
 

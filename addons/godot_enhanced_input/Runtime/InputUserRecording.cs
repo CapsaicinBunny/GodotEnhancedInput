@@ -26,7 +26,7 @@ public sealed partial class InputUserRecording : RefCounted, IUserFeature
     internal static readonly StringName[] FeatureSignals = { SignalName.ReplayFinished };
 
     internal static void Forward(InputPlayer runtime, UserState state)
-        => runtime.ReplayFinished += () => (state.IsOpen ? state.ExistingFeature<InputUserRecording>() : null)?.EmitSignal(SignalName.ReplayFinished);
+        => runtime.ReplayFinished += () => FeatureAccess.Signaled<InputUserRecording>(state)?.EmitSignal(SignalName.ReplayFinished);
 
     /// <summary>Raised when a replay reached its end (or was stopped).</summary>
     [Signal] public delegate void ReplayFinishedEventHandler();
