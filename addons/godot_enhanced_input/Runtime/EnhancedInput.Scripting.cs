@@ -85,13 +85,9 @@ public partial class EnhancedInput
     /// </summary>
     public bool reset_all_input(Variant reason)
     {
-        var why = InputEndReason.Cleared;
-        if (reason.VariantType != Variant.Type.Nil && !InjectionHandle.TryReason(reason, out why))
-        {
-            GD.PushError($"[GodotEnhancedInput] reset_all_input: no end reason \"{reason}\".");
-            return false;
-        }
-        ResetAllInput(why);
+        var why = reason.VariantType == Variant.Type.Nil ? InputEndReason.Cleared : ScriptReads.EndReason(reason, "reset_all_input");
+        if (why is not { } given) return false;
+        ResetAllInput(given);
         return true;
     }
 

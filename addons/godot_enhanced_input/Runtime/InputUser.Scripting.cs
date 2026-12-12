@@ -568,15 +568,8 @@ public sealed partial class InputUser : IScriptActionReader
     /// <see cref="InputEndReason"/> as an int or by name. False, with an error, for no such reason or a closed user.
     /// </summary>
     public bool cancel_virtual_control_with_reason(string name, Variant reason)
-        => Reason(reason, "cancel_virtual_control_with_reason") is { } why
+        => ScriptReads.EndReason(reason, "cancel_virtual_control_with_reason") is { } why
            && Change("cancel_virtual_control_with_reason", () => CancelVirtualControl(name, why));
-
-    private static InputEndReason? Reason(Variant reason, string method)
-    {
-        if (InjectionHandle.TryReason(reason, out var why)) return why;
-        GD.PushError($"[GodotEnhancedInput] {method}: no end reason \"{reason}\".");
-        return null;
-    }
 
     /// <summary>
     /// GDScript: holds a named virtual control (a number, Vector2/3/4 or Quaternion) through the returned handle
@@ -602,5 +595,5 @@ public sealed partial class InputUser : IScriptActionReader
     /// <see cref="InputEndReason"/> as an int or by name. False, with an error, for no such reason or a closed user.
     /// </summary>
     public bool clear_input_with_reason(Variant reason)
-        => Reason(reason, "clear_input_with_reason") is { } why && Change("clear_input_with_reason", () => ClearInput(why));
+        => ScriptReads.EndReason(reason, "clear_input_with_reason") is { } why && Change("clear_input_with_reason", () => ClearInput(why));
 }

@@ -135,11 +135,7 @@ public sealed partial class VirtualControlHandle : RefCounted
     public bool cancel_with_reason(Variant reason)
     {
         _ = Live;
-        if (!InjectionHandle.TryReason(reason, out var why))
-        {
-            GD.PushError($"[GodotEnhancedInput] cancel_with_reason: no end reason \"{reason}\".");
-            return false;
-        }
+        if (ScriptReads.EndReason(reason, "cancel_with_reason") is not { } why) return false;
         Cancel(why);
         return true;
     }

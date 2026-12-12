@@ -163,33 +163,9 @@ public sealed partial class InjectionHandle : RefCounted
     public bool cancel_with_reason(Variant reason)
     {
         _ = Live;
-        if (!TryReason(reason, out var why))
-        {
-            GD.PushError($"[GodotEnhancedInput] cancel_with_reason: no end reason \"{reason}\".");
-            return false;
-        }
+        if (ScriptReads.EndReason(reason, "cancel_with_reason") is not { } why) return false;
         Cancel(why);
         return true;
-    }
-
-    /// <summary>An end reason from GDScript: its int, or its name in any case (a number written as a string is no name).</summary>
-    internal static bool TryReason(Variant value, out InputEndReason reason)
-    {
-        reason = InputEndReason.Cleared;
-        if (value.VariantType == Variant.Type.Int)
-        {
-            reason = (InputEndReason)value.AsInt32();
-            return Enum.IsDefined(reason);
-        }
-        if (value.VariantType is not (Variant.Type.String or Variant.Type.StringName)) return false;
-        string name = value.AsString();
-        foreach (var defined in Enum.GetNames<InputEndReason>())
-        {
-            if (!string.Equals(defined, name, StringComparison.OrdinalIgnoreCase)) continue;
-            reason = Enum.Parse<InputEndReason>(defined);
-            return true;
-        }
-        return false;
     }
 
     /// <summary>GDScript: whether the handle still injects.</summary>
