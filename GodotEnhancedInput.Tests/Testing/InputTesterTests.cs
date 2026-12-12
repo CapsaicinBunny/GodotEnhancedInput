@@ -126,6 +126,130 @@ public sealed class InputTesterTests
     }
 
     [Fact]
+    public void TheSameScript_GivesTheSameEventsTimestampsAndRecording()
+    {
+        static (string Events, string Recording) Run()
+        {
+            var (tester, jump, charge) = Platformer();
+            using (tester)
+            {
+                var log = new List<string>();
+                foreach (var action in new[] { jump, charge })
+                    tester.User.On(action, ActionEvents.All, e => log.Add($"{e.Action.Name} {e.Event} {e.Timestamp:R} {e.Source} {e.Value.AsFloat():R}"));
+                tester.User.Recording.Start();
+                tester.Press(Key.C).TickFor(0.4).Press(Key.Space).Tick().Release(Key.Space).Release(Key.C).TickFor(0.2);
+                return (string.Join("\n", log), tester.User.Recording.Stop().ToJson());
+            }
+        }
+        var first = Run();
+        // Wall-clock time passes between the runs: none of it may show.
+        System.Threading.Thread.Sleep(20);
+        var second = Run();
+        second.Events.Should().Be(first.Events);
+        second.Recording.Should().Be(first.Recording);
+    }
+
+    [Fact]
+    public void Captures_AndTheirActions_CannotBeChangedThroughTheirLists()
+    {
+        var (tester, jump, _) = Platformer();
+        using (tester)
+        {
+            tester.CaptureEveryTick = true;
+            tester.Press(Key.Space).Tick();
+            (tester.Captures as List<InputFrameCapture>).Should().BeNull();
+            Assert.Throws<NotSupportedException>(() => ((IList<InputFrameCapture>)tester.Captures).Clear());
+            var capture = tester.Captures[0];
+            (capture.Actions as List<ActionSnapshot>).Should().BeNull();
+            Assert.Throws<NotSupportedException>(() => ((IList<ActionSnapshot>)capture.Actions).Clear());
+            capture.GetState(jump).Should().NotBeNull();
+        }
+    }
+
+    [Fact]
+    public void CaptureFrame_FromACallbackDuringATick_IsRefused()
+    {
+        var (tester, jump, _) = Platformer();
+        using (tester)
+        {
+            Exception refused = null;
+            Variant fromScript = default;
+            tester.User.On(jump, ActionEvents.Triggered, _ =>
+            {
+                refused = Record.Exception(() => tester.User.CaptureFrame());
+                fromScript = tester.User.Call("capture_frame");
+            });
+            tester.Press(Key.Space).Tick();
+            refused.Should().BeOfType<InvalidOperationException>();
+            fromScript.Obj.Should().BeNull();
+            tester.User.CaptureFrame().GetState(jump).Events.HasFlag(ActionEvents.Triggered).Should().BeTrue("between ticks it works");
+        }
+    }
+
+    [Fact]
+    public void TheTester_NeverReachesGodotsInputMap_AndTestersAreIndependent()
+    {
+        const string mirrored = "tester_mirrored_jump";
+        InputMap.AddAction(mirrored);
+        try
+        {
+            var (a, jumpA, _) = Platformer();
+            var (b, jumpB, _) = Platformer();
+            using (a)
+            using (b)
+            {
+                jumpA.MirrorToInputMap = mirrored;
+                a.Press(Key.Space).Tick();
+                a.User.IsTriggered(jumpA).Should().BeTrue();
+                Input.IsActionPressed(mirrored).Should().BeFalse("a tester's host is not the main host");
+                b.Tick();
+                b.User.IsInputDown(jumpB).Should().BeFalse("another tester's press");
+                a.Host.Should().NotBeSameAs(b.Host);
+            }
+        }
+        finally { InputMap.EraseAction(mirrored); }
+    }
+
+    [Fact]
+    public void Closing_FromACallbackDuringATick_FreesTheHostOnceTheTickReturns()
+    {
+        var (tester, jump, _) = Platformer();
+        var host = tester.Host;
+        int calls = 0;
+        tester.User.On(jump, ActionEvents.Triggered, _ => { calls++; tester.Close(); });
+        tester.Press(Key.Space).Tick(3);
+        calls.Should().Be(1, "the ticks left were not run");
+        GodotObject.IsInstanceValid(host).Should().BeFalse();
+        Assert.Throws<ObjectDisposedException>(() => tester.Tick());
+    }
+
+    [Fact]
+    public void EachTick_PublishesTheProcessAndPhysicsViews()
+    {
+        var (tester, jump, _) = Platformer();
+        using (tester)
+        {
+            tester.Press(Key.Space).Tick();
+            tester.User.Process.WasPressed(jump).Should().BeTrue();
+            tester.User.Physics.WasPressed(jump).Should().BeTrue();
+            tester.Tick();
+            tester.User.Process.WasPressed(jump).Should().BeFalse();
+            tester.User.Physics.WasPressed(jump).Should().BeFalse();
+        }
+    }
+
+    [Fact]
+    public void TicksAndTimes_OutOfRange_AreRefused()
+    {
+        using var tester = new InputTester();
+        Assert.Throws<ArgumentOutOfRangeException>(() => tester.Tick(-1));
+        foreach (double bad in new[] { double.NaN, double.PositiveInfinity, -0.5, 1e12 })
+            Assert.Throws<ArgumentOutOfRangeException>(() => tester.TickFor(bad));
+        tester.Tick(0).TickFor(0);
+        tester.User.Diagnostics.TickCount.Should().Be(0UL);
+    }
+
+    [Fact]
     public void CaptureFrame_OnAnyUser_AndEmptyOnceClosed()
     {
         using var rig = new UserRig();

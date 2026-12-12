@@ -8,12 +8,16 @@ namespace GodotEnhancedInput;
 /// Deterministic input for tests of gameplay code: a host of its own, ticked by hand in fixed steps, and one user that
 /// receives only what the test gives it. Press and release keys, mouse buttons and pad buttons, move axes and the mouse,
 /// add virtual devices and set their controls, inject values (<see cref="User"/>), then <see cref="Tick"/>. Nothing
-/// reaches it from the real keyboard or pads, and nothing depends on the wall clock: the same calls give the same
-/// actions on every run and machine.
+/// reaches it from the real keyboard or pads, and nothing depends on the wall clock: the user's clock is the tester's
+/// own, moved on by each tick's step, so the same calls give the same actions, events, timestamps and recordings on
+/// every run and machine.
 /// </summary>
 /// <remarks>
 /// Changes made between two ticks all count from the start of the next one (the user does not place them by arrival
-/// time), so a press and release fed together make a tap; tick between them to hold. <see cref="CaptureEveryTick"/>
+/// time), so a press and release fed together make a tap; tick between them to hold. Each tick stands for one rendered
+/// frame with one physics step: the user's <see cref="InputUser.Process"/> and <see cref="InputUser.Physics"/> views
+/// are published after it. The tester's host is not the main host, so nothing it does reaches Godot's InputMap, and
+/// testers are independent of each other and of the game's own host. <see cref="CaptureEveryTick"/>
 /// keeps an <see cref="InputFrameCapture"/> of each tick for assertions over time. Dispose the tester (or call
 /// <c>close()</c> from GDScript) to free its host. For a user of a host the game already has, drive it with
 /// <see cref="InputUser.Feed"/>, <see cref="InputUser.Inject(EnhancedInputAction, ActionValue)"/> and a recording.
@@ -23,8 +27,14 @@ public sealed partial class InputTester : RefCounted
 {
     private readonly VirtualHardware _hardware = new();
     private readonly List<InputFrameCapture> _captures = new();
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<InputFrameCapture> _capturesView;
     private EnhancedInput _host;
     private InputUser _user;
+    private bool _ticking, _closeAfterTick;
+
+    // The user's clock, in microseconds: starts at one second (0 means "no time" to the runtime) and moves on only by
+    // the steps ticked.
+    private ulong _clockUsec = 1_000_000;
 
     /// <summary>A tester with a host and user of its own, with no contexts (push them on <see cref="User"/>).</summary>
     public InputTester() : this(null) { }
@@ -32,10 +42,12 @@ public sealed partial class InputTester : RefCounted
     /// <summary>A tester whose user has <paramref name="configuration"/> loaded, its startup contexts active.</summary>
     public InputTester(EnhancedInputConfig configuration)
     {
+        _capturesView = _captures.AsReadOnly();
         _host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
         _host.AddBackend(_hardware);
         // Virtual devices come through the route; keys, mouse and pads only through Feed.
         _user = _host.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyBackendDevice));
+        _user.State.Runtime.Clock = () => _clockUsec;
         if (configuration != null) _user.LoadConfiguration(configuration);
     }
 
@@ -62,7 +74,7 @@ public sealed partial class InputTester : RefCounted
     public bool CaptureEveryTick { get; set; }
 
     /// <summary>The captures kept since the last <see cref="ClearCaptures"/> (see <see cref="CaptureEveryTick"/>).</summary>
-    public IReadOnlyList<InputFrameCapture> Captures => _captures;
+    public IReadOnlyList<InputFrameCapture> Captures => _capturesView;
 
     /// <summary>Forgets the captures kept so far.</summary>
     public void ClearCaptures() => _captures.Clear();
@@ -75,23 +87,54 @@ public sealed partial class InputTester : RefCounted
     //  Ticking
     // ------------------------------------------------------------------
 
-    /// <summary>Ticks the host <paramref name="ticks"/> times, <see cref="StepSeconds"/> each.</summary>
+    /// <summary>
+    /// Ticks the host <paramref name="ticks"/> times, <see cref="StepSeconds"/> each, moving the user's clock on by the
+    /// step before each and publishing its process and physics views after each. Zero ticks does nothing. Closing the
+    /// tester from a callback during a tick frees the host once that tick returns, and the ticks left are not run.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ticks"/> is negative.</exception>
+    /// <exception cref="InvalidOperationException">Called from a callback during one of the tester's own ticks.</exception>
     public InputTester Tick(int ticks = 1)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(ticks);
         var host = Live._host;
-        for (int i = 0; i < ticks; i++)
+        if (_ticking) throw new InvalidOperationException("The tester is ticking: tick it again after the callback returns.");
+        ulong stepUsec = (ulong)Math.Round(_step * 1_000_000.0);
+        _ticking = true;
+        try
         {
-            host.Tick(_step);
-            if (CaptureEveryTick) _captures.Add(_user.CaptureFrame());
+            for (int i = 0; i < ticks && !_closeAfterTick; i++)
+            {
+                _clockUsec += stepUsec;
+                host.Tick(_step);
+                if (_closeAfterTick || !IsInstanceValid(host)) break;
+                host.PublishFrames(InputLoop.Physics);
+                host.PublishFrames(InputLoop.Process);
+                if (CaptureEveryTick) _captures.Add(_user.CaptureFrame());
+            }
+        }
+        finally
+        {
+            _ticking = false;
+            if (_closeAfterTick) Close();
         }
         return this;
     }
 
-    /// <summary>Ticks for <paramref name="seconds"/>, in whole steps (rounded to the nearest, at least one for a positive time).</summary>
+    /// <summary>
+    /// Ticks for <paramref name="seconds"/>, in whole steps (rounded to the nearest, at least one for a positive time).
+    /// Zero, or a step of zero, does nothing.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="seconds"/> is negative, not a number, infinite, or
+    /// more steps than a tick count holds.</exception>
     public InputTester TickFor(double seconds)
     {
-        if (seconds <= 0 || _step <= 0) return this;
-        return Tick(Math.Max(1, (int)Math.Round(seconds / _step)));
+        if (!(seconds >= 0) || double.IsInfinity(seconds))
+            throw new ArgumentOutOfRangeException(nameof(seconds), seconds, "A time is zero or more seconds.");
+        if (seconds == 0 || _step <= 0) return this;
+        double steps = Math.Round(seconds / _step);
+        if (steps > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(seconds), seconds, "More steps than one call ticks; tick in parts.");
+        return Tick(Math.Max(1, (int)steps));
     }
 
     // ------------------------------------------------------------------
@@ -204,9 +247,18 @@ public sealed partial class InputTester : RefCounted
     //  Lifetime
     // ------------------------------------------------------------------
 
-    /// <summary>Frees the tester's host (and so its user). Every member throws afterwards. Calling it again does nothing.</summary>
+    /// <summary>
+    /// Frees the tester's host (and so its user). Every member throws afterwards. Calling it again does nothing. From a
+    /// callback during a tick, the host is freed once that tick returns.
+    /// </summary>
     public void Close()
     {
+        if (_ticking)
+        {
+            _closeAfterTick = true;
+            return;
+        }
+        _closeAfterTick = false;
         if (_host != null && IsInstanceValid(_host)) _host.Free();
         _host = null;
         _user = null;

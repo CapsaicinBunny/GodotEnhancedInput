@@ -19,9 +19,14 @@ public sealed partial class InputFrameCapture : RefCounted
 {
     private readonly UserState _owner;
     private readonly List<ActionSnapshot> _actions;
+    private readonly System.Collections.ObjectModel.ReadOnlyCollection<ActionSnapshot> _actionsView;
 
     /// <summary>For Godot only: an empty capture.</summary>
-    public InputFrameCapture() => _actions = new List<ActionSnapshot>();
+    public InputFrameCapture()
+    {
+        _actions = new List<ActionSnapshot>();
+        _actionsView = _actions.AsReadOnly();
+    }
 
     internal InputFrameCapture(UserState owner, ulong tick, double inputTime, double delta, List<ActionSnapshot> actions)
     {
@@ -30,6 +35,7 @@ public sealed partial class InputFrameCapture : RefCounted
         InputTime = inputTime;
         Delta = delta;
         _actions = actions ?? new List<ActionSnapshot>();
+        _actionsView = _actions.AsReadOnly();   // the list is the capture's own: nothing outside it holds it
     }
 
     /// <summary>The user captured (its tombstone once closed).</summary>
@@ -45,7 +51,7 @@ public sealed partial class InputFrameCapture : RefCounted
     public double Delta { get; }
 
     /// <summary>Every action the user held a state for, in the order the user lists them.</summary>
-    public IReadOnlyList<ActionSnapshot> Actions => _actions;
+    public IReadOnlyList<ActionSnapshot> Actions => _actionsView;
 
     /// <summary>The action's state in this capture, or null when the user held none for it.</summary>
     public ActionSnapshot GetState(EnhancedInputAction action)
