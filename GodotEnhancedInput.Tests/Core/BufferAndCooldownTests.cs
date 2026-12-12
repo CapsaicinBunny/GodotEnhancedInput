@@ -111,6 +111,24 @@ public class BufferAndCooldownTests
     }
 
     [Fact]
+    public void Cooldown_EndsExactlyAfterItsSeconds()
+    {
+        // Steps of 1/8 s are exact in binary. A press 0.375 s after the activation is blocked; one 0.5 s after it fires.
+        const double dt = 0.125;
+        var dash = Make.Action("dash");
+        var cooldown = new CooldownTrigger { CooldownSeconds = 0.5f };
+        using var rig = new Rig().Add(Make.Context("C",
+            Make.Bind(dash, Key.Space, new PressedTrigger(), cooldown),
+            Make.Bind(dash, Key.B, new PressedTrigger(), cooldown)));
+        rig.Press(Key.Space).Tick(1, dt);
+        rig.Player.WasTriggered(dash).Should().BeTrue();
+        rig.Release(Key.Space).Tick(2, dt).Press(Key.B).Tick(1, dt);
+        rig.Player.WasTriggered(dash).Should().BeFalse("0.375 s into a 0.5 s cooldown");
+        rig.Press(Key.Space).Tick(1, dt);
+        rig.Player.WasTriggered(dash).Should().BeTrue("0.5 s after the activation the cooldown is over");
+    }
+
+    [Fact]
     public void Cooldown_IsShared_ByTheActionsBindings_AndNeverCutsAnActivation()
     {
         var dash = Make.Action("dash");
