@@ -659,13 +659,7 @@ public partial class SequenceWorkspace
                 Control row = step.TakesValue
                     ? StepBox(item, sequence, step, prefix, timing, Remove)
                     : Block(item, $"{prefix} {StepTitle(step)}", StepSummary(step) + timing, ColourOfStep(step), Remove);
-                if (a > 0)
-                {
-                    var indent = new MarginContainer();
-                    indent.AddThemeConstantOverride("margin_left", 16);
-                    indent.AddChild(row);
-                    row = indent;
-                }
+                if (a > 0) row = DockUi.Indent(row, 16);
                 node.AddChild(row);
                 if (step is EventNode) events.Add((node.GetChildCount() - 1, item));
             }

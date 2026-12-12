@@ -23,9 +23,7 @@ public partial class ConditionProperty : EditorProperty
     {
         _context = context;
         AddChild(_summary);
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 10);
-        margin.AddChild(_rows);
+        var margin = DockUi.Indent(_rows, 10);
         AddChild(margin);
         SetBottomEditor(margin);
     }

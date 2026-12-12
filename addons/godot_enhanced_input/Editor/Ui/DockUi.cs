@@ -223,6 +223,31 @@ internal sealed class DockUi
         return box;
     }
 
+    private static readonly string[] Sides = { "margin_left", "margin_right", "margin_top", "margin_bottom" };
+
+    /// <summary>Gives a margin container <paramref name="pixels"/> (as given) on each of <paramref name="sides"/>, on all four when none are named.</summary>
+    public static MarginContainer Margins(MarginContainer margin, int pixels, params string[] sides)
+    {
+        foreach (var side in sides.Length == 0 ? Sides : sides) margin.AddThemeConstantOverride(side, pixels);
+        return margin;
+    }
+
+    /// <summary><paramref name="content"/> in a margin container that fills the room it is given, <paramref name="pixels"/> at the editor's scale on every side.</summary>
+    public MarginContainer Padded(Control content, float pixels)
+    {
+        var margin = Margins(new MarginContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill }, Px(pixels));
+        margin.AddChild(content);
+        return margin;
+    }
+
+    /// <summary><paramref name="content"/> in a margin container that indents it by <paramref name="pixels"/> (as given, not scaled).</summary>
+    public static MarginContainer Indent(Control content, int pixels)
+    {
+        var margin = Margins(new MarginContainer(), pixels, "margin_left");
+        margin.AddChild(content);
+        return margin;
+    }
+
     public static Control Spacer() => new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
 
     public Control Gap(float height) => new() { CustomMinimumSize = new Vector2(0, Px(height)), MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -271,12 +296,7 @@ internal sealed class DockUi
         header.AddChild(headerRow);
         column.AddChild(header);
 
-        var margin = new MarginContainer();
-        int pad = padded ? Px(12) : 0;
-        margin.AddThemeConstantOverride("margin_left", pad);
-        margin.AddThemeConstantOverride("margin_right", pad);
-        margin.AddThemeConstantOverride("margin_top", pad);
-        margin.AddThemeConstantOverride("margin_bottom", pad);
+        var margin = Margins(new MarginContainer(), padded ? Px(12) : 0);
         body = Column();
         margin.AddChild(body);
         column.AddChild(margin);
@@ -498,12 +518,9 @@ internal sealed class DockUi
             CustomMinimumSize = new Vector2(Px(minWidth), 0),
         };
         if (background is { } bg) scroll.AddThemeStyleboxOverride("panel", Box(bg, radius: 0));
-        var margin = new MarginContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) margin.AddThemeConstantOverride(side, Px(14));
         var body = Column(10);
         body.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        margin.AddChild(body);
-        scroll.AddChild(margin);
+        scroll.AddChild(Padded(body, 14));
         return (scroll, body);
     }
 
