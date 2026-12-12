@@ -18,7 +18,8 @@ public enum QuantizeMode
 
 /// <summary>
 /// Rounds values: to steps (a throttle in 10 % notches), a stick to 4 or 8 directions (or any number, turned by an
-/// angle), or to its strongest axis only.
+/// angle), or to its strongest axis only. <see cref="StickyDegrees"/> and <see cref="AxisMargin"/> keep the last
+/// direction or axis near a border, so a stick held near a diagonal does not flicker between two.
 /// </summary>
 [Tool]
 [BuiltInStage]
@@ -52,6 +53,20 @@ public partial class QuantizeModifier : InputModifier
     /// </summary>
     [Export(PropertyHint.Range, "0,90,0.5,suffix:°")] public float SnapAngle { get; set; }
 
+    /// <summary>
+    /// Keep the direction chosen last until the input is this many degrees past the border with the next one
+    /// (directions mode): a stick held near a diagonal no longer flips between two directions every frame. 0: off.
+    /// </summary>
+    [Help("Directions: keep the last direction until the stick is this far past the border with the next (no flicker near a diagonal). 0: off.")]
+    [Export(PropertyHint.Range, "0,45,0.5,suffix:°")] public float StickyDegrees { get; set; }
+
+    /// <summary>
+    /// Keep the axis chosen last until another one is stronger by this much (dominant-axis mode): a stick held near a
+    /// diagonal no longer switches axes every frame. 0: always the strongest.
+    /// </summary>
+    [Help("Dominant axis: keep the last axis until another is stronger by this much (no flicker near a diagonal). 0: off.")]
+    [Export(PropertyHint.Range, "0,1,0.01")] public float AxisMargin { get; set; }
+
     /// <inheritdoc/>
     internal override Vector3 ApplyXyz(Vector3 v, in ModifierContext context)
     {
@@ -60,24 +75,52 @@ public partial class QuantizeModifier : InputModifier
             case QuantizeMode.Steps:
                 return Step <= 0f ? v : new Vector3(Mathf.Snapped(v.X, Step), Mathf.Snapped(v.Y, Step), Mathf.Snapped(v.Z, Step));
             case QuantizeMode.DominantAxis:
-            {
-                float x = Mathf.Abs(v.X), y = Mathf.Abs(v.Y), z = Mathf.Abs(v.Z);
-                if (x >= y && x >= z) return new Vector3(v.X, 0f, 0f);
-                return y >= z ? new Vector3(0f, v.Y, 0f) : new Vector3(0f, 0f, v.Z);
-            }
+                return Dominant(v, context.Memory);
         }
+        var m = context.Memory;   // Previous.X: the direction chosen last (radians) · HasPrevious: one was chosen
         var flat = new Vector2(v.X, v.Y);
         float length = flat.Length();
-        if (length == 0f || Directions < 2) return v;
+        if (length == 0f || Directions < 2 || !float.IsFinite(length))
+        {
+            m.HasPrevious = false;
+            return v;
+        }
         float slice = Mathf.Tau / Directions;
         float offset = Mathf.DegToRad(AngleOffset);
         float angle = flat.Angle();
         float nearest = Mathf.Snapped(angle - offset, slice) + offset;
+        if (StickyDegrees > 0f && m.HasPrevious
+            && Mathf.Abs(Mathf.AngleDifference(angle, m.Previous.X)) <= slice * 0.5f + Mathf.DegToRad(StickyDegrees))
+            nearest = m.Previous.X;   // still within the last direction's sector widened by the stickiness
+        m.Previous.X = nearest;
+        m.HasPrevious = true;
         if (SnapAngle > 0f && Mathf.Abs(Mathf.AngleDifference(angle, nearest)) > Mathf.DegToRad(SnapAngle)) return v;
         var snapped = Vector2.FromAngle(nearest) * length;
         if (Mathf.IsZeroApprox(snapped.X)) snapped.X = 0f;
         if (Mathf.IsZeroApprox(snapped.Y)) snapped.Y = 0f;
         return new Vector3(snapped.X, snapped.Y, v.Z);
+    }
+
+    // The strongest component, or (with AxisMargin) the one chosen last until another is stronger by the margin.
+    private Vector3 Dominant(Vector3 v, ModifierMemory m)   // Previous.Y: the axis chosen last (0, 1, 2) · HasPrevious
+    {
+        float x = Mathf.Abs(v.X), y = Mathf.Abs(v.Y), z = Mathf.Abs(v.Z);
+        int axis = x >= y && x >= z ? 0 : y >= z ? 1 : 2;
+        if (x == 0f && y == 0f && z == 0f)
+        {
+            m.HasPrevious = false;
+            return Vector3.Zero;
+        }
+        if (AxisMargin > 0f && m.HasPrevious)
+        {
+            int kept = (int)m.Previous.Y;
+            if (kept is >= 0 and <= 2 && Mathf.Abs(v[kept]) > 0f && Mathf.Abs(v[axis]) < Mathf.Abs(v[kept]) + AxisMargin) axis = kept;
+        }
+        m.Previous.Y = axis;
+        m.HasPrevious = true;
+        var result = Vector3.Zero;
+        result[axis] = v[axis];
+        return result;
     }
 
     /// <inheritdoc/>
@@ -98,7 +141,8 @@ public partial class QuantizeModifier : InputModifier
         bool shown = property["name"].AsString() switch
         {
             nameof(Step) => _mode == QuantizeMode.Steps,
-            nameof(Directions) or nameof(AngleOffset) or nameof(SnapAngle) => _mode == QuantizeMode.Directions,
+            nameof(Directions) or nameof(AngleOffset) or nameof(SnapAngle) or nameof(StickyDegrees) => _mode == QuantizeMode.Directions,
+            nameof(AxisMargin) => _mode == QuantizeMode.DominantAxis,
             _ => true,
         };
         PropertyVisibility.ShowIf(property, shown);

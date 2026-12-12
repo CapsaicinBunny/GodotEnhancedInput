@@ -11,6 +11,7 @@ Triggered for one tick on release if the value was moving fast just before — t
 - **MinSpeed**. The slowest release that counts, in value units per second (stick: 1 = full travel in a second; pointer: pixels per second).
 - **WindowSeconds**. How far back before the release the speed is looked for.
 - **Measure**. Whether the value is a position or per-tick movement.
+- **ReleaseGraceSeconds**. Motion: how long the motion may stop before it counts as a release (frames with no motion within a drag at high frame rates).
 
 ## Try it
 

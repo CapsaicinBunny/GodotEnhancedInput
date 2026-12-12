@@ -32,6 +32,13 @@ Breaking changes made before the API freeze, from the pre-beta API review.
 - A disconnect ends haptics on the device for good: an effect playing on every device of the user's leaves a pad or backend device that disconnected out from then on, so it no longer resumes there when the device reconnects (under any index). Effects aimed at the device ended already, and still do.
 
 ### Added
+- `SensitivityModifier.SettingX` and `SettingY`: separate horizontal and vertical sensitivity settings, times the main `Setting`.
+- `QuantizeModifier.StickyDegrees` (directions) and `AxisMargin` (dominant axis): the last direction or axis is kept until the stick is clearly past the border, so a stick held near a diagonal no longer flickers between two.
+- `PulseTrigger.MinIntervalSeconds` and `SpeedUpSeconds`: repeats that speed up the longer the input is held.
+- `GyroSpaceModifier`: gyro aiming in the pad's own (Local), the player's (Player) or the world's (World) space, reading the device's gravity from another action.
+- `IdleTrigger`: triggered after no input for `IdleSeconds` (away from keyboard, attract mode, recentring).
+- `ShakeTrigger`: triggered by `Swings` back-and-forth swings within `WindowSeconds` (a shaken pad, a waggled stick).
+- `ReleaseVelocityTrigger.ReleaseGraceSeconds` and `GyroCalibrationModifier.RestSeconds` (see Fixed).
 - `ContextHandle.Conflict` (GDScript `get_conflict()`), a `ContextConflict` flags value: what a push asked for and did not get because it joined an activation already in place (an explicit priority other than the activation's, or other options). Before, a second push at another priority was silently given the first one's.
 - `HapticHandle` has a disposal contract like the other handles: `Dispose()` (and `using`) stops the playback and disposes the wrapper, after which every member throws `ObjectDisposedException`. Dropping the handle lets the effect play on; a scope that keeps it, the user's close and a disconnect of its device stop it ([docs](docs/sources-and-devices.md#haptics-and-lights)).
 - `HapticHandle.Stop()` and its GDScript methods (`stop()`, `is_playing()`, `get_strength()`, `set_strength()`, `get_effect()`, `get_device()`, `is_looping()`, `get_time()`): two systems playing the same effect manage their own instances in either language.
@@ -43,6 +50,13 @@ Breaking changes made before the API freeze, from the pre-beta API review.
 - `InputUserLayouts.ResolveEffectiveBinding` (GDScript `resolve_effective_binding`): the binding fully resolved as the user reads it, the layout and then the profile, with `ResolvedBinding.IsRebound` (GDScript key `rebound`); a rebound binding has the override as its source (a copy) and no prompt glyph.
 
 ### Fixed
+- `GyroCalibrationModifier` no longer takes a reading made while the device moves as its bias: the first bias waits until the reading holds steady for `RestSeconds` (0.25 s; 0 keeps the old first-reading behavior), and the reading passes through uncorrected until then. A bias taken mid-motion (each time a context hid the binding, or the device was lost) never recovered and turned the view on its own.
+- A sample that is not a number (NaN, an infinity) no longer stays in a modifier's memory for good: smoothing (Exponential, HighPass, RateLimit, Adaptive), `IntegrateModifier`, the adaptive `DeadzoneModifier`, `HysteresisModifier`, `LatchModifier` and `GyroCalibrationModifier` take it as zero; `DifferentiateModifier` skips it.
+- `DistanceTrigger` (not one-shot) stays triggered through frames without motion shorter than `ResetSeconds`. At a frame rate above the mouse's report rate it flickered between Triggered and Idle every other frame during one drag.
+- `SensitivityModifier` on a quaternion action scales the rotation's angle (a 0.5 sensitivity halves a turn), as `ScaleModifier` does; it scaled the quaternion's components, which gave a different angle.
+- `SmoothingModifier` shows `Rate` in the Inspector in every mode a rotation follows it (Average, Median and Adaptive too).
+- **Behavior change:** `AccelerationModifier` (Speed) treats a held value (a stick, a trigger) as a rate: its speed is the value's length, so the gain no longer changes with the frame rate (a stick at 0.5 gained 1.3× at 60 fps and 2.2× at 240 fps with `Acceleration` 0.01). Movement values (mouse motion, drags) are still measured per second.
+- **Behavior change:** `ReleaseVelocityTrigger` measuring Motion counts a release only once the motion has stopped for longer than `ReleaseGraceSeconds` (0.05 s), and looks for the speed in the window before it stopped; a single frame without motion (common above the input's report rate) canceled or fired it mid-drag. The first frame's motion now counts too.
 - `EnhancedInputContextNode` left at its defaults (the context's priority, held sources not ignored) asks for neither, so joining an activation already in place no longer reports a priority or options conflict.
 - Releasing one side of Shift, Ctrl, Alt or Meta no longer releases the either-side key while the other side is held.
 - A NaN or infinite tick delta no longer leaves the input time NaN for good.

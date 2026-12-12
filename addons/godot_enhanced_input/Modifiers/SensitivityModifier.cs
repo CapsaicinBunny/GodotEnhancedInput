@@ -6,7 +6,8 @@ namespace GodotEnhancedInput;
 /// Scales by a sensitivity the player chose, stored as a setting in their profile
 /// (<see cref="InputProfile.SetSetting"/>), times <see cref="Scale"/>. <see cref="InvertYSetting"/> and
 /// <see cref="InvertXSetting"/> name yes/no settings that flip an axis. Use one setting per group —
-/// "mouse_sensitivity", "stick_sensitivity" — so keyboard/mouse and joypad are tuned separately. On a quaternion
+/// "mouse_sensitivity", "stick_sensitivity" — so keyboard/mouse and joypad are tuned separately.
+/// <see cref="SettingX"/> and <see cref="SettingY"/> add separate horizontal and vertical sliders on top. On a quaternion
 /// action it scales the rotation's angle (by the setting times <c>Scale.X</c>), as <see cref="ScaleModifier"/> does.
 /// </summary>
 [Tool]
@@ -15,6 +16,17 @@ public partial class SensitivityModifier : InputModifier
 {
     /// <summary>Setting holding the multiplier (1 when not set).</summary>
     [Export] public string Setting { get; set; } = "sensitivity";
+
+    /// <summary>
+    /// Optional setting that scales X only, on top of <see cref="Setting"/> (e.g. "look_sensitivity_x"): separate
+    /// horizontal and vertical sensitivity. Not set (or the setting missing): 1.
+    /// </summary>
+    [Help("Optional setting for X only (horizontal sensitivity), times the main setting.")]
+    [Export] public string SettingX { get; set; } = string.Empty;
+
+    /// <summary>Optional setting that scales Y only, on top of <see cref="Setting"/> (vertical sensitivity).</summary>
+    [Help("Optional setting for Y only (vertical sensitivity), times the main setting.")]
+    [Export] public string SettingY { get; set; } = string.Empty;
 
     /// <summary>Fixed multiplier applied as well.</summary>
     [Export] public Vector3 Scale { get; set; } = Vector3.One;
@@ -29,6 +41,8 @@ public partial class SensitivityModifier : InputModifier
     internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         var result = value * Scale * Multiplier(context);
+        result.X *= AxisMultiplier(context, SettingX);
+        result.Y *= AxisMultiplier(context, SettingY);
         return Invert(result, context);
     }
 
@@ -44,6 +58,9 @@ public partial class SensitivityModifier : InputModifier
     }
 
     private float Multiplier(in ModifierContext context) => (float)(context.Player?.GetSetting(Setting, 1.0) ?? 1.0);
+
+    private static float AxisMultiplier(in ModifierContext context, string setting)
+        => string.IsNullOrEmpty(setting) ? 1f : (float)(context.Player?.GetSetting(setting, 1.0) ?? 1.0);
 
     private Vector3 Invert(Vector3 result, in ModifierContext context)
     {

@@ -470,7 +470,7 @@ public class ContextTests
     {
         var stages = typeof(InputTrigger).Assembly.GetTypes().Where(t => !t.IsAbstract && t.Namespace == "GodotEnhancedInput" &&
             (typeof(InputTrigger).IsAssignableFrom(t) || typeof(InputModifier).IsAssignableFrom(t) || typeof(InputCondition).IsAssignableFrom(t))).ToList();
-        Assert.Equal(63, stages.Count);   // 19 triggers, 28 modifiers, 16 conditions: update when one is added
+        Assert.Equal(66, stages.Count);   // 21 triggers, 29 modifiers, 16 conditions: update when one is added
         foreach (var type in stages) Assert.True(BuiltInTypes.Contains(type), $"{type.FullName} lacks [BuiltInStage]");
         Assert.False(BuiltInTypes.Contains(typeof(GodotEnhancedInput.ProjectTriggerInPluginNamespace)), "a project's stage in the plugin's namespace is the project's");
         Assert.True(new GodotEnhancedInput.ProjectTriggerInPluginNamespace().ReadsOtherActions);

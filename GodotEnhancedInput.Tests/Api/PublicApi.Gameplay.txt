@@ -1242,10 +1242,22 @@ enum GodotEnhancedInput.GlyphTone : int
 enum GodotEnhancedInput.GuiPolicy : int
   RespectGui = 0
   ReadEverything = 1
+enum GodotEnhancedInput.GyroAimSpace : int
+  Local = 0
+  World = 1
+  Player = 2
 class GodotEnhancedInput.GyroCalibrationModifier : GodotEnhancedInput.InputModifier
   public .ctor()
   public float LearnRate { get; set; }
+  public float RestSeconds { get; set; }
   public float StillThreshold { get; set; }
+class GodotEnhancedInput.GyroSpaceModifier : GodotEnhancedInput.InputModifier
+  public .ctor()
+  public Godot.Vector3 RightAxis { get; set; }
+  public Godot.Vector3 UpAxis { get; set; }
+  public GodotEnhancedInput.EnhancedInputAction Gravity { get; set; }
+  public GodotEnhancedInput.GyroAimSpace Space { get; set; }
+  public override bool ReadsOtherActions { get; }
 enum GodotEnhancedInput.HapticBlend : int
   Max = 0
   Add = 1
@@ -1308,6 +1320,12 @@ class GodotEnhancedInput.HoldTrigger : GodotEnhancedInput.InputTrigger
 class GodotEnhancedInput.HysteresisModifier : GodotEnhancedInput.InputModifier
   public .ctor()
   public float Band { get; set; }
+class GodotEnhancedInput.IdleTrigger : GodotEnhancedInput.InputTrigger
+  protected override GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
+  public .ctor()
+  public bool OneShot { get; set; }
+  public float IdleSeconds { get; set; }
+  public override bool TryGetProgress(in GodotEnhancedInput.TriggerContext context, out GodotEnhancedInput.TriggerProgress progress)
 sealed class GodotEnhancedInput.InjectionHandle : Godot.RefCounted
   protected override void Dispose(bool disposing)
   public .ctor()
@@ -3049,6 +3067,8 @@ class GodotEnhancedInput.PulseTrigger : GodotEnhancedInput.InputTrigger
   public bool TriggerOnStart { get; set; }
   public float InitialDelaySeconds { get; set; }
   public float IntervalSeconds { get; set; }
+  public float MinIntervalSeconds { get; set; }
+  public float SpeedUpSeconds { get; set; }
   public int MaxPulses { get; set; }
   public override bool TryGetProgress(in GodotEnhancedInput.TriggerContext context, out GodotEnhancedInput.TriggerProgress progress)
 enum GodotEnhancedInput.QuantizeMode : int
@@ -3060,8 +3080,10 @@ class GodotEnhancedInput.QuantizeModifier : GodotEnhancedInput.InputModifier
   public .ctor()
   public GodotEnhancedInput.QuantizeMode Mode { get; set; }
   public float AngleOffset { get; set; }
+  public float AxisMargin { get; set; }
   public float SnapAngle { get; set; }
   public float Step { get; set; }
+  public float StickyDegrees { get; set; }
   public int Directions { get; set; }
   public override GodotEnhancedInput.ValueField SupportedFieldsFor(GodotEnhancedInput.ActionValueKind kind)
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
@@ -3165,6 +3187,7 @@ class GodotEnhancedInput.ReleaseVelocityTrigger : GodotEnhancedInput.InputTrigge
   public .ctor()
   public GodotEnhancedInput.VelocityMeasure Measure { get; set; }
   public float MinSpeed { get; set; }
+  public float ReleaseGraceSeconds { get; set; }
   public float WindowSeconds { get; set; }
   public override bool SupportsFieldTargeting { get; }
 class GodotEnhancedInput.ReleasedTrigger : GodotEnhancedInput.InputTrigger
@@ -3276,10 +3299,13 @@ class GodotEnhancedInput.SensitivityModifier : GodotEnhancedInput.InputModifier
   protected override GodotEnhancedInput.ValueField StructuredFields { get; }
   public .ctor()
   public Godot.Vector3 Scale { get; set; }
+  public override Godot.Vector4 Apply(Godot.Vector4 value, in GodotEnhancedInput.ModifierContext context)
   public override GodotEnhancedInput.ValueField SupportedFieldsFor(GodotEnhancedInput.ActionValueKind kind)
   public string InvertXSetting { get; set; }
   public string InvertYSetting { get; set; }
   public string Setting { get; set; }
+  public string SettingX { get; set; }
+  public string SettingY { get; set; }
 enum GodotEnhancedInput.SequenceBreak : int
   None = 0
   TimedOut = 1
@@ -3331,6 +3357,12 @@ class GodotEnhancedInput.SettingCondition : GodotEnhancedInput.InputCondition
   public override bool Evaluate(in GodotEnhancedInput.ConditionContext context)
   public override string Describe()
   public string Setting { get; set; }
+class GodotEnhancedInput.ShakeTrigger : GodotEnhancedInput.InputTrigger
+  protected override GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
+  public .ctor()
+  public float WindowSeconds { get; set; }
+  public int Swings { get; set; }
+  public override bool TryGetProgress(in GodotEnhancedInput.TriggerContext context, out GodotEnhancedInput.TriggerProgress progress)
 sealed class GodotEnhancedInput.SkeletonLayout
   public System.Collections.Generic.IReadOnlyList<int> Parents { get; }
   public System.Collections.Generic.IReadOnlyList<string> Joints { get; }

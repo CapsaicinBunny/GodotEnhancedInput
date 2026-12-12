@@ -18,7 +18,8 @@ public enum MissedPulses
 /// <para>An evaluation fires at most one pulse. After a long frame (more than one interval in one evaluation),
 /// <see cref="MissedPulses"/> says whether the missed pulses follow, one per evaluation, or are dropped.</para>
 /// <para>With an <see cref="InitialDelaySeconds"/> it repeats like a held key in a text field: the press, a longer
-/// pause, then quick repeats. Without the start pulse it is a long press that then repeats.</para>
+/// pause, then quick repeats. Without the start pulse it is a long press that then repeats. With a
+/// <see cref="MinIntervalSeconds"/> the repeats speed up the longer it is held.</para>
 /// </summary>
 [Tool]
 [BuiltInStage]
@@ -44,6 +45,20 @@ public partial class PulseTrigger : InputTrigger
     [Export(PropertyHint.Range, "0,100,1,or_greater")] public int MaxPulses { get; set; }
 
     /// <summary>
+    /// Repeat faster the longer it is held: the interval shrinks from <see cref="IntervalSeconds"/> to this over
+    /// <see cref="SpeedUpSeconds"/> of holding (scrolling a long list, nudging a value in an editor). 0: no speed-up.
+    /// </summary>
+    [Help("Repeat faster the longer it is held, down to this interval (0: always the same interval).")]
+    [Export(PropertyHint.Range, "0,10,0.005,or_greater,suffix:s")] public float MinIntervalSeconds { get; set; }
+
+    /// <summary>
+    /// With <see cref="MinIntervalSeconds"/>: how long the input must be held, from the press, for the interval to reach
+    /// it (it shrinks steadily on the way). 0: the shortest interval from the first repeat on.
+    /// </summary>
+    [Help("With a min interval: how long holding takes to reach it.")]
+    [Export(PropertyHint.Range, "0,30,0.05,or_greater,suffix:s")] public float SpeedUpSeconds { get; set; } = 2f;
+
+    /// <summary>
     /// What happens to pulses missed while one evaluation covered more than one interval (a long frame, a hitch).
     /// </summary>
     [Help("After a long frame: Catch Up fires the missed pulses one per step until on time again. Skip fires one and drops the rest.")]
@@ -52,7 +67,15 @@ public partial class PulseTrigger : InputTrigger
     private double Wait(in TriggerContext context, TriggerMemory memory)
         => !memory.Flag && InitialDelaySeconds >= 0f
             ? Scaled(context, InitialDelaySeconds, HoldTimeScaleSetting)
-            : Scaled(context, IntervalSeconds, RepeatTimeScaleSetting);
+            : Scaled(context, Interval(memory.Timer2), RepeatTimeScaleSetting);
+
+    // The interval after holding for some seconds: IntervalSeconds, shrinking to MinIntervalSeconds over SpeedUpSeconds.
+    private double Interval(double held)
+    {
+        if (!(MinIntervalSeconds > 0f) || MinIntervalSeconds >= IntervalSeconds) return IntervalSeconds;
+        double t = SpeedUpSeconds > 0f ? System.Math.Clamp(held / SpeedUpSeconds, 0.0, 1.0) : 1.0;
+        return IntervalSeconds + (MinIntervalSeconds - IntervalSeconds) * t;
+    }
 
     /// <inheritdoc/>
     public override bool TryGetProgress(in TriggerContext context, out TriggerProgress progress)
@@ -66,10 +89,11 @@ public partial class PulseTrigger : InputTrigger
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
     {
-        var memory = context.Memory;   // Timer: time since the last pulse (or the start) · Count: pulses · Flag: past the first delay
+        var memory = context.Memory;   // Timer: time since the last pulse (or the start) · Timer2: held so far · Count: pulses · Flag: past the first delay
         if (!actuated)
         {
             memory.Timer = 0;
+            memory.Timer2 = 0;
             memory.Count = 0;
             memory.Flag = false;
             return TriggerPhase.Idle;
@@ -78,6 +102,7 @@ public partial class PulseTrigger : InputTrigger
         if (!wasActuated)
         {
             memory.Timer = 0;
+            memory.Timer2 = 0;
             memory.Count = 0;
             memory.Flag = false;
             if (TriggerOnStart)
@@ -91,6 +116,7 @@ public partial class PulseTrigger : InputTrigger
         if (MaxPulses > 0 && memory.Count >= MaxPulses) return TriggerPhase.Idle;
 
         memory.Timer += context.Delta;
+        memory.Timer2 += context.Delta;
         double wait = Wait(context, memory);
         if (memory.Timer + TimeEpsilon >= wait)
         {
