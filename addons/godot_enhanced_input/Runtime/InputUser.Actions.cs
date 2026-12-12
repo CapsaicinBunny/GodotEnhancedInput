@@ -82,11 +82,7 @@ public sealed partial class InputUser
     /// <exception cref="ArgumentNullException">No action.</exception>
     /// <exception cref="NotSupportedException"><typeparamref name="T"/> is not a type actions read as.</exception>
     /// <exception cref="InvalidCastException">The action's kind does not read as <typeparamref name="T"/>.</exception>
-    public T Read<T>(EnhancedInputAction action)
-    {
-        if (!ValueReads.TryConvert(action, ValueFacts(action), out T value, out var error) && error != null) throw error;
-        return value;
-    }
+    public T Read<T>(EnhancedInputAction action) => FactReads.Read<T>(action, ValueFacts(action));
 
     /// <summary>Like <see cref="Read{T}"/>, but never throws for a conversion: false when there is no usable value.</summary>
     /// <exception cref="ArgumentNullException">No action.</exception>
