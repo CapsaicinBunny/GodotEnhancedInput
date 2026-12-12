@@ -59,6 +59,13 @@ Before any test, the fixture loads every script of the plugin (each class GDScri
   captures from pre-cutover commit `afedfe5ab14a4281a6df68c611c65bc0b1c93231`. The default suite replays three
   migration cases covering structured poses, explicit binding ownership, device handoff and disconnection,
   timed triggers, sequences, layouts, and callback mutations. The opt-in comparison adds 24 fixed-seed traces.
+- **Current corpus.** The comparison reads [`phase7-329e567-v2.zip`](Harness/Baselines/phase7-329e567-v2.zip): the same
+  27 traces, with the three migration cases copied unchanged from v1 and the 24 seed logs re-recorded at `329e567` after an
+  approved behavior change. `AccelerationModifier` (Speed) now takes a held stick's own length as its speed, so the
+  `look` action's stick values no longer depend on frame time. Every difference from v1 is in `look`'s value, or a step
+  where that value no longer changes because its input didn't; with the old modifier, v1 still matches. v1 stays in the
+  folder as the historical pre-cutover baseline. After a later approved behavior change, add a new version the same way
+  and record here what changed.
 
   ```powershell
   dotnet run --project GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj -c Debug -- --explicit only --filter-method "*ComparePreCutoverCorpus"
@@ -66,7 +73,7 @@ Before any test, the fixture loads every script of the plugin (each class GDScri
 
   CI runs the complete comparison on every platform. The command uses the tracked archive. Set
   `GEI_DIFFERENTIAL_OUT` to compare against a separate directory, or
-  also set `GEI_DIFFERENTIAL_WRITE=1` to create a capture there. Preserve the archive as the historical baseline.
+  also set `GEI_DIFFERENTIAL_WRITE=1` to create a capture there. Preserve each archive as it was recorded.
 - **A failing trace** (a golden mismatch or a property failure) is saved with both logs to `GEI_TRACE_OUT` (default:
   `gei-traces` in the temporary folder); the failure message has the replay command
   (`$env:GEI_TRACE = "<dir>	race.json"`, then `-- --explicit only --filter-method "*TraceReplayTests.ReplayTraceFile"`).
