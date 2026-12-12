@@ -143,7 +143,7 @@ backends do), so tools and rebinding menus can list controls of hardware they ha
 Between ticks, analog channels (axes, pressure, backend and virtual controls) keep their **turning
 points**: a trigger squeezed from 0.2 to 0.9 and back to 0.2 within one frame is seen at 0.9, so a 0.5
 threshold fires. A user's `AnalogSampling` (in `InputUserOptions`) chooses `Extremes` (default), `Latest` (only crossings of zero;
-cheapest) or `All` (every sample its own step); `Raw.AnalogBand` (0.02) keeps resting noise from making
+cheapest) or `All` (every sample its own step); a fixed band of 0.02 keeps resting noise from making
 steps. Positions, motion sensors and tracked poses always keep their latest value.
 
 ### Identity and reconnection

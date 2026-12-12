@@ -228,7 +228,7 @@ public abstract class InputBackend
 
     /// <summary>
     /// Sets a tracked quantity — a pose's position or rotation, a gaze point: while it has a value it
-    /// counts as input even at the origin or identity (see <see cref="ActionState.IsTracked"/>). Call
+    /// counts as input even at the origin or identity (see <see cref="ActionSnapshot.IsTracked"/>). Call
     /// <see cref="ClearControl"/> when tracking is lost.
     /// </summary>
     protected void SetTrackedControl(string deviceType, int index, string control, Vector4 value)

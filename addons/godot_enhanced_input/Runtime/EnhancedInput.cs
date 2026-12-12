@@ -340,7 +340,7 @@ public partial class EnhancedInput : Node
     /// <see cref="InputUser.Process"/>). The host calls it at the start of each physics step and each rendered frame,
     /// after any tick in that loop, whatever the <see cref="TickMode"/>.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">Not a loop (<see cref="InputLoop.Process"/> or <see cref="InputLoop.Physics"/>).</exception>
+    /// <exception cref="System.ArgumentOutOfRangeException">Not a loop (<see cref="InputLoop.Process"/> or <see cref="InputLoop.Physics"/>).</exception>
     public void PublishFrames(InputLoop loop)
     {
         if (loop is not (InputLoop.Process or InputLoop.Physics))

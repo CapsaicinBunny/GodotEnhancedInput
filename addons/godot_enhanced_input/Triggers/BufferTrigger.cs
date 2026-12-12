@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// during the previous one's recovery. A new press restarts the window. Read the action with
 /// <see cref="InputPlayer.TryConsumeBufferedTrigger"/> (<c>jump.TryConsumeBufferedTrigger()</c>) so one press is used once;
 /// polling <c>IsTriggered</c> sees it for the whole window. The action completes when the window ends,
-/// not on release (use another action, or <see cref="ActionState.InputValue"/>, to read the release).
+/// not on release (use another action, or <see cref="ActionSnapshot.IsInputDown"/>, to read the release).
 /// </summary>
 [Tool]
 [BuiltInStage]

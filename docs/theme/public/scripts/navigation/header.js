@@ -5,7 +5,7 @@ import { compact } from "../core/layout.js";
 import { REPOSITORY, SECTIONS, sitePage } from "../core/site.js";
 import { densityMenu } from "./density.js";
 
-// Rebuilds DocFX's single-row navbar as a documentation header modelled on Unity's.
+// Rebuilds DocFX's single-row navbar as a two-row documentation header.
 //
 // Wide screens (992px and up):
 //   [menu] [logo · name]                      [Search documentation  Ctrl K] [Aa] [theme] [GitHub]

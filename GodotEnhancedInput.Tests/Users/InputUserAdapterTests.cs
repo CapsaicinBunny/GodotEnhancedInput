@@ -327,6 +327,30 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
         finally { Remove(node); node.Free(); }
     }
 
+    private static ContextHandle HeldBy(EnhancedInputContextNode node)
+        => (ContextHandle)typeof(EnhancedInputContextNode).GetField("_handle", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(node);
+
+    [Fact]
+    public void AContextNode_LeftAtItsDefaults_AsksForNothing_AndJoinsAnActivationWithoutAConflict()
+    {
+        var menu = Make.Context("menu");
+        menu.DefaultPriority = 2;
+        using var rig = new UserRig();
+        rig.User.PushContext(menu, 9, new ContextOptions { IgnoreHeldSourcesUntilReleased = true });
+        var plain = new EnhancedInputContextNode { Context = menu, User = rig.User };
+        var asking = new EnhancedInputContextNode { Context = menu, User = rig.User, UseContextPriority = false, Priority = 4, IgnoreHeldSourcesUntilReleased = true };
+        fixture.Tree.Root.AddChild(plain);
+        fixture.Tree.Root.AddChild(asking);
+        try
+        {
+            Assert.True(plain.IsHolding);
+            Assert.Equal(ContextConflict.None, HeldBy(plain).Conflict);   // neither the context's priority nor options were asked for
+            Assert.Equal(ContextConflict.Priority, HeldBy(asking).Conflict);   // an explicit priority, not the activation's 9
+            Assert.Equal(9, rig.User.GetContextPriority(menu));
+        }
+        finally { Remove(plain); Remove(asking); plain.Free(); asking.Free(); }
+    }
+
     // A scene: a context node before the InputUserNode it points to. It finds the node's user once the scene is ready,
     // and follows the new user the node makes each time it enters the tree again.
     [Fact]

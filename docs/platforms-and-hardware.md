@@ -72,7 +72,7 @@ debug overlay (`InputDebugOverlay`) open. Tick a box only after seeing the behav
 
 - [ ] **Pen tablet**: pressure 0…1, tilt, eraser end; note whether the pen tip also arrives as a left mouse click on that platform and bind accordingly.
 - [ ] **Phone/tablet touch**: several fingers at once on virtual sticks and buttons; touches that start on a control do not reach gameplay.
-- [ ] **Gestures**: pinch, twist, two-finger drag and swipe feel right at the device's screen density (`SwipeMinDistance`, `SwipeMinSpeed`).
+- [ ] **Gestures**: pinch, twist, two-finger drag and swipe feel right at the device's screen density (a swipe needs 60 px of travel at 400 px/s).
 - [ ] **Safe area**: controls stay clear of notches, rounded corners and system bars in portrait and landscape, after rotation.
 - [ ] **Touch layouts**: edit mode drag, save, reload, scale and opacity; layout survives a resolution change.
 - [ ] **App suspend/resume**: fingers held during a suspend are released.
