@@ -57,7 +57,7 @@ public sealed partial class InputRebindSession : RefCounted
         _runtime = state.Runtime;
         _profile = _runtime.Profile;
         _begin = _last = Take(_profile);
-        _profile.Changed += OnProfileChanged;
+        _profile.ChangedFirst += OnProfileChanged;   // before the runtime's BindingsChanged and other Changed handlers
         _runtime.ProfileReplaced += OnProfileReplaced;
         OpenOnProfile.AddOrUpdate(_profile, this);
         if (closeWith != null && IsInstanceValid(closeWith))
@@ -215,7 +215,7 @@ public sealed partial class InputRebindSession : RefCounted
         CancelPendingCapture();
         if (_profile != null)
         {
-            _profile.Changed -= OnProfileChanged;
+            _profile.ChangedFirst -= OnProfileChanged;
             if (OpenOnProfile.TryGetValue(_profile, out var open) && open == this) OpenOnProfile.Remove(_profile);
         }
         if (IsInstanceValid(_runtime)) _runtime.ProfileReplaced -= OnProfileReplaced;

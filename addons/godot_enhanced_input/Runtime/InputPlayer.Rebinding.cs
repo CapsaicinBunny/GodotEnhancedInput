@@ -9,7 +9,10 @@ internal partial class InputPlayer
     /// <summary>Raised when the profile changes what a rebindable binding reads.</summary>
     [Signal] public delegate void BindingsChangedEventHandler();
 
-    /// <summary>Raised when a capture bound a press to a slot (the source may be refused by the conflict policy; see <see cref="RebindCompleted"/>).</summary>
+    /// <summary>
+    /// Raised when a capture bound a press to a slot: after the rebind was tried (the slot already reads it, unless the
+    /// conflict policy refused it) and just before <see cref="RebindCompleted"/>.
+    /// </summary>
     [Signal] public delegate void RebindCapturedEventHandler(string rebindId, InputSource source);
 
     /// <summary>Raised when a capture was canceled.</summary>
@@ -395,15 +398,32 @@ internal partial class InputPlayer
         });
 
         result.Applied = true;
-        RebindCompleted?.Invoke(result);
+        RaiseRebindCompleted(result);
         return result;
     }
 
     private RebindResult FailRebind(RebindResult result, string reason)
     {
         result.FailureReason = reason;
-        RebindCompleted?.Invoke(result);
+        RaiseRebindCompleted(result);
         return result;
+    }
+
+    // The capture whose rebind is running: reported as captured once the rebind is made (or refused), before it
+    // completes, so a RebindCaptured handler reads the slot as it is now and an open session already has the step.
+    private (string Id, InputSource Source)? _capturedPending;
+
+    private void RaiseRebindCompleted(RebindResult result)
+    {
+        RaiseCapturedPending();
+        RebindCompleted?.Invoke(result);
+    }
+
+    private void RaiseCapturedPending()
+    {
+        if (_capturedPending is not { } captured) return;
+        _capturedPending = null;
+        EmitSignal(SignalName.RebindCaptured, captured.Id, captured.Source);
     }
 
     /// <summary>
@@ -417,7 +437,7 @@ internal partial class InputPlayer
         if (current == null || part < 0 || part >= current.GetParts().Count)
         {
             var failed = new RebindResult(id) { Source = source, FailureReason = $"slot '{id}' has no part {part}" };
-            RebindCompleted?.Invoke(failed);
+            RaiseRebindCompleted(failed);
             return failed;
         }
         return Rebind(id, current.WithPart(part, source), policy, scope);
@@ -787,9 +807,13 @@ internal partial class InputPlayer
         var options = _captureOptions;
         int part = _capturePart;
         EndCapture();
-        EmitSignal(SignalName.RebindCaptured, id, source);
-        if (part >= 0) RebindPart(id, part, source, options.ConflictPolicy, options.ConflictScope);
-        else Rebind(id, source, options.ConflictPolicy, options.ConflictScope);
+        _capturedPending = (id, source);   // raised by the rebind, between its change and RebindCompleted
+        try
+        {
+            if (part >= 0) RebindPart(id, part, source, options.ConflictPolicy, options.ConflictScope);
+            else Rebind(id, source, options.ConflictPolicy, options.ConflictScope);
+        }
+        finally { RaiseCapturedPending(); }
         return true;
     }
 }

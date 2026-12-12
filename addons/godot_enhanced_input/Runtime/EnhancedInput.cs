@@ -82,7 +82,10 @@ public partial class EnhancedInput : Node
     [Export] public double DeviceCheckSeconds { get; set; } = 2.0;
 
     private bool _tickedThisFrame;
-    private ulong _lastTickUsec;
+    // TickMode.Auto's game clock: the sum of the frames' process deltas (scaled by Engine.TimeScale, fixed under
+    // --fixed-fps and Movie Maker), and where it stood at the last tick. NaN: no tick yet.
+    private double _autoClock;
+    private double _autoClockAtTick = double.NaN;
 
     /// <summary>How event intake shares input with the GUI.</summary>
     [Export] public GuiPolicy GuiPolicy { get; set; } = GuiPolicy.RespectGui;
@@ -276,23 +279,23 @@ public partial class EnhancedInput : Node
             if (_joypadCheckTimer >= DeviceCheckSeconds)
             {
                 _joypadCheckTimer = 0;
-                VerifyConnectedDevices();
+                VerifyConnectedDevices(onlyEngineReported: true);
                 if (!IsInstanceValid(this)) return;   // a connection handler freed it
             }
         }
         TickUsers(delta, live && ReleaseStuckInput);
     }
 
+    // Ticks once per frame, by the game time since the last tick (not the wall clock: a stepped or fixed-fps run, a
+    // movie render or a hitch must not run holds and taps on real time). A frame's own process delta is known only in
+    // _Process, so a tick in the first physics step uses the time up to the previous frame; the sum stays exact.
     private void AutoTick(double fallbackDelta)
     {
         if (_tickedThisFrame) return;
         _tickedThisFrame = true;
-        ulong now = Time.GetTicksUsec();
-        double delta = _lastTickUsec == 0 || now <= _lastTickUsec
-            ? fallbackDelta
-            : System.Math.Min(1.0, (now - _lastTickUsec) / 1_000_000.0) * Engine.TimeScale;
-        _lastTickUsec = now;
-        Tick(delta);
+        double delta = double.IsNaN(_autoClockAtTick) ? fallbackDelta : _autoClock - _autoClockAtTick;
+        _autoClockAtTick = _autoClock;
+        Tick(System.Math.Clamp(delta, 0.0, System.Math.Max(1.0, Engine.TimeScale)));   // at most a second of game time
     }
 
     /// <inheritdoc/>
@@ -317,6 +320,7 @@ public partial class EnhancedInput : Node
         if (TickMode == TickMode.Process) Tick(delta);
         else if (TickMode == TickMode.Auto)
         {
+            if (double.IsFinite(delta) && delta > 0) _autoClock += delta;   // this frame's game time
             AutoTick(delta);
             if (!IsInstanceValid(this)) return;
             _tickedThisFrame = false;   // this node processes first; the next frame ticks again
