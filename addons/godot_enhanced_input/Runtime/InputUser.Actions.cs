@@ -138,6 +138,24 @@ public sealed partial class InputUser
         return into.Count - before;
     }
 
+    /// <summary>
+    /// An immutable copy of the whole frame, as of the latest completed tick: the tick, the input time and every
+    /// action's state (see <see cref="InputFrameCapture"/>). Opt-in and allocating, for rollback checks, desync reports
+    /// and tests; a closed user's capture is empty.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Called from a callback during one of the user's ticks, when the
+    /// frame is only partly evaluated.</exception>
+    public InputFrameCapture CaptureFrame()
+    {
+        var state = Live;
+        var runtime = state?.Runtime;
+        if (runtime != null && runtime.IsBusy)
+            throw new InvalidOperationException("A frame is captured between ticks: this tick is still being evaluated. Capture it after the tick returns.");
+        return runtime == null
+            ? new InputFrameCapture(state, 0, 0, 0, null)
+            : new InputFrameCapture(state, runtime.TickCount, runtime.InputTime, runtime.LastDelta, runtime.AllSnapshots());
+    }
+
     /// <summary>The process loop's view: what happened between two rendered frames (api-proposal.md §2.5).</summary>
     public InputFrame Process => Live.Frame(InputLoop.Process);
 

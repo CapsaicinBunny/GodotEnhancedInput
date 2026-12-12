@@ -411,10 +411,14 @@
     href: runtime/ContextHandle.md
   - name: InputFrame
     href: runtime/InputFrame.md
+  - name: InputFrameCapture
+    href: runtime/InputFrameCapture.md
   - name: InputRoute
     href: runtime/InputRoute.md
   - name: InputScope
     href: runtime/InputScope.md
+  - name: InputTester
+    href: runtime/InputTester.md
   - name: InputUser
     href: runtime/InputUser.md
   - name: InputUserOptions

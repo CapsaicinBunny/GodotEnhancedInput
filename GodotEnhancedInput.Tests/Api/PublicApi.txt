@@ -2555,6 +2555,23 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public override string ToString()
   public string get_option_id(Godot.Variant action)
   public ulong Epoch { get; }
+sealed class GodotEnhancedInput.InputFrameCapture : Godot.RefCounted
+  public .ctor()
+  public Godot.Collections.Array get_actions()
+  public Godot.Collections.Dictionary get_state(Godot.Variant action)
+  public GodotEnhancedInput.ActionSnapshot GetState(GodotEnhancedInput.EnhancedInputAction action)
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionSnapshot> Actions { get; }
+  public double Delta { get; }
+  public double InputTime { get; }
+  public double get_delta()
+  public double get_input_time()
+  public long get_tick()
+  public override string ToString()
+  public string ToText()
+  public string to_text()
+  public ulong Tick { get; }
 static class GodotEnhancedInput.InputGlyphs
   public const int MaxCachedStrips = 2048
   public const string FlairFamily = "flairs"
@@ -3120,6 +3137,59 @@ abstract class GodotEnhancedInput.InputStepNode : GodotEnhancedInput.SequenceNod
   public override bool TakesValue { get; }
   public override void CollectActions(System.Collections.Generic.List<GodotEnhancedInput.EnhancedInputAction> into)
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
+sealed class GodotEnhancedInput.InputTester : Godot.RefCounted
+  protected override void Dispose(bool disposing)
+  public .ctor()
+  public .ctor(GodotEnhancedInput.EnhancedInputConfig configuration)
+  public Godot.Collections.Array<GodotEnhancedInput.InputFrameCapture> get_captures()
+  public GodotEnhancedInput.EnhancedInput Host { get; }
+  public GodotEnhancedInput.EnhancedInput get_host()
+  public GodotEnhancedInput.InputDeviceInfo AddDevice(string deviceType, string name = null, string guid = null)
+  public GodotEnhancedInput.InputDeviceInfo add_device(string device_type, string name, string guid)
+  public GodotEnhancedInput.InputTester Feed(Godot.InputEvent event)
+  public GodotEnhancedInput.InputTester MoveMouse(Godot.Vector2 relative)
+  public GodotEnhancedInput.InputTester Press(Godot.JoyButton button, int pad = 0)
+  public GodotEnhancedInput.InputTester Press(Godot.Key key)
+  public GodotEnhancedInput.InputTester Press(Godot.MouseButton button)
+  public GodotEnhancedInput.InputTester Release(Godot.JoyButton button, int pad = 0)
+  public GodotEnhancedInput.InputTester Release(Godot.Key key)
+  public GodotEnhancedInput.InputTester Release(Godot.MouseButton button)
+  public GodotEnhancedInput.InputTester RemoveDevice(GodotEnhancedInput.InputDeviceInfo device)
+  public GodotEnhancedInput.InputTester SetAxis(Godot.JoyAxis axis, float value, int pad = 0)
+  public GodotEnhancedInput.InputTester SetControl(GodotEnhancedInput.InputDeviceInfo device, string control, Godot.Vector2 value)
+  public GodotEnhancedInput.InputTester SetControl(GodotEnhancedInput.InputDeviceInfo device, string control, Godot.Vector4 value)
+  public GodotEnhancedInput.InputTester SetControl(GodotEnhancedInput.InputDeviceInfo device, string control, float value)
+  public GodotEnhancedInput.InputTester Tap(Godot.Key key)
+  public GodotEnhancedInput.InputTester Tick(int ticks = 1)
+  public GodotEnhancedInput.InputTester TickFor(double seconds)
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputFrameCapture> Captures { get; }
+  public bool CaptureEveryTick { get; set; }
+  public bool get_capture_every_tick()
+  public bool set_control(GodotEnhancedInput.InputDeviceInfo device, string control, Godot.Variant value)
+  public double StepSeconds { get; set; }
+  public double get_step_seconds()
+  public void ClearCaptures()
+  public void Close()
+  public void clear_captures()
+  public void close()
+  public void feed(Godot.InputEvent event)
+  public void load_configuration(GodotEnhancedInput.EnhancedInputConfig configuration)
+  public void move_mouse(Godot.Vector2 relative)
+  public void press_button(Godot.JoyButton button, int pad)
+  public void press_key(Godot.Key key)
+  public void press_mouse(Godot.MouseButton button)
+  public void release_button(Godot.JoyButton button, int pad)
+  public void release_key(Godot.Key key)
+  public void release_mouse(Godot.MouseButton button)
+  public void remove_device(GodotEnhancedInput.InputDeviceInfo device)
+  public void set_axis(Godot.JoyAxis axis, float value, int pad)
+  public void set_capture_every_tick(bool capture)
+  public void set_step_seconds(double seconds)
+  public void tap_key(Godot.Key key)
+  public void tick(int ticks)
+  public void tick_for(double seconds)
 abstract class GodotEnhancedInput.InputTrigger : Godot.Resource
   protected .ctor()
   protected abstract GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
@@ -3211,6 +3281,8 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public GodotEnhancedInput.InputFrame Process { get; }
   public GodotEnhancedInput.InputFrame physics { get; }
   public GodotEnhancedInput.InputFrame process { get; }
+  public GodotEnhancedInput.InputFrameCapture CaptureFrame()
+  public GodotEnhancedInput.InputFrameCapture capture_frame()
   public GodotEnhancedInput.InputRoute Route { get; }
   public GodotEnhancedInput.InputRoute get_route()
   public GodotEnhancedInput.InputScope CreateScope(Godot.Node owner = null)
