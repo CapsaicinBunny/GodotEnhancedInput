@@ -490,19 +490,15 @@ public sealed class InputCapture
                     {
                         // get_input lives on the controller tracker; the C# binding only has the old, obsolete one.
                         var value = controller.Call("get_input", input);
-                        switch (value.VariantType)
+                        (CaptureKind kind, int components) = value.VariantType switch
                         {
-                            case Variant.Type.Float:
-                                RecordChanged(device, input, CaptureKind.Axis, 1, "", new Vector3((float)value.AsDouble(), 0f, 0f), usec);
-                                break;
-                            case Variant.Type.Bool:
-                                RecordChanged(device, input, CaptureKind.Button, 1, "", new Vector3(value.AsBool() ? 1f : 0f, 0f, 0f), usec);
-                                break;
-                            case Variant.Type.Vector2:
-                                var v = value.AsVector2();
-                                RecordChanged(device, input, CaptureKind.Stick, 2, "", new Vector3(v.X, v.Y, 0f), usec);
-                                break;
-                        }
+                            Variant.Type.Float => (CaptureKind.Axis, 1),
+                            Variant.Type.Bool => (CaptureKind.Button, 1),
+                            Variant.Type.Vector2 => (CaptureKind.Stick, 2),
+                            _ => (default(CaptureKind), 0),
+                        };
+                        if (components == 0 || !ScriptReads.Numbers(value, out _, out var n)) continue;
+                        RecordChanged(device, input, kind, components, "", new Vector3(n.X, n.Y, n.Z), usec);
                     }
                     break;
             }
