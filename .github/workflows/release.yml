@@ -196,16 +196,20 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TITLE_SUFFIX: ${{ steps.notes.outputs.TITLE_SUFFIX }}
         # On a manual run, GitHub creates the tag at the commit that was built. A tag-triggered run requires the existing
-        # tag. If the release already exists (drafted or published by hand, which also pushes the tag), attach the files
-        # to it instead of failing: that is how v1.0.0-alpha.3 was published without its zip. Re-running is safe.
+        # tag. If the release already exists (published by hand, or drafted with its tag pushed at this commit), attach
+        # the missing files to it instead of failing: that is how v1.0.0-alpha.3 was published without its zip. Files
+        # already attached are compared, never replaced, so re-running is safe.
         run: |
           zip="godot_enhanced_input-${VERSION}.zip"
           remote=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha 2>/dev/null || true)
           if [[ -n "$remote" && "$remote" != "$COMMIT" ]]; then
-            echo "::error::Release tag moved or points to a different commit"; exit 1
+            echo "::error::Tag ${TAG} points to ${remote}, not the verified commit ${COMMIT}: it moved after the version check."; exit 1
           fi
           if gh release view "$TAG" > /dev/null 2>&1; then
-            [[ "$remote" == "$COMMIT" ]] || { echo "::error::Cannot verify existing release tag"; exit 1; }
+            if [[ "$remote" != "$COMMIT" ]]; then
+              echo "::error::Release ${TAG} exists but its tag is not pushed, so the commit it will point to is unknown. Push the tag at ${COMMIT} (git tag ${TAG} ${COMMIT} && git push origin ${TAG}), or delete the draft and re-run."
+              exit 1
+            fi
             echo "::notice::Release ${TAG} already exists; uploading ${zip} and its checksum to it."
             # Never overwrite published assets. Retry can attach missing assets only.
             for asset in "$zip" "$zip.sha256"; do
