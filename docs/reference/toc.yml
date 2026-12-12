@@ -264,6 +264,12 @@
       href: events/InputScopeView.SaveRequestedEventHandler.md
     - name: InputScopeView.ViewChanged
       href: events/InputScopeView.ViewChangedEventHandler.md
+    - name: InputUIAdapter.Canceled
+      href: events/InputUIAdapter.CanceledEventHandler.md
+    - name: InputUIAdapter.FocusChanged
+      href: events/InputUIAdapter.FocusChangedEventHandler.md
+    - name: InputUIAdapter.Submitted
+      href: events/InputUIAdapter.SubmittedEventHandler.md
     - name: InputUser.ActionCanceled
       href: events/InputUser.ActionCanceledEventHandler.md
     - name: InputUser.ActionCompleted
@@ -331,6 +337,8 @@
     href: nodes/EnhancedInputDebuggerTab.md
   - name: EnhancedInputInspector
     href: nodes/EnhancedInputInspector.md
+  - name: InputUIAdapter
+    href: nodes/InputUIAdapter.md
   - name: ResourceListProperty
     href: nodes/ResourceListProperty.md
   - name: ResourceSlotPicker

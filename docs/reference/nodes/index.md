@@ -9,6 +9,7 @@
 - [EnhancedInputDebuggerPlugin](EnhancedInputDebuggerPlugin.md)
 - [EnhancedInputDebuggerTab](EnhancedInputDebuggerTab.md)
 - [EnhancedInputInspector](EnhancedInputInspector.md)
+- [InputUIAdapter](InputUIAdapter.md)
 - [ResourceListProperty](ResourceListProperty.md)
 - [ResourceSlotPicker](ResourceSlotPicker.md)
 - [ResourceSlotProperty](ResourceSlotProperty.md)
