@@ -106,6 +106,68 @@ two exceptions: a press taken by a running [rebind capture](rebinding.md#4-captu
 
 `GuiPolicy.ReadEverything` reads everything in `_Input`, even while a control has focus.
 
+## Menus driven by one user
+
+An `InputUIAdapter` under a menu's `Control` lets one user's actions drive that menu. While the adapter is active (in
+the tree, `Active`, its root visible, with a user):
+
+- `Navigate` (a 2D action, up being (0, −1)) moves focus between the root's controls, by Godot's focus neighbors and
+  layout. With nothing focused yet, the first press focuses the first focusable control.
+- `Submit` presses the focused control (a toggle button toggles; a disabled one is left alone) and raises `Submitted`.
+- `Cancel` raises `Canceled`: close the menu, go back.
+- `Scroll` scrolls the nearest `ScrollContainer`, at `ScrollSpeed` pixels a second at full tilt.
+
+Only the adapter's user counts (`User`, or the `InputUserNode` at `UserNode`), so two players' menus never move each
+other's focus. Repeat comes from the bindings: give `Navigate` a `PulseTrigger`, and each pulse is one step.
+
+**Gameplay while the menu is open.** Give the adapter a `Context`; it holds it on the user while active, at
+`ContextPriority` (100), ignoring keys already held when it opens. A context with *Block Lower Priority* keeps
+gameplay quiet until the menu closes. `InputUIAdapter.CreateContext(navigate, submit, cancel, scroll)` makes one:
+arrows, the left stick and the D-pad navigate with a repeat (0.4 s, then every 0.1 s); Enter and the south button
+submit; Escape and the east button cancel; the right stick scrolls.
+
+# [C#](#tab/csharp)
+
+```csharp
+var adapter = new InputUIAdapter
+{
+    Navigate = uiNavigate, Submit = uiSubmit, Cancel = uiCancel,
+    Context = InputUIAdapter.CreateContext(uiNavigate, uiSubmit, uiCancel),
+    User = player,
+};
+pauseMenu.AddChild(adapter);
+adapter.Canceled += () => pauseMenu.Hide();   // hiding the menu releases its context
+```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+var adapter := InputUIAdapter.new()
+adapter.Navigate = ui_navigate
+adapter.Submit = ui_submit
+adapter.Cancel = ui_cancel
+adapter.Context = adapter.create_context(ui_navigate, ui_submit, ui_cancel, null)
+adapter.set_user(player)
+pause_menu.add_child(adapter)
+adapter.Canceled.connect(pause_menu.hide)
+```
+
+---
+
+**Focus.** A viewport has one GUI focus. With `GrabGuiFocus` (default) the adapter gives the focused control Godot's
+focus, so it draws as focused, and a click inside the root moves the adapter's focus too. Use it when each user's
+menu has a viewport of its own (a menu per SubViewport in split screen), or for one player. For two users' menus in
+one viewport, turn it off: each adapter keeps a focus of its own (`Focused`, `FocusChanged`) and moves its `Highlight`
+control over the focused one.
+
+**Godot's `ui_*` actions** are untouched: Godot still navigates on them where a control has GUI focus. With
+`GuiPolicy.RespectGui` a press Godot acts on is handled and does not reach the user, so one press moves focus once.
+With `GuiPolicy.ReadEverything` both would act: bind the UI context to other inputs, or turn `GrabGuiFocus` off.
+
+The mouse and touch work on the menu as Godot's GUI always does; per-user pointers in split screen come from the
+routes' pointer regions ([split screen](#split-screen-and-subviewports)). A virtual cursor (a pointer moved by a
+stick) is not part of the adapter.
+
 ## Joypads
 
 Joypad sources can name a device or use −1 for any pad the user's route gives it. When a joypad disconnects,
