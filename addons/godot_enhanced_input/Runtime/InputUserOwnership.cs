@@ -123,12 +123,12 @@ public sealed partial class InputUserOwnership : RefCounted, IUserFeature
     /// <summary>GDScript: makes the injected input the owner. False, with an error, when it cannot.</summary>
     [UserChange]
     public bool select_injection(Variant action)
-        => _a.Open("select_injection") && _a.Action(action, "select_injection") is { } a && _a.Change("select_injection", () => SelectInjection(a));
+        => _a.ChangeAction("select_injection", action, SelectInjection);
 
     /// <summary>GDScript: selects no owner.</summary>
     [UserChange]
     public bool clear(Variant action)
-        => _a.Open("clear") && _a.Action(action, "clear") is { } a && _a.Change("clear", () => Clear(a));
+        => _a.ChangeAction("clear", action, Clear);
 
     /// <summary>
     /// GDScript: the selection as a Dictionary: kind ("none", "binding", "injection"), context and binding_id. Named

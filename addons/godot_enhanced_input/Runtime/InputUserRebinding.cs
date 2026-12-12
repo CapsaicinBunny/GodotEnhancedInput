@@ -298,12 +298,12 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <summary>GDScript: lists a context's slots while it is not active.</summary>
     [UserChange]
     public bool register_context(Variant context)
-        => _a.Open("register_context") && _a.Context(context, "register_context") is { } c && _a.Change("register_context", () => RegisterContext(c));
+        => _a.ChangeContext("register_context", context, RegisterContext);
 
     /// <summary>GDScript: stops listing a context's slots while it is not active.</summary>
     [UserChange]
     public bool unregister_context(Variant context)
-        => _a.Open("unregister_context") && _a.Context(context, "unregister_context") is { } c && _a.Change("unregister_context", () => UnregisterContext(c));
+        => _a.ChangeContext("unregister_context", context, UnregisterContext);
 
     /// <summary>GDScript: the contexts whose slots are listed.</summary>
     [UserRead]
