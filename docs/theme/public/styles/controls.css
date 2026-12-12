@@ -1,0 +1,275 @@
+/* ============================================================
+   33. CONTROLS
+   The theme's basic controls, so none falls back to the
+   browser's or Bootstrap's default look: select menus
+   (scripts/core/select-menu.js), radio buttons, checkboxes,
+   buttons and disclosures.
+   ============================================================ */
+
+/* Select menu */
+
+.gei-select {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.gei-select-trigger {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  height: 2.375rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius);
+  background: var(--docs-background);
+  color: var(--docs-text);
+  font-size: 0.875rem;
+  text-align: start;
+  transition:
+    border-color var(--docs-transition),
+    box-shadow var(--docs-transition);
+}
+
+.gei-select-trigger:hover {
+  border-color: var(--docs-border-strong);
+}
+
+.gei-select-trigger:focus-visible,
+.gei-select-trigger[aria-expanded="true"] {
+  border-color: var(--docs-accent);
+  box-shadow: 0 0 0 3px rgba(var(--docs-accent-rgb), 0.12);
+  outline: none;
+}
+
+.gei-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gei-select-chevron {
+  flex: none;
+  color: var(--docs-text-secondary);
+  font-size: 0.75rem;
+  transition: transform var(--docs-transition);
+}
+
+.gei-select-trigger[aria-expanded="true"] .gei-select-chevron {
+  transform: rotate(180deg);
+}
+
+.gei-select-menu {
+  min-width: 100%;
+  max-height: min(20rem, 60dvh);
+  overflow-y: auto;
+  padding: 0.35rem;
+  border-radius: var(--docs-radius-lg);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 16%);
+}
+
+.gei-select-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.65rem 0.45rem 0.45rem;
+  color: var(--docs-text);
+  font-size: 0.875rem;
+}
+
+.gei-select-check {
+  flex: none;
+  width: 1rem;
+  color: var(--docs-accent);
+  visibility: hidden;
+}
+
+.gei-select-choice.active {
+  background: var(--docs-surface-active);
+  color: var(--docs-heading);
+  font-weight: 600;
+}
+
+.gei-select-choice.active .gei-select-check {
+  color: inherit;
+  visibility: visible;
+}
+
+.gei-member-controls .gei-select {
+  flex: 0 1 12rem;
+}
+
+/* Dropdown menus share one look: rounded panel, rounded rows, focus ring on the row */
+
+.dropdown-menu .dropdown-item:focus-visible {
+  outline: 2px solid var(--docs-accent);
+  outline-offset: -2px;
+}
+
+.dropdown-menu .dropdown-item:active {
+  background: var(--docs-surface-active);
+  color: var(--docs-heading);
+}
+
+/* Native selects that remain (closed state) match the inputs */
+
+.form-select {
+  height: 2.375rem;
+  padding-block: 0;
+  background-color: var(--docs-background);
+}
+
+/* Radio buttons and checkboxes */
+
+:is(main, .search-results) input:is([type="radio"], [type="checkbox"]) {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border: 1.5px solid var(--docs-border-strong);
+  background: var(--docs-background) no-repeat center / 100%;
+  cursor: pointer;
+  appearance: none;
+  transition:
+    background-color var(--docs-transition),
+    border-color var(--docs-transition);
+}
+
+:is(main, .search-results) input[type="radio"] {
+  border-radius: 50%;
+}
+
+:is(main, .search-results) input[type="checkbox"] {
+  border-radius: var(--docs-radius-sm);
+}
+
+:is(main, .search-results) input:is([type="radio"], [type="checkbox"]):hover {
+  border-color: var(--docs-accent);
+}
+
+:is(main, .search-results) input[type="radio"]:checked {
+  border-color: var(--docs-accent-strong);
+  background-color: var(--docs-accent-strong);
+  box-shadow: inset 0 0 0 3px var(--docs-background);
+}
+
+:is(main, .search-results) input[type="checkbox"]:checked {
+  border-color: var(--docs-accent-strong);
+  background-color: var(--docs-accent-strong);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.2' d='m4 8.5 2.5 2.5L12 5.5'/%3E%3C/svg%3E");
+}
+
+:is(main, .search-results) input:is([type="radio"], [type="checkbox"]):focus-visible {
+  outline: 2px solid var(--docs-accent);
+  outline-offset: 2px;
+}
+
+/* Small buttons: Copy, Collapse, Clear */
+
+.gei-code-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 1.875rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius);
+  background: var(--docs-background);
+  color: var(--docs-text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  transition:
+    background-color var(--docs-transition),
+    border-color var(--docs-transition),
+    color var(--docs-transition);
+}
+
+.gei-code-button:hover {
+  border-color: var(--docs-border-strong);
+  background: var(--docs-surface-hover);
+  color: var(--docs-heading);
+}
+
+.gei-member-controls .gei-code-button {
+  height: 2.375rem;
+  padding-inline: 0.9rem;
+}
+
+/* Disclosures: Inherited members, C# declaration, member index. :root outranks DocFX's
+   body[data-yaml-mime="ManagedReference"] article summary { display: block }. */
+
+:root article :is(.gei-inherited-members, .gei-api-signature, .gei-member-disclosure) > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: fit-content;
+  padding: 0.3rem 0.6rem 0.3rem 0.35rem;
+  border-radius: var(--docs-radius);
+  color: var(--docs-heading);
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+  transition: background-color var(--docs-transition);
+}
+
+:is(.gei-inherited-members, .gei-api-signature, .gei-member-disclosure) > summary::-webkit-details-marker {
+  display: none;
+}
+
+:is(.gei-inherited-members, .gei-api-signature, .gei-member-disclosure) > summary::before {
+  content: "";
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-inline: 0.25rem 0.1rem;
+  border-inline-end: 1.5px solid var(--docs-text-secondary);
+  border-block-end: 1.5px solid var(--docs-text-secondary);
+  transform: rotate(-45deg);
+  transition: transform var(--docs-transition);
+}
+
+:is(.gei-inherited-members, .gei-api-signature, .gei-member-disclosure)[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+:is(.gei-inherited-members, .gei-api-signature) > summary:hover {
+  background: var(--docs-surface-hover);
+}
+
+.gei-member-disclosure > summary {
+  margin-inline-start: -0.35rem;
+  font-size: 1.125rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gei-select-chevron,
+  :is(.gei-inherited-members, .gei-api-signature, .gei-member-disclosure) > summary::before {
+    transition: none;
+  }
+}
+
+/* Task lists (- [ ] in Markdown): a checklist, the boxes for the reader to tick */
+
+article ul:has(> .task-list-item) {
+  padding-inline-start: 0.25rem;
+}
+
+article .task-list-item {
+  list-style: none;
+}
+
+article .task-list-item > input[type="checkbox"] {
+  display: inline-block;
+  margin: 0 0.55rem 0 0;
+  vertical-align: -0.15em;
+  cursor: default;
+  opacity: 1;
+}
+
+article .task-list-item > input[type="checkbox"]:hover {
+  border-color: var(--docs-border-strong);
+}

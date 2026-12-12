@@ -12,7 +12,7 @@ function run(file, args, cwd = repo, stdio = 'inherit') {
   return execFileSync(file, args, { cwd, stdio, encoding: 'utf8' });
 }
 
-function taggedVersion(tag) {
+export function taggedVersion(tag) {
   const match = tag.match(versionTag);
   return match && { tag, core: match.slice(1, 4).map(BigInt), pre: match[4]?.split('.') ?? [] };
 }
@@ -55,10 +55,25 @@ function releaseVersions() {
   }).sort((a, b) => compare(b, a));
 }
 
+// The editions the site publishes, newest first: every stable release, and the newest prerelease while
+// it is newer than the newest stable release. Older prereleases are dropped: a prerelease is only worth
+// reading until the next one, or the release it leads to, is out.
+export function editions(versions) {
+  const sorted = [...versions].sort((a, b) => compare(b, a));
+  const stable = sorted.filter(item => !item.pre.length);
+  const prerelease = sorted.find(item => item.pre.length);
+  return prerelease && (!stable.length || compare(prerelease, stable[0]) > 0) ? [prerelease, ...stable] : stable;
+}
+
+// The edition the site root serves: the newest stable release, or the prerelease until there is one.
+export function preferredEdition(shown) {
+  return shown.find(item => !item.pre.length) ?? shown[0];
+}
+
 function publish() {
-  const versions = releaseVersions();
+  const versions = editions(releaseVersions());
   if (!versions.length) throw new Error('No versioned documentation tags found.');
-  const preferred = versions.find(item => !item.pre.length) ?? versions[0];
+  const preferred = preferredEdition(versions);
   const temporary = mkdtempSync(join(tmpdir(), 'gei-docs-'));
   const assembled = join(temporary, 'site');
   mkdirSync(assembled);
@@ -116,7 +131,8 @@ function publish() {
   }
 }
 
-switch (process.argv[2]) {
+// Run as a script; imported (by a test), it only provides the functions above.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) switch (process.argv[2]) {
   case 'preview': {
     const version = pluginVersion(readFileSync(join(repo, 'addons/godot_enhanced_input/plugin.cfg'), 'utf8'));
     const output = process.argv[3] ? resolve(process.argv[3]) : site;

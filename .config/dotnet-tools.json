@@ -4,7 +4,17 @@
   "tools": {
     "docfx": {
       "version": "2.82.0",
-      "commands": ["docfx"]
+      "commands": [
+        "docfx"
+      ],
+      "rollForward": false
+    },
+    "docfxtocgenerator": {
+      "version": "2.0.0",
+      "commands": [
+        "DocFxTocGenerator"
+      ],
+      "rollForward": false
     }
   }
 }

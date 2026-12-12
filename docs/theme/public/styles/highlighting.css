@@ -1,0 +1,99 @@
+/* ============================================================
+   13. SYNTAX HIGHLIGHTING
+   ============================================================ */
+
+/* Keywords */
+
+article pre code.hljs :is(.hljs-keyword, .hljs-selector-tag) {
+  color: var(--code-keyword) !important;
+}
+
+/* Types and classes */
+
+article pre code.hljs :is(.hljs-type, .hljs-title.class_, .hljs-class .hljs-title, .hljs-built_in) {
+  color: var(--code-type) !important;
+}
+
+/* Functions and methods */
+
+article pre code.hljs :is(.hljs-title.function_, .hljs-function-declaration, .hljs-function-call) {
+  color: var(--code-function) !important;
+}
+
+/* Strings */
+
+article pre code.hljs :is(.hljs-string, .hljs-regexp, .hljs-node-reference) {
+  color: var(--code-string) !important;
+}
+
+/* Numbers and constants */
+
+article pre code.hljs :is(.hljs-number, .hljs-literal) {
+  color: var(--code-number) !important;
+}
+
+/* Attributes and annotations */
+
+article pre code.hljs :is(.hljs-meta, .hljs-meta .hljs-keyword, .hljs-attribute) {
+  color: var(--code-meta) !important;
+}
+
+/* Operators and punctuation */
+
+article pre code.hljs :is(.hljs-operator, .hljs-punctuation) {
+  color: var(--code-operator) !important;
+}
+
+/* Comments */
+
+article pre code.hljs :is(.hljs-comment, .hljs-quote) {
+  color: var(--code-comment) !important;
+  font-style: italic;
+}
+
+/* Variables and parameters */
+
+article pre code.hljs :is(.hljs-variable, .hljs-params, .hljs-subst) {
+  color: var(--code-variable) !important;
+}
+
+/* Properties */
+
+article pre code.hljs :is(.hljs-property, .hljs-attr) {
+  color: var(--code-property) !important;
+}
+/* Control flow */
+article pre code.hljs .hljs-control-flow {
+  color: var(--code-control-flow) !important;
+}
+/* General identifiers */
+
+article pre code.hljs .hljs-title:not(.class_, .function_) {
+  color: var(--code-function) !important;
+}
+
+/* Formatting */
+
+article pre code.hljs .hljs-emphasis {
+  font-style: italic;
+}
+
+article pre code.hljs span {
+  font-weight: inherit;
+}
+
+article pre code.hljs .hljs-strong {
+  font-weight: 700;
+}
+
+/* Diff highlighting */
+
+article pre code.hljs .hljs-addition {
+  color: var(--docs-tip-accent) !important;
+  background-color: var(--docs-tip-bg);
+}
+
+article pre code.hljs .hljs-deletion {
+  color: var(--docs-important-accent) !important;
+  background-color: var(--docs-important-bg);
+}

@@ -1,0 +1,29 @@
+/* ============================================================
+   25. REDUCED MOTION AND ACCESSIBILITY
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  article *,
+  .gei-header *,
+  .gei-sidebar *,
+  .toc *,
+  .tabGroup * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .tabGroup > .nav-tabs .nav-link.active {
+    outline: 2px solid Highlight;
+  }
+
+  article .alert {
+    border: 1px solid CanvasText;
+    border-inline-start-width: 3px;
+  }
+}

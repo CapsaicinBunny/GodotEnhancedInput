@@ -1,0 +1,46 @@
+/* ============================================================
+   08. SIDEBAR AND TABLE OF CONTENTS
+   ============================================================ */
+
+.toc,
+#toc,
+#affix {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+:is(.toc, #toc, #affix) a {
+  color: var(--docs-text-secondary);
+  text-decoration: none;
+}
+
+:is(.toc, #toc, #affix) a:hover {
+  color: var(--docs-accent);
+}
+
+:is(.toc, #toc, #affix) a.active {
+  color: var(--docs-accent);
+  font-weight: 600;
+}
+
+:is(.toc, #toc) .nav-link {
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--docs-radius-sm);
+  transition: background-color var(--docs-transition);
+}
+
+:is(.toc, #toc) .nav-link:hover {
+  background-color: var(--docs-surface-hover);
+}
+
+:is(.toc, #toc) .nav-link.active {
+  background-color: var(--docs-surface-active);
+}
+
+#affix .nav-link {
+  padding-block: 0.25rem;
+}
+
+#affix .nav-link.active {
+  border-inline-start: 2px solid var(--docs-accent);
+}

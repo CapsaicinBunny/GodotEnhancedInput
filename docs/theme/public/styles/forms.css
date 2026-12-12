@@ -1,0 +1,51 @@
+/* ============================================================
+   06. DROPDOWN MENUS
+   ============================================================ */
+
+.dropdown-menu {
+  --bs-dropdown-bg: var(--docs-popover);
+  --bs-dropdown-color: var(--docs-text);
+  --bs-dropdown-border-color: var(--docs-border);
+
+  --bs-dropdown-link-color: var(--docs-text);
+  --bs-dropdown-link-hover-color: var(--docs-heading);
+  --bs-dropdown-link-hover-bg: var(--docs-popover-hover);
+
+  --bs-dropdown-link-active-bg: var(--docs-surface-active);
+  --bs-dropdown-link-active-color: var(--docs-accent);
+
+  --bs-dropdown-divider-bg: var(--docs-border);
+  --bs-dropdown-border-radius: var(--docs-radius);
+
+  padding: 0.35rem;
+}
+
+.dropdown-item {
+  border-radius: var(--docs-radius-sm);
+}
+
+/* ============================================================
+   07. SEARCH AND FORM CONTROLS
+   ============================================================ */
+
+.form-control,
+.form-select {
+  background-color: var(--docs-background);
+  color: var(--docs-text);
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius);
+  font-size: 0.875rem;
+}
+
+.form-control::placeholder {
+  color: var(--docs-text-muted);
+  opacity: 1;
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: var(--docs-background);
+  color: var(--docs-text);
+  border-color: var(--docs-accent);
+  box-shadow: 0 0 0 3px rgba(var(--docs-accent-rgb), 0.12);
+}

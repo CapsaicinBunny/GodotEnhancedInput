@@ -1,0 +1,41 @@
+/* ============================================================
+   04. GLOBAL STYLES
+   ============================================================ */
+
+html {
+  scroll-padding-top: var(--docs-anchor-offset);
+}
+
+body {
+  background-color: var(--docs-background);
+  color: var(--docs-text);
+  font-family: var(--docs-font-family);
+  font-size: calc(var(--docs-font-size) * var(--docs-density-scale));
+  line-height: var(--docs-line-height);
+}
+
+::selection {
+  background-color: rgba(var(--docs-accent-rgb), 0.22);
+  color: var(--docs-heading);
+}
+
+:focus-visible {
+  outline: 2px solid var(--docs-accent);
+  outline-offset: 3px;
+}
+
+:is(header, main, footer) a[href]:not(.nav-link, .btn, .gei-nav-link) {
+  color: var(--docs-accent);
+  text-decoration: none;
+  text-underline-offset: 0.2em;
+}
+
+:is(header, main, footer) a[href]:not(.nav-link, .btn, .gei-nav-link):is(:hover, :focus-visible) {
+  color: var(--docs-accent-hover);
+  text-decoration: underline;
+}
+
+hr {
+  border-color: var(--docs-border);
+  opacity: 1;
+}

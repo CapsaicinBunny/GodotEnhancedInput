@@ -19,12 +19,22 @@
     "overwrite": [{ "files": ["*-reference.md", "api/manual-links.md"] }],
     "resource": [{ "files": ["assets/project-icon-transparent.png", "assets/editor/*.png"] }],
     "output": "_site",
+    "markdownEngineProperties": {
+      "markdigExtensions": [
+        "Abbreviations", "AutoLinks", "Citations", "DefinitionLists", "Diagrams", "EmphasisExtras", "Emojis",
+        "Figures", "Footers", "Footnotes", "Globalization", "GridTables", "ListExtras", "Mathematics",
+        "MediaLinks", "nonascii-noescape", "SmartyPants", "TaskLists"
+      ]
+    },
     "template": ["default", "modern", "theme"],
     "globalMetadata": {
       "_appTitle": "Godot Enhanced Input",
+      "_appName": "Godot Enhanced Input",
       "_appLogoPath": "assets/project-icon-transparent.png",
       "_appFaviconPath": "assets/project-icon-transparent.png",
-      "_enableSearch": true
+      "_enableSearch": true,
+      "_disableContribution": true,
+      "_appFooter": "<span class=\"gei-footer-name\">Godot Enhanced Input</span><a href=\"https://github.com/CapsaicinBunny/GodotEnhancedInput/blob/main/LICENSE\">MIT License</a><a href=\"https://github.com/CapsaicinBunny/GodotEnhancedInput\">GitHub</a><span>Built with <a href=\"https://dotnet.github.io/docfx\">DocFX</a></span>"
     }
   }
 }

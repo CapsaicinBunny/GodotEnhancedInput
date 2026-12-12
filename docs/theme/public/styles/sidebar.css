@@ -1,0 +1,375 @@
+/* ============================================================
+   29. SIDEBAR
+   scripts/navigation/sidebar.js and navigation-tree.js.
+   Modelled on Unity's manual: a link up to the documentation
+   home, the filter, the section title, then a plain tree with
+   chevrons and a grey highlight on the current page.
+   ============================================================ */
+
+/* Specific enough to beat DocFX's rule hiding main's other children (body > main > :not(.content)). */
+main.gei-doc-layout > .gei-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--docs-surface);
+  font-size: var(--docs-nav-font-size);
+}
+
+@media (min-width: 768px) {
+  main.gei-doc-layout > .gei-sidebar {
+    position: sticky;
+    top: var(--docs-header-height);
+    height: calc(100dvh - var(--docs-header-height));
+    border-inline-end: 1px solid var(--docs-border);
+  }
+}
+
+/* Top: up to the documentation home, and the hide button (a chevron beside the article, a cross in the drawer) */
+
+.gei-sidebar-top {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.75rem 0.5rem 0.25rem 0.75rem;
+}
+
+.gei-sidebar-up {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.4rem 0.5rem;
+  border-radius: var(--docs-radius);
+  color: var(--docs-heading);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.gei-sidebar-up > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gei-sidebar-up:hover {
+  background: var(--docs-surface-hover);
+  color: var(--docs-heading);
+}
+
+.gei-sidebar-up > .bi {
+  flex: none;
+  font-size: 0.95em;
+}
+
+.gei-sidebar-hide {
+  width: 2rem;
+  height: 2rem;
+  color: var(--docs-text-muted);
+  font-size: 0.9rem;
+}
+
+.gei-sidebar-hide > .bi-x-lg {
+  display: none;
+}
+
+/* Filter */
+
+.gei-sidebar-filter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0.5rem 0.75rem;
+}
+
+.gei-sidebar-filter > .bi-funnel {
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  color: var(--docs-text-muted);
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+
+.gei-sidebar-filter > input {
+  height: 2.375rem;
+  padding-inline: 2.1rem 2.1rem;
+  background: var(--docs-surface-secondary);
+  border-color: var(--docs-border);
+  font-size: var(--docs-nav-font-size);
+}
+
+.gei-sidebar-filter > input:focus {
+  background: var(--docs-background);
+}
+
+.gei-sidebar-filter > input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.gei-sidebar-clear {
+  position: absolute;
+  inset-inline-end: 0.25rem;
+  width: 1.8rem;
+  height: 1.8rem;
+  font-size: 1rem;
+}
+
+.gei-sidebar-clear[hidden] {
+  display: none;
+}
+
+/* Section title, with expand-all and collapse-all buttons that show on hover and focus */
+
+.gei-sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.5rem 0.5rem 0.25rem 1.125rem;
+}
+
+.gei-sidebar-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--docs-heading);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.gei-sidebar-title:hover {
+  color: var(--docs-accent);
+}
+
+.gei-sidebar-head > .gei-icon-button {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--docs-text-muted);
+  font-size: 0.85rem;
+  opacity: 0;
+  transition: opacity var(--docs-transition);
+}
+
+.gei-sidebar:is(:hover, :focus-within) .gei-sidebar-head > .gei-icon-button {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .gei-sidebar-head > .gei-icon-button {
+    opacity: 1;
+  }
+}
+
+/* Tree */
+
+.gei-sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 0.5rem 2rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--docs-border-strong) transparent;
+}
+
+.gei-sidebar-status {
+  margin: 0.5rem 0.65rem;
+  color: var(--docs-text-muted);
+}
+
+.gei-tree,
+.gei-tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gei-tree ul {
+  padding-inline-start: 1rem;
+}
+
+.gei-tree-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: var(--docs-nav-row-height);
+  padding: 0.35rem 0.6rem 0.35rem 0.35rem;
+  border-radius: var(--docs-radius);
+  color: var(--docs-text);
+  line-height: 1.35;
+  text-decoration: none;
+  transition: background-color var(--docs-transition);
+}
+
+/* Leaves keep the chevron's space so their names line up with group names. */
+.gei-tree-leaf::before {
+  content: "";
+  flex: none;
+  width: 1rem;
+}
+
+.gei-tree-summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.gei-tree-summary::-webkit-details-marker {
+  display: none;
+}
+
+.gei-tree-chevron {
+  flex: none;
+  width: 1rem;
+  color: var(--docs-text-secondary);
+  font-size: 0.7rem;
+  text-align: center;
+  transition: transform var(--docs-transition);
+}
+
+.gei-tree-group[open] > summary > .gei-tree-chevron {
+  transform: rotate(90deg);
+}
+
+.gei-tree-label {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.gei-tree-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gei-tree-item:hover {
+  background: var(--docs-surface-hover);
+  color: var(--docs-heading);
+}
+
+.gei-tree-leaf[aria-current="page"],
+.gei-tree-summary:has(> .gei-tree-label[aria-current="page"]) {
+  background: var(--docs-nav-current);
+  color: var(--docs-heading);
+  font-weight: 600;
+}
+
+.gei-tree-kind {
+  flex: none;
+  min-width: 1.1rem;
+  padding-inline: 0.2rem;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius-sm);
+  color: var(--docs-text-muted);
+  font-family: var(--docs-font-mono);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Resize handle: on the sidebar's edge beside the article */
+
+.gei-sidebar-resize {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .gei-sidebar-resize {
+    position: absolute;
+    z-index: 2;
+    inset-block: 0;
+    inset-inline-end: -4px;
+    display: block;
+    width: 8px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+
+  .gei-sidebar-resize::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 3px;
+    width: 2px;
+    background: transparent;
+    transition: background-color var(--docs-transition);
+  }
+
+  .gei-sidebar-resize:is(:hover, :focus-visible)::after,
+  .gei-sidebar-resizing .gei-sidebar-resize::after {
+    background: var(--docs-accent);
+  }
+
+  .gei-sidebar-resize:focus-visible {
+    outline: none;
+  }
+
+  main.gei-sidebar-resizing {
+    cursor: col-resize;
+    user-select: none;
+  }
+
+  .gei-sidebar-backdrop {
+    display: none;
+  }
+}
+
+/* Drawer: below 768px the sidebar slides in over the article */
+
+@media (max-width: 767.98px) {
+  .gei-sidebar {
+    position: fixed;
+    z-index: 1045;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: min(22rem, 86vw);
+    border-inline-end: 1px solid var(--docs-border);
+    box-shadow: 0 0 2rem rgb(0 0 0 / 25%);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 200ms ease,
+      visibility 0s linear 200ms;
+  }
+
+  html[data-gei-drawer="open"] .gei-sidebar {
+    transform: none;
+    visibility: visible;
+    transition: transform 200ms ease;
+  }
+
+  .gei-sidebar-hide > .bi-chevron-double-left {
+    display: none;
+  }
+
+  .gei-sidebar-hide > .bi-x-lg {
+    display: inline-block;
+  }
+
+  .gei-sidebar-backdrop {
+    position: fixed;
+    z-index: 1040;
+    inset: 0;
+    background: rgb(0 0 0 / 40%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms ease;
+  }
+
+  html[data-gei-drawer="open"] .gei-sidebar-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  html[data-gei-drawer="open"] {
+    overflow: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gei-sidebar,
+  .gei-sidebar-backdrop,
+  .gei-tree-chevron {
+    transition: none !important;
+  }
+}

@@ -1,0 +1,141 @@
+/* ============================================================
+   31. VERSION MENU
+   scripts/navigation/versions.js: the header's version menu and
+   the version archive page's list.
+   ============================================================ */
+
+.gei-doc-version {
+  position: relative;
+  flex: none;
+  font-size: 0.875rem;
+}
+
+.gei-version-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: var(--docs-radius);
+  background: transparent;
+  color: var(--docs-text);
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+  transition: background-color var(--docs-transition);
+}
+
+.gei-version-trigger:hover,
+.gei-doc-version[open] > .gei-version-trigger {
+  background: var(--docs-surface-hover);
+}
+
+.gei-version-trigger::-webkit-details-marker {
+  display: none;
+}
+
+.gei-version-prefix {
+  color: var(--docs-text-secondary);
+}
+
+.gei-version-label {
+  color: var(--docs-heading);
+  font-weight: 600;
+}
+
+.gei-version-chevron {
+  color: var(--docs-text-muted);
+  font-size: 0.7rem;
+  transition: transform var(--docs-transition);
+}
+
+.gei-doc-version[open] .gei-version-chevron {
+  transform: rotate(180deg);
+}
+
+.gei-version-panel {
+  position: absolute;
+  z-index: 1050;
+  inset-block-start: calc(100% + 0.35rem);
+  inset-inline-start: 0;
+  width: max-content;
+  min-width: 15rem;
+  max-width: min(22rem, 80vw);
+  padding: 0.35rem;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius-lg);
+  background: var(--docs-popover);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 16%);
+}
+
+.gei-version-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gei-version-panel .gei-version-list {
+  max-height: min(20rem, 55dvh);
+  overflow-y: auto;
+}
+
+.gei-version-choice,
+.gei-version-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--docs-radius);
+  color: var(--docs-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.gei-version-choice:hover,
+.gei-version-all:hover {
+  background: var(--docs-popover-hover);
+  color: var(--docs-heading);
+}
+
+.gei-version-choice[aria-current] {
+  background: var(--docs-surface-active);
+  color: var(--docs-heading);
+  font-weight: 600;
+}
+
+.gei-version-all {
+  margin-block-start: 0.3rem;
+  border-block-start: 1px solid var(--docs-border);
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  color: var(--docs-text-secondary);
+}
+
+/* Status pills: green for releases, amber for prereleases and previews */
+
+.gei-version-status {
+  --gei-status-color: var(--docs-tip-accent);
+  --gei-status-border: var(--docs-tip-border);
+  --gei-status-bg: var(--docs-tip-bg);
+
+  flex: none;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--gei-status-border);
+  border-radius: 999px;
+  background: var(--gei-status-bg);
+  color: var(--gei-status-color);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.gei-version-status:is([data-status="alpha"], [data-status="beta"], [data-status="rc"], [data-status="prerelease"], [data-status="preview"]) {
+  --gei-status-color: var(--docs-warning-accent);
+  --gei-status-border: var(--docs-warning-border);
+  --gei-status-bg: var(--docs-warning-bg);
+}
+
+.gei-version-archive {
+  max-width: 26rem;
+}

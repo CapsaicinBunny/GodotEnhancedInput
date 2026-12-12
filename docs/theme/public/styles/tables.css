@@ -1,0 +1,71 @@
+/* ============================================================
+   16. TABLES
+   ============================================================ */
+
+article table {
+  --bs-table-color: var(--docs-text);
+  --bs-table-bg: var(--docs-background);
+  --bs-table-border-color: var(--docs-border);
+  --bs-table-striped-bg: var(--docs-table-stripe);
+  --bs-table-striped-color: var(--docs-text);
+  --bs-table-hover-bg: var(--docs-surface-hover);
+  --bs-table-hover-color: var(--docs-text);
+
+  width: 100%;
+  margin-block: 1rem 1.5rem;
+
+  border-collapse: collapse;
+  border: 1px solid var(--docs-border);
+
+  font-size: 0.9rem;
+  line-height: 1.55;
+  table-layout: auto;
+}
+
+article table > :is(thead, tbody) > tr > :is(th, td) {
+  padding: 0.7rem 0.875rem;
+
+  border: none;
+  border-bottom: 1px solid var(--docs-border);
+
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+article table > thead > tr > th {
+  --bs-table-bg: var(--docs-table-header);
+
+  background-color: var(--docs-table-header);
+  color: var(--docs-heading);
+  font-weight: 600;
+}
+
+article table > tbody > tr:nth-of-type(even) > * {
+  --bs-table-bg: var(--docs-table-stripe);
+
+  background-color: var(--docs-table-stripe);
+}
+/* Give dense three-column manual reference tables room for identifiers. */
+@media (min-width: 992px) {
+  article:not([data-uid]) table:has(> thead > tr > th:nth-child(3):last-child) > tbody > tr > td:first-child {
+    min-width: 12rem;
+  }
+}
+article table > tbody > tr:last-child > * {
+  border-bottom: none;
+}
+
+article table td > :last-child,
+article table th > :last-child {
+  margin-bottom: 0;
+}
+
+article table code {
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}

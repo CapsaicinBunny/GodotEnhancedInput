@@ -1,0 +1,75 @@
+/* ============================================================
+   28. DOCUMENTATION LAYOUT
+   Manual and API pages (main.gei-doc-layout):
+     768px and wider    sidebar | article
+     1440px and wider   sidebar | article | outline
+     narrower           article; the sidebar is a drawer
+   The home and version archive pages keep DocFX's layout.
+   ============================================================ */
+
+/* DocFX's own side menu (API pages) and its mobile button give way to the sidebar. */
+main.gei-doc-layout > .toc-offcanvas,
+main.gei-doc-layout .actionbar > button[data-bs-toggle="offcanvas"] {
+  display: none !important;
+}
+
+body:not([data-search]) > main.gei-doc-layout > .affix {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  body:not([data-search]) > main.gei-doc-layout {
+    /* On narrow screens the sidebar gives the article at least two thirds of the width. */
+    --gei-sidebar-column: min(var(--docs-sidebar-width), 34vw);
+    --gei-outline-column: 0px;
+
+    display: grid;
+    grid-template-columns: var(--gei-sidebar-column) minmax(0, 1fr) var(--gei-outline-column);
+    grid-template-areas: "sidebar content outline";
+    align-items: start;
+    max-width: var(--docs-layout-max-width);
+    margin-inline: auto;
+    padding: 0 !important;
+  }
+
+  body:not([data-search]) > main.gei-doc-layout.gei-sidebar-collapsed {
+    --gei-sidebar-column: 0px;
+  }
+
+  main.gei-doc-layout > .gei-sidebar {
+    grid-area: sidebar;
+  }
+
+  main.gei-doc-layout.gei-sidebar-collapsed > .gei-sidebar {
+    display: none;
+  }
+
+  body:not([data-search]) > main.gei-doc-layout > .content {
+    grid-area: content;
+    min-width: 0;
+    margin: 0;
+    padding: 1.25rem var(--docs-layout-gap) 2rem;
+  }
+}
+
+/* The outline column is kept on pages without headings too, so the article does not
+   shift when DocFX fills the outline in after loading. */
+@media (min-width: 1440px) {
+  body:not([data-search]) > main.gei-doc-layout {
+    --gei-outline-column: var(--docs-outline-width);
+  }
+
+  body:not([data-search]) > main.gei-doc-layout > .affix {
+    grid-area: outline;
+    position: sticky;
+    top: var(--docs-header-height);
+    display: block;
+    width: auto;
+    max-height: calc(100dvh - var(--docs-header-height));
+    overflow-y: auto;
+    padding: 1.5rem 1rem 2rem 0;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--docs-border-strong) transparent;
+  }
+}

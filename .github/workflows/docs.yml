@@ -1,7 +1,8 @@
 name: Documentation
 
 # Publishes the versioned documentation site to GitHub Pages when a version tag (v*) is pushed, and by hand from main
-# (Actions › Documentation › Run workflow), e.g. to republish after a fix. It rebuilds every release tag's own docs, so
+# (Actions › Documentation › Run workflow), e.g. to republish after a fix. It rebuilds the docs of every edition it
+# publishes from that edition's own tag (each stable release, and the newest prerelease while it is ahead of them), so
 # the site only changes at a release; docs edits on main appear with the next tag. It runs on the tag itself, not after
 # "Release addon", so a failed release does not leave the site behind.
 #
@@ -53,8 +54,18 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-dotnet
-      - name: Restore DocFX
+      - name: Restore DocFX and the TOC generator
         run: dotnet tool restore
+      # docs/reference/toc.yml is generated from the folder (docs/docfx-setup.md): adding, renaming or removing a page
+      # must come with the regenerated file.
+      - name: Check the feature reference's navigation is up to date
+        run: |
+          dotnet DocFxTocGenerator -d docs/reference -s -r --folderRef Index --ordering FilesFirst
+          if ! git diff --quiet -- docs/reference/toc.yml; then
+            echo "::error file=docs/reference/toc.yml::Out of date. Run: dotnet DocFxTocGenerator -d docs/reference -s -r --folderRef Index --ordering FilesFirst"
+            git diff -- docs/reference/toc.yml
+            exit 1
+          fi
       - name: Build API assembly and XML documentation
         run: >-
           dotnet build GodotEnhancedInput.csproj --configuration Debug

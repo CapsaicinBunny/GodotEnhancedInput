@@ -1,0 +1,74 @@
+/* ============================================================
+   26. PRINT
+   ============================================================ */
+
+@media print {
+  :root,
+  :root[data-bs-theme="dark"] {
+    color-scheme: light;
+    --docs-background: #fff;
+    --docs-surface: #f6f8fa;
+    --docs-surface-secondary: #eef1f5;
+    --docs-text: #24292f;
+    --docs-heading: #17212b;
+    --docs-text-secondary: #57606a;
+    --docs-text-muted: #656d76;
+    --docs-border: #dce2e8;
+    --docs-accent: #2465aa;
+    --docs-accent-rgb: 36, 101, 170;
+    --docs-inline-bg: #eef1f5;
+    --docs-inline-color: #344b64;
+    --docs-table-header: #f1f4f7;
+    --docs-table-stripe: #f8fafb;
+    --code-background: #f8fafc;
+    --code-foreground: #24292f;
+    --code-keyword: #a626a4;
+    --code-control-flow: #af285e;
+    --code-type: #00796b;
+    --code-function: #005cc5;
+    --code-string: #187633;
+    --code-number: #b54708;
+    --code-operator: #005cc5;
+    --code-comment: #68717d;
+    --code-variable: #24292f;
+    --code-meta: #953800;
+    --code-property: #005cc5;
+  }
+
+  article .alert:is(.NOTE, .TIP, .WARNING, .IMPORTANT, .CAUTION) {
+    --callout-background: #fff;
+    --callout-border: #b8c2cc;
+    --callout-accent: #344b64;
+  }
+
+  header,
+  footer,
+  .toc,
+  #toc,
+  #affix,
+  .gei-sidebar,
+  .gei-sidebar-backdrop,
+  main > .affix,
+  .anchorjs-link {
+    display: none !important;
+  }
+
+  article {
+    color: #000;
+    background: #fff;
+  }
+
+  :root article pre,
+  :root[data-bs-theme="dark"] article pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  article :is(pre, table, .alert) {
+    break-inside: avoid;
+  }
+
+  article :is(h1, h2, h3, h4) {
+    break-after: avoid;
+  }
+}
