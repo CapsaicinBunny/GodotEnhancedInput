@@ -46,7 +46,7 @@ const categories = [
   ['modifiers', /^(LatchMode|RelativeTo|IChannelMask)$/],
   ['triggers', /^(CrossingDirection|VelocityMeasure)$/],
   ['sequences', /^(PressMoment|TurnSense|RecordedPress)$/],
-  ['runtime', /^(JoinMode|RawInputState|RawKind|ReconnectPolicy|InjectionHandle|VirtualControlHandle)$/],
+  ['runtime', /^(JoinMode|RawInputState|RawKind|ReconnectPolicy|InjectionHandle|VirtualControlHandle|InputTester)$/],
   ['devices', /^(DeviceProfile|Controller.*|CompoundSlot|GestureChannel|IEyeTracker|InputControl.*|KeyMatch|MouseGazeSimulator|OpposingInputs|PenChannel|TouchChannel|TouchpadChannel)$/],
   ['tools', /^(CaptureChannel|CaptureKind|ControlStatistics|GapStatistics|HelpAttribute|IRawInputObserver|IssueSeverity|PlotGroup|StickAnalyzer|UserReportEntry)$/],
   ['events', /Event|EndReason|TriggerPhase|InputEdges|ActionSubscription/],
