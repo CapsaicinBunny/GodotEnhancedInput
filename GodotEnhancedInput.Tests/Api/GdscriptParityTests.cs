@@ -132,7 +132,7 @@ public sealed class GdscriptParityTests
     private static readonly Type[] UserApiTypes =
     {
         typeof(InputUser), typeof(InputRoute), typeof(InputDeviceInfo), typeof(InputRouteConflict), typeof(InputFrame),
-        typeof(ContextHandle), typeof(InputScope), typeof(ActionSubscription), typeof(InjectionHandle), typeof(VirtualControlHandle),
+        typeof(InputFrameCapture), typeof(InputTester), typeof(ContextHandle), typeof(InputScope), typeof(ActionSubscription), typeof(InjectionHandle), typeof(VirtualControlHandle),
         typeof(InputUserLayouts), typeof(InputUserPrompts), typeof(InputUserModes), typeof(InputUserView), typeof(InputUserSensors),
         typeof(InputUserRebinding), typeof(InputUserProfiles), typeof(InputUserOwnership), typeof(InputUserHaptics),
         typeof(InputUserRecording), typeof(InputUserDiagnostics), typeof(InputUserNode), typeof(InputJoinAdapter), typeof(InputUIAdapter), typeof(EnhancedInputContextNode), typeof(TouchControl), typeof(InputDebugOverlay),
@@ -151,6 +151,7 @@ public sealed class GdscriptParityTests
         var button = new VirtualButton();
         var overlay = new InputDebugOverlay();
         var uiAdapter = new InputUIAdapter();
+        var tester = new InputTester();
         try
         {
             var user = host.CreateUser(InputRoute.Manual());
@@ -159,7 +160,7 @@ public sealed class GdscriptParityTests
             Assert.False(user.TrySetRoute(exclusive, out var conflicts));
             var instances = new GodotObject[]
             {
-                user, user.Route, host.GetDevice("keyboard_mouse"), Assert.Single(conflicts), user.Process,
+                user, user.Route, host.GetDevice("keyboard_mouse"), Assert.Single(conflicts), user.Process, user.CaptureFrame(), tester,
                 user.PushContext(Make.Context("game")), user.CreateScope(), user.On(jump, ActionEvents.Triggered, _ => { }),
                 user.BeginInjection(jump, true), user.HoldVirtualControl("touch", 1f),
                 user.Layouts, user.Prompts, user.Modes, user.View, user.Sensors, user.Rebinding, user.Profiles, user.Ownership, user.Haptics, user.Recording, user.Diagnostics,
@@ -178,7 +179,7 @@ public sealed class GdscriptParityTests
             foreach (var feature in new[] { "layouts", "prompts", "modes", "view", "sensors", "rebinding", "profiles", "ownership", "haptics", "recording", "diagnostics" })
                 Assert.IsAssignableFrom<IUserFeature>(user.Get(feature).AsGodotObject());
         }
-        finally { host.Free(); node.Free(); joining.Free(); contextNode.Free(); button.Free(); overlay.Free(); uiAdapter.Free(); }
+        finally { host.Free(); node.Free(); joining.Free(); contextNode.Free(); button.Free(); overlay.Free(); uiAdapter.Free(); tester.Close(); }
     }
 
     [Fact]
