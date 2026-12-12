@@ -16,6 +16,15 @@ An optional adapter (api-proposal.md §6): one user's actions drive one menu. Pu
 - **UserNode**. The `InputUserNode` whose user drives the menu, when `User` is not set in code.
 - **Active**. Turns the adapter off without removing it.
 
+## From code
+
+- **User** (GDScript `set_user`). The user whose actions drive the menu; `TargetUser` (GDScript `get_user()`) is the open user it listens to now, from `User` or else `UserNode`.
+- **IsListening**. Whether it listens now: in the tree, `Active`, its root visible, with a user. `Refresh()` re-checks this; the adapter calls it itself on every change.
+- **Focused, FocusRoot**. The control it focused and the root focus moves within.
+- **MoveFocus(side)**. Moves focus a step toward a `Side`, as `Navigate` does (with nothing focused, to the first control); false when focus did not move.
+- **FocusControl(control)**. Focuses a control of the root (null: none); false when it is not the root's or cannot have focus. A disabled button can be focused this way; navigation skips it.
+- **Signals**. `FocusChanged(control)`, `Submitted(control)`, `Canceled`.
+
 ## Example
 
 In split screen, give each player's pause menu an adapter with the same UI actions, each with its own `User`, and a context from `CreateContext`. Pressing Down on the first player's pad moves only that menu's focus, and the player's gameplay stays quiet until the menu closes.

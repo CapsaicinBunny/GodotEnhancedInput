@@ -128,7 +128,9 @@ the tree, `Active`, its root visible, with a user):
 Focus goes only to controls of the root that are visible and take keyboard focus (`FocusMode` All). A focused control
 that is hidden or freed is no longer `Focused`; the next navigation or submit focuses the first control again instead
 of pressing anything. With `RememberFocus` (default) the focus is kept while the menu is closed and given back, with
-Godot's GUI focus, when it reopens; turn it off to start from the first control each time.
+Godot's GUI focus, when it reopens; turn it off to start from the first control each time. From code, `MoveFocus(side)`
+moves focus a step as `Navigate` does, and `FocusControl(control)` focuses a control of the root (to open a menu on
+its default button); `IsListening` says whether the adapter listens now.
 
 Only the adapter's user counts (`User`, or the `InputUserNode` at `UserNode`), so two players' menus never move each
 other's focus. Repeat comes from the bindings: give `Navigate` a `PulseTrigger`, and each pulse is one step.
