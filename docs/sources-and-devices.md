@@ -179,7 +179,9 @@ it had been given to by mistake is missing a pad again (`DeviceLost`).
 `GetReconnectCandidates(device)` and `IsJoypadReconnectPending(device)` tell where things stand.
 
 Every few seconds (`DeviceCheckSeconds`) the registry is compared with Godot's list of pads, so a
-missed connection signal fixes itself; being told twice that a pad connected is not a reconnection.
+missed connection signal fixes itself; being told twice that a pad connected is not a reconnection. The
+check disconnects only pads Godot had reported, so a pad your game or a test reported with
+`NotifyJoypadConnection` stays until you report it gone (`VerifyConnectedDevices()`, called yourself, drops it).
 
 ### What a user is using
 

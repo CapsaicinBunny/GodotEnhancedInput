@@ -37,7 +37,10 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <summary>Raised when the user's bindings changed: a rebind, a reset, a profile loaded.</summary>
     [Signal] public delegate void BindingsChangedEventHandler();
 
-    /// <summary>Raised when a capture turned a press into a slot's source.</summary>
+    /// <summary>
+    /// Raised when a capture turned a press into a slot's source: after the rebind was made (the slot reads it and an
+    /// open session already has it as a step) and before <see cref="RebindCompleted"/>.
+    /// </summary>
     [Signal] public delegate void RebindCapturedEventHandler(string rebindId, InputSource source);
 
     /// <summary>Raised when a capture was canceled (a cancel key, a timeout, <see cref="CancelCapture"/>).</summary>

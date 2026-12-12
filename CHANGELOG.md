@@ -43,6 +43,9 @@ Breaking changes made before the API freeze, from the pre-beta API review.
 - `InputUserLayouts.ResolveEffectiveBinding` (GDScript `resolve_effective_binding`): the binding fully resolved as the user reads it, the layout and then the profile, with `ResolvedBinding.IsRebound` (GDScript key `rebound`); a rebound binding has the override as its source (a copy) and no prompt glyph.
 
 ### Fixed
+- `TickMode.Auto` times triggers by the game's frame time (the process delta, so `Engine.TimeScale`, `--fixed-fps` and Movie Maker apply) rather than the wall clock: holds, taps and pulses ran on real time in stepped and fixed-fps runs. A tick is capped at one second of game time.
+- A captured rebind is recorded by the open `InputRebindSession` before `RebindCaptured` and `BindingsChanged` are raised, and `RebindCaptured` comes after the slot is rebound (still before `RebindCompleted`): handlers saw `UndoCount` one step short and the old binding.
+- The periodic device check no longer unplugs a pad that only the game reported (`NotifyJoypadConnection`, from a test or a backend): it disconnects only pads Godot itself had reported. A direct `VerifyConnectedDevices()` call still drops every pad Godot does not list.
 - `EnhancedInputContextNode` left at its defaults (the context's priority, held sources not ignored) asks for neither, so joining an activation already in place no longer reports a priority or options conflict.
 - Releasing one side of Shift, Ctrl, Alt or Meta no longer releases the either-side key while the other side is held.
 - A NaN or infinite tick delta no longer leaves the input time NaN for good.

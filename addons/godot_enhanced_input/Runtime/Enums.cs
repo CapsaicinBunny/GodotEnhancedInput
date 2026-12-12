@@ -468,8 +468,8 @@ public enum TickMode
     /// Once per frame, at the first moment after Godot has delivered the frame's input: the first physics
     /// step if the frame has one, otherwise <c>_Process</c>. Code in <c>_PhysicsProcess</c> and in
     /// <c>_Process</c> both see this frame's input (no frame of delay), and one-tick events (a press)
-    /// stay visible for the whole frame. Time steps are measured on the real clock (times
-    /// <c>Engine.TimeScale</c>). The default.
+    /// stay visible for the whole frame. Time steps are the game's frame time (the process delta, so
+    /// <c>Engine.TimeScale</c>, <c>--fixed-fps</c> and Movie Maker apply), not the wall clock. The default.
     /// </summary>
     Auto,
     /// <summary>In <c>_Process</c>. Code in <c>_PhysicsProcess</c> then sees the previous frame's input.</summary>

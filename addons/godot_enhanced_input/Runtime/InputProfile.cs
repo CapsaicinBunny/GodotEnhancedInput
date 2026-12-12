@@ -32,6 +32,16 @@ public sealed class InputProfile
 
     private Action _changed;
 
+    // Raised just before Changed: an open rebinding session records the change here, so every Changed handler (the
+    // runtime's BindingsChanged among them) already sees it as an undo step.
+    internal event Action ChangedFirst;
+
+    private void InvokeChanged()
+    {
+        ChangedFirst?.Invoke();
+        _changed?.Invoke();
+    }
+
     /// <summary>
     /// The binding layout the player chose, by id ("" : the base bindings), or null when the profile does not say
     /// (the player keeps the layout it has). <see cref="InputPlayer.SetLayout(string)"/> records it here, and a player
@@ -166,7 +176,7 @@ public sealed class InputProfile
         finally
         {
             _batchDepth--;
-            if (_batchDepth == 0 && _batchDirty) { _batchDirty = false; _changed?.Invoke(); }
+            if (_batchDepth == 0 && _batchDirty) { _batchDirty = false; InvokeChanged(); }
         }
     }
 
@@ -175,7 +185,7 @@ public sealed class InputProfile
     private void RaiseChanged()
     {
         if (_batchDepth > 0) _batchDirty = true;
-        else _changed?.Invoke();
+        else InvokeChanged();
     }
     private bool _batchDirty;
 
