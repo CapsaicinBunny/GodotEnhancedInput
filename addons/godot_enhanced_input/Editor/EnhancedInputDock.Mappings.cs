@@ -881,14 +881,7 @@ public partial class EnhancedInputDock
             box.AddChild(alsoStack);
         }
         dialog.AddChild(box);
-        dialog.Confirmed += () =>
-        {
-            ClearInput(binding, alsoStack?.ButtonPressed == true);
-            dialog.QueueFree();
-        };
-        dialog.Canceled += () => dialog.QueueFree();
-        AddChild(dialog);
-        dialog.PopupCentered();
+        Popup(dialog, confirmed: () => ClearInput(binding, alsoStack?.ButtonPressed == true));
     }
 
     /// <summary>Sets the mapping's input to none (and empties its triggers and modifiers when asked), as one undo step.</summary>

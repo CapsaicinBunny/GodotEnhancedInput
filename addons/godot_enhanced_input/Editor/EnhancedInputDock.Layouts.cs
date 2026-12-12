@@ -1211,10 +1211,7 @@ public partial class EnhancedInputDock
             Reveal(action);
         };
         dialog.AddChild(box);
-        dialog.Confirmed += dialog.QueueFree;
-        dialog.Canceled += dialog.QueueFree;
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(_ui.Px(760), _ui.Px(500)));
+        Popup(dialog, new Vector2I(_ui.Px(760), _ui.Px(500)));
     }
 
     private static string FieldName(BindingOverrideFields field) => field switch
@@ -1333,13 +1330,7 @@ public partial class EnhancedInputDock
     }
 
     private void Confirm(string title, string text, Action confirmed)
-    {
-        var dialog = new ConfirmationDialog { Title = title, DialogText = text, DialogAutowrap = true };
-        dialog.Confirmed += () => { confirmed(); dialog.QueueFree(); };
-        dialog.Canceled += dialog.QueueFree;
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(_ui.Px(460), 0));
-    }
+        => Popup(new ConfirmationDialog { Title = title, DialogText = text, DialogAutowrap = true }, new Vector2I(_ui.Px(460), 0), confirmed);
 
     /// <summary>Saves a copy of the layout's own overrides as a resource of its own (its parent is noted, not kept).</summary>
     private void ExportLayout(InputBindingLayout layout)
@@ -1539,11 +1530,7 @@ public partial class EnhancedInputDock
             + $"Triggers:  {Chain(parent.Triggers)}\n"
             + $"Glyph:  {glyph}\n"
             + $"In use:  {(parent.Enabled ? "yes" : "no, disabled")}";
-        var dialog = new AcceptDialog { Title = "Inherited binding", DialogText = text, DialogAutowrap = true };
-        dialog.Confirmed += dialog.QueueFree;
-        dialog.Canceled += dialog.QueueFree;
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(_ui.Px(460), 0));
+        Popup(new AcceptDialog { Title = "Inherited binding", DialogText = text, DialogAutowrap = true }, new Vector2I(_ui.Px(460), 0));
     }
 
     // ------------------------------------------------------------------
