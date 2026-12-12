@@ -181,25 +181,10 @@ public partial class TriggerGroup : InputTrigger
             var triggers = Triggers;
             int count = triggers?.Count ?? 0;
             var memories = GroupMemory.Of(context.Memory).For(triggers, count);
-            var box = context.SampleBox;
-            var reduction = new TriggerReduction();
-            bool any = false;
-            for (int i = 0; i < count; i++)
-            {
-                var trigger = triggers[i];
-                if (trigger == null) continue;
-                if (!trigger.Enabled)
-                {
-                    memories[i].Reset();
-                    continue;
-                }
-                var value = box == null ? context.Value4 : trigger.SupportsFieldTargeting ? box.Value.GetField(trigger.Field) : box.Value.Raw;
-                var phase = trigger.Evaluate(new TriggerContext(value, context.Kind, context.Delta, context.Player, memories[i], context.Action, box, context.PairedTapDistance));
-                reduction.Add(trigger.Role, phase);
-                any = true;
-            }
+            var reduction = TriggerSet.Reduce(triggers, memories, context.Value4, context.Kind, context.Delta, context.Player, context.Action,
+                context.SampleBox, context.PairedTapDistance, null);
             // A blocker group with nothing enabled has nothing to block on: it never blocks.
-            if (!any && GroupRole == TriggerRole.Blocker) return TriggerPhase.Idle;
+            if (!reduction.Any && GroupRole == TriggerRole.Blocker) return TriggerPhase.Idle;
             return reduction.Result(nonZero, everyExplicit: Mode == TriggerGroupMode.All);
         }
         finally { Leave(); }
