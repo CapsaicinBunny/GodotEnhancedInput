@@ -110,21 +110,6 @@ public sealed partial class InputUserOwnership : RefCounted, IUserFeature
     //  GDScript: an action is the resource, its id or its name; a binding is a context (resource, id or name) and an id
     // ------------------------------------------------------------------
 
-    private bool Change(string method, Action work)
-    {
-        if (!_a.Open(method)) return false;
-        try
-        {
-            work();
-            return true;
-        }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
-        {
-            GD.PushError($"[GodotEnhancedInput] ownership.{method}: {e.Message}");
-            return false;
-        }
-    }
-
     /// <summary>GDScript: the user.</summary>
     [UserRead]
     public InputUser get_user() => User;
@@ -133,17 +118,17 @@ public sealed partial class InputUserOwnership : RefCounted, IUserFeature
     [UserChange]
     public bool select_binding(Variant action, Variant context, string binding_id)
         => _a.Open("select_binding") && _a.Action(action, "select_binding") is { } a && _a.Context(context, "select_binding") is { } c
-           && Change("select_binding", () => SelectBinding(a, string.IsNullOrEmpty(binding_id) ? default : new BindingAddress(c, binding_id)));
+           && _a.Named("select_binding", binding_id, "binding id") && _a.Change("select_binding", () => SelectBinding(a, new BindingAddress(c, binding_id)));
 
     /// <summary>GDScript: makes the injected input the owner. False, with an error, when it cannot.</summary>
     [UserChange]
     public bool select_injection(Variant action)
-        => _a.Open("select_injection") && _a.Action(action, "select_injection") is { } a && Change("select_injection", () => SelectInjection(a));
+        => _a.Open("select_injection") && _a.Action(action, "select_injection") is { } a && _a.Change("select_injection", () => SelectInjection(a));
 
     /// <summary>GDScript: selects no owner.</summary>
     [UserChange]
     public bool clear(Variant action)
-        => _a.Open("clear") && _a.Action(action, "clear") is { } a && Change("clear", () => Clear(a));
+        => _a.Open("clear") && _a.Action(action, "clear") is { } a && _a.Change("clear", () => Clear(a));
 
     /// <summary>
     /// GDScript: the selection as a Dictionary: kind ("none", "binding", "injection"), context and binding_id. Named
