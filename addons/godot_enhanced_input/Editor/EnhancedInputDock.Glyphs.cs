@@ -483,13 +483,8 @@ public partial class EnhancedInputDock
         if (SelectedBinding() == null) return;
         if (_glyphDialog == null)
         {
-            _glyphDialog = new EditorFileDialog
-            {
-                FileMode = EditorFileDialog.FileModeEnum.OpenFile,
-                Access = EditorFileDialog.AccessEnum.Resources,
-                Title = "Choose a glyph image",
-            };
-            _glyphDialog.AddFilter("*.svg, *.png, *.webp, *.jpg, *.jpeg", "Images");
+            _glyphDialog = NewFileDialog(EditorFileDialog.FileModeEnum.OpenFile, EditorFileDialog.AccessEnum.Resources, "Choose a glyph image",
+                new[] { ("*.svg, *.png, *.webp, *.jpg, *.jpeg", "Images") });
             _glyphDialog.FileSelected += SetGlyphOverride;
             AddChild(_glyphDialog);
         }
