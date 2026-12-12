@@ -119,11 +119,13 @@ public sealed partial class InputUser
     /// Holds a context: activates it (without a priority, at its <see cref="EnhancedInputMappingContext.DefaultPriority"/>),
     /// or adds a hold on its activation if it is active already. An activation is shared, so joining one keeps its
     /// priority and options: when the ones asked for differ, the handle's <see cref="ContextHandle.Conflict"/> says
-    /// which (<see cref="SetContextPriority"/> changes the shared priority explicitly). The context stays active until
-    /// every hold is released. Changes made from a callback apply for the rest of the tick.
+    /// which (<see cref="SetContextPriority"/> changes the shared priority explicitly). A priority or options left out
+    /// (null) ask for nothing; options given ask for exactly those, so <c>new ContextOptions()</c> asks for the defaults
+    /// and conflicts with an activation that ignores held sources. The context stays active until every hold is
+    /// released. Changes made from a callback apply for the rest of the tick.
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
-    public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
+    public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         var runtime = Changing();
@@ -135,7 +137,7 @@ public sealed partial class InputUser
 
     /// <summary>Holds a context found by id or name (see <see cref="FindContext"/>).</summary>
     /// <exception cref="ArgumentException">No such context, or a name that matches several.</exception>
-    public ContextHandle PushContext(string idOrName, int? priority = null, ContextOptions options = default)
+    public ContextHandle PushContext(string idOrName, int? priority = null, ContextOptions? options = null)
     {
         ThrowIfNotOpen();
         var context = FindContext(idOrName) ?? throw new ArgumentException($"No context \"{idOrName}\" is active or in the configuration.", nameof(idOrName));
@@ -148,7 +150,7 @@ public sealed partial class InputUser
     /// </summary>
     /// <exception cref="ArgumentNullException">No handle or no context.</exception>
     /// <exception cref="ArgumentException">A handle of another user, or of a closed user.</exception>
-    public ContextHandle SwitchContext(ContextHandle from, EnhancedInputMappingContext to, int? priority = null, ContextOptions options = default)
+    public ContextHandle SwitchContext(ContextHandle from, EnhancedInputMappingContext to, int? priority = null, ContextOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
@@ -165,10 +167,16 @@ public sealed partial class InputUser
     /// <summary>
     /// Ends <paramref name="from"/>'s activation for every holder, whoever pushed it, and holds <paramref name="to"/>
     /// in one change. A forceful operation, for resets and tools: to replace only your own hold, use
-    /// <see cref="SwitchContext(ContextHandle, EnhancedInputMappingContext, int?, ContextOptions)"/>. Returns the new hold.
+    /// <see cref="SwitchContext(ContextHandle, EnhancedInputMappingContext, int?, ContextOptions?)"/>. Returns the new hold.
+    /// <para>
+    /// With <paramref name="from"/> and <paramref name="to"/> the same context it restarts it: every hold on it ends (each
+    /// handle reports <c>IsActive == false</c>, its actions are cut off as by <see cref="ForceRemoveContext"/>), and a new
+    /// activation starts with the priority and options given (the context's defaults without them), held by the handle
+    /// returned alone.
+    /// </para>
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
-    public ContextHandle ForceSwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions options = default)
+    public ContextHandle ForceSwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
@@ -209,7 +217,8 @@ public sealed partial class InputUser
     /// <summary>
     /// Changes the priority of an active context's shared activation, for every holder (the explicit way to settle a
     /// <see cref="ContextConflict.Priority"/>). Takes effect at the next tick, like any context change. False when the
-    /// context is not active.
+    /// context is not active. A handle's <see cref="ContextHandle.Conflict"/> is what its push got and keeps reporting it:
+    /// settling the priority this way does not change it.
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
     public bool SetContextPriority(EnhancedInputMappingContext context, int priority)

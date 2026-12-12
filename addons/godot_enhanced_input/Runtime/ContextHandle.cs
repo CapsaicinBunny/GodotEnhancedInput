@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// One hold on an active context (api-proposal.md §2.3), made by <see cref="InputUser.PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/>.
+/// One hold on an active context (api-proposal.md §2.3), made by <see cref="InputUser.PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/>.
 /// The context stays active until every hold on it is released. <see cref="Release"/> releases this hold, once;
 /// releasing it again, or after the context was removed another way, does nothing. Disposing it in C# releases it too,
 /// so <c>using</c> works. Dropping it does not release it: a context pushed for the user's whole life can ignore its
@@ -52,8 +52,10 @@ public sealed partial class ContextHandle : RefCounted
     /// <summary>
     /// What this hold asked for and did not get, because it joined an activation that was already in place: an
     /// explicit priority other than the activation's, or options other than its options. <see cref="ContextConflict.None"/>
-    /// when the push started the activation or asked for nothing it lacks. Fixed at the push; settle a priority
-    /// conflict with <see cref="InputUser.SetContextPriority"/>.
+    /// when the push started the activation or asked for nothing it lacks (a priority or options left out ask for
+    /// nothing; options given, even the defaults, ask for exactly those). Fixed at the push: it is the push's result, not
+    /// the activation's state, so settling a priority conflict with <see cref="InputUser.SetContextPriority"/> (or any later
+    /// change) leaves it as it was.
     /// </summary>
     public ContextConflict Conflict => Live._conflict;
 
@@ -112,7 +114,7 @@ public sealed partial class ContextHandle : RefCounted
 }
 
 /// <summary>
-/// What a <see cref="InputUser.PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/> asked for and did not get
+/// What a <see cref="InputUser.PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/> asked for and did not get
 /// because the context was active already and its activation is shared (see <see cref="ContextHandle.Conflict"/>).
 /// </summary>
 [Flags]

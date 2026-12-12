@@ -25,7 +25,7 @@ one modifier resource can be shared.
 | `CalibrationModifier` | Maps measured min / centre / max readings to −1…0…1 per component, for worn sticks, wheels and pedals. | `Min`, `Center`, `Max` |
 | `SensitivityModifier` | Scales by a sensitivity the player chose (a profile setting) and optionally inverts X or Y by yes/no settings. Use one setting per device group. | `Setting`, `Scale`, `InvertXSetting`, `InvertYSetting` |
 | `AccelerationModifier` | **Speed**: pointer acceleration, gain `1 + Acceleration · speed^Exponent`, capped at `MaxGain`; slow movement stays 1:1. **EdgeRamp**: turn acceleration for look sticks — once the stick has stayed past `EdgeThreshold` for `RampDelay`, the gain rises to `MaxGain` over `RampTime`, and drops back when the stick leaves the edge. | `Mode`, `Acceleration`, `Exponent`, `MaxGain`, `EdgeThreshold`, `RampDelay`, `RampTime` |
-| `AntiDeadzoneModifier` | Lifts small non-zero values to `Minimum` and scales the rest into `Minimum…1`, to cancel a deadzone applied later. | `Shape`, `Minimum` |
+| `AntiDeadzoneModifier` | Lifts small non-zero values to `Minimum` and scales the rest into `Minimum…1`, to cancel a deadzone applied later (on all four components, like `DeadzoneModifier`). | `Shape`, `Minimum` |
 | `QuantizeModifier` | Rounds to steps (a throttle in 10 % notches); a direction to the nearest of N (4- or 8-way sticks), turned by `AngleOffset` (45° with 4 gives the diagonals); or **DominantAxis**: only the strongest component stays (four-way movement with analog strength). **`SnapAngle`** snaps a direction only within that many degrees of one, else leaves it free — walking straight is easy and the stick still moves freely in between (0: always snap). | `Mode`, `Step`, `Directions`, `AngleOffset`, `SnapAngle` |
 | `HysteresisModifier` | Holds the output still until the input moves more than `Band` away — removes jitter without smoothing lag. | `Band` |
 | `IntegrateModifier` | Adds the value up into a position (mouse motion into an aim offset, a stick into a throttle that stays put), clamped, optionally returning to zero. | `Min`, `Max`, `PerSecond`, `ReturnRate` |
@@ -109,9 +109,10 @@ under [Rotations](#rotations) treat the value as a rotation; the others work on 
 A modifier works on four components (X, Y, Z, W). On a 4D action, W is changed only by the modifiers that work on all
 four: `ScaleModifier` (`ScaleW`), `NegateModifier` (`W`), `CurveModifier` (**Radial**), `NormalizeModifier` (**Unit**),
 `RotationOffsetModifier` (a non-zero offset turns the value as a quaternion),
-`DeadzoneModifier` (unless **Adaptive**, which works on a stick's X and Y), `DifferentiateModifier`, `SpringDamperModifier`, `LatchModifier`,
+`DeadzoneModifier` (unless **Adaptive**, which works on a stick's X and Y), `AntiDeadzoneModifier` (axial per component,
+radial on the 4D length), `DifferentiateModifier`, `SpringDamperModifier`, `LatchModifier`,
 `CombineModifier`, `BranchModifier`, `RotationConvertModifier` and `SwizzleModifier` (**Custom** order). The others —
-Acceleration, AntiDeadzone, Calibration, Clamp, GyroCalibration, Hysteresis, Integrate, PointerSpace, Quantize, Remap,
+Acceleration, Calibration, Clamp, GyroCalibration, Hysteresis, Integrate, PointerSpace, Quantize, Remap,
 Sensitivity, Smoothing (outside rotations), ViewRelative and WorldAxes — change X, Y and Z and leave W as it is.
 
 `FieldMaskModifier` works on the whole value instead: it drops the fields in `Fields` (a pose's rotation, a contact's

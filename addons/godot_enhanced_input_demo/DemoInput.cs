@@ -740,11 +740,11 @@ public sealed partial class DemoInput
             => Owned(User, frame).TryRead(Resume, out value, out status);
 
         /// <summary>Holds the mapping context <c>gameplay</c> (as the user's configuration has it) on the user until the hold is released.</summary>
-        public ContextHandle PushGameplay(int? priority = null, ContextOptions options = default)
+        public ContextHandle PushGameplay(int? priority = null, ContextOptions? options = null)
             => User.PushContext(FindContext(User, "gameplay", _generated?.Gameplay.Context), priority, options);
 
         /// <summary>Holds the mapping context <c>menu</c> (as the user's configuration has it) on the user until the hold is released.</summary>
-        public ContextHandle PushMenu(int? priority = null, ContextOptions options = default)
+        public ContextHandle PushMenu(int? priority = null, ContextOptions? options = null)
             => User.PushContext(FindContext(User, "menu", _generated?.Menu.Context), priority, options);
     }
 
@@ -1047,17 +1047,17 @@ public sealed partial class DemoInput
 
         /// <summary>Holds the mapping context on a user until the hold is released (or the user closes).</summary>
         public ContextHandle Push(InputUser user, int? priority = null)
-            => Push(user, priority, default);
+            => Push(user, priority, null);
 
         /// <summary>Holds the mapping context with explicit activation options.</summary>
-        public ContextHandle Push(InputUser user, int? priority, ContextOptions options)
+        public ContextHandle Push(InputUser user, int? priority, ContextOptions? options)
             => Required(user).PushContext(Context, priority, options);
 
         /// <summary>Holds the mapping context on a user for the user's whole life (or until it is deactivated).</summary>
         public void Activate(InputUser user, int? priority = null) => Push(user, priority);
 
         /// <summary>Holds the mapping context for the user's lifetime with explicit activation options.</summary>
-        public void Activate(InputUser user, int? priority, ContextOptions options) => Push(user, priority, options);
+        public void Activate(InputUser user, int? priority, ContextOptions? options) => Push(user, priority, options);
 
         /// <summary>Ends the mapping context's activation on a user for every holder, whoever pushed it (forceful). False when it was not active.</summary>
         public bool ForceDeactivate(InputUser user) => Required(user).ForceRemoveContext(Context);
@@ -1102,17 +1102,17 @@ public sealed partial class DemoInput
 
         /// <summary>Holds the mapping context on a user until the hold is released (or the user closes).</summary>
         public ContextHandle Push(InputUser user, int? priority = null)
-            => Push(user, priority, default);
+            => Push(user, priority, null);
 
         /// <summary>Holds the mapping context with explicit activation options.</summary>
-        public ContextHandle Push(InputUser user, int? priority, ContextOptions options)
+        public ContextHandle Push(InputUser user, int? priority, ContextOptions? options)
             => Required(user).PushContext(Context, priority, options);
 
         /// <summary>Holds the mapping context on a user for the user's whole life (or until it is deactivated).</summary>
         public void Activate(InputUser user, int? priority = null) => Push(user, priority);
 
         /// <summary>Holds the mapping context for the user's lifetime with explicit activation options.</summary>
-        public void Activate(InputUser user, int? priority, ContextOptions options) => Push(user, priority, options);
+        public void Activate(InputUser user, int? priority, ContextOptions? options) => Push(user, priority, options);
 
         /// <summary>Ends the mapping context's activation on a user for every holder, whoever pushed it (forceful). False when it was not active.</summary>
         public bool ForceDeactivate(InputUser user) => Required(user).ForceRemoveContext(Context);

@@ -41,6 +41,8 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// Plays an effect on every device of the user's, scaled by the user's vibration strength. Returns the playing
     /// instance: stop it (<see cref="HapticHandle.Stop"/>) or change its strength while it plays.
     /// </summary>
+    /// <exception cref="ArgumentNullException">No effect.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An effect whose Duration, Attack, Release or Gap is NaN or infinite (<see cref="HapticEffect.Loop"/> plays until stopped).</exception>
     [UserChange]
     public HapticHandle Play(HapticEffect effect, float strength = 1f, bool loop = false)
     {
@@ -57,6 +59,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     {
         var runtime = OnDevice(device, out var pad);
         ArgumentNullException.ThrowIfNull(effect);
+        effect.ThrowIfDurationsNotFinite(nameof(effect));   // refused whatever the device
         if (pad is { } index) return runtime.PlayHaptic(effect, strength, index, loop);
         return IsBackendOf(runtime, device) ? runtime.PlayHapticOn(device.Id, effect, strength, loop) : null;
     }
@@ -88,7 +91,8 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     public IReadOnlyList<HapticHandle> Playing
         => _a.Reading is { } runtime && runtime.PlayingHaptics.Count > 0 ? new List<HapticHandle>(runtime.PlayingHaptics) : Array.Empty<HapticHandle>();
 
-    /// <summary>Rumbles every device of the user's for <paramref name="seconds"/>.</summary>
+    /// <summary>Rumbles every device of the user's for <paramref name="seconds"/> (0: until stopped).</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="seconds"/> is NaN or infinite.</exception>
     [UserChange]
     public HapticHandle Rumble(float weak, float strong, float seconds) => _a.Changing().Rumble(weak, strong, seconds, SourceKey.AnyDevice);
 
@@ -100,8 +104,9 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     public HapticHandle Rumble(float weak, float strong, float seconds, InputDeviceInfo device)
     {
         var runtime = OnDevice(device, out var pad);
+        float length = HapticEffect.RumbleSeconds(seconds, nameof(seconds));   // refused whatever the device
         if (pad is { } index) return runtime.Rumble(weak, strong, seconds, index);
-        return IsBackendOf(runtime, device) ? runtime.PlayHapticOn(device.Id, HapticEffect.Constant(HapticHandle.ClampStrength(weak), HapticHandle.ClampStrength(strong), Mathf.Max(0f, seconds))) : null;   // clamped as on a pad
+        return IsBackendOf(runtime, device) ? runtime.PlayHapticOn(device.Id, HapticEffect.Constant(HapticHandle.ClampStrength(weak), HapticHandle.ClampStrength(strong), length)) : null;   // clamped as on a pad
     }
 
     /// <summary>Stops rumbling every device of the user's.</summary>

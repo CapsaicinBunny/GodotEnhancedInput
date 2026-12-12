@@ -400,6 +400,22 @@ C# and GDScript alike: two systems playing the same effect stop or adjust their 
 instance). `scope.PlayHaptic(effect, loop: true)` stops the effect when the scope ends, so a looping effect never
 outlives the node that started it.
 
+A handle's lifetime:
+
+| What happens | The playback |
+| --- | --- |
+| `handle.Stop()` | stops (once; again, or after it ended, nothing happens) |
+| `handle.Dispose()` (C#, `using`) | stops, and the wrapper is disposed: every member of the handle then throws `ObjectDisposedException`, as on other handles |
+| the reference is dropped | goes on (a one-shot can ignore its handle; a loop plays until something stops it) |
+| the `InputScope` that keeps it ends | stops |
+| the user closes | stops |
+| its device disconnects | stops: an effect aimed at the device ends (`IsPlaying` false); one for every device of the user's leaves that device out and goes on on the others |
+| the device reconnects | does not resume: start the effect again if it should go on |
+
+Durations are finite: `Rumble(weak, strong, seconds)` with a NaN or infinite `seconds`, or an effect whose `Duration`,
+`Attack`, `Release` or `Gap` is NaN or infinite, throws `ArgumentOutOfRangeException` in C# (in GDScript: an error,
+and null). An effect plays until stopped only through `Loop` (or a `Duration` of 0).
+
 Everything scales by the player's `vibration_strength` setting, running effects included (0 turns
 haptics off; see [modes and accessibility](modes-and-accessibility.md)). Backends receive rumble for
 their devices. Swap `user.Haptics.Output` for a test double or another output.

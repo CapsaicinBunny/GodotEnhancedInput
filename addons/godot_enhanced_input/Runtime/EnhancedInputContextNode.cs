@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// level, and its controls come and go with it, without code. It holds the context on a user: the
 /// <see cref="InputUserNode"/> that <see cref="UserNode"/> points to, or a <see cref="User"/> set in code (which wins).
 /// With neither it holds nothing: there is no default user. Several nodes may hold the same context (holds are counted,
-/// see <see cref="InputUser.PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/>). An adapter (api-proposal.md
+/// see <see cref="InputUser.PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/>). An adapter (api-proposal.md
 /// §6) built on the public user API only.
 /// </summary>
 [GlobalClass]
