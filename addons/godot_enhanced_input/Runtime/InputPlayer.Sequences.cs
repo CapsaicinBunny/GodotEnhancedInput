@@ -41,7 +41,7 @@ public readonly struct SequenceEventArgs
     /// <summary>Why a macro broke (<see cref="ActionEventMoment.MacroFailed"/>), else <see cref="SequenceBreak.None"/>.</summary>
     public SequenceBreak Reason { get; }
 
-    /// <summary>The macro step it is about (its index among the macro's nodes), or −1.</summary>
+    /// <summary>The macro step it is about (its <see cref="SequenceNode.Id"/>), or −1.</summary>
     public int Step { get; }
 
     /// <summary>The event's name ("play_flares").</summary>
@@ -58,10 +58,9 @@ internal partial class InputPlayer
 
     private readonly List<SequenceEventArgs> _sequenceMarkers = new();
 
-    /// <summary>Queues a macro's event step reached during a step; it runs once the step's events have been dispatched.</summary>
     /// <summary>
     /// Whether an input was cut off in this step (its device lost, focus lost, input cleared…) rather than let go: a
-    /// sequence's release step does not count it. Only asked when the input just went up, so it rarely allocates.
+    /// sequence's release step does not count it. Only asked when the input just went up and something was canceled.
     /// </summary>
     internal bool WasCut(InputSource source)
     {
@@ -71,6 +70,7 @@ internal partial class InputPlayer
         return AnyCanceled(keys.ToArray(), out _);
     }
 
+    /// <summary>Queues a macro's event step reached during a step; it runs once the step's events have been dispatched.</summary>
     internal void QueueSequenceMarker(EnhancedInputAction action, EventNode node)
     {
         if (node == null) return;

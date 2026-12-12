@@ -461,7 +461,7 @@ public enum ConflictScope
     AllContexts,
 }
 
-/// <summary>When <see cref="EnhancedInput"/> ticks its players.</summary>
+/// <summary>When <see cref="EnhancedInput"/> ticks its users.</summary>
 public enum TickMode
 {
     /// <summary>

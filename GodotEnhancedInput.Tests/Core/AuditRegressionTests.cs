@@ -160,4 +160,150 @@ public class AuditRegressionTests
         rig.Tick();
         reason.Should().Be(InputEndReason.SystemCanceled);
     }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void NonFiniteDelta_DoesNotPoisonInputTime(double delta)
+    {
+        using var rig = new Rig();
+        rig.Tick();
+        double before = rig.Player.InputTime;
+        rig.Player.Tick(delta);
+        rig.Player.InputTime.Should().Be(before);
+        rig.Tick();
+        double.IsFinite(rig.Player.InputTime).Should().BeTrue();
+    }
+
+    [Fact]
+    public void ClearContexts_SurvivesAHandlerThatRemovesOtherContexts()
+    {
+        var a = Make.Context("a");
+        var b = Make.Context("b");
+        var c = Make.Context("c");
+        using var rig = new Rig().Add(a).Add(b).Add(c);
+        rig.Player.ContextRemoved += _ => { rig.Player.RemoveContext(a); rig.Player.RemoveContext(b); };
+        FluentActions.Invoking(() => rig.Player.ClearContexts()).Should().NotThrow();
+        rig.Player.GetContexts().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Profile_FormatWrittenAsAFloat_Loads()
+    {
+        var profile = InputProfile.FromJson("""{"format": 1.0, "name": "p", "overrides": [], "settings": {"s": 2}}""");
+        profile.Should().NotBeNull("GDScript's JSON writes every number as a float");
+        profile.GetSetting("s").Should().Be(2);
+        InputProfile.FromJson("""{"format": 1.5}""").Should().BeNull();
+    }
+
+    [Fact]
+    public void Profile_BadPathsAndSettings_AreRefused()
+    {
+        var profile = new InputProfile();
+        profile.Save(null).Should().Be(Error.InvalidParameter);
+        profile.Save("").Should().Be(Error.InvalidParameter);
+        profile.Save("user://folder/").Should().Be(Error.InvalidParameter);
+        FluentActions.Invoking(() => profile.SetSetting("s", double.NaN)).Should().Throw<System.ArgumentOutOfRangeException>();
+        profile.HasSetting("s").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Profile_TryGetOverride_GivesACopy()
+    {
+        var profile = new InputProfile();
+        profile.SetOverride("jump", InputSource.ForKey(Key.Space));
+        int changes = 0;
+        profile.Changed += () => changes++;
+        profile.TryGetOverride("jump", out var source).Should().BeTrue();
+        source.Key = Key.Q;
+        profile.TryGetOverride("jump", out var again);
+        again.Key.Should().Be(Key.Space, "editing the copy does not change the profile behind its back");
+        changes.Should().Be(0);
+    }
+
+    [Fact]
+    public void Profile_SetOverride_DoesNotShareACompositesParts()
+    {
+        var profile = new InputProfile();
+        var chord = InputSource.Composite(CompositeMode.WithModifiers, InputSource.ForKey(Key.Ctrl), InputSource.ForKey(Key.S));
+        profile.SetOverride("save", chord);
+        chord.Parts[1].Key = Key.X;
+        profile.TryGetOverride("save", out var stored);
+        stored.Parts[1].Key.Should().Be(Key.S);
+    }
+
+    [Fact]
+    public void ChordCapture_SkipsExcludedKeys()
+    {
+        var jump = Make.Action("jump");
+        var context = Make.Context("C");
+        context.Add(jump, InputSource.ForKey(Key.Space)).Rebindable("jump_key");
+        using var rig = new Rig().Add(context);
+        rig.Player.StartCapture("jump_key", new CaptureOptions { AllowChords = true, ExcludedKeys = new[] { Key.Tab } });
+        rig.Player.FeedEvent(Rig.KeyEvent(Key.Ctrl, true));
+        rig.Player.FeedEvent(Rig.KeyEvent(Key.Tab, true));
+        rig.Player.IsCapturing.Should().BeTrue("Ctrl + Tab is excluded");
+        rig.Player.FeedEvent(Rig.KeyEvent(Key.J, true));
+        rig.Player.IsCapturing.Should().BeFalse();
+        InputSourcePath.Format(rig.Player.GetRebindSlot("jump_key").CurrentSource).Should().Be("key:ctrl + key:j");
+    }
+
+    [Fact]
+    public void StartCapture_RefusesABadPart_AndANaNTimeoutNeverEnds()
+    {
+        var jump = Make.Action("jump");
+        var context = Make.Context("C");
+        context.Add(jump, InputSource.ForKey(Key.Space)).Rebindable("jump_key");
+        using var rig = new Rig().Add(context);
+        rig.Player.StartCapture("jump_key", part: -5).Should().BeFalse();
+        rig.Player.StartCapture("jump_key", new CaptureOptions { TimeoutSeconds = double.NaN }).Should().BeTrue();
+        rig.Tick(3);
+        rig.Player.IsCapturing.Should().BeTrue();
+        rig.Player.LastCaptureTimedOut.Should().BeFalse();
+    }
+
+    [Fact]
+    public void MacroType_FindsASequenceInsideATriggerGroup()
+    {
+        var a = Make.Action("a");
+        var chord = InputSequence.Chain(Make.Step(a), Make.Step(a));
+        var group = new TriggerGroup();
+        group.Triggers.Add(new SequenceTrigger { Sequence = chord });
+        var binding = Make.Bind(Make.Action("m"), (InputSource)null, group);
+        BindingEditing.IsMacro(binding).Should().BeTrue();
+        BindingEditing.MacroType(binding).Should().Be(BindingEditing.MacroType(Make.Bind(Make.Action("n"), (InputSource)null, new SequenceTrigger { Sequence = chord })));
+        BindingEditing.ActionsIn(null).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("pad:left_x+ + pad:a")]
+    [InlineData("pad:a + pad:left_x-")]
+    [InlineData("pad:left_x- + pad:right_y+ + key:shift")]
+    public void SourcePath_HalfAxisInsideAChord_RoundTrips(string path)
+    {
+        var source = InputSourcePath.Parse(path);
+        source.Kind.Should().Be(SourceKind.Composite);
+        InputSourcePath.Format(source).Should().Be(path);
+    }
+
+    [Fact]
+    public void Clamp_WithMinAboveMax_DoesNotThrow()
+    {
+        var clamp = new ClampModifier { Min = new Vector3(1, -1, -1), Max = new Vector3(-1, 1, 1) };
+        clamp.Apply(new Vector3(5, 0, 0), new ModifierContext(ActionValueKind.Axis3D, Rig.Dt, null)).Should().Be(new Vector3(1, 0, 0));
+    }
+
+    [Fact]
+    public void SourceJson_KeepsContactAndMixedDeviceSettings()
+    {
+        var contact = InputSource.ForTouch(TouchChannel.Contact);
+        contact.ContactSelection = ContactSelection.First;
+        contact.ReleaseVelocityWindow = 0.25f;
+        var back = InputSourceJson.FromJson(InputSourceJson.ToJson(contact), out _);
+        back.ContactSelection.Should().Be(contact.ContactSelection);
+        back.ReleaseVelocityWindow.Should().Be(0.25f);
+        InputSourceJson.SameInput(contact, InputSource.ForTouch(TouchChannel.Contact)).Should().BeFalse();
+        // Defaults are not written: files saved before stay the same.
+        InputSourceJson.ToJson(InputSource.ForTouch(TouchChannel.Contact)).ToJsonString().Should().NotContain("contactSelection");
+    }
 }

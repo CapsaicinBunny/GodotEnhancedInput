@@ -19,7 +19,7 @@ public enum ActionEventMoment
     MacroStep,
     /// <summary>When one of its macros is performed to the end.</summary>
     MacroDone,
-    /// <summary>When one of its macros breaks: a step came too late, or Cancel When held.</summary>
+    /// <summary>When one of its macros breaks: a step came too late, Cancel When held, or (Strict Order) a step came out of turn.</summary>
     MacroFailed,
 }
 

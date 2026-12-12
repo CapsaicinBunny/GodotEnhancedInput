@@ -40,12 +40,14 @@ internal partial class InputPlayer
             return;
         }
 
+        // A NaN or infinite delta would leave the input time NaN or infinite for good (Math.Max passes NaN through).
+        if (!double.IsFinite(delta)) delta = 0.0;
         ulong now = Raw.Clock();
         if (_lastFrameUsec == 0 || now < _lastFrameUsec) _lastFrameUsec = now;
         if (_replay == null) PollSensorsForTick(delta);   // before the recorded frame closes, so replays see them in the same frame
         delta = BeginTickRecording(delta, now);
         _tick++;
-        double frameDelta = Math.Max(0.0, delta);
+        double frameDelta = double.IsFinite(delta) ? Math.Max(0.0, delta) : 0.0;   // a replayed tick's too
         UpdateCapture(frameDelta);
         Raw.SetFrameWindow(_lastFrameUsec, now, UseEventTimes || _replay != null);
         _frameStartSeconds = _lastFrameUsec / 1_000_000.0;

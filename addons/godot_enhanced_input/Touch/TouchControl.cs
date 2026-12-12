@@ -134,8 +134,21 @@ public abstract partial class TouchControl : Control
     /// <summary>Keep the control inside the screen's safe area (notches, rounded corners, system bars). On by default.</summary>
     [Export] public bool KeepInSafeArea { get; set; } = true;
 
-    /// <summary>While true, the control does not act; a <see cref="TouchLayoutRoot"/> in edit mode moves it instead.</summary>
-    public bool Editing { get; set; }
+    /// <summary>
+    /// While true, the control does not act; a <see cref="TouchLayoutRoot"/> in edit mode moves it instead. Turned on
+    /// while pressed, what the control held is cut off (<see cref="InputEndReason.Cleared"/>): its release would never come.
+    /// </summary>
+    public bool Editing
+    {
+        get => _editing;
+        set
+        {
+            if (value && !_editing) CutOff(InputEndReason.Cleared);
+            _editing = value;
+        }
+    }
+
+    private bool _editing;
 
     /// <summary>Overrides the safe area, in viewport pixels (tests, custom layouts).</summary>
     public Rect2? SafeAreaOverride { get; set; }

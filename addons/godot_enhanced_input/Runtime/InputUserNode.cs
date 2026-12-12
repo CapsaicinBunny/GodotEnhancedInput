@@ -138,7 +138,7 @@ public partial class InputUserNode : Node
     }
 
     /// <summary>The user, while the node is in the tree and the user is open; null otherwise.
-    /// A disposed handle does not end it: the node keeps the user by its id and gives its current handle.
+    /// A disposed handle does not end it: the node keeps the user by its id and gives its current handle.</summary>
     public InputUser User => _user.Get();
 
     /// <summary>The host the user belongs to: the node's own (<see cref="OwnHost"/>) or the main host.</summary>

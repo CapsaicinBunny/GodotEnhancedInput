@@ -59,21 +59,32 @@ public sealed class InputProfile
     /// <summary>Whether an id has an override.</summary>
     public bool HasOverride(string id) => id != null && _overrides.ContainsKey(id);
 
-    /// <summary>The override for an id. <paramref name="source"/> is null when the slot was cleared.</summary>
+    /// <summary>
+    /// The override for an id. <paramref name="source"/> is null when the slot was cleared. It is a copy: editing it
+    /// does not change the profile (use <see cref="SetOverride"/>, which raises <see cref="Changed"/>).
+    /// </summary>
     public bool TryGetOverride(string id, out InputSource source)
+    {
+        if (!TryGetStoredOverride(id, out source)) return false;
+        source = (InputSource)source?.Duplicate(true);
+        return true;
+    }
+
+    // The stored override itself, for the runtime's resolution (read only: never edited in place).
+    internal bool TryGetStoredOverride(string id, out InputSource source)
     {
         if (id == null) { source = null; return false; }
         return _overrides.TryGetValue(id, out source);
     }
 
-    /// <summary>Replaces the source for an id (a copy is stored). Null clears the slot.</summary>
+    /// <summary>Replaces the source for an id (a deep copy is stored: a composite's parts are not shared). Null clears the slot.</summary>
     public void SetOverride(string id, InputSource source)
     {
         if (string.IsNullOrEmpty(id)) throw new ArgumentException("A rebind id is required.", nameof(id));
         // A source the profile could not save whole is refused now, not cut when the profile is written.
         if (source != null && InputSource.WhyUnsaveable(source) is { } why)
             throw new ArgumentException($"{InputSourcePath.Format(source)} cannot be a rebind: {why}.", nameof(source));
-        _overrides[id] = source == null || source.Kind == SourceKind.None ? null : (InputSource)source.Duplicate();
+        _overrides[id] = source == null || source.Kind == SourceKind.None ? null : (InputSource)source.Duplicate(true);
         RaiseChanged();
     }
 
@@ -111,10 +122,12 @@ public sealed class InputProfile
     /// <summary>Whether a setting is stored.</summary>
     public bool HasSetting(string name) => name != null && _settings.ContainsKey(name);
 
-    /// <summary>Stores a numeric setting.</summary>
+    /// <summary>Stores a numeric setting; it must be finite (<see cref="ArgumentOutOfRangeException"/> otherwise).</summary>
     public void SetSetting(string name, double value)
     {
         if (string.IsNullOrEmpty(name)) throw new ArgumentException("A setting name is required.", nameof(name));
+        // JSON has no NaN or infinity: such a value could never be saved.
+        if (!double.IsFinite(value)) throw new ArgumentOutOfRangeException(nameof(value), value, "A setting must be a finite number.");
         _settings[name] = value;
         RaiseChanged();
     }
@@ -136,7 +149,7 @@ public sealed class InputProfile
         if (preset == null) return;
         if (replace) { _overrides.Clear(); _settings.Clear(); }
         if (preset._layout != null) _layout = preset._layout;
-        foreach (var pair in preset._overrides) _overrides[pair.Key] = pair.Value == null ? null : (InputSource)pair.Value.Duplicate();
+        foreach (var pair in preset._overrides) _overrides[pair.Key] = pair.Value == null ? null : (InputSource)pair.Value.Duplicate(true);
         foreach (var pair in preset._settings) _settings[pair.Key] = pair.Value;
         RaiseChanged();
     }
@@ -206,6 +219,16 @@ public sealed class InputProfile
         return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
 
+    // A whole number written as 1 or 1.0 (GDScript's JSON writes every number as a float).
+    private static bool TryWholeNumber(JsonValue value, out int number)
+    {
+        number = 0;
+        if (value.TryGetValue(out number)) return true;
+        if (!value.TryGetValue(out double d) || !double.IsFinite(d) || d != Math.Floor(d) || d < int.MinValue || d > int.MaxValue) return false;
+        number = (int)d;
+        return true;
+    }
+
     /// <summary>
     /// Reads a profile from JSON text. Returns null when the text is not a profile or was written by a
     /// newer format. Malformed entries are skipped and reported through <paramref name="warnings"/>.
@@ -220,7 +243,7 @@ public sealed class InputProfile
         try { root = JsonNode.Parse(text ?? string.Empty); }
         catch (JsonException e) { warnings?.Add($"not JSON: {e.Message}"); return null; }
 
-        if (root is not JsonObject obj || obj["format"] is not JsonValue formatValue || !formatValue.TryGetValue<int>(out var format))
+        if (root is not JsonObject obj || obj["format"] is not JsonValue formatValue || !TryWholeNumber(formatValue, out var format))
         {
             warnings?.Add("not an input profile (no format number)");
             return null;
@@ -268,9 +291,10 @@ public sealed class InputProfile
         return profile;
     }
 
-    /// <summary>Writes the profile to a file (folders are created). <c>user://</c> paths work.</summary>
+    /// <summary>Writes the profile to a file (folders are created). <c>user://</c> paths work. An empty path or one without a file name is <see cref="Error.InvalidParameter"/>.</summary>
     public Error Save(string path)
     {
+        if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(path.GetFile())) return Error.InvalidParameter;
         var folder = path.GetBaseDir();
         if (!string.IsNullOrEmpty(folder))
         {

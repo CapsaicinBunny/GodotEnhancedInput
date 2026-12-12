@@ -423,10 +423,11 @@ public partial class InputSequence : Resource
     private TriggerPhase StepCore(SequenceRun run, in SequenceContext context)
     {
         if (_start < 0 || context.Player == null) return TriggerPhase.Idle;
-        if (run.ShapeVersion != _shapeVersion)
+        if (run.ShapeVersion != _shapeVersion || !ReferenceEquals(run.ShapeOwner, this))
         {
             // A new run: what is down now was pressed in this very step (nothing came before), so it counts as fresh.
             run.ShapeVersion = _shapeVersion;
+            run.ShapeOwner = this;
             run.Ages = System.Array.Empty<double>();   // a new shape forgets what came early
             run.Happened = System.Array.Empty<bool>();
             run.WasTriggered = System.Array.Empty<bool>();

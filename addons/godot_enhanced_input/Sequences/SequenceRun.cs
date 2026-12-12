@@ -112,6 +112,10 @@ public sealed class SequenceRun
     /// <summary>Whether the run has been set up for the sequence's current shape.</summary>
     public int ShapeVersion = -1;
 
+    // The sequence the run was set up for: every sequence's shape version starts at the same numbers, so the version
+    // alone cannot tell a run of another sequence (a Sequence trigger given a different Sequence) from its own.
+    internal InputSequence ShapeOwner;
+
     /// <summary>Why the last run broke (for the editor's test view).</summary>
     public SequenceBreak LastBreak;
 

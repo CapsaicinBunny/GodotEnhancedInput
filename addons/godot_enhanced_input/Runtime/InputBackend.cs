@@ -10,8 +10,8 @@ namespace GodotEnhancedInput;
 /// racing wheels or flight sticks read through a native library, network or replay input, test
 /// fixtures. A backend registers its devices with <see cref="EnhancedInput"/> and writes the values of
 /// their named controls; bindings read them with <see cref="SourceKind.DeviceControl"/> sources
-/// ("deviceType / control"). Devices are routed to players like joypads: to the player they are
-/// assigned to, or to players that take unowned devices.
+/// ("deviceType / control"). Devices are routed to users like joypads: to the users whose <see cref="InputRoute"/>
+/// claims them.
 /// <para>Every member is called on the main thread, and the protected methods that register devices and write
 /// controls must be called from it too (from <see cref="Poll"/>, <see cref="HandleEvent"/> or another main-thread
 /// callback). A backend that reads hardware on a thread of its own hands its readings over with <see cref="Post"/>.

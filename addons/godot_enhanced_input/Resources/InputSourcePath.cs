@@ -72,8 +72,14 @@ public static class InputSourcePath
             else if (c == ')') depth--;
             else if (c == separator && depth == 0)
             {
-                // A '+' directly after an axis name (no space) is a half-axis suffix.
-                if (separator == '+' && (i + 1 >= text.Length || text[i + 1] != ' ') && i > 0 && text[i - 1] != ' ') continue;
+                // A '+' directly after an axis name (no space before it) is a half-axis suffix when nothing but the
+                // end, another '+' (Format's " + " after a half axis: "pad:left_x+ + key:a") or a name follows at once.
+                if (separator == '+' && i > 0 && text[i - 1] != ' ')
+                {
+                    int next = i + 1;
+                    while (next < text.Length && text[next] == ' ') next++;
+                    if (next >= text.Length || next == i + 1 || text[next] == '+') continue;
+                }
                 parts.Add(text.Substring(start, i - start).Trim());
                 start = i + 1;
             }

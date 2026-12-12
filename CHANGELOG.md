@@ -3,6 +3,34 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased]
+
+### Changed
+- `InputProfile.TryGetOverride` returns a copy: editing it no longer changes the profile behind its back (change an override with `SetOverride`, which raises `Changed`). `SetOverride` and `Apply` store a deep copy, so a composite's parts are no longer shared with the caller.
+- `InputProfile.SetSetting` refuses a NaN or infinite value (`ArgumentOutOfRangeException`; GDScript `set_setting` returns false), which could not be saved. `Save` returns `Error.InvalidParameter` for an empty path or one without a file name.
+- `InputCapture` records the mouse wheel with the runtime's signs (down is +Y), so a capture matches what bindings read.
+
+### Fixed
+- Releasing one side of Shift, Ctrl, Alt or Meta no longer releases the either-side key while the other side is held.
+- A NaN or infinite tick delta no longer leaves the input time NaN for good.
+- `ClearContexts` no longer throws when a `ContextRemoved` handler removes other contexts.
+- A profile whose `format` is written as `1.0` (GDScript's JSON) loads.
+- Rebind capture: chords skip excluded keys and the filter; `LastCaptureTimedOut` is set before `RebindCaptureCanceled` fires; `StartCapture` refuses a part below −1; a NaN timeout no longer ends the capture at once.
+- `StartInjecting` called during a tick is seen by the next tick even when stopped before it, like injection handles.
+- A lost XR or backend device no longer switches a user away from a joypad with the same index.
+- Structured pass-through events report their mapping context.
+- Touch: the fingers-down count is cut off with the rest of touch input; a system-canceled touch cancels its pressure and velocity instead of releasing them; a touch control put into edit mode while pressed releases what it held.
+- Source paths: a half axis inside a chord (`pad:left_x+ + pad:a`) keeps its half; an oversized device index is a `FormatException`. Touch contact settings and `AllowMixedDevices` survive profile JSON.
+- Validator: a binding is no longer reported as a duplicate of itself, and unset keys of key axes no longer count as one shared input.
+- `TimeCondition` measuring Triggered no longer holds while the action is only Ongoing; `AllOfCondition` and `AnyOfCondition` with null `Conditions` no longer throw.
+- `ScaleModifier.ByDeltaTime` scales by the tick's delta, not the time since the last evaluation; `ClampModifier` and `IntegrateModifier` with a Min above Max no longer throw; `ViewRelativeModifier` (yaw only) keeps the heading looking straight up.
+- A Sequence trigger given another sequence starts a new run instead of reusing the old one's progress.
+- Prompts: icon keys honour raw joypad indices; a `PromptIconSet.Fallback` cycle no longer overflows the stack.
+- `TouchLayout.FromJson` skips malformed rects and clamps scale and opacity instead of throwing. The eye tracker describes `head/rotation`. MIDI drum pressure controls keep their "Pressure" name.
+- `BindingEditing.MacroType` finds a macro inside a trigger group; `ActionsIn(null)` returns an empty list.
+- Editor dock: project device profiles are found again; a null mapping no longer breaks the Mappings tree; Delete removes the mapping shown as selected; "+ Mapping" with no action selected no longer reuses another context's selection.
+- Stale and misplaced documentation comments.
+
 ## [1.0.0-alpha.4] — V1.0 features: trigger progress, backends, rebinding sessions, testing and menus
 
 Completes the V1.0 feature milestone except performance work (#59, planned for beta.1): trigger progress and the

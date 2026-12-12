@@ -529,7 +529,7 @@ public partial class EnhancedInputDock
         {
             int index = i;
             Resource item = modifiers ? binding.Modifiers[i] : binding.Triggers[i];
-            var card = new PanelContainer { TooltipText = "Click to edit it in the Inspector." };
+            var card = new PanelContainer { TooltipText = "Click to show it in the Graph." };
             card.AddThemeStyleboxOverride("panel", _ui.Box(_ui.Raised, _ui.Line, radius: 4, padX: 9, padY: 7));
             var row = _ui.Row(8);
             row.AddChild(_ui.Tag((i + 1).ToString(), modifiers ? _ui.Modifier : _ui.Trigger));

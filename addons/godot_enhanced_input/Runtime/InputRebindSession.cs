@@ -199,7 +199,7 @@ public sealed partial class InputRebindSession : RefCounted
                 foreach (var id in new List<string>(profile.OverriddenIds))
                     if (!to.ContainsKey(id)) profile.RemoveOverride(id);
                 foreach (var (id, entry) in to)
-                    if (!profile.TryGetOverride(id, out var current) || Saved(current) != entry.Saved) profile.SetOverride(id, entry.Source);
+                    if (!profile.TryGetStoredOverride(id, out var current) || Saved(current) != entry.Saved) profile.SetOverride(id, entry.Source);
             });
         }
         finally { _restoring = false; }
@@ -237,8 +237,8 @@ public sealed partial class InputRebindSession : RefCounted
         var all = new Dictionary<string, Entry>(StringComparer.Ordinal);
         foreach (var id in profile.OverriddenIds)
         {
-            profile.TryGetOverride(id, out var source);
-            all[id] = new Entry(source == null ? null : (InputSource)source.Duplicate(true), Saved(source));
+            profile.TryGetOverride(id, out var source);   // already a copy
+            all[id] = new Entry(source, Saved(source));
         }
         return all;
     }

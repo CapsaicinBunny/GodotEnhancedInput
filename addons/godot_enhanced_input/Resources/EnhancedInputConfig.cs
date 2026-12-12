@@ -28,7 +28,7 @@ public partial class EnhancedInputConfig : EnhancedInputResource
         set => _id = value ?? string.Empty;
     }
 
-    /// <summary>Name for logs and tools (falls back to the file name).</summary>
+    /// <summary>Name for logs and tools. Empty unless set: a config's name does not fall back to its file name.</summary>
     [Export] public string Name { get; set; } = string.Empty;
 
     /// <summary>Every action of the game.</summary>
