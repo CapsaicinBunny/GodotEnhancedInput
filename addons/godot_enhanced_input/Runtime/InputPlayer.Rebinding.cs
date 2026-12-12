@@ -558,7 +558,7 @@ internal partial class InputPlayer
     {
         var slot = GetRebindSlot(id);
         if (slot == null) return false;
-        if (part >= 0 && part >= (slot.CurrentSource ?? slot.DefaultSource)?.GetParts().Count) return false;
+        if (part < -1 || part >= 0 && part >= (slot.CurrentSource ?? slot.DefaultSource)?.GetParts().Count) return false;
         if (_captureId != null) CancelCapture();
         _captureId = id;
         _capturePart = part;
@@ -612,11 +612,13 @@ internal partial class InputPlayer
     /// <summary>Called at the start of every tick: ends a capture whose time ran out.</summary>
     private void UpdateCapture(double delta)
     {
-        if (_captureId == null || _captureOptions == null || _captureOptions.TimeoutSeconds <= 0) return;
+        // Not "<= 0": a NaN timeout would otherwise end the capture on the first tick. NaN means no limit, like 0.
+        if (_captureId == null || _captureOptions == null || !(_captureOptions.TimeoutSeconds > 0)) return;
         _captureElapsed += delta;
         if (_captureElapsed < _captureOptions.TimeoutSeconds) return;
-        CancelCapture();
+        // Set before canceling, so RebindCaptureCanceled handlers can tell a timeout from a cancel.
         LastCaptureTimedOut = true;
+        CancelCapture();
     }
 
     private static bool IsModifierKey(Key key) => key is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta;
@@ -690,25 +692,37 @@ internal partial class InputPlayer
                     return true;
                 }
                 if (_captureModifiers.Contains(code))
-                    return Finish(InputSource.ForKey(code, options.KeyMatch));
+                {
+                    // Released alone: the modifier binds itself, unless it is excluded or filtered out.
+                    var alone = InputSource.ForKey(code, options.KeyMatch);
+                    if (!Accepted(alone, options)) { _captureModifiers.Remove(code); return true; }
+                    return Finish(alone);
+                }
                 return false;
             }
             if (chordKey.Pressed && _captureModifiers.Count > 0)
             {
                 var chord = InputSource.FromEvent(@event, options.KeyMatch);
                 if (chord == null) return false;
+                // An excluded key is not captured with modifiers held either.
+                if (IsExcluded(chord, options)) return true;
                 var parts = new InputSource[_captureModifiers.Count + 1];
                 for (int i = 0; i < _captureModifiers.Count; i++) parts[i] = InputSource.ForKey(_captureModifiers[i], options.KeyMatch);
                 parts[^1] = chord;
-                return Finish(InputSource.Composite(CompositeMode.WithModifiers, parts));
+                var combined = InputSource.Composite(CompositeMode.WithModifiers, parts);
+                if (options.Filter != null && !options.Filter(combined)) return true;
+                return Finish(combined);
             }
         }
 
         var source = InputSource.FromEvent(@event, options.KeyMatch, options.AxisThreshold, options.AnyJoypad);
         if (source == null) return false;
-        if (IsExcluded(source, options) || options.Filter != null && !options.Filter(source)) return true;
+        if (!Accepted(source, options)) return true;
         return Finish(source);
     }
+
+    private static bool Accepted(InputSource source, CaptureOptions options)
+        => !IsExcluded(source, options) && (options.Filter == null || options.Filter(source));
 
     private static bool IsExcluded(InputSource source, CaptureOptions options)
     {

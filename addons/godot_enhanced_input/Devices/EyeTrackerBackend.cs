@@ -104,6 +104,8 @@ public sealed class EyeTrackerBackend : InputBackend
         new InputControlDescriptor("@eye:present", "present", "User Present", ActionValueKind.Digital, ValueNature.State, 0f, 1f, false),
         new InputControlDescriptor("@eye:head/position", "head/position", "Head Position", ActionValueKind.Axis3D, ValueNature.Absolute, float.MinValue, float.MaxValue, false, isTracked: true, unit: "m"),
         new InputControlDescriptor("@eye:head/orientation", "head/orientation", "Head Orientation", ActionValueKind.Quaternion, ValueNature.Absolute, -1f, 1f, false, isTracked: true),
+        // SetPose writes the Euler form too.
+        new InputControlDescriptor("@eye:head/rotation", "head/rotation", "Head Rotation", ActionValueKind.Euler, ValueNature.Absolute, -Mathf.Pi, Mathf.Pi, false, isTracked: true, unit: "rad"),
     });
 
     /// <inheritdoc/>

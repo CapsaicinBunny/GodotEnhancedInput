@@ -76,6 +76,12 @@ public static class InputSourceJson
             case SourceKind.Touch:
                 json["touchChannel"] = source.TouchChannel.ToString();
                 json["touchIndex"] = source.TouchIndex;
+                // A contact's settings, written only when not the default (older files stay the same).
+                if (source.TouchChannel == TouchChannel.Contact)
+                {
+                    if (source.ContactSelection != DefaultContactSelection) json["contactSelection"] = source.ContactSelection.ToString();
+                    if (source.ReleaseVelocityWindow != DefaultReleaseVelocityWindow) json["releaseVelocityWindow"] = source.ReleaseVelocityWindow;
+                }
                 break;
             case SourceKind.Pen:
                 json["penChannel"] = source.PenChannel.ToString();
@@ -108,6 +114,7 @@ public static class InputSourceJson
                     finally { InputSource.LeaveParts(); }
                 }
                 json["parts"] = parts;
+                if (source.AllowMixedDevices) json["allowMixedDevices"] = true;
                 WriteOpposing(json, source);
                 break;
             }
@@ -176,6 +183,9 @@ public static class InputSourceJson
                 case SourceKind.Touch:
                     source.TouchChannel = ReadEnum<TouchChannel>(json, "touchChannel");
                     source.TouchIndex = Int(json, "touchIndex");
+                    source.ContactSelection = ReadEnum<ContactSelection>(json, "contactSelection", DefaultContactSelection);
+                    if (json["releaseVelocityWindow"] is JsonValue window && window.TryGetValue<float>(out var seconds) && float.IsFinite(seconds))
+                        source.ReleaseVelocityWindow = seconds;
                     break;
                 case SourceKind.Pen:
                     source.PenChannel = ReadEnum<PenChannel>(json, "penChannel");
@@ -210,6 +220,7 @@ public static class InputSourceJson
                         if (part == null) throw new FormatException($"bad part: {partError}");
                         source.Parts.Add(part);
                     }
+                    source.AllowMixedDevices = json["allowMixedDevices"] is JsonValue mixed && mixed.TryGetValue<bool>(out var allow) && allow;
                     ReadOpposing(json, source);
                     break;
                 }
@@ -222,6 +233,10 @@ public static class InputSourceJson
             return null;
         }
     }
+
+    // InputSource's defaults for a contact (InputSource.Structured.cs).
+    private const ContactSelection DefaultContactSelection = ContactSelection.LockedUntilRelease;
+    private const float DefaultReleaseVelocityWindow = 0.1f;
 
     /// <summary>Whether two sources describe the same input.</summary>
     public static bool SameInput(InputSource a, InputSource b)

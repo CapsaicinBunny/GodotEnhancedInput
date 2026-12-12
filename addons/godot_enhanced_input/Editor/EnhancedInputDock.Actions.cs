@@ -340,9 +340,11 @@ public partial class EnhancedInputDock
     /// <summary>Maps the selected action in the chosen mapping context (else the first shown) and opens it in Mappings.</summary>
     private void AddMappingForAction()
     {
+        if (_selectedAction == null) { SetStatus("Select an action first."); return; }
         var target = FilteredContexts().FirstOrDefault();
         if (target.Context == null) { SetStatus("Create a mapping context first (+ Context)."); return; }
         _selectedPath = target.Path;
+        _selectedIndex = -1;   // an index into the previously selected context means nothing here
         _groupSelected = false;
         _tabs.CurrentTab = TabMappings;
         AddBinding(_selectedAction);

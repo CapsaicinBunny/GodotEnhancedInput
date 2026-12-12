@@ -142,11 +142,6 @@ internal sealed partial class RawInputState
     }
 
     /// <summary>
-    /// Sets a channel's value. Changes that cross zero, tracking gained, and (per <see cref="AnalogSampling"/>)
-    /// analog turning points are queued, so the tick evaluates them in order; other movement updates the
-    /// latest value.
-    /// </summary>
-    /// <summary>
     /// While set, what is written is the game's own input (<see cref="InputUser.Feed"/>), not Godot's: the stuck-key
     /// check (<see cref="ReleaseStuck"/>) leaves such a channel alone until Godot's input writes it again.
     /// </summary>
@@ -156,6 +151,11 @@ internal sealed partial class RawInputState
     private bool _hasUnorderedKeyboardMouseValue;
     internal bool HasUnorderedKeyboardMouseValue => _hasUnorderedKeyboardMouseValue;
 
+    /// <summary>
+    /// Sets a channel's value. Changes that cross zero, tracking gained, and (per <see cref="AnalogSampling"/>)
+    /// analog turning points are queued, so the tick evaluates them in order; other movement updates the
+    /// latest value.
+    /// </summary>
     public void Set(in SourceKey key, Vector4 value)
     {
         var before = GetCurrent(key);
@@ -656,7 +656,8 @@ internal sealed partial class RawInputState
         if (Frozen) return;
         _scratch.Clear();
         foreach (var key in _current.Keys)
-            if (key.IsTouch || (key.Kind == RawKind.Motion && key.Device == SourceKey.Handheld)) _scratch.Add(key);   // the handheld's sensors go with the touchscreen
+            if (key.IsTouch || key.Kind == RawKind.TouchCount || (key.Kind == RawKind.Motion && key.Device == SourceKey.Handheld))
+                _scratch.Add(key);   // the handheld's sensors go with the touchscreen; so does the count of fingers down
         foreach (var key in _scratch) Cancel(key, reason);
         _touchDrag.Clear();
         _gestureFingers.Clear();
@@ -671,7 +672,7 @@ internal sealed partial class RawInputState
     internal static bool IsWindowChannel(in SourceKey key)
         => key.Kind is RawKind.PhysicalKey or RawKind.LogicalKey or RawKind.KeyLabel or RawKind.MouseButton
                or RawKind.PenPressure or RawKind.PenTilt or RawKind.PenEraser or RawKind.InputMapAction
-           || key.IsTouch || (key.Kind == RawKind.Motion && key.Device == SourceKey.Handheld);
+           || key.IsTouch || key.Kind == RawKind.TouchCount || (key.Kind == RawKind.Motion && key.Device == SourceKey.Handheld);
 
     /// <summary>Cuts off every game action channel (InputEventAction input of a window that is no longer the player's).</summary>
     public void ClearInputMapActions(InputEndReason reason = InputEndReason.DeviceReassigned)

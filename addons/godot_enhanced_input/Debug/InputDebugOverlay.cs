@@ -57,7 +57,7 @@ public partial class InputDebugOverlay : CanvasLayer
     private PanelContainer _panel;
     private Label _label;
 
-    /// <summary>Creates the overlay (it draws above everything, on layer 128).</summary>
+    /// <summary>Creates the overlay (it draws above the game, on canvas layer 100).</summary>
     public InputDebugOverlay()
     {
         Layer = 100;

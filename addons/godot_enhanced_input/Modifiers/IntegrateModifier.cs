@@ -29,7 +29,7 @@ public partial class IntegrateModifier : InputModifier
         var step = context.Nature != ValueNature.Delta && PerSecond ? value * (float)context.Delta : value;
         var total = m.Previous + step;
         if (ReturnRate > 0f && step == Vector3.Zero) total = total.MoveToward(Vector3.Zero, ReturnRate * (float)context.Delta);
-        total = total.Clamp(Min, Max);
+        total = total.Clamp(Min.Min(Max), Min.Max(Max));   // Clamp throws when min > max
         m.Previous = total;
         m.HasPrevious = true;
         return total;

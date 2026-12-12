@@ -221,7 +221,14 @@ public sealed partial class InputUserModes : RefCounted, IUserFeature
 
     /// <summary>GDScript: sets a user setting. False, with an error, on a closed user or an empty name.</summary>
     [UserChange]
-    public bool set_setting(string name, double value) => Named("set_setting", name) && Change("set_setting", () => SetSetting(name, value));
+    public bool set_setting(string name, double value) => Named("set_setting", name) && Finite(value) && Change("set_setting", () => SetSetting(name, value));
+
+    private static bool Finite(double value)
+    {
+        if (double.IsFinite(value)) return true;
+        GD.PushError($"set_setting: {value} is not a finite number.");
+        return false;
+    }
 
     /// <summary>GDScript: sets a user flag.</summary>
     [UserChange]

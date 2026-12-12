@@ -260,16 +260,16 @@ internal sealed class ActionState
     internal InputTrigger[] TriggerEntries;
     internal int StackPlan = -1;                  // the plan compile the entries were last compared at
 
+    // The action as a signal argument, made once.
+    internal Variant SignalArg;
+    internal bool SignalArgReady;
+
     /// <summary>
     /// Moves to the next phase and works out the events of the transition:
     /// Idle→Ongoing: Started+Ongoing · Idle→Triggered: Started+Triggered · Ongoing→Ongoing: Ongoing ·
     /// Ongoing→Triggered: Triggered · Triggered→Triggered: Triggered · Triggered→Ongoing: Ongoing ·
     /// Ongoing→Idle: Canceled · Triggered→Idle: Completed · Idle→Idle: nothing.
     /// </summary>
-    // The action as a signal argument, made once.
-    internal Variant SignalArg;
-    internal bool SignalArgReady;
-
     internal void Advance(TriggerPhase next, in ActionValue value, double delta) => Advance(next, value, delta, value);
 
     internal void Advance(TriggerPhase next, in ActionValue value, double delta, in ActionValue rawValue) => Advance(next, value, delta, rawValue, 0, null);

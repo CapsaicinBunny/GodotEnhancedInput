@@ -72,8 +72,14 @@ public static class InputSourcePath
             else if (c == ')') depth--;
             else if (c == separator && depth == 0)
             {
-                // A '+' directly after an axis name (no space) is a half-axis suffix.
-                if (separator == '+' && (i + 1 >= text.Length || text[i + 1] != ' ') && i > 0 && text[i - 1] != ' ') continue;
+                // A '+' directly after an axis name (no space before it) is a half-axis suffix when nothing but the
+                // end, another '+' (Format's " + " after a half axis: "pad:left_x+ + key:a") or a name follows at once.
+                if (separator == '+' && i > 0 && text[i - 1] != ' ')
+                {
+                    int next = i + 1;
+                    while (next < text.Length && text[next] == ' ') next++;
+                    if (next >= text.Length || next == i + 1 || text[next] == '+') continue;
+                }
                 parts.Add(text.Substring(start, i - start).Trim());
                 start = i + 1;
             }
@@ -250,9 +256,12 @@ public static class InputSourcePath
     private static (string Name, int Index) SplitIndex(string head)
     {
         int i = head.Length;
-        while (i > 0 && char.IsDigit(head[i - 1])) i--;
+        while (i > 0 && char.IsAsciiDigit(head[i - 1])) i--;
         if (i == head.Length) return (head, SourceKey.AnyDevice);
-        return (head.Substring(0, i), int.Parse(head.Substring(i)));
+        // A FormatException, not an OverflowException, for an index too big: TryParse only catches the former.
+        if (!int.TryParse(head.AsSpan(i), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int index))
+            throw new FormatException($"'{head}' has a device index out of range");
+        return (head.Substring(0, i), index);
     }
 
     private static string Normalize(string text) => text.Replace("_", string.Empty).Replace(" ", string.Empty).ToLowerInvariant();

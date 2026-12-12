@@ -19,6 +19,9 @@ Breaking changes made before the API freeze, from the pre-beta API review.
 - **Breaking:** the buffered-trigger reads say what they read: `InputUser.WasTriggeredWithin(action, seconds)` is now `HasBufferedTrigger`, and `ConsumeTriggered(action, seconds)` is `TryConsumeBufferedTrigger` (the same on `InputFrame`). GDScript: `has_buffered_trigger`, `try_consume_buffered_trigger`. `WasTriggered` (this tick's Triggered event) is unchanged.
 - **Breaking:** GDScript reads have one name per type: `get_axis` is gone (use `get_float`) and `get_vector` is gone (use `get_vector2`, like `get_vector3` and `get_vector4`), on users and on frames.
 - **Breaking:** a profile's overrides are handed out as copies: `InputProfile.TryGetOverride`, `RebindSlot.CurrentSource` (for an overridden slot) and `InputUserRebinding.GetEffectiveSource` (for an override) return a copy, so a source can no longer be changed in place behind the profile's back (without `Changed` or a rebuild). Store a change with `SetOverride` or a rebind.
+- `InputProfile.SetSetting` refuses a NaN or infinite value (`ArgumentOutOfRangeException`; GDScript `set_setting` returns false), which could not be saved. `Save` returns `Error.InvalidParameter` for an empty path or one without a file name.
+- `InputCapture` records the mouse wheel with the runtime's signs (down is +Y), so a capture matches what bindings read.
+- `SetOverride` and `Apply` store a deep copy, so a composite's parts are no longer shared with the caller.
 
 ### Added
 - `ContextHandle.Conflict` (GDScript `get_conflict()`), a `ContextConflict` flags value: what a push asked for and did not get because it joined an activation already in place (an explicit priority other than the activation's, or other options). Before, a second push at another priority was silently given the first one's.
@@ -27,6 +30,27 @@ Breaking changes made before the API freeze, from the pre-beta API review.
 - API compatibility tiers ([docs](docs/api-tiers.md)): every public type is Gameplay, Extension, Tooling or Unsupported, and `ApiTiers.Of(type)` says which. Gameplay and Extension are the v1 compatibility contract; tooling (the editor, validation, diagnostics, code generation) may change in a minor version; the demo carries no promise.
 - `InputFrame.Capture()` (GDScript `frame.capture()`): an immutable copy of a loop's latest publication, as the frame reads it, where `CaptureFrame()` copies the latest tick. `InputFrameCapture.IsPublication`, `Loop` and `Epoch` (GDScript `is_publication()`, `get_loop()`, `get_epoch()`) say which it is.
 - `InputUser.SetContextPriority(context, priority)` (GDScript `set_context_priority`): changes an active context's shared priority, for every holder.
+
+### Fixed
+- Releasing one side of Shift, Ctrl, Alt or Meta no longer releases the either-side key while the other side is held.
+- A NaN or infinite tick delta no longer leaves the input time NaN for good.
+- `ClearAllContexts` no longer throws when a `ContextRemoved` handler removes other contexts.
+- A profile whose `format` is written as `1.0` (GDScript's JSON) loads.
+- Rebind capture: chords skip excluded keys and the filter; `LastCaptureTimedOut` is set before `RebindCaptureCanceled` fires; `StartCapture` refuses a part below −1; a NaN timeout no longer ends the capture at once.
+- `StartInjecting` called during a tick is seen by the next tick even when stopped before it, like injection handles.
+- A lost XR or backend device no longer switches a user away from a joypad with the same index.
+- Structured pass-through events report their mapping context.
+- Touch: the fingers-down count is cut off with the rest of touch input; a system-canceled touch cancels its pressure and velocity instead of releasing them; a touch control put into edit mode while pressed releases what it held.
+- Source paths: a half axis inside a chord (`pad:left_x+ + pad:a`) keeps its half; an oversized device index is a `FormatException`. Touch contact settings and `AllowMixedDevices` survive profile JSON.
+- Validator: a binding is no longer reported as a duplicate of itself, and unset keys of key axes no longer count as one shared input.
+- `TimeCondition` measuring Triggered no longer holds while the action is only Ongoing; `AllOfCondition` and `AnyOfCondition` with null `Conditions` no longer throw.
+- `ScaleModifier.ByDeltaTime` scales by the tick's delta, not the time since the last evaluation; `ClampModifier` and `IntegrateModifier` with a Min above Max no longer throw; `ViewRelativeModifier` (yaw only) keeps the heading looking straight up.
+- A Sequence trigger given another sequence starts a new run instead of reusing the old one's progress.
+- Prompts: icon keys honour raw joypad indices; a `PromptIconSet.Fallback` cycle no longer overflows the stack.
+- `TouchLayout.FromJson` skips malformed rects and clamps scale and opacity instead of throwing. The eye tracker describes `head/rotation`. MIDI drum pressure controls keep their "Pressure" name.
+- `BindingEditing.MacroType` finds a macro inside a trigger group; `ActionsIn(null)` returns an empty list.
+- Editor dock: project device profiles are found again; a null mapping no longer breaks the Mappings tree; Delete removes the mapping shown as selected; "+ Mapping" with no action selected no longer reuses another context's selection.
+- Stale and misplaced documentation comments.
 
 ## [1.0.0-alpha.4] — V1.0 features: trigger progress, backends, rebinding sessions, testing and menus
 

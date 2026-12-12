@@ -41,9 +41,11 @@ public partial class AllOfCondition : InputCondition
     private bool Holds(in ConditionContext context)
     {
         bool any = false;
-        for (int i = 0; i < Conditions.Count; i++)
+        var conditions = Conditions;   // settable to null, like Collect and Describe allow
+        if (conditions == null) return false;
+        for (int i = 0; i < conditions.Count; i++)
         {
-            var condition = Conditions[i];
+            var condition = conditions[i];
             if (condition == null) continue;
             if (!condition.Evaluate(context)) return false;
             any = true;

@@ -44,6 +44,8 @@ public partial class TimeCondition : InputCondition
             _ => state.Phase == TriggerPhase.Idle ? 0 : state.ElapsedSeconds,
         };
         if (Measure != TimeMeasure.SinceTriggered && state.Phase == TriggerPhase.Idle) return false;
+        // Triggered measures only a triggered action: one still Ongoing (a hold charging) has not triggered for 0 s.
+        if (Measure == TimeMeasure.Triggered && !state.IsTriggered) return false;
         const double epsilon = 1e-6;
         return seconds + epsilon >= MinSeconds && (MaxSeconds <= 0f || seconds <= MaxSeconds + epsilon);
     }

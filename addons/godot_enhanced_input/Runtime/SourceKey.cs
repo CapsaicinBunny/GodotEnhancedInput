@@ -101,6 +101,9 @@ public readonly record struct SourceKey(RawKind Kind, long Code, int Device, str
     /// <summary>The same key channel for either side.</summary>
     public SourceKey WithoutSide() => IsKey && KeySide != KeyLocation.Unspecified ? this with { Code = (long)KeyCode } : this;
 
+    /// <summary>This key channel for the given side (<see cref="KeyLocation.Unspecified"/>: either side).</summary>
+    public SourceKey WithSide(KeyLocation side) => IsKey ? this with { Code = (long)KeyCode | ((long)side << SideShift) } : this;
+
     /// <summary>The channel of a mouse button.</summary>
     public static SourceKey ForMouseButton(MouseButton button) => new(RawKind.MouseButton, (long)button, AnyDevice, null);
     /// <summary>The mouse motion channel.</summary>

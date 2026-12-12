@@ -178,7 +178,7 @@ public readonly struct TriggerContext
     /// <summary>The kind of the action being evaluated.</summary>
     public ActionValueKind Kind { get; }
 
-    /// <summary>Seconds since the previous tick.</summary>
+    /// <summary>Seconds since the previous evaluation of the action (an input event part-way through a tick evaluates it again).</summary>
     public double Delta { get; }
 
     /// <summary>The runtime being ticked (null in isolated tests and tools). Extensions read through the methods below.</summary>

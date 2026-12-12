@@ -326,8 +326,11 @@ public static class InputPrompts
             SourceKind.MouseButton => "mouse_" + Snake(source.MouseButton.ToString()),
             SourceKind.MouseMotion or SourceKind.MouseScreenMotion => "mouse_motion",
             SourceKind.MousePosition => "mouse_position",
-            SourceKind.JoyButton => "joy_" + Snake(source.JoyButton.ToString()),
-            SourceKind.JoyAxis => "joy_" + Snake(source.JoyAxis.ToString()) + source.AxisRange switch
+            // A raw index past the standard layout has no named glyph (GetName shows "Button N" / "Axis N").
+            SourceKind.JoyButton when source.RawIndex > (int)JoyButton.Touchpad => string.Empty,
+            SourceKind.JoyAxis when source.RawIndex > (int)JoyAxis.TriggerRight => string.Empty,
+            SourceKind.JoyButton => "joy_" + Snake(source.EffectiveJoyButton.ToString()),
+            SourceKind.JoyAxis => "joy_" + Snake(source.EffectiveJoyAxis.ToString()) + source.AxisRange switch
             {
                 JoyAxisRange.Positive => "_positive",
                 JoyAxisRange.Negative => "_negative",

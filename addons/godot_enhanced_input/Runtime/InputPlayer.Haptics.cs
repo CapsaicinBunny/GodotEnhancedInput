@@ -23,7 +23,6 @@ public interface IHapticsOutput
     void StartTriggers(int device, float left, float right, float seconds) { }
 }
 
-/// <summary>Sends haptics to Godot's <see cref="Input"/>.</summary>
 /// <summary>Which trigger.</summary>
 public enum TriggerSide
 {
@@ -227,7 +226,7 @@ internal readonly struct PlayerHaptics
 
 internal partial class InputPlayer
 {
-    /// <summary>Backend devices this player owns (see <see cref="EnhancedInput.AssignDevice"/>).</summary>
+    /// <summary>Backend devices this player owns (a user's come from its <see cref="InputRoute"/>).</summary>
     public HashSet<string> OwnedCustomDevices { get; } = new();
 
     private IHapticsOutput _hapticsOutput = new GodotHapticsOutput();

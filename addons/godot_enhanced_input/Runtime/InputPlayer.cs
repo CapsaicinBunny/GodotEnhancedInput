@@ -41,7 +41,7 @@ internal partial class InputPlayer : Node, ISourceReader
     //  Settings
     // ------------------------------------------------------------------
 
-    /// <summary>Index of this player in <see cref="EnhancedInput.Players"/>.</summary>
+    /// <summary>This player's index, for diagnostics and warnings.</summary>
     public int PlayerIndex { get; internal set; }
 
     /// <summary>Whether keyboard and mouse events reach this player.</summary>
@@ -49,7 +49,7 @@ internal partial class InputPlayer : Node, ISourceReader
 
     /// <summary>
     /// Joypad device indices this player owns. Empty: the player receives the joypads no other player
-    /// owns. Change it through <see cref="EnhancedInput.AssignJoypad(InputPlayer, int)"/> to keep ownership exclusive.
+    /// owns (with <see cref="ReceivesUnownedJoypads"/>). A user's runtime gets them from its <see cref="InputRoute"/>.
     /// </summary>
     [Export] public Array<int> JoypadDevices { get; set; } = new();
 
@@ -57,8 +57,8 @@ internal partial class InputPlayer : Node, ISourceReader
     [Export] public bool AcceptTouch { get; set; } = true;
 
     /// <summary>
-    /// When on and <see cref="JoypadDevices"/> is empty, the player receives joypads nobody owns.
-    /// On for player 0, off for players added later, so an unowned pad never drives several players.
+    /// When on and <see cref="JoypadDevices"/> is empty, the player receives joypads nobody owns. On for a standalone
+    /// player; off for a user's runtime, whose pads come from its route, so an unowned pad never drives several users.
     /// </summary>
     [Export] public bool ReceivesUnownedJoypads { get; set; } = true;
 
@@ -69,7 +69,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// When on, InputMap sources also poll <c>Input.GetActionRawStrength</c>, so
     /// <c>Input.ActionPress</c> and InputMap-bound devices drive them even without events. That is
     /// Godot's global input state: it ignores this player's device filter and what the GUI accepted.
-    /// On for player 0, off for players added later; turn it off to read InputMap actions only from
+    /// On for a standalone player, off for a user's runtime; turn it off to read InputMap actions only from
     /// the <see cref="InputEventAction"/> events this player receives.
     /// </summary>
     [Export] public bool PollInputMap { get; set; } = true;
@@ -102,7 +102,7 @@ internal partial class InputPlayer : Node, ISourceReader
         set => Raw.AnalogSampling = value;
     }
 
-    /// <summary>Creates a player (the autoload creates them; standalone players work too).</summary>
+    /// <summary>Creates a player: a standalone one, or a user's runtime (the host creates those).</summary>
     public InputPlayer()
     {
         Raw.CutOff += RecordCutOff;
@@ -608,7 +608,8 @@ internal partial class InputPlayer : Node, ISourceReader
     /// <summary>Removes every context.</summary>
     public void ClearAllContexts()
     {
-        for (int i = _entries.Count - 1; i >= 0; i--) ForceRemoveContext(_entries[i].Context);
+        // A ContextRemoved handler may remove (or add) other contexts: re-check the index every time.
+        for (int i = _entries.Count - 1; i >= 0; i = Math.Min(i - 1, _entries.Count - 1)) ForceRemoveContext(_entries[i].Context);
     }
 
     /// <summary>Whether a context is active.</summary>

@@ -2,7 +2,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>Clamps each component to a range.</summary>
+/// <summary>Clamps each component to a range. A component whose Min is above its Max uses the two the other way round.</summary>
 [Tool]
 [BuiltInStage]
 public partial class ClampModifier : InputModifier
@@ -13,5 +13,5 @@ public partial class ClampModifier : InputModifier
     [Export] public Vector3 Max { get; set; } = new(1f, 1f, 1f);
 
     /// <inheritdoc/>
-    internal override Vector3 ApplyXyz(Vector3 v, in ModifierContext context) => v.Clamp(Min, Max);
+    internal override Vector3 ApplyXyz(Vector3 v, in ModifierContext context) => v.Clamp(Min.Min(Max), Min.Max(Max));   // Clamp throws when min > max
 }

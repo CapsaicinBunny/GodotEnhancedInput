@@ -15,8 +15,8 @@ public partial class ChordNode : SequenceNode
     [Help("The keys, buttons or axes to press together.")]
     [Export] public Array<InputSource> Inputs { get; set; } = new();
 
-    /// <summary>Actions that are part of the chord too (their Triggered event).</summary>
-    [Help("Actions that are part of the chord too (they count when they fire).")]
+    /// <summary>Actions that are part of the chord too: one counts while its input is held (not only while it is triggered).</summary>
+    [Help("Actions that are part of the chord too (they count while their input is held).")]
     [Export] public Array<EnhancedInputAction> Actions { get; set; } = new();
 
     /// <summary>The longest time between the first and the last press.</summary>
