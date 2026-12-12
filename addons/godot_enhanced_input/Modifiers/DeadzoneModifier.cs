@@ -207,6 +207,6 @@ public partial class DeadzoneModifier : InputModifier
                 or nameof(RestSeconds) or nameof(StillThreshold) or nameof(MaxCenterOffset) or nameof(FreezeLearning) => _adaptive,
             _ => true,
         };
-        if (!shown) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, shown);
     }
 }

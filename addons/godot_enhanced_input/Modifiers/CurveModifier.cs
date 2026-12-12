@@ -107,6 +107,6 @@ public partial class CurveModifier : InputModifier
             nameof(Exponent) => _shape == CurveShape.Exponent,
             _ => true,
         };
-        if (!shown) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, shown);
     }
 }

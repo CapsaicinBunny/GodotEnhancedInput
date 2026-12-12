@@ -284,6 +284,6 @@ public partial class SmoothingModifier : InputModifier
             nameof(Predict) => _mode != SmoothingMode.HighPass,
             _ => true,
         };
-        if (!shown) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, shown);
     }
 }

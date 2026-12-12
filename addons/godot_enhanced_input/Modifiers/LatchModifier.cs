@@ -131,6 +131,6 @@ public partial class LatchModifier : InputModifier
             nameof(Action) => _mode == LatchMode.Sample,
             _ => true,
         };
-        if (!shown) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, shown);
     }
 }

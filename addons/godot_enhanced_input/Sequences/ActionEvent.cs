@@ -48,6 +48,20 @@ public interface IEventEffect
     float Value { get; }
 }
 
+/// <summary>Shared parts of the <see cref="IEventEffect"/>s (<see cref="EventNode"/> and <see cref="ActionEvent"/>).</summary>
+internal static class EventEffects
+{
+    /// <summary>Whether the Inspector hides an effect's property for a kind (the ones only another kind uses).</summary>
+    public static bool Hides(string property, SequenceEventKind kind) => property switch
+    {
+        nameof(IEventEffect.EventName) => kind != SequenceEventKind.Event,
+        nameof(IEventEffect.Action) => kind != SequenceEventKind.FireAction,
+        nameof(IEventEffect.Haptic) or nameof(IEventEffect.Strength) => kind != SequenceEventKind.Haptic,
+        nameof(IEventEffect.Variable) or nameof(IEventEffect.Value) => kind != SequenceEventKind.SetVariable,
+        _ => false,
+    };
+}
+
 /// <summary>
 /// An event of an action, shared by all its bindings: it runs at a moment of the action (started, triggered, completed,
 /// canceled), of one of its macros (a step done, performed to the end, broken), or when a macro step raises it by name.
@@ -120,13 +134,7 @@ public partial class ActionEvent : Resource, IEventEffect
     /// <inheritdoc/>
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
-        bool hidden = property["name"].AsString() switch
-        {
-            nameof(Action) => Kind != SequenceEventKind.FireAction,
-            nameof(Haptic) or nameof(Strength) => Kind != SequenceEventKind.Haptic,
-            nameof(Variable) or nameof(Value) => Kind != SequenceEventKind.SetVariable,
-            _ => false,
-        };
-        if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        // EventName is not exported here: Name is, and it shows for every kind.
+        PropertyVisibility.HideIf(property, EventEffects.Hides(property["name"].AsString(), Kind));
     }
 }

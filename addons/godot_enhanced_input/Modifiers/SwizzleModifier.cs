@@ -50,8 +50,7 @@ public partial class SwizzleModifier : InputModifier
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
         base._ValidateProperty(property);
-        if (property["name"].AsString() == nameof(Components) && Order != SwizzleOrder.Custom)
-            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, nameof(Components), Order != SwizzleOrder.Custom);
     }
 
     /// <inheritdoc/>

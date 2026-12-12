@@ -90,6 +90,6 @@ public partial class AccelerationModifier : InputModifier
             nameof(EdgeThreshold) or nameof(RampDelay) or nameof(RampTime) => edge,
             _ => true,
         };
-        if (!shown) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, shown);
     }
 }

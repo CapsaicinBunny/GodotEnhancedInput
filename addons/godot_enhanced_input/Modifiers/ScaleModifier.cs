@@ -116,6 +116,6 @@ public partial class ScaleModifier : InputModifier
             nameof(ScaleDeltaValues) => _byDeltaTime,
             _ => true,
         };
-        if (!shown) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, shown);
     }
 }

@@ -78,6 +78,6 @@ public abstract partial class InputStepNode : SequenceNode
             ActionProperty => GetSource() != StepSource.Action,
             _ => false,
         };
-        if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, hidden);
     }
 }

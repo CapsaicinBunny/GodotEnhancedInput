@@ -85,7 +85,6 @@ public partial class CombineModifier : InputModifier
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
         base._ValidateProperty(property);
-        if (property["name"].AsString() == nameof(Weight) && _operation != CombineOperation.Blend)
-            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, nameof(Weight), _operation != CombineOperation.Blend);
     }
 }

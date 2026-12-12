@@ -165,7 +165,7 @@ public abstract partial class SequenceNode : Resource
     {
         string name = property["name"].AsString();
         bool hidden = name is nameof(MinSeconds) or nameof(MaxSeconds) ? !HasWindow : name == nameof(Only) && IsInstant;
-        if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, hidden);
     }
 
     /// <summary>

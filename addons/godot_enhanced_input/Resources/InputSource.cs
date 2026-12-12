@@ -952,7 +952,7 @@ public partial class InputSource : Resource
             _ => true,
         };
 
-        if (!visible) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, visible);
 
         // No parts, nothing saved (as when the empty list was the default), and no list made to find out.
         if (name == nameof(Parts) && (_parts?.Count ?? 0) == 0)

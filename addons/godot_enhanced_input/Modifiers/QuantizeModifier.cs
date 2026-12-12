@@ -101,6 +101,6 @@ public partial class QuantizeModifier : InputModifier
             nameof(Directions) or nameof(AngleOffset) or nameof(SnapAngle) => _mode == QuantizeMode.Directions,
             _ => true,
         };
-        if (!shown) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, shown);
     }
 }

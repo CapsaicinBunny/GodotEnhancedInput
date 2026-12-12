@@ -321,6 +321,6 @@ public partial class BranchModifier : InputModifier
             nameof(Cases) => !blend && _condition == BranchCondition.OptionCases,
             _ => true,
         };
-        if (!shown) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, shown);
     }
 }

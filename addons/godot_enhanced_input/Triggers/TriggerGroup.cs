@@ -101,8 +101,7 @@ public partial class TriggerGroup : InputTrigger
         base._ValidateProperty(property);
         // The group has no threshold of its own: its triggers have theirs, and an empty group goes by a non-zero value.
         var name = property["name"].AsString();
-        if (name == nameof(ActuationThreshold) || name == nameof(ReleaseThreshold))
-            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, name == nameof(ActuationThreshold) || name == nameof(ReleaseThreshold));
     }
 
     /// <inheritdoc/>

@@ -261,6 +261,6 @@ public partial class MotionNode : InputStepNode
             nameof(FlickSeconds) => Kind != MotionKind.Flick,
             _ => false,
         };
-        if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, hidden);
     }
 }
