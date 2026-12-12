@@ -47,9 +47,9 @@ internal sealed class ResourceSlotParts
 
         _inside = new EditorInspector { VerticalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _inside.PropertyEdited += _ => Picker.Relabel();   // "sprint triggered" follows its action
-        InsideBox = new MarginContainer { Visible = false, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        InsideBox.AddThemeConstantOverride("margin_left", 12);
-        InsideBox.AddChild(_inside);
+        InsideBox = DockUi.Indent(_inside, 12);
+        InsideBox.Visible = false;
+        InsideBox.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
     }
 
     /// <summary>The slot itself.</summary>

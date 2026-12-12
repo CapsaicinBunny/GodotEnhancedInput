@@ -223,13 +223,7 @@ public partial class InputScopeView : VBoxContainer
         state.Group.WindowSeconds = Windows[Math.Max(0, Window?.Selected ?? 3)];
         // Made again after a reload: lanes built before belong to nothing now.
         var box = LaneBox;
-        if (box != null)
-            for (int i = box.GetChildCount() - 1; i >= 0; i--)
-            {
-                var child = box.GetChild(i);
-                box.RemoveChild(child);
-                child.Free();
-            }
+        box?.ClearChildren(immediate: true);
         ChannelTree?.Clear();
         return state;
     }
@@ -368,12 +362,10 @@ public partial class InputScopeView : VBoxContainer
         filter.TextChanged += _ => { S.TreeShape = string.Empty; Refresh(); };
         channelBox.AddChild(filter);
         var channels = As(new Tree { Name = "Channels", Columns = 3, ColumnTitlesVisible = true, HideRoot = true, SizeFlagsVertical = SizeFlags.ExpandFill, SelectMode = Tree.SelectModeEnum.Row, TooltipText = "Check a channel to graph it; click it to inspect it" }, "tree");
-        string[] titles = { "Channel", "Value", "Rate/s" };
+        DiagnosticsUi.SetTitles(channels, new[] { "Channel", "Value", "Rate/s" }, i => i == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right);
         int[] widths = { 0, 96, 52 };
-        for (int i = 0; i < titles.Length; i++)
+        for (int i = 0; i < widths.Length; i++)
         {
-            channels.SetColumnTitle(i, titles[i]);
-            channels.SetColumnTitleAlignment(i, i == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right);
             channels.SetColumnExpand(i, i == 0);
             channels.SetColumnClipContent(i, true);
             if (widths[i] > 0) channels.SetColumnCustomMinimumWidth(i, widths[i]);
@@ -453,13 +445,8 @@ public partial class InputScopeView : VBoxContainer
         head.AddChild(new CheckBox { Name = "Follow", Text = "Follow latest", ButtonPressed = true, TooltipText = "Keep showing the newest samples (off: the table stays still to read)" });
         logBox.AddChild(head);
         var log = Min(As(new Tree { Name = "Log", Columns = 4, ColumnTitlesVisible = true, HideRoot = true, SizeFlagsVertical = SizeFlags.ExpandFill }, "tree"), 0, 110);
-        string[] logTitles = { "Time (s)", "Gap (ms)", "Channel", "Value" };
-        for (int i = 0; i < logTitles.Length; i++)
-        {
-            log.SetColumnTitle(i, logTitles[i]);
-            log.SetColumnTitleAlignment(i, HorizontalAlignment.Left);
-            log.SetColumnExpand(i, i >= 2);
-        }
+        DiagnosticsUi.SetTitles(log, new[] { "Time (s)", "Gap (ms)", "Channel", "Value" });
+        for (int i = 0; i < log.Columns; i++) log.SetColumnExpand(i, i >= 2);
         logBox.AddChild(log);
         logPanel.AddChild(logBox);
         main.AddChild(logPanel);

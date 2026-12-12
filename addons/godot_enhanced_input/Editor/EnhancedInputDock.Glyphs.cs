@@ -311,7 +311,7 @@ public partial class EnhancedInputDock
         if (binding != null && _glyphPreview.Texture == null && (own != null || InputGlyphs.GetGlyphPaths(binding, style, GlyphOutline).Count > 0))
             _glyphSource.Text += "\nThe glyph cannot be drawn: its file is missing or unreadable.";
 
-        foreach (var child in _glyphChips.GetChildren()) child.QueueFree();
+        _glyphChips.QueueFreeChildren();
         if (binding != null)
         {
             _glyphChips.AddChild(_ui.Tag($"Layout: {(GlyphChoice == GlyphsAuto ? $"Auto ({style})" : GlyphChoices[GlyphChoice].Label)}"));
@@ -341,7 +341,7 @@ public partial class EnhancedInputDock
         var state = $"{binding?.GetInstanceId()}|{string.Join(",", glyphs)}|{outline}|{tone}|{tint.ToHtml()}|{InputGlyphs.FlairPathOf(binding)}";
         if (state == _flairGridState) return;
         _flairGridState = state;
-        foreach (var child in _flairGrid.GetChildren()) child.QueueFree();
+        _flairGrid.QueueFreeChildren();
         if (binding == null) return;
 
         if (glyphs.Count > 1) glyphs = new List<string> { glyphs[^1] };   // flairs go over the last glyph
@@ -413,7 +413,7 @@ public partial class EnhancedInputDock
         var state = $"{binding?.GetInstanceId()}|{family}|{filter}|{current}|{outline}|{tone}|{tint.ToHtml()}";
         if (state == _glyphGridState) return;
         _glyphGridState = state;
-        foreach (var child in _glyphGrid.GetChildren()) child.QueueFree();
+        _glyphGrid.QueueFreeChildren();
         if (binding == null || family == null) return;
 
         int cell = (int)Math.Round(28 * EditorScale);
@@ -483,13 +483,8 @@ public partial class EnhancedInputDock
         if (SelectedBinding() == null) return;
         if (_glyphDialog == null)
         {
-            _glyphDialog = new EditorFileDialog
-            {
-                FileMode = EditorFileDialog.FileModeEnum.OpenFile,
-                Access = EditorFileDialog.AccessEnum.Resources,
-                Title = "Choose a glyph image",
-            };
-            _glyphDialog.AddFilter("*.svg, *.png, *.webp, *.jpg, *.jpeg", "Images");
+            _glyphDialog = NewFileDialog(EditorFileDialog.FileModeEnum.OpenFile, EditorFileDialog.AccessEnum.Resources, "Choose a glyph image",
+                new[] { ("*.svg, *.png, *.webp, *.jpg, *.jpeg", "Images") });
             _glyphDialog.FileSelected += SetGlyphOverride;
             AddChild(_glyphDialog);
         }

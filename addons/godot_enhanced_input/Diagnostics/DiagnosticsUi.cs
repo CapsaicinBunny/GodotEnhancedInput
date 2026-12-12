@@ -139,6 +139,16 @@ internal static class DiagnosticsUi
         VerticalAlignment = VerticalAlignment.Center,
     }, role);
 
+    /// <summary>Titles a table's columns, one per title, each aligned by <paramref name="align"/> (left when null).</summary>
+    public static void SetTitles(Tree tree, string[] titles, Func<int, HorizontalAlignment> align = null)
+    {
+        for (int i = 0; i < titles.Length; i++)
+        {
+            tree.SetColumnTitle(i, titles[i]);
+            tree.SetColumnTitleAlignment(i, align?.Invoke(i) ?? HorizontalAlignment.Left);
+        }
+    }
+
     /// <summary>Takes the room left in a row.</summary>
     public static Control Spacer() => new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
 
@@ -328,11 +338,7 @@ internal static class DiagnosticsUi
     public static bool ClearStaleLayout(Node screen, int built, int current)
     {
         if (built == current || screen.GetChildCount() == 0) return false;
-        foreach (var child in screen.GetChildren())
-        {
-            screen.RemoveChild(child);
-            child.QueueFree();
-        }
+        screen.ClearChildren(immediate: false);
         return true;
     }
 

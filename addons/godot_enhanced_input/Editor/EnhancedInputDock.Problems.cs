@@ -43,31 +43,18 @@ public partial class EnhancedInputDock
         page.AddChild(bar);
 
         var center = _ui.Column(12);
-        var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
-        foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) margin.AddThemeConstantOverride(side, _ui.Px(14));
-        margin.AddChild(center);
+        var margin = _ui.Padded(center, 14);
         var stats = _ui.Row(10);
         stats.AddChild(_ui.StatCard("Errors", out _errorStat, out _));
         stats.AddChild(_ui.StatCard("Warnings", out _warningStat, out _));
         stats.AddChild(_ui.StatCard("Contexts checked", out _checkedStat, out _));
         center.AddChild(stats);
 
-        _problems = new Tree
-        {
-            Columns = 4, ColumnTitlesVisible = true, HideRoot = true, SelectMode = Tree.SelectModeEnum.Row,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        string[] titles = { "Severity", "Rule", "Resource", "Context" };
-        for (int c = 0; c < titles.Length; c++)
-        {
-            _problems.SetColumnTitle(c, titles[c]);
-            _problems.SetColumnTitleAlignment(c, HorizontalAlignment.Left);
-        }
+        _problems = DockUi.Table(Tree.SelectModeEnum.Row, "Severity", "Rule", "Resource", "Context");
+        _problems.SizeFlagsHorizontal = _problems.SizeFlagsVertical = SizeFlags.ExpandFill;
         _problems.SetColumnExpandRatio(1, 2);
         _problems.SetColumnExpandRatio(2, 2);
-        _problems.AddThemeStyleboxOverride("panel", _ui.Box(_ui.Surface, _ui.Line, radius: 5));
-        _problems.AddThemeStyleboxOverride("selected", _ui.Box(_ui.Selection, radius: 0));
-        _problems.AddThemeStyleboxOverride("selected_focus", _ui.Box(_ui.Selection, _ui.Accent with { A = 0.5f }, radius: 0));
+        _ui.FrameTable(_problems);
         _problems.ItemSelected += () =>
         {
             int index = _problems.GetSelected()?.GetMetadata(0).AsInt32() ?? -1;
@@ -197,7 +184,7 @@ public partial class EnhancedInputDock
         });
         if (issue == null) return;
         _issueMessage.Text = issue.Message;
-        foreach (var child in _issueFacts.GetChildren()) child.QueueFree();
+        _issueFacts.QueueFreeChildren();
         _ui.AddKeyValue(_issueFacts, "Severity", issue.Severity.ToString());
         _ui.AddKeyValue(_issueFacts, "Context", issue.Context?.Name ?? "—");
         _ui.AddKeyValue(_issueFacts, "Action", issue.Action?.Name ?? "—");
@@ -238,13 +225,8 @@ public partial class EnhancedInputDock
         {
             var entry = _contexts.FirstOrDefault(c => c.Context == issue.Context);
             if (entry.Context == null) return;
-            var undo = _plugin.GetUndoRedo();
-            undo.CreateAction(label);
-            undo.AddDoProperty(issue.Context, EnhancedInputMappingContext.PropertyName.IntentionalIssues, updated);
-            undo.AddUndoProperty(issue.Context, EnhancedInputMappingContext.PropertyName.IntentionalIssues, marks);
-            undo.AddDoMethod(this, MethodName.SaveContext, entry.Path);
-            undo.AddUndoMethod(this, MethodName.SaveContext, entry.Path);
-            undo.CommitAction();
+            _plugin.GetUndoRedo().Commit(label, undo => undo.SetProperty(issue.Context, EnhancedInputMappingContext.PropertyName.IntentionalIssues, updated, marks),
+                this, MethodName.SaveContext, entry.Path);
         }
         else ChangeAction(label, issue.Action, EnhancedInputAction.PropertyName.IntentionalIssues, updated);
     }

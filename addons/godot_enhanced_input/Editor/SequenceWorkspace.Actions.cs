@@ -659,13 +659,7 @@ public partial class SequenceWorkspace
                 Control row = step.TakesValue
                     ? StepBox(item, sequence, step, prefix, timing, Remove)
                     : Block(item, $"{prefix} {StepTitle(step)}", StepSummary(step) + timing, ColourOfStep(step), Remove);
-                if (a > 0)
-                {
-                    var indent = new MarginContainer();
-                    indent.AddThemeConstantOverride("margin_left", 16);
-                    indent.AddChild(row);
-                    row = indent;
-                }
+                if (a > 0) row = DockUi.Indent(row, 16);
                 node.AddChild(row);
                 if (step is EventNode) events.Add((node.GetChildCount() - 1, item));
             }
@@ -789,10 +783,8 @@ public partial class SequenceWorkspace
         if (MacroNeedsCopy(item)) return;
         EditMacro(item, label, u =>
         {
-            u.AddDoProperty(sequence, InputSequence.PropertyName.Nodes, nodes);
-            u.AddDoProperty(sequence, InputSequence.PropertyName.ValueLinks, values);
-            u.AddUndoProperty(sequence, InputSequence.PropertyName.Nodes, sequence.Nodes);
-            u.AddUndoProperty(sequence, InputSequence.PropertyName.ValueLinks, sequence.ValueLinks);
+            u.SetProperty(sequence, InputSequence.PropertyName.Nodes, nodes, sequence.Nodes);
+            u.SetProperty(sequence, InputSequence.PropertyName.ValueLinks, values, sequence.ValueLinks);
         });
     }
 
@@ -1123,49 +1115,33 @@ public partial class SequenceWorkspace
     private void EditList(GraphItem item, bool triggers, string label, Action<Godot.Collections.Array> change)
     {
         bool onAction = item.Kind is GraphKind.Action or GraphKind.ActionModifier or GraphKind.ActionTrigger;
+        GodotObject owner;
+        StringName property;
+        Action<Action<EditorUndoRedoManager>> commit;
         if (!onAction && item.Binding != null && Host?.EditingLayout != null
             && Host.LayoutOwner(item.Path, item.Binding, triggers ? BindingOverrideFields.Triggers : BindingOverrideFields.Modifiers, null) is { } inLayout)
         {
             // In a layout: its own list (copied from what it inherits on the first edit).
-            StringName name = triggers ? ActionBinding.PropertyName.Triggers : ActionBinding.PropertyName.Modifiers;
-            var was = inLayout.Get(name).AsGodotArray();
-            var edited = was.Duplicate();
-            change(edited);
-            Host.EditLayout(label, u =>
-            {
-                u.AddDoProperty(inLayout, name, edited);
-                u.AddUndoProperty(inLayout, name, was);
-            });
-            return;
+            (owner, property) = (inLayout, triggers ? ActionBinding.PropertyName.Triggers : ActionBinding.PropertyName.Modifiers);
+            commit = fill => Host.EditLayout(label, fill);
         }
-        if (onAction && CurrentAction != null && Host?.EditingLayout != null
+        else if (onAction && CurrentAction != null && Host?.EditingLayout != null
             && Host.ActionLayoutOwner(CurrentAction, triggers ? ActionOverrideFields.Triggers : ActionOverrideFields.Modifiers, null) is { } actionInLayout)
         {
             // In a layout: its own copy of the action's list (made on the first edit).
-            StringName name = triggers ? ActionLayoutOverride.PropertyName.Triggers : ActionLayoutOverride.PropertyName.Modifiers;
-            var was = actionInLayout.Get(name).AsGodotArray();
-            var edited = was.Duplicate();
-            change(edited);
-            Host.EditLayout(label, u =>
-            {
-                u.AddDoProperty(actionInLayout, name, edited);
-                u.AddUndoProperty(actionInLayout, name, was);
-            });
-            return;
+            (owner, property) = (actionInLayout, triggers ? ActionLayoutOverride.PropertyName.Triggers : ActionLayoutOverride.PropertyName.Modifiers);
+            commit = fill => Host.EditLayout(label, fill);
         }
-        GodotObject owner = onAction ? CurrentAction : item.Binding;
-        if (owner == null) return;
-        StringName property = triggers ? ActionBinding.PropertyName.Triggers : ActionBinding.PropertyName.Modifiers;
-        var current = owner.Get(property).AsGodotArray();
-        var copy = current.Duplicate();
-        change(copy);
-        void Fill(EditorUndoRedoManager u)
+        else
         {
-            u.AddDoProperty(owner, property, copy);
-            u.AddUndoProperty(owner, property, current);
+            owner = onAction ? CurrentAction : item.Binding;
+            if (owner == null) return;
+            property = triggers ? ActionBinding.PropertyName.Triggers : ActionBinding.PropertyName.Modifiers;
+            commit = onAction ? fill => Host?.EditAction(CurrentAction, label, fill) : fill => Host?.EditContext(item.Path, label, fill);
         }
-        if (onAction) Host?.EditAction(CurrentAction, label, Fill);
-        else Host?.EditContext(item.Path, label, Fill);
+        var was = owner.Get(property).AsGodotArray();
+        var edited = ArrayEdit.Edited(was, change);
+        commit(u => u.SetProperty(owner, property, edited, was));
     }
 
     // Which property of a binding an item belongs to: its input, its modifiers, or its triggers (a macro's steps included).
@@ -1192,8 +1168,7 @@ public partial class SequenceWorkspace
                     var edited = sourceOfBinding ? inLayout : target is Resource original && copies.TryGetValue(original, out var copy) ? copy : target;
                     Host.EditLayout(label, u =>
                     {
-                        u.AddDoProperty(edited, property, value);
-                        u.AddUndoProperty(edited, property, edited.Get(property));
+                        u.SetProperty(edited, property, value);
                     });
                     return;
                 }
@@ -1230,16 +1205,14 @@ public partial class SequenceWorkspace
             {
                 Host.EditLayout(label, u =>
                 {
-                    u.AddDoProperty(edited, property, value);
-                    u.AddUndoProperty(edited, property, edited.Get(property));
+                    u.SetProperty(edited, property, value);
                 });
                 return;
             }
         }
         void Fill(EditorUndoRedoManager u)
         {
-            u.AddDoProperty(target, property, value);
-            u.AddUndoProperty(target, property, target.Get(property));
+            u.SetProperty(target, property, value);
         }
         if (item.Path == null) Host?.EditAction(CurrentAction, label, Fill);
         else Host?.EditContext(item.Path, label, Fill);
@@ -1304,11 +1277,8 @@ public partial class SequenceWorkspace
         var context = Host?.SequenceContexts().FirstOrDefault(c => c.Path == path).Context;
         if (context == null) return;
         var copy = new Godot.Collections.Array<ActionBinding>(context.Bindings.Where(b => !bindings.Contains(b)));
-        Host.EditContext(path, bindings.Count == 1 ? "Remove mapping" : "Remove mappings", u =>
-        {
-            u.AddDoProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, copy);
-            u.AddUndoProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, context.Bindings);
-        });
+        Host.EditContext(path, bindings.Count == 1 ? "Remove mapping" : "Remove mappings",
+            u => u.SetProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, copy, context.Bindings));
     }
 
     private void AddMapping(string path)
@@ -1323,12 +1293,8 @@ public partial class SequenceWorkspace
             Host.AddInLayout(path, binding);   // a binding of the layout only
             return;
         }
-        var bindings = new Godot.Collections.Array<ActionBinding>(context.Bindings) { binding };
-        Host.EditContext(path, $"Map {action.GetDisplayName()}", u =>
-        {
-            u.AddDoProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, bindings);
-            u.AddUndoProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, context.Bindings);
-        });
+        var bindings = ArrayEdit.Added(context.Bindings, binding);
+        Host.EditContext(path, $"Map {action.GetDisplayName()}", u => u.SetProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, bindings, context.Bindings));
     }
 
     private void FillAddMappingMenu(PopupMenu menu)
@@ -1351,7 +1317,7 @@ public partial class SequenceWorkspace
     private void BuildActionForm()
     {
         if (_form == null) return;
-        foreach (var child in _form.GetChildren()) child.QueueFree();
+        _form.QueueFreeChildren();
         var ui = Ui;
         var action = CurrentAction;
         if (action == null)
@@ -1610,22 +1576,12 @@ public partial class SequenceWorkspace
         {
             // In a layout: its own copy of the events (made on the first edit).
             var was = inLayout.Events;
-            var edited = new Godot.Collections.Array<ActionEvent>(was);
-            change(edited);
-            Host.EditLayout(label, u =>
-            {
-                u.AddDoProperty(inLayout, ActionLayoutOverride.PropertyName.Events, edited);
-                u.AddUndoProperty(inLayout, ActionLayoutOverride.PropertyName.Events, was);
-            });
+            var edited = ArrayEdit.Edited(was, change);
+            Host.EditLayout(label, u => u.SetProperty(inLayout, ActionLayoutOverride.PropertyName.Events, edited, was));
             return;
         }
-        var copy = new Godot.Collections.Array<ActionEvent>(action.Events ?? new Godot.Collections.Array<ActionEvent>());
-        change(copy);
-        Host?.EditAction(action, label, u =>
-        {
-            u.AddDoProperty(action, EnhancedInputAction.PropertyName.Events, copy);
-            u.AddUndoProperty(action, EnhancedInputAction.PropertyName.Events, action.Events);
-        });
+        var copy = ArrayEdit.Edited(action.Events ?? new Godot.Collections.Array<ActionEvent>(), change);
+        Host?.EditAction(action, label, u => u.SetProperty(action, EnhancedInputAction.PropertyName.Events, copy, action.Events));
     }
 
     private void AddActionEvent(EnhancedInputAction action)

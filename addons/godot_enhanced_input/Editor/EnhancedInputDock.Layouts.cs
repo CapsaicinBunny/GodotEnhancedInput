@@ -358,7 +358,7 @@ public partial class EnhancedInputDock
         var section = Named<Control>(LayoutDetailName);
         var body = Named<VBoxContainer>(LayoutDetailBodyName);
         if (section == null || body == null) return;
-        foreach (var child in body.GetChildren()) child.QueueFree();
+        body.QueueFreeChildren();
         var action = _selectedAction;
         var config = LayoutConfig;
         section.Visible = action != null && config != null;
@@ -660,13 +660,7 @@ public partial class EnhancedInputDock
     {
         var config = ConfigOfLayout(layout);
         if (config == null || binding == null) return;
-        var undo = _plugin.GetUndoRedo();
-        undo.CreateAction(label);
-        undo.AddDoProperty(binding, property, value);
-        undo.AddUndoProperty(binding, property, binding.Get(property));
-        undo.AddDoMethod(this, MethodName.SaveLayouts, config);
-        undo.AddUndoMethod(this, MethodName.SaveLayouts, config);
-        undo.CommitAction();
+        _plugin.GetUndoRedo().Commit(label, undo => undo.SetProperty(binding, property, value), this, MethodName.SaveLayouts, config);
         SetStatus(label);
     }
 
@@ -823,7 +817,7 @@ public partial class EnhancedInputDock
     private void ShowMappingLayoutCard(ActionBinding binding, EnhancedInputMappingContext context)
     {
         if (Named<VBoxContainer>("MappingLayoutCard") is not { } card) return;
-        foreach (var child in card.GetChildren()) child.QueueFree();
+        card.QueueFreeChildren();
         var layout = EditingLayout;
         card.Visible = layout != null && binding != null && context != null;
         if (!card.Visible) return;
@@ -1217,10 +1211,7 @@ public partial class EnhancedInputDock
             Reveal(action);
         };
         dialog.AddChild(box);
-        dialog.Confirmed += dialog.QueueFree;
-        dialog.Canceled += dialog.QueueFree;
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(_ui.Px(760), _ui.Px(500)));
+        Popup(dialog, new Vector2I(_ui.Px(760), _ui.Px(500)));
     }
 
     private static string FieldName(BindingOverrideFields field) => field switch
@@ -1339,13 +1330,7 @@ public partial class EnhancedInputDock
     }
 
     private void Confirm(string title, string text, Action confirmed)
-    {
-        var dialog = new ConfirmationDialog { Title = title, DialogText = text, DialogAutowrap = true };
-        dialog.Confirmed += () => { confirmed(); dialog.QueueFree(); };
-        dialog.Canceled += dialog.QueueFree;
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(_ui.Px(460), 0));
-    }
+        => Popup(new ConfirmationDialog { Title = title, DialogText = text, DialogAutowrap = true }, new Vector2I(_ui.Px(460), 0), confirmed);
 
     /// <summary>Saves a copy of the layout's own overrides as a resource of its own (its parent is noted, not kept).</summary>
     private void ExportLayout(InputBindingLayout layout)
@@ -1363,57 +1348,52 @@ public partial class EnhancedInputDock
     /// <summary>Copies an exported layout's overrides and bindings into a layout (replacing its overrides of the same bindings).</summary>
     private void ImportLayoutOverrides(InputBindingLayout layout, EnhancedInputConfig config)
     {
-        var dialog = new EditorFileDialog { FileMode = EditorFileDialog.FileModeEnum.OpenFile, Access = EditorFileDialog.AccessEnum.Resources, Title = $"Import overrides into {layout.Name}" };
-        dialog.AddFilter("*.tres,*.res", "Input layout");
-        dialog.FileSelected += path =>
-        {
-            dialog.QueueFree();
-            if (ResourceLoader.Load(path, cacheMode: ResourceLoader.CacheMode.Ignore) is not InputBindingLayout source)
+        OpenFileDialog(EditorFileDialog.FileModeEnum.OpenFile, EditorFileDialog.AccessEnum.Resources, $"Import overrides into {layout.Name}",
+            new[] { ("*.tres,*.res", "Input layout") }, path =>
             {
-                SetStatus($"{path} is not an input layout.");
-                return;
-            }
-            var copy = source.DuplicateLayout(layout.Id);
-            int count = 0;
-            EditLayouts(config, $"Import overrides into {layout.Name}", () =>
-            {
-                foreach (var from in copy.Overrides)
+                if (ResourceLoader.Load(path, cacheMode: ResourceLoader.CacheMode.Ignore) is not InputBindingLayout source)
                 {
-                    if (from == null) continue;
-                    var into = layout.Overrides.FirstOrDefault(o => o != null && o.ContextId == from.ContextId);
-                    if (into == null)
+                    SetStatus($"{path} is not an input layout.");
+                    return;
+                }
+                var copy = source.DuplicateLayout(layout.Id);
+                int count = 0;
+                EditLayouts(config, $"Import overrides into {layout.Name}", () =>
+                {
+                    foreach (var from in copy.Overrides)
                     {
-                        layout.Overrides.Add(from);
-                        count += from.Bindings.Count + from.Added.Count;
-                        continue;
+                        if (from == null) continue;
+                        var into = layout.Overrides.FirstOrDefault(o => o != null && o.ContextId == from.ContextId);
+                        if (into == null)
+                        {
+                            layout.Overrides.Add(from);
+                            count += from.Bindings.Count + from.Added.Count;
+                            continue;
+                        }
+                        foreach (var o in from.Bindings)
+                        {
+                            var existing = into.Find(o.BindingId);
+                            if (existing != null) into.Bindings.Remove(existing);
+                            into.Bindings.Add(o);
+                            count++;
+                        }
+                        foreach (var binding in from.Added)
+                        {
+                            into.Added.Add(binding);
+                            count++;
+                        }
                     }
-                    foreach (var o in from.Bindings)
+                    foreach (var action in copy.Actions)
                     {
-                        var existing = into.Find(o.BindingId);
-                        if (existing != null) into.Bindings.Remove(existing);
-                        into.Bindings.Add(o);
+                        if (action == null) continue;
+                        var existing = layout.Actions.FirstOrDefault(a => a != null && a.ActionId == action.ActionId);
+                        if (existing != null) layout.Actions.Remove(existing);
+                        layout.Actions.Add(action);
                         count++;
                     }
-                    foreach (var binding in from.Added)
-                    {
-                        into.Added.Add(binding);
-                        count++;
-                    }
-                }
-                foreach (var action in copy.Actions)
-                {
-                    if (action == null) continue;
-                    var existing = layout.Actions.FirstOrDefault(a => a != null && a.ActionId == action.ActionId);
-                    if (existing != null) layout.Actions.Remove(existing);
-                    layout.Actions.Add(action);
-                    count++;
-                }
-            });
-            SetStatus($"Imported {Plural(count, "override")} into {layout.Name}.");
-        };
-        dialog.Canceled += dialog.QueueFree;
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(_ui.Px(800), _ui.Px(500)));
+                });
+                SetStatus($"Imported {Plural(count, "override")} into {layout.Name}.");
+            }, new Vector2I(_ui.Px(800), _ui.Px(500)));
     }
 
     // ------------------------------------------------------------------
@@ -1550,11 +1530,7 @@ public partial class EnhancedInputDock
             + $"Triggers:  {Chain(parent.Triggers)}\n"
             + $"Glyph:  {glyph}\n"
             + $"In use:  {(parent.Enabled ? "yes" : "no, disabled")}";
-        var dialog = new AcceptDialog { Title = "Inherited binding", DialogText = text, DialogAutowrap = true };
-        dialog.Confirmed += dialog.QueueFree;
-        dialog.Canceled += dialog.QueueFree;
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(_ui.Px(460), 0));
+        Popup(new AcceptDialog { Title = "Inherited binding", DialogText = text, DialogAutowrap = true }, new Vector2I(_ui.Px(460), 0));
     }
 
     // ------------------------------------------------------------------

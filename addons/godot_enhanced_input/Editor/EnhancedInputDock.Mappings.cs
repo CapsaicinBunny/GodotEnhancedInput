@@ -43,36 +43,25 @@ public partial class EnhancedInputDock
         page.AddChild(MappingsToolbar());
 
         var center = _ui.Column(10);
-        var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
-        foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) margin.AddThemeConstantOverride(side, _ui.Px(14));
-        margin.AddChild(center);
+        var margin = _ui.Padded(center, 14);
         var titleRow = _ui.Row(8);
         titleRow.AddChild(_ui.Title("Mapping contexts"));
         titleRow.AddChild(_ui.MutedLabel("Select a binding to edit its processing chain and prompt glyphs.", small: true));
         center.AddChild(titleRow);
 
-        _bindings = new Tree
-        {
-            Columns = 3, ColumnTitlesVisible = true, HideRoot = true, SelectMode = Tree.SelectModeEnum.Row,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
-            DropModeFlags = (int)(Tree.DropModeFlagsEnum.OnItem | Tree.DropModeFlagsEnum.Inbetween),
-            TooltipText = "Mappings are grouped by action. Drag an input into another action's group to give it that action, or onto a mapping context to move it there; drag an action's row to move all its inputs. Drop an action file (or an Actions row) on a mapping to set its action, or on a mapping context or action to add a mapping. Delete removes the selected mapping.",
-        };
+        _bindings = DockUi.Table(Tree.SelectModeEnum.Row, "Context / Action / Binding", "Input path & prompt preview", "Modifiers & triggers");
+        _bindings.SizeFlagsHorizontal = _bindings.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _bindings.DropModeFlags = (int)(Tree.DropModeFlagsEnum.OnItem | Tree.DropModeFlagsEnum.Inbetween);
+        _bindings.TooltipText = "Mappings are grouped by action. Drag an input into another action's group to give it that action, or onto a mapping context to move it there; drag an action's row to move all its inputs. Drop an action file (or an Actions row) on a mapping to set its action, or on a mapping context or action to add a mapping. Delete removes the selected mapping.";
         _bindings.SetDragForwarding(
             Callable.From<Vector2, Variant>(GetMappingDragData),
             Callable.From<Vector2, Variant, bool>(CanDropOnMappings),
             Callable.From<Vector2, Variant>(DropOnMappings));
-        _bindings.SetColumnTitle(0, "Context / Action / Binding");
-        _bindings.SetColumnTitle(1, "Input path & prompt preview");
-        _bindings.SetColumnTitle(2, "Modifiers & triggers");
-        for (int c = 0; c < 3; c++) _bindings.SetColumnTitleAlignment(c, HorizontalAlignment.Left);
         _bindings.SetColumnExpandRatio(0, 2);
         _bindings.SetColumnExpandRatio(1, 3);
         _bindings.SetColumnExpandRatio(2, 2);
         _bindings.AddThemeConstantOverride("icon_max_width", 0);
-        _bindings.AddThemeStyleboxOverride("panel", _ui.Box(_ui.Surface, _ui.Line, radius: 5));
-        _bindings.AddThemeStyleboxOverride("selected", _ui.Box(_ui.Selection, radius: 0));
-        _bindings.AddThemeStyleboxOverride("selected_focus", _ui.Box(_ui.Selection, _ui.Accent with { A = 0.5f }, radius: 0));
+        _ui.FrameTable(_bindings);
         _bindings.ItemSelected += OnBindingSelected;
         _bindings.ItemActivated += OnMappingActivated;
         _bindings.ItemCollapsed += item =>
@@ -516,7 +505,7 @@ public partial class EnhancedInputDock
     private void RebuildStackCards(bool modifiers, ActionBinding binding)
     {
         var cards = modifiers ? _modifierCards : _triggerCards;
-        foreach (var child in cards.GetChildren()) child.QueueFree();
+        cards.QueueFreeChildren();
         int total = binding == null ? 0 : modifiers ? binding.Modifiers.Count : binding.Triggers.Count;
         ((Label)(modifiers ? _modifierCount : _triggerCount).GetChild(0)).Text = total.ToString();
         if (binding == null) return;
@@ -671,15 +660,11 @@ public partial class EnhancedInputDock
             // The old id stays findable: saved settings, recordings and configurations made with it still load.
             var former = (context.FormerIds ?? System.Array.Empty<string>()).Where(f => f != now).ToList();
             if (!former.Contains(old)) former.Add(old);
-            var undo = _plugin.GetUndoRedo();
-            undo.CreateAction("Set context id");
-            undo.AddDoProperty(context, EnhancedInputMappingContext.PropertyName.Id, now);
-            undo.AddUndoProperty(context, EnhancedInputMappingContext.PropertyName.Id, context.Get(EnhancedInputMappingContext.PropertyName.Id));
-            undo.AddDoProperty(context, EnhancedInputMappingContext.PropertyName.FormerIds, former.ToArray());
-            undo.AddUndoProperty(context, EnhancedInputMappingContext.PropertyName.FormerIds, context.Get(EnhancedInputMappingContext.PropertyName.FormerIds));
-            undo.AddDoMethod(this, MethodName.SaveContext, _selectedPath);
-            undo.AddUndoMethod(this, MethodName.SaveContext, _selectedPath);
-            undo.CommitAction();
+            _plugin.GetUndoRedo().Commit("Set context id", undo =>
+            {
+                undo.SetProperty(context, EnhancedInputMappingContext.PropertyName.Id, now);
+                undo.SetProperty(context, EnhancedInputMappingContext.PropertyName.FormerIds, former.ToArray());
+            }, this, MethodName.SaveContext, _selectedPath);
         }
         id.TextSubmitted += _ => CommitId();
         id.FocusExited += CommitId;
@@ -732,7 +717,7 @@ public partial class EnhancedInputDock
         _updatingDetail = true;
         try
         {
-            foreach (var child in _selectionSummary.GetChildren()) child.QueueFree();
+            _selectionSummary.QueueFreeChildren();
             if (binding == null)
             {
                 UpdateGlyphPanel(null);
@@ -894,14 +879,7 @@ public partial class EnhancedInputDock
             box.AddChild(alsoStack);
         }
         dialog.AddChild(box);
-        dialog.Confirmed += () =>
-        {
-            ClearInput(binding, alsoStack?.ButtonPressed == true);
-            dialog.QueueFree();
-        };
-        dialog.Canceled += () => dialog.QueueFree();
-        AddChild(dialog);
-        dialog.PopupCentered();
+        Popup(dialog, confirmed: () => ClearInput(binding, alsoStack?.ButtonPressed == true));
     }
 
     /// <summary>Sets the mapping's input to none (and empties its triggers and modifiers when asked), as one undo step.</summary>
@@ -909,20 +887,15 @@ public partial class EnhancedInputDock
     {
         if (binding == null) return;
         string old = BindingEditing.PathOf(binding.Source);
-        var undo = _plugin.GetUndoRedo();
-        undo.CreateAction(stack ? "Clear input, triggers and modifiers" : "Clear input");
-        undo.AddDoProperty(binding, ActionBinding.PropertyName.Source, InputSource.Nothing());
-        undo.AddUndoProperty(binding, ActionBinding.PropertyName.Source, binding.Source);
-        if (stack)
+        _plugin.GetUndoRedo().Commit(stack ? "Clear input, triggers and modifiers" : "Clear input", undo =>
         {
-            undo.AddDoProperty(binding, ActionBinding.PropertyName.Triggers, new Godot.Collections.Array<InputTrigger>());
-            undo.AddUndoProperty(binding, ActionBinding.PropertyName.Triggers, binding.Triggers);
-            undo.AddDoProperty(binding, ActionBinding.PropertyName.Modifiers, new Godot.Collections.Array<InputModifier>());
-            undo.AddUndoProperty(binding, ActionBinding.PropertyName.Modifiers, binding.Modifiers);
-        }
-        undo.AddDoMethod(this, MethodName.SaveContext, _selectedPath);
-        undo.AddUndoMethod(this, MethodName.SaveContext, _selectedPath);
-        undo.CommitAction();
+            undo.SetProperty(binding, ActionBinding.PropertyName.Source, InputSource.Nothing(), binding.Source);
+            if (stack)
+            {
+                undo.SetProperty(binding, ActionBinding.PropertyName.Triggers, new Godot.Collections.Array<InputTrigger>(), binding.Triggers);
+                undo.SetProperty(binding, ActionBinding.PropertyName.Modifiers, new Godot.Collections.Array<InputModifier>(), binding.Modifiers);
+            }
+        }, this, MethodName.SaveContext, _selectedPath);
         SetStatus($"{binding.Action?.Name ?? "binding"}  ←  none{(stack ? ", no triggers or modifiers" : "")}  ·  Ctrl+Z brings back {old}");
     }
 }

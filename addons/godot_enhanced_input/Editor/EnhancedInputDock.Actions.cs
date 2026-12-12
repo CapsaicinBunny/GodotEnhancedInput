@@ -50,9 +50,7 @@ public partial class EnhancedInputDock
         page.AddChild(bar);
 
         var center = _ui.Column(10);
-        var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
-        foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) margin.AddThemeConstantOverride(side, _ui.Px(14));
-        margin.AddChild(center);
+        var margin = _ui.Padded(center, 14);
         var titleRow = _ui.Row(8);
         titleRow.AddChild(_ui.Title("Action library"));
         _actionCount = _ui.MutedLabel(string.Empty, small: true);
@@ -74,9 +72,7 @@ public partial class EnhancedInputDock
             SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
             TooltipText = "A layout's cell: that action's inputs in the layout (blue: changed by the layout; +: added; off: disabled). Click a cell to edit the action in that layout; double-click an action to open it in the Inspector; drag it onto a mapping or a mapping context.",
         };
-        _actions.AddThemeStyleboxOverride("panel", _ui.Box(_ui.Surface, _ui.Line, radius: 5));
-        _actions.AddThemeStyleboxOverride("selected", _ui.Box(_ui.Selection, radius: 0));
-        _actions.AddThemeStyleboxOverride("selected_focus", _ui.Box(_ui.Selection, _ui.Accent with { A = 0.5f }, radius: 0));
+        _ui.FrameTable(_actions);
         _actions.ItemSelected += OnMatrixCellSelected;
         _actions.CellSelected += OnMatrixCellSelected;
         _actions.ItemActivated += () => { if (_selectedAction != null) EditInInspector(_selectedAction); };
@@ -230,7 +226,7 @@ public partial class EnhancedInputDock
             _actionConsume.SetPressedNoSignal(action.ConsumeInput);
             _actionPaused.SetPressedNoSignal(action.TriggerWhenPaused);
 
-            foreach (var child in _actionKindSettings.GetChildren()) child.QueueFree();
+            _actionKindSettings.QueueFreeChildren();
             var kind = action.ValueKind;
             _actionOwnershipField.Visible = ValueFields.IsStructured(kind) && kind != ActionValueKind.Enum;
             if (_actionOwnershipField.Visible) _actionOwnership.Selected = _actionOwnership.GetItemIndex((int)action.Ownership);
@@ -255,7 +251,7 @@ public partial class EnhancedInputDock
                 _actionKindSettings.AddChild(_ui.Field("Accumulation", new Label { Text = action.Accumulation.ToString() }));
             }
 
-            foreach (var child in _actionUsage.GetChildren()) child.QueueFree();
+            _actionUsage.QueueFreeChildren();
             int uses = 0;
             foreach (var (path, context) in _contexts)
                 for (int i = 0; i < context.Bindings.Count; i++)
@@ -310,16 +306,10 @@ public partial class EnhancedInputDock
     private void ChangeAction(string label, EnhancedInputAction action, IReadOnlyList<(StringName Property, Variant Value)> changes)
     {
         if (action == null || changes.Count == 0) return;
-        var undo = _plugin.GetUndoRedo();
-        undo.CreateAction(label);
-        foreach (var (property, value) in changes)
+        _plugin.GetUndoRedo().Commit(label, undo =>
         {
-            undo.AddDoProperty(action, property, value);
-            undo.AddUndoProperty(action, property, action.Get(property));
-        }
-        undo.AddDoMethod(this, MethodName.SaveAction, action);
-        undo.AddUndoMethod(this, MethodName.SaveAction, action);
-        undo.CommitAction();
+            foreach (var (property, value) in changes) undo.SetProperty(action, property, value);
+        }, this, MethodName.SaveAction, action);
     }
 
     private void SaveAction(EnhancedInputAction action)

@@ -117,13 +117,12 @@ public partial class EnhancedInputDock
 
         // Every control of the layout.
         box.AddChild(_ui.Card("Controls", out var controlsBody));
-        T.ControlTree = new Tree { Name = "ToolsControlTree", Columns = 6, ColumnTitlesVisible = true, HideRoot = true, CustomMinimumSize = new Vector2(0, _ui.Px(220)), SelectMode = Tree.SelectModeEnum.Row };
-        string[] columns = { "Control", "Path", "Kind", "Range", "Rate", "Rest ± noise  [reached]" };
+        T.ControlTree = DockUi.Table(Tree.SelectModeEnum.Row, "Control", "Path", "Kind", "Range", "Rate", "Rest ± noise  [reached]");
+        T.ControlTree.Name = "ToolsControlTree";
+        T.ControlTree.CustomMinimumSize = new Vector2(0, _ui.Px(220));
         int[] widths = { 140, 150, 72, 80, 70, 200 };
-        for (int i = 0; i < columns.Length; i++)
+        for (int i = 0; i < widths.Length; i++)
         {
-            T.ControlTree.SetColumnTitle(i, columns[i]);
-            T.ControlTree.SetColumnTitleAlignment(i, HorizontalAlignment.Left);
             T.ControlTree.SetColumnExpand(i, i is 0 or 1 or 5);
             T.ControlTree.SetColumnClipContent(i, true);
             T.ControlTree.SetColumnCustomMinimumWidth(i, _ui.Px(widths[i]));
@@ -471,11 +470,7 @@ public partial class EnhancedInputDock
     {
         var box = T.Capabilities;
         if (box == null) return;
-        foreach (Node child in box.GetChildren())
-        {
-            box.RemoveChild(child);
-            child.QueueFree();
-        }
+        box.ClearChildren(immediate: false);
         if (device < 0 && device != ModelItem)
         {
             string[] lines = device switch
@@ -565,7 +560,7 @@ public partial class EnhancedInputDock
             for (int i = 0; i < picker.ItemCount; i++)
                 if (picker.GetItemText(i) == family) picker.Select(i);
         var chosen = picker.Selected < 0 ? null : picker.GetItemText(picker.Selected);
-        foreach (var child in flow.GetChildren()) child.QueueFree();
+        flow.QueueFreeChildren();
         if (chosen == null) return;
         bool outline = GlyphOutline;
         var glyphs = InputGlyphs.GetGlyphsIn(chosen);

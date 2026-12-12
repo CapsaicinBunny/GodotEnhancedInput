@@ -23,9 +23,7 @@ public partial class ConditionProperty : EditorProperty
     {
         _context = context;
         AddChild(_summary);
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 10);
-        margin.AddChild(_rows);
+        var margin = DockUi.Indent(_rows, 10);
         AddChild(margin);
         SetBottomEditor(margin);
     }
@@ -38,7 +36,7 @@ public partial class ConditionProperty : EditorProperty
         var condition = target?.Get(property).AsGodotObject() as InputCondition;
         _summary.Text = condition?.Describe() ?? "Always";
         _summary.TooltipText = _summary.Text;
-        foreach (var child in _rows.GetChildren()) child.QueueFree();
+        _rows.QueueFreeChildren();
         if (target != null) _rows.AddChild(ConditionBuilder.Build(target, property, _context));
     }
 }

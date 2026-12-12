@@ -293,10 +293,23 @@ public partial class EnhancedInputDock : VBoxContainer
                 "Every edit is undoable (Ctrl+Z) and saved at once. The documentation is in the plugin's docs folder.",
             DialogAutowrap = true,
         };
-        dialog.Confirmed += () => dialog.QueueFree();
-        dialog.Canceled += () => dialog.QueueFree();
+        Popup(dialog, new Vector2I(_ui.Px(560), 0));
+    }
+
+    /// <summary>
+    /// Opens a one-shot dialog centred at <paramref name="size"/> (0: its own size). It is a child of the dock while it
+    /// is open, and is freed when it is cancelled or once <paramref name="confirmed"/>, when given, has run.
+    /// </summary>
+    private void Popup(AcceptDialog dialog, Vector2I size = default, Action confirmed = null)
+    {
+        dialog.Confirmed += () =>
+        {
+            confirmed?.Invoke();
+            dialog.QueueFree();
+        };
+        dialog.Canceled += dialog.QueueFree;
         AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(_ui.Px(560), 0));
+        dialog.PopupCentered(size);
     }
 
     private Button ToolButton(string icon, string tooltip, Action pressed, string text = null)
@@ -500,15 +513,7 @@ public partial class EnhancedInputDock : VBoxContainer
     // ------------------------------------------------------------------
 
     private void Change(string label, GodotObject target, StringName property, Variant value)
-    {
-        var undo = _plugin.GetUndoRedo();
-        undo.CreateAction(label);
-        undo.AddDoProperty(target, property, value);
-        undo.AddUndoProperty(target, property, target.Get(property));
-        undo.AddDoMethod(this, MethodName.SaveContext, _selectedPath);
-        undo.AddUndoMethod(this, MethodName.SaveContext, _selectedPath);
-        undo.CommitAction();
-    }
+        => _plugin.GetUndoRedo().Commit(label, undo => undo.SetProperty(target, property, value), this, MethodName.SaveContext, _selectedPath);
 
     private void OnActionPicked(long index)
     {
@@ -578,36 +583,16 @@ public partial class EnhancedInputDock : VBoxContainer
         // From the list it was chosen in: a name both lists have (a project's own types can share one) is that list's.
         Resource item = modifiers ? BindingEditing.CreateModifier(typeName) : BindingEditing.CreateTrigger(typeName);
         if (binding == null || item == null) return;
-        if (modifiers)
-        {
-            var list = new Godot.Collections.Array<InputModifier>(binding.Modifiers) { (InputModifier)item };
-            Change($"Add {typeName}", binding, ActionBinding.PropertyName.Modifiers, list);
-        }
-        else
-        {
-            var list = new Godot.Collections.Array<InputTrigger>(binding.Triggers) { (InputTrigger)item };
-            Change($"Add {typeName}", binding, ActionBinding.PropertyName.Triggers, list);
-        }
+        EditStack(binding, modifiers, $"Add {typeName}", list => list.Add(item));
     }
 
     private void RemoveStackItem(bool modifiers, int index)
     {
         var binding = SelectedBinding();
         if (binding == null) return;
-        if (modifiers)
-        {
-            if (index < 0 || index >= binding.Modifiers.Count) return;
-            var list = new Godot.Collections.Array<InputModifier>(binding.Modifiers);
-            list.RemoveAt(index);
-            Change("Remove modifier", binding, ActionBinding.PropertyName.Modifiers, list);
-        }
-        else
-        {
-            if (index < 0 || index >= binding.Triggers.Count) return;
-            var list = new Godot.Collections.Array<InputTrigger>(binding.Triggers);
-            list.RemoveAt(index);
-            Change("Remove trigger", binding, ActionBinding.PropertyName.Triggers, list);
-        }
+        int count = modifiers ? binding.Modifiers.Count : binding.Triggers.Count;
+        if (index < 0 || index >= count) return;
+        EditStack(binding, modifiers, modifiers ? "Remove modifier" : "Remove trigger", list => list.RemoveAt(index));
     }
 
     private void MoveStackItem(bool modifiers, int from, int direction)
@@ -615,20 +600,16 @@ public partial class EnhancedInputDock : VBoxContainer
         var binding = SelectedBinding();
         if (binding == null) return;
         int to = from + direction;
-        if (modifiers)
-        {
-            var list = new Godot.Collections.Array<InputModifier>(binding.Modifiers);
-            if (from < 0 || to < 0 || to >= list.Count) return;
-            (list[from], list[to]) = (list[to], list[from]);
-            Change("Reorder modifiers", binding, ActionBinding.PropertyName.Modifiers, list);
-        }
-        else
-        {
-            var list = new Godot.Collections.Array<InputTrigger>(binding.Triggers);
-            if (from < 0 || to < 0 || to >= list.Count) return;
-            (list[from], list[to]) = (list[to], list[from]);
-            Change("Reorder triggers", binding, ActionBinding.PropertyName.Triggers, list);
-        }
+        int count = modifiers ? binding.Modifiers.Count : binding.Triggers.Count;
+        if (from < 0 || to < 0 || to >= count) return;
+        EditStack(binding, modifiers, modifiers ? "Reorder modifiers" : "Reorder triggers", list => ArrayEdit.Swap(list, from, to));
+    }
+
+    // Changes a copy of the mapping's modifiers or triggers (the list keeps its element type) and sets it, with undo.
+    private void EditStack(ActionBinding binding, bool modifiers, string label, Action<Godot.Collections.Array> change)
+    {
+        if (modifiers) Change(label, binding, ActionBinding.PropertyName.Modifiers, ArrayEdit.Edited(binding.Modifiers, list => change((Godot.Collections.Array)list)));
+        else Change(label, binding, ActionBinding.PropertyName.Triggers, ArrayEdit.Edited(binding.Triggers, list => change((Godot.Collections.Array)list)));
     }
 
     private void AddBinding(EnhancedInputAction action = null)
@@ -826,27 +807,14 @@ public partial class EnhancedInputDock : VBoxContainer
         var undo = _plugin.GetUndoRedo();
         string what = moving.Count == 1 ? "mapping" : $"{moving[0]?.Action?.Name ?? "unassigned"} mappings";
         undo.CreateAction(from == to ? (retarget ? $"Move {what} to {targetAction?.Name ?? "no action"}" : $"Reorder {what}") : $"Move {what} to {to.Name}");
-        undo.AddDoProperty(from, EnhancedInputMappingContext.PropertyName.Bindings, source);
-        undo.AddUndoProperty(from, EnhancedInputMappingContext.PropertyName.Bindings, from.Bindings);
-        if (from != to)
-        {
-            undo.AddDoProperty(to, EnhancedInputMappingContext.PropertyName.Bindings, dest);
-            undo.AddUndoProperty(to, EnhancedInputMappingContext.PropertyName.Bindings, to.Bindings);
-        }
+        undo.SetProperty(from, EnhancedInputMappingContext.PropertyName.Bindings, source, from.Bindings);
+        if (from != to) undo.SetProperty(to, EnhancedInputMappingContext.PropertyName.Bindings, dest, to.Bindings);
         if (retarget)
             foreach (var m in moving)
                 if (m != null && m.Action != targetAction)
-                {
-                    undo.AddDoProperty(m, ActionBinding.PropertyName.Action, targetAction);
-                    undo.AddUndoProperty(m, ActionBinding.PropertyName.Action, m.Action);
-                }
-        if (from != to)
-        {
-            undo.AddDoMethod(this, MethodName.SaveContext, toPath);
-            undo.AddUndoMethod(this, MethodName.SaveContext, toPath);
-        }
-        undo.AddDoMethod(this, MethodName.SaveContext, fromPath);
-        undo.AddUndoMethod(this, MethodName.SaveContext, fromPath);
+                    undo.SetProperty(m, ActionBinding.PropertyName.Action, targetAction, m.Action);
+        if (from != to) undo.CallAfter(this, MethodName.SaveContext, toPath);
+        undo.CallAfter(this, MethodName.SaveContext, fromPath);
 
         _selectedPath = toPath;
         _groupSelected = !joinGroup;
@@ -876,21 +844,42 @@ public partial class EnhancedInputDock : VBoxContainer
     /// </summary>
     private void SaveDialog(string title, string file, EditorFileDialog.AccessEnum access, (string Pattern, string Description)[] filters,
         Action<string> onPicked, Action<EditorFileDialog> setUp = null, Vector2I? size = null)
-    {
-        var dialog = new EditorFileDialog
+        => OpenFileDialog(EditorFileDialog.FileModeEnum.SaveFile, access, title, filters, onPicked, size, dialog =>
         {
-            FileMode = EditorFileDialog.FileModeEnum.SaveFile,
-            Access = access,
-            Title = title,
-            CurrentFile = file,
-        };
+            dialog.CurrentFile = file;
+            setUp?.Invoke(dialog);
+        });
+
+    /// <summary>
+    /// A file dialog (<paramref name="mode"/>, <paramref name="access"/>, <paramref name="title"/>): <paramref name="setUp"/>,
+    /// when given, adds to it before the <paramref name="filters"/> (pattern and description) are set.
+    /// </summary>
+    private static EditorFileDialog NewFileDialog(EditorFileDialog.FileModeEnum mode, EditorFileDialog.AccessEnum access, string title,
+        (string Pattern, string Description)[] filters, Action<EditorFileDialog> setUp = null)
+    {
+        var dialog = new EditorFileDialog { FileMode = mode, Access = access, Title = title };
         setUp?.Invoke(dialog);
         foreach (var (pattern, description) in filters) dialog.AddFilter(pattern, description);
-        dialog.FileSelected += path =>
+        return dialog;
+    }
+
+    /// <summary>
+    /// Asks for a file or (<see cref="EditorFileDialog.FileModeEnum.OpenDir"/>) a folder with a dialog made by
+    /// <see cref="NewFileDialog"/>. The dialog is a child of the dock while it is open, and is freed when it is cancelled
+    /// or once <paramref name="onPicked"/> has run with the chosen path. It opens centred at <paramref name="size"/>, or
+    /// at 800 × 500 pixels (not scaled with the editor) when none is given.
+    /// </summary>
+    private void OpenFileDialog(EditorFileDialog.FileModeEnum mode, EditorFileDialog.AccessEnum access, string title,
+        (string Pattern, string Description)[] filters, Action<string> onPicked, Vector2I? size = null, Action<EditorFileDialog> setUp = null)
+    {
+        var dialog = NewFileDialog(mode, access, title, filters, setUp);
+        void Picked(string path)
         {
             onPicked(path);
             dialog.QueueFree();
-        };
+        }
+        if (mode == EditorFileDialog.FileModeEnum.OpenDir) dialog.DirSelected += Picked;
+        else dialog.FileSelected += Picked;
         dialog.Canceled += dialog.QueueFree;
         AddChild(dialog);
         dialog.PopupCentered(size ?? new Vector2I(800, 500));
@@ -910,24 +899,13 @@ public partial class EnhancedInputDock : VBoxContainer
             });
 
     private void ImportInputMap()
-    {
-        var dialog = new EditorFileDialog
-        {
-            FileMode = EditorFileDialog.FileModeEnum.OpenDir,
-            Access = EditorFileDialog.AccessEnum.Resources,
-            Title = "Import the Input Map into a folder",
-        };
-        dialog.DirSelected += dir =>
-        {
-            SetStatus(SaveImportedInputMap(dir));
-            EditorInterface.Singleton.GetResourceFilesystem().Scan();
-            Refresh();
-            dialog.QueueFree();
-        };
-        dialog.Canceled += () => dialog.QueueFree();
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(800, 500));
-    }
+        => OpenFileDialog(EditorFileDialog.FileModeEnum.OpenDir, EditorFileDialog.AccessEnum.Resources, "Import the Input Map into a folder",
+            System.Array.Empty<(string, string)>(), dir =>
+            {
+                SetStatus(SaveImportedInputMap(dir));
+                EditorInterface.Singleton.GetResourceFilesystem().Scan();
+                Refresh();
+            });
 
     /// <summary>
     /// Saves the project's Input Map as action files and one mapping context in a folder; existing action
