@@ -41,9 +41,10 @@ var save_result := user.profiles.save("")
 ---
 
 Layout overrides apply to a context and binding together. Pass both to
-`user.Layouts.ResolveBinding(binding, context)` or
-`user.Rebinding.GetEffectiveSource(binding, context)` when showing effective
-bindings. Use a shared rebind ID when the same setting should change bindings in
+`user.Layouts.ResolveEffectiveBinding(binding, context)` (the binding as the user
+reads it, rebind applied) or `user.Rebinding.GetEffectiveSource(binding, context)`
+when showing effective bindings; `user.Layouts.ResolveBinding(binding, context)`
+is the layout's binding before the user's rebinds. Use a shared rebind ID when the same setting should change bindings in
 several contexts. See [binding layouts](layouts.md) for the resource model.
 
 ## Choose the feature for the job

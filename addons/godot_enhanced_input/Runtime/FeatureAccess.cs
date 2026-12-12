@@ -142,6 +142,15 @@ internal sealed class FeatureAccess
         return false;
     }
 
+    /// <summary>GDScript: whether a name or path is given (not empty, not only white space); an error, naming <paramref name="what"/>, when it is not.</summary>
+    public bool NotBlank(string method, string name, string what)
+    {
+        _ = Live;
+        if (!string.IsNullOrWhiteSpace(name)) return true;
+        Error(method, $"no {what}.");
+        return false;
+    }
+
     /// <summary>GDScript: whether an object argument is given; an error, naming <paramref name="what"/>, when it is null.</summary>
     public bool Present(string method, GodotObject value, string what)
     {

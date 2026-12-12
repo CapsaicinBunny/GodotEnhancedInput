@@ -563,7 +563,7 @@ internal partial class InputPlayer
             return;
         }
 
-        var source = EffectiveSource(resolved);
+        var source = EffectiveSource(resolved, out _);
         if (source != null && source.Kind == SourceKind.Composite && source.FindPartCycle() is { } cycle)
         {
             // A composite holding itself would never finish reading: the binding reads nothing (the validator reports it).

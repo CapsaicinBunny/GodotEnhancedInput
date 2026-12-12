@@ -2441,6 +2441,7 @@ sealed class GodotEnhancedInput.InputUserLayouts : Godot.RefCounted
   public Godot.Collections.Array<GodotEnhancedInput.InputTrigger> get_effective_triggers(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
   public Godot.Collections.Dictionary get_effective_action_settings(Godot.Variant action)
   public Godot.Collections.Dictionary resolve_binding(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
+  public Godot.Collections.Dictionary resolve_effective_binding(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
   public Godot.Texture2D GetEffectivePromptGlyph(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
   public Godot.Texture2D get_effective_prompt_glyph(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
   public GodotEnhancedInput.ControllerTypes GetEffectiveControllers(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
@@ -2450,6 +2451,7 @@ sealed class GodotEnhancedInput.InputUserLayouts : Godot.RefCounted
   public GodotEnhancedInput.InputUser get_user()
   public GodotEnhancedInput.ResolvedAction GetEffectiveActionSettings(GodotEnhancedInput.EnhancedInputAction action)
   public GodotEnhancedInput.ResolvedBinding ResolveBinding(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
+  public GodotEnhancedInput.ResolvedBinding ResolveEffectiveBinding(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionBinding> GetBindings(GodotEnhancedInput.EnhancedInputMappingContext context)
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputBindingLayout> Available { get; }
   public bool TrySet(string idOrName)
@@ -3197,6 +3199,7 @@ readonly struct GodotEnhancedInput.ResolvedBinding
   public bool Enabled { get; init; }
   public bool IsChanged { get; }
   public bool IsRebindable { get; }
+  public bool IsRebound { get; init; }
   public string RebindId { get; init; }
   public string[] Groups { get; init; }
 enum GodotEnhancedInput.RotationConversion : int

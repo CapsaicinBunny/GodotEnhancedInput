@@ -64,12 +64,28 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     [UserChange]
     public void UseBase() => _a.Changing().ResetLayout();
 
-    /// <summary>The effective binding: every field from the profile, the layout, its parents or the base binding (§2.7); the base binding's own once closed.</summary>
+    /// <summary>
+    /// The binding as the user's layout authors it, before the user's profile: every field from the layout, its parents
+    /// or the base binding (§2.7); the base binding's own once closed. A rebind is not applied (the source is the one a
+    /// reset goes back to): <see cref="ResolveEffectiveBinding"/> gives the binding as the user reads it.
+    /// </summary>
     [UserRead]
     public ResolvedBinding ResolveBinding(ActionBinding binding, EnhancedInputMappingContext context)
     {
         var runtime = Effective(binding, context);
         return runtime != null ? runtime.ResolveBinding(binding, context) : InputBindingLayout.Resolve(null, context, binding);
+    }
+
+    /// <summary>
+    /// The binding fully resolved, as the user reads it: <see cref="ResolveBinding"/>, then the user's profile. A rebound
+    /// binding has <see cref="ResolvedBinding.IsRebound"/>, the profile's override as its source (a copy: change the
+    /// profile through <see cref="InputUserRebinding"/>) and no prompt glyph. The base binding's own once closed.
+    /// </summary>
+    [UserRead]
+    public ResolvedBinding ResolveEffectiveBinding(ActionBinding binding, EnhancedInputMappingContext context)
+    {
+        var runtime = Effective(binding, context);
+        return runtime != null ? runtime.ResolveEffectiveBinding(binding, context) : InputBindingLayout.Resolve(null, context, binding);
     }
 
     /// <summary>A context's bindings as the user's layout has them (overrides applied, bindings it adds included); the base ones once closed.</summary>
@@ -182,19 +198,22 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     [UserChange]
     public bool use_base() => _a.Change("use_base", UseBase);
 
-    /// <summary>GDScript: the effective binding in a context, as a Dictionary (source, modifiers, triggers, enabled, prompt_glyph, groups, controllers, rebind_id).</summary>
+    /// <summary>GDScript: the binding as the layout authors it in a context, before the profile, as a Dictionary (binding, source, modifiers, triggers, enabled, prompt_glyph, groups, controllers, rebind_id, rebound).</summary>
     [UserRead]
     public Godot.Collections.Dictionary resolve_binding(ActionBinding binding, Variant context)
+        => _a.Binding(binding, context, "resolve_binding", out var c) ? BindingData(ResolveBinding(binding, c)) : null;
+
+    /// <summary>GDScript: the binding fully resolved in a context (the layout, then the profile), as <see cref="resolve_binding"/>'s Dictionary.</summary>
+    [UserRead]
+    public Godot.Collections.Dictionary resolve_effective_binding(ActionBinding binding, Variant context)
+        => _a.Binding(binding, context, "resolve_effective_binding", out var c) ? BindingData(ResolveEffectiveBinding(binding, c)) : null;
+
+    private static Godot.Collections.Dictionary BindingData(ResolvedBinding r) => new()
     {
-        if (!_a.Binding(binding, context, "resolve_binding", out var c)) return null;
-        var r = ResolveBinding(binding, c);
-        return new Godot.Collections.Dictionary
-        {
-            ["binding"] = r.Binding, ["source"] = r.Source, ["modifiers"] = r.Modifiers, ["triggers"] = r.Triggers, ["enabled"] = r.Enabled,
-            ["prompt_glyph"] = r.PromptGlyph, ["groups"] = r.Groups ?? Array.Empty<string>(), ["controllers"] = (long)r.Controllers,
-            ["rebind_id"] = r.RebindId ?? string.Empty,
-        };
-    }
+        ["binding"] = r.Binding, ["source"] = r.Source, ["modifiers"] = r.Modifiers, ["triggers"] = r.Triggers, ["enabled"] = r.Enabled,
+        ["prompt_glyph"] = r.PromptGlyph, ["groups"] = r.Groups ?? Array.Empty<string>(), ["controllers"] = (long)r.Controllers,
+        ["rebind_id"] = r.RebindId ?? string.Empty, ["rebound"] = r.IsRebound,
+    };
 
     /// <summary>GDScript: a context's bindings as the layout has them.</summary>
     [UserRead]
