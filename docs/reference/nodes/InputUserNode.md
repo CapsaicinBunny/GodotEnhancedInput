@@ -10,8 +10,13 @@ Enable **Own Host** to run an editor or tool input host. For a plugin that forwa
 
 ## Inspector settings
 
-- **Route**. Where the user's events come from (read when the node enters the tree).
-- **Devices**. The devices of a `InputUserNodeRoute.Devices` route.
+- **Route**. Where the user's events come from (read when the node enters the tree). Each value is a setup preset:
+  - **Single Player** (default): the game window's keyboard, mouse, touch and pen, plus every pad no other route claims (the **Devices** filter, Any Joypad by default).
+  - **Main Window**: the game window only, no pads.
+  - **Parent Window**: the window the node is in, for a tool or a window of its own.
+  - **Devices**: only the devices **Devices** selects. For local multiplayer, one node per player with Unclaimed Joypads, or assign each player's devices in code (`user.SetRoute`).
+  - **Manual**: nothing from Godot, for AI, tests and replays (`user.Feed`, `user.Inject`, recordings).
+- **Devices**. The devices of a **Devices** route, and the pads a **Single Player** route adds to its window.
 - **Shared**. Whether the route is shared with other shared routes (`InputRoute.Shared`).
 - **Configuration**. The configuration the user loads (null: its host's). Its startup contexts are pushed.
 - **Contexts**. Contexts pushed on the user when it is created, after the configuration's startup contexts.
@@ -23,7 +28,7 @@ Enable **Own Host** to run an editor or tool input host. For a plugin that forwa
 ## Example
 
 Add an **InputUserNode** named **LocalInput** under your gameplay
-node. Leave **Route** as **Main Window** and add the Gameplay context under
+node. Leave **Route** as **Single Player** and add the Gameplay context under
 **Contexts**. Assign **LocalInput** and the Jump action resource to the exported
 fields in either script. Both scripts print once for a Jump press in the
 physics loop. Removing **LocalInput** closes its user.

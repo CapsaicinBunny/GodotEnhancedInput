@@ -1768,6 +1768,7 @@ sealed class GodotEnhancedInput.InputRoute : Godot.RefCounted
   public GodotEnhancedInput.DeviceFilter? Filter { get; }
   public GodotEnhancedInput.InputRoute Replace(GodotEnhancedInput.InputDeviceInfo from, GodotEnhancedInput.InputDeviceInfo to)
   public GodotEnhancedInput.InputRoute Shared()
+  public GodotEnhancedInput.InputRoute WithDevices(GodotEnhancedInput.DeviceFilter filter)
   public GodotEnhancedInput.InputRoute WithDevices(params GodotEnhancedInput.InputDeviceInfo[] devices)
   public GodotEnhancedInput.InputRoute WithInputMap()
   public GodotEnhancedInput.InputRoute WithPointerRegion(Godot.Control region)
@@ -1775,6 +1776,7 @@ sealed class GodotEnhancedInput.InputRoute : Godot.RefCounted
   public GodotEnhancedInput.InputRoute replace(GodotEnhancedInput.InputDeviceInfo from, GodotEnhancedInput.InputDeviceInfo to)
   public GodotEnhancedInput.InputRoute shared()
   public GodotEnhancedInput.InputRoute with_devices(Godot.Collections.Array devices)
+  public GodotEnhancedInput.InputRoute with_filter(string filter)
   public GodotEnhancedInput.InputRoute with_input_map()
   public GodotEnhancedInput.InputRoute with_pointer_region(Godot.Control region)
   public GodotEnhancedInput.InputRoute without_devices(Godot.Collections.Array devices)
@@ -2559,6 +2561,7 @@ enum GodotEnhancedInput.InputUserNodeRoute : int
   ParentWindow = 1
   Devices = 2
   Manual = 3
+  SinglePlayer = 4
 sealed class GodotEnhancedInput.InputUserOptions : Godot.RefCounted
   public .ctor()
   public GodotEnhancedInput.AnalogSampling AnalogSampling { get; set; }
