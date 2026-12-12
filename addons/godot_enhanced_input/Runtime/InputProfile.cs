@@ -203,7 +203,7 @@ public sealed class InputProfile
             ["settings"] = settings,
         };
         if (_layout != null) root["layout"] = _layout;
-        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        return root.ToJsonString(JsonIO.Indented);
     }
 
     /// <summary>

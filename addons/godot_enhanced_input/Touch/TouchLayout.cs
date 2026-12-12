@@ -29,7 +29,7 @@ public partial class TouchLayout : Resource
         foreach (var pair in Rects)
             rects[pair.Key] = new JsonArray(pair.Value.Position.X, pair.Value.Position.Y, pair.Value.Size.X, pair.Value.Size.Y);
         return new JsonObject { ["format"] = 1, ["scale"] = Scale, ["opacity"] = Opacity, ["rects"] = rects }
-            .ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+            .ToJsonString(JsonIO.Indented);
     }
 
     /// <summary>Reads a layout from JSON text, or returns null.</summary>

@@ -233,19 +233,9 @@ public sealed class InputRecording
             ticks.Add(t);
         }
         var root = new JsonObject { ["format"] = FormatVersion, ["notes"] = Notes, ["ticks"] = ticks };
-        if (Pads.Count > 0)
-        {
-            var pads = new JsonObject();
-            foreach (var pair in Pads) pads[pair.Key.ToString(System.Globalization.CultureInfo.InvariantCulture)] = pair.Value.ToString();
-            root["pads"] = pads;
-        }
-        if (XRControllers.Count > 0)
-        {
-            var xr = new JsonObject();
-            foreach (var pair in XRControllers) xr[pair.Key.ToString(System.Globalization.CultureInfo.InvariantCulture)] = pair.Value.ToString();
-            root["xr"] = xr;
-        }
-        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+        if (Pads.Count > 0) root["pads"] = JsonIO.EnumMap(Pads);
+        if (XRControllers.Count > 0) root["xr"] = JsonIO.EnumMap(XRControllers);
+        return root.ToJsonString(JsonIO.Compact);
     }
 
     /// <summary>
@@ -276,16 +266,8 @@ public sealed class InputRecording
                 return null;
             }
             var recording = new InputRecording { Notes = (string)root["notes"] ?? string.Empty };
-            if (root["pads"] is JsonObject pads)
-                foreach (var pair in pads)
-                    if (int.TryParse(pair.Key, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int index)
-                        && Enum.TryParse<ControllerFamily>((string)pair.Value, out var family))
-                        recording.Pads[index] = family;
-            if (root["xr"] is JsonObject xrNode)
-                foreach (var pair in xrNode)
-                    if (int.TryParse(pair.Key, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int index)
-                        && Enum.TryParse<ControllerFamily>((string)pair.Value, out var family))
-                        recording.XRControllers[index] = family;
+            JsonIO.ReadEnumMap(root["pads"], recording.Pads);
+            JsonIO.ReadEnumMap(root["xr"], recording.XRControllers);
             int skipped = 0;
             foreach (var t in ticks)
             {
@@ -329,10 +311,10 @@ public sealed class InputRecording
         return text == null ? null : FromJson(text);
     }
 
-    private static JsonArray V2(Vector2 v) => new(v.X, v.Y);
-    private static JsonArray V3(Vector4 v) => v.W == 0f ? new(v.X, v.Y, v.Z) : new(v.X, v.Y, v.Z, v.W);
-    private static Vector2 ToV2(JsonNode node) => node is JsonArray a && a.Count >= 2 ? new Vector2((float)a[0], (float)a[1]) : Vector2.Zero;
-    private static Vector4 ToV3(JsonNode node) => node is JsonArray a && a.Count >= 3 ? new Vector4((float)a[0], (float)a[1], (float)a[2], a.Count >= 4 ? (float)a[3] : 0f) : Vector4.Zero;
+    private static JsonArray V2(Vector2 v) => JsonIO.ToArray(v);
+    private static JsonArray V3(Vector4 v) => JsonIO.ToArrayTrimW(v);
+    private static Vector2 ToV2(JsonNode node) => JsonIO.ToVector2(node);
+    private static Vector4 ToV3(JsonNode node) => JsonIO.ToVector4TrimW(node);
 
     private static JsonObject WriteInput(RecordedInput input)
     {
@@ -428,7 +410,7 @@ public sealed class InputRecording
         if (node["kind"] is JsonNode kindNode)
         {
             // A kind this version does not know would replay as a stripped value: the entry is skipped instead.
-            if (!Enum.TryParse<ActionValueKind>((string)kindNode, out var k))
+            if (!JsonIO.TryEnum<ActionValueKind>(kindNode, out var k))
             {
                 GD.PushWarning($"[GodotEnhancedInput] A recorded injection into {name} has an unknown value kind \"{(string)kindNode}\"; the entry is skipped.");
                 return null;
@@ -445,14 +427,14 @@ public sealed class InputRecording
         {
             Kind = kind, Name = name, Value = value, ValueKind = valueKind,
             Lane1 = ToV3(node["l1"]), Lane2 = ToV3(node["l2"]), Lane3 = ToV3(node["l3"]), Flags = (int?)node["flags"] ?? 0,
-            Phase = Enum.TryParse<ContactPhase>((string)node["phase"], out var phase) ? phase : ContactPhase.None,
+            Phase = JsonIO.EnumOr(node["phase"], ContactPhase.None),
             Sequence = (uint?)node["seq"] ?? 0, SourceId = (int?)node["src"] ?? 0,
             Payload = payload,
         };
     }
 
     private static InputEndReason ReasonOf(JsonObject node)
-        => Enum.TryParse<InputEndReason>((string)node["why"], out var reason) ? reason : InputEndReason.Cleared;
+        => JsonIO.EnumOr(node["why"], InputEndReason.Cleared);
 
     private static RecordedInput ReadInputCore(JsonObject node)
     {
@@ -504,10 +486,10 @@ public sealed class InputRecording
                 return new RecordedInput
                 {
                     Kind = RecordedInputKind.Sensor, Device = (int?)node["dev"] ?? -1, Value = value,
-                    Sensor = Enum.TryParse<MotionSensor>((string)node["sensor"], out var sensor) ? sensor : MotionSensor.Gyroscope,
+                    Sensor = JsonIO.EnumOr(node["sensor"], MotionSensor.Gyroscope),
                 };
             case "cancel":
-                return Enum.TryParse<RawKind>((string)node["kind"], out var kind)
+                return JsonIO.TryEnum<RawKind>(node["kind"], out var kind)
                     ? new RecordedInput
                     {
                         Kind = RecordedInputKind.Cancel, ChannelKind = kind, Code = (long?)node["code"] ?? 0, Device = (int?)node["dev"] ?? -1,
@@ -516,13 +498,13 @@ public sealed class InputRecording
                     : null;
             case "clear": return new RecordedInput { Kind = RecordedInputKind.ClearAll, Reason = ReasonOf(node) };
             case "channel":
-                return Enum.TryParse<RawKind>((string)node["kind"], out var channelKind)
+                return JsonIO.TryEnum<RawKind>(node["kind"], out var channelKind)
                     ? new RecordedInput { Kind = RecordedInputKind.Channel, ChannelKind = channelKind, Code = (long?)node["code"] ?? 0, Device = (int?)node["dev"] ?? -1, Name = (string)node["name"], Value = value }
                     : null;
         }
         var @event = ReadEvent(type, node);
         if (@event == null) return null;
-        var stage = Enum.TryParse<IntakeStage>((string)node["stage"] ?? nameof(IntakeStage.Direct), out var s) ? s : IntakeStage.Direct;
+        var stage = JsonIO.EnumOr(node["stage"], IntakeStage.Direct);
         return new RecordedInput { Kind = RecordedInputKind.Event, Event = @event, Stage = stage };
     }
 

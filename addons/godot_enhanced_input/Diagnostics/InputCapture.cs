@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Godot;
 
@@ -624,8 +623,8 @@ public sealed class InputCapture
             {
                 ["id"] = c.Id, ["device"] = c.Device, ["control"] = c.Control, ["kind"] = c.Kind.ToString(), ["components"] = c.Components,
                 ["unit"] = c.Unit, ["samples"] = c.Count, ["rate"] = Math.Round(c.Rate, 2), ["rate_kind"] = c.Polled ? "polled" : "measured_arrival",
-                ["min"] = new JsonArray(c.Min.X, c.Min.Y, c.Min.Z), ["max"] = new JsonArray(c.Max.X, c.Max.Y, c.Max.Z),
-                ["mean"] = new JsonArray(c.Mean.X, c.Mean.Y, c.Mean.Z), ["stddev"] = new JsonArray(c.StdDev.X, c.StdDev.Y, c.StdDev.Z),
+                ["min"] = JsonIO.ToArray(c.Min), ["max"] = JsonIO.ToArray(c.Max),
+                ["mean"] = JsonIO.ToArray(c.Mean), ["stddev"] = JsonIO.ToArray(c.StdDev),
             });
         var samples = new List<CapturedSample>();
         CopyLog(samples, filter);
@@ -633,7 +632,7 @@ public sealed class InputCapture
         foreach (var s in samples)
             log.Add(new JsonArray(Math.Round((s.Usec - _startUsec) / 1_000_000.0, 6), s.Channel.Id, s.Value.X, s.Value.Y, s.Value.Z));
         return new JsonObject { ["format"] = 1, ["channels"] = channels, ["log"] = log }
-            .ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+            .ToJsonString(JsonIO.Compact);
     }
 
     /// <summary>Saves the log: CSV when the path ends in ".csv", JSON otherwise.</summary>

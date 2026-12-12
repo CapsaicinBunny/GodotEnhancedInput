@@ -240,16 +240,7 @@ public static class InputSourceJson
     }
 
     private static T ReadEnum<T>(JsonObject json, string name, T? fallback = null) where T : struct, System.Enum
-    {
-        var text = (string)json[name];
-        if (text == null)
-        {
-            if (fallback.HasValue) return fallback.Value;
-            throw new FormatException($"missing {name}");
-        }
-        if (System.Enum.TryParse<T>(text, ignoreCase: false, out var value) && System.Enum.IsDefined(value)) return value;
-        throw new FormatException($"unknown {name} '{text}'");
-    }
+        => JsonIO.RequireEnum(json, name, fallback);
 
     private static int Int(JsonObject json, string name) => IntOr(json, name, SourceKey.AnyDevice);
 
