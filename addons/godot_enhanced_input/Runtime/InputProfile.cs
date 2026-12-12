@@ -59,8 +59,20 @@ public sealed class InputProfile
     /// <summary>Whether an id has an override.</summary>
     public bool HasOverride(string id) => id != null && _overrides.ContainsKey(id);
 
-    /// <summary>The override for an id. <paramref name="source"/> is null when the slot was cleared.</summary>
+    /// <summary>
+    /// The override for an id, as a copy: change it and pass it to <see cref="SetOverride"/> to store it (the profile
+    /// then raises <see cref="Changed"/>). <paramref name="source"/> is null when the slot was cleared.
+    /// </summary>
     public bool TryGetOverride(string id, out InputSource source)
+    {
+        if (!TryPeekOverride(id, out source)) return false;
+        if (source != null) source = (InputSource)source.Duplicate();
+        return true;
+    }
+
+    // The stored source itself, for the runtime's own reads: never handed to game code, which could change it behind
+    // the profile's back (no Changed, no rebuild).
+    internal bool TryPeekOverride(string id, out InputSource source)
     {
         if (id == null) { source = null; return false; }
         return _overrides.TryGetValue(id, out source);

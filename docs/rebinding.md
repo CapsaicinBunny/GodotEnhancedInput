@@ -182,6 +182,12 @@ looks like this:
 Each player has its own profile (`user.Profiles.Current`, never null). Assign a different `InputProfile`
 to switch presets.
 
+A profile owns its overrides. `SetOverride` stores a copy of the source it is given, and `TryGetOverride`, a slot's
+`CurrentSource` and `GetEffectiveSource` hand out copies: changing one changes nothing until it is stored again with
+`SetOverride` or a rebind, which raises `Changed` and rebuilds the bindings. Users that are given the same
+`InputProfile` share its rebinds on purpose (one player on two users, a couch profile); give each user its own
+profile otherwise.
+
 ## Settings screens: apply, undo, cancel
 
 A settings screen usually lets the player try bindings, step back and leave without keeping anything.

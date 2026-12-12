@@ -114,6 +114,13 @@ frame as of the latest completed tick, with its `Tick`, `InputTime`, `Delta` and
 callback during a tick, when the frame is only partly evaluated, it throws (GDScript: null and an error). With `tester.CaptureEveryTick`, the tester keeps one per tick in
 `Captures`, to assert over time or compare two runs; `ClearCaptures()` empties it.
 
+A loop's frame is a live view: `user.Physics` keeps showing the latest physics publication, and the next one changes
+it. `user.Physics.Capture()` (GDScript `user.physics.capture()`) copies that publication instead of the latest tick: what
+the frame reads, with the events and counts since the publication before it, its `Loop` and `Epoch`, and
+`IsPublication` true. The two differ when ticks ran since the loop last published (several ticks in a rendered frame,
+or manual ticking): sample the physics capture for network input or a deterministic check of what physics code saw,
+and `CaptureFrame()` for the runtime's latest state.
+
 A capture is opt-in and allocates; the ordinary reads (`IsTriggered`, `Read`, a frame's `WasPressed`…) do not and
 need none of it. It records what the actions were and does not restore them: a game that rolls back keeps its own
 state, and replays input (a recording) to reach the same actions again.

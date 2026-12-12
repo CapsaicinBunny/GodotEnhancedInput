@@ -139,6 +139,24 @@ public sealed partial class InputFrame : RefCounted
             new EventCounts(entry.Started, entry.Triggered, entry.Completed, entry.Canceled, entry.Dropped));
     }
 
+    /// <summary>
+    /// An immutable copy of this loop's latest publication (<see cref="InputFrameCapture.IsPublication"/>): every
+    /// action's <see cref="GetState"/> as this frame reads it now, with the publication's tick, input time and
+    /// <see cref="Epoch"/>. The frame itself is a live view that the next publication changes; the capture does not
+    /// change. <see cref="InputUser.CaptureFrame"/> captures the latest tick instead, which a loop may not have
+    /// published yet. Opt-in and allocating; a closed user's capture is empty.
+    /// </summary>
+    public InputFrameCapture Capture()
+    {
+        var data = Live;
+        var runtime = _runtime;
+        if (!Reads || runtime == null) return new InputFrameCapture(_owner, 0, 0, 0, null, true, data.Loop, data.Epoch);
+        var actions = new List<ActionSnapshot>();
+        foreach (var state in runtime.GetAllStates()) actions.Add(GetState(state.Action));
+        double time = double.IsNegativeInfinity(data.InputTime) ? 0 : data.InputTime;
+        return new InputFrameCapture(_owner, data.Tick, time, data.Delta, actions, true, data.Loop, data.Epoch);
+    }
+
     // ------------------------------------------------------------------
     //  Input buffering, as of the publication
     // ------------------------------------------------------------------
@@ -220,6 +238,9 @@ public sealed partial class InputFrame : RefCounted
 
     /// <summary>GDScript: the action's state at the publication, with the frame's counts and event log, as a Dictionary.</summary>
     public Godot.Collections.Dictionary get_state(Variant action) => A(action, "get_state") is { } a ? ScriptValues.SnapshotData(GetState(a)) : null;
+
+    /// <summary>GDScript: an immutable copy of this loop's latest publication (<see cref="Capture"/>).</summary>
+    public InputFrameCapture capture() => Capture();
 
     /// <summary>GDScript: <c>Read&lt;bool&gt;</c> at the publication.</summary>
     public bool get_bool(Variant action) { var a = A(action, "get_bool"); return ScriptReads.Get<bool>(a, F(a), "get_bool"); }
@@ -382,6 +403,12 @@ internal sealed class FrameData
 
     public ulong Epoch { get; private set; }
 
+    /// <summary>The player's tick count at the publication.</summary>
+    public ulong Tick { get; set; }
+
+    /// <summary>The player's latest tick delta at the publication.</summary>
+    public double Delta { get; set; }
+
     /// <summary>The player's input time at the publication (input buffering measures windows from it).</summary>
     public double InputTime { get; set; } = double.NegativeInfinity;
 
@@ -475,10 +502,13 @@ internal sealed class FrameData
     }
 
     /// <summary>Publishes the frame's events and facts together.</summary>
-    public void Publish(Dictionary<EnhancedInputAction, ActionState>.ValueCollection states, RawInputState raw, EnhancedInput host, double inputTime)
+    public void Publish(Dictionary<EnhancedInputAction, ActionState>.ValueCollection states, RawInputState raw, EnhancedInput host, double inputTime,
+        ulong tick, double delta)
     {
         BeginPublish();
         InputTime = inputTime;
+        Tick = tick;
+        Delta = delta;
         bool physics = Loop == InputLoop.Physics;
         bool fixedChannels = !raw.HasUnorderedKeyboardMouseValue;
         InputDeviceInfo keyboardMouse = null;

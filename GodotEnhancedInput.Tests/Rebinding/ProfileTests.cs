@@ -58,6 +58,40 @@ public class ProfileTests
     }
 
     [Fact]
+    public void AProfilesOverrides_AreHandedOutAsCopies_SoOnlyItsEditingApiChangesThem()
+    {
+        var profile = new InputProfile();
+        profile.SetOverride("jump_key", InputSource.ForKey(Key.J));
+        int changes = 0;
+        profile.Changed += () => changes++;
+        profile.TryGetOverride("jump_key", out var copy).Should().BeTrue();
+        copy.Key = Key.K;   // a change behind the profile's back would raise nothing
+        profile.TryGetOverride("jump_key", out var again).Should().BeTrue();
+        again.Key.Should().Be(Key.J);
+        again.Should().NotBeSameAs(copy);
+        changes.Should().Be(0);
+        profile.SetOverride("jump_key", copy);   // the way to store it
+        changes.Should().Be(1);
+        profile.TryGetOverride("jump_key", out var stored).Should().BeTrue();
+        stored.Key.Should().Be(Key.K);
+
+        using var rig = new UserRig();
+        var jump = Make.Action("profile_copy_jump");
+        var context = Make.Context("profile_copy");
+        context.Add(jump, InputSource.ForKey(Key.Space)).Rebindable("jump_key");
+        rig.Add(context).Tick();
+        rig.User.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.G));
+        var slot = rig.User.Rebinding.GetSlot("jump_key");
+        slot.IsOverridden.Should().BeTrue();
+        slot.CurrentSource.Key = Key.H;
+        var effective = rig.User.Rebinding.GetEffectiveSource(context.Bindings[0], context);
+        effective.Key.Should().Be(Key.G, "a slot's source is a copy");
+        effective.Key = Key.H;
+        rig.User.Rebinding.GetSlot("jump_key").CurrentSource.Key.Should().Be(Key.G, "so is the effective source");
+        rig.User.Rebinding.GetEffectiveSource(context.Bindings[0], context).Should().NotBeSameAs(effective);
+    }
+
+    [Fact]
     public void Profile_SkipsMalformedEntries_AndKeepsUnknownIds()
     {
         const string text = """

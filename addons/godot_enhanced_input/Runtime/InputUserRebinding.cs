@@ -144,7 +144,10 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     {
         ArgumentNullException.ThrowIfNull(binding);
         ArgumentNullException.ThrowIfNull(context);
-        return _a.Reading is { } runtime ? runtime.GetEffectiveSource(binding, context) : binding.Source;
+        if (_a.Reading is not { } runtime) return binding.Source;
+        var source = runtime.GetEffectiveSource(binding, context);
+        // A profile's override is the profile's: a copy, so a change goes through SetOverride (or a rebind) and is seen.
+        return source == null || ReferenceEquals(source, binding.Source) ? source : (InputSource)source.Duplicate();
     }
 
     /// <summary>Turns the user's next qualifying press into a slot's (or one part's) source. False when the slot is unknown.</summary>

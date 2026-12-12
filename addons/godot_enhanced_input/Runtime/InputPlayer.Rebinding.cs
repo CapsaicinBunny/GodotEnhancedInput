@@ -154,11 +154,11 @@ internal partial class InputPlayer
     private bool TryGetProfileOverride(ActionBinding binding, string rebindId, out InputSource source)
     {
         var profile = Profile;
-        if (profile.TryGetOverride(rebindId, out source)) return true;
+        if (profile.TryPeekOverride(rebindId, out source)) return true;
         var former = binding.RebindFormerIds;
         if (former != null && former.Length > 0 && rebindId == binding.RebindId)
             foreach (var old in former)
-                if (profile.TryGetOverride(old, out source)) return true;
+                if (profile.TryPeekOverride(old, out source)) return true;
         source = null;
         return false;
     }
@@ -231,6 +231,9 @@ internal partial class InputPlayer
                 if (!byId.TryGetValue(rebindId, out var slot))
                 {
                     var current = GetEffectiveSource(binding, context);
+                    bool overridden = TryGetProfileOverride(binding, rebindId, out var stored);
+                    // A slot shows the profile's override as a copy: game code changes it through a rebind, never in place.
+                    if (overridden && stored != null && ReferenceEquals(current, stored)) current = (InputSource)stored.Duplicate();
                     slot = new RebindSlot(rebindId)
                     {
                         DisplayName = string.IsNullOrEmpty(binding.RebindDisplayName) ? binding.Action?.GetDisplayName() ?? rebindId : binding.RebindDisplayName,
@@ -238,7 +241,7 @@ internal partial class InputPlayer
                         Action = binding.Action,
                         DefaultSource = LayoutSource(binding, context),   // the layout's input: resetting a rebind goes back to it
                         CurrentSource = current,
-                        IsOverridden = TryGetProfileOverride(binding, rebindId, out _),
+                        IsOverridden = overridden,
                     };
                     byId[rebindId] = slot;
                     slots.Add(slot);

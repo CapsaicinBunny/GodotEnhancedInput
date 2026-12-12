@@ -1478,6 +1478,8 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public Godot.Vector4 get_vector4(Godot.Variant action)
   public GodotEnhancedInput.ActionSnapshot GetState(GodotEnhancedInput.EnhancedInputAction action)
   public GodotEnhancedInput.ActionValue Read(GodotEnhancedInput.EnhancedInputAction action)
+  public GodotEnhancedInput.InputFrameCapture Capture()
+  public GodotEnhancedInput.InputFrameCapture capture()
   public GodotEnhancedInput.InputLoop Loop { get; }
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
@@ -1520,17 +1522,23 @@ sealed class GodotEnhancedInput.InputFrameCapture : Godot.RefCounted
   public Godot.Collections.Array get_actions()
   public Godot.Collections.Dictionary get_state(Godot.Variant action)
   public GodotEnhancedInput.ActionSnapshot GetState(GodotEnhancedInput.EnhancedInputAction action)
+  public GodotEnhancedInput.InputLoop Loop { get; }
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ActionSnapshot> Actions { get; }
+  public bool IsPublication { get; }
+  public bool is_publication()
   public double Delta { get; }
   public double InputTime { get; }
   public double get_delta()
   public double get_input_time()
+  public int get_loop()
+  public long get_epoch()
   public long get_tick()
   public override string ToString()
   public string ToText()
   public string to_text()
+  public ulong Epoch { get; }
   public ulong Tick { get; }
 static class GodotEnhancedInput.InputGlyphs
   public const int MaxCachedStrips = 2048
