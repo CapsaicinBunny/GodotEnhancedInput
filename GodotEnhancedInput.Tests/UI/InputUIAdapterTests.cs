@@ -252,6 +252,15 @@ public sealed class InputUIAdapterTests
         try
         {
             rig.Tick();
+            rig.User.Feed(Rig.KeyEvent(Key.Down, true));   // held through the change
+            rig.Tick();
+            adapter.ContextPriority = 50;
+            rig.User.GetContextPriority(adapter.Context).Should().Be(50);
+            rig.Tick();
+            rig.User.IsInputDown(navigate).Should().BeTrue("a key held through a priority change still counts");
+            rig.User.Feed(Rig.KeyEvent(Key.Down, false));
+            rig.Tick();
+
             adapter.ContextPriority = -10;   // below gameplay: it blocks nothing any more
             rig.User.Feed(Rig.KeyEvent(Key.Up, true));
             rig.Tick();
@@ -370,6 +379,17 @@ public sealed class InputUIAdapterTests
         menu.Adapter.Focused.Should().BeSameAs(menu.Buttons[2], "remembered while closed");
         menu.Root.GetViewport().GuiGetFocusOwner().Should().BeSameAs(menu.Buttons[2]);
         highlight.Visible.Should().BeTrue();
+
+        // The focused control itself hidden while the menu opens and closes: one wait for it, not one per opening.
+        menu.Buttons[2].Visible = false;
+        for (int i = 0; i < 5; i++)
+        {
+            menu.Root.Visible = false;
+            menu.Root.Visible = true;
+        }
+        menu.Buttons[2].GetSignalConnectionList(CanvasItem.SignalName.VisibilityChanged).Count.Should().BeLessThanOrEqualTo(1);
+        menu.Buttons[2].Visible = true;
+        menu.Adapter.Focused.Should().BeSameAs(menu.Buttons[2]);
 
         menu.Adapter.RememberFocus = false;
         menu.Root.Visible = false;

@@ -118,7 +118,17 @@ public partial class InputUIAdapter : Node
         {
             if (_contextPriority == value) return;
             _contextPriority = value;
-            if (_hold != null && _heldPriority != value) ReleaseContext();
+            if (_hold != null && _heldPriority != value)
+            {
+                // Held again at the new priority, taking keys held now as they are: a direction held through the
+                // change keeps navigating (only opening the menu ignores what was already held).
+                ReleaseContext();
+                if (_bound != null && _bound.IsOpen && _context != null)
+                {
+                    _hold = _bound.PushContext(_context, value);
+                    _heldPriority = value;
+                }
+            }
             Refresh();
         }
     }
@@ -290,6 +300,7 @@ public partial class InputUIAdapter : Node
     /// <inheritdoc/>
     public override void _ExitTree()
     {
+        StopWaiting();
         Unbind();
         WatchUserNode(stop: true);
         WatchRoot(stop: true);
@@ -386,7 +397,31 @@ public partial class InputUIAdapter : Node
         var kept = _focused;
         if (kept == null || !IsInstanceValid(kept) || !InRoot(kept)) return;
         if (kept.IsVisibleInTree()) GiveBack(kept);
-        else kept.Connect(CanvasItem.SignalName.VisibilityChanged, Callable.From(() => GiveBack(kept)), (uint)ConnectFlags.OneShot);
+        else if (_waitingToShow != kept)
+        {
+            // One wait at a time, however often the menu opens while the control itself is hidden.
+            StopWaiting();
+            _waitingToShow = kept;
+            _onWaitingShown = Callable.From(OnWaitingShown);
+            kept.Connect(CanvasItem.SignalName.VisibilityChanged, _onWaitingShown, (uint)ConnectFlags.OneShot);
+        }
+    }
+
+    private Control _waitingToShow;
+    private Callable _onWaitingShown;
+
+    private void OnWaitingShown()
+    {
+        var kept = _waitingToShow;
+        _waitingToShow = null;
+        if (kept != null) GiveBack(kept);
+    }
+
+    private void StopWaiting()
+    {
+        if (_waitingToShow != null && IsInstanceValid(_waitingToShow) && _waitingToShow.IsConnected(CanvasItem.SignalName.VisibilityChanged, _onWaitingShown))
+            _waitingToShow.Disconnect(CanvasItem.SignalName.VisibilityChanged, _onWaitingShown);
+        _waitingToShow = null;
     }
 
     private void GiveBack(Control kept)
