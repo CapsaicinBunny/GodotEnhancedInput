@@ -48,6 +48,13 @@ public sealed partial class RawInputState
 
     private static readonly System.Func<ulong> EngineClock = Time.GetTicksUsec;
 
+    /// <summary>
+    /// When non-zero, the moment (microseconds on <see cref="Clock"/>) the changes written now arrived, instead of the
+    /// clock's reading: a backend that knows when the hardware reported a change (see
+    /// <see cref="InputBackend.SetControl(string, int, string, Vector4, ulong)"/>).
+    /// </summary>
+    public ulong ArrivalOverride { get; set; }
+
     /// <summary>When set (not NaN), changes are placed at this fraction of the coming tick instead of by their arrival time (replays).</summary>
     public double FractionOverride { get; set; } = double.NaN;
 

@@ -27,6 +27,8 @@
       items:
         - name: Sources and devices
           href: sources-and-devices.md
+        - name: Writing a backend
+          href: backends.md
         - name: Structured values
           href: structured-values.md
         - name: Modifiers

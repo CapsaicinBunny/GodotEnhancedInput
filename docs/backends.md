@@ -1,0 +1,157 @@
+# Writing a backend
+
+An `InputBackend` brings in hardware that Godot does not deliver as keyboard, mouse or joypad input: a wheel or
+flight stick read through a vendor library, XR trackers, an eye tracker, network or replay input. It registers
+devices, writes the values of their named controls, and receives vibration and force feedback for them. Bindings read
+those controls with `DeviceControl` sources (`@wheel:steering`), and routes give the devices to users like pads
+([sources and devices](sources-and-devices.md#backends)). This page is the contract a backend can rely on, and the
+one it must keep.
+
+## Lifecycle
+
+| When | What the host does |
+|---|---|
+| `EnhancedInput.AddBackend(backend)` | sets `backend.System` and calls `Attached()`. If `Attached` throws, the backend is removed again (its devices disconnected) and the exception is rethrown. A backend belongs to one host at a time. |
+| Every host tick | before any user is ticked: runs what the backend [posted](#threads), then calls `Poll(delta)`. An exception from `Poll` is reported with `GD.PushError`; the other backends are still polled, and this one is polled again next tick. A backend may remove itself from `Poll`. |
+| Every input event | `HandleEvent(event)`, once per event, before the users see it. Return true when the event was the backend's own (MIDI): the users then do not get it. |
+| Haptics | `Rumble(device, weak, strong, seconds)`, `Rumble(..., frequency)` and `SetForceFeedback(device, force)` for its devices, when the user that owns the device plays them. |
+| `EnhancedInput.RemoveBackend(backend)` | disconnects each of its devices (actions reading them end), forgets its indices, calls `Detached()`, clears `System` and drops what it posted and the host has not run yet. Freeing the host does the same, after stopping force feedback on its devices. |
+
+`Attached` usually registers the devices already plugged in; `Detached` closes the vendor library.
+
+## Threads
+
+Every member of a backend is called on the main thread: the thread that ticks the host. The protected methods that
+register devices and write controls (`AddDevice`, `RemoveDevice`, `SetControl`, `SetPose`, `SetSkeleton`,
+`SetCustom`, `SetDeviceFeatures` and the `Clear…` methods) must be called from that thread too, from `Poll`,
+`HandleEvent` or another main-thread callback. Nothing in the host is locked, so a write from another thread races
+with a tick.
+
+A backend that reads hardware on a thread of its own (a driver's callback, a socket) hands its readings over with
+`Post(action)`. `Post` is safe from any thread. The action runs on the main thread when the host next polls the
+backend, just before `Poll`, in the order posted. A failing action is reported and the others still run; one posted
+from a posted action waits for the next poll.
+
+Posting is open only while the backend is attached: from `AddBackend` (`Attached` included) until `RemoveBackend`.
+What is posted outside that, and what is still waiting when the backend is removed, is dropped, so a reading taken
+during one attachment never runs during the next, even if the backend is added again at once.
+
+Stop your threads in `Detached`, and wait for them (join them) before it returns. Posting cannot tell an old
+attachment's thread from a new one: a thread still running after `Detached` returns could post into the next
+attachment if the backend is added again.
+
+```csharp
+public override void Attached()
+{
+    _running = true;
+    _reader = new Thread(ReadLoop) { IsBackground = true };
+    _reader.Start();
+}
+
+public override void Detached()
+{
+    _running = false;   // ReadLoop checks it (a volatile field) and returns
+    _reader.Join();     // no post from this attachment after this
+}
+```
+
+While attached, nothing posted is dropped, however much waits. A thread that posts faster than the host polls (a
+1 kHz device in a 60 Hz game) builds a backlog: `PendingPosts` says how many actions wait, and a poll that finds more
+than 4,096 warns once. Post every change of a button, so no press is lost, and only the latest value of a continuous
+control, or let the readings pile up in your own buffer and post one action that writes them all.
+
+```csharp
+// On the driver's thread.
+void OnDriverReport(float steering, ulong timestampUsec)
+    => Post(() => SetControl("wheel", 0, "steering", steering, timestampUsec));
+```
+
+A backend that only reads in `Poll` needs no `Post`.
+
+## Time
+
+A control written during `Poll` arrives when it is written: just before the users are ticked. A user that places
+changes by their arrival (`UseEventTimes`, on unless the host is ticked manually) evaluates time up to each change,
+so a press and a release written in the same poll would be no time apart.
+
+When the hardware says when a change happened, pass it: `SetControl(type, index, control, value, timestampUsec)`,
+in microseconds on Godot's monotonic clock (`Time.GetTicksUsec`). The change is then placed within the tick at that
+moment, and its sample carries that time. A moment before the tick's start counts as the start, so a stale timestamp
+never moves input into the past. Convert the device's own clock to Godot's once, when it connects (the difference
+between the two readings), rather than for every report.
+
+Timestamps place changes in time; they never reorder them. A tick takes changes in the order they were written, and a
+change whose timestamp is earlier than the one before it happens at that one's moment, not before it. Recordings keep
+that order and those moments, so a replay gives the same events. Write changes in the order the hardware reported
+them.
+
+Within one tick, an analog control keeps its turning points (see `AnalogSampling` in
+[sources and devices](sources-and-devices.md)), so writing every report, rather than only the latest, keeps a quick
+squeeze and release visible.
+
+## Units and ranges
+
+| Control | Write | Value |
+|---|---|---|
+| Button | `SetControl(..., float)` | 0 released, 1 pressed (or the pressure, 0…1, for an analog button) |
+| Axis | `SetControl(..., float)` | −1…1 for a centred axis (a stick, a wheel), 0…1 for one that rests at an end (a pedal, a trigger) |
+| Vector | `SetControl(..., Vector2/Vector3/Vector4)` | each component as an axis; a position in the unit the device describes (a gaze point: 0…1 of the screen) |
+| Rotation | `SetControl(..., Quaternion)` | stored as x, y, z, w |
+| Tracked value | `SetTrackedControl` / `ClearControl` | counts as input while it has a value, even at the origin or the identity; cleared when tracking is lost (actions end with `TrackingLost`) |
+| Pose, skeleton, custom value | `SetPose`, `SetSkeleton`, `SetCustom` and their `Clear…` | one whole sample, never half of one |
+
+An untracked control at zero is released. Write normalized values: the host does not rescale backend controls. Say
+what the controls are in `DescribeDevice` (below): each `InputControlDescriptor` gives its value kind, range
+(`Minimum`, `Maximum`) and `Unit`.
+
+## Identity
+
+`AddDevice(type, index, name, guid)` registers a device and returns its `InputDeviceInfo`:
+
+- **`index`** is the backend's own number for the device, the one it passes to every write. When another backend uses
+  the same type and index, the device gets another runtime index (`InputDeviceInfo.Index`, the one bindings and
+  channels see), and the backend keeps using its own.
+- **`guid`** identifies the hardware. With one, the device's id is `type:guid` and stays the same across reconnections,
+  runs and backends: profiles, saved routes and assignments find it again. Without one, the id is `type:index`.
+- **Namespaces**: when another live backend already has the id, the new device gets `type:namespace:guid` (then
+  `#2`, `#3`…), from `InputBackend.Namespace` (the class name by default). Override `Namespace` to keep ids stable when
+  the class is renamed.
+- **Reconnecting**: `AddDevice` with the same type, index and guid after `RemoveDevice` brings back the same record
+  (`ConnectionCount` goes up), owned by the same user. A device that reconnects through a replacement backend is taken
+  over by it. Writes for a device that was removed, or that another backend took over, are ignored.
+
+## Capabilities and discovery
+
+- **Features**: `AddDevice(type, index, name, guid, features)` says what a device has (`ControllerFeatures.Rumble`,
+  `Light`, `MotionSensors`…) as it connects, so `DeviceConnectionChanged` handlers see it; they are reported as
+  `InputDeviceInfo.HardwareFeatures`, `CanVibrate`, `HasLight` and `HasMotionSensors`. A backend device has none until
+  its backend says so. `SetDeviceFeatures(type, index, features)` changes them later; no event says so.
+- **Controls**: override `DescribeDevice(device)` to return an `InputDeviceLayout`. It is the device's
+  `InputDeviceInfo.Layout`, which tools and rebinding menus list; `InputControlDescriptor.CreateSource()`
+  makes a binding's source from one.
+- **Rebinding capture** (`user.Rebinding.StartCapture`) listens to keyboard, mouse and joypad events. It does not
+  capture backend controls yet: a menu offers the controls of the device's layout instead.
+- **Profiles**: a `DeviceProfile` matched by name or guid sets the device's role and display name. Its axis
+  calibration and inversion apply to joypad axes; calibrate a backend control in the backend, or with a
+  `CalibrationModifier` on the binding.
+
+## Output
+
+Vibration and force feedback go to the devices of the user that plays them: `user.Haptics.Rumble` reaches
+`Rumble` for each backend device the user owns, and `SetForceFeedback` likewise. Ignore a request a device cannot
+do. Motor commands are repeated while they last (`user.Haptics.RefreshSeconds`), so a backend may let each one expire
+on its own.
+
+A backend device that no user's route takes still reaches the host: a control pushed past halfway raises
+`UnclaimedDeviceUsed`, for a "press a button to join" screen.
+
+## Recording and replay
+
+Control writes are recorded with a user's input and replayed with it; while a replay plays, live input from backends
+is ignored for that user. A backend needs nothing extra for either.
+
+## Built-in backends
+
+`XRInputBackend`, `EyeTrackerBackend` and `MidiInputBackend` follow this contract and are good examples: XR polls
+Godot's trackers and commits poses, the eye tracker wraps a vendor SDK behind `IEyeTracker`, and MIDI reads Godot's
+MIDI events in `HandleEvent` ([sources and devices](sources-and-devices.md#xr)).

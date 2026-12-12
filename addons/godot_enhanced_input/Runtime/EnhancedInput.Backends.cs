@@ -15,6 +15,7 @@ public partial class EnhancedInput
         if (backend.System != null) throw new InvalidOperationException("The backend is already attached to an input host.");
         backend.System = this;
         _backends.Add(backend);
+        backend.OpenPosts();
         try { backend.Attached(); }
         catch
         {
@@ -52,7 +53,11 @@ public partial class EnhancedInput
             foreach (var key in _runtimeIndex.Keys.Where(key => key.Backend == backend).ToArray())
                 _runtimeIndex.Remove(key);
             try { backend.Detached(); }
-            finally { backend.System = null; }
+            finally
+            {
+                backend.System = null;
+                backend.DropPosted();
+            }
         }
     }
 
@@ -80,7 +85,7 @@ public partial class EnhancedInput
         return false;
     }
 
-    internal InputDeviceInfo RegisterCustomDevice(InputBackend backend, string deviceType, int index, string name, string guid)
+    internal InputDeviceInfo RegisterCustomDevice(InputBackend backend, string deviceType, int index, string name, string guid, ControllerFeatures? features)
     {
         EnsureBuiltinDevices();
         guid ??= string.Empty;
@@ -127,6 +132,7 @@ public partial class EnhancedInput
         if (reconnect) device.ConnectionCount++;
         device.Profile = FindProfile(name, guid);
         device.Role = device.Profile?.Role ?? GuessCustomRole(deviceType, name);
+        if (features.HasValue) ApplyFeatures(device, features.Value);   // before anyone hears of the device
         if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: a handler finds the device its users'
         RaiseDeviceConnectionChanged(device, true);
         if (reconnect) DeviceCame(device);
@@ -183,10 +189,25 @@ public partial class EnhancedInput
     public void SetDeviceControl(string deviceType, int index, string control, Vector4 value)
         => RouteDeviceControl(deviceType, index, control, value, tracked: false, clear: false);
 
-    internal void SetDeviceControl(InputBackend backend, string deviceType, int index, string control, Vector4 value, bool tracked)
+    internal void SetDeviceControl(InputBackend backend, string deviceType, int index, string control, Vector4 value, bool tracked, ulong arrivedUsec = 0)
     {
         int runtime = RuntimeIndexOf(backend, deviceType, index);
-        if (IsCurrentDeviceOf(backend, deviceType, runtime)) RouteDeviceControl(deviceType, runtime, control, value, tracked, clear: false);
+        if (IsCurrentDeviceOf(backend, deviceType, runtime)) RouteDeviceControl(deviceType, runtime, control, value, tracked, clear: false, arrivedUsec);
+    }
+
+    // What one of a backend's devices has (vibration, light, motion sensors), as the backend says.
+    internal void SetCustomDeviceFeatures(InputBackend backend, string deviceType, int index, ControllerFeatures features)
+    {
+        var device = GetCustomDevice(deviceType, RuntimeIndexOf(backend, deviceType, index));
+        if (IsCurrentDeviceOf(backend, device)) ApplyFeatures(device, features);
+    }
+
+    private static void ApplyFeatures(InputDeviceInfo device, ControllerFeatures features)
+    {
+        device.HardwareFeatures = features;
+        device.CanVibrate = (features & (ControllerFeatures.Rumble | ControllerFeatures.TriggerRumble | ControllerFeatures.HDHaptics)) != 0;
+        device.HasLight = (features & ControllerFeatures.Light) != 0;
+        device.HasMotionSensors = (features & ControllerFeatures.MotionSensors) != 0;
     }
 
     internal void ClearDeviceControl(InputBackend backend, string deviceType, int index, string control)
@@ -271,7 +292,7 @@ public partial class EnhancedInput
     private bool IsCurrentDeviceOf(InputBackend backend, InputDeviceInfo device)
         => device != null && device.IsDeviceConnected && (backend == null || device.Backend == backend && _backends.Contains(backend));
 
-    private void RouteDeviceControl(string deviceType, int runtime, string control, Vector4 value, bool tracked, bool clear)
+    private void RouteDeviceControl(string deviceType, int runtime, string control, Vector4 value, bool tracked, bool clear, ulong arrivedUsec = 0)
     {
         var device = GetCustomDevice(deviceType, runtime);
         var targets = RecipientsOf(device);
@@ -285,7 +306,7 @@ public partial class EnhancedInput
         {
             if (!state.IsOpen) continue;
             if (clear) state.Runtime.ClearDeviceControl(key);
-            else state.Runtime.ReceiveDeviceControl(key, value, tracked);
+            else state.Runtime.ReceiveDeviceControl(key, value, tracked, arrivedUsec);
         }
     }
 
@@ -299,6 +320,8 @@ public partial class EnhancedInput
         {
             foreach (var backend in _pollingBackends)
             {
+                if (!_backends.Contains(backend)) continue;
+                backend.RunPosted();   // what its own threads handed over, on this thread, just before it polls
                 if (!_backends.Contains(backend)) continue;
                 try { backend.Poll(delta); }
                 catch (Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed: {e}"); }

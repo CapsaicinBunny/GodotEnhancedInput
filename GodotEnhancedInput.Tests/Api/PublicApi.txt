@@ -2209,16 +2209,22 @@ sealed class GodotEnhancedInput.InjectionHandle : Godot.RefCounted
 abstract class GodotEnhancedInput.InputBackend
   protected .ctor()
   protected GodotEnhancedInput.InputDeviceInfo AddDevice(string deviceType, int index, string name, string guid = null)
+  protected GodotEnhancedInput.InputDeviceInfo AddDevice(string deviceType, int index, string name, string guid, GodotEnhancedInput.ControllerFeatures features)
+  protected int PendingPosts { get; }
   protected void ClearControl(string deviceType, int index, string control)
   protected void ClearCustom(string deviceType, int index, string control)
   protected void ClearPose(string deviceType, int index, string poseName)
   protected void ClearSkeleton(string deviceType, int index, string name)
+  protected void Post(System.Action write)
   protected void RemoveDevice(string deviceType, int index)
   protected void SetControl(string deviceType, int index, string control, Godot.Quaternion value)
   protected void SetControl(string deviceType, int index, string control, Godot.Vector3 value)
   protected void SetControl(string deviceType, int index, string control, Godot.Vector4 value)
+  protected void SetControl(string deviceType, int index, string control, Godot.Vector4 value, ulong timestampUsec)
   protected void SetControl(string deviceType, int index, string control, float value)
+  protected void SetControl(string deviceType, int index, string control, float value, ulong timestampUsec)
   protected void SetCustom(string deviceType, int index, string control, in GodotEnhancedInput.ActionValue sample)
+  protected void SetDeviceFeatures(string deviceType, int index, GodotEnhancedInput.ControllerFeatures features)
   protected void SetPose(string deviceType, int index, string poseName, in GodotEnhancedInput.InputPose pose)
   protected void SetSkeleton(string deviceType, int index, string name, GodotEnhancedInput.InputSkeleton skeleton)
   protected void SetTrackedControl(string deviceType, int index, string control, Godot.Quaternion value)
@@ -4475,6 +4481,7 @@ sealed class GodotEnhancedInput.RawInputState
   public int ReleaseStuck()
   public object PayloadOf(in GodotEnhancedInput.SourceKey key)
   public uint SequenceOf(in GodotEnhancedInput.SourceKey key)
+  public ulong ArrivalOverride { get; set; }
   public ulong PressOrder(in GodotEnhancedInput.SourceKey key)
   public ulong StampOf(in GodotEnhancedInput.SourceKey key)
   public ulong StampOverride { get; set; }
