@@ -136,6 +136,21 @@ public sealed partial class InputScope : RefCounted
     public VirtualControlHandle HoldVirtualControl(string name, Quaternion value) => HoldVirtualControl(name, ActionValue.FromQuaternion(value));
 
     /// <summary>
+    /// Plays a haptic effect on every device of the user's (<see cref="InputUserHaptics.Play(HapticEffect, float, bool)"/>)
+    /// and stops it when the scope ends if it still plays: a looping effect cannot outlive the node that started it.
+    /// </summary>
+    public HapticHandle PlayHaptic(HapticEffect effect, float strength = 1f, bool loop = false)
+        => Live.Keep(_user != null ? _user.View().Haptics.Play(effect, strength, loop) : _runtime.PlayHaptic(effect, strength, SourceKey.AnyDevice, loop));
+
+    /// <summary>Plays a haptic effect on one device of the user's until it finishes or the scope ends (null when the device is skipped).</summary>
+    public HapticHandle PlayHaptic(HapticEffect effect, InputDeviceInfo device, float strength = 1f, bool loop = false)
+    {
+        _ = Live;
+        if (_user == null) throw new InvalidOperationException("A player's scope plays on its devices: pass no device.");
+        return Keep(_user.View().Haptics.Play(effect, device, strength, loop));
+    }
+
+    /// <summary>
     /// Keeps a handle, a subscription or anything disposable in the scope: released (or disposed) with it. Kept after
     /// the scope ended, it is released at once.
     /// </summary>
@@ -204,6 +219,7 @@ public sealed partial class InputScope : RefCounted
             case InputScope scope: scope.ReleaseCore(); break;
             case InjectionHandle injection: injection.End(null); break;     // released, the wrapper kept
             case VirtualControlHandle hold: hold.End(null); break;
+            case HapticHandle haptic: haptic.Stop(); break;
             case IDisposable disposable: disposable.Dispose(); break;
         }
         return false;
@@ -274,6 +290,10 @@ public sealed partial class InputScope : RefCounted
     /// <summary>GDScript: holds a virtual control (see <see cref="InputUser.hold_virtual_control"/>) until the scope ends.</summary>
     public VirtualControlHandle hold_virtual_control(string name, Variant value)
         => ForUser("hold_virtual_control", default) is { } user ? Keep(user.hold_virtual_control(name, value)) : null;
+
+    /// <summary>GDScript: plays a haptic effect on every device of the user's until it finishes or the scope ends (see <see cref="InputUserHaptics.play"/>).</summary>
+    public HapticHandle play_haptic(HapticEffect effect, float strength, bool loop)
+        => ForUser("play_haptic", default) is { } user ? Keep(user.Haptics.play(effect, strength, loop)) : null;
 
     /// <summary>GDScript: releases everything in the scope (<see cref="Release"/>).</summary>
     public void release()
