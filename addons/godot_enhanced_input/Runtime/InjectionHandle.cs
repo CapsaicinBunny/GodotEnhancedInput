@@ -71,19 +71,19 @@ public sealed partial class InjectionHandle : RefCounted
     public bool Update(Vector4 value) => Live.Injects && Update(FromNumbers(_action, value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
-    public bool Update(bool value) => Update(new Vector4(value ? 1f : 0f, 0f, 0f, 0f));
+    public bool Update(bool value) => Update(Lanes.Of(value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
-    public bool Update(float value) => Update(new Vector4(value, 0f, 0f, 0f));
+    public bool Update(float value) => Update(Lanes.Of(value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
-    public bool Update(Vector2 value) => Update(new Vector4(value.X, value.Y, 0f, 0f));
+    public bool Update(Vector2 value) => Update(Lanes.Of(value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
-    public bool Update(Vector3 value) => Update(new Vector4(value.X, value.Y, value.Z, 0f));
+    public bool Update(Vector3 value) => Update(Lanes.Of(value));
 
     /// <inheritdoc cref="Update(Vector4)"/>
-    public bool Update(Quaternion value) => Update(ActionValue.FromQuaternion(value));
+    public bool Update(Quaternion value) => Update(Lanes.Of(value));
 
     /// <summary>
     /// Stops injecting (once): the action ends as when its input is let go, unless another contributor still holds it.

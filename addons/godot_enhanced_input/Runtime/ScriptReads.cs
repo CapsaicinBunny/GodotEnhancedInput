@@ -72,11 +72,11 @@ internal static class ScriptReads
         numbers = Vector4.Zero;
         switch (value.VariantType)
         {
-            case Variant.Type.Bool: numbers = new Vector4(value.AsBool() ? 1f : 0f, 0f, 0f, 0f); return true;
+            case Variant.Type.Bool: numbers = Lanes.Of(value.AsBool()); return true;
             case Variant.Type.Int:
-            case Variant.Type.Float: numbers = new Vector4((float)value.AsDouble(), 0f, 0f, 0f); return true;
-            case Variant.Type.Vector2: var v2 = value.AsVector2(); numbers = new Vector4(v2.X, v2.Y, 0f, 0f); return true;
-            case Variant.Type.Vector3: var v3 = value.AsVector3(); numbers = new Vector4(v3.X, v3.Y, v3.Z, 0f); return true;
+            case Variant.Type.Float: numbers = Lanes.Of((float)value.AsDouble()); return true;
+            case Variant.Type.Vector2: numbers = Lanes.Of(value.AsVector2()); return true;
+            case Variant.Type.Vector3: numbers = Lanes.Of(value.AsVector3()); return true;
             case Variant.Type.Vector4: numbers = value.AsVector4(); return true;
             case Variant.Type.Quaternion: rotation = value.AsQuaternion(); return true;
             default: return false;

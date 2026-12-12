@@ -758,7 +758,7 @@ internal partial class InputPlayer : Node, ISourceReader
                         StopInjectingCore(action);
                         _heldByActionEvents.Remove(action);
                     }
-                    else if (FromNumbers(action, new Vector4(actionEvent.Strength, 0f, 0f, 0f)) is { } injected)
+                    else if (FromNumbers(action, Lanes.Of(actionEvent.Strength)) is { } injected)
                     {
                         StartInjectingCore(action, injected);
                         _heldByActionEvents.Add(action);
@@ -886,16 +886,16 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Sets a named virtual control.</summary>
-    public void SetVirtualControl(string name, Vector3 value) => SetVirtualControl(name, new Vector4(value.X, value.Y, value.Z, 0f));
+    public void SetVirtualControl(string name, Vector3 value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Sets a named virtual control to a rotation (stored as x, y, z, w).</summary>
-    public void SetVirtualControl(string name, Quaternion value) => SetVirtualControl(name, ActionValue.FromQuaternion(value));
+    public void SetVirtualControl(string name, Quaternion value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Sets a named virtual control.</summary>
-    public void SetVirtualControl(string name, Vector2 value) => SetVirtualControl(name, new Vector4(value.X, value.Y, 0f, 0f));
+    public void SetVirtualControl(string name, Vector2 value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Sets a named virtual control.</summary>
-    public void SetVirtualControl(string name, float value) => SetVirtualControl(name, new Vector4(value, 0f, 0f, 0f));
+    public void SetVirtualControl(string name, float value) => SetVirtualControl(name, Lanes.Of(value));
 
     /// <summary>
     /// Sets a virtual control to zero as cut off (not released): release-based triggers do not fire. Every handle holding
@@ -917,10 +917,10 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Adds to a named virtual control for the next tick only.</summary>
-    public void AddToVirtualControl(string name, Vector3 delta) => AddToVirtualControl(name, new Vector4(delta.X, delta.Y, delta.Z, 0f));
+    public void AddToVirtualControl(string name, Vector3 delta) => AddToVirtualControl(name, Lanes.Of(delta));
 
     /// <summary>Adds to a named virtual control for the next tick only.</summary>
-    public void AddToVirtualControl(string name, Vector2 delta) => AddToVirtualControl(name, new Vector4(delta.X, delta.Y, 0f, 0f));
+    public void AddToVirtualControl(string name, Vector2 delta) => AddToVirtualControl(name, Lanes.Of(delta));
 
     /// <summary>
     /// Forgets all raw input. Held actions end on the next tick as cut off (<see cref="ActionEvents.Canceled"/>

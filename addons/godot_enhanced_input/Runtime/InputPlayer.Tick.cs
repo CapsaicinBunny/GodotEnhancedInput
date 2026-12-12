@@ -292,8 +292,8 @@ internal partial class InputPlayer
         Raw.BeginSample(++_poseSequence);
         try
         {
-            ReceiveChannel(originKey, new Vector4(ray.Value.Origin.X, ray.Value.Origin.Y, ray.Value.Origin.Z, 0f));
-            ReceiveChannel(directionKey, new Vector4(ray.Value.Direction.X, ray.Value.Direction.Y, ray.Value.Direction.Z, 0f));
+            ReceiveChannel(originKey, Lanes.Of(ray.Value.Origin));
+            ReceiveChannel(directionKey, Lanes.Of(ray.Value.Direction));
         }
         finally
         {

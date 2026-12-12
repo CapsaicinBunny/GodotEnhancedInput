@@ -105,35 +105,35 @@ public sealed partial class InputScope : RefCounted
     }
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
-    public InjectionHandle BeginInjection(EnhancedInputAction action, bool value) => BeginInjection(action, new Vector4(value ? 1f : 0f, 0f, 0f, 0f));
+    public InjectionHandle BeginInjection(EnhancedInputAction action, bool value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
-    public InjectionHandle BeginInjection(EnhancedInputAction action, float value) => BeginInjection(action, new Vector4(value, 0f, 0f, 0f));
+    public InjectionHandle BeginInjection(EnhancedInputAction action, float value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
-    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector2 value) => BeginInjection(action, new Vector4(value.X, value.Y, 0f, 0f));
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector2 value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
-    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector3 value) => BeginInjection(action, new Vector4(value.X, value.Y, value.Z, 0f));
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector3 value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
-    public InjectionHandle BeginInjection(EnhancedInputAction action, Quaternion value) => BeginInjection(action, ActionValue.FromQuaternion(value));
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Quaternion value) => BeginInjection(action, Lanes.Of(value));
 
     /// <summary>Holds a virtual control (<see cref="InputUser.HoldVirtualControl(string, Vector4)"/>) until the scope ends.</summary>
     public VirtualControlHandle HoldVirtualControl(string name, Vector4 value)
         => Live.Keep(_user != null ? _user.View().HoldVirtualControl(name, value) : _runtime.HoldVirtualControl(name, value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
-    public VirtualControlHandle HoldVirtualControl(string name, float value) => HoldVirtualControl(name, new Vector4(value, 0f, 0f, 0f));
+    public VirtualControlHandle HoldVirtualControl(string name, float value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
-    public VirtualControlHandle HoldVirtualControl(string name, Vector2 value) => HoldVirtualControl(name, new Vector4(value.X, value.Y, 0f, 0f));
+    public VirtualControlHandle HoldVirtualControl(string name, Vector2 value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
-    public VirtualControlHandle HoldVirtualControl(string name, Vector3 value) => HoldVirtualControl(name, new Vector4(value.X, value.Y, value.Z, 0f));
+    public VirtualControlHandle HoldVirtualControl(string name, Vector3 value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
-    public VirtualControlHandle HoldVirtualControl(string name, Quaternion value) => HoldVirtualControl(name, ActionValue.FromQuaternion(value));
+    public VirtualControlHandle HoldVirtualControl(string name, Quaternion value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <summary>
     /// Keeps a handle, a subscription or anything disposable in the scope: released (or disposed) with it. Kept after

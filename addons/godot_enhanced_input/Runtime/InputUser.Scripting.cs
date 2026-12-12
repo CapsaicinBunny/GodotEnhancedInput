@@ -500,7 +500,7 @@ public sealed partial class InputUser : IScriptActionReader
             GD.PushError($"[GodotEnhancedInput] hold_virtual_control: expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
             return null;
         }
-        return HoldVirtualControl(name, rotation is { } r ? ActionValue.FromQuaternion(r) : numbers);
+        return HoldVirtualControl(name, rotation is { } r ? Lanes.Of(r) : numbers);
     }
 
     /// <summary>GDScript: cuts off everything the user holds (canceled with Cleared).</summary>
