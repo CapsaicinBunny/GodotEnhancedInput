@@ -122,13 +122,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>Sets the light of one of the user's pads. False when it is not a connected pad of the user's.</summary>
     [UserChange]
-    public bool SetLight(Color color, InputDeviceInfo device)
-    {
-        var runtime = OnDevice(device, out var pad);
-        if (pad is not { } index) return false;
-        runtime.SetJoypadLight(color, index);
-        return true;
-    }
+    public bool SetLight(Color color, InputDeviceInfo device) => OnPad(device, (runtime, pad) => runtime.SetJoypadLight(color, pad));
 
     /// <summary>Sets the adaptive resistance of a trigger on every pad of the user's that has one.</summary>
     [UserChange]
@@ -138,12 +132,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// <summary>Sets the adaptive resistance of a trigger on one of the user's pads. False when it is not a connected pad of the user's.</summary>
     [UserChange]
     public bool SetTriggerResistance(TriggerSide side, TriggerResistance resistance, InputDeviceInfo device)
-    {
-        var runtime = OnDevice(device, out var pad);
-        if (pad is not { } index) return false;
-        runtime.SetTriggerResistance(side, resistance, index);
-        return true;
-    }
+        => OnPad(device, (runtime, pad) => runtime.SetTriggerResistance(side, resistance, pad));
 
     /// <summary>Vibrates the handheld device the game runs on (a phone), if the user has the touchscreen.</summary>
     [UserChange]
@@ -158,13 +147,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// joypad of the user's.
     /// </summary>
     [UserChange]
-    public bool SetForceFeedback(ForceFeedback force, InputDeviceInfo device)
-    {
-        var runtime = OnDevice(device, out var pad);
-        if (pad is not { } index) return false;
-        runtime.SetForceFeedback(force, index);
-        return true;
-    }
+    public bool SetForceFeedback(ForceFeedback force, InputDeviceInfo device) => OnPad(device, (runtime, pad) => runtime.SetForceFeedback(force, pad));
 
     // The runtime a command for one device goes through, with the device's pad index when it is a pad the user may use
     // (null otherwise). A closed user rejects the change before its arguments are looked at.
@@ -174,6 +157,15 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
         ArgumentNullException.ThrowIfNull(device);
         pad = PadOf(runtime, device);
         return runtime;
+    }
+
+    // A command only a pad takes: sent when the device is one the user may use, else false.
+    private bool OnPad(InputDeviceInfo device, Action<InputPlayer, int> send)
+    {
+        var runtime = OnDevice(device, out var pad);
+        if (pad is not { } index) return false;
+        send(runtime, index);
+        return true;
     }
 
     // The device's current pad index, when it is a connected pad of the user's host that the user may use.
@@ -238,7 +230,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// <summary>GDScript: plays an effect on one device of the user's; null when the device is skipped.</summary>
     [UserChange]
     public HapticHandle play_on(InputDeviceInfo device, HapticEffect effect, float strength, bool loop)
-        => Effect(effect, "play_on") && DeviceArg(device, "play_on") ? _a.Answer("play_on", () => Play(effect, device, strength, loop), null) : null;
+        => Effect(effect, "play_on") ? OnDevice("play_on", device, () => Play(effect, device, strength, loop), null) : null;
 
     /// <summary>GDScript: plays an effect on an action's events (a name, an array of names, or flags) until the subscription is released.</summary>
     [UserChange]
@@ -279,7 +271,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// <summary>GDScript: rumbles one device of the user's; null when the device is skipped.</summary>
     [UserChange]
     public HapticHandle rumble_on(InputDeviceInfo device, float weak, float strong, float seconds)
-        => DeviceArg(device, "rumble_on") ? _a.Answer("rumble_on", () => Rumble(weak, strong, seconds, device), null) : null;
+        => OnDevice("rumble_on", device, () => Rumble(weak, strong, seconds, device), null);
 
     /// <summary>GDScript: stops rumbling every device of the user's.</summary>
     [UserChange]
@@ -287,7 +279,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>GDScript: stops rumbling one device of the user's; false when the device is skipped.</summary>
     [UserChange]
-    public bool stop_rumble_on(InputDeviceInfo device) => DeviceArg(device, "stop_rumble_on") && _a.Answer("stop_rumble_on", () => StopRumble(device), false);
+    public bool stop_rumble_on(InputDeviceInfo device) => OnDevice("stop_rumble_on", device, () => StopRumble(device), false);
 
     /// <summary>GDScript: sets the light of every pad of the user's.</summary>
     [UserChange]
@@ -295,7 +287,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>GDScript: sets one pad's light; false when it is not a connected pad of the user's.</summary>
     [UserChange]
-    public bool set_light_on(InputDeviceInfo device, Color color) => DeviceArg(device, "set_light_on") && _a.Answer("set_light_on", () => SetLight(color, device), false);
+    public bool set_light_on(InputDeviceInfo device, Color color) => OnDevice("set_light_on", device, () => SetLight(color, device), false);
 
     /// <summary>
     /// GDScript: sets a trigger's resistance on every pad of the user's (<paramref name="side"/>: 0 left, 1 right) from a
@@ -368,6 +360,10 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
         _a.Error(method, "no device (null); the command without _on reaches every device of the user's.");
         return false;
     }
+
+    // An _on command with nothing else to check: the device argument, then the change.
+    private T OnDevice<T>(string method, InputDeviceInfo device, Func<T> work, T refused)
+        => DeviceArg(device, method) ? _a.Answer(method, work, refused) : refused;
 
     /// <summary>GDScript: the vibration strength setting's name.</summary>
     [UserRead]
