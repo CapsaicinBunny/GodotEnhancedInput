@@ -35,8 +35,7 @@ public enum TriggerGroupMode
 [BuiltInStage]
 public partial class TriggerGroup : InputTrigger
 {
-    // The groups being evaluated or walked on this thread, innermost last: meeting one again is a cycle, cut at once.
-    [ThreadStatic] private static List<TriggerGroup> _active;
+    // The groups being evaluated or walked on this thread (ReentryGuard): meeting one again is a cycle, cut at once.
     private bool _warnedCycle;
     private Array<InputTrigger> _triggers = new();
 
@@ -169,11 +168,8 @@ public partial class TriggerGroup : InputTrigger
         if (!Enter())
         {
             // Met again inside itself: idle there (the validator reports the cycle; warn once for one made in code).
-            if (!_warnedCycle)
-            {
-                _warnedCycle = true;
+            if (WarnOnce.First(ref _warnedCycle))
                 GD.PushWarning($"[GodotEnhancedInput] A trigger group holds itself, directly or through others: it stays idle there ({ResourcePath}).");
-            }
             return TriggerPhase.Idle;
         }
         try
@@ -190,16 +186,9 @@ public partial class TriggerGroup : InputTrigger
         finally { Leave(); }
     }
 
-    private bool Enter()
-    {
-        var active = _active ??= new List<TriggerGroup>();
-        for (int i = 0; i < active.Count; i++)
-            if (ReferenceEquals(active[i], this)) return false;
-        active.Add(this);
-        return true;
-    }
+    private bool Enter() => ReentryGuard<TriggerGroup>.Enter(this);
 
-    private static void Leave() => _active.RemoveAt(_active.Count - 1);
+    private static void Leave() => ReentryGuard<TriggerGroup>.Leave();
 
     /// <summary>The triggers in a group and their memories as of the group's latest evaluation (false before the first).</summary>
     internal static bool TryGetChildren(TriggerMemory memory, out InputTrigger[] triggers, out TriggerMemory[] memories)
