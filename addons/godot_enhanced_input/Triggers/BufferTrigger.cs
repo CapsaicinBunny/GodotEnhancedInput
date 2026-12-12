@@ -18,6 +18,15 @@ public partial class BufferTrigger : InputTrigger
     [Export(PropertyHint.Range, "0.01,2,0.01,suffix:s")] public float BufferSeconds { get; set; } = 0.15f;
 
     /// <inheritdoc/>
+    public override bool TryGetProgress(in TriggerContext context, out TriggerProgress progress)
+    {
+        // Since the buffered press, of the window (0 while no press is buffered).
+        var m = context.Memory;
+        progress = new TriggerProgress(m.Flag ? m.Timer : 0.0, BufferSeconds);
+        return true;
+    }
+
+    /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
     {
         var m = context.Memory;   // Flag: window open · Timer: time since the press

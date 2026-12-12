@@ -114,6 +114,30 @@ public sealed partial class InputUser
     /// <summary>A snapshot of every action the user holds a state for (empty once closed).</summary>
     public IReadOnlyList<ActionSnapshot> GetAllStates() => Live?.Runtime?.AllSnapshots() ?? new List<ActionSnapshot>();
 
+    /// <summary>
+    /// How far the action's triggers have come, as of the latest tick: a hold's time held, a tap's press or the pause
+    /// before the next tap and the taps made, a pulse's wait for the next pulse and the pulses fired, a dwell, a
+    /// buffer window, a cooldown (see <see cref="TriggerProgress"/>). One entry per enabled trigger that has a timer
+    /// or a count, triggers inside groups included: those of each active binding of the action, in priority order,
+    /// then the action's own. Empty for a closed user or an action with no such trigger. Allocates a list: a UI that
+    /// reads it every frame passes its own to <see cref="GetTriggerProgress(EnhancedInputAction, List{TriggerProgress})"/>.
+    /// </summary>
+    public IReadOnlyList<TriggerProgress> GetTriggerProgress(EnhancedInputAction action)
+    {
+        var list = new List<TriggerProgress>();
+        GetTriggerProgress(action, list);
+        return list;
+    }
+
+    /// <summary>Adds the progress of the action's triggers to <paramref name="into"/> (see <see cref="GetTriggerProgress(EnhancedInputAction)"/>) and returns how many it added.</summary>
+    public int GetTriggerProgress(EnhancedInputAction action, List<TriggerProgress> into)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+        int before = into.Count;
+        Reading(action)?.CollectTriggerProgress(action, into);
+        return into.Count - before;
+    }
+
     /// <summary>The process loop's view: what happened between two rendered frames (api-proposal.md §2.5).</summary>
     public InputFrame Process => Live.Frame(InputLoop.Process);
 

@@ -334,6 +334,18 @@ public abstract partial class InputTrigger : Resource
     /// <param name="wasActuated">Whether it was actuated last tick.</param>
     protected abstract TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated);
 
+    /// <summary>
+    /// How far the trigger has come, read from <paramref name="context"/>'s memory between ticks (its value and delta
+    /// are zero): override it in a trigger with a timer or a count to show. False (the default) for a trigger with
+    /// nothing to show; it is then left out of <see cref="InputUser.GetTriggerProgress(EnhancedInputAction)"/>.
+    /// Read the memory only: change nothing.
+    /// </summary>
+    public virtual bool TryGetProgress(in TriggerContext context, out TriggerProgress progress)
+    {
+        progress = default;
+        return false;
+    }
+
     /// <summary>Whether a value reaches <see cref="ActuationThreshold"/> (and is non-zero).</summary>
     public bool IsActuated(Vector3 value) => IsActuated(value.Length());
 
