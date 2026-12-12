@@ -39,16 +39,23 @@ internal static class ScriptReads
     }
 
     /// <summary>Whether there is a usable value of the action's own kind (TryRead's answer).</summary>
-    public static bool Has(EnhancedInputAction action, in ActionFacts facts)
+    public static bool Has(EnhancedInputAction action, in ActionFacts facts) => Status(action, facts) == ReadStatus.Value;
+
+    /// <summary>
+    /// Why there is or is not a usable value of the action's own kind (TryRead's status for the type the action reads
+    /// as): <see cref="ReadStatus.NoState"/> for no action (unknown to the caller) or no state.
+    /// </summary>
+    public static ReadStatus Status(EnhancedInputAction action, in ActionFacts facts)
     {
-        if (action == null || !facts.Exists) return false;
+        if (action == null || !facts.Exists) return ReadStatus.NoState;
         var value = facts.Value;
         return action.ValueKind switch
         {
-            ActionValueKind.Enum => value.IsPresent,
+            ActionValueKind.Enum => value.IsPresent ? ReadStatus.Value : ReadStatus.Absent,
             ActionValueKind.Pose3D or ActionValueKind.Pose2D or ActionValueKind.Ray3D or ActionValueKind.TouchContact
-                or ActionValueKind.PenSample or ActionValueKind.Skeleton or ActionValueKind.Custom => value.IsPresent && value.IsValid,
-            _ => true,
+                or ActionValueKind.PenSample or ActionValueKind.Skeleton or ActionValueKind.Custom
+                => !value.IsPresent ? ReadStatus.Absent : value.IsValid ? ReadStatus.Value : ReadStatus.Invalid,
+            _ => ReadStatus.Value,
         };
     }
 

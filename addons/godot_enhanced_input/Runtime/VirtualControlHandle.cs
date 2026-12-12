@@ -150,6 +150,9 @@ public sealed partial class VirtualControlHandle : RefCounted
     /// <summary>GDScript: the virtual control's name.</summary>
     public string get_control_name() => ControlName;
 
+    /// <summary>GDScript: the value the handle holds (<see cref="Value"/>, also once it ended).</summary>
+    public Vector4 get_value() => Value;
+
     /// <summary>GDScript: the user (null for a player's handle).</summary>
     public InputUser get_user() => User;
 

@@ -287,84 +287,115 @@ public sealed partial class InputTester : RefCounted
     //  GDScript
     // ------------------------------------------------------------------
 
-    /// <summary>GDScript: the tester's user.</summary>
-    public InputUser get_user() => User;
+    // The GDScript forms never throw: a closed tester or a wrong argument reports an error and gives false (or null).
+    private bool IsLive => _host != null && IsInstanceValid(_host);
 
-    /// <summary>GDScript: the tester's host.</summary>
-    public EnhancedInput get_host() => Host;
+    private bool Script(string method, Action work)
+    {
+        if (!IsLive)
+        {
+            GD.PushError($"[GodotEnhancedInput] tester.{method}: the tester is closed.");
+            return false;
+        }
+        try
+        {
+            work();
+            return true;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            GD.PushError($"[GodotEnhancedInput] tester.{method}: {e.Message}");
+            return false;
+        }
+    }
 
-    /// <summary>GDScript: loads a configuration on the user (its startup contexts become active).</summary>
-    public void load_configuration(EnhancedInputConfig configuration) => User.LoadConfiguration(configuration);
+    /// <summary>GDScript: the tester's user (null once closed).</summary>
+    public InputUser get_user() => IsLive ? _user : null;
+
+    /// <summary>GDScript: the tester's host (null once closed).</summary>
+    public EnhancedInput get_host() => IsLive ? _host : null;
+
+    /// <summary>GDScript: loads a configuration on the user (its startup contexts become active). False, with an error, once closed.</summary>
+    public bool load_configuration(EnhancedInputConfig configuration) => Script("load_configuration", () => _user.LoadConfiguration(configuration));
 
     /// <summary>GDScript: the seconds one tick covers.</summary>
     public double get_step_seconds() => StepSeconds;
 
-    /// <summary>GDScript: sets the seconds one tick covers.</summary>
-    public void set_step_seconds(double seconds) => StepSeconds = seconds;
-
-    /// <summary>GDScript: ticks <paramref name="ticks"/> times.</summary>
-    public void tick(int ticks) => Tick(ticks);
-
-    /// <summary>GDScript: ticks for a time, in whole steps.</summary>
-    public void tick_for(double seconds) => TickFor(seconds);
-
-    /// <summary>GDScript: presses a key (a <c>Key</c> value, e.g. <c>KEY_SPACE</c>).</summary>
-    public void press_key(Key key) => Press(key);
-
-    /// <summary>GDScript: releases a key.</summary>
-    public void release_key(Key key) => Release(key);
-
-    /// <summary>GDScript: presses a key for one tick.</summary>
-    public void tap_key(Key key) => Tap(key);
-
-    /// <summary>GDScript: presses a mouse button.</summary>
-    public void press_mouse(MouseButton button) => Press(button);
-
-    /// <summary>GDScript: releases a mouse button.</summary>
-    public void release_mouse(MouseButton button) => Release(button);
-
-    /// <summary>GDScript: moves the mouse by a number of pixels.</summary>
-    public void move_mouse(Vector2 relative) => MoveMouse(relative);
-
-    /// <summary>GDScript: presses a pad button.</summary>
-    public void press_button(JoyButton button, int pad) => Press(button, pad);
-
-    /// <summary>GDScript: releases a pad button.</summary>
-    public void release_button(JoyButton button, int pad) => Release(button, pad);
-
-    /// <summary>GDScript: sets a pad axis.</summary>
-    public void set_axis(JoyAxis axis, float value, int pad) => SetAxis(axis, value, pad);
-
-    /// <summary>GDScript: gives the user an event.</summary>
-    public void feed(InputEvent @event) => Feed(@event);
-
-    /// <summary>GDScript: connects a virtual device ("" for no guid).</summary>
-    public InputDeviceInfo add_device(string device_type, string name, string guid)
-        => AddDevice(device_type, string.IsNullOrEmpty(name) ? null : name, string.IsNullOrEmpty(guid) ? null : guid);
-
-    /// <summary>GDScript: sets a control of a virtual device (a float, a Vector2, a Vector3 or a Vector4).</summary>
-    public bool set_control(InputDeviceInfo device, string control, Variant value)
+    /// <summary>GDScript: sets the seconds one tick covers. False, with an error, for a negative or infinite step (nothing changes).</summary>
+    public bool set_step_seconds(double seconds)
     {
-        Vector4? v = value.VariantType switch
+        try
         {
-            Variant.Type.Float or Variant.Type.Int => new Vector4((float)value.AsDouble(), 0f, 0f, 0f),
-            Variant.Type.Bool => new Vector4(value.AsBool() ? 1f : 0f, 0f, 0f, 0f),
-            Variant.Type.Vector2 => new Vector4(value.AsVector2().X, value.AsVector2().Y, 0f, 0f),
-            Variant.Type.Vector3 => new Vector4(value.AsVector3().X, value.AsVector3().Y, value.AsVector3().Z, 0f),
-            Variant.Type.Vector4 => value.AsVector4(),
-            _ => null,
-        };
-        if (v == null)
+            StepSeconds = seconds;
+            return true;
+        }
+        catch (ArgumentOutOfRangeException e)
         {
-            GD.PushError("[GodotEnhancedInput] tester.set_control: expected a number, a bool or a vector.");
+            GD.PushError($"[GodotEnhancedInput] tester.set_step_seconds: {e.Message}");
             return false;
         }
-        SetControl(device, control, v.Value);
-        return true;
     }
 
-    /// <summary>GDScript: disconnects a virtual device.</summary>
-    public void remove_device(InputDeviceInfo device) => RemoveDevice(device);
+    /// <summary>GDScript: ticks <paramref name="ticks"/> times (<see cref="Tick"/>). False, with an error, for a negative count, from a callback during a tick, or once closed.</summary>
+    public bool tick(int ticks) => Script("tick", () => Tick(ticks));
+
+    /// <summary>GDScript: ticks for a time, in whole steps (<see cref="TickFor"/>). False, with an error, for a negative or infinite time, or once closed.</summary>
+    public bool tick_for(double seconds) => Script("tick_for", () => TickFor(seconds));
+
+    /// <summary>GDScript: presses a key (a <c>Key</c> value, e.g. <c>KEY_SPACE</c>; <see cref="Press(Key)"/>).</summary>
+    public bool press_key(Key key) => Script("press_key", () => Press(key));
+
+    /// <summary>GDScript: releases a key (<see cref="Release(Key)"/>).</summary>
+    public bool release_key(Key key) => Script("release_key", () => Release(key));
+
+    /// <summary>GDScript: presses a key for one tick (<see cref="Tap"/>: press, tick, release, tick).</summary>
+    public bool tap_key(Key key) => Script("tap_key", () => Tap(key));
+
+    /// <summary>GDScript: presses a mouse button (<see cref="Press(MouseButton)"/>).</summary>
+    public bool press_mouse(MouseButton button) => Script("press_mouse", () => Press(button));
+
+    /// <summary>GDScript: releases a mouse button (<see cref="Release(MouseButton)"/>).</summary>
+    public bool release_mouse(MouseButton button) => Script("release_mouse", () => Release(button));
+
+    /// <summary>GDScript: moves the mouse by a number of pixels.</summary>
+    public bool move_mouse(Vector2 relative) => Script("move_mouse", () => MoveMouse(relative));
+
+    /// <summary>GDScript: presses a pad button on a pad (<see cref="Press(JoyButton, int)"/>).</summary>
+    public bool press_button(JoyButton button, int pad) => Script("press_button", () => Press(button, pad));
+
+    /// <summary>GDScript: releases a pad button (<see cref="Release(JoyButton, int)"/>).</summary>
+    public bool release_button(JoyButton button, int pad) => Script("release_button", () => Release(button, pad));
+
+    /// <summary>GDScript: sets a pad axis.</summary>
+    public bool set_axis(JoyAxis axis, float value, int pad) => Script("set_axis", () => SetAxis(axis, value, pad));
+
+    /// <summary>GDScript: gives the user an event. False, with an error, without an event or once closed.</summary>
+    public bool feed(InputEvent @event) => Script("feed", () => Feed(@event));
+
+    /// <summary>GDScript: connects a virtual device ("" for no name or guid). Null, with an error, without a type or once closed.</summary>
+    public InputDeviceInfo add_device(string device_type, string name, string guid)
+    {
+        InputDeviceInfo device = null;
+        Script("add_device", () => device = AddDevice(device_type, string.IsNullOrEmpty(name) ? null : name, string.IsNullOrEmpty(guid) ? null : guid));
+        return device;
+    }
+
+    /// <summary>
+    /// GDScript: sets a control of a virtual device (a number, a bool, a Vector2, a Vector3 or a Vector4). False, with
+    /// an error, for another value, a device not of this tester, no control name, or once closed.
+    /// </summary>
+    public bool set_control(InputDeviceInfo device, string control, Variant value)
+    {
+        if (!ScriptReads.Numbers(value, out var rotation, out var numbers) || rotation != null)
+        {
+            GD.PushError($"[GodotEnhancedInput] tester.set_control: expected a number, a bool or a vector; got {value.VariantType}.");
+            return false;
+        }
+        return Script("set_control", () => SetControl(device, control, numbers));
+    }
+
+    /// <summary>GDScript: disconnects a virtual device. False, with an error, once closed.</summary>
+    public bool remove_device(InputDeviceInfo device) => Script("remove_device", () => RemoveDevice(device));
 
     /// <summary>GDScript: whether each tick keeps a capture.</summary>
     public bool get_capture_every_tick() => CaptureEveryTick;

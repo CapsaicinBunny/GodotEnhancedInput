@@ -275,6 +275,22 @@ public sealed partial class InputScope : RefCounted
     public VirtualControlHandle hold_virtual_control(string name, Variant value)
         => ForUser("hold_virtual_control", default) is { } user ? Keep(user.hold_virtual_control(name, value)) : null;
 
+    /// <summary>
+    /// GDScript: keeps a handle in the scope (<see cref="Keep{T}"/>): a context hold, a subscription, an injection or
+    /// virtual control handle, or another scope, released with it (at once when the scope has ended). Returns the
+    /// item; null, with an error, for anything else.
+    /// </summary>
+    public GodotObject keep(GodotObject item)
+    {
+        _ = Live;   // a disposed handle throws, as every member does
+        if (item is not (ContextHandle or ActionSubscription or InjectionHandle or VirtualControlHandle or InputScope) || ReferenceEquals(item, this))
+        {
+            GD.PushError($"[GodotEnhancedInput] keep: expected a ContextHandle, ActionSubscription, InjectionHandle, VirtualControlHandle or another InputScope; got {(item == null ? "null" : item.GetClass())}.");
+            return null;
+        }
+        return Keep(item);
+    }
+
     /// <summary>GDScript: releases everything in the scope (<see cref="Release"/>).</summary>
     public void release()
     {
