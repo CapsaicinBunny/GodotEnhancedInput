@@ -69,7 +69,6 @@ public partial class PointerSpaceModifier : InputModifier
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
         base._ValidateProperty(property);
-        if (property["name"].AsString() == nameof(Rect) && _space != PointerSpace.RectNormalized)
-            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, nameof(Rect), _space != PointerSpace.RectNormalized);
     }
 }

@@ -50,8 +50,7 @@ public partial class FlickTrigger : InputTrigger
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
         base._ValidateProperty(property);
-        if (property["name"].AsString() == nameof(SectorDegrees) && Direction == Vector2.Zero)
-            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, nameof(SectorDegrees), Direction == Vector2.Zero);
     }
 
     /// <inheritdoc/>

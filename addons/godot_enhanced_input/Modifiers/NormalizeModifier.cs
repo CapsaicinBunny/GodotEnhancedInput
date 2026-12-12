@@ -97,7 +97,6 @@ public partial class NormalizeModifier : InputModifier
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
         base._ValidateProperty(property);
-        if (property["name"].AsString() == nameof(OnlyIfLonger) && _mode != NormalizeMode.Unit)
-            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, nameof(OnlyIfLonger), _mode != NormalizeMode.Unit);
     }
 }

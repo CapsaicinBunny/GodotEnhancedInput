@@ -251,6 +251,6 @@ public partial class PressNode : InputStepNode
             nameof(HoldSeconds) => Source == StepSource.Action ? ActionMoment != ActionStepMoment.InputHeld : Moment != PressMoment.Hold,
             _ => false,
         };
-        if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, hidden);
     }
 }

@@ -79,7 +79,6 @@ public partial class ViewRelativeModifier : InputModifier
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
         base._ValidateProperty(property);
-        if (property["name"].AsString() == nameof(Group) && _relativeTo != RelativeTo.NodeInGroup)
-            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, nameof(Group), _relativeTo != RelativeTo.NodeInGroup);
     }
 }

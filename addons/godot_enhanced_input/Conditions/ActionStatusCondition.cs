@@ -133,7 +133,6 @@ public partial class ActionStatusCondition : InputCondition
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
         base._ValidateProperty(property);
-        if (property["name"].AsString() == nameof(Joint) && _status != ActionStatus.JointTracked)
-            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, nameof(Joint), _status != ActionStatus.JointTracked);
     }
 }
