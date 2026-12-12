@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://samples/controls_menu_gd/controls_demo.gd" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Runtime/InputUserNode.cs" id="2"]
+[ext_resource type="Resource" path="res://samples/controls_menu_gd/input/config.tres" id="3"]
+
+[node name="ControlsDemo" type="Control" node_paths=PackedStringArray("player")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+player = NodePath("Player")
+
+[node name="Player" type="Node" parent="."]
+script = ExtResource("2")
+Configuration = ExtResource("3")
+ProfileId = "dogfood_controls"

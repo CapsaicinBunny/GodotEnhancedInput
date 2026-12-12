@@ -10,13 +10,13 @@ public class StackEntryInfoTests
     [Fact]
     public void EveryBuiltInModifierAndTrigger_HasACategoryAndALine()
     {
-        foreach (var type in BindingEditing.ModifierTypes.Where(t => t.Assembly == typeof(InputModifier).Assembly))
+        foreach (var type in BindingEditing.ModifierTypes.Where(BuiltInTypes.Contains))
         {
             StackEntryInfo.ModifierCategories.Should().Contain(StackEntryInfo.CategoryOf(type));
             StackEntryInfo.CategoryOf(type).Should().NotBe(StackEntryInfo.OwnCategory, $"{type.Name} is the plugin's own");
             StackEntryInfo.SummaryOf(type).Should().NotBeNullOrWhiteSpace(type.Name);
         }
-        foreach (var type in BindingEditing.TriggerTypes.Where(t => t.Assembly == typeof(InputTrigger).Assembly))
+        foreach (var type in BindingEditing.TriggerTypes.Where(BuiltInTypes.Contains))
         {
             StackEntryInfo.TriggerCategories.Should().Contain(StackEntryInfo.CategoryOf(type));
             StackEntryInfo.CategoryOf(type).Should().NotBe(StackEntryInfo.OwnCategory, $"{type.Name} is the plugin's own");
