@@ -57,6 +57,25 @@ public partial class TapTrigger : InputTrigger
     private static Vector2 Pointer(in TriggerContext context) => context.Player?.PressPosition() ?? Vector2.Zero;
 
     /// <inheritdoc/>
+    public override bool TryGetProgress(in TriggerContext context, out TriggerProgress progress)
+    {
+        var m = context.Memory;
+        double tap = TapSeconds <= 0f ? 0.0 : Scaled(context, TapSeconds, TapTimeScaleSetting);
+        if (Taps <= 1 && !Exclusive)
+        {
+            // How long the press has lasted, of the longest tap.
+            progress = new TriggerProgress(m.WasActuated ? m.Timer : 0.0, tap, 0, 1);
+            return true;
+        }
+        int taps = System.Math.Max(1, Taps);
+        // Pressing a candidate tap: its length, of the longest tap. Between taps: the pause, of the longest gap.
+        progress = m.Flag
+            ? new TriggerProgress(m.Timer2, tap, m.Count, taps)
+            : new TriggerProgress(m.Count > 0 ? m.Timer : 0.0, m.Count > 0 ? Scaled(context, GapSeconds, TapTimeScaleSetting) : 0.0, m.Count, taps);
+        return true;
+    }
+
+    /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
         => Taps <= 1 && !Exclusive ? UpdateSingle(context, actuated, wasActuated) : UpdateMulti(context, actuated, wasActuated);
 

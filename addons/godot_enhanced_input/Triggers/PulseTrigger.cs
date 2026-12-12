@@ -2,10 +2,21 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
+/// <summary>What a <see cref="PulseTrigger"/> does with pulses missed during a long frame.</summary>
+public enum MissedPulses
+{
+    /// <summary>The missed pulses follow, one per evaluation, until the pulses are on time again (the time owed carries forward).</summary>
+    CatchUp,
+    /// <summary>One pulse, and the missed ones are dropped: the next comes one interval after the beat it fell on.</summary>
+    Skip,
+}
+
 /// <summary>
 /// While the value is actuated, triggers in pulses: on the first tick (if <see cref="TriggerOnStart"/>),
 /// then once every <see cref="IntervalSeconds"/>, ongoing in between. With a <see cref="MaxPulses"/> limit,
 /// it goes idle after the last pulse until the value is released.
+/// <para>An evaluation fires at most one pulse. After a long frame (more than one interval in one evaluation),
+/// <see cref="MissedPulses"/> says whether the missed pulses follow, one per evaluation, or are dropped.</para>
 /// <para>With an <see cref="InitialDelaySeconds"/> it repeats like a held key in a text field: the press, a longer
 /// pause, then quick repeats. Without the start pulse it is a long press that then repeats.</para>
 /// </summary>
@@ -31,6 +42,26 @@ public partial class PulseTrigger : InputTrigger
     /// <summary>Most pulses per press, the start pulse included; 0 for no limit.</summary>
     [Help("Most pulses per press, the first included (0: no limit).")]
     [Export(PropertyHint.Range, "0,100,1,or_greater")] public int MaxPulses { get; set; }
+
+    /// <summary>
+    /// What happens to pulses missed while one evaluation covered more than one interval (a long frame, a hitch).
+    /// </summary>
+    [Help("After a long frame: Catch Up fires the missed pulses one per step until on time again. Skip fires one and drops the rest.")]
+    [Export] public MissedPulses MissedPulses { get; set; } = MissedPulses.CatchUp;
+
+    private double Wait(in TriggerContext context, TriggerMemory memory)
+        => !memory.Flag && InitialDelaySeconds >= 0f
+            ? Scaled(context, InitialDelaySeconds, HoldTimeScaleSetting)
+            : Scaled(context, IntervalSeconds, RepeatTimeScaleSetting);
+
+    /// <inheritdoc/>
+    public override bool TryGetProgress(in TriggerContext context, out TriggerProgress progress)
+    {
+        // Since the last pulse (or the press), of the wait for the next; the pulses fired of the most.
+        var m = context.Memory;
+        progress = new TriggerProgress(m.WasActuated ? m.Timer : 0.0, Wait(context, m), m.Count, System.Math.Max(0, MaxPulses));
+        return true;
+    }
 
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
@@ -60,14 +91,18 @@ public partial class PulseTrigger : InputTrigger
         if (MaxPulses > 0 && memory.Count >= MaxPulses) return TriggerPhase.Idle;
 
         memory.Timer += context.Delta;
-        double wait = !memory.Flag && InitialDelaySeconds >= 0f
-            ? Scaled(context, InitialDelaySeconds, HoldTimeScaleSetting)
-            : Scaled(context, IntervalSeconds, RepeatTimeScaleSetting);
+        double wait = Wait(context, memory);
         if (memory.Timer + TimeEpsilon >= wait)
         {
             memory.Timer -= wait;
             if (memory.Timer < 0) memory.Timer = 0;
             memory.Flag = true;
+            if (MissedPulses == MissedPulses.Skip)
+            {
+                // The intervals that passed with it are dropped: the next pulse comes on the beat after this one.
+                double interval = Wait(context, memory);
+                if (interval > 0 && memory.Timer + TimeEpsilon >= interval) memory.Timer %= interval;
+            }
             memory.Count++;
             return TriggerPhase.Triggered;
         }

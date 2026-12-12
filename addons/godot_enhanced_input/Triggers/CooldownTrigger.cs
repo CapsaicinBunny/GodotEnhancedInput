@@ -42,4 +42,15 @@ public partial class CooldownTrigger : InputTrigger
         var state = player.GetState(action);
         return System.Math.Max(0.0, CooldownSeconds - (player.InputTime - state.LastTriggeredTime));
     }
+
+    /// <inheritdoc/>
+    public override bool TryGetProgress(in TriggerContext context, out TriggerProgress progress)
+    {
+        // Since the action last fired, of the cooldown: full (nothing left) when it is ready, or before it ever fired.
+        double remaining = context.Player != null && context.Action != null && context.Player.TryPeekState(context.Action, out _)
+            ? Remaining(context.Player, context.Action)
+            : 0.0;
+        progress = new TriggerProgress(CooldownSeconds - remaining, CooldownSeconds);
+        return true;
+    }
 }
