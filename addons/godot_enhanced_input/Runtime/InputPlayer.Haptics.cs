@@ -121,8 +121,8 @@ internal readonly struct PlayerHaptics
     /// <summary>Stops everything.</summary>
     public void StopAll() => _player.StopAllHaptics();
 
-    /// <summary>The effects playing now.</summary>
-    public IReadOnlyList<HapticHandle> Playing => _player.PlayingHaptics;
+    /// <summary>The effects playing now (a copy: stopping handles while walking it is safe).</summary>
+    public IReadOnlyList<HapticHandle> Playing => new List<HapticHandle>(_player.PlayingHaptics);
 }
 
 internal partial class InputPlayer
@@ -225,7 +225,7 @@ internal partial class InputPlayer
     public HapticHandle PlayHaptic(HapticEffect effect, float strength = 1f, int device = SourceKey.AnyDevice, bool loop = false)
     {
         if (effect == null) return null;
-        var handle = new HapticHandle(this, effect, device, null, Mathf.Clamp(strength, 0f, 1f), loop || effect.Loop);
+        var handle = new HapticHandle(this, effect, device, null, HapticHandle.ClampStrength(strength), loop || effect.Loop);
         _haptics.Add(handle);
         if (effect.Handheld && AcceptTouch && device < 0 && effect.Duration > 0f && !handle.Loop)
             VibrateHandheld(Mathf.RoundToInt((float)(effect.TotalSeconds * 1000)), Mathf.Max(effect.Weak, effect.Strong) * handle.Strength);
@@ -237,7 +237,7 @@ internal partial class InputPlayer
     public HapticHandle PlayHapticOn(string deviceId, HapticEffect effect, float strength = 1f, bool loop = false)
     {
         if (effect == null || string.IsNullOrEmpty(deviceId) || !OwnedCustomDevices.Contains(deviceId)) return null;
-        var handle = new HapticHandle(this, effect, SourceKey.AnyDevice, deviceId, Mathf.Clamp(strength, 0f, 1f), loop || effect.Loop);
+        var handle = new HapticHandle(this, effect, SourceKey.AnyDevice, deviceId, HapticHandle.ClampStrength(strength), loop || effect.Loop);
         _haptics.Add(handle);
         UpdateHaptics(0);
         return handle;
@@ -685,7 +685,7 @@ internal partial class InputPlayer
     /// (0: until stopped), scaled by the player's vibration strength setting. Mixes with playing effects.
     /// </summary>
     public HapticHandle Rumble(float weak, float strong, float seconds, int device = SourceKey.AnyDevice)
-        => PlayHaptic(HapticEffect.Constant(Mathf.Clamp(weak, 0f, 1f), Mathf.Clamp(strong, 0f, 1f), Mathf.Max(0f, seconds)), 1f, device);
+        => PlayHaptic(HapticEffect.Constant(HapticHandle.ClampStrength(weak), HapticHandle.ClampStrength(strong), Mathf.Max(0f, seconds)), 1f, device);
 
     /// <summary>
     /// Stops vibration on one joypad, or everywhere. For one joypad: effects aimed at it stop, and effects

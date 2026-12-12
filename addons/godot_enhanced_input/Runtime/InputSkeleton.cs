@@ -46,7 +46,9 @@ public sealed class SkeletonLayout
 
     /// <summary>
     /// Creates (and registers by name) a layout. <paramref name="parents"/> may be null (no hierarchy known);
-    /// <paramref name="root"/> is the joint the skeleton's own position and rotation come from.
+    /// <paramref name="root"/> is the joint the skeleton's own position and rotation come from. Throws
+    /// <see cref="ArgumentException"/> for a joint without a name or a name used twice, and
+    /// <see cref="ArgumentOutOfRangeException"/> for a parent that is not another joint's index or −1.
     /// </summary>
     public static SkeletonLayout Create(string name, IReadOnlyList<string> joints, IReadOnlyList<int> parents = null, int root = 0)
     {
@@ -54,10 +56,17 @@ public sealed class SkeletonLayout
         if (joints == null || joints.Count == 0) throw new ArgumentException("A layout needs joints.", nameof(joints));
         var names = new string[joints.Count];
         var parentArray = new int[joints.Count];
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < names.Length; i++)
         {
             names[i] = joints[i];
-            parentArray[i] = parents != null && i < parents.Count ? parents[i] : -1;
+            if (string.IsNullOrEmpty(names[i])) throw new ArgumentException($"Joint {i} has no name.", nameof(joints));
+            // IndexOf finds a joint by name: a second joint of the same name could never be found.
+            if (!seen.Add(names[i])) throw new ArgumentException($"The joint name \"{names[i]}\" is used twice.", nameof(joints));
+            int parent = parents != null && i < parents.Count ? parents[i] : -1;
+            if (parent < -1 || parent >= names.Length || parent == i)
+                throw new ArgumentOutOfRangeException(nameof(parents), parent, $"Joint {i}'s parent must be another joint's index, or -1.");
+            parentArray[i] = parent;
         }
         var layout = new SkeletonLayout(name, names, parentArray, Math.Clamp(root, 0, names.Length - 1));
         lock (Registry) Registry[name] = layout;

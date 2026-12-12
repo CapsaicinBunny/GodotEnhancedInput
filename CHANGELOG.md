@@ -60,6 +60,14 @@ Breaking changes made before the API freeze, from the pre-beta API review.
 - `EnhancedInput.PublishFrames` published the process loop for an undefined `InputLoop`; it now throws `ArgumentOutOfRangeException`. `InputTester.SetAxis` rejects an undefined axis.
 - `TouchControl.GetSafeArea()` out of the tree raised an engine error; it returns an empty area.
 - `InputUserLayouts` on a closed user returned an empty binding instead of the base binding; `InputRebindSession` methods called during a profile restore threw into GDScript.
+- `SmoothingModifier` in HighPass mode on a rotation (a quaternion action, a pose's rotation) gave the low-pass follow; it gives the turn from the slow drift to the input, identity at first and once the input is held still.
+- `SkeletonLayout.Create` refuses a joint without a name, a joint name used twice (`ArgumentException`) and a parent that is not another joint's index or −1 (`ArgumentOutOfRangeException`).
+- Validator: a new rule, `setting-out-of-range` (*Setting out of range*), reports a Deadzone whose Upper is not above Lower, an Average or Median Smoothing with fewer than one sample, a Tap trigger asking for fewer than one tap, a Quantize with fewer than two directions or a step that is not above zero, a Remap whose InputMin and InputMax are the same on an axis it maps, a Pulse trigger whose interval is not above zero, and a SetVariable effect (a macro marker or an action event) with a NaN or infinite value; at run time such an effect reports that it set nothing.
+- `ActionValue.Equals` (and `ContentEquals`, `==`) is reflexive for a value with a NaN number, as its hash code already was.
+- C# `Rebinding.Rebind`, `RebindPart`, `FindConflicts` and `StartCapture` throw `ArgumentOutOfRangeException` for an undefined `RebindConflictPolicy`, `ConflictScope` or `KeyMatch` (they acted on it as some other choice, or none).
+- `EnhancedInput.Tick` (and the host's process and physics callbacks) no longer throws `ObjectDisposedException` when a backend's poll, or a device connection handler, frees the host.
+- `InputUserProfiles.ImportPreset(null or "")` answered `Missing` while `ApplyPreset` and GDScript's `import_preset("")` answered `InvalidName`: a blank preset path is `InvalidName` everywhere.
+- Haptics: a NaN strength (`Play`, `HapticHandle.Strength`, `set_strength`) or rumble strength is silence instead of NaN sent to the motors; a backend device's `Rumble` is clamped to 0…1 as a pad's is; `Haptics.Playing` is a copy, so stopping handles while walking it no longer throws; an `InputScope` no longer keeps every haptic handle it played until it ends (finished ones are dropped).
 
 ## [1.0.0-alpha.4] — V1.0 features: trigger progress, backends, rebinding sessions, testing and menus
 

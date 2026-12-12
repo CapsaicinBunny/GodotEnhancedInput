@@ -94,7 +94,10 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     [UserChange]
     public Error Delete(string name) => _a.Changing().DeleteProfile(name);
 
-    /// <summary>Merges a preset file into the profile (or replaces it) and says how reading it went; anything but Loaded changes nothing.</summary>
+    /// <summary>
+    /// Merges a preset file into the profile (or replaces it) and says how reading it went; anything but Loaded changes
+    /// nothing. A blank path is <see cref="ProfileLoadStatus.InvalidName"/> (as for <see cref="ApplyPreset"/>).
+    /// </summary>
     [UserChange]
     public ProfileLoadStatus ImportPreset(string path, bool replace = false) => _a.Changing().ImportPreset(path, replace);
 
@@ -102,7 +105,10 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     [UserRead]
     public IReadOnlyList<string> GetPresets() => _a.Reading?.GetPresets() ?? new List<string>();
 
-    /// <summary>Applies a preset by name or path, as one change; <see cref="ProfileLoadStatus.Missing"/> when there is none.</summary>
+    /// <summary>
+    /// Applies a preset by name or path, as one change; <see cref="ProfileLoadStatus.Missing"/> when there is none, and
+    /// <see cref="ProfileLoadStatus.InvalidName"/> for a blank name.
+    /// </summary>
     [UserChange]
     public ProfileLoadStatus ApplyPreset(string nameOrPath, bool replace = false) => _a.Changing().ApplyPreset(nameOrPath, replace);
 
