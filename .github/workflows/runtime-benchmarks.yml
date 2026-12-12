@@ -186,8 +186,8 @@ jobs:
               return
             fi
             hit=$(find_exact "$tree")
-            if [[ -n "$hit" ]] && fetch "$dir" $hit; then
-              read -r run artifact <<< "$hit"
+            read -r run artifact <<< "$hit"
+            if [[ -n "$hit" ]] && fetch "$dir" "$run" "$artifact"; then
               printf 'run=%s\nartifact=%s\nexact=true\n' "$run" "$artifact" >> "$dir/baseline.txt"
               return
             fi

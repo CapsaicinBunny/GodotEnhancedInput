@@ -173,9 +173,10 @@ jobs:
       - name: Summarize performance and check deterministic gates
         shell: pwsh
         run: |
-          ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks
-          ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks/isolated-latency -IsolatedLatency
-          ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks/tiering-disabled -Diagnostic
+          $summary = $env:GITHUB_STEP_SUMMARY
+          ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks -StepSummary $summary
+          ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks/isolated-latency -IsolatedLatency -StepSummary $summary
+          ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks/tiering-disabled -Diagnostic -StepSummary $summary
 
       - name: Upload performance and allocation measurements
         if: always()

@@ -65,7 +65,8 @@ jobs:
           SLOT: ${{ matrix.slot }}
         run: |
           # A different range of seeds per day and platform: days since 1970 × 6000 + platform × 2000.
-          start=$(( $(date -u +%s) / 86400 * 6000 + SLOT * GEI_FUZZ_RUNS ))
+          day=$(( $(date -u +%s) / 86400 ))
+          start=$(( day * 6000 + SLOT * GEI_FUZZ_RUNS ))
           export GEI_FUZZ_START="$start"
           echo "Seeds $start to $(( start + GEI_FUZZ_RUNS - 1 ))" | tee -a "$GITHUB_STEP_SUMMARY"
           runner=()

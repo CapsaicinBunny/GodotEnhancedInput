@@ -61,7 +61,8 @@ jobs:
             if [[ "$DRAFT" == true ]]; then
               platforms='["ubuntu-latest", "windows-latest"]'
             fi
-            echo "Changed files:"; sed 's/^/  /' <<< "$changed"
+            echo "Changed files:"
+            while IFS= read -r file; do echo "  $file"; done <<< "$changed"
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
