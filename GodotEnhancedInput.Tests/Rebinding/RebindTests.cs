@@ -65,7 +65,7 @@ public class RebindTests
         s.Player.BindingsChanged += () => changed++;
 
         s.Player.Rebind("jump_key", InputSource.ForKey(Key.J)).Applied.Should().BeTrue();
-        changed.Should().BeGreaterThan(0);
+        changed.Should().Be(1, "one rebind is one change");
 
         s.Rig.Press(Key.Space).Tick();
         s.Player.IsTriggered(s.Jump).Should().BeFalse();
@@ -181,9 +181,15 @@ public class RebindTests
     public void Conflict_Reject_KeepsTheOldSource()
     {
         using var s = new Setup();
+        var changed = 0;
+        s.Player.BindingsChanged += () => changed++;
         var result = s.Player.Rebind("jump_key", InputSource.ForKey(Key.F), RebindConflictPolicy.Reject);
         result.Applied.Should().BeFalse();
+        result.FailureReason.Should().Be("the input is already used");
+        result.Conflicts.Should().ContainSingle(c => c.RebindId == "fire_key");
         s.Player.GetRebindSlot("jump_key").CurrentSource.Key.Should().Be(Key.Space);
+        s.Player.Profile.Count.Should().Be(0);
+        changed.Should().Be(0);
     }
 
     [Fact]
@@ -200,11 +206,17 @@ public class RebindTests
     public void Conflict_ClearOthers_ClearsRebindableOnly()
     {
         using var s = new Setup();
-        s.Player.Rebind("jump_key", InputSource.ForKey(Key.F), RebindConflictPolicy.ClearOthers);
+        s.Player.Rebind("jump_key", InputSource.ForKey(Key.F), RebindConflictPolicy.ClearOthers).ChangedSlots.Should().Equal("fire_key");
         s.Player.GetRebindSlot("fire_key").CurrentSource.Should().BeNull();
+        s.Player.GetRebindSlot("fire_key").IsOverridden.Should().BeTrue("cleared, not reset");
 
-        s.Player.Rebind("jump_key", InputSource.ForKey(Key.Escape), RebindConflictPolicy.ClearOthers);
-        s.Gameplay.Bindings[3].Source.Key.Should().Be(Key.Escape, "fixed bindings are never changed");
+        var pause = s.Gameplay.Bindings[3];
+        var onFixed = s.Player.Rebind("jump_key", InputSource.ForKey(Key.Escape), RebindConflictPolicy.ClearOthers);
+        onFixed.Conflicts.Should().ContainSingle(c => c.Binding == pause && c.RebindId == null);
+        onFixed.ChangedSlots.Should().BeEmpty("fixed bindings are never changed");
+        s.Player.GetEffectiveSource(pause, s.Gameplay).Key.Should().Be(Key.Escape, "the player still reads Escape for pause");
+        s.Rig.Press(Key.Escape).Tick();
+        s.Player.IsTriggered(s.Pause).Should().BeTrue();
     }
 
     [Fact]

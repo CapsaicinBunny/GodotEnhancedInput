@@ -1,3 +1,4 @@
+using System.Linq;
 using FluentAssertions;
 using Godot;
 
@@ -141,7 +142,10 @@ public class EventTests
 
         rig.Press(Key.Q).Press(Key.E).Tick();
 
-        seen.Should().BeEquivalentTo(new[] { ("A", ActionEvents.Started), ("A", ActionEvents.Triggered), ("B", ActionEvents.Started), ("B", ActionEvents.Triggered) });
+        seen.Should().HaveCount(4);
+        // The order between two unrelated actions is not promised, but each action's own events come in order.
+        seen.Where(e => e.Item1 == "A").Select(e => e.Item2).Should().Equal(ActionEvents.Started, ActionEvents.Triggered);
+        seen.Where(e => e.Item1 == "B").Select(e => e.Item2).Should().Equal(ActionEvents.Started, ActionEvents.Triggered);
     }
 
     [Fact]

@@ -100,7 +100,11 @@ public class MoreModifierTests
 
     [Fact]
     public void Remap_PedalToZeroOne()
-        => Near(Run(new RemapModifier(), new Vector3(-1f, 0f, 1f)), new Vector3(0f, 0.5f, 1f));
+    {
+        Near(Run(new RemapModifier(), new Vector3(-1f, 0f, 1f)), new Vector3(0f, 0.5f, 1f));
+        Near(Run(new RemapModifier(), new Vector3(-2f, 3f, 0.5f)), new Vector3(0f, 1f, 0.75f));   // clamped to the output range
+        Near(Run(new RemapModifier { Clamp = false }, new Vector3(-2f, 3f, 0.5f)), new Vector3(-0.5f, 2f, 0.75f));
+    }
 
     [Fact]
     public void Sensitivity_ReadsProfileSettings()
@@ -126,6 +130,8 @@ public class MoreModifierTests
     {
         Near(Run(new AntiDeadzoneModifier { Minimum = 0.2f }, new Vector3(0.1f, 0, 0)), new Vector3(0.28f, 0, 0));
         Near(Run(new AntiDeadzoneModifier(), Vector3.Zero), Vector3.Zero);
+        Near(Run(new AntiDeadzoneModifier { Shape = DeadzoneShape.Axial, Minimum = 0.2f }, new Vector3(-0.1f, 0.5f, 0f)), new Vector3(-0.28f, 0.6f, 0f));
+        Near(Run(new AntiDeadzoneModifier { Minimum = 0.2f }, new Vector3(1.5f, 0, 0)), new Vector3(1f, 0, 0));   // into Minimum…1, never above
     }
 
     [Fact]
@@ -147,7 +153,11 @@ public class MoreModifierTests
         var memory = new ModifierMemory();
         Run(m, new Vector3(0.5f, 0, 0), memory: memory);
         Near(Run(m, new Vector3(0.52f, 0, 0), memory: memory), new Vector3(0.5f, 0, 0));
+        Near(Run(m, new Vector3(0.54f, 0, 0), memory: memory), new Vector3(0.5f, 0, 0));   // measured from the held output: within the band
         Near(Run(m, new Vector3(0.6f, 0, 0), memory: memory), new Vector3(0.6f, 0, 0));
+        Near(Run(m, new Vector3(0.66f, 0, 0), memory: memory), new Vector3(0.66f, 0, 0));   // just past the band: it follows
+        Near(Run(m, new Vector3(0.02f, 0, 0), memory: memory), new Vector3(0.02f, 0, 0));
+        Near(Run(m, Vector3.Zero, memory: memory), Vector3.Zero);   // zero always passes, even within the band
     }
 
     [Fact]
