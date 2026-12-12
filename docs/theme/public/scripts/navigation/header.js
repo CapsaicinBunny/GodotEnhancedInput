@@ -144,6 +144,12 @@ function decorateSearch ( form )
   const input = form.querySelector( "#search-query" );
   form.classList.add( "gei-search" );
   if ( !input ) return null;
+  // The theme's search page (scripts/search) takes the box over: renaming it before DocFX
+  // looks it up keeps DocFX's own search, and its index download, from starting.
+  input.id = "gei-search-query";
+  input.classList.add( "gei-search-input" );
+  input.disabled = false;
+  input.setAttribute( "aria-controls", "search-results" );
   const mac = /Mac|iPhone|iPad/.test( navigator.userAgentData?.platform || navigator.platform || "" );
   input.placeholder = "Search documentation";
   input.setAttribute( "aria-keyshortcuts", mac ? "Meta+K /" : "Control+K /" );

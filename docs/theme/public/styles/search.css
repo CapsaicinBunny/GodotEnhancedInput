@@ -1,0 +1,308 @@
+/* ============================================================
+   32. SEARCH PAGE
+   scripts/search/search-page.js, in DocFX's #search-results,
+   which DocFX shows in place of the page while body has
+   data-search. Modelled on Unity's documentation search.
+   ============================================================ */
+
+body[data-search] > .search-results {
+  max-width: var(--docs-layout-max-width);
+  padding: 1.75rem var(--docs-page-gutter) 3rem;
+}
+
+.gei-search-page {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: 2.5rem;
+  max-width: 76rem;
+  margin-inline: auto;
+}
+
+/* Filters */
+
+.gei-search-filters {
+  position: sticky;
+  top: calc(var(--docs-header-height) + 1.75rem);
+  align-self: start;
+}
+
+.gei-search-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 1.5rem;
+  color: var(--docs-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.gei-search-back:hover {
+  color: var(--docs-accent-hover);
+  text-decoration: underline;
+}
+
+.gei-search-filter-title {
+  margin: 0 0 0.9rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--docs-border);
+  color: var(--docs-heading);
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.gei-search-types {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.gei-search-types > legend {
+  margin-bottom: 0.4rem;
+  color: var(--docs-heading);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.gei-search-type {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.4rem;
+  border-radius: var(--docs-radius);
+  color: var(--docs-text);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.gei-search-type:hover {
+  background: var(--docs-surface-hover);
+}
+
+.gei-search-type-count {
+  margin-inline-start: auto;
+  color: var(--docs-text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Search box */
+
+.gei-search-hero {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.gei-search-hero-box {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+}
+
+.gei-search-hero-box > .bi-search {
+  position: absolute;
+  inset-inline-start: 0.9rem;
+  color: var(--docs-text-muted);
+  pointer-events: none;
+}
+
+.gei-search-hero-box > input {
+  height: 2.75rem;
+  padding-inline-start: 2.5rem;
+  background: var(--docs-surface-secondary);
+  font-size: 0.9375rem;
+}
+
+.gei-search-hero-box > input:focus {
+  background: var(--docs-background);
+}
+
+.gei-search-submit {
+  flex: none;
+  padding-inline: 1.1rem;
+  border: 0;
+  border-radius: var(--docs-radius);
+  background: var(--docs-accent);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color var(--docs-transition);
+}
+
+.gei-search-submit:hover {
+  background: var(--docs-accent-hover);
+}
+
+:root[data-bs-theme="dark"] .gei-search-submit {
+  color: var(--docs-background);
+}
+
+.gei-search-status {
+  margin: 0 0 1.5rem;
+  color: var(--docs-text-secondary);
+  font-size: 0.875rem;
+}
+
+.gei-search-status strong {
+  color: var(--docs-heading);
+}
+
+/* Results */
+
+.gei-search-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gei-result-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.gei-result-title {
+  color: var(--docs-accent);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.gei-result-title:hover {
+  color: var(--docs-accent-hover);
+  text-decoration: underline;
+}
+
+.gei-result-parent {
+  color: var(--docs-accent);
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.gei-result-badge {
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius-sm);
+  background: var(--docs-surface-secondary);
+  color: var(--docs-text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.gei-result-api {
+  border-color: var(--docs-note-border);
+  background: var(--docs-note-bg);
+  color: var(--docs-note-accent);
+}
+
+.gei-result-passage {
+  margin: 0.4rem 0;
+  color: var(--docs-text);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.gei-search-page mark {
+  padding: 0;
+  background: transparent;
+  color: var(--docs-heading);
+  font-weight: 700;
+}
+
+/* Titles stay one link color, like Unity's; only passages show the matches. */
+.gei-search-page .gei-result-title mark {
+  color: inherit;
+  font-weight: inherit;
+}
+
+.gei-result-path {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  color: var(--docs-text-muted);
+  font-size: 0.75rem;
+  list-style: none;
+}
+
+.gei-result-path > li + li::before {
+  content: "›";
+  margin-inline: 0.45rem;
+}
+
+.gei-search-more:not([hidden]) {
+  display: block;
+  margin-top: 2rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius);
+  background: var(--docs-background);
+  color: var(--docs-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.gei-search-more:hover {
+  background: var(--docs-surface-hover);
+  color: var(--docs-heading);
+}
+
+/* Narrow screens: the filters become a row above the results */
+
+@media (max-width: 767.98px) {
+  body[data-search] > .search-results {
+    padding-top: 1rem;
+  }
+
+  .gei-search-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .gei-search-filters {
+    position: static;
+  }
+
+  .gei-search-back {
+    margin-bottom: 0.75rem;
+  }
+
+  .gei-search-filter-title,
+  .gei-search-types > legend {
+    display: none;
+  }
+
+  .gei-search-types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .gei-search-type {
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--docs-border);
+    border-radius: 999px;
+  }
+
+  .gei-search-type:has(input:checked) {
+    border-color: var(--docs-accent);
+    background: var(--docs-surface-active);
+  }
+
+  .gei-search-type-count {
+    margin-inline-start: 0.15rem;
+  }
+
+  .gei-search-submit {
+    display: none;
+  }
+}

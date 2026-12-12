@@ -7,6 +7,7 @@
 //   scripts/navigation   header, version menu, sidebar and its tree, article outline
 //   scripts/api          API page enhancements: folded details, member index, parameter tables
 //   scripts/code         syntax highlighting and code block tools
+//   scripts/search       the search page, on DocFX's search index and worker
 
 import { enhanceCSharp, gdscript } from "./scripts/code/highlighting.js";
 import { codeTools } from "./scripts/code/code-tools.js";
@@ -20,6 +21,7 @@ import { bindSearchShortcut, buildHeader } from "./scripts/navigation/header.js"
 import { applyDensity } from "./scripts/navigation/density.js";
 import { createSidebar } from "./scripts/navigation/sidebar.js";
 import { versionNavigation } from "./scripts/navigation/versions.js";
+import { enableSearchPage } from "./scripts/search/search-page.js";
 
 // Before DocFX renders anything, so the page appears at the reader's text density.
 applyDensity();
@@ -37,7 +39,11 @@ export default {
     if ( header )
     {
       trackHeaderHeight( header.header );
-      if ( header.search ) bindSearchShortcut( header.search, header.openSearch );
+      if ( header.search )
+      {
+        bindSearchShortcut( header.search, header.openSearch );
+        enableSearchPage( { header: header.header, input: header.search } );
+      }
     }
     versionNavigation( header?.versionSlots ).catch( error => console.warn( "Could not load documentation versions.", error ) );
     createSidebar( section, header?.toggles ?? [] ).catch( error => console.warn( "Could not load the documentation side menu.", error ) );

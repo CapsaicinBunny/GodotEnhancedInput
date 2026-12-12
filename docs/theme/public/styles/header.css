@@ -175,7 +175,7 @@ body > header.gei-header {
   pointer-events: none;
 }
 
-.gei-header .gei-search #search-query {
+.gei-header .gei-search .gei-search-input {
   flex: 1;
   width: auto;
   min-width: 0;
@@ -201,7 +201,7 @@ body > header.gei-header {
 }
 
 .gei-search:focus-within .gei-search-key,
-.gei-search:has(#search-query:not(:placeholder-shown)) .gei-search-key {
+.gei-search:has(.gei-search-input:not(:placeholder-shown)) .gei-search-key {
   display: none;
 }
 
@@ -457,12 +457,12 @@ body > header.gei-header {
     inset-inline-start: 0.7rem;
   }
 
-  .gei-header[data-search="open"] .gei-search #search-query {
+  .gei-header[data-search="open"] .gei-search .gei-search-input {
     padding-inline-end: 0.75rem;
   }
 
   /* The close button clears the query too; one cross is enough. */
-  .gei-header[data-search="open"] .gei-search #search-query::-webkit-search-cancel-button {
+  .gei-header[data-search="open"] .gei-search .gei-search-input::-webkit-search-cancel-button {
     display: none;
   }
 

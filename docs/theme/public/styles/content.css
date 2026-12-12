@@ -71,3 +71,105 @@ footer a {
   --bs-pagination-active-bg: var(--docs-accent);
   --bs-pagination-active-border-color: var(--docs-accent);
 }
+
+/* Previous and next pages: two cards, each a link as a whole */
+
+main .next-article {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-color: var(--docs-border) !important;
+}
+
+main .next-article > :is(.prev, .next) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius-lg);
+  transition:
+    border-color var(--docs-transition),
+    background-color var(--docs-transition);
+}
+
+main .next-article > .next {
+  grid-column: 2;
+  align-items: flex-end;
+  text-align: end;
+}
+
+main .next-article > :is(.prev, .next):hover {
+  border-color: var(--docs-accent);
+  background: var(--docs-surface);
+}
+
+main .next-article > :is(.prev, .next) > span {
+  color: var(--docs-text-muted);
+  font-size: 0.8125rem;
+}
+
+main .next-article > :is(.prev, .next) > a {
+  color: var(--docs-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+main .next-article > :is(.prev, .next) > a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+main .next-article > :is(.prev, .next):focus-within {
+  outline: 2px solid var(--docs-accent);
+  outline-offset: 2px;
+}
+
+main .next-article > :is(.prev, .next) > a:focus-visible {
+  outline: none;
+}
+
+/* Footer: the project, its license and repository, and DocFX */
+
+body > footer {
+  padding-block: 1.25rem;
+  background: var(--docs-surface);
+}
+
+body > footer > .container-xxl {
+  max-width: var(--docs-layout-max-width);
+  padding-inline: var(--docs-page-gutter);
+}
+
+body > footer .flex-fill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  color: var(--docs-text-muted);
+  font-size: 0.8125rem;
+}
+
+body > footer .gei-footer-name {
+  color: var(--docs-heading);
+  font-weight: 600;
+}
+
+body > footer a[href] {
+  color: var(--docs-text-secondary);
+}
+
+@media (max-width: 575.98px) {
+  main .next-article {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  main .next-article > .next {
+    grid-column: 1;
+  }
+}

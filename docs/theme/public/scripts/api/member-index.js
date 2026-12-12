@@ -1,6 +1,7 @@
 /** @format */
 
 import { element } from "../core/dom.js";
+import { selectMenu } from "../core/select-menu.js";
 
 const sections = new Map( [
   [ "constructors", "Constructor" ],
@@ -72,32 +73,24 @@ export function memberIndex ()
 
   search.setAttribute( 'aria-label', 'Filter API members' );
 
-  // Member type filter
-  const select = element( 'select', 'form-select' );
-
-  select.id = 'gei-member-kind';
-  select.name = 'member-kind';
-
-  select.setAttribute( 'aria-label', 'Member type' );
-  for ( const kind of [ "All", ...new Set( members.map( ( m ) => m.kind ) ) ] )
-  {
-    const option = element(
-      "option",
-      "",
-      kind === "All" ? `All (${ members.length })` : `${ kind } (${ members.filter( ( m ) => m.kind === kind ).length })`,
-    );
-    option.value = kind;
-    select.append( option );
-  }
-  const sort = element( "select", "form-select" );
-  sort.id = "gei-member-sort"; sort.name = "member-sort";
-  sort.setAttribute( "aria-label", "Sort members" );
-  for ( const [ value, label ] of [ [ "original", "By kind" ], [ "asc", "Name A–Z" ], [ "desc", "Name Z–A" ] ] )
-  {
-    const option = element( "option", "", label ); option.value = value; sort.append( option );
-  }
+  // Member type filter and sort order: styled menus, not native selects (see core/select-menu.js)
+  const select = selectMenu( {
+    label: "Member type",
+    className: "gei-member-kind",
+    options: [ "All", ...new Set( members.map( ( m ) => m.kind ) ) ].map( kind => ( {
+      value: kind,
+      label: kind === "All" ? `All (${ members.length })` : `${ kind } (${ members.filter( ( m ) => m.kind === kind ).length })`,
+    } ) ),
+    onChange: () => update(),
+  } );
+  const sort = selectMenu( {
+    label: "Sort members",
+    className: "gei-member-sort",
+    options: [ [ "original", "By kind" ], [ "asc", "Name A–Z" ], [ "desc", "Name Z–A" ] ].map( ( [ value, label ] ) => ( { value, label } ) ),
+    onChange: () => update(),
+  } );
   const clear = element( "button", "gei-code-button", "Clear" ); clear.type = "button";
-  controls.append( search, select, sort, clear );
+  controls.append( search, select.element, sort.element, clear );
   disclosure.append( controls );
   const status = element( "p", "gei-member-status" );
   status.setAttribute( "role", "status" );
@@ -155,8 +148,6 @@ export function memberIndex ()
     table.hidden = !count;
   }
   search.addEventListener( "input", update );
-  select.addEventListener( "change", update );
-  sort.addEventListener( "change", update );
   clear.addEventListener( "click", () => { search.value = ""; select.value = "All"; sort.value = "original"; update(); search.focus(); } );
   for ( const heading of new Set( members.map( m => document.getElementById( m.id ) ).filter( Boolean ) ) )
   {

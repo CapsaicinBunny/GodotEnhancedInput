@@ -78,30 +78,6 @@ article .gei-parameter-table td:nth-child(2) {
 article .gei-parameter-table td > p {
   margin-bottom: 0.25rem;
 }
-/* Keep native search ranking and pagination; style results only. */
-.search-results {
-  max-width: 1100px;
-  margin-inline: auto;
-}
-.search-results a {
-  color: var(--docs-accent);
-  text-decoration: none;
-}
-.search-results a:hover {
-  text-decoration: underline;
-}
-.search-results h2,
-.search-results h3 {
-  font-size: 1.1rem;
-  font-weight: 600;
-  margin-bottom: 0.35rem;
-}
-.search-results p {
-  line-height: 1.55;
-}
-.search-results .text-success {
-  color: var(--docs-text-muted) !important;
-}
 @media print {
   .gei-tab-tools,
   .gei-signature-tools,

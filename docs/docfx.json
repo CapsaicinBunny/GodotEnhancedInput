@@ -25,7 +25,8 @@
       "_appName": "Godot Enhanced Input",
       "_appLogoPath": "assets/project-icon-transparent.png",
       "_appFaviconPath": "assets/project-icon-transparent.png",
-      "_enableSearch": true
+      "_enableSearch": true,
+      "_appFooter": "<span class=\"gei-footer-name\">Godot Enhanced Input</span><a href=\"https://github.com/CapsaicinBunny/GodotEnhancedInput/blob/main/LICENSE\">MIT License</a><a href=\"https://github.com/CapsaicinBunny/GodotEnhancedInput\">GitHub</a><span>Built with <a href=\"https://dotnet.github.io/docfx\">DocFX</a></span>"
     }
   }
 }
