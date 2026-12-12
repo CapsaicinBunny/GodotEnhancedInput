@@ -34,7 +34,7 @@ permissions:
 
 env:
   PHASE_IN: CA1305;CA1310;CA2231
-  MIN_TESTS: '1500'
+  MIN_TESTS: '2600'
   TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
   DOTNET_NOLOGO: true
 
