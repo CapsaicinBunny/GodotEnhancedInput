@@ -171,6 +171,33 @@ public sealed class InputRouteTests(EngineFixture fixture)
     }
 
     [Fact]
+    public void AWindowRoute_WithAFilter_TakesTheWindowAndThePads()
+    {
+        using var rig = new Rig2();
+        var window = fixture.Tree.Root;
+        var route = InputRoute.ForWindow(window).WithDevices(DeviceFilter.AnyJoypad);
+        Assert.Same(window, route.Window);
+        Assert.Equal(DeviceFilter.AnyJoypad, route.Filter);
+        Assert.Equal(DeviceFilter.UnclaimedJoypads, route.WithDevices(DeviceFilter.UnclaimedJoypads).Filter);   // in place of the first
+        Assert.True(route.Shared().WithDevices(DeviceFilter.AnyXR).IsShared);
+        Assert.Throws<ArgumentException>(() => InputRoute.Manual().WithDevices(DeviceFilter.AnyJoypad));
+
+        var player = rig.User(route);
+        Assert.Equal(new[] { player }, rig.Host.GetDeviceUsers(rig.Pad1));
+        rig.Press(1, true);
+        rig.Tick();
+        Assert.True(rig.Held(player), "a pad reaches the window's user");
+        // The filter conflicts like a device route's would.
+        var e = Assert.Throws<InputRouteConflictException>(() => rig.Host.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyJoypad)));
+        Assert.Equal(InputRouteConflictReason.FiltersOverlap, Assert.Single(e.Conflicts).Reason);
+
+        var scripted = (InputRoute)InputRoute.ForWindow(window).Call("with_filter", "any_joypad").AsGodotObject();
+        Assert.Equal("any_joypad", scripted.get_filter());
+        Assert.Same(window, scripted.get_window());
+        Assert.Null(InputRoute.ForWindow(window).with_filter("every_pad"));
+    }
+
+    [Fact]
     public void Filters_SelectWhatNoExplicitClaimTakes_AndLoseItLikeATransfer()
     {
         using var rig = new Rig2();

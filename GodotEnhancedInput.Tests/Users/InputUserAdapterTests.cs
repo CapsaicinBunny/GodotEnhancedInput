@@ -129,6 +129,37 @@ public sealed class InputUserAdapterTests(EngineFixture fixture)
     }
 
     [Fact]
+    public void AUserNode_IsSinglePlayer_ByDefault_WindowAndAnyPad()
+    {
+        var instance = EnhancedInput.Instance;
+        var host = new EnhancedInput { TickMode = TickMode.Manual };
+        var node = new InputUserNode();
+        var windowOnly = new InputUserNode { Route = InputUserNodeRoute.MainWindow, Shared = true };
+        try
+        {
+            Assert.Equal(InputUserNodeRoute.SinglePlayer, node.Route);
+            Assert.Equal(4, (int)InputUserNodeRoute.SinglePlayer);   // stored in scenes by number: the old values keep theirs
+            Assert.Equal(0, (int)InputUserNodeRoute.MainWindow);
+            Restore(host);
+            host.NotifyJoypadConnection(0, true, "guid-0", "serial-0", "Pad 0");
+            fixture.Tree.Root.AddChild(node);
+            var user = node.User;
+            Assert.Same(node.GetWindow(), user.Route.Window);
+            Assert.Equal(DeviceFilter.AnyJoypad, user.Route.Filter);
+            Assert.Equal(new[] { user }, host.GetDeviceUsers(host.GetJoypadDevice(0)));
+
+            fixture.Tree.Root.AddChild(windowOnly);   // a window route has no pads, and here shares nothing: a conflict
+            Assert.Null(windowOnly.User);
+        }
+        finally
+        {
+            foreach (var n in new[] { node, windowOnly }) { Remove(n); n.Free(); }
+            host.Free();
+            Restore(instance);
+        }
+    }
+
+    [Fact]
     public void AUserNode_UsesTheMainHost_WithItsRoute()
     {
         var instance = EnhancedInput.Instance;

@@ -114,6 +114,23 @@ public sealed partial class InputRoute : RefCounted
         return Copy(added.ToArray(), PointerRegion, PollsInputMap);
     }
 
+    /// <summary>
+    /// This route plus the devices a filter selects, in place of any filter it had: a window route that also takes every
+    /// pad no other route claims (<c>InputRoute.ForWindow(window).WithDevices(DeviceFilter.AnyJoypad)</c>), the usual
+    /// single-player route. Its claims conflict like the window's and the filter's would apart.
+    /// </summary>
+    /// <exception cref="ArgumentException">A manual route.</exception>
+    public InputRoute WithDevices(DeviceFilter filter)
+    {
+        if (IsManual) throw new ArgumentException("A manual route takes no devices.", nameof(filter));
+        if (!Enum.IsDefined(filter)) throw new ArgumentException($"{filter} is not a device filter.", nameof(filter));
+        return new InputRoute
+        {
+            Window = Window, _devices = _devices, Filter = filter, IsShared = IsShared, _built = _built,
+            PointerRegion = PointerRegion, PollsInputMap = PollsInputMap,
+        };
+    }
+
     /// <summary>This route without these devices (a device it does not claim is ignored).</summary>
     public InputRoute WithoutDevices(params InputDeviceInfo[] devices)
     {
@@ -194,6 +211,20 @@ public sealed partial class InputRoute : RefCounted
 
     /// <summary>GDScript: this route plus more devices (<see cref="WithDevices"/>). Null, with an error, when it cannot.</summary>
     public InputRoute with_devices(Godot.Collections.Array devices) => Scripted(() => WithDevices(EnhancedInput.DevicesOf(devices)), "with_devices");
+
+    /// <summary>
+    /// GDScript: this route plus the devices a filter selects (<see cref="WithDevices(DeviceFilter)"/>), by name:
+    /// "any_joypad", "unclaimed_joypads", "any_xr" or "any_backend_device". Null, with an error, when it cannot.
+    /// </summary>
+    public InputRoute with_filter(string filter)
+    {
+        if (ParseFilter(filter) is not { } parsed)
+        {
+            GD.PushError($"[GodotEnhancedInput] with_filter: expected any_joypad, unclaimed_joypads, any_xr or any_backend_device, got \"{filter}\".");
+            return null;
+        }
+        return Scripted(() => WithDevices(parsed), "with_filter");
+    }
 
     /// <summary>GDScript: this route without these devices (<see cref="WithoutDevices"/>).</summary>
     public InputRoute without_devices(Godot.Collections.Array devices) => Scripted(() => WithoutDevices(EnhancedInput.DevicesOf(devices)), "without_devices");

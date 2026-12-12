@@ -5,16 +5,27 @@ using Godot.Collections;
 namespace GodotEnhancedInput;
 
 /// <summary>Where the events of an <see cref="InputUserNode"/>'s user come from.</summary>
+/// <remarks>
+/// Each value is a setup preset over the same routes (<see cref="InputRoute"/>): <see cref="SinglePlayer"/> for a game
+/// with one player, <see cref="Devices"/> (one node per player, <see cref="DeviceFilter.UnclaimedJoypads"/> or devices
+/// assigned in code) for local multiplayer, <see cref="ParentWindow"/> for a window or tool of its own, and
+/// <see cref="Manual"/> for AI, tests and replays. The values are stored in scenes by number: never renumber them.
+/// </remarks>
 public enum InputUserNodeRoute
 {
-    /// <summary>The host's window: keyboard, mouse and touch of the game window (<see cref="InputRoute.ForWindow"/>).</summary>
-    MainWindow,
+    /// <summary>
+    /// One player (the default): the host's window (keyboard, mouse, touch and pen) plus every pad that no other route
+    /// claims, the devices <see cref="InputUserNode.Devices"/> selects (<see cref="DeviceFilter.AnyJoypad"/> by default).
+    /// </summary>
+    SinglePlayer = 4,
+    /// <summary>The host's window only: keyboard, mouse and touch of the game window (<see cref="InputRoute.ForWindow"/>), no pads.</summary>
+    MainWindow = 0,
     /// <summary>The window the node is in (a sub-window of its own, say).</summary>
-    ParentWindow,
+    ParentWindow = 1,
     /// <summary>The devices <see cref="InputUserNode.Devices"/> selects (<see cref="InputRoute.ForDevices(DeviceFilter)"/>).</summary>
-    Devices,
+    Devices = 2,
     /// <summary>Nothing from Godot: the user is fed, injected or replayed (<see cref="InputRoute.Manual"/>).</summary>
-    Manual,
+    Manual = 3,
 }
 
 /// <summary>
@@ -146,9 +157,9 @@ public partial class InputUserNode : Node
     private UserRef _user;
 
     /// <summary>Where the user's events come from (read when the node enters the tree).</summary>
-    [Export] public InputUserNodeRoute Route { get; set; } = InputUserNodeRoute.MainWindow;
+    [Export] public InputUserNodeRoute Route { get; set; } = InputUserNodeRoute.SinglePlayer;
 
-    /// <summary>The devices of a <see cref="InputUserNodeRoute.Devices"/> route.</summary>
+    /// <summary>The devices of a <see cref="InputUserNodeRoute.Devices"/> route, and the pads a <see cref="InputUserNodeRoute.SinglePlayer"/> route adds to its window.</summary>
     [Export] public DeviceFilter Devices { get; set; } = DeviceFilter.AnyJoypad;
 
     /// <summary>Whether the route is shared with other shared routes (<see cref="InputRoute.Shared"/>).</summary>
@@ -267,6 +278,7 @@ public partial class InputUserNode : Node
     {
         var route = Route switch
         {
+            InputUserNodeRoute.SinglePlayer => InputRoute.ForWindow(host.IsInsideTree() ? host.GetWindow() : GetWindow()).WithDevices(Devices),
             InputUserNodeRoute.MainWindow => InputRoute.ForWindow(host.IsInsideTree() ? host.GetWindow() : GetWindow()),
             InputUserNodeRoute.ParentWindow => InputRoute.ForWindow(GetWindow()),
             InputUserNodeRoute.Devices => InputRoute.ForDevices(Devices),
