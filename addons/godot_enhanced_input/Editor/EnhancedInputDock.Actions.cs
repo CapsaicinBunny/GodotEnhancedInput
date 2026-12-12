@@ -50,9 +50,7 @@ public partial class EnhancedInputDock
         page.AddChild(bar);
 
         var center = _ui.Column(10);
-        var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
-        foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) margin.AddThemeConstantOverride(side, _ui.Px(14));
-        margin.AddChild(center);
+        var margin = _ui.Padded(center, 14);
         var titleRow = _ui.Row(8);
         titleRow.AddChild(_ui.Title("Action library"));
         _actionCount = _ui.MutedLabel(string.Empty, small: true);

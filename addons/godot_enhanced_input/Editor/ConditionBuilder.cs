@@ -132,11 +132,8 @@ internal static class ConditionBuilder
 
     private static VBoxContainer Indented(VBoxContainer into, int depth)
     {
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 14);
         var inner = new VBoxContainer();
-        margin.AddChild(inner);
-        into.AddChild(margin);
+        into.AddChild(DockUi.Indent(inner, 14));
         return inner;
     }
 
@@ -198,11 +195,7 @@ internal static class ConditionBuilder
         head.AddChild(SmallButton("Not", "Hold when this does not", () => replace(NotCondition.Of(condition))));
         head.AddChild(SmallButton("✕", "Remove", () => replace(null)));
         into.AddChild(head);
-        var form = PropertyForm.Build(condition, context);
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 14);
-        margin.AddChild(form);
-        into.AddChild(margin);
+        into.AddChild(DockUi.Indent(PropertyForm.Build(condition, context), 14));
         if (condition is RuleCondition { Error: { } error })
         {
             var warning = new Label { Text = error, AutowrapMode = TextServer.AutowrapMode.WordSmart };

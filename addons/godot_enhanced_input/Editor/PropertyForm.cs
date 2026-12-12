@@ -75,10 +75,7 @@ internal static class PropertyForm
                 // A condition gets the whole width, under its name.
                 below.AddChild(new Label { Text = name.Capitalize(), TooltipText = help });
                 var builder = ConditionBuilder.Build(target, name, context);
-                var indent = new MarginContainer();
-                indent.AddThemeConstantOverride("margin_left", 8);
-                indent.AddChild(builder);
-                below.AddChild(indent);
+                below.AddChild(DockUi.Indent(builder, 8));
                 continue;
             }
             if (property.PropertyType == typeof(Curve))

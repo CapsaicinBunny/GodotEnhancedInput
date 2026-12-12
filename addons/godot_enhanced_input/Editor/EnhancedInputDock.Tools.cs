@@ -248,8 +248,7 @@ public partial class EnhancedInputDock
 
     private Control BuildCalibrationTab()
     {
-        var tab = new MarginContainer { Name = "Calibration" };
-        foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) tab.AddThemeConstantOverride(side, _ui.Px(12));
+        var tab = DockUi.Margins(new MarginContainer { Name = "Calibration" }, _ui.Px(12));
         T.Wizard = new CalibrationWizard { Name = "ToolsWizard", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, AutoApply = false, Palette = ToolPalette() };
         T.Wizard.CalibrationFinished += OnWizardFinished;
         T.Wizard.SaveRequested += SaveCalibration;
@@ -385,8 +384,7 @@ public partial class EnhancedInputDock
         view.ViewChanged += OnLiveViewChanged;
         view.DeviceProfiles = ProjectDeviceProfiles();
         view.RestoreState(StateSetting("live_state"));
-        var tab = new MarginContainer { Name = LiveTabName };
-        foreach (var side in new[] { "margin_left", "margin_right", "margin_bottom" }) tab.AddThemeConstantOverride(side, _ui.Px(12));
+        var tab = DockUi.Margins(new MarginContainer { Name = LiveTabName }, _ui.Px(12), "margin_left", "margin_right", "margin_bottom");
         tab.AddChild(view);
         StyleScope(view);
         return tab;

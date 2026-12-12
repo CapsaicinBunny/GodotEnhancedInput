@@ -43,9 +43,7 @@ public partial class EnhancedInputDock
         page.AddChild(bar);
 
         var center = _ui.Column(12);
-        var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
-        foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" }) margin.AddThemeConstantOverride(side, _ui.Px(14));
-        margin.AddChild(center);
+        var margin = _ui.Padded(center, 14);
         var stats = _ui.Row(10);
         stats.AddChild(_ui.StatCard("Errors", out _errorStat, out _));
         stats.AddChild(_ui.StatCard("Warnings", out _warningStat, out _));
