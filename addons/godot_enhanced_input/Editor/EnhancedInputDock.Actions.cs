@@ -310,16 +310,10 @@ public partial class EnhancedInputDock
     private void ChangeAction(string label, EnhancedInputAction action, IReadOnlyList<(StringName Property, Variant Value)> changes)
     {
         if (action == null || changes.Count == 0) return;
-        var undo = _plugin.GetUndoRedo();
-        undo.CreateAction(label);
-        foreach (var (property, value) in changes)
+        _plugin.GetUndoRedo().Commit(label, undo =>
         {
-            undo.AddDoProperty(action, property, value);
-            undo.AddUndoProperty(action, property, action.Get(property));
-        }
-        undo.AddDoMethod(this, MethodName.SaveAction, action);
-        undo.AddUndoMethod(this, MethodName.SaveAction, action);
-        undo.CommitAction();
+            foreach (var (property, value) in changes) undo.SetProperty(action, property, value);
+        }, this, MethodName.SaveAction, action);
     }
 
     private void SaveAction(EnhancedInputAction action)

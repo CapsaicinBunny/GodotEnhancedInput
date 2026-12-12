@@ -789,10 +789,8 @@ public partial class SequenceWorkspace
         if (MacroNeedsCopy(item)) return;
         EditMacro(item, label, u =>
         {
-            u.AddDoProperty(sequence, InputSequence.PropertyName.Nodes, nodes);
-            u.AddDoProperty(sequence, InputSequence.PropertyName.ValueLinks, values);
-            u.AddUndoProperty(sequence, InputSequence.PropertyName.Nodes, sequence.Nodes);
-            u.AddUndoProperty(sequence, InputSequence.PropertyName.ValueLinks, sequence.ValueLinks);
+            u.SetProperty(sequence, InputSequence.PropertyName.Nodes, nodes, sequence.Nodes);
+            u.SetProperty(sequence, InputSequence.PropertyName.ValueLinks, values, sequence.ValueLinks);
         });
     }
 
@@ -1133,8 +1131,7 @@ public partial class SequenceWorkspace
             change(edited);
             Host.EditLayout(label, u =>
             {
-                u.AddDoProperty(inLayout, name, edited);
-                u.AddUndoProperty(inLayout, name, was);
+                u.SetProperty(inLayout, name, edited, was);
             });
             return;
         }
@@ -1148,8 +1145,7 @@ public partial class SequenceWorkspace
             change(edited);
             Host.EditLayout(label, u =>
             {
-                u.AddDoProperty(actionInLayout, name, edited);
-                u.AddUndoProperty(actionInLayout, name, was);
+                u.SetProperty(actionInLayout, name, edited, was);
             });
             return;
         }
@@ -1161,8 +1157,7 @@ public partial class SequenceWorkspace
         change(copy);
         void Fill(EditorUndoRedoManager u)
         {
-            u.AddDoProperty(owner, property, copy);
-            u.AddUndoProperty(owner, property, current);
+            u.SetProperty(owner, property, copy, current);
         }
         if (onAction) Host?.EditAction(CurrentAction, label, Fill);
         else Host?.EditContext(item.Path, label, Fill);
@@ -1192,8 +1187,7 @@ public partial class SequenceWorkspace
                     var edited = sourceOfBinding ? inLayout : target is Resource original && copies.TryGetValue(original, out var copy) ? copy : target;
                     Host.EditLayout(label, u =>
                     {
-                        u.AddDoProperty(edited, property, value);
-                        u.AddUndoProperty(edited, property, edited.Get(property));
+                        u.SetProperty(edited, property, value);
                     });
                     return;
                 }
@@ -1230,16 +1224,14 @@ public partial class SequenceWorkspace
             {
                 Host.EditLayout(label, u =>
                 {
-                    u.AddDoProperty(edited, property, value);
-                    u.AddUndoProperty(edited, property, edited.Get(property));
+                    u.SetProperty(edited, property, value);
                 });
                 return;
             }
         }
         void Fill(EditorUndoRedoManager u)
         {
-            u.AddDoProperty(target, property, value);
-            u.AddUndoProperty(target, property, target.Get(property));
+            u.SetProperty(target, property, value);
         }
         if (item.Path == null) Host?.EditAction(CurrentAction, label, Fill);
         else Host?.EditContext(item.Path, label, Fill);
@@ -1306,8 +1298,7 @@ public partial class SequenceWorkspace
         var copy = new Godot.Collections.Array<ActionBinding>(context.Bindings.Where(b => !bindings.Contains(b)));
         Host.EditContext(path, bindings.Count == 1 ? "Remove mapping" : "Remove mappings", u =>
         {
-            u.AddDoProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, copy);
-            u.AddUndoProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, context.Bindings);
+            u.SetProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, copy, context.Bindings);
         });
     }
 
@@ -1326,8 +1317,7 @@ public partial class SequenceWorkspace
         var bindings = new Godot.Collections.Array<ActionBinding>(context.Bindings) { binding };
         Host.EditContext(path, $"Map {action.GetDisplayName()}", u =>
         {
-            u.AddDoProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, bindings);
-            u.AddUndoProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, context.Bindings);
+            u.SetProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, bindings, context.Bindings);
         });
     }
 
@@ -1614,8 +1604,7 @@ public partial class SequenceWorkspace
             change(edited);
             Host.EditLayout(label, u =>
             {
-                u.AddDoProperty(inLayout, ActionLayoutOverride.PropertyName.Events, edited);
-                u.AddUndoProperty(inLayout, ActionLayoutOverride.PropertyName.Events, was);
+                u.SetProperty(inLayout, ActionLayoutOverride.PropertyName.Events, edited, was);
             });
             return;
         }
@@ -1623,8 +1612,7 @@ public partial class SequenceWorkspace
         change(copy);
         Host?.EditAction(action, label, u =>
         {
-            u.AddDoProperty(action, EnhancedInputAction.PropertyName.Events, copy);
-            u.AddUndoProperty(action, EnhancedInputAction.PropertyName.Events, action.Events);
+            u.SetProperty(action, EnhancedInputAction.PropertyName.Events, copy, action.Events);
         });
     }
 

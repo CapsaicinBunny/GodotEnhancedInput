@@ -671,15 +671,11 @@ public partial class EnhancedInputDock
             // The old id stays findable: saved settings, recordings and configurations made with it still load.
             var former = (context.FormerIds ?? System.Array.Empty<string>()).Where(f => f != now).ToList();
             if (!former.Contains(old)) former.Add(old);
-            var undo = _plugin.GetUndoRedo();
-            undo.CreateAction("Set context id");
-            undo.AddDoProperty(context, EnhancedInputMappingContext.PropertyName.Id, now);
-            undo.AddUndoProperty(context, EnhancedInputMappingContext.PropertyName.Id, context.Get(EnhancedInputMappingContext.PropertyName.Id));
-            undo.AddDoProperty(context, EnhancedInputMappingContext.PropertyName.FormerIds, former.ToArray());
-            undo.AddUndoProperty(context, EnhancedInputMappingContext.PropertyName.FormerIds, context.Get(EnhancedInputMappingContext.PropertyName.FormerIds));
-            undo.AddDoMethod(this, MethodName.SaveContext, _selectedPath);
-            undo.AddUndoMethod(this, MethodName.SaveContext, _selectedPath);
-            undo.CommitAction();
+            _plugin.GetUndoRedo().Commit("Set context id", undo =>
+            {
+                undo.SetProperty(context, EnhancedInputMappingContext.PropertyName.Id, now);
+                undo.SetProperty(context, EnhancedInputMappingContext.PropertyName.FormerIds, former.ToArray());
+            }, this, MethodName.SaveContext, _selectedPath);
         }
         id.TextSubmitted += _ => CommitId();
         id.FocusExited += CommitId;
@@ -909,20 +905,15 @@ public partial class EnhancedInputDock
     {
         if (binding == null) return;
         string old = BindingEditing.PathOf(binding.Source);
-        var undo = _plugin.GetUndoRedo();
-        undo.CreateAction(stack ? "Clear input, triggers and modifiers" : "Clear input");
-        undo.AddDoProperty(binding, ActionBinding.PropertyName.Source, InputSource.Nothing());
-        undo.AddUndoProperty(binding, ActionBinding.PropertyName.Source, binding.Source);
-        if (stack)
+        _plugin.GetUndoRedo().Commit(stack ? "Clear input, triggers and modifiers" : "Clear input", undo =>
         {
-            undo.AddDoProperty(binding, ActionBinding.PropertyName.Triggers, new Godot.Collections.Array<InputTrigger>());
-            undo.AddUndoProperty(binding, ActionBinding.PropertyName.Triggers, binding.Triggers);
-            undo.AddDoProperty(binding, ActionBinding.PropertyName.Modifiers, new Godot.Collections.Array<InputModifier>());
-            undo.AddUndoProperty(binding, ActionBinding.PropertyName.Modifiers, binding.Modifiers);
-        }
-        undo.AddDoMethod(this, MethodName.SaveContext, _selectedPath);
-        undo.AddUndoMethod(this, MethodName.SaveContext, _selectedPath);
-        undo.CommitAction();
+            undo.SetProperty(binding, ActionBinding.PropertyName.Source, InputSource.Nothing(), binding.Source);
+            if (stack)
+            {
+                undo.SetProperty(binding, ActionBinding.PropertyName.Triggers, new Godot.Collections.Array<InputTrigger>(), binding.Triggers);
+                undo.SetProperty(binding, ActionBinding.PropertyName.Modifiers, new Godot.Collections.Array<InputModifier>(), binding.Modifiers);
+            }
+        }, this, MethodName.SaveContext, _selectedPath);
         SetStatus($"{binding.Action?.Name ?? "binding"}  ←  none{(stack ? ", no triggers or modifiers" : "")}  ·  Ctrl+Z brings back {old}");
     }
 }

@@ -660,13 +660,7 @@ public partial class EnhancedInputDock
     {
         var config = ConfigOfLayout(layout);
         if (config == null || binding == null) return;
-        var undo = _plugin.GetUndoRedo();
-        undo.CreateAction(label);
-        undo.AddDoProperty(binding, property, value);
-        undo.AddUndoProperty(binding, property, binding.Get(property));
-        undo.AddDoMethod(this, MethodName.SaveLayouts, config);
-        undo.AddUndoMethod(this, MethodName.SaveLayouts, config);
-        undo.CommitAction();
+        _plugin.GetUndoRedo().Commit(label, undo => undo.SetProperty(binding, property, value), this, MethodName.SaveLayouts, config);
         SetStatus(label);
     }
 

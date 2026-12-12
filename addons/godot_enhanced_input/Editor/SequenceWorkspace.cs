@@ -306,8 +306,7 @@ public partial class SequenceWorkspace : VBoxContainer
         if (Trigger is { Sequence: null } empty)
             EditMacro("New sequence", u =>
             {
-                u.AddDoProperty(empty, SequenceTrigger.PropertyName.Sequence, InputSequence.Chain());
-                u.AddUndoProperty(empty, SequenceTrigger.PropertyName.Sequence, default(Variant));
+                u.SetProperty(empty, SequenceTrigger.PropertyName.Sequence, InputSequence.Chain(), default(Variant));
             });
         Refresh();
     }
@@ -360,8 +359,7 @@ public partial class SequenceWorkspace : VBoxContainer
         var bindings = new Godot.Collections.Array<ActionBinding>(context.Bindings) { binding };
         host.EditContext(path, $"New macro for {action.GetDisplayName()}", u =>
         {
-            u.AddDoProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, bindings);
-            u.AddUndoProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, context.Bindings);
+            u.SetProperty(context, EnhancedInputMappingContext.PropertyName.Bindings, bindings, context.Bindings);
         });
         ShowAction(action, binding);   // its node in the action's graph: + Step adds its steps
     }
@@ -636,12 +634,9 @@ public partial class SequenceWorkspace : VBoxContainer
     private static void AddSequenceUndo(EditorUndoRedoManager u, InputSequence sequence, Godot.Collections.Array<SequenceNode> nodes,
         Godot.Collections.Array<SequenceLink> links, Godot.Collections.Array<SequenceLink> values)
     {
-        u.AddDoProperty(sequence, InputSequence.PropertyName.Nodes, nodes);
-        u.AddDoProperty(sequence, InputSequence.PropertyName.Links, links);
-        u.AddDoProperty(sequence, InputSequence.PropertyName.ValueLinks, values);
-        u.AddUndoProperty(sequence, InputSequence.PropertyName.Nodes, sequence.Nodes);
-        u.AddUndoProperty(sequence, InputSequence.PropertyName.Links, sequence.Links);
-        u.AddUndoProperty(sequence, InputSequence.PropertyName.ValueLinks, sequence.ValueLinks);
+        u.SetProperty(sequence, InputSequence.PropertyName.Nodes, nodes, sequence.Nodes);
+        u.SetProperty(sequence, InputSequence.PropertyName.Links, links, sequence.Links);
+        u.SetProperty(sequence, InputSequence.PropertyName.ValueLinks, values, sequence.ValueLinks);
     }
 
     private void EditShape(string label, Action<Godot.Collections.Array<SequenceNode>, Godot.Collections.Array<SequenceLink>> change)
@@ -722,8 +717,7 @@ public partial class SequenceWorkspace : VBoxContainer
         {
             foreach (var (node, to) in moved)
             {
-                u.AddDoProperty(node, SequenceNode.PropertyName.GraphPosition, to);
-                u.AddUndoProperty(node, SequenceNode.PropertyName.GraphPosition, node.GraphPosition);
+                u.SetProperty(node, SequenceNode.PropertyName.GraphPosition, to, node.GraphPosition);
             }
         });
     }
@@ -748,8 +742,7 @@ public partial class SequenceWorkspace : VBoxContainer
         {
             for (int i = 0; i < before.Count; i++)
             {
-                u.AddDoProperty(before[i].n, SequenceNode.PropertyName.GraphPosition, after[i]);
-                u.AddUndoProperty(before[i].n, SequenceNode.PropertyName.GraphPosition, before[i].GraphPosition);
+                u.SetProperty(before[i].n, SequenceNode.PropertyName.GraphPosition, after[i], before[i].GraphPosition);
             }
         });
         Callable.From(FitView).CallDeferred();   // once the moved steps are drawn
@@ -772,8 +765,7 @@ public partial class SequenceWorkspace : VBoxContainer
         Contexts = () => Host?.SequenceContexts().Select(c => c.Context).ToList() ?? new List<EnhancedInputMappingContext>(),
         Set = (target, property, value, label) => EditMacro(label, u =>
         {
-            u.AddDoProperty(target, property, value);
-            u.AddUndoProperty(target, property, target.Get(property));
+            u.SetProperty(target, property, value);
         }),
         Listen = Listen,
         OpenTypeList = (anchor, baseType, picked) => EnhancedInputInspector.OpenTypeList(anchor, baseType, EnhancedInputInspector.ConcreteTypes(baseType), picked),
@@ -953,10 +945,8 @@ public partial class SequenceWorkspace : VBoxContainer
         if (sequence == null) return;
         EditMacro("Record sequence", u =>
         {
-            u.AddDoProperty(sequence, InputSequence.PropertyName.Nodes, recorded.Nodes);
-            u.AddDoProperty(sequence, InputSequence.PropertyName.Links, recorded.Links);
-            u.AddUndoProperty(sequence, InputSequence.PropertyName.Nodes, sequence.Nodes);
-            u.AddUndoProperty(sequence, InputSequence.PropertyName.Links, sequence.Links);
+            u.SetProperty(sequence, InputSequence.PropertyName.Nodes, recorded.Nodes, sequence.Nodes);
+            u.SetProperty(sequence, InputSequence.PropertyName.Links, recorded.Links, sequence.Links);
         });
         _status.Text = $"Recorded {_presses.Count} step(s), each within a window around your timing. Undo puts the old steps back.";
     }

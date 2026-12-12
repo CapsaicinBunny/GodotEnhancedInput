@@ -437,18 +437,12 @@ public partial class EnhancedInputDock
         }
         // From the list: the input and the mapping's controllers in one undo step.
         source = BindingEditing.KeepSettings(source, binding.Source);
-        var undo = _plugin.GetUndoRedo();
-        undo.CreateAction("Set binding input");
-        undo.AddDoProperty(binding, ActionBinding.PropertyName.Source, source);
-        undo.AddUndoProperty(binding, ActionBinding.PropertyName.Source, binding.Source);
-        if (controllers.Value != binding.Controllers)
+        _plugin.GetUndoRedo().Commit("Set binding input", undo =>
         {
-            undo.AddDoProperty(binding, ActionBinding.PropertyName.Controllers, (int)controllers.Value);
-            undo.AddUndoProperty(binding, ActionBinding.PropertyName.Controllers, (int)binding.Controllers);
-        }
-        undo.AddDoMethod(this, MethodName.SaveContext, _selectedPath);
-        undo.AddUndoMethod(this, MethodName.SaveContext, _selectedPath);
-        undo.CommitAction();
+            undo.SetProperty(binding, ActionBinding.PropertyName.Source, source, binding.Source);
+            if (controllers.Value != binding.Controllers)
+                undo.SetProperty(binding, ActionBinding.PropertyName.Controllers, (int)controllers.Value, (int)binding.Controllers);
+        }, this, MethodName.SaveContext, _selectedPath);
         SetStatus($"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(source)}  ·  {ControllerTypeSets.Describe(binding.Controllers)}");
     }
 
@@ -635,27 +629,20 @@ public partial class EnhancedInputDock
     private void AssignParts(string label, ActionBinding binding, CompoundLayout layout, InputSource source, int dropped = 0, ControllerTypes? limit = null)
     {
         bool convert = layout?.NeedsEulerToQuaternion == true && !HasEulerToQuaternion(binding);
-        var undo = _plugin.GetUndoRedo();
-        undo.CreateAction(label);
-        undo.AddDoProperty(binding, ActionBinding.PropertyName.Source, source);
-        undo.AddUndoProperty(binding, ActionBinding.PropertyName.Source, binding.Source);
-        if (limit is { } controllers && controllers != binding.Controllers)
+        _plugin.GetUndoRedo().Commit(label, undo =>
         {
-            undo.AddDoProperty(binding, ActionBinding.PropertyName.Controllers, (int)controllers);
-            undo.AddUndoProperty(binding, ActionBinding.PropertyName.Controllers, (int)binding.Controllers);
-        }
-        if (convert)
-        {
-            var modifiers = new Godot.Collections.Array<InputModifier>(binding.Modifiers)
+            undo.SetProperty(binding, ActionBinding.PropertyName.Source, source, binding.Source);
+            if (limit is { } controllers && controllers != binding.Controllers)
+                undo.SetProperty(binding, ActionBinding.PropertyName.Controllers, (int)controllers, (int)binding.Controllers);
+            if (convert)
             {
-                new RotationConvertModifier { Conversion = RotationConversion.EulerToQuaternion },
-            };
-            undo.AddDoProperty(binding, ActionBinding.PropertyName.Modifiers, modifiers);
-            undo.AddUndoProperty(binding, ActionBinding.PropertyName.Modifiers, binding.Modifiers);
-        }
-        undo.AddDoMethod(this, MethodName.SaveContext, _selectedPath);
-        undo.AddUndoMethod(this, MethodName.SaveContext, _selectedPath);
-        undo.CommitAction();
+                var modifiers = new Godot.Collections.Array<InputModifier>(binding.Modifiers)
+                {
+                    new RotationConvertModifier { Conversion = RotationConversion.EulerToQuaternion },
+                };
+                undo.SetProperty(binding, ActionBinding.PropertyName.Modifiers, modifiers, binding.Modifiers);
+            }
+        }, this, MethodName.SaveContext, _selectedPath);
         string status = $"{binding.Action?.Name ?? "binding"}  ←  {InputSourcePath.Format(source)}";
         if (convert) status += "  ·  added Rotation Convert (Euler → quaternion)";
         if (dropped > 0) status += $"  ·  dropped {dropped} part{(dropped == 1 ? "" : "s")} the control type has no place for";
