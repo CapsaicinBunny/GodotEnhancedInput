@@ -83,10 +83,16 @@ public class ProfileTests
     public void Profile_RefusesNewerFormatsAndGarbage()
     {
         var warnings = new List<string>();
-        InputProfile.FromJson("""{ "format": 99, "overrides": [] }""", warnings).Should().BeNull();
-        InputProfile.FromJson("not json", warnings).Should().BeNull();
-        InputProfile.FromJson("""{ "overrides": [] }""", warnings).Should().BeNull();
+        InputProfile.FromJson("""{ "format": 99, "overrides": [] }""", warnings, out var newer).Should().BeNull();
+        newer.Should().Be(ProfileLoadStatus.UnsupportedFormat);
+        InputProfile.FromJson("not json", warnings, out var garbage).Should().BeNull();
+        garbage.Should().Be(ProfileLoadStatus.NotAProfile);
+        InputProfile.FromJson("""{ "overrides": [] }""", warnings, out var unnumbered).Should().BeNull();
+        unnumbered.Should().Be(ProfileLoadStatus.NotAProfile);
         warnings.Should().HaveCount(3);
+        warnings[0].Should().Be($"profile format 99 is not supported (this version reads up to {InputProfile.FormatVersion})");
+        warnings[1].Should().StartWith("not JSON: ");
+        warnings[2].Should().Be("not an input profile (no format number)");
     }
 
     [Fact]
