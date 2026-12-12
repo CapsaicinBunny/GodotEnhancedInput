@@ -54,14 +54,7 @@ internal partial class InputPlayer
             if (!AcceptTouch) return;
             var key = SourceKey.ForMotion(sensor, SourceKey.Handheld);
             if (!_polledSensors.Add(key)) return;
-            var v = sensor switch
-            {
-                MotionSensor.Accelerometer => Input.GetAccelerometer(),
-                MotionSensor.Gyroscope => Input.GetGyroscope(),
-                MotionSensor.Gravity => Input.GetGravity(),
-                _ => Input.GetMagnetometer(),
-            };
-            ReceiveSensor(sensor, SourceKey.Handheld, new Vector4(v.X, v.Y, v.Z, 0f));
+            ReceiveSensor(sensor, SourceKey.Handheld, MotionSensorReads.Lane(MotionSensorReads.Handheld(sensor)));
             return;
         }
 
@@ -71,14 +64,8 @@ internal partial class InputPlayer
             var key = SourceKey.ForMotion(sensor, pad);
             if (!_polledSensors.Add(key)) continue;
             if (!Input.HasJoyMotionSensors(pad)) continue;
-            if (!Input.IsJoyMotionSensorsEnabled(pad)) Input.SetJoyMotionSensorsEnabled(pad, true);
-            var v = sensor switch
-            {
-                MotionSensor.Accelerometer => Input.GetJoyAccelerometer(pad),
-                MotionSensor.Gravity => Input.GetJoyGravity(pad),
-                _ => Input.GetJoyGyroscope(pad),
-            };
-            ReceiveSensor(sensor, pad, new Vector4(v.X, v.Y, v.Z, 0f));
+            MotionSensorReads.Enable(pad);
+            ReceiveSensor(sensor, pad, MotionSensorReads.Lane(MotionSensorReads.Joypad(pad, sensor)));
         }
     }
 
