@@ -67,11 +67,7 @@ public sealed partial class InputUserSensors : RefCounted, IUserFeature
     /// <summary>GDScript: polls the sensors or not. False, with an error, on a closed user.</summary>
     [UserChange]
     public bool set_poll(bool poll)
-    {
-        if (!_a.Open("set_poll")) return false;
-        Poll = poll;
-        return true;
-    }
+        => _a.Change("set_poll", () => Poll = poll);
 
     /// <summary>GDScript: the orientation's pull to gravity, per second.</summary>
     [UserRead]
@@ -80,11 +76,7 @@ public sealed partial class InputUserSensors : RefCounted, IUserFeature
     /// <summary>GDScript: sets the orientation's pull to gravity. False, with an error, on a closed user.</summary>
     [UserChange]
     public bool set_orientation_gravity_rate(float rate)
-    {
-        if (!_a.Open("set_orientation_gravity_rate")) return false;
-        OrientationGravityRate = rate;
-        return true;
-    }
+        => _a.Change("set_orientation_gravity_rate", () => OrientationGravityRate = rate);
 
     /// <summary>GDScript: a pad's fused orientation.</summary>
     [UserRead]
@@ -93,11 +85,7 @@ public sealed partial class InputUserSensors : RefCounted, IUserFeature
     /// <summary>GDScript: resets a pad's orientation (−1: all). False, with an error, on a closed user.</summary>
     [UserChange]
     public bool reset_orientation(int device)
-    {
-        if (!_a.Open("reset_orientation")) return false;
-        ResetOrientation(device);
-        return true;
-    }
+        => _a.Change("reset_orientation", () => ResetOrientation(device));
 
     /// <summary>GDScript: whether the user may read a joypad.</summary>
     [UserRead]

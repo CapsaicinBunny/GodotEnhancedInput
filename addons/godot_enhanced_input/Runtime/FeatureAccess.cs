@@ -47,8 +47,7 @@ internal sealed class FeatureAccess
     public InputPlayer Changing()
     {
         var state = Live;
-        if (state is not { IsOpen: true })
-            throw new ObjectDisposedException(_name, $"{state?.Id ?? default} is {(state?.Lifecycle == UserLifecycle.Closing ? "closing" : "closed")}: it takes no more changes.");
+        if (state is not { IsOpen: true }) throw UserChanges.NotOpen(_name, state);
         return state.Runtime;
     }
 
@@ -58,6 +57,33 @@ internal sealed class FeatureAccess
         if (Live is { IsOpen: true }) return true;
         GD.PushError($"[GodotEnhancedInput] {_name}.{method}: the user is not open.");
         return false;
+    }
+
+    /// <summary>GDScript: makes a change once <see cref="Open"/> lets it go ahead; false, with an error, when it does not.</summary>
+    public bool Change(string method, Action work)
+    {
+        if (!Open(method)) return false;
+        work();
+        return true;
+    }
+
+    /// <summary>
+    /// GDScript: <see cref="Change"/>, with the caller's mistakes (<see cref="UserChanges.IsCallerError"/>) reported as
+    /// errors under <paramref name="label"/> instead of thrown: false then.
+    /// </summary>
+    public bool TryChange(string method, string label, Action work)
+    {
+        if (!Open(method)) return false;
+        try
+        {
+            work();
+            return true;
+        }
+        catch (Exception e) when (UserChanges.IsCallerError(e))
+        {
+            GD.PushError($"[GodotEnhancedInput] {label}.{method}: {e.Message}");
+            return false;
+        }
     }
 
     /// <summary>GDScript: an action as the resource, its id or its name, looked up as the user looks it up.</summary>

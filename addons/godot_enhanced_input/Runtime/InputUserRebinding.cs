@@ -296,11 +296,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <summary>GDScript: puts every slot back to its default.</summary>
     [UserChange]
     public bool reset_all()
-    {
-        if (!_a.Open("reset_all")) return false;
-        ResetAll();
-        return true;
-    }
+        => _a.Change("reset_all", ResetAll);
 
     /// <summary>GDScript: lists a context's slots while it is not active.</summary>
     [UserChange]
@@ -358,11 +354,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <summary>GDScript: stops a running capture.</summary>
     [UserChange]
     public bool cancel_capture()
-    {
-        if (!_a.Open("cancel_capture")) return false;
-        CancelCapture();
-        return true;
-    }
+        => _a.Change("cancel_capture", CancelCapture);
 
     /// <summary>GDScript: whether a capture is running.</summary>
     [UserRead]

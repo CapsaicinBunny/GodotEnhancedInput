@@ -131,8 +131,8 @@ public sealed partial class InputUser : RefCounted
     /// <summary>Rejects a change once the user is closing or closed.</summary>
     internal void ThrowIfNotOpen()
     {
-        if (Live is not { IsOpen: true })
-            throw new ObjectDisposedException(nameof(InputUser), $"{Id} is {(Live?.Lifecycle == UserLifecycle.Closing ? "closing" : "closed")}: it takes no more changes.");
+        var state = Live;
+        if (state is not { IsOpen: true }) throw UserChanges.NotOpen(nameof(InputUser), state);
     }
 
     public override string ToString()

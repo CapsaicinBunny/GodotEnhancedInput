@@ -309,7 +309,7 @@ public partial class EnhancedInput
     public InputUser create_user(InputRoute route, InputUserOptions options)
     {
         try { return CreateUser(route, options); }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        catch (Exception e) when (UserChanges.IsCallerError(e))
         {
             GD.PushError($"[GodotEnhancedInput] create_user: {e.Message}");
             return null;
@@ -330,7 +330,7 @@ public partial class EnhancedInput
             TransferDevice(device, user);
             return true;
         }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        catch (Exception e) when (UserChanges.IsCallerError(e))
         {
             GD.PushError($"[GodotEnhancedInput] transfer_device: {e.Message}");
             return false;

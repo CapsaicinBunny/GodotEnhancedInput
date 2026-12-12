@@ -212,11 +212,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// <summary>GDScript: raises <c>Changed</c> at the end of the next tick, or of this one from a callback (see <see cref="Refresh"/>). False, with an error, on a closed user.</summary>
     [UserChange]
     public bool refresh()
-    {
-        if (!_a.Open("refresh")) return false;
-        Refresh();
-        return true;
-    }
+        => _a.Change("refresh", Refresh);
 
     /// <summary>GDScript: the icon set.</summary>
     [UserRead]
@@ -225,11 +221,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// <summary>GDScript: sets the icon set. False, with an error, on a closed user.</summary>
     [UserChange]
     public bool set_icon_set(PromptIconSet icons)
-    {
-        if (!_a.Open("set_icon_set")) return false;
-        IconSet = icons;
-        return true;
-    }
+        => _a.Change("set_icon_set", () => IconSet = icons);
 
     /// <summary>GDScript: the kind of device last used (as <see cref="InputDeviceKind"/>).</summary>
     [UserRead]
@@ -254,11 +246,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// <summary>GDScript: forces a joypad style (null: detected). False, with an error, on a closed user.</summary>
     [UserChange]
     public bool set_joypad_style_override(Variant style)
-    {
-        if (!_a.Open("set_joypad_style_override")) return false;
-        JoypadStyleOverride = style.VariantType == Variant.Type.Nil ? null : (JoypadStyle)style.AsInt32();
-        return true;
-    }
+        => _a.Change("set_joypad_style_override", () => JoypadStyleOverride = style.VariantType == Variant.Type.Nil ? null : (JoypadStyle)style.AsInt32());
 
     /// <summary>GDScript: whether another connected joypad than <paramref name="except"/> is the user's.</summary>
     [UserRead]
@@ -271,11 +259,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// <summary>GDScript: sets the mouse motion threshold. False, with an error, on a closed user.</summary>
     [UserChange]
     public bool set_mouse_motion_threshold(float pixels)
-    {
-        if (!_a.Open("set_mouse_motion_threshold")) return false;
-        MouseMotionThreshold = pixels;
-        return true;
-    }
+        => _a.Change("set_mouse_motion_threshold", () => MouseMotionThreshold = pixels);
 
     /// <summary>GDScript: the stick motion threshold.</summary>
     [UserRead]
@@ -284,9 +268,5 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     /// <summary>GDScript: sets the stick motion threshold. False, with an error, on a closed user.</summary>
     [UserChange]
     public bool set_joy_axis_threshold(float threshold)
-    {
-        if (!_a.Open("set_joy_axis_threshold")) return false;
-        JoyAxisThreshold = threshold;
-        return true;
-    }
+        => _a.Change("set_joy_axis_threshold", () => JoyAxisThreshold = threshold);
 }

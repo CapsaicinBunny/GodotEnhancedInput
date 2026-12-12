@@ -110,20 +110,7 @@ public sealed partial class InputUserOwnership : RefCounted, IUserFeature
     //  GDScript: an action is the resource, its id or its name; a binding is a context (resource, id or name) and an id
     // ------------------------------------------------------------------
 
-    private bool Change(string method, Action work)
-    {
-        if (!_a.Open(method)) return false;
-        try
-        {
-            work();
-            return true;
-        }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
-        {
-            GD.PushError($"[GodotEnhancedInput] ownership.{method}: {e.Message}");
-            return false;
-        }
-    }
+    private bool Change(string method, Action work) => _a.TryChange(method, "ownership", work);
 
     /// <summary>GDScript: the user.</summary>
     [UserRead]

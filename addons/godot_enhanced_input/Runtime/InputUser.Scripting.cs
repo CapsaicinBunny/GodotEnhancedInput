@@ -44,11 +44,7 @@ public sealed partial class InputUser : IScriptActionReader
     /// </summary>
     public Godot.Collections.Array<InputRouteConflict> try_set_route(InputRoute route)
     {
-        if (!IsOpen)
-        {
-            GD.PushError($"[GodotEnhancedInput] try_set_route on {this}: the user is not open.");
-            return null;
-        }
+        if (!Open("try_set_route")) return null;
         try
         {
             TrySetRoute(route, out var conflicts);
@@ -76,12 +72,7 @@ public sealed partial class InputUser : IScriptActionReader
     /// <summary>GDScript: gives the user an event (at the direct intake stage). False, with an error, on a closed user or without an event.</summary>
     public bool feed(InputEvent @event)
     {
-        if (!IsOpen)
-        {
-            GD.PushError($"[GodotEnhancedInput] feed on {this}: the user is not open.");
-            return false;
-        }
-        if (@event == null) return false;
+        if (!Open("feed") || @event == null) return false;
         Feed(@event);
         return true;
     }
@@ -244,7 +235,7 @@ public sealed partial class InputUser : IScriptActionReader
     {
         if (!Open(method)) return failed;
         try { return work(); }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        catch (Exception e) when (UserChanges.IsCallerError(e))
         {
             GD.PushError($"[GodotEnhancedInput] {method} on {this}: {e.Message}");
             return failed;

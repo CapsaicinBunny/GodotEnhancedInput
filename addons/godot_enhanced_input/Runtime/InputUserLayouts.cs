@@ -166,11 +166,7 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     /// <summary>GDScript: back to the base bindings. False, with an error, on a closed user.</summary>
     [UserChange]
     public bool use_base()
-    {
-        if (!_a.Open("use_base")) return false;
-        UseBase();
-        return true;
-    }
+        => _a.Change("use_base", UseBase);
 
     private bool Pair(ActionBinding binding, Variant context, string method, out EnhancedInputMappingContext resolved)
     {

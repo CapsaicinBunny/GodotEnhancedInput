@@ -143,13 +143,6 @@ public sealed partial class InputUserModes : RefCounted, IUserFeature
     //  GDScript
     // ------------------------------------------------------------------
 
-    private bool Change(string method, Action work)
-    {
-        if (!_a.Open(method)) return false;
-        work();
-        return true;
-    }
-
     /// <summary>GDScript: the user.</summary>
     [UserRead]
     public InputUser get_user() => User;
@@ -164,7 +157,7 @@ public sealed partial class InputUserModes : RefCounted, IUserFeature
 
     /// <summary>GDScript: activates a mode (null: none). False, with an error, on a closed user.</summary>
     [UserChange]
-    public bool set_active(InputMode mode) => Change("set_active", () => Active = mode);
+    public bool set_active(InputMode mode) => _a.Change("set_active", () => Active = mode);
 
     /// <summary>GDScript: whether the mode follows the device used.</summary>
     [UserRead]
@@ -172,7 +165,7 @@ public sealed partial class InputUserModes : RefCounted, IUserFeature
 
     /// <summary>GDScript: lets the mode follow the device used, or not.</summary>
     [UserChange]
-    public bool set_auto_switch(bool on) => Change("set_auto_switch", () => AutoSwitch = on);
+    public bool set_auto_switch(bool on) => _a.Change("set_auto_switch", () => AutoSwitch = on);
 
     /// <summary>GDScript: whether the mode is locked.</summary>
     [UserRead]
@@ -180,11 +173,11 @@ public sealed partial class InputUserModes : RefCounted, IUserFeature
 
     /// <summary>GDScript: activates a mode and keeps it.</summary>
     [UserChange]
-    public bool @lock(InputMode mode) => Change("lock", () => Lock(mode));
+    public bool @lock(InputMode mode) => _a.Change("lock", () => Lock(mode));
 
     /// <summary>GDScript: lets the mode follow the device again.</summary>
     [UserChange]
-    public bool unlock() => Change("unlock", Unlock);
+    public bool unlock() => _a.Change("unlock", Unlock);
 
     /// <summary>GDScript: whether the active mode allows a binding in a context (the resource, its id or its name).</summary>
     [UserRead]
@@ -221,11 +214,11 @@ public sealed partial class InputUserModes : RefCounted, IUserFeature
 
     /// <summary>GDScript: sets a user setting. False, with an error, on a closed user or an empty name.</summary>
     [UserChange]
-    public bool set_setting(string name, double value) => Named("set_setting", name) && Change("set_setting", () => SetSetting(name, value));
+    public bool set_setting(string name, double value) => Named("set_setting", name) && _a.Change("set_setting", () => SetSetting(name, value));
 
     /// <summary>GDScript: sets a user flag.</summary>
     [UserChange]
-    public bool set_flag(string name, bool value) => Named("set_flag", name) && Change("set_flag", () => SetFlag(name, value));
+    public bool set_flag(string name, bool value) => Named("set_flag", name) && _a.Change("set_flag", () => SetFlag(name, value));
 
     /// <summary>GDScript: removes a user setting. False when it had none (or on a closed user, with an error).</summary>
     [UserChange]
@@ -242,7 +235,7 @@ public sealed partial class InputUserModes : RefCounted, IUserFeature
     /// <summary>GDScript: makes a hold action toggle (or not).</summary>
     [UserChange]
     public bool set_hold_to_toggle(Variant action, bool toggle)
-        => _a.Open("set_hold_to_toggle") && _a.Action(action, "set_hold_to_toggle") is { } a && Change("set_hold_to_toggle", () => SetHoldToToggle(a, toggle));
+        => _a.Open("set_hold_to_toggle") && _a.Action(action, "set_hold_to_toggle") is { } a && _a.Change("set_hold_to_toggle", () => SetHoldToToggle(a, toggle));
 
     /// <summary>GDScript: whether a hold action toggles.</summary>
     [UserRead]

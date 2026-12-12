@@ -106,13 +106,6 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
     //  GDScript: an override is null when unset
     // ------------------------------------------------------------------
 
-    private bool Change(string method, Action work)
-    {
-        if (!_a.Open(method)) return false;
-        work();
-        return true;
-    }
-
     // An override from GDScript: null clears it; another type than expected is an error and changes nothing.
     private bool Override(string method, Variant value, Variant.Type type, Action clear, Action set)
     {
@@ -137,7 +130,7 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
 
     /// <summary>GDScript: sets the camera (null: the viewport's).</summary>
     [UserChange]
-    public bool set_camera(Camera3D camera) => Change("set_camera", () => Camera = camera);
+    public bool set_camera(Camera3D camera) => _a.Change("set_camera", () => Camera = camera);
 
     /// <summary>GDScript: the basis override, or null.</summary>
     [UserRead]
@@ -169,7 +162,7 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
 
     /// <summary>GDScript: sets the viewport pointer positions are read in.</summary>
     [UserChange]
-    public bool set_pointer_viewport(Viewport viewport) => Change("set_pointer_viewport", () => PointerViewport = viewport);
+    public bool set_pointer_viewport(Viewport viewport) => _a.Change("set_pointer_viewport", () => PointerViewport = viewport);
 
     /// <summary>GDScript: the viewport size override, or null.</summary>
     [UserRead]
