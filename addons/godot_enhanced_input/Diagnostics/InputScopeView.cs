@@ -223,13 +223,7 @@ public partial class InputScopeView : VBoxContainer
         state.Group.WindowSeconds = Windows[Math.Max(0, Window?.Selected ?? 3)];
         // Made again after a reload: lanes built before belong to nothing now.
         var box = LaneBox;
-        if (box != null)
-            for (int i = box.GetChildCount() - 1; i >= 0; i--)
-            {
-                var child = box.GetChild(i);
-                box.RemoveChild(child);
-                child.Free();
-            }
+        box?.ClearChildren(immediate: true);
         ChannelTree?.Clear();
         return state;
     }

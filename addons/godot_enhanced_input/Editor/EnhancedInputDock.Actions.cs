@@ -230,7 +230,7 @@ public partial class EnhancedInputDock
             _actionConsume.SetPressedNoSignal(action.ConsumeInput);
             _actionPaused.SetPressedNoSignal(action.TriggerWhenPaused);
 
-            foreach (var child in _actionKindSettings.GetChildren()) child.QueueFree();
+            _actionKindSettings.QueueFreeChildren();
             var kind = action.ValueKind;
             _actionOwnershipField.Visible = ValueFields.IsStructured(kind) && kind != ActionValueKind.Enum;
             if (_actionOwnershipField.Visible) _actionOwnership.Selected = _actionOwnership.GetItemIndex((int)action.Ownership);
@@ -255,7 +255,7 @@ public partial class EnhancedInputDock
                 _actionKindSettings.AddChild(_ui.Field("Accumulation", new Label { Text = action.Accumulation.ToString() }));
             }
 
-            foreach (var child in _actionUsage.GetChildren()) child.QueueFree();
+            _actionUsage.QueueFreeChildren();
             int uses = 0;
             foreach (var (path, context) in _contexts)
                 for (int i = 0; i < context.Bindings.Count; i++)

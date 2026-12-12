@@ -776,7 +776,7 @@ public partial class SequenceWorkspace : VBoxContainer
     private void BuildForm()
     {
         if (_form == null) return;
-        foreach (var child in _form.GetChildren()) child.QueueFree();
+        _form.QueueFreeChildren();
         var ui = Ui;
         var sequence = Sequence;
         if (sequence == null)

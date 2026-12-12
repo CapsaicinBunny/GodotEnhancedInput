@@ -516,7 +516,7 @@ public partial class EnhancedInputDock
     private void RebuildStackCards(bool modifiers, ActionBinding binding)
     {
         var cards = modifiers ? _modifierCards : _triggerCards;
-        foreach (var child in cards.GetChildren()) child.QueueFree();
+        cards.QueueFreeChildren();
         int total = binding == null ? 0 : modifiers ? binding.Modifiers.Count : binding.Triggers.Count;
         ((Label)(modifiers ? _modifierCount : _triggerCount).GetChild(0)).Text = total.ToString();
         if (binding == null) return;
@@ -728,7 +728,7 @@ public partial class EnhancedInputDock
         _updatingDetail = true;
         try
         {
-            foreach (var child in _selectionSummary.GetChildren()) child.QueueFree();
+            _selectionSummary.QueueFreeChildren();
             if (binding == null)
             {
                 UpdateGlyphPanel(null);

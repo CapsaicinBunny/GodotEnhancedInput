@@ -224,13 +224,7 @@ public partial class InputProfilerView : VBoxContainer
         Selected = a;
         SelectedFrame = frame;
         _pipeline?.Show(frame, a);
-        // Index loops instead of GetChildren(): no Godot array left for the finalizer (editor reloads).
-        for (int i = _bars.GetChildCount() - 1; i >= 0; i--)
-        {
-            var child = _bars.GetChild(i);
-            _bars.RemoveChild(child);
-            child.Free();
-        }
+        _bars.ClearChildren(immediate: true);
         if (a == null)
         {
             _header.Text = _profiler == null ? "No profiler." : "Nothing recorded yet.";

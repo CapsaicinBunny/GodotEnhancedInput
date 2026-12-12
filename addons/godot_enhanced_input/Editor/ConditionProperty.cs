@@ -38,7 +38,7 @@ public partial class ConditionProperty : EditorProperty
         var condition = target?.Get(property).AsGodotObject() as InputCondition;
         _summary.Text = condition?.Describe() ?? "Always";
         _summary.TooltipText = _summary.Text;
-        foreach (var child in _rows.GetChildren()) child.QueueFree();
+        _rows.QueueFreeChildren();
         if (target != null) _rows.AddChild(ConditionBuilder.Build(target, property, _context));
     }
 }
