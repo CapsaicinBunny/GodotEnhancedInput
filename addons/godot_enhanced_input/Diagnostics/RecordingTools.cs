@@ -94,16 +94,7 @@ public static class RecordingInspector
     /// <summary>Which device a recorded input came from ("keyboard", "joypad 0", "virtual", "injected"…).</summary>
     public static string DeviceOf(RecordedInput input) => input.Kind switch
     {
-        RecordedInputKind.Event => input.Event switch
-        {
-            InputEventKey => "keyboard",
-            InputEventMouse => "mouse",
-            InputEventJoypadButton or InputEventJoypadMotion => "joypad " + input.Event.Device.ToString(CultureInfo.InvariantCulture),
-            InputEventScreenTouch or InputEventScreenDrag or InputEventGesture => "touch",
-            InputEventAction => "action events",
-            null => "unknown",
-            _ => input.Event.GetType().Name,
-        },
+        RecordedInputKind.Event => input.Event == null ? "unknown" : InputEvents.DeviceClass(input.Event, gestures: "touch"),
         RecordedInputKind.Virtual or RecordedInputKind.VirtualDelta => "virtual controls",
         RecordedInputKind.Inject or RecordedInputKind.InjectStart or RecordedInputKind.InjectStop or RecordedInputKind.InjectHold or RecordedInputKind.InjectCut => "injected",
         RecordedInputKind.DeviceControl => "backend device " + input.Device.ToString(CultureInfo.InvariantCulture),
@@ -138,7 +129,7 @@ public static class RecordingInspector
     /// <summary>An input event as a short line.</summary>
     public static string DescribeEvent(InputEvent @event) => @event switch
     {
-        InputEventKey k => $"key {(k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode)} {(k.Pressed ? (k.Echo ? "repeat" : "down") : "up")}",
+        InputEventKey k => $"key {InputEvents.EffectiveKey(k)} {(k.Pressed ? (k.Echo ? "repeat" : "down") : "up")}",
         InputEventMouseButton b => $"mouse {b.ButtonIndex} {(b.Pressed ? "down" : "up")} at ({Fmt.Num(b.Position.X, Fmt.Brief)}, {Fmt.Num(b.Position.Y, Fmt.Brief)})",
         InputEventMouseMotion m => $"mouse moved ({Fmt.Num(m.Relative.X, Fmt.Brief)}, {Fmt.Num(m.Relative.Y, Fmt.Brief)})",
         InputEventJoypadButton jb => $"joypad {jb.Device} {jb.ButtonIndex} {(jb.Pressed ? "down" : "up")}",

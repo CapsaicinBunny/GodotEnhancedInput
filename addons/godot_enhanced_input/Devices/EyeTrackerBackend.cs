@@ -102,8 +102,8 @@ public sealed class EyeTrackerBackend : InputBackend
         new InputControlDescriptor("@eye:gaze_pixels", "gaze_pixels", "Gaze (pixels)", ActionValueKind.Axis2D, ValueNature.Absolute, 0f, float.MaxValue, false, isNoisy: true, isTracked: true, unit: "px"),
         new InputControlDescriptor("@eye:gaze_valid", "gaze_valid", "Gaze Valid", ActionValueKind.Digital, ValueNature.State, 0f, 1f, false),
         new InputControlDescriptor("@eye:present", "present", "User Present", ActionValueKind.Digital, ValueNature.State, 0f, 1f, false),
-        new InputControlDescriptor("@eye:head/position", "head/position", "Head Position", ActionValueKind.Axis3D, ValueNature.Absolute, float.MinValue, float.MaxValue, false, isTracked: true, unit: "m"),
-        new InputControlDescriptor("@eye:head/orientation", "head/orientation", "Head Orientation", ActionValueKind.Quaternion, ValueNature.Absolute, -1f, 1f, false, isTracked: true),
+        TrackedControls.Position(DeviceType, "head/position", "Head Position"),
+        TrackedControls.Orientation(DeviceType, "head/orientation", "Head Orientation"),
     });
 
     /// <inheritdoc/>

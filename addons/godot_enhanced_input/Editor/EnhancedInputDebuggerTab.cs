@@ -165,9 +165,7 @@ public partial class EnhancedInputDebuggerTab : VBoxContainer
 
     private void WriteTrace(string path)
     {
-        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
-        file?.StoreString(Profiler.ToJson());
-        _status.Text = file == null ? $"Could not write {path}." : $"Saved {path}.";
+        _status.Text = TextFiles.Write(path, Profiler.ToJson()) == Error.Ok ? $"Saved {path}." : $"Could not write {path}.";
     }
 }
 #endif

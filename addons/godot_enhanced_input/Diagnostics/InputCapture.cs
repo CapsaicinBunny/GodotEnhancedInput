@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Godot;
 
@@ -415,7 +414,7 @@ public sealed class InputCapture
                 return 1;
             case InputEventKey k:
                 if (!CaptureKeys || k.Echo) return 0;
-                var key = k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode;
+                var key = InputEvents.EffectiveKey(k);
                 Record("keyboard", key.ToString(), CaptureKind.Button, 1, "", new Vector3(k.Pressed ? 1f : 0f, 0f, 0f), usec);
                 return 1;
             case InputEventScreenTouch t:
@@ -491,19 +490,15 @@ public sealed class InputCapture
                     {
                         // get_input lives on the controller tracker; the C# binding only has the old, obsolete one.
                         var value = controller.Call("get_input", input);
-                        switch (value.VariantType)
+                        (CaptureKind kind, int components) = value.VariantType switch
                         {
-                            case Variant.Type.Float:
-                                RecordChanged(device, input, CaptureKind.Axis, 1, "", new Vector3((float)value.AsDouble(), 0f, 0f), usec);
-                                break;
-                            case Variant.Type.Bool:
-                                RecordChanged(device, input, CaptureKind.Button, 1, "", new Vector3(value.AsBool() ? 1f : 0f, 0f, 0f), usec);
-                                break;
-                            case Variant.Type.Vector2:
-                                var v = value.AsVector2();
-                                RecordChanged(device, input, CaptureKind.Stick, 2, "", new Vector3(v.X, v.Y, 0f), usec);
-                                break;
-                        }
+                            Variant.Type.Float => (CaptureKind.Axis, 1),
+                            Variant.Type.Bool => (CaptureKind.Button, 1),
+                            Variant.Type.Vector2 => (CaptureKind.Stick, 2),
+                            _ => (default(CaptureKind), 0),
+                        };
+                        if (components == 0 || !ScriptReads.Numbers(value, out _, out var n)) continue;
+                        RecordChanged(device, input, kind, components, "", new Vector3(n.X, n.Y, n.Z), usec);
                     }
                     break;
             }
@@ -531,17 +526,17 @@ public sealed class InputCapture
             foreach (int pad in Input.GetConnectedJoypads())
             {
                 if (!Input.HasJoyMotionSensors(pad)) continue;
-                if (!Input.IsJoyMotionSensorsEnabled(pad)) Input.SetJoyMotionSensorsEnabled(pad, true);
-                RecordSensor(pad, MotionSensor.Gyroscope, Input.GetJoyGyroscope(pad), usec);
-                RecordSensor(pad, MotionSensor.Accelerometer, Input.GetJoyAccelerometer(pad), usec);
+                MotionSensorReads.Enable(pad);
+                RecordSensor(pad, MotionSensor.Gyroscope, MotionSensorReads.Joypad(pad, MotionSensor.Gyroscope), usec);
+                RecordSensor(pad, MotionSensor.Accelerometer, MotionSensorReads.Joypad(pad, MotionSensor.Accelerometer), usec);
             }
         if (joypads)
             foreach (int pad in Input.GetConnectedJoypads()) PollTouchpads(pad, usec);
         if (!handheld) return;
-        TryHandheld(MotionSensor.Gyroscope, Input.GetGyroscope(), usec);
-        TryHandheld(MotionSensor.Accelerometer, Input.GetAccelerometer(), usec);
-        TryHandheld(MotionSensor.Gravity, Input.GetGravity(), usec);
-        TryHandheld(MotionSensor.Magnetometer, Input.GetMagnetometer(), usec);
+        TryHandheld(MotionSensor.Gyroscope, usec);
+        TryHandheld(MotionSensor.Accelerometer, usec);
+        TryHandheld(MotionSensor.Gravity, usec);
+        TryHandheld(MotionSensor.Magnetometer, usec);
     }
 
     /// <summary>
@@ -567,8 +562,9 @@ public sealed class InputCapture
         }
     }
 
-    private void TryHandheld(MotionSensor sensor, Vector3 value, ulong usec)
+    private void TryHandheld(MotionSensor sensor, ulong usec)
     {
+        var value = MotionSensorReads.Handheld(sensor);
         // Desktops report zeros for sensors they do not have: only start a channel once something is there.
         if (value == Vector3.Zero && !_channels.ContainsKey("device/" + sensor.ToString().ToLowerInvariant())) return;
         RecordSensor(SourceKey.Handheld, sensor, value, usec);
@@ -624,8 +620,8 @@ public sealed class InputCapture
             {
                 ["id"] = c.Id, ["device"] = c.Device, ["control"] = c.Control, ["kind"] = c.Kind.ToString(), ["components"] = c.Components,
                 ["unit"] = c.Unit, ["samples"] = c.Count, ["rate"] = Math.Round(c.Rate, 2), ["rate_kind"] = c.Polled ? "polled" : "measured_arrival",
-                ["min"] = new JsonArray(c.Min.X, c.Min.Y, c.Min.Z), ["max"] = new JsonArray(c.Max.X, c.Max.Y, c.Max.Z),
-                ["mean"] = new JsonArray(c.Mean.X, c.Mean.Y, c.Mean.Z), ["stddev"] = new JsonArray(c.StdDev.X, c.StdDev.Y, c.StdDev.Z),
+                ["min"] = JsonIO.ToArray(c.Min), ["max"] = JsonIO.ToArray(c.Max),
+                ["mean"] = JsonIO.ToArray(c.Mean), ["stddev"] = JsonIO.ToArray(c.StdDev),
             });
         var samples = new List<CapturedSample>();
         CopyLog(samples, filter);
@@ -633,17 +629,12 @@ public sealed class InputCapture
         foreach (var s in samples)
             log.Add(new JsonArray(Math.Round((s.Usec - _startUsec) / 1_000_000.0, 6), s.Channel.Id, s.Value.X, s.Value.Y, s.Value.Z));
         return new JsonObject { ["format"] = 1, ["channels"] = channels, ["log"] = log }
-            .ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+            .ToJsonString(JsonIO.Compact);
     }
 
     /// <summary>Saves the log: CSV when the path ends in ".csv", JSON otherwise.</summary>
     public Error Save(string path, string filter = null)
     {
-        var folder = path.GetBaseDir();
-        if (!string.IsNullOrEmpty(folder)) DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(folder));
-        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
-        if (file == null) return FileAccess.GetOpenError();
-        file.StoreString(path.EndsWith(".csv", StringComparison.OrdinalIgnoreCase) ? ToCsv(filter) : ToJson(filter));
-        return Error.Ok;
+        return TextFiles.Write(path, path.EndsWith(".csv", StringComparison.OrdinalIgnoreCase) ? ToCsv(filter) : ToJson(filter));
     }
 }

@@ -345,21 +345,13 @@ public sealed partial class InputTester : RefCounted
     /// <summary>GDScript: sets a control of a virtual device (a float, a Vector2, a Vector3 or a Vector4).</summary>
     public bool set_control(InputDeviceInfo device, string control, Variant value)
     {
-        Vector4? v = value.VariantType switch
-        {
-            Variant.Type.Float or Variant.Type.Int => new Vector4((float)value.AsDouble(), 0f, 0f, 0f),
-            Variant.Type.Bool => new Vector4(value.AsBool() ? 1f : 0f, 0f, 0f, 0f),
-            Variant.Type.Vector2 => new Vector4(value.AsVector2().X, value.AsVector2().Y, 0f, 0f),
-            Variant.Type.Vector3 => new Vector4(value.AsVector3().X, value.AsVector3().Y, value.AsVector3().Z, 0f),
-            Variant.Type.Vector4 => value.AsVector4(),
-            _ => null,
-        };
-        if (v == null)
+        // A quaternion is not a control value.
+        if (!ScriptReads.Numbers(value, out var rotation, out var v) || rotation != null)
         {
             GD.PushError("[GodotEnhancedInput] tester.set_control: expected a number, a bool or a vector.");
             return false;
         }
-        SetControl(device, control, v.Value);
+        SetControl(device, control, v);
         return true;
     }
 

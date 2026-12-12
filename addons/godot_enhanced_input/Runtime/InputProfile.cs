@@ -203,7 +203,7 @@ public sealed class InputProfile
             ["settings"] = settings,
         };
         if (_layout != null) root["layout"] = _layout;
-        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        return root.ToJsonString(JsonIO.Indented);
     }
 
     /// <summary>
@@ -271,33 +271,8 @@ public sealed class InputProfile
     /// <summary>Writes the profile to a file (folders are created). <c>user://</c> paths work.</summary>
     public Error Save(string path)
     {
-        var folder = path.GetBaseDir();
-        if (!string.IsNullOrEmpty(folder))
-        {
-            var absolute = ProjectSettings.GlobalizePath(folder);
-            if (!DirAccess.DirExistsAbsolute(absolute))
-            {
-                var made = DirAccess.MakeDirRecursiveAbsolute(absolute);
-                if (made != Error.Ok) return made;
-            }
-        }
-
-        // Write a temporary file, then move it over the old one, so a crash never leaves half a profile.
-        string temporary = path + ".tmp";
-        using (var file = FileAccess.Open(temporary, FileAccess.ModeFlags.Write))
-        {
-            if (file == null) return FileAccess.GetOpenError();
-            file.StoreString(ToJson());
-        }
-        string target = ProjectSettings.GlobalizePath(path);
-        string source = ProjectSettings.GlobalizePath(temporary);
-        var moved = DirAccess.RenameAbsolute(source, target);
-        if (moved != Error.Ok && FileAccess.FileExists(target))
-        {
-            DirAccess.RemoveAbsolute(target);
-            moved = DirAccess.RenameAbsolute(source, target);
-        }
-        return moved;
+        // Written to a temporary file, then moved over the old one, so a crash never leaves half a profile.
+        return TextFiles.Write(path, ToJson(), atomic: true);
     }
 
     /// <summary>Reads a profile file, or returns null if it is missing or unreadable (warnings are pushed to Godot's log).</summary>
@@ -306,23 +281,23 @@ public sealed class InputProfile
     // Load, saying how it went and keeping what it warned about.
     internal static InputProfile Load(string path, List<string> warnings, out ProfileLoadStatus status)
     {
-        if (!FileAccess.FileExists(path))
+        var read = TextFiles.Read(path, out var text);
+        if (read == Error.FileNotFound)
         {
             status = ProfileLoadStatus.Missing;
             return null;
         }
-        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
-        if (file == null)
+        if (read != Error.Ok)
         {
             status = ProfileLoadStatus.Unreadable;
-            warnings?.Add($"could not open the file ({FileAccess.GetOpenError()})");
-            GD.PushWarning($"[GodotEnhancedInput] {path}: could not open the file ({FileAccess.GetOpenError()})");
+            warnings?.Add($"could not open the file ({read})");
+            GD.PushWarning($"[GodotEnhancedInput] {path}: could not open the file ({read})");
             return null;
         }
 
         warnings ??= new List<string>();
         int before = warnings.Count;
-        var profile = FromJson(file.GetAsText(), warnings, out status);
+        var profile = FromJson(text, warnings, out status);
         for (int i = before; i < warnings.Count; i++) GD.PushWarning($"[GodotEnhancedInput] {path}: {warnings[i]}");
         return profile;
     }

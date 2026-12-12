@@ -433,17 +433,7 @@ public sealed class InputProfiler
 
     internal void CountArrival(InputEvent @event, ulong usec)
     {
-        string device = @event switch
-        {
-            InputEventKey => "keyboard",
-            InputEventMouse => "mouse",
-            InputEventJoypadButton or InputEventJoypadMotion => "joypad " + @event.Device.ToString(CultureInfo.InvariantCulture),
-            InputEventScreenTouch or InputEventScreenDrag => "touch",
-            InputEventGesture => "touch gestures",
-            InputEventAction => "action events",
-            _ => @event.GetType().Name,
-        };
-        CountArrival(device, usec);
+        CountArrival(InputEvents.DeviceClass(@event, gestures: "touch gestures"), usec);
     }
 
     internal void CountArrival(string device, ulong usec)
@@ -601,15 +591,12 @@ public sealed class InputProfiler
         return text.ToString();
     }
 
-    private static JsonArray V(Vector4 v) => new(v.X, v.Y, v.Z, v.W);
-    private static Vector4 ToV(JsonNode node) => node is JsonArray a && a.Count >= 4 ? new Vector4((float)a[0], (float)a[1], (float)a[2], (float)a[3]) : Vector4.Zero;
-
     private static JsonArray Stages(List<ProfiledModifierStage> stages)
     {
         var array = new JsonArray();
         foreach (var s in stages)
         {
-            var stage = new JsonObject { ["m"] = s.Modifier, ["v"] = V(s.Output) };
+            var stage = new JsonObject { ["m"] = s.Modifier, ["v"] = JsonIO.ToArray(s.Output) };
             if (s.Field != ValueField.None) stage["f"] = s.Field.ToString();
             if (s.Skipped) stage["skip"] = true;
             array.Add(stage);
@@ -623,9 +610,6 @@ public sealed class InputProfiler
         foreach (var t in triggers) array.Add(new JsonObject { ["t"] = t.Trigger, ["p"] = t.Phase.ToString() });
         return array;
     }
-
-    private static T Enum<T>(JsonNode node, T fallback) where T : struct
-        => node != null && System.Enum.TryParse<T>((string)node, out var value) ? value : fallback;
 
     /// <summary>A frame as a JSON object (for sending to the editor or saving).</summary>
     public static JsonObject FrameToJson(ProfiledFrame frame)
@@ -645,17 +629,17 @@ public sealed class InputProfiler
                 bindings.Add(new JsonObject
                 {
                     ["ctx"] = b.Context, ["prio"] = b.ContextPriority, ["i"] = b.Index, ["src"] = b.Source,
-                    ["st"] = b.Status.ToString(), ["by"] = b.SuppressedBy, ["raw"] = V(b.RawValue),
-                    ["mods"] = Stages(b.Modifiers), ["trig"] = TriggerList(b.Triggers), ["v"] = V(b.Value),
+                    ["st"] = b.Status.ToString(), ["by"] = b.SuppressedBy, ["raw"] = JsonIO.ToArray(b.RawValue),
+                    ["mods"] = Stages(b.Modifiers), ["trig"] = TriggerList(b.Triggers), ["v"] = JsonIO.ToArray(b.Value),
                     ["p"] = b.Phase.ToString(), ["fires"] = b.Fires, ["sample"] = SampleToJson(b.Sample),
                     ["note"] = string.IsNullOrEmpty(b.Note) ? null : b.Note,
                 });
             var node = new JsonObject
             {
                 ["a"] = a.Action, ["k"] = a.Kind.ToString(), ["s"] = a.Step.ToString(), ["t"] = a.TimeInTick, ["clock"] = a.Clock,
-                ["consume"] = a.ConsumesInput, ["b"] = bindings, ["comb"] = V(a.Combined), ["mods"] = Stages(a.Modifiers),
-                ["trig"] = TriggerList(a.Triggers), ["inj"] = a.Injected, ["v"] = V(a.Value), ["raw"] = V(a.RawValue),
-                ["in"] = V(a.InputValue), ["p"] = a.Phase.ToString(), ["ev"] = (int)a.Events,
+                ["consume"] = a.ConsumesInput, ["b"] = bindings, ["comb"] = JsonIO.ToArray(a.Combined), ["mods"] = Stages(a.Modifiers),
+                ["trig"] = TriggerList(a.Triggers), ["inj"] = a.Injected, ["v"] = JsonIO.ToArray(a.Value), ["raw"] = JsonIO.ToArray(a.RawValue),
+                ["in"] = JsonIO.ToArray(a.InputValue), ["p"] = a.Phase.ToString(), ["ev"] = (int)a.Events,
             };
             if (a.EndReason.HasValue) node["end"] = a.EndReason.Value.ToString();
             if (ValueFields.IsStructured(a.Kind)) node["sample"] = SampleToJson(a.Sample);
@@ -691,12 +675,12 @@ public sealed class InputProfiler
                 if (an is not JsonObject a) continue;
                 var action = new ProfiledAction
                 {
-                    Action = (string)a["a"] ?? string.Empty, Kind = Enum(a["k"], ActionValueKind.Digital), Step = Enum(a["s"], ProfiledStepKind.Frame),
+                    Action = (string)a["a"] ?? string.Empty, Kind = JsonIO.EnumOr(a["k"], ActionValueKind.Digital), Step = JsonIO.EnumOr(a["s"], ProfiledStepKind.Frame),
                     TimeInTick = (double?)a["t"] ?? 0, Clock = (double?)a["clock"] ?? 0, ConsumesInput = (bool?)a["consume"] ?? false,
-                    Combined = ToV(a["comb"]), Injected = (bool?)a["inj"] ?? false, Value = ToV(a["v"]), RawValue = ToV(a["raw"]),
-                    InputValue = ToV(a["in"]), Phase = Enum(a["p"], TriggerPhase.Idle), Events = (ActionEvents)((int?)a["ev"] ?? 0),
-                    EndReason = a["end"] != null ? Enum(a["end"], InputEndReason.Released) : null,
-                    Sample = SampleFromJson(a["sample"], Enum(a["k"], ActionValueKind.Digital)),
+                    Combined = JsonIO.ToVector4(a["comb"]), Injected = (bool?)a["inj"] ?? false, Value = JsonIO.ToVector4(a["v"]), RawValue = JsonIO.ToVector4(a["raw"]),
+                    InputValue = JsonIO.ToVector4(a["in"]), Phase = JsonIO.EnumOr(a["p"], TriggerPhase.Idle), Events = (ActionEvents)((int?)a["ev"] ?? 0),
+                    EndReason = a["end"] != null ? JsonIO.EnumOr(a["end"], InputEndReason.Released) : null,
+                    Sample = SampleFromJson(a["sample"], JsonIO.EnumOr(a["k"], ActionValueKind.Digital)),
                 };
                 ReadStages(a["mods"], action.Modifiers);
                 ReadTriggers(a["trig"], action.Triggers);
@@ -707,9 +691,9 @@ public sealed class InputProfiler
                         var binding = new ProfiledBinding
                         {
                             Context = (string)b["ctx"] ?? string.Empty, ContextPriority = (int?)b["prio"] ?? 0, Index = (int?)b["i"] ?? 0,
-                            Source = (string)b["src"] ?? string.Empty, Status = Enum(b["st"], BindingTraceStatus.Evaluated),
-                            SuppressedBy = (string)b["by"] ?? string.Empty, RawValue = ToV(b["raw"]), Value = ToV(b["v"]),
-                            Phase = Enum(b["p"], TriggerPhase.Idle), Fires = (bool?)b["fires"] ?? false,
+                            Source = (string)b["src"] ?? string.Empty, Status = JsonIO.EnumOr(b["st"], BindingTraceStatus.Evaluated),
+                            SuppressedBy = (string)b["by"] ?? string.Empty, RawValue = JsonIO.ToVector4(b["raw"]), Value = JsonIO.ToVector4(b["v"]),
+                            Phase = JsonIO.EnumOr(b["p"], TriggerPhase.Idle), Fires = (bool?)b["fires"] ?? false,
                             Sample = SampleFromJson(b["sample"], action.Kind), Note = (string)b["note"] ?? string.Empty,
                         };
                         ReadStages(b["mods"], binding.Modifiers);
@@ -727,7 +711,7 @@ public sealed class InputProfiler
         if (!ValueFields.IsStructured(value.Kind)) return null;
         return new JsonObject
         {
-            ["k"] = value.Kind.ToString(), ["l0"] = V(value.Raw), ["l1"] = V(value.Lane1), ["l2"] = V(value.Lane2), ["l3"] = V(value.Lane3),
+            ["k"] = value.Kind.ToString(), ["l0"] = JsonIO.ToArray(value.Raw), ["l1"] = JsonIO.ToArray(value.Lane1), ["l2"] = JsonIO.ToArray(value.Lane2), ["l3"] = JsonIO.ToArray(value.Lane3),
             ["flags"] = (int)value.Flags, ["phase"] = value.Phase.ToString(), ["usec"] = value.Sample.TimestampUsec,
             ["seq"] = value.Sample.Sequence, ["src"] = value.Sample.SourceId, ["payload"] = CustomPayloads.Write(value.Payload),
         };
@@ -736,8 +720,8 @@ public sealed class InputProfiler
     private static ActionValue SampleFromJson(JsonNode node, ActionValueKind kind)
     {
         if (node is not JsonObject o) return ActionValue.Zero(kind);
-        return new ActionValue(Enum(o["k"], kind), ToV(o["l0"]), ToV(o["l1"]), ToV(o["l2"]), ToV(o["l3"]), (ActionValueFlags)((int?)o["flags"] ?? 0),
-            Enum(o["phase"], ContactPhase.None), new InputSampleInfo((ulong?)o["usec"] ?? 0, (uint?)o["seq"] ?? 0, (int?)o["src"] ?? 0),
+        return new ActionValue(JsonIO.EnumOr(o["k"], kind), JsonIO.ToVector4(o["l0"]), JsonIO.ToVector4(o["l1"]), JsonIO.ToVector4(o["l2"]), JsonIO.ToVector4(o["l3"]), (ActionValueFlags)((int?)o["flags"] ?? 0),
+            JsonIO.EnumOr(o["phase"], ContactPhase.None), new InputSampleInfo((ulong?)o["usec"] ?? 0, (uint?)o["seq"] ?? 0, (int?)o["src"] ?? 0),
             o["payload"] != null ? CustomPayloads.Read(o["payload"], out _) : null);
     }
 
@@ -748,7 +732,7 @@ public sealed class InputProfiler
             if (s is JsonObject o)
                 into.Add(new ProfiledModifierStage
                 {
-                    Modifier = (string)o["m"] ?? string.Empty, Output = ToV(o["v"]), Field = Enum(o["f"], ValueField.None), Skipped = (bool?)o["skip"] ?? false,
+                    Modifier = (string)o["m"] ?? string.Empty, Output = JsonIO.ToVector4(o["v"]), Field = JsonIO.EnumOr(o["f"], ValueField.None), Skipped = (bool?)o["skip"] ?? false,
                 });
     }
 
@@ -756,7 +740,7 @@ public sealed class InputProfiler
     {
         if (node is not JsonArray array) return;
         foreach (var t in array)
-            if (t is JsonObject o) into.Add(new ProfiledTriggerResult { Trigger = (string)o["t"] ?? string.Empty, Phase = Enum(o["p"], TriggerPhase.Idle) });
+            if (t is JsonObject o) into.Add(new ProfiledTriggerResult { Trigger = (string)o["t"] ?? string.Empty, Phase = JsonIO.EnumOr(o["p"], TriggerPhase.Idle) });
     }
 
     /// <summary>Every recorded tick and the arrival counts as JSON (a shareable trace).</summary>
@@ -773,7 +757,7 @@ public sealed class InputProfiler
             ["note"] = "Arrival times are when events reached the user; hardware polling rate and end-to-end latency are not measured.",
             ["arrivals"] = arrivals,
             ["frames"] = frames,
-        }.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+        }.ToJsonString(JsonIO.Compact);
     }
 
     /// <summary>Reads a trace written by <see cref="ToJson"/> into a new profiler, or returns null.</summary>

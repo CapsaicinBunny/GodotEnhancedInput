@@ -345,33 +345,11 @@ public sealed class CalibrationSession
                 return p.X < 0f ? Vector4.Zero : new Vector4(p.X, p.Y, 0f, 1f);
             }
             case CalibrationTarget.Magnetometer:
-            {
-                var m = Input.GetMagnetometer();
-                return new Vector4(m.X, m.Y, m.Z, 0f);
-            }
+                return MotionSensorReads.Lane(MotionSensorReads.Handheld(MotionSensor.Magnetometer));
             case CalibrationTarget.Accelerometer:
-            {
-                if (Device == SourceKey.Handheld)
-                {
-                    var h = Input.GetAccelerometer();
-                    return new Vector4(h.X, h.Y, h.Z, 0f);
-                }
-                if (!Input.IsJoyMotionSensorsEnabled(Device)) Input.SetJoyMotionSensorsEnabled(Device, true);
-                var a = Input.GetJoyAccelerometer(Device);
-                return new Vector4(a.X, a.Y, a.Z, 0f);
-            }
+                return MotionSensorReads.Read(MotionSensor.Accelerometer, Device);
         }
-        if (Target == CalibrationTarget.Gyroscope)
-        {
-            if (Device == SourceKey.Handheld)
-            {
-                var h = Input.GetGyroscope();
-                return new Vector4(h.X, h.Y, h.Z, 0f);
-            }
-            if (!Input.IsJoyMotionSensorsEnabled(Device)) Input.SetJoyMotionSensorsEnabled(Device, true);
-            var g = Input.GetJoyGyroscope(Device);
-            return new Vector4(g.X, g.Y, g.Z, 0f);
-        }
+        if (Target == CalibrationTarget.Gyroscope) return MotionSensorReads.Read(MotionSensor.Gyroscope, Device);
         var v = Vector4.Zero;
         for (int i = 0; i < Components; i++) v[i] = Input.GetJoyAxis(Device, (JoyAxis)_axes[i]);
         return v;

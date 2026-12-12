@@ -197,7 +197,7 @@ public partial class DeviceVisualizer : Control
                 _highestButton = Math.Max(_highestButton, (int)b.ButtonIndex);
                 break;
             case InputEventKey k when !k.Echo:
-                var key = k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode;
+                var key = InputEvents.EffectiveKey(k);
                 if (k.Pressed) _keys.Add(key);
                 else _keys.Remove(key);
                 MostKeysHeld = Math.Max(MostKeysHeld, _keys.Count);

@@ -61,9 +61,7 @@ public partial class DeviceProfile : Resource
     /// <summary>A joypad's serial number, or an empty string when it reports none (many drivers do not).</summary>
     public static string SerialOf(int joypad)
     {
-        if (!Input.GetConnectedJoypads().Contains(joypad)) return string.Empty;
-        using var info = Input.GetJoyInfo(joypad);
-        return info.TryGetValue("serial_number", out var serial) ? serial.AsString() : string.Empty;
+        return JoypadFacts.IsConnected(joypad) ? JoypadFacts.Read(joypad).Serial : string.Empty;
     }
 
     /// <summary>The profile for a device: a unit profile matching its serial first, then one matching its name or GUID.</summary>
