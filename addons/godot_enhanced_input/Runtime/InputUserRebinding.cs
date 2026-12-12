@@ -159,16 +159,20 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     [UserRead]
     public IReadOnlyList<EnhancedInputMappingContext> GetKnownContexts() => _a.Reading?.GetKnownContexts() ?? new List<EnhancedInputMappingContext>();
 
-    /// <summary>The source a binding reads for the user in <paramref name="context"/>: its rebind, else the layout's, else its own.</summary>
+    /// <summary>
+    /// The source a binding reads for the user in <paramref name="context"/>: its rebind, else the layout's, else its own.
+    /// A rebind is a copy of the profile's override (change it through <see cref="Rebind"/>); a source the game authored,
+    /// the layout's or the binding's, is that resource itself. See also <see cref="InputUserLayouts.ResolveEffectiveBinding"/>.
+    /// </summary>
     [UserRead]
     public InputSource GetEffectiveSource(ActionBinding binding, EnhancedInputMappingContext context)
     {
         ArgumentNullException.ThrowIfNull(binding);
         ArgumentNullException.ThrowIfNull(context);
         if (_a.Reading is not { } runtime) return binding.Source;
-        var source = runtime.GetEffectiveSource(binding, context);
         // A profile's override is the profile's: a copy, so a change goes through SetOverride (or a rebind) and is seen.
-        return source == null || ReferenceEquals(source, binding.Source) ? source : (InputSource)source.Duplicate(true);
+        var source = runtime.GetEffectiveSource(binding, context, out bool fromProfile);
+        return InputPlayer.HandOut(source, fromProfile);
     }
 
     /// <summary>Turns the user's next qualifying press into a slot's (or one part's) source. False when the slot is unknown.</summary>

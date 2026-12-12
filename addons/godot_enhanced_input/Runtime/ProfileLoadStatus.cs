@@ -16,8 +16,9 @@ public enum ProfileLoadStatus
     /// <summary>The profile was written in a format this version does not read (a newer one): the current profile was kept.</summary>
     UnsupportedFormat = 5,
     /// <summary>
-    /// A named load was given a name no profile can have (blank, or with a folder separator or colon), or a preset
-    /// import or apply a blank name or path: nothing was read, and the current profile was kept.
+    /// A named load was given a name no profile can have (blank, or with a folder separator or colon), or a load, preset
+    /// import or apply a blank name or path (empty or only white space; a null path loads the default one): nothing was
+    /// read, and the current profile was kept.
     /// </summary>
     InvalidName = 6,
 }

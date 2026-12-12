@@ -64,7 +64,9 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
 
     /// <summary>
     /// Loads a profile (null: <see cref="DefaultPath"/>) and says how it went: <see cref="ProfileLoadStatus.Loaded"/>, or
-    /// why the current profile was kept (<see cref="ProfileLoadStatus.Missing"/> on a first run, for one).
+    /// why the current profile was kept (<see cref="ProfileLoadStatus.Missing"/> on a first run, for one;
+    /// <see cref="ProfileLoadStatus.InvalidName"/> for a blank path, as <see cref="Save"/> answers
+    /// <see cref="Error.InvalidParameter"/> for one).
     /// </summary>
     [UserChange]
     public ProfileLoadStatus Load(string path = null) => _a.Changing().LoadProfile(path);
@@ -96,7 +98,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
 
     /// <summary>
     /// Merges a preset file into the profile (or replaces it) and says how reading it went; anything but Loaded changes
-    /// nothing. A blank path is <see cref="ProfileLoadStatus.InvalidName"/> (as for <see cref="ApplyPreset"/>).
+    /// nothing. A blank path (empty or only white space) is <see cref="ProfileLoadStatus.InvalidName"/> (as for <see cref="ApplyPreset"/>).
     /// </summary>
     [UserChange]
     public ProfileLoadStatus ImportPreset(string path, bool replace = false) => _a.Changing().ImportPreset(path, replace);
@@ -107,12 +109,12 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
 
     /// <summary>
     /// Applies a preset by name or path, as one change; <see cref="ProfileLoadStatus.Missing"/> when there is none, and
-    /// <see cref="ProfileLoadStatus.InvalidName"/> for a blank name.
+    /// <see cref="ProfileLoadStatus.InvalidName"/> for a blank name (empty or only white space, as for a named profile).
     /// </summary>
     [UserChange]
     public ProfileLoadStatus ApplyPreset(string nameOrPath, bool replace = false) => _a.Changing().ApplyPreset(nameOrPath, replace);
 
-    /// <summary>Writes the profile to a file elsewhere (a share, a backup).</summary>
+    /// <summary>Writes the profile to a file elsewhere (a share, a backup); <see cref="Error.InvalidParameter"/> for a blank path.</summary>
     [UserChange]
     public Error Export(string path) => _a.Changing().ExportProfile(path);
 
@@ -187,15 +189,16 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     public int apply_preset(string name_or_path, bool replace)
         => NamedLoad("apply_preset", name_or_path, "preset name or path", () => ApplyPreset(name_or_path, replace));
 
-    // A load from a name or path the script must give: None on a closed user, InvalidName (with an error) for "".
+    // A load from a name or path the script must give: None on a closed user, InvalidName (with an error) for a blank
+    // one ("" or only white space), as in C#.
     private int NamedLoad(string method, string name, string what, Func<ProfileLoadStatus> load)
         => !_a.Open(method) ? (int)ProfileLoadStatus.None
-        : !_a.Named(method, name, what) ? (int)ProfileLoadStatus.InvalidName
+        : !_a.NotBlank(method, name, what) ? (int)ProfileLoadStatus.InvalidName
         : (int)_a.Answer(method, load, ProfileLoadStatus.None);
 
-    /// <summary>GDScript: writes the profile elsewhere; the error code (ERR_INVALID_PARAMETER, with an error, for "").</summary>
+    /// <summary>GDScript: writes the profile elsewhere; the error code (ERR_INVALID_PARAMETER, with an error, for "" or only white space).</summary>
     [UserChange]
     public int export(string path)
         => !_a.Open("export") ? (int)Error.Unavailable
-           : _a.Named("export", path, "path") ? (int)_a.Answer("export", () => Export(path), Error.Unavailable) : (int)Error.InvalidParameter;
+           : _a.NotBlank("export", path, "path") ? (int)_a.Answer("export", () => Export(path), Error.Unavailable) : (int)Error.InvalidParameter;
 }
