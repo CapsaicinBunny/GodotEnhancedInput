@@ -10,6 +10,7 @@ Removes gyroscope drift: while the reading stays close to the learned resting bi
 
 - **StillThreshold**. Readings within this distance of the bias (per component) count as still.
 - **LearnRate**. How fast the bias follows the resting reading, per second.
+- **RestSeconds**. How long the reading must hold steady before the first bias is taken (0: the first reading). Until then the reading passes through uncorrected.
 
 ## Try it
 

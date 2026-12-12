@@ -28,6 +28,8 @@
     href: modifiers/FieldMaskModifier.md
   - name: GyroCalibrationModifier
     href: modifiers/GyroCalibrationModifier.md
+  - name: GyroSpaceModifier
+    href: modifiers/GyroSpaceModifier.md
   - name: HysteresisModifier
     href: modifiers/HysteresisModifier.md
   - name: InputModifier
@@ -87,6 +89,8 @@
     href: triggers/FlickTrigger.md
   - name: HoldTrigger
     href: triggers/HoldTrigger.md
+  - name: IdleTrigger
+    href: triggers/IdleTrigger.md
   - name: InputTrigger
     href: triggers/InputTrigger.md
   - name: PressedTrigger
@@ -99,6 +103,8 @@
     href: triggers/ReleaseVelocityTrigger.md
   - name: SequenceTrigger
     href: triggers/SequenceTrigger.md
+  - name: ShakeTrigger
+    href: triggers/ShakeTrigger.md
   - name: TapTrigger
     href: triggers/TapTrigger.md
   - name: ThresholdTrigger

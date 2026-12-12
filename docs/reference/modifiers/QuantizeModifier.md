@@ -13,6 +13,8 @@ Rounds values: to steps (a throttle in 10 % notches), a stick to 4 or 8 directio
 - **Directions**. Number of directions (directions mode: 4, 8…).
 - **AngleOffset**. Turns the directions (directions mode), in degrees: 0 puts one along +X (right); 45 with 4 directions gives the diagonals only.
 - **SnapAngle**. Snap only within this many degrees of a direction (directions mode), else keep the direction as it is — makes walking straight easy while the stick still moves freely in between. 0 always snaps.
+- **StickyDegrees**. Keep the last direction until the stick is this many degrees past the border with the next (directions mode): no flicker near a diagonal. 0: off.
+- **AxisMargin**. Keep the last axis until another is stronger by this much (dominant-axis mode). 0: always the strongest.
 
 ## Try it
 

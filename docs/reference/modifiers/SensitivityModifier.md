@@ -9,6 +9,8 @@ Scales by a sensitivity the player chose, stored as a setting in their profile (
 ## Inspector settings
 
 - **Setting**. Setting holding the multiplier (1 when not set).
+- **SettingX**. Optional setting for X only (horizontal sensitivity), times the main setting.
+- **SettingY**. Optional setting for Y only (vertical sensitivity), times the main setting.
 - **Scale**. Fixed multiplier applied as well.
 - **InvertYSetting**. Optional yes/no setting that flips Y (e.g. "invert_look_y").
 - **InvertXSetting**. Optional yes/no setting that flips X.

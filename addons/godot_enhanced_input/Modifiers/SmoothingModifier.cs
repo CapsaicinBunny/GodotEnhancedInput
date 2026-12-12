@@ -98,6 +98,7 @@ public partial class SmoothingModifier : InputModifier
     /// <inheritdoc/>
     internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
+        value = ModifierMath.Finite(value);   // a broken sample counts as zero, so it never stays in the memory
         var memory = context.Memory;
         bool sampled = _mode is SmoothingMode.Average or SmoothingMode.Median;
         if (sampled && !context.IsFrameSample)
@@ -208,6 +209,7 @@ public partial class SmoothingModifier : InputModifier
         if (context.Kind != ActionValueKind.Quaternion) return base.Apply(value, context);
         // A rotation: followed along the shortest arc.
         var memory = context.Memory;
+        value = ModifierMath.Finite(value);
         if (value == Vector4.Zero)
         {
             memory.HasPrevious = false;
@@ -281,7 +283,7 @@ public partial class SmoothingModifier : InputModifier
         bool shown = property["name"].AsString() switch
         {
             nameof(Samples) => _mode is SmoothingMode.Average or SmoothingMode.Median,
-            nameof(Rate) => _mode is SmoothingMode.Exponential or SmoothingMode.HighPass,
+            nameof(Rate) => _mode != SmoothingMode.RateLimit,   // rotations follow it in Average, Median and Adaptive too
             nameof(MaxRate) or nameof(ReturnRate) => _mode == SmoothingMode.RateLimit,
             nameof(MinCutoff) or nameof(SpeedResponse) => _mode == SmoothingMode.Adaptive,
             nameof(Predict) => _mode != SmoothingMode.HighPass,

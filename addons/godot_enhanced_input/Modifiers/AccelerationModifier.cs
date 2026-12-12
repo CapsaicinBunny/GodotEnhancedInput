@@ -19,7 +19,8 @@ public enum AccelerationMode
 /// <summary>
 /// Pointer acceleration for movement values: faster movement is amplified more. The gain is
 /// <c>1 + Acceleration · speed^Exponent</c>, capped at <see cref="MaxGain"/>, where speed is the value's
-/// length per second. Slow, precise movement stays close to 1:1. Or, for look sticks, turn acceleration: the gain ramps up
+/// length per second for movement values (mouse motion, drags: the tick's motion over the tick's time) and the value's
+/// own length for held values (a stick pushed halfway is speed 0.5), so the gain is the same at any frame rate. Slow, precise movement stays close to 1:1. Or, for look sticks, turn acceleration: the gain ramps up
 /// while the stick is held at its edge (<see cref="AccelerationMode.EdgeRamp"/>).
 /// </summary>
 [Tool]
@@ -66,15 +67,15 @@ public partial class AccelerationModifier : InputModifier
             float ramp = RampTime <= 0f ? 1f : Mathf.Min(1f, held / RampTime);
             return value * (1f + (MaxGain - 1f) * ramp);
         }
-        double seconds = context.Delta;
+        float speed;
         if (context.Nature == ValueNature.Delta)
         {
-            // A delta source returns the whole tick's motion in its final sample.
-            if (!context.IsFrameSample) return value;
-            seconds = context.FrameDelta;
+            // A delta source returns the whole tick's motion in its final sample: its speed is that motion per second.
+            if (!context.IsFrameSample || context.FrameDelta <= 0) return value;
+            speed = value.Length() / (float)context.FrameDelta;
         }
-        if (seconds <= 0) return value;
-        float speed = value.Length() / (float)seconds;
+        // A held value (a stick, a trigger) already is a rate: its length is the speed, at any frame rate.
+        else speed = value.Length();
         float gain = Mathf.Min(1f + Acceleration * Mathf.Pow(speed, Exponent), MaxGain);
         return value * gain;
     }

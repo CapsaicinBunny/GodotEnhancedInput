@@ -314,3 +314,21 @@ public abstract partial class InputModifier : Resource
         return new Vector3(result.X, result.Y, result.Z);
     }
 }
+
+/// <summary>Number helpers shared by the built-in modifiers.</summary>
+internal static class ModifierMath
+{
+    /// <summary>
+    /// The value with every component that is not a finite number (NaN, an infinity) made zero: a modifier that keeps
+    /// memory takes a broken sample as no input, so one bad reading cannot stay in its memory for good.
+    /// </summary>
+    public static Vector4 Finite(Vector4 v)
+        => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z) && float.IsFinite(v.W) ? v
+            : new Vector4(F(v.X), F(v.Y), F(v.Z), F(v.W));
+
+    /// <inheritdoc cref="Finite(Vector4)"/>
+    public static Vector3 Finite(Vector3 v)
+        => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z) ? v : new Vector3(F(v.X), F(v.Y), F(v.Z));
+
+    private static float F(float x) => float.IsFinite(x) ? x : 0f;
+}

@@ -200,9 +200,9 @@ public sealed class KnownRegressionTests
         rig.Press(Key.A);
         now += 25_000;
         rig.Tick(1, 0.1);
-        // The stronger of 2 (motion) and 1 (key) is 2: as held state, 2 per 0.025 s is speed 80, gain 1.8, so 3.6. Taking
-        // the nature of the strongest binding (motion, over 0.1 s) would give speed 20, gain 1.2, so 2.4.
-        Assert.InRange(rig.Player.GetValue(look).AsFloat(), 3.6f - 0.0001f, 3.6f + 0.0001f);
+        // The stronger of 2 (motion) and 1 (key) is 2: as held state it is a rate already, speed 2, gain 1.02, so 2.04 at
+        // any frame rate. Taking the nature of the strongest binding (motion, over 0.1 s) would give speed 20, gain 1.2, so 2.4.
+        Assert.InRange(rig.Player.GetValue(look).AsFloat(), 2.04f - 0.0001f, 2.04f + 0.0001f);
     }
 
     [Fact]

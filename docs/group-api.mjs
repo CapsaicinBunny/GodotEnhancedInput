@@ -43,7 +43,7 @@ const categories = [
   ['actions', /^(AnalogSampling|BindingOwnership|BindingAddress|ExplicitOwner(?:Kind)?|EnhancedInputHints|InputUserOwnership)$/],
   ['values', /^(ContactPhase|ContactSelection|InputEnumOption|EnumSelection|InputJoint|IntegerRounding|InvalidOption|StructuredReadMemory|ReadStatus)$/],
   ['conditions', /^TimeMeasure$/],
-  ['modifiers', /^(LatchMode|RelativeTo|IChannelMask)$/],
+  ['modifiers', /^(LatchMode|RelativeTo|IChannelMask|GyroAimSpace)$/],
   ['triggers', /^(CrossingDirection|VelocityMeasure|MissedPulses)$/],
   ['sequences', /^(PressMoment|TurnSense|RecordedPress)$/],
   ['runtime', /^(JoinMode|RawInputState|RawKind|ReconnectPolicy|InjectionHandle|VirtualControlHandle|InputTester)$/],

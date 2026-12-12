@@ -203,7 +203,7 @@ public class ModifierAuthoringTests
     private static readonly Type[] LeaveW =
     {
         typeof(AccelerationModifier), typeof(CalibrationModifier), typeof(ClampModifier),
-        typeof(GyroCalibrationModifier), typeof(HysteresisModifier), typeof(IntegrateModifier), typeof(PointerSpaceModifier),
+        typeof(GyroCalibrationModifier), typeof(GyroSpaceModifier), typeof(HysteresisModifier), typeof(IntegrateModifier), typeof(PointerSpaceModifier),
         typeof(QuantizeModifier), typeof(RemapModifier), typeof(SensitivityModifier), typeof(SmoothingModifier),
         typeof(ViewRelativeModifier), typeof(WorldAxesModifier),
     };

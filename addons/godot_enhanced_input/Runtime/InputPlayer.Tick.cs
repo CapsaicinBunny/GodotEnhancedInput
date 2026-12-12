@@ -1161,6 +1161,7 @@ internal sealed class ReadCollector
         var type = modifier.GetType();
         if (type == typeof(CombineModifier)) Actions.Add(((CombineModifier)modifier).Action);
         else if (type == typeof(LatchModifier)) Actions.Add(((LatchModifier)modifier).Action);
+        else if (type == typeof(GyroSpaceModifier)) Actions.Add(((GyroSpaceModifier)modifier).Gravity);
         else if (type == typeof(BranchModifier))
         {
             var branch = (BranchModifier)modifier;

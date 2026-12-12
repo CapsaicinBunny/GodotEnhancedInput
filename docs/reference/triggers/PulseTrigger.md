@@ -17,6 +17,8 @@ Each evaluation reports at most one pulse. When more than one interval elapses, 
 - **InitialDelaySeconds**. Time from actuation to the first delayed pulse. With `TriggerOnStart` enabled, this is the second pulse. A non-negative delay uses `InputTrigger.HoldTimeScaleSetting`. A negative value uses the scaled interval.
 - **MaxPulses**. Most pulses per press, the start pulse included; 0 for no limit.
 - **MissedPulses**. After a long frame: **CatchUp** fires the missed pulses one per step until on time again; **Skip** fires one and drops the rest.
+- **MinIntervalSeconds**. Repeat faster the longer it is held, down to this interval (0: no speed-up).
+- **SpeedUpSeconds**. With a min interval: how long from the press the interval takes to reach it.
 
 ## Try it
 

@@ -16,6 +16,7 @@ public partial class HysteresisModifier : InputModifier
     /// <inheritdoc/>
     internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
+        value = ModifierMath.Finite(value);   // a broken sample counts as zero (which always passes)
         var m = context.Memory;
         if (!m.HasPrevious || value == Vector3.Zero || (value - m.Previous).Length() > Band)
         {

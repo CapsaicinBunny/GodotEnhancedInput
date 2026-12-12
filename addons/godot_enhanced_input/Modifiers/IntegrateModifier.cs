@@ -26,6 +26,7 @@ public partial class IntegrateModifier : InputModifier
     internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         var m = context.Memory;
+        value = ModifierMath.Finite(value);   // a broken sample adds nothing
         var step = context.Nature != ValueNature.Delta && PerSecond ? value * (float)context.Delta : value;
         var total = m.Previous + step;
         if (ReturnRate > 0f && step == Vector3.Zero) total = total.MoveToward(Vector3.Zero, ReturnRate * (float)context.Delta);
