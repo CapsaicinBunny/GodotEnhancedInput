@@ -831,21 +831,42 @@ public partial class EnhancedInputDock : VBoxContainer
     /// </summary>
     private void SaveDialog(string title, string file, EditorFileDialog.AccessEnum access, (string Pattern, string Description)[] filters,
         Action<string> onPicked, Action<EditorFileDialog> setUp = null, Vector2I? size = null)
-    {
-        var dialog = new EditorFileDialog
+        => OpenFileDialog(EditorFileDialog.FileModeEnum.SaveFile, access, title, filters, onPicked, size, dialog =>
         {
-            FileMode = EditorFileDialog.FileModeEnum.SaveFile,
-            Access = access,
-            Title = title,
-            CurrentFile = file,
-        };
+            dialog.CurrentFile = file;
+            setUp?.Invoke(dialog);
+        });
+
+    /// <summary>
+    /// A file dialog (<paramref name="mode"/>, <paramref name="access"/>, <paramref name="title"/>): <paramref name="setUp"/>,
+    /// when given, adds to it before the <paramref name="filters"/> (pattern and description) are set.
+    /// </summary>
+    private static EditorFileDialog NewFileDialog(EditorFileDialog.FileModeEnum mode, EditorFileDialog.AccessEnum access, string title,
+        (string Pattern, string Description)[] filters, Action<EditorFileDialog> setUp = null)
+    {
+        var dialog = new EditorFileDialog { FileMode = mode, Access = access, Title = title };
         setUp?.Invoke(dialog);
         foreach (var (pattern, description) in filters) dialog.AddFilter(pattern, description);
-        dialog.FileSelected += path =>
+        return dialog;
+    }
+
+    /// <summary>
+    /// Asks for a file or (<see cref="EditorFileDialog.FileModeEnum.OpenDir"/>) a folder with a dialog made by
+    /// <see cref="NewFileDialog"/>. The dialog is a child of the dock while it is open, and is freed when it is cancelled
+    /// or once <paramref name="onPicked"/> has run with the chosen path. It opens centred at <paramref name="size"/>, or
+    /// at 800 × 500 pixels (not scaled with the editor) when none is given.
+    /// </summary>
+    private void OpenFileDialog(EditorFileDialog.FileModeEnum mode, EditorFileDialog.AccessEnum access, string title,
+        (string Pattern, string Description)[] filters, Action<string> onPicked, Vector2I? size = null, Action<EditorFileDialog> setUp = null)
+    {
+        var dialog = NewFileDialog(mode, access, title, filters, setUp);
+        void Picked(string path)
         {
             onPicked(path);
             dialog.QueueFree();
-        };
+        }
+        if (mode == EditorFileDialog.FileModeEnum.OpenDir) dialog.DirSelected += Picked;
+        else dialog.FileSelected += Picked;
         dialog.Canceled += dialog.QueueFree;
         AddChild(dialog);
         dialog.PopupCentered(size ?? new Vector2I(800, 500));
@@ -865,24 +886,13 @@ public partial class EnhancedInputDock : VBoxContainer
             });
 
     private void ImportInputMap()
-    {
-        var dialog = new EditorFileDialog
-        {
-            FileMode = EditorFileDialog.FileModeEnum.OpenDir,
-            Access = EditorFileDialog.AccessEnum.Resources,
-            Title = "Import the Input Map into a folder",
-        };
-        dialog.DirSelected += dir =>
-        {
-            SetStatus(SaveImportedInputMap(dir));
-            EditorInterface.Singleton.GetResourceFilesystem().Scan();
-            Refresh();
-            dialog.QueueFree();
-        };
-        dialog.Canceled += () => dialog.QueueFree();
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(800, 500));
-    }
+        => OpenFileDialog(EditorFileDialog.FileModeEnum.OpenDir, EditorFileDialog.AccessEnum.Resources, "Import the Input Map into a folder",
+            System.Array.Empty<(string, string)>(), dir =>
+            {
+                SetStatus(SaveImportedInputMap(dir));
+                EditorInterface.Singleton.GetResourceFilesystem().Scan();
+                Refresh();
+            });
 
     /// <summary>
     /// Saves the project's Input Map as action files and one mapping context in a folder; existing action

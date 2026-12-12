@@ -115,23 +115,8 @@ public partial class EnhancedInputDock
     }
 
     private void OpenRecording()
-    {
-        var dialog = new EditorFileDialog
-        {
-            FileMode = EditorFileDialog.FileModeEnum.OpenFile,
-            Access = EditorFileDialog.AccessEnum.Filesystem,
-            Title = "Open input recording",
-        };
-        dialog.AddFilter("*.json", "Input recording");
-        dialog.FileSelected += path =>
-        {
-            LoadRecording(path);
-            dialog.QueueFree();
-        };
-        dialog.Canceled += dialog.QueueFree;
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(800, 500));
-    }
+        => OpenFileDialog(EditorFileDialog.FileModeEnum.OpenFile, EditorFileDialog.AccessEnum.Filesystem, "Open input recording",
+            new[] { ("*.json", "Input recording") }, LoadRecording);
 
     private void LoadRecording(string path)
     {
