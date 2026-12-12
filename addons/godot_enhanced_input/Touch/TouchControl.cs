@@ -150,12 +150,13 @@ public abstract partial class TouchControl : Control
         if (!Engine.IsEditorHint() && KeepInSafeArea) CallDeferred(MethodName.FitToSafeArea);
     }
 
-    /// <summary>The safe area in viewport pixels (the whole viewport when the platform reports none).</summary>
+    /// <summary>The safe area in viewport pixels (the whole viewport when the platform reports none; empty out of the tree).</summary>
     public Rect2 GetSafeArea()
     {
         if (SafeAreaOverride.HasValue) return SafeAreaOverride.Value;
+        if (!IsInsideTree()) return default;   // no viewport yet: an empty area, which FitToSafeArea leaves alone
         var viewport = GetViewportRect();
-        if (Engine.IsEditorHint() || !IsInsideTree()) return viewport;
+        if (Engine.IsEditorHint()) return viewport;
         var safe = DisplayServer.GetDisplaySafeArea();
         var screen = DisplayServer.ScreenGetSize();
         if (safe.Size.X <= 0 || safe.Size.Y <= 0 || screen.X <= 0 || screen.Y <= 0) return viewport;

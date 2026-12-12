@@ -1,104 +1,16 @@
-using System.Reflection;
-using System.Text;
 using Godot;
 
 namespace GodotEnhancedInput.Tests.Api;
 
 /// <summary>
-/// GDScript parity of the user's feature objects (docs/gdscript.md: "every C# member has a snake_case form"): each public
-/// C# member has its snake_case form or is listed here as C# only, with why; the forms added for parity answer as their
-/// C# member does when a GDScript compiled at run time calls them; and every form validates as FeatureAccess does: a
-/// closed user, a wrong type, an unknown name or key reports an error and answers the neutral value, never throwing.
+/// GDScript parity of the user's feature objects (docs/gdscript.md; which members have forms is GdscriptMemberParityTests'
+/// check): the forms added for parity answer as their C# member does when a GDScript compiled at run time calls them,
+/// and every form validates as FeatureAccess does: a closed user, a wrong type, an unknown name or key reports an error
+/// and answers the neutral value, never throwing.
 /// </summary>
 [Collection("Godot")]
 public sealed class GdscriptFeatureParityTests
 {
-    // ------------------------------------------------------------------
-    //  Every C# member has a snake_case form, or a reason not to
-    // ------------------------------------------------------------------
-
-    private static readonly Type[] Features =
-    {
-        typeof(InputUserLayouts), typeof(InputUserPrompts), typeof(InputUserModes), typeof(InputUserView), typeof(InputUserSensors),
-        typeof(InputUserRebinding), typeof(InputRebindSession), typeof(InputUserProfiles), typeof(InputUserOwnership),
-        typeof(InputUserHaptics), typeof(InputUserRecording), typeof(InputUserDiagnostics),
-    };
-
-    // A C# member whose GDScript form has another name than the rule gives (a property P is get_p/set_p, or is_p for IsP).
-    private static readonly Dictionary<string, string[]> Renamed = new()
-    {
-        ["InputUserLayouts.Set"] = new[] { "set_layout" },          // a script method named set hides Object.set
-        ["InputUserOwnership.Get"] = new[] { "get_owner" },         // a script method named get hides Object.get
-        ["InputUserPrompts.BBCode"] = new[] { "bbcode", "bbcode_for" },
-    };
-
-    // C# only, each with why: GDScript reaches the same through the form named, or the type cannot cross into GDScript.
-    private static readonly Dictionary<string, string> CSharpOnly = new()
-    {
-        ["InputUserView.PointerRayProjector"] = "a C# delegate; GDScript sets the camera (set_camera) or overrides (set_basis_override…)",
-        ["InputUserProfiles.Current"] = "InputProfile is a plain C# object; GDScript saves, loads and applies profiles by path or name",
-        ["InputUserHaptics.Output"] = "IHapticsOutput is a C# interface (tests and tools capture output in C#)",
-        ["InputUserRecording.StartReplay"] = "InputRecording is a plain C# object; GDScript replays files (replay_file)",
-        ["InputUserDiagnostics.GetModifierMemory"] = "ModifierMemory is a plain C# object",
-        ["InputUserDiagnostics.HardwareMonitor"] = "InputChannelMonitor is a plain C# object; GDScript starts and stops it",
-        ["InputUserDiagnostics.Profiler"] = "InputProfiler is a plain C# object; GDScript saves its profile (stop_profiling(path))",
-        ["InputUserDiagnostics.ReadRaw"] = "SourceKey is a C# struct",
-    };
-
-    private static string Snake(string pascal)
-    {
-        var b = new StringBuilder();
-        for (int i = 0; i < pascal.Length; i++)
-        {
-            char c = pascal[i];
-            bool boundary = i > 0 && char.IsUpper(c) && (char.IsLower(pascal[i - 1]) || char.IsDigit(pascal[i - 1])
-                                                         || (i + 1 < pascal.Length && char.IsLower(pascal[i + 1]) && char.IsUpper(pascal[i - 1])));
-            if (boundary) b.Append('_');
-            b.Append(char.ToLowerInvariant(c));
-        }
-        return b.ToString();
-    }
-
-    // The snake_case forms a C# member promises.
-    private static IEnumerable<string> FormsOf(MemberInfo member)
-    {
-        if (Renamed.TryGetValue($"{member.DeclaringType!.Name}.{member.Name}", out var renamed)) return renamed;
-        var name = Snake(member.Name);
-        if (member is MethodInfo) return new[] { name };
-        var property = (PropertyInfo)member;
-        var forms = new List<string>();
-        forms.Add(name.StartsWith("is_") || name.StartsWith("has_") ? name : "get_" + name);
-        if (property.SetMethod is { IsPublic: true }) forms.Add("set_" + name);
-        return forms;
-    }
-
-    [Fact]
-    public void EveryCSharpMember_HasItsSnakeCaseForm_OrIsCSharpOnlyForAReason()
-    {
-        var missing = new List<string>();
-        foreach (var type in Features)
-        {
-            var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Select(m => m.Name).ToHashSet();
-            var members = type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                .Where(m => m is PropertyInfo || (m is MethodInfo method && !method.IsSpecialName))
-                .Where(m => char.IsUpper(m.Name[0]) && !m.Name.StartsWith("EmitSignal", StringComparison.Ordinal));
-            foreach (var member in members)
-            {
-                string key = $"{type.Name}.{member.Name}";
-                if (CSharpOnly.ContainsKey(key)) continue;
-                foreach (var form in FormsOf(member))
-                    if (!methods.Contains(form)) missing.Add($"{key}: {form}");
-            }
-        }
-        Assert.Empty(missing);
-        // The C#-only list names members that exist (a rename is noticed).
-        foreach (var key in CSharpOnly.Keys)
-        {
-            var parts = key.Split('.');
-            Assert.NotEmpty(Features.Single(t => t.Name == parts[0]).GetMember(parts[1]));
-        }
-    }
-
     // ------------------------------------------------------------------
     //  GDScript
     // ------------------------------------------------------------------
@@ -401,7 +313,7 @@ public sealed class GdscriptFeatureParityTests
         var context = Make.Context("parity_game", binding);
         var alt = new InputBindingLayout { Id = "alt" };
         alt.ContextOverride(context, true).Bindings.Add(new BindingLayoutOverride
-            { BindingId = binding.Id, Fields = BindingOverrideFields.Source, Source = InputSource.ForKey(Key.J) });
+        { BindingId = binding.Id, Fields = BindingOverrideFields.Source, Source = InputSource.ForKey(Key.J) });
         var config = new EnhancedInputConfig();
         config.Actions.Add(jump);
         config.Contexts.Add(context);

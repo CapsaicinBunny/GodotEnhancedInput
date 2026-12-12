@@ -215,7 +215,7 @@ public sealed class GdscriptUserParityTests
                 {
                     user.Feed(Rig.KeyEvent(Key.Space, true));
                     user.Inject(head, ActionValue.FromPose(new InputPose
-                        { Position = Vector3.Up, Rotation = Quaternion.Identity, Tracking = TrackingFlags.Position | TrackingFlags.Rotation }));
+                    { Position = Vector3.Up, Rotation = Quaternion.Identity, Tracking = TrackingFlags.Position | TrackingFlags.Rotation }));
                 }
                 host.Tick(Rig.Dt);
                 host.PublishFrames(InputLoop.Process);

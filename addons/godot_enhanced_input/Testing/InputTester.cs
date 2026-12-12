@@ -174,7 +174,11 @@ public sealed partial class InputTester : RefCounted
     public InputTester Release(JoyButton button, int pad = 0) => Feed(new InputEventJoypadButton { ButtonIndex = button, Pressed = false, Device = pad });
 
     /// <summary>Sets a pad axis (−1…1 for a stick, 0…1 for a trigger).</summary>
-    public InputTester SetAxis(JoyAxis axis, float value, int pad = 0) => Feed(new InputEventJoypadMotion { Axis = axis, AxisValue = value, Device = pad });
+    public InputTester SetAxis(JoyAxis axis, float value, int pad = 0)
+    {
+        if (axis < 0 || axis >= JoyAxis.Max) throw new ArgumentOutOfRangeException(nameof(axis), axis, "not a joypad axis.");
+        return Feed(new InputEventJoypadMotion { Axis = axis, AxisValue = value, Device = pad });
+    }
 
     /// <summary>Gives the user any event, as the methods above do.</summary>
     public InputTester Feed(InputEvent @event)

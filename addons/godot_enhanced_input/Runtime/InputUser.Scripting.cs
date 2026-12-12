@@ -31,7 +31,7 @@ public sealed partial class InputUser
     /// </summary>
     public bool set_route(InputRoute route)
     {
-        var conflicts = try_set_route(route);
+        var conflicts = TryRoute(route, "set_route");
         if (conflicts == null) return false;
         if (conflicts.Count == 0) return true;
         GD.PushError($"[GodotEnhancedInput] set_route on {this}: {string.Join("; ", conflicts)}");
@@ -42,11 +42,14 @@ public sealed partial class InputUser
     /// GDScript: takes a new route if it conflicts with nothing (<see cref="TrySetRoute"/>), and returns the
     /// conflicts: empty on success. Null, with an error, for a route that cannot be used or a closed user.
     /// </summary>
-    public Godot.Collections.Array<InputRouteConflict> try_set_route(InputRoute route)
+    public Godot.Collections.Array<InputRouteConflict> try_set_route(InputRoute route) => TryRoute(route, "try_set_route");
+
+    // try_set_route's work, its reports naming the method the script called.
+    private Godot.Collections.Array<InputRouteConflict> TryRoute(InputRoute route, string method)
     {
         if (!IsOpen)
         {
-            GD.PushError($"[GodotEnhancedInput] try_set_route on {this}: the user is not open.");
+            GD.PushError($"[GodotEnhancedInput] {method} on {this}: the user is not open.");
             return null;
         }
         try
@@ -56,7 +59,7 @@ public sealed partial class InputUser
         }
         catch (System.ArgumentException e)
         {
-            GD.PushError($"[GodotEnhancedInput] try_set_route on {this}: {e.Message}");
+            GD.PushError($"[GodotEnhancedInput] {method} on {this}: {e.Message}");
             return null;
         }
     }
@@ -385,7 +388,7 @@ public sealed partial class InputUser
     /// <summary>GDScript: an active context's priority, or null.</summary>
     public Variant get_context_priority(Variant context)
     {
-        try { return GetContextPriority(Context(context)) is { } priority ? priority : default; }
+        try { return GetContextPriority(Context(context)) is { } priority ? Variant.From(priority) : default(Variant); }
         catch (ArgumentException e) { GD.PushError($"[GodotEnhancedInput] get_context_priority: {e.Message}"); return default; }
     }
 

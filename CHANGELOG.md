@@ -3,6 +3,23 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased]
+
+### Added
+- GDScript parity: every public C# member of the GDScript-facing classes (the host, users, frames, handles, routes, devices, the feature objects, the nodes and touch controls, `InputTester`) has its snake_case form or is listed as C# only with its reason, and a test keeps it so. New forms include the host's `publish_frames(loop)` (named in the docs but missing), `get_user(id)`, `get_joypad_device`, `get_custom_device`, `get_connected_joypads`, `describe_state`, `reset_all_input`, `verify_connected_devices`, `notify_joypad_connection`, `set_device_control` and `set_device_pose`; a device's identity, feature and capability getters; `feed_at_stage`, `get_read_status`, `switch_context_at`, `clear_input_with_reason` and `cancel_virtual_control_with_reason` on a user; `keep` on a scope; `get_events` and `get_value` on handles; `list_for`, `text_for`, `icon_for` and `bbcode_for` on prompts; `refresh` on the context node, UI adapter and debug overlay; the safe area and editing forms of touch controls. See [GDScript](docs/gdscript.md).
+
+### Changed
+- GDScript validation is uniform: no snake_case method lets a C# exception escape into GDScript (a test calls every one from GDScript with nulls, wrong types and dead objects and fails on any escaped exception). A wrong type, an unknown name, an undefined enum value or an unknown dictionary key reports an error naming the method and returns the neutral value. Option dictionaries (`rebinding.start_capture`, haptics trigger resistance and force feedback, `push_context_at` options) no longer coerce a wrong type to 0 or ignore unknown keys; `start_capture` takes every capture setting. A priority that is not a whole number is an error.
+- `InputTester`'s GDScript methods return whether they worked (they returned nothing and could throw into GDScript).
+- The feature objects' GDScript validation and error reports go through one shared helper.
+
+### Fixed
+- GDScript getters that should answer null when unset answered 0 or a zero value: `get_context_priority`, the view overrides, `resolve_fov`, `get_joypad_style_override`.
+- A user made by `InputUser.new()` threw from its feature properties and device lists; they now answer null and empty.
+- `EnhancedInput.PublishFrames` published the process loop for an undefined `InputLoop`; it now throws `ArgumentOutOfRangeException`. `InputTester.SetAxis` rejects an undefined axis.
+- `TouchControl.GetSafeArea()` out of the tree raised an engine error; it returns an empty area.
+- `InputUserLayouts` on a closed user returned an empty binding instead of the base binding; `InputRebindSession` methods called during a profile restore threw into GDScript.
+
 ## [1.0.0-alpha.4] — V1.0 features: trigger progress, backends, rebinding sessions, testing and menus
 
 Completes the V1.0 feature milestone except performance work (#59, planned for beta.1): trigger progress and the
