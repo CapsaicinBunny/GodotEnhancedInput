@@ -214,6 +214,59 @@ public sealed class RebindSessionTests
     }
 
     [Fact]
+    public void EndingByItself_AlsoCancelsAPendingCapture()
+    {
+        using var s = new Setup();
+        s.Rebinding.BeginSession();
+        var canceled = new List<string>();
+        s.Rebinding.RebindCaptureCanceled += id => canceled.Add(id);
+        s.Rebinding.StartCapture("jump_key").Should().BeTrue();
+        s.User.Profiles.Current = new InputProfile();   // a load: the runtime goes on, with the new profile
+        s.Rebinding.IsCapturing.Should().BeFalse();
+        canceled.Should().Equal("jump_key");
+        s.User.Feed(Rig.KeyEvent(Key.K, true));
+        s.Rig.Tick();
+        s.User.Profiles.Current.HasOverride("jump_key").Should().BeFalse("the key changed nothing in the new profile");
+
+        s.Rebinding.BeginSession();
+        s.Rebinding.StartCapture("jump_key").Should().BeTrue();
+        s.User.Close();   // ends it too, without a throw
+        s.Rebinding.Session.Should().BeNull();
+    }
+
+    [Fact]
+    public void AChangedHandlerThatReplacesTheProfileOrClosesTheUser_DuringARestore_EndsItCleanly()
+    {
+        using var s = new Setup();
+        var session = s.Rebinding.BeginSession();
+        s.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.J));
+        var original = s.User.Profiles.Current;
+        var ends = new List<bool>();
+        session.Ended += committed => ends.Add(committed);
+        void Replace()
+        {
+            original.Changed -= Replace;
+            s.User.Profiles.Current = new InputProfile();
+        }
+        original.Changed += Replace;
+        session.Cancel().Should().BeTrue();
+        ends.Should().Equal(true);   // ended by the replacement, once
+        original.HasOverride("jump_key").Should().BeFalse("the restore finished on the profile it began on");
+
+        var next = s.Rebinding.BeginSession();
+        s.Rebinding.Rebind("fire_key", InputSource.ForKey(Key.G));
+        var current = s.User.Profiles.Current;
+        void Close()
+        {
+            current.Changed -= Close;
+            s.User.Close();
+        }
+        current.Changed += Close;
+        next.Undo().Should().BeTrue();
+        next.IsOpen.Should().BeFalse();
+    }
+
+    [Fact]
     public void WhileItPutsRebindsBack_UndoCommitAndCancel_Throw()
     {
         using var s = new Setup();

@@ -29,7 +29,7 @@ namespace GodotEnhancedInput;
 public sealed partial class InputRebindSession : RefCounted
 {
     private readonly UserState _state;
-    private readonly InputPlayer _runtime;
+    private InputPlayer _runtime;
     private InputProfile _profile;
     private Dictionary<string, Entry> _begin;
     private readonly List<Dictionary<string, Entry>> _undo = new();
@@ -179,33 +179,40 @@ public sealed partial class InputRebindSession : RefCounted
         Cancel();
     }
 
+    // A Changed handler may replace the profile or close the user meanwhile, which ends the session: the restore keeps
+    // to the profile it began on, and an ended session keeps no snapshot.
     private void Restore(Dictionary<string, Entry> to)
     {
+        var profile = _profile;
         _restoring = true;
         try
         {
-            _profile.Batch(() =>
+            profile.Batch(() =>
             {
-                foreach (var id in new List<string>(_profile.OverriddenIds))
-                    if (!to.ContainsKey(id)) _profile.RemoveOverride(id);
+                foreach (var id in new List<string>(profile.OverriddenIds))
+                    if (!to.ContainsKey(id)) profile.RemoveOverride(id);
                 foreach (var (id, entry) in to)
-                    if (!_profile.TryGetOverride(id, out var current) || Saved(current) != entry.Saved) _profile.SetOverride(id, entry.Source);
+                    if (!profile.TryGetOverride(id, out var current) || Saved(current) != entry.Saved) profile.SetOverride(id, entry.Source);
             });
         }
         finally { _restoring = false; }
-        _last = Take(_profile);
+        if (!_ended) _last = Take(profile);
     }
 
     private void End(bool committed)
     {
         if (_ended) return;
         _ended = true;
+        // However it ends (a commit, a cancel, the user closing, another profile): a capture still waiting is canceled
+        // first, so no key pressed afterwards changes the profile, this one or the one that replaced it.
+        CancelPendingCapture();
         if (_profile != null)
         {
             _profile.Changed -= OnProfileChanged;
             if (OpenOnProfile.TryGetValue(_profile, out var open) && open == this) OpenOnProfile.Remove(_profile);
         }
         if (IsInstanceValid(_runtime)) _runtime.ProfileReplaced -= OnProfileReplaced;
+        _runtime = null;
         if (_state?.RebindSession == this) _state.RebindSession = null;
         if (_closeWith != null && IsInstanceValid(_closeWith) && _closeWith.IsConnected(Node.SignalName.TreeExiting, _onCloseWithLeaving))
             _closeWith.Disconnect(Node.SignalName.TreeExiting, _onCloseWithLeaving);
