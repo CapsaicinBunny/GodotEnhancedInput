@@ -1,6 +1,6 @@
 # Supported features
 
-What Godot Enhanced Input 0.1.0 does, how far each part is checked, and what still needs a person with
+What this release of Godot Enhanced Input does, how far each part is checked, and what still needs a person with
 the hardware. Every "tested" entry has headless tests that run in CI on Windows, Linux and macOS (the
 requirement IDs link the [design](design.md) to those tests).
 
@@ -22,6 +22,8 @@ requirement IDs link the [design](design.md) to those tests).
 | A key held while hidden counts as held when it returns (no fresh press) | ✅ | EVT-11 |
 | 28 modifiers incl. rotation conversion, offset and smoothing | ✅ | [Modifiers](modifiers.md) |
 | Triggers incl. chords, tap/hold, multi-tap, toggle, dwell; combos as macros | ✅ | [Triggers](triggers.md) |
+| Trigger progress: how far each hold, tap, multi-tap, pulse, dwell, buffer and cooldown trigger has come (time, count, fraction), groups included, allocation-free; custom triggers report their own | ✅ | Tests; [trigger progress](triggers.md#trigger-progress) |
+| Pulses missed in a long frame: catch up (default) or skip | ✅ | Tests; `PulseTrigger.MissedPulses` |
 | Phases and events (started, ongoing, triggered, completed, canceled) with timings | ✅ | |
 | Every input event evaluated in order within its frame; time split at each change | ✅ | EVT-8, EVT-10 |
 | Held actions fire once per frame; one-shots stay triggered to the frame's end | ✅ | EVT-9 |
@@ -53,6 +55,7 @@ requirement IDs link the [design](design.md) to those tests).
 | Device switching with fallback; lost/regained signals | ✅ | DEV-6 |
 | Controller families (Xbox, Elite, DualShock, DualSense, Edge, Switch Pro, Joy-Con, Steam Deck, Steam Input) | ✅ / 🔌 | FAM-1; detection by name and USB ids |
 | Backend devices with persistent ids, namespaces, replacement | ✅ | BKD-1, BKD-2 |
+| Backend contract: work posted from a backend's own thread, hardware timestamps within a tick, device features at connect | ✅ | Tests; [writing a backend](backends.md) |
 | Device layouts: control descriptors (path, kind, range, nature, unit, noisy, tracked) | ✅ | API-7 |
 | Wheels, pedals, flight sticks, throttles (through profiles or backends) | ✅ / 🔌 | |
 | XR controllers and head: poses as position, quaternion, Euler, velocities | ✅ / 🔌 | Simulated trackers in tests |
@@ -80,11 +83,15 @@ requirement IDs link the [design](design.md) to those tests).
 | Local multiplayer: users and routes, pad claims and reconnection, joining (`InputJoinAdapter`), per-user contexts and profiles | ✅ / 🔌 | PLR-*, phase 3 user tests |
 | Touch sources, gestures, on-screen stick, buttons and drag zone, safe area, editable layouts | ✅ / 🔌 | Needs a real touchscreen |
 | Rebinding: slots, conflicts, capture, composite parts, named profiles, presets, safe writes | ✅ | MAP-* |
+| Rebinding sessions for settings screens: preview, undo, apply, cancel (also when the screen closes) | ✅ | Tests; [settings screens](rebinding.md#settings-screens-apply-undo-cancel) |
 | Binding layouts: sparse per-property overrides of bindings and actions, inheritance, added and disabled bindings, switching that keeps unchanged bindings' state, validation; the player's layout kept in their profile; edited in Actions & Layouts, Mappings and Graph | ✅ / 🔌 | LAY-1…10; the editor views not yet all checked by hand |
 | Input modes, player settings, hold-to-toggle, accessibility presets | ✅ | MDE-* |
 | Prompts: names in the layout's labels and pad styles; icon sets; glyphs (Kenney, CC0) | ✅ | PRM-6 |
+| One signal to refresh prompts from (`InputUserPrompts.Changed`), with a version for polling | ✅ | Tests |
+| Menus driven by one user's actions (`InputUIAdapter`): navigate, submit, cancel, scroll; focus per user for split screen; a context that keeps gameplay quiet | ✅ / 🔌 | Tests, with Godot's GUI dispatch; a real split-screen menu not yet tried by hand |
 | Text dump and F3 debug overlay | ✅ | DBG-* |
 | Recording and deterministic replay (events, controls, sensors, cut-offs, arrival moments) | ✅ | REC-1…2 |
+| Testing gameplay input: `InputTester` (a host ticked by hand on its own clock, keys, pads, mouse, virtual devices) and immutable frame captures | ✅ | Tests; [testing gameplay input](recording-and-tools.md#testing-gameplay-input) |
 | Binding validator | ✅ | EDT-1 |
 | Editor dock: edit mappings, drag to reorder or move them between mapping contexts, every action file, config filter, double-click to reveal, problems, live device inspector | ✅ | Checked by hand in the Godot 4.8 editor (grouped mappings, dragging, creating actions, a DualShock 4 in the device inspector) and headless (reveal, moves, undo, file drops) |
 | Left / right Shift, Ctrl, Alt and Meta (`key:left_shift`) | ✅ | Tests; listening checked by hand |

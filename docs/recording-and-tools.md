@@ -112,7 +112,7 @@ tester.close()
 frame as of the latest completed tick, with its `Tick`, `InputTime`, `Delta` and an `ActionSnapshot` per action (`GetState(action)`,
 `Actions`, `ToText()`). Later ticks never change it, and its lists are read-only. It is taken between ticks: from a
 callback during a tick, when the frame is only partly evaluated, it throws (GDScript: null and an error). With `tester.CaptureEveryTick`, the tester keeps one per tick in
-`Captures`, to assert over time or compare two runs.
+`Captures`, to assert over time or compare two runs; `ClearCaptures()` empties it.
 
 A capture is opt-in and allocates; the ordinary reads (`IsTriggered`, `Read`, a frame's `WasPressed`…) do not and
 need none of it. It records what the actions were and does not restore them: a game that rolls back keeps its own

@@ -94,7 +94,7 @@ The autoload exposes `create_user(route, options)` and route helpers such as `wi
 
 ## 6. Optional adapters
 
-`InputUserNode` creates a user on entry, closes it on exit and forwards action signals. Its `OwnHost` option supports isolated tools. `InputJoinAdapter` creates users from unclaimed joypad presses and can feed the joining press once to the newly created user. The application owns joined users after creation. Context nodes, touch controls and the debug overlay can target a user directly or through an `InputUserNode`.
+`InputUserNode` creates a user on entry, closes it on exit and forwards action signals. Its `OwnHost` option supports isolated tools. `InputJoinAdapter` creates users from unclaimed joypad presses and can feed the joining press once to the newly created user. The application owns joined users after creation. Context nodes, touch controls and the debug overlay can target a user directly or through an `InputUserNode`. `InputUIAdapter` lets one user's actions drive one menu: navigation, submit, cancel and scrolling within a focus root, with a focus of its own when two users' menus share a viewport, and a context held while the menu is open.
 
 ## 7. Migration from the player API
 
