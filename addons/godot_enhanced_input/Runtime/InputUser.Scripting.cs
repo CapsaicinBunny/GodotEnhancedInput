@@ -260,6 +260,8 @@ public sealed partial class InputUser : IScriptActionReader
         return false;
     }
 
+    private bool Change(string method, Action work) => Try(method, () => { work(); return true; });
+
     private T Try<T>(string method, Func<T> work, T failed = default)
     {
         if (!Open(method)) return failed;
@@ -273,7 +275,7 @@ public sealed partial class InputUser : IScriptActionReader
 
     /// <summary>GDScript: loads a configuration (<see cref="LoadConfiguration"/>). False, with an error, on a closed user.</summary>
     public bool load_configuration(EnhancedInputConfig config, bool activate_startup_contexts)
-        => Try("load_configuration", () => { LoadConfiguration(config, activate_startup_contexts); return true; });
+        => Change("load_configuration", () => LoadConfiguration(config, activate_startup_contexts));
 
     /// <summary>GDScript: the configuration.</summary>
     public EnhancedInputConfig get_configuration() => Configuration;
@@ -373,7 +375,7 @@ public sealed partial class InputUser : IScriptActionReader
     public bool force_remove_context(Variant context) => Try("force_remove_context", () => ForceRemoveContext(Context(context)));
 
     /// <summary>GDScript: ends every context's activation, for every holder (forceful: release your own handles or scope to end only yours).</summary>
-    public bool clear_all_contexts() => Try("clear_all_contexts", () => { ClearAllContexts(); return true; });
+    public bool clear_all_contexts() => Change("clear_all_contexts", () => ClearAllContexts());
 
     /// <summary>GDScript: changes an active context's shared priority, for every holder (<see cref="SetContextPriority"/>). False when it is not active.</summary>
     public bool set_context_priority(Variant context, Variant priority)
@@ -393,11 +395,11 @@ public sealed partial class InputUser : IScriptActionReader
     public InputScope create_scope(Node owner) => Try("create_scope", () => CreateScope(owner));
 
     /// <summary>GDScript: compiles the user's bindings again after an edit in place.</summary>
-    public bool refresh_bindings() => Try("refresh_bindings", () => { RefreshBindings(); return true; });
+    public bool refresh_bindings() => Change("refresh_bindings", () => RefreshBindings());
 
     /// <summary>GDScript: turns one action off or on.</summary>
     public bool set_action_enabled(Variant action, bool enabled)
-        => A(action, "set_action_enabled") is { } a && Try("set_action_enabled", () => { SetActionEnabled(a, enabled); return true; });
+        => A(action, "set_action_enabled") is { } a && Change("set_action_enabled", () => SetActionEnabled(a, enabled));
 
     /// <summary>GDScript: whether an action is enabled.</summary>
     public bool is_action_enabled(Variant action) => A(action, "is_action_enabled") is { } a && IsActionEnabled(a);
@@ -460,13 +462,13 @@ public sealed partial class InputUser : IScriptActionReader
     }
 
     /// <summary>GDScript: ends every subscription to one action, whoever made it (forceful: release your own subscription or scope to end only yours).</summary>
-    public bool unbind_all(Variant action) => A(action, "unbind_all") is { } a && Try("unbind_all", () => { UnbindAll(a); return true; });
+    public bool unbind_all(Variant action) => A(action, "unbind_all") is { } a && Change("unbind_all", () => UnbindAll(a));
 
     /// <summary>GDScript: whether the action signals are emitted.</summary>
     public bool get_emit_action_signals() => EmitActionSignals;
 
     /// <summary>GDScript: emit the action signals or not.</summary>
-    public bool set_emit_action_signals(bool emit) => Try("set_emit_action_signals", () => { EmitActionSignals = emit; return true; });
+    public bool set_emit_action_signals(bool emit) => Change("set_emit_action_signals", () => EmitActionSignals = emit);
 
     // ------------------------------------------------------------------
     //  Input
@@ -512,7 +514,7 @@ public sealed partial class InputUser : IScriptActionReader
     }
 
     /// <summary>GDScript: stops the continuous injection start_injecting started (handles go on).</summary>
-    public bool stop_injecting(Variant action) => A(action, "stop_injecting") is { } a && Try("stop_injecting", () => { StopInjecting(a); return true; });
+    public bool stop_injecting(Variant action) => A(action, "stop_injecting") is { } a && Change("stop_injecting", () => StopInjecting(a));
 
     /// <summary>
     /// GDScript: starts a continuous injection owned by the returned handle (<see cref="BeginInjection(EnhancedInputAction, ActionValue)"/>),
@@ -559,7 +561,7 @@ public sealed partial class InputUser : IScriptActionReader
     }
 
     /// <summary>GDScript: cuts a virtual control off (canceled with Cleared, never released).</summary>
-    public bool cancel_virtual_control(string name) => Try("cancel_virtual_control", () => { CancelVirtualControl(name); return true; });
+    public bool cancel_virtual_control(string name) => Change("cancel_virtual_control", () => CancelVirtualControl(name));
 
     /// <summary>
     /// GDScript: cuts a virtual control off with a reason (<see cref="CancelVirtualControl"/>): an
@@ -567,7 +569,7 @@ public sealed partial class InputUser : IScriptActionReader
     /// </summary>
     public bool cancel_virtual_control_with_reason(string name, Variant reason)
         => Reason(reason, "cancel_virtual_control_with_reason") is { } why
-           && Try("cancel_virtual_control_with_reason", () => { CancelVirtualControl(name, why); return true; });
+           && Change("cancel_virtual_control_with_reason", () => CancelVirtualControl(name, why));
 
     private static InputEndReason? Reason(Variant reason, string method)
     {
@@ -593,12 +595,12 @@ public sealed partial class InputUser : IScriptActionReader
     }
 
     /// <summary>GDScript: cuts off everything the user holds (canceled with Cleared).</summary>
-    public bool clear_input() => Try("clear_input", () => { ClearInput(); return true; });
+    public bool clear_input() => Change("clear_input", () => ClearInput());
 
     /// <summary>
     /// GDScript: cuts off everything the user holds, canceled with a reason (<see cref="ClearInput"/>): an
     /// <see cref="InputEndReason"/> as an int or by name. False, with an error, for no such reason or a closed user.
     /// </summary>
     public bool clear_input_with_reason(Variant reason)
-        => Reason(reason, "clear_input_with_reason") is { } why && Try("clear_input_with_reason", () => { ClearInput(why); return true; });
+        => Reason(reason, "clear_input_with_reason") is { } why && Change("clear_input_with_reason", () => ClearInput(why));
 }
