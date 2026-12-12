@@ -68,9 +68,8 @@ public partial class ActionStatusCondition : InputCondition
     /// <inheritdoc/>
     public override bool Evaluate(in ConditionContext context)
     {
-        if (Action == null || context.Player == null) return false;
-        context.Player.GetPhaseThisTick(Action);
-        return Holds(context.Player.GetValue(Action), _status, Joint);
+        if (ActionConditions.Evaluated(context, Action) is not { } player) return false;
+        return Holds(player.GetValue(Action), _status, Joint);
     }
 
     /// <summary>Whether a value has a status (the joint for <see cref="ActionStatus.JointTracked"/>).</summary>
@@ -111,13 +110,10 @@ public partial class ActionStatusCondition : InputCondition
     };
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => (Action != null) || BuiltInTypes.MayReadOtherActions(this);
+    public override bool ReadsOtherActions => ActionConditions.Reads(this, Action);
 
     /// <inheritdoc/>
-    public override void CollectActions(List<EnhancedInputAction> into)
-    {
-        if (Action != null) into.Add(Action);
-    }
+    public override void CollectActions(List<EnhancedInputAction> into) => ActionConditions.Collect(Action, into);
 
     /// <inheritdoc/>
     public override string Describe() => $"{NameOf(Action)} {StatusWords}";

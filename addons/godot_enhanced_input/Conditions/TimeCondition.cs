@@ -49,13 +49,10 @@ public partial class TimeCondition : InputCondition
     }
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => (Action != null) || BuiltInTypes.MayReadOtherActions(this);
+    public override bool ReadsOtherActions => ActionConditions.Reads(this, Action);
 
     /// <inheritdoc/>
-    public override void CollectActions(List<EnhancedInputAction> into)
-    {
-        if (Action != null) into.Add(Action);
-    }
+    public override void CollectActions(List<EnhancedInputAction> into) => ActionConditions.Collect(Action, into);
 
     /// <inheritdoc/>
     public override string Describe()
