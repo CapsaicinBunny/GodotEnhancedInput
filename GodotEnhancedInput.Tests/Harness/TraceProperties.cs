@@ -250,7 +250,7 @@ public static class TraceShrinker
         while (chunk >= 1 && runs < maxRuns)
         {
             bool removed = false;
-            for (int start = 0; start < current.Ops.Count && runs < maxRuns; )
+            for (int start = 0; start < current.Ops.Count && runs < maxRuns;)
             {
                 int from = start, to = Math.Min(current.Ops.Count, start + chunk);
                 var candidate = WithoutRange(current, from, to);

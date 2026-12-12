@@ -1,0 +1,277 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "2dog.engine": {
+        "type": "Direct",
+        "requested": "[4.8.0.233, )",
+        "resolved": "4.8.0.233",
+        "contentHash": "odSSqZDHFGtqjY26DJ3cjsCdBRTYRxwyujcdqh9TVjy56i/K0kYgBzNHA3CkfLYsHIOZ5D4zxIJgo2fyq7olLQ==",
+        "dependencies": {
+          "2dog.godotsharp": "[4.8.0.233]",
+          "2dog.linux-x64": "[4.8.0.232]",
+          "2dog.osx-arm64": "[4.8.0.232]",
+          "2dog.tools": "[4.8.0.232]",
+          "2dog.win-x64": "[4.8.0.232]"
+        }
+      },
+      "2dog.xunit": {
+        "type": "Direct",
+        "requested": "[4.8.0.233, )",
+        "resolved": "4.8.0.233",
+        "contentHash": "iA8l12opTu+C9To5+B3A/thdav+lmm3LPTvQBuqmKG5NYkpjeBttorkSxl7KUz7qiP81sQd7LL/V7VKV2LLrfA==",
+        "dependencies": {
+          "xunit.v3.extensibility.core": "3.2.2"
+        }
+      },
+      "FluentAssertions": {
+        "type": "Direct",
+        "requested": "[6.12.2, )",
+        "resolved": "6.12.2",
+        "contentHash": "8YE+xJmT8wgzEpFuzJ4S62oFhEL/AKouMz1RWPEMEUhy9H11aRQlGIWcHurH5BEy7tbF6gb0CJrs0wOw/AtDcQ==",
+        "dependencies": {
+          "System.Configuration.ConfigurationManager": "4.4.0"
+        }
+      },
+      "xunit.v3": {
+        "type": "Direct",
+        "requested": "[3.2.2, )",
+        "resolved": "3.2.2",
+        "contentHash": "L+4/4y0Uqcg8/d6hfnxhnwh4j9FaeULvefTwrk30rr1o4n/vdPfyUQ8k0yzH8VJx7bmFEkDdcRfbtbjEHlaYcA==",
+        "dependencies": {
+          "xunit.v3.mtp-v1": "[3.2.2]"
+        }
+      },
+      "2dog.godotsharp": {
+        "type": "Transitive",
+        "resolved": "4.8.0.233",
+        "contentHash": "qhCHCd4dJHk28zrFbE/LfV5hmqok1Q29ExZZGPFvZouKenvVtl8FNQmdYGdUluFAYoPZ53SBvBLtQdr82B0Yvw=="
+      },
+      "2dog.linux-x64": {
+        "type": "Transitive",
+        "resolved": "4.8.0.232",
+        "contentHash": "BhTjGn7IF5Bf++hyQ8s7147+J7M15whLmi42nXyql/g5BOWvIf3WUbKICId5hNbXI9X+wNYWGE0UL4v3tgG5/w==",
+        "dependencies": {
+          "2dog.linux-x64.debug": "[4.8.0.232]",
+          "2dog.linux-x64.editor": "[4.8.0.232]",
+          "2dog.linux-x64.release": "[4.8.0.232]"
+        }
+      },
+      "2dog.linux-x64.debug": {
+        "type": "Transitive",
+        "resolved": "4.8.0.232",
+        "contentHash": "BYXOX2DI7fwXZQdWKTsJzgapqQ7JU8SKNTcEOtzUQdtO9KHivy47n58LW4mbJoffkMRnQfBTHsjhHci/5Zmg3w=="
+      },
+      "2dog.linux-x64.editor": {
+        "type": "Transitive",
+        "resolved": "4.8.0.232",
+        "contentHash": "+7xa3TKqUs50vVdaUS8Yu6EMVw7406jz3MCahZM52lcDPRS/N/+yeb3HfwFaGd4y7XqVctUMEVSNSZ3pD7WlOw=="
+      },
+      "2dog.linux-x64.release": {
+        "type": "Transitive",
+        "resolved": "4.8.0.232",
+        "contentHash": "5yfVGkWFEXfJ9zq48KHO+dJrREYM9YAIPLKfhYoCxCw/wh1cjt2C5VpokbaCtXZTiFQrAyMIdY70kgKYoD+Ndg=="
+      },
+      "2dog.osx-arm64": {
+        "type": "Transitive",
+        "resolved": "4.8.0.232",
+        "contentHash": "zhLoreJHF0523jY77kmz0cNVvWBgj1qtxfEwBkAChucg+nAq+omi78FbEhtmNjH61eQKD1o6E4VE/TjgMzIMIg==",
+        "dependencies": {
+          "2dog.osx-arm64.debug": "[4.8.0.232]",
+          "2dog.osx-arm64.editor": "[4.8.0.232]",
+          "2dog.osx-arm64.release": "[4.8.0.232]"
+        }
+      },
+      "2dog.osx-arm64.debug": {
+        "type": "Transitive",
+        "resolved": "4.8.0.232",
+        "contentHash": "MolRHh4jXDkeAbQzwEmTzXq5/hbSHD44CNafMKLCSgXT08NucV3JlXe7nuSRXyUu6xUIle8j9rGlXjCY8kW2HA=="
+      },
+      "2dog.osx-arm64.editor": {
+        "type": "Transitive",
+        "resolved": "4.8.0.232",
+        "contentHash": "BzgaecssGRVEFmaiHQgJ1V+9ITKX6iINzQaJwI/KQPnZGEpM4yfk6fcrWs/mC0A7hP1/O7Fvfc591v8BWxWWNw=="
+      },
+      "2dog.osx-arm64.release": {
+        "type": "Transitive",
+        "resolved": "4.8.0.232",
+        "contentHash": "BvbiSmuwl6oNxQlafrLRmmK8epqvlmdqceYDxXLnjXy+M2Tz+HL/WkspfqV+OY5UEvyKdYxNBmI4ZxAf/j49hw=="
+      },
+      "2dog.tools": {
+        "type": "Transitive",
+        "resolved": "4.8.0.232",
+        "contentHash": "a9G8ZoHDZa+tdupvYKnWfJ4oQHXaK7NYByLQ35L66U5y2AxoARJorxaqe9b+4ocbkYIiOEQmdPBmJ6w2wDUfoQ=="
+      },
+      "2dog.win-x64": {
+        "type": "Transitive",
+        "resolved": "4.8.0.232",
+        "contentHash": "x+VLBC0vjA48QNYHYFhamp0CFFJdOEFt4bWNMi3577iwSTM9B91aNvLnsX8fdnszuHoQu+/WoL6GbeWFeWsp9w==",
+        "dependencies": {
+          "2dog.win-x64.debug": "[4.8.0.232]",
+          "2dog.win-x64.editor": "[4.8.0.232]",
+          "2dog.win-x64.release": "[4.8.0.232]"
+        }
+      },
+      "2dog.win-x64.debug": {
+        "type": "Transitive",
+        "resolved": "4.8.0.232",
+        "contentHash": "0Ya05AQXfEvE+TUZaYjJZJzloMb1X7n5LCcMxtBR9zaXe5mZuMCYp1FCIjlwHkP3CUyHgJmE7N72PlJdpLh7iA=="
+      },
+      "2dog.win-x64.editor": {
+        "type": "Transitive",
+        "resolved": "4.8.0.232",
+        "contentHash": "hrPfh0NElCHlgw5LzMiGCObNDFhfQx5yK0l9ctqBP1UTd/ZYvvNxOxe7ngAvyBSqT+CytwcLoo+0IQXw4xV+Ow=="
+      },
+      "2dog.win-x64.release": {
+        "type": "Transitive",
+        "resolved": "4.8.0.232",
+        "contentHash": "cu/mI4AsVo7C7Cb/kgTi5fXaNcxDtfkXdm3ucPgTlj9mcLaaliZuBmnY31bqNTq6CiJogpqyruTjsih1DWTzrw=="
+      },
+      "GodotSharp": {
+        "type": "Transitive",
+        "resolved": "4.8.0",
+        "contentHash": "Y4pvBoDyN2xMEXx0vh5XBNd3Blo+TBFcfOAoNSmkNdarCjBOeX8Gl1OSkDgBVkmUmneQW81zbZQg5pEr1B8AoA=="
+      },
+      "GodotSharpEditor": {
+        "type": "Transitive",
+        "resolved": "4.8.0",
+        "contentHash": "yDUpaG/uifE/knLPlYpRcTKNLTyK92QfWpZ7mkATAjNQIuBCCr6ppswfCm9I/UVLeMdZkMVqHUeapFxxjWVJ5Q==",
+        "dependencies": {
+          "GodotSharp": "4.8.0"
+        }
+      },
+      "Microsoft.ApplicationInsights": {
+        "type": "Transitive",
+        "resolved": "2.23.0",
+        "contentHash": "nWArUZTdU7iqZLycLKWe0TDms48KKGE6pONH2terYNa8REXiqixrMOkf1sk5DHGMaUTqONU2YkS4SAXBhLStgw=="
+      },
+      "Microsoft.Bcl.AsyncInterfaces": {
+        "type": "Transitive",
+        "resolved": "6.0.0",
+        "contentHash": "UcSjPsst+DfAdJGVDsu346FX0ci0ah+lw3WRtn18NUwEqRt70HaOQ7lI72vy3+1LxtqI3T5GWwV39rQSrCzAeg=="
+      },
+      "Microsoft.Testing.Extensions.Telemetry": {
+        "type": "Transitive",
+        "resolved": "1.9.1",
+        "contentHash": "No5AudZMmSb+uNXjlgL2y3/stHD2IT4uxqc5yHwkE+/nNux9jbKcaJMvcp9SwgP4DVD8L9/P3OUz8mmmcvEIdQ==",
+        "dependencies": {
+          "Microsoft.ApplicationInsights": "2.23.0",
+          "Microsoft.Testing.Platform": "1.9.1"
+        }
+      },
+      "Microsoft.Testing.Extensions.TrxReport.Abstractions": {
+        "type": "Transitive",
+        "resolved": "1.9.1",
+        "contentHash": "AL46Xe1WBi85Ntd4mNPvat5ZSsZ2uejiVqoKCypr8J3wK0elA5xJ3AN4G/Q4GIwzUFnggZoH/DBjnr9J18IO/g==",
+        "dependencies": {
+          "Microsoft.Testing.Platform": "1.9.1"
+        }
+      },
+      "Microsoft.Testing.Platform": {
+        "type": "Transitive",
+        "resolved": "1.9.1",
+        "contentHash": "QafNtNSmEI0zazdebnsIkDKmFtTSpmx/5PLOjURWwozcPb3tvRxzosQSL8xwYNM1iPhhKiBksXZyRSE2COisrA=="
+      },
+      "Microsoft.Testing.Platform.MSBuild": {
+        "type": "Transitive",
+        "resolved": "1.9.1",
+        "contentHash": "oTUtyR4X/s9ytuiNA29FGsNCCH0rNmY5Wdm14NCKLjTM1cT9edVSlA+rGS/mVmusPqcP0l/x9qOnMXg16v87RQ==",
+        "dependencies": {
+          "Microsoft.Testing.Platform": "1.9.1"
+        }
+      },
+      "Microsoft.Win32.Registry": {
+        "type": "Transitive",
+        "resolved": "5.0.0",
+        "contentHash": "dDoKi0PnDz31yAyETfRntsLArTlVAVzUzCIvvEDsDsucrl33Dl8pIJG06ePTJTI3tGpeyHS9Cq7Foc/s4EeKcg=="
+      },
+      "System.Configuration.ConfigurationManager": {
+        "type": "Transitive",
+        "resolved": "4.4.0",
+        "contentHash": "gWwQv/Ug1qWJmHCmN17nAbxJYmQBM/E94QxKLksvUiiKB1Ld3Sc/eK1lgmbSjDFxkQhVuayI/cGFZhpBSodLrg==",
+        "dependencies": {
+          "System.Security.Cryptography.ProtectedData": "4.4.0"
+        }
+      },
+      "System.Security.Cryptography.ProtectedData": {
+        "type": "Transitive",
+        "resolved": "4.4.0",
+        "contentHash": "cJV7ScGW7EhatRsjehfvvYVBvtiSMKgN8bOVI0bQhnF5bU7vnHVIsH49Kva7i7GWaWYvmEzkYVk1TC+gZYBEog=="
+      },
+      "xunit.analyzers": {
+        "type": "Transitive",
+        "resolved": "1.27.0",
+        "contentHash": "y/pxIQaLvk/kxAoDkZW9GnHLCEqzwl5TW0vtX3pweyQpjizB9y3DXhb9pkw2dGeUqhLjsxvvJM1k89JowU6z3g=="
+      },
+      "xunit.v3.assert": {
+        "type": "Transitive",
+        "resolved": "3.2.2",
+        "contentHash": "BPciBghgEEaJN/JG00QfCYDfEfnLgQhfnYEy+j1izoeHVNYd5+3Wm8GJ6JgYysOhpBPYGE+sbf75JtrRc7jrdA=="
+      },
+      "xunit.v3.common": {
+        "type": "Transitive",
+        "resolved": "3.2.2",
+        "contentHash": "Hj775PEH6GTbbg0wfKRvG2hNspDCvTH9irXhH4qIWgdrOSV1sQlqPie+DOvFeigsFg2fxSM3ZAaaCDQs+KreFA==",
+        "dependencies": {
+          "Microsoft.Bcl.AsyncInterfaces": "6.0.0"
+        }
+      },
+      "xunit.v3.core.mtp-v1": {
+        "type": "Transitive",
+        "resolved": "3.2.2",
+        "contentHash": "Ga5aA2Ca9ktz+5k3g5ukzwfexwoqwDUpV6z7atSEUvqtd6JuybU1XopHqg1oFd78QdTfZgZE9h5sHpO4qYIi5w==",
+        "dependencies": {
+          "Microsoft.Testing.Extensions.Telemetry": "1.9.1",
+          "Microsoft.Testing.Extensions.TrxReport.Abstractions": "1.9.1",
+          "Microsoft.Testing.Platform": "1.9.1",
+          "Microsoft.Testing.Platform.MSBuild": "1.9.1",
+          "xunit.v3.extensibility.core": "[3.2.2]",
+          "xunit.v3.runner.inproc.console": "[3.2.2]"
+        }
+      },
+      "xunit.v3.extensibility.core": {
+        "type": "Transitive",
+        "resolved": "3.2.2",
+        "contentHash": "srY8z/oMPvh/t8axtO2DwrHajhFMH7tnqKildvYrVQIfICi8fOn3yIBWkVPAcrKmHMwvXRJ/XsQM3VMR6DOYfQ==",
+        "dependencies": {
+          "xunit.v3.common": "[3.2.2]"
+        }
+      },
+      "xunit.v3.mtp-v1": {
+        "type": "Transitive",
+        "resolved": "3.2.2",
+        "contentHash": "O41aAzYKBT5PWqATa1oEWVNCyEUypFQ4va6K0kz37dduV3EKzXNMaV2UnEhufzU4Cce1I33gg0oldS8tGL5I0A==",
+        "dependencies": {
+          "xunit.analyzers": "1.27.0",
+          "xunit.v3.assert": "[3.2.2]",
+          "xunit.v3.core.mtp-v1": "[3.2.2]"
+        }
+      },
+      "xunit.v3.runner.common": {
+        "type": "Transitive",
+        "resolved": "3.2.2",
+        "contentHash": "/hkHkQCzGrugelOAehprm7RIWdsUFVmIVaD6jDH/8DNGCymTlKKPTbGokD5czbAfqfex47mBP0sb0zbHYwrO/g==",
+        "dependencies": {
+          "Microsoft.Win32.Registry": "[5.0.0]",
+          "xunit.v3.common": "[3.2.2]"
+        }
+      },
+      "xunit.v3.runner.inproc.console": {
+        "type": "Transitive",
+        "resolved": "3.2.2",
+        "contentHash": "ulWOdSvCk+bPXijJZ73bth9NyoOHsAs1ZOvamYbCkD4DNLX/Bd29Ve2ZNUwBbK0MqfIYWXHZViy/HKrdEC/izw==",
+        "dependencies": {
+          "xunit.v3.extensibility.core": "[3.2.2]",
+          "xunit.v3.runner.common": "[3.2.2]"
+        }
+      },
+      "godotenhancedinput": {
+        "type": "Project",
+        "dependencies": {
+          "GodotSharp": "[4.8.0, )",
+          "GodotSharpEditor": "[4.8.0, )"
+        }
+      }
+    }
+  }
+}

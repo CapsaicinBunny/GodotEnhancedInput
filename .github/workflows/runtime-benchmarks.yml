@@ -1,138 +1,446 @@
 name: Runtime benchmarks
 
+# Measures one revision twice on Linux, Windows and macOS (the pull request's merge result, the branch it is run from, or
+# the `ref` input), and compares it with stored measurements of two baselines instead of measuring them again:
+# - main: what this change does (the pull request's base; origin/main when run by hand), and
+# - the latest release tag (v*, highest version): what changed since the last release.
+#
+# Every run stores its own measurements as the artifact benchmark-runs-<os>-<git tree hash> (90 days), so a later run
+# finds the results of exactly the same code by its tree. A pull request merged without main moving in between leaves
+# main's results behind automatically. For main, when its exact code was never measured, the newest stored measurement
+# of an older main commit is used and marked stale. When a baseline has no stored results, the report says so and how to
+# measure it once, e.g. for main and for a tag:
+#   gh workflow run runtime-benchmarks.yml --ref main
+#   gh workflow run runtime-benchmarks.yml --ref main -f ref=v1.0.0-alpha.3
+#
+# Stored results come from an earlier runner session: the report shows each side's CPU and flags a different CPU model
+# or different measurement code (fixture files), where timings are not comparable.
+#
+# One report job merges every platform into a single job summary and an HTML report with a tab per platform
+# (benchmark-report.html: opens in the browser from the run's Artifacts list).
+#
+# It runs when a pull request that touches the runtime is opened or marked ready for review, and by hand
+# (Actions › Runtime benchmarks › Run workflow); not on every push.
+#
+# Suites: pull requests run the fast suite (the shared-process workloads and isolated latency); a run by hand runs the
+# full suite unless told otherwise, adding the tiering-disabled diagnostic pass. A mode the stored baseline did not
+# measure is shown as not measured, not compared.
+#
+# Self-hosted runner (optional): set the repository variable BENCHMARK_RUNNER_LABEL to the label of a self-hosted runner
+# (Settings › Secrets and variables › Actions › Variables) and each run also measures on that machine, whose stored
+# results then compare on the same hardware every time. It never runs a pull request from a fork (their code would run
+# on that machine); keep "Require approval for all outside collaborators" on too. The machine needs bash (Git Bash on
+# Windows), PowerShell 7, the GitHub CLI, git and, on Linux, xvfb-run; the pinned .NET SDK is installed by the workflow,
+# which writes a global.json in the runner's _work folder for the job.
+
 on:
   pull_request:
     branches: [ main ]
+    types: [ opened, reopened, ready_for_review ]
     paths:
       - 'addons/godot_enhanced_input/**'
+      - 'GodotEnhancedInput.csproj'
       - 'GodotEnhancedInput.Tests/Pipeline/**'
-      - '.github/workflows/runtime-benchmarks.yml'
+      - 'GodotEnhancedInput.Tests/*.csproj'
+      - 'GodotEnhancedInput.Tests/*.props'
+      - 'GodotEnhancedInput.Tests/global.json'
       - 'GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1'
+      - 'GodotEnhancedInput.Tests/Harness/New-BenchmarkReport.ps1'
+      - '.github/workflows/runtime-benchmarks.yml'
   workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Revision to measure instead of the branch you run from: a tag (v1.0.0-alpha.3), branch or commit. Its results are stored for later comparisons.'
+        required: false
+        default: ''
+      suite:
+        description: 'fast: shared-process workloads and isolated latency; full: also the tiering-disabled diagnostic pass'
+        type: choice
+        options: [ full, fast ]
+        default: full
 
 permissions:
   contents: read
+  actions: read   # find and download stored measurements of earlier runs
 
 concurrency:
-  group: runtime-benchmarks-${{ github.ref }}
+  group: runtime-benchmarks-${{ github.event.pull_request.number || github.ref }}-${{ inputs.ref }}
   cancel-in-progress: true
 
 jobs:
+  plan:
+    name: Plan the runners and suite
+    # A pull request opened as a draft waits for "Ready for review".
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      suite: ${{ steps.plan.outputs.suite }}
+    steps:
+      - name: Plan
+        id: plan
+        env:
+          LABEL: ${{ vars.BENCHMARK_RUNNER_LABEL }}
+          EVENT: ${{ github.event_name }}
+          SUITE_INPUT: ${{ inputs.suite }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          suite="${SUITE_INPUT:-fast}"
+          entries='{"name":"ubuntu-latest","labels":["ubuntu-latest"]},{"name":"windows-latest","labels":["windows-latest"]},{"name":"macos-latest","labels":["macos-latest"]}'
+          if [[ -n "$LABEL" ]]; then
+            if [[ ! "$LABEL" =~ ^[A-Za-z0-9._-]+$ ]]; then
+              echo "::error::BENCHMARK_RUNNER_LABEL must be a plain runner label (letters, digits, . _ -)."; exit 1
+            elif [[ "$EVENT" == pull_request && "$SAME_REPO" != true ]]; then
+              echo "::notice::Not measuring on the self-hosted runner: this pull request comes from a fork."
+            else
+              entries="$entries,{\"name\":\"self-hosted-$LABEL\",\"labels\":[\"self-hosted\",\"$LABEL\"]}"
+            fi
+          fi
+          echo "matrix={\"include\":[$entries]}" >> "$GITHUB_OUTPUT"
+          echo "suite=$suite" >> "$GITHUB_OUTPUT"
+          echo "Suite: $suite; runners: $entries"
+
   compare:
-    name: Compare Phase 3 and candidate (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    name: Measure (${{ matrix.name }})
+    needs: plan
+    runs-on: ${{ matrix.labels }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix:
-        os: [ ubuntu-latest, windows-latest, macos-latest ]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
-      BASELINE_COMMIT: 9a7b04bc4eda6e33b83a361600b134c7397d1b86
       TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
+      PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      MEASURE_REF: ${{ inputs.ref }}
+      MATRIX_OS: ${{ matrix.name }}
+      SUITE: ${{ needs.plan.outputs.suite }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
+      - uses: ./.github/actions/setup-dotnet
 
-      - name: Build both runtimes with the same options
+      - name: Choose what to measure
         shell: bash
         run: |
-          git worktree add --detach "$RUNNER_TEMP/gei-phase3" "$BASELINE_COMMIT"
-          # Instrument both revisions with the same latency fixture and warm-up.
-          for fixture in ArchitectureBaselineTests.cs LatencyTests.cs; do
-            path="GodotEnhancedInput.Tests/Pipeline/$fixture"
-            cp "$path" "$RUNNER_TEMP/gei-phase3/$path"
-          done
-          dotnet build "$TEST_PROJECT" -c Debug -p:Optimize=true
-          dotnet build "$RUNNER_TEMP/gei-phase3/$TEST_PROJECT" -c Debug -p:Optimize=true
+          resolve() { git rev-parse --verify --quiet "$1^{commit}" || git rev-parse --verify --quiet "origin/$1^{commit}"; }
+          if [[ -n "$MEASURE_REF" ]]; then
+            target_sha=$(resolve "$MEASURE_REF") || { echo "::error::Cannot find the revision '$MEASURE_REF'."; exit 1; }
+            target_dir="$RUNNER_TEMP/gei-target"
+            git worktree add --detach "$target_dir" "$target_sha"
+            # Measure with this workflow's latency fixture and warm-up, as every stored measurement since was.
+            for fixture in ArchitectureBaselineTests.cs LatencyTests.cs; do
+              cp "GodotEnhancedInput.Tests/Pipeline/$fixture" "$target_dir/GodotEnhancedInput.Tests/Pipeline/$fixture"
+            done
+          else
+            target_sha=$(git rev-parse HEAD)
+            target_dir="$GITHUB_WORKSPACE"
+          fi
+          {
+            echo "TARGET_SHA=$target_sha"
+            echo "TARGET_TREE=$(git rev-parse "$target_sha^{tree}")"
+            echo "TARGET_DIR=$target_dir"
+            echo "TARGET_REF=${MEASURE_REF:-${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}}"
+          } >> "$GITHUB_ENV"
+          echo "Measuring $target_sha (${MEASURE_REF:-${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}})"
 
-      - name: Compare runtime workloads and latency
+      - name: Find stored baseline measurements
+        shell: bash
+        run: |
+          raw="$GITHUB_WORKSPACE/benchmark-raw"
+          mkdir -p "$raw"
+          repo="repos/$GITHUB_REPOSITORY"
+          # The newest unexpired stored measurement of exactly this tree, from another run: "<run id> <artifact>".
+          find_exact() {
+            gh api "$repo/actions/artifacts?name=benchmark-runs-$MATRIX_OS-$1&per_page=20" --jq \
+              "[.artifacts[] | select(.expired | not) | select(.workflow_run.id != $GITHUB_RUN_ID)][0] | select(. != null) | \"\(.workflow_run.id) \(.name)\""
+          }
+          # Newest runs on main first (dispatches on main, with or without a ref input), then their stored measurements.
+          find_on_main() {
+            gh api "$repo/actions/workflows/runtime-benchmarks.yml/runs?branch=main&per_page=15" --jq \
+              ".workflow_runs[] | select(.id != $GITHUB_RUN_ID) | .id" | while read -r id; do
+              gh api "$repo/actions/runs/$id/artifacts" --jq \
+                "[.artifacts[] | select(.expired | not) | select(.name | startswith(\"benchmark-runs-$MATRIX_OS-\"))][0] | select(. != null) | \"\(.workflow_run.id) \(.name)\""
+            done
+          }
+          fetch() {   # dir run artifact
+            rm -rf "$1/stored"
+            gh run download "$2" -n "$3" -D "$1/stored" && test -s "$1/stored/measured.txt"
+          }
+          prompt() {  # name ref command
+            echo "missing=true" >> "$raw/vs-$1/baseline.txt"
+            echo "command=$3" >> "$raw/vs-$1/baseline.txt"
+            echo "::warning title=No stored benchmark for $2::Measure it once with: $3 (then re-run this workflow)."
+          }
+          baseline() {  # name ref sha
+            local name="$1" ref="$2" sha="$3" dir="$raw/vs-$1" tree hit run artifact measured
+            mkdir -p "$dir"
+            tree=$(git rev-parse "$sha^{tree}")
+            printf 'name=%s\nref=%s\nsha=%s\n' "$name" "$ref" "$sha" > "$dir/baseline.txt"
+            if [[ "$tree" == "$TARGET_TREE" ]]; then
+              echo "skipped=the measured revision is the same code as $ref" >> "$dir/baseline.txt"
+              return
+            fi
+            hit=$(find_exact "$tree")
+            read -r run artifact <<< "$hit"
+            if [[ -n "$hit" ]] && fetch "$dir" "$run" "$artifact"; then
+              printf 'run=%s\nartifact=%s\nexact=true\n' "$run" "$artifact" >> "$dir/baseline.txt"
+              return
+            fi
+            if [[ "$name" == main ]]; then
+              # Not this exact code: the newest stored measurement of an older main commit.
+              while read -r run artifact; do
+                [[ -n "$run" ]] || continue
+                if fetch "$dir" "$run" "$artifact"; then
+                  measured=$(sed -n 's/^sha=//p' "$dir/stored/measured.txt")
+                  if git merge-base --is-ancestor "$measured" "$sha" 2> /dev/null; then
+                    printf 'run=%s\nartifact=%s\nexact=false\n' "$run" "$artifact" >> "$dir/baseline.txt"
+                    return
+                  fi
+                fi
+              done < <(find_on_main)
+              rm -rf "$dir/stored"
+              prompt main main "gh workflow run runtime-benchmarks.yml --ref main"
+            else
+              prompt "$name" "$ref" "gh workflow run runtime-benchmarks.yml --ref main -f ref=$ref"
+            fi
+          }
+
+          main_sha="${PR_BASE_SHA:-$(git rev-parse origin/main)}"
+          baseline main main "$main_sha"
+          release_tag=$(git -c versionsort.suffix=- tag --list 'v*' --sort=-v:refname | sed -n 1p)
+          mkdir -p "$raw/vs-release"
+          if [[ -z "$release_tag" ]]; then
+            printf 'name=release\nref=\nskipped=no v* release tag yet\n' > "$raw/vs-release/baseline.txt"
+          elif [[ "$(git rev-parse "$release_tag^{tree}")" == "$(git rev-parse "$main_sha^{tree}")" ]]; then
+            printf 'name=release\nref=%s\nsha=%s\nskipped=%s is the same code as main\n' "$release_tag" "$(git rev-parse "$release_tag^{commit}")" "$release_tag" > "$raw/vs-release/baseline.txt"
+          else
+            baseline release "$release_tag" "$(git rev-parse "$release_tag^{commit}")"
+          fi
+          for f in "$raw"/vs-*/baseline.txt; do echo "== $f"; cat "$f"; done
+
+      - name: Build
+        shell: bash
+        run: dotnet build "$TARGET_DIR/$TEST_PROJECT" -c Debug -p:Optimize=true
+
+      - name: Record the runner and the measured code
+        shell: bash
+        run: |
+          raw="$GITHUB_WORKSPACE/benchmark-raw"
+          case "$RUNNER_OS" in
+            Linux) cpu=$(lscpu | sed -n 's/^Model name:[[:space:]]*//p' | sed -n 1p); cores=$(nproc) ;;
+            macOS) cpu=$(sysctl -n machdep.cpu.brand_string); cores=$(sysctl -n hw.ncpu) ;;
+            Windows) cpu=$(powershell -NoProfile -Command "(Get-CimInstance Win32_Processor | Select-Object -First 1).Name"); cores="$NUMBER_OF_PROCESSORS" ;;
+          esac
+          pipeline="$TARGET_DIR/GodotEnhancedInput.Tests/Pipeline"
+          {
+            echo "os=$RUNNER_OS"
+            echo "arch=$RUNNER_ARCH"
+            echo "cpu=$(echo "$cpu" | tr -d '\r' | xargs)"
+            echo "cores=$cores"
+            echo "dotnet=$(dotnet --version)"
+            echo "godot-sdk=$(sed -nE 's/.*Sdk="Godot\.NET\.Sdk\/([^"]+)".*/\1/p' "$TARGET_DIR/GodotEnhancedInput.csproj" | sed -n 1p)"
+          } > "$raw/machine.txt"
+          {
+            echo "sha=$TARGET_SHA"
+            echo "tree=$TARGET_TREE"
+            echo "ref=$TARGET_REF"
+            echo "run=$GITHUB_RUN_ID"
+            echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "suite=$SUITE"
+            echo "schema=2"
+            echo "configuration=Debug-Optimize"
+            echo "engine=$(sed -nE 's/.*Include="2dog.engine" Version="([^"]+)".*/\1/p' "$TARGET_DIR/$TEST_PROJECT" | sed -n 1p)"
+            # Changes to the measurement code make timings incomparable; the report flags a different hash.
+            echo "fixtures=$(cat "$pipeline/ArchitectureBaselineTests.cs" "$pipeline/LatencyTests.cs" "$pipeline/PerformanceTests.cs" | git hash-object --stdin)"
+            cat "$raw/machine.txt"
+          } > "$raw/measured.txt"
+          cat "$raw/measured.txt"
+
+      - name: Measure runtime workloads and latency
         shell: bash
         run: |
           runner=()
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             runner=(xvfb-run --auto-servernum)
           fi
-          reports="$GITHUB_WORKSPACE/phase4-benchmarks"
-          mkdir -p "$reports"
-          {
-            git rev-parse "$BASELINE_COMMIT" HEAD
-            dotnet --info
-          } > "$reports/environment.txt"
+          runs_dir="$GITHUB_WORKSPACE/benchmark-raw/runs"
+          mkdir -p "$runs_dir/shared" "$runs_dir/isolated-latency" "$runs_dir/tiering-disabled"
           measure() {
-            local label="$1" checkout="$2" fixture="$3" suffix="${4-}"
-            export GEI_BENCH_OUT="$reports/$label-$fixture$suffix.txt"
+            local label="$1" fixture="$2" out="$3" suffix="${4-}"
+            export GEI_BENCH_OUT="$out/$label-$fixture$suffix.txt"
             if ! (
-              cd "$checkout"
+              cd "$TARGET_DIR"
               "${runner[@]}" dotnet run --project "$TEST_PROJECT" -c Debug --no-build -- \
-                --explicit only --parallel none --filter-method "*$fixture"
-            ) > "$reports/$label-$fixture$suffix.log" 2>&1; then
-              tail -n 50 "$reports/$label-$fixture$suffix.log"
+                --explicit only --parallel none --filter-method "*$fixture" --minimum-expected-tests 1
+            ) > "$out/$label-$fixture$suffix.log" 2>&1; then
+              tail -n 50 "$out/$label-$fixture$suffix.log"
               return 1
             fi
             test -s "$GEI_BENCH_OUT"
           }
-          suite() {
-            # Isolate workloads in separate processes so prior tests cannot change their JIT and GC warm-up.
+          # Each fixture in its own process, so prior tests cannot change its JIT and GC warm-up.
+          for run in candidate-1 candidate-2; do
             for fixture in Scaling_WithBindings Scaling_WithUsers ContextSwitch_Recompile Latency_EventToAction \
                 Latency_WallClock Numeric_Steady Numeric_EventBursts Numeric_RecordingAndReplay Numeric_Profiling \
                 Structured_Steady XR_PosesAt1kHz Skeletons_TwoHandsAndABodyAt90Hz; do
-              measure "$1" "$2" "$fixture"
+              measure "$run" "$fixture" "$runs_dir/shared"
             done
-          }
-          suite baseline-1 "$RUNNER_TEMP/gei-phase3"
-          suite candidate-1 "$GITHUB_WORKSPACE"
-          suite candidate-2 "$GITHUB_WORKSPACE"
-          suite baseline-2 "$RUNNER_TEMP/gei-phase3"
-
-          # Keep the shared-process results above and compare each latency workload from a fresh
-          # process under default JIT settings, so the previous workload cannot warm its code.
-          default_reports="$reports"
-          reports="$default_reports/isolated-latency"
-          mkdir -p "$reports"
-          cp "$default_reports/environment.txt" "$reports/environment.txt"
-          isolate_latency() {
-            local workload suffix
+          done
+          # Each latency workload in a fresh process under default JIT settings.
+          for run in candidate-1 candidate-2; do
             for workload in idle "steady motion" "burst of 32 key events" "context switch every tick"; do
-              suffix="-${workload// /-}"
-              GEI_LATENCY_WORKLOAD="$workload" measure "$1" "$2" Latency_WallClock "$suffix"
+              GEI_LATENCY_WORKLOAD="$workload" measure "$run" Latency_WallClock "$runs_dir/isolated-latency" "-${workload// /-}"
             done
-          }
-          isolate_latency baseline-1 "$RUNNER_TEMP/gei-phase3"
-          isolate_latency candidate-1 "$GITHUB_WORKSPACE"
-          isolate_latency candidate-2 "$GITHUB_WORKSPACE"
-          isolate_latency baseline-2 "$RUNNER_TEMP/gei-phase3"
-
-          # Repeat the latency fixtures under one fixed JIT tier.
-          reports="$default_reports/tiering-disabled"
-          mkdir -p "$reports"
-          cp "$default_reports/environment.txt" "$reports/environment.txt"
+          done
+          # The latency fixtures again under one fixed JIT tier (full suite only).
+          [[ "$SUITE" == full ]] || exit 0
           export DOTNET_TieredCompilation=0
-          diagnose() {
+          for run in candidate-1 candidate-2; do
             for fixture in Scaling_WithBindings Scaling_WithUsers Latency_EventToAction Latency_WallClock Numeric_Steady; do
-              measure "$1" "$2" "$fixture"
+              measure "$run" "$fixture" "$runs_dir/tiering-disabled"
             done
-          }
-          diagnose baseline-1 "$RUNNER_TEMP/gei-phase3"
-          diagnose candidate-1 "$GITHUB_WORKSPACE"
-          diagnose candidate-2 "$GITHUB_WORKSPACE"
-          diagnose baseline-2 "$RUNNER_TEMP/gei-phase3"
+          done
 
-      - name: Summarize performance and check deterministic gates
+      # candidate/: this run's gates alone. vs-<baseline>/: this run against the stored runs, in the layout
+      # Compare-RuntimeBenchmarks.ps1 reads (the stored candidate-1/-2 become baseline-1/-2).
+      - name: Arrange the comparisons
+        shell: bash
+        run: |
+          raw="$GITHUB_WORKSPACE/benchmark-raw"
+          for dir in "$raw"/vs-*; do
+            [[ -f "$dir/stored/measured.txt" ]] || continue
+            for key in schema configuration engine os arch cpu cores dotnet godot-sdk fixtures; do
+              a=$(sed -n "s/^$key=//p" "$dir/stored/measured.txt")
+              b=$(sed -n "s/^$key=//p" "$raw/measured.txt")
+              if [[ -z "$a" || -z "$b" || "$a" != "$b" ]]; then
+                printf "%s: %s != %s\n" "$key" "$a" "$b" >> "$dir/incompatible.txt"
+              fi
+            done
+            if [[ -f "$dir/incompatible.txt" ]]; then
+              echo "skipped=stored environment or measurement schema is incompatible; use controlled benchmarks" >> "$dir/baseline.txt"
+              cat "$dir/incompatible.txt"
+            fi
+          done
+          for mode in shared isolated-latency tiering-disabled; do
+            sub=""; [[ "$mode" != shared ]] && sub="/$mode"
+            # A mode this run's suite does not measure is left out everywhere.
+            compgen -G "$raw/runs/$mode/candidate-*.txt" > /dev/null || continue
+            mkdir -p "$raw/candidate$sub"
+            cp "$raw/runs/$mode"/candidate-*.txt "$raw/candidate$sub/"
+            printf 'none\n%s\n' "$TARGET_SHA" > "$raw/candidate$sub/environment.txt"
+            for dir in "$raw"/vs-*; do
+              [[ -d "$dir/stored" ]] || continue
+              if [[ -f "$dir/incompatible.txt" ]]; then continue; fi
+              if ! compgen -G "$dir/stored/runs/$mode/candidate-*.txt" > /dev/null; then
+                mkdir -p "$dir$sub"
+                echo "the stored measurement ran the $(sed -n 's/^suite=//p' "$dir/stored/measured.txt" | grep . || echo fast) suite, without this mode" > "$dir$sub/not-measured.txt"
+                continue
+              fi
+              mkdir -p "$dir$sub"
+              for file in "$dir/stored/runs/$mode"/candidate-*.txt; do
+                name=$(basename "$file")
+                cp "$file" "$dir$sub/baseline-${name#candidate-}"
+              done
+              cp "$raw/runs/$mode"/candidate-*.txt "$dir$sub/"
+              printf '%s\n%s\n' "$(sed -n 's/^sha=//p' "$dir/stored/measured.txt")" "$TARGET_SHA" > "$dir$sub/environment.txt"
+            done
+          done
+
+      # Each comparison writes results.json for the report job. The job fails on a correctness or allocation failure
+      # of this run or an unreadable result; every comparison runs even if one fails, so the report shows all of them.
+      - name: Compare and check deterministic gates
         shell: pwsh
         run: |
-          ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks
-          ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks/isolated-latency -IsolatedLatency
-          ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks/tiering-disabled -Diagnostic
+          $script = './GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1'
+          $modes = @(@{ Dir = '' }, @{ Dir = 'isolated-latency'; IsolatedLatency = $true }, @{ Dir = 'tiering-disabled'; Diagnostic = $true })
+          $targets = @(@{ Dir = 'benchmark-raw/candidate'; CandidateOnly = $true })
+          foreach ($vs in Get-ChildItem benchmark-raw -Directory -Filter 'vs-*') {
+            if (Test-Path (Join-Path $vs.FullName 'stored')) { $targets += @{ Dir = $vs.FullName } }
+          }
+          $failed = 0
+          foreach ($target in $targets) {
+            foreach ($mode in $modes) {
+              $dir = Join-Path $target.Dir $mode.Dir
+              # Not measured by this suite, or by the stored one.
+              if (!(Test-Path (Join-Path $dir 'environment.txt'))) { continue }
+              try {
+                & $script -Directory $dir -IsolatedLatency:([bool]$mode.IsolatedLatency) -Diagnostic:([bool]$mode.Diagnostic) -CandidateOnly:([bool]$target.CandidateOnly)
+              } catch {
+                Write-Output "::error::${dir}: $($_.Exception.Message -replace "`r?`n", '; ')"
+                $failed++
+              }
+            }
+          }
+          if ($failed) { exit 1 }
 
-      - name: Upload performance and allocation measurements
-        if: always()
-        uses: actions/upload-artifact@v4
+      # Stored for later runs to compare with, only when the measurement and its gates passed.
+      - name: Store this measurement
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: phase4-benchmarks-${{ matrix.os }}
-          path: phase4-benchmarks/
+          name: benchmark-runs-${{ matrix.name }}-${{ env.TARGET_TREE }}
+          path: |
+            benchmark-raw/runs/
+            benchmark-raw/measured.txt
+            benchmark-raw/machine.txt
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload raw measurements and comparisons
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-raw-${{ matrix.name }}
+          path: benchmark-raw/
+          if-no-files-found: warn
+          retention-days: 30
+
+  report:
+    name: Report (all platforms)
+    needs: compare
+    if: ${{ !cancelled() && needs.compare.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: GodotEnhancedInput.Tests/Harness
+
+      - name: Download every platform's measurements
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: benchmark-raw-*
+          path: benchmark-raw
+
+      - name: Build the summary and the HTML report
+        shell: pwsh
+        run: >-
+          ./GodotEnhancedInput.Tests/Harness/New-BenchmarkReport.ps1 -Root benchmark-raw
+          -Html benchmark-report.html -Summary summary.md
+          -RunUrl "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          -RepoUrl "${{ github.server_url }}/${{ github.repository }}"
+
+      # Unzipped, so the report opens directly in the browser from the run's Artifacts list.
+      - name: Upload the HTML report
+        id: html
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: benchmark-report.html
+          archive: false
+
+      - name: Write the job summary
+        env:
+          REPORT_URL: ${{ steps.html.outputs.artifact-url }}
+        run: |
+          {
+            if [[ -n "$REPORT_URL" ]]; then
+              echo "📊 **[Open the interactive report]($REPORT_URL)**: a tab per platform with charts (or Artifacts › benchmark-report.html). Raw data: the benchmark-raw-* artifacts."
+              echo
+            fi
+            cat summary.md
+          } >> "$GITHUB_STEP_SUMMARY"

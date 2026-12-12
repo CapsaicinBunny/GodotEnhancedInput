@@ -1,30 +1,58 @@
 name: Documentation
 
+# Publishes the versioned documentation site to GitHub Pages when a version tag (v*) is pushed, and by hand from main
+# (Actions › Documentation › Run workflow), e.g. to republish after a fix. It rebuilds every release tag's own docs, so
+# the site only changes at a release; docs edits on main appear with the next tag. It runs on the tag itself, not after
+# "Release addon", so a failed release does not leave the site behind.
+#
+# A tag's documentation never changes, so each release keeps its built site as a release asset
+# (docs-site-<tag>.tar.gz) and later publishes reuse it: only tags without one are built (the new tag, and the previous
+# one if its release did not exist yet when its docs were built). Run by hand with "rebuild all" to build every tag again,
+# e.g. after changing the documentation pipeline itself.
+#
+# A pull request that changes the docs gets one check build (no deploy) when it is opened or marked ready for review,
+# so a broken docs build shows before the release; run it again by hand on the branch after later docs changes.
+
 on:
+  push:
+    tags: [ 'v*' ]
   pull_request:
-    branches: [main]
+    branches: [ main ]
+    types: [ opened, reopened, ready_for_review ]
+    paths:
+      - 'docs/**'
+      - '.config/dotnet-tools.json'
+      - '.github/workflows/docs.yml'
   workflow_dispatch:
-    branches: [main]
-  workflow_run:
-    workflows: ["Release addon"]
-    types: [completed]
+    inputs:
+      rebuild_all:
+        description: 'Rebuild every tag instead of reusing the docs stored with each release'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+# Publishing: one queue for both triggers, never cancelled, so deploys happen in order and an older run cannot overwrite
+# a newer one after it. Pull request check builds: their own group per pull request, newest wins.
 concurrency:
-  group: docs-${{ github.event_name == 'workflow_run' && 'release' || github.ref }}
+  group: docs-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'pages' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
-    if: github.event_name == 'pull_request'
+  check:
+    name: Build the documentation (check)
+    # Pull requests (not drafts), and a manual run on any branch but main (main publishes instead).
+    if: >-
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft) ||
+      (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          dotnet-version: "10.0.x"
+          persist-credentials: false
+      - uses: ./.github/actions/setup-dotnet
       - name: Restore DocFX
         run: dotnet tool restore
       - name: Build API assembly and XML documentation
@@ -37,38 +65,78 @@ jobs:
           node docs/group-api.mjs
           dotnet docfx build docs/docfx.json
           node docs/version-site.mjs preview
-      - name: Verify API reference was generated
+      - name: Verify the generated site
         run: |
+          test -s docs/_site/index.html
           test -s docs/_site/api/GodotEnhancedInput.EnhancedInput.html
           test -s docs/_site/api/GodotEnhancedInput.EnhancedInputDock.html
           test -s docs/_site/api/categories/modifiers.html
           test -s docs/_site/reference/editor/mappings.html
 
   archive:
-    if: >-
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    name: Build versioned documentation
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # store each newly built tag's site on its release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "10.0.x"
+      - uses: ./.github/actions/setup-dotnet
+      - name: Fetch the docs stored with earlier releases
+        id: stored
+        if: ${{ !inputs.rebuild_all }}
+        run: |
+          cache="$RUNNER_TEMP/docs-cache"
+          mkdir -p "$cache"
+          for tag in $(git tag --list 'v*'); do
+            if gh release download "$tag" --pattern "docs-site-$tag.tar.gz" --dir "$RUNNER_TEMP" 2> /dev/null; then
+              mkdir -p "$cache/$tag"
+              tar -xzf "$RUNNER_TEMP/docs-site-$tag.tar.gz" -C "$cache/$tag"
+              echo "Stored docs: $tag"
+            fi
+          done
+          echo "cache=$cache" >> "$GITHUB_OUTPUT"
       - name: Build versioned documentation
+        env:
+          GEI_DOCS_CACHE: ${{ steps.stored.outputs.cache }}
+          TMPDIR: ${{ runner.temp }}
         run: |
           node docs/version-site.mjs publish
           test -s docs/_site/versions.json
+          test -s docs/_site/index.html
+          test -s docs/_site/api/GodotEnhancedInput.EnhancedInput.html
+      - name: Check the pushed tag is in the version menu
+        if: github.event_name == 'push'
+        run: grep -q "\"$GITHUB_REF_NAME\"" docs/_site/versions.json
+      - name: Store the docs of the tags built here on their releases
+        run: |
+          while read -r tag; do
+            [[ -n "$tag" ]] || continue
+            if gh release view "$tag" > /dev/null 2>&1; then
+              tar -czf "$RUNNER_TEMP/docs-site-$tag.tar.gz" -C "docs/_site/versions/$tag" .
+              gh release upload "$tag" "$RUNNER_TEMP/docs-site-$tag.tar.gz" --clobber
+              echo "Stored the docs of $tag on its release."
+            else
+              echo "::notice::No release for $tag yet: the next Documentation run stores its docs."
+            fi
+          done < docs/obj/built-tags.txt
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: docs/_site
 
   deploy:
+    name: Deploy to GitHub Pages
     needs: archive
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write
@@ -78,4 +146,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

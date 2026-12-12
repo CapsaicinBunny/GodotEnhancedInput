@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,8 +63,20 @@ function publish() {
   const assembled = join(temporary, 'site');
   mkdirSync(assembled);
 
+  // A tag's site is the same every time it is built, so a copy built before (GEI_DOCS_CACHE/<tag>/, which the
+  // Documentation workflow fills from each release's docs-site asset) is used as it is; only the others are built.
+  // The tags built here are listed in docs/obj/built-tags.txt, for the workflow to store.
+  const cache = process.env.GEI_DOCS_CACHE;
+  const built = [];
   try {
     for (const { tag } of versions) {
+      const cached = cache && join(cache, tag);
+      if (cached && existsSync(join(cached, 'index.html'))) {
+        console.log(`Using the stored documentation of ${tag}.`);
+        cpSync(cached, join(assembled, 'versions', tag), { recursive: true });
+        if (tag === preferred.tag) cpSync(cached, assembled, { recursive: true });
+        continue;
+      }
       const checkout = join(temporary, tag);
       run('git', ['worktree', 'add', '--detach', checkout, tag]);
       try {
@@ -78,6 +90,7 @@ function publish() {
         readFileSync(join(snapshot, 'index.html'));
         cpSync(snapshot, join(assembled, 'versions', tag), { recursive: true });
         if (tag === preferred.tag) cpSync(snapshot, assembled, { recursive: true });
+        built.push(tag);
       } finally {
         run('git', ['worktree', 'remove', '--force', checkout]);
       }
@@ -95,7 +108,9 @@ function publish() {
     for (const { tag } of versions) manifest(join(assembled, 'versions', tag), tag, choices('../'));
     rmSync(site, { recursive: true, force: true });
     cpSync(assembled, site, { recursive: true });
-    console.log(`Published ${versions.length} documentation versions; root serves ${preferred.tag}.`);
+    mkdirSync(join(repo, 'docs', 'obj'), { recursive: true });
+    writeFileSync(join(repo, 'docs', 'obj', 'built-tags.txt'), built.map(tag => tag + '\n').join(''));
+    console.log(`Published ${versions.length} documentation versions (${built.length} built, ${versions.length - built.length} stored); root serves ${preferred.tag}.`);
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }

@@ -1,0 +1,135 @@
+name: CI
+
+# The fast checks, as one run per push: Lint (lint.yml) and Tests (tests.yml) for every push to a pull request into
+# main (drafts included), for each commit that lands on main (the merged result, which the pull request run never
+# tested), and for a merge queue if one is turned on. "CI passed" succeeds only when every check did: it is the one
+# status check to require on main (.github/rulesets/main.json), so a cancelled or failed check never counts as a pass.
+#
+# To save runner time without losing coverage where it matters:
+# - Docs-only pull requests (every changed file under docs/ or a Markdown file, except docs/gdscript.md, which a test
+#   reads) skip Tests; "CI passed" accepts that skip. Lint always runs.
+# - macOS runs when a pull request is opened, reopened or marked ready for review, and on main, the merge queue and by
+#   hand; later pushes to a pull request test on Linux and Windows only, and drafts never run macOS.
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, synchronize, reopened, ready_for_review ]
+  push:
+    branches: [ main ]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request or branch cancels the older run.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: What to run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.decide.outputs.code }}
+      platforms: ${{ steps.decide.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Decide
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          code=true
+          platforms='["ubuntu-latest", "windows-latest", "macos-latest"]'
+          if [[ "$EVENT" == pull_request ]]; then
+            changed=$(git diff --name-only "$BASE...$HEAD")
+            # Code is anything but documentation; docs/gdscript.md counts as code because a test reads it.
+            if [[ -n "$changed" ]] && ! grep -vE '^docs/|\.md$' <<< "$changed" | grep -q . &&
+               ! grep -qxF 'docs/gdscript.md' <<< "$changed"; then
+              code=false
+            fi
+            if [[ "$DRAFT" == true || "$ACTION" == synchronize ]]; then
+              platforms='["ubuntu-latest", "windows-latest"]'
+            fi
+            echo "Changed files:"
+            while IFS= read -r file; do echo "  $file"; done <<< "$changed"
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
+          echo "Run tests: $code, on $platforms" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  lint:
+    name: Lint
+    uses: ./.github/workflows/lint.yml
+
+  tests:
+    name: Tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    uses: ./.github/workflows/tests.yml
+    with:
+      platforms: ${{ needs.changes.outputs.platforms }}
+
+  passed:
+    name: CI passed
+    needs: [ changes, lint, tests ]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Download every platform's test reports
+        if: needs.tests.result != 'skipped'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: test-results-*
+          path: test-results
+
+      - name: Test results, every platform
+        if: needs.tests.result != 'skipped'
+        shell: pwsh
+        run: ./.github/scripts/Write-TestSummary.ps1 -Path test-results -Title 'Test results, every platform' -Summary $env:GITHUB_STEP_SUMMARY
+
+      - name: Verify reports for every scheduled platform
+        if: needs.tests.result == 'success'
+        shell: pwsh
+        env:
+          PLATFORMS: ${{ needs.changes.outputs.platforms }}
+        run: |
+          foreach ($os in ($env:PLATFORMS | ConvertFrom-Json)) {
+            ./.github/scripts/Test-TestReports.ps1 -Directory "test-results/test-results-$os"
+          }
+
+      - name: Every check passed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          LINT: ${{ needs.lint.result }}
+          TESTS: ${{ needs.tests.result }}
+        run: |
+          echo "What to run: $CHANGES (code changed: $CODE) · Lint: $LINT · Tests: $TESTS"
+          # Tests may be skipped only because the change is documentation alone.
+          if [[ "$TESTS" == skipped && "$CHANGES" == success && "$CODE" == false ]]; then
+            echo "Tests skipped: documentation-only change." | tee -a "$GITHUB_STEP_SUMMARY"
+            TESTS=success
+          fi
+          if [[ "$CHANGES" != success || "$LINT" != success || "$TESTS" != success ]]; then
+            echo "::error::Not every check passed (Lint: $LINT, Tests: $TESTS)."
+            exit 1
+          fi

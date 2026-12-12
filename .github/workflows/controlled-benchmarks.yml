@@ -1,0 +1,188 @@
+name: Controlled runtime benchmarks
+
+# Same-runner ABBA for optimization work and release verification, run by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: Optional baseline tag or commit (empty selects the latest reachable release tag before the candidate)
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      baseline:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: controlled-benchmarks-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  baseline:
+    name: Resolve benchmark baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select baseline
+        id: resolve
+        shell: bash
+        env:
+          REQUESTED: ${{ inputs.baseline }}
+        run: |
+          candidate=$(git rev-parse HEAD)
+          ref="$REQUESTED"
+          if [[ -z "$ref" ]]; then
+            # Do not benchmark a newly tagged release against itself.
+            while IFS= read -r tag; do
+              [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || continue
+              sha=$(git rev-parse --verify "refs/tags/$tag^{commit}")
+              if [[ "$sha" != "$candidate" ]]; then
+                ref="refs/tags/$tag"
+                break
+              fi
+            done < <(git -c versionsort.suffix=- tag --merged HEAD --list 'v*' --sort=-v:refname)
+          fi
+          if [[ -z "$ref" ]]; then
+            echo "::error::No earlier reachable release tag. Specify an explicit baseline commit."
+            exit 1
+          fi
+          sha=$(git rev-parse --verify --end-of-options "$ref^{commit}")
+          if [[ "$sha" == "$candidate" ]]; then
+            echo "::error::Baseline and candidate are the same commit."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Baseline: $ref ($sha)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  compare:
+    name: Compare baseline and candidate (${{ matrix.os }})
+    needs: baseline
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest, macos-latest ]
+    env:
+      BASELINE_COMMIT: ${{ needs.baseline.outputs.sha }}
+      TEST_PROJECT: GodotEnhancedInput.Tests/GodotEnhancedInput.Tests.csproj
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-dotnet
+
+      - name: Build both runtimes with the same options
+        shell: bash
+        run: |
+          baseline=$(git rev-parse --verify "$BASELINE_COMMIT^{commit}")
+          git worktree add --detach "$RUNNER_TEMP/gei-phase3" "$baseline"
+          # Instrument both revisions with the same latency fixture and warm-up.
+          for fixture in ArchitectureBaselineTests.cs LatencyTests.cs; do
+            path="GodotEnhancedInput.Tests/Pipeline/$fixture"
+            cp "$path" "$RUNNER_TEMP/gei-phase3/$path"
+          done
+          dotnet build "$TEST_PROJECT" -c Debug -p:Optimize=true
+          dotnet build "$RUNNER_TEMP/gei-phase3/$TEST_PROJECT" -c Debug -p:Optimize=true
+
+      - name: Compare runtime workloads and latency
+        shell: bash
+        run: |
+          runner=()
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            runner=(xvfb-run --auto-servernum)
+          fi
+          reports="$GITHUB_WORKSPACE/phase4-benchmarks"
+          mkdir -p "$reports"
+          {
+            git rev-parse "$BASELINE_COMMIT" HEAD
+            dotnet --info
+          } > "$reports/environment.txt"
+          measure() {
+            local label="$1" checkout="$2" fixture="$3" suffix="${4-}"
+            export GEI_BENCH_OUT="$reports/$label-$fixture$suffix.txt"
+            if ! (
+              cd "$checkout"
+              "${runner[@]}" dotnet run --project "$TEST_PROJECT" -c Debug --no-build -- \
+                --explicit only --parallel none --filter-method "*$fixture" --minimum-expected-tests 1
+            ) > "$reports/$label-$fixture$suffix.log" 2>&1; then
+              tail -n 50 "$reports/$label-$fixture$suffix.log"
+              return 1
+            fi
+            test -s "$GEI_BENCH_OUT"
+          }
+          suite() {
+            # Isolate workloads in separate processes so prior tests cannot change their JIT and GC warm-up.
+            for fixture in Scaling_WithBindings Scaling_WithUsers ContextSwitch_Recompile Latency_EventToAction \
+                Latency_WallClock Numeric_Steady Numeric_EventBursts Numeric_RecordingAndReplay Numeric_Profiling \
+                Structured_Steady XR_PosesAt1kHz Skeletons_TwoHandsAndABodyAt90Hz; do
+              measure "$1" "$2" "$fixture"
+            done
+          }
+          suite baseline-1 "$RUNNER_TEMP/gei-phase3"
+          suite candidate-1 "$GITHUB_WORKSPACE"
+          suite candidate-2 "$GITHUB_WORKSPACE"
+          suite baseline-2 "$RUNNER_TEMP/gei-phase3"
+
+          # Keep the shared-process results above and compare each latency workload from a fresh
+          # process under default JIT settings, so the previous workload cannot warm its code.
+          default_reports="$reports"
+          reports="$default_reports/isolated-latency"
+          mkdir -p "$reports"
+          cp "$default_reports/environment.txt" "$reports/environment.txt"
+          isolate_latency() {
+            local workload suffix
+            for workload in idle "steady motion" "burst of 32 key events" "context switch every tick"; do
+              suffix="-${workload// /-}"
+              GEI_LATENCY_WORKLOAD="$workload" measure "$1" "$2" Latency_WallClock "$suffix"
+            done
+          }
+          isolate_latency baseline-1 "$RUNNER_TEMP/gei-phase3"
+          isolate_latency candidate-1 "$GITHUB_WORKSPACE"
+          isolate_latency candidate-2 "$GITHUB_WORKSPACE"
+          isolate_latency baseline-2 "$RUNNER_TEMP/gei-phase3"
+
+          # Repeat the latency fixtures under one fixed JIT tier.
+          reports="$default_reports/tiering-disabled"
+          mkdir -p "$reports"
+          cp "$default_reports/environment.txt" "$reports/environment.txt"
+          export DOTNET_TieredCompilation=0
+          diagnose() {
+            for fixture in Scaling_WithBindings Scaling_WithUsers Latency_EventToAction Latency_WallClock Numeric_Steady; do
+              measure "$1" "$2" "$fixture"
+            done
+          }
+          diagnose baseline-1 "$RUNNER_TEMP/gei-phase3"
+          diagnose candidate-1 "$GITHUB_WORKSPACE"
+          diagnose candidate-2 "$GITHUB_WORKSPACE"
+          diagnose baseline-2 "$RUNNER_TEMP/gei-phase3"
+
+      - name: Summarize performance and check deterministic gates
+        shell: pwsh
+        run: |
+          $summary = $env:GITHUB_STEP_SUMMARY
+          ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks -StepSummary $summary
+          ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks/isolated-latency -IsolatedLatency -StepSummary $summary
+          ./GodotEnhancedInput.Tests/Harness/Compare-RuntimeBenchmarks.ps1 -Directory phase4-benchmarks/tiering-disabled -Diagnostic -StepSummary $summary
+
+      - name: Upload performance and allocation measurements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phase4-benchmarks-${{ matrix.os }}
+          path: phase4-benchmarks/
+          if-no-files-found: error
+          retention-days: 90

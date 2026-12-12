@@ -1,0 +1,90 @@
+name: Draft guard
+
+# The rule: every pull request starts as a draft, and only a repository admin takes it out of draft ("Ready for review",
+# or opening it ready). GitHub has no setting for that, so a pull request opened ready, reopened ready or marked ready
+# by anyone else is converted back to a draft here, with a comment saying why. Other workflows are not affected.
+#
+# Converting needs a token allowed to do it. When GITHUB_TOKEN is not and the DRAFT_GUARD_TOKEN secret is not set, the
+# pull request is closed instead (with the same comment), so it is never left ready. To convert rather than close, set
+# DRAFT_GUARD_TOKEN: a fine-grained token with Pull requests: read and write on this repository only. Dependabot's pull
+# requests run without secrets and may get a read-only token, which can do neither: the run then fails, so it shows.
+#
+# pull_request_target runs this file from main with a write token, also for forks. It is safe because it never checks
+# out or runs the pull request's code: it reads the event and calls the GitHub API only.
+
+on:
+  pull_request_target:   # zizmor: ignore[dangerous-triggers] no checkout; API calls on event fields only
+    branches: [ main ]
+    types: [ opened, reopened, ready_for_review ]
+
+permissions: {}
+
+concurrency:
+  group: draft-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Only admins mark ready
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write   # convert to draft or close, comment
+    steps:
+      - name: Who made it ready
+        id: gate
+        env:
+          ACTION: ${{ github.event.action }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          SENDER: ${{ github.event.sender.login }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        # Who made it ready: the sender of ready_for_review, the author of a pull request opened ready, otherwise
+        # (reopened) the last ready_for_review in the timeline, or the author if it was never a draft. Anyone who is
+        # not a collaborator gets a 404 from the permission check, which counts as not an admin.
+        run: |
+          case "$ACTION" in
+            ready_for_review) actor="$SENDER" ;;
+            opened) actor="$AUTHOR" ;;
+            *)
+              last=$(gh api --paginate "repos/$REPO/issues/$PR/timeline?per_page=100" \
+                --jq '.[] | select(.event == "ready_for_review" or .event == "convert_to_draft") | "\(.event) \(.actor.login)"' |
+                tail -n 1)
+              if [[ "$last" == "ready_for_review "* ]]; then actor="${last#ready_for_review }"; else actor="$AUTHOR"; fi
+              ;;
+          esac
+          if ! permission=$(gh api "repos/$REPO/collaborators/$actor/permission" --jq .permission 2> /dev/null); then
+            permission=none
+          fi
+          echo "Made ready by $actor ($permission)"
+          {
+            echo "actor=$actor"
+            if [[ "$permission" == admin ]]; then echo "ready=true"; else echo "ready=false"; fi
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Back to draft
+        if: steps.gate.outputs.ready != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.DRAFT_GUARD_TOKEN || github.token }}
+          FALLBACK_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          ACTOR: ${{ steps.gate.outputs.actor }}
+        run: |
+          rule="Pull requests in this repository stay drafts until a repository admin marks them ready for review, and \`$ACTOR\` is not an admin."
+          comment() { GH_TOKEN="$FALLBACK_TOKEN" gh api "repos/$GH_REPO/issues/$PR/comments" -f body="$1" > /dev/null || echo "::warning::Could not comment on #$PR."; }
+          if gh pr ready "$PR" --undo; then
+            comment "$rule I converted it back to a draft. Keep pushing to it as usual; an admin will mark it ready."
+            exit 0
+          fi
+          # Converting is refused (GITHUB_TOKEN may not do it, and DRAFT_GUARD_TOKEN is not set): close it instead, so
+          # it is never left ready. Closing works with GITHUB_TOKEN.
+          echo "::warning::Could not convert #$PR to a draft, so it is closed instead. Set the DRAFT_GUARD_TOKEN secret (fine-grained token, Pull requests: read and write) to convert instead of closing."
+          if GH_TOKEN="$FALLBACK_TOKEN" gh api -X PATCH "repos/$GH_REPO/pulls/$PR" -f state=closed > /dev/null; then
+            comment "$rule It could not be converted back to a draft, so I closed it. Please open it again as a draft (Create pull request ▾ › Create draft pull request); an admin will mark it ready."
+            exit 0
+          fi
+          echo "::error::#$PR is ready for review and could be neither converted to a draft nor closed (read-only token). An admin should convert it to a draft or close it."
+          exit 1
