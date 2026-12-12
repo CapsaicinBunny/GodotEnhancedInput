@@ -220,16 +220,6 @@ public sealed class InputProfile
         return root.ToJsonString(JsonIO.Indented);
     }
 
-    // A whole number written as 1 or 1.0 (GDScript's JSON writes every number as a float).
-    private static bool TryWholeNumber(JsonValue value, out int number)
-    {
-        number = 0;
-        if (value.TryGetValue(out number)) return true;
-        if (!value.TryGetValue(out double d) || !double.IsFinite(d) || d != Math.Floor(d) || d < int.MinValue || d > int.MaxValue) return false;
-        number = (int)d;
-        return true;
-    }
-
     /// <summary>
     /// Reads a profile from JSON text. Returns null when the text is not a profile or was written by a
     /// newer format. Malformed entries are skipped and reported through <paramref name="warnings"/>.
@@ -244,7 +234,7 @@ public sealed class InputProfile
         try { root = JsonNode.Parse(text ?? string.Empty); }
         catch (JsonException e) { warnings?.Add($"not JSON: {e.Message}"); return null; }
 
-        if (root is not JsonObject obj || obj["format"] is not JsonValue formatValue || !TryWholeNumber(formatValue, out var format))
+        if (root is not JsonObject obj || !JsonIO.TryWholeNumber(obj["format"], out var format))
         {
             warnings?.Add("not an input profile (no format number)");
             return null;

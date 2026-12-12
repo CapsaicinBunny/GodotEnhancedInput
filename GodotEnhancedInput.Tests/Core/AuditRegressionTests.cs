@@ -197,6 +197,26 @@ public class AuditRegressionTests
     }
 
     [Fact]
+    public void JsonWholeNumbers_WrittenAsFloats_AreRead()
+    {
+        // GDScript's JSON writes every number as a float: a source's indices and a recording's format come back as 1.0.
+        var button = InputSourceJson.FromJson(System.Text.Json.Nodes.JsonNode.Parse(
+            """{"kind": "JoyButton", "joyButton": "A", "device": 2.0, "rawIndex": 7.0}"""), out var error);
+        error.Should().BeNullOrEmpty();
+        button.Device.Should().Be(2);
+        button.RawIndex.Should().Be(7);
+        var touchpad = InputSourceJson.FromJson(System.Text.Json.Nodes.JsonNode.Parse(
+            """{"kind": "JoyTouchpad", "touchpadChannel": "Position", "touchpad": 1.0, "device": -1.0}"""), out _);
+        touchpad.TouchpadIndex.Should().Be(1);
+        touchpad.Device.Should().Be(-1);
+        InputSourceJson.FromJson(System.Text.Json.Nodes.JsonNode.Parse(
+            """{"kind": "JoyButton", "joyButton": "B", "device": 0, "rawIndex": 1.5}"""), out _).RawIndex.Should().Be(-1, "a fraction is no index");
+
+        InputRecording.FromJson($$"""{"format": {{InputRecording.FormatVersion}}.0, "ticks": [{"dt": 0.1}]}""").Should().NotBeNull();
+        InputRecording.FromJson($$"""{"format": {{InputRecording.FormatVersion}}.5, "ticks": []}""").Should().BeNull();
+    }
+
+    [Fact]
     public void Profile_BadPathsAndSettings_AreRefused()
     {
         var profile = new InputProfile();
