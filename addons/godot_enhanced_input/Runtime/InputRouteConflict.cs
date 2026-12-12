@@ -77,14 +77,10 @@ public sealed partial class InputRouteConflict : RefCounted
     public Window get_window() => Window;
 
     /// <summary>GDScript: the holder's filter name for an overlap ("any_joypad"…), or "".</summary>
-    public string get_filter() => Filter switch
-    {
-        DeviceFilter.AnyJoypad => "any_joypad",
-        DeviceFilter.UnclaimedJoypads => "unclaimed_joypads",
-        DeviceFilter.AnyXR => "any_xr",
-        DeviceFilter.AnyBackendDevice => "any_backend_device",
-        _ => string.Empty,
-    };
+    public string get_filter() => InputRoute.FilterName(Filter);
+
+    /// <summary>GDScript: what is in conflict, for messages (<see cref="What"/>): a device id, a window name or a filter.</summary>
+    public string get_what() => What;
 
     /// <summary>GDScript: a sentence saying what conflicts with what.</summary>
     public string get_message() => ToString();

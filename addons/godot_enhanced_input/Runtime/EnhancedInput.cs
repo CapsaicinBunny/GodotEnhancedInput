@@ -330,8 +330,11 @@ public partial class EnhancedInput : Node
     /// <see cref="InputUser.Process"/>). The host calls it at the start of each physics step and each rendered frame,
     /// after any tick in that loop, whatever the <see cref="TickMode"/>.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Not a loop (<see cref="InputLoop.Process"/> or <see cref="InputLoop.Physics"/>).</exception>
     public void PublishFrames(InputLoop loop)
     {
+        if (loop is not (InputLoop.Process or InputLoop.Physics))
+            throw new System.ArgumentOutOfRangeException(nameof(loop), loop, "Not an InputLoop.");
         // Every frame, so by index and without a copy: publishing allocates nothing in steady state.
         var open = _world.Open;
         for (int i = 0; i < open.Count; i++)

@@ -229,13 +229,26 @@ public sealed partial class InputRoute : RefCounted
     public Godot.Collections.Array<InputDeviceInfo> get_devices() => new(_devices);
 
     /// <summary>GDScript: the filter's name ("any_joypad", "unclaimed_joypads", "any_xr", "any_backend_device"), or "".</summary>
-    public string get_filter() => Filter switch
+    public string get_filter() => FilterName(Filter);
+
+    /// <summary>A filter's GDScript name (see <see cref="ParseFilter"/>), or "" for none.</summary>
+    internal static string FilterName(DeviceFilter? filter) => filter switch
     {
         DeviceFilter.AnyJoypad => "any_joypad",
         DeviceFilter.UnclaimedJoypads => "unclaimed_joypads",
         DeviceFilter.AnyXR => "any_xr",
         DeviceFilter.AnyBackendDevice => "any_backend_device",
         _ => string.Empty,
+    };
+
+    /// <summary>A filter from its GDScript name (see <see cref="FilterName"/>), or null for any other text.</summary>
+    internal static DeviceFilter? ParseFilter(string name) => name switch
+    {
+        "any_joypad" => DeviceFilter.AnyJoypad,
+        "unclaimed_joypads" => DeviceFilter.UnclaimedJoypads,
+        "any_xr" => DeviceFilter.AnyXR,
+        "any_backend_device" => DeviceFilter.AnyBackendDevice,
+        _ => null,
     };
 
     private static InputRoute Scripted(Func<InputRoute> make, string name)

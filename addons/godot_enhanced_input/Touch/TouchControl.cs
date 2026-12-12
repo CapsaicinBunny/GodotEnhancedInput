@@ -326,4 +326,41 @@ public abstract partial class TouchControl : Control
 
     /// <summary>GDScript: sets the user to write to (null: the <see cref="UserNode"/>'s).</summary>
     public void set_user(InputUser user) => User = user;
+
+    /// <summary>GDScript: processes a touch or mouse event, true when the control used it (<see cref="HandlePointerEvent"/>).</summary>
+    public bool handle_pointer_event(InputEvent @event) => HandlePointerEvent(@event);
+
+    /// <summary>GDScript: stops following every pointer, as if all were released (<see cref="ReleaseAll"/>).</summary>
+    public void release_all() => ReleaseAll();
+
+    /// <summary>GDScript: the safe area in viewport pixels (<see cref="GetSafeArea"/>).</summary>
+    public Rect2 get_safe_area() => GetSafeArea();
+
+    /// <summary>GDScript: moves (and if needed shrinks) the control into the safe area (<see cref="FitToSafeArea"/>).</summary>
+    public void fit_to_safe_area() => FitToSafeArea();
+
+    /// <summary>GDScript: the safe area override, a Rect2, or null when unset (<see cref="SafeAreaOverride"/>).</summary>
+    public Variant get_safe_area_override() => SafeAreaOverride is { } area ? Variant.From(area) : default;
+
+    /// <summary>
+    /// GDScript: overrides the safe area with a Rect2 in viewport pixels, or null to unset it
+    /// (<see cref="SafeAreaOverride"/>). False, with an error, for anything else.
+    /// </summary>
+    public bool set_safe_area_override(Variant area)
+    {
+        switch (area.VariantType)
+        {
+            case Variant.Type.Nil: SafeAreaOverride = null; return true;
+            case Variant.Type.Rect2: SafeAreaOverride = area.AsRect2(); return true;
+            case Variant.Type.Rect2I: SafeAreaOverride = (Rect2)area.AsRect2I(); return true;
+        }
+        GD.PushError($"[GodotEnhancedInput] set_safe_area_override: expected a Rect2 or null, got {area.VariantType}.");
+        return false;
+    }
+
+    /// <summary>GDScript: whether the control is being edited and does not act (<see cref="Editing"/>).</summary>
+    public bool is_editing() => Editing;
+
+    /// <summary>GDScript: sets whether the control is being edited (<see cref="Editing"/>).</summary>
+    public void set_editing(bool editing) => Editing = editing;
 }

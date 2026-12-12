@@ -1732,6 +1732,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_device_users(GodotEnhancedInput.InputDeviceInfo device)
   public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_reconnect_candidates(GodotEnhancedInput.InputDeviceInfo device)
   public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_users()
+  public Godot.Collections.Array<int> get_connected_joypads()
   public GodotEnhancedInput.EnhancedInputAction FindAction(string idOrName)
   public GodotEnhancedInput.EnhancedInputAction find_action(Godot.Variant action)
   public GodotEnhancedInput.EnhancedInputConfig Configuration { get; set; }
@@ -1740,13 +1741,16 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public GodotEnhancedInput.InputDeviceInfo GetDevice(string id)
   public GodotEnhancedInput.InputDeviceInfo GetDeviceForChannel(GodotEnhancedInput.SourceKey channel)
   public GodotEnhancedInput.InputDeviceInfo GetJoypadDevice(int index)
+  public GodotEnhancedInput.InputDeviceInfo get_custom_device(string device_type, int index)
   public GodotEnhancedInput.InputDeviceInfo get_device(string id)
+  public GodotEnhancedInput.InputDeviceInfo get_joypad_device(int index)
   public GodotEnhancedInput.InputRoute device_route(Godot.Variant devices_or_filter)
   public GodotEnhancedInput.InputRoute manual_route()
   public GodotEnhancedInput.InputRoute window_route(Godot.Window window)
   public GodotEnhancedInput.InputUser CreateUser(GodotEnhancedInput.InputRoute route, GodotEnhancedInput.InputUserOptions options = null)
   public GodotEnhancedInput.InputUser GetUser(GodotEnhancedInput.InputUserId id)
   public GodotEnhancedInput.InputUser create_user(GodotEnhancedInput.InputRoute route, GodotEnhancedInput.InputUserOptions options)
+  public GodotEnhancedInput.InputUser get_user(string id)
   public GodotEnhancedInput.ReconnectPolicy ReconnectWithoutSerial { get; set; }
   public GodotEnhancedInput.TickMode TickMode { get; set; }
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputBackend> Backends { get; }
@@ -1766,7 +1770,12 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public bool feed_event(Godot.InputEvent event)
   public bool is_joypad_reconnect_correctable(GodotEnhancedInput.InputDeviceInfo device)
   public bool is_joypad_reconnect_pending(GodotEnhancedInput.InputDeviceInfo device)
+  public bool notify_joypad_connection(int device, bool connected, string guid, string serial, string name)
+  public bool publish_frames(GodotEnhancedInput.InputLoop loop)
+  public bool reset_all_input(Godot.Variant reason)
   public bool resolve_joypad_reconnect(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser user)
+  public bool set_device_control(string device_type, int index, string control, Godot.Variant value)
+  public bool set_device_pose(string device_type, int index, string pose_name, Godot.Collections.Dictionary pose)
   public bool transfer_device(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser user)
   public const int MaxFramesPerMessage = 120
   public const string DebuggerCapture = "enhanced_input"
@@ -1777,6 +1786,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public event GodotEnhancedInput.EnhancedInput.UserClosedEventHandler UserClosed
   public event GodotEnhancedInput.EnhancedInput.UserCreatedEventHandler UserCreated
   public int StuckInputReleased { get; }
+  public int get_stuck_input_released()
   public override void _EnterTree()
   public override void _ExitTree()
   public override void _Input(Godot.InputEvent event)
@@ -1786,6 +1796,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public override void _UnhandledInput(Godot.InputEvent event)
   public static GodotEnhancedInput.EnhancedInput Instance { get; }
   public string DescribeState(bool onlyActive = false)
+  public string describe_state(bool only_active)
   public void AddBackend(GodotEnhancedInput.InputBackend backend)
   public void NotifyJoypadConnection(int device, bool connected, string guid = null)
   public void NotifyJoypadConnection(int device, bool connected, string guid, string serial, string name)
@@ -1802,6 +1813,7 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public void TransferDevice(GodotEnhancedInput.InputDeviceInfo device, GodotEnhancedInput.InputUser to)
   public void VerifyConnectedDevices()
   public void tick(double delta)
+  public void verify_connected_devices()
 delegate GodotEnhancedInput.EnhancedInput.DeviceConnectionChangedEventHandler(GodotEnhancedInput.InputDeviceInfo device, bool connected) -> void
 delegate GodotEnhancedInput.EnhancedInput.JoypadReconnectAmbiguousEventHandler(GodotEnhancedInput.InputDeviceInfo device, Godot.Collections.Array<GodotEnhancedInput.InputUser> candidates, GodotEnhancedInput.InputUser chosen) -> void
 delegate GodotEnhancedInput.EnhancedInput.UnclaimedDeviceUsedEventHandler(GodotEnhancedInput.InputDeviceInfo device, Godot.InputEvent event) -> void
@@ -1901,6 +1913,7 @@ class GodotEnhancedInput.EnhancedInputContextNode : Godot.Node
   public override void _ExitTree()
   public override void _Ready()
   public void Refresh()
+  public void refresh()
   public void set_user(GodotEnhancedInput.InputUser user)
 class GodotEnhancedInput.EnhancedInputDebuggerPlugin : Godot.EditorDebuggerPlugin
   public .ctor()
@@ -2414,15 +2427,22 @@ class GodotEnhancedInput.InputDebugOverlay : Godot.CanvasLayer
   public override void _Process(double delta)
   public override void _Ready()
   public string Text { get; }
+  public string get_text()
+  public string[] get_history()
   public void Refresh()
+  public void refresh()
   public void set_host(GodotEnhancedInput.EnhancedInput host)
   public void set_user(GodotEnhancedInput.InputUser user)
 sealed class GodotEnhancedInput.InputDeviceInfo : Godot.RefCounted
   public .ctor()
   public GodotEnhancedInput.ControllerFamily Family { get; }
+  public GodotEnhancedInput.ControllerFamily get_family()
   public GodotEnhancedInput.ControllerFeatures Features { get; }
   public GodotEnhancedInput.ControllerFeatures HardwareFeatures { get; }
+  public GodotEnhancedInput.ControllerFeatures get_features()
+  public GodotEnhancedInput.ControllerFeatures get_hardware_features()
   public GodotEnhancedInput.DeviceProfile Profile { get; }
+  public GodotEnhancedInput.DeviceProfile get_profile()
   public GodotEnhancedInput.DeviceRole Role { get; }
   public GodotEnhancedInput.DeviceRole get_role()
   public GodotEnhancedInput.InputBackend Backend { get; }
@@ -2430,11 +2450,15 @@ sealed class GodotEnhancedInput.InputDeviceInfo : Godot.RefCounted
   public GodotEnhancedInput.InputDeviceKind get_kind()
   public GodotEnhancedInput.InputDeviceLayout Layout { get; }
   public GodotEnhancedInput.JoypadStyle Style { get; }
+  public GodotEnhancedInput.JoypadStyle get_style()
   public bool CanVibrate { get; }
   public bool HasLight { get; }
   public bool HasMotionSensors { get; }
   public bool IsDeviceConnected { get; }
   public bool IsJoypad { get; }
+  public bool can_vibrate()
+  public bool has_light()
+  public bool has_motion_sensors()
   public bool is_device_connected()
   public bool is_joypad()
   public int ConnectionCount { get; }
@@ -2442,7 +2466,11 @@ sealed class GodotEnhancedInput.InputDeviceInfo : Godot.RefCounted
   public int PreviousIndex { get; }
   public int ProductId { get; }
   public int VendorId { get; }
+  public int get_connection_count()
   public int get_index()
+  public int get_previous_index()
+  public int get_product_id()
+  public int get_vendor_id()
   public override string ToString()
   public static GodotEnhancedInput.DeviceRole GuessJoypadRole(string name)
   public string DeviceType { get; }
@@ -2456,9 +2484,11 @@ sealed class GodotEnhancedInput.InputDeviceInfo : Godot.RefCounted
   public string get_display_name()
   public string get_guid()
   public string get_id()
+  public string get_model_key()
   public string get_name()
   public string get_serial()
   public ulong ConnectedAtMs { get; }
+  public ulong get_connected_at_ms()
 enum GodotEnhancedInput.InputDeviceKind : int
   Other = 0
   KeyboardMouse = 1
@@ -2895,6 +2925,7 @@ sealed class GodotEnhancedInput.InputRouteConflict : Godot.RefCounted
   public string What { get; }
   public string get_filter()
   public string get_message()
+  public string get_what()
 sealed class GodotEnhancedInput.InputRouteConflictException : System.InvalidOperationException
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputRouteConflict> Conflicts { get; }
 enum GodotEnhancedInput.InputRouteConflictReason : int
@@ -3279,6 +3310,7 @@ class GodotEnhancedInput.InputUIAdapter : Godot.Node
   public override void _Ready()
   public static GodotEnhancedInput.EnhancedInputMappingContext CreateContext(GodotEnhancedInput.EnhancedInputAction navigate, GodotEnhancedInput.EnhancedInputAction submit, GodotEnhancedInput.EnhancedInputAction cancel, GodotEnhancedInput.EnhancedInputAction scroll = null)
   public void Refresh()
+  public void refresh()
   public void set_user(GodotEnhancedInput.InputUser user)
 delegate GodotEnhancedInput.InputUIAdapter.CanceledEventHandler() -> void
 delegate GodotEnhancedInput.InputUIAdapter.FocusChangedEventHandler(Godot.Control control) -> void
@@ -5236,7 +5268,9 @@ abstract class GodotEnhancedInput.TouchControl : Godot.Control
   protected void LetGoControl(string name)
   public Godot.NodePath UserNode { get; set; }
   public Godot.Rect2 GetSafeArea()
+  public Godot.Rect2 get_safe_area()
   public Godot.Rect2? SafeAreaOverride { get; set; }
+  public Godot.Variant get_safe_area_override()
   public GodotEnhancedInput.InputUser TargetUser { get; }
   public GodotEnhancedInput.InputUser User { get; set; }
   public GodotEnhancedInput.InputUser get_user()
@@ -5245,6 +5279,9 @@ abstract class GodotEnhancedInput.TouchControl : Godot.Control
   public bool Editing { get; set; }
   public bool HandlePointerEvent(Godot.InputEvent event)
   public bool KeepInSafeArea { get; set; }
+  public bool handle_pointer_event(Godot.InputEvent event)
+  public bool is_editing()
+  public bool set_safe_area_override(Godot.Variant area)
   public const int MousePointer = -100
   public override void _Input(Godot.InputEvent event)
   public override void _Notification(int what)
@@ -5252,6 +5289,9 @@ abstract class GodotEnhancedInput.TouchControl : Godot.Control
   public string ControlName { get; set; }
   public void FitToSafeArea()
   public void ReleaseAll()
+  public void fit_to_safe_area()
+  public void release_all()
+  public void set_editing(bool editing)
   public void set_user(GodotEnhancedInput.InputUser user)
 enum GodotEnhancedInput.TouchControlVisibility : int
   Always = 0
@@ -5488,6 +5528,7 @@ class GodotEnhancedInput.VirtualButton : GodotEnhancedInput.TouchControl
   public Godot.Color IdleColor { get; set; }
   public Godot.Color PressedColor { get; set; }
   public bool IsPressed { get; }
+  public bool is_pressed()
   public override void _Draw()
   public string Text { get; set; }
 sealed class GodotEnhancedInput.VirtualControlHandle : Godot.RefCounted
@@ -5520,6 +5561,7 @@ class GodotEnhancedInput.VirtualJoystick : GodotEnhancedInput.TouchControl
   public Godot.Color BaseColor { get; set; }
   public Godot.Color KnobColor { get; set; }
   public Godot.Vector2 Value { get; }
+  public Godot.Vector2 get_value()
   public bool Floating { get; set; }
   public float Radius { get; set; }
   public override void _Draw()
