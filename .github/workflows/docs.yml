@@ -11,6 +11,11 @@ name: Documentation
 # one if its release did not exist yet when its docs were built). Run by hand with "rebuild all" to build every tag again,
 # e.g. after changing the documentation pipeline itself.
 #
+# Pages names each deployment after the commit it was built from and ignores a second deployment of the same commit
+# (it reports success, but the site does not change). So push a release's tag before running this by hand on the
+# commit it tags: a manual run from main first publishes that commit without the tag's edition, and the tag's own run
+# cannot replace it. To recover, deploy from a newer commit on main.
+#
 # A pull request that changes the docs gets one check build (no deploy) when it is opened or marked ready for review,
 # so a broken docs build shows before the release; run it again by hand on the branch after later docs changes.
 
