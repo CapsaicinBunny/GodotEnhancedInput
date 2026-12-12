@@ -414,7 +414,7 @@ public sealed class InputCapture
                 return 1;
             case InputEventKey k:
                 if (!CaptureKeys || k.Echo) return 0;
-                var key = k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode;
+                var key = InputEvents.EffectiveKey(k);
                 Record("keyboard", key.ToString(), CaptureKind.Button, 1, "", new Vector3(k.Pressed ? 1f : 0f, 0f, 0f), usec);
                 return 1;
             case InputEventScreenTouch t:

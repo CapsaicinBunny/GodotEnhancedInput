@@ -207,7 +207,7 @@ public sealed class InputChannelMonitor : IRawInputObserver
         {
             case InputEventJoypadMotion m: Observe(SourceKey.ForJoyAxis(m.Axis, m.Device), new Vector4(m.AxisValue, 0f, 0f, 0f), usec); break;
             case InputEventJoypadButton b: Observe(SourceKey.ForJoyButton(b.ButtonIndex, b.Device), new Vector4(b.Pressed ? 1f : 0f, 0f, 0f, 0f), usec); break;
-            case InputEventKey { Echo: false } k: Observe(SourceKey.ForKey(k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode), new Vector4(k.Pressed ? 1f : 0f, 0f, 0f, 0f), usec); break;
+            case InputEventKey { Echo: false } k: Observe(SourceKey.ForKey(InputEvents.EffectiveKey(k)), new Vector4(k.Pressed ? 1f : 0f, 0f, 0f, 0f), usec); break;
             case InputEventMouseButton mb: Observe(SourceKey.ForMouseButton(mb.ButtonIndex), new Vector4(mb.Pressed ? 1f : 0f, 0f, 0f, 0f), usec); break;
         }
     }
