@@ -146,7 +146,10 @@ internal partial class InputPlayer
                         if (effect.Action != null && !IsLoopingFire(args.Action, effect)) InjectInput(effect.Action, true);
                         break;
                     case SequenceEventKind.SetVariable:
-                        if (!string.IsNullOrEmpty(effect.Variable)) Profile.SetSetting(effect.Variable, effect.Value);
+                        if (string.IsNullOrEmpty(effect.Variable)) break;
+                        // A setting holds only finite numbers (SetSetting throws): said plainly, and the others still run.
+                        if (float.IsFinite(effect.Value)) Profile.SetSetting(effect.Variable, effect.Value);
+                        else GD.PushError($"[GodotEnhancedInput] {args.Action?.Name}: an event sets \"{effect.Variable}\" to {effect.Value}, which a setting cannot hold; it was not set.");
                         break;
                     case SequenceEventKind.Haptic:
                         if (effect.Haptic != null) PlayHaptic(effect.Haptic, effect.Strength);

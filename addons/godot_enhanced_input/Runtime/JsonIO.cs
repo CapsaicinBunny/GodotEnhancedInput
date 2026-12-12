@@ -45,6 +45,25 @@ internal static class JsonIO
     internal static Vector4 ToVector4TrimW(JsonNode node)
         => node is JsonArray a && a.Count >= 3 ? new Vector4((float)a[0], (float)a[1], (float)a[2], a.Count >= 4 ? (float)a[3] : 0f) : Vector4.Zero;
 
+    // ---- whole numbers ---------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Whether the node is a whole number that fits an int, written as 1 or as 1.0 (GDScript's JSON writes every number
+    /// as a float). False for a missing node, a non-number, a fraction or a number out of range.
+    /// </summary>
+    internal static bool TryWholeNumber(JsonNode node, out int number)
+    {
+        number = 0;
+        if (node is not JsonValue value) return false;
+        if (value.TryGetValue(out number)) return true;
+        if (!value.TryGetValue(out double d) || !double.IsFinite(d) || d != Math.Floor(d) || d < int.MinValue || d > int.MaxValue) return false;
+        number = (int)d;
+        return true;
+    }
+
+    /// <summary>The whole number <see cref="TryWholeNumber"/> reads, or <paramref name="fallback"/>.</summary>
+    internal static int WholeNumberOr(JsonNode node, int fallback) => TryWholeNumber(node, out int number) ? number : fallback;
+
     // ---- enums ---------------------------------------------------------------------------------------------------
 
     /// <summary>

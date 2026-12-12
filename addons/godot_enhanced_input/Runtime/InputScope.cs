@@ -39,6 +39,9 @@ public sealed partial class InputScope : RefCounted
 
     internal InputPlayer Player => Live._user == null ? _runtime : null;
 
+    /// <summary>How many items the scope keeps (for tests).</summary>
+    internal int KeptCount => _items.Count;
+
     /// <summary>False once released.</summary>
     public bool IsActive => Live._active;
 
@@ -85,7 +88,7 @@ public sealed partial class InputScope : RefCounted
     }
 
     /// <summary>Holds a context until the scope ends (without a priority, at the context's <see cref="EnhancedInputMappingContext.DefaultPriority"/>).</summary>
-    public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
+    public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions? options = null)
         => Live.Keep(_user != null ? _user.View().PushContext(context, priority, options) : _runtime.PushContext(context, priority, options));
 
     /// <summary>Starts an injection (<see cref="InputUser.BeginInjection(EnhancedInputAction, ActionValue)"/>) released when the scope ends.</summary>
@@ -140,14 +143,22 @@ public sealed partial class InputScope : RefCounted
     /// and stops it when the scope ends if it still plays: a looping effect cannot outlive the node that started it.
     /// </summary>
     public HapticHandle PlayHaptic(HapticEffect effect, float strength = 1f, bool loop = false)
-        => Live.Keep(_user != null ? _user.View().Haptics.Play(effect, strength, loop) : _runtime.PlayHaptic(effect, strength, SourceKey.AnyDevice, loop));
+        => Live.KeepHaptic(_user != null ? _user.View().Haptics.Play(effect, strength, loop) : _runtime.PlayHaptic(effect, strength, SourceKey.AnyDevice, loop));
 
     /// <summary>Plays a haptic effect on one device of the user's until it finishes or the scope ends (null when the device is skipped).</summary>
     public HapticHandle PlayHaptic(HapticEffect effect, InputDeviceInfo device, float strength = 1f, bool loop = false)
     {
         _ = Live;
         if (_user == null) throw new InvalidOperationException("A player's scope plays on its devices: pass no device.");
-        return Keep(_user.View().Haptics.Play(effect, device, strength, loop));
+        return KeepHaptic(_user.View().Haptics.Play(effect, device, strength, loop));
+    }
+
+    // Keeps a haptic handle, first dropping the ones that finished: a scope that plays a one-shot per footstep or shot
+    // would otherwise keep every handle it ever played until it ends.
+    private HapticHandle KeepHaptic(HapticHandle handle)
+    {
+        if (_active && handle != null) _items.RemoveAll(static item => item is HapticHandle { Playing: false });
+        return Keep(handle);
     }
 
     /// <summary>
@@ -219,7 +230,7 @@ public sealed partial class InputScope : RefCounted
             case InputScope scope: scope.ReleaseCore(); break;
             case InjectionHandle injection: injection.End(null); break;     // released, the wrapper kept
             case VirtualControlHandle hold: hold.End(null); break;
-            case HapticHandle haptic: haptic.Stop(); break;
+            case HapticHandle haptic: haptic.End(); break;            // stopped, the wrapper kept
             case IDisposable disposable: disposable.Dispose(); break;
         }
         return false;
@@ -295,7 +306,7 @@ public sealed partial class InputScope : RefCounted
     public HapticHandle play_haptic(HapticEffect effect, float strength, bool loop)
     {
         if (ForUser("play_haptic", default) is not { } user) return null;
-        if (effect != null) return Keep(user.Haptics.play(effect, strength, loop));
+        if (effect != null) return KeepHaptic(user.Haptics.play(effect, strength, loop));
         GD.PushError("[GodotEnhancedInput] play_haptic: no effect.");
         return null;
     }

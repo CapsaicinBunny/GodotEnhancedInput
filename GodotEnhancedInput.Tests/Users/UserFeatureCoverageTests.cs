@@ -1,0 +1,345 @@
+using FluentAssertions;
+using Godot;
+
+namespace GodotEnhancedInput.Tests.Users;
+
+/// <summary>
+/// What the earlier audit left out of a user's features: <see cref="InputUserNode"/>'s manual route, configuration and
+/// contexts and its own loops; a user's <see cref="InputUserModes"/> (locking, groups, settings in order of precedence,
+/// hold-to-toggle) and <see cref="InputUserView"/> (overrides over a camera); and an <see cref="ActionSnapshot"/> read
+/// directly over a hold's whole life.
+/// </summary>
+[Collection("Godot")]
+public sealed class UserFeatureCoverageTests(EngineFixture fixture)
+{
+    private static EnhancedInput Host() => new() { TickMode = TickMode.Manual };
+
+    private static void Remove(Node node) => node.GetParent()?.RemoveChild(node);
+
+    // ------------------------------------------------------------------
+    //  InputUserNode
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void AUserNode_PushesTheStartupContextsThenItsOwn_SkippingEmptySlots_OnAManualRoute()
+    {
+        var jump = Make.Action("node_jump");
+        var startup = Make.Context("startup", Make.Bind(jump, Key.Space));
+        var extra = Make.Context("extra");
+        var config = new EnhancedInputConfig();
+        config.StartupContexts.Add(startup);
+        var node = new InputUserNode { OwnHost = true, Route = InputUserNodeRoute.Manual, Configuration = config, ProfileId = "node_cov", Name = "pilot" };
+        node.Contexts.Add(null);
+        node.Contexts.Add(extra);
+        try
+        {
+            node.User.Should().BeNull("not in the tree yet");
+            node.Host.Should().BeNull();
+            fixture.Tree.Root.AddChild(node);
+            var user = node.User;
+            user.Route.IsManual.Should().BeTrue();
+            user.Route.Window.Should().BeNull();
+            user.Configuration.Should().BeSameAs(config);
+            user.Profiles.Id.Should().Be("node_cov");
+            user.Name.Should().Be("pilot");
+            user.Contexts.Should().BeEquivalentTo(new[] { startup, extra }, "the empty slot is skipped");
+
+            node.Host.ReleaseStuckInput = false;
+            node._Input(Rig.KeyEvent(Key.Space, true));
+            node._Process(Rig.Dt);
+            user.IsTriggered(jump).Should().BeFalse("a manual route takes nothing from Godot, even listened to");
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            node._Process(Rig.Dt);
+            user.IsTriggered(jump).Should().BeTrue("it is fed");
+        }
+        finally
+        {
+            Remove(node);
+            node.Free();
+        }
+    }
+
+    [Fact]
+    public void AUserNode_PublishesEachLoopFromItsOwnCallback_AndOutlivesADisposedHandle()
+    {
+        var jump = Make.Action("node_loop_jump");
+        var node = new InputUserNode { OwnHost = true, Route = InputUserNodeRoute.Manual };
+        node.Contexts.Add(Make.Context("game", Make.Bind(jump, Key.Space)));
+        try
+        {
+            fixture.Tree.Root.AddChild(node);
+            var user = node.User;
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            node._Process(Rig.Dt);
+            user.Process.Epoch.Should().Be(1UL, "the process callback ticks and publishes the process loop");
+            user.Process.WasPressed(jump).Should().BeTrue();
+            user.Physics.Epoch.Should().Be(0UL, "not the physics loop");
+
+            node._PhysicsProcess(Rig.Dt);
+            user.Physics.Epoch.Should().Be(1UL);
+            user.Physics.WasPressed(jump).Should().BeTrue();
+            user.CaptureFrame().Tick.Should().Be(1UL, "the physics callback publishes but does not tick");
+
+            var id = user.Id;
+            user.Dispose();
+            node.User.Should().NotBeNull("a disposed handle does not end the user");
+            node.User.Id.Should().Be(id);
+            node.User.IsOpen.Should().BeTrue();
+            node.get_user().Should().BeSameAs(node.User);
+            node.get_host().Should().BeSameAs(node.Host);
+        }
+        finally
+        {
+            Remove(node);
+            node.Free();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    //  Modes
+    // ------------------------------------------------------------------
+
+    private static (EnhancedInput Host, InputUser User, InputMode Keys, InputMode Pad, ActionBinding KeyBinding, ActionBinding PadBinding, EnhancedInputMappingContext Context) Modes()
+    {
+        var host = Host();
+        var jump = Make.Action("jump");
+        var context = Make.Context("C");
+        var keyBinding = context.Add(jump, InputSource.ForKey(Key.Space)).InGroups("kbm");
+        var padBinding = context.Add(jump, InputSource.ForJoyButton(JoyButton.A)).InGroups("pad");
+        var keys = InputMode.Create("Keys", DeviceKinds.KeyboardMouse, new[] { "kbm" }, DeviceKinds.KeyboardMouse);
+        keys.SettingDefaults["sensitivity"] = 2.0;
+        var pad = InputMode.Create("Pad", DeviceKinds.Joypad, new[] { "pad" }, DeviceKinds.Joypad);
+        var config = new EnhancedInputConfig();
+        config.Contexts.Add(context);
+        config.Modes.Add(keys);
+        config.Modes.Add(pad);
+        config.DefaultSettings["sensitivity"] = 1.0;
+        config.DefaultSettings["deadzone"] = 0.2;
+        var user = host.CreateUser(InputRoute.Manual(), new InputUserOptions { Configuration = config });
+        user.PushContext(context);
+        user.Modes.Active.Should().BeSameAs(keys, "loading a configuration with modes activates its first");
+        user.Modes.Active = null;
+        return (host, user, keys, pad, keyBinding, padBinding, context);
+    }
+
+    [Fact]
+    public void Modes_LockKeepsAModeUntilUnlocked_AndEachChangeIsOneEvent()
+    {
+        var (host, user, keys, pad, keyBinding, padBinding, context) = Modes();
+        try
+        {
+            user.Modes.Available.Should().Equal(keys, pad);
+            user.Modes.Active.Should().BeNull();
+            user.Modes.IsBindingActive(keyBinding, context).Should().BeTrue("no mode: every group");
+            user.Modes.IsBindingActive(padBinding, context).Should().BeTrue();
+            var changes = new List<InputMode>();
+            user.Modes.ModeChanged += changes.Add;
+
+            user.Modes.Lock(pad);
+            user.Modes.IsLocked.Should().BeTrue();
+            user.Modes.Active.Should().BeSameAs(pad);
+            user.Modes.IsBindingActive(keyBinding, context).Should().BeFalse();
+            user.Modes.IsBindingActive(padBinding, context).Should().BeTrue();
+            user.Feed(Rig.KeyEvent(Key.Space, true));
+            host.Tick(Rig.Dt);
+            user.Modes.Active.Should().BeSameAs(pad, "locked: a key does not switch it");
+
+            user.Modes.Unlock();
+            user.Modes.IsLocked.Should().BeFalse();
+            user.Modes.Active.Should().BeSameAs(pad, "unlocking keeps the mode until a device switches it");
+            user.Modes.Active = keys;
+            user.Modes.Active = keys;
+            changes.Should().Equal(pad, keys);
+
+            Assert.Throws<ArgumentNullException>(() => user.Modes.IsBindingActive(null, context));
+            Assert.Throws<ArgumentNullException>(() => user.Modes.IsBindingActive(keyBinding, null));
+            Assert.Throws<ArgumentNullException>(() => user.Modes.RequiredDevicesAvailable(null));
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void Modes_Settings_GoProfileThenModeThenConfigurationThenFallback()
+    {
+        var (host, user, keys, _, _, _, _) = Modes();
+        try
+        {
+            user.Modes.GetSetting("sensitivity", 9).Should().Be(1.0, "no mode: the configuration's default");
+            user.Modes.Active = keys;
+            user.Modes.GetSetting("sensitivity", 9).Should().Be(2.0, "the mode's default wins over the configuration's");
+            user.Modes.GetSetting("deadzone", 9).Should().Be(0.2, "the mode has none: the configuration's");
+            user.Modes.GetSetting("nothing", 9).Should().Be(9.0);
+            user.Modes.GetSetting("", 4).Should().Be(4.0);
+
+            user.Modes.SetSetting("sensitivity", 3.5);
+            user.Modes.GetSetting("sensitivity").Should().Be(3.5, "the profile's wins over every default");
+            user.Profiles.Current.GetSetting("sensitivity").Should().Be(3.5);
+            user.Modes.RemoveSetting("sensitivity").Should().BeTrue();
+            user.Modes.RemoveSetting("sensitivity").Should().BeFalse("gone already");
+            user.Modes.GetSetting("sensitivity").Should().Be(2.0, "the mode's default applies again");
+
+            user.Modes.GetFlag("invert").Should().BeFalse();
+            user.Modes.GetFlag("invert", fallback: true).Should().BeTrue();
+            user.Modes.SetFlag("invert", true);
+            user.Modes.GetFlag("invert").Should().BeTrue();
+            user.Modes.GetSetting("invert").Should().Be(1.0, "a flag is a setting of 1");
+
+            Assert.Throws<ArgumentException>(() => user.Modes.SetSetting("", 1));
+            Assert.Throws<ArgumentNullException>(() => user.Modes.SetFlag(null, true));
+            Assert.Throws<ArgumentException>(() => user.Modes.RemoveSetting(""));
+
+            user.Close();
+            user.Modes.GetSetting("sensitivity", 7).Should().Be(7.0, "a closed user reads the fallback");
+            user.Modes.Active.Should().BeNull();
+            user.Modes.Available.Should().BeEmpty();
+            Assert.Throws<ObjectDisposedException>(() => user.Modes.SetSetting("x", 1));
+            Assert.Throws<ObjectDisposedException>(() => user.Modes.Lock(keys));
+        }
+        finally { host.Free(); }
+    }
+
+    [Fact]
+    public void Modes_HoldToToggle_TurnsAHoldIntoAToggleForThatUserOnly()
+    {
+        var host = Host();
+        try
+        {
+            var aim = Make.Action("aim");
+            var context = Make.Context("C", Make.Bind(aim, Key.A));
+            var user = host.CreateUser(InputRoute.Manual());
+            var other = host.CreateUser(InputRoute.Manual());
+            user.PushContext(context);
+            other.PushContext(context);
+            user.Modes.SetHoldToToggle(aim, true);
+            user.Modes.IsHoldToToggle(aim).Should().BeTrue();
+            other.Modes.IsHoldToToggle(aim).Should().BeFalse();
+
+            foreach (var u in new[] { user, other }) { u.Feed(Rig.KeyEvent(Key.A, true)); u.Feed(Rig.KeyEvent(Key.A, false)); }
+            host.Tick(Rig.Dt);
+            host.Tick(Rig.Dt);
+            user.IsTriggered(aim).Should().BeTrue("a tap toggled it on");
+            other.IsTriggered(aim).Should().BeFalse("a tap is a tap for the other user");
+
+            user.Feed(Rig.KeyEvent(Key.A, true));
+            user.Feed(Rig.KeyEvent(Key.A, false));
+            host.Tick(Rig.Dt);
+            host.Tick(Rig.Dt);
+            user.IsTriggered(aim).Should().BeFalse("a second tap toggles it off");
+
+            user.Modes.SetHoldToToggle(aim, false);
+            user.Modes.IsHoldToToggle(aim).Should().BeFalse();
+            Assert.Throws<ArgumentNullException>(() => user.Modes.SetHoldToToggle(null, true));
+            Assert.Throws<ArgumentNullException>(() => user.Modes.IsHoldToToggle(null));
+        }
+        finally { host.Free(); }
+    }
+
+    // ------------------------------------------------------------------
+    //  View
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void View_OverridesWinOverTheCamera_AndClearingFallsBackToIt()
+    {
+        var host = Host();
+        var camera = new Camera3D { Fov = 60f, Basis = new Basis(Vector3.Up, 0.5f) };
+        try
+        {
+            var user = host.CreateUser(InputRoute.Manual());
+            var view = user.View;
+            view.ResolveCamera().Should().BeNull();
+            view.ResolveBasis().Should().Be(Basis.Identity, "no camera, no override");
+            view.ResolveFov().Should().BeNull();
+            view.ResolveCanvasTransform().Should().Be(Transform2D.Identity);
+
+            view.Camera = camera;
+            view.ResolveCamera().Should().BeSameAs(camera);
+            view.ResolveBasis().Should().Be(camera.Basis, "a camera outside the tree gives its own basis");
+            view.ResolveFov().Should().Be(60f);
+
+            var turned = new Basis(Vector3.Right, 0.25f);
+            view.BasisOverride = turned;
+            view.FovOverride = 90f;
+            view.ViewportSizeOverride = new Vector2(320, 240);
+            var shifted = new Transform2D(0f, new Vector2(10, 20));
+            view.CanvasTransformOverride = shifted;
+            view.ResolveBasis().Should().Be(turned);
+            view.ResolveFov().Should().Be(90f);
+            view.ResolveViewportSize().Should().Be(new Vector2(320, 240));
+            view.ResolveCanvasTransform().Should().Be(shifted);
+
+            view.set_fov_override(Variant.From("wide")).Should().BeFalse("not a number");
+            view.FovOverride.Should().Be(90f, "a refused value changes nothing");
+            view.set_basis_override(default).Should().BeTrue("null clears");
+            view.set_fov_override(default).Should().BeTrue();
+            view.ResolveBasis().Should().Be(camera.Basis, "back to the camera");
+            view.ResolveFov().Should().Be(60f);
+
+            user.Close();
+            view.ResolveBasis().Should().Be(Basis.Identity, "a closed user resolves to the defaults");
+            view.ResolveViewportSize().Should().Be(Vector2.Zero);
+            view.ResolveFov().Should().BeNull();
+        }
+        finally
+        {
+            camera.Free();
+            host.Free();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    //  ActionSnapshot
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void ASnapshot_FollowsAHoldThroughItsLife_AndAnEarlierOneDoesNotChange()
+    {
+        var host = Host();
+        try
+        {
+            var charge = Make.Action("charge");
+            var user = host.CreateUser(InputRoute.Manual());
+            user.PushContext(Make.Context("C", Make.Bind(charge, Key.C, new HoldTrigger { HoldSeconds = 0.5f })));
+
+            user.Feed(Rig.KeyEvent(Key.C, true));
+            host.Tick(0.25);
+            var started = user.GetState(charge);
+            started.Action.Should().BeSameAs(charge);
+            (started.Phase, started.Events).Should().Be((TriggerPhase.Ongoing, ActionEvents.Started | ActionEvents.Ongoing));
+            started.PreviousPhase.Should().Be(TriggerPhase.Ongoing, "its phase before its last evaluation: the press's step made it ongoing");
+            (started.PressCount, started.ReleaseCount, started.StartedCount, started.TriggeredCount).Should().Be((1, 0, 1, 0));
+            started.IsInputDown.Should().BeTrue();
+            started.InputEdges.Should().Be(InputEdges.Pressed);
+            started.TriggeredSeconds.Should().Be(0.0);
+
+            host.Tick(0.25);
+            var fired = user.GetState(charge);
+            (fired.Phase, fired.PreviousPhase).Should().Be((TriggerPhase.Triggered, TriggerPhase.Ongoing));
+            fired.Events.Should().Be(ActionEvents.Triggered);
+            fired.TriggeredCount.Should().Be(1);
+            fired.PressCount.Should().Be(0, "counts are per tick");
+            fired.InputEdges.Should().Be(InputEdges.None);
+            fired.LastTriggeredTime.Should().Be(0.5);
+            (fired.ElapsedSeconds, fired.TriggeredSeconds).Should().Be((0.5, 0.25), "the tick it fired counts as triggered");
+
+            host.Tick(0.25);
+            var held = user.GetState(charge);
+            held.TriggeredSeconds.Should().Be(0.5, "the tick it fired and the one after, a quarter second each");
+            held.ElapsedSeconds.Should().Be(0.75);
+
+            user.Feed(Rig.KeyEvent(Key.C, false));
+            host.Tick(0.25);
+            var done = user.GetState(charge);
+            (done.Phase, done.Events).Should().Be((TriggerPhase.Idle, ActionEvents.Completed));
+            done.PreviousPhase.Should().Be(TriggerPhase.Idle, "the release's step already ended it");
+            (done.ReleaseCount, done.CompletedCount, done.CanceledCount).Should().Be((1, 1, 0));
+            done.IsInputDown.Should().BeFalse();
+            done.InputEdges.Should().Be(InputEdges.Released);
+            done.LastTriggeredTime.Should().Be(0.5, "when it last became triggered, not the last tick it was");
+
+            (started.Phase, started.PressCount, started.IsInputDown).Should().Be((TriggerPhase.Ongoing, 1, true), "a snapshot is a copy");
+            started.ToString().Should().Contain("charge");
+        }
+        finally { host.Free(); }
+    }
+}

@@ -44,6 +44,7 @@ internal partial class InputPlayer
                 foreach (var pair in _states)
                     if (pair.Value.LastTick == _tick) data.Seed(pair.Key, pair.Value, _tick, this);
             foreach (var pair in _dormantStates) data.Retire(pair.Key, FactsOf(pair.Value));   // once, when the view is made
+            data.RecordMembers(this);   // what it starts with, until its first publication
             if (physics) _physicsData = data;
             else _processData = data;
         }
@@ -85,6 +86,7 @@ internal partial class InputPlayer
         var data = loop == InputLoop.Physics ? _physicsData : _processData;
         if (data == null) return;
         data.Publish(_states.Values, Raw, IsInstanceValid(_host) ? _host : null, InputTime, _tick, _delta);
+        data.RecordMembers(this);
     }
 
     /// <summary>

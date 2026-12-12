@@ -119,7 +119,11 @@ internal partial class InputPlayer
                        + "(InputUserNode.ProfileId) to keep their rebinds.");
     }
 
-    /// <summary>Loads a profile and uses it. Anything but <see cref="ProfileLoadStatus.Loaded"/> keeps the current one.</summary>
+    /// <summary>
+    /// Loads a profile (null: <see cref="DefaultProfilePath"/>) and uses it. Anything but <see cref="ProfileLoadStatus.Loaded"/>
+    /// keeps the current one; a blank path (empty or only white space) is <see cref="ProfileLoadStatus.InvalidName"/>, as
+    /// saving to one is <see cref="Error.InvalidParameter"/>.
+    /// </summary>
     public ProfileLoadStatus LoadProfile(string path = null)
     {
         var warnings = new List<string>();
@@ -138,16 +142,58 @@ internal partial class InputPlayer
     /// registered for rebinding, or its layout selected), and the profile raises <see cref="InputProfile.Changed"/> then.
     /// <paramref name="context"/> is the context the binding is read in; only the layout's overrides for that context apply. A null context means the first of the player's known contexts (<see cref="GetKnownContexts"/>) that holds the binding.
     /// </summary>
+    /// <remarks>
+    /// The source as the runtime holds it, read without allocating: when it is the profile's override it is the stored
+    /// object itself, so it never leaves the runtime as it is. A public read goes through
+    /// <see cref="GetEffectiveSource(ActionBinding, EnhancedInputMappingContext, out bool)"/> and <see cref="HandOut"/>.
+    /// </remarks>
     public InputSource GetEffectiveSource(ActionBinding binding, EnhancedInputMappingContext context = null)
-        => binding == null ? null : EffectiveSource(ResolveBinding(binding, context));
+        => GetEffectiveSource(binding, context, out _);
 
-    // The profile's override for the binding's slot (as the layout has it in the binding's context), else the source the
-    // layout gives the binding there.
-    private InputSource EffectiveSource(in ResolvedBinding binding)
+    /// <summary>
+    /// <see cref="GetEffectiveSource(ActionBinding, EnhancedInputMappingContext)"/>, saying whether the source is the
+    /// profile's override (<paramref name="fromProfile"/>; then the binding is rebound, and a null source is a cleared slot).
+    /// </summary>
+    internal InputSource GetEffectiveSource(ActionBinding binding, EnhancedInputMappingContext context, out bool fromProfile)
     {
-        if (string.IsNullOrEmpty(binding.RebindId)) return binding.Source;
-        return TryGetProfileOverride(binding.Binding, binding.RebindId, out var source) ? source : binding.Source;
+        fromProfile = false;
+        return binding == null ? null : EffectiveSource(ResolveBinding(binding, context), out fromProfile);
     }
+
+    // The one resolver of what a binding reads: the profile's override for the binding's slot (as the layout has it in
+    // the binding's context), else the source the layout gives the binding there. The reference itself, for the runtime:
+    // fromProfile marks the profile's stored override, which leaves the runtime only through HandOut.
+    private InputSource EffectiveSource(in ResolvedBinding binding, out bool fromProfile)
+    {
+        InputSource source = null;
+        fromProfile = !string.IsNullOrEmpty(binding.RebindId) && TryGetProfileOverride(binding.Binding, binding.RebindId, out source);
+        return fromProfile ? source : binding.Source;
+    }
+
+    /// <summary>
+    /// A binding fully resolved for this player: <see cref="ResolveBinding"/> (the layout, its parents, the binding), then
+    /// the profile's override for its slot. A rebound binding has <see cref="ResolvedBinding.IsRebound"/>, the override as
+    /// its source (a copy, see <see cref="HandOut"/>) and no prompt glyph (prompts show the rebound input's own).
+    /// </summary>
+    public ResolvedBinding ResolveEffectiveBinding(ActionBinding binding, EnhancedInputMappingContext context = null)
+    {
+        var resolved = ResolveBinding(binding, context);
+        if (binding == null) return resolved;
+        var source = EffectiveSource(resolved, out bool rebound);
+        return rebound ? resolved with { Source = HandOut(source, true), PromptGlyph = null, IsRebound = true } : resolved;
+    }
+
+    /// <summary>
+    /// The one boundary for a source leaving the runtime through a public API (a slot, a conflict, a prompt, an effective
+    /// source or binding): a profile's override is handed out as a deep copy, so game code changes it only through the
+    /// profile (or a rebind), which raises <see cref="InputProfile.Changed"/> and rebuilds the bindings. A source the game
+    /// authored (a binding's, a layout's) is its own resource and is handed out as it is: game code already holds it,
+    /// edits it in place by design (then <see cref="InputUser.RefreshBindings"/>), and prompts recognise it by reference
+    /// (<see cref="PromptIconSet.GetIcon(ActionPrompt)"/>). Only a profile's source is copied, so a read that finds no
+    /// rebind allocates nothing.
+    /// </summary>
+    internal static InputSource HandOut(InputSource source, bool fromProfile)
+        => fromProfile && source != null ? (InputSource)source.Duplicate(true) : source;
 
     // The profile's override for the binding's slot, or for one of its former ids (they belong to the binding's own
     // slot, not to one a layout gives it), read as it is.
@@ -227,10 +273,8 @@ internal partial class InputPlayer
             if (string.IsNullOrEmpty(rebindId)) continue;
             if (!byId.TryGetValue(rebindId, out var slot))
             {
-                var current = GetEffectiveSource(binding, context);
-                bool overridden = TryGetProfileOverride(binding, rebindId, out var stored);
                 // A slot shows the profile's override as a copy: game code changes it through a rebind, never in place.
-                if (overridden && stored != null && ReferenceEquals(current, stored)) current = (InputSource)stored.Duplicate(true);
+                var current = HandOut(GetEffectiveSource(binding, context, out bool overridden), overridden);
                 slot = new RebindSlot(rebindId)
                 {
                     DisplayName = string.IsNullOrEmpty(binding.RebindDisplayName) ? binding.Action?.GetDisplayName() ?? rebindId : binding.RebindDisplayName,
@@ -293,10 +337,11 @@ internal partial class InputPlayer
             if (binding.Action == null) continue;
             bool rebindable = !string.IsNullOrEmpty(rebindId);
             if (rebindable && (rebindId == id || reportedIds.Contains(rebindId))) continue;
-            var current = GetEffectiveSource(binding, context);
+            var current = GetEffectiveSource(binding, context, out bool fromProfile);
             if (current == null || !current.Overlaps(source)) continue;
             if (rebindable) reportedIds.Add(rebindId);
-            conflicts.Add(new RebindConflict(context, binding, current, rebindId));
+            // A conflict leaves the runtime (FindConflicts, RebindResult.Conflicts): a profile's override as a copy.
+            conflicts.Add(new RebindConflict(context, binding, HandOut(current, fromProfile), rebindId));
         }
         return conflicts;
     }
@@ -487,9 +532,14 @@ internal partial class InputPlayer
         return FileAccess.FileExists(absolute) ? DirAccess.RemoveAbsolute(absolute) : Error.FileNotFound;
     }
 
-    /// <summary>Applies a preset file (overrides and settings) on top of the current profile, or replacing it. Anything but Loaded changes nothing.</summary>
+    /// <summary>
+    /// Applies a preset file (overrides and settings) on top of the current profile, or replacing it. Anything but Loaded
+    /// changes nothing; a blank path (empty or only white space) is <see cref="ProfileLoadStatus.InvalidName"/>, as for
+    /// <see cref="ApplyPreset"/> and a named profile.
+    /// </summary>
     public ProfileLoadStatus ImportPreset(string path, bool replace = false)
     {
+        if (string.IsNullOrWhiteSpace(path)) return ProfileLoadStatus.InvalidName;   // no file can have it: nothing to look for
         var preset = InputProfile.Load(path, null, out var status);
         if (preset != null) Profile.Apply(preset, replace);
         return status;
@@ -510,12 +560,12 @@ internal partial class InputPlayer
 
     /// <summary>
     /// Applies one of the configuration's presets by name (see <see cref="GetPresets"/>), or a preset file by path, on top
-    /// of the current profile or replacing it. <see cref="ProfileLoadStatus.Missing"/> when there is no such preset;
-    /// anything but Loaded changes nothing.
+    /// of the current profile or replacing it. <see cref="ProfileLoadStatus.Missing"/> when there is no such preset,
+    /// <see cref="ProfileLoadStatus.InvalidName"/> for a blank one (empty or only white space); anything but Loaded changes nothing.
     /// </summary>
     public ProfileLoadStatus ApplyPreset(string nameOrPath, bool replace = false)
     {
-        if (string.IsNullOrEmpty(nameOrPath)) return ProfileLoadStatus.InvalidName;
+        if (string.IsNullOrWhiteSpace(nameOrPath)) return ProfileLoadStatus.InvalidName;
         if (Configuration?.ProfilePresets != null)
             foreach (var path in Configuration.ProfilePresets)
                 if (!string.IsNullOrEmpty(path) && (path == nameOrPath || path.GetFile().GetBaseName() == nameOrPath))

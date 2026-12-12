@@ -135,19 +135,22 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     }
 
     /// <summary>
-    /// An immutable copy of this loop's latest publication (<see cref="InputFrameCapture.IsPublication"/>): every
-    /// action's <see cref="GetState"/> as this frame reads it now, with the publication's tick, input time and
-    /// <see cref="Epoch"/>. The frame itself is a live view that the next publication changes; the capture does not
+    /// An immutable copy of this loop's latest publication (<see cref="InputFrameCapture.IsPublication"/>): the
+    /// <see cref="GetState"/> of every action the user held a state for at the publication (before the first one: when
+    /// the frame was made), as this frame reads it, with the publication's tick, input time and <see cref="Epoch"/>.
+    /// An action the publication did not hold is left out, and this frame reads it as having no state. The frame itself is a live view that the next publication changes; the capture does not
     /// change. <see cref="InputUser.CaptureFrame"/> captures the latest tick instead, which a loop may not have
     /// published yet. Opt-in and allocating; a closed user's capture is empty.
     /// </summary>
     public InputFrameCapture Capture()
     {
         var data = Live;
-        var runtime = _runtime;
-        if (!Reads || runtime == null) return new InputFrameCapture(_owner, 0, 0, 0, null, true, data.Loop, data.Epoch);
-        var actions = new List<ActionSnapshot>();
-        foreach (var state in runtime.GetAllStates()) actions.Add(GetState(state.Action));
+        if (!Reads) return new InputFrameCapture(_owner, 0, 0, 0, null, true, data.Loop, data.Epoch);
+        // The actions the publication held, not the runtime's now: a tick since (a context pushed or removed, an
+        // action retired) changes neither the list nor a value until this loop publishes again.
+        var actions = new List<ActionSnapshot>(data.MemberCount);
+        for (int i = 0; i < data.MemberCount; i++)
+            if (data.MemberAt(i) is { } action) actions.Add(GetState(action));
         double time = double.IsNegativeInfinity(data.InputTime) ? 0 : data.InputTime;
         return new InputFrameCapture(_owner, data.Tick, time, data.Delta, actions, true, data.Loop, data.Epoch);
     }
@@ -417,7 +420,56 @@ internal sealed class FrameData
     public ActionFacts FactsOf(EnhancedInputAction action)
     {
         if (_facts.TryGetValue(action, out var facts)) return facts.Facts;
-        return _retired.TryGetValue(action, out var retired) ? retired.Facts : ActionFacts.None(action);
+        // An action that retired before the publication held it (made and retired since) has no state in it yet.
+        return _retired.TryGetValue(action, out var retired) && IsMember(action) ? retired.Facts : ActionFacts.None(action);
+    }
+
+    // ------------------------------------------------------------------
+    //  Membership: the actions the runtime held a state for at the publication (active and retired), in its order
+    // ------------------------------------------------------------------
+
+    // Weak, as the runtime keeps a retired state: a publication does not keep an action alive. Rebuilt only when the
+    // runtime's set of states changed since (StateSetVersion), reusing its references: steady publishing allocates nothing.
+    private readonly List<WeakReference<EnhancedInputAction>> _members = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EnhancedInputAction, MemberMark> _memberMarks = new();
+    private int _memberCount, _memberVersion = -1;
+    private ulong _memberStamp;
+
+    private sealed class MemberMark
+    {
+        public ulong Stamp;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<EnhancedInputAction, MemberMark>.CreateValueCallback NewMark
+        = _ => new MemberMark();
+
+    /// <summary>How many actions the publication held (some may since have been collected: see <see cref="MemberAt"/>).</summary>
+    public int MemberCount => _memberCount;
+
+    /// <summary>The publication's <paramref name="index"/>th action, or null when nothing holds it any more.</summary>
+    public EnhancedInputAction MemberAt(int index) => _members[index].TryGetTarget(out var action) ? action : null;
+
+    /// <summary>Whether the publication held a state for the action.</summary>
+    public bool IsMember(EnhancedInputAction action)
+        => _memberMarks.TryGetValue(action, out var mark) && mark.Stamp == _memberStamp;
+
+    /// <summary>Records the runtime's states as this publication's (or, before the first, the frame's start's).</summary>
+    public void RecordMembers(InputPlayer runtime)
+    {
+        if (runtime.StateSetVersion == _memberVersion) return;
+        _memberVersion = runtime.StateSetVersion;
+        _memberStamp++;
+        int count = 0;
+        foreach (var state in runtime.GetAllStates())
+        {
+            var action = state.Action;
+            if (count < _members.Count) _members[count].SetTarget(action);
+            else _members.Add(new WeakReference<EnhancedInputAction>(action));
+            _memberMarks.GetValue(action, NewMark).Stamp = _memberStamp;
+            count++;
+        }
+        for (int i = count; i < _memberCount; i++) _members[i].SetTarget(null);
+        _memberCount = count;
     }
 
     /// <summary>Keeps the facts of an action whose state was retired, for every publication until it is captured again.</summary>

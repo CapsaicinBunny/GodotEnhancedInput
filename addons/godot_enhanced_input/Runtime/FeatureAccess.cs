@@ -117,6 +117,14 @@ internal sealed class FeatureAccess
         return ScriptReads.Action(action, key => state?.View().FindAction(key), $"{_script}.{method}");
     }
 
+    /// <summary>GDScript: a change to one action (the resource, its id or its name), run as <see cref="Change(string, System.Action)"/> once the user is open and the action found.</summary>
+    public bool ChangeAction(string method, Variant action, Action<EnhancedInputAction> work)
+        => Open(method) && Action(action, method) is { } a && Change(method, () => work(a));
+
+    /// <summary>GDScript: a change to one context (the resource, its id or its name), as <see cref="ChangeAction"/>.</summary>
+    public bool ChangeContext(string method, Variant context, Action<EnhancedInputMappingContext> work)
+        => Open(method) && Context(context, method) is { } c && Change(method, () => work(c));
+
     /// <summary>GDScript: a binding and the context it is read in (the resource, its id or its name); false, with an error, without either.</summary>
     public bool Binding(ActionBinding binding, Variant context, string method, out EnhancedInputMappingContext resolved)
     {
@@ -130,6 +138,15 @@ internal sealed class FeatureAccess
     {
         _ = Live;
         if (!string.IsNullOrEmpty(name)) return true;
+        Error(method, $"no {what}.");
+        return false;
+    }
+
+    /// <summary>GDScript: whether a name or path is given (not empty, not only white space); an error, naming <paramref name="what"/>, when it is not.</summary>
+    public bool NotBlank(string method, string name, string what)
+    {
+        _ = Live;
+        if (!string.IsNullOrWhiteSpace(name)) return true;
         Error(method, $"no {what}.");
         return false;
     }

@@ -93,17 +93,39 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <summary>The bindings a source would conflict with in a slot (within its contexts, or every known context).</summary>
     [UserRead]
     public IReadOnlyList<RebindConflict> FindConflicts(string id, InputSource source, ConflictScope scope = ConflictScope.SameContext)
-        => _a.Reading?.FindConflicts(id, source, scope) ?? new List<RebindConflict>();
+    {
+        Defined(scope, nameof(scope));
+        return _a.Reading?.FindConflicts(id, source, scope) ?? new List<RebindConflict>();
+    }
 
-    /// <summary>Gives a slot a source (null clears it), handling conflicts by <paramref name="policy"/>.</summary>
+    /// <summary>
+    /// Gives a slot a source (null clears it), handling conflicts by <paramref name="policy"/>. An undefined
+    /// <paramref name="policy"/> or <paramref name="scope"/> throws <see cref="ArgumentOutOfRangeException"/>.
+    /// </summary>
     [UserChange]
     public RebindResult Rebind(string id, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Allow, ConflictScope scope = ConflictScope.SameContext)
-        => _a.Changing().Rebind(id, source, policy, scope);
+    {
+        var runtime = _a.Changing();
+        Defined(policy, nameof(policy));
+        Defined(scope, nameof(scope));
+        return runtime.Rebind(id, source, policy, scope);
+    }
 
-    /// <summary>Gives one part of a composite slot a source.</summary>
+    /// <summary>Gives one part of a composite slot a source (an undefined policy or scope throws, as for <see cref="Rebind"/>).</summary>
     [UserChange]
     public RebindResult RebindPart(string id, int part, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Allow, ConflictScope scope = ConflictScope.SameContext)
-        => _a.Changing().RebindPart(id, part, source, policy, scope);
+    {
+        var runtime = _a.Changing();
+        Defined(policy, nameof(policy));
+        Defined(scope, nameof(scope));
+        return runtime.RebindPart(id, part, source, policy, scope);
+    }
+
+    // An enum value cast from a number it does not name would be taken for some other choice (or for none).
+    private static void Defined<T>(T value, string name) where T : struct, Enum
+    {
+        if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(name, value, $"Not a {typeof(T).Name}.");
+    }
 
     /// <summary>Leaves a slot without a source.</summary>
     [UserChange]
@@ -137,21 +159,35 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     [UserRead]
     public IReadOnlyList<EnhancedInputMappingContext> GetKnownContexts() => _a.Reading?.GetKnownContexts() ?? new List<EnhancedInputMappingContext>();
 
-    /// <summary>The source a binding reads for the user in <paramref name="context"/>: its rebind, else the layout's, else its own.</summary>
+    /// <summary>
+    /// The source a binding reads for the user in <paramref name="context"/>: its rebind, else the layout's, else its own.
+    /// A rebind is a copy of the profile's override (change it through <see cref="Rebind"/>); a source the game authored,
+    /// the layout's or the binding's, is that resource itself. See also <see cref="InputUserLayouts.ResolveEffectiveBinding"/>.
+    /// </summary>
     [UserRead]
     public InputSource GetEffectiveSource(ActionBinding binding, EnhancedInputMappingContext context)
     {
         ArgumentNullException.ThrowIfNull(binding);
         ArgumentNullException.ThrowIfNull(context);
         if (_a.Reading is not { } runtime) return binding.Source;
-        var source = runtime.GetEffectiveSource(binding, context);
         // A profile's override is the profile's: a copy, so a change goes through SetOverride (or a rebind) and is seen.
-        return source == null || ReferenceEquals(source, binding.Source) ? source : (InputSource)source.Duplicate(true);
+        var source = runtime.GetEffectiveSource(binding, context, out bool fromProfile);
+        return InputPlayer.HandOut(source, fromProfile);
     }
 
     /// <summary>Turns the user's next qualifying press into a slot's (or one part's) source. False when the slot is unknown.</summary>
     [UserChange]
-    public bool StartCapture(string id, CaptureOptions options = null, int part = -1) => _a.Changing().StartCapture(id, options, part);
+    public bool StartCapture(string id, CaptureOptions options = null, int part = -1)
+    {
+        var runtime = _a.Changing();
+        if (options != null)
+        {
+            Defined(options.KeyMatch, nameof(options));
+            Defined(options.ConflictPolicy, nameof(options));
+            Defined(options.ConflictScope, nameof(options));
+        }
+        return runtime.StartCapture(id, options, part);
+    }
 
     /// <summary>Stops a running capture (raises <see cref="RebindCaptureCanceled"/>).</summary>
     [UserChange]
@@ -298,12 +334,12 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <summary>GDScript: lists a context's slots while it is not active.</summary>
     [UserChange]
     public bool register_context(Variant context)
-        => _a.Open("register_context") && _a.Context(context, "register_context") is { } c && _a.Change("register_context", () => RegisterContext(c));
+        => _a.ChangeContext("register_context", context, RegisterContext);
 
     /// <summary>GDScript: stops listing a context's slots while it is not active.</summary>
     [UserChange]
     public bool unregister_context(Variant context)
-        => _a.Open("unregister_context") && _a.Context(context, "unregister_context") is { } c && _a.Change("unregister_context", () => UnregisterContext(c));
+        => _a.ChangeContext("unregister_context", context, UnregisterContext);
 
     /// <summary>GDScript: the contexts whose slots are listed.</summary>
     [UserRead]

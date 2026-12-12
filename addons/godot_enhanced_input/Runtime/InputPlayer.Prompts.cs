@@ -240,10 +240,19 @@ internal partial class InputPlayer
     /// controllers (<see cref="ActionBinding.Controllers"/>) is listed only for them: the pad in use, or the
     /// <paramref name="style"/> asked for (or <see cref="JoypadStyleOverride"/>); with no pad known, in its own style.
     /// </summary>
+    /// <remarks>
+    /// The prompts handed to game code: a prompt of a rebound binding carries a copy of the profile's override
+    /// (<see cref="HandOut"/>). The player's own text, icon and BBCode reads use the sources as they are held.
+    /// </remarks>
     public List<ActionPrompt> GetPrompts(EnhancedInputAction action, InputDeviceKind? kind = null, JoypadStyle? style = null)
-        => GetPrompts(action, kind, style, depth: 0);
+        => GetPrompts(action, kind, style, depth: 0, handOut: true);
 
-    private List<ActionPrompt> GetPrompts(EnhancedInputAction action, InputDeviceKind? kind, JoypadStyle? style, int depth)
+    // The prompts with the sources as the runtime holds them, for reads that hand no prompt out (text, icon, BBCode):
+    // nothing is copied.
+    private List<ActionPrompt> ReadPrompts(EnhancedInputAction action, InputDeviceKind? kind)
+        => GetPrompts(action, kind, null, depth: 0, handOut: false);
+
+    private List<ActionPrompt> GetPrompts(EnhancedInputAction action, InputDeviceKind? kind, JoypadStyle? style, int depth, bool handOut)
     {
         var all = new List<ActionPrompt>();
         if (action == null || depth > 3) return all;
@@ -257,7 +266,7 @@ internal partial class InputPlayer
                 if (binding?.Action != action || !IsBindingActive(binding, context)) continue;
                 var controllers = GetEffectiveControllers(binding, context);
                 if (!FitsPrompts(controllers, style, out var ownStyle)) continue;
-                var source = GetEffectiveSource(binding, context);
+                var source = GetEffectiveSource(binding, context, out bool fromProfile);
                 if (source == null || source.Kind == SourceKind.None) continue;
                 // A chord ("Shift + Space") is shown in front of the source, using the chord action's prompt
                 // for the same kind of device.
@@ -265,7 +274,7 @@ internal partial class InputPlayer
                 foreach (var trigger in TriggerGroup.Leaves(GetEffectiveTriggers(binding, context), enabledOnly: true, skipBlockerGroups: true))
                 {
                     if (trigger is not ConditionTrigger condition || condition.RequiredAction is not { } chordAction) continue;
-                    var chordPrompts = GetPrompts(chordAction, InputPrompts.DeviceKindOf(source), joypadStyle, depth + 1);
+                    var chordPrompts = GetPrompts(chordAction, InputPrompts.DeviceKindOf(source), joypadStyle, depth + 1, handOut: false);
                     if (chordPrompts.Count > 0) chord = chordPrompts[0].Text;
                     break;
                 }
@@ -281,7 +290,8 @@ internal partial class InputPlayer
                         glyph = resolved.PromptGlyph;
                     }
                 }
-                var prompt = new ActionPrompt(action, binding, context, source, ownStyle ?? joypadStyle, chord, ProfileNameOf(source))
+                // A prompt handed out carries a copy of a profile's override (the glyph test above used the source held).
+                var prompt = new ActionPrompt(action, binding, context, handOut ? HandOut(source, fromProfile) : source, ownStyle ?? joypadStyle, chord, ProfileNameOf(source))
                 {
                     LayoutSetsGlyph = layoutGlyph, LayoutGlyph = glyph, Controllers = controllers,
                 };
@@ -337,7 +347,7 @@ internal partial class InputPlayer
 
     /// <summary>The prompt texts for an action joined with <paramref name="separator"/> (see <see cref="GetPrompts(EnhancedInputAction, InputDeviceKind?, JoypadStyle?)"/>).</summary>
     public string GetPromptText(EnhancedInputAction action, InputDeviceKind? kind = null, string separator = " / ")
-        => string.Join(separator, GetPrompts(action, kind).ConvertAll(p => p.Text));
+        => string.Join(separator, ReadPrompts(action, kind).ConvertAll(p => p.Text));
 
     private PromptIconSet _promptIcons;
 
@@ -361,7 +371,7 @@ internal partial class InputPlayer
     {
         var icons = PromptIcons;
         if (icons == null) return null;
-        var prompts = GetPrompts(action, kind);
+        var prompts = ReadPrompts(action, kind);
         return prompts.Count == 0 ? null : icons.GetIcon(prompts[0]);
     }
 
@@ -371,7 +381,7 @@ internal partial class InputPlayer
     /// </summary>
     public string GetPromptBBCode(EnhancedInputAction action, InputDeviceKind? kind = null, string separator = " / ", int height = 0)
     {
-        var prompts = GetPrompts(action, kind);
+        var prompts = ReadPrompts(action, kind);
         var icons = PromptIcons;
         if (icons != null) return icons.ToBBCode(prompts, separator, height);
         return string.Join(separator, prompts.ConvertAll(p => $"[b]{PromptIconSet.Escape(p.Text)}[/b]"));

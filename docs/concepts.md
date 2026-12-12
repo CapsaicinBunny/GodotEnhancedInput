@@ -167,10 +167,15 @@ simply continue, and one-shots do not fire — closing a menu with Esc does not 
 the context (a vehicle, a menu, a cutscene). Handles are counted: if two scopes push the same context, it
 stays active until both handles are disposed. Pushing a context that is already active shares it and keeps its
 priority and options; when the push asked for others, the handle's `Conflict` says which, and
-`user.SetContextPriority(context, priority)` changes the shared priority on purpose.
+`user.SetContextPriority(context, priority)` changes the shared priority on purpose. A priority or options left out
+(`null`) ask for nothing; options given ask for exactly those, so `new ContextOptions()` (in GDScript `{}`) asks for
+the defaults and conflicts with an activation that ignores held sources. `Conflict` is the push's result and stays as
+it was: settling the priority later does not clear it.
 `SwitchContext(handle, to)` releases one hold and takes another in one change. The operations that end an
 activation for every holder carry it in their names: `ForceRemoveContext(context)`,
-`ForceSwitchContext(from, to)` and `ClearAllContexts()`; the handles they end become inactive. Context changes
+`ForceSwitchContext(from, to)` and `ClearAllContexts()`; the handles they end become inactive.
+`ForceSwitchContext(context, context)` restarts a context: every hold on it ends (its actions are cut off) and the
+handle returned holds a new activation, at the priority and with the options given. Context changes
 take effect together at the next tick (or the next step, when made from a callback), so there is never
 a frame with a half-switched set.
 

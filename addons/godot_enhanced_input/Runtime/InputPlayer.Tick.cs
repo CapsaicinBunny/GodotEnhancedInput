@@ -563,7 +563,7 @@ internal partial class InputPlayer
             return;
         }
 
-        var source = EffectiveSource(resolved);
+        var source = EffectiveSource(resolved, out _);
         if (source != null && source.Kind == SourceKind.Composite && source.FindPartCycle() is { } cycle)
         {
             // A composite holding itself would never finish reading: the binding reads nothing (the validator reports it).
@@ -720,6 +720,7 @@ internal partial class InputPlayer
             if (_states.Remove(action, out var state))
             {
                 _dormantStates.Add(action, state);
+                StateSetVersion++;
                 RetireIntoFrames(action, state);
             }
         _retiredActions.Clear();

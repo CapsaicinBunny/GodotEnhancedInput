@@ -89,6 +89,12 @@ public class BindingEditingCoverageTests
         var withInput = Make.Bind(Make.Action("combo"), Key.C, Make.Macro(new[] { Make.Step(a), Make.Step(b) }));
         BindingEditing.IsMacro(withInput).Should().BeFalse("a macro has no input of its own");
         BindingEditing.IsMacro(Make.Bind(Make.Action("plain"), (InputSource)null)).Should().BeFalse();
+
+        var group = new TriggerGroup();
+        group.Triggers.Add(Make.Macro(new[] { Make.Step(a), Make.Step(b) }));
+        var grouped = Make.Bind(Make.Action("combo"), (InputSource)null, group);
+        BindingEditing.IsMacro(grouped).Should().BeTrue("a macro inside a trigger group is a macro");
+        BindingEditing.MacroType(grouped).Should().Be("Sequence macro");
     }
 
     [Fact]
@@ -101,6 +107,7 @@ public class BindingEditingCoverageTests
 
         BindingEditing.ActionsIn(new[] { context, Make.Context("D", Make.Bind(alpha, Key.Z)) }).Should().Equal(alpha, beta);
         BindingEditing.ActionsIn(Array.Empty<EnhancedInputMappingContext>()).Should().BeEmpty();
+        BindingEditing.ActionsIn(null).Should().BeEmpty("no contexts list no actions");
     }
 
     [Fact]

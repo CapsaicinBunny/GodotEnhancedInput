@@ -516,11 +516,11 @@ internal partial class InputPlayer : Node, ISourceReader
     /// Activates a context with a priority (higher is evaluated first; ties go to the most recently
     /// added); without one, at the context's <see cref="EnhancedInputMappingContext.DefaultPriority"/>, as
     /// activating it by name does (an explicit 0 stays 0). Adding a context that is already active updates its
-    /// priority and options. A context added this way stays active until <see cref="ForceRemoveContext"/>, even when
-    /// handles from <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/> that share it are disposed.
+    /// priority and options (without options, to the defaults). A context added this way stays active until <see cref="ForceRemoveContext"/>, even when
+    /// handles from <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/> that share it are disposed.
     /// </summary>
-    public void AddContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
-        => AddContextCore(context, PriorityOf(context, priority), options, direct: true);
+    public void AddContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions? options = null)
+        => AddContextCore(context, PriorityOf(context, priority), options ?? default, direct: true);
 
     /// <summary>The priority a context is activated at: the one given, else the context's default.</summary>
     internal static int PriorityOf(EnhancedInputMappingContext context, int? priority) => priority ?? context?.DefaultPriority ?? 0;
@@ -584,7 +584,7 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>
-    /// Deactivates a context, whoever activated it: handles from <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/> that held it
+    /// Deactivates a context, whoever activated it: handles from <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/> that held it
     /// become inactive (disposing them later does nothing). Its actions finish normally on the next
     /// tick. Returns false if it was not active.
     /// </summary>
@@ -655,6 +655,7 @@ internal partial class InputPlayer : Node, ISourceReader
     {
         _actionsByName.Clear();
         _actionsById.Clear();
+        _actionsByFormerId.Clear();
         _actionsByOwnName.Clear();
         _ambiguousActionNames.Clear();
         foreach (var entry in _entries)
@@ -671,6 +672,7 @@ internal partial class InputPlayer : Node, ISourceReader
     // A user's lookup (api-proposal.md §2.3): an exact id (or former id) first, then a name; a name two actions share is
     // ambiguous. Kept beside the players' index, which takes the first match of any of them.
     private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsById = new(StringComparer.Ordinal);
+    private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsByFormerId = new(StringComparer.Ordinal);
     private readonly System.Collections.Generic.Dictionary<string, EnhancedInputAction> _actionsByOwnName = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ambiguousActionNames = new(StringComparer.Ordinal);
 
@@ -679,7 +681,8 @@ internal partial class InputPlayer : Node, ISourceReader
     {
         ambiguous = false;
         if (string.IsNullOrEmpty(key)) return null;
-        if (_actionsById.TryGetValue(key, out var byId)) return byId;
+        // An exact id wins over a former id wherever either was indexed (InputUser.Lookup's order).
+        if (_actionsById.TryGetValue(key, out var byId) || _actionsByFormerId.TryGetValue(key, out byId)) return byId;
         ambiguous = _ambiguousActionNames.Contains(key);
         return !ambiguous && _actionsByOwnName.TryGetValue(key, out var byName) ? byName : null;
     }
@@ -697,7 +700,7 @@ internal partial class InputPlayer : Node, ISourceReader
         foreach (var former in action.FormerIds)
         {
             if (string.IsNullOrEmpty(former)) continue;
-            _actionsById.TryAdd(former, action);
+            _actionsByFormerId.TryAdd(former, action);
             _actionsByName.TryAdd(former, action);
         }
     }

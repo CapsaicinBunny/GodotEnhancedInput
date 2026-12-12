@@ -103,17 +103,9 @@ public partial class DeadzoneModifier : InputModifier
         => Mathf.Clamp((memory?.Previous4.Z ?? 0f) * Margin, MinDeadzone, Mathf.Max(MinDeadzone, MaxDeadzone));
 
     /// <inheritdoc/>
-    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
-    {
-        if (_adaptive) return ApplyAdaptive(value, context);
-        var result = ApplyFixed(new Vector4(value.X, value.Y, value.Z, 0f), LowerOf(context));
-        return new Vector3(result.X, result.Y, result.Z);
-    }
-
-    /// <inheritdoc/>
     public override Vector4 Apply(Vector4 value, in ModifierContext context)
     {
-        if (_adaptive) return base.Apply(value, context);   // a stick: X and Y, the rest passes through
+        if (_adaptive) return base.Apply(value, context);   // a stick: X and Y (ApplyXyz), the rest passes through
         float lower = LowerOf(context);
         if (context.Kind == ActionValueKind.Quaternion)
         {
@@ -126,7 +118,7 @@ public partial class DeadzoneModifier : InputModifier
         return ApplyFixed(value, lower);
     }
 
-    // The fixed (not adaptive) deadzone, axial or radial: a three-component value comes with W zero, which stays zero.
+    // The fixed (not adaptive) deadzone, axial or radial, on all four components (W stays zero for fewer).
     private Vector4 ApplyFixed(Vector4 value, float lower)
     {
         if (Shape == DeadzoneShape.Axial)
@@ -149,7 +141,8 @@ public partial class DeadzoneModifier : InputModifier
         return Mathf.Sign(v) * scaled;
     }
 
-    private Vector3 ApplyAdaptive(Vector3 value, in ModifierContext context)
+    // The adaptive deadzone, reached only through base.Apply: Apply handles the fixed one itself.
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         var m = context.Memory;   // Previous4: (centre x, centre y, jitter, rest time) · Previous: last reading
         var v = new Vector2(value.X, value.Y);

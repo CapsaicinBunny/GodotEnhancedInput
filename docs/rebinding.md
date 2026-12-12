@@ -182,9 +182,11 @@ looks like this:
 Each player has its own profile (`user.Profiles.Current`, never null). Assign a different `InputProfile`
 to switch presets.
 
-A profile owns its overrides. `SetOverride` stores a copy of the source it is given, and `TryGetOverride`, a slot's
-`CurrentSource` and `GetEffectiveSource` hand out copies: changing one changes nothing until it is stored again with
-`SetOverride` or a rebind, which raises `Changed` and rebuilds the bindings. Users that are given the same
+A profile owns its overrides. `SetOverride` stores a copy of the source it is given, and everything that hands one
+out gives a copy: `TryGetOverride`, a slot's `CurrentSource`, `GetEffectiveSource`, `Layouts.ResolveEffectiveBinding`,
+the sources of `FindConflicts` and of a `RebindResult`'s conflicts, and a prompt's `Source` (`Prompts.List`). Changing
+one changes nothing until it is stored again with `SetOverride` or a rebind, which raises `Changed` and rebuilds the
+bindings. A source the game authored (a binding's, a layout's) is handed out as it is: it is the game's own resource. Users that are given the same
 `InputProfile` share its rebinds on purpose (one player on two users, a couch profile); give each user its own
 profile otherwise.
 

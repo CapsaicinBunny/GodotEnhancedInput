@@ -202,7 +202,7 @@ public class ModifierAuthoringTests
     /// <summary>The modifiers documented (modifiers.md, "Four components") as leaving W of a 4D value as it is.</summary>
     private static readonly Type[] LeaveW =
     {
-        typeof(AccelerationModifier), typeof(AntiDeadzoneModifier), typeof(CalibrationModifier), typeof(ClampModifier),
+        typeof(AccelerationModifier), typeof(CalibrationModifier), typeof(ClampModifier),
         typeof(GyroCalibrationModifier), typeof(HysteresisModifier), typeof(IntegrateModifier), typeof(PointerSpaceModifier),
         typeof(QuantizeModifier), typeof(RemapModifier), typeof(SensitivityModifier), typeof(SmoothingModifier),
         typeof(ViewRelativeModifier), typeof(WorldAxesModifier),
@@ -212,7 +212,7 @@ public class ModifierAuthoringTests
     private static readonly Type[] ChangeW =
     {
         typeof(ScaleModifier), typeof(NegateModifier), typeof(CurveModifier), typeof(NormalizeModifier), typeof(RotationOffsetModifier),
-        typeof(DeadzoneModifier), typeof(DifferentiateModifier), typeof(SpringDamperModifier), typeof(LatchModifier),
+        typeof(DeadzoneModifier), typeof(AntiDeadzoneModifier), typeof(DifferentiateModifier), typeof(SpringDamperModifier), typeof(LatchModifier),
         typeof(CombineModifier), typeof(BranchModifier), typeof(RotationConvertModifier), typeof(SwizzleModifier),
     };
 

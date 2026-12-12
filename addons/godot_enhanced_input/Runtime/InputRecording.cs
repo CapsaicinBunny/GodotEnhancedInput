@@ -258,7 +258,9 @@ public sealed class InputRecording
                 GD.PushWarning("[GodotEnhancedInput] Not an input recording (no \"ticks\").");
                 return null;
             }
-            int format = (int?)root["format"] ?? 1;   // no number: taken as the first format
+            // No number: taken as the first format. A whole number may be written as 3.0 (GDScript's JSON).
+            int format = root["format"] is not { } formatNode ? 1
+                : JsonIO.TryWholeNumber(formatNode, out int written) ? written : throw new FormatException("the format is not a whole number");
             if (format != FormatVersion)
             {
                 string age = format > FormatVersion ? "newer" : "older";

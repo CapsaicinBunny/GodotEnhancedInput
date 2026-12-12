@@ -220,16 +220,6 @@ public sealed class InputProfile
         return root.ToJsonString(JsonIO.Indented);
     }
 
-    // A whole number written as 1 or 1.0 (GDScript's JSON writes every number as a float).
-    private static bool TryWholeNumber(JsonValue value, out int number)
-    {
-        number = 0;
-        if (value.TryGetValue(out number)) return true;
-        if (!value.TryGetValue(out double d) || !double.IsFinite(d) || d != Math.Floor(d) || d < int.MinValue || d > int.MaxValue) return false;
-        number = (int)d;
-        return true;
-    }
-
     /// <summary>
     /// Reads a profile from JSON text. Returns null when the text is not a profile or was written by a
     /// newer format. Malformed entries are skipped and reported through <paramref name="warnings"/>.
@@ -244,7 +234,7 @@ public sealed class InputProfile
         try { root = JsonNode.Parse(text ?? string.Empty); }
         catch (JsonException e) { warnings?.Add($"not JSON: {e.Message}"); return null; }
 
-        if (root is not JsonObject obj || obj["format"] is not JsonValue formatValue || !TryWholeNumber(formatValue, out var format))
+        if (root is not JsonObject obj || !JsonIO.TryWholeNumber(obj["format"], out var format))
         {
             warnings?.Add("not an input profile (no format number)");
             return null;
@@ -292,20 +282,25 @@ public sealed class InputProfile
         return profile;
     }
 
-    /// <summary>Writes the profile to a file (folders are created). <c>user://</c> paths work. An empty path or one without a file name is <see cref="Error.InvalidParameter"/>.</summary>
+    /// <summary>Writes the profile to a file (folders are created). <c>user://</c> paths work. A blank path (empty or only white space) or one without a file name is <see cref="Error.InvalidParameter"/>.</summary>
     public Error Save(string path)
     {
-        if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(path.GetFile())) return Error.InvalidParameter;
+        if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(path.GetFile())) return Error.InvalidParameter;
         // Written to a temporary file, then moved over the old one, so a crash never leaves half a profile.
         return TextFiles.Write(path, ToJson(), atomic: true);
     }
 
-    /// <summary>Reads a profile file, or returns null if it is missing or unreadable (warnings are pushed to Godot's log).</summary>
+    /// <summary>Reads a profile file, or returns null if it is missing or unreadable, or the path is blank (warnings are pushed to Godot's log).</summary>
     public static InputProfile Load(string path) => Load(path, null, out _);
 
     // Load, saying how it went and keeping what it warned about.
     internal static InputProfile Load(string path, List<string> warnings, out ProfileLoadStatus status)
     {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            status = ProfileLoadStatus.InvalidName;   // no file can have it, as Save refuses it: nothing to look for
+            return null;
+        }
         var read = TextFiles.Read(path, out var text);
         if (read == Error.FileNotFound)
         {

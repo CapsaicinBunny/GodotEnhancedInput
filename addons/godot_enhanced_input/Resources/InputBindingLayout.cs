@@ -51,8 +51,16 @@ public readonly struct ResolvedBinding
     /// <summary>The layout the binding exists in only (it was added there), or null when it is the context's own.</summary>
     public InputBindingLayout AddedBy { get; init; }
 
-    /// <summary>Whether anything differs from the binding itself (overridden here or above, or added by a layout).</summary>
-    public bool IsChanged => Overridden != BindingOverrideFields.None || Inherited != BindingOverrideFields.None || AddedBy != null;
+    /// <summary>
+    /// Whether the user's profile rebinds it: <see cref="Source"/> is then the profile's override (a copy; null for a
+    /// cleared slot) and <see cref="PromptGlyph"/> null (a rebound input shows its own glyph). Only a fully resolved
+    /// binding (<see cref="InputUserLayouts.ResolveEffectiveBinding"/>) can be rebound; a layout's resolution
+    /// (<see cref="InputUserLayouts.ResolveBinding"/>) comes before the profile and never is.
+    /// </summary>
+    public bool IsRebound { get; init; }
+
+    /// <summary>Whether anything differs from the binding itself (overridden here or above, added by a layout, or rebound).</summary>
+    public bool IsChanged => Overridden != BindingOverrideFields.None || Inherited != BindingOverrideFields.None || AddedBy != null || IsRebound;
 }
 
 /// <summary>A problem in a configuration's layouts (see <see cref="InputBindingLayout.Validate"/>).</summary>

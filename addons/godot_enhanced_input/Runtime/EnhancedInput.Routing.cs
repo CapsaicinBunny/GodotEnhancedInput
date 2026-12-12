@@ -457,7 +457,13 @@ public partial class EnhancedInput
         if (!HasUsers) return null;
         var targets = new List<UserState>();
         DeviceTargets(device, targets);
-        foreach (var state in targets) CutOff(state, device, reason);
+        foreach (var state in targets)
+        {
+            // Haptics do not come back with the device: effects for every device of the user's leave it out from now on
+            // (the ones aimed at it end with its cut).
+            if (reason == InputEndReason.DeviceDisconnected) state.Runtime?.LeaveOutOfHaptics(device);
+            CutOff(state, device, reason);
+        }
         return targets;
     }
 
