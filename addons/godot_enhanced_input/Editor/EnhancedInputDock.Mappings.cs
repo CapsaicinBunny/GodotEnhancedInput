@@ -51,28 +51,19 @@ public partial class EnhancedInputDock
         titleRow.AddChild(_ui.MutedLabel("Select a binding to edit its processing chain and prompt glyphs.", small: true));
         center.AddChild(titleRow);
 
-        _bindings = new Tree
-        {
-            Columns = 3, ColumnTitlesVisible = true, HideRoot = true, SelectMode = Tree.SelectModeEnum.Row,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
-            DropModeFlags = (int)(Tree.DropModeFlagsEnum.OnItem | Tree.DropModeFlagsEnum.Inbetween),
-            TooltipText = "Mappings are grouped by action. Drag an input into another action's group to give it that action, or onto a mapping context to move it there; drag an action's row to move all its inputs. Drop an action file (or an Actions row) on a mapping to set its action, or on a mapping context or action to add a mapping. Delete removes the selected mapping.",
-        };
+        _bindings = DockUi.Table(Tree.SelectModeEnum.Row, "Context / Action / Binding", "Input path & prompt preview", "Modifiers & triggers");
+        _bindings.SizeFlagsHorizontal = _bindings.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _bindings.DropModeFlags = (int)(Tree.DropModeFlagsEnum.OnItem | Tree.DropModeFlagsEnum.Inbetween);
+        _bindings.TooltipText = "Mappings are grouped by action. Drag an input into another action's group to give it that action, or onto a mapping context to move it there; drag an action's row to move all its inputs. Drop an action file (or an Actions row) on a mapping to set its action, or on a mapping context or action to add a mapping. Delete removes the selected mapping.";
         _bindings.SetDragForwarding(
             Callable.From<Vector2, Variant>(GetMappingDragData),
             Callable.From<Vector2, Variant, bool>(CanDropOnMappings),
             Callable.From<Vector2, Variant>(DropOnMappings));
-        _bindings.SetColumnTitle(0, "Context / Action / Binding");
-        _bindings.SetColumnTitle(1, "Input path & prompt preview");
-        _bindings.SetColumnTitle(2, "Modifiers & triggers");
-        for (int c = 0; c < 3; c++) _bindings.SetColumnTitleAlignment(c, HorizontalAlignment.Left);
         _bindings.SetColumnExpandRatio(0, 2);
         _bindings.SetColumnExpandRatio(1, 3);
         _bindings.SetColumnExpandRatio(2, 2);
         _bindings.AddThemeConstantOverride("icon_max_width", 0);
-        _bindings.AddThemeStyleboxOverride("panel", _ui.Box(_ui.Surface, _ui.Line, radius: 5));
-        _bindings.AddThemeStyleboxOverride("selected", _ui.Box(_ui.Selection, radius: 0));
-        _bindings.AddThemeStyleboxOverride("selected_focus", _ui.Box(_ui.Selection, _ui.Accent with { A = 0.5f }, radius: 0));
+        _ui.FrameTable(_bindings);
         _bindings.ItemSelected += OnBindingSelected;
         _bindings.ItemActivated += OnMappingActivated;
         _bindings.ItemCollapsed += item =>

@@ -56,13 +56,9 @@ public partial class EnhancedInputDock
         view.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         timelineBody.AddChild(view);
         center.AddChild(_ui.Section("Evaluation events", out var eventsBody, padded: false));
-        parts.Events = new Tree { Name = key + "Events", Columns = 5, ColumnTitlesVisible = true, HideRoot = true, CustomMinimumSize = new Vector2(0, _ui.Px(180)), SelectMode = Tree.SelectModeEnum.Row };
-        string[] titles = { "Time", "Action", "Phase", "Value", "Events" };
-        for (int c = 0; c < titles.Length; c++)
-        {
-            parts.Events.SetColumnTitle(c, titles[c]);
-            parts.Events.SetColumnTitleAlignment(c, HorizontalAlignment.Left);
-        }
+        parts.Events = DockUi.Table(Tree.SelectModeEnum.Row, "Time", "Action", "Phase", "Value", "Events");
+        parts.Events.Name = key + "Events";
+        parts.Events.CustomMinimumSize = new Vector2(0, _ui.Px(180));
         parts.Events.SetColumnExpandRatio(3, 2);
         parts.Events.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
         eventsBody.AddChild(parts.Events);
