@@ -639,11 +639,6 @@ public sealed class InputCapture
     /// <summary>Saves the log: CSV when the path ends in ".csv", JSON otherwise.</summary>
     public Error Save(string path, string filter = null)
     {
-        var folder = path.GetBaseDir();
-        if (!string.IsNullOrEmpty(folder)) DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(folder));
-        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
-        if (file == null) return FileAccess.GetOpenError();
-        file.StoreString(path.EndsWith(".csv", StringComparison.OrdinalIgnoreCase) ? ToCsv(filter) : ToJson(filter));
-        return Error.Ok;
+        return TextFiles.Write(path, path.EndsWith(".csv", StringComparison.OrdinalIgnoreCase) ? ToCsv(filter) : ToJson(filter));
     }
 }

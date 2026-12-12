@@ -126,13 +126,7 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
         if (profiler == null) return (int)Error.DoesNotExist;
         if (string.IsNullOrEmpty(path)) return (int)Error.Ok;
         // Written beside the target, then renamed over it: a crash mid-write never leaves a half-written profile.
-        string temporary = path + ".tmp";
-        using (var file = FileAccess.Open(temporary, FileAccess.ModeFlags.Write))
-        {
-            if (file == null) return (int)FileAccess.GetOpenError();
-            file.StoreString(profiler.ToJson());
-        }
-        return (int)DirAccess.RenameAbsolute(temporary, path);
+        return (int)TextFiles.Write(path, profiler.ToJson(), atomic: true);
     }
 
     /// <summary>GDScript: starts the hardware monitor.</summary>

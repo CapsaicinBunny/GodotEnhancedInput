@@ -53,19 +53,13 @@ public partial class TouchLayout : Resource
     /// <summary>Saves the layout as JSON (e.g. under user://).</summary>
     public Error SaveJson(string path)
     {
-        var folder = path.GetBaseDir();
-        if (!string.IsNullOrEmpty(folder)) DirAccess.MakeDirRecursiveAbsolute(ProjectSettings.GlobalizePath(folder));
-        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
-        if (file == null) return FileAccess.GetOpenError();
-        file.StoreString(ToJson());
-        return Error.Ok;
+        return TextFiles.Write(path, ToJson());
     }
 
     /// <summary>Loads a layout saved with <see cref="SaveJson"/>, or returns null.</summary>
     public static TouchLayout LoadJson(string path)
     {
-        if (!FileAccess.FileExists(path)) return null;
-        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
-        return file == null ? null : FromJson(file.GetAsText());
+        var text = TextFiles.ReadOrNull(path);
+        return text == null ? null : FromJson(text);
     }
 }
