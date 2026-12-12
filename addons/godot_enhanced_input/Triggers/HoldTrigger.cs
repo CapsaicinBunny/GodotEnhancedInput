@@ -37,6 +37,14 @@ public partial class HoldTrigger : InputTrigger
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
         => FireOnRelease ? UpdateRelease(context, actuated, wasActuated) : UpdateHold(context, actuated);
 
+    /// <inheritdoc/>
+    public override bool TryGetProgress(in TriggerContext context, out TriggerProgress progress)
+    {
+        // Held so far, of the hold (with Fire On Release, of the charge that a release fires).
+        progress = new TriggerProgress(context.Memory.Timer, Scaled(context, HoldSeconds, HoldTimeScaleSetting));
+        return true;
+    }
+
     private TriggerPhase UpdateHold(in TriggerContext context, bool actuated)
     {
         var memory = context.Memory;

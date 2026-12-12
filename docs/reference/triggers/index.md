@@ -21,4 +21,5 @@ Use these resources on a binding, on an action, or in a Trigger sequence step. T
 - [TapTrigger](TapTrigger.md)
 - [ThresholdTrigger](ThresholdTrigger.md)
 - [ToggleTrigger](ToggleTrigger.md)
+- [TriggerProgress](TriggerProgress.md)
 - [TriggerSet](TriggerSet.md)

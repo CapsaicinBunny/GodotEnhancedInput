@@ -244,7 +244,7 @@ public partial class InputUIAdapter : Node
     /// <summary>
     /// A UI context for <paramref name="navigate"/>, <paramref name="submit"/>, <paramref name="cancel"/> and
     /// <paramref name="scroll"/> (each may be null): arrows and the left stick and D-pad navigate, with a repeat
-    /// (0.4 s, then every 0.1 s); Enter, keypad Enter and the pad's south button submit; Escape and the east button
+    /// (0.4 s, then every 0.1 s, skipping the steps a long frame missed); Enter, keypad Enter and the pad's south button submit; Escape and the east button
     /// cancel; the right stick scrolls. It blocks lower-priority contexts, so gameplay stays quiet while it is held.
     /// </summary>
     public static EnhancedInputMappingContext CreateContext(EnhancedInputAction navigate, EnhancedInputAction submit,
@@ -253,7 +253,8 @@ public partial class InputUIAdapter : Node
         var context = EnhancedInputMappingContext.Create("ui");
         context.BlockLowerPriority = true;
         context.DefaultPriority = 100;
-        PulseTrigger Repeat() => new() { InitialDelaySeconds = 0.4f, IntervalSeconds = 0.1f };
+        // After a long frame a menu moves one step, not the steps it missed (MissedPulses.Skip).
+        PulseTrigger Repeat() => new() { InitialDelaySeconds = 0.4f, IntervalSeconds = 0.1f, MissedPulses = MissedPulses.Skip };
         if (navigate != null)
         {
             context.Bindings.Add(ActionBinding.Create(navigate, InputSource.ForKeyAxis2D(Key.Up, Key.Down, Key.Left, Key.Right), Repeat()));

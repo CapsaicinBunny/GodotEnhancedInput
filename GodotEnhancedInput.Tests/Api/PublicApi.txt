@@ -624,6 +624,7 @@ class GodotEnhancedInput.BufferTrigger : GodotEnhancedInput.InputTrigger
   protected override GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
   public .ctor()
   public float BufferSeconds { get; set; }
+  public override bool TryGetProgress(in GodotEnhancedInput.TriggerContext context, out GodotEnhancedInput.TriggerProgress progress)
 class GodotEnhancedInput.CalibrationModifier : GodotEnhancedInput.InputModifier
   public .ctor()
   public Godot.Vector3 Center { get; set; }
@@ -1118,6 +1119,7 @@ class GodotEnhancedInput.CooldownTrigger : GodotEnhancedInput.InputTrigger
   public float CooldownSeconds { get; set; }
   public override GodotEnhancedInput.TriggerRole Role { get; }
   public override bool ReadsOtherActions { get; }
+  public override bool TryGetProgress(in GodotEnhancedInput.TriggerContext context, out GodotEnhancedInput.TriggerProgress progress)
 enum GodotEnhancedInput.CrossingDirection : int
   Rising = 0
   Falling = 1
@@ -1712,6 +1714,7 @@ class GodotEnhancedInput.DwellTrigger : GodotEnhancedInput.InputTrigger
   public bool Repeat { get; set; }
   public float DwellSeconds { get; set; }
   public float Radius { get; set; }
+  public override bool TryGetProgress(in GodotEnhancedInput.TriggerContext context, out GodotEnhancedInput.TriggerProgress progress)
 class GodotEnhancedInput.EndNode : GodotEnhancedInput.SequenceNode
   public .ctor()
   public override GodotEnhancedInput.NodeResult Update(in GodotEnhancedInput.SequenceContext context, GodotEnhancedInput.NodeRun run)
@@ -2124,6 +2127,7 @@ class GodotEnhancedInput.HoldTrigger : GodotEnhancedInput.InputTrigger
   public bool OneShot { get; set; }
   public float HoldSeconds { get; set; }
   public float MaxSeconds { get; set; }
+  public override bool TryGetProgress(in GodotEnhancedInput.TriggerContext context, out GodotEnhancedInput.TriggerProgress progress)
 class GodotEnhancedInput.HysteresisModifier : GodotEnhancedInput.InputModifier
   public .ctor()
   public float Band { get; set; }
@@ -3206,6 +3210,7 @@ abstract class GodotEnhancedInput.InputTrigger : Godot.Resource
   public virtual GodotEnhancedInput.TriggerRole Role { get; }
   public virtual bool ReadsOtherActions { get; }
   public virtual bool SupportsFieldTargeting { get; }
+  public virtual bool TryGetProgress(in GodotEnhancedInput.TriggerContext context, out GodotEnhancedInput.TriggerProgress progress)
 class GodotEnhancedInput.InputUIAdapter : Godot.Node
   protected void EmitSignalCanceled()
   protected void EmitSignalFocusChanged(Godot.Control control)
@@ -3254,6 +3259,7 @@ delegate GodotEnhancedInput.InputUIAdapter.SubmittedEventHandler(Godot.Control c
 sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public .ctor()
   public Godot.Collections.Array get_all_states()
+  public Godot.Collections.Array get_trigger_progress(Godot.Variant action)
   public Godot.Collections.Array<GodotEnhancedInput.EnhancedInputMappingContext> get_contexts()
   public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_owned_devices()
   public Godot.Collections.Array<GodotEnhancedInput.InputDeviceInfo> get_usable_devices()
@@ -3360,6 +3366,7 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.EnhancedInputMappingContext> Contexts { get; }
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputDeviceInfo> GetOwnedDevices()
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputDeviceInfo> GetUsableDevices()
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.TriggerProgress> GetTriggerProgress(GodotEnhancedInput.EnhancedInputAction action)
   public T Read<T>(GodotEnhancedInput.EnhancedInputAction action)
   public bool ConsumeTriggered(GodotEnhancedInput.EnhancedInputAction action, double withinSeconds = 0)
   public bool EmitActionSignals { get; set; }
@@ -3428,6 +3435,7 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public event System.Action<GodotEnhancedInput.SequenceEventArgs> SequenceEventRaised
   public float get_axis(Godot.Variant action)
   public float get_float(Godot.Variant action)
+  public int GetTriggerProgress(GodotEnhancedInput.EnhancedInputAction action, System.Collections.Generic.List<GodotEnhancedInput.TriggerProgress> into)
   public int get_int(Godot.Variant action)
   public int get_phase(Godot.Variant action)
   public int? GetContextPriority(GodotEnhancedInput.EnhancedInputMappingContext context)
@@ -4063,6 +4071,9 @@ sealed class GodotEnhancedInput.MidiInputBackend : GodotEnhancedInput.InputBacke
   public static string DrumName(int note)
   public static string NameOf(string control)
   public static string NoteName(int note)
+enum GodotEnhancedInput.MissedPulses : int
+  CatchUp = 0
+  Skip = 1
 readonly struct GodotEnhancedInput.ModifierContext
   public .ctor(GodotEnhancedInput.ActionValueKind kind, double delta, GodotEnhancedInput.ModifierMemory memory, GodotEnhancedInput.ValueNature nature = 0)
   public GodotEnhancedInput.ActionEvents GetEvents(GodotEnhancedInput.EnhancedInputAction action)
@@ -4426,10 +4437,12 @@ class GodotEnhancedInput.PropertyHelpBar : Godot.PanelContainer
 class GodotEnhancedInput.PulseTrigger : GodotEnhancedInput.InputTrigger
   protected override GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
   public .ctor()
+  public GodotEnhancedInput.MissedPulses MissedPulses { get; set; }
   public bool TriggerOnStart { get; set; }
   public float InitialDelaySeconds { get; set; }
   public float IntervalSeconds { get; set; }
   public int MaxPulses { get; set; }
+  public override bool TryGetProgress(in GodotEnhancedInput.TriggerContext context, out GodotEnhancedInput.TriggerProgress progress)
 enum GodotEnhancedInput.QuantizeMode : int
   Steps = 0
   Directions = 1
@@ -5130,6 +5143,7 @@ class GodotEnhancedInput.TapTrigger : GodotEnhancedInput.InputTrigger
   public float MaxDistance { get; set; }
   public float TapSeconds { get; set; }
   public int Taps { get; set; }
+  public override bool TryGetProgress(in GodotEnhancedInput.TriggerContext context, out GodotEnhancedInput.TriggerProgress progress)
 class GodotEnhancedInput.ThresholdTrigger : GodotEnhancedInput.InputTrigger
   protected override GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
   public .ctor()
@@ -5327,6 +5341,19 @@ enum GodotEnhancedInput.TriggerPhase : int
   Idle = 0
   Ongoing = 1
   Triggered = 2
+readonly struct GodotEnhancedInput.TriggerProgress
+  public .ctor(double elapsed, double duration, int count = 0, int target = 0)
+  public GodotEnhancedInput.ActionBinding Binding { get; }
+  public GodotEnhancedInput.EnhancedInputMappingContext Context { get; }
+  public GodotEnhancedInput.InputTrigger Trigger { get; }
+  public GodotEnhancedInput.TriggerPhase Phase { get; }
+  public double Duration { get; }
+  public double Elapsed { get; }
+  public double Fraction { get; }
+  public double Remaining { get; }
+  public int Count { get; }
+  public int Target { get; }
+  public override string ToString()
 struct GodotEnhancedInput.TriggerResistance
   public GodotEnhancedInput.TriggerResistance Scaled(float k)
   public GodotEnhancedInput.TriggerResistanceMode Mode

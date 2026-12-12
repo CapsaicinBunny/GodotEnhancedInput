@@ -133,6 +133,8 @@ public sealed class InputUIAdapterTests
         var cancel = Make.Action("ui_ctx_cancel");
         var context = InputUIAdapter.CreateContext(navigate, submit, cancel);
         context.BlockLowerPriority.Should().BeTrue();
+        context.Bindings.Where(b => b.Action == navigate).Should().OnlyContain(b => b.Triggers.OfType<PulseTrigger>().Single().MissedPulses == MissedPulses.Skip,
+            "a menu moves one step after a long frame");
 
         var root = new VBoxContainer();
         root.AddChild(new Button { Text = "Resume" });

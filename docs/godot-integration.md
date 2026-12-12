@@ -136,7 +136,8 @@ other's focus. Repeat comes from the bindings: give `Navigate` a `PulseTrigger`,
 **Gameplay while the menu is open.** Give the adapter a `Context`; it holds it on the user while active, at
 `ContextPriority` (100), ignoring keys already held when it opens. A context with *Block Lower Priority* keeps
 gameplay quiet until the menu closes. `InputUIAdapter.CreateContext(navigate, submit, cancel, scroll)` makes one:
-arrows, the left stick and the D-pad navigate with a repeat (0.4 s, then every 0.1 s); Enter and the south button
+arrows, the left stick and the D-pad navigate with a repeat (0.4 s, then every 0.1 s, and after a long frame one
+step rather than the steps it missed); Enter and the south button
 submit; Escape and the east button cancel; the right stick scrolls.
 
 # [C#](#tab/csharp)
