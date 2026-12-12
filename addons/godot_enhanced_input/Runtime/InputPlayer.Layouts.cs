@@ -59,6 +59,7 @@ internal partial class InputPlayer
             MigrateFormerRebindIds(GetKnownContexts());
         });
         _planDirty = true;
+        InvalidatePrompts();
         _planChangeReason = InputEndReason.LayoutChanged;
         _layoutSwitched = true;
         EmitSignal(SignalName.BindingsChanged);

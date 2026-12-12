@@ -141,6 +141,7 @@ internal partial class InputPlayer
         EndTick();   // injections made during the tick (fire-action markers included) become the next tick's
         EndTickRecording();
         UpdateHaptics(frameDelta);
+        RaisePromptsChanged();   // once, after everything the tick changed
     }
 
     /// <summary>
@@ -305,7 +306,11 @@ internal partial class InputPlayer
     /// binding, source, modifier list or trigger list in place while its context is active (adding or
     /// removing bindings, contexts, rebinding and mode changes are noticed on their own).
     /// </summary>
-    public void RefreshBindings() => _planDirty = true;
+    public void RefreshBindings()
+    {
+        _planDirty = true;
+        InvalidatePrompts();
+    }
 
     /// <summary>How many times the active bindings were compiled (for profiling and tests).</summary>
     public int PlanCompileCount { get; private set; }
@@ -335,6 +340,7 @@ internal partial class InputPlayer
     private void CompilePlan()
     {
         _planDirty = false;
+        InvalidatePrompts();   // also edits to active contexts and layouts, which are seen only here
         _replacedReason = _layoutSwitched ? InputEndReason.LayoutChanged : InputEndReason.BindingChanged;
         _layoutSwitched = false;
         _layoutSignature = _layout?.Signature ?? 0;

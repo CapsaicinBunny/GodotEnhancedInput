@@ -128,7 +128,7 @@ public partial class EnhancedInput
         device.Profile = FindProfile(name, guid);
         device.Role = device.Profile?.Role ?? GuessCustomRole(deviceType, name);
         if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: a handler finds the device its users'
-        EmitSignal(SignalName.DeviceConnectionChanged, device, true);
+        RaiseDeviceConnectionChanged(device, true);
         if (reconnect) DeviceCame(device);
         return device;
     }
@@ -165,7 +165,7 @@ public partial class EnhancedInput
         var losers = DeviceGoing(device, InputEndReason.DeviceDisconnected);
         device.IsDeviceConnected = false;
         if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: no user drives the device any more
-        EmitSignal(SignalName.DeviceConnectionChanged, device, false);
+        RaiseDeviceConnectionChanged(device, false);
         DeviceGone(device, losers);
     }
 

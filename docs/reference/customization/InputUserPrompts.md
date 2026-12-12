@@ -4,6 +4,14 @@ A user's prompts (api-proposal.md §2.3, module "Prompts"): what to show for an 
 
 [Generated API reference](xref:GodotEnhancedInput.InputUserPrompts).
 
+## Refreshing
+
+Connect `Changed` (GDScript `user.prompts.Changed`) to redraw prompts. It is raised once at the end of a tick in which
+contexts, bindings, rebinds, layouts, modes, the device in use, the joypad style, the icons or the user's devices
+changed, or a chord was edited. `Version` (`get_version()`) counts how often it was raised, and `Refresh()`
+(`refresh()`) raises it for a change it cannot see (Godot's InputMap, the OS keyboard layout). See
+[keeping prompts up to date](../../prompts-and-debugging.md#keeping-prompts-up-to-date).
+
 ## Related guide
 
 [rebinding](../../rebinding.md)

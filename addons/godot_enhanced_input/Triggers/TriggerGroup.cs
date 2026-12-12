@@ -42,15 +42,48 @@ public partial class TriggerGroup : InputTrigger
 
     /// <summary>The triggers combined, each with its own memory.</summary>
     [Help("The triggers to combine, with their own roles: a blocker blocks the group, an implicit trigger is required.")]
-    [Export] public Array<InputTrigger> Triggers { get => _triggers; set => _triggers = value ?? new(); }
+    [Export]
+    public Array<InputTrigger> Triggers
+    {
+        get => _triggers;
+        set
+        {
+            _triggers = value ?? new();
+            InputPlayer.ChordResourceEdited();   // the chords it holds
+        }
+    }
 
     /// <summary>Whether the explicit triggers in the group are all needed or one is enough.</summary>
     [Help("All: every explicit trigger in the group must fire (held long enough and pointing up). Any: one is enough.")]
-    [Export] public TriggerGroupMode Mode { get; set; } = TriggerGroupMode.All;
+    [Export]
+    public TriggerGroupMode Mode
+    {
+        get => _mode;
+        set
+        {
+            if (_mode == value) return;
+            _mode = value;
+            InputPlayer.ChordResourceEdited();
+        }
+    }
+
+    private TriggerGroupMode _mode = TriggerGroupMode.All;
 
     /// <summary>How the group counts in the set it is in (a binding's or an action's triggers, or an outer group).</summary>
     [Help("How the group counts among the other triggers: Explicit (as one explicit trigger of the set it is in), Implicit (it must fire), or Blocker (it stops the others).")]
-    [Export] public TriggerRole GroupRole { get; set; } = TriggerRole.Explicit;
+    [Export]
+    public TriggerRole GroupRole
+    {
+        get => _groupRole;
+        set
+        {
+            if (_groupRole == value) return;
+            _groupRole = value;
+            InputPlayer.ChordResourceEdited();   // a chord inside a blocker group is not shown
+        }
+    }
+
+    private TriggerRole _groupRole = TriggerRole.Explicit;
 
     /// <summary>A group of triggers combined by <paramref name="mode"/>.</summary>
     public static TriggerGroup Of(TriggerGroupMode mode, params InputTrigger[] triggers)

@@ -41,11 +41,35 @@ public partial class ConditionTrigger : InputTrigger
 {
     /// <summary>The condition (empty: never holds).</summary>
     [Help("What must be true: other actions held or firing or past a level, the device, the control scheme, a context, a time, a setting, a rule or code; combined with All Of, Any Of and Not.")]
-    [Export] public InputCondition Condition { get; set; }
+    [Export]
+    public InputCondition Condition
+    {
+        get => _condition;
+        set
+        {
+            if (ReferenceEquals(_condition, value)) return;
+            _condition = value;
+            InputPlayer.ChordResourceEdited();   // the chord a prompt shows
+        }
+    }
+
+    private InputCondition _condition;
 
     /// <summary>What the trigger does with the condition.</summary>
     [Help("Require: the mapping fires only while the condition holds (a chord). Block: it stays quiet while it holds. Fire: it fires while it holds, whatever its own input.")]
-    [Export] public ConditionTriggerMode Mode { get; set; } = ConditionTriggerMode.Require;
+    [Export]
+    public ConditionTriggerMode Mode
+    {
+        get => _mode;
+        set
+        {
+            if (_mode == value) return;
+            _mode = value;
+            InputPlayer.ChordResourceEdited();   // only a required condition is a chord
+        }
+    }
+
+    private ConditionTriggerMode _mode = ConditionTriggerMode.Require;
 
     /// <summary>When the condition is asked.</summary>
     [Help("Always: asked at every step. At Press: asked once, when the input goes down, and kept until release, so LB then A fires but A then LB does not.")]

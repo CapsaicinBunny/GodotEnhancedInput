@@ -576,6 +576,7 @@ internal partial class InputPlayer : Node, ISourceReader
         }
 
         _planDirty = true;
+        InvalidatePrompts();
         _planChangeReason = InputEndReason.ContextRemoved;
         RebuildNameIndex();
         EmitSignal(SignalName.ContextAdded, context, priority);
@@ -597,6 +598,7 @@ internal partial class InputPlayer : Node, ISourceReader
         foreach (var binding in _bindingScratch) ForgetBuffered(binding?.Action);
         _bindingScratch.Clear();
         _planDirty = true;
+        InvalidatePrompts();
         _planChangeReason = InputEndReason.ContextRemoved;
         RebuildNameIndex();
         EmitSignal(SignalName.ContextRemoved, context);

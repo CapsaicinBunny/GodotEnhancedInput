@@ -591,13 +591,18 @@ public partial class EnhancedInput
                 if (!outputCustoms.Contains(id) && customs.Contains(id)) ReleaseOutputsOf(state, () => runtime.ReleaseHapticDevice(GetDevice(id)));
         // A window gives keyboard, mouse, pen and touch: what modes, handheld vibration and sensors look for.
         bool window = state.Route.Window != null;
+        if (runtime.AcceptKeyboardMouse != window) runtime.InvalidatePrompts();   // what a lost device falls back to
         runtime.AcceptKeyboardMouse = window;
         runtime.AcceptTouch = window;
         bool samePads = runtime.JoypadDevices.Count == pads.Count;
         if (samePads)
             foreach (var pad in pads)
                 if (!runtime.JoypadDevices.Contains(pad)) { samePads = false; break; }
-        if (!samePads) runtime.JoypadDevices = new Godot.Collections.Array<int>(pads);
+        if (!samePads)
+        {
+            runtime.JoypadDevices = new Godot.Collections.Array<int>(pads);
+            runtime.InvalidatePrompts();   // the pad whose style and names prompts use when none was used yet
+        }
         if (!runtime.OwnedCustomDevices.SetEquals(customs))
         {
             runtime.OwnedCustomDevices.Clear();

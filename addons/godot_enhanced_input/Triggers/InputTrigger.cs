@@ -234,7 +234,19 @@ public abstract partial class InputTrigger : Resource
     /// so it applies to every binding and user that share the resource.
     /// </summary>
     [Help("Off: the trigger is left out of its set, as if it were not there.")]
-    [Export] public bool Enabled { get; set; } = true;
+    [Export]
+    public bool Enabled
+    {
+        get => _enabled;
+        set
+        {
+            if (_enabled == value) return;
+            _enabled = value;
+            if (this is ConditionTrigger or TriggerGroup) InputPlayer.ChordResourceEdited();   // a chord shown or not
+        }
+    }
+
+    private bool _enabled = true;
 
     /// <summary>
     /// The magnitude at which a value counts as actuated. Zero is never actuated, whatever the threshold.

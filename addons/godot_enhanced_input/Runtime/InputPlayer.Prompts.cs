@@ -31,7 +31,70 @@ internal partial class InputPlayer
         if (device == CurrentDevice) return;
         var previous = CurrentDevice;
         CurrentDevice = device;
+        InvalidatePrompts();
         DeviceSwitched?.Invoke(previous, device);
+    }
+
+    // ------------------------------------------------------------------
+    //  Prompt invalidation: one notification for everything a prompt is read from
+    // ------------------------------------------------------------------
+
+    private ulong _promptChanges, _promptChangesRaised;
+
+    // Edits to the resources a chord prompt is read from that rebuild no plan (a condition trigger or a trigger group
+    // turned off, its condition or mode, the action a condition requires): counted for every player, compared once
+    // per tick.
+    private static int _chordEdits;
+    private int _chordEditsSeen;
+
+    /// <summary>Notes an edit to a resource a chord prompt is read from (every player's prompts are signaled).</summary>
+    internal static void ChordResourceEdited() => System.Threading.Interlocked.Increment(ref _chordEdits);   // setters may run on a loader thread
+
+    /// <summary>
+    /// Notes that something a prompt is read from may have changed: the active contexts or their bindings (rebinds,
+    /// layouts, modes and edits arrive through a new plan), the device in use, the joypad style, the icons, or the
+    /// devices the player reads. <see cref="PromptsChanged"/> follows once, when the tick ends.
+    /// </summary>
+    internal void InvalidatePrompts() => _promptChanges++;
+
+    /// <summary>How many times <see cref="PromptsChanged"/> was raised.</summary>
+    public ulong PromptsVersion { get; private set; }
+
+    /// <summary>
+    /// Raised at the end of a tick in which anything the player's prompts are read from changed, at most once per tick.
+    /// It can be raised when the text of a prompt stays the same.
+    /// </summary>
+    public event System.Action PromptsChanged;
+
+    private void RaisePromptsChanged()
+    {
+        int chordEdits = System.Threading.Volatile.Read(ref _chordEdits);
+        if (_chordEditsSeen != chordEdits)
+        {
+            _chordEditsSeen = chordEdits;
+            _promptChanges++;
+        }
+        if (_promptChanges == _promptChangesRaised || CallbacksSuspended) return;
+        _promptChangesRaised = _promptChanges;
+        PromptsVersion++;
+        // Busy while handlers run, as for every other callback: a Close from one is finished when the tick returns to
+        // the host, and a nested Tick is ignored.
+        _dispatching = true;
+        try { PromptsChanged?.Invoke(); }
+        catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] a PromptsChanged handler failed: {e}"); }
+        finally
+        {
+            _dispatching = false;
+            PurgeInactiveSubscriptions();   // callbacks a handler unbound
+        }
+        RunAfterStep();   // a routing change a handler asked for commits now
+    }
+
+    // The kind of device (or the joypad) in use changed.
+    private void RaiseInputDeviceChanged(InputDeviceKind kind, int joypad)
+    {
+        InvalidatePrompts();
+        EmitSignal(SignalName.InputDeviceChanged, Variant.From(kind), joypad);
     }
 
     private InputDeviceInfo DeviceFor(InputDeviceKind kind, int joypad)
@@ -80,7 +143,7 @@ internal partial class InputPlayer
         LastDeviceKind = kind;
         LastJoypad = joypad;
         SetCurrentDevice(DeviceFor(kind, joypad));
-        EmitSignal(SignalName.InputDeviceChanged, Variant.From(kind), joypad);
+        RaiseInputDeviceChanged(kind, joypad);
         if (kindChanged) SwitchModeFor(kind);
     }
 
@@ -96,7 +159,7 @@ internal partial class InputPlayer
         bool kindChanged = LastDeviceKind != InputDeviceKind.Custom;
         LastDeviceKind = InputDeviceKind.Custom;
         SetCurrentDevice(device);
-        EmitSignal(SignalName.InputDeviceChanged, Variant.From(InputDeviceKind.Custom), -1);
+        RaiseInputDeviceChanged(InputDeviceKind.Custom, -1);
         if (kindChanged) SwitchModeFor(InputDeviceKind.Custom);
     }
 
@@ -115,7 +178,18 @@ internal partial class InputPlayer
     }
 
     /// <summary>Forces a joypad style for this player's prompts (e.g. from a settings menu).</summary>
-    public JoypadStyle? JoypadStyleOverride { get; set; }
+    public JoypadStyle? JoypadStyleOverride
+    {
+        get => _joypadStyleOverride;
+        set
+        {
+            if (_joypadStyleOverride == value) return;
+            _joypadStyleOverride = value;
+            InvalidatePrompts();
+        }
+    }
+
+    private JoypadStyle? _joypadStyleOverride;
 
     /// <summary>Records which device an event came from (only deliberate input counts).</summary>
     private void TrackDevice(InputEvent @event)
@@ -153,7 +227,7 @@ internal partial class InputPlayer
         LastJoypad = joypad;
         SetCurrentDevice(DeviceFor(kind, joypad));
         if (!changed) return;
-        EmitSignal(SignalName.InputDeviceChanged, Variant.From(kind), joypad);
+        RaiseInputDeviceChanged(kind, joypad);
         if (kindChanged) SwitchModeFor(kind);
     }
 
@@ -272,7 +346,12 @@ internal partial class InputPlayer
     public PromptIconSet PromptIcons
     {
         get => _promptIcons ?? Configuration?.PromptIcons;
-        set => _promptIcons = value;
+        set
+        {
+            if (ReferenceEquals(_promptIcons, value)) return;
+            _promptIcons = value;
+            InvalidatePrompts();
+        }
     }
 
     /// <summary>The icon of an action's first prompt from <see cref="PromptIcons"/> (null without icons, prompts or a match).</summary>
