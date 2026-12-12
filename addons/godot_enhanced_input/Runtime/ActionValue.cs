@@ -483,7 +483,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
             pose = default;
             return false;
         }
-        return (pose.Tracking & (TrackingFlags.Position | TrackingFlags.Rotation)) != 0;
+        return TrackingStates.IsTracked(pose.Tracking);
     }
 
     /// <summary>The value as a ray (<see cref="InputRay.IsValid"/> says whether it is one now); other kinds throw <see cref="InvalidOperationException"/>. See <see cref="TryAsRay"/>.</summary>
@@ -603,10 +603,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     /// <summary>A 3D pose value. Present when anything is tracked; valid and actuated when coherent with position or rotation tracked.</summary>
     public static ActionValue FromPose(in InputPose pose, InputSampleInfo sample = default, bool coherent = true)
     {
-        var flags = TrackingStates.ToValueFlags(pose.Tracking);
-        if (pose.Tracking != TrackingFlags.None) flags |= ActionValueFlags.Present;
-        if (coherent) flags |= ActionValueFlags.Coherent;
-        if (coherent && (pose.Tracking & (TrackingFlags.Position | TrackingFlags.Rotation)) != 0) flags |= ActionValueFlags.Valid | ActionValueFlags.Actuated;
+        var flags = TrackingStates.PoseFlags(pose.Tracking, coherent);
         var rotation = pose.Rotation == default ? Quaternion.Identity : pose.Rotation;
         return new ActionValue(ActionValueKind.Pose3D, V(pose.Position), FromQuaternion(rotation), V(pose.LinearVelocity), V(pose.AngularVelocity), flags, ContactPhase.None, sample);
     }
@@ -614,10 +611,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     /// <summary>A 2D pose value (rotation tracking stands for the heading).</summary>
     public static ActionValue FromPose2D(in InputPose2D pose, InputSampleInfo sample = default, bool coherent = true)
     {
-        var flags = TrackingStates.ToValueFlags(pose.Tracking);
-        if (pose.Tracking != TrackingFlags.None) flags |= ActionValueFlags.Present;
-        if (coherent) flags |= ActionValueFlags.Coherent;
-        if (coherent && (pose.Tracking & (TrackingFlags.Position | TrackingFlags.Rotation)) != 0) flags |= ActionValueFlags.Valid | ActionValueFlags.Actuated;
+        var flags = TrackingStates.PoseFlags(pose.Tracking, coherent);
         return new ActionValue(ActionValueKind.Pose2D, new Vector4(pose.Position.X, pose.Position.Y, 0f, 0f), new Vector4(pose.Heading, pose.AngularVelocity, 0f, 0f),
             new Vector4(pose.Velocity.X, pose.Velocity.Y, 0f, 0f), Vector4.Zero, flags, ContactPhase.None, sample);
     }

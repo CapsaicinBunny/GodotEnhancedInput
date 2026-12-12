@@ -150,7 +150,7 @@ public readonly struct InputJoint
     public TrackingFlags Tracking { get; init; }
 
     /// <summary>True when the position or the rotation is tracked.</summary>
-    public bool IsTracked => (Tracking & (TrackingFlags.Position | TrackingFlags.Rotation)) != 0;
+    public bool IsTracked => TrackingStates.IsTracked(Tracking);
 
     /// <summary>The joint as a transform.</summary>
     public Transform3D Transform => new(new Basis(Rotation), Position);
@@ -183,7 +183,7 @@ public sealed class InputSkeleton
         _angular = angular;
         _tracking = tracking;
         for (int i = 0; i < tracking.Length; i++)
-            if ((tracking[i] & (TrackingFlags.Position | TrackingFlags.Rotation)) != 0) TrackedJointCount++;
+            if (TrackingStates.IsTracked(tracking[i])) TrackedJointCount++;
     }
 
     /// <summary>The joints this skeleton has.</summary>

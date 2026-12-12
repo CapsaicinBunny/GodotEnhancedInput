@@ -30,13 +30,7 @@ public partial class InputPipelineView : VBoxContainer
         AddThemeConstantOverride("separation", 2);
     }
 
-    private static int Components(ActionValueKind kind) => kind switch
-    {
-        ActionValueKind.Digital or ActionValueKind.Axis1D => 1,
-        ActionValueKind.Axis2D => 2,
-        ActionValueKind.Axis3D or ActionValueKind.Euler => 3,
-        _ => 4,
-    };
+    private static int Components(ActionValueKind kind) => ValueKinds.ComponentCount(kind);
 
     private static string Short(string modifier) => modifier.EndsWith("Modifier", StringComparison.Ordinal) ? modifier[..^"Modifier".Length] : modifier.EndsWith("Trigger", StringComparison.Ordinal) ? modifier[..^"Trigger".Length] : modifier;
 
