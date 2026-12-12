@@ -1,0 +1,323 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>
+/// Deterministic input for tests of gameplay code: a host of its own, ticked by hand in fixed steps, and one user that
+/// receives only what the test gives it. Press and release keys, mouse buttons and pad buttons, move axes and the mouse,
+/// add virtual devices and set their controls, inject values (<see cref="User"/>), then <see cref="Tick"/>. Nothing
+/// reaches it from the real keyboard or pads, and nothing depends on the wall clock: the same calls give the same
+/// actions on every run and machine.
+/// </summary>
+/// <remarks>
+/// Changes made between two ticks all count from the start of the next one (the user does not place them by arrival
+/// time), so a press and release fed together make a tap; tick between them to hold. <see cref="CaptureEveryTick"/>
+/// keeps an <see cref="InputFrameCapture"/> of each tick for assertions over time. Dispose the tester (or call
+/// <c>close()</c> from GDScript) to free its host. For a user of a host the game already has, drive it with
+/// <see cref="InputUser.Feed"/>, <see cref="InputUser.Inject(EnhancedInputAction, ActionValue)"/> and a recording.
+/// </remarks>
+[GlobalClass]
+public sealed partial class InputTester : RefCounted
+{
+    private readonly VirtualHardware _hardware = new();
+    private readonly List<InputFrameCapture> _captures = new();
+    private EnhancedInput _host;
+    private InputUser _user;
+
+    /// <summary>A tester with a host and user of its own, with no contexts (push them on <see cref="User"/>).</summary>
+    public InputTester() : this(null) { }
+
+    /// <summary>A tester whose user has <paramref name="configuration"/> loaded, its startup contexts active.</summary>
+    public InputTester(EnhancedInputConfig configuration)
+    {
+        _host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+        _host.AddBackend(_hardware);
+        // Virtual devices come through the route; keys, mouse and pads only through Feed.
+        _user = _host.CreateUser(InputRoute.ForDevices(DeviceFilter.AnyBackendDevice));
+        if (configuration != null) _user.LoadConfiguration(configuration);
+    }
+
+    /// <summary>The tester's host (ticked only by <see cref="Tick"/>).</summary>
+    public EnhancedInput Host => Live._host;
+
+    /// <summary>The tester's user: push contexts, read actions, inject values, record.</summary>
+    public InputUser User => Live._user;
+
+    /// <summary>The seconds one <see cref="Tick"/> covers (1/60 by default).</summary>
+    public double StepSeconds
+    {
+        get => _step;
+        set
+        {
+            if (!(value >= 0) || double.IsInfinity(value)) throw new ArgumentOutOfRangeException(nameof(value), "A step is zero or more seconds.");
+            _step = value;
+        }
+    }
+
+    private double _step = 1.0 / 60.0;
+
+    /// <summary>When true, each <see cref="Tick"/> keeps an <see cref="InputFrameCapture"/> in <see cref="Captures"/>.</summary>
+    public bool CaptureEveryTick { get; set; }
+
+    /// <summary>The captures kept since the last <see cref="ClearCaptures"/> (see <see cref="CaptureEveryTick"/>).</summary>
+    public IReadOnlyList<InputFrameCapture> Captures => _captures;
+
+    /// <summary>Forgets the captures kept so far.</summary>
+    public void ClearCaptures() => _captures.Clear();
+
+    private InputTester Live => _host != null && IsInstanceValid(_host)
+        ? this
+        : throw new ObjectDisposedException(nameof(InputTester), "This tester was closed (its host is freed).");
+
+    // ------------------------------------------------------------------
+    //  Ticking
+    // ------------------------------------------------------------------
+
+    /// <summary>Ticks the host <paramref name="ticks"/> times, <see cref="StepSeconds"/> each.</summary>
+    public InputTester Tick(int ticks = 1)
+    {
+        var host = Live._host;
+        for (int i = 0; i < ticks; i++)
+        {
+            host.Tick(_step);
+            if (CaptureEveryTick) _captures.Add(_user.CaptureFrame());
+        }
+        return this;
+    }
+
+    /// <summary>Ticks for <paramref name="seconds"/>, in whole steps (rounded to the nearest, at least one for a positive time).</summary>
+    public InputTester TickFor(double seconds)
+    {
+        if (seconds <= 0 || _step <= 0) return this;
+        return Tick(Math.Max(1, (int)Math.Round(seconds / _step)));
+    }
+
+    // ------------------------------------------------------------------
+    //  Keyboard, mouse and pads (fed to the user as events)
+    // ------------------------------------------------------------------
+
+    /// <summary>Presses a key (by its physical location, as bindings read keys by default).</summary>
+    public InputTester Press(Key key) => Feed(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true });
+
+    /// <summary>Releases a key.</summary>
+    public InputTester Release(Key key) => Feed(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = false });
+
+    /// <summary>Presses a key for one tick: press, tick, release, tick.</summary>
+    public InputTester Tap(Key key) => Press(key).Tick().Release(key).Tick();
+
+    /// <summary>Presses a mouse button.</summary>
+    public InputTester Press(MouseButton button) => Feed(new InputEventMouseButton { ButtonIndex = button, Pressed = true });
+
+    /// <summary>Releases a mouse button.</summary>
+    public InputTester Release(MouseButton button) => Feed(new InputEventMouseButton { ButtonIndex = button, Pressed = false });
+
+    /// <summary>Moves the mouse by <paramref name="relative"/> pixels.</summary>
+    public InputTester MoveMouse(Vector2 relative) => Feed(new InputEventMouseMotion { Relative = relative, ScreenRelative = relative });
+
+    /// <summary>Presses a pad button on pad <paramref name="pad"/>.</summary>
+    public InputTester Press(JoyButton button, int pad = 0) => Feed(new InputEventJoypadButton { ButtonIndex = button, Pressed = true, Device = pad });
+
+    /// <summary>Releases a pad button.</summary>
+    public InputTester Release(JoyButton button, int pad = 0) => Feed(new InputEventJoypadButton { ButtonIndex = button, Pressed = false, Device = pad });
+
+    /// <summary>Sets a pad axis (−1…1 for a stick, 0…1 for a trigger).</summary>
+    public InputTester SetAxis(JoyAxis axis, float value, int pad = 0) => Feed(new InputEventJoypadMotion { Axis = axis, AxisValue = value, Device = pad });
+
+    /// <summary>Gives the user any event, as the methods above do.</summary>
+    public InputTester Feed(InputEvent @event)
+    {
+        ArgumentNullException.ThrowIfNull(@event);
+        Live._user.Feed(@event);
+        return this;
+    }
+
+    // ------------------------------------------------------------------
+    //  Virtual devices (a backend of the tester's own)
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Connects a virtual device of <paramref name="deviceType"/> ("wheel", "pedals"…): bindings read its controls with
+    /// <c>@type:control</c> sources. Optionally a <paramref name="guid"/>, to test a device's identity across reconnects.
+    /// </summary>
+    public InputDeviceInfo AddDevice(string deviceType, string name = null, string guid = null)
+    {
+        if (string.IsNullOrEmpty(deviceType)) throw new ArgumentException("A device type is required.", nameof(deviceType));
+        _ = Live;
+        return _hardware.Add(deviceType, name ?? deviceType, guid);
+    }
+
+    /// <summary>Sets a control of a virtual device (a button 0 or 1, an axis, up to four components).</summary>
+    public InputTester SetControl(InputDeviceInfo device, string control, Vector4 value)
+    {
+        _ = Live;
+        _hardware.Set(device, control, value);
+        return this;
+    }
+
+    /// <inheritdoc cref="SetControl(InputDeviceInfo, string, Vector4)"/>
+    public InputTester SetControl(InputDeviceInfo device, string control, float value) => SetControl(device, control, new Vector4(value, 0f, 0f, 0f));
+
+    /// <inheritdoc cref="SetControl(InputDeviceInfo, string, Vector4)"/>
+    public InputTester SetControl(InputDeviceInfo device, string control, Vector2 value) => SetControl(device, control, new Vector4(value.X, value.Y, 0f, 0f));
+
+    /// <summary>Disconnects a virtual device: actions reading it end, as for an unplugged pad.</summary>
+    public InputTester RemoveDevice(InputDeviceInfo device)
+    {
+        _ = Live;
+        _hardware.Remove(device);
+        return this;
+    }
+
+    private sealed class VirtualHardware : InputBackend
+    {
+        private readonly Dictionary<InputDeviceInfo, (string Type, int Index)> _devices = new();
+        private readonly Dictionary<string, int> _next = new(StringComparer.Ordinal);
+
+        public override string Name => "InputTester";
+
+        public InputDeviceInfo Add(string type, string name, string guid)
+        {
+            _next.TryGetValue(type, out int index);
+            _next[type] = index + 1;
+            var device = AddDevice(type, index, name, guid);
+            if (device != null) _devices[device] = (type, index);
+            return device;
+        }
+
+        public void Set(InputDeviceInfo device, string control, Vector4 value)
+        {
+            if (device == null || !_devices.TryGetValue(device, out var at)) throw new ArgumentException("Not a device of this tester.", nameof(device));
+            if (string.IsNullOrEmpty(control)) throw new ArgumentException("A control name is required.", nameof(control));
+            SetControl(at.Type, at.Index, control, value);
+        }
+
+        public void Remove(InputDeviceInfo device)
+        {
+            if (device == null || !_devices.Remove(device, out var at)) return;
+            RemoveDevice(at.Type, at.Index);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    //  Lifetime
+    // ------------------------------------------------------------------
+
+    /// <summary>Frees the tester's host (and so its user). Every member throws afterwards. Calling it again does nothing.</summary>
+    public void Close()
+    {
+        if (_host != null && IsInstanceValid(_host)) _host.Free();
+        _host = null;
+        _user = null;
+        _captures.Clear();
+    }
+
+    /// <summary>Closes the tester, then disposes the wrapper (Godot's), so <c>using</c> frees its host.</summary>
+    protected override void Dispose(bool disposing)
+    {
+        try
+        {
+            if (disposing) Close();
+        }
+        finally { base.Dispose(disposing); }
+    }
+
+    // ------------------------------------------------------------------
+    //  GDScript
+    // ------------------------------------------------------------------
+
+    /// <summary>GDScript: the tester's user.</summary>
+    public InputUser get_user() => User;
+
+    /// <summary>GDScript: the tester's host.</summary>
+    public EnhancedInput get_host() => Host;
+
+    /// <summary>GDScript: loads a configuration on the user (its startup contexts become active).</summary>
+    public void load_configuration(EnhancedInputConfig configuration) => User.LoadConfiguration(configuration);
+
+    /// <summary>GDScript: the seconds one tick covers.</summary>
+    public double get_step_seconds() => StepSeconds;
+
+    /// <summary>GDScript: sets the seconds one tick covers.</summary>
+    public void set_step_seconds(double seconds) => StepSeconds = seconds;
+
+    /// <summary>GDScript: ticks <paramref name="ticks"/> times.</summary>
+    public void tick(int ticks) => Tick(ticks);
+
+    /// <summary>GDScript: ticks for a time, in whole steps.</summary>
+    public void tick_for(double seconds) => TickFor(seconds);
+
+    /// <summary>GDScript: presses a key (a <c>Key</c> value, e.g. <c>KEY_SPACE</c>).</summary>
+    public void press_key(Key key) => Press(key);
+
+    /// <summary>GDScript: releases a key.</summary>
+    public void release_key(Key key) => Release(key);
+
+    /// <summary>GDScript: presses a key for one tick.</summary>
+    public void tap_key(Key key) => Tap(key);
+
+    /// <summary>GDScript: presses a mouse button.</summary>
+    public void press_mouse(MouseButton button) => Press(button);
+
+    /// <summary>GDScript: releases a mouse button.</summary>
+    public void release_mouse(MouseButton button) => Release(button);
+
+    /// <summary>GDScript: moves the mouse by a number of pixels.</summary>
+    public void move_mouse(Vector2 relative) => MoveMouse(relative);
+
+    /// <summary>GDScript: presses a pad button.</summary>
+    public void press_button(JoyButton button, int pad) => Press(button, pad);
+
+    /// <summary>GDScript: releases a pad button.</summary>
+    public void release_button(JoyButton button, int pad) => Release(button, pad);
+
+    /// <summary>GDScript: sets a pad axis.</summary>
+    public void set_axis(JoyAxis axis, float value, int pad) => SetAxis(axis, value, pad);
+
+    /// <summary>GDScript: gives the user an event.</summary>
+    public void feed(InputEvent @event) => Feed(@event);
+
+    /// <summary>GDScript: connects a virtual device ("" for no guid).</summary>
+    public InputDeviceInfo add_device(string device_type, string name, string guid)
+        => AddDevice(device_type, string.IsNullOrEmpty(name) ? null : name, string.IsNullOrEmpty(guid) ? null : guid);
+
+    /// <summary>GDScript: sets a control of a virtual device (a float, a Vector2, a Vector3 or a Vector4).</summary>
+    public bool set_control(InputDeviceInfo device, string control, Variant value)
+    {
+        Vector4? v = value.VariantType switch
+        {
+            Variant.Type.Float or Variant.Type.Int => new Vector4((float)value.AsDouble(), 0f, 0f, 0f),
+            Variant.Type.Bool => new Vector4(value.AsBool() ? 1f : 0f, 0f, 0f, 0f),
+            Variant.Type.Vector2 => new Vector4(value.AsVector2().X, value.AsVector2().Y, 0f, 0f),
+            Variant.Type.Vector3 => new Vector4(value.AsVector3().X, value.AsVector3().Y, value.AsVector3().Z, 0f),
+            Variant.Type.Vector4 => value.AsVector4(),
+            _ => null,
+        };
+        if (v == null)
+        {
+            GD.PushError("[GodotEnhancedInput] tester.set_control: expected a number, a bool or a vector.");
+            return false;
+        }
+        SetControl(device, control, v.Value);
+        return true;
+    }
+
+    /// <summary>GDScript: disconnects a virtual device.</summary>
+    public void remove_device(InputDeviceInfo device) => RemoveDevice(device);
+
+    /// <summary>GDScript: whether each tick keeps a capture.</summary>
+    public bool get_capture_every_tick() => CaptureEveryTick;
+
+    /// <summary>GDScript: sets whether each tick keeps a capture.</summary>
+    public void set_capture_every_tick(bool capture) => CaptureEveryTick = capture;
+
+    /// <summary>GDScript: the captures kept.</summary>
+    public Godot.Collections.Array<InputFrameCapture> get_captures() => new(_captures);
+
+    /// <summary>GDScript: forgets the captures kept.</summary>
+    public void clear_captures() => ClearCaptures();
+
+    /// <summary>GDScript: frees the tester's host.</summary>
+    public void close() => Close();
+}

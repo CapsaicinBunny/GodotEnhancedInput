@@ -114,6 +114,20 @@ public sealed partial class InputUser
     /// <summary>A snapshot of every action the user holds a state for (empty once closed).</summary>
     public IReadOnlyList<ActionSnapshot> GetAllStates() => Live?.Runtime?.AllSnapshots() ?? new List<ActionSnapshot>();
 
+    /// <summary>
+    /// An immutable copy of the whole frame, as of the latest tick: the tick, the input time and every action's state
+    /// (see <see cref="InputFrameCapture"/>). Opt-in and allocating, for rollback checks, desync reports and tests; a
+    /// closed user's capture is empty.
+    /// </summary>
+    public InputFrameCapture CaptureFrame()
+    {
+        var state = Live;
+        var runtime = state?.Runtime;
+        return runtime == null
+            ? new InputFrameCapture(state, 0, 0, 0, null)
+            : new InputFrameCapture(state, runtime.TickCount, runtime.InputTime, runtime.LastDelta, runtime.AllSnapshots());
+    }
+
     /// <summary>The process loop's view: what happened between two rendered frames (api-proposal.md §2.5).</summary>
     public InputFrame Process => Live.Frame(InputLoop.Process);
 

@@ -131,6 +131,9 @@ public sealed partial class InputUser
     public Godot.Collections.Dictionary get_state(Variant action)
         => A(action, "get_state") is { } a ? ScriptValues.SnapshotData(GetState(a)) : null;
 
+    /// <summary>GDScript: an immutable copy of the whole frame (<see cref="CaptureFrame"/>).</summary>
+    public InputFrameCapture capture_frame() => CaptureFrame();
+
     /// <summary>GDScript: <see cref="get_state"/> for every action the user holds a state for.</summary>
     public Godot.Collections.Array get_all_states()
     {
