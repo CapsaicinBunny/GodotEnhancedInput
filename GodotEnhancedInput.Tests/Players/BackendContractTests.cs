@@ -18,11 +18,14 @@ public sealed class BackendContractTests
         public InputDeviceInfo Device;
         public Action<Pedal> OnPoll;
         public bool FailPoll;
+        public ControllerFeatures? FeaturesAtConnect;
 
         public override void Attached()
         {
             Calls.Add("attached");
-            Device = AddDevice("pedal", 0, "Test Pedal", "pedal-guid");
+            Device = FeaturesAtConnect is { } features
+                ? AddDevice("pedal", 0, "Test Pedal", "pedal-guid", features)
+                : AddDevice("pedal", 0, "Test Pedal", "pedal-guid");
         }
 
         public override void Detached() => Calls.Add("detached");
@@ -42,6 +45,7 @@ public sealed class BackendContractTests
 
         public void Write(float value, ulong timestampUsec = 0) => SetControl("pedal", 0, "press", value, timestampUsec);
         public void Later(Action write) => Post(write);
+        public int Waiting => PendingPosts;
         public void Declare(ControllerFeatures features) => SetDeviceFeatures("pedal", 0, features);
         public void Unplug() => RemoveDevice("pedal", 0);
     }
@@ -176,6 +180,111 @@ public sealed class BackendContractTests
     }
 
     [Fact]
+    public void Post_WhileDetached_IsDropped_SoNothingReachesTheNextAttachment()
+    {
+        var early = new Pedal();
+        bool ranEarly = false;
+        early.Later(() => ranEarly = true);   // before it was ever added
+        using var s = new Setup();
+        bool ranBetween = false;
+        s.Host.RemoveBackend(s.Backend);
+        s.Backend.Later(() => ranBetween = true);   // a reading thread still running after the removal
+        s.Backend.Waiting.Should().Be(0);
+        s.Host.AddBackend(s.Backend);
+        s.Host.AddBackend(early);
+        s.Host.Tick(Rig.Dt);
+        ranBetween.Should().BeFalse();
+        ranEarly.Should().BeFalse();
+        s.Host.RemoveBackend(early);
+    }
+
+    [Fact]
+    public void Post_APostedActionThatReAddsTheBackend_DropsWhatWaitedFromBefore()
+    {
+        using var s = new Setup();
+        var ran = new List<int>();
+        s.Backend.Later(() =>
+        {
+            ran.Add(1);
+            s.Host.RemoveBackend(s.Backend);
+            s.Host.AddBackend(s.Backend);
+            s.Backend.Later(() => ran.Add(3));   // posted in the new attachment: runs at its next poll
+        });
+        s.Backend.Later(() => ran.Add(2));   // from the old attachment
+        s.Host.Tick(Rig.Dt);
+        ran.Should().Equal(1);
+        s.Host.Tick(Rig.Dt);
+        ran.Should().Equal(1, 3);
+    }
+
+    [Fact]
+    public void Post_APostedActionThatTicksTheHost_LeavesTheRestInOrder()
+    {
+        using var s = new Setup();
+        var ran = new List<int>();
+        s.Backend.Later(() => { ran.Add(1); s.Host.Tick(Rig.Dt); });
+        s.Backend.Later(() => ran.Add(2));
+        s.Host.Tick(Rig.Dt);
+        ran.Should().Equal(1, 2);
+    }
+
+    [Fact]
+    public void PendingPosts_CountsWhatWaits_AndNothingIsDroppedWhileAttached()
+    {
+        using var s = new Setup();
+        int ran = 0;
+        var worker = new System.Threading.Thread(() =>
+        {
+            for (int i = 0; i < 10_000; i++) s.Backend.Later(() => ran++);
+        });
+        worker.Start();
+        worker.Join();
+        s.Backend.Waiting.Should().Be(10_000);
+        s.Host.Tick(Rig.Dt);   // warns once: more than 4,096 waited for one poll
+        ran.Should().Be(10_000);
+        s.Backend.Waiting.Should().Be(0);
+    }
+
+    [Fact]
+    public void Timestamps_PlaceChanges_ButNeverReorderThem_AndAReplayGivesTheSameEvents()
+    {
+        // A release whose timestamp is earlier than the press written before it: still taken after the press, at the
+        // press's moment (no time held), and the action ends released.
+        var first = RunOutOfOrder(null, out var recording);
+        first.Should().Equal("Started 0", "Canceled 0");   // held no time: never triggered (the value is read once it ended)
+        RunOutOfOrder(recording, out _).Should().Equal(first);
+    }
+
+    private static List<string> RunOutOfOrder(InputRecording replay, out InputRecording recorded)
+    {
+        using var s = new Setup(new HoldTrigger { HoldSeconds = 0.1f });
+        var runtime = s.User.State.Runtime;
+        ulong now = 1_000_000;
+        runtime.Clock = () => now;
+        runtime.UseEventTimes = true;
+        var log = new List<string>();
+        s.User.On(s.Press, ActionEvents.All & ~ActionEvents.Ongoing, e => log.Add($"{e.Event} {e.Value.AsFloat()}"));
+        s.Host.Tick(Rig.Dt);
+        if (replay != null) s.User.Recording.StartReplay(replay);
+        else s.User.Recording.Start();
+
+        ulong start = now;
+        now += 500_000;
+        s.Backend.OnPoll = b =>
+        {
+            b.OnPoll = null;
+            b.Write(1f, start + 400_000);
+            b.Write(0f, start + 100_000);
+        };
+        s.Host.Tick(0.5);
+        now += 500_000;
+        s.Host.Tick(0.5);
+        s.Value.Should().Be(0f, "the release, written last, is taken last");
+        recorded = replay == null ? s.User.Recording.Stop() : null;
+        return log;
+    }
+
+    [Fact]
     public void Features_AreNoneUntilDeclared_AndAreReportedOnTheDevice()
     {
         using var s = new Setup();
@@ -192,6 +301,18 @@ public sealed class BackendContractTests
         s.Backend.Unplug();
         s.Backend.Declare(ControllerFeatures.MotionSensors);   // a removed device is not the backend's to describe
         device.HasMotionSensors.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Features_DeclaredWhenAdded_AreSeenByConnectionHandlers()
+    {
+        using var s = new Setup();
+        s.Host.RemoveBackend(s.Backend);
+        s.Backend.FeaturesAtConnect = ControllerFeatures.Rumble | ControllerFeatures.MotionSensors;
+        var seen = new List<(bool Connected, bool CanVibrate, bool Motion)>();
+        s.Host.DeviceConnectionChanged += (device, connected) => seen.Add((connected, device.CanVibrate, device.HasMotionSensors));
+        s.Host.AddBackend(s.Backend);
+        seen.Should().Equal((true, true, true));
     }
 
     [Fact]

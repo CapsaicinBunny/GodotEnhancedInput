@@ -32,6 +32,16 @@ A backend that reads hardware on a thread of its own (a driver's callback, a soc
 backend, just before `Poll`, in the order posted. A failing action is reported and the others still run; one posted
 from a posted action waits for the next poll.
 
+Posting is open only while the backend is attached: from `AddBackend` (`Attached` included) until `RemoveBackend`.
+What is posted outside that, and what is still waiting when the backend is removed, is dropped, so a reading taken
+during one attachment never runs during the next, even if the backend is added again at once. Stop your thread in
+`Detached`.
+
+While attached, nothing posted is dropped, however much waits. A thread that posts faster than the host polls (a
+1 kHz device in a 60 Hz game) builds a backlog: `PendingPosts` says how many actions wait, and a poll that finds more
+than 4,096 warns once. Post every change of a button, so no press is lost, and only the latest value of a continuous
+control, or let the readings pile up in your own buffer and post one action that writes them all.
+
 ```csharp
 // On the driver's thread.
 void OnDriverReport(float steering, ulong timestampUsec)
@@ -51,6 +61,11 @@ in microseconds on Godot's monotonic clock (`Time.GetTicksUsec`). The change is 
 moment, and its sample carries that time. A moment before the tick's start counts as the start, so a stale timestamp
 never moves input into the past. Convert the device's own clock to Godot's once, when it connects (the difference
 between the two readings), rather than for every report.
+
+Timestamps place changes in time; they never reorder them. A tick takes changes in the order they were written, and a
+change whose timestamp is earlier than the one before it happens at that one's moment, not before it. Recordings keep
+that order and those moments, so a replay gives the same events. Write changes in the order the hardware reported
+them.
 
 Within one tick, an analog control keeps its turning points (see `AnalogSampling` in
 [sources and devices](sources-and-devices.md)), so writing every report, rather than only the latest, keeps a quick
@@ -89,9 +104,10 @@ what the controls are in `DescribeDevice` (below): each `InputControlDescriptor`
 
 ## Capabilities and discovery
 
-- **Features**: `SetDeviceFeatures(type, index, features)` says what a device has (`ControllerFeatures.Rumble`,
-  `Light`, `MotionSensors`…), reported as `InputDeviceInfo.HardwareFeatures`, `CanVibrate`, `HasLight` and
-  `HasMotionSensors`. A backend device has none until its backend says so.
+- **Features**: `AddDevice(type, index, name, guid, features)` says what a device has (`ControllerFeatures.Rumble`,
+  `Light`, `MotionSensors`…) as it connects, so `DeviceConnectionChanged` handlers see it; they are reported as
+  `InputDeviceInfo.HardwareFeatures`, `CanVibrate`, `HasLight` and `HasMotionSensors`. A backend device has none until
+  its backend says so. `SetDeviceFeatures(type, index, features)` changes them later; no event says so.
 - **Controls**: override `DescribeDevice(device)` to return an `InputDeviceLayout`. It is the device's
   `InputDeviceInfo.Layout`, which tools and rebinding menus list; `InputControlDescriptor.CreateSource()`
   makes a binding's source from one.

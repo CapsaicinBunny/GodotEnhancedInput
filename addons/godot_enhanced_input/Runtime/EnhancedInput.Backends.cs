@@ -15,6 +15,7 @@ public partial class EnhancedInput
         if (backend.System != null) throw new InvalidOperationException("The backend is already attached to an input host.");
         backend.System = this;
         _backends.Add(backend);
+        backend.OpenPosts();
         try { backend.Attached(); }
         catch
         {
@@ -84,7 +85,7 @@ public partial class EnhancedInput
         return false;
     }
 
-    internal InputDeviceInfo RegisterCustomDevice(InputBackend backend, string deviceType, int index, string name, string guid)
+    internal InputDeviceInfo RegisterCustomDevice(InputBackend backend, string deviceType, int index, string name, string guid, ControllerFeatures? features)
     {
         EnsureBuiltinDevices();
         guid ??= string.Empty;
@@ -131,6 +132,7 @@ public partial class EnhancedInput
         if (reconnect) device.ConnectionCount++;
         device.Profile = FindProfile(name, guid);
         device.Role = device.Profile?.Role ?? GuessCustomRole(deviceType, name);
+        if (features.HasValue) ApplyFeatures(device, features.Value);   // before anyone hears of the device
         if (HasUsers) SyncAllDeviceOwnership();   // before anyone hears of it: a handler finds the device its users'
         RaiseDeviceConnectionChanged(device, true);
         if (reconnect) DeviceCame(device);
@@ -197,7 +199,11 @@ public partial class EnhancedInput
     internal void SetCustomDeviceFeatures(InputBackend backend, string deviceType, int index, ControllerFeatures features)
     {
         var device = GetCustomDevice(deviceType, RuntimeIndexOf(backend, deviceType, index));
-        if (!IsCurrentDeviceOf(backend, device)) return;
+        if (IsCurrentDeviceOf(backend, device)) ApplyFeatures(device, features);
+    }
+
+    private static void ApplyFeatures(InputDeviceInfo device, ControllerFeatures features)
+    {
         device.HardwareFeatures = features;
         device.CanVibrate = (features & (ControllerFeatures.Rumble | ControllerFeatures.TriggerRumble | ControllerFeatures.HDHaptics)) != 0;
         device.HasLight = (features & ControllerFeatures.Light) != 0;

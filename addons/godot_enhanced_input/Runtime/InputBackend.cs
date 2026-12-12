@@ -1,5 +1,6 @@
 using System;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Threading;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -33,31 +34,105 @@ public abstract class InputBackend
     /// <summary>Called every tick before the players are evaluated: read the hardware and write control values.</summary>
     public virtual void Poll(double delta) { }
 
-    private readonly ConcurrentQueue<Action> _posted = new();
+    // Work handed over by the backend's own threads. Posting is open only while the backend is attached, and the lock
+    // makes opening, posting and dropping one at a time: a thread that posts just as the backend is removed either gets
+    // in before the drop (and is dropped with the rest) or finds posting closed. Each attachment has its own
+    // generation, so nothing posted during one runs during the next, even when it is re-added from a posted action.
+    private readonly object _postLock = new();
+    private Queue<Action> _posted = new(), _running = new();
+    private bool _accepting;
+    private int _generation;
+    private bool _warnedBacklog, _runningPosts;
+
+    // A poll finding more than this many waiting says so once per attachment: the backend posts faster than it is
+    // polled. Nothing is dropped for it.
+    internal const int PostBacklogWarning = 4096;
 
     /// <summary>
     /// Hands work to the main thread: <paramref name="write"/> runs there when the host next polls this backend, just
     /// before <see cref="Poll"/>, in the order posted. Safe from any thread: a backend reading hardware on a thread of
     /// its own posts what it read (<c>Post(() =&gt; SetControl(...))</c>) instead of writing from that thread. A failing
-    /// action is reported and the others still run. What is still waiting when the backend is removed is dropped.
+    /// action is reported and the others still run. Posting works only while the backend is attached (from
+    /// <see cref="EnhancedInput.AddBackend"/>, <see cref="Attached"/> included, until it is removed): what is posted
+    /// before that or after it, and what is still waiting when the backend is removed, is dropped, so a reading from
+    /// one attachment never reaches the next. Nothing is dropped while attached, however much waits: see
+    /// <see cref="PendingPosts"/>.
     /// </summary>
     protected void Post(Action write)
     {
         ArgumentNullException.ThrowIfNull(write);
-        _posted.Enqueue(write);
+        lock (_postLock)
+        {
+            if (_accepting) _posted.Enqueue(write);
+        }
+    }
+
+    /// <summary>
+    /// How many posted actions are waiting for the next poll (safe from any thread). A reading thread that finds it
+    /// growing posts faster than the host polls: post only the latest value of a continuous control, and every change
+    /// of a button, rather than every report.
+    /// </summary>
+    protected int PendingPosts
+    {
+        get
+        {
+            lock (_postLock) return _posted.Count;
+        }
+    }
+
+    // From AddBackend, before Attached: posting opens for this attachment.
+    internal void OpenPosts()
+    {
+        lock (_postLock)
+        {
+            _accepting = true;
+            _warnedBacklog = false;
+        }
     }
 
     // On the main thread, before Poll: what was posted until now (an action that posts again runs at the next poll).
     internal void RunPosted()
     {
-        for (int count = _posted.Count; count > 0 && System != null && _posted.TryDequeue(out var write); count--)
+        if (_runningPosts) return;   // a posted action that ticks the host: the rest still run, in order, after it
+        int generation;
+        lock (_postLock)
         {
-            try { write(); }
-            catch (Exception e) { GD.PushError($"[GodotEnhancedInput] backend {Name}: a posted action failed: {e}"); }
+            if (_posted.Count == 0) return;
+            (_posted, _running) = (_running, _posted);
+            generation = _generation;
+        }
+        if (_running.Count > PostBacklogWarning && !_warnedBacklog)
+        {
+            _warnedBacklog = true;
+            GD.PushWarning($"[GodotEnhancedInput] backend {Name}: {_running.Count} posted actions waited for one poll; post only what changed.");
+        }
+        _runningPosts = true;
+        try
+        {
+            while (_running.TryDequeue(out var write))
+            {
+                if (System == null || Volatile.Read(ref _generation) != generation) break;   // removed by a posted action
+                try { write(); }
+                catch (Exception e) { GD.PushError($"[GodotEnhancedInput] backend {Name}: a posted action failed: {e}"); }
+            }
+        }
+        finally
+        {
+            _running.Clear();
+            _runningPosts = false;
         }
     }
 
-    internal void DropPosted() => _posted.Clear();
+    // From RemoveBackend: posting closes, and what waits is dropped.
+    internal void DropPosted()
+    {
+        lock (_postLock)
+        {
+            _accepting = false;
+            _generation++;
+            _posted.Clear();
+        }
+    }
 
     /// <summary>
     /// Offered every input event the system receives, before the players see it (once per event): a backend whose
@@ -95,14 +170,24 @@ public abstract class InputBackend
     /// runtime index (<see cref="InputDeviceInfo.Index"/>), and this backend keeps using its own.
     /// </summary>
     protected InputDeviceInfo AddDevice(string deviceType, int index, string name, string guid = null)
-        => System?.RegisterCustomDevice(this, deviceType, index, name, guid);
+        => System?.RegisterCustomDevice(this, deviceType, index, name, guid, null);
+
+    /// <summary>
+    /// Registers (or re-connects) a device of this backend with what it has (see <see cref="SetDeviceFeatures"/>), so
+    /// <see cref="EnhancedInput.DeviceConnectionChanged"/> handlers and the users the device goes to see its features
+    /// from the start. Otherwise as <see cref="AddDevice(string, int, string, string)"/>.
+    /// </summary>
+    protected InputDeviceInfo AddDevice(string deviceType, int index, string name, string guid, ControllerFeatures features)
+        => System?.RegisterCustomDevice(this, deviceType, index, name, guid, features);
 
     /// <summary>
     /// Says what one of this backend's devices has: <see cref="ControllerFeatures.Rumble"/> (or trigger or HD rumble),
     /// <see cref="ControllerFeatures.Light"/>, <see cref="ControllerFeatures.MotionSensors"/> and the rest, as
     /// <see cref="InputDeviceInfo.HardwareFeatures"/>, <see cref="InputDeviceInfo.CanVibrate"/>,
-    /// <see cref="InputDeviceInfo.HasLight"/> and <see cref="InputDeviceInfo.HasMotionSensors"/> report them. Call it
-    /// after <see cref="AddDevice"/>; a backend device has none until then.
+    /// <see cref="InputDeviceInfo.HasLight"/> and <see cref="InputDeviceInfo.HasMotionSensors"/> report them. A backend
+    /// device has none until declared. Declare them when you add the device
+    /// (<see cref="AddDevice(string, int, string, string, ControllerFeatures)"/>), so connection handlers see them;
+    /// call this for a device whose features change once connected (no event says so).
     /// </summary>
     protected void SetDeviceFeatures(string deviceType, int index, ControllerFeatures features)
         => System?.SetCustomDeviceFeatures(this, deviceType, index, features);

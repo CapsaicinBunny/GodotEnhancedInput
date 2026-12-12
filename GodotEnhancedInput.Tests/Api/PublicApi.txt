@@ -2205,6 +2205,8 @@ sealed class GodotEnhancedInput.InjectionHandle : Godot.RefCounted
 abstract class GodotEnhancedInput.InputBackend
   protected .ctor()
   protected GodotEnhancedInput.InputDeviceInfo AddDevice(string deviceType, int index, string name, string guid = null)
+  protected GodotEnhancedInput.InputDeviceInfo AddDevice(string deviceType, int index, string name, string guid, GodotEnhancedInput.ControllerFeatures features)
+  protected int PendingPosts { get; }
   protected void ClearControl(string deviceType, int index, string control)
   protected void ClearCustom(string deviceType, int index, string control)
   protected void ClearPose(string deviceType, int index, string poseName)
