@@ -259,13 +259,8 @@ public abstract partial class InputModifier : Resource
         if (!ValueFields.IsStructured(kind)) return kind;
         field = ValueFields.Resolve(kind, field);
         if (TreatsAsRotation(field)) return ActionValueKind.Quaternion;
-        return ValueFields.Slot(kind, field).Count switch
-        {
-            1 => ActionValueKind.Axis1D,
-            2 => ActionValueKind.Axis2D,
-            4 => ActionValueKind.Axis4D,
-            _ => ActionValueKind.Axis3D,
-        };
+        int count = ValueFields.Slot(kind, field).Count;
+        return count == 0 ? ActionValueKind.Axis3D : ValueKinds.AxisKind(count);   // a field the kind lacks: three axes
     }
 
     /// <summary>

@@ -88,7 +88,7 @@ public partial class ActionStatusCondition : InputCondition
         ActionStatus.Eraser => value.Has(ActionValueFlags.Eraser),
         ActionStatus.Latched => value.Has(ActionValueFlags.Latched),
         ActionStatus.JointTracked => !string.IsNullOrEmpty(joint) && value.AsSkeleton() is { } skeleton
-            && skeleton.TryGetJoint(joint, out var found) && (found.Tracking & (TrackingFlags.Position | TrackingFlags.Rotation)) != 0,
+            && skeleton.TryGetJoint(joint, out var found) && TrackingStates.IsTracked(found.Tracking),
         _ => false,
     };
 

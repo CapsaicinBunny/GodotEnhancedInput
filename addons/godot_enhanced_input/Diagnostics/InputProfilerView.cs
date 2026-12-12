@@ -245,13 +245,7 @@ public partial class InputProfilerView : VBoxContainer
             $"{frame.UserName} — tick {frame.Tick} ({a.Step}, {a.TimeInTick * 1000.0:0.##} ms into it) — {(source == null ? a.Action : $"{source.Context} / {a.Action} / {source.Source}")}");
         _phase.Text = a.Phase.ToString();
 
-        int components = a.Kind switch
-        {
-            ActionValueKind.Digital or ActionValueKind.Axis1D => 1,
-            ActionValueKind.Axis2D => 2,
-            ActionValueKind.Axis3D or ActionValueKind.Euler => 3,
-            _ => 4,
-        };
+        int components = ValueKinds.ComponentCount(a.Kind);
         string[] axis = { "X", "Y", "Z", "W" };
         if (source != null)
         {
