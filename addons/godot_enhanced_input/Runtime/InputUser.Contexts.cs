@@ -94,19 +94,22 @@ public sealed partial class InputUser
         return Lookup(candidates, idOrName, a => a?.Id, a => a?.FormerIds, a => a?.Name, "action");
     }
 
-    private static T Lookup<T>(List<T> candidates, string key, Func<T, string> id, Func<T, string[]> former,
+    // The user's lookup rules (api-proposal.md §2.3), over any set of candidates: an exact id anywhere first, then a
+    // former id, then a name, which is ambiguous (ArgumentException) when it names two different ones. Also used by
+    // InputFrameCapture over its own actions.
+    internal static T Lookup<T>(List<T> candidates, string idOrName, Func<T, string> id, Func<T, string[]> former,
                                Func<T, string> name, string what) where T : class
     {
         foreach (var item in candidates)
-            if (item != null && id(item) == key) return item;
+            if (item != null && id(item) == idOrName) return item;
         foreach (var item in candidates)
-            if (item != null && former(item) is { } formers && Array.IndexOf(formers, key) >= 0) return item;
+            if (item != null && former(item) is { } formers && Array.IndexOf(formers, idOrName) >= 0) return item;
         T found = null;
         foreach (var item in candidates)
         {
-            if (item == null || name(item) != key) continue;
+            if (item == null || name(item) != idOrName) continue;
             if (found != null && !ReferenceEquals(found, item))
-                throw new ArgumentException($"\"{key}\" names more than one {what}: use its id.", nameof(key));
+                throw new ArgumentException($"\"{idOrName}\" names more than one {what}: use its id.", nameof(idOrName));
             found = item;
         }
         return found;
