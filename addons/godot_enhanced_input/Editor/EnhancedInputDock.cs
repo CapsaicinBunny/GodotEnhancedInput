@@ -570,36 +570,16 @@ public partial class EnhancedInputDock : VBoxContainer
         // From the list it was chosen in: a name both lists have (a project's own types can share one) is that list's.
         Resource item = modifiers ? BindingEditing.CreateModifier(typeName) : BindingEditing.CreateTrigger(typeName);
         if (binding == null || item == null) return;
-        if (modifiers)
-        {
-            var list = new Godot.Collections.Array<InputModifier>(binding.Modifiers) { (InputModifier)item };
-            Change($"Add {typeName}", binding, ActionBinding.PropertyName.Modifiers, list);
-        }
-        else
-        {
-            var list = new Godot.Collections.Array<InputTrigger>(binding.Triggers) { (InputTrigger)item };
-            Change($"Add {typeName}", binding, ActionBinding.PropertyName.Triggers, list);
-        }
+        EditStack(binding, modifiers, $"Add {typeName}", list => list.Add(item));
     }
 
     private void RemoveStackItem(bool modifiers, int index)
     {
         var binding = SelectedBinding();
         if (binding == null) return;
-        if (modifiers)
-        {
-            if (index < 0 || index >= binding.Modifiers.Count) return;
-            var list = new Godot.Collections.Array<InputModifier>(binding.Modifiers);
-            list.RemoveAt(index);
-            Change("Remove modifier", binding, ActionBinding.PropertyName.Modifiers, list);
-        }
-        else
-        {
-            if (index < 0 || index >= binding.Triggers.Count) return;
-            var list = new Godot.Collections.Array<InputTrigger>(binding.Triggers);
-            list.RemoveAt(index);
-            Change("Remove trigger", binding, ActionBinding.PropertyName.Triggers, list);
-        }
+        int count = modifiers ? binding.Modifiers.Count : binding.Triggers.Count;
+        if (index < 0 || index >= count) return;
+        EditStack(binding, modifiers, modifiers ? "Remove modifier" : "Remove trigger", list => list.RemoveAt(index));
     }
 
     private void MoveStackItem(bool modifiers, int from, int direction)
@@ -607,20 +587,16 @@ public partial class EnhancedInputDock : VBoxContainer
         var binding = SelectedBinding();
         if (binding == null) return;
         int to = from + direction;
-        if (modifiers)
-        {
-            var list = new Godot.Collections.Array<InputModifier>(binding.Modifiers);
-            if (from < 0 || to < 0 || to >= list.Count) return;
-            (list[from], list[to]) = (list[to], list[from]);
-            Change("Reorder modifiers", binding, ActionBinding.PropertyName.Modifiers, list);
-        }
-        else
-        {
-            var list = new Godot.Collections.Array<InputTrigger>(binding.Triggers);
-            if (from < 0 || to < 0 || to >= list.Count) return;
-            (list[from], list[to]) = (list[to], list[from]);
-            Change("Reorder triggers", binding, ActionBinding.PropertyName.Triggers, list);
-        }
+        int count = modifiers ? binding.Modifiers.Count : binding.Triggers.Count;
+        if (from < 0 || to < 0 || to >= count) return;
+        EditStack(binding, modifiers, modifiers ? "Reorder modifiers" : "Reorder triggers", list => ArrayEdit.Swap(list, from, to));
+    }
+
+    // Changes a copy of the mapping's modifiers or triggers (the list keeps its element type) and sets it, with undo.
+    private void EditStack(ActionBinding binding, bool modifiers, string label, Action<Godot.Collections.Array> change)
+    {
+        if (modifiers) Change(label, binding, ActionBinding.PropertyName.Modifiers, ArrayEdit.Edited(binding.Modifiers, list => change((Godot.Collections.Array)list)));
+        else Change(label, binding, ActionBinding.PropertyName.Triggers, ArrayEdit.Edited(binding.Triggers, list => change((Godot.Collections.Array)list)));
     }
 
     private void AddBinding(EnhancedInputAction action = null)
