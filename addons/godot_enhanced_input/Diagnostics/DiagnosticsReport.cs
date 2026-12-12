@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Godot;
 
@@ -309,8 +308,6 @@ public sealed class DiagnosticsReport
         return text.ToString();
     }
 
-    private static JsonArray V(Vector4 v) => new(v.X, v.Y, v.Z, v.W);
-
     private static JsonArray Strings(List<string> values)
     {
         var array = new JsonArray();
@@ -384,7 +381,7 @@ public sealed class DiagnosticsReport
                 {
                     ["control"] = s.Name, ["analog"] = s.IsAnalog, ["samples"] = s.Samples,
                     ["measured_sample_rate"] = Math.Round(s.SampleRate, 2), ["peak_rate"] = Math.Round(s.PeakRate, 2),
-                    ["min"] = V(s.Min), ["max"] = V(s.Max), ["rest"] = V(s.RestMean), ["noise"] = V(s.RestNoise),
+                    ["min"] = JsonIO.ToArray(s.Min), ["max"] = JsonIO.ToArray(s.Max), ["rest"] = JsonIO.ToArray(s.RestMean), ["noise"] = JsonIO.ToArray(s.RestNoise),
                     ["drift"] = s.Drift, ["jitter"] = s.Jitter,
                 });
             var findings = new JsonArray();
@@ -400,14 +397,14 @@ public sealed class DiagnosticsReport
                 foreach (var a in c.Axes) axes.Add(a);
                 calibrations.Add(new JsonObject
                 {
-                    ["target"] = c.Target.ToString(), ["device"] = c.Device, ["axes"] = axes, ["rest"] = V(c.Rest), ["noise"] = V(c.Noise),
-                    ["min"] = V(c.Min), ["max"] = V(c.Max), ["coverage"] = c.Coverage, ["drift"] = c.Drift,
+                    ["target"] = c.Target.ToString(), ["device"] = c.Device, ["axes"] = axes, ["rest"] = JsonIO.ToArray(c.Rest), ["noise"] = JsonIO.ToArray(c.Noise),
+                    ["min"] = JsonIO.ToArray(c.Min), ["max"] = JsonIO.ToArray(c.Max), ["coverage"] = c.Coverage, ["drift"] = c.Drift,
                     ["suggested_deadzone"] = c.SuggestedDeadzone, ["inverted"] = c.Inverted,
                 });
             }
             root["calibrations"] = calibrations;
         }
-        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        return root.ToJsonString(JsonIO.Indented);
     }
 
     /// <summary>Saves the report: JSON when the path ends in ".json", text otherwise.</summary>

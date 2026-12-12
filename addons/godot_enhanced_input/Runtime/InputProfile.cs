@@ -217,7 +217,7 @@ public sealed class InputProfile
             ["settings"] = settings,
         };
         if (_layout != null) root["layout"] = _layout;
-        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+        return root.ToJsonString(JsonIO.Indented);
     }
 
     // A whole number written as 1 or 1.0 (GDScript's JSON writes every number as a float).

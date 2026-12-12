@@ -1,0 +1,96 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Godot;
+
+namespace GodotEnhancedInput;
+
+/// <summary>
+/// The JSON pieces every saved format shares: the serializer options, vectors as arrays, enums by name and maps keyed
+/// by an integer. The formats themselves stay with their types; this only keeps the primitives written one way.
+/// </summary>
+internal static class JsonIO
+{
+    /// <summary>Indented output (profiles, layouts, reports meant to be read).</summary>
+    internal static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+
+    /// <summary>Compact output (recordings, captures, traces).</summary>
+    internal static readonly JsonSerializerOptions Compact = new() { WriteIndented = false };
+
+    // ---- vectors -------------------------------------------------------------------------------------------------
+
+    /// <summary>[x, y].</summary>
+    internal static JsonArray ToArray(Vector2 v) => new(v.X, v.Y);
+
+    /// <summary>[x, y, z].</summary>
+    internal static JsonArray ToArray(Vector3 v) => new(v.X, v.Y, v.Z);
+
+    /// <summary>[x, y, z, w].</summary>
+    internal static JsonArray ToArray(Vector4 v) => new(v.X, v.Y, v.Z, v.W);
+
+    /// <summary>[x, y, z], with w appended only when it is not zero.</summary>
+    internal static JsonArray ToArrayTrimW(Vector4 v) => v.W == 0f ? new(v.X, v.Y, v.Z) : new(v.X, v.Y, v.Z, v.W);
+
+    /// <summary>A vector written by <see cref="ToArray(Vector2)"/>; zero unless the node is an array of at least two numbers.</summary>
+    internal static Vector2 ToVector2(JsonNode node)
+        => node is JsonArray a && a.Count >= 2 ? new Vector2((float)a[0], (float)a[1]) : Vector2.Zero;
+
+    /// <summary>A vector written by <see cref="ToArray(Vector4)"/>; zero unless the node is an array of at least four numbers.</summary>
+    internal static Vector4 ToVector4(JsonNode node)
+        => node is JsonArray a && a.Count >= 4 ? new Vector4((float)a[0], (float)a[1], (float)a[2], (float)a[3]) : Vector4.Zero;
+
+    /// <summary>A vector written by <see cref="ToArrayTrimW"/>; zero unless the node is an array of at least three numbers (w is 0 when left out).</summary>
+    internal static Vector4 ToVector4TrimW(JsonNode node)
+        => node is JsonArray a && a.Count >= 3 ? new Vector4((float)a[0], (float)a[1], (float)a[2], a.Count >= 4 ? (float)a[3] : 0f) : Vector4.Zero;
+
+    // ---- enums ---------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Lenient: the enum named by a string node (case-sensitive; numbers are taken as they are, defined or not), or
+    /// <paramref name="fallback"/> for a missing node or an unknown name. A node that is not a string throws
+    /// <see cref="InvalidOperationException"/>.
+    /// </summary>
+    internal static T EnumOr<T>(JsonNode node, T fallback) where T : struct, Enum
+        => TryEnum(node, out T value) ? value : fallback;
+
+    /// <summary>Lenient, like <see cref="EnumOr{T}"/>: whether the string node names a value of <typeparamref name="T"/>.</summary>
+    internal static bool TryEnum<T>(JsonNode node, out T value) where T : struct, Enum
+        => Enum.TryParse((string)node, out value);
+
+    /// <summary>
+    /// Strict: the property <paramref name="name"/> must name a defined value (case-sensitive). A missing property is
+    /// <paramref name="fallback"/>, or a <see cref="FormatException"/> without one; an unknown name is a <see cref="FormatException"/>.
+    /// </summary>
+    internal static T RequireEnum<T>(JsonObject json, string name, T? fallback = null) where T : struct, Enum
+    {
+        var text = (string)json[name];
+        if (text == null)
+        {
+            if (fallback.HasValue) return fallback.Value;
+            throw new FormatException($"missing {name}");
+        }
+        if (Enum.TryParse<T>(text, ignoreCase: false, out var value) && Enum.IsDefined(value)) return value;
+        throw new FormatException($"unknown {name} '{text}'");
+    }
+
+    // ---- maps keyed by an integer ----------------------------------------------------------------------------------
+
+    /// <summary>The map as an object: keys in invariant digits, enum values by name.</summary>
+    internal static JsonObject EnumMap<T>(Dictionary<int, T> map) where T : struct, Enum
+    {
+        var node = new JsonObject();
+        foreach (var pair in map) node[pair.Key.ToString(CultureInfo.InvariantCulture)] = pair.Value.ToString();
+        return node;
+    }
+
+    /// <summary>Adds the entries of an object written by <see cref="EnumMap{T}"/>; keys that are not integers and unknown names are skipped.</summary>
+    internal static void ReadEnumMap<T>(JsonNode node, Dictionary<int, T> into) where T : struct, Enum
+    {
+        if (node is not JsonObject map) return;
+        foreach (var pair in map)
+            if (int.TryParse(pair.Key, NumberStyles.Integer, CultureInfo.InvariantCulture, out int key) && TryEnum(pair.Value, out T value))
+                into[key] = value;
+    }
+}
