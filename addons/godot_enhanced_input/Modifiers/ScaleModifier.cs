@@ -79,7 +79,7 @@ public partial class ScaleModifier : InputModifier
     }
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context) => value * Scale * FactorFor(context);
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context) => value * Scale * FactorFor(context);
 
     /// <inheritdoc/>
     public override Vector4 Apply(Vector4 value, in ModifierContext context)

@@ -164,8 +164,8 @@ see [opposing inputs](sources-and-devices.md#opposing-inputs).
 To snap a stick to eight directions, add a Quantize modifier in **Directions** mode and set **Directions** to 8. For custom C# behavior, override `InputModifier.Apply`. Preserve the zero vector, snap the input angle in increments of π/4, and return a vector at that angle with the original magnitude.
 
 Override **`Apply(Vector4 value, in ModifierContext context)`**: it is the one the pipeline calls and it sees all four
-components. `Apply(Vector3, …)` is the older shorthand for modifiers that only ever change X, Y and Z (W then passes
-through); a new modifier needs only the four-component one. **`Run`** is for calling a modifier, not for writing one: it applies the
+components (a value with fewer has the rest zero: return them unchanged). It is the only extension signature.
+**`Run`** is for calling a modifier, not for writing one: it applies the
 modifier only when it is `Enabled`, which is what the pipeline does; call `Run` when you chain modifiers yourself (a tool,
 a test, another modifier).
 
@@ -178,7 +178,8 @@ unless you also want it in *Create New Resource*.
 `context` gives the action's value kind, the tick's delta, the player and a `ModifierMemory` for
 anything that must survive between ticks (never store it in fields of the resource). Keep your own state in one class
 and read it with `context.Memory.GetCustom<MyState>()`: it is created the first time and kept per binding and per
-player; `TryGetCustom<MyState>(out var state)` reads it without creating it. A tick may evaluate a modifier more than
+player; `TryGetCustom<MyState>(out var state)` reads it without creating it. That is the memory's whole extension
+contract: the samples and previous values the built-in modifiers keep are internal. A tick may evaluate a modifier more than
 once (every step of a tick); `context.IsFrameSample` is true on the tick's last.
 
 The memory starts over by itself (everything forgotten, the custom state dropped) when the binding's input is cut off

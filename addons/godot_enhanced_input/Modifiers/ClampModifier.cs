@@ -13,5 +13,5 @@ public partial class ClampModifier : InputModifier
     [Export] public Vector3 Max { get; set; } = new(1f, 1f, 1f);
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 v, in ModifierContext context) => v.Clamp(Min, Max);
+    internal override Vector3 ApplyXyz(Vector3 v, in ModifierContext context) => v.Clamp(Min, Max);
 }

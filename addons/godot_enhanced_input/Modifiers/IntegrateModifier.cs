@@ -23,7 +23,7 @@ public partial class IntegrateModifier : InputModifier
     [Export(PropertyHint.Range, "0,10,0.01,or_greater")] public float ReturnRate { get; set; }
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         var m = context.Memory;
         var step = context.Nature != ValueNature.Delta && PerSecond ? value * (float)context.Delta : value;

@@ -53,7 +53,7 @@ public partial class QuantizeModifier : InputModifier
     [Export(PropertyHint.Range, "0,90,0.5,suffix:°")] public float SnapAngle { get; set; }
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 v, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 v, in ModifierContext context)
     {
         switch (_mode)
         {

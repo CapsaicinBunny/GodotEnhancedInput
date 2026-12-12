@@ -55,7 +55,7 @@ public partial class AccelerationModifier : InputModifier
     [Export(PropertyHint.Range, "0,5,0.01,or_greater,suffix:s")] public float RampTime { get; set; } = 0.5f;
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         if (_mode == AccelerationMode.EdgeRamp)
         {

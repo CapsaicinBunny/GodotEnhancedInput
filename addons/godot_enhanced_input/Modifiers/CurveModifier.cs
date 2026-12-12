@@ -71,7 +71,7 @@ public partial class CurveModifier : InputModifier
     }
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 v, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 v, in ModifierContext context)
     {
         if (Radial)
         {

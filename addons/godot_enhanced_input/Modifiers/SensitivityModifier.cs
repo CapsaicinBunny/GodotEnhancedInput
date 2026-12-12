@@ -25,7 +25,7 @@ public partial class SensitivityModifier : InputModifier
     [Export] public string InvertXSetting { get; set; } = string.Empty;
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         var player = context.Player;
         float multiplier = (float)(player?.GetSetting(Setting, 1.0) ?? 1.0);

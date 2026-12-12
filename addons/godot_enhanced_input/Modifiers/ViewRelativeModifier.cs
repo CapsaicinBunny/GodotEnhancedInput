@@ -41,7 +41,7 @@ public partial class ViewRelativeModifier : InputModifier
     [Export] public bool YawOnly { get; set; } = true;
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         Basis basis;
         if (_relativeTo == RelativeTo.NodeInGroup)

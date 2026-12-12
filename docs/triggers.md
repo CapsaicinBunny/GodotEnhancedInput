@@ -260,7 +260,8 @@ then triggered — or reads the binding's value is a trigger of your own, as abo
 (value, magnitude, delta, player, memory) and returns any phase.
 
 Keep a trigger's state in `context.Memory`, never in fields of the resource (one resource can sit in several slots).
-Besides its timers, counters and flag, a `TriggerMemory` holds a state of your own:
+A `TriggerMemory` holds a state of your own, and that is its whole extension contract (with `LastPhase`, the phase the
+trigger reported last tick; the timers and counters the built-in triggers use are internal):
 `context.Memory.GetCustom<MyState>()` creates it the first time and keeps it per binding and per player, and
 `TryGetCustom<MyState>(out var state)` reads it without creating it. It is dropped when the memory resets (the trigger
 disabled, the binding cut off or hidden), as on a modifier's memory ([modifiers](modifiers.md#writing-your-own)).
@@ -268,5 +269,5 @@ disabled, the binding cut off or hidden), as on a modifier's memory ([modifiers]
 To show [progress](#trigger-progress), override `TryGetProgress(in TriggerContext context, out TriggerProgress progress)`:
 read the memory (`context.Memory`; the context's value and delta are zero) and return
 `new TriggerProgress(elapsed, duration, count, target)` and true. It is read between ticks from a copy of the
-memory, so a write to its fields is thrown away; state kept in `Memory.Custom` is your trigger's own object, shared, so
+memory, so a write to its fields is thrown away; your custom state is your trigger's own object, shared, so
 read it with `TryGetCustom` and change nothing in it.

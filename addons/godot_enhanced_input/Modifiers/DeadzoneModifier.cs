@@ -103,7 +103,7 @@ public partial class DeadzoneModifier : InputModifier
         => Mathf.Clamp((memory?.Previous4.Z ?? 0f) * Margin, MinDeadzone, Mathf.Max(MinDeadzone, MaxDeadzone));
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         if (_adaptive) return ApplyAdaptive(value, context);
         float lower = LowerOf(context);

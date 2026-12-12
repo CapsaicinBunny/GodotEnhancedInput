@@ -14,7 +14,7 @@ public partial class HysteresisModifier : InputModifier
     [Export(PropertyHint.Range, "0,0.5,0.001")] public float Band { get; set; } = 0.02f;
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         var m = context.Memory;
         if (!m.HasPrevious || value == Vector3.Zero || (value - m.Previous).Length() > Band)

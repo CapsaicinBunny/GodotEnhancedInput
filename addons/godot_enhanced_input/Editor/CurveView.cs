@@ -72,7 +72,7 @@ public partial class CurveView : Control
                     float x = i / (float)Samples;
                     var input = Vector3.Zero;
                     input[a] = x;
-                    float y = modifier.Apply(input, context)[a];
+                    float y = modifier.Apply(new Vector4(input.X, input.Y, input.Z, 0f), context)[a];
                     if (!float.IsFinite(y)) y = 0;
                     values[i] = y;
                     low = Mathf.Min(low, y);

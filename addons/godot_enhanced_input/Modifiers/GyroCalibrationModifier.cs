@@ -18,7 +18,7 @@ public partial class GyroCalibrationModifier : InputModifier
     [Export(PropertyHint.Range, "0.01,10,0.01")] public float LearnRate { get; set; } = 1f;
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         var m = context.Memory;
         if (!m.HasPrevious)

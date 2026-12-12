@@ -70,7 +70,7 @@ For modifiers, `SupportedFieldsFor(kind)` declares the supported fields. `Suppor
 
 Keep authored settings on resources and mutable evaluation state in `ModifierMemory` or `TriggerMemory`. Memory is isolated per user and per evaluated stage slot, including when several bindings use the same resource. A plan rebuild can reuse binding memory when the slot, binding, effective source, and stage identities match. Replacing the effective source or changing the stage identities creates new binding memory. Releasing one of several context holds leaves its stages active.
 
-Input cuts can clear memory. Treat `Memory.Custom` as optional state and initialize it lazily after a reset. Neither the memory object nor its custom payload is a persistent identifier. If an edit changes what an active binding reads, notify the context with `NotifyBindingsChanged()` or call `user.RefreshBindings()` after the edit.
+Input cuts can clear memory. Treat the custom state (`Memory.GetCustom<T>()`) as optional and let it be created again after a reset. Neither the memory object nor its custom payload is a persistent identifier. If an edit changes what an active binding reads, notify the context with `NotifyBindingsChanged()` or call `user.RefreshBindings()` after the edit.
 
 ### 2.9 Core value types
 

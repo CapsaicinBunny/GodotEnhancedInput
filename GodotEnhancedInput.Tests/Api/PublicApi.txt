@@ -10,7 +10,6 @@ class GodotEnhancedInput.AccelerationModifier : GodotEnhancedInput.InputModifier
   public float MaxGain { get; set; }
   public float RampDelay { get; set; }
   public float RampTime { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 value, in GodotEnhancedInput.ModifierContext context)
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
 static class GodotEnhancedInput.AccessibilityPresets
   public static GodotEnhancedInput.InputProfile HoldToToggle(params GodotEnhancedInput.EnhancedInputAction[] actions)
@@ -426,7 +425,6 @@ class GodotEnhancedInput.AntiDeadzoneModifier : GodotEnhancedInput.InputModifier
   public .ctor()
   public GodotEnhancedInput.DeadzoneShape Shape { get; set; }
   public float Minimum { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 value, in GodotEnhancedInput.ModifierContext context)
 class GodotEnhancedInput.AnyOfCondition : GodotEnhancedInput.InputCondition
   public .ctor()
   public Godot.Collections.Array<GodotEnhancedInput.InputCondition> Conditions { get; set; }
@@ -630,7 +628,6 @@ class GodotEnhancedInput.CalibrationModifier : GodotEnhancedInput.InputModifier
   public Godot.Vector3 Center { get; set; }
   public Godot.Vector3 Max { get; set; }
   public Godot.Vector3 Min { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 v, in GodotEnhancedInput.ModifierContext context)
   public static float Map(float v, float min, float center, float max)
 sealed class GodotEnhancedInput.CalibrationResult
   public .ctor(GodotEnhancedInput.CalibrationTarget target, int device, int[] axes, Godot.Vector4 rest, Godot.Vector4 noise, Godot.Vector4 min, Godot.Vector4 max, float coverage, long restSamples)
@@ -857,7 +854,6 @@ class GodotEnhancedInput.ClampModifier : GodotEnhancedInput.InputModifier
   public .ctor()
   public Godot.Vector3 Max { get; set; }
   public Godot.Vector3 Min { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 v, in GodotEnhancedInput.ModifierContext context)
 class GodotEnhancedInput.CombineModifier : GodotEnhancedInput.InputModifier
   public .ctor()
   public GodotEnhancedInput.CombineOperation Operation { get; set; }
@@ -1140,7 +1136,6 @@ class GodotEnhancedInput.CurveModifier : GodotEnhancedInput.InputModifier
   public GodotEnhancedInput.CurveShape Shape { get; set; }
   public bool Radial { get; set; }
   public bool Symmetric { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 v, in GodotEnhancedInput.ModifierContext context)
   public override Godot.Vector4 Apply(Godot.Vector4 value, in GodotEnhancedInput.ModifierContext context)
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
 enum GodotEnhancedInput.CurveShape : int
@@ -1184,7 +1179,6 @@ class GodotEnhancedInput.DeadzoneModifier : GodotEnhancedInput.InputModifier
   public float RestSeconds { get; set; }
   public float StillThreshold { get; set; }
   public float Upper { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 value, in GodotEnhancedInput.ModifierContext context)
   public override Godot.Vector4 Apply(Godot.Vector4 value, in GodotEnhancedInput.ModifierContext context)
   public override GodotEnhancedInput.ValueField SupportedFieldsFor(GodotEnhancedInput.ActionValueKind kind)
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
@@ -1695,7 +1689,6 @@ sealed class GodotEnhancedInput.DiagnosticsReport
 class GodotEnhancedInput.DifferentiateModifier : GodotEnhancedInput.InputModifier
   public .ctor()
   public bool PerSecond { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 value, in GodotEnhancedInput.ModifierContext context)
   public override Godot.Vector4 Apply(Godot.Vector4 value, in GodotEnhancedInput.ModifierContext context)
 class GodotEnhancedInput.DirectionTrigger : GodotEnhancedInput.InputTrigger
   protected override GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
@@ -2081,7 +2074,6 @@ class GodotEnhancedInput.GyroCalibrationModifier : GodotEnhancedInput.InputModif
   public .ctor()
   public float LearnRate { get; set; }
   public float StillThreshold { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 value, in GodotEnhancedInput.ModifierContext context)
 enum GodotEnhancedInput.HapticBlend : int
   Max = 0
   Add = 1
@@ -2147,7 +2139,6 @@ class GodotEnhancedInput.HoldTrigger : GodotEnhancedInput.InputTrigger
 class GodotEnhancedInput.HysteresisModifier : GodotEnhancedInput.InputModifier
   public .ctor()
   public float Band { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 value, in GodotEnhancedInput.ModifierContext context)
 interface GodotEnhancedInput.IAdaptiveTriggerOutput
   public void SetTriggerResistance(int device, GodotEnhancedInput.TriggerSide side, GodotEnhancedInput.TriggerResistance resistance)
 interface GodotEnhancedInput.IChannelMask
@@ -2689,7 +2680,6 @@ abstract class GodotEnhancedInput.InputModifier : Godot.Resource
   public bool Supports(GodotEnhancedInput.ActionValueKind kind, GodotEnhancedInput.ValueField field)
   public bool SupportsValueKind(GodotEnhancedInput.ActionValueKind kind)
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
-  public virtual Godot.Vector3 Apply(Godot.Vector3 value, in GodotEnhancedInput.ModifierContext context)
   public virtual Godot.Vector4 Apply(Godot.Vector4 value, in GodotEnhancedInput.ModifierContext context)
   public virtual GodotEnhancedInput.ValueField SupportedFieldsFor(GodotEnhancedInput.ActionValueKind kind)
   public virtual bool ReadsOtherActions { get; }
@@ -3993,7 +3983,6 @@ class GodotEnhancedInput.IntegrateModifier : GodotEnhancedInput.InputModifier
   public Godot.Vector3 Min { get; set; }
   public bool PerSecond { get; set; }
   public float ReturnRate { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 value, in GodotEnhancedInput.ModifierContext context)
 enum GodotEnhancedInput.InvalidOption : int
   UseDefault = 0
   KeepCurrent = 1
@@ -4148,17 +4137,9 @@ readonly struct GodotEnhancedInput.ModifierContext
   public double GetSetting(string name, double fallback = 0)
 sealed class GodotEnhancedInput.ModifierMemory
   public .ctor()
-  public Godot.Vector3 Previous
-  public Godot.Vector3[] Samples
-  public Godot.Vector4 Previous4
-  public Godot.Vector4[] Samples4
   public GodotEnhancedInput.ModifierMemory Copy()
   public T GetCustom<T>() where T : class, new()
-  public bool HasPrevious
   public bool TryGetCustom<T>(out T state) where T : class
-  public int SampleCount
-  public int SampleIndex
-  public object Custom
   public void Reset()
 class GodotEnhancedInput.ModifierNode : GodotEnhancedInput.SequenceNode
   public .ctor()
@@ -4227,7 +4208,6 @@ class GodotEnhancedInput.NegateModifier : GodotEnhancedInput.InputModifier
   public bool X { get; set; }
   public bool Y { get; set; }
   public bool Z { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 value, in GodotEnhancedInput.ModifierContext context)
   public override Godot.Vector4 Apply(Godot.Vector4 value, in GodotEnhancedInput.ModifierContext context)
 enum GodotEnhancedInput.NodeResult : int
   Waiting = 0
@@ -4259,7 +4239,6 @@ class GodotEnhancedInput.NormalizeModifier : GodotEnhancedInput.InputModifier
   public GodotEnhancedInput.NormalizeMode Mode { get; set; }
   public bool OnlyIfLonger { get; set; }
   public float MinLength { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 value, in GodotEnhancedInput.ModifierContext context)
   public override Godot.Vector4 Apply(Godot.Vector4 value, in GodotEnhancedInput.ModifierContext context)
   public override GodotEnhancedInput.ValueField SupportedFieldsFor(GodotEnhancedInput.ActionValueKind kind)
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
@@ -4344,7 +4323,6 @@ class GodotEnhancedInput.PointerSpaceModifier : GodotEnhancedInput.InputModifier
   public .ctor()
   public Godot.Rect2 Rect { get; set; }
   public GodotEnhancedInput.PointerSpace Space { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 value, in GodotEnhancedInput.ModifierContext context)
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
 class GodotEnhancedInput.PredicateCondition : GodotEnhancedInput.InputCondition
   public .ctor()
@@ -4505,7 +4483,6 @@ class GodotEnhancedInput.QuantizeModifier : GodotEnhancedInput.InputModifier
   public float SnapAngle { get; set; }
   public float Step { get; set; }
   public int Directions { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 v, in GodotEnhancedInput.ModifierContext context)
   public override GodotEnhancedInput.ValueField SupportedFieldsFor(GodotEnhancedInput.ActionValueKind kind)
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
 sealed class GodotEnhancedInput.RawInputState
@@ -4762,7 +4739,6 @@ class GodotEnhancedInput.RemapModifier : GodotEnhancedInput.InputModifier
   public Godot.Vector3 OutputMax { get; set; }
   public Godot.Vector3 OutputMin { get; set; }
   public bool Clamp { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 v, in GodotEnhancedInput.ModifierContext context)
   public override GodotEnhancedInput.ValueField SupportedFieldsFor(GodotEnhancedInput.ActionValueKind kind)
 readonly struct GodotEnhancedInput.ResolvedAction
   public Godot.Collections.Array<GodotEnhancedInput.ActionEvent> Events { get; init; }
@@ -4872,7 +4848,6 @@ class GodotEnhancedInput.ScaleModifier : GodotEnhancedInput.InputModifier
   public float ReferenceDpi { get; set; }
   public float ReferenceFov { get; set; }
   public float ScaleW { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 value, in GodotEnhancedInput.ModifierContext context)
   public override Godot.Vector4 Apply(Godot.Vector4 value, in GodotEnhancedInput.ModifierContext context)
   public override GodotEnhancedInput.ValueField SupportedFieldsFor(GodotEnhancedInput.ActionValueKind kind)
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
@@ -4884,7 +4859,6 @@ class GodotEnhancedInput.SensitivityModifier : GodotEnhancedInput.InputModifier
   protected override GodotEnhancedInput.ValueField StructuredFields { get; }
   public .ctor()
   public Godot.Vector3 Scale { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 value, in GodotEnhancedInput.ModifierContext context)
   public override GodotEnhancedInput.ValueField SupportedFieldsFor(GodotEnhancedInput.ActionValueKind kind)
   public string InvertXSetting { get; set; }
   public string InvertYSetting { get; set; }
@@ -5020,7 +4994,6 @@ class GodotEnhancedInput.SmoothingModifier : GodotEnhancedInput.InputModifier
   public float ReturnRate { get; set; }
   public float SpeedResponse { get; set; }
   public int Samples { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 value, in GodotEnhancedInput.ModifierContext context)
   public override Godot.Vector4 Apply(Godot.Vector4 value, in GodotEnhancedInput.ModifierContext context)
   public override GodotEnhancedInput.ValueField SupportedFieldsFor(GodotEnhancedInput.ActionValueKind kind)
   public override bool TreatsAsRotation(GodotEnhancedInput.ValueField field)
@@ -5163,19 +5136,12 @@ class GodotEnhancedInput.StickVisualizer : Godot.Control
   public string Title { get; set; }
 sealed class GodotEnhancedInput.StructuredReadMemory
   public .ctor()
-  public GodotEnhancedInput.ActionValue Terminal
-  public bool WasDown
-  public int LastFinger
-  public int Locked
-  public string Incoherence
-  public ulong BeganFrame
-  public ulong TerminalFrame
+  public string Incoherence { get; }
   public void Reset()
 class GodotEnhancedInput.SwizzleModifier : GodotEnhancedInput.InputModifier
   public .ctor()
   public Godot.Vector4I Components { get; set; }
   public GodotEnhancedInput.SwizzleOrder Order { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 v, in GodotEnhancedInput.ModifierContext context)
   public override Godot.Vector4 Apply(Godot.Vector4 value, in GodotEnhancedInput.ModifierContext context)
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
 enum GodotEnhancedInput.SwizzleOrder : int
@@ -5358,19 +5324,9 @@ enum GodotEnhancedInput.TriggerGroupMode : int
   Any = 1
 sealed class GodotEnhancedInput.TriggerMemory
   public .ctor()
-  public Godot.Vector3 PreviousValue
-  public Godot.Vector4 PreviousValue4
-  public GodotEnhancedInput.ActionValue PreviousSample
-  public GodotEnhancedInput.TriggerPhase LastPhase
+  public GodotEnhancedInput.TriggerPhase LastPhase { get; }
   public T GetCustom<T>() where T : class, new()
-  public bool Flag
-  public bool HasPreviousSample
   public bool TryGetCustom<T>(out T state) where T : class
-  public bool WasActuated
-  public double Timer
-  public double Timer2
-  public int Count
-  public object Custom
   public void Reset()
 class GodotEnhancedInput.TriggerNode : GodotEnhancedInput.InputStepNode
   protected override GodotEnhancedInput.EnhancedInputAction GetAction()
@@ -5497,7 +5453,6 @@ class GodotEnhancedInput.ViewRelativeModifier : GodotEnhancedInput.InputModifier
   public .ctor()
   public GodotEnhancedInput.RelativeTo RelativeTo { get; set; }
   public bool YawOnly { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 value, in GodotEnhancedInput.ModifierContext context)
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
   public string Group { get; set; }
 class GodotEnhancedInput.VirtualButton : GodotEnhancedInput.TouchControl
@@ -5552,7 +5507,6 @@ class GodotEnhancedInput.WaitNode : GodotEnhancedInput.SequenceNode
 class GodotEnhancedInput.WorldAxesModifier : GodotEnhancedInput.InputModifier
   public .ctor()
   public GodotEnhancedInput.WorldPlane Plane { get; set; }
-  public override Godot.Vector3 Apply(Godot.Vector3 v, in GodotEnhancedInput.ModifierContext context)
 enum GodotEnhancedInput.WorldPlane : int
   GroundXZ = 0
   UprightXY = 1

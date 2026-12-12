@@ -17,7 +17,7 @@ public partial class AntiDeadzoneModifier : InputModifier
     [Export(PropertyHint.Range, "0,1,0.01")] public float Minimum { get; set; } = 0.2f;
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         if (Shape == DeadzoneShape.Axial) return new Vector3(Lift(value.X), Lift(value.Y), Lift(value.Z));
         float length = value.Length();

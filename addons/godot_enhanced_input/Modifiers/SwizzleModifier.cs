@@ -64,7 +64,7 @@ public partial class SwizzleModifier : InputModifier
     private static float Pick(Vector4 value, int index) => index switch { 0 => value.X, 1 => value.Y, 2 => value.Z, 3 => value.W, _ => 0f };
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 v, in ModifierContext context) => Order switch
+    internal override Vector3 ApplyXyz(Vector3 v, in ModifierContext context) => Order switch
     {
         SwizzleOrder.YXZ => new Vector3(v.Y, v.X, v.Z),
         SwizzleOrder.XZY => new Vector3(v.X, v.Z, v.Y),

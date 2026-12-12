@@ -96,7 +96,7 @@ public partial class SmoothingModifier : InputModifier
     }
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         var memory = context.Memory;
         bool sampled = _mode is SmoothingMode.Average or SmoothingMode.Median;

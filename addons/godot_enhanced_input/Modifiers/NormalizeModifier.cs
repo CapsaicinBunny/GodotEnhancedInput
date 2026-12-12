@@ -43,7 +43,7 @@ public partial class NormalizeModifier : InputModifier
     [Export] public bool OnlyIfLonger { get; set; }
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 value, in ModifierContext context)
+    internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
         if (_mode != NormalizeMode.Unit) return Gate(value);
         float length = value.Length();

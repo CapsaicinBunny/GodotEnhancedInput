@@ -23,7 +23,7 @@ public partial class WorldAxesModifier : InputModifier
     [Export] public WorldPlane Plane { get; set; } = WorldPlane.GroundXZ;
 
     /// <inheritdoc/>
-    public override Vector3 Apply(Vector3 v, in ModifierContext context) => Plane switch
+    internal override Vector3 ApplyXyz(Vector3 v, in ModifierContext context) => Plane switch
     {
         WorldPlane.UprightXY => new Vector3(v.X, -v.Y, 0f),
         _ => new Vector3(v.X, 0f, v.Y),
