@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="EnhancedInputConfig" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs" id="1"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/run.tres" id="2"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/jump.tres" id="3"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/sprint.tres" id="4"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/charge.tres" id="5"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/inspect.tres" id="6"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/pick_up.tres" id="7"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/pause.tres" id="8"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/resume.tres" id="9"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputMappingContext.cs" id="10"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/gameplay.tres" id="11"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/pause_menu.tres" id="12"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Devices/HapticEffect.cs" id="13"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputBindingLayout.cs" id="14"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputMode.cs" id="15"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Touch/TouchLayout.cs" id="16"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputConfig.cs" id="17"]
+
+[resource]
+script = ExtResource("17")
+Description = ""
+ProfilePresets = PackedStringArray()
+Layouts = Array[ExtResource("14")]([])
+TouchLayouts = Array[ExtResource("16")]([])
+HapticEffects = Array[ExtResource("13")]([])
+DefaultSettings = Dictionary[String, float]({})
+Modes = Array[ExtResource("15")]([])
+StartupContexts = Array[ExtResource("10")]([ExtResource("11")])
+Contexts = Array[ExtResource("10")]([ExtResource("11"), ExtResource("12")])
+Actions = Array[ExtResource("1")]([ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9")])
+Name = ""
+Id = ""

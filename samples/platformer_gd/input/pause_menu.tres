@@ -1,0 +1,140 @@
+[gd_resource type="Resource" script_class="EnhancedInputMappingContext" format=3]
+
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/ActionBinding.cs" id="1"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/resume.tres" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/InputModifier.cs" id="3"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputSource.cs" id="4"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/InputTrigger.cs" id="5"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/PressedTrigger.cs" id="6"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputMappingContext.cs" id="7"]
+
+[sub_resource type="Resource" id="Resource_jpacy"]
+script = ExtResource("4")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 4194305
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 1
+
+[sub_resource type="Resource" id="Resource_aiu56"]
+script = ExtResource("6")
+Field = 1
+ReleaseThreshold = 0.0
+ActuationThreshold = 0.5
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_ls720"]
+script = ExtResource("1")
+RebindFormerIds = PackedStringArray()
+RebindCategory = ""
+RebindDisplayName = ""
+RebindId = ""
+OptionId = ""
+PromptTint = Color(1, 1, 1, 0)
+PromptGlyphsByFamily = Dictionary[String, Texture2D]({})
+Controllers = 0
+Groups = PackedStringArray()
+Triggers = Array[ExtResource("5")]([SubResource("Resource_aiu56")])
+Modifiers = Array[ExtResource("3")]([])
+Source = SubResource("Resource_jpacy")
+Id = ""
+Action = ExtResource("2")
+
+[sub_resource type="Resource" id="Resource_pyx12"]
+script = ExtResource("4")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 6
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 0
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 7
+
+[sub_resource type="Resource" id="Resource_cgvx4"]
+script = ExtResource("6")
+Field = 1
+ReleaseThreshold = 0.0
+ActuationThreshold = 0.5
+Enabled = true
+
+[sub_resource type="Resource" id="Resource_fn4fw"]
+script = ExtResource("1")
+RebindFormerIds = PackedStringArray()
+RebindCategory = ""
+RebindDisplayName = ""
+RebindId = ""
+OptionId = ""
+PromptTint = Color(1, 1, 1, 0)
+PromptGlyphsByFamily = Dictionary[String, Texture2D]({})
+Controllers = 0
+Groups = PackedStringArray()
+Triggers = Array[ExtResource("5")]([SubResource("Resource_cgvx4")])
+Modifiers = Array[ExtResource("3")]([])
+Source = SubResource("Resource_pyx12")
+Id = ""
+Action = ExtResource("2")
+
+[resource]
+script = ExtResource("7")
+IntentionalIssues = PackedStringArray()
+Description = ""
+BlockLowerPriority = true
+Bindings = Array[ExtResource("1")]([SubResource("Resource_ls720"), SubResource("Resource_fn4fw")])
+DefaultPriority = 100
+FormerIds = PackedStringArray()
+Id = "pause_menu"
+Name = "pause_menu"

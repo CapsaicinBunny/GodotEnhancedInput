@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://samples/platformer_gd/platformer.gd" id="1"]
+[ext_resource type="Script" path="res://samples/platformer_gd/hero.gd" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Runtime/InputUserNode.cs" id="3"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/config.tres" id="4"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/pause_menu.tres" id="5"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/run.tres" id="6"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/jump.tres" id="7"]
+[ext_resource type="Resource" path="res://samples/platformer_gd/input/actions/sprint.tres" id="8"]
+
+[node name="Platformer" type="Node2D" node_paths=PackedStringArray("player", "hero", "hud")]
+script = ExtResource("1")
+player = NodePath("Player")
+hero = NodePath("Hero")
+hud = NodePath("Hud")
+pause_menu = ExtResource("5")
+
+[node name="Player" type="Node" parent="."]
+script = ExtResource("3")
+Configuration = ExtResource("4")
+
+[node name="Hero" type="Node2D" parent="." node_paths=PackedStringArray("player")]
+script = ExtResource("2")
+player = NodePath("../Player")
+run = ExtResource("6")
+jump = ExtResource("7")
+sprint = ExtResource("8")
+
+[node name="Hud" type="Label" parent="."]
+offset_left = 8.0
+offset_top = 8.0
