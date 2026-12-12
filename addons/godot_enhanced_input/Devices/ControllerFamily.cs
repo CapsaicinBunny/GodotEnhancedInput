@@ -225,27 +225,7 @@ public static class ControllerDetection
     }
 
     /// <summary>What a family has in hardware (whether or not Godot can reach it).</summary>
-    public static ControllerFeatures HardwareFeatures(ControllerFamily family) => family switch
-    {
-        ControllerFamily.Xbox360 => ControllerFeatures.Rumble,
-        ControllerFamily.XboxOne => ControllerFeatures.Rumble | ControllerFeatures.TriggerRumble,
-        ControllerFamily.XboxSeries => ControllerFeatures.Rumble | ControllerFeatures.TriggerRumble | ControllerFeatures.ShareButton,
-        ControllerFamily.XboxElite => ControllerFeatures.Rumble | ControllerFeatures.TriggerRumble | ControllerFeatures.BackButtons,
-        ControllerFamily.PlayStation3 => ControllerFeatures.Rumble | ControllerFeatures.MotionSensors,
-        ControllerFamily.PlayStation4 => ControllerFeatures.Rumble | ControllerFeatures.Light | ControllerFeatures.MotionSensors | ControllerFeatures.Touchpad,
-        ControllerFamily.PlayStation5 => ControllerFeatures.Rumble | ControllerFeatures.HDHaptics | ControllerFeatures.AdaptiveTriggers | ControllerFeatures.Light
-            | ControllerFeatures.MotionSensors | ControllerFeatures.Touchpad | ControllerFeatures.Microphone,
-        ControllerFamily.PlayStation5Edge => HardwareFeatures(ControllerFamily.PlayStation5) | ControllerFeatures.BackButtons,
-        ControllerFamily.SwitchPro => ControllerFeatures.Rumble | ControllerFeatures.HDHaptics | ControllerFeatures.MotionSensors | ControllerFeatures.ShareButton,
-        ControllerFamily.JoyConLeft or ControllerFamily.JoyConRight or ControllerFamily.JoyConPair
-            => ControllerFeatures.Rumble | ControllerFeatures.HDHaptics | ControllerFeatures.MotionSensors,
-        ControllerFamily.SteamDeck => ControllerFeatures.Rumble | ControllerFeatures.HDHaptics | ControllerFeatures.MotionSensors | ControllerFeatures.BackButtons
-            | ControllerFeatures.Trackpads | ControllerFeatures.ShareButton,
-        ControllerFamily.SteamController => ControllerFeatures.Rumble | ControllerFeatures.HDHaptics | ControllerFeatures.MotionSensors | ControllerFeatures.BackButtons
-            | ControllerFeatures.Trackpads,
-        ControllerFamily.SteamVirtual => ControllerFeatures.Rumble,
-        _ => ControllerFeatures.None,
-    };
+    public static ControllerFeatures HardwareFeatures(ControllerFamily family) => ControllerModels.Of(family).Hardware;
 
     /// <summary>What Godot can reach on a connected joypad (rumble, light, motion sensors, and the family's extra buttons).</summary>
     public static ControllerFeatures AvailableFeatures(int device, ControllerFamily family)
@@ -279,41 +259,8 @@ public static class ControllerDetection
     }
 
     /// <summary>The prompt style that fits a family.</summary>
-    public static JoypadStyle StyleOf(ControllerFamily family) => family switch
-    {
-        ControllerFamily.Xbox360 or ControllerFamily.XboxOne or ControllerFamily.XboxSeries or ControllerFamily.XboxElite => JoypadStyle.Xbox,
-        ControllerFamily.PlayStation3 or ControllerFamily.PlayStation4 or ControllerFamily.PlayStation5 or ControllerFamily.PlayStation5Edge => JoypadStyle.PlayStation,
-        ControllerFamily.SwitchPro or ControllerFamily.JoyConLeft or ControllerFamily.JoyConRight or ControllerFamily.JoyConPair or ControllerFamily.NintendoOther => JoypadStyle.Nintendo,
-        ControllerFamily.SteamDeck => JoypadStyle.SteamDeck,
-        ControllerFamily.SteamController => JoypadStyle.Xbox,
-        ControllerFamily.SteamVirtual => JoypadStyle.Xbox,
-        _ => JoypadStyle.Generic,
-    };
+    public static JoypadStyle StyleOf(ControllerFamily family) => ControllerModels.Of(family).Style;
 
     /// <summary>A short display name for a family ("DualSense", "Steam Deck"…).</summary>
-    public static string DisplayName(ControllerFamily family) => family switch
-    {
-        ControllerFamily.Xbox360 => "Xbox 360 Controller",
-        ControllerFamily.XboxOne => "Xbox Controller",
-        ControllerFamily.XboxSeries => "Xbox Series Controller",
-        ControllerFamily.XboxElite => "Xbox Elite Controller",
-        ControllerFamily.PlayStation3 => "DualShock 3",
-        ControllerFamily.PlayStation4 => "DualShock 4",
-        ControllerFamily.PlayStation5 => "DualSense",
-        ControllerFamily.PlayStation5Edge => "DualSense Edge",
-        ControllerFamily.SwitchPro => "Switch Pro Controller",
-        ControllerFamily.JoyConLeft => "Joy-Con (L)",
-        ControllerFamily.JoyConRight => "Joy-Con (R)",
-        ControllerFamily.JoyConPair => "Joy-Con pair",
-        ControllerFamily.NintendoOther => "Nintendo controller",
-        ControllerFamily.SteamDeck => "Steam Deck",
-        ControllerFamily.SteamController => "Steam Controller",
-        ControllerFamily.SteamVirtual => "Steam Input controller",
-        ControllerFamily.WebStandard => "Gamepad (browser)",
-        ControllerFamily.ViveController => "Vive Controller",
-        ControllerFamily.ValveIndex => "Valve Index Controller",
-        ControllerFamily.MetaTouch => "Meta Quest Touch Controller",
-        ControllerFamily.MixedReality => "Mixed Reality Controller",
-        _ => "Gamepad",
-    };
+    public static string DisplayName(ControllerFamily family) => ControllerModels.Of(family).Name;
 }
