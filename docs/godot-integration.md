@@ -112,10 +112,22 @@ An `InputUIAdapter` under a menu's `Control` lets one user's actions drive that 
 the tree, `Active`, its root visible, with a user):
 
 - `Navigate` (a 2D action, up being (0, −1)) moves focus between the root's controls, by Godot's focus neighbors and
-  layout. With nothing focused yet, the first press focuses the first focusable control.
-- `Submit` presses the focused control (a toggle button toggles; a disabled one is left alone) and raises `Submitted`.
+  layout, skipping disabled buttons. With nothing focused yet, the first press focuses the first focusable control.
+- `Submit` presses the focused control as a click does: a toggle button toggles (a pressed button of a group that
+  does not allow unpressing stays pressed), its group and the button raise their signals in a click's order, and the
+  button's own `_pressed` runs. A disabled button is left alone. Then the adapter raises `Submitted`, unless a handler
+  freed the button or the adapter.
 - `Cancel` raises `Canceled`: close the menu, go back.
-- `Scroll` scrolls the nearest `ScrollContainer`, at `ScrollSpeed` pixels a second at full tilt.
+- `Scroll` scrolls the nearest `ScrollContainer`, once a rendered frame, by the action's value times `ScrollSpeed`
+  pixels a second, keeping fractions of a pixel for the next frame.
+
+`Navigate` must be a 2D action and `Scroll` an axis or a 2D one; another kind is refused with an error. The actions,
+`FocusRootPath`, `Context` and `ContextPriority` can change while the adapter listens: it follows at once.
+
+Focus goes only to controls of the root that are visible and take keyboard focus (`FocusMode` All). A focused control
+that is hidden or freed is no longer `Focused`; the next navigation or submit focuses the first control again instead
+of pressing anything. With `RememberFocus` (default) the focus is kept while the menu is closed and given back, with
+Godot's GUI focus, when it reopens; turn it off to start from the first control each time.
 
 Only the adapter's user counts (`User`, or the `InputUserNode` at `UserNode`), so two players' menus never move each
 other's focus. Repeat comes from the bindings: give `Navigate` a `PulseTrigger`, and each pulse is one step.
@@ -158,11 +170,12 @@ adapter.Canceled.connect(pause_menu.hide)
 focus, so it draws as focused, and a click inside the root moves the adapter's focus too. Use it when each user's
 menu has a viewport of its own (a menu per SubViewport in split screen), or for one player. For two users' menus in
 one viewport, turn it off: each adapter keeps a focus of its own (`Focused`, `FocusChanged`) and moves its `Highlight`
-control over the focused one.
+control over the focused one, following it every frame as the layout moves it or a container scrolls it.
 
 **Godot's `ui_*` actions** are untouched: Godot still navigates on them where a control has GUI focus. With
 `GuiPolicy.RespectGui` a press Godot acts on is handled and does not reach the user, so one press moves focus once.
-With `GuiPolicy.ReadEverything` both would act: bind the UI context to other inputs, or turn `GrabGuiFocus` off.
+With `GuiPolicy.ReadEverything` both act, so one press moves focus twice: bind the UI context to other inputs, or turn
+`GrabGuiFocus` off.
 
 The mouse and touch work on the menu as Godot's GUI always does; per-user pointers in split screen come from the
 routes' pointer regions ([split screen](#split-screen-and-subviewports)). A virtual cursor (a pointer moved by a

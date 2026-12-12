@@ -192,13 +192,223 @@ public sealed class InputUIAdapterTests
             bar.Page = 100;
             rig.Tick();
             rig.User.Feed(Rig.KeyEvent(Key.K, true));
-            rig.Tick(6);
-            container.ScrollVertical.Should().BeInRange(55, 65, "600 px/s for six 1/60 s ticks");
+            rig.Tick();
+            for (int i = 0; i < 6; i++) adapter._Process(1.0 / 60.0);
+            container.ScrollVertical.Should().Be(60, "600 px/s for six 1/60 s frames");
+            rig.Tick(5);   // more ticks, no frame: no scrolling (it follows frames, not ticks or events)
+            container.ScrollVertical.Should().Be(60);
+
+            adapter.ScrollSpeed = 30f;   // half a pixel a frame: the fractions add up
+            for (int i = 0; i < 4; i++) adapter._Process(1.0 / 60.0);
+            container.ScrollVertical.Should().Be(62);
         }
         finally
         {
             tree.Root.RemoveChild(root);
             root.Free();
+        }
+    }
+
+    [Fact]
+    public void ChangingTheActionsRootOrPriority_WhileListening_TakesEffectAtOnce()
+    {
+        using var rig = new UserRig();
+        using var menu = new Menu(rig.User, "ui_change", Key.W, Key.S, Key.E, Key.Q);
+        var other = Make.Action("ui_change_other_navigate", ActionValueKind.Axis2D);
+        rig.User.PushContext(Make.Context("ui_change_other", Make.Bind(other, InputSource.ForKeyAxis2D(Key.I, Key.K, Key.None, Key.None), new PressedTrigger())));
+        rig.Tick();
+
+        menu.Adapter.Navigate = other;
+        Press(rig, Key.S);
+        menu.Adapter.Focused.Should().BeNull("the old action no longer navigates");
+        Press(rig, Key.K);
+        menu.Adapter.Focused.Should().BeSameAs(menu.Buttons[0]);
+
+        // Another root: focus moves within it.
+        var second = new VBoxContainer();
+        var inside = new Button { Text = "Other" };
+        second.AddChild(inside);
+        menu.Root.AddChild(second);
+        menu.Adapter.FocusRootPath = menu.Adapter.GetPathTo(second);
+        menu.Adapter.FocusRoot.Should().BeSameAs(second);
+        menu.Adapter.Focused.Should().BeNull("the old focus is not one of the new root's");
+        Press(rig, Key.K);
+        menu.Adapter.Focused.Should().BeSameAs(inside);
+    }
+
+    [Fact]
+    public void ContextPriority_ChangesTheHeldContext()
+    {
+        using var rig = new UserRig();
+        var jump = Make.Action("ui_prio_jump");
+        rig.Add(Make.Context("ui_prio_gameplay", Make.Bind(jump, Key.Up)));
+        var navigate = Make.Action("ui_prio_navigate", ActionValueKind.Axis2D);
+        var root = new VBoxContainer();
+        root.AddChild(new Button { Text = "Resume" });
+        var adapter = new InputUIAdapter { Navigate = navigate, Context = InputUIAdapter.CreateContext(navigate, null, null), User = rig.User };
+        root.AddChild(adapter);
+        var tree = (SceneTree)Engine.GetMainLoop();
+        tree.Root.AddChild(root);
+        try
+        {
+            rig.Tick();
+            adapter.ContextPriority = -10;   // below gameplay: it blocks nothing any more
+            rig.User.Feed(Rig.KeyEvent(Key.Up, true));
+            rig.Tick();
+            rig.User.IsTriggered(jump).Should().BeTrue();
+        }
+        finally
+        {
+            tree.Root.RemoveChild(root);
+            root.Free();
+        }
+    }
+
+    [Fact]
+    public void AHiddenControl_IsNotPressed_AndFocusComesBack_AndNavigationSkipsDisabledButtons()
+    {
+        using var rig = new UserRig();
+        using var menu = new Menu(rig.User, "ui_hidden", Key.W, Key.S, Key.E, Key.Q);
+        rig.Tick();
+        int pressed = 0;
+        menu.Buttons[1].Pressed += () => pressed++;
+        menu.Adapter.FocusControl(menu.Buttons[1]).Should().BeTrue();
+        menu.Buttons[1].Visible = false;
+        menu.Adapter.Focused.Should().BeNull();
+        Press(rig, Key.E);
+        pressed.Should().Be(0, "hidden since it was focused");
+        menu.Adapter.Focused.Should().BeSameAs(menu.Buttons[0], "focus came back to the menu");
+        menu.Adapter.FocusControl(menu.Buttons[1]).Should().BeFalse("a hidden control cannot be focused");
+
+        menu.Buttons[1].Visible = true;
+        menu.Buttons[1].Disabled = true;
+        Press(rig, Key.S);
+        menu.Adapter.Focused.Should().BeSameAs(menu.Buttons[2], "the disabled button is skipped");
+        Press(rig, Key.W);
+        menu.Adapter.Focused.Should().BeSameAs(menu.Buttons[0]);
+    }
+
+    [Fact]
+    public void Submit_PressesButtonsAsAClickDoes_GroupsIncluded()
+    {
+        using var rig = new UserRig();
+        using var menu = new Menu(rig.User, "ui_group", Key.W, Key.S, Key.E, Key.Q);
+        var group = new ButtonGroup();
+        var easy = new CountingCheckBox { ButtonGroup = group, ButtonPressed = true };
+        var hard = new CountingCheckBox { ButtonGroup = group };
+        menu.Root.AddChild(easy);
+        menu.Root.AddChild(hard);
+        rig.Tick();
+        var log = new List<string>();
+        foreach (var (box, name) in new[] { (easy, "easy"), (hard, "hard") })
+        {
+            box.Toggled += on => log.Add($"{name} toggled {on}");
+            box.Pressed += () => log.Add($"{name} pressed");
+        }
+        group.Pressed += b => log.Add($"group {(b == easy ? "easy" : "hard")}");
+
+        menu.Adapter.FocusControl(easy);
+        Press(rig, Key.E);
+        easy.ButtonPressed.Should().BeTrue("a group without unpressing keeps its pressed button");
+        log.Should().Equal("group easy", "easy toggled True", "easy pressed");
+        easy.PressedCalls.Should().Be(1, "the button's own _pressed runs once");
+
+        log.Clear();
+        menu.Adapter.FocusControl(hard);
+        Press(rig, Key.E);
+        hard.ButtonPressed.Should().BeTrue();
+        easy.ButtonPressed.Should().BeFalse("the group unpressed it");
+        log.Should().Equal("easy toggled False", "group hard", "hard toggled True", "hard pressed");   // a click's order
+        hard.PressedCalls.Should().Be(1);
+    }
+
+    public partial class CountingCheckBox : CheckBox
+    {
+        public int PressedCalls;
+        public override void _Pressed() => PressedCalls++;
+    }
+
+    [Fact]
+    public void AHandlerFreeingTheMenu_DuringSubmit_IsSafe()
+    {
+        using var rig = new UserRig();
+        var menu = new Menu(rig.User, "ui_free", Key.W, Key.S, Key.E, Key.Q);
+        rig.Tick();
+        menu.Adapter.FocusControl(menu.Buttons[0]);
+        int submitted = 0;
+        menu.Adapter.Submitted += _ => submitted++;
+        menu.Buttons[0].Pressed += menu.Dispose;   // the menu closes for good from the button
+        Press(rig, Key.E);
+        GodotObject.IsInstanceValid(menu.Root).Should().BeFalse();
+        submitted.Should().Be(0);
+    }
+
+    [Fact]
+    public void TheHighlight_FollowsAMovingControl_AndFocusIsKeptWhileTheMenuIsClosed()
+    {
+        using var rig = new UserRig();
+        using var menu = new Menu(rig.User, "ui_keep", Key.W, Key.S, Key.E, Key.Q);
+        var highlight = new Panel();
+        menu.Root.AddChild(highlight);
+        menu.Adapter.Highlight = highlight;
+        rig.Tick();
+        menu.Adapter.FocusControl(menu.Buttons[2]);
+        menu.Buttons[2].Position += new Vector2(0, 40);   // the layout moved it (or a container scrolled)
+        menu.Adapter._Process(1.0 / 60.0);
+        highlight.GlobalPosition.Should().Be(menu.Buttons[2].GlobalPosition);
+
+        menu.Root.Visible = false;
+        highlight.Visible.Should().BeFalse();
+        menu.Root.Visible = true;
+        menu.Adapter.Focused.Should().BeSameAs(menu.Buttons[2], "remembered while closed");
+        menu.Root.GetViewport().GuiGetFocusOwner().Should().BeSameAs(menu.Buttons[2]);
+        highlight.Visible.Should().BeTrue();
+
+        menu.Adapter.RememberFocus = false;
+        menu.Root.Visible = false;
+        menu.Root.Visible = true;
+        menu.Adapter.Focused.Should().BeNull("forgotten when closed");
+    }
+
+    [Fact]
+    public void ANavigateActionWithoutAVector_IsRefused()
+    {
+        using var rig = new UserRig();
+        using var menu = new Menu(rig.User, "ui_kind", Key.W, Key.S, Key.E, Key.Q);
+        var digital = Make.Action("ui_kind_digital");
+        rig.User.PushContext(Make.Context("ui_kind_digital", Make.Bind(digital, Key.D)));
+        menu.Adapter.Navigate = digital;   // reports an error
+        Press(rig, Key.D);
+        menu.Adapter.Focused.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(GuiPolicy.RespectGui, 1)]
+    [InlineData(GuiPolicy.ReadEverything, 2)]
+    public void ThroughGodotsOwnGuiDispatch_RespectGuiMovesFocusOnce(GuiPolicy policy, int steps)
+    {
+        var tree = (SceneTree)Engine.GetMainLoop();
+        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual, GuiPolicy = policy };
+        tree.Root.AddChild(host);
+        var user = host.CreateUser(InputRoute.ForWindow(tree.Root));
+        var menu = new Menu(user, $"ui_dispatch_{policy}", Key.Up, Key.Down, Key.Enter, Key.Escape);
+        try
+        {
+            host.Tick(Rig.Dt);
+            menu.Adapter.FocusControl(menu.Buttons[0]);
+            menu.Root.GetViewport().GuiGetFocusOwner().Should().BeSameAs(menu.Buttons[0]);
+            tree.Root.PushInput(new InputEventKey { Keycode = Key.Down, PhysicalKeycode = Key.Down, Pressed = true });   // Godot's ui_down, and the adapter's Navigate
+            host.Tick(Rig.Dt);
+            tree.Root.PushInput(new InputEventKey { Keycode = Key.Down, PhysicalKeycode = Key.Down, Pressed = false });
+            host.Tick(Rig.Dt);
+            menu.Adapter.Focused.Should().BeSameAs(menu.Buttons[steps],
+                policy == GuiPolicy.RespectGui ? "Godot moved it and handled the press" : "both moved it: bind the UI context to other inputs");
+        }
+        finally
+        {
+            menu.Dispose();
+            tree.Root.RemoveChild(host);
+            host.Free();
         }
     }
 

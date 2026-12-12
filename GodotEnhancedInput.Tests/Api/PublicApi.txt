@@ -3162,6 +3162,7 @@ class GodotEnhancedInput.InputUIAdapter : Godot.Node
   public bool GrabGuiFocus { get; set; }
   public bool IsListening { get; }
   public bool MoveFocus(Godot.Side side)
+  public bool RememberFocus { get; set; }
   public bool focus_control(Godot.Control control)
   public bool is_listening()
   public bool move_focus(Godot.Side side)
@@ -3172,6 +3173,7 @@ class GodotEnhancedInput.InputUIAdapter : Godot.Node
   public int ContextPriority { get; set; }
   public override void _EnterTree()
   public override void _ExitTree()
+  public override void _Process(double delta)
   public override void _Ready()
   public static GodotEnhancedInput.EnhancedInputMappingContext CreateContext(GodotEnhancedInput.EnhancedInputAction navigate, GodotEnhancedInput.EnhancedInputAction submit, GodotEnhancedInput.EnhancedInputAction cancel, GodotEnhancedInput.EnhancedInputAction scroll = null)
   public void Refresh()
