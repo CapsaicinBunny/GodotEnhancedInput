@@ -231,6 +231,7 @@ Each in a throwaway branch, expected to turn the named check red:
 | Release addon | tag push or by hand; no verification | the same triggers; publishes only after verification (F2) |
 | Weekly verification (new) | — | Mondays 05:00 UTC; by hand |
 | Clean up Actions (new) | — | by hand only |
+| Draft guard (new) | — | PR into main opened, reopened or marked ready for review (not drafts) |
 
 **Clean up Actions** (`cleanup-actions.yml`, script `.github/scripts/Remove-ActionsRuns.ps1`) deletes finished
 workflow runs with their logs and artifacts. By default it deletes every finished run except those holding stored
@@ -308,6 +309,20 @@ did (a skipped or cancelled check fails it). Require that one check on main: `.g
 ruleset that requires a pull request, "CI passed" on an up-to-date branch, and no force pushes or deletion of main.
 Applying it is a repository setting, done by the owner:
 `gh api -X POST repos/CapsaicinBunny/GodotEnhancedInput/rulesets --input .github/rulesets/main.json`.
+
+### Pull requests stay drafts until an admin marks them ready
+
+Every pull request starts as a draft, and only a repository admin takes it out of draft. GitHub has no setting for
+either, so `draft-guard.yml` enforces it on the pull requests themselves and changes no other workflow. When a pull
+request is opened ready, reopened ready or marked ready by someone without admin permission (collaborators with write
+access included), it is converted back to a draft, with a comment saying why. Who made it ready: the sender of
+"ready for review", the author of a pull request opened ready, and for a reopened one the last "ready for review" in
+its timeline. It runs on `pull_request_target` (a write token, also for forks) and never checks out or runs the pull
+request's code. The one zizmor finding this raises is ignored in the file with that reason.
+
+Converting a pull request to a draft may not be allowed with `GITHUB_TOKEN`. If a run warns that it could not convert,
+add the `DRAFT_GUARD_TOKEN` secret: a fine-grained token with Pull requests: read and write on this repository only.
+Dependabot's pull requests run without secrets and may get a read-only token, so they can stay ready, with a warning.
 
 ### Release gate (F2, F7, F16)
 

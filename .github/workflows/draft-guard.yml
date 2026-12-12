@@ -1,0 +1,84 @@
+name: Draft guard
+
+# The rule: every pull request starts as a draft, and only a repository admin takes it out of draft ("Ready for review",
+# or opening it ready). GitHub has no setting for that, so a pull request opened ready, reopened ready or marked ready
+# by anyone else is converted back to a draft here, with a comment saying why. Other workflows are not affected.
+#
+# Converting needs a token allowed to do it. If a run warns that GITHUB_TOKEN was not, set the DRAFT_GUARD_TOKEN
+# secret: a fine-grained token with Pull requests: read and write on this repository only. Dependabot's pull requests
+# run without secrets and may get a read-only token: then they stay ready, with a warning in the run.
+#
+# pull_request_target runs this file from main with a write token, also for forks. It is safe because it never checks
+# out or runs the pull request's code: it reads the event and calls the GitHub API only.
+
+on:
+  pull_request_target:   # zizmor: ignore[dangerous-triggers] no checkout; API calls on event fields only
+    branches: [ main ]
+    types: [ opened, reopened, ready_for_review ]
+
+permissions: {}
+
+concurrency:
+  group: draft-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Only admins mark ready
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write   # convert to draft, comment
+    steps:
+      - name: Who made it ready
+        id: gate
+        env:
+          ACTION: ${{ github.event.action }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          SENDER: ${{ github.event.sender.login }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        # Who made it ready: the sender of ready_for_review, the author of a pull request opened ready, otherwise
+        # (reopened) the last ready_for_review in the timeline, or the author if it was never a draft. Anyone who is
+        # not a collaborator gets a 404 from the permission check, which counts as not an admin.
+        run: |
+          case "$ACTION" in
+            ready_for_review) actor="$SENDER" ;;
+            opened) actor="$AUTHOR" ;;
+            *)
+              last=$(gh api --paginate "repos/$REPO/issues/$PR/timeline?per_page=100" \
+                --jq '.[] | select(.event == "ready_for_review" or .event == "convert_to_draft") | "\(.event) \(.actor.login)"' |
+                tail -n 1)
+              if [[ "$last" == "ready_for_review "* ]]; then actor="${last#ready_for_review }"; else actor="$AUTHOR"; fi
+              ;;
+          esac
+          if ! permission=$(gh api "repos/$REPO/collaborators/$actor/permission" --jq .permission 2> /dev/null); then
+            permission=none
+          fi
+          echo "Made ready by $actor ($permission)"
+          {
+            echo "actor=$actor"
+            if [[ "$permission" == admin ]]; then echo "ready=true"; else echo "ready=false"; fi
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Back to draft
+        if: steps.gate.outputs.ready != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.DRAFT_GUARD_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          ACTOR: ${{ steps.gate.outputs.actor }}
+        run: |
+          converted=false
+          if gh pr ready "$PR" --undo; then converted=true; fi
+          if [[ "$converted" == true ]]; then
+            what="I converted it back to a draft."
+          else
+            what="Please convert it back to a draft (Still in progress? Convert to draft, under Reviewers)."
+            echo "::warning::Could not convert #$PR to a draft. Set the DRAFT_GUARD_TOKEN secret (fine-grained token, Pull requests: read and write)."
+          fi
+          body="Pull requests in this repository stay drafts until a repository admin marks them ready for review (\`$ACTOR\` is not an admin). $what Push your changes as usual; an admin will mark it ready when it is ready to review."
+          gh pr comment "$PR" --body "$body" ||
+            echo "::warning::Could not comment on #$PR."
