@@ -102,30 +102,17 @@ public static class ControllerDetection
     /// <summary>Reads a connected joypad's USB vendor and product ids (0 when the platform does not say).</summary>
     public static (int Vendor, int Product) ReadIds(int device)
     {
-        if (device < 0) return (0, 0);
-        var info = Input.GetJoyInfo(device);
-        int vendor = info.TryGetValue("vendor_id", out var v) ? ToInt(v) : 0;
-        int product = info.TryGetValue("product_id", out var p) ? ToInt(p) : 0;
-        return (vendor, product);
+        var facts = JoypadFacts.Read(device);
+        return (facts.Vendor, facts.Product);
     }
-
-    private static int ToInt(Variant v) => v.VariantType switch
-    {
-        Variant.Type.Int => (int)v.AsInt64(),
-        Variant.Type.Float => (int)v.AsDouble(),
-        Variant.Type.String => int.TryParse(v.AsString(), out var i) ? i : 0,
-        _ => 0,
-    };
 
     /// <summary>The family of a connected joypad.</summary>
     public static ControllerFamily Detect(int device)
-    {
-        if (device < 0) return ControllerFamily.Unknown;
-        var (vendor, product) = ReadIds(device);
-        var info = Input.GetJoyInfo(device);
-        string raw = info.TryGetValue("raw_name", out var r) ? r.AsString() : string.Empty;
-        return Detect(Input.GetJoyName(device) + " " + raw, vendor, product);
-    }
+        => device < 0 ? ControllerFamily.Unknown : Detect(device, JoypadFacts.Read(device));
+
+    // The family of a connected joypad whose facts were already read.
+    internal static ControllerFamily Detect(int device, in JoypadFacts facts)
+        => device < 0 ? ControllerFamily.Unknown : Detect(Input.GetJoyName(device) + " " + facts.RawName, facts.Vendor, facts.Product);
 
     /// <summary>The family from a name and USB ids (ids win when known).</summary>
     public static ControllerFamily Detect(string name, int vendor = 0, int product = 0)

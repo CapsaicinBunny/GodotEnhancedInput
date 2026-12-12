@@ -158,19 +158,14 @@ public sealed class DiagnosticsReport
     /// <summary>An entry for a joypad Godot reports, read straight from <c>Input</c> (no system needed).</summary>
     public static DeviceReportEntry JoypadEntry(int device, bool includeSerials = false)
     {
-        var family = ControllerDetection.Detect(device);
-        var (vendor, product) = ControllerDetection.ReadIds(device);
+        var facts = JoypadFacts.Read(device);
+        var family = ControllerDetection.Detect(device, facts);
         var available = ControllerDetection.AvailableFeatures(device, family);
         string name = Input.GetJoyName(device);
-        string serial = string.Empty;
-        if (includeSerials)
-        {
-            using var info = Input.GetJoyInfo(device);
-            if (info.TryGetValue("serial_number", out var sn)) serial = sn.AsString();
-        }
+        string guid = Input.GetJoyGuid(device);
         return new DeviceReportEntry
         {
-            Id = $"joypad:{Input.GetJoyGuid(device)}",
+            Id = $"joypad:{guid}",
             Name = name,
             DisplayName = family is ControllerFamily.Unknown or ControllerFamily.Generic ? name : ControllerDetection.DisplayName(family),
             Kind = InputDeviceKind.Joypad,
@@ -178,10 +173,10 @@ public sealed class DiagnosticsReport
             Index = device,
             Family = family,
             Style = ControllerDetection.StyleOf(family),
-            VendorId = vendor,
-            ProductId = product,
-            Guid = Input.GetJoyGuid(device),
-            Serial = serial,
+            VendorId = facts.Vendor,
+            ProductId = facts.Product,
+            Guid = guid,
+            Serial = includeSerials ? facts.Serial : string.Empty,
             HardwareFeatures = ControllerDetection.HardwareFeatures(family),
             Features = available,
             CanVibrate = (available & ControllerFeatures.Rumble) != 0,

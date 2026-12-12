@@ -12,7 +12,7 @@ public partial class EnhancedInput
 {
     /// <summary>A connected joypad's identity, or null (never asks Godot about a device that is not connected).</summary>
     private static string GuidOf(int device)
-        => device >= 0 && Input.GetConnectedJoypads().Contains(device) ? Input.GetJoyGuid(device) : null;
+        => JoypadFacts.IsConnected(device) ? Input.GetJoyGuid(device) : null;
 
     private void OnJoyConnectionChanged(long device, bool connected)
         => NotifyJoypadConnection((int)device, connected, connected ? GuidOf((int)device) : null);
@@ -249,17 +249,14 @@ public partial class EnhancedInput
 
     private JoypadReading ReadJoypad(int index, string guid, string serial, string name)
     {
-        bool known = Input.GetConnectedJoypads().Contains(index);
+        bool known = JoypadFacts.IsConnected(index);
         var r = new JoypadReading { Known = known, Guid = guid ?? string.Empty };
         r.Name = name ?? (known ? Input.GetJoyName(index) : $"Joypad {index}");
         if (known)
         {
-            if (serial == null)
-            {
-                var info = Input.GetJoyInfo(index);
-                serial = info.TryGetValue("serial_number", out var s) ? s.AsString() : string.Empty;
-            }
-            (r.Vendor, r.Product) = ControllerDetection.ReadIds(index);
+            var facts = JoypadFacts.Read(index);
+            serial ??= facts.Serial;
+            (r.Vendor, r.Product) = (facts.Vendor, facts.Product);
         }
         if (r.Vendor == 0 && ControllerDetection.TryParseGuid(r.Guid, out _, out var vendor, out var product))
         {
