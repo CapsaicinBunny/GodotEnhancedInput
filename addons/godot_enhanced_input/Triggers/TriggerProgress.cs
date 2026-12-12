@@ -25,7 +25,7 @@ public readonly struct TriggerProgress
         Binding = null;
         Context = null;
         Phase = TriggerPhase.Idle;
-        Elapsed = Math.Max(0.0, elapsed);
+        Elapsed = double.IsFinite(elapsed) ? Math.Max(0.0, elapsed) : 0.0;   // NaN or infinity: nothing to show
         Duration = double.IsFinite(duration) ? Math.Max(0.0, duration) : 0.0;
         Count = Math.Max(0, count);
         Target = Math.Max(0, target);

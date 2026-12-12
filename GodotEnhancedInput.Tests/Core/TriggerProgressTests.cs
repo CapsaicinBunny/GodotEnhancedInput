@@ -322,6 +322,26 @@ public sealed class TriggerProgressTests
     }
 
     [Fact]
+    public void AnEditedGroup_ShowsItsTriggersAsTheyAreNow()
+    {
+        var hold = new HoldTrigger { HoldSeconds = 1f };
+        var tap = new TapTrigger();
+        var group = TriggerGroup.Of(TriggerGroupMode.All, hold, tap);
+        using var s = new Setup("progress_edited_group", group);
+        s.Press().Tick(10);
+        s.User.GetTriggerProgress(s.Action).Select(p => p.Trigger).Should().Equal(hold, tap);
+        group.Triggers.Remove(hold);   // edited between ticks
+        s.Only().Trigger.Should().BeSameAs(tap);
+    }
+
+    [Fact]
+    public void ANonFiniteTime_ShowsNothing()
+    {
+        new TriggerProgress(double.NaN, 1.0).Fraction.Should().Be(0.0);
+        new TriggerProgress(double.PositiveInfinity, 1.0).Elapsed.Should().Be(0.0);
+    }
+
+    [Fact]
     public void ACustomTrigger_WritingToItsMemory_ChangesNothingTheEvaluatorKeeps()
     {
         using var s = new Setup("progress_vandal", new VandalTrigger());
