@@ -28,7 +28,11 @@ public abstract class InputBackend
     /// <summary>Called once when the backend is added.</summary>
     public virtual void Attached() { }
 
-    /// <summary>Called once when the backend is removed.</summary>
+    /// <summary>
+    /// Called once when the backend is removed. A backend with threads of its own stops them here and waits for them
+    /// (joins them) before returning: posting closes when this returns, and a thread still running then could post
+    /// into the next attachment if the backend is added again.
+    /// </summary>
     public virtual void Detached() { }
 
     /// <summary>Called every tick before the players are evaluated: read the hardware and write control values.</summary>
@@ -55,8 +59,9 @@ public abstract class InputBackend
     /// action is reported and the others still run. Posting works only while the backend is attached (from
     /// <see cref="EnhancedInput.AddBackend"/>, <see cref="Attached"/> included, until it is removed): what is posted
     /// before that or after it, and what is still waiting when the backend is removed, is dropped, so a reading from
-    /// one attachment never reaches the next. Nothing is dropped while attached, however much waits: see
-    /// <see cref="PendingPosts"/>.
+    /// one attachment never reaches the next, provided the threads of that attachment are stopped and joined in
+    /// <see cref="Detached"/> (posting cannot tell an old thread from a new one). Nothing is dropped while attached,
+    /// however much waits: see <see cref="PendingPosts"/>.
     /// </summary>
     protected void Post(Action write)
     {

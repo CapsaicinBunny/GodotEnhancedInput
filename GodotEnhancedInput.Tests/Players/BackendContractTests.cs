@@ -198,6 +198,59 @@ public sealed class BackendContractTests
         s.Host.RemoveBackend(early);
     }
 
+    private sealed class Streaming : InputBackend
+    {
+        public override string Name => "streaming";
+        public int Attachment;
+        public readonly List<int> Ran = new();
+        private volatile bool _running;
+        private System.Threading.Thread _reader;
+        public int Waiting => PendingPosts;
+
+        public override void Attached()
+        {
+            Attachment++;
+            _running = true;
+            _reader = new System.Threading.Thread(Read) { IsBackground = true };
+            _reader.Start();
+        }
+
+        private void Read()
+        {
+            int mine = Attachment;
+            while (_running) Post(() => Ran.Add(mine));
+        }
+
+        public override void Detached()
+        {
+            _running = false;
+            _reader.Join();   // the contract: no thread of this attachment outlives Detached
+        }
+    }
+
+    [Fact]
+    public void ABackendThatJoinsItsThreadsInDetached_NeverPostsIntoTheNextAttachment()
+    {
+        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+        var backend = new Streaming();
+        try
+        {
+            for (int round = 0; round < 20; round++)
+            {
+                host.AddBackend(backend);
+                host.Tick(Rig.Dt);
+                host.RemoveBackend(backend);
+            }
+            host.AddBackend(backend);
+            backend.Ran.Clear();
+            System.Threading.SpinWait.SpinUntil(() => backend.Waiting > 0, 5000).Should().BeTrue("the reader posts");
+            host.Tick(Rig.Dt);
+            host.RemoveBackend(backend);
+            backend.Ran.Should().OnlyContain(attachment => attachment == 21);
+        }
+        finally { host.Free(); }
+    }
+
     [Fact]
     public void Post_APostedActionThatReAddsTheBackend_DropsWhatWaitedFromBefore()
     {

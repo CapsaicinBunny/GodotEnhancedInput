@@ -34,8 +34,26 @@ from a posted action waits for the next poll.
 
 Posting is open only while the backend is attached: from `AddBackend` (`Attached` included) until `RemoveBackend`.
 What is posted outside that, and what is still waiting when the backend is removed, is dropped, so a reading taken
-during one attachment never runs during the next, even if the backend is added again at once. Stop your thread in
-`Detached`.
+during one attachment never runs during the next, even if the backend is added again at once.
+
+Stop your threads in `Detached`, and wait for them (join them) before it returns. Posting cannot tell an old
+attachment's thread from a new one: a thread still running after `Detached` returns could post into the next
+attachment if the backend is added again.
+
+```csharp
+public override void Attached()
+{
+    _running = true;
+    _reader = new Thread(ReadLoop) { IsBackground = true };
+    _reader.Start();
+}
+
+public override void Detached()
+{
+    _running = false;   // ReadLoop checks it (a volatile field) and returns
+    _reader.Join();     // no post from this attachment after this
+}
+```
 
 While attached, nothing posted is dropped, however much waits. A thread that posts faster than the host polls (a
 1 kHz device in a 60 Hz game) builds a backlog: `PendingPosts` says how many actions wait, and a poll that finds more
