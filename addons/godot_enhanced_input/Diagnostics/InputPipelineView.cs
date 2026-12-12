@@ -47,12 +47,7 @@ public partial class InputPipelineView : VBoxContainer
     public void Show(ProfiledFrame frame, ProfiledAction a)
     {
         Stages.Clear();
-        for (int i = GetChildCount() - 1; i >= 0; i--)
-        {
-            var child = GetChild(i);
-            RemoveChild(child);
-            child.Free();
-        }
+        this.ClearChildren(immediate: true);
         if (a == null) return;
         int n = Components(a.Kind);
         var b = Deciding(a);

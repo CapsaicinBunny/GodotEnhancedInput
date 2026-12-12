@@ -534,11 +534,7 @@ public partial class EnhancedInputDock
     private void UpdatePartsRow(ActionBinding binding)
     {
         if (_partsGrid == null) return;
-        foreach (var child in _partsGrid.GetChildren())
-        {
-            _partsGrid.RemoveChild(child);
-            child.QueueFree();
-        }
+        _partsGrid.ClearChildren(immediate: false);
         var layout = PartsLayout(binding);
         _partsField.Visible = layout != null;
         if (layout == null) return;

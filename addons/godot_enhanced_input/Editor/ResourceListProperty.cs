@@ -67,7 +67,7 @@ public partial class ResourceListProperty : EditorProperty
 
     private void Rebuild(Godot.Collections.Array list)
     {
-        foreach (var child in _rows.GetChildren()) child.QueueFree();
+        _rows.QueueFreeChildren();
         _shown.Clear();
         _slots.Clear();
         for (int i = 0; i < list.Count; i++)

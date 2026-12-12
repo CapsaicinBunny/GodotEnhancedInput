@@ -471,11 +471,7 @@ public partial class EnhancedInputDock
     {
         var box = T.Capabilities;
         if (box == null) return;
-        foreach (Node child in box.GetChildren())
-        {
-            box.RemoveChild(child);
-            child.QueueFree();
-        }
+        box.ClearChildren(immediate: false);
         if (device < 0 && device != ModelItem)
         {
             string[] lines = device switch
@@ -565,7 +561,7 @@ public partial class EnhancedInputDock
             for (int i = 0; i < picker.ItemCount; i++)
                 if (picker.GetItemText(i) == family) picker.Select(i);
         var chosen = picker.Selected < 0 ? null : picker.GetItemText(picker.Selected);
-        foreach (var child in flow.GetChildren()) child.QueueFree();
+        flow.QueueFreeChildren();
         if (chosen == null) return;
         bool outline = GlyphOutline;
         var glyphs = InputGlyphs.GetGlyphsIn(chosen);

@@ -197,7 +197,7 @@ public partial class EnhancedInputDock
         });
         if (issue == null) return;
         _issueMessage.Text = issue.Message;
-        foreach (var child in _issueFacts.GetChildren()) child.QueueFree();
+        _issueFacts.QueueFreeChildren();
         _ui.AddKeyValue(_issueFacts, "Severity", issue.Severity.ToString());
         _ui.AddKeyValue(_issueFacts, "Context", issue.Context?.Name ?? "—");
         _ui.AddKeyValue(_issueFacts, "Action", issue.Action?.Name ?? "—");

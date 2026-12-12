@@ -358,7 +358,7 @@ public partial class EnhancedInputDock
         var section = Named<Control>(LayoutDetailName);
         var body = Named<VBoxContainer>(LayoutDetailBodyName);
         if (section == null || body == null) return;
-        foreach (var child in body.GetChildren()) child.QueueFree();
+        body.QueueFreeChildren();
         var action = _selectedAction;
         var config = LayoutConfig;
         section.Visible = action != null && config != null;
@@ -817,7 +817,7 @@ public partial class EnhancedInputDock
     private void ShowMappingLayoutCard(ActionBinding binding, EnhancedInputMappingContext context)
     {
         if (Named<VBoxContainer>("MappingLayoutCard") is not { } card) return;
-        foreach (var child in card.GetChildren()) child.QueueFree();
+        card.QueueFreeChildren();
         var layout = EditingLayout;
         card.Visible = layout != null && binding != null && context != null;
         if (!card.Visible) return;

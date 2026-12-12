@@ -328,11 +328,7 @@ internal static class DiagnosticsUi
     public static bool ClearStaleLayout(Node screen, int built, int current)
     {
         if (built == current || screen.GetChildCount() == 0) return false;
-        foreach (var child in screen.GetChildren())
-        {
-            screen.RemoveChild(child);
-            child.QueueFree();
-        }
+        screen.ClearChildren(immediate: false);
         return true;
     }
 
