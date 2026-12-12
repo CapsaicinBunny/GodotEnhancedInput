@@ -34,25 +34,25 @@ internal partial class InputPlayer
     }
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
-    public void InjectInput(EnhancedInputAction action, Vector3 value) => InjectInput(action, new Vector4(value.X, value.Y, value.Z, 0f));
+    public void InjectInput(EnhancedInputAction action, Vector3 value) => InjectInput(action, Lanes.Of(value));
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
-    public void InjectInput(EnhancedInputAction action, Quaternion value) => InjectInput(action, ActionValue.FromQuaternion(value));
+    public void InjectInput(EnhancedInputAction action, Quaternion value) => InjectInput(action, Lanes.Of(value));
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
-    public void InjectInput(EnhancedInputAction action, Vector2 value) => InjectInput(action, new Vector4(value.X, value.Y, 0f, 0f));
+    public void InjectInput(EnhancedInputAction action, Vector2 value) => InjectInput(action, Lanes.Of(value));
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
-    public void InjectInput(EnhancedInputAction action, float value) => InjectInput(action, new Vector4(value, 0f, 0f, 0f));
+    public void InjectInput(EnhancedInputAction action, float value) => InjectInput(action, Lanes.Of(value));
 
     /// <inheritdoc cref="InjectInput(EnhancedInputAction, Vector4)"/>
     public void InjectInput(EnhancedInputAction action, bool value) => InjectInput(action, value ? 1f : 0f);
 
     /// <summary>Feeds a value to an action on every tick until <see cref="StopInjecting"/>.</summary>
-    public void StartInjecting(EnhancedInputAction action, Vector3 value) => StartInjecting(action, new Vector4(value.X, value.Y, value.Z, 0f));
+    public void StartInjecting(EnhancedInputAction action, Vector3 value) => StartInjecting(action, Lanes.Of(value));
 
     /// <summary>Feeds a rotation to an action on every tick until <see cref="StopInjecting"/>.</summary>
-    public void StartInjecting(EnhancedInputAction action, Quaternion value) => StartInjecting(action, ActionValue.FromQuaternion(value));
+    public void StartInjecting(EnhancedInputAction action, Quaternion value) => StartInjecting(action, Lanes.Of(value));
 
     /// <summary>
     /// Feeds a value to an action on every tick until <see cref="StopInjecting"/> (numbers as in

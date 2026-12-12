@@ -306,13 +306,13 @@ public sealed partial class InputUser
     public void StartInjecting(EnhancedInputAction action, ActionValue value) => Injecting(action).StartInjecting(action, value);
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
-    public void StartInjecting(EnhancedInputAction action, bool value) => Injecting(action).StartInjecting(action, new Vector4(value ? 1f : 0f, 0f, 0f, 0f));
+    public void StartInjecting(EnhancedInputAction action, bool value) => Injecting(action).StartInjecting(action, Lanes.Of(value));
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
-    public void StartInjecting(EnhancedInputAction action, float value) => Injecting(action).StartInjecting(action, new Vector4(value, 0f, 0f, 0f));
+    public void StartInjecting(EnhancedInputAction action, float value) => Injecting(action).StartInjecting(action, Lanes.Of(value));
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
-    public void StartInjecting(EnhancedInputAction action, Vector2 value) => Injecting(action).StartInjecting(action, new Vector4(value.X, value.Y, 0f, 0f));
+    public void StartInjecting(EnhancedInputAction action, Vector2 value) => Injecting(action).StartInjecting(action, Lanes.Of(value));
 
     /// <inheritdoc cref="StartInjecting(EnhancedInputAction, ActionValue)"/>
     public void StartInjecting(EnhancedInputAction action, Vector3 value) => Injecting(action).StartInjecting(action, value);
@@ -348,19 +348,19 @@ public sealed partial class InputUser
     }
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
-    public InjectionHandle BeginInjection(EnhancedInputAction action, bool value) => BeginInjection(action, new Vector4(value ? 1f : 0f, 0f, 0f, 0f));
+    public InjectionHandle BeginInjection(EnhancedInputAction action, bool value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
-    public InjectionHandle BeginInjection(EnhancedInputAction action, float value) => BeginInjection(action, new Vector4(value, 0f, 0f, 0f));
+    public InjectionHandle BeginInjection(EnhancedInputAction action, float value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
-    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector2 value) => BeginInjection(action, new Vector4(value.X, value.Y, 0f, 0f));
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector2 value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
-    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector3 value) => BeginInjection(action, new Vector4(value.X, value.Y, value.Z, 0f));
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Vector3 value) => BeginInjection(action, Lanes.Of(value));
 
     /// <inheritdoc cref="BeginInjection(EnhancedInputAction, Vector4)"/>
-    public InjectionHandle BeginInjection(EnhancedInputAction action, Quaternion value) => BeginInjection(action, ActionValue.FromQuaternion(value));
+    public InjectionHandle BeginInjection(EnhancedInputAction action, Quaternion value) => BeginInjection(action, Lanes.Of(value));
 
     private InputPlayer Injecting(EnhancedInputAction action)
     {
@@ -407,16 +407,16 @@ public sealed partial class InputUser
     public VirtualControlHandle HoldVirtualControl(string name, Vector4 value) => Changing().HoldVirtualControl(name, value);
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
-    public VirtualControlHandle HoldVirtualControl(string name, float value) => HoldVirtualControl(name, new Vector4(value, 0f, 0f, 0f));
+    public VirtualControlHandle HoldVirtualControl(string name, float value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
-    public VirtualControlHandle HoldVirtualControl(string name, Vector2 value) => HoldVirtualControl(name, new Vector4(value.X, value.Y, 0f, 0f));
+    public VirtualControlHandle HoldVirtualControl(string name, Vector2 value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
-    public VirtualControlHandle HoldVirtualControl(string name, Vector3 value) => HoldVirtualControl(name, new Vector4(value.X, value.Y, value.Z, 0f));
+    public VirtualControlHandle HoldVirtualControl(string name, Vector3 value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <inheritdoc cref="HoldVirtualControl(string, Vector4)"/>
-    public VirtualControlHandle HoldVirtualControl(string name, Quaternion value) => HoldVirtualControl(name, ActionValue.FromQuaternion(value));
+    public VirtualControlHandle HoldVirtualControl(string name, Quaternion value) => HoldVirtualControl(name, Lanes.Of(value));
 
     /// <summary>Cuts off everything the user holds (raw input, injections, virtual controls): actions end canceled with <paramref name="reason"/>.</summary>
     public void ClearInput(InputEndReason reason = InputEndReason.Cleared) => Changing().ClearRawInput(reason);

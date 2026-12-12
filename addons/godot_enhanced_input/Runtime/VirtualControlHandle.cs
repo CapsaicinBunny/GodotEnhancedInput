@@ -62,16 +62,16 @@ public sealed partial class VirtualControlHandle : RefCounted
     public bool SetValue(Vector4 value) => Live.Holds && _runtime.UpdateVirtualHold(this, value);
 
     /// <inheritdoc cref="SetValue(Vector4)"/>
-    public bool SetValue(float value) => SetValue(new Vector4(value, 0f, 0f, 0f));
+    public bool SetValue(float value) => SetValue(Lanes.Of(value));
 
     /// <inheritdoc cref="SetValue(Vector4)"/>
-    public bool SetValue(Vector2 value) => SetValue(new Vector4(value.X, value.Y, 0f, 0f));
+    public bool SetValue(Vector2 value) => SetValue(Lanes.Of(value));
 
     /// <inheritdoc cref="SetValue(Vector4)"/>
-    public bool SetValue(Vector3 value) => SetValue(new Vector4(value.X, value.Y, value.Z, 0f));
+    public bool SetValue(Vector3 value) => SetValue(Lanes.Of(value));
 
     /// <inheritdoc cref="SetValue(Vector4)"/>
-    public bool SetValue(Quaternion value) => SetValue(ActionValue.FromQuaternion(value));
+    public bool SetValue(Quaternion value) => SetValue(Lanes.Of(value));
 
     /// <summary>
     /// Lets go (once): the control gives what the other contributors hold, or zero (a release) when none does.
@@ -119,7 +119,7 @@ public sealed partial class VirtualControlHandle : RefCounted
             GD.PushError($"[GodotEnhancedInput] set_value: expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
             return false;
         }
-        return SetValue(rotation is { } r ? ActionValue.FromQuaternion(r) : numbers);
+        return SetValue(rotation is { } r ? Lanes.Of(r) : numbers);
     }
 
     /// <summary>GDScript: lets go (<see cref="Release"/>).</summary>
