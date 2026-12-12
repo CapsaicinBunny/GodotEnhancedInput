@@ -293,10 +293,23 @@ public partial class EnhancedInputDock : VBoxContainer
                 "Every edit is undoable (Ctrl+Z) and saved at once. The documentation is in the plugin's docs folder.",
             DialogAutowrap = true,
         };
-        dialog.Confirmed += () => dialog.QueueFree();
-        dialog.Canceled += () => dialog.QueueFree();
+        Popup(dialog, new Vector2I(_ui.Px(560), 0));
+    }
+
+    /// <summary>
+    /// Opens a one-shot dialog centred at <paramref name="size"/> (0: its own size). It is a child of the dock while it
+    /// is open, and is freed when it is cancelled or once <paramref name="confirmed"/>, when given, has run.
+    /// </summary>
+    private void Popup(AcceptDialog dialog, Vector2I size = default, Action confirmed = null)
+    {
+        dialog.Confirmed += () =>
+        {
+            confirmed?.Invoke();
+            dialog.QueueFree();
+        };
+        dialog.Canceled += dialog.QueueFree;
         AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(_ui.Px(560), 0));
+        dialog.PopupCentered(size);
     }
 
     private Button ToolButton(string icon, string tooltip, Action pressed, string text = null)
