@@ -3238,6 +3238,51 @@ abstract class GodotEnhancedInput.InputTrigger : Godot.Resource
   public virtual bool ReadsOtherActions { get; }
   public virtual bool SupportsFieldTargeting { get; }
   public virtual bool TryGetProgress(in GodotEnhancedInput.TriggerContext context, out GodotEnhancedInput.TriggerProgress progress)
+class GodotEnhancedInput.InputUIAdapter : Godot.Node
+  protected void EmitSignalCanceled()
+  protected void EmitSignalFocusChanged(Godot.Control control)
+  protected void EmitSignalSubmitted(Godot.Control control)
+  public .ctor()
+  public Godot.Control FocusRoot { get; }
+  public Godot.Control Focused { get; }
+  public Godot.Control Highlight { get; set; }
+  public Godot.Control get_focus_root()
+  public Godot.Control get_focused()
+  public Godot.NodePath FocusRootPath { get; set; }
+  public Godot.NodePath UserNode { get; set; }
+  public GodotEnhancedInput.EnhancedInputAction Cancel { get; set; }
+  public GodotEnhancedInput.EnhancedInputAction Navigate { get; set; }
+  public GodotEnhancedInput.EnhancedInputAction Scroll { get; set; }
+  public GodotEnhancedInput.EnhancedInputAction Submit { get; set; }
+  public GodotEnhancedInput.EnhancedInputMappingContext Context { get; set; }
+  public GodotEnhancedInput.EnhancedInputMappingContext create_context(GodotEnhancedInput.EnhancedInputAction navigate, GodotEnhancedInput.EnhancedInputAction submit, GodotEnhancedInput.EnhancedInputAction cancel, GodotEnhancedInput.EnhancedInputAction scroll)
+  public GodotEnhancedInput.InputUser TargetUser { get; }
+  public GodotEnhancedInput.InputUser User { get; set; }
+  public GodotEnhancedInput.InputUser get_user()
+  public bool Active { get; set; }
+  public bool FocusControl(Godot.Control control)
+  public bool GrabGuiFocus { get; set; }
+  public bool IsListening { get; }
+  public bool MoveFocus(Godot.Side side)
+  public bool RememberFocus { get; set; }
+  public bool focus_control(Godot.Control control)
+  public bool is_listening()
+  public bool move_focus(Godot.Side side)
+  public event GodotEnhancedInput.InputUIAdapter.CanceledEventHandler Canceled
+  public event GodotEnhancedInput.InputUIAdapter.FocusChangedEventHandler FocusChanged
+  public event GodotEnhancedInput.InputUIAdapter.SubmittedEventHandler Submitted
+  public float ScrollSpeed { get; set; }
+  public int ContextPriority { get; set; }
+  public override void _EnterTree()
+  public override void _ExitTree()
+  public override void _Process(double delta)
+  public override void _Ready()
+  public static GodotEnhancedInput.EnhancedInputMappingContext CreateContext(GodotEnhancedInput.EnhancedInputAction navigate, GodotEnhancedInput.EnhancedInputAction submit, GodotEnhancedInput.EnhancedInputAction cancel, GodotEnhancedInput.EnhancedInputAction scroll = null)
+  public void Refresh()
+  public void set_user(GodotEnhancedInput.InputUser user)
+delegate GodotEnhancedInput.InputUIAdapter.CanceledEventHandler() -> void
+delegate GodotEnhancedInput.InputUIAdapter.FocusChangedEventHandler(Godot.Control control) -> void
+delegate GodotEnhancedInput.InputUIAdapter.SubmittedEventHandler(Godot.Control control) -> void
 sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public .ctor()
   public Godot.Collections.Array get_all_states()

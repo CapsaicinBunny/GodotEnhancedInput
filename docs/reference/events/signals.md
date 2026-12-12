@@ -32,6 +32,12 @@ Choose the signal on the object that owns the input, feature or tool. The signal
 - [SaveRequested](InputScopeView.SaveRequestedEventHandler.md)
 - [ViewChanged](InputScopeView.ViewChangedEventHandler.md)
 
+## InputUIAdapter
+
+- [Canceled](InputUIAdapter.CanceledEventHandler.md)
+- [FocusChanged](InputUIAdapter.FocusChangedEventHandler.md)
+- [Submitted](InputUIAdapter.SubmittedEventHandler.md)
+
 ## InputUser
 
 - [ActionCanceled](InputUser.ActionCanceledEventHandler.md)

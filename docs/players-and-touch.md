@@ -69,7 +69,8 @@ Two users can share one window: `ForWindow(w).Shared().WithPointerRegion(leftVie
 touch press goes to the user whose region it starts in, in that region's own coordinates, and stays with it until
 released. View-dependent modifiers use each user's own view: set `user.View.Camera` (or `BasisOverride`) per user.
 Rebinding profiles are per user too; the default file is `user://input/<ProfileId>.json`, with the profile id given
-in `InputUserOptions` when the user is made.
+in `InputUserOptions` when the user is made. Each user's menu can follow only that user's input with an
+`InputUIAdapter` ([menus driven by one user](godot-integration.md#menus-driven-by-one-user)).
 
 ## Touch
 
