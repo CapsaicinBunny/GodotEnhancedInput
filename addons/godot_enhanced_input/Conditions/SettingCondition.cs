@@ -31,13 +31,7 @@ public partial class SettingCondition : InputCondition
     {
         if (context.Player == null || string.IsNullOrEmpty(Setting)) return false;
         double v = context.Player.GetSetting(Setting, 0);
-        return Comparison switch
-        {
-            ValueComparison.Below => v <= Level,
-            ValueComparison.Between => v >= Level && v <= UpperLevel,
-            ValueComparison.Outside => v < Level || v > UpperLevel,
-            _ => v >= Level,
-        };
+        return ActionConditions.Compare(v, Comparison, Level, UpperLevel);
     }
 
     /// <inheritdoc/>

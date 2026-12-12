@@ -46,7 +46,7 @@ public partial class CombineModifier : InputModifier
     [Export(PropertyHint.Range, "0,1,0.01")] public float Weight { get; set; } = 0.5f;
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => (Action != null) || BuiltInTypes.MayReadOtherActions(this);
+    public override bool ReadsOtherActions => ActionConditions.Reads(this, Action);
 
     /// <inheritdoc/>
     public override Vector4 Apply(Vector4 value, in ModifierContext context)
