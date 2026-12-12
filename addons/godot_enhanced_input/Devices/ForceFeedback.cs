@@ -67,10 +67,7 @@ internal partial class InputPlayer
         _appliedForceScale = ForceScale;
         if (HapticsOutput is IForceFeedbackOutput ff)
         {
-            _hapticPads.Clear();
-            if (JoypadDevices.Count > 0) _hapticPads.AddRange(JoypadDevices);
-            else foreach (var d in JoypadsToRead(SourceKey.AnyDevice)) _hapticPads.Add(d);
-            foreach (var d in _hapticPads)
+            foreach (var d in OutputPads())
             {
                 if ((device >= 0 && d != device) || HasPendingHapticStop(d)) continue;
                 if (!DrivesJoypad(d)) continue;   // a shared pad's outputs are its output owner's
