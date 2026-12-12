@@ -314,6 +314,44 @@ public sealed class RebindSessionTests
     }
 
     [Fact]
+    public void TheScreenClosingDuringAnUndo_CancelsItOnceTheUndoIsDone()
+    {
+        using var s = new Setup();
+        var tree = (SceneTree)Engine.GetMainLoop();
+        var screen = new Control();
+        tree.Root.AddChild(screen);
+        var session = s.Rebinding.BeginSession(screen);
+        s.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.J));
+        s.Rebinding.Rebind("fire_key", InputSource.ForKey(Key.G));
+        var profile = s.User.Profiles.Current;
+        void Close()
+        {
+            profile.Changed -= Close;
+            tree.Root.RemoveChild(screen);   // the screen goes from a Changed handler, mid-undo
+        }
+        profile.Changed += Close;
+        session.Undo().Should().BeTrue();
+        session.IsOpen.Should().BeFalse("canceled when the screen left");
+        s.KeyOf("jump_key").Should().Be(Key.Space);
+        s.KeyOf("fire_key").Should().Be(Key.F);
+        screen.Free();
+    }
+
+    [Fact]
+    public void HasChanges_FollowsEveryChange_WithoutTheProfileBeingCopied()
+    {
+        using var s = new Setup();
+        var session = s.Rebinding.BeginSession();
+        session.HasChanges.Should().BeFalse();
+        s.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.J));
+        session.HasChanges.Should().BeTrue();
+        session.GetChangedSlots().Should().Equal("jump_key");
+        session.Undo();
+        session.HasChanges.Should().BeFalse();
+        session.GetChangedSlots().Should().BeEmpty();
+    }
+
+    [Fact]
     public void DisposingIt_Cancels()
     {
         using var s = new Setup();

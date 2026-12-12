@@ -36,7 +36,7 @@ public sealed partial class InputRebindSession : RefCounted
     private Dictionary<string, Entry> _last;
     private Node _closeWith;
     private Callable _onCloseWithLeaving;
-    private bool _ended, _restoring;
+    private bool _ended, _restoring, _cancelWhenRestored;
 
     // One override as it was: the source (null for a cleared slot) and its saved form, to compare.
     private readonly record struct Entry(InputSource Source, string Saved);
@@ -80,7 +80,7 @@ public sealed partial class InputRebindSession : RefCounted
     public bool IsOpen => CheckOpen();
 
     /// <summary>Whether the rebinds differ from those the user had when the session began.</summary>
-    public bool HasChanges => IsOpen && !Same(_begin, Take(_profile));
+    public bool HasChanges => IsOpen && !Same(_begin, _last);   // _last follows every change: no copy per read
 
     /// <summary>How many changes <see cref="Undo"/> can take back.</summary>
     public int UndoCount => IsOpen ? _undo.Count : 0;
@@ -90,7 +90,7 @@ public sealed partial class InputRebindSession : RefCounted
     {
         var changed = new List<string>();
         if (!IsOpen) return changed;
-        var now = Take(_profile);
+        var now = _last;
         foreach (var (id, entry) in now)
             if (!_begin.TryGetValue(id, out var before) || before.Saved != entry.Saved) changed.Add(id);
         foreach (var id in _begin.Keys)
@@ -107,6 +107,7 @@ public sealed partial class InputRebindSession : RefCounted
         var before = _undo[^1];
         _undo.RemoveAt(_undo.Count - 1);
         Restore(before);
+        if (_cancelWhenRestored && !_ended) Cancel();   // the screen closed while the undo ran
         return true;
     }
 
@@ -176,6 +177,12 @@ public sealed partial class InputRebindSession : RefCounted
     private void OnCloseWithLeaving()
     {
         _closeWith = null;
+        // From a Changed handler while rebinds are put back: canceled as soon as that is done (a cancel ends anyway).
+        if (_restoring)
+        {
+            _cancelWhenRestored = true;
+            return;
+        }
         Cancel();
     }
 
