@@ -44,7 +44,7 @@ const categories = [
   ['values', /^(ContactPhase|ContactSelection|InputEnumOption|EnumSelection|InputJoint|IntegerRounding|InvalidOption|StructuredReadMemory|ReadStatus)$/],
   ['conditions', /^TimeMeasure$/],
   ['modifiers', /^(LatchMode|RelativeTo|IChannelMask)$/],
-  ['triggers', /^(CrossingDirection|VelocityMeasure)$/],
+  ['triggers', /^(CrossingDirection|VelocityMeasure|MissedPulses)$/],
   ['sequences', /^(PressMoment|TurnSense|RecordedPress)$/],
   ['runtime', /^(JoinMode|RawInputState|RawKind|ReconnectPolicy|InjectionHandle|VirtualControlHandle)$/],
   ['devices', /^(DeviceProfile|Controller.*|CompoundSlot|GestureChannel|IEyeTracker|InputControl.*|KeyMatch|MouseGazeSimulator|OpposingInputs|PenChannel|TouchChannel|TouchpadChannel)$/],
