@@ -198,6 +198,9 @@ public sealed partial class InjectionHandle : RefCounted
     /// <summary>GDScript: the action.</summary>
     public EnhancedInputAction get_action() => Action;
 
+    /// <summary>GDScript: the value the handle gives (<see cref="Value"/>, also once it ended), as <c>user.read</c> gives a value.</summary>
+    public Godot.Collections.Dictionary get_value() => ScriptValues.ValueData(Value);
+
     /// <summary>GDScript: the user (null for a player's handle).</summary>
     public InputUser get_user() => User;
 

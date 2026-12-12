@@ -183,4 +183,7 @@ public partial class EnhancedInputContextNode : Node
 
     /// <summary>GDScript: whether the context is active through this node now.</summary>
     public bool is_holding() => IsHolding;
+
+    /// <summary>GDScript: holds or releases the context to match the node's state now (<see cref="Refresh"/>).</summary>
+    public void refresh() => Refresh();
 }

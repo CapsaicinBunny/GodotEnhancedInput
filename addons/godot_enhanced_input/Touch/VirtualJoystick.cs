@@ -28,6 +28,9 @@ public partial class VirtualJoystick : TouchControl
     /// <summary>The value last written.</summary>
     public Vector2 Value { get; private set; }
 
+    /// <summary>GDScript: the value the stick last wrote (<see cref="Value"/>).</summary>
+    public Vector2 get_value() => Value;
+
     /// <summary>Creates a stick.</summary>
     public VirtualJoystick()
     {

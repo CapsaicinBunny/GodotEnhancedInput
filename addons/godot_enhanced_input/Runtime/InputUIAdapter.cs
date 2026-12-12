@@ -693,4 +693,7 @@ public partial class InputUIAdapter : Node
     /// <summary>GDScript: a UI context for the actions (see <see cref="CreateContext"/>; each may be null).</summary>
     public EnhancedInputMappingContext create_context(EnhancedInputAction navigate, EnhancedInputAction submit, EnhancedInputAction cancel, EnhancedInputAction scroll)
         => CreateContext(navigate, submit, cancel, scroll);
+
+    /// <summary>GDScript: starts or stops listening to match the adapter's state now (<see cref="Refresh"/>).</summary>
+    public void refresh() => Refresh();
 }

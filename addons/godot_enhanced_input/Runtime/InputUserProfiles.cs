@@ -146,11 +146,11 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
 
     /// <summary>GDScript: saves the profile ("" for the default path); the error code (0 when saved). ERR_UNAVAILABLE on a closed user.</summary>
     [UserChange]
-    public int save(string path) => _a.Open("save") ? (int)Save(PathOrDefault(path)) : (int)Error.Unavailable;
+    public int save(string path) => (int)_a.Answer("save", () => Save(PathOrDefault(path)), Error.Unavailable);
 
     /// <summary>GDScript: loads a profile ("" for the default path); a <see cref="ProfileLoadStatus"/> (1 loaded). 0 on a closed user.</summary>
     [UserChange]
-    public int load(string path) => _a.Open("load") ? (int)Load(PathOrDefault(path)) : (int)ProfileLoadStatus.None;
+    public int load(string path) => (int)_a.Answer("load", () => Load(PathOrDefault(path)), ProfileLoadStatus.None);
 
     /// <summary>GDScript: the names of the saved named profiles.</summary>
     [UserRead]
@@ -158,19 +158,22 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
 
     /// <summary>GDScript: saves under a name; the error code.</summary>
     [UserChange]
-    public int save_as(string name) => _a.Open("save_as") ? (int)SaveAs(name) : (int)Error.Unavailable;
+    public int save_as(string name) => (int)_a.Answer("save_as", () => SaveAs(name), Error.Unavailable);
 
     /// <summary>GDScript: loads a named profile; a <see cref="ProfileLoadStatus"/> (1 loaded). 0 on a closed user.</summary>
     [UserChange]
-    public int load_named(string name) => _a.Open("load_named") ? (int)LoadNamed(name) : (int)ProfileLoadStatus.None;
+    public int load_named(string name) => (int)_a.Answer("load_named", () => LoadNamed(name), ProfileLoadStatus.None);
 
     /// <summary>GDScript: deletes a named profile; the error code (0 when deleted). ERR_UNAVAILABLE on a closed user.</summary>
     [UserChange]
-    public int delete(string name) => _a.Open("delete") ? (int)Delete(name) : (int)Error.Unavailable;
+    public int delete(string name) => (int)_a.Answer("delete", () => Delete(name), Error.Unavailable);
 
     /// <summary>GDScript: merges (or with <paramref name="replace"/>, replaces) from a preset file; a <see cref="ProfileLoadStatus"/>.</summary>
     [UserChange]
-    public int import_preset(string path, bool replace) => _a.Open("import_preset") ? (int)ImportPreset(path, replace) : (int)ProfileLoadStatus.None;
+    public int import_preset(string path, bool replace)
+        => !_a.Open("import_preset") ? (int)ProfileLoadStatus.None
+        : !_a.Named("import_preset", path, "preset path") ? (int)ProfileLoadStatus.InvalidName
+        : (int)_a.Answer("import_preset", () => ImportPreset(path, replace), ProfileLoadStatus.None);
 
     /// <summary>GDScript: the presets offered.</summary>
     [UserRead]
@@ -178,9 +181,14 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
 
     /// <summary>GDScript: applies a preset by name or path; a <see cref="ProfileLoadStatus"/>.</summary>
     [UserChange]
-    public int apply_preset(string name_or_path, bool replace) => _a.Open("apply_preset") ? (int)ApplyPreset(name_or_path, replace) : (int)ProfileLoadStatus.None;
+    public int apply_preset(string name_or_path, bool replace)
+        => !_a.Open("apply_preset") ? (int)ProfileLoadStatus.None
+        : !_a.Named("apply_preset", name_or_path, "preset name or path") ? (int)ProfileLoadStatus.InvalidName
+        : (int)_a.Answer("apply_preset", () => ApplyPreset(name_or_path, replace), ProfileLoadStatus.None);
 
-    /// <summary>GDScript: writes the profile elsewhere; the error code.</summary>
+    /// <summary>GDScript: writes the profile elsewhere; the error code (ERR_INVALID_PARAMETER, with an error, for "").</summary>
     [UserChange]
-    public int export(string path) => _a.Open("export") ? (int)Export(path) : (int)Error.Unavailable;
+    public int export(string path)
+        => !_a.Open("export") ? (int)Error.Unavailable
+           : _a.Named("export", path, "path") ? (int)_a.Answer("export", () => Export(path), Error.Unavailable) : (int)Error.InvalidParameter;
 }

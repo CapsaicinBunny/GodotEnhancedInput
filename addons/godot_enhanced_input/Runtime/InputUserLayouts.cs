@@ -64,12 +64,12 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     [UserChange]
     public void UseBase() => _a.Changing().ResetLayout();
 
-    /// <summary>The effective binding: every field from the profile, the layout, its parents or the base binding (§2.7).</summary>
+    /// <summary>The effective binding: every field from the profile, the layout, its parents or the base binding (§2.7); the base binding's own once closed.</summary>
     [UserRead]
     public ResolvedBinding ResolveBinding(ActionBinding binding, EnhancedInputMappingContext context)
     {
         var runtime = Effective(binding, context);
-        return runtime != null ? runtime.ResolveBinding(binding, context) : default;
+        return runtime != null ? runtime.ResolveBinding(binding, context) : InputBindingLayout.Resolve(null, context, binding);
     }
 
     /// <summary>A context's bindings as the user's layout has them (overrides applied, bindings it adds included); the base ones once closed.</summary>
@@ -121,7 +121,7 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     {
         ArgumentNullException.ThrowIfNull(action);
         var runtime = _a.Reading;
-        return runtime != null ? runtime.GetEffectiveActionSettings(action) : default;
+        return runtime != null ? runtime.GetEffectiveActionSettings(action) : InputBindingLayout.ResolveAction(null, action);
     }
 
     private InputPlayer Effective(ActionBinding binding, EnhancedInputMappingContext context)
@@ -160,39 +160,33 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     public bool set_layout(Variant layout)
     {
         if (!_a.Open("set_layout")) return false;
-        if (layout.AsGodotObject() is InputBindingLayout resource)
+        switch (layout.VariantType)
         {
-            Set(resource);
-            return true;
+            case Variant.Type.Nil:
+                UseBase();
+                return true;
+            case Variant.Type.Object when layout.AsGodotObject() is InputBindingLayout resource:
+                Set(resource);
+                return true;
+            case Variant.Type.String or Variant.Type.StringName:
+                if (TrySet(layout.AsString())) return true;
+                _a.Error("set_layout", $"the configuration has no layout \"{layout.AsString()}\".");
+                return false;
+            default:
+                _a.Error("set_layout", $"expected an InputBindingLayout, its id or its name, or null; got {(layout.VariantType == Variant.Type.Object ? layout.AsGodotObject()?.GetClass() ?? "a freed object" : layout.VariantType.ToString())}.");
+                return false;
         }
-        var key = layout.VariantType == Variant.Type.Nil ? string.Empty : layout.AsString();
-        if (TrySet(key)) return true;
-        GD.PushError($"[GodotEnhancedInput] layouts.set_layout: the configuration has no layout \"{key}\".");
-        return false;
     }
 
     /// <summary>GDScript: back to the base bindings. False, with an error, on a closed user.</summary>
     [UserChange]
-    public bool use_base()
-    {
-        if (!_a.Open("use_base")) return false;
-        UseBase();
-        return true;
-    }
-
-    private bool Pair(ActionBinding binding, Variant context, string method, out EnhancedInputMappingContext resolved)
-    {
-        resolved = _a.Context(context, method);
-        if (binding != null && resolved != null) return true;
-        if (binding == null) GD.PushError($"[GodotEnhancedInput] layouts.{method}: no binding.");
-        return false;
-    }
+    public bool use_base() => _a.Change("use_base", UseBase);
 
     /// <summary>GDScript: the effective binding in a context, as a Dictionary (source, modifiers, triggers, enabled, prompt_glyph, groups, controllers, rebind_id).</summary>
     [UserRead]
     public Godot.Collections.Dictionary resolve_binding(ActionBinding binding, Variant context)
     {
-        if (!Pair(binding, context, "resolve_binding", out var c)) return null;
+        if (!_a.Binding(binding, context, "resolve_binding", out var c)) return null;
         var r = ResolveBinding(binding, c);
         return new Godot.Collections.Dictionary
         {
@@ -210,27 +204,27 @@ public sealed partial class InputUserLayouts : RefCounted, IUserFeature
     /// <summary>GDScript: the binding's triggers in a context (a copy).</summary>
     [UserRead]
     public Godot.Collections.Array<InputTrigger> get_effective_triggers(ActionBinding binding, Variant context)
-        => Pair(binding, context, "get_effective_triggers", out var c) ? GetEffectiveTriggers(binding, c) : new();
+        => _a.Binding(binding, context, "get_effective_triggers", out var c) ? GetEffectiveTriggers(binding, c) : new();
 
     /// <summary>GDScript: the binding's own prompt glyph in a context, or null.</summary>
     [UserRead]
     public Texture2D get_effective_prompt_glyph(ActionBinding binding, Variant context)
-        => Pair(binding, context, "get_effective_prompt_glyph", out var c) ? GetEffectivePromptGlyph(binding, c) : null;
+        => _a.Binding(binding, context, "get_effective_prompt_glyph", out var c) ? GetEffectivePromptGlyph(binding, c) : null;
 
     /// <summary>GDScript: the binding's rebind id in a context.</summary>
     [UserRead]
     public string get_effective_rebind_id(ActionBinding binding, Variant context)
-        => Pair(binding, context, "get_effective_rebind_id", out var c) ? GetEffectiveRebindId(binding, c) ?? string.Empty : string.Empty;
+        => _a.Binding(binding, context, "get_effective_rebind_id", out var c) ? GetEffectiveRebindId(binding, c) ?? string.Empty : string.Empty;
 
     /// <summary>GDScript: the binding's groups in a context.</summary>
     [UserRead]
     public string[] get_effective_groups(ActionBinding binding, Variant context)
-        => Pair(binding, context, "get_effective_groups", out var c) ? GetEffectiveGroups(binding, c) : Array.Empty<string>();
+        => _a.Binding(binding, context, "get_effective_groups", out var c) ? GetEffectiveGroups(binding, c) : Array.Empty<string>();
 
     /// <summary>GDScript: the controllers the binding is limited to in a context (<see cref="ControllerTypes"/> flags).</summary>
     [UserRead]
     public long get_effective_controllers(ActionBinding binding, Variant context)
-        => Pair(binding, context, "get_effective_controllers", out var c) ? (long)GetEffectiveControllers(binding, c) : 0;
+        => _a.Binding(binding, context, "get_effective_controllers", out var c) ? (long)GetEffectiveControllers(binding, c) : 0;
 
     /// <summary>GDScript: an action's settings as the layout has them, as a Dictionary (modifiers, triggers, accumulation).</summary>
     [UserRead]

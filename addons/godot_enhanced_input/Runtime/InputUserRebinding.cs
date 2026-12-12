@@ -175,14 +175,10 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     //  are their enum values
     // ------------------------------------------------------------------
 
-    private static bool Defined(int policy, int scope, string method)
-    {
-        if (Enum.IsDefined(typeof(RebindConflictPolicy), policy) && Enum.IsDefined(typeof(ConflictScope), scope)) return true;
-        GD.PushError($"[GodotEnhancedInput] rebinding.{method}: no conflict policy {policy} or conflict scope {scope}.");
-        return false;
-    }
+    private bool Defined(int policy, int scope, string method)
+        => _a.Defined(method, policy, out RebindConflictPolicy _) && _a.Defined(method, scope, out ConflictScope _);
 
-    private static InputSource Source(Variant source, string method, out bool ok)
+    private InputSource Source(Variant source, string method, out bool ok)
     {
         ok = true;
         switch (source.VariantType)
@@ -191,10 +187,10 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
             case Variant.Type.Object when source.AsGodotObject() is InputSource resource: return resource;
             case Variant.Type.String or Variant.Type.StringName:
                 try { return InputSourcePath.Parse(source.AsString()); }
-                catch (FormatException e) { GD.PushError($"[GodotEnhancedInput] rebinding.{method}: {e.Message}"); }
+                catch (FormatException e) { _a.Error(method, e.Message); }
                 break;
             default:
-                GD.PushError($"[GodotEnhancedInput] rebinding.{method}: expected an InputSource, a path or null.");
+                _a.Error(method, "expected an InputSource, a path or null.");
                 break;
         }
         ok = false;
@@ -235,10 +231,10 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         if (!_a.Open("begin_session")) return null;
         if (Session != null || InputRebindSession.OpenOn(_a.Live.Runtime.Profile) != null)
         {
-            GD.PushError("[GodotEnhancedInput] rebinding.begin_session: a session is already open on this user or its profile; commit or cancel it first.");
+            _a.Error("begin_session", "a session is already open on this user or its profile; commit or cancel it first.");
             return null;
         }
-        return BeginSession(close_with);
+        return _a.Answer("begin_session", () => BeginSession(close_with), null);
     }
 
     /// <summary>GDScript: the open rebinding session, or null.</summary>
@@ -276,7 +272,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     {
         if (!_a.Open("rebind") || !Defined(policy, scope, "rebind")) return null;
         var s = Source(source, "rebind", out bool ok);
-        return ok ? ResultData(Rebind(id, s, (RebindConflictPolicy)policy, (ConflictScope)scope)) : null;
+        return ok ? _a.Answer("rebind", () => ResultData(Rebind(id, s, (RebindConflictPolicy)policy, (ConflictScope)scope)), null) : null;
     }
 
     /// <summary>GDScript: gives one part of a composite slot a source.</summary>
@@ -285,43 +281,30 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     {
         if (!_a.Open("rebind_part") || !Defined(policy, scope, "rebind_part")) return null;
         var s = Source(source, "rebind_part", out bool ok);
-        return ok ? ResultData(RebindPart(id, part, s, (RebindConflictPolicy)policy, (ConflictScope)scope)) : null;
+        return ok ? _a.Answer("rebind_part", () => ResultData(RebindPart(id, part, s, (RebindConflictPolicy)policy, (ConflictScope)scope)), null) : null;
     }
 
     /// <summary>GDScript: leaves a slot without a source.</summary>
     [UserChange]
-    public Godot.Collections.Dictionary clear(string id) => _a.Open("clear") ? ResultData(Clear(id)) : null;
+    public Godot.Collections.Dictionary clear(string id) => _a.Answer("clear", () => ResultData(Clear(id)), null);
 
     /// <summary>GDScript: puts a slot back to its default.</summary>
     [UserChange]
-    public bool reset(string id) => _a.Open("reset") && Reset(id);
+    public bool reset(string id) => _a.Answer("reset", () => Reset(id), false);
 
     /// <summary>GDScript: puts every slot back to its default.</summary>
     [UserChange]
-    public bool reset_all()
-    {
-        if (!_a.Open("reset_all")) return false;
-        ResetAll();
-        return true;
-    }
+    public bool reset_all() => _a.Change("reset_all", ResetAll);
 
     /// <summary>GDScript: lists a context's slots while it is not active.</summary>
     [UserChange]
     public bool register_context(Variant context)
-    {
-        if (!_a.Open("register_context") || _a.Context(context, "register_context") is not { } c) return false;
-        RegisterContext(c);
-        return true;
-    }
+        => _a.Open("register_context") && _a.Context(context, "register_context") is { } c && _a.Change("register_context", () => RegisterContext(c));
 
     /// <summary>GDScript: stops listing a context's slots while it is not active.</summary>
     [UserChange]
     public bool unregister_context(Variant context)
-    {
-        if (!_a.Open("unregister_context") || _a.Context(context, "unregister_context") is not { } c) return false;
-        UnregisterContext(c);
-        return true;
-    }
+        => _a.Open("unregister_context") && _a.Context(context, "unregister_context") is { } c && _a.Change("unregister_context", () => UnregisterContext(c));
 
     /// <summary>GDScript: the contexts whose slots are listed.</summary>
     [UserRead]
@@ -330,42 +313,113 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <summary>GDScript: the source a binding reads in a context.</summary>
     [UserRead]
     public InputSource get_effective_source(ActionBinding binding, Variant context)
-    {
-        var c = _a.Context(context, "get_effective_source");
-        if (binding == null) GD.PushError("[GodotEnhancedInput] rebinding.get_effective_source: no binding.");
-        return binding != null && c != null ? GetEffectiveSource(binding, c) : null;
-    }
+        => _a.Binding(binding, context, "get_effective_source", out var c) ? GetEffectiveSource(binding, c) : null;
 
     /// <summary>
-    /// GDScript: captures the next press for a slot (<paramref name="part"/> −1: the whole slot). Options: null, or a
-    /// Dictionary with keyboard, mouse, joypad, any_joypad (bools) and axis_threshold.
+    /// GDScript: captures the next press for a slot (<paramref name="part"/> −1: the whole slot). Options: null (the
+    /// defaults), or a Dictionary with any of <see cref="CaptureOptions"/>' settings: keyboard, mouse, joypad, any_joypad,
+    /// wait_for_release, allow_chords (bools); axis_threshold, timeout_seconds (numbers); key_match (a
+    /// <see cref="KeyMatch"/>), conflict_policy (a <see cref="RebindConflictPolicy"/>), conflict_scope (a
+    /// <see cref="ConflictScope"/>), as ints; cancel_keys, excluded_keys (arrays of <see cref="Key"/> ints),
+    /// cancel_joy_buttons, excluded_joy_buttons (arrays of <see cref="JoyButton"/> ints); filter (a Callable taking the
+    /// captured InputSource and returning whether to use it). False when the slot or part is unknown, and, with an error,
+    /// on a closed user, for another key or a value of the wrong type.
     /// </summary>
     [UserChange]
     public bool start_capture(string id, Variant options, int part)
     {
-        if (!_a.Open("start_capture")) return false;
-        CaptureOptions o = null;
-        if (options.VariantType == Variant.Type.Dictionary)
+        if (!_a.Open("start_capture") || !CaptureOptionsFrom(options, out var o)) return false;
+        return _a.Answer("start_capture", () => StartCapture(id, o, part), false);
+    }
+
+    // A GDScript callable as a capture filter. Called through the engine, as the Variant it came in: a C# Callable
+    // cannot hold a script lambda, which would never be called.
+    private Func<InputSource, bool> ScriptFilter(Variant callable)
+    {
+        var call = new Expression();
+        call.Parse("filter.call(source)", new[] { "filter", "source" });
+        return source =>
         {
-            var d = options.AsGodotDictionary();
-            o = new CaptureOptions();
-            if (d.TryGetValue("keyboard", out var v)) o.Keyboard = v.AsBool();
-            if (d.TryGetValue("mouse", out v)) o.Mouse = v.AsBool();
-            if (d.TryGetValue("joypad", out v)) o.Joypad = v.AsBool();
-            if (d.TryGetValue("any_joypad", out v)) o.AnyJoypad = v.AsBool();
-            if (d.TryGetValue("axis_threshold", out v)) o.AxisThreshold = (float)v.AsDouble();
+            using var inputs = new Godot.Collections.Array { callable, source };
+            var answer = call.Execute(inputs);
+            if (call.HasExecuteFailed() || answer.VariantType != Variant.Type.Bool)
+            {
+                _a.Error("start_capture", $"the filter must return a bool ({call.GetErrorText()}); the press is ignored.");
+                return false;
+            }
+            return answer.AsBool();
+        };
+    }
+
+    private static readonly string[] CaptureKeys =
+    {
+        "keyboard", "mouse", "joypad", "any_joypad", "wait_for_release", "allow_chords", "axis_threshold", "timeout_seconds",
+        "key_match", "conflict_policy", "conflict_scope", "cancel_keys", "cancel_joy_buttons", "excluded_keys", "excluded_joy_buttons", "filter",
+    };
+
+    // CaptureOptions from GDScript: null for the defaults; every field checked, the first wrong one reported.
+    private bool CaptureOptionsFrom(Variant options, out CaptureOptions result)
+    {
+        const string method = "start_capture";
+        result = null;
+        if (!_a.Options(method, options, CaptureKeys, out var d)) return false;
+        if (d == null) return true;
+        var o = new CaptureOptions();
+        o.Keyboard = d.Bool("keyboard", o.Keyboard);
+        o.Mouse = d.Bool("mouse", o.Mouse);
+        o.Joypad = d.Bool("joypad", o.Joypad);
+        o.AnyJoypad = d.Bool("any_joypad", o.AnyJoypad);
+        o.WaitForRelease = d.Bool("wait_for_release", o.WaitForRelease);
+        o.AllowChords = d.Bool("allow_chords", o.AllowChords);
+        o.AxisThreshold = (float)d.Number("axis_threshold", o.AxisThreshold);
+        o.TimeoutSeconds = d.Number("timeout_seconds", o.TimeoutSeconds);
+        int keyMatch = d.Integer("key_match", (int)o.KeyMatch), policy = d.Integer("conflict_policy", (int)o.ConflictPolicy);
+        int scope = d.Integer("conflict_scope", (int)o.ConflictScope);
+        var cancelKeys = d.Get("cancel_keys", (Godot.Collections.Array)null, Variant.Type.Array);
+        var cancelButtons = d.Get("cancel_joy_buttons", (Godot.Collections.Array)null, Variant.Type.Array);
+        var excludedKeys = d.Get("excluded_keys", (Godot.Collections.Array)null, Variant.Type.Array);
+        var excludedButtons = d.Get("excluded_joy_buttons", (Godot.Collections.Array)null, Variant.Type.Array);
+        d.Get("filter", default(Callable), Variant.Type.Callable);   // checks its type
+        options.AsGodotDictionary().TryGetValue("filter", out var filter);
+        if (!_a.Done(method, d)) return false;
+        if (!_a.Defined(method, keyMatch, out KeyMatch match) || !_a.Defined(method, policy, out RebindConflictPolicy conflictPolicy)
+            || !_a.Defined(method, scope, out ConflictScope conflictScope)) return false;
+        o.KeyMatch = match;
+        o.ConflictPolicy = conflictPolicy;
+        o.ConflictScope = conflictScope;
+        if (!Codes(cancelKeys, "cancel_keys", o.CancelKeys, out var ck) || !Codes(cancelButtons, "cancel_joy_buttons", o.CancelJoyButtons, out var cb)
+            || !Codes(excludedKeys, "excluded_keys", o.ExcludedKeys, out var ek) || !Codes(excludedButtons, "excluded_joy_buttons", o.ExcludedJoyButtons, out var eb))
+            return false;
+        o.CancelKeys = ck;
+        o.CancelJoyButtons = cb;
+        o.ExcludedKeys = ek;
+        o.ExcludedJoyButtons = eb;
+        if (filter.VariantType == Variant.Type.Callable) o.Filter = ScriptFilter(filter);
+        result = o;
+        return true;
+
+        // An array of key or button codes (ints); the fallback without one.
+        bool Codes<T>(Godot.Collections.Array array, string key, T[] fallback, out T[] codes) where T : struct, Enum
+        {
+            codes = fallback;
+            if (array == null) return true;
+            codes = new T[array.Count];
+            for (int i = 0; i < array.Count; i++)
+            {
+                if (array[i].VariantType != Variant.Type.Int)
+                {
+                    _a.Error(method, $"\"{key}\" must be an array of {typeof(T).Name} ints, not one holding a {array[i].VariantType}.");
+                    return false;
+                }
+                codes[i] = (T)Enum.ToObject(typeof(T), array[i].AsInt64());
+            }
+            return true;
         }
-        return StartCapture(id, o, part);
     }
 
     /// <summary>GDScript: stops a running capture.</summary>
     [UserChange]
-    public bool cancel_capture()
-    {
-        if (!_a.Open("cancel_capture")) return false;
-        CancelCapture();
-        return true;
-    }
+    public bool cancel_capture() => _a.Change("cancel_capture", CancelCapture);
 
     /// <summary>GDScript: whether a capture is running.</summary>
     [UserRead]

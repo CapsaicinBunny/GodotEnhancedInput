@@ -127,7 +127,7 @@ public sealed partial class InputFrameCapture : RefCounted
 
     /// <summary>GDScript: an action's state (an action, its id or its name) as <c>user.get_state</c> gives it, or null.</summary>
     public Godot.Collections.Dictionary get_state(Variant action)
-        => ScriptReads.Action(action, Find, "capture.get_state") is { } a && GetState(a) is { } s ? ScriptValues.SnapshotData(s) : null;
+        => ScriptReads.Action(action, Find, "get_state") is { } a && GetState(a) is { } s ? ScriptValues.SnapshotData(s) : null;
 
     /// <summary>GDScript: every action's state, as Dictionaries.</summary>
     public Godot.Collections.Array get_actions()

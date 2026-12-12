@@ -599,7 +599,10 @@ class GodotEnhancedInput.InputDebugOverlay : Godot.CanvasLayer
   public override void _Process(double delta)
   public override void _Ready()
   public string Text { get; }
+  public string get_text()
+  public string[] get_history()
   public void Refresh()
+  public void refresh()
   public void set_host(GodotEnhancedInput.EnhancedInput host)
   public void set_user(GodotEnhancedInput.InputUser user)
 static class GodotEnhancedInput.InputMapImporter

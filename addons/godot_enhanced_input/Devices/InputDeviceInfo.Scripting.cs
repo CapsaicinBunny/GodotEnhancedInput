@@ -36,4 +36,46 @@ public sealed partial class InputDeviceInfo
 
     /// <summary>GDScript: whether the device is connected now.</summary>
     public bool is_device_connected() => IsDeviceConnected;
+
+    /// <summary>GDScript: the index the device had before its last disconnect, −1 if it never moved (<see cref="PreviousIndex"/>).</summary>
+    public int get_previous_index() => PreviousIndex;
+
+    /// <summary>GDScript: how many times the device has (re)connected (<see cref="ConnectionCount"/>).</summary>
+    public int get_connection_count() => ConnectionCount;
+
+    /// <summary>GDScript: when the device last connected, in engine milliseconds (<see cref="ConnectedAtMs"/>).</summary>
+    public ulong get_connected_at_ms() => ConnectedAtMs;
+
+    /// <summary>GDScript: the pad's model however it is connected (<see cref="ModelKey"/>), or "".</summary>
+    public string get_model_key() => ModelKey;
+
+    /// <summary>GDScript: the matching <see cref="DeviceProfile"/>, or null.</summary>
+    public DeviceProfile get_profile() => Profile;
+
+    /// <summary>GDScript: which controller this is (<see cref="ControllerFamily"/>).</summary>
+    public ControllerFamily get_family() => Family;
+
+    /// <summary>GDScript: the button-label style for prompts (<see cref="JoypadStyle"/>).</summary>
+    public JoypadStyle get_style() => Style;
+
+    /// <summary>GDScript: what can be used through Godot on the device now (<see cref="ControllerFeatures"/> flags).</summary>
+    public ControllerFeatures get_features() => Features;
+
+    /// <summary>GDScript: what the controller has in hardware (<see cref="ControllerFeatures"/> flags).</summary>
+    public ControllerFeatures get_hardware_features() => HardwareFeatures;
+
+    /// <summary>GDScript: the USB vendor id (0 when unknown).</summary>
+    public int get_vendor_id() => VendorId;
+
+    /// <summary>GDScript: the USB product id (0 when unknown).</summary>
+    public int get_product_id() => ProductId;
+
+    /// <summary>GDScript: whether the device can vibrate (<see cref="CanVibrate"/>).</summary>
+    public bool can_vibrate() => CanVibrate;
+
+    /// <summary>GDScript: whether the device has a light that can be coloured (<see cref="HasLight"/>).</summary>
+    public bool has_light() => HasLight;
+
+    /// <summary>GDScript: whether the device has motion sensors (<see cref="HasMotionSensors"/>).</summary>
+    public bool has_motion_sensors() => HasMotionSensors;
 }

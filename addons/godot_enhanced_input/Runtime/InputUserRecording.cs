@@ -85,12 +85,7 @@ public sealed partial class InputUserRecording : RefCounted, IUserFeature
 
     /// <summary>GDScript: starts recording (<paramref name="notes"/> may be empty). False, with an error, on a closed user.</summary>
     [UserChange]
-    public bool start(string notes)
-    {
-        if (!_a.Open("start")) return false;
-        Start(string.IsNullOrEmpty(notes) ? null : notes);
-        return true;
-    }
+    public bool start(string notes) => _a.Change("start", () => Start(string.IsNullOrEmpty(notes) ? null : notes));
 
     /// <summary>
     /// GDScript: stops recording and saves it to <paramref name="path"/> ("" to drop it). Godot's error code: OK when
@@ -113,19 +108,13 @@ public sealed partial class InputUserRecording : RefCounted, IUserFeature
         var recording = InputRecording.Load(path);
         if (recording == null)
         {
-            GD.PushError($"[GodotEnhancedInput] recording.replay_file: no recording could be read from \"{path}\".");
+            _a.Error("replay_file", $"no recording could be read from \"{path}\".");
             return false;
         }
-        StartReplay(recording);
-        return true;
+        return _a.Change("replay_file", () => StartReplay(recording));
     }
 
     /// <summary>GDScript: stops a replay.</summary>
     [UserChange]
-    public bool stop_replay()
-    {
-        if (!_a.Open("stop_replay")) return false;
-        StopReplay();
-        return true;
-    }
+    public bool stop_replay() => _a.Change("stop_replay", StopReplay);
 }

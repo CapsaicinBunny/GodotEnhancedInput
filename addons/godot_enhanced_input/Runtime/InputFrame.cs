@@ -297,6 +297,12 @@ public sealed partial class InputFrame : RefCounted
     /// <summary>GDScript: whether there was a usable value of the action's kind at the publication.</summary>
     public bool has_value(Variant action) { var a = A(action, "has_value"); return ScriptReads.Has(a, F(a)); }
 
+    /// <summary>
+    /// GDScript: why there was or was not a usable value of the action's kind at the publication (<c>TryRead</c>'s
+    /// <see cref="ReadStatus"/> as an int, as <see cref="InputUser.get_read_status"/>).
+    /// </summary>
+    public int get_read_status(Variant action) { var a = A(action, "get_read_status"); return (int)ScriptReads.Status(a, F(a)); }
+
     /// <summary>GDScript: the whole value at the publication, as a Dictionary.</summary>
     public Godot.Collections.Dictionary read(Variant action) => A(action, "read") is { } a ? ScriptValues.ValueData(Read(a)) : null;
 

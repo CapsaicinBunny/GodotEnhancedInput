@@ -178,7 +178,7 @@ public partial class InputUserNode : Node
 
         InputUser user;
         try { user = host.CreateUser(MakeRoute(host), new InputUserOptions { Name = Name, ProfileId = ProfileId ?? string.Empty, Configuration = Configuration }); }
-        catch (Exception e) when (e is InputRouteConflictException or ArgumentException)
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)   // a conflict, a host being deleted
         {
             GD.PushError($"[GodotEnhancedInput] InputUserNode {Name}: no user: {e.Message}");
             return;

@@ -172,4 +172,13 @@ public partial class InputDebugOverlay : CanvasLayer
 
     /// <summary>GDScript: the host whose users are shown when no user is set (null: the autoload).</summary>
     public void set_host(EnhancedInput host) => Host = host;
+
+    /// <summary>GDScript: rebuilds the text from the current state (<see cref="Refresh"/>), also while hidden.</summary>
+    public void refresh() => Refresh();
+
+    /// <summary>GDScript: the text shown, as of the last refresh (<see cref="Text"/>).</summary>
+    public string get_text() => Text;
+
+    /// <summary>GDScript: the recent events, oldest first (<see cref="History"/>), a copy.</summary>
+    public string[] get_history() => _history.ToArray();
 }

@@ -219,13 +219,6 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     //  GDScript: a command reaches every device of the user's; its _on form, one InputDeviceInfo (null is an error)
     // ------------------------------------------------------------------
 
-    private bool Change(string method, Action work)
-    {
-        if (!_a.Open(method)) return false;
-        work();
-        return true;
-    }
-
     /// <summary>GDScript: the user.</summary>
     [UserRead]
     public InputUser get_user() => User;
@@ -236,12 +229,12 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// </summary>
     [UserChange]
     public HapticHandle play(HapticEffect effect, float strength, bool loop)
-        => Effect(effect, "play") && _a.Open("play") ? Play(effect, strength, loop) : null;
+        => Effect(effect, "play") ? _a.Answer("play", () => Play(effect, strength, loop), null) : null;
 
     /// <summary>GDScript: plays an effect on one device of the user's; null when the device is skipped.</summary>
     [UserChange]
     public HapticHandle play_on(InputDeviceInfo device, HapticEffect effect, float strength, bool loop)
-        => Effect(effect, "play_on") && DeviceArg(device, "play_on") ? Play(effect, device, strength, loop) : null;
+        => Effect(effect, "play_on") && DeviceArg(device, "play_on") ? _a.Answer("play_on", () => Play(effect, device, strength, loop), null) : null;
 
     /// <summary>GDScript: plays an effect on an action's events (a name, an array of names, or flags) until the subscription is released.</summary>
     [UserChange]
@@ -250,31 +243,25 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
         if (!Effect(effect, "bind") || !_a.Open("bind") || _a.Action(action, "bind") is not { } a) return null;
         if (ScriptReads.Events(events) is not { } flags || flags == ActionEvents.None)
         {
-            GD.PushError("[GodotEnhancedInput] haptics.bind: events must be a name, an array of names, or flags.");
+            _a.Error("bind", "events must be a name, an array of names, or flags.");
             return null;
         }
-        return Bind(a, flags, effect, strength);
+        return _a.Answer("bind", () => Bind(a, flags, effect, strength), null);
     }
 
-    private bool Effect(HapticEffect effect, string method)
-    {
-        _ = _a.Live;
-        if (effect != null) return true;
-        GD.PushError($"[GodotEnhancedInput] haptics.{method}: no effect.");
-        return false;
-    }
+    private bool Effect(HapticEffect effect, string method) => _a.Present(method, effect, "effect");
 
     /// <summary>GDScript: stops one playing effect (the same as the handle's <c>stop()</c>).</summary>
     [UserChange]
-    public bool stop(HapticHandle handle) => Change("stop", () => Stop(handle));
+    public bool stop(HapticHandle handle) => _a.Present("stop", handle, "handle") && _a.Change("stop", () => Stop(handle));
 
     /// <summary>GDScript: stops every playing instance of an effect, whoever played it.</summary>
     [UserChange]
-    public bool stop_effect(HapticEffect effect) => Effect(effect, "stop_effect") && Change("stop_effect", () => StopEffect(effect));
+    public bool stop_effect(HapticEffect effect) => Effect(effect, "stop_effect") && _a.Change("stop_effect", () => StopEffect(effect));
 
     /// <summary>GDScript: stops every effect.</summary>
     [UserChange]
-    public bool stop_all() => Change("stop_all", StopAll);
+    public bool stop_all() => _a.Change("stop_all", StopAll);
 
     /// <summary>GDScript: the playing effects, as <see cref="HapticHandle"/>s.</summary>
     [UserRead]
@@ -283,97 +270,98 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     /// <summary>GDScript: rumbles every device of the user's for <paramref name="seconds"/>; the playing instance, or null.</summary>
     [UserChange]
     public HapticHandle rumble(float weak, float strong, float seconds)
-        => _a.Open("rumble") ? Rumble(weak, strong, seconds) : null;
+        => _a.Answer("rumble", () => Rumble(weak, strong, seconds), null);
 
     /// <summary>GDScript: rumbles one device of the user's; null when the device is skipped.</summary>
     [UserChange]
     public HapticHandle rumble_on(InputDeviceInfo device, float weak, float strong, float seconds)
-        => DeviceArg(device, "rumble_on") ? Rumble(weak, strong, seconds, device) : null;
+        => DeviceArg(device, "rumble_on") ? _a.Answer("rumble_on", () => Rumble(weak, strong, seconds, device), null) : null;
 
     /// <summary>GDScript: stops rumbling every device of the user's.</summary>
     [UserChange]
-    public bool stop_rumble() => Change("stop_rumble", StopRumble);
+    public bool stop_rumble() => _a.Change("stop_rumble", StopRumble);
 
     /// <summary>GDScript: stops rumbling one device of the user's; false when the device is skipped.</summary>
     [UserChange]
-    public bool stop_rumble_on(InputDeviceInfo device) => DeviceArg(device, "stop_rumble_on") && StopRumble(device);
+    public bool stop_rumble_on(InputDeviceInfo device) => DeviceArg(device, "stop_rumble_on") && _a.Answer("stop_rumble_on", () => StopRumble(device), false);
 
     /// <summary>GDScript: sets the light of every pad of the user's.</summary>
     [UserChange]
-    public bool set_light(Color color) => Change("set_light", () => SetLight(color));
+    public bool set_light(Color color) => _a.Change("set_light", () => SetLight(color));
 
     /// <summary>GDScript: sets one pad's light; false when it is not a connected pad of the user's.</summary>
     [UserChange]
-    public bool set_light_on(InputDeviceInfo device, Color color) => DeviceArg(device, "set_light_on") && SetLight(color, device);
+    public bool set_light_on(InputDeviceInfo device, Color color) => DeviceArg(device, "set_light_on") && _a.Answer("set_light_on", () => SetLight(color, device), false);
 
     /// <summary>
     /// GDScript: sets a trigger's resistance on every pad of the user's (<paramref name="side"/>: 0 left, 1 right) from a
-    /// Dictionary with mode (a <see cref="TriggerResistanceMode"/>), start, end, strength and frequency; null turns it off.
+    /// Dictionary with mode (a <see cref="TriggerResistanceMode"/> as an int, Feedback when missing), start, end, strength
+    /// and frequency (numbers); null turns it off. False, with an error, for another key or a value of the wrong type.
     /// </summary>
     [UserChange]
     public bool set_trigger_resistance(int side, Variant resistance)
         => _a.Open("set_trigger_resistance") && Resistance(side, resistance, "set_trigger_resistance", out var s, out var r)
-           && Change("set_trigger_resistance", () => SetTriggerResistance(s, r));
+           && _a.Change("set_trigger_resistance", () => SetTriggerResistance(s, r));
 
     /// <summary>GDScript: sets a trigger's resistance on one pad (as <see cref="set_trigger_resistance"/>); false when it is not a connected pad of the user's.</summary>
     [UserChange]
     public bool set_trigger_resistance_on(InputDeviceInfo device, int side, Variant resistance)
         => DeviceArg(device, "set_trigger_resistance_on") && Resistance(side, resistance, "set_trigger_resistance_on", out var s, out var r)
-           && SetTriggerResistance(s, r, device);
+           && _a.Answer("set_trigger_resistance_on", () => SetTriggerResistance(s, r, device), false);
 
-    private static bool Resistance(int side, Variant resistance, string method, out TriggerSide s, out TriggerResistance r)
+    private bool Resistance(int side, Variant resistance, string method, out TriggerSide trigger, out TriggerResistance r)
     {
-        s = (TriggerSide)side;
         r = TriggerResistance.Off;
-        if (!Enum.IsDefined(typeof(TriggerSide), side))
+        if (!_a.Defined(method, side, out trigger)) return false;
+        if (!_a.Options(method, resistance, ResistanceKeys, out var d)) return false;
+        if (d == null) return true;
+        int mode = d.Integer("mode", (int)TriggerResistanceMode.Feedback);
+        r = new TriggerResistance
         {
-            GD.PushError($"[GodotEnhancedInput] haptics.{method}: no trigger side {side} (0 left, 1 right).");
-            return false;
-        }
-        if (resistance.VariantType == Variant.Type.Dictionary)
-        {
-            var d = resistance.AsGodotDictionary();
-            r = new TriggerResistance
-            {
-                Mode = d.TryGetValue("mode", out var m) && Enum.IsDefined(typeof(TriggerResistanceMode), m.AsInt32())
-                    ? (TriggerResistanceMode)m.AsInt32() : TriggerResistanceMode.Feedback,
-                Start = d.TryGetValue("start", out var st) ? (float)st.AsDouble() : 0f,
-                End = d.TryGetValue("end", out var e) ? (float)e.AsDouble() : 1f,
-                Strength = d.TryGetValue("strength", out var sg) ? (float)sg.AsDouble() : 0f,
-                Frequency = d.TryGetValue("frequency", out var f) ? (float)f.AsDouble() : 0f,
-            };
-        }
-        return true;
+            Start = (float)d.Number("start", 0.0), End = (float)d.Number("end", 1.0),
+            Strength = (float)d.Number("strength", 0.0), Frequency = (float)d.Number("frequency", 0.0),
+        };
+        return _a.Done(method, d) && _a.Defined(method, mode, out r.Mode);
     }
+
+    private static readonly string[] ResistanceKeys = { "mode", "start", "end", "strength", "frequency" };
 
     /// <summary>GDScript: vibrates the handheld device (amplitude −1: the default).</summary>
     [UserChange]
-    public bool vibrate_handheld(int milliseconds, float amplitude) => Change("vibrate_handheld", () => VibrateHandheld(milliseconds, amplitude));
+    public bool vibrate_handheld(int milliseconds, float amplitude) => _a.Change("vibrate_handheld", () => VibrateHandheld(milliseconds, amplitude));
 
-    /// <summary>GDScript: sets the force feedback of every wheel of the user's from a Dictionary with constant, spring, damper, friction, center and jolt (null: none).</summary>
+    /// <summary>GDScript: sets the force feedback of every wheel of the user's from a Dictionary with constant, spring, damper, friction, center and jolt (numbers; null: none). False, with an error, for another key or a value of the wrong type.</summary>
     [UserChange]
-    public bool set_force_feedback(Variant force) => Change("set_force_feedback", () => SetForceFeedback(Force(force)));
+    public bool set_force_feedback(Variant force)
+        => _a.Open("set_force_feedback") && Force(force, "set_force_feedback", out var f) && _a.Change("set_force_feedback", () => SetForceFeedback(f));
 
     /// <summary>GDScript: sets one wheel's force feedback (as <see cref="set_force_feedback"/>); false when it is not a connected joypad of the user's.</summary>
     [UserChange]
     public bool set_force_feedback_on(InputDeviceInfo device, Variant force)
-        => DeviceArg(device, "set_force_feedback_on") && SetForceFeedback(Force(force), device);
+        => DeviceArg(device, "set_force_feedback_on") && Force(force, "set_force_feedback_on", out var f)
+           && _a.Answer("set_force_feedback_on", () => SetForceFeedback(f, device), false);
 
-    private static ForceFeedback Force(Variant force)
+    private bool Force(Variant force, string method, out ForceFeedback f)
     {
-        if (force.VariantType != Variant.Type.Dictionary) return ForceFeedback.None;
-        var d = force.AsGodotDictionary();
-        float Get(string key) => d.TryGetValue(key, out var v) ? (float)v.AsDouble() : 0f;
-        return new ForceFeedback { Constant = Get("constant"), Spring = Get("spring"), Damper = Get("damper"), Friction = Get("friction"), Center = Get("center"), Jolt = Get("jolt") };
+        f = ForceFeedback.None;
+        if (!_a.Options(method, force, ForceKeys, out var d)) return false;
+        if (d == null) return true;
+        float Get(string key) => (float)d.Number(key, 0.0);
+        f = new ForceFeedback { Constant = Get("constant"), Spring = Get("spring"), Damper = Get("damper"), Friction = Get("friction"), Center = Get("center"), Jolt = Get("jolt") };
+        return _a.Done(method, d);
     }
+
+    private static readonly string[] ForceKeys = { "constant", "spring", "damper", "friction", "center", "jolt" };
 
     // A GDScript device argument: an InputDeviceInfo. Null is an error, never "every device": a failed device lookup must
     // not reach every pad (the commands without _on do that). A closed or disposed handle is reported first.
+    // The result says whether the request was accepted for the device: a connected device of the user's host that the
+    // user may use. It does not confirm the hardware output (a pad without a light, or one another user drives).
     private bool DeviceArg(InputDeviceInfo device, string method)
     {
         if (!_a.Open(method)) return false;
         if (device != null) return true;
-        GD.PushError($"[GodotEnhancedInput] haptics.{method}: no device (null); the command without _on reaches every device of the user's.");
+        _a.Error(method, "no device (null); the command without _on reaches every device of the user's.");
         return false;
     }
 
@@ -383,7 +371,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>GDScript: sets the vibration strength setting's name.</summary>
     [UserChange]
-    public bool set_vibration_strength_setting(string name) => Change("set_vibration_strength_setting", () => VibrationStrengthSetting = name);
+    public bool set_vibration_strength_setting(string name) => _a.Change("set_vibration_strength_setting", () => VibrationStrengthSetting = name);
 
     /// <summary>GDScript: the force feedback strength setting's name.</summary>
     [UserRead]
@@ -391,7 +379,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>GDScript: sets the force feedback strength setting's name.</summary>
     [UserChange]
-    public bool set_force_feedback_strength_setting(string name) => Change("set_force_feedback_strength_setting", () => ForceFeedbackStrengthSetting = name);
+    public bool set_force_feedback_strength_setting(string name) => _a.Change("set_force_feedback_strength_setting", () => ForceFeedbackStrengthSetting = name);
 
     /// <summary>GDScript: the refresh period of slow effects, in seconds.</summary>
     [UserRead]
@@ -399,7 +387,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
 
     /// <summary>GDScript: sets the refresh period of slow effects.</summary>
     [UserChange]
-    public bool set_refresh_seconds(float seconds) => Change("set_refresh_seconds", () => RefreshSeconds = seconds);
+    public bool set_refresh_seconds(float seconds) => _a.Change("set_refresh_seconds", () => RefreshSeconds = seconds);
 
     /// <summary>GDScript: the backend devices the user's effects can reach.</summary>
     [UserRead]

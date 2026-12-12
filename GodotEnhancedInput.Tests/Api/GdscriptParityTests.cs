@@ -116,12 +116,14 @@ public sealed class GdscriptParityTests
         // And the other way: every method the page names as a call exists.
         var named = System.Text.RegularExpressions.Regex.Matches(docs, @"`([a-z][a-z0-9_]*)\(").Select(m => m.Groups[1].Value).Distinct();
         // The user API's objects: users, routes, devices, route conflicts, frames, holds, scopes and subscriptions.
-        var objectNames = UserApiTypes.SelectMany(SnakeCase).ToHashSet();
+        var objectNames = UserApiTypes.Append(typeof(VirtualButton)).Append(typeof(VirtualJoystick)).SelectMany(SnakeCase).ToHashSet();
         Assert.True(Documented("process") && Documented("physics"), "the user's frame properties are on the page");
         foreach (var feature in new[] { "layouts", "prompts", "modes", "view", "sensors", "rebinding", "profiles", "ownership", "haptics", "recording", "diagnostics" })
             Assert.True(Documented(feature), $"user.{feature} is on the page");
-        Assert.DoesNotContain(named, n => !names.Contains(n) && !objectNames.Contains(n));
-        Assert.DoesNotContain(objectNames, n => !Documented(n));   // and every method of theirs is on the page
+        var unknownCalls = named.Where(n => !names.Contains(n) && !objectNames.Contains(n)).ToList();
+        Assert.Empty(unknownCalls);
+        var undocumentedObjects = objectNames.Where(n => !Documented(n)).ToList();
+        Assert.Empty(undocumentedObjects);   // and every method of theirs is on the page
         // The host reads no actions and takes no player index: no `_for` forms are left.
         Assert.DoesNotContain(names, n => n.EndsWith("_for"));
     }
