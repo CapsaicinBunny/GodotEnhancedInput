@@ -594,6 +594,13 @@ internal partial class InputPlayer
 
     private int _capturePart = -1;
     private double _captureElapsed;
+    private RebindCapture _captureHandle;
+
+    /// <summary>The handle of the running capture (null when none is running).</summary>
+    internal RebindCapture RunningCapture => _captureId != null ? _captureHandle : null;
+
+    /// <summary>Seconds of input time the running capture has waited.</summary>
+    internal double CaptureElapsed => _captureElapsed;
     private readonly HashSet<SourceKey> _captureHeld = new();
     private readonly List<Key> _captureModifiers = new();
     private readonly List<SourceKey> _captureScratch = new();
@@ -604,12 +611,15 @@ internal partial class InputPlayer
     /// ends the capture without a change; so does <see cref="CaptureOptions.TimeoutSeconds"/>. Inputs already
     /// held, and sticks not at rest, are ignored until released (with <see cref="CaptureOptions.WaitForRelease"/>).
     /// </summary>
-    public bool StartCapture(string id, CaptureOptions options = null, int part = -1)
+    public bool StartCapture(string id, CaptureOptions options = null, int part = -1) => BeginCapture(id, options, part) != null;
+
+    /// <summary>Like <see cref="StartCapture"/>, returning the capture's handle, or null when the slot or part is unknown.</summary>
+    public RebindCapture BeginCapture(string id, CaptureOptions options = null, int part = -1)
     {
         var slot = GetRebindSlot(id);
-        if (slot == null) return false;
-        if (part < -1 || part >= 0 && part >= (slot.CurrentSource ?? slot.DefaultSource)?.GetParts().Count) return false;
-        if (_captureId != null) CancelCapture();
+        if (slot == null) return null;
+        if (part < -1 || part >= 0 && part >= (slot.CurrentSource ?? slot.DefaultSource)?.GetParts().Count) return null;
+        if (_captureId != null) CancelCapture(RebindCaptureStatus.Replaced);
         _captureId = id;
         _capturePart = part;
         _captureOptions = options ?? new CaptureOptions();
@@ -624,7 +634,8 @@ internal partial class InputPlayer
             Raw.CollectActiveChannels(_captureScratch, _captureOptions.AxisThreshold * 0.5f);
             foreach (var key in _captureScratch) _captureHeld.Add(key);
         }
-        return true;
+        _captureHandle = new RebindCapture(this, id, part, _captureOptions.TimeoutSeconds);
+        return _captureHandle;
     }
 
     /// <summary>The controllers a slot's mappings are limited to together (none when one of them takes any controller).</summary>
@@ -642,12 +653,17 @@ internal partial class InputPlayer
     }
 
     /// <summary>Ends a capture without changing anything.</summary>
-    public void CancelCapture()
+    public void CancelCapture() => CancelCapture(RebindCaptureStatus.Canceled);
+
+    private void CancelCapture(RebindCaptureStatus reason)
     {
         if (_captureId == null) return;
         var id = _captureId;
+        var handle = _captureHandle;
+        double elapsed = _captureElapsed;
         EndCapture();
         EmitSignal(SignalName.RebindCaptureCanceled, id);
+        handle?.End(reason, elapsed);
     }
 
     private void EndCapture()
@@ -657,6 +673,7 @@ internal partial class InputPlayer
         _capturePart = -1;
         _captureModifiers.Clear();
         _captureHeld.Clear();
+        _captureHandle = null;
     }
 
     /// <summary>Called at the start of every tick: ends a capture whose time ran out.</summary>
@@ -668,7 +685,7 @@ internal partial class InputPlayer
         if (_captureElapsed < _captureOptions.TimeoutSeconds) return;
         // Set before canceling, so RebindCaptureCanceled handlers can tell a timeout from a cancel.
         LastCaptureTimedOut = true;
-        CancelCapture();
+        CancelCapture(RebindCaptureStatus.TimedOut);
     }
 
     private static bool IsModifierKey(Key key) => key is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta;
@@ -786,10 +803,14 @@ internal partial class InputPlayer
         var id = _captureId;
         var options = _captureOptions;
         int part = _capturePart;
+        var handle = _captureHandle;
+        handle?.Capture(source, _captureElapsed);
         EndCapture();
         EmitSignal(SignalName.RebindCaptured, id, source);
-        if (part >= 0) RebindPart(id, part, source, options.ConflictPolicy, options.ConflictScope);
-        else Rebind(id, source, options.ConflictPolicy, options.ConflictScope);
+        var result = part >= 0
+            ? RebindPart(id, part, source, options.ConflictPolicy, options.ConflictScope)
+            : Rebind(id, source, options.ConflictPolicy, options.ConflictScope);
+        handle?.Complete(result);
         return true;
     }
 }

@@ -98,6 +98,72 @@ public sealed class RebindSessionTests
     }
 
     [Fact]
+    public void ACaptureHandle_IsOwned_ReportsHowItEnded_AndIsReplacedByTheNextOne()
+    {
+        using var s = new Setup();
+        s.Rebinding.BeginCapture("no_such_slot").Should().BeNull();
+        s.Rebinding.BeginCapture("jump_key", part: 3).Should().BeNull();
+
+        var first = s.Rebinding.BeginCapture("jump_key");
+        var firstEnded = new List<RebindCaptureStatus>();
+        first.Canceled += reason => firstEnded.Add(reason);
+        first.IsWaiting.Should().BeTrue();
+        first.Id.Should().Be("jump_key");
+        first.Part.Should().Be(-1);
+
+        var second = s.Rebinding.BeginCapture("fire_key");   // another screen's capture: the first one is replaced
+        first.Status.Should().Be(RebindCaptureStatus.Replaced);
+        firstEnded.Should().Equal(RebindCaptureStatus.Replaced);
+        first.Cancel().Should().BeFalse("it already ended, and must not cancel the second");
+        second.IsWaiting.Should().BeTrue();
+
+        InputSource completed = null;
+        second.Completed += source => completed = source;
+        s.User.Feed(Tests.Rig.KeyEvent(Key.K, true)).Should().BeTrue();
+        second.Status.Should().Be(RebindCaptureStatus.Captured);
+        completed.Key.Should().Be(Key.K);
+        second.Source.Key.Should().Be(Key.K);
+        second.Source.Should().NotBeSameAs(second.Source, "a copy each time");
+        second.Result.Applied.Should().BeTrue();
+        s.KeyOf("fire_key").Should().Be(Key.K);
+        s.KeyOf("jump_key").Should().Be(Key.Space);
+        firstEnded.Should().HaveCount(1, "an ended capture signals once");
+
+        var canceled = s.Rebinding.BeginCapture("jump_key");
+        canceled.Cancel().Should().BeTrue();
+        canceled.Status.Should().Be(RebindCaptureStatus.Canceled);
+        s.Rebinding.IsCapturing.Should().BeFalse();
+
+        var timed = s.Rebinding.BeginCapture("jump_key", new CaptureOptions { TimeoutSeconds = 0.5 });
+        timed.TimeoutSeconds.Should().Be(0.5);
+        s.Rig.Tick(3, 0.1);
+        timed.Elapsed.Should().BeApproximately(0.3, 1e-9);
+        timed.Remaining.Should().BeApproximately(0.2, 1e-9);
+        s.Rig.Tick(3, 0.1);
+        timed.Status.Should().Be(RebindCaptureStatus.TimedOut);
+        timed.Remaining.Should().Be(0);
+        s.Rebinding.LastCaptureTimedOut.Should().BeTrue();
+
+        var session = s.Rebinding.BeginSession();
+        var inSession = s.Rebinding.BeginCapture("jump_key");
+        session.Cancel();   // ending the session cancels a capture still waiting
+        inSession.Status.Should().Be(RebindCaptureStatus.Canceled);
+
+        var scripted = s.Rebinding.Call("begin_capture", "jump_key", default(Variant), -1).AsGodotObject() as RebindCapture;
+        scripted.Should().NotBeNull();
+        scripted.Call("is_waiting").AsBool().Should().BeTrue();
+        s.User.Feed(Tests.Rig.KeyEvent(Key.L, true));
+        scripted.Call("get_status").AsInt32().Should().Be((int)RebindCaptureStatus.Captured);
+        scripted.Call("is_applied").AsBool().Should().BeTrue();
+        ((InputSource)scripted.Call("get_source").AsGodotObject()).Key.Should().Be(Key.L);
+
+        var open = s.Rebinding.BeginCapture("jump_key");
+        s.User.Close();
+        open.Status.Should().Be(RebindCaptureStatus.Canceled, "its user is gone");
+        open.IsWaiting.Should().BeFalse();
+    }
+
+    [Fact]
     public void ACapture_IsOneStep_AndACanceledCaptureIsNone()
     {
         using var s = new Setup();

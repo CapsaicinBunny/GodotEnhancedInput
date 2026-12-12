@@ -175,9 +175,14 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         return InputPlayer.HandOut(source, fromProfile);
     }
 
-    /// <summary>Turns the user's next qualifying press into a slot's (or one part's) source. False when the slot is unknown.</summary>
+    /// <summary>
+    /// Turns the user's next qualifying press into a slot's (or one part's) source, and returns the capture's handle:
+    /// how it stands, what it captured, and its own <see cref="RebindCapture.Completed"/> and
+    /// <see cref="RebindCapture.Canceled"/> signals. Null when the slot or part is unknown. A capture already running
+    /// ends as <see cref="RebindCaptureStatus.Replaced"/>.
+    /// </summary>
     [UserChange]
-    public bool StartCapture(string id, CaptureOptions options = null, int part = -1)
+    public RebindCapture BeginCapture(string id, CaptureOptions options = null, int part = -1)
     {
         var runtime = _a.Changing();
         if (options != null)
@@ -186,8 +191,12 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
             Defined(options.ConflictPolicy, nameof(options));
             Defined(options.ConflictScope, nameof(options));
         }
-        return runtime.StartCapture(id, options, part);
+        return runtime.BeginCapture(id, options, part);
     }
+
+    /// <summary>Like <see cref="BeginCapture"/>, without the handle: false when the slot or part is unknown.</summary>
+    [UserChange]
+    public bool StartCapture(string id, CaptureOptions options = null, int part = -1) => BeginCapture(id, options, part) != null;
 
     /// <summary>Stops a running capture (raises <see cref="RebindCaptureCanceled"/>).</summary>
     [UserChange]
@@ -367,6 +376,14 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         return _a.Answer("start_capture", () => StartCapture(id, o, part), false);
     }
 
+    /// <summary>GDScript: <see cref="BeginCapture"/>, with the options of <see cref="start_capture"/>: the capture's handle, or null.</summary>
+    [UserChange]
+    public RebindCapture begin_capture(string id, Variant options, int part)
+    {
+        if (!_a.Open("begin_capture") || !CaptureOptionsFrom(options, out var o, "begin_capture")) return null;
+        return _a.Answer("begin_capture", () => BeginCapture(id, o, part), null);
+    }
+
     // A GDScript callable as a capture filter. Called through the engine, as the Variant it came in: a C# Callable
     // cannot hold a script lambda, which would never be called.
     private Func<InputSource, bool> ScriptFilter(Variant callable)
@@ -393,9 +410,8 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     };
 
     // CaptureOptions from GDScript: null for the defaults; every field checked, the first wrong one reported.
-    private bool CaptureOptionsFrom(Variant options, out CaptureOptions result)
+    private bool CaptureOptionsFrom(Variant options, out CaptureOptions result, string method = "start_capture")
     {
-        const string method = "start_capture";
         result = null;
         if (!_a.Options(method, options, CaptureKeys, out var d)) return false;
         if (d == null) return true;

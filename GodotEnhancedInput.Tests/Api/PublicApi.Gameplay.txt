@@ -2684,6 +2684,8 @@ sealed class GodotEnhancedInput.InputUserRebinding : Godot.RefCounted
   public GodotEnhancedInput.InputSource get_effective_source(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
+  public GodotEnhancedInput.RebindCapture BeginCapture(string id, GodotEnhancedInput.CaptureOptions options = null, int part = -1)
+  public GodotEnhancedInput.RebindCapture begin_capture(string id, Godot.Variant options, int part)
   public GodotEnhancedInput.RebindResult Clear(string id)
   public GodotEnhancedInput.RebindResult Rebind(string id, GodotEnhancedInput.InputSource source, GodotEnhancedInput.RebindConflictPolicy policy = 0, GodotEnhancedInput.ConflictScope scope = 0)
   public GodotEnhancedInput.RebindResult RebindPart(string id, int part, GodotEnhancedInput.InputSource source, GodotEnhancedInput.RebindConflictPolicy policy = 0, GodotEnhancedInput.ConflictScope scope = 0)
@@ -3075,6 +3077,39 @@ enum GodotEnhancedInput.ReadStatus : int
   Invalid = 3
   Incompatible = 4
   NotSupported = 5
+sealed class GodotEnhancedInput.RebindCapture : Godot.RefCounted
+  public .ctor()
+  public GodotEnhancedInput.InputSource Source { get; }
+  public GodotEnhancedInput.InputSource get_source()
+  public GodotEnhancedInput.RebindCaptureStatus Status { get; }
+  public GodotEnhancedInput.RebindResult Result { get; }
+  public bool Cancel()
+  public bool IsWaiting { get; }
+  public bool cancel()
+  public bool is_applied()
+  public bool is_waiting()
+  public double Elapsed { get; }
+  public double Remaining { get; }
+  public double TimeoutSeconds { get; }
+  public double get_elapsed()
+  public double get_remaining()
+  public double get_timeout_seconds()
+  public event GodotEnhancedInput.RebindCapture.CanceledEventHandler Canceled
+  public event GodotEnhancedInput.RebindCapture.CompletedEventHandler Completed
+  public int Part { get; }
+  public int get_part()
+  public int get_status()
+  public override string ToString()
+  public string Id { get; }
+  public string get_id()
+delegate GodotEnhancedInput.RebindCapture.CanceledEventHandler(GodotEnhancedInput.RebindCaptureStatus reason) -> void
+delegate GodotEnhancedInput.RebindCapture.CompletedEventHandler(GodotEnhancedInput.InputSource source) -> void
+enum GodotEnhancedInput.RebindCaptureStatus : int
+  Waiting = 0
+  Captured = 1
+  Canceled = 2
+  TimedOut = 3
+  Replaced = 4
 readonly struct GodotEnhancedInput.RebindConflict
   public .ctor(GodotEnhancedInput.EnhancedInputMappingContext context, GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.InputSource source, string rebindId)
   public GodotEnhancedInput.ActionBinding Binding { get; }

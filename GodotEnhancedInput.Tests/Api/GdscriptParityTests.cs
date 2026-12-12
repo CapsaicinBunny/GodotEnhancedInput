@@ -131,7 +131,7 @@ public sealed class GdscriptParityTests
     private static readonly Type[] UserApiTypes =
     {
         typeof(InputUser), typeof(InputRoute), typeof(InputDeviceInfo), typeof(InputRouteConflict), typeof(InputFrame),
-        typeof(InputFrameCapture), typeof(InputTester), typeof(ContextHandle), typeof(InputScope), typeof(ActionSubscription), typeof(InjectionHandle), typeof(VirtualControlHandle), typeof(HapticHandle),
+        typeof(InputFrameCapture), typeof(InputTester), typeof(ContextHandle), typeof(InputScope), typeof(ActionSubscription), typeof(InjectionHandle), typeof(VirtualControlHandle), typeof(HapticHandle), typeof(RebindCapture),
         typeof(InputUserLayouts), typeof(InputUserPrompts), typeof(InputUserModes), typeof(InputUserView), typeof(InputUserSensors),
         typeof(InputUserRebinding), typeof(InputRebindSession), typeof(InputUserProfiles), typeof(InputUserOwnership), typeof(InputUserHaptics),
         typeof(InputUserRecording), typeof(InputUserDiagnostics), typeof(InputUserNode), typeof(InputJoinAdapter), typeof(InputUIAdapter), typeof(EnhancedInputContextNode), typeof(TouchControl), typeof(InputDebugOverlay),
@@ -161,7 +161,7 @@ public sealed class GdscriptParityTests
             {
                 user, user.Route, host.GetDevice("keyboard_mouse"), Assert.Single(conflicts), user.Process, user.CaptureFrame(), tester,
                 user.PushContext(Make.Context("game")), user.CreateScope(), user.On(jump, ActionEvents.Triggered, _ => { }),
-                user.BeginInjection(jump, true), user.HoldVirtualControl("touch", 1f), user.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f)),
+                user.BeginInjection(jump, true), user.HoldVirtualControl("touch", 1f), user.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f)), new RebindCapture(),
                 user.Layouts, user.Prompts, user.Modes, user.View, user.Sensors, user.Rebinding, user.Rebinding.BeginSession(), user.Profiles, user.Ownership, user.Haptics, user.Recording, user.Diagnostics,
                 node, joining, uiAdapter, contextNode, button, overlay,
             };
