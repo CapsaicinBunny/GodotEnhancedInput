@@ -27,7 +27,7 @@ public sealed partial class InputUserModes : RefCounted, IUserFeature
     internal static readonly StringName[] FeatureSignals = { SignalName.ModeChanged };
 
     internal static void Forward(InputPlayer runtime, UserState state)
-        => runtime.ModeChanged += mode => (state.IsOpen ? state.ExistingFeature<InputUserModes>() : null)?.EmitSignal(SignalName.ModeChanged, mode);
+        => runtime.ModeChanged += mode => FeatureAccess.Signaled<InputUserModes>(state)?.EmitSignal(SignalName.ModeChanged, mode);
 
     /// <summary>Raised when the active mode changed.</summary>
     [Signal] public delegate void ModeChangedEventHandler(InputMode mode);
