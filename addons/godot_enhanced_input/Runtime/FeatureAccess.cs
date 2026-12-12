@@ -62,8 +62,7 @@ internal sealed class FeatureAccess
     public InputPlayer Changing()
     {
         var state = Live;
-        if (state is not { IsOpen: true })
-            throw new ObjectDisposedException(_name, $"{state?.Id ?? default} is {(state?.Lifecycle == UserLifecycle.Closing ? "closing" : "closed")}: it takes no more changes.");
+        if (state is not { IsOpen: true }) throw UserChanges.NotOpen(_name, state);
         return state.Runtime;
     }
 
@@ -91,7 +90,7 @@ internal sealed class FeatureAccess
             work();
             return true;
         }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        catch (Exception e) when (UserChanges.IsCallerError(e))
         {
             Error(method, e.Message);
             return false;

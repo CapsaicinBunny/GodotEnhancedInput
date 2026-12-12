@@ -264,7 +264,7 @@ public sealed partial class InputUser : IScriptActionReader
     {
         if (!Open(method)) return failed;
         try { return work(); }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        catch (Exception e) when (UserChanges.IsCallerError(e))
         {
             GD.PushError($"[GodotEnhancedInput] {method} on {this}: {e.Message}");
             return failed;
