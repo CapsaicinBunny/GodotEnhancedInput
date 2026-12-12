@@ -351,30 +351,16 @@ internal static class PropertyForm
         {
             int index = i;
             var row = new HBoxContainer();
-            var item = editor(list[i], value =>
-            {
-                var copy = new Godot.Collections.Array<T>(list) { };
-                copy[index] = value;
-                Set(context, target, property, copy);
-            });
+            var item = editor(list[i], value => Set(context, target, property, ArrayEdit.Edited(list, copy => copy[index] = value)));
             item.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             row.AddChild(item);
             var remove = new Button { Text = "✕", Flat = true, TooltipText = "Remove" };
-            remove.Pressed += () =>
-            {
-                var copy = new Godot.Collections.Array<T>(list);
-                copy.RemoveAt(index);
-                Set(context, target, property, copy);
-            };
+            remove.Pressed += () => Set(context, target, property, ArrayEdit.Edited(list, copy => copy.RemoveAt(index)));
             row.AddChild(remove);
             box.AddChild(row);
         }
         var add = new Button { Text = "+ " + addText, Flat = true, SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
-        add.Pressed += () =>
-        {
-            var copy = new Godot.Collections.Array<T>(list) { make() };
-            Set(context, target, property, copy);
-        };
+        add.Pressed += () => Set(context, target, property, ArrayEdit.Added(list, make()));
         box.AddChild(add);
         return box;
     }

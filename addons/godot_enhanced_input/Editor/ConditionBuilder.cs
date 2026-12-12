@@ -164,21 +164,19 @@ internal static class ConditionBuilder
         for (int i = 0; i < list.Count; i++)
         {
             int index = i;
-            Render(inner, list[i], value =>
+            Render(inner, list[i], value => Set(context, group, "Conditions", ArrayEdit.Edited(list, copy =>
             {
-                var copy = new Godot.Collections.Array<InputCondition>(list);
                 if (value == null) copy.RemoveAt(index);
                 else copy[index] = value;
-                Set(context, group, "Conditions", copy);
-            }, context, depth + 1);
+            })), context, depth + 1);
         }
         var add = new HBoxContainer();
         Button condition = null;
         condition = SmallButton("+ Condition…", "Add a condition to this group", () => Pick(context, condition, made =>
-            Set(context, group, "Conditions", new Godot.Collections.Array<InputCondition>(list) { made })));
+            Set(context, group, "Conditions", ArrayEdit.Added(list, made))));
         add.AddChild(condition);
         add.AddChild(SmallButton("+ Group", "Add a nested Any of group", () =>
-            Set(context, group, "Conditions", new Godot.Collections.Array<InputCondition>(list) { all ? new AnyOfCondition() : new AllOfCondition() })));
+            Set(context, group, "Conditions", ArrayEdit.Added<InputCondition>(list, all ? new AnyOfCondition() : new AllOfCondition()))));
         inner.AddChild(add);
     }
 

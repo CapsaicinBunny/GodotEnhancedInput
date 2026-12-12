@@ -87,8 +87,8 @@ public partial class ResourceListProperty : EditorProperty
             var head = new HBoxContainer();
             head.AddChild(new Label { Text = $"{i + 1}", CustomMinimumSize = new Vector2(18, 0) });
             head.AddChild(slot.Picker);
-            head.AddChild(IconButton("ArrowUp", "Move up", index > 0, () => Edit(items => Swap(items, index, index - 1))));
-            head.AddChild(IconButton("ArrowDown", "Move down", index < list.Count - 1, () => Edit(items => Swap(items, index, index + 1))));
+            head.AddChild(IconButton("ArrowUp", "Move up", index > 0, () => Edit(items => ArrayEdit.Swap(items, index, index - 1))));
+            head.AddChild(IconButton("ArrowDown", "Move down", index < list.Count - 1, () => Edit(items => ArrayEdit.Swap(items, index, index + 1))));
             head.AddChild(IconButton("Remove", "Remove", true, () => Edit(items => items.RemoveAt(index))));
             row.AddChild(head);
             row.AddChild(slot.InsideBox);
@@ -101,13 +101,7 @@ public partial class ResourceListProperty : EditorProperty
 
     // Changes a copy (which keeps the list's element type) and sets it, with undo.
     private void Edit(Action<Godot.Collections.Array> change)
-    {
-        var copy = (Current ?? new Godot.Collections.Array()).Duplicate();
-        change(copy);
-        EmitChanged(GetEditedProperty(), copy);
-    }
-
-    private static void Swap(Godot.Collections.Array items, int a, int b) => (items[a], items[b]) = (items[b], items[a]);
+        => EmitChanged(GetEditedProperty(), ArrayEdit.Edited(Current ?? new Godot.Collections.Array(), change));
 
     private static Button IconButton(string icon, string tip, bool enabled, Action pressed)
     {
