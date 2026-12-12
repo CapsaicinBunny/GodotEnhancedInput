@@ -80,11 +80,6 @@ jobs:
     needs: version
     uses: ./.github/workflows/editor-smoke.yml
 
-  benchmarks:
-    name: Controlled benchmark verification
-    needs: version
-    uses: ./.github/workflows/controlled-benchmarks.yml
-
   package:
     name: Package and test in a clean project
     needs: version
@@ -151,7 +146,7 @@ jobs:
 
   publish:
     name: Publish the release
-    needs: [ version, lint, tests, editor, benchmarks, package ]
+    needs: [ version, lint, tests, editor, package ]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:

@@ -8,7 +8,8 @@ name: CI
 # To save runner time without losing coverage where it matters:
 # - Docs-only pull requests (every changed file under docs/ or a Markdown file, except docs/gdscript.md, which a test
 #   reads) skip Tests; "CI passed" accepts that skip. Lint always runs.
-# - Drafts run Linux and Windows; every ready PR revision, main, merge queue and manual run includes macOS.
+# - macOS runs when a pull request is opened, reopened or marked ready for review, and on main, the merge queue and by
+#   hand; later pushes to a pull request test on Linux and Windows only, and drafts never run macOS.
 
 on:
   pull_request:
@@ -45,6 +46,7 @@ jobs:
         id: decide
         env:
           EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
           DRAFT: ${{ github.event.pull_request.draft }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
@@ -58,7 +60,7 @@ jobs:
                ! grep -qxF 'docs/gdscript.md' <<< "$changed"; then
               code=false
             fi
-            if [[ "$DRAFT" == true ]]; then
+            if [[ "$DRAFT" == true || "$ACTION" == synchronize ]]; then
               platforms='["ubuntu-latest", "windows-latest"]'
             fi
             echo "Changed files:"

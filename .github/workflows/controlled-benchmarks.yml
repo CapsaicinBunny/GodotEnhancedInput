@@ -1,6 +1,6 @@
 name: Controlled runtime benchmarks
 
-# Same-runner ABBA for optimization work and release verification.
+# Same-runner ABBA for optimization work and release verification, run by hand.
 on:
   workflow_dispatch:
     inputs:

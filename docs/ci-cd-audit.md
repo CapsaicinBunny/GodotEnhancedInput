@@ -268,7 +268,10 @@ Compute: about 7-8 minutes per runner (2 runs) instead of about 12 (4 runs, two 
 paired same-runner design is gone. The baseline was measured in an earlier session, possibly on a different CPU model
 (GitHub's hosted runners vary), so differences of 10-20 % can be hardware, not code. Every report shows each stored
 measurement's run, date, CPU, .NET SDK, Godot.NET.Sdk and a hash of the measurement fixtures, and flags any that differ
-from this run. Read flagged comparisons as indicative only; for a decision, measure both on the same runner by hand.
+from this run. A stored baseline is compared only when its environment matches this run exactly (measurement schema,
+configuration, engine, OS, architecture, CPU, cores, .NET SDK, Godot.NET.Sdk and fixtures hash); otherwise it is
+skipped and the mismatching keys are listed. For a decision, run `controlled-benchmarks.yml` by hand: a same-runner
+ABBA comparison against the latest earlier release tag (or a given commit). It is not part of the release gate.
 
 The comparator now takes the stored side's gates as already checked (missed updates are checked for this run only),
 compares workloads only both sides have (new or removed workloads are listed, not failed), and checks this run's gates

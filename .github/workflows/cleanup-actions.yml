@@ -14,11 +14,11 @@ on:
       dry_run:
         description: 'Dry run: only list what would be deleted'
         type: boolean
-        default: true
+        default: false
       older_than_days:
         description: 'Only runs older than this many days (0: any age)'
         type: number
-        default: 30
+        default: 0
       workflows:
         description: 'Only runs of these workflow files, comma-separated, e.g. tests.yml,editor-smoke.yml (empty: every workflow)'
         type: string
