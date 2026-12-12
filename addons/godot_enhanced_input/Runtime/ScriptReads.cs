@@ -90,6 +90,14 @@ internal static class ScriptReads
         }
     }
 
+    /// <summary>A virtual control's value (<see cref="Numbers"/>); false, with an error, for anything else.</summary>
+    public static bool ControlNumbers(Variant value, string method, out Quaternion? rotation, out Vector4 numbers)
+    {
+        if (Numbers(value, out rotation, out numbers)) return true;
+        GD.PushError($"[GodotEnhancedInput] {method}: expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
+        return false;
+    }
+
     /// <summary>
     /// An end reason from GDScript: its int, or its name in any case (a number written as a string is no name). Null,
     /// with an error, for anything else.

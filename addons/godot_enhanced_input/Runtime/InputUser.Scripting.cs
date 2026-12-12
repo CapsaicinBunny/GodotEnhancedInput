@@ -537,11 +537,7 @@ public sealed partial class InputUser : IScriptActionReader
     public bool set_virtual_control(string name, Variant value)
     {
         if (!Open("set_virtual_control")) return false;
-        if (!ScriptReads.Numbers(value, out var whole, out var numbers))
-        {
-            GD.PushError($"[GodotEnhancedInput] set_virtual_control: expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
-            return false;
-        }
+        if (!ScriptReads.ControlNumbers(value, "set_virtual_control", out var whole, out var numbers)) return false;
         if (whole is { } w) SetVirtualControl(name, w);
         else SetVirtualControl(name, numbers);
         return true;
@@ -579,11 +575,7 @@ public sealed partial class InputUser : IScriptActionReader
     public VirtualControlHandle hold_virtual_control(string name, Variant value)
     {
         if (!Open("hold_virtual_control")) return null;
-        if (!ScriptReads.Numbers(value, out var rotation, out var numbers))
-        {
-            GD.PushError($"[GodotEnhancedInput] hold_virtual_control: expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
-            return null;
-        }
+        if (!ScriptReads.ControlNumbers(value, "hold_virtual_control", out var rotation, out var numbers)) return null;
         return HoldVirtualControl(name, rotation is { } r ? Lanes.Of(r) : numbers);
     }
 

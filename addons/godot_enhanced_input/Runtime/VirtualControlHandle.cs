@@ -114,11 +114,7 @@ public sealed partial class VirtualControlHandle : RefCounted
     public bool set_value(Variant value)
     {
         if (!Live.Holds) return false;
-        if (!ScriptReads.Numbers(value, out var rotation, out var numbers))
-        {
-            GD.PushError($"[GodotEnhancedInput] set_value: expected a number, a Vector2, Vector3, Vector4 or a Quaternion; got {value.VariantType}.");
-            return false;
-        }
+        if (!ScriptReads.ControlNumbers(value, "set_value", out var rotation, out var numbers)) return false;
         return SetValue(rotation is { } r ? Lanes.Of(r) : numbers);
     }
 
