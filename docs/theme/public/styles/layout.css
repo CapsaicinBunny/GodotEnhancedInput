@@ -1,7 +1,7 @@
 /* ============================================================
    28. DOCUMENTATION LAYOUT
    Manual and API pages (main.gei-doc-layout):
-     992px and wider    sidebar | article
+     768px and wider    sidebar | article
      1440px and wider   sidebar | article | outline
      narrower           article; the sidebar is a drawer
    The home and version archive pages keep DocFX's layout.
@@ -17,9 +17,10 @@ body:not([data-search]) > main.gei-doc-layout > .affix {
   display: none;
 }
 
-@media (min-width: 992px) {
+@media (min-width: 768px) {
   body:not([data-search]) > main.gei-doc-layout {
-    --gei-sidebar-column: var(--docs-sidebar-width);
+    /* On narrow screens the sidebar gives the article at least two thirds of the width. */
+    --gei-sidebar-column: min(var(--docs-sidebar-width), 34vw);
     --gei-outline-column: 0px;
 
     display: grid;

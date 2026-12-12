@@ -20,7 +20,7 @@
 
 article {
   min-width: 0;
-  font-size: var(--docs-font-size);
+  font-size: calc(var(--docs-font-size) * var(--docs-density-scale));
   line-height: var(--docs-line-height);
   color: var(--docs-text);
   overflow-wrap: break-word;

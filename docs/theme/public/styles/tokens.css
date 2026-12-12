@@ -278,3 +278,26 @@
     --docs-page-gutter: 1rem;
   }
 }
+
+/* Text density, chosen in the header's text menu (scripts/navigation/density.js).
+   It scales the article text and spaces the sidebar's rows. */
+
+:root {
+  --docs-density-scale: 1;
+  --docs-nav-font-size: 0.9375rem;
+  --docs-nav-row-height: 2.5rem;
+}
+
+:root[data-gei-density="dense"] {
+  --docs-density-scale: 0.9;
+  --docs-line-height: 1.5;
+  --docs-nav-font-size: 0.875rem;
+  --docs-nav-row-height: 2rem;
+}
+
+:root[data-gei-density="comfortable"] {
+  --docs-density-scale: 1.1;
+  --docs-line-height: 1.75;
+  --docs-nav-font-size: 1rem;
+  --docs-nav-row-height: 2.875rem;
+}

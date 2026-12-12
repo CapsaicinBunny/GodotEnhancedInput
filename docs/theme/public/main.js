@@ -17,13 +17,14 @@ import { trackHeaderHeight } from "./scripts/core/layout.js";
 import { currentSection } from "./scripts/core/site.js";
 import { trackOutline } from "./scripts/navigation/article-outline.js";
 import { bindSearchShortcut, buildHeader } from "./scripts/navigation/header.js";
+import { applyDensity } from "./scripts/navigation/density.js";
 import { createSidebar } from "./scripts/navigation/sidebar.js";
 import { versionNavigation } from "./scripts/navigation/versions.js";
 
+// Before DocFX renders anything, so the page appears at the reader's text density.
+applyDensity();
+
 export default {
-  iconLinks: [
-    { icon: "github", href: "https://github.com/CapsaicinBunny/GodotEnhancedInput", title: "GitHub repository" },
-  ],
   configureHljs ( hljs )
   {
     hljs.registerLanguage( "gdscript", gdscript );
@@ -36,10 +37,10 @@ export default {
     if ( header )
     {
       trackHeaderHeight( header.header );
-      if ( header.search ) bindSearchShortcut( header.search );
+      if ( header.search ) bindSearchShortcut( header.search, header.openSearch );
     }
-    versionNavigation( header?.versionSlot ).catch( error => console.warn( "Could not load documentation versions.", error ) );
-    createSidebar( section, header?.toggle ).catch( error => console.warn( "Could not load the documentation side menu.", error ) );
+    versionNavigation( header?.versionSlots ).catch( error => console.warn( "Could not load documentation versions.", error ) );
+    createSidebar( section, header?.toggles ?? [] ).catch( error => console.warn( "Could not load the documentation side menu.", error ) );
     trackOutline();
     foldReferenceDetails();
     memberIndex();

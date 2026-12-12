@@ -9,6 +9,8 @@ export function sitePage ( path )
   return new URL( path, site );
 }
 
+export const REPOSITORY = "https://github.com/CapsaicinBunny/GodotEnhancedInput";
+
 // The top-level sections shown in the header. A section with a toc has a sidebar: the
 // manual uses the "Manual" entry of the root toc, the API reference its own toc.
 export const SECTIONS = [

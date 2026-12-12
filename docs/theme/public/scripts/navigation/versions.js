@@ -1,15 +1,18 @@
 /** @format */
 
 import { element, icon } from "../core/dom.js";
+import { compact } from "../core/layout.js";
 import { site, sitePage } from "../core/site.js";
 
 // The version menu in the header, from the edition's versions.json:
 //   { current: "<id>", versions: [{ id, label, status, href }] }
 // Choosing another edition opens the same page there when it exists, and its home otherwise.
 // On the version archive page it also lists every edition.
-export async function versionNavigation ( slot )
+//
+// slots.wide is in the header's second row; slots.compact is the row under a narrow header.
+export async function versionNavigation ( slots )
 {
-  if ( !slot ) return;
+  if ( !slots ) return;
   const response = await fetch( sitePage( "versions.json" ) );
   if ( !response.ok ) return;
   const { current, versions } = await response.json();
@@ -52,7 +55,13 @@ export async function versionNavigation ( slot )
   allVersions.href = sitePage( "versions.html" ).href;
   panel.append( list, allVersions );
   picker.append( summary, panel );
-  slot.append( picker );
+  const place = () =>
+  {
+    picker.open = false;
+    ( compact.matches ? slots.compact : slots.wide ).append( picker );
+  };
+  place();
+  compact.addEventListener( "change", place );
   archive?.after( archiveList );
 
   document.addEventListener( "click", event =>

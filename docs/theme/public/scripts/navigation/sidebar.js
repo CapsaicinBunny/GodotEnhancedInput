@@ -1,17 +1,18 @@
 /** @format */
 
-import { element, icon, iconButton, textButton } from "../core/dom.js";
+import { element, icon, iconButton } from "../core/dom.js";
 import { desktop } from "../core/layout.js";
 import { readPreference, writePreference } from "../core/preferences.js";
 import { SECTIONS, sitePage } from "../core/site.js";
 import { buildNavigationTree } from "./navigation-tree.js";
 
-// The section sidebar. On wide screens it sits beside the article: drag its edge to resize it
-// and use the header's menu button to hide it; both are remembered. On narrow screens it is a
-// drawer over the article, opened by the same button and closed by Escape or the backdrop.
+// The section sidebar. From 768px it sits beside the article: drag its edge to resize it and hide
+// it with its own button; the header's toggles bring it back. Width and visibility are remembered.
+// On phones it is a drawer over the article, opened by the header's sidebar button and closed by
+// Escape or the backdrop. toggles are the header's buttons that show and hide it.
 //
 // The sidebar is added at once, so the layout does not shift, and filled when the toc loads.
-export async function createSidebar ( sectionId, toggle )
+export async function createSidebar ( sectionId, toggles )
 {
   const section = SECTIONS.find( item => item.id === sectionId && item.toc );
   const main = document.querySelector( "body > main" );
@@ -22,13 +23,25 @@ export async function createSidebar ( sectionId, toggle )
   aside.id = "gei-sidebar";
   aside.setAttribute( "aria-label", `${ section.name } navigation` );
 
+  // Laid out like Unity's manual: a link up to the documentation home, the filter, then the
+  // section's title above its tree.
+  const top = element( "div", "gei-sidebar-top" );
+  const up = element( "a", "gei-sidebar-up gei-nav-link" );
+  up.href = sitePage( "index.html" ).href;
+  const siteName = document.querySelector( ".gei-brand-name" )?.textContent || "Documentation";
+  up.setAttribute( "aria-label", `${ siteName } documentation home` );
+  up.append( icon( "arrow-90deg-up" ), element( "span", "", siteName ) );
+  const hide = iconButton( "chevron-double-left", "Hide navigation", "gei-sidebar-hide" );
+  hide.append( icon( "x-lg" ) );
+  top.append( up, hide );
+
   const head = element( "div", "gei-sidebar-head" );
   const title = element( "a", "gei-sidebar-title gei-nav-link", section.name );
   title.href = sitePage( section.href ).href;
   if ( location.pathname === new URL( title.href ).pathname ) title.setAttribute( "aria-current", "page" );
-  const hide = iconButton( "chevron-double-left", "Hide navigation", "gei-sidebar-hide" );
-  hide.append( icon( "x-lg" ) );
-  head.append( title, hide );
+  const expandAll = iconButton( "arrows-expand", "Expand all" );
+  const collapseAll = iconButton( "arrows-collapse", "Collapse all" );
+  head.append( title, expandAll, collapseAll );
 
   const filterBox = element( "div", "gei-sidebar-filter" );
   const filter = element( "input", "form-control" );
@@ -42,18 +55,13 @@ export async function createSidebar ( sectionId, toggle )
   clear.hidden = true;
   filterBox.append( icon( "funnel" ), filter, clear );
 
-  const actions = element( "div", "gei-sidebar-actions" );
-  const expandAll = textButton( "Expand all" );
-  const collapseAll = textButton( "Collapse all" );
-  actions.append( expandAll, collapseAll );
-
   const scroller = element( "div", "gei-sidebar-scroll" );
   const status = element( "p", "gei-sidebar-status", "Loading navigation…" );
   status.setAttribute( "role", "status" );
   scroller.append( status );
 
   const handle = element( "div", "gei-sidebar-resize" );
-  aside.append( head, filterBox, actions, scroller, handle );
+  aside.append( top, filterBox, head, scroller, handle );
   main.prepend( aside );
 
   const backdrop = element( "div", "gei-sidebar-backdrop" );
@@ -61,7 +69,7 @@ export async function createSidebar ( sectionId, toggle )
 
   enableResizing( main, aside, handle );
   let reveal = () => {};
-  const visibility = controlVisibility( { main, aside, toggle, hide, backdrop, filter, onShow: () => reveal() } );
+  const visibility = controlVisibility( { main, aside, toggles, hide, backdrop, filter, onShow: () => reveal() } );
 
   const tocUrl = sitePage( section.toc );
   let tree;
@@ -126,8 +134,10 @@ export async function createSidebar ( sectionId, toggle )
   collapseAll.addEventListener( "click", () => tree.setAll( false ) );
 }
 
-function controlVisibility ( { main, aside, toggle, hide, backdrop, filter, onShow } )
+function controlVisibility ( { main, aside, toggles, hide, backdrop, filter, onShow } )
 {
+  // Focus returns to whichever toggle is on screen at this width.
+  const shownToggle = () => toggles.find( button => button.offsetParent );
   const root = document.documentElement;
   let collapsed = readPreference( "sidebar-collapsed", false );
   main.classList.toggle( "gei-sidebar-collapsed", collapsed );
@@ -137,12 +147,14 @@ function controlVisibility ( { main, aside, toggle, hide, backdrop, filter, onSh
 
   function sync ()
   {
-    if ( !toggle ) return;
     const open = visible();
     const label = open ? "Hide navigation" : "Show navigation";
-    toggle.setAttribute( "aria-expanded", String( open ) );
-    toggle.setAttribute( "aria-label", label );
-    toggle.title = label;
+    for ( const toggle of toggles )
+    {
+      toggle.setAttribute( "aria-expanded", String( open ) );
+      toggle.setAttribute( "aria-label", label );
+      toggle.title = label;
+    }
   }
 
   function setCollapsed ( value )
@@ -152,7 +164,7 @@ function controlVisibility ( { main, aside, toggle, hide, backdrop, filter, onSh
     main.classList.toggle( "gei-sidebar-collapsed", value );
     writePreference( "sidebar-collapsed", value || undefined );
     sync();
-    if ( value && hadFocus ) toggle?.focus();
+    if ( value && hadFocus ) shownToggle()?.focus();
     if ( !value ) onShow();
   }
 
@@ -167,12 +179,12 @@ function controlVisibility ( { main, aside, toggle, hide, backdrop, filter, onSh
     else
     {
       delete root.dataset.geiDrawer;
-      if ( restoreFocus ) toggle?.focus();
+      if ( restoreFocus ) shownToggle()?.focus();
     }
     sync();
   }
 
-  if ( toggle )
+  for ( const toggle of toggles )
   {
     toggle.hidden = false;
     toggle.setAttribute( "aria-controls", aside.id );

@@ -26,13 +26,6 @@ export function iconButton ( name, label, className )
   return button;
 }
 
-export function textButton ( label, className )
-{
-  const button = element( "button", `gei-text-button${ className ? " " + className : "" }`, label );
-  button.type = "button";
-  return button;
-}
-
 export function isEditable ( target )
 {
   return target instanceof HTMLElement && ( target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test( target.tagName ) );
