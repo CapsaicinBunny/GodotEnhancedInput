@@ -306,4 +306,37 @@ public class AuditRegressionTests
         // Defaults are not written: files saved before stay the same.
         InputSourceJson.ToJson(InputSource.ForTouch(TouchChannel.Contact)).ToJsonString().Should().NotContain("contactSelection");
     }
+
+    [Fact]
+    public void ClearTouch_CutsOffTheFingersDownCount_WithTheContacts()
+    {
+        var fingers = EnhancedInputAction.Integer("fingers");
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(fingers, InputSourcePath.Parse("touch:count"))));
+        rig.Player.FeedEvent(new InputEventScreenTouch { Index = 0, Pressed = true, Position = Vector2.Zero });
+        rig.Player.FeedEvent(new InputEventScreenTouch { Index = 1, Pressed = true, Position = Vector2.One });
+        rig.Tick();
+        rig.Player.ReadInt(fingers).Should().Be(2);
+
+        rig.Player.Raw.ClearTouch(InputEndReason.FocusLost);
+        rig.Tick();
+        rig.Player.ReadInt(fingers).Should().Be(0, "the count goes with the touches it counts");
+        RawInputState.IsWindowChannel(new SourceKey { Kind = RawKind.TouchCount }).Should().BeTrue("the count is a window channel like the touches");
+    }
+
+    [Fact]
+    public void GDScript_SetSetting_RefusesANonFiniteValue_AndNamesTheMethod()
+    {
+        using var rig = new UserRig();
+        rig.User.Modes.SetSetting("sensitivity", 2.0);
+        var log = new EngineErrorLog();
+        OS.AddLogger(log);
+        try
+        {
+            rig.User.Modes.set_setting("sensitivity", double.NaN).Should().BeFalse();
+            rig.User.Modes.set_setting("sensitivity", double.PositiveInfinity).Should().BeFalse();
+        }
+        finally { OS.RemoveLogger(log); }
+        rig.User.Modes.GetSetting("sensitivity").Should().Be(2.0);
+        log.Entries.Should().HaveCount(2).And.OnlyContain(e => e.Message.Contains("[GodotEnhancedInput] modes.set_setting:"));
+    }
 }
