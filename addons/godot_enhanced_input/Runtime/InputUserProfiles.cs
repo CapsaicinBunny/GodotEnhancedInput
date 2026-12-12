@@ -170,10 +170,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
 
     /// <summary>GDScript: merges (or with <paramref name="replace"/>, replaces) from a preset file; a <see cref="ProfileLoadStatus"/>.</summary>
     [UserChange]
-    public int import_preset(string path, bool replace)
-        => !_a.Open("import_preset") ? (int)ProfileLoadStatus.None
-        : !_a.Named("import_preset", path, "preset path") ? (int)ProfileLoadStatus.InvalidName
-        : (int)_a.Answer("import_preset", () => ImportPreset(path, replace), ProfileLoadStatus.None);
+    public int import_preset(string path, bool replace) => NamedLoad("import_preset", path, "preset path", () => ImportPreset(path, replace));
 
     /// <summary>GDScript: the presets offered.</summary>
     [UserRead]
@@ -182,9 +179,13 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     /// <summary>GDScript: applies a preset by name or path; a <see cref="ProfileLoadStatus"/>.</summary>
     [UserChange]
     public int apply_preset(string name_or_path, bool replace)
-        => !_a.Open("apply_preset") ? (int)ProfileLoadStatus.None
-        : !_a.Named("apply_preset", name_or_path, "preset name or path") ? (int)ProfileLoadStatus.InvalidName
-        : (int)_a.Answer("apply_preset", () => ApplyPreset(name_or_path, replace), ProfileLoadStatus.None);
+        => NamedLoad("apply_preset", name_or_path, "preset name or path", () => ApplyPreset(name_or_path, replace));
+
+    // A load from a name or path the script must give: None on a closed user, InvalidName (with an error) for "".
+    private int NamedLoad(string method, string name, string what, Func<ProfileLoadStatus> load)
+        => !_a.Open(method) ? (int)ProfileLoadStatus.None
+        : !_a.Named(method, name, what) ? (int)ProfileLoadStatus.InvalidName
+        : (int)_a.Answer(method, load, ProfileLoadStatus.None);
 
     /// <summary>GDScript: writes the profile elsewhere; the error code (ERR_INVALID_PARAMETER, with an error, for "").</summary>
     [UserChange]

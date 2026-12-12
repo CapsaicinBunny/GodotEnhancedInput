@@ -223,7 +223,7 @@ public sealed partial class InputUserModes : RefCounted, IUserFeature
     /// <summary>GDScript: makes a hold action toggle (or not). False, with an error, on a closed user or an unknown action.</summary>
     [UserChange]
     public bool set_hold_to_toggle(Variant action, bool toggle)
-        => _a.Open("set_hold_to_toggle") && _a.Action(action, "set_hold_to_toggle") is { } a && _a.Change("set_hold_to_toggle", () => SetHoldToToggle(a, toggle));
+        => _a.ChangeAction("set_hold_to_toggle", action, a => SetHoldToToggle(a, toggle));
 
     /// <summary>GDScript: whether a hold action toggles.</summary>
     [UserRead]

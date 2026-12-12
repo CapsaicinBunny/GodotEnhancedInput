@@ -195,7 +195,7 @@ public static class InputSourceJson
                     break;
                 case SourceKind.JoyTouchpad:
                     source.TouchpadChannel = ReadEnum<TouchpadChannel>(json, "touchpadChannel");
-                    source.TouchpadIndex = json["touchpad"] is JsonValue tp && tp.TryGetValue<int>(out var touchpad) ? touchpad : 0;
+                    source.TouchpadIndex = IntOr(json, "touchpad", 0);
                     source.Device = Int(json, "device");
                     break;
                 case SourceKind.Motion:
@@ -259,6 +259,5 @@ public static class InputSourceJson
 
     private static int Int(JsonObject json, string name) => IntOr(json, name, SourceKey.AnyDevice);
 
-    private static int IntOr(JsonObject json, string name, int fallback)
-        => json[name] is JsonValue v && v.TryGetValue<int>(out var i) ? i : fallback;
+    private static int IntOr(JsonObject json, string name, int fallback) => JsonIO.WholeNumberOr(json[name], fallback);
 }
