@@ -421,6 +421,26 @@ internal sealed class DockUi
     }
 
     // ------------------------------------------------------------------
+    //  Tables
+    // ------------------------------------------------------------------
+
+    /// <summary>A table: a tree without a root, one column per title, the titles showing (left-aligned).</summary>
+    public static Tree Table(Tree.SelectModeEnum select, params string[] titles)
+    {
+        var tree = new Tree { Columns = titles.Length, ColumnTitlesVisible = true, HideRoot = true, SelectMode = select };
+        DiagnosticsUi.SetTitles(tree, titles);
+        return tree;
+    }
+
+    /// <summary>Frames a table as the workspaces' main tables are: a rounded panel, the selected row in the accent.</summary>
+    public void FrameTable(Tree tree)
+    {
+        tree.AddThemeStyleboxOverride("panel", Box(Surface, Line, radius: 5));
+        tree.AddThemeStyleboxOverride("selected", Box(Selection, radius: 0));
+        tree.AddThemeStyleboxOverride("selected_focus", Box(Selection, Accent with { A = 0.5f }, radius: 0));
+    }
+
+    // ------------------------------------------------------------------
     //  Buttons and bars
     // ------------------------------------------------------------------
 

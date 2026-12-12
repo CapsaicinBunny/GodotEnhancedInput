@@ -74,9 +74,7 @@ public partial class EnhancedInputDock
             SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
             TooltipText = "A layout's cell: that action's inputs in the layout (blue: changed by the layout; +: added; off: disabled). Click a cell to edit the action in that layout; double-click an action to open it in the Inspector; drag it onto a mapping or a mapping context.",
         };
-        _actions.AddThemeStyleboxOverride("panel", _ui.Box(_ui.Surface, _ui.Line, radius: 5));
-        _actions.AddThemeStyleboxOverride("selected", _ui.Box(_ui.Selection, radius: 0));
-        _actions.AddThemeStyleboxOverride("selected_focus", _ui.Box(_ui.Selection, _ui.Accent with { A = 0.5f }, radius: 0));
+        _ui.FrameTable(_actions);
         _actions.ItemSelected += OnMatrixCellSelected;
         _actions.CellSelected += OnMatrixCellSelected;
         _actions.ItemActivated += () => { if (_selectedAction != null) EditInInspector(_selectedAction); };

@@ -52,22 +52,11 @@ public partial class EnhancedInputDock
         stats.AddChild(_ui.StatCard("Contexts checked", out _checkedStat, out _));
         center.AddChild(stats);
 
-        _problems = new Tree
-        {
-            Columns = 4, ColumnTitlesVisible = true, HideRoot = true, SelectMode = Tree.SelectModeEnum.Row,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        string[] titles = { "Severity", "Rule", "Resource", "Context" };
-        for (int c = 0; c < titles.Length; c++)
-        {
-            _problems.SetColumnTitle(c, titles[c]);
-            _problems.SetColumnTitleAlignment(c, HorizontalAlignment.Left);
-        }
+        _problems = DockUi.Table(Tree.SelectModeEnum.Row, "Severity", "Rule", "Resource", "Context");
+        _problems.SizeFlagsHorizontal = _problems.SizeFlagsVertical = SizeFlags.ExpandFill;
         _problems.SetColumnExpandRatio(1, 2);
         _problems.SetColumnExpandRatio(2, 2);
-        _problems.AddThemeStyleboxOverride("panel", _ui.Box(_ui.Surface, _ui.Line, radius: 5));
-        _problems.AddThemeStyleboxOverride("selected", _ui.Box(_ui.Selection, radius: 0));
-        _problems.AddThemeStyleboxOverride("selected_focus", _ui.Box(_ui.Selection, _ui.Accent with { A = 0.5f }, radius: 0));
+        _ui.FrameTable(_problems);
         _problems.ItemSelected += () =>
         {
             int index = _problems.GetSelected()?.GetMetadata(0).AsInt32() ?? -1;
