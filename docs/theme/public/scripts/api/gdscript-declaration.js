@@ -44,6 +44,32 @@ const namespaces = new Set( [
   "ObjectModel", "Immutable", "Frozen", "Concurrent",
 ] );
 
+// GDScript's keywords (gdscript_basics.html#keywords) and word operators: a name that is one gets a
+// trailing underscore ("class" → "class_").
+const keywords = new Set( [
+  "if", "elif", "else", "for", "while", "match", "when", "break", "continue", "pass", "return", "class", "class_name",
+  "extends", "is", "in", "as", "self", "super", "signal", "func", "static", "const", "enum", "var", "breakpoint",
+  "preload", "await", "yield", "assert", "void", "PI", "TAU", "INF", "NAN", "not", "and", "or", "true", "false", "null",
+] );
+
+function safe ( name )
+{
+  return keywords.has( name ) ? `${ name }_` : name;
+}
+
+// Built-in types that are values in GDScript: they cannot be null, so a C# null default becomes the
+// type's empty value, and a C# nullable value type (int?) becomes Variant.
+const valueTypes = /^(bool|int|float|String|StringName|NodePath|Vector[234]i?|Rect2i?|Transform[23]D|Plane|Quaternion|AABB|Basis|Projection|Color|RID|Callable|Signal|Array(\[.*\])?|Dictionary(\[.*\])?|Packed\w+Array)$/;
+
+function emptyValue ( type )
+{
+  const empty = { bool: "false", int: "0", float: "0.0", String: "\"\"", StringName: "&\"\"", NodePath: "^\"\"" }[ type ];
+  if ( empty ) return empty;
+  if ( type.startsWith( "Array" ) ) return "[]";
+  if ( type.startsWith( "Dictionary" ) ) return "{}";
+  return valueTypes.test( type ) ? `${ type }()` : null;
+}
+
 // Godot's String.to_snake_case(): "WasCanceled" → "was_canceled", "Axis1D" → "axis_1d", "GetXRPose" → "get_xr_pose".
 export function snakeCase ( name )
 {
@@ -75,7 +101,9 @@ const isDigit = c => c >= "0" && c <= "9";
 
 // The GDScript form of a C# declaration, or null when it cannot be read. kind is one of class, struct,
 // interface, enum, signal, callable, event, constructor, method, property, field, constant, operator, indexer.
-export function gdscriptDeclaration ( csharp, { enumMembers } = {} )
+// enumMembers lists an enum's values ({ name, value }); inInterface marks an interface's members, whose
+// methods are abstract.
+export function gdscriptDeclaration ( csharp, { enumMembers, inInterface } = {} )
 {
   const lines = csharp.split( "\n" ).map( line => line.trim() ).filter( Boolean );
   const attributes = [];
@@ -93,13 +121,20 @@ export function gdscriptDeclaration ( csharp, { enumMembers } = {} )
   }
   const annotations = [];
   if ( attributes.some( a => a.name === "Tool" ) ) annotations.push( "@tool" );
-  const exported = attributes.some( a => a.name === "Export" );
+  const static_ = flags.has( "static" ) ? "static " : "";
+  // @export does not apply to a static variable.
+  const export_ = attributes.some( a => a.name === "Export" ) && !static_ ? "@export " : "";
+  const abstract = flags.has( "abstract" ) || inInterface ? "@abstract " : "";
   const signal = attributes.some( a => a.name === "Signal" );
   const finish = ( kind, text ) => ( { kind, text: [ ...annotations, text ].join( "\n" ) } );
 
   // Types
   const typeMatch = rest.match( /^(record struct|record class|class|struct|interface|enum|record)\s+(.*)$/ );
-  if ( typeMatch ) return typeDeclaration( typeMatch[ 1 ], typeMatch[ 2 ], { enumMembers, finish } );
+  if ( typeMatch )
+  {
+    if ( flags.has( "abstract" ) && !flags.has( "static" ) ) annotations.push( "@abstract" );
+    return typeDeclaration( typeMatch[ 1 ], typeMatch[ 2 ], { enumMembers, finish, annotations } );
+  }
 
   if ( /^delegate\s/.test( rest ) )
   {
@@ -108,8 +143,8 @@ export function gdscriptDeclaration ( csharp, { enumMembers } = {} )
     const short = name.split( "." ).pop();
     const params = gdParameters( parameters, new Set( genericNames( short ) ) );
     if ( signal || /EventHandler$/.test( short ) )
-      return finish( "signal", `signal ${ snakeCase( short.replace( /EventHandler$/, "" ) ) }(${ params })` );
-    return finish( "callable", `# A Callable\nfunc(${ params }) -> ${ gdType( returnType ) }` );
+      return finish( "signal", `signal ${ safe( snakeCase( short.replace( /EventHandler$/, "" ) ) ) }(${ params })` );
+    return finish( "callable", `# A Callable: func(${ params }) -> ${ gdType( returnType ) }` );
   }
 
   if ( flags.has( "event" ) )
@@ -117,13 +152,14 @@ export function gdscriptDeclaration ( csharp, { enumMembers } = {} )
     const [ delegate, after ] = readType( rest );
     const name = after.trim();
     const generic = parseGeneric( delegate );
+    const signalName = safe( snakeCase( name ) );
     if ( generic && /^(Action|EventHandler)$/.test( generic.name ) )
     {
       const args = generic.args.map( ( type, index ) => `${ argumentName( type, index ) }: ${ gdType( type ) }` );
-      return finish( "signal", `signal ${ snakeCase( name ) }(${ args.join( ", " ) })` );
+      return finish( "signal", `signal ${ signalName }(${ args.join( ", " ) })` );
     }
-    if ( delegate === "Action" ) return finish( "signal", `signal ${ snakeCase( name ) }()` );
-    return { kind: "event", name: snakeCase( name ), delegate, text: `signal ${ snakeCase( name ) }(…)` };
+    if ( delegate === "Action" ) return finish( "signal", `signal ${ signalName }()` );
+    return { kind: "event", name: signalName, delegate, text: `signal ${ signalName }(…)` };
   }
 
   if ( /\boperator\b/.test( rest ) )
@@ -143,18 +179,17 @@ export function gdscriptDeclaration ( csharp, { enumMembers } = {} )
   }
 
   const [ type, afterType ] = readType( rest );
-  const static_ = flags.has( "static" ) ? "static " : "";
 
   if ( /^this\s*\[/.test( afterType ) ) return finish( "indexer", "# GDScript has no indexers: use the type's methods." );
 
-  // Properties
+  // Properties (GDScript has no abstract variables)
   const property = afterType.match( /^([A-Za-z_][\w.]*)\s*\{(.*)\}\s*(?:=.*)?$/ );
   if ( property )
   {
     const accessors = property[ 2 ];
     const readOnly = !/\bset\b/.test( accessors ) || /\binit\b/.test( accessors );
     const name = property[ 1 ].split( "." ).pop();
-    return finish( "property", `${ exported ? "@export " : "" }${ static_ }var ${ snakeCase( name ) }: ${ gdType( type ) }${ readOnly ? "  # read-only" : "" }` );
+    return finish( "property", `${ export_ }${ static_ }var ${ safe( snakeCase( name ) ) }: ${ gdType( type ) }${ readOnly ? "  # read-only" : "" }` );
   }
 
   // Methods
@@ -163,16 +198,21 @@ export function gdscriptDeclaration ( csharp, { enumMembers } = {} )
     const { name, parameters, generics } = readSignature( afterType );
     const short = name.split( "." ).pop().replace( /<.*$/, "" );
     const known = new Set( generics );
-    return finish( "method", `${ static_ }func ${ snakeCase( short ) }(${ gdParameters( parameters, known ) }) -> ${ gdType( type, known ) }` );
+    return finish( "method", `${ abstract }${ static_ }func ${ safe( snakeCase( short ) ) }(${ gdParameters( parameters, known ) }) -> ${ gdType( type, known ) }` );
   }
 
   // Fields and constants
   const field = afterType.match( /^([A-Za-z_]\w*)\s*(?:=\s*(.*))?$/ );
   if ( !field ) return null;
   if ( flags.has( "const" ) )
-    return finish( "constant", `const ${ constantCase( field[ 1 ] ) }: ${ gdType( type ) }${ field[ 2 ] ? ` = ${ gdValue( field[ 2 ], gdType( type ) ) }` : "" }` );
+  {
+    // Enum values combined with | are an int, not a value of the enum.
+    const constantType = field[ 2 ]?.includes( "|" ) && !primitives.has( type ) ? "int" : gdType( type );
+    const value = field[ 2 ] ? ` = ${ gdValue( field[ 2 ], gdType( type ) ) }` : "";
+    return finish( "constant", `const ${ safe( constantCase( field[ 1 ] ) ) }: ${ constantType }${ value }` );
+  }
   const readOnly = flags.has( "readonly" ) ? "  # read-only" : "";
-  return finish( "field", `${ exported ? "@export " : "" }${ static_ }var ${ snakeCase( field[ 1 ] ) }: ${ gdType( type ) }${ readOnly }` );
+  return finish( "field", `${ export_ }${ static_ }var ${ safe( snakeCase( field[ 1 ] ) ) }: ${ gdType( type ) }${ readOnly }` );
 }
 
 // Completes an event's signal from its delegate's C# declaration ("public delegate void X.ClosedEventHandler(InputUser user)").
@@ -183,22 +223,28 @@ export function signalDeclaration ( event, delegateCsharp )
   return `signal ${ event.name }(${ parameters })`;
 }
 
-function typeDeclaration ( keyword, rest, { enumMembers, finish } )
+// A top-level type is a named class (class_name); a type nested in another ("InputUser.Options") is
+// an inner class of it (class). An interface is an abstract class (@abstract, Godot 4.5).
+function typeDeclaration ( keyword, rest, { enumMembers, finish, annotations } )
 {
   const [ head ] = rest.split( /\s+where\s+/ );
   const colon = topLevelIndex( head, ":" );
-  const name = ( colon < 0 ? head : head.slice( 0, colon ) ).trim().split( "." ).pop().replace( /<.*$/, "" );
+  const fullName = ( colon < 0 ? head : head.slice( 0, colon ) ).trim().replace( /<.*$/, "" );
+  const name = fullName.split( "." ).pop();
+  const inner = fullName.includes( "." );
   const bases = colon < 0 ? [] : splitTopLevel( head.slice( colon + 1 ), "," ).map( b => b.trim() );
   if ( keyword === "enum" )
   {
     const members = ( enumMembers || [] ).map( ( { name: member, value } ) =>
-      `\t${ constantCase( member ) }${ value !== undefined && value !== "" ? ` = ${ value }` : "" },` );
-    return finish( "enum", members.length ? `enum ${ name } {\n${ members.join( "\n" ) }\n}` : `enum ${ name }` );
+      `\t${ safe( constantCase( member ) ) }${ value !== undefined && value !== "" ? ` = ${ value }` : "" },` );
+    return finish( "enum", members.length ? `enum ${ name } {\n${ members.join( "\n" ) }\n}` : `enum ${ name } {}` );
   }
-  if ( keyword === "interface" ) return finish( "interface", `class_name ${ name }  # an interface: implemented by the classes that list it` );
   const base = bases.map( b => cleanName( b ) ).find( b => !/^I[A-Z]/.test( b ) );
   const struct = keyword.includes( "struct" );
-  return finish( struct ? "struct" : "class", `class_name ${ name }${ !struct && base ? ` extends ${ base }` : "" }` );
+  const extends_ = !struct && base ? ` extends ${ base }` : "";
+  if ( keyword === "interface" && !annotations.includes( "@abstract" ) ) annotations.push( "@abstract" );
+  const kind = keyword === "interface" ? "interface" : struct ? "struct" : "class";
+  return finish( kind, inner ? `class ${ name }${ extends_ }` : `class_name ${ name }${ extends_ }` );
 }
 
 // Parameters
@@ -220,15 +266,20 @@ function gdParameters ( parameters, generics )
     const declaration = ( equals < 0 ? text : text.slice( 0, equals ) ).trim();
     const fallback = equals < 0 ? null : text.slice( equals + 1 ).trim();
     const [ type, name ] = readType( declaration );
-    const gdName = snakeCase( ( name || "value" ).trim().replace( /^@/, "" ) );
-    return `${ rest_ ? "..." : "" }${ gdName }: ${ gdType( type, generics ) }${ fallback !== null ? ` = ${ gdValue( fallback ) }` : "" }`;
+    const gdName = safe( snakeCase( ( name || "value" ).trim().replace( /^@/, "" ) ) );
+    // A rest parameter is an untyped Array: GDScript does not allow a typed one (gdscript_basics.html#variadic-functions).
+    if ( rest_ ) return `...${ gdName }: Array`;
+    const gdTypeName = gdType( type, generics );
+    let value = fallback === null ? null : gdValue( fallback, gdTypeName );
+    if ( value === "null" ) value = emptyValue( gdTypeName ) ?? value;
+    return `${ gdName }: ${ gdTypeName }${ value !== null ? ` = ${ value }` : "" }`;
   } ).join( ", " );
 }
 
 function argumentName ( type, index )
 {
   const base = cleanName( type.replace( /<.*$/, "" ).replace( /\[\]$|\?$/g, "" ) );
-  return primitives.has( base ) ? `arg${ index }` : snakeCase( base.split( "." ).pop() );
+  return primitives.has( base ) ? `arg${ index }` : safe( snakeCase( base.split( "." ).pop() ) );
 }
 
 // Types
@@ -237,7 +288,12 @@ export function gdType ( csharp, generics = new Set() )
 {
   let type = csharp.trim().replace( /^global::/, "" );
   if ( !type ) return "Variant";
-  if ( type.endsWith( "?" ) ) type = type.slice( 0, -1 );
+  if ( type.endsWith( "?" ) )
+  {
+    // A nullable value type (int?, Vector2?) can be null only as a Variant; a nullable class keeps its type.
+    const inner = gdType( type.slice( 0, -1 ), generics );
+    return valueTypes.test( inner ) ? "Variant" : inner;
+  }
   if ( type.startsWith( "(" ) ) return "Array"; // tuple
   if ( type.endsWith( "]" ) )
   {
@@ -249,7 +305,7 @@ export function gdType ( csharp, generics = new Set() )
   {
     const name = cleanName( generic.name );
     const args = generic.args.map( arg => gdType( arg, generics ) );
-    if ( name === "Nullable" ) return args[ 0 ];
+    if ( name === "Nullable" ) return valueTypes.test( args[ 0 ] ) ? "Variant" : args[ 0 ];
     if ( name === "Task" || name === "ValueTask" ) return args[ 0 ] ?? "void";
     if ( lists.has( name ) ) return typedArray( args[ 0 ] );
     if ( dictionaries.has( name ) ) return args.every( simpleType ) ? `Dictionary[${ args[ 0 ] }, ${ args[ 1 ] }]` : "Dictionary";

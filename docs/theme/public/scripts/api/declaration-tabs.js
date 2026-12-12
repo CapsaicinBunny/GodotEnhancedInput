@@ -29,11 +29,12 @@ export function declarationTabs ()
   const enumMembers = enumFields( article );
   const typeDeclaration = gdscriptDeclaration( typeCsharp, { enumMembers } );
   const delegatePage = typeDeclaration && [ "signal", "callable" ].includes( typeDeclaration.kind );
+  const inInterface = typeDeclaration?.kind === "interface";
   const panels = [];
 
   for ( const wrapper of wrappers )
   {
-    let declaration = wrapper === wrappers[ 0 ] ? typeDeclaration : gdscriptDeclaration( code( wrapper ) );
+    let declaration = wrapper === wrappers[ 0 ] ? typeDeclaration : gdscriptDeclaration( code( wrapper ), { inInterface } );
     if ( delegatePage && wrapper !== wrappers[ 0 ] )
       declaration = { kind: "note", text: "# Part of the C# delegate. In GDScript, connect a Callable to the signal." };
     const gdscript = element( "code", "lang-gdscript", declaration?.text ?? "# No GDScript form." );
