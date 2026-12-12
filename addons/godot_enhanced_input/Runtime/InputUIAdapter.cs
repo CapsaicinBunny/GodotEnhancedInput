@@ -24,9 +24,10 @@ namespace GodotEnhancedInput;
 /// moves focus once. With <see cref="GuiPolicy.ReadEverything"/> both would act: bind the UI context to other inputs,
 /// or turn <see cref="GrabGuiFocus"/> off.</para>
 /// <para>Repeat comes from the bindings: give <see cref="Navigate"/> a <see cref="PulseTrigger"/> (as
-/// <see cref="CreateContext"/> does), and each pulse moves one step. Scrolling is not stepped: once a rendered frame,
-/// the nearest scroll container moves by <see cref="Scroll"/>'s value times <see cref="ScrollSpeed"/> times the frame's
-/// time, keeping fractions of a pixel for the next frame.</para>
+/// <see cref="CreateContext"/> does), and each pulse moves one step. Scrolling is not stepped: once a rendered frame
+/// while <see cref="Scroll"/> is triggered (its triggers gate it as they gate any action), the nearest scroll container
+/// moves by its value times <see cref="ScrollSpeed"/> times the frame's time, keeping fractions of a pixel for the next
+/// frame.</para>
 /// <para>Focus goes only to controls of the root that are visible and take keyboard focus; navigation skips disabled
 /// buttons. A focused control that was hidden, or left the root, is no longer <see cref="Focused"/>: the next
 /// navigation or submit focuses the root's first control instead of pressing it. With <see cref="RememberFocus"/> (the
@@ -500,14 +501,27 @@ public partial class InputUIAdapter : Node
     public override void _Process(double delta)
     {
         if (_bound == null || !_bound.IsOpen) return;
-        if (Highlight != null && Focused is { } focused) PlaceHighlight(focused);
+        if (Highlight != null && IsInstanceValid(Highlight))
+        {
+            // Shown over a control that can have focus, hidden while there is none (hidden, freed, left the root).
+            var focused = Focused;
+            if (Highlight.Visible != (focused != null)) Highlight.Visible = focused != null;
+            if (focused != null) PlaceHighlight(focused);
+        }
         if (_scroll != null) ScrollBy(delta);
     }
 
-    // Once per rendered frame: the scroll value as it is now, for the frame's time. Fractions of a pixel carry over.
+    // Once per rendered frame, while the action is triggered (as its triggers decide: a hold, a chord, a blocker gate
+    // it): its value as it is now, for the frame's time. Fractions of a pixel carry over.
     private void ScrollBy(double delta)
     {
         if (!Accepts(_scroll, nameof(Scroll))) return;
+        if (!_bound.IsTriggered(_scroll))
+        {
+            _scrollCarry = Vector2.Zero;
+            _scrolling = null;
+            return;
+        }
         var value = _bound.Read(_scroll);
         var v = value.Kind == ActionValueKind.Axis1D ? new Vector2(0f, value.AsFloat()) : value.AsVector2();
         var container = v == Vector2.Zero ? null : ScrollContainerFor(Focused);

@@ -118,8 +118,9 @@ the tree, `Active`, its root visible, with a user):
   button's own `_pressed` runs. A disabled button is left alone. Then the adapter raises `Submitted`, unless a handler
   freed the button or the adapter.
 - `Cancel` raises `Canceled`: close the menu, go back.
-- `Scroll` scrolls the nearest `ScrollContainer`, once a rendered frame, by the action's value times `ScrollSpeed`
-  pixels a second, keeping fractions of a pixel for the next frame.
+- `Scroll` scrolls the nearest `ScrollContainer`, once a rendered frame while the action is triggered, by its value
+  times `ScrollSpeed` pixels a second, keeping fractions of a pixel for the next frame. Its triggers gate it as they
+  gate any action: with a hold, scrolling starts once the hold is met.
 
 `Navigate` must be a 2D action and `Scroll` an axis or a 2D one; another kind is refused with an error. The actions,
 `FocusRootPath`, `Context` and `ContextPriority` can change while the adapter listens: it follows at once.
@@ -170,7 +171,8 @@ adapter.Canceled.connect(pause_menu.hide)
 focus, so it draws as focused, and a click inside the root moves the adapter's focus too. Use it when each user's
 menu has a viewport of its own (a menu per SubViewport in split screen), or for one player. For two users' menus in
 one viewport, turn it off: each adapter keeps a focus of its own (`Focused`, `FocusChanged`) and moves its `Highlight`
-control over the focused one, following it every frame as the layout moves it or a container scrolls it.
+control over the focused one, following it every frame as the layout moves it or a container scrolls it, and hidden
+while nothing can have focus.
 
 **Godot's `ui_*` actions** are untouched: Godot still navigates on them where a control has GUI focus. With
 `GuiPolicy.RespectGui` a press Godot acts on is handled and does not reach the user, so one press moves focus once.

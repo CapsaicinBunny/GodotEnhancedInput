@@ -357,6 +357,13 @@ public sealed class InputUIAdapterTests
         menu.Adapter._Process(1.0 / 60.0);
         highlight.GlobalPosition.Should().Be(menu.Buttons[2].GlobalPosition);
 
+        menu.Buttons[2].Visible = false;   // the focused control is hidden: no focus to show
+        menu.Adapter._Process(1.0 / 60.0);
+        highlight.Visible.Should().BeFalse();
+        menu.Buttons[2].Visible = true;
+        menu.Adapter._Process(1.0 / 60.0);
+        highlight.Visible.Should().BeTrue();
+
         menu.Root.Visible = false;
         highlight.Visible.Should().BeFalse();
         menu.Root.Visible = true;
@@ -409,6 +416,41 @@ public sealed class InputUIAdapterTests
             menu.Dispose();
             tree.Root.RemoveChild(host);
             host.Free();
+        }
+    }
+
+    [Fact]
+    public void Scroll_IsGatedByItsTriggers()
+    {
+        using var rig = new UserRig();
+        var scroll = Make.Action("ui_scroll_gated", ActionValueKind.Axis2D);
+        rig.Add(Make.Context("ui_scroll_gated", Make.Bind(scroll, InputSource.ForKeyAxis2D(Key.I, Key.K, Key.J, Key.L), new HoldTrigger { HoldSeconds = 0.1f })));
+        var root = new Control { Size = new Vector2(100, 100) };
+        var container = new ScrollContainer { Size = new Vector2(100, 100) };
+        container.AddChild(new Control { CustomMinimumSize = new Vector2(100, 2000) });
+        root.AddChild(container);
+        var adapter = new InputUIAdapter { Scroll = scroll, ScrollSpeed = 600f, User = rig.User };
+        root.AddChild(adapter);
+        var tree = (SceneTree)Engine.GetMainLoop();
+        tree.Root.AddChild(root);
+        try
+        {
+            var bar = container.GetVScrollBar();
+            bar.MaxValue = 2000;
+            bar.Page = 100;
+            rig.Tick();
+            rig.User.Feed(Rig.KeyEvent(Key.K, true));
+            rig.Tick(3);
+            adapter._Process(1.0 / 60.0);
+            container.ScrollVertical.Should().Be(0, "held 0.05 s of a 0.1 s hold: not triggered yet");
+            rig.Tick(6);
+            adapter._Process(1.0 / 60.0);
+            container.ScrollVertical.Should().Be(10, "the hold is met");
+        }
+        finally
+        {
+            tree.Root.RemoveChild(root);
+            root.Free();
         }
     }
 
