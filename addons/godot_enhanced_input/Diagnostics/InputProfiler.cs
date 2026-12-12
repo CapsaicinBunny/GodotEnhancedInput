@@ -433,17 +433,7 @@ public sealed class InputProfiler
 
     internal void CountArrival(InputEvent @event, ulong usec)
     {
-        string device = @event switch
-        {
-            InputEventKey => "keyboard",
-            InputEventMouse => "mouse",
-            InputEventJoypadButton or InputEventJoypadMotion => "joypad " + @event.Device.ToString(CultureInfo.InvariantCulture),
-            InputEventScreenTouch or InputEventScreenDrag => "touch",
-            InputEventGesture => "touch gestures",
-            InputEventAction => "action events",
-            _ => @event.GetType().Name,
-        };
-        CountArrival(device, usec);
+        CountArrival(InputEvents.DeviceClass(@event, gestures: "touch gestures"), usec);
     }
 
     internal void CountArrival(string device, ulong usec)
