@@ -29,6 +29,13 @@ public class ModifierModeTests(EngineFixture fixture)
         Run(median, memory, Vector3.Zero);
         Run(median, memory, new Vector3(10, 0, 0)).Should().Be(Vector3.Zero, "one spike among three is not the median");
         Run(median, memory, new Vector3(10, 0, 0)).X.Should().Be(10f, "two of three are");
+
+        var even = new SmoothingModifier { Mode = SmoothingMode.Median, Samples = 4 };
+        var evenMemory = new ModifierMemory();
+        Run(even, evenMemory, new Vector3(4, 0, 0)).X.Should().Be(4f, "one sample is its own median");
+        Run(even, evenMemory, Vector3.Zero).X.Should().Be(2f, "an even count takes the mean of the two middle samples");
+        Run(even, evenMemory, new Vector3(10, 0, 0)).X.Should().Be(4f);
+        Run(even, evenMemory, new Vector3(6, 0, 0)).X.Should().Be(5f, "the middle of 0, 4, 6, 10");
     }
 
     [Fact]
