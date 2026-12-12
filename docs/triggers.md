@@ -30,11 +30,11 @@ trigger resource: every binding and user sharing it sees the change.
 | `ReleasedTrigger` | explicit | Ongoing while actuated; triggered on the tick it is released. | — |
 | `HoldTrigger` | explicit | Ongoing until held for `HoldSeconds`, then triggered (every tick, or once with `OneShot`). Released early → idle → the action is canceled. With `FireOnRelease` it is a charge: ongoing while held, triggered for one tick on release if held at least `HoldSeconds` — and, with `MaxSeconds`, no longer than that (held too long, the charge fizzles: idle until released). | `HoldSeconds`, `OneShot`, `FireOnRelease`, `MaxSeconds` |
 | `TapTrigger` | explicit | Ongoing while held; triggered on release if released within `TapSeconds`; held longer → canceled. With `Taps` above 1, triggered on the release that completes that many taps (2: a double tap); each press must be released within `TapSeconds` and the next must start within `GapSeconds`, otherwise it starts over; with `MaxDistance`, every tap must land within that many pixels of the first (a double-click on one spot), measured at the pointer that made it: a touch binding's finger, the mouse for a mouse button or an input without a pointer. `TapSeconds` 0 accepts presses of any length: with several taps, that counts mashing. With **`Exclusive`** it fires only for exactly `Taps` taps: after the last release it waits `GapSeconds` for another (see [single and double tap](#single-and-double-tap-on-one-key)). | `TapSeconds`, `Taps`, `GapSeconds`, `MaxDistance`, `Exclusive` |
-| `PulseTrigger` | explicit | While held: triggered on the first tick (`TriggerOnStart`), then every `IntervalSeconds`, ongoing in between; after `MaxPulses` (0 = unlimited, the start pulse counts) idle until released. With `InitialDelaySeconds` (−1: the interval) the first delayed pulse uses that delay, and later pulses use the interval. With `TriggerOnStart`, the delay follows the immediate pulse. | `IntervalSeconds`, `TriggerOnStart`, `InitialDelaySeconds`, `MaxPulses` |
+| `PulseTrigger` | explicit | While held: triggered on the first tick (`TriggerOnStart`), then every `IntervalSeconds`, ongoing in between; after `MaxPulses` (0 = unlimited, the start pulse counts) idle until released. With `InitialDelaySeconds` (−1: the interval) the first delayed pulse uses that delay, and later pulses use the interval. With `TriggerOnStart`, the delay follows the immediate pulse. At most one pulse per evaluation: after a long frame, `MissedPulses` **CatchUp** fires the missed ones on the following steps, **Skip** drops them (see [repeats after a long frame](#repeats-after-a-long-frame)). | `IntervalSeconds`, `TriggerOnStart`, `InitialDelaySeconds`, `MaxPulses`, `MissedPulses` |
 | `TriggerGroup` | by `GroupRole` | A set inside a set: its triggers combine as a binding's do (blockers block, implicit triggers are required), except that with `Mode` **All** every explicit trigger must fire (held long enough *and* pointing up); **Any** needs one. The group counts in its own set as `GroupRole`. See [combining triggers](#combining-triggers). | `Triggers`, `Mode`, `GroupRole` |
 | `ConditionTrigger` | by `Mode` | Asks an [`InputCondition`](conditions.md): **Require** (implicit) — the binding fires only while it holds (chords: "requires Sprint triggered"); **Block** (blocker) — quiet while it holds ("not while aiming"); **Fire** (explicit) — fires while it holds, whatever its own input. `CheckAt` **AtPress** asks once, when the binding's input goes down, and keeps the answer until release: modifier-first chords. | `Condition`, `Mode`, `CheckAt` |
 | `BufferTrigger` | explicit | Input buffering in data: a press stays triggered for `BufferSeconds`, held or not; a new press restarts it. Read it with `ConsumeTriggered` so one press is used once (see [buffering](#input-buffering)). | `BufferSeconds` |
-| `CooldownTrigger` | blocker | After the action fired, it cannot fire again for `CooldownSeconds`. Shared by all the action's bindings; never cuts an activation short. `Remaining(user, action)` for a cooldown display. | `CooldownSeconds` |
+| `CooldownTrigger` | blocker | After the action fired, it cannot fire again for `CooldownSeconds`. Shared by all the action's bindings; never cuts an activation short. `Remaining(user, action)` or [trigger progress](#trigger-progress) for a cooldown display. | `CooldownSeconds` |
 | `DirectionTrigger` | explicit | Triggered while a 2D value points into a sector (`Direction` ± `SectorDegrees`/2) and is actuated — directional attacks, 4/8-way gestures, radial menus. `Once` fires on entering the sector. Up is (0, −1). | `Direction`, `SectorDegrees`, `Once` |
 | `ReleaseVelocityTrigger` | explicit | Ongoing while actuated; on release, triggered for one tick if the value moved at least `MinSpeed` per second during the last `WindowSeconds` — throws, flings, quick swipes. The window is time, whatever the input rate: a fast move inside it counts at 60 and at 240 samples a second. `Measure`: a position (stick, pointer) or per-tick motion (mouse motion, drags). | `MinSpeed`, `WindowSeconds`, `Measure` |
 | `ToggleTrigger` | explicit | Each press flips it on or off; triggered while on (toggle crouch, toggle aim). Starts off again when the binding is suppressed. | — |
@@ -56,6 +56,67 @@ shorter without new resources (see [modes and accessibility](modes-and-accessibi
 `hold_time_scale` (hold, its release window, a pulse's first delay), `tap_time_scale` (tap windows and
 the gaps between taps) and `repeat_time_scale` (pulse intervals). A custom trigger can use the
 same scaling through `Scaled(context, seconds, setting)`.
+
+## Trigger progress
+
+`user.GetTriggerProgress(action)` (GDScript `user.get_trigger_progress(action)`) says how far each of the action's
+triggers has come, as of the latest tick: one `TriggerProgress` per enabled trigger with a timer or a count, triggers
+inside groups included. The triggers of each active binding of the action come first (`Binding` and `Context` say
+whose), then the action's own (no binding). Draw a ring that fills while a hold charges, the taps of a double tap, a
+cooldown on an ability icon.
+
+| Trigger | `Elapsed` of `Duration` | `Count` of `Target` |
+|---|---|---|
+| `HoldTrigger` | held, of `HoldSeconds` (with `FireOnRelease`: of the charge a release fires) | — |
+| `TapTrigger` | the press, of `TapSeconds`; with several taps, between them, the pause, of `GapSeconds` | taps made, of `Taps` (1 for a single tap) |
+| `PulseTrigger` | since the last pulse (or the press), of the wait for the next (`InitialDelaySeconds`, then `IntervalSeconds`) | pulses fired, of `MaxPulses` (0: no limit) |
+| `DwellTrigger` | settled, of `DwellSeconds` | — |
+| `BufferTrigger` | since the buffered press, of `BufferSeconds` (0 while none is buffered) | — |
+| `CooldownTrigger` | since the action last fired, of `CooldownSeconds` (full when ready) | — |
+
+Durations include the user's [timing settings](#timing-settings). `Remaining` is the time left, `Fraction` the share
+done (0 to 1: of the duration, else of the target), and `Phase` what the trigger reported. Other triggers have nothing
+to show and are left out; a trigger of your own shows progress by overriding `TryGetProgress` (see
+[writing your own](#writing-your-own)). Sequences (macros) report their steps through their own events, not here.
+
+# [C#](#tab/csharp)
+
+```csharp
+foreach (var progress in user.GetTriggerProgress(heavyAttack))
+    if (progress.Trigger is HoldTrigger)
+        chargeRing.Value = progress.Fraction;
+```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+for progress in user.get_trigger_progress(heavy_attack):
+    if progress["trigger"] is HoldTrigger:
+        charge_ring.value = progress["fraction"]
+```
+
+---
+
+The list is a copy and allocates; a UI that reads it every frame passes its own list to
+`GetTriggerProgress(action, list)`, which adds to it and returns how many it added. Nothing moves between ticks, and a
+closed user has none.
+
+Progress describes how the input is recognized, not gameplay. A buffered press, a cooldown or a pulse count says what
+the input did; it is not the authority on whether an ability is ready or how many shots were fired. Keep those rules
+in the game, which can be paused, slowed or saved while the input's time goes on differently.
+
+### Repeats after a long frame
+
+An evaluation fires at most one pulse. When one long frame (a hitch, a loading stall) covers more than one interval,
+`PulseTrigger.MissedPulses` decides what happens to the pulses it missed:
+
+- **CatchUp** (the default): they follow, one per evaluation, until the pulses are on time again. The count of pulses
+  ends up where it would have been, a few frames late: a held key in a text field types every character.
+- **Skip**: one pulse, and the missed ones are dropped; the next comes on the beat after it. For menus and scrolling,
+  where a burst of late repeats would overshoot.
+
+Neither fires several pulses in one step: a handler sees one `Triggered` per step, and `Count` in the trigger's
+progress says how many were fired.
 
 ## Roles: how a set of triggers combines
 
@@ -203,3 +264,9 @@ Besides its timers, counters and flag, a `TriggerMemory` holds a state of your o
 `context.Memory.GetCustom<MyState>()` creates it the first time and keeps it per binding and per player, and
 `TryGetCustom<MyState>(out var state)` reads it without creating it. It is dropped when the memory resets (the trigger
 disabled, the binding cut off or hidden), as on a modifier's memory ([modifiers](modifiers.md#writing-your-own)).
+
+To show [progress](#trigger-progress), override `TryGetProgress(in TriggerContext context, out TriggerProgress progress)`:
+read the memory (`context.Memory`; the context's value and delta are zero) and return
+`new TriggerProgress(elapsed, duration, count, target)` and true. It is read between ticks from a copy of the
+memory, so a write to its fields is thrown away; state kept in `Memory.Custom` is your trigger's own object, shared, so
+read it with `TryGetCustom` and change nothing in it.

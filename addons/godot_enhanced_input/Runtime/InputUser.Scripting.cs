@@ -150,6 +150,18 @@ public sealed partial class InputUser
         return all;
     }
 
+    /// <summary>
+    /// GDScript: how far the action's triggers have come (<see cref="GetTriggerProgress(EnhancedInputAction)"/>), one
+    /// Dictionary per trigger: trigger, binding, context, phase, elapsed, duration, remaining, fraction, count, target.
+    /// </summary>
+    public Godot.Collections.Array get_trigger_progress(Variant action)
+    {
+        var all = new Godot.Collections.Array();
+        if (A(action, "get_trigger_progress") is { } a)
+            foreach (var progress in GetTriggerProgress(a)) all.Add(ScriptValues.ProgressData(progress));
+        return all;
+    }
+
     /// <summary>GDScript: <c>Read&lt;bool&gt;</c>.</summary>
     public bool get_bool(Variant action) { var a = A(action, "get_bool"); return ScriptReads.Get<bool>(a, F(a), "get_bool"); }
 

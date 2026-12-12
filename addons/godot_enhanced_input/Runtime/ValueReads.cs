@@ -391,6 +391,21 @@ internal static class ScriptValues
         };
     }
 
+    /// <summary>One trigger's progress, as GDScript reads it.</summary>
+    public static Godot.Collections.Dictionary ProgressData(in TriggerProgress p) => new()
+    {
+        ["trigger"] = p.Trigger,
+        ["binding"] = p.Binding,
+        ["context"] = p.Context,
+        ["phase"] = p.Phase.ToString(),
+        ["elapsed"] = p.Elapsed,
+        ["duration"] = p.Duration,
+        ["remaining"] = p.Remaining,
+        ["fraction"] = p.Fraction,
+        ["count"] = p.Count,
+        ["target"] = p.Target,
+    };
+
     /// <summary>One dispatched event, as a GDScript callback gets it.</summary>
     public static Godot.Collections.Dictionary EventData(in ActionEventArgs e) => new()
     {

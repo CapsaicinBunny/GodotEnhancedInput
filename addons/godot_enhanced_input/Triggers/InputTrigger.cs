@@ -66,6 +66,22 @@ public sealed class TriggerMemory
     /// <summary>Whether <see cref="PreviousSample"/> has been set.</summary>
     public bool HasPreviousSample;
 
+    // A copy of another memory, its custom state shared by reference (progress reads one: see InputPlayer.Progress).
+    internal void CopyFrom(TriggerMemory other)
+    {
+        PreviousSample = other.PreviousSample;
+        HasPreviousSample = other.HasPreviousSample;
+        Timer = other.Timer;
+        Timer2 = other.Timer2;
+        Count = other.Count;
+        Flag = other.Flag;
+        WasActuated = other.WasActuated;
+        LastPhase = other.LastPhase;
+        PreviousValue = other.PreviousValue;
+        PreviousValue4 = other.PreviousValue4;
+        Custom = other.Custom;
+    }
+
     /// <summary>Forgets everything.</summary>
     public void Reset()
     {
@@ -333,6 +349,22 @@ public abstract partial class InputTrigger : Resource
     /// <param name="actuated">Whether the value is actuated this tick.</param>
     /// <param name="wasActuated">Whether it was actuated last tick.</param>
     protected abstract TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated);
+
+    /// <summary>
+    /// How far the trigger has come, read from <paramref name="context"/>'s memory between ticks (its value and delta
+    /// are zero): override it in a trigger with a timer or a count to show. False (the default) for a trigger with
+    /// nothing to show; it is then left out of <see cref="InputUser.GetTriggerProgress(EnhancedInputAction)"/>.
+    /// The memory is a copy of the trigger's own, so writing to its fields changes nothing the evaluator keeps; its
+    /// <see cref="TriggerMemory.Custom"/> state is the trigger's own object, though, shared by reference: read it with
+    /// <see cref="TriggerMemory.TryGetCustom{T}"/> and change nothing in it. Reading progress again from here (of
+    /// any action) works and leaves the outer read alone; an exception reaches the caller of
+    /// <see cref="InputUser.GetTriggerProgress(EnhancedInputAction)"/>.
+    /// </summary>
+    public virtual bool TryGetProgress(in TriggerContext context, out TriggerProgress progress)
+    {
+        progress = default;
+        return false;
+    }
 
     /// <summary>Whether a value reaches <see cref="ActuationThreshold"/> (and is non-zero).</summary>
     public bool IsActuated(Vector3 value) => IsActuated(value.Length());

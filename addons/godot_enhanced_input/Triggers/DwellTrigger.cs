@@ -26,6 +26,14 @@ public partial class DwellTrigger : InputTrigger
     [Export] public bool Repeat { get; set; }
 
     /// <inheritdoc/>
+    public override bool TryGetProgress(in TriggerContext context, out TriggerProgress progress)
+    {
+        var m = context.Memory;   // Count 0: not settled anywhere
+        progress = new TriggerProgress(m.Count == 0 ? 0.0 : m.Timer, Scaled(context, DwellSeconds, HoldTimeScaleSetting));
+        return true;
+    }
+
+    /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
     {
         var m = context.Memory;
