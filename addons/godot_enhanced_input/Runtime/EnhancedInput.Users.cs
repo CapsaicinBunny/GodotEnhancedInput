@@ -113,6 +113,12 @@ public partial class EnhancedInput
     private void FinishClose(UserState state)
     {
         state.CloseDeferred = false;
+        // An open rebinding session ends now, keeping what was done (and letting go of the profile), not when next read.
+        if (state.RebindSession is { } session)
+        {
+            try { session.EndForClose(); }
+            catch (Exception e) { GD.PushError($"[GodotEnhancedInput] closing user {state.Name} ({state.Id}): {e}"); }
+        }
         var runtime = state.Runtime;
         state.Runtime = null;
         // Every step runs, and the close is published, even when one of them fails (an output or a backend that

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -13,17 +14,24 @@ namespace GodotEnhancedInput;
 /// session began; <see cref="Commit"/> keeps them (save them with <see cref="InputUserProfiles.Save"/>).
 /// </summary>
 /// <remarks>
-/// The session covers the rebinds of the user's profile (its overrides), not its settings or its layout. It ends by
-/// itself, keeping what was done, when the user closes or another profile replaces the user's (a load). Given a node
+/// <para>The session covers the rebinds of the user's profile (its overrides), not its settings or its layout. It ends
+/// by itself, keeping what was done, when the user closes or another profile replaces the user's (a load). Given a node
 /// to close with, it is canceled when that node leaves the tree: a settings screen that closes without saving puts
-/// everything back. One session per user at a time. Disposing it in C# cancels it, so <c>using</c> works.
+/// everything back. Disposing it in C# cancels it, so <c>using</c> works.</para>
+/// <para>However it ends, a capture still waiting for input is canceled first, so no key pressed after the session
+/// ended changes the profile. While a cancel or an undo puts rebinds back, the profile raises
+/// <see cref="InputProfile.Changed"/>; calling <see cref="Undo"/>, <see cref="Commit"/> or <see cref="Cancel"/> from a
+/// handler of it then throws.</para>
+/// <para>One session per user, and one per profile: a profile several users share is one set of rebinds, so a session
+/// covers every change made to it, whoever makes it, and no other user can begin one on it until it ends.</para>
 /// </remarks>
 [GlobalClass]
 public sealed partial class InputRebindSession : RefCounted
 {
     private readonly UserState _state;
-    private readonly InputProfile _profile;
-    private readonly Dictionary<string, Entry> _begin;
+    private readonly InputPlayer _runtime;
+    private InputProfile _profile;
+    private Dictionary<string, Entry> _begin;
     private readonly List<Dictionary<string, Entry>> _undo = new();
     private Dictionary<string, Entry> _last;
     private Node _closeWith;
@@ -36,12 +44,22 @@ public sealed partial class InputRebindSession : RefCounted
     /// <summary>For Godot only: a session made this way is already ended.</summary>
     public InputRebindSession() => _ended = true;
 
+    // The open session on each profile: a profile shared by several users has one at a time.
+    private static readonly ConditionalWeakTable<InputProfile, InputRebindSession> OpenOnProfile = new();
+
+    /// <summary>The open session on a profile, whichever user began it, or null.</summary>
+    internal static InputRebindSession OpenOn(InputProfile profile)
+        => profile != null && OpenOnProfile.TryGetValue(profile, out var session) && session.IsOpen ? session : null;
+
     internal InputRebindSession(UserState state, Node closeWith)
     {
         _state = state;
-        _profile = state.Runtime.Profile;
+        _runtime = state.Runtime;
+        _profile = _runtime.Profile;
         _begin = _last = Take(_profile);
         _profile.Changed += OnProfileChanged;
+        _runtime.ProfileReplaced += OnProfileReplaced;
+        OpenOnProfile.AddOrUpdate(_profile, this);
         if (closeWith != null && IsInstanceValid(closeWith))
         {
             _closeWith = closeWith;
@@ -84,6 +102,7 @@ public sealed partial class InputRebindSession : RefCounted
     /// <summary>Takes back the latest change made while the session was open. False when there is none.</summary>
     public bool Undo()
     {
+        ThrowIfRestoring();
         if (!IsOpen || _undo.Count == 0) return false;
         var before = _undo[^1];
         _undo.RemoveAt(_undo.Count - 1);
@@ -94,7 +113,9 @@ public sealed partial class InputRebindSession : RefCounted
     /// <summary>Ends the session, keeping the rebinds. False when it had already ended.</summary>
     public bool Commit()
     {
+        ThrowIfRestoring();
         if (!IsOpen) return false;
+        CancelPendingCapture();
         End(committed: true);
         return true;
     }
@@ -102,9 +123,12 @@ public sealed partial class InputRebindSession : RefCounted
     /// <summary>Ends the session, putting back the rebinds the user had when it began. False when it had already ended.</summary>
     public bool Cancel()
     {
+        ThrowIfRestoring();
         if (!IsOpen) return false;
-        Restore(_begin);
-        End(committed: false);
+        CancelPendingCapture();
+        if (!IsOpen) return false;   // a capture-canceled handler ended it
+        try { Restore(_begin); }
+        finally { End(committed: false); }   // ended even when a Changed handler throws
         return true;
     }
 
@@ -120,6 +144,24 @@ public sealed partial class InputRebindSession : RefCounted
             return false;
         }
         return true;
+    }
+
+    // From the user's close, before its runtime goes: ends it as reading it afterwards would, keeping what was done.
+    internal void EndForClose() => End(committed: true);
+
+    private void OnProfileReplaced() => End(committed: true);
+
+    private void ThrowIfRestoring()
+    {
+        if (_restoring)
+            throw new InvalidOperationException("The rebinding session is putting rebinds back: undo, commit or cancel it after the profile's Changed handlers return.");
+    }
+
+    // A capture still waiting would change the profile after the session ended: canceled first (it raises
+    // RebindCaptureCanceled as usual).
+    private void CancelPendingCapture()
+    {
+        if (IsInstanceValid(_runtime) && _runtime.IsCapturing) _runtime.CancelCapture();
     }
 
     private void OnProfileChanged()
@@ -158,12 +200,21 @@ public sealed partial class InputRebindSession : RefCounted
     {
         if (_ended) return;
         _ended = true;
-        _profile.Changed -= OnProfileChanged;
+        if (_profile != null)
+        {
+            _profile.Changed -= OnProfileChanged;
+            if (OpenOnProfile.TryGetValue(_profile, out var open) && open == this) OpenOnProfile.Remove(_profile);
+        }
+        if (IsInstanceValid(_runtime)) _runtime.ProfileReplaced -= OnProfileReplaced;
         if (_state?.RebindSession == this) _state.RebindSession = null;
         if (_closeWith != null && IsInstanceValid(_closeWith) && _closeWith.IsConnected(Node.SignalName.TreeExiting, _onCloseWithLeaving))
             _closeWith.Disconnect(Node.SignalName.TreeExiting, _onCloseWithLeaving);
         _closeWith = null;
+        // Nothing reads them once ended: let go of the profile and its snapshots.
         _undo.Clear();
+        _undo.TrimExcess();
+        _profile = null;
+        _begin = _last = null;
         EmitSignal(SignalName.Ended, committed);
     }
 

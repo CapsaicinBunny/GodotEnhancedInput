@@ -226,9 +226,17 @@ func _on_back_pressed() -> void:
 
 A session covers the rebinds of the user's profile, not its settings or its [layout](layouts.md). Given a node, it is
 canceled when that node leaves the tree, unless it was committed first; disposing it in C# cancels it too. It ends by
-itself, keeping what was done, when the user closes or another profile replaces the user's (`Profiles.Load`,
-`Profiles.Current = ...`). A user has one open session at a time (`user.Rebinding.Session`); beginning another
-throws in C# and returns null with an error in GDScript. `Ended(committed)` is raised once when it ends.
+itself, keeping what was done, the moment the user closes or another profile replaces the user's (`Profiles.Load`,
+`Profiles.Current = ...`). `Ended(committed)` is raised once when it ends, however it ends.
+
+However it ends, a capture still waiting for a key is canceled first (`RebindCaptureCanceled` is raised), so a key
+pressed after *Back* or *Apply* changes nothing.
+
+A user has one open session at a time (`user.Rebinding.Session`), and so does a profile: users who share one
+`InputProfile` share its rebinds, so a session covers every change made to it, whoever makes it, and another user
+cannot begin a session on it until that one ends. Beginning a second session throws in C# and returns null with an
+error in GDScript. While `Undo()` or `Cancel()` puts rebinds back, the profile raises `Changed`; a handler of it that
+calls `Undo()`, `Commit()` or `Cancel()` gets an `InvalidOperationException`.
 
 The changes reach gameplay as they are made. Pause the game behind the screen, or push a menu context, if a
 half-finished rebind must not drive the player.

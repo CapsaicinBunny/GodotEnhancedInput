@@ -175,6 +175,92 @@ public sealed class RebindSessionTests
     }
 
     [Fact]
+    public void ItEnds_TheMomentTheProfileIsReplacedOrTheUserCloses_WithoutBeingReadAgain()
+    {
+        using var s = new Setup();
+        var session = s.Rebinding.BeginSession();
+        var ends = new List<bool>();
+        session.Ended += committed => ends.Add(committed);
+        var profile = s.User.Profiles.Current;
+        s.User.Profiles.Current = new InputProfile();
+        ends.Should().Equal(true);
+        InputRebindSession.OpenOn(profile).Should().BeNull("it let go of the old profile");
+
+        var next = s.Rebinding.BeginSession();
+        next.Ended += committed => ends.Add(committed);
+        s.User.Close();
+        ends.Should().Equal(true, true);
+    }
+
+    [Fact]
+    public void EndingIt_CancelsAPendingCapture_SoALaterKeyChangesNothing()
+    {
+        foreach (bool commit in new[] { false, true })
+        {
+            using var s = new Setup();
+            var session = s.Rebinding.BeginSession();
+            var canceled = new List<string>();
+            s.Rebinding.RebindCaptureCanceled += id => canceled.Add(id);
+            s.Rebinding.StartCapture("jump_key").Should().BeTrue();
+            if (commit) session.Commit();
+            else session.Cancel();
+            s.Rebinding.IsCapturing.Should().BeFalse();
+            canceled.Should().Equal("jump_key");
+
+            s.User.Feed(Rig.KeyEvent(Key.K, true));
+            s.Rig.Tick();
+            s.KeyOf("jump_key").Should().Be(Key.Space, commit ? "after a commit" : "after a cancel");
+        }
+    }
+
+    [Fact]
+    public void WhileItPutsRebindsBack_UndoCommitAndCancel_Throw()
+    {
+        using var s = new Setup();
+        var session = s.Rebinding.BeginSession();
+        s.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.J));
+        s.Rebinding.Rebind("fire_key", InputSource.ForKey(Key.G));
+        var refused = new List<string>();
+        void Nested()
+        {
+            foreach (var (name, call) in new (string, Func<bool>)[] { ("undo", session.Undo), ("commit", session.Commit), ("cancel", session.Cancel) })
+            {
+                try { call(); }
+                catch (InvalidOperationException) { refused.Add(name); }
+            }
+        }
+        s.User.Profiles.Current.Changed += Nested;
+        session.Undo().Should().BeTrue();
+        refused.Should().Equal("undo", "commit", "cancel");
+        session.IsOpen.Should().BeTrue();
+        s.KeyOf("fire_key").Should().Be(Key.F);
+
+        refused.Clear();
+        session.Cancel().Should().BeTrue();
+        refused.Should().Equal("undo", "commit", "cancel");
+        session.IsOpen.Should().BeFalse();
+        s.KeyOf("jump_key").Should().Be(Key.Space);
+        s.User.Profiles.Current.Changed -= Nested;
+    }
+
+    [Fact]
+    public void UsersSharingAProfile_HaveOneSessionOnItAtATime()
+    {
+        using var s = new Setup();
+        var other = s.Rig.Host.CreateUser(InputRoute.Manual());
+        other.Profiles.Current = s.User.Profiles.Current;
+        var session = s.Rebinding.BeginSession();
+        Assert.Throws<InvalidOperationException>(() => other.Rebinding.BeginSession());
+        other.Profiles.Current.SetOverride("jump_key", InputSource.ForKey(Key.J));   // the other user's change, on the shared profile
+        session.GetChangedSlots().Should().Equal("jump_key");
+        session.Cancel();
+        s.KeyOf("jump_key").Should().Be(Key.Space);
+
+        other.Rebinding.BeginSession().Should().NotBeNull("the first ended");
+        other.Close();
+    }
+
+    [Fact]
     public void DisposingIt_Cancels()
     {
         using var s = new Setup();
