@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Concurrent;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -9,6 +11,10 @@ namespace GodotEnhancedInput;
 /// their named controls; bindings read them with <see cref="SourceKind.DeviceControl"/> sources
 /// ("deviceType / control"). Devices are routed to players like joypads: to the player they are
 /// assigned to, or to players that take unowned devices.
+/// <para>Every member is called on the main thread, and the protected methods that register devices and write
+/// controls must be called from it too (from <see cref="Poll"/>, <see cref="HandleEvent"/> or another main-thread
+/// callback). A backend that reads hardware on a thread of its own hands its readings over with <see cref="Post"/>.
+/// See the backend contract in the docs (backends.md) for timing, units, identity and teardown.</para>
 /// </summary>
 public abstract class InputBackend
 {
@@ -26,6 +32,32 @@ public abstract class InputBackend
 
     /// <summary>Called every tick before the players are evaluated: read the hardware and write control values.</summary>
     public virtual void Poll(double delta) { }
+
+    private readonly ConcurrentQueue<Action> _posted = new();
+
+    /// <summary>
+    /// Hands work to the main thread: <paramref name="write"/> runs there when the host next polls this backend, just
+    /// before <see cref="Poll"/>, in the order posted. Safe from any thread: a backend reading hardware on a thread of
+    /// its own posts what it read (<c>Post(() =&gt; SetControl(...))</c>) instead of writing from that thread. A failing
+    /// action is reported and the others still run. What is still waiting when the backend is removed is dropped.
+    /// </summary>
+    protected void Post(Action write)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        _posted.Enqueue(write);
+    }
+
+    // On the main thread, before Poll: what was posted until now (an action that posts again runs at the next poll).
+    internal void RunPosted()
+    {
+        for (int count = _posted.Count; count > 0 && System != null && _posted.TryDequeue(out var write); count--)
+        {
+            try { write(); }
+            catch (Exception e) { GD.PushError($"[GodotEnhancedInput] backend {Name}: a posted action failed: {e}"); }
+        }
+    }
+
+    internal void DropPosted() => _posted.Clear();
 
     /// <summary>
     /// Offered every input event the system receives, before the players see it (once per event): a backend whose
@@ -65,6 +97,16 @@ public abstract class InputBackend
     protected InputDeviceInfo AddDevice(string deviceType, int index, string name, string guid = null)
         => System?.RegisterCustomDevice(this, deviceType, index, name, guid);
 
+    /// <summary>
+    /// Says what one of this backend's devices has: <see cref="ControllerFeatures.Rumble"/> (or trigger or HD rumble),
+    /// <see cref="ControllerFeatures.Light"/>, <see cref="ControllerFeatures.MotionSensors"/> and the rest, as
+    /// <see cref="InputDeviceInfo.HardwareFeatures"/>, <see cref="InputDeviceInfo.CanVibrate"/>,
+    /// <see cref="InputDeviceInfo.HasLight"/> and <see cref="InputDeviceInfo.HasMotionSensors"/> report them. Call it
+    /// after <see cref="AddDevice"/>; a backend device has none until then.
+    /// </summary>
+    protected void SetDeviceFeatures(string deviceType, int index, ControllerFeatures features)
+        => System?.SetCustomDeviceFeatures(this, deviceType, index, features);
+
     /// <summary>Marks a device as disconnected and releases its controls.</summary>
     protected void RemoveDevice(string deviceType, int index) => System?.UnregisterCustomDevice(this, deviceType, index);
 
@@ -79,6 +121,20 @@ public abstract class InputBackend
     /// <summary>Sets a control of one of this backend's devices (up to four components).</summary>
     protected void SetControl(string deviceType, int index, string control, Vector4 value)
         => System?.SetDeviceControl(this, deviceType, index, control, value, tracked: false);
+
+    /// <summary>
+    /// Sets a control with the moment the hardware reported the change: <paramref name="timestampUsec"/> in
+    /// microseconds on Godot's monotonic clock (<see cref="Time.GetTicksUsec"/>). A user that places changes by their
+    /// arrival (<c>UseEventTimes</c>, on unless the host is ticked manually) places it within the tick at that moment instead
+    /// of at the moment it was written: a press and a release read in one poll keep the time between them. A moment
+    /// before the tick's start counts as its start; 0 is the same as no timestamp.
+    /// </summary>
+    protected void SetControl(string deviceType, int index, string control, Vector4 value, ulong timestampUsec)
+        => System?.SetDeviceControl(this, deviceType, index, control, value, tracked: false, timestampUsec);
+
+    /// <inheritdoc cref="SetControl(string, int, string, Vector4, ulong)"/>
+    protected void SetControl(string deviceType, int index, string control, float value, ulong timestampUsec)
+        => SetControl(deviceType, index, control, new Vector4(value, 0f, 0f, 0f), timestampUsec);
 
     /// <summary>
     /// Sets a tracked quantity — a pose's position or rotation, a gaze point: while it has a value it

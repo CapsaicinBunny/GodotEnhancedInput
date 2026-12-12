@@ -186,7 +186,7 @@ public sealed partial class RawInputState
             queue.BasePayload = payloadBefore;
         }
         queue.BaseRun = 0;
-        queue.Push(value, ++_sequence, NextGroup(), Clock(), FractionOverride, cancel, present, payload);
+        queue.Push(value, ++_sequence, NextGroup(), ArrivalOverride != 0 ? ArrivalOverride : Clock(), FractionOverride, cancel, present, payload);
         if (!queue.Active) { queue.Active = true; _active.Add(queue); }
     }
 

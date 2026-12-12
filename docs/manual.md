@@ -8,6 +8,7 @@
 ## Actions and bindings
 
 - [Sources and devices](sources-and-devices.md)
+- [Writing a backend](backends.md)
 - [Structured values](structured-values.md)
 - [Modifiers](modifiers.md)
 - [Triggers](triggers.md)

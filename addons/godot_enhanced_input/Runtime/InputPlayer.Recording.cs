@@ -125,12 +125,25 @@ internal partial class InputPlayer
     /// A backend device control reaching this player: ignored during a replay, recorded while recording,
     /// like every other input.
     /// </summary>
-    internal void ReceiveDeviceControl(in SourceKey key, Vector4 value, bool tracked = false)
+    internal void ReceiveDeviceControl(in SourceKey key, Vector4 value, bool tracked = false, ulong arrivedUsec = 0)
     {
         if (LiveInputBlocked) return;
-        if (_recording != null) PendingRecordingInputs.Add(new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = key.Name, Device = key.Device, Value = value, Tracked = tracked, Stamp = Raw.Clock() });
+        if (_recording != null) PendingRecordingInputs.Add(new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = key.Name, Device = key.Device, Value = value, Tracked = tracked, Stamp = arrivedUsec != 0 ? arrivedUsec : Raw.Clock() });
         if (tracked) Raw.MarkTracked(key);
-        Raw.Set(key, value);
+        if (arrivedUsec == 0) Raw.Set(key, value);
+        else
+        {
+            // The hardware's own moment: placed within the tick by it, and the sample stamped with it.
+            ulong stamp = Raw.StampOverride;
+            Raw.ArrivalOverride = arrivedUsec;
+            Raw.StampOverride = arrivedUsec;
+            try { Raw.Set(key, value); }
+            finally
+            {
+                Raw.ArrivalOverride = 0;
+                Raw.StampOverride = stamp;
+            }
+        }
         if (!tracked) TrackCustomDevice(key, value);
     }
 
