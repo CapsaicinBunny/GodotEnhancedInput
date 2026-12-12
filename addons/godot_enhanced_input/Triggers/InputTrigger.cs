@@ -356,7 +356,9 @@ public abstract partial class InputTrigger : Resource
     /// nothing to show; it is then left out of <see cref="InputUser.GetTriggerProgress(EnhancedInputAction)"/>.
     /// The memory is a copy of the trigger's own, so writing to its fields changes nothing the evaluator keeps; its
     /// <see cref="TriggerMemory.Custom"/> state is the trigger's own object, though, shared by reference: read it with
-    /// <see cref="TriggerMemory.TryGetCustom{T}"/> and change nothing in it.
+    /// <see cref="TriggerMemory.TryGetCustom{T}"/> and change nothing in it. Reading progress again from here (of
+    /// any action) works and leaves the outer read alone; an exception reaches the caller of
+    /// <see cref="InputUser.GetTriggerProgress(EnhancedInputAction)"/>.
     /// </summary>
     public virtual bool TryGetProgress(in TriggerContext context, out TriggerProgress progress)
     {

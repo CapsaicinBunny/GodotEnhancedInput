@@ -15,6 +15,21 @@ internal partial class InputPlayer
     internal void CollectTriggerProgress(EnhancedInputAction action, List<TriggerProgress> into)
     {
         if (action == null) return;
+        // A custom TryGetProgress that reads progress again (any action's) gets a walk of its own: it allocates, the
+        // outer read does not, and neither disturbs the other.
+        var walk = _progressWalk.Busy ? new ProgressWalk() : _progressWalk;
+        walk.Busy = true;
+        try { Collect(action, into, walk); }
+        finally
+        {
+            walk.Busy = false;
+            walk.Groups.Clear();
+            walk.Memory.Reset();   // hold no trigger's state past the read, also when one throws
+        }
+    }
+
+    private void Collect(EnhancedInputAction action, List<TriggerProgress> into, ProgressWalk walk)
+    {
         if (_programs.TryGetValue(action, out var program))
             for (int i = 0; i < program.Bindings.Count; i++)
             {
@@ -24,7 +39,7 @@ internal partial class InputPlayer
                 var memory = compiled.Index < memories.Length ? memories[compiled.Index] : null;
                 // A binding not evaluated since it was compiled (or since it changed) has a fresh memory coming.
                 var triggerMemories = memory != null && memory.Matches(compiled) ? memory.Triggers : null;
-                CollectProgress(compiled.Triggers, triggerMemories, compiled.Binding, compiled.Entry.Context, action, into);
+                CollectProgress(compiled.Triggers, triggerMemories, compiled.Binding, compiled.Entry.Context, action, into, walk);
             }
 
         var actionTriggers = ActionTriggers(action);
@@ -36,17 +51,23 @@ internal partial class InputPlayer
             for (int i = 0; same && i < entries.Length; i++) same = ReferenceEquals(entries[i], actionTriggers[i]);
             if (same) actionMemories = state.TriggerMemories;
         }
-        CollectProgress(actionTriggers, actionMemories, null, null, action, into);
+        CollectProgress(actionTriggers, actionMemories, null, null, action, into, walk);
     }
 
     // The groups being walked, outermost first: a group met again inside itself is a cycle, and is cut there as evaluation
     // cuts it. A scratch memory each trigger reads a copy of its own memory from, so a custom TryGetProgress that writes
     // to the memory changes nothing the evaluator keeps (Custom is shared by reference: see InputTrigger.TryGetProgress).
-    private readonly List<TriggerGroup> _progressGroups = new();
-    private readonly TriggerMemory _progressMemory = new();
+    private sealed class ProgressWalk
+    {
+        public readonly List<TriggerGroup> Groups = new();
+        public readonly TriggerMemory Memory = new();
+        public bool Busy;
+    }
+
+    private readonly ProgressWalk _progressWalk = new();
 
     private void CollectProgress(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, ActionBinding binding,
-        EnhancedInputMappingContext context, EnhancedInputAction action, List<TriggerProgress> into)
+        EnhancedInputMappingContext context, EnhancedInputAction action, List<TriggerProgress> into, ProgressWalk walk)
     {
         if (triggers == null) return;
         for (int i = 0; i < triggers.Count; i++)
@@ -57,25 +78,27 @@ internal partial class InputPlayer
             var live = memories != null && i < memories.Count ? memories[i] : null;
             if (trigger is TriggerGroup group)
             {
-                if (_progressGroups.Contains(group)) continue;
-                _progressGroups.Add(group);
+                if (walk.Groups.Contains(group)) continue;
+                walk.Groups.Add(group);
                 try
                 {
                     if (TriggerGroup.TryGetChildren(live, out var children, out var childMemories))
-                        CollectProgress(children, childMemories, binding, context, action, into);
+                        CollectProgress(children, childMemories, binding, context, action, into, walk);
                     else if (group.Triggers is { } inside)
-                        CollectProgress(inside, null, binding, context, action, into);
+                        CollectProgress(inside, null, binding, context, action, into, walk);
                 }
-                finally { _progressGroups.RemoveAt(_progressGroups.Count - 1); }
+                finally { walk.Groups.RemoveAt(walk.Groups.Count - 1); }
                 continue;
             }
-            var memory = _progressMemory;
+            var memory = walk.Memory;
             if (live != null) memory.CopyFrom(live);
             else memory.Reset();
             var read = new TriggerContext(Vector4.Zero, action.ValueKind, 0.0, this, memory, action);
-            bool shown = trigger.TryGetProgress(read, out var progress);
+            bool shown;
+            TriggerProgress progress;
+            try { shown = trigger.TryGetProgress(read, out progress); }
+            finally { memory.Custom = null; }   // hold no trigger's state past the read
             var phase = memory.LastPhase;
-            memory.Custom = null;   // hold no trigger's state past the read
             if (shown) into.Add(progress.For(trigger, binding, context, phase));
         }
     }

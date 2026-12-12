@@ -333,6 +333,30 @@ public sealed class TriggerProgressTests
     }
 
     [Fact]
+    public void ACustomTriggerThatThrows_OrReadsProgressAgain_LeavesTheReaderSound()
+    {
+        var hold = new HoldTrigger { HoldSeconds = 1f };
+        var other = Make.Action("progress_reentrant_other");
+        var reader = new ReadingTrigger();
+        var action = Make.Action("progress_reentrant");
+        using var rig = new UserRig().Add(Make.Context("progress_reentrant",
+            Make.Bind(action, Key.Space, TriggerGroup.Of(TriggerGroupMode.All, reader, hold)),
+            Make.Bind(other, Key.Space, TriggerGroup.Of(TriggerGroupMode.All, new HoldTrigger { HoldSeconds = 2f }))));
+        rig.Tick();
+        rig.User.Feed(Rig.KeyEvent(Key.Space, true));
+        rig.Tick(30);
+        reader.Read = () => rig.User.GetTriggerProgress(other);
+        var all = rig.User.GetTriggerProgress(action);
+        all.Select(p => p.Trigger).Should().Equal(reader, hold);   // the inner read did not cut the outer walk
+        reader.Inner.Should().ContainSingle().Which.Duration.Should().BeApproximately(2.0, 1e-6);
+
+        reader.Read = () => throw new InvalidOperationException("a custom trigger failed");
+        Assert.Throws<InvalidOperationException>(() => rig.User.GetTriggerProgress(action));
+        reader.Read = null;
+        rig.User.GetTriggerProgress(action).Should().HaveCount(2, "the next read starts clean");
+    }
+
+    [Fact]
     public void TheFillingOverload_AllocatesNothing_OnceWarm()
     {
         var action = Make.Action("progress_alloc");
@@ -384,6 +408,19 @@ public sealed class TriggerProgressTests
             context.Memory.Count = 1000;
             context.Memory.Timer = 99;
             return shown;
+        }
+    }
+
+    /// <summary>Shows progress after running <see cref="Read"/>: a read of other progress, or a failure.</summary>
+    public partial class ReadingTrigger : CountingTrigger
+    {
+        public Func<IReadOnlyList<TriggerProgress>> Read;
+        public IReadOnlyList<TriggerProgress> Inner;
+
+        public override bool TryGetProgress(in TriggerContext context, out TriggerProgress progress)
+        {
+            if (Read != null) Inner = Read();
+            return base.TryGetProgress(context, out progress);
         }
     }
 }
