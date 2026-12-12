@@ -30,11 +30,13 @@ target the same revision. Describe editor workflows and language-specific extens
 points in prose when the same operation cannot be shown in both languages.
 
 In the GitHub repository, set **Settings → Pages → Build and deployment → Source** to **GitHub
-Actions**. The Documentation workflow builds previews for pull requests to `main`. A successful
-**Release addon** run rebuilds and publishes every version-aware tag with a matching plugin version.
-This covers manually dispatched releases as well as releases started by pushing a tag.
+Actions**. The Documentation workflow checks that the docs build for pull requests to `main`, without
+deploying them. Pushing a `v*` tag publishes the site; so does running the workflow by hand on `main`,
+for example to publish a tag whose run was missed.
 
-Each tagged edition has a stable path, such as `versions/v0.2.0/` or `versions/v0.2.0-rc.1/`.
-The site root serves the newest stable edition, or the newest prerelease when no stable edition
-exists. The selector opens the equivalent page in the chosen edition when available and that
-edition's home otherwise. Local and pull-request builds show a **Preview** label.
+The site publishes every stable release, and the newest prerelease while it is newer than the newest
+stable release. Older prereleases are not published. Each edition has a stable path, such as
+`versions/v0.2.0/` or `versions/v0.3.0-alpha.2/`. The site root serves the newest stable edition, or
+the newest prerelease when no stable edition exists. The version menu opens the equivalent page in the
+chosen edition when available and that edition's home otherwise. Local and pull-request builds show a
+**Preview** label.

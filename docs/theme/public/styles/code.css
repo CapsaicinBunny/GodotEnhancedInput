@@ -1,0 +1,56 @@
+/* ============================================================
+   12. CODE BLOCKS
+   ============================================================ */
+
+:root article pre,
+:root[data-bs-theme="dark"] article pre {
+  margin-block: 1rem 1.25rem;
+  padding: 1rem 1.125rem;
+
+  background-color: var(--code-background);
+  color: var(--code-foreground);
+
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius);
+
+  font-family: var(--docs-font-mono);
+  font-size: 0.875rem;
+  line-height: 1.65;
+  font-weight: 400;
+  font-variant-ligatures: none;
+  max-width: 100%;
+
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+  tab-size: 4;
+}
+
+:root article pre > code,
+:root article pre > code.hljs,
+:root[data-bs-theme="dark"] article pre > code,
+:root[data-bs-theme="dark"] article pre > code.hljs {
+  display: block;
+
+  margin: 0;
+  padding: 0;
+
+  background: transparent !important;
+  color: var(--code-foreground);
+
+  border: none;
+  border-radius: 0;
+
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+
+  white-space: inherit;
+  overflow-wrap: normal;
+  word-break: normal;
+  overflow: visible;
+}

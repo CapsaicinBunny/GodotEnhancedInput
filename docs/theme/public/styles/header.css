@@ -1,0 +1,267 @@
+/* ============================================================
+   05. HEADER
+   Two rows (scripts/navigation/header.js): brand, version and
+   icon buttons; then the sections and the search box.
+   ============================================================ */
+
+body > header.gei-header {
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+  display: block;
+  height: auto;
+  background: var(--docs-navbar-bg);
+  border-bottom: 1px solid var(--docs-border);
+}
+
+.gei-header-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: var(--docs-layout-max-width);
+  margin-inline: auto;
+  padding-inline: var(--docs-page-gutter);
+}
+
+.gei-header-top > .gei-header-row {
+  min-height: 3.5rem;
+}
+
+.gei-header-bottom {
+  border-top: 1px solid var(--docs-border);
+}
+
+.gei-header-bottom > .gei-header-row {
+  align-items: stretch;
+  gap: 1.5rem;
+  min-height: 2.75rem;
+}
+
+/* Icon buttons: the menu toggle, the sidebar's buttons and DocFX's icon links */
+
+.gei-nav-toggle,
+.gei-icon-button,
+.gei-header #navbar form.icons .btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--docs-radius);
+  background: transparent;
+  color: var(--docs-navbar-text);
+  font-size: 1.1rem;
+  line-height: 1;
+  transition:
+    background-color var(--docs-transition),
+    color var(--docs-transition);
+}
+
+.gei-nav-toggle {
+  margin-inline-start: -0.5rem;
+  font-size: 1.35rem;
+}
+
+.gei-nav-toggle[hidden] {
+  display: none;
+}
+
+:is(.gei-nav-toggle, .gei-icon-button, .gei-header #navbar form.icons .btn):hover {
+  background: var(--docs-surface-hover);
+  color: var(--docs-accent);
+}
+
+/* Brand */
+
+.gei-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  color: var(--docs-heading);
+  text-decoration: none;
+}
+
+.gei-brand:hover {
+  color: var(--docs-heading);
+}
+
+.gei-brand:hover .gei-brand-name {
+  color: var(--docs-accent);
+}
+
+.gei-brand #logo {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+}
+
+.gei-brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.gei-brand-name {
+  overflow: hidden;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gei-brand-tagline {
+  color: var(--docs-text-muted);
+  font-size: 0.75rem;
+}
+
+.gei-version-slot {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-inline-start: 0.5rem;
+}
+
+/* DocFX's #navbar: its section dropdowns give way to the section row; keep the icons */
+
+.gei-header-tools {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.gei-header #navbar {
+  display: flex;
+  align-items: center;
+}
+
+.gei-header #navbar > .navbar-nav {
+  display: none;
+}
+
+.gei-header #navbar form.icons {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  margin: 0;
+}
+
+.gei-header #navbar form.icons .dropdown-toggle::after {
+  display: none;
+}
+
+/* Sections */
+
+.gei-sections {
+  display: flex;
+  flex: none;
+  gap: 1.5rem;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.gei-section-link {
+  display: flex;
+  align-items: center;
+  border-block: 2px solid transparent;
+  color: var(--docs-navbar-text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.gei-section-link:hover {
+  color: var(--docs-accent);
+}
+
+.gei-section-link[aria-current] {
+  border-block-end-color: var(--docs-accent);
+  color: var(--docs-accent);
+  font-weight: 600;
+}
+
+/* Search */
+
+.gei-header .gei-search {
+  position: relative;
+  display: flex;
+  flex: 0 1 22rem;
+  align-items: center;
+  min-width: 7rem;
+  margin: 0 0 0 auto;
+  padding: 0;
+}
+
+.gei-search > .bi-search {
+  position: absolute;
+  inset-inline-start: 0.7rem;
+  color: var(--docs-text-muted);
+  font-size: 0.875rem;
+  pointer-events: none;
+}
+
+.gei-header .gei-search #search-query {
+  width: 100%;
+  height: 2.125rem;
+  margin: 0;
+  padding-block: 0;
+  padding-inline: 2.1rem 4.25rem;
+  background: var(--docs-background);
+}
+
+.gei-search-key {
+  position: absolute;
+  inset-inline-end: 0.45rem;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius-sm);
+  background: var(--docs-surface);
+  box-shadow: none;
+  color: var(--docs-text-muted);
+  font-family: var(--docs-font-family);
+  font-size: 0.6875rem;
+  pointer-events: none;
+}
+
+.gei-search:focus-within .gei-search-key,
+.gei-search:has(#search-query:not(:placeholder-shown)) .gei-search-key {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .gei-brand-tagline,
+  .gei-search-key {
+    display: none;
+  }
+
+  .gei-brand-name {
+    font-size: 1rem;
+  }
+
+  .gei-header-bottom > .gei-header-row {
+    gap: 1rem;
+  }
+
+  .gei-header .gei-search #search-query {
+    padding-inline-end: 0.75rem;
+  }
+}
+
+/* On phones the logo alone leads home; leave the room to the version menu, icons, sections and search. */
+@media (max-width: 575.98px) {
+  .gei-section-home,
+  .gei-brand-text {
+    display: none;
+  }
+
+  .gei-version-slot {
+    margin-inline-start: 0;
+  }
+}

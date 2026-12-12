@@ -1,0 +1,55 @@
+/* ============================================================
+   30. ARTICLE OUTLINE
+   DocFX's "In this article" (#affix) in the right-hand column;
+   scripts/navigation/article-outline.js marks the current section.
+   ============================================================ */
+
+main.gei-doc-layout #affix {
+  padding-inline-start: 0.85rem;
+  border-inline-start: 1px solid var(--docs-border);
+  font-size: 0.8125rem;
+}
+
+main.gei-doc-layout #affix > h5 {
+  margin-bottom: 0.5rem;
+  padding-bottom: 0;
+  border: 0 !important;
+  color: var(--docs-text-muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+main.gei-doc-layout #affix ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+main.gei-doc-layout #affix li > a {
+  display: block;
+  margin-inline-start: calc(-0.85rem - 1px);
+  padding-block: 0.2rem;
+  padding-inline: calc(0.85rem - 1px) 0;
+  border-inline-start: 2px solid transparent;
+  color: var(--docs-text-secondary) !important;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+main.gei-doc-layout #affix li > a.link-secondary {
+  padding-inline-start: 1.6rem;
+  color: var(--docs-text-muted) !important;
+}
+
+main.gei-doc-layout #affix li > a:hover {
+  color: var(--docs-heading) !important;
+}
+
+main.gei-doc-layout #affix li > a.gei-outline-active {
+  border-inline-start-color: var(--docs-accent);
+  color: var(--docs-accent) !important;
+  font-weight: 600;
+}

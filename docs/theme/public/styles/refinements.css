@@ -1,0 +1,165 @@
+/* ============================================================
+   27. MEMBER AND CODE TOOL REFINEMENTS
+   ============================================================ */
+.gei-member-disclosure > summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--docs-heading);
+}
+.gei-member-disclosure[open] > summary {
+  margin-bottom: 1rem;
+}
+article .gei-member-table td:nth-child(2) {
+  width: 18%;
+  font-family: var(--docs-font-mono);
+  font-size: 0.82rem;
+  color: var(--code-type);
+}
+article .gei-member-table td:nth-child(3) {
+  width: 28%;
+  overflow-wrap: anywhere;
+}
+article .gei-member-table {
+  min-width: 42rem;
+}
+.gei-member-controls select {
+  flex: 0 1 10rem;
+}
+article a.gei-back-index::before {
+  content: attr(data-label);
+}
+article a.gei-back-index {
+  float: inline-end;
+  font-size: 0.75rem;
+  font-weight: 400;
+  margin-inline: 0.75rem;
+}
+.gei-tab-tools {
+  margin-inline-start: auto;
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+  list-style: none;
+}
+.gei-signature {
+  position: relative;
+  min-width: 0;
+}
+:root article .gei-signature > pre,
+:root[data-bs-theme="dark"] article .gei-signature > pre {
+  padding-inline-end: 5.5rem;
+}
+.gei-signature-tools {
+  position: absolute;
+  inset-inline-end: 0.5rem;
+  top: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.gei-signature-tools .gei-code-status,
+.gei-tab-tools .gei-code-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+article table.gei-parameter-table {
+  font-size: 0.875rem;
+}
+article .gei-parameter-table td:first-child {
+  width: 20%;
+}
+article .gei-parameter-table td:nth-child(2) {
+  width: 24%;
+}
+article .gei-parameter-table td > p {
+  margin-bottom: 0.25rem;
+}
+/* Keep native search ranking and pagination; style results only. */
+.search-results {
+  max-width: 1100px;
+  margin-inline: auto;
+}
+.search-results a {
+  color: var(--docs-accent);
+  text-decoration: none;
+}
+.search-results a:hover {
+  text-decoration: underline;
+}
+.search-results h2,
+.search-results h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+.search-results p {
+  line-height: 1.55;
+}
+.search-results .text-success {
+  color: var(--docs-text-muted) !important;
+}
+@media print {
+  .gei-tab-tools,
+  .gei-signature-tools,
+  .gei-back-index {
+    display: none !important;
+  }
+}
+/* Hide native copy controls where custom controls exist. */
+article pre[data-gei-tools] .code-action {
+  display: none !important;
+}
+/* Unified screen-only tab toolbar. Leave print tablists unchanged. */
+.tabGroup[data-gei-tabs="true"] {
+  position: relative;
+}
+.tabGroup[data-gei-tabs="true"] > .nav-tabs.d-print-none {
+  padding-inline-end: 6rem;
+  min-height: 2.75rem;
+}
+.tabGroup[data-gei-tabs="true"] > .gei-tab-tools {
+  position: absolute;
+  inset-block-start: 0.35rem;
+  inset-inline-end: 0.5rem;
+  margin: 0;
+  padding: 0;
+  font-size: 0.78rem;
+}
+@media print {
+  .tabGroup[data-gei-tabs="true"] > .gei-tab-tools {
+    display: none !important;
+  }
+}
+/* The namespace landing page links to the generated API categories. */
+article[data-uid="GodotEnhancedInput"] > h3,
+article[data-uid="GodotEnhancedInput"] > .jumplist {
+  display: none;
+}
+
+/* The host guide precedes the generated member reference. */
+article[data-uid="GodotEnhancedInput.EnhancedInput"] > .typelist.inheritance,
+article[data-uid="GodotEnhancedInput.EnhancedInput"] > .typelist.implements,
+article[data-uid="GodotEnhancedInput.EnhancedInput"] > h1 > .header-action {
+  display: none;
+}
+
+.gei-inherited-members,
+.gei-api-signature {
+  margin-block: 0.75rem;
+}
+
+.gei-inherited-members > summary,
+.gei-api-signature > summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.gei-inherited-members > dl,
+.gei-api-signature > .codewrapper {
+  margin-block-start: 0.5rem;
+}

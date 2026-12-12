@@ -1,0 +1,280 @@
+/* ============================================================
+   01. LIGHT THEME
+   ============================================================ */
+
+:root {
+  color-scheme: light;
+
+  /* Typography */
+
+  --docs-font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --docs-font-mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+
+  --docs-font-size: 1rem;
+  --docs-line-height: 1.65;
+
+  /* Surfaces */
+
+  --docs-background: #ffffff;
+  --docs-surface: #f6f8fa;
+  --docs-surface-secondary: #eef1f5;
+  --docs-surface-hover: #e9edf2;
+  --docs-surface-active: #eaf2fc;
+
+  /* Text */
+
+  --docs-text: #24292f;
+  --docs-text-secondary: #57606a;
+  --docs-text-muted: #656d76;
+  --docs-heading: #17212b;
+
+  /* Borders */
+
+  --docs-border: #dce2e8;
+  --docs-border-strong: #b8c2cc;
+
+  /* Accent */
+
+  --docs-accent: #2465aa;
+  --docs-accent-hover: #174b83;
+  --docs-accent-rgb: 36, 101, 170;
+  --docs-accent-hover-rgb: 23, 75, 131;
+
+  /* Navigation */
+
+  --docs-navbar-bg: #f6f8fa;
+  --docs-navbar-text: #364152;
+  --docs-navbar-active: #2465aa;
+
+  /* Inline code */
+
+  --docs-inline-bg: #eef1f5;
+  --docs-inline-color: #344b64;
+
+  /* Code blocks */
+
+  --code-background: #f8fafc;
+  --code-foreground: #24292f;
+
+  --code-keyword: #a626a4;
+  --code-type: #00796b;
+  --code-function: #005cc5;
+  --code-string: #187633;
+  --code-number: #b54708;
+  --code-operator: #005cc5;
+  --code-comment: #68717d;
+  --code-variable: #24292f;
+  --code-meta: #953800;
+  --code-property: #005cc5;
+  --code-control-flow: #af285e;
+
+  /* Tables */
+
+  --docs-table-header: #f1f4f7;
+  --docs-table-stripe: #f8fafb;
+
+  /* Callouts */
+
+  --docs-note-bg: #edf5ff;
+  --docs-note-accent: #2465aa;
+  --docs-note-border: #c8def5;
+
+  --docs-tip-bg: #eff8f1;
+  --docs-tip-accent: #237b45;
+  --docs-tip-border: #c7e4d1;
+
+  --docs-warning-bg: #fff8e8;
+  --docs-warning-accent: #925b12;
+  --docs-warning-border: #efdfb5;
+
+  --docs-important-bg: #fff0f2;
+  --docs-important-accent: #b42348;
+  --docs-important-border: #f0c8d2;
+
+  --docs-caution-bg: #fff1ed;
+  --docs-caution-accent: #b93822;
+  --docs-caution-border: #efc9bf;
+
+  /* Geometry */
+
+  --docs-radius-sm: 4px;
+  --docs-radius: 6px;
+  --docs-radius-lg: 8px;
+  --docs-transition: 120ms ease;
+}
+
+/* ============================================================
+   02. DARK THEME
+   ============================================================ */
+
+:root[data-bs-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+
+  --docs-background: #111820;
+  --docs-surface: #19222d;
+  --docs-surface-secondary: #202a35;
+  --docs-surface-hover: #293542;
+  --docs-surface-active: #23374b;
+
+  /* Text */
+
+  --docs-text: #e6edf3;
+  --docs-text-secondary: #b0bbc7;
+  --docs-text-muted: #9daab8;
+  --docs-heading: #edf3f9;
+
+  /* Borders */
+
+  --docs-border: #303c49;
+  --docs-border-strong: #465666;
+
+  /* Accent */
+
+  --docs-accent: #86bfff;
+  --docs-accent-hover: #b6d8ff;
+  --docs-accent-rgb: 134, 191, 255;
+  --docs-accent-hover-rgb: 182, 216, 255;
+
+  /* Navigation */
+
+  --docs-navbar-bg: #19222d;
+  --docs-navbar-text: #c6d0db;
+  --docs-navbar-active: #86bfff;
+
+  /* Inline code */
+
+  --docs-inline-bg: #263442;
+  --docs-inline-color: #c3d9ef;
+
+  /* Code blocks */
+
+  --code-background: #161e28;
+  --code-foreground: #e6edf3;
+
+  --code-keyword: #c792ea;
+  --code-type: #80cbc4;
+  --code-function: #82aaff;
+  --code-string: #c3e88d;
+  --code-number: #f78c6c;
+  --code-operator: #89ddff;
+  --code-comment: #8999ac;
+  --code-variable: #e6edf3;
+  --code-meta: #ffcb6b;
+  --code-property: #82aaff;
+  --code-control-flow: #f0719e;
+
+  /* Tables */
+
+  --docs-table-header: #202a35;
+  --docs-table-stripe: #161f29;
+
+  /* Callouts */
+
+  --docs-note-bg: #172a3a;
+  --docs-note-accent: #8cc7ff;
+  --docs-note-border: #2b455e;
+
+  --docs-tip-bg: #172b24;
+  --docs-tip-accent: #80cda0;
+  --docs-tip-border: #2b4939;
+
+  --docs-warning-bg: #30291d;
+  --docs-warning-accent: #f3cc79;
+  --docs-warning-border: #51442b;
+
+  --docs-important-bg: #30222d;
+  --docs-important-accent: #ffa7bc;
+  --docs-important-border: #533445;
+
+  --docs-caution-bg: #32241f;
+  --docs-caution-accent: #ffa58f;
+  --docs-caution-border: #593b32;
+}
+
+/* ============================================================
+   03. BOOTSTRAP THEME INTEGRATION
+   ============================================================ */
+
+:root,
+:root[data-bs-theme="dark"] {
+  --bs-font-sans-serif: var(--docs-font-family);
+  --bs-font-monospace: var(--docs-font-mono);
+
+  --bs-body-font-family: var(--docs-font-family);
+  --bs-body-font-size: var(--docs-font-size);
+  --bs-body-line-height: var(--docs-line-height);
+
+  --bs-body-bg: var(--docs-background);
+  --bs-body-color: var(--docs-text);
+
+  --bs-emphasis-color: var(--docs-heading);
+  --bs-heading-color: var(--docs-heading);
+
+  --bs-secondary-color: var(--docs-text-secondary);
+  --bs-tertiary-color: var(--docs-text-muted);
+
+  --bs-secondary-bg: var(--docs-surface);
+  --bs-tertiary-bg: var(--docs-surface-secondary);
+
+  --bs-border-color: var(--docs-border);
+  --bs-border-radius: var(--docs-radius);
+  --bs-border-radius-sm: var(--docs-radius-sm);
+  --bs-border-radius-lg: var(--docs-radius-lg);
+
+  --bs-primary: var(--docs-accent);
+  --bs-primary-rgb: var(--docs-accent-rgb);
+
+  --bs-link-color: var(--docs-accent);
+  --bs-link-color-rgb: var(--docs-accent-rgb);
+
+  --bs-link-hover-color: var(--docs-accent-hover);
+  --bs-link-hover-color-rgb: var(--docs-accent-hover-rgb);
+
+  --bs-code-color: var(--docs-inline-color);
+
+  --bs-focus-ring-color: rgba(var(--docs-accent-rgb), 0.25);
+}
+
+:root {
+  --bs-body-bg-rgb: 255, 255, 255;
+  --bs-body-color-rgb: 36, 41, 47;
+  --bs-emphasis-color-rgb: 23, 33, 43;
+  --bs-secondary-bg-rgb: 246, 248, 250;
+  --bs-tertiary-bg-rgb: 238, 241, 245;
+}
+
+:root[data-bs-theme="dark"] {
+  --bs-body-bg-rgb: 17, 24, 32;
+  --bs-body-color-rgb: 230, 237, 243;
+  --bs-emphasis-color-rgb: 237, 243, 249;
+  --bs-secondary-bg-rgb: 25, 34, 45;
+  --bs-tertiary-bg-rgb: 32, 42, 53;
+}
+
+/* Layout. --docs-header-height is replaced at runtime by the header's measured height. */
+
+:root {
+  --docs-header-height: 6.25rem;
+
+  --docs-sidebar-width: 280px;
+  --docs-sidebar-min-width: 220px;
+  --docs-sidebar-max-width: 380px;
+  --docs-outline-width: 220px;
+
+  --docs-content-max-width: 1100px;
+  --docs-layout-max-width: 1920px;
+  --docs-layout-gap: 2rem;
+  --docs-page-gutter: 1.5rem;
+
+  --docs-anchor-offset: calc(var(--docs-header-height) + 1rem);
+}
+
+@media (max-width: 767.98px) {
+  :root {
+    --docs-layout-gap: 1rem;
+    --docs-page-gutter: 1rem;
+  }
+}

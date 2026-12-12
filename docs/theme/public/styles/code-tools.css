@@ -1,0 +1,209 @@
+/* ============================================================
+   14. LANGUAGE TABS
+   ============================================================ */
+
+.tabGroup {
+  margin-block: 1rem 1.5rem;
+  background-color: var(--code-background);
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius-lg);
+  min-width: 0;
+}
+
+/* Preserve DocFX's native visibility handling. */
+
+.tabGroup [hidden] {
+  display: none !important;
+}
+
+.tabGroup > .nav-tabs {
+  --bs-nav-tabs-border-width: 0;
+  --bs-nav-tabs-border-color: var(--docs-border);
+  --bs-nav-tabs-link-active-bg: transparent;
+  --bs-nav-tabs-link-active-color: var(--docs-accent);
+  --bs-nav-tabs-link-active-border-color: transparent;
+  --bs-nav-tabs-link-hover-border-color: transparent;
+
+  margin: 0;
+  padding: 0 0.5rem;
+  gap: 0.25rem;
+
+  background-color: var(--docs-surface-secondary);
+  border: none;
+  border-bottom: 1px solid var(--docs-border);
+  border-radius: 7px 7px 0 0;
+}
+
+.tabGroup > .nav-tabs .nav-item {
+  margin: 0;
+}
+
+.tabGroup > .nav-tabs .nav-link {
+  padding: 0.75rem 1rem;
+  margin: 0;
+
+  color: var(--docs-text-secondary);
+  background-color: transparent;
+
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.tabGroup > .nav-tabs .nav-link:hover {
+  color: var(--docs-accent);
+  background-color: var(--docs-surface-hover);
+}
+
+.tabGroup > .nav-tabs .nav-link.active,
+.tabGroup > .nav-tabs .nav-link[aria-selected="true"] {
+  color: var(--docs-accent);
+  background-color: transparent;
+  border-bottom-color: var(--docs-accent);
+  font-weight: 650;
+}
+
+.tabGroup > section {
+  margin: 0;
+  padding: 0;
+
+  color: var(--code-foreground);
+  background-color: var(--code-background);
+
+  border: none;
+  border-radius: 0 0 7px 7px;
+}
+
+:root .tabGroup > section > pre,
+:root[data-bs-theme="dark"] .tabGroup > section > pre {
+  margin: 0;
+  padding: 1rem 1.125rem;
+  border: none;
+  border-radius: 0 0 7px 7px;
+  background-color: var(--code-background);
+}
+
+.tabGroup > section > :first-child {
+  margin-top: 0;
+}
+
+.tabGroup > section > :last-child {
+  margin-bottom: 0;
+}
+
+/* ============================================================
+   15. CODE BLOCK TOOLS
+   ============================================================ */
+
+article :is(pre, .tabGroup) .btn {
+  color: var(--docs-text-muted);
+  background-color: var(--docs-surface);
+  border-color: var(--docs-border);
+
+  border-radius: var(--docs-radius-sm);
+  font-size: 0.75rem;
+}
+
+article :is(pre, .tabGroup) .btn:hover {
+  color: var(--docs-heading);
+  background-color: var(--docs-surface-hover);
+}
+.gei-member-controls {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.gei-member-controls input {
+  flex: 1 1 14rem;
+  width: auto;
+  min-width: 0;
+}
+.gei-member-controls select {
+  flex: 0 1 13rem;
+  width: auto;
+}
+.gei-member-scroll {
+  max-height: 30rem;
+  overflow: auto;
+}
+.gei-member-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.gei-member-table td:first-child {
+  width: 7rem;
+  color: var(--docs-text-secondary);
+}
+.gei-member-table td:nth-child(2) {
+  width: 35%;
+  overflow-wrap: anywhere;
+}
+.gei-member-browser [hidden],
+article pre[hidden] {
+  display: none !important;
+}
+.gei-code-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--docs-border);
+  border-bottom: 0;
+  border-radius: var(--docs-radius) var(--docs-radius) 0 0;
+  background: var(--docs-surface-secondary);
+  color: var(--docs-text-secondary);
+  font-size: 0.78rem;
+  margin-top: 1rem;
+}
+.gei-code-language {
+  margin-inline-end: auto;
+}
+.gei-code-button {
+  font: inherit;
+  color: var(--docs-accent);
+  background: transparent;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius-sm);
+  padding: 0.2rem 0.55rem;
+  cursor: pointer;
+}
+.gei-code-button:hover {
+  background: var(--docs-surface-hover);
+}
+.gei-code-status {
+  font-size: 0.75rem;
+}
+:root article .gei-code-tools + pre,
+:root[data-bs-theme="dark"] article .gei-code-tools + pre {
+  margin-top: 0;
+  border-radius: 0 0 var(--docs-radius) var(--docs-radius);
+}
+.tabGroup > section > .gei-code-tools {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--docs-border);
+  border-radius: 0;
+  background: var(--code-background);
+}
+:root article .tabGroup > section > .gei-code-tools + pre,
+:root[data-bs-theme="dark"] article .tabGroup > section > .gei-code-tools + pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0 0 var(--docs-radius-lg) var(--docs-radius-lg);
+}
+@media print {
+  .gei-code-tools,
+  .gei-member-browser {
+    display: none !important;
+  }
+  article pre[data-gei-tools][hidden] {
+    display: block !important;
+  }
+}

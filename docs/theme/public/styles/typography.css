@@ -1,0 +1,130 @@
+/* ============================================================
+   09. BREADCRUMBS
+   ============================================================ */
+
+.breadcrumb {
+  --bs-breadcrumb-divider-color: var(--docs-text-muted);
+  --bs-breadcrumb-item-active-color: var(--docs-text-muted);
+
+  font-size: 0.8125rem;
+  margin-bottom: 1rem;
+}
+
+.breadcrumb a {
+  color: var(--docs-text-secondary);
+}
+
+/* ============================================================
+   10. ARTICLE AND TYPOGRAPHY
+   ============================================================ */
+
+article {
+  min-width: 0;
+  font-size: var(--docs-font-size);
+  line-height: var(--docs-line-height);
+  color: var(--docs-text);
+  overflow-wrap: break-word;
+}
+
+article :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--docs-heading);
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+
+article h1 {
+  font-size: 2.125rem;
+  font-weight: 700;
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+article h2 {
+  font-size: 1.5rem;
+  margin-top: 2.25rem;
+  margin-bottom: 1rem;
+
+  border: none;
+  border-bottom: 1px solid var(--docs-border);
+  padding: 0 0 0.5rem;
+}
+
+article h3 {
+  font-size: 1.2rem;
+  margin-top: 1.75rem;
+  margin-bottom: 0.75rem;
+}
+
+article h4 {
+  font-size: 1.05rem;
+  margin-top: 1.25rem;
+  margin-bottom: 0.625rem;
+}
+
+article :is(h5, h6) {
+  font-size: 0.95rem;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+article :is(strong, b) {
+  color: var(--docs-heading);
+  font-weight: 650;
+}
+
+article p {
+  margin-bottom: 1rem;
+}
+
+article :is(ul, ol) {
+  padding-inline-start: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+article li + li {
+  margin-top: 0.25rem;
+}
+
+article li > :is(ul, ol) {
+  margin-top: 0.375rem;
+  margin-bottom: 0.375rem;
+}
+
+article blockquote:not(.alert) {
+  margin-block: 1rem;
+  padding: 0.5rem 1rem;
+  color: var(--docs-text-secondary);
+  border-inline-start: 3px solid var(--docs-border-strong);
+}
+
+/* ============================================================
+   11. INLINE CODE
+   ============================================================ */
+
+article :not(pre) > code {
+  font-family: var(--docs-font-mono);
+  font-size: 0.875em;
+  font-weight: 400;
+
+  padding: 0.15em 0.35em;
+  border-radius: var(--docs-radius-sm);
+
+  background-color: var(--docs-inline-bg);
+  color: var(--docs-inline-color);
+
+  overflow-wrap: anywhere;
+}
+
+article a > code {
+  color: var(--docs-accent);
+  background-color: rgba(var(--docs-accent-rgb), 0.08);
+}
+
+article a:hover > code {
+  background-color: rgba(var(--docs-accent-rgb), 0.14);
+}
+
+article :is(h1, h2, h3, h4) > code {
+  font-size: 0.85em;
+}

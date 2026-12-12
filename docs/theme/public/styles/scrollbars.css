@@ -1,0 +1,32 @@
+/* ============================================================
+   23. SCROLLBARS
+   ============================================================ */
+
+pre,
+.toc,
+#toc {
+  scrollbar-width: thin;
+  scrollbar-color: var(--docs-border-strong) transparent;
+}
+
+pre::-webkit-scrollbar,
+.toc::-webkit-scrollbar,
+#toc::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+pre::-webkit-scrollbar-track,
+.toc::-webkit-scrollbar-track,
+#toc::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+pre::-webkit-scrollbar-thumb,
+.toc::-webkit-scrollbar-thumb,
+#toc::-webkit-scrollbar-thumb {
+  background-color: var(--docs-border-strong);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background-clip: padding-box;
+}

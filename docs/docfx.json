@@ -22,6 +22,7 @@
     "template": ["default", "modern", "theme"],
     "globalMetadata": {
       "_appTitle": "Godot Enhanced Input",
+      "_appName": "Godot Enhanced Input",
       "_appLogoPath": "assets/project-icon-transparent.png",
       "_appFaviconPath": "assets/project-icon-transparent.png",
       "_enableSearch": true

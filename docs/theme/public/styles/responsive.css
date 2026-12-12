@@ -1,0 +1,76 @@
+/* ============================================================
+   24. RESPONSIVE LAYOUT
+   ============================================================ */
+
+/* Manual article width */
+
+@media (min-width: 1200px) {
+  article:not([data-uid]) {
+    max-width: var(--docs-content-max-width);
+    margin-inline: auto;
+  }
+}
+
+@media (max-width: 991.98px) {
+  article h1 {
+    font-size: 1.875rem;
+  }
+
+  article h2 {
+    font-size: 1.375rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  :root {
+    --docs-font-size: 0.9375rem;
+  }
+
+  article h1 {
+    font-size: 1.65rem;
+  }
+
+  article h2 {
+    font-size: 1.25rem;
+    margin-top: 1.75rem;
+  }
+
+  article h3 {
+    font-size: 1.125rem;
+  }
+
+  :root article pre,
+  :root[data-bs-theme="dark"] article pre {
+    padding: 0.75rem;
+    font-size: 0.8125rem;
+  }
+  .tabGroup > section {
+    padding: 0;
+  }
+
+  :root .tabGroup > section > pre,
+  :root[data-bs-theme="dark"] .tabGroup > section > pre {
+    padding: 0.75rem;
+    font-size: 0.8125rem;
+  }
+
+  .tabGroup > .nav-tabs .nav-link {
+    padding: 0.4rem 0.65rem;
+    font-size: 0.8125rem;
+  }
+
+  article .alert {
+    padding: 0.75rem;
+  }
+
+  article table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  article table > :is(thead, tbody) > tr > :is(th, td) {
+    padding: 0.5rem 0.625rem;
+  }
+}

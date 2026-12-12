@@ -1,0 +1,73 @@
+/* ============================================================
+   20. IMAGES AND FIGURES
+   ============================================================ */
+
+article img {
+  max-width: 100%;
+  height: auto;
+}
+
+article p > img:only-child,
+article figure > img {
+  border-radius: var(--docs-radius);
+}
+
+article figure {
+  margin-block: 1.5rem;
+}
+
+article figcaption {
+  margin-top: 0.5rem;
+  color: var(--docs-text-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+/* ============================================================
+   21. ANCHOR LINKS
+   ============================================================ */
+
+article :is(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-top: 0.5rem;
+}
+
+article .anchorjs-link {
+  color: var(--docs-accent);
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity var(--docs-transition);
+}
+
+article :is(h1, h2, h3, h4, h5, h6):hover .anchorjs-link,
+article .anchorjs-link:focus-visible {
+  opacity: 1;
+}
+
+/* ============================================================
+   22. PAGE NAVIGATION AND FOOTER
+   ============================================================ */
+
+footer {
+  color: var(--docs-text-muted);
+  background-color: var(--docs-background);
+  border-top: 1px solid var(--docs-border);
+  font-size: 0.8125rem;
+}
+
+footer a {
+  color: var(--docs-text-secondary);
+}
+
+.pagination {
+  --bs-pagination-color: var(--docs-accent);
+  --bs-pagination-bg: var(--docs-surface);
+  --bs-pagination-border-color: var(--docs-border);
+
+  --bs-pagination-hover-color: var(--docs-accent-hover);
+  --bs-pagination-hover-bg: var(--docs-surface-hover);
+  --bs-pagination-hover-border-color: var(--docs-border);
+
+  --bs-pagination-active-color: var(--docs-background);
+  --bs-pagination-active-bg: var(--docs-accent);
+  --bs-pagination-active-border-color: var(--docs-accent);
+}

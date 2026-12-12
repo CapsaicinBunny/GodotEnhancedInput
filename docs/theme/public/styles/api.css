@@ -1,0 +1,123 @@
+/* ============================================================
+   18. API REFERENCE
+   ============================================================ */
+
+article[data-uid] {
+  min-width: 0;
+}
+
+article[data-uid] > h1 {
+  overflow-wrap: anywhere;
+}
+
+article[data-uid] > h2 {
+  margin-top: 2.5rem;
+}
+
+article[data-uid] > h3[data-uid] {
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+
+  border-top: 1px solid var(--docs-border);
+
+  overflow-wrap: anywhere;
+}
+
+article[data-uid] > h3[data-uid] + .summary {
+  margin-top: 0.625rem;
+}
+
+article[data-uid] .summary {
+  color: var(--docs-text);
+}
+
+article[data-uid] .summary > :last-child {
+  margin-bottom: 0;
+}
+
+article[data-uid] dl {
+  margin-block: 0.75rem 1.25rem;
+}
+
+article[data-uid] dl dt {
+  color: var(--docs-heading);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+article[data-uid] dl dd {
+  color: var(--docs-text-secondary);
+  margin-bottom: 0.75rem;
+}
+
+article[data-uid] .parameters {
+  padding: 0.875rem 1rem;
+
+  background-color: var(--docs-surface);
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius);
+}
+
+article[data-uid] .parameters > :last-child {
+  margin-bottom: 0;
+}
+
+article[data-uid] :is(.inheritance, .inheritedMembers) {
+  color: var(--docs-text-secondary);
+  font-size: 0.875rem;
+}
+
+article[data-uid] pre {
+  overflow-x: auto;
+}
+/* ============================================================
+   19.API MEMBER BROWSER
+   ============================================================ */
+
+article .property-index {
+  width: 100%;
+  margin-block: 1rem 2rem;
+
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+article .property-index th:first-child {
+  width: 24%;
+}
+
+article .property-index th:nth-child(2) {
+  width: 26%;
+}
+
+article .property-index td:nth-child(2) a {
+  font-weight: 500;
+}
+
+article .property-index td:last-child {
+  color: var(--docs-text-secondary);
+}
+
+article .gei-member-browser {
+  margin-block: 1.5rem 2rem;
+  padding: 1rem;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius-lg);
+  background: var(--docs-surface);
+}
+article .gei-member-browser .gei-member-title {
+  font-size: 1.2rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+article .gei-member-status {
+  margin: 0.75rem 0;
+  font-size: 0.85rem;
+  color: var(--docs-text-secondary);
+}
+article table.gei-member-table {
+  margin: 0;
+  display: table;
+  width: 100%;
+}
