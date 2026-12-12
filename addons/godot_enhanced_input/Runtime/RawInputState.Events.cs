@@ -24,27 +24,34 @@ public sealed partial class RawInputState
         }
     }
 
-    private bool ApplyKey(InputEventKey key, float v, KeyLocation side)
+    /// <param name="otherSide">
+    /// For the either-side channel of a sided key (Left or Right Shift, Ctrl, Alt, Meta): the side this event is not
+    /// on. Releasing one side keeps the either-side channel held while the other side is still down.
+    /// </param>
+    private bool ApplyKey(InputEventKey key, float v, KeyLocation side, KeyLocation otherSide = KeyLocation.Unspecified)
     {
         bool any = false;
         var physical = SourceKey.ForKey(key.PhysicalKeycode, KeyMatch.Physical, side);
-        if (key.PhysicalKeycode != Key.None) { Set(physical, v); any = true; }
+        if (key.PhysicalKeycode != Key.None) { Set(physical, HeldOnOtherSide(physical, v, otherSide)); any = true; }
         if (key.Keycode != Key.None)
         {
             var logical = SourceKey.ForKey(key.Keycode, KeyMatch.Logical, side);
             if (key.PhysicalKeycode != Key.None) LearnPhysicalKey(logical, physical);
-            Set(logical, v);
+            Set(logical, HeldOnOtherSide(logical, v, otherSide));
             any = true;
         }
         if (key.KeyLabel != Key.None)
         {
             var label = SourceKey.ForKey(key.KeyLabel, KeyMatch.Label, side);
             if (key.PhysicalKeycode != Key.None) LearnPhysicalKey(label, physical);
-            Set(label, v);
+            Set(label, HeldOnOtherSide(label, v, otherSide));
             any = true;
         }
         return any;
     }
+
+    private float HeldOnOtherSide(in SourceKey either, float v, KeyLocation otherSide)
+        => otherSide == KeyLocation.Unspecified ? v : Mathf.Max(v, GetCurrent(either.WithSide(otherSide)).X);
 
     internal int PhysicalKeyVersion { get; private set; }
 
@@ -65,8 +72,15 @@ public sealed partial class RawInputState
                 if (key.Echo) return false;
                 if (!StageAllows(stage, raising: key.Pressed)) return false;
                 float v = key.Pressed ? 1f : 0f;
-                bool any = ApplyKey(key, v, KeyLocation.Unspecified);
-                // Left and right Shift, Ctrl, Alt and Meta also have a channel of their own side.
+                // Left and right Shift, Ctrl, Alt and Meta also have a channel of their own side. The either-side
+                // channel stays held while the other side is down.
+                var otherSide = key.Location switch
+                {
+                    KeyLocation.Left => KeyLocation.Right,
+                    KeyLocation.Right => KeyLocation.Left,
+                    _ => KeyLocation.Unspecified,
+                };
+                bool any = ApplyKey(key, v, KeyLocation.Unspecified, otherSide);
                 if (key.Location != KeyLocation.Unspecified) ApplyKey(key, v, key.Location);
                 return any;
             }
@@ -149,9 +163,15 @@ public sealed partial class RawInputState
                 Set(SourceKey.ForTouch(TouchChannel.Position, touch.Index), V4(touch.Position.X, touch.Position.Y, 0f));
                 var pressed = SourceKey.ForTouch(TouchChannel.Pressed, touch.Index);
                 // A touch the system took away (a system gesture, an incoming call) was not lifted.
-                if (touch.Canceled) Cancel(pressed, InputEndReason.SystemCanceled);
+                if (touch.Canceled)
+                {
+                    // Its pressure and speed end the same way: canceled, not released.
+                    Cancel(pressed, InputEndReason.SystemCanceled);
+                    Cancel(SourceKey.ForTouch(TouchChannel.Pressure, touch.Index), InputEndReason.SystemCanceled);
+                    Cancel(SourceKey.ForTouch(TouchChannel.Velocity, touch.Index), InputEndReason.SystemCanceled);
+                }
                 else Set(pressed, down ? 1f : 0f);
-                if (!down)
+                if (!down && !touch.Canceled)
                 {
                     // A lifted finger has no pressure or speed any more.
                     Set(SourceKey.ForTouch(TouchChannel.Pressure, touch.Index), 0f);
@@ -248,7 +268,8 @@ public sealed partial class RawInputState
         _gestureFingers[finger] = position;
     }
 
-    private static Vector2 WheelDirection(MouseButton button) => button switch
+    /// <summary>A wheel notch's direction, as the mouse wheel channel reads it (up is −Y, like sticks).</summary>
+    internal static Vector2 WheelDirection(MouseButton button) => button switch
     {
         MouseButton.WheelUp => new Vector2(0f, -1f),
         MouseButton.WheelDown => new Vector2(0f, 1f),
@@ -256,6 +277,6 @@ public sealed partial class RawInputState
         _ => new Vector2(1f, 0f),
     };
 
-    private static bool IsWheel(MouseButton button)
+    internal static bool IsWheel(MouseButton button)
         => button is MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight;
 }

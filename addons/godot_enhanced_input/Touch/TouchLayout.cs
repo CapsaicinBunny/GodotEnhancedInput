@@ -32,22 +32,33 @@ public partial class TouchLayout : Resource
             .ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
 
-    /// <summary>Reads a layout from JSON text, or returns null.</summary>
+    /// <summary>
+    /// Reads a layout from JSON text, or returns null when it is not JSON. A rect that is not four numbers is skipped;
+    /// a scale or opacity that is not a number is ignored, and one out of its range is clamped to it.
+    /// </summary>
     public static TouchLayout FromJson(string text)
     {
+        if (string.IsNullOrEmpty(text)) return null;
         try
         {
             if (JsonNode.Parse(text) is not JsonObject root) return null;
             var layout = new TouchLayout();
-            if (root["scale"] is JsonValue s && s.TryGetValue<float>(out var scale)) layout.Scale = scale;
-            if (root["opacity"] is JsonValue o && o.TryGetValue<float>(out var opacity)) layout.Opacity = opacity;
+            if (TryFinite(root["scale"], out var scale)) layout.Scale = Mathf.Clamp(scale, 0.5f, 3f);
+            if (TryFinite(root["opacity"], out var opacity)) layout.Opacity = Mathf.Clamp(opacity, 0.1f, 1f);
             if (root["rects"] is JsonObject rects)
                 foreach (var pair in rects)
-                    if (pair.Value is JsonArray a && a.Count == 4)
-                        layout.Rects[pair.Key] = new Rect2((float)a[0], (float)a[1], (float)a[2], (float)a[3]);
+                    if (pair.Value is JsonArray a && a.Count == 4
+                        && TryFinite(a[0], out var x) && TryFinite(a[1], out var y) && TryFinite(a[2], out var w) && TryFinite(a[3], out var h))
+                        layout.Rects[pair.Key] = new Rect2(x, y, w, h);
             return layout;
         }
         catch (JsonException) { return null; }
+    }
+
+    private static bool TryFinite(JsonNode node, out float value)
+    {
+        value = 0f;
+        return node is JsonValue v && v.TryGetValue(out value) && float.IsFinite(value);
     }
 
     /// <summary>Saves the layout as JSON (e.g. under user://).</summary>

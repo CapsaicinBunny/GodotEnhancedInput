@@ -29,8 +29,12 @@ public partial class AnyOfCondition : InputCondition
         bool result = false;
         try
         {
-            for (int i = 0; i < Conditions.Count && !result; i++)
-                result = Conditions[i] != null && Conditions[i].Evaluate(context);
+            var conditions = Conditions;   // settable to null, like Collect and Describe allow
+            for (int i = 0; conditions != null && i < conditions.Count && !result; i++)
+            {
+                var condition = conditions[i];
+                result = condition != null && condition.Evaluate(context);
+            }
         }
         finally
         {

@@ -250,9 +250,12 @@ public static class InputSourcePath
     private static (string Name, int Index) SplitIndex(string head)
     {
         int i = head.Length;
-        while (i > 0 && char.IsDigit(head[i - 1])) i--;
+        while (i > 0 && char.IsAsciiDigit(head[i - 1])) i--;
         if (i == head.Length) return (head, SourceKey.AnyDevice);
-        return (head.Substring(0, i), int.Parse(head.Substring(i)));
+        // A FormatException, not an OverflowException, for an index too big: TryParse only catches the former.
+        if (!int.TryParse(head.AsSpan(i), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int index))
+            throw new FormatException($"'{head}' has a device index out of range");
+        return (head.Substring(0, i), index);
     }
 
     private static string Normalize(string text) => text.Replace("_", string.Empty).Replace(" ", string.Empty).ToLowerInvariant();

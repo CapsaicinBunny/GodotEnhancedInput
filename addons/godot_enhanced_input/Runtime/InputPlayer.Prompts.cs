@@ -125,11 +125,13 @@ internal partial class InputPlayer
     /// </summary>
     internal void OnDeviceLost(InputDeviceInfo device)
     {
-        if (CurrentDevice != device && !(LastDeviceKind == InputDeviceKind.Joypad && LastJoypad == device.Index)) return;
+        // Joypad indices and backend/XR device indices are separate spaces: only a lost joypad matches a pad index.
+        bool lostJoypad = device.Kind == InputDeviceKind.Joypad;
+        if (CurrentDevice != device && !(lostJoypad && LastDeviceKind == InputDeviceKind.Joypad && LastJoypad == device.Index)) return;
         InputDeviceKind kind;
         int joypad = -1;
         foreach (var d in JoypadsToRead(SourceKey.AnyDevice))
-            if (d != device.Index) { joypad = d; break; }
+            if (!lostJoypad || d != device.Index) { joypad = d; break; }
         if (joypad >= 0) kind = InputDeviceKind.Joypad;
         else if (AcceptKeyboardMouse) kind = InputDeviceKind.KeyboardMouse;
         else if (AcceptTouch && DisplayServer.IsTouchscreenAvailable()) kind = InputDeviceKind.Touch;

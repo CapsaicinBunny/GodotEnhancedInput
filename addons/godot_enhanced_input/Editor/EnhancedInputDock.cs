@@ -862,8 +862,9 @@ public partial class EnhancedInputDock : VBoxContainer
         if (context == null || _selectedIndex < 0 || _selectedIndex >= context.Bindings.Count) return;
         var list = new Godot.Collections.Array<ActionBinding>(context.Bindings);
         list.RemoveAt(_selectedIndex);
-        Change("Remove mapping", context, EnhancedInputMappingContext.PropertyName.Bindings, list);
+        // Before Change: it rebuilds the tree with the selection as it stands.
         _selectedIndex = Math.Min(_selectedIndex, list.Count - 1);
+        Change("Remove mapping", context, EnhancedInputMappingContext.PropertyName.Bindings, list);
     }
 
     /// <summary>

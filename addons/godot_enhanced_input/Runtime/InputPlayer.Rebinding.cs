@@ -610,8 +610,9 @@ internal partial class InputPlayer
         if (_captureId == null || _captureOptions == null || _captureOptions.TimeoutSeconds <= 0) return;
         _captureElapsed += delta;
         if (_captureElapsed < _captureOptions.TimeoutSeconds) return;
-        CancelCapture();
+        // Set before canceling, so RebindCaptureCanceled handlers can tell a timeout from a cancel.
         LastCaptureTimedOut = true;
+        CancelCapture();
     }
 
     private static bool IsModifierKey(Key key) => key is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta;

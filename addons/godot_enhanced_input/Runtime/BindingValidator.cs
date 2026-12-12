@@ -172,11 +172,15 @@ public static class BindingValidator
             candidates.Clear();
             foreach (var key in keys)
             {
+                if (key.IsKey && key.KeyCode == Godot.Key.None) continue;   // an unset key of a key axis is no input
                 var channel = key.WithoutDevice();
                 if (byChannel.TryGetValue(channel, out var earlier)) candidates.UnionWith(earlier);
                 else byChannel[channel] = earlier = new List<int>();
                 if (earlier.Count == 0 || earlier[^1] != i) earlier.Add(i);
             }
+            // Two keys of one source on the same channel (both halves of a stick axis, two unset keys) must not
+            // compare the binding with itself.
+            candidates.Remove(i);
             foreach (int j in candidates)
             {
                 var other = bindings[j];

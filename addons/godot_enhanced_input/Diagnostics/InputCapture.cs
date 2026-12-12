@@ -391,18 +391,13 @@ public sealed class InputCapture
                 return n + 4;
             }
             case InputEventMouseButton mb:
-                if (mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight)
+                if (RawInputState.IsWheel(mb.ButtonIndex))
                 {
                     if (!mb.Pressed) return 0;
                     float f = mb.Factor > 0f ? mb.Factor : 1f;
-                    var wheel = mb.ButtonIndex switch
-                    {
-                        MouseButton.WheelUp => new Vector3(0f, f, 0f),
-                        MouseButton.WheelDown => new Vector3(0f, -f, 0f),
-                        MouseButton.WheelLeft => new Vector3(-f, 0f, 0f),
-                        _ => new Vector3(f, 0f, 0f),
-                    };
-                    Record("mouse", "wheel", CaptureKind.Mouse, 2, "notches", wheel, usec);
+                    // The same signs as the runtime's mouse wheel channel (up is −Y), so a capture matches what bindings read.
+                    var wheel = RawInputState.WheelDirection(mb.ButtonIndex) * f;
+                    Record("mouse", "wheel", CaptureKind.Mouse, 2, "notches", new Vector3(wheel.X, wheel.Y, 0f), usec);
                     return 1;
                 }
                 Record("mouse", mb.ButtonIndex.ToString(), CaptureKind.Button, 1, "", new Vector3(mb.Pressed ? 1f : 0f, 0f, 0f), usec);

@@ -68,7 +68,8 @@ public partial class ViewRelativeModifier : InputModifier
         {
             // Heading of the forward (−Z) on the ground plane.
             var forward = -basis.Z;
-            if (Mathf.IsZeroApprox(forward.X) && Mathf.IsZeroApprox(forward.Z)) forward = basis.Y; // looking straight down/up
+            // Looking straight down, the view's up points forward; looking straight up, it points backward.
+            if (Mathf.IsZeroApprox(forward.X) && Mathf.IsZeroApprox(forward.Z)) forward = forward.Y < 0f ? basis.Y : -basis.Y;
             float yaw = Mathf.Atan2(-forward.X, -forward.Z);
             basis = new Basis(Vector3.Up, yaw);
         }

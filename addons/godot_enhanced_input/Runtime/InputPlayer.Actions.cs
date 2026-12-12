@@ -81,7 +81,8 @@ internal partial class InputPlayer
         injection.Continuous = true;
         injection.ContinuousValue = value;
         injection.ContinuousSequence = ++_injectionSequence;
-        injection.AddPeak(value);
+        // Like a handle's press: seen once by the coming tick, or during a tick by the next one.
+        AddHandlePress(injection, value);
     }
 
     /// <summary>

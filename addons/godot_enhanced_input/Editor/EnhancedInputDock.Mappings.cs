@@ -282,7 +282,7 @@ public partial class EnhancedInputDock
                     item.SetCustomDrawCallback(1, pathDraw);
                     item.SetTooltipText(1, binding?.Source == null ? "no input" : InputPrompts.GetName(binding.Source, ownStyle));
                     // A mapping for one make of controller shows that make's glyphs, whatever the preview's family.
-                    var strip = GlyphStripFor(binding, glyphStyle == null ? null : ControllerTypeSets.StyleOf(binding.Controllers) ?? glyphStyle, GlyphHeight);
+                    var strip = GlyphStripFor(binding, glyphStyle == null ? null : ControllerTypeSets.StyleOf(binding?.Controllers ?? ControllerTypes.None) ?? glyphStyle, GlyphHeight);
                     if (strip != null) _rowStrips[item] = strip;
                     item.CustomMinimumHeight = Math.Max(_ui.Px(28), (strip?.GetHeight() ?? 0) + _ui.Px(8));
                     item.SetCellMode(2, TreeItem.TreeCellMode.Custom);

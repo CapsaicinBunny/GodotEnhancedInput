@@ -441,12 +441,13 @@ public partial class EnhancedInputDock
         foreach (var name in dir.GetDirectories())
         {
             if (name.StartsWith('.')) continue;
-            foreach (var path in DeviceProfilePaths(folder.TrimEnd('/') + "/" + name)) yield return path;
+            // PathJoin, not TrimEnd('/') + "/": "res://" would become "res:/".
+            foreach (var path in DeviceProfilePaths(folder.PathJoin(name))) yield return path;
         }
         foreach (var name in dir.GetFiles())
         {
             if (!name.EndsWith(".tres", StringComparison.Ordinal)) continue;
-            string path = folder.TrimEnd('/') + "/" + name;
+            string path = folder.PathJoin(name);
             // Only the header line: cheap, and it names the script class.
             using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
             if (file != null && file.GetLine().Contains("script_class=\"DeviceProfile\"", StringComparison.Ordinal)) yield return path;

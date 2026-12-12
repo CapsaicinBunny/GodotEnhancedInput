@@ -134,6 +134,7 @@ internal partial class InputPlayer
                 if (passThrough && state.PassBinding == null && TouchesStep(compiled.Keys))
                 {
                     state.PassBinding = compiled.Binding;
+                    state.PassContext = compiled.Entry?.Context;
                     state.PassKeys = compiled.Keys;
                     state.PassValue = value;
                 }

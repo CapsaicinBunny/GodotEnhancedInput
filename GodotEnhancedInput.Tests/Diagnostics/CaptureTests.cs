@@ -49,7 +49,7 @@ public class CaptureTests
         capture.Get("mouse/motion").Last.Should().Be(new Vector3(3, -2, 0));
         capture.Get("mouse/screen_motion").Last.Should().Be(new Vector3(6, -4, 0));
         capture.Get("mouse/velocity").Last.Should().Be(new Vector3(300, -200, 0));
-        capture.Get("mouse/wheel").Last.Y.Should().Be(-1f);
+        capture.Get("mouse/wheel").Last.Y.Should().Be(1f, "the capture uses the runtime wheel channel's signs: down is +Y");
         capture.Get("keyboard/W").Count.Should().Be(1);
         capture.Get("touch/drag 1").Last.X.Should().Be(1f);
         capture.Get("pad0/gyroscope").Unit.Should().Be("rad/s");

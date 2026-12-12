@@ -5011,6 +5011,7 @@ readonly record struct GodotEnhancedInput.SourceKey : System.IEquatable<GodotEnh
   public Godot.Key KeyCode { get; }
   public Godot.KeyLocation KeySide { get; }
   public GodotEnhancedInput.RawKind Kind { get; init; }
+  public GodotEnhancedInput.SourceKey WithSide(Godot.KeyLocation side)
   public GodotEnhancedInput.SourceKey WithoutDevice()
   public GodotEnhancedInput.SourceKey WithoutSide()
   public bool IsJoypad { get; }
