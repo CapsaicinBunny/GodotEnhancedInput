@@ -41,11 +41,17 @@ internal partial class InputPlayer
         set
         {
             if (_profile != null) _profile.Changed -= _profileChanged;
+            var replaced = _profile;
             AttachProfile(value ?? new InputProfile());
+            if (replaced != null && !ReferenceEquals(replaced, _profile)) ProfileReplaced?.Invoke();
             // Overrides saved under former rebind ids move to the current ids now (that raises Changed once).
             if (!MigrateFormerRebindIds(GetKnownContexts())) OnProfileChanged();
         }
     }
+
+    // Another profile took the place of the one the player had (a load, an assignment): a rebinding session on the old
+    // one ends.
+    internal event Action ProfileReplaced;
 
     private void AttachProfile(InputProfile profile)
     {
