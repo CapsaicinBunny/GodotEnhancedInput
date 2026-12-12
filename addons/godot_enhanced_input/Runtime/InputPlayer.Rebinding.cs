@@ -487,9 +487,13 @@ internal partial class InputPlayer
         return FileAccess.FileExists(absolute) ? DirAccess.RemoveAbsolute(absolute) : Error.FileNotFound;
     }
 
-    /// <summary>Applies a preset file (overrides and settings) on top of the current profile, or replacing it. Anything but Loaded changes nothing.</summary>
+    /// <summary>
+    /// Applies a preset file (overrides and settings) on top of the current profile, or replacing it. Anything but Loaded
+    /// changes nothing; a blank path is <see cref="ProfileLoadStatus.InvalidName"/>, as for <see cref="ApplyPreset"/>.
+    /// </summary>
     public ProfileLoadStatus ImportPreset(string path, bool replace = false)
     {
+        if (string.IsNullOrEmpty(path)) return ProfileLoadStatus.InvalidName;   // no file can have it: nothing to look for
         var preset = InputProfile.Load(path, null, out var status);
         if (preset != null) Profile.Apply(preset, replace);
         return status;

@@ -267,11 +267,18 @@ public partial class EnhancedInput : Node
     public void Tick(double delta)
     {
         PollBackends(delta);
+        // A backend, or a handler of what it reported, may free the host: the tick ends there (its users closed with it).
+        if (!IsInstanceValid(this)) return;
         bool live = IsInsideTree() && !Engine.IsEditorHint();
         if (live)
         {
             _joypadCheckTimer += delta;
-            if (_joypadCheckTimer >= DeviceCheckSeconds) { _joypadCheckTimer = 0; VerifyConnectedDevices(); }
+            if (_joypadCheckTimer >= DeviceCheckSeconds)
+            {
+                _joypadCheckTimer = 0;
+                VerifyConnectedDevices();
+                if (!IsInstanceValid(this)) return;   // a connection handler freed it
+            }
         }
         TickUsers(delta, live && ReleaseStuckInput);
     }
@@ -311,8 +318,10 @@ public partial class EnhancedInput : Node
         else if (TickMode == TickMode.Auto)
         {
             AutoTick(delta);
+            if (!IsInstanceValid(this)) return;
             _tickedThisFrame = false;   // this node processes first; the next frame ticks again
         }
+        if (!IsInstanceValid(this)) return;   // freed by something the tick ran
         PublishFrames(InputLoop.Process);
         StreamProfilerFrames(delta);
     }
@@ -322,6 +331,7 @@ public partial class EnhancedInput : Node
     {
         if (TickMode == TickMode.Physics) Tick(delta);
         else if (TickMode == TickMode.Auto) AutoTick(delta);
+        if (!IsInstanceValid(this)) return;   // freed by something the tick ran
         PublishFrames(InputLoop.Physics);
     }
 

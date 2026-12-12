@@ -359,4 +359,233 @@ public class AuditRegressionTests
         rig.User.Modes.GetSetting("sensitivity").Should().Be(2.0);
         log.Entries.Should().HaveCount(2).And.OnlyContain(e => e.Message.Contains("[GodotEnhancedInput] modes.set_setting:"));
     }
+
+    // ------------------------------------------------------------------
+    //  Pre-beta pass: the API cleanup's seams and the audit's open items
+    // ------------------------------------------------------------------
+
+    private static Vector4 RunRotation(InputModifier modifier, ModifierMemory memory, Quaternion q)
+        => modifier.Run(ActionValue.FromQuaternion(q), new ModifierContext(ActionValueKind.Quaternion, 0.1, null, memory));
+
+    [Fact]
+    public void Smoothing_HighPass_OnARotation_GivesTheFastTurn_NotTheLowPass()
+    {
+        var highPass = new SmoothingModifier { Mode = SmoothingMode.HighPass, Rate = 2f };
+        var memory = new ModifierMemory();
+        var turn = new Quaternion(Vector3.Up, 1f);
+        ActionValue.ToQuaternion(RunRotation(highPass, memory, turn)).GetAngle().Should().BeApproximately(0f, 1e-4f, "the first sample is all drift");
+
+        var quarter = new Quaternion(Vector3.Up, 1f + Mathf.Pi / 2f);
+        float follow = 1f - Mathf.Exp(-2f * 0.1f);
+        var fast = ActionValue.ToQuaternion(RunRotation(highPass, memory, quarter));
+        fast.GetAngle().Should().BeApproximately((1f - follow) * Mathf.Pi / 2f, 1e-3f, "what the slow follow has not caught up with yet");
+
+        for (int i = 0; i < 200; i++) RunRotation(highPass, memory, quarter);
+        ActionValue.ToQuaternion(RunRotation(highPass, memory, quarter)).GetAngle().Should().BeApproximately(0f, 1e-3f, "a rotation held still fades away");
+    }
+
+    [Fact]
+    public void SkeletonLayout_Create_RefusesDuplicateOrEmptyJointNames_AndParentsOutOfRange()
+    {
+        FluentActions.Invoking(() => SkeletonLayout.Create("audit_dup", new[] { "a", "b", "a" })).Should().Throw<System.ArgumentException>().WithParameterName("joints");
+        FluentActions.Invoking(() => SkeletonLayout.Create("audit_empty", new[] { "a", "" })).Should().Throw<System.ArgumentException>().WithParameterName("joints");
+        FluentActions.Invoking(() => SkeletonLayout.Create("audit_high", new[] { "a", "b" }, new[] { -1, 2 })).Should().Throw<System.ArgumentOutOfRangeException>().WithParameterName("parents");
+        FluentActions.Invoking(() => SkeletonLayout.Create("audit_low", new[] { "a", "b" }, new[] { -2, 0 })).Should().Throw<System.ArgumentOutOfRangeException>().WithParameterName("parents");
+        FluentActions.Invoking(() => SkeletonLayout.Create("audit_self", new[] { "a", "b" }, new[] { -1, 1 })).Should().Throw<System.ArgumentOutOfRangeException>().WithParameterName("parents");
+        SkeletonLayout.Find("audit_dup").Should().BeNull("a refused layout is not registered");
+        SkeletonLayout.Create("audit_ok", new[] { "a", "b" }, new[] { -1, 0 }).Parents.Should().Equal(-1, 0);
+    }
+
+    private static System.Collections.Generic.List<BindingIssue> SettingIssues(Resource stage, ActionValueKind kind = ActionValueKind.Axis1D)
+    {
+        var action = Make.Action("a", kind);
+        var binding = Make.Bind(action, InputSource.ForKey(Key.A));
+        if (stage is InputModifier modifier) binding.Modifiers.Add(modifier);
+        else binding.Triggers.Add((InputTrigger)stage);
+        return BindingValidator.Validate(new[] { Make.Context("C", binding) }).Where(i => i.Rule == IssueRules.SettingOutOfRange).ToList();
+    }
+
+    [Fact]
+    public void Validator_ReportsSettingsOutsideTheirRange()
+    {
+        SettingIssues(new DeadzoneModifier { Lower = 0.5f, Upper = 0.5f }).Should().ContainSingle();
+        SettingIssues(new DeadzoneModifier { Lower = 0.6f, Upper = 0.4f }).Should().ContainSingle();
+        SettingIssues(new SmoothingModifier { Mode = SmoothingMode.Average, Samples = 0 }).Should().ContainSingle();
+        SettingIssues(new SmoothingModifier { Mode = SmoothingMode.Median, Samples = -3 }).Should().ContainSingle();
+        SettingIssues(new TapTrigger { Taps = 0 }).Should().ContainSingle();
+        SettingIssues(new QuantizeModifier { Mode = QuantizeMode.Directions, Directions = 1 }).Should().ContainSingle();
+        SettingIssues(new QuantizeModifier { Mode = QuantizeMode.Steps, Step = 0f }).Should().ContainSingle();
+        SettingIssues(new QuantizeModifier { Mode = QuantizeMode.Steps, Step = float.NaN }).Should().ContainSingle();
+        SettingIssues(new RemapModifier { InputMin = new Vector3(0.5f, -1f, -1f), InputMax = new Vector3(0.5f, 1f, 1f) }).Should().ContainSingle();
+        SettingIssues(new PulseTrigger { IntervalSeconds = 0f }).Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Validator_SettingsInRange_OrUnused_AreNotReported()
+    {
+        SettingIssues(new DeadzoneModifier()).Should().BeEmpty();
+        SettingIssues(new SmoothingModifier { Mode = SmoothingMode.Exponential, Samples = 0 }).Should().BeEmpty("Samples is for Average and Median");
+        SettingIssues(new TapTrigger()).Should().BeEmpty();
+        SettingIssues(new QuantizeModifier { Mode = QuantizeMode.Steps, Directions = 0 }).Should().BeEmpty("Directions is for Directions mode");
+        SettingIssues(new QuantizeModifier { Mode = QuantizeMode.Directions, Step = 0f }).Should().BeEmpty("Step is for Steps mode");
+        SettingIssues(new RemapModifier { InputMin = new Vector3(0f, 0f, 0f), InputMax = new Vector3(1f, 0f, 0f) }).Should().BeEmpty("a 1D action maps X only");
+        SettingIssues(new RemapModifier { InputMin = new Vector3(0f, 0f, 0f), InputMax = new Vector3(1f, 0f, 0f) }, ActionValueKind.Axis2D).Should().ContainSingle("a 2D action maps Y too");
+        SettingIssues(new PulseTrigger()).Should().BeEmpty();
+        SettingIssues(new PulseTrigger { IntervalSeconds = 0f, Enabled = false }).Should().BeEmpty("a disabled trigger is not checked");
+    }
+
+    [Fact]
+    public void Validator_ReportsASetVariableEffect_WithANonFiniteValue()
+    {
+        var action = Make.Action("a");
+        action.Events.Add(new ActionEvent { Kind = SequenceEventKind.SetVariable, Variable = "speed", Value = float.NaN, When = ActionEventMoment.Triggered });
+        BindingValidator.Validate(new[] { Make.Context("C", Make.Bind(action, Key.A)) })
+            .Should().Contain(i => i.Rule == IssueRules.SettingOutOfRange && i.Action == action);
+
+        // At run time the effect sets nothing, reports it, and throws nowhere (SetSetting refuses NaN).
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(action, Key.A)));
+        var log = new EngineErrorLog();
+        OS.AddLogger(log);
+        try { rig.Press(Key.A).Tick(); }
+        finally { OS.RemoveLogger(log); }
+        rig.Player.Profile.GetSetting("speed", -1.0).Should().Be(-1.0);
+        log.Entries.Should().Contain(e => e.Message.Contains("\"speed\"") && e.Message.Contains("NaN"));
+    }
+
+    [Fact]
+    public void ActionValue_EqualsItself_WhenANumberIsNaN()
+    {
+        var value = new ActionValue(ActionValueKind.Axis3D, new Vector3(float.NaN, 1f, 0f));
+        value.Equals(value).Should().BeTrue();
+        (value == new ActionValue(ActionValueKind.Axis3D, new Vector3(float.NaN, 1f, 0f))).Should().BeTrue();
+        value.GetHashCode().Should().Be(new ActionValue(ActionValueKind.Axis3D, new Vector3(float.NaN, 1f, 0f)).GetHashCode());
+        value.ContentEquals(value).Should().BeTrue();
+        new ActionValue(ActionValueKind.Axis1D, new Vector4(0f, 0f, 0f, 0f)).Equals(new ActionValue(ActionValueKind.Axis1D, new Vector4(-0f, 0f, 0f, 0f))).Should().BeTrue("0 and −0 stay equal");
+        value.Equals(new ActionValue(ActionValueKind.Axis3D, new Vector3(float.NaN, 2f, 0f))).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Rebind_RefusesUndefinedEnumValues()
+    {
+        var jump = Make.Action("jump");
+        var context = Make.Context("C");
+        context.Add(jump, InputSource.ForKey(Key.Space)).Rebindable("jump_key");
+        using var rig = new UserRig().Add(context);
+        var rebinding = rig.User.Rebinding;
+        FluentActions.Invoking(() => rebinding.Rebind("jump_key", InputSource.ForKey(Key.J), (RebindConflictPolicy)42))
+            .Should().Throw<System.ArgumentOutOfRangeException>().WithParameterName("policy");
+        FluentActions.Invoking(() => rebinding.Rebind("jump_key", InputSource.ForKey(Key.J), scope: (ConflictScope)42))
+            .Should().Throw<System.ArgumentOutOfRangeException>().WithParameterName("scope");
+        FluentActions.Invoking(() => rebinding.RebindPart("jump_key", 0, InputSource.ForKey(Key.J), (RebindConflictPolicy)(-1)))
+            .Should().Throw<System.ArgumentOutOfRangeException>();
+        FluentActions.Invoking(() => rebinding.FindConflicts("jump_key", InputSource.ForKey(Key.J), (ConflictScope)7))
+            .Should().Throw<System.ArgumentOutOfRangeException>();
+        FluentActions.Invoking(() => rebinding.StartCapture("jump_key", new CaptureOptions { ConflictPolicy = (RebindConflictPolicy)9 }))
+            .Should().Throw<System.ArgumentOutOfRangeException>();
+        rebinding.IsCapturing.Should().BeFalse();
+        rebinding.GetSlot("jump_key").CurrentSource.Key.Should().Be(Key.Space, "nothing was rebound");
+    }
+
+    private sealed class FreeingBackend : InputBackend
+    {
+        public System.Action OnPoll;
+        public override string Name => "freeing";
+        public override void Poll(double delta) => OnPoll?.Invoke();
+    }
+
+    [Fact]
+    public void Tick_WhenABackendFreesTheHost_EndsWithoutThrowing()
+    {
+        var root = (Engine.GetMainLoop() as SceneTree)!.Root;
+        foreach (var mode in new[] { TickMode.Manual, TickMode.Process, TickMode.Physics })
+        {
+            var host = new EnhancedInput { IsMainHost = false, TickMode = mode };
+            root.AddChild(host);
+            var user = host.CreateUser(InputRoute.Manual());
+            host.AddBackend(new FreeingBackend { OnPoll = () => host.Free() });
+            try
+            {
+                FluentActions.Invoking(() =>
+                {
+                    if (mode == TickMode.Manual) host.Tick(Rig.Dt);
+                    else if (mode == TickMode.Process) host._Process(Rig.Dt);
+                    else host._PhysicsProcess(Rig.Dt);
+                }).Should().NotThrow(mode.ToString());
+                GodotObject.IsInstanceValid(host).Should().BeFalse();
+                user.IsOpen.Should().BeFalse("its users closed with it");
+            }
+            finally { if (GodotObject.IsInstanceValid(host)) host.Free(); }
+        }
+    }
+
+    [Fact]
+    public void HapticStrength_NaN_IsSilence()
+    {
+        using var rig = new UserRig();
+        var handle = rig.User.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f), float.NaN);
+        handle.Strength.Should().Be(0f);
+        handle.Strength = 0.5f;
+        handle.set_strength(float.NaN);
+        handle.get_strength().Should().Be(0f);
+    }
+
+    [Fact]
+    public void HapticsPlaying_IsACopy_SoHandlesCanBeStoppedWhileWalkingIt()
+    {
+        using var rig = new UserRig();
+        rig.User.Haptics.Play(HapticEffect.Constant(1f, 1f, 1f), loop: true);
+        rig.User.Haptics.Play(HapticEffect.Constant(0.5f, 0.5f, 1f), loop: true);
+        FluentActions.Invoking(() => { foreach (var handle in rig.User.Haptics.Playing) handle.Stop(); }).Should().NotThrow();
+        rig.User.Haptics.Playing.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Scope_DropsFinishedHapticHandles_InsteadOfKeepingEveryOneItPlayed()
+    {
+        using var rig = new UserRig();
+        var scope = rig.User.CreateScope();
+        var click = HapticEffect.Constant(1f, 1f, 0.05f);
+        for (int i = 0; i < 20; i++)
+        {
+            scope.PlayHaptic(click);
+            rig.Tick(6);   // 0.1 s: the click is over
+        }
+        scope.KeptCount.Should().Be(1, "only the latest one-shot, still playing when it was kept");
+        var looping = scope.play_haptic(click, 1f, true);
+        rig.Tick(6);
+        scope.PlayHaptic(click);
+        looping.IsPlaying.Should().BeTrue();
+        scope.Release();
+        looping.IsPlaying.Should().BeFalse("a handle still playing is kept until the scope ends");
+    }
+
+    private sealed class GloveBackend : InputBackend
+    {
+        public float Weak = -1f, Strong = -1f;
+        public override string Name => "glove";
+        public override void Attached() => AddDevice("glove", 0, "Glove", "audit-glove");
+        public override void Rumble(InputDeviceInfo device, float weak, float strong, float seconds)
+        {
+            Weak = weak;
+            Strong = strong;
+        }
+    }
+
+    [Fact]
+    public void Rumble_OnABackendDevice_IsClampedAsOnAPad()
+    {
+        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+        var backend = new GloveBackend();
+        try
+        {
+            host.AddBackend(backend);
+            var glove = host.Devices.Single(d => d.Backend == backend);
+            var user = host.CreateUser(InputRoute.ForDevices(glove));
+            user.Haptics.Rumble(5f, float.NaN, 1f, glove).Should().NotBeNull();
+            host.Tick(Rig.Dt);
+            backend.Weak.Should().Be(1f);
+            backend.Strong.Should().Be(0f);
+        }
+        finally { host.Free(); }
+    }
 }

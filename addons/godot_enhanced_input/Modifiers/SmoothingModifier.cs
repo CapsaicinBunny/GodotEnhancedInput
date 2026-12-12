@@ -218,7 +218,8 @@ public partial class SmoothingModifier : InputModifier
         {
             memory.HasPrevious = true;
             memory.Previous4 = ActionValue.FromQuaternion(target);
-            return memory.Previous4;
+            // HighPass: no fast part yet, as for values (the first sample is all drift).
+            return _mode == SmoothingMode.HighPass ? ActionValue.FromQuaternion(Quaternion.Identity) : memory.Previous4;
         }
         var previous = ActionValue.ToQuaternion(memory.Previous4);
         float dt = (float)context.Delta;
@@ -230,8 +231,10 @@ public partial class SmoothingModifier : InputModifier
             weight = angle <= step || angle <= 1e-6f ? 1f : step / angle;
         }
         else weight = 1f - Mathf.Exp(-Rate * dt);
-        memory.Previous4 = ActionValue.FromQuaternion(previous.Slerp(target, Mathf.Clamp(weight, 0f, 1f)).Normalized());
-        return memory.Previous4;
+        var drift = previous.Slerp(target, Mathf.Clamp(weight, 0f, 1f)).Normalized();
+        memory.Previous4 = ActionValue.FromQuaternion(drift);
+        // HighPass: the turn from the slowly followed drift to the input (identity once the input is held still).
+        return _mode == SmoothingMode.HighPass ? ActionValue.FromQuaternion((target * drift.Inverse()).Normalized()) : memory.Previous4;
     }
 
     // RateLimit: towards the target at MaxRate, or at ReturnRate while heading back to the centre (crossing it: back to the

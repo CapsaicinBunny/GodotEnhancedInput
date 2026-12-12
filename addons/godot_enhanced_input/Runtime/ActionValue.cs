@@ -357,11 +357,15 @@ public readonly struct ActionValue : IEquatable<ActionValue>
 
     /// <summary>
     /// Same kind, numbers, flags, phase and payload (the payload by reference: every committed sample is a new
-    /// record); the sample's time, sequence and source are not compared.
+    /// record); the sample's time, sequence and source are not compared. A NaN number equals a NaN number, so every value
+    /// equals itself.
     /// </summary>
     public bool ContentEquals(in ActionValue other)
-        => Kind == other.Kind && Raw == other.Raw && Lane1 == other.Lane1 && Lane2 == other.Lane2 && Lane3 == other.Lane3 && Flags == other.Flags
-           && Phase == other.Phase && ReferenceEquals(Payload, other.Payload);
+        => Kind == other.Kind && Same(Raw, other.Raw) && Same(Lane1, other.Lane1) && Same(Lane2, other.Lane2) && Same(Lane3, other.Lane3)
+           && Flags == other.Flags && Phase == other.Phase && ReferenceEquals(Payload, other.Payload);
+
+    // Component by component as float.Equals compares (NaN equals NaN, 0 equals −0), which agrees with the hash code.
+    private static bool Same(Vector4 a, Vector4 b) => a.X.Equals(b.X) && a.Y.Equals(b.Y) && a.Z.Equals(b.Z) && a.W.Equals(b.W);
 
     /// <summary>
     /// Like <see cref="ContentEquals"/>, with each number allowed to differ by up to <paramref name="tolerance"/>; the

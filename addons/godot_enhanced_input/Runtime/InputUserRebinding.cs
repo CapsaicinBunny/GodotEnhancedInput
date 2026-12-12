@@ -93,17 +93,39 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <summary>The bindings a source would conflict with in a slot (within its contexts, or every known context).</summary>
     [UserRead]
     public IReadOnlyList<RebindConflict> FindConflicts(string id, InputSource source, ConflictScope scope = ConflictScope.SameContext)
-        => _a.Reading?.FindConflicts(id, source, scope) ?? new List<RebindConflict>();
+    {
+        Defined(scope, nameof(scope));
+        return _a.Reading?.FindConflicts(id, source, scope) ?? new List<RebindConflict>();
+    }
 
-    /// <summary>Gives a slot a source (null clears it), handling conflicts by <paramref name="policy"/>.</summary>
+    /// <summary>
+    /// Gives a slot a source (null clears it), handling conflicts by <paramref name="policy"/>. An undefined
+    /// <paramref name="policy"/> or <paramref name="scope"/> throws <see cref="ArgumentOutOfRangeException"/>.
+    /// </summary>
     [UserChange]
     public RebindResult Rebind(string id, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Allow, ConflictScope scope = ConflictScope.SameContext)
-        => _a.Changing().Rebind(id, source, policy, scope);
+    {
+        var runtime = _a.Changing();
+        Defined(policy, nameof(policy));
+        Defined(scope, nameof(scope));
+        return runtime.Rebind(id, source, policy, scope);
+    }
 
-    /// <summary>Gives one part of a composite slot a source.</summary>
+    /// <summary>Gives one part of a composite slot a source (an undefined policy or scope throws, as for <see cref="Rebind"/>).</summary>
     [UserChange]
     public RebindResult RebindPart(string id, int part, InputSource source, RebindConflictPolicy policy = RebindConflictPolicy.Allow, ConflictScope scope = ConflictScope.SameContext)
-        => _a.Changing().RebindPart(id, part, source, policy, scope);
+    {
+        var runtime = _a.Changing();
+        Defined(policy, nameof(policy));
+        Defined(scope, nameof(scope));
+        return runtime.RebindPart(id, part, source, policy, scope);
+    }
+
+    // An enum value cast from a number it does not name would be taken for some other choice (or for none).
+    private static void Defined<T>(T value, string name) where T : struct, Enum
+    {
+        if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(name, value, $"Not a {typeof(T).Name}.");
+    }
 
     /// <summary>Leaves a slot without a source.</summary>
     [UserChange]
@@ -151,7 +173,17 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
 
     /// <summary>Turns the user's next qualifying press into a slot's (or one part's) source. False when the slot is unknown.</summary>
     [UserChange]
-    public bool StartCapture(string id, CaptureOptions options = null, int part = -1) => _a.Changing().StartCapture(id, options, part);
+    public bool StartCapture(string id, CaptureOptions options = null, int part = -1)
+    {
+        var runtime = _a.Changing();
+        if (options != null)
+        {
+            Defined(options.KeyMatch, nameof(options));
+            Defined(options.ConflictPolicy, nameof(options));
+            Defined(options.ConflictScope, nameof(options));
+        }
+        return runtime.StartCapture(id, options, part);
+    }
 
     /// <summary>Stops a running capture (raises <see cref="RebindCaptureCanceled"/>).</summary>
     [UserChange]

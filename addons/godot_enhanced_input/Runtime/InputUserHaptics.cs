@@ -82,8 +82,11 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     [UserChange]
     public void StopAll() => _a.Changing().StopAllHaptics();
 
-    /// <summary>The effects playing now (empty once closed).</summary>
-    public IReadOnlyList<HapticHandle> Playing => _a.Reading?.PlayingHaptics ?? Array.Empty<HapticHandle>();
+    /// <summary>
+    /// The effects playing now (empty once closed): a copy, so stopping handles while walking it is safe.
+    /// </summary>
+    public IReadOnlyList<HapticHandle> Playing
+        => _a.Reading is { } runtime && runtime.PlayingHaptics.Count > 0 ? new List<HapticHandle>(runtime.PlayingHaptics) : Array.Empty<HapticHandle>();
 
     /// <summary>Rumbles every device of the user's for <paramref name="seconds"/>.</summary>
     [UserChange]
@@ -98,7 +101,7 @@ public sealed partial class InputUserHaptics : RefCounted, IUserFeature
     {
         var runtime = OnDevice(device, out var pad);
         if (pad is { } index) return runtime.Rumble(weak, strong, seconds, index);
-        return IsBackendOf(runtime, device) ? runtime.PlayHapticOn(device.Id, HapticEffect.Constant(weak, strong, seconds)) : null;
+        return IsBackendOf(runtime, device) ? runtime.PlayHapticOn(device.Id, HapticEffect.Constant(HapticHandle.ClampStrength(weak), HapticHandle.ClampStrength(strong), Mathf.Max(0f, seconds))) : null;   // clamped as on a pad
     }
 
     /// <summary>Stops rumbling every device of the user's.</summary>

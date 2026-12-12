@@ -51,12 +51,15 @@ public sealed partial class HapticHandle : RefCounted
 
     private float _strength;
 
-    /// <summary>Multiplier for the effect's strengths (0…1, clamped); can be changed while playing (engine revs).</summary>
+    /// <summary>Multiplier for the effect's strengths (0…1, clamped; NaN is 0); can be changed while playing (engine revs).</summary>
     public float Strength
     {
         get => _strength;
-        set => _strength = Mathf.Clamp(value, 0f, 1f);
+        set => _strength = ClampStrength(value);
     }
+
+    // 0…1; NaN (which Clamp passes through, and which would reach the motors) is silence.
+    internal static float ClampStrength(float strength) => float.IsNaN(strength) ? 0f : Mathf.Clamp(strength, 0f, 1f);
 
     /// <summary>Whether it repeats until stopped.</summary>
     public bool Loop { get; }

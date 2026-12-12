@@ -520,7 +520,8 @@ public sealed class ProfileCoverageTests
             s.Profiles.ApplyPreset("right-handed").Should().NotBe(ProfileLoadStatus.Loaded, "no such preset or file");
             s.Profiles.ImportPreset(s.PathOf("missing.json")).Should().Be(ProfileLoadStatus.Missing);
             s.Profiles.ImportPreset(s.Write("bad.json", "nope"), replace: true).Should().Be(ProfileLoadStatus.NotAProfile);
-            s.Profiles.ImportPreset(null).Should().Be(ProfileLoadStatus.Missing);
+            s.Profiles.ImportPreset(null).Should().Be(ProfileLoadStatus.InvalidName, "a blank path, as ApplyPreset(null) and GDScript's import_preset(\"\")");
+            s.Profiles.ImportPreset("").Should().Be(ProfileLoadStatus.InvalidName);
             s.Bound("jump_key").Should().Be(Key.Kp0, "a preset that does not load changes nothing, even with replace");
             s.Changes.Should().Be(0);
             s.Profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.None, "presets are not loads of the user's profile");
