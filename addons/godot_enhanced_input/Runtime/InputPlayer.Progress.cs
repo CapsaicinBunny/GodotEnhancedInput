@@ -36,12 +36,16 @@ internal partial class InputPlayer
             for (int i = 0; same && i < entries.Length; i++) same = ReferenceEquals(entries[i], actionTriggers[i]);
             if (same) actionMemories = state.TriggerMemories;
         }
-        var list = new InputTrigger[actionTriggers.Count];
-        for (int i = 0; i < list.Length; i++) list[i] = actionTriggers[i];
-        CollectProgress(list, actionMemories, null, null, action, into);
+        CollectProgress(actionTriggers, actionMemories, null, null, action, into);
     }
 
-    private void CollectProgress(IReadOnlyList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, ActionBinding binding,
+    // The groups being walked, outermost first: a group met again inside itself is a cycle, and is cut there as evaluation
+    // cuts it. A scratch memory each trigger reads a copy of its own memory from, so a custom TryGetProgress that writes
+    // to the memory changes nothing the evaluator keeps (Custom is shared by reference: see InputTrigger.TryGetProgress).
+    private readonly List<TriggerGroup> _progressGroups = new();
+    private readonly TriggerMemory _progressMemory = new();
+
+    private void CollectProgress(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, ActionBinding binding,
         EnhancedInputMappingContext context, EnhancedInputAction action, List<TriggerProgress> into)
     {
         if (triggers == null) return;
@@ -50,22 +54,29 @@ internal partial class InputPlayer
             var trigger = triggers[i];
             if (trigger == null || !trigger.Enabled) continue;
             // No memory yet (never evaluated, or just replaced): the trigger as it starts.
-            var memory = memories != null && i < memories.Count && memories[i] != null ? memories[i] : new TriggerMemory();
+            var live = memories != null && i < memories.Count ? memories[i] : null;
             if (trigger is TriggerGroup group)
             {
-                if (TriggerGroup.TryGetChildren(memory, out var children, out var childMemories))
-                    CollectProgress(children, childMemories, binding, context, action, into);
-                else if (group.Triggers is { } inside)
+                if (_progressGroups.Contains(group)) continue;
+                _progressGroups.Add(group);
+                try
                 {
-                    var fresh = new InputTrigger[inside.Count];
-                    for (int k = 0; k < fresh.Length; k++) fresh[k] = inside[k];
-                    CollectProgress(fresh, null, binding, context, action, into);
+                    if (TriggerGroup.TryGetChildren(live, out var children, out var childMemories))
+                        CollectProgress(children, childMemories, binding, context, action, into);
+                    else if (group.Triggers is { } inside)
+                        CollectProgress(inside, null, binding, context, action, into);
                 }
+                finally { _progressGroups.RemoveAt(_progressGroups.Count - 1); }
                 continue;
             }
+            var memory = _progressMemory;
+            if (live != null) memory.CopyFrom(live);
+            else memory.Reset();
             var read = new TriggerContext(Vector4.Zero, action.ValueKind, 0.0, this, memory, action);
-            if (trigger.TryGetProgress(read, out var progress))
-                into.Add(progress.For(trigger, binding, context, memory.LastPhase));
+            bool shown = trigger.TryGetProgress(read, out var progress);
+            var phase = memory.LastPhase;
+            memory.Custom = null;   // hold no trigger's state past the read
+            if (shown) into.Add(progress.For(trigger, binding, context, phase));
         }
     }
 }

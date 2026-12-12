@@ -307,6 +307,55 @@ public sealed class TriggerProgressTests
         s.User.Call("get_trigger_progress", "progress_gdscript").AsGodotArray().Count.Should().Be(1);
     }
 
+    [Fact]
+    public void AGroupHoldingItself_IsWalkedOnce()
+    {
+        var hold = new HoldTrigger { HoldSeconds = 1f };
+        var inner = TriggerGroup.Of(TriggerGroupMode.All, hold);
+        var outer = TriggerGroup.Of(TriggerGroupMode.All, inner);
+        inner.Triggers.Add(outer);   // outer → inner → outer: a cycle through two groups
+        outer.Triggers.Add(outer);   // and one straight back to itself
+        using var s = new Setup("progress_cycle", outer);
+        s.Only().Trigger.Should().BeSameAs(hold);   // before any evaluation, where no group memory exists yet
+        s.Press().Tick(30);
+        s.Only().Trigger.Should().BeSameAs(hold);
+    }
+
+    [Fact]
+    public void ACustomTrigger_WritingToItsMemory_ChangesNothingTheEvaluatorKeeps()
+    {
+        using var s = new Setup("progress_vandal", new VandalTrigger());
+        s.Press().Tick(3);
+        s.Only().Count.Should().Be(4);
+        s.Only().Count.Should().Be(4);   // the write during the first read was to a copy
+        s.Tick();
+        s.Only().Count.Should().Be(5);
+    }
+
+    [Fact]
+    public void TheFillingOverload_AllocatesNothing_OnceWarm()
+    {
+        var action = Make.Action("progress_alloc");
+        action.Triggers.Add(new HoldTrigger { HoldSeconds = 1f });
+        var binding = Make.Bind(action, Key.Space,
+            TriggerGroup.Of(TriggerGroupMode.All, new HoldTrigger(), TriggerGroup.Of(TriggerGroupMode.Any, new TapTrigger())), new PulseTrigger());
+        using var rig = new UserRig().Add(Make.Context("progress_alloc", binding));
+        rig.Tick();
+        rig.User.Feed(Rig.KeyEvent(Key.Space, true));
+        rig.Tick(5);
+        var into = new List<TriggerProgress>(16);
+        rig.User.GetTriggerProgress(action, into);
+        into.Clear();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++)
+        {
+            into.Clear();
+            rig.User.GetTriggerProgress(action, into);
+        }
+        (GC.GetAllocatedBytesForCurrentThread() - before).Should().Be(0);
+        into.Should().HaveCount(4);
+    }
+
     private static TriggerPhase Run(InputTrigger trigger, TriggerMemory memory, double delta)
         => trigger.Evaluate(new TriggerContext(Vector3.Right, ActionValueKind.Digital, delta, memory));
 
@@ -323,6 +372,18 @@ public sealed class TriggerProgressTests
         {
             progress = new TriggerProgress(0, 0, context.Memory.Count, 10);
             return true;
+        }
+    }
+
+    /// <summary>Counts like <see cref="CountingTrigger"/>, and scribbles on its memory when read.</summary>
+    public partial class VandalTrigger : CountingTrigger
+    {
+        public override bool TryGetProgress(in TriggerContext context, out TriggerProgress progress)
+        {
+            bool shown = base.TryGetProgress(context, out progress);
+            context.Memory.Count = 1000;
+            context.Memory.Timer = 99;
+            return shown;
         }
     }
 }

@@ -267,4 +267,6 @@ disabled, the binding cut off or hidden), as on a modifier's memory ([modifiers]
 
 To show [progress](#trigger-progress), override `TryGetProgress(in TriggerContext context, out TriggerProgress progress)`:
 read the memory (`context.Memory`; the context's value and delta are zero) and return
-`new TriggerProgress(elapsed, duration, count, target)` and true. Change nothing there: it is read between ticks.
+`new TriggerProgress(elapsed, duration, count, target)` and true. It is read between ticks from a copy of the
+memory, so a write to its fields is thrown away; state kept in `Memory.Custom` is your trigger's own object, shared, so
+read it with `TryGetCustom` and change nothing in it.
