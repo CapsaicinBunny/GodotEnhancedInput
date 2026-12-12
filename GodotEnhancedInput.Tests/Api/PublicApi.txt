@@ -272,6 +272,7 @@ sealed class GodotEnhancedInput.ActionSubscription : Godot.RefCounted
   public GodotEnhancedInput.InputUser get_user()
   public bool IsActive { get; }
   public bool is_active()
+  public int get_events()
   public override string ToString()
   public void Release()
   public void release()
@@ -2198,6 +2199,7 @@ sealed class GodotEnhancedInput.ImportedInputMap
 sealed class GodotEnhancedInput.InjectionHandle : Godot.RefCounted
   protected override void Dispose(bool disposing)
   public .ctor()
+  public Godot.Collections.Dictionary get_value()
   public GodotEnhancedInput.ActionValue Value { get; }
   public GodotEnhancedInput.EnhancedInputAction Action { get; }
   public GodotEnhancedInput.EnhancedInputAction get_action()
@@ -2587,6 +2589,7 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public int get_int(Godot.Variant action)
   public int get_loop()
   public int get_phase(Godot.Variant action)
+  public int get_read_status(Godot.Variant action)
   public long get_epoch()
   public override string ToString()
   public string get_option_id(Godot.Variant action)
@@ -2953,6 +2956,7 @@ readonly struct GodotEnhancedInput.InputSampleInfo : System.IEquatable<GodotEnha
 sealed class GodotEnhancedInput.InputScope : Godot.RefCounted
   protected override void Dispose(bool disposing)
   public .ctor()
+  public Godot.GodotObject keep(Godot.GodotObject item)
   public GodotEnhancedInput.ActionSubscription On(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.ActionEvents events, System.Action<GodotEnhancedInput.ActionEventArgs> callback)
   public GodotEnhancedInput.ActionSubscription OnCanceled(GodotEnhancedInput.EnhancedInputAction action, System.Action callback)
   public GodotEnhancedInput.ActionSubscription OnCanceled(GodotEnhancedInput.EnhancedInputAction action, System.Action<GodotEnhancedInput.ActionEventArgs> callback)
@@ -3224,30 +3228,30 @@ sealed class GodotEnhancedInput.InputTester : Godot.RefCounted
   public GodotEnhancedInput.InputUser get_user()
   public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputFrameCapture> Captures { get; }
   public bool CaptureEveryTick { get; set; }
+  public bool feed(Godot.InputEvent event)
   public bool get_capture_every_tick()
+  public bool load_configuration(GodotEnhancedInput.EnhancedInputConfig configuration)
+  public bool move_mouse(Godot.Vector2 relative)
+  public bool press_button(Godot.JoyButton button, int pad)
+  public bool press_key(Godot.Key key)
+  public bool press_mouse(Godot.MouseButton button)
+  public bool release_button(Godot.JoyButton button, int pad)
+  public bool release_key(Godot.Key key)
+  public bool release_mouse(Godot.MouseButton button)
+  public bool remove_device(GodotEnhancedInput.InputDeviceInfo device)
+  public bool set_axis(Godot.JoyAxis axis, float value, int pad)
   public bool set_control(GodotEnhancedInput.InputDeviceInfo device, string control, Godot.Variant value)
+  public bool set_step_seconds(double seconds)
+  public bool tap_key(Godot.Key key)
+  public bool tick(int ticks)
+  public bool tick_for(double seconds)
   public double StepSeconds { get; set; }
   public double get_step_seconds()
   public void ClearCaptures()
   public void Close()
   public void clear_captures()
   public void close()
-  public void feed(Godot.InputEvent event)
-  public void load_configuration(GodotEnhancedInput.EnhancedInputConfig configuration)
-  public void move_mouse(Godot.Vector2 relative)
-  public void press_button(Godot.JoyButton button, int pad)
-  public void press_key(Godot.Key key)
-  public void press_mouse(Godot.MouseButton button)
-  public void release_button(Godot.JoyButton button, int pad)
-  public void release_key(Godot.Key key)
-  public void release_mouse(Godot.MouseButton button)
-  public void remove_device(GodotEnhancedInput.InputDeviceInfo device)
-  public void set_axis(Godot.JoyAxis axis, float value, int pad)
   public void set_capture_every_tick(bool capture)
-  public void set_step_seconds(double seconds)
-  public void tap_key(Godot.Key key)
-  public void tick(int ticks)
-  public void tick_for(double seconds)
 abstract class GodotEnhancedInput.InputTrigger : Godot.Resource
   protected .ctor()
   protected abstract GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
@@ -3365,6 +3369,7 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public GodotEnhancedInput.ContextHandle push_context(Godot.Variant context)
   public GodotEnhancedInput.ContextHandle push_context_at(Godot.Variant context, Godot.Variant priority, Godot.Variant options)
   public GodotEnhancedInput.ContextHandle switch_context(Godot.Variant from, Godot.Variant to)
+  public GodotEnhancedInput.ContextHandle switch_context_at(Godot.Variant from, Godot.Variant to, Godot.Variant priority, Godot.Variant options)
   public GodotEnhancedInput.EnhancedInput Host { get; }
   public GodotEnhancedInput.EnhancedInput get_host()
   public GodotEnhancedInput.EnhancedInputAction FindAction(string idOrName)
@@ -3448,10 +3453,13 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public bool WasTriggeredWithin(GodotEnhancedInput.EnhancedInputAction action, double seconds)
   public bool add_to_virtual_control(string name, Godot.Variant delta)
   public bool cancel_virtual_control(string name)
+  public bool cancel_virtual_control_with_reason(string name, Godot.Variant reason)
   public bool clear_contexts()
   public bool clear_input()
+  public bool clear_input_with_reason(Godot.Variant reason)
   public bool consume_triggered(Godot.Variant action, double within_seconds)
   public bool feed(Godot.InputEvent event)
+  public bool feed_at_stage(Godot.InputEvent event, int stage)
   public bool get_bool(Godot.Variant action)
   public bool get_emit_action_signals()
   public bool has_devices()
@@ -3497,6 +3505,7 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public int GetTriggerProgress(GodotEnhancedInput.EnhancedInputAction action, System.Collections.Generic.List<GodotEnhancedInput.TriggerProgress> into)
   public int get_int(Godot.Variant action)
   public int get_phase(Godot.Variant action)
+  public int get_read_status(Godot.Variant action)
   public int? GetContextPriority(GodotEnhancedInput.EnhancedInputMappingContext context)
   public override string ToString()
   public string Name { get; set; }
@@ -5535,6 +5544,7 @@ sealed class GodotEnhancedInput.VirtualControlHandle : Godot.RefCounted
   protected override void Dispose(bool disposing)
   public .ctor()
   public Godot.Vector4 Value { get; }
+  public Godot.Vector4 get_value()
   public GodotEnhancedInput.InputUser User { get; }
   public GodotEnhancedInput.InputUser get_user()
   public bool IsActive { get; }
