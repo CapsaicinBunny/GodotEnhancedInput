@@ -3,7 +3,13 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
-## [Unreleased]
+## [1.0.0-alpha.4] — V1.0 features: trigger progress, backends, rebinding sessions, testing and menus
+
+Completes the V1.0 feature milestone except performance work (#59, planned for beta.1): trigger progress and the
+missed-pulse policy (#44), the backend contract (#48), rebinding sessions for settings screens (#46), `InputTester`
+and frame captures (#47), `InputUIAdapter` for menus driven by one user (#45), and `InputUserPrompts.Changed`, one
+signal to refresh prompts from (#41). The tests now use FluentAssertions 7.2.2. Godot 4.8 (.NET edition) is still the
+minimum.
 
 ### Added
 - `InputTester`, deterministic input for tests of gameplay code: a host of its own ticked by hand in fixed steps and a user that gets only what the test gives it. Keys, mouse buttons and motion, pad buttons and axes (`Press`, `Release`, `Tap`, `SetAxis`, `MoveMouse`, `Feed`), virtual devices (`AddDevice`, `SetControl`, `RemoveDevice`), `Tick` and `TickFor`, on a clock of its own, so event timestamps and recordings are the same on every run; each tick publishes the `Process` and `Physics` views, and nothing reaches Godot's InputMap; usable from GDScript (`InputTester.new()`). [#47](https://github.com/CapsaicinBunny/GodotEnhancedInput/issues/47)
