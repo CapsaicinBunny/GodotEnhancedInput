@@ -41,22 +41,19 @@ public partial class EnhancedInputContextNode : Node
     /// <summary>The priority when <see cref="UseContextPriority"/> is off.</summary>
     [Export] public int Priority { get; set; }
 
-    private NodePath _userNode = new();
-    private UserRef _user;
-    private InputUserNode _watchedUserNode;
+    private readonly UserTarget _target;
+
+    /// <summary>A node with no context and no user.</summary>
+    public EnhancedInputContextNode() => _target = new UserTarget(this, OnUserCreated);
 
     /// <summary>The <see cref="InputUserNode"/> whose user holds the context (when <see cref="User"/> is not set). Changing it moves the context.</summary>
     [Export]
     public NodePath UserNode
     {
-        get => _userNode;
+        get => _target.Path;
         set
         {
-            if (_userNode == value) return;
-            Release();
-            _userNode = value ?? new NodePath();
-            WatchUserNode();
-            Refresh();
+            if (_target.SetPath(value, Release)) Refresh();
         }
     }
 
@@ -81,15 +78,10 @@ public partial class EnhancedInputContextNode : Node
     /// <summary>The user that holds the context, set in code; wins over <see cref="UserNode"/>. Changing it moves the context.</summary>
     public InputUser User
     {
-        get => _user.Get();
+        get => _target.User;
         set
         {
-            var kept = UserRef.Of(value);   // by its id: a disposed handle does not lose the user
-            if (kept.Same(_user)) return;
-            Release();
-            _user = kept;
-            WatchUserNode();
-            Refresh();
+            if (_target.SetUser(value, Release)) Refresh();
         }
     }
 
@@ -97,13 +89,13 @@ public partial class EnhancedInputContextNode : Node
     public bool IsHolding => _handle != null && _handle.IsActive;
 
     /// <summary>The open user the node holds the context on now (<see cref="User"/>, else <see cref="UserNode"/>'s), or null.</summary>
-    public InputUser TargetUser => InputUserNode.Resolve(this, _user, _userNode);
+    public InputUser TargetUser => _target.Resolve();
 
     /// <inheritdoc/>
     public override void _EnterTree()
     {
         Watch(GetParent());
-        WatchUserNode();
+        _target.Watch();
         Refresh();
     }
 
@@ -111,7 +103,7 @@ public partial class EnhancedInputContextNode : Node
     public override void _Ready()
     {
         // Every node of the scene is in the tree by now: an InputUserNode later in it can be found.
-        WatchUserNode();
+        _target.Watch();
         Refresh();
     }
 
@@ -119,20 +111,11 @@ public partial class EnhancedInputContextNode : Node
     public override void _ExitTree()
     {
         Watch(null);
-        WatchUserNode(stop: true);
+        _target.Watch(stop: true);
         Release();
     }
 
     // The InputUserNode makes a new user each time it enters the tree: the context follows it.
-    private void WatchUserNode(bool stop = false)
-    {
-        var node = stop || _user.IsSet ? null : InputUserNode.NodeAt(this, _userNode);
-        if (node == _watchedUserNode) return;
-        if (_watchedUserNode != null && IsInstanceValid(_watchedUserNode)) _watchedUserNode.UserCreated -= OnUserCreated;
-        _watchedUserNode = node;
-        if (node != null) node.UserCreated += OnUserCreated;
-    }
-
     private void OnUserCreated(InputUser user) => Refresh();
 
     private void Watch(Node parent)

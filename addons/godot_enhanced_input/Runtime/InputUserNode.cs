@@ -58,6 +58,68 @@ internal readonly struct UserRef
 }
 
 /// <summary>
+/// The user an adapter node works for: one set in code, else the user of the <see cref="InputUserNode"/> at a path, whose
+/// <see cref="InputUserNode.UserCreated"/> the adapter follows (that node makes a new user each time it enters the tree).
+/// The node keeps its own exported properties and passes them on.
+/// </summary>
+internal sealed class UserTarget
+{
+    private readonly Node _owner;
+    private readonly InputUserNode.UserCreatedEventHandler _onUserCreated;
+    private UserRef _user;
+    private NodePath _path = new();
+    private InputUserNode _watched;
+
+    /// <param name="owner">The adapter node, which paths are relative to.</param>
+    /// <param name="onUserCreated">The adapter's handler of the watched node's new user.</param>
+    public UserTarget(Node owner, InputUserNode.UserCreatedEventHandler onUserCreated)
+    {
+        _owner = owner;
+        _onUserCreated = onUserCreated;
+    }
+
+    /// <summary>The user set in code (its current handle), or null.</summary>
+    public InputUser User => _user.Get();
+
+    /// <summary>The path to the <see cref="InputUserNode"/> used while no user is set in code.</summary>
+    public NodePath Path => _path;
+
+    /// <summary>The open user targeted now (see <see cref="InputUserNode.Resolve"/>), or null.</summary>
+    public InputUser Resolve() => InputUserNode.Resolve(_owner, _user, _path);
+
+    /// <summary>Sets the user in code, kept by its id; false when it is the one set already. <paramref name="moving"/> runs first.</summary>
+    public bool SetUser(InputUser user, Action moving = null)
+    {
+        var kept = UserRef.Of(user);   // by its id: a disposed handle does not lose the user
+        if (kept.Same(_user)) return false;
+        moving?.Invoke();
+        _user = kept;
+        Watch();
+        return true;
+    }
+
+    /// <summary>Sets the path; false when it is the same. <paramref name="moving"/> runs first.</summary>
+    public bool SetPath(NodePath path, Action moving = null)
+    {
+        if (_path == path) return false;
+        moving?.Invoke();
+        _path = path ?? new NodePath();
+        Watch();
+        return true;
+    }
+
+    /// <summary>Follows the user node at the path while no user is set in code (none once <paramref name="stop"/>).</summary>
+    public void Watch(bool stop = false)
+    {
+        var node = stop || _user.IsSet ? null : InputUserNode.NodeAt(_owner, _path);
+        if (node == _watched) return;
+        if (_watched != null && GodotObject.IsInstanceValid(_watched)) _watched.UserCreated -= _onUserCreated;
+        _watched = node;
+        if (node != null) node.UserCreated += _onUserCreated;
+    }
+}
+
+/// <summary>
 /// An optional adapter (api-proposal.md §6): a node that creates an <see cref="InputUser"/> when it enters the tree and
 /// closes it when it leaves. A single-player game puts one in its main scene and reads <see cref="User"/>; the action
 /// signals of the user are forwarded by the node. Built only on the public API: the same as

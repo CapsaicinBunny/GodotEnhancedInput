@@ -37,9 +37,7 @@ namespace GodotEnhancedInput;
 [GlobalClass]
 public partial class InputUIAdapter : Node
 {
-    private UserRef _user;
-    private NodePath _userNode = new();
-    private InputUserNode _watchedUserNode;
+    private readonly UserTarget _target;
     private Control _root, _watchedRoot;
     private bool _active = true;
     private InputUser _bound;
@@ -54,6 +52,9 @@ public partial class InputUIAdapter : Node
     private bool _rememberFocus = true;
     private Vector2 _scrollCarry;
     private ScrollContainer _scrolling;
+
+    /// <summary>An adapter with no actions and no user.</summary>
+    public InputUIAdapter() => _target = new UserTarget(this, OnUserCreated);
 
     /// <summary>The action that moves focus: a 2D (or 3D) value, up being (0, −1) as on screen. Another kind is refused with an error.</summary>
     [Export]
@@ -181,13 +182,10 @@ public partial class InputUIAdapter : Node
     [Export]
     public NodePath UserNode
     {
-        get => _userNode;
+        get => _target.Path;
         set
         {
-            if (_userNode == value) return;
-            _userNode = value ?? new NodePath();
-            WatchUserNode();
-            Refresh();
+            if (_target.SetPath(value)) Refresh();
         }
     }
 
@@ -215,19 +213,15 @@ public partial class InputUIAdapter : Node
     /// <summary>The user whose input drives the UI, set in code; wins over <see cref="UserNode"/>.</summary>
     public InputUser User
     {
-        get => _user.Get();
+        get => _target.User;
         set
         {
-            var kept = UserRef.Of(value);
-            if (kept.Same(_user)) return;
-            _user = kept;
-            WatchUserNode();
-            Refresh();
+            if (_target.SetUser(value)) Refresh();
         }
     }
 
     /// <summary>The open user the adapter listens to now (<see cref="User"/>, else <see cref="UserNode"/>'s), or null.</summary>
-    public InputUser TargetUser => InputUserNode.Resolve(this, _user, _userNode);
+    public InputUser TargetUser => _target.Resolve();
 
     /// <summary>The control focus moves within, or null.</summary>
     public Control FocusRoot => _root;
@@ -286,7 +280,7 @@ public partial class InputUIAdapter : Node
     public override void _EnterTree()
     {
         WatchRoot();
-        WatchUserNode();
+        _target.Watch();
         Refresh();
     }
 
@@ -294,7 +288,7 @@ public partial class InputUIAdapter : Node
     public override void _Ready()
     {
         WatchRoot();
-        WatchUserNode();
+        _target.Watch();
         Refresh();
     }
 
@@ -303,7 +297,7 @@ public partial class InputUIAdapter : Node
     {
         StopWaiting();
         Unbind();
-        WatchUserNode(stop: true);
+        _target.Watch(stop: true);
         WatchRoot(stop: true);
     }
 
@@ -439,15 +433,6 @@ public partial class InputUIAdapter : Node
     {
         _hold?.Dispose();
         _hold = null;
-    }
-
-    private void WatchUserNode(bool stop = false)
-    {
-        var node = stop || _user.IsSet ? null : InputUserNode.NodeAt(this, _userNode);
-        if (node == _watchedUserNode) return;
-        if (_watchedUserNode != null && IsInstanceValid(_watchedUserNode)) _watchedUserNode.UserCreated -= OnUserCreated;
-        _watchedUserNode = node;
-        if (node != null) node.UserCreated += OnUserCreated;
     }
 
     private void OnUserCreated(InputUser user) => Refresh();
