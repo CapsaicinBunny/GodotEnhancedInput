@@ -2786,6 +2786,27 @@ readonly struct GodotEnhancedInput.InputRay
   public bool HasOrigin { get; init; }
   public bool IsValid { get; init; }
   public override string ToString()
+sealed class GodotEnhancedInput.InputRebindSession : Godot.RefCounted
+  protected override void Dispose(bool disposing)
+  public .ctor()
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public System.Collections.Generic.IReadOnlyList<string> GetChangedSlots()
+  public bool Cancel()
+  public bool Commit()
+  public bool HasChanges { get; }
+  public bool IsOpen { get; }
+  public bool Undo()
+  public bool cancel()
+  public bool commit()
+  public bool has_changes()
+  public bool is_open()
+  public bool undo()
+  public event GodotEnhancedInput.InputRebindSession.EndedEventHandler Ended
+  public int UndoCount { get; }
+  public int get_undo_count()
+  public string[] get_changed_slots()
+delegate GodotEnhancedInput.InputRebindSession.EndedEventHandler(bool committed) -> void
 sealed class GodotEnhancedInput.InputRecording
   public .ctor()
   public Godot.Error Save(string path)
@@ -3687,6 +3708,10 @@ sealed class GodotEnhancedInput.InputUserRebinding : Godot.RefCounted
   public Godot.Collections.Dictionary get_slot(string id)
   public Godot.Collections.Dictionary rebind(string id, Godot.Variant source, int policy, int scope)
   public Godot.Collections.Dictionary rebind_part(string id, int part, Godot.Variant source, int policy, int scope)
+  public GodotEnhancedInput.InputRebindSession BeginSession(Godot.Node closeWith = null)
+  public GodotEnhancedInput.InputRebindSession Session { get; }
+  public GodotEnhancedInput.InputRebindSession begin_session(Godot.Node close_with)
+  public GodotEnhancedInput.InputRebindSession get_session()
   public GodotEnhancedInput.InputSource GetEffectiveSource(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputMappingContext context)
   public GodotEnhancedInput.InputSource get_effective_source(GodotEnhancedInput.ActionBinding binding, Godot.Variant context)
   public GodotEnhancedInput.InputUser User { get; }

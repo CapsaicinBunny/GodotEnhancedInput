@@ -61,6 +61,25 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <summary>The user (its tombstone once closed).</summary>
     public InputUser User => _a.User;
 
+    /// <summary>
+    /// Begins a rebinding session (see <see cref="InputRebindSession"/>): the rebinds made until it ends can be taken
+    /// back one by one, kept, or put back all at once. With <paramref name="closeWith"/>, a settings screen, the session
+    /// is canceled when that node leaves the tree, unless it was committed first.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">A session of the user's is already open.</exception>
+    /// <exception cref="ObjectDisposedException">The user is closed.</exception>
+    [UserChange]
+    public InputRebindSession BeginSession(Node closeWith = null)
+    {
+        _a.Changing();
+        var state = _a.Live;
+        if (state.RebindSession is { IsOpen: true }) throw new InvalidOperationException("A rebinding session of this user is already open: commit or cancel it first.");
+        return state.RebindSession = new InputRebindSession(state, closeWith);
+    }
+
+    /// <summary>The user's open rebinding session, or null.</summary>
+    public InputRebindSession Session => _a.Reading != null && _a.Live.RebindSession is { IsOpen: true } session ? session : null;
+
     /// <summary>The rebind slots: one per rebind id in the active and registered contexts, with their default and current sources.</summary>
     [UserRead]
     public IReadOnlyList<RebindSlot> GetSlots() => _a.Reading?.GetRebindSlots() ?? new List<RebindSlot>();
@@ -202,6 +221,23 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <summary>GDScript: the user.</summary>
     [UserRead]
     public InputUser get_user() => User;
+
+    /// <summary>GDScript: begins a rebinding session (<paramref name="close_with"/>: a node whose leaving the tree cancels it, or null). Null, with an error, while one is open.</summary>
+    [UserChange]
+    public InputRebindSession begin_session(Node close_with)
+    {
+        if (!_a.Open("begin_session")) return null;
+        if (Session != null)
+        {
+            GD.PushError("[GodotEnhancedInput] rebinding.begin_session: a session is already open; commit or cancel it first.");
+            return null;
+        }
+        return BeginSession(close_with);
+    }
+
+    /// <summary>GDScript: the open rebinding session, or null.</summary>
+    [UserRead]
+    public InputRebindSession get_session() => Session;
 
     /// <summary>GDScript: the slots, as Dictionaries (id, display_name, category, action, default_source, current_source, is_overridden).</summary>
     [UserRead]

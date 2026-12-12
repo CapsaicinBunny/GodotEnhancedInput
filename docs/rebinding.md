@@ -179,6 +179,60 @@ looks like this:
 Each player has its own profile (`user.Profiles.Current`, never null). Assign a different `InputProfile`
 to switch presets.
 
+## Settings screens: apply, undo, cancel
+
+A settings screen usually lets the player try bindings, step back and leave without keeping anything.
+`user.Rebinding.BeginSession(screen)` (GDScript `user.rebinding.begin_session(screen)`) opens an
+`InputRebindSession` around the user's rebinds. Rebind as above while it is open, with rebinds, captures, clears
+and resets. Each change applies at once, so the slots, conflicts and prompts on the screen show it, and each one is a step:
+
+- `Undo()` takes back the latest change. A conflict swap or clear made by a policy goes with the rebind that caused
+  it, and a capture is one step. A canceled capture is none.
+- `Commit()` keeps the rebinds; save them as usual (`user.Profiles.Save()`).
+- `Cancel()` puts back the rebinds the user had when the session began.
+- `HasChanges`, `UndoCount` and `GetChangedSlots()` drive the screen's *Apply* and *Revert* buttons.
+
+# [C#](#tab/csharp)
+
+```csharp
+public override void _Ready() => _session = user.Rebinding.BeginSession(this);   // closing the screen cancels it
+
+private void OnApplyPressed()
+{
+    _session.Commit();
+    user.Profiles.Save();
+    QueueFree();
+}
+
+private void OnBackPressed() => QueueFree();   // leaves the tree: the session is canceled
+```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+func _ready() -> void:
+    session = user.rebinding.begin_session(self)   # closing the screen cancels it
+
+func _on_apply_pressed() -> void:
+    session.commit()
+    user.profiles.save("")
+    queue_free()
+
+func _on_back_pressed() -> void:
+    queue_free()   # leaves the tree: the session is canceled
+```
+
+---
+
+A session covers the rebinds of the user's profile, not its settings or its [layout](layouts.md). Given a node, it is
+canceled when that node leaves the tree, unless it was committed first; disposing it in C# cancels it too. It ends by
+itself, keeping what was done, when the user closes or another profile replaces the user's (`Profiles.Load`,
+`Profiles.Current = ...`). A user has one open session at a time (`user.Rebinding.Session`); beginning another
+throws in C# and returns null with an error in GDScript. `Ended(committed)` is raised once when it ends.
+
+The changes reach gameplay as they are made. Pause the game behind the screen, or push a menu context, if a
+half-finished rebind must not drive the player.
+
 ## 6. More capture options
 
 | `CaptureOptions` | Effect |
