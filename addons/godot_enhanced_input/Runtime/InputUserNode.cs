@@ -215,16 +215,7 @@ public partial class InputUserNode : Node
 
     private void Forward(ActionEventArgs e)
     {
-        var signal = e.Event switch
-        {
-            ActionEvents.Started => SignalName.ActionStarted,
-            ActionEvents.Ongoing => SignalName.ActionOngoing,
-            ActionEvents.Triggered => SignalName.ActionTriggered,
-            ActionEvents.Completed => SignalName.ActionCompleted,
-            ActionEvents.Canceled => SignalName.ActionCanceled,
-            _ => null,
-        };
-        if (signal != null) EmitSignal(signal, e.Action);
+        if (ActionSignals.Of(e.Event) is { } signal) EmitSignal(signal, e.Action);
     }
 
     /// <inheritdoc/>

@@ -60,26 +60,19 @@ public sealed class ActionSnapshot
         PressCount = presses;
         ReleaseCount = releases;
         var copy = log == null || log.Count == 0 ? NoEvents : new ActionEventRecord[log.Count];
+        var counted = new EventCounts();
         for (int i = 0; i < copy.Length; i++)
         {
             copy[i] = log[i];
-            switch (copy[i].Event)
-            {
-                case ActionEvents.Started: StartedCount++; break;
-                case ActionEvents.Triggered: TriggeredCount++; break;
-                case ActionEvents.Completed: CompletedCount++; break;
-                case ActionEvents.Canceled: CanceledCount++; break;
-            }
+            counted.Add(copy[i].Event);
         }
         EventLog = Array.AsReadOnly(copy);
-        if (counts is { } exact)
-        {
-            StartedCount = exact.Started;
-            TriggeredCount = exact.Triggered;
-            CompletedCount = exact.Completed;
-            CanceledCount = exact.Canceled;
-            DroppedEventCount = exact.Dropped;
-        }
+        var exact = counts ?? counted;
+        StartedCount = exact.Started;
+        TriggeredCount = exact.Triggered;
+        CompletedCount = exact.Completed;
+        CanceledCount = exact.Canceled;
+        DroppedEventCount = exact.Dropped;
         EndReason = facts.EndReason;
         ElapsedSeconds = facts.ElapsedSeconds;
         TriggeredSeconds = facts.TriggeredSeconds;
@@ -233,17 +226,20 @@ internal struct ActionStateFacts
         : ExplicitOwnerAddress.IsValid ? ExplicitOwner.Of(ExplicitOwnerAddress) : default;
 }
 
-/// <summary>Exact event counts kept beside a bounded log (<see cref="FrameData"/>).</summary>
-internal readonly struct EventCounts
+/// <summary>Event counts: those of a whole log, or exact ones kept beside a bounded log (<see cref="FrameData"/>).</summary>
+internal struct EventCounts
 {
-    public EventCounts(int started, int triggered, int completed, int canceled, int dropped)
-    {
-        Started = started;
-        Triggered = triggered;
-        Completed = completed;
-        Canceled = canceled;
-        Dropped = dropped;
-    }
+    public int Started, Triggered, Completed, Canceled, Dropped;
 
-    public readonly int Started, Triggered, Completed, Canceled, Dropped;
+    /// <summary>Counts one dispatched event (an ongoing one is not counted).</summary>
+    public void Add(ActionEvents @event)
+    {
+        switch (@event)
+        {
+            case ActionEvents.Started: Started++; break;
+            case ActionEvents.Triggered: Triggered++; break;
+            case ActionEvents.Completed: Completed++; break;
+            case ActionEvents.Canceled: Canceled++; break;
+        }
+    }
 }

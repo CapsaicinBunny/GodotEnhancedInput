@@ -1025,14 +1025,7 @@ internal partial class InputPlayer
             catch (Exception e) { GD.PushError($"[GodotEnhancedInput] ActionEventRaised handler threw: {e}"); }
         }
 
-        var signal = flag switch
-        {
-            ActionEvents.Started => SignalName.ActionStarted,
-            ActionEvents.Ongoing => SignalName.ActionOngoing,
-            ActionEvents.Triggered => SignalName.ActionTriggered,
-            ActionEvents.Completed => SignalName.ActionCompleted,
-            _ => SignalName.ActionCanceled,
-        };
+        var signal = ActionSignals.Of(flag) ?? SignalName.ActionCanceled;
         if (MomentOf(flag) is { } moment && ActionEventsOf(action) is { Count: > 0 }) QueueActionMoment(action, moment);
         if (!EmitActionSignals || CallbacksSuspended) return;
         // A user's signals are its handle's: the one a script connects to (skipped when no handle is held).
@@ -1041,7 +1034,6 @@ internal partial class InputPlayer
         {
             if (OwningUser.ExistingView is not { } view) return;
             target = view;
-            signal = UserSignalOf(flag);
         }
         if (!target.HasConnections(signal)) return;
         // The argument list and the action's variant are reused, so emitting does not allocate.
@@ -1054,15 +1046,6 @@ internal partial class InputPlayer
         target.EmitSignal(signal, _signalArgs);
         _signalArgs[0] = default;
     }
-
-    private static StringName UserSignalOf(ActionEvents flag) => flag switch
-    {
-        ActionEvents.Started => InputUser.SignalName.ActionStarted,
-        ActionEvents.Ongoing => InputUser.SignalName.ActionOngoing,
-        ActionEvents.Triggered => InputUser.SignalName.ActionTriggered,
-        ActionEvents.Completed => InputUser.SignalName.ActionCompleted,
-        _ => InputUser.SignalName.ActionCanceled,
-    };
 
     private readonly Variant[] _signalArgs = new Variant[1];
 

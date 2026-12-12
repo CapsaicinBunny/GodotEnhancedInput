@@ -131,7 +131,7 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
         var facts = Facts(action);
         if (entry == null) return new ActionSnapshot(action, facts, ActionEvents.None, InputEdges.None, 0, 0, null, facts.Provenance);
         return new ActionSnapshot(action, facts, entry.Events, entry.Edges, entry.Presses, entry.Releases, entry.Log, facts.Provenance,
-            new EventCounts(entry.Started, entry.Triggered, entry.Completed, entry.Canceled, entry.Dropped));
+            entry.Counts);
     }
 
     // ------------------------------------------------------------------
@@ -299,7 +299,7 @@ internal sealed class FrameData
         public ActionEvents Events;
         public InputEdges Edges;
         public int Presses, Releases;
-        public int Started, Triggered, Completed, Canceled, Dropped;   // exact, whatever the log keeps
+        public EventCounts Counts;   // exact, whatever the log keeps
         public readonly EventRing Log = new(MaxPendingEvents);
 
         public void Clear()
@@ -307,20 +307,14 @@ internal sealed class FrameData
             Events = ActionEvents.None;
             Edges = InputEdges.None;
             Presses = Releases = 0;
-            Started = Triggered = Completed = Canceled = Dropped = 0;
+            Counts = default;
             Log.Clear();
         }
 
         public void Add(in ActionEventRecord record)
         {
-            switch (record.Event)
-            {
-                case ActionEvents.Started: Started++; break;
-                case ActionEvents.Triggered: Triggered++; break;
-                case ActionEvents.Completed: Completed++; break;
-                case ActionEvents.Canceled: Canceled++; break;
-            }
-            if (Log.Add(record)) Dropped++;
+            Counts.Add(record.Event);
+            if (Log.Add(record)) Counts.Dropped++;
         }
     }
 
