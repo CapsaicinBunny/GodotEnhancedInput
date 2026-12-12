@@ -24,7 +24,7 @@ public interface IChannelMask
 /// final step is "now": it carries the frame's per-frame amounts (mouse motion, scrolling, drags,
 /// gestures).
 /// </summary>
-public sealed partial class RawInputState
+internal sealed partial class RawInputState
 {
 
     private readonly Dictionary<SourceKey, Vector4> _current = new();

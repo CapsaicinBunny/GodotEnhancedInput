@@ -1,0 +1,1035 @@
+class GodotEnhancedInput.ActionGraphEdit : Godot.GraphEdit
+  public .ctor()
+  public bool VerticalWires { get; set; }
+  public override Godot.Vector2[] _GetConnectionLine(Godot.Vector2 fromPosition, Godot.Vector2 toPosition)
+  public override void _Draw()
+  public override void _Process(double delta)
+  public readonly System.Collections.Generic.List<System.ValueTuple<Godot.GraphNode, Godot.GraphNode, int, int, Godot.Color>> DropWires
+enum GodotEnhancedInput.ApiTier : int
+  Gameplay = 0
+  Extension = 1
+  Tooling = 2
+  Unsupported = 3
+sealed class GodotEnhancedInput.ApiTierAttribute : System.Attribute
+  public .ctor(GodotEnhancedInput.ApiTier tier, params System.Type[] types)
+  public GodotEnhancedInput.ApiTier Tier { get; }
+  public System.Collections.Generic.IReadOnlyList<System.Type> Types { get; }
+static class GodotEnhancedInput.ApiTiers
+  public static GodotEnhancedInput.ApiTier Of(System.Type type)
+class GodotEnhancedInput.AssetIdProperty : Godot.EditorProperty
+  public .ctor()
+  public .ctor(string className)
+  public override void _UpdateProperty()
+class GodotEnhancedInput.AssetProperty : Godot.EditorProperty
+  public .ctor()
+  public .ctor(string className)
+  public override void _UpdateProperty()
+class GodotEnhancedInput.AxisHistoryPlot : Godot.Control
+  public .ctor()
+  public Godot.Color CorrectedColor { get; set; }
+  public Godot.Color GridColor { get; set; }
+  public Godot.Color OffsetColor { get; set; }
+  public Godot.Color PlateColor { get; set; }
+  public Godot.Color RawColor { get; set; }
+  public Godot.Color TextColor { get; set; }
+  public GodotEnhancedInput.PlotGroup Group { get; set; }
+  public System.ValueTuple<double, double, long, double> StatsOf(int channel)
+  public System.ValueTuple<float, float> RangeOf(int channel)
+  public System.ValueTuple<float, float> VisibleRange()
+  public bool AutoRange { get; set; }
+  public bool Comparing { get; }
+  public bool ExpandRange { get; set; }
+  public bool Paused { get; set; }
+  public bool ShowStats { get; set; }
+  public bool ShowValues { get; set; }
+  public double HistorySeconds { get; set; }
+  public double Now()
+  public double WindowSeconds { get; set; }
+  public float RangeMax { get; set; }
+  public float RangeMin { get; set; }
+  public float? CorrectedAt(int component, double time)
+  public float? ValueAt(int channel, double time)
+  public int ChannelCount { get; }
+  public int PointCount(int channel)
+  public int SelectedComponent { get; set; }
+  public override void _Draw()
+  public override void _GuiInput(Godot.InputEvent event)
+  public override void _Notification(int what)
+  public string ChannelName(int channel)
+  public string Title { get; set; }
+  public string Unit { get; set; }
+  public void Add(Godot.Vector4 raw, Godot.Vector4 corrected, double time)
+  public void Add(Godot.Vector4 values, double time)
+  public void Add(int channel, float value, double time)
+  public void Clear()
+  public void SetChannels(params string[] names)
+  public void SetComparison(params string[] components)
+  public void SetRest(int channel, float? value)
+static class GodotEnhancedInput.BindingEditing
+  public static Godot.Resource Create(string name)
+  public static GodotEnhancedInput.InputDeviceKind DeviceKindOf(GodotEnhancedInput.InputSource source)
+  public static GodotEnhancedInput.InputModifier CreateModifier(string name)
+  public static GodotEnhancedInput.InputSource KeepSettings(GodotEnhancedInput.InputSource parsed, GodotEnhancedInput.InputSource previous)
+  public static GodotEnhancedInput.InputSource TryParsePath(string text, out string error)
+  public static GodotEnhancedInput.InputTrigger CreateTrigger(string name)
+  public static System.Collections.Generic.IReadOnlyList<System.Type> ModifierTypes { get; }
+  public static System.Collections.Generic.IReadOnlyList<System.Type> TriggerTypes { get; }
+  public static System.Collections.Generic.List<GodotEnhancedInput.EnhancedInputAction> ActionsIn(System.Collections.Generic.IEnumerable<GodotEnhancedInput.EnhancedInputMappingContext> contexts)
+  public static System.Collections.Generic.List<System.Type> ModifierTypesFor(GodotEnhancedInput.ActionValueKind kind)
+  public static bool IsMacro(GodotEnhancedInput.ActionBinding binding)
+  public static bool Matches(GodotEnhancedInput.ActionBinding binding, string search)
+  public static bool ModifierSupports(System.Type modifierType, GodotEnhancedInput.ActionValueKind kind)
+  public static string GroupsText(GodotEnhancedInput.ActionBinding binding)
+  public static string MacroType(GodotEnhancedInput.ActionBinding binding)
+  public static string PathOf(GodotEnhancedInput.InputSource source)
+  public static string ShortName(Godot.Resource resource)
+  public static string ShortName(System.Type type)
+  public static string Summary(GodotEnhancedInput.ActionBinding binding)
+  public static string[] ParseGroups(string text)
+  public static void Rescan()
+sealed class GodotEnhancedInput.BindingIssue
+  public .ctor()
+  public GodotEnhancedInput.ActionBinding Binding { get; init; }
+  public GodotEnhancedInput.EnhancedInputAction Action { get; init; }
+  public GodotEnhancedInput.EnhancedInputMappingContext Context { get; init; }
+  public GodotEnhancedInput.IssueSeverity Severity { get; init; }
+  public bool IsIntentional { get; }
+  public int BindingIndex { get; init; }
+  public override string ToString()
+  public string Key { get; }
+  public string Message { get; init; }
+  public string Rule { get; init; }
+  public string RuleTitle { get; }
+  public string Subject { get; init; }
+enum GodotEnhancedInput.BindingTraceStatus : int
+  Evaluated = 0
+  Blocked = 1
+  Consumed = 2
+  IgnoredUntilReleased = 3
+  Paused = 4
+  Disabled = 5
+static class GodotEnhancedInput.BindingValidator
+  public static System.Collections.Generic.List<GodotEnhancedInput.BindingIssue> Validate(System.Collections.Generic.IEnumerable<GodotEnhancedInput.EnhancedInputMappingContext> contexts)
+  public static bool FiresWithoutInput(System.Collections.Generic.IEnumerable<GodotEnhancedInput.InputTrigger> triggers)
+  public static int Dimensions(GodotEnhancedInput.InputSource source)
+sealed class GodotEnhancedInput.CalibrationResult
+  public .ctor(GodotEnhancedInput.CalibrationTarget target, int device, int[] axes, Godot.Vector4 rest, Godot.Vector4 noise, Godot.Vector4 min, Godot.Vector4 max, float coverage, long restSamples)
+  public Godot.Vector3 CalibrationOf(int component)
+  public Godot.Vector3 EngineGyroOffset { get; init; }
+  public Godot.Vector3 GyroBias { get; }
+  public Godot.Vector3 SensorOffset { get; }
+  public Godot.Vector3 SensorScale { get; }
+  public Godot.Vector4 Max { get; }
+  public Godot.Vector4 Min { get; }
+  public Godot.Vector4 Noise { get; }
+  public Godot.Vector4 Rest { get; }
+  public GodotEnhancedInput.CalibrationTarget Target { get; }
+  public GodotEnhancedInput.RemapModifier SensorCorrection()
+  public System.Collections.Generic.List<GodotEnhancedInput.InputModifier> CreateModifiers()
+  public bool ApplyTo(GodotEnhancedInput.DeadzoneModifier modifier, GodotEnhancedInput.InputUser user, GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputAction action = null, bool freezeLearning = true)
+  public bool ApplyTo(GodotEnhancedInput.GyroCalibrationModifier modifier, GodotEnhancedInput.InputUser user, GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.EnhancedInputAction action = null)
+  public bool EngineCalibrates { get; init; }
+  public bool Inverted { get; }
+  public bool RangeMeasured { get; }
+  public bool Rejected { get; }
+  public const float GyroStillNoise = 0.03f
+  public const float MinimumCoverage = 0.95f
+  public float ActivationPoint { get; }
+  public float Asymmetry { get; }
+  public float Coverage { get; }
+  public float Drift { get; }
+  public float LightestPress { get; init; }
+  public float MaxNoise { get; }
+  public float ReleaseHysteresis { get; }
+  public float RestMagnitude { get; }
+  public float SuggestedDeadzone { get; }
+  public int Components { get; }
+  public int Device { get; }
+  public int DownAxis { get; }
+  public int[] Axes { get; }
+  public long RestSamples { get; }
+  public override string ToString()
+  public string Warning { get; }
+  public void ApplyTo(GodotEnhancedInput.CalibrationModifier modifier)
+  public void ApplyTo(GodotEnhancedInput.DeadzoneModifier deadzone)
+  public void ApplyTo(GodotEnhancedInput.DeadzoneModifier modifier, GodotEnhancedInput.ModifierMemory memory, bool freezeLearning = true)
+  public void ApplyTo(GodotEnhancedInput.DeviceProfile profile)
+  public void ApplyTo(GodotEnhancedInput.GyroCalibrationModifier modifier, GodotEnhancedInput.ModifierMemory memory)
+sealed class GodotEnhancedInput.CalibrationSession
+  public .ctor(GodotEnhancedInput.CalibrationTarget target, int device = 0, params int[] axes)
+  public Godot.Vector4 ReadJoypad()
+  public Godot.Vector4 ReadUser(GodotEnhancedInput.InputUser user)
+  public Godot.Vector4 Reading { get; }
+  public GodotEnhancedInput.CalibrationResult Result { get; }
+  public GodotEnhancedInput.CalibrationStage Stage { get; }
+  public GodotEnhancedInput.CalibrationTarget Target { get; }
+  public System.Collections.Generic.IReadOnlyList<int> Axes { get; }
+  public bool AutoFinish { get; set; }
+  public bool SectorCovered(int sector)
+  public const float Gravity = 9.80665f
+  public double RestSeconds { get; set; }
+  public double StageSeconds { get; }
+  public event System.Action<GodotEnhancedInput.CalibrationStage> StageChanged
+  public float Coverage { get; }
+  public float EdgeRadius { get; set; }
+  public float FullTravel { get; set; }
+  public float PenPressureReading { get; set; }
+  public float Progress { get; }
+  public float StillTolerance { get; set; }
+  public float TouchpadEdgeRadius { get; set; }
+  public int Components { get; }
+  public int CoverageSectors { get; }
+  public int Device { get; }
+  public int RestRestarts { get; }
+  public static float RequiredCoverage(GodotEnhancedInput.CalibrationTarget target)
+  public string Instructions { get; }
+  public void Cancel()
+  public void Finish()
+  public void Start()
+  public void Update(Godot.Vector4 reading, double delta)
+  public void UpdateFromJoypad(double delta)
+  public void UpdateFromUser(GodotEnhancedInput.InputUser user, double delta)
+enum GodotEnhancedInput.CalibrationStage : int
+  Idle = 0
+  Rest = 1
+  Range = 2
+  Done = 3
+  Canceled = 4
+enum GodotEnhancedInput.CalibrationTarget : int
+  Stick = 0
+  Trigger = 1
+  Wheel = 2
+  Pedal = 3
+  Gyroscope = 4
+  Axis = 5
+  Accelerometer = 6
+  Magnetometer = 7
+  PenPressure = 8
+  Touchpad = 9
+class GodotEnhancedInput.CalibrationWizard : Godot.PanelContainer
+  protected void EmitSignalCalibrationFinished(int target, int device)
+  protected void EmitSignalSaveRequested()
+  public .ctor()
+  public Godot.Vector4 Correct(Godot.Vector4 raw)
+  public GodotEnhancedInput.AxisHistoryPlot CorrectedHistoryView { get; }
+  public GodotEnhancedInput.AxisHistoryPlot HistoryView { get; }
+  public GodotEnhancedInput.CalibrationResult Applied { get; }
+  public GodotEnhancedInput.CalibrationResult Result { get; }
+  public GodotEnhancedInput.CalibrationSession Session { get; }
+  public GodotEnhancedInput.CalibrationTarget Target { get; set; }
+  public GodotEnhancedInput.DeviceProfile Profile { get; set; }
+  public GodotEnhancedInput.DiagnosticsPalette Palette { get; set; }
+  public GodotEnhancedInput.InputUser User { get; set; }
+  public GodotEnhancedInput.StickVisualizer CorrectedStickView { get; }
+  public GodotEnhancedInput.StickVisualizer StickView { get; }
+  public bool AutoApply { get; set; }
+  public bool RangeRequirementMet { get; }
+  public bool ReadDevice { get; set; }
+  public bool Saved { get; }
+  public bool Validated { get; }
+  public const int PenDevice = -12
+  public double RestSeconds { get; set; }
+  public event GodotEnhancedInput.CalibrationWizard.CalibrationFinishedEventHandler CalibrationFinished
+  public event GodotEnhancedInput.CalibrationWizard.SaveRequestedEventHandler SaveRequested
+  public event System.Action<GodotEnhancedInput.CalibrationResult> Completed
+  public float InnerDeadzone { get; set; }
+  public float OuterDeadzone { get; set; }
+  public int CurrentStep { get; }
+  public int Device { get; set; }
+  public int[] Axes { get; set; }
+  public override void _EnterTree()
+  public override void _ExitTree()
+  public override void _Input(Godot.InputEvent event)
+  public override void _Notification(int what)
+  public override void _Process(double delta)
+  public static System.Collections.Generic.List<System.ValueTuple<string, int, string>> DeviceChoices()
+  public static System.Collections.Generic.List<System.ValueTuple<string, string>> ControlsFor(GodotEnhancedInput.CalibrationTarget target)
+  public static bool HasHandheldSensors()
+  public static bool Offers(int device, GodotEnhancedInput.CalibrationTarget target)
+  public static string DeviceLabel(int device)
+  public string ResultText()
+  public void Apply()
+  public void Begin()
+  public void Continue()
+  public void Feed(Godot.Vector4 reading, double delta)
+  public void MarkSaved()
+  public void RefreshDevices()
+  public void Reset()
+  public void Revert()
+delegate GodotEnhancedInput.CalibrationWizard.CalibrationFinishedEventHandler(int target, int device) -> void
+delegate GodotEnhancedInput.CalibrationWizard.SaveRequestedEventHandler() -> void
+sealed class GodotEnhancedInput.CaptureChannel
+  public Godot.Vector3 Last { get; }
+  public Godot.Vector3 Max { get; }
+  public Godot.Vector3 Mean { get; }
+  public Godot.Vector3 Min { get; }
+  public Godot.Vector3 Rms { get; }
+  public Godot.Vector3 StdDev { get; }
+  public GodotEnhancedInput.CaptureKind Kind { get; }
+  public GodotEnhancedInput.GapStatistics Gaps()
+  public bool IsOnOff { get; }
+  public bool Polled { get; }
+  public const int GapHistory = 2048
+  public double Rate { get; }
+  public int Components { get; }
+  public int GapCount { get; }
+  public long Arrivals { get; }
+  public long Count { get; }
+  public override string ToString()
+  public string Control { get; }
+  public string Device { get; }
+  public string Format(Godot.Vector3 v)
+  public string FormatCompact(Godot.Vector3 v)
+  public string Id { get; }
+  public string Unit { get; }
+  public ulong FirstUsec { get; }
+  public ulong LastUsec { get; }
+  public ulong MinIntervalUsec { get; }
+enum GodotEnhancedInput.CaptureKind : int
+  Axis = 0
+  Stick = 1
+  Button = 2
+  Sensor = 3
+  Mouse = 4
+  Touch = 5
+  Pen = 6
+  Touchpad = 7
+readonly struct GodotEnhancedInput.CapturedSample
+  public .ctor(ulong usec, GodotEnhancedInput.CaptureChannel channel, Godot.Vector3 value)
+  public Godot.Vector3 Value { get; }
+  public GodotEnhancedInput.CaptureChannel Channel { get; }
+  public ulong Usec { get; }
+class GodotEnhancedInput.ConditionProperty : Godot.EditorProperty
+  public .ctor()
+  public override void _UpdateProperty()
+sealed class GodotEnhancedInput.ControlStatistics
+  public .ctor(GodotEnhancedInput.SourceKey key)
+  public Godot.Vector4 Current { get; }
+  public Godot.Vector4 Max { get; }
+  public Godot.Vector4 Min { get; }
+  public Godot.Vector4 RestMean { get; }
+  public Godot.Vector4 RestNoise { get; }
+  public GodotEnhancedInput.SourceKey Key { get; }
+  public bool IsAnalog { get; }
+  public double PeakRate { get; }
+  public double SampleRate { get; }
+  public float Drift { get; }
+  public float Jitter { get; }
+  public float Noise { get; }
+  public long Arrivals { get; }
+  public long RestSamples { get; }
+  public long Samples { get; }
+  public override string ToString()
+  public static string Describe(in GodotEnhancedInput.SourceKey key)
+  public string Name { get; }
+  public ulong FirstUsec { get; }
+  public ulong LastUsec { get; }
+  public ulong MinIntervalUsec { get; }
+class GodotEnhancedInput.CurveView : Godot.Control
+  public .ctor()
+  public Godot.Color Colour
+  public Godot.Curve Curve
+  public Godot.Vector2 Domain
+  public Godot.Vector2 Range
+  public System.Action<Godot.Curve> Committed
+  public override void _Draw()
+  public override void _GuiInput(Godot.InputEvent e)
+  public override void _Notification(int what)
+  public readonly System.Collections.Generic.List<System.ValueTuple<float[], Godot.Color>> Lines
+  public static Godot.Curve Made(string preset)
+  public static GodotEnhancedInput.CurveView Editor(Godot.Curve curve, Godot.Color colour, float height, System.Action<Godot.Curve> committed)
+  public static GodotEnhancedInput.CurveView Preview(GodotEnhancedInput.InputModifier modifier, GodotEnhancedInput.ActionValueKind kind, Godot.Color colour, float height)
+  public static readonly Godot.Color[] AxisColours
+sealed class GodotEnhancedInput.DeviceReportEntry
+  public .ctor()
+  public GodotEnhancedInput.ControllerFamily Family { get; set; }
+  public GodotEnhancedInput.ControllerFeatures Features { get; set; }
+  public GodotEnhancedInput.ControllerFeatures HardwareFeatures { get; set; }
+  public GodotEnhancedInput.DeviceRole Role { get; set; }
+  public GodotEnhancedInput.InputDeviceKind Kind { get; set; }
+  public GodotEnhancedInput.InputDeviceLayout Layout { get; set; }
+  public GodotEnhancedInput.JoypadStyle Style { get; set; }
+  public System.Collections.Generic.List<string> Users { get; }
+  public bool CanVibrate { get; set; }
+  public bool Connected { get; set; }
+  public bool HasLight { get; set; }
+  public bool HasMotionSensors { get; set; }
+  public int Index { get; set; }
+  public int ProductId { get; set; }
+  public int VendorId { get; set; }
+  public string DisplayName { get; set; }
+  public string Guid { get; set; }
+  public string Id { get; set; }
+  public string Name { get; set; }
+  public string Profile { get; set; }
+  public string Serial { get; set; }
+enum GodotEnhancedInput.DeviceView : int
+  Auto = 0
+  Gamepad = 1
+  Wheel = 2
+  Flight = 3
+  Generic = 4
+  KeyboardMouse = 5
+  Touch = 6
+  Pen = 7
+  JoyCon = 8
+  Remote = 9
+  Handheld = 10
+  Playdate = 11
+  XR = 12
+  Arcade = 13
+class GodotEnhancedInput.DeviceVisualizer : Godot.Control
+  public .ctor()
+  public Godot.Color LightColor { get; set; }
+  public GodotEnhancedInput.DeviceModel Model { get; set; }
+  public GodotEnhancedInput.DeviceView EffectiveView()
+  public GodotEnhancedInput.DeviceView View { get; set; }
+  public GodotEnhancedInput.DiagnosticsPalette Palette { set; }
+  public GodotEnhancedInput.StickAnalyzer LeftStick { get; }
+  public GodotEnhancedInput.StickAnalyzer RightStick { get; }
+  public System.Collections.Generic.IReadOnlyCollection<Godot.Key> KeysHeld { get; }
+  public int Joypad { get; set; }
+  public int MostKeysHeld { get; }
+  public override void _Draw()
+  public override void _Input(Godot.InputEvent event)
+  public override void _Notification(int what)
+  public override void _Process(double delta)
+  public void Observe(Godot.InputEvent event, ulong usec)
+  public void ResetMeasurements()
+sealed class GodotEnhancedInput.DiagnosticsPalette
+  public .ctor()
+  public Godot.Color Accent { get; set; }
+  public Godot.Color Card { get; set; }
+  public Godot.Color Line { get; }
+  public Godot.Color Muted { get; set; }
+  public Godot.Color Offset { get; set; }
+  public Godot.Color Panel { get; set; }
+  public Godot.Color Pink { get; set; }
+  public Godot.Color Purple { get; set; }
+  public Godot.Color Raised { get; set; }
+  public Godot.Color Selection { get; }
+  public Godot.Color Success { get; set; }
+  public Godot.Color Text { get; set; }
+  public Godot.Color Warning { get; set; }
+  public Godot.Font BoldFont { get; set; }
+  public System.Func<string, string> Wrap { get; set; }
+  public bool IsLight { get; }
+  public float Scale { get; set; }
+  public int FontSize { get; set; }
+  public int Px(float pixels)
+  public static GodotEnhancedInput.DiagnosticsPalette FromTheme(Godot.Control control)
+sealed class GodotEnhancedInput.DiagnosticsReport
+  public .ctor()
+  public Godot.Error Save(string path)
+  public GodotEnhancedInput.InputChannelMonitor Hardware { get; set; }
+  public System.Collections.Generic.List<GodotEnhancedInput.CalibrationResult> Calibrations { get; }
+  public System.Collections.Generic.List<GodotEnhancedInput.DeviceReportEntry> Devices { get; }
+  public System.Collections.Generic.List<GodotEnhancedInput.EventArrivalStats> Arrivals { get; }
+  public System.Collections.Generic.List<GodotEnhancedInput.UserReportEntry> Users { get; }
+  public bool IncludeControls { get; set; }
+  public bool IncludeSerials { get; set; }
+  public override string ToString()
+  public static GodotEnhancedInput.DeviceReportEntry FromInfo(GodotEnhancedInput.InputDeviceInfo info, bool includeSerials = false)
+  public static GodotEnhancedInput.DeviceReportEntry JoypadEntry(int device, bool includeSerials = false)
+  public static GodotEnhancedInput.DiagnosticsReport Capture(GodotEnhancedInput.EnhancedInput system = null, bool includeSerials = false)
+  public static GodotEnhancedInput.UserReportEntry FromUser(GodotEnhancedInput.InputUser user, bool includeSerials = false)
+  public string Created { get; set; }
+  public string Engine { get; set; }
+  public string Notes { get; set; }
+  public string OperatingSystem { get; set; }
+  public string PluginVersion { get; set; }
+  public string ToJson()
+  public string ToText()
+  public void AddKeyboardMouse()
+  public void FillEnvironment()
+class GodotEnhancedInput.EnhancedInputDebuggerPlugin : Godot.EditorDebuggerPlugin
+  public .ctor()
+  public override bool _Capture(string message, Godot.Collections.Array data, int sessionId)
+  public override bool _HasCapture(string capture)
+  public override void _SetupSession(int sessionId)
+class GodotEnhancedInput.EnhancedInputDebuggerTab : Godot.VBoxContainer
+  public .ctor()
+  public GodotEnhancedInput.InputProfiler Profiler { get; }
+  public bool Receive(string message, string payload)
+  public void OnSessionStarted()
+  public void OnSessionStopped()
+  public void Setup(GodotEnhancedInput.EnhancedInputDebuggerPlugin plugin, int sessionId)
+class GodotEnhancedInput.EnhancedInputDock : Godot.VBoxContainer
+  public .ctor()
+  public bool Reveal(Godot.GodotObject target)
+  public override void _ExitTree()
+  public override void _Input(Godot.InputEvent event)
+  public override void _Process(double delta)
+  public override void _Ready()
+  public void Setup(Godot.EditorPlugin plugin)
+class GodotEnhancedInput.EnhancedInputInspector : Godot.EditorInspectorPlugin
+  public .ctor()
+  public override bool _CanHandle(Godot.GodotObject object)
+  public override bool _ParseProperty(Godot.GodotObject object, Godot.Variant.Type type, string name, Godot.PropertyHint hintType, string hintString, Godot.PropertyUsageFlags usageFlags, bool wide)
+  public override void _ParseBegin(Godot.GodotObject object)
+  public void Setup(Godot.EditorPlugin plugin)
+class GodotEnhancedInput.EnhancedInputPlugin : Godot.EditorPlugin
+  public .ctor()
+  public override bool _Handles(Godot.GodotObject object)
+  public override void _DisablePlugin()
+  public override void _Edit(Godot.GodotObject object)
+  public override void _EnablePlugin()
+  public override void _EnterTree()
+  public override void _ExitTree()
+sealed class GodotEnhancedInput.EventArrivalStats
+  public .ctor(string device)
+  public double AverageRate { get; }
+  public double RecentRate(ulong nowUsec)
+  public long Count { get; }
+  public override string ToString()
+  public string Device { get; }
+  public ulong FirstUsec { get; }
+  public ulong LastUsec { get; }
+  public ulong MinIntervalUsec { get; }
+  public void Add(ulong usec)
+readonly struct GodotEnhancedInput.GapStatistics
+  public .ctor(int count, float min, float median, float p95, float p99, float max)
+  public float Max { get; }
+  public float Median { get; }
+  public float Min { get; }
+  public float P95 { get; }
+  public float P99 { get; }
+  public int Count { get; }
+  public override string ToString()
+sealed class GodotEnhancedInput.HelpAttribute : System.Attribute
+  public .ctor(string text)
+  public static string Of(System.Type type, string property)
+  public string Text { get; }
+interface GodotEnhancedInput.IRawInputObserver
+  public void OnChannelSet(in GodotEnhancedInput.SourceKey key, Godot.Vector4 value, ulong usec)
+sealed class GodotEnhancedInput.ImportedInputMap
+  public .ctor()
+  public GodotEnhancedInput.EnhancedInputMappingContext Context { get; init; }
+  public System.Collections.Generic.List<GodotEnhancedInput.EnhancedInputAction> Actions { get; }
+  public System.Collections.Generic.List<string> Approximated { get; }
+  public System.Collections.Generic.List<string> Skipped { get; }
+sealed class GodotEnhancedInput.InputCapture
+  public .ctor(int logCapacity = 100000)
+  public Godot.Error Save(string path, string filter = null)
+  public GodotEnhancedInput.CaptureChannel Get(string id)
+  public GodotEnhancedInput.CaptureChannel Record(string device, string control, GodotEnhancedInput.CaptureKind kind, int components, string unit, Godot.Vector3 value, ulong usec)
+  public System.Collections.Generic.List<GodotEnhancedInput.CaptureChannel> Channels()
+  public bool CaptureKeys { get; set; }
+  public bool Enabled { get; set; }
+  public bool Logging { get; set; }
+  public bool RecordSensor(int device, GodotEnhancedInput.MotionSensor sensor, Godot.Vector3 value, ulong usec)
+  public event System.Action<GodotEnhancedInput.CaptureChannel, Godot.Vector3, ulong> Sampled
+  public int CopyLog(System.Collections.Generic.List<GodotEnhancedInput.CapturedSample> into, string filter = null, int max = 2147483647)
+  public int LogCapacity { get; }
+  public int LogCount { get; }
+  public int Observe(Godot.InputEvent event, ulong usec)
+  public int PollXR(ulong usec)
+  public int ReleaseHeld(ulong usec)
+  public long LogTotal { get; }
+  public long Overwritten { get; }
+  public static readonly string[] XRInputs
+  public static readonly string[] XRPoses
+  public static string AxisName(int axis)
+  public static string ButtonName(int button)
+  public string Summary()
+  public string ToCsv(string filter = null)
+  public string ToJson(string filter = null)
+  public ulong StartUsec { get; }
+  public void Clear()
+  public void PollMotionSensors(ulong usec, bool joypads = true, bool handheld = true)
+  public void PollTouchpads(int pad, ulong usec)
+  public void ResetStatistics()
+sealed class GodotEnhancedInput.InputChannelMonitor : GodotEnhancedInput.IRawInputObserver
+  public .ctor()
+  public GodotEnhancedInput.ControlStatistics Get(in GodotEnhancedInput.SourceKey key)
+  public System.Collections.Generic.HashSet<GodotEnhancedInput.RawKind> Kinds { get; set; }
+  public System.Collections.Generic.IReadOnlyCollection<GodotEnhancedInput.ControlStatistics> Controls { get; }
+  public System.Collections.Generic.List<GodotEnhancedInput.ControlStatistics> Sorted()
+  public System.Collections.Generic.List<string> Findings()
+  public System.Collections.Generic.List<string> Findings(System.Func<GodotEnhancedInput.ControlStatistics, bool> filter)
+  public bool Enabled { get; set; }
+  public float DriftThreshold { get; set; }
+  public float JitterBand { get; set; }
+  public float NoiseThreshold { get; set; }
+  public float RestRadius { get; set; }
+  public string ToText()
+  public void Clear()
+  public void Observe(Godot.InputEvent event, ulong usec)
+  public void Observe(in GodotEnhancedInput.SourceKey key, Godot.Vector4 value, ulong usec)
+  public void OnChannelSet(in GodotEnhancedInput.SourceKey key, Godot.Vector4 value, ulong usec)
+static class GodotEnhancedInput.InputCodeGenerator
+  public const string Marker = "// <auto-generated> by Godot Enhanced Input"
+  public static string ClassNameFor(GodotEnhancedInput.EnhancedInputConfig config, string path = null)
+  public static string Generate(GodotEnhancedInput.EnhancedInputConfig config, string className = null, string namespace = null, string configPath = null)
+  public static string Identifier(string text)
+static class GodotEnhancedInput.InputControlCatalog
+  public static GodotEnhancedInput.InputControlEntry Find(string path)
+  public static GodotEnhancedInput.InputControlEntry ParentOf(GodotEnhancedInput.InputControlEntry part)
+  public static System.Collections.Generic.IReadOnlyDictionary<string, System.ValueTuple<string, string>> GroupNotes { get; }
+  public static System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputControlEntry> Entries { get; }
+sealed class GodotEnhancedInput.InputControlEntry
+  public .ctor(string group, string label, string path, GodotEnhancedInput.ActionValueKind kind, string keywords = "", string parent = "", GodotEnhancedInput.ControllerTypes controllers = 0)
+  public GodotEnhancedInput.ActionValueKind Kind { get; }
+  public GodotEnhancedInput.ControllerTypes Controllers { get; }
+  public GodotEnhancedInput.InputSource CreateSource()
+  public bool CanBePart { get; }
+  public bool IsSingle { get; }
+  public bool Matches(string search)
+  public override string ToString()
+  public string Group { get; }
+  public string Keywords { get; }
+  public string Label { get; }
+  public string Parent { get; }
+  public string Path { get; }
+class GodotEnhancedInput.InputDebugOverlay : Godot.CanvasLayer
+  public .ctor()
+  public Godot.Key ToggleKey { get; set; }
+  public Godot.NodePath UserNode { get; set; }
+  public GodotEnhancedInput.EnhancedInput Host { get; set; }
+  public GodotEnhancedInput.EnhancedInput get_host()
+  public GodotEnhancedInput.InputUser User { get; set; }
+  public GodotEnhancedInput.InputUser get_user()
+  public System.Collections.Generic.IReadOnlyList<string> History { get; }
+  public bool OnlyActiveActions { get; set; }
+  public bool StartVisible { get; set; }
+  public int FontSize { get; set; }
+  public int HistoryLength { get; set; }
+  public override void _ExitTree()
+  public override void _Input(Godot.InputEvent event)
+  public override void _Process(double delta)
+  public override void _Ready()
+  public string Text { get; }
+  public void Refresh()
+  public void set_host(GodotEnhancedInput.EnhancedInput host)
+  public void set_user(GodotEnhancedInput.InputUser user)
+static class GodotEnhancedInput.InputMapImporter
+  public static GodotEnhancedInput.ImportedInputMap FromInputMap(bool includeBuiltIn = false, string contextName = "input_map")
+  public static GodotEnhancedInput.ImportedInputMap FromProjectSettings(bool includeBuiltIn = false, string contextName = "input_map")
+  public static GodotEnhancedInput.InputSource ToSource(Godot.InputEvent e)
+  public static GodotEnhancedInput.InputSource ToSource(Godot.InputEvent e, out string note)
+  public static bool IsBuiltIn(string name)
+class GodotEnhancedInput.InputPipelineView : Godot.VBoxContainer
+  public .ctor()
+  public System.Collections.Generic.List<System.ValueTuple<string, string, string>> Stages { get; }
+  public static GodotEnhancedInput.ProfiledBinding Deciding(GodotEnhancedInput.ProfiledAction a)
+  public void Show(GodotEnhancedInput.ProfiledFrame frame, GodotEnhancedInput.ProfiledAction a)
+sealed class GodotEnhancedInput.InputProfiler
+  public .ctor(int capacity = 600)
+  public GodotEnhancedInput.ProfiledFrame Latest { get; }
+  public System.Collections.Generic.HashSet<string> Actions { get; set; }
+  public System.Collections.Generic.IReadOnlyDictionary<string, GodotEnhancedInput.EventArrivalStats> Arrivals { get; }
+  public System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ProfiledFrame> Frames { get; }
+  public System.Collections.Generic.List<GodotEnhancedInput.ProfilerSample> GetTimeline(string action)
+  public System.Collections.Generic.List<string> ActionNames()
+  public bool Enabled { get; set; }
+  public bool IncludeIdle { get; set; }
+  public bool IncludeSuppressedBindings { get; set; }
+  public event System.Action<GodotEnhancedInput.ProfiledFrame> FrameRecorded
+  public int Capacity { get; }
+  public int FrameCount { get; }
+  public static GodotEnhancedInput.InputProfiler FromJson(string text, int capacity = 0)
+  public static GodotEnhancedInput.ProfiledFrame FrameFromJson(System.Text.Json.Nodes.JsonObject node)
+  public static System.Text.Json.Nodes.JsonObject FrameToJson(GodotEnhancedInput.ProfiledFrame frame)
+  public static string Describe(GodotEnhancedInput.ProfiledAction a)
+  public static string FormatSample(in GodotEnhancedInput.ActionValue value)
+  public static string FormatValue(GodotEnhancedInput.ActionValueKind kind, Godot.Vector4 v)
+  public string ToJson()
+  public string ToText(string onlyAction = null)
+  public void AddFrame(GodotEnhancedInput.ProfiledFrame frame)
+  public void Clear()
+class GodotEnhancedInput.InputProfilerTimeline : Godot.Control
+  protected void EmitSignalCursorMoved(int index)
+  public .ctor()
+  public Godot.Color CursorColor { get; set; }
+  public Godot.Color ModifiedColor { get; set; }
+  public Godot.Color RawColor { get; set; }
+  public Godot.Color TriggeredColor { get; set; }
+  public double WindowSeconds { get; set; }
+  public event GodotEnhancedInput.InputProfilerTimeline.CursorMovedEventHandler CursorMoved
+  public int Cursor { get; }
+  public int IndexAt(double time)
+  public override void _Draw()
+  public override void _GuiInput(Godot.InputEvent event)
+  public void SetCursor(int index)
+  public void SetSamples(System.Collections.Generic.List<GodotEnhancedInput.ProfilerSample> samples, bool followLatest)
+delegate GodotEnhancedInput.InputProfilerTimeline.CursorMovedEventHandler(int index) -> void
+class GodotEnhancedInput.InputProfilerView : Godot.VBoxContainer
+  public .ctor()
+  public GodotEnhancedInput.InputPipelineView Pipeline { get; }
+  public GodotEnhancedInput.InputProfiler Profiler { get; set; }
+  public GodotEnhancedInput.InputUser User { get; set; }
+  public GodotEnhancedInput.ProfiledAction Selected { get; }
+  public GodotEnhancedInput.ProfiledFrame SelectedFrame { get; }
+  public System.Collections.Generic.List<string> BarLabels()
+  public bool FollowLatest { get; set; }
+  public double RefreshSeconds { get; set; }
+  public override void _EnterTree()
+  public override void _ExitTree()
+  public override void _Process(double delta)
+  public string Action { get; set; }
+  public void Refresh()
+  public void Select(int index)
+class GodotEnhancedInput.InputScopeView : Godot.VBoxContainer
+  protected void EmitSignalSaveRequested()
+  protected void EmitSignalViewChanged()
+  public .ctor()
+  public Godot.Collections.Array<GodotEnhancedInput.DeviceProfile> DeviceProfiles { get; set; }
+  public Godot.Collections.Dictionary SaveState()
+  public Godot.Error SaveTo(string path)
+  public Godot.Vector3? Calibrate(GodotEnhancedInput.CaptureChannel channel, Godot.Vector3 value)
+  public GodotEnhancedInput.DeviceProfile ProfileFor(int pad)
+  public GodotEnhancedInput.DiagnosticsPalette Palette { get; set; }
+  public GodotEnhancedInput.InputCapture Capture { get; }
+  public GodotEnhancedInput.PlotGroup Graphs { get; }
+  public GodotEnhancedInput.ScopeValues Values { get; set; }
+  public System.Collections.Generic.IReadOnlyList<string> PinnedChannels { get; }
+  public System.Collections.Generic.List<string> PlottedChannels()
+  public bool SaveToUserFolder { get; set; }
+  public bool ShowChannels { get; set; }
+  public bool ShowGraphs { get; set; }
+  public bool ShowLog { get; set; }
+  public bool ShowStatistics { get; set; }
+  public bool TriggerArmed { get; }
+  public double TriggerFiredAt { get; }
+  public event GodotEnhancedInput.InputScopeView.SaveRequestedEventHandler SaveRequested
+  public event GodotEnhancedInput.InputScopeView.ViewChangedEventHandler ViewChanged
+  public int AutoPlotLimit { get; set; }
+  public int LogRows { get; set; }
+  public override void _Input(Godot.InputEvent event)
+  public override void _Notification(int what)
+  public override void _Process(double delta)
+  public static int[] AxesOf(GodotEnhancedInput.CaptureChannel channel)
+  public static readonly System.Collections.Generic.IReadOnlyList<System.ValueTuple<string, System.Func<GodotEnhancedInput.CaptureChannel, bool>>> Presets
+  public string SelectedChannel { get; }
+  public void AddToolbarItem(Godot.Control control)
+  public void ApplyPreset(int index)
+  public void ArmTrigger(string channel, bool rising, float threshold)
+  public void Observe(Godot.InputEvent event, ulong usec)
+  public void Refresh()
+  public void RefreshLog()
+  public void RestoreState(Godot.Collections.Dictionary state)
+  public void SelectChannel(string id)
+  public void SetFrozen(bool frozen)
+  public void SetPinned(string id, bool pinned)
+  public void SetPlotted(string id, bool plotted)
+delegate GodotEnhancedInput.InputScopeView.SaveRequestedEventHandler() -> void
+delegate GodotEnhancedInput.InputScopeView.ViewChangedEventHandler() -> void
+sealed class GodotEnhancedInput.InputUserDiagnostics : Godot.RefCounted
+  public .ctor()
+  public Godot.Vector4 ReadRaw(GodotEnhancedInput.SourceKey key)
+  public GodotEnhancedInput.InputChannelMonitor HardwareMonitor { get; }
+  public GodotEnhancedInput.InputChannelMonitor StartHardwareMonitor()
+  public GodotEnhancedInput.InputChannelMonitor StopHardwareMonitor()
+  public GodotEnhancedInput.InputProfiler Profiler { get; }
+  public GodotEnhancedInput.InputProfiler StartProfiling(int capacity = 600)
+  public GodotEnhancedInput.InputProfiler StopProfiling()
+  public GodotEnhancedInput.InputUser User { get; }
+  public GodotEnhancedInput.InputUser get_user()
+  public GodotEnhancedInput.ModifierMemory GetModifierMemory(GodotEnhancedInput.ActionBinding binding, GodotEnhancedInput.InputModifier modifier, GodotEnhancedInput.EnhancedInputAction action = null)
+  public bool IsProfiling { get; }
+  public bool IsTreePaused { get; }
+  public bool is_profiling()
+  public bool is_tree_paused()
+  public bool start_hardware_monitor()
+  public bool start_profiling(int capacity)
+  public bool stop_hardware_monitor()
+  public double InputTime { get; }
+  public double LastDelta { get; }
+  public double get_input_time()
+  public double get_last_delta()
+  public int LastTickSteps { get; }
+  public int PlanCompileCount { get; }
+  public int ReentrantTicksIgnored { get; }
+  public int get_last_tick_steps()
+  public int get_plan_compile_count()
+  public int get_reentrant_ticks_ignored()
+  public int stop_profiling(string path)
+  public long get_tick_count()
+  public string DescribeState(bool onlyActive = false)
+  public string describe_state(bool only_active)
+  public ulong TickCount { get; }
+enum GodotEnhancedInput.IssueSeverity : int
+  Info = 0
+  Warning = 1
+  Error = 2
+sealed class GodotEnhancedInput.LayoutIssue
+  public GodotEnhancedInput.ActionBinding Binding { get; }
+  public GodotEnhancedInput.InputBindingLayout Layout { get; }
+  public bool IsError { get; }
+  public override string ToString()
+  public string BindingId { get; }
+  public string ContextId { get; }
+  public string Message { get; }
+sealed class GodotEnhancedInput.OutputTester
+  public .ctor()
+  public .ctor(GodotEnhancedInput.IHapticsOutput output)
+  public GodotEnhancedInput.HapticHandle Play(GodotEnhancedInput.InputUser user, GodotEnhancedInput.HapticEffect effect)
+  public GodotEnhancedInput.HapticHandle Play(GodotEnhancedInput.InputUser user, GodotEnhancedInput.HapticEffect effect, GodotEnhancedInput.InputDeviceInfo device)
+  public GodotEnhancedInput.IHapticsOutput Output { get; }
+  public System.Collections.Generic.List<string> Log { get; }
+  public bool IsCyclingLight { get; }
+  public bool IsPlaying { get; }
+  public bool SetTriggerResistance(int device, GodotEnhancedInput.TriggerSide side, GodotEnhancedInput.TriggerResistance resistance)
+  public float RefreshSeconds { get; set; }
+  public int LogLimit { get; set; }
+  public static Godot.Color LightColorAt(double seconds)
+  public static GodotEnhancedInput.HapticEffect Pattern(string name)
+  public static System.Collections.Generic.IReadOnlyList<System.ValueTuple<string, GodotEnhancedInput.HapticEffect>> Patterns { get; }
+  public void CycleLight(int device)
+  public void Handheld(int milliseconds = 300, float amplitude = -1f)
+  public void PlayDirect(GodotEnhancedInput.HapticEffect effect, int device)
+  public void Rumble(int device, float weak, float strong, float seconds)
+  public void SetLight(int device, Godot.Color color)
+  public void Stop(int device)
+  public void TriggerRumble(int device, float left, float right, float seconds)
+  public void Update(double delta)
+sealed class GodotEnhancedInput.PlotGroup
+  public .ctor()
+  public bool Frozen { get; }
+  public double Clock { get; set; }
+  public double Now { get; }
+  public double WindowSeconds { get; set; }
+  public double? Cursor { get; set; }
+  public double? Marker { get; set; }
+  public double? ViewEnd { get; set; }
+  public event System.Action Changed
+sealed class GodotEnhancedInput.ProfiledAction
+  public .ctor()
+  public Godot.Vector4 Combined { get; set; }
+  public Godot.Vector4 InputValue { get; set; }
+  public Godot.Vector4 RawValue { get; set; }
+  public Godot.Vector4 Value { get; set; }
+  public GodotEnhancedInput.ActionEvents Events { get; set; }
+  public GodotEnhancedInput.ActionValue Sample { get; set; }
+  public GodotEnhancedInput.ActionValueKind Kind { get; set; }
+  public GodotEnhancedInput.InputEndReason? EndReason { get; set; }
+  public GodotEnhancedInput.ProfiledStepKind Step { get; set; }
+  public GodotEnhancedInput.TriggerPhase Phase { get; set; }
+  public System.Collections.Generic.List<GodotEnhancedInput.ProfiledBinding> Bindings { get; }
+  public System.Collections.Generic.List<GodotEnhancedInput.ProfiledModifierStage> Modifiers { get; }
+  public System.Collections.Generic.List<GodotEnhancedInput.ProfiledTriggerResult> Triggers { get; }
+  public bool ConsumesInput { get; set; }
+  public bool Injected { get; set; }
+  public double Clock { get; set; }
+  public double TimeInTick { get; set; }
+  public string Action { get; set; }
+sealed class GodotEnhancedInput.ProfiledBinding
+  public .ctor()
+  public Godot.Vector4 RawValue { get; set; }
+  public Godot.Vector4 Value { get; set; }
+  public GodotEnhancedInput.ActionValue Sample { get; set; }
+  public GodotEnhancedInput.BindingTraceStatus Status { get; set; }
+  public GodotEnhancedInput.TriggerPhase Phase { get; set; }
+  public System.Collections.Generic.List<GodotEnhancedInput.ProfiledModifierStage> Modifiers { get; }
+  public System.Collections.Generic.List<GodotEnhancedInput.ProfiledTriggerResult> Triggers { get; }
+  public bool Fires { get; set; }
+  public int ContextPriority { get; set; }
+  public int Index { get; set; }
+  public string Context { get; set; }
+  public string Note { get; set; }
+  public string Source { get; set; }
+  public string SuppressedBy { get; set; }
+sealed class GodotEnhancedInput.ProfiledEventStep
+  public .ctor()
+  public System.Collections.Generic.List<string> Channels { get; }
+  public double Fraction { get; set; }
+  public double TimeInTick { get; set; }
+  public ulong ArrivalUsec { get; set; }
+sealed class GodotEnhancedInput.ProfiledFrame
+  public .ctor()
+  public GodotEnhancedInput.ProfiledAction Final(string action)
+  public System.Collections.Generic.List<GodotEnhancedInput.ProfiledAction> Actions { get; }
+  public System.Collections.Generic.List<GodotEnhancedInput.ProfiledEventStep> Events { get; }
+  public double Delta { get; set; }
+  public double InputTime { get; set; }
+  public double InputToActionUsec()
+  public double ProcessUsec { get; set; }
+  public int Steps { get; set; }
+  public string User { get; set; }
+  public string UserName { get; set; }
+  public ulong EndUsec { get; set; }
+  public ulong StartUsec { get; set; }
+  public ulong Tick { get; set; }
+sealed class GodotEnhancedInput.ProfiledModifierStage
+  public .ctor()
+  public Godot.Vector4 Output { get; set; }
+  public GodotEnhancedInput.ValueField Field { get; set; }
+  public bool Skipped { get; set; }
+  public string Modifier { get; set; }
+enum GodotEnhancedInput.ProfiledStepKind : int
+  BeforeEvent = 0
+  Event = 1
+  Frame = 2
+sealed class GodotEnhancedInput.ProfiledTriggerResult
+  public .ctor()
+  public GodotEnhancedInput.TriggerPhase Phase { get; set; }
+  public string Trigger { get; set; }
+readonly struct GodotEnhancedInput.ProfilerSample
+  public .ctor(double time, Godot.Vector4 input, Godot.Vector4 value, GodotEnhancedInput.TriggerPhase phase, GodotEnhancedInput.ActionEvents events, ulong tick)
+  public Godot.Vector4 Input { get; }
+  public Godot.Vector4 Value { get; }
+  public GodotEnhancedInput.ActionEvents Events { get; }
+  public GodotEnhancedInput.TriggerPhase Phase { get; }
+  public double Time { get; }
+  public ulong Tick { get; }
+class GodotEnhancedInput.PropertyHelpBar : Godot.PanelContainer
+  public .ctor()
+  public .ctor(Godot.GodotObject target, string title, string summary)
+  public override void _Ready()
+static class GodotEnhancedInput.RecordingInspector
+  public static GodotEnhancedInput.InputRecording Slice(GodotEnhancedInput.InputRecording recording, int from, int to)
+  public static GodotEnhancedInput.InputRecording Trim(GodotEnhancedInput.InputRecording recording, int margin = 0)
+  public static GodotEnhancedInput.RecordingSummary Summarize(GodotEnhancedInput.InputRecording recording)
+  public static double[] TickTimes(GodotEnhancedInput.InputRecording recording)
+  public static string Describe(GodotEnhancedInput.RecordedInput input)
+  public static string DescribeEvent(Godot.InputEvent event)
+  public static string DeviceOf(GodotEnhancedInput.RecordedInput input)
+  public static string ToText(GodotEnhancedInput.InputRecording recording, int maxTicks = 500)
+sealed class GodotEnhancedInput.RecordingPlayback
+  public .ctor(GodotEnhancedInput.InputUser user, GodotEnhancedInput.InputRecording recording)
+  public GodotEnhancedInput.InputRecording Recording { get; }
+  public GodotEnhancedInput.InputUser User { get; }
+  public bool IsFinished { get; }
+  public bool IsPlaying { get; }
+  public bool Step()
+  public double Speed { get; set; }
+  public event System.Action<int> TickReplayed
+  public int Length { get; }
+  public int Position { get; }
+  public void Pause()
+  public void Play()
+  public void Restart()
+  public void Seek(int tick)
+  public void Update(double delta)
+sealed class GodotEnhancedInput.RecordingSummary
+  public .ctor()
+  public System.Collections.Generic.Dictionary<GodotEnhancedInput.RecordedInputKind, int> ByKind { get; }
+  public System.Collections.Generic.Dictionary<string, int> ByDevice { get; }
+  public double Duration { get; init; }
+  public double MaxDelta { get; init; }
+  public double MinDelta { get; init; }
+  public int FirstInputTick { get; init; }
+  public int Inputs { get; init; }
+  public int LastInputTick { get; init; }
+  public int MaxInputsPerTick { get; init; }
+  public int Ticks { get; init; }
+  public int TicksWithInput { get; init; }
+  public override string ToString()
+  public string Notes { get; init; }
+class GodotEnhancedInput.ResourceListProperty : Godot.EditorProperty
+  public .ctor()
+  public override void _UpdateProperty()
+class GodotEnhancedInput.ResourceSlotPicker : Godot.EditorResourcePicker
+  public .ctor()
+  public .ctor(System.Collections.Generic.IReadOnlyList<System.Type> types, System.Func<System.Type, string> nameOf)
+  public System.Action<Godot.Control, System.Action<System.Type>> OpenList { get; set; }
+  public System.Func<Godot.Resource, string> LabelOf { get; set; }
+  public override bool _HandleMenuSelected(int id)
+  public override void _Process(double delta)
+  public override void _Ready()
+  public override void _SetCreateOptions(Godot.GodotObject menuNode)
+  public static Godot.Texture2D IconOf(System.Type type)
+  public string ListLabel { get; set; }
+  public void Create(System.Type type)
+  public void Relabel()
+class GodotEnhancedInput.ResourceSlotProperty : Godot.EditorProperty
+  public .ctor()
+  public override void _UpdateProperty()
+enum GodotEnhancedInput.ScopeValues : int
+  Raw = 0
+  Calibrated = 1
+  Both = 2
+class GodotEnhancedInput.SequenceWorkspace : Godot.VBoxContainer
+  public .ctor()
+  public override void _ExitTree()
+  public override void _Input(Godot.InputEvent event)
+  public override void _Process(double delta)
+  public override void _Ready()
+  public void NewMacro(GodotEnhancedInput.EnhancedInputAction action, string path = null)
+  public void Open(string path, int binding, int trigger)
+  public void Refresh()
+  public void ShowAction(GodotEnhancedInput.EnhancedInputAction action, Godot.Resource select = null)
+static class GodotEnhancedInput.StackEntryInfo
+  public const string OwnCategory = "Your own"
+  public static System.Collections.Generic.IReadOnlyList<string> CategoriesFor(System.Type baseType)
+  public static System.Collections.Generic.IReadOnlyList<string> ConditionCategories { get; }
+  public static System.Collections.Generic.IReadOnlyList<string> ModifierCategories { get; }
+  public static System.Collections.Generic.IReadOnlyList<string> SequenceNodeCategories { get; }
+  public static System.Collections.Generic.IReadOnlyList<string> TriggerCategories { get; }
+  public static bool Matches(System.Type type, string search)
+  public static string CategoryOf(System.Type type)
+  public static string SummaryOf(System.Type type)
+sealed class GodotEnhancedInput.StickAnalyzer
+  public .ctor(int trailLength = 2048, int sectors = 72)
+  public Godot.Vector2 Current { get; }
+  public Godot.Vector2 RestMean { get; }
+  public Godot.Vector2 SmallestStep { get; }
+  public double PeakRate { get; }
+  public double SampleRate { get; }
+  public float CircularityError { get; }
+  public float Drift { get; }
+  public float EdgeCoverage { get; }
+  public float EdgeRadius { get; set; }
+  public float Noise { get; }
+  public float RestRadius { get; set; }
+  public float SectorRadius(int sector)
+  public float StillStep { get; set; }
+  public int CopyTrail(System.Collections.Generic.List<Godot.Vector2> into)
+  public int ResolutionBits { get; }
+  public int Sectors { get; }
+  public long Arrivals { get; }
+  public long RestSamples { get; }
+  public long Samples { get; }
+  public void Add(Godot.Vector2 value, ulong usec)
+  public void Clear()
+class GodotEnhancedInput.StickVisualizer : Godot.Control
+  public .ctor()
+  public Godot.Color CircleColor { get; set; }
+  public Godot.Color CoveredColor { get; set; }
+  public Godot.Color DotColor { get; set; }
+  public Godot.Color GridColor { get; set; }
+  public Godot.Color OutlineColor { get; set; }
+  public Godot.Color PlateColor { get; set; }
+  public Godot.Color StatsColor { get; set; }
+  public Godot.Color TextColor { get; set; }
+  public Godot.Color TrailColor { get; set; }
+  public Godot.Color UncoveredColor { get; set; }
+  public Godot.Vector2 DeadzoneCenter { get; set; }
+  public GodotEnhancedInput.StickAnalyzer Analyzer { get; set; }
+  public System.Collections.Generic.List<string> StatLines()
+  public System.Func<float, bool> Covered { get; set; }
+  public bool DashedDeadzone { get; set; }
+  public bool ShowCoverageRing { get; set; }
+  public bool ShowOutline { get; set; }
+  public bool ShowPointer { get; set; }
+  public bool ShowRate { get; set; }
+  public bool ShowRestMarker { get; set; }
+  public bool ShowStats { get; set; }
+  public bool ShowTitle { get; set; }
+  public bool ShowTrail { get; set; }
+  public bool TraceOutline { get; set; }
+  public bool TrailFade { get; set; }
+  public float CircleWidth { get; set; }
+  public float Deadzone { get; set; }
+  public float LineScale { get; set; }
+  public float OutlineWidth { get; set; }
+  public float TrailWidth { get; set; }
+  public override void _Draw()
+  public string Title { get; set; }
+class GodotEnhancedInput.TypeListPicker : Godot.PopupPanel
+  public .ctor()
+  public void Open(Godot.Control anchor, string title, System.Collections.Generic.IReadOnlyList<System.Type> types, System.Collections.Generic.IReadOnlyList<string> categories, Godot.Color colour, System.Action<System.Type> picked, System.Func<System.Type, string> categoryOf = null)
+  public void OpenAt(Godot.Vector2 screenPosition, Godot.Window window, string title, System.Collections.Generic.IReadOnlyList<System.Type> types, System.Collections.Generic.IReadOnlyList<string> categories, Godot.Color colour, System.Action<System.Type> picked, System.Func<System.Type, string> categoryOf = null)
+sealed class GodotEnhancedInput.UserReportEntry
+  public .ctor()
+  public GodotEnhancedInput.InputDeviceKind LastDeviceKind { get; set; }
+  public System.Collections.Generic.List<System.ValueTuple<string, int>> Contexts { get; }
+  public System.Collections.Generic.List<string> Devices { get; }
+  public string Id { get; set; }
+  public string Mode { get; set; }
+  public string Name { get; set; }
+  public string Route { get; set; }
+class GodotEnhancedInput.ValueKindProperty : Godot.EditorProperty
+  public .ctor()
+  public override void _UpdateProperty()
+  public static void Fill(Godot.OptionButton picker)

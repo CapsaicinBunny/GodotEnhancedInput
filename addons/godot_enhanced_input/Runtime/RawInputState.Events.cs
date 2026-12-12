@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>Turning Godot input events into channel changes, with the GUI rules of each intake stage.</summary>
-public sealed partial class RawInputState
+internal sealed partial class RawInputState
 {
     /// <summary>
     /// Applies a Godot input event. With <see cref="IntakeStage.Early"/> only changes that lower a value

@@ -111,7 +111,7 @@ public sealed class GdscriptParityTests
         }
         finally { host.Free(); }
 
-        var docs = File.ReadAllText(Path.Combine(Path.GetDirectoryName(PublicApiTests.SnapshotPath)!, "..", "..", "docs", "gdscript.md"));
+        var docs = File.ReadAllText(Path.Combine(PublicApiTests.SnapshotDirectory, "..", "..", "docs", "gdscript.md"));
         // Named in code spans: `name(…)` or `name`.
         bool Documented(string n) => docs.Contains($"`{n}(") || docs.Contains($"`{n}`");
         var undocumented = names.Where(n => !Documented(n)).ToList();

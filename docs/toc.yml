@@ -70,5 +70,7 @@
   items:
     - name: Public input API design
       href: api-proposal.md
+    - name: API compatibility tiers
+      href: api-tiers.md
     - name: Runtime architecture
       href: architecture.md

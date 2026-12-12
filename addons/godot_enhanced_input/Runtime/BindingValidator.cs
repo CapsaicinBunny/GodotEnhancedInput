@@ -1029,7 +1029,7 @@ public static class BindingValidator
 /// The stable codes of <see cref="BindingValidator"/>'s checks (<see cref="BindingIssue.Rule"/>) and their names.
 /// Codes never change; marks of intentional issues refer to them.
 /// </summary>
-public static class IssueRules
+internal static class IssueRules
 {
 #pragma warning disable CS1591   // each is named by its title below
     public const string EmptyContext = "empty-context";

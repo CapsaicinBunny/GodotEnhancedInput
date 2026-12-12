@@ -6,7 +6,7 @@ namespace GodotEnhancedInput;
 /// One action's state for one player, updated every tick: value, phase, the events of the last tick,
 /// and timings.
 /// </summary>
-public sealed class ActionState
+internal sealed class ActionState
 {
     internal ActionState(EnhancedInputAction action)
     {
