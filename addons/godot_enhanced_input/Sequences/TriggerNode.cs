@@ -50,7 +50,7 @@ public partial class TriggerNode : InputStepNode
     }
 
     /// <inheritdoc/>
-    public override bool ReadsUnsupportedValue => Source == StepSource.Action ? IsStructured(Action) : IsStructured(Input);
+    public override bool ReadsUnsupportedValue => ReadsStructured;
 
     /// <inheritdoc/>
     public override ActionValueKind? StepValueKind => Source == StepSource.Action ? Action?.ValueKind : Input == null ? null : KindOf(Input);
@@ -85,9 +85,7 @@ public partial class TriggerNode : InputStepNode
         else
         {
             if (Input == null) return TriggerPhase.Idle;
-            var sample = Input.Read(context.Player);
-            kind = KindOf(Input, sample);
-            value = Modify(context, run, sample, kind, Input.Nature);
+            value = ReadInput(context, run, null, out kind);
         }
         if (run.TriggerMemories.Length < count)
         {
@@ -133,7 +131,7 @@ public partial class TriggerNode : InputStepNode
     /// <inheritdoc/>
     public override string Describe()
     {
-        string what = Source == StepSource.Action ? NameOf(Action) : NameOf(Input);
+        string what = SourceName;
         if (Triggers == null || Triggers.Count == 0) return $"(no trigger) {what}";
         return $"{string.Join(" + ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(Triggers, t => t != null), t => BindingEditing.ShortName(t)))} {what}";
     }
