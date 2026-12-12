@@ -31,6 +31,24 @@ public abstract partial class InputStepNode : SequenceNode
     /// <summary>The action it reads with <see cref="StepSource.Action"/> (its exported <c>Action</c>).</summary>
     protected abstract EnhancedInputAction GetAction();
 
+    /// <summary>Whether what the step reads (its action or its input, by source) has a structured value.</summary>
+    private protected bool ReadsStructured => GetSource() == StepSource.Action ? IsStructured(GetAction()) : IsStructured(GetInput());
+
+    /// <summary>The name of what the step reads (its action or its input, by source), for its label.</summary>
+    private protected string SourceName => GetSource() == StepSource.Action ? NameOf(GetAction()) : NameOf(GetInput());
+
+    /// <summary>
+    /// The step's input (which must be set) read at this step through the step's modifiers, as <paramref name="kind"/>,
+    /// or when null as the kind the input's sample reads as (<paramref name="readKind"/>: the kind used).
+    /// </summary>
+    private protected Vector4 ReadInput(in SequenceContext context, NodeRun run, ActionValueKind? kind, out ActionValueKind readKind)
+    {
+        var input = GetInput();
+        var sample = input.Read(context.Player);
+        readKind = kind ?? KindOf(input, sample);
+        return Modify(context, run, sample, readKind, input.Nature);
+    }
+
     /// <inheritdoc/>
     public override bool TakesValue => true;
 
@@ -60,6 +78,6 @@ public abstract partial class InputStepNode : SequenceNode
             ActionProperty => GetSource() != StepSource.Action,
             _ => false,
         };
-        if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, hidden);
     }
 }

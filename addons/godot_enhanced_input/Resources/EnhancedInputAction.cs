@@ -264,7 +264,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
             nameof(Ownership) => ValueFields.IsStructured(ValueKind) && ValueKind != ActionValueKind.Enum,
             _ => true,
         };
-        if (!visible) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.ShowIf(property, visible);
 
         // An empty list is not saved. Their getters share the lists with the scheduler, which hides the empty-list
         // default from Godot's generator: without this every saved action gained "Modifiers = []" and "Triggers = []".

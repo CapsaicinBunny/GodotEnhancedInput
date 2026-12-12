@@ -35,8 +35,7 @@ public enum TriggerGroupMode
 [BuiltInStage]
 public partial class TriggerGroup : InputTrigger
 {
-    // The groups being evaluated or walked on this thread, innermost last: meeting one again is a cycle, cut at once.
-    [ThreadStatic] private static List<TriggerGroup> _active;
+    // The groups being evaluated or walked on this thread (ReentryGuard): meeting one again is a cycle, cut at once.
     private bool _warnedCycle;
     private Array<InputTrigger> _triggers = new();
 
@@ -102,8 +101,7 @@ public partial class TriggerGroup : InputTrigger
         base._ValidateProperty(property);
         // The group has no threshold of its own: its triggers have theirs, and an empty group goes by a non-zero value.
         var name = property["name"].AsString();
-        if (name == nameof(ActuationThreshold) || name == nameof(ReleaseThreshold))
-            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, name == nameof(ActuationThreshold) || name == nameof(ReleaseThreshold));
     }
 
     /// <inheritdoc/>
@@ -169,11 +167,8 @@ public partial class TriggerGroup : InputTrigger
         if (!Enter())
         {
             // Met again inside itself: idle there (the validator reports the cycle; warn once for one made in code).
-            if (!_warnedCycle)
-            {
-                _warnedCycle = true;
+            if (WarnOnce.First(ref _warnedCycle))
                 GD.PushWarning($"[GodotEnhancedInput] A trigger group holds itself, directly or through others: it stays idle there ({ResourcePath}).");
-            }
             return TriggerPhase.Idle;
         }
         try
@@ -181,40 +176,18 @@ public partial class TriggerGroup : InputTrigger
             var triggers = Triggers;
             int count = triggers?.Count ?? 0;
             var memories = GroupMemory.Of(context.Memory).For(triggers, count);
-            var box = context.SampleBox;
-            var reduction = new TriggerReduction();
-            bool any = false;
-            for (int i = 0; i < count; i++)
-            {
-                var trigger = triggers[i];
-                if (trigger == null) continue;
-                if (!trigger.Enabled)
-                {
-                    memories[i].Reset();
-                    continue;
-                }
-                var value = box == null ? context.Value4 : trigger.SupportsFieldTargeting ? box.Value.GetField(trigger.Field) : box.Value.Raw;
-                var phase = trigger.Evaluate(new TriggerContext(value, context.Kind, context.Delta, context.Player, memories[i], context.Action, box, context.PairedTapDistance));
-                reduction.Add(trigger.Role, phase);
-                any = true;
-            }
+            var reduction = TriggerSet.Reduce(triggers, memories, context.Value4, context.Kind, context.Delta, context.Player, context.Action,
+                context.SampleBox, context.PairedTapDistance, null);
             // A blocker group with nothing enabled has nothing to block on: it never blocks.
-            if (!any && GroupRole == TriggerRole.Blocker) return TriggerPhase.Idle;
+            if (!reduction.Any && GroupRole == TriggerRole.Blocker) return TriggerPhase.Idle;
             return reduction.Result(nonZero, everyExplicit: Mode == TriggerGroupMode.All);
         }
         finally { Leave(); }
     }
 
-    private bool Enter()
-    {
-        var active = _active ??= new List<TriggerGroup>();
-        for (int i = 0; i < active.Count; i++)
-            if (ReferenceEquals(active[i], this)) return false;
-        active.Add(this);
-        return true;
-    }
+    private bool Enter() => ReentryGuard<TriggerGroup>.Enter(this);
 
-    private static void Leave() => _active.RemoveAt(_active.Count - 1);
+    private static void Leave() => ReentryGuard<TriggerGroup>.Leave();
 
     /// <summary>The triggers in a group and their memories as of the group's latest evaluation (false before the first).</summary>
     internal static bool TryGetChildren(TriggerMemory memory, out InputTrigger[] triggers, out TriggerMemory[] memories)
@@ -241,13 +214,7 @@ public partial class TriggerGroup : InputTrigger
         public InputTrigger[] Owners => _owners;
         public TriggerMemory[] Memories => _memories;
 
-        public static GroupMemory Of(TriggerMemory memory)
-        {
-            if (memory.Custom is GroupMemory group) return group;
-            group = new GroupMemory();
-            memory.Custom = group;
-            return group;
-        }
+        public static GroupMemory Of(TriggerMemory memory) => memory.GetCustom<GroupMemory>();
 
         public TriggerMemory[] For(Array<InputTrigger> triggers, int count)
         {

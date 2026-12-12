@@ -506,13 +506,7 @@ public sealed class InputProfiler
     // ------------------------------------------------------------------
 
     /// <summary>A value as text, with as many components as its kind has.</summary>
-    public static string FormatValue(ActionValueKind kind, Vector4 v) => Fmt.Vec(v, kind switch
-    {
-        ActionValueKind.Digital or ActionValueKind.Axis1D => 1,
-        ActionValueKind.Axis2D => 2,
-        ActionValueKind.Axis3D or ActionValueKind.Euler => 3,
-        _ => 4,
-    }, Fmt.Brief);
+    public static string FormatValue(ActionValueKind kind, Vector4 v) => Fmt.Vec(v, ValueKinds.ComponentCount(kind), Fmt.Brief);
 
     /// <summary>
     /// A structured value as text: its fields by name, its flags, a contact's phase and the sample's time,

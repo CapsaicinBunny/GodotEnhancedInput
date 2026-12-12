@@ -49,20 +49,10 @@ public sealed class ModifierMemory
     /// A <see cref="Custom"/> of another type is replaced: one modifier owns its memory. A dropped or replaced state is
     /// not disposed; hold nothing in it that needs releasing.
     /// </remarks>
-    public T GetCustom<T>() where T : class, new()
-    {
-        if (Custom is T state) return state;
-        state = new T();
-        Custom = state;
-        return state;
-    }
+    public T GetCustom<T>() where T : class, new() => CustomSlot.Get<T>(ref Custom);
 
     /// <summary>This memory's custom state if it is a <typeparamref name="T"/> (false before the first <see cref="GetCustom{T}"/> and after a reset).</summary>
-    public bool TryGetCustom<T>(out T state) where T : class
-    {
-        state = Custom as T;
-        return state != null;
-    }
+    public bool TryGetCustom<T>(out T state) where T : class => CustomSlot.TryGet(Custom, out state);
 
     /// <summary>
     /// A copy: its arrays are copied too. <see cref="Custom"/> is cloned when it implements <see cref="ICloneable"/>,
@@ -259,13 +249,8 @@ public abstract partial class InputModifier : Resource
         if (!ValueFields.IsStructured(kind)) return kind;
         field = ValueFields.Resolve(kind, field);
         if (TreatsAsRotation(field)) return ActionValueKind.Quaternion;
-        return ValueFields.Slot(kind, field).Count switch
-        {
-            1 => ActionValueKind.Axis1D,
-            2 => ActionValueKind.Axis2D,
-            4 => ActionValueKind.Axis4D,
-            _ => ActionValueKind.Axis3D,
-        };
+        int count = ValueFields.Slot(kind, field).Count;
+        return count == 0 ? ActionValueKind.Axis3D : ValueKinds.AxisKind(count);   // a field the kind lacks: three axes
     }
 
     /// <summary>

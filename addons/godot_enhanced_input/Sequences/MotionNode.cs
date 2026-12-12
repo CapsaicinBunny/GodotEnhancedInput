@@ -125,7 +125,7 @@ public partial class MotionNode : InputStepNode
         => new() { Input = stick, Kind = kind, Direction = direction, Sense = sense };
 
     /// <inheritdoc/>
-    public override bool ReadsUnsupportedValue => Source == StepSource.Action ? IsStructured(Action) : IsStructured(Input);
+    public override bool ReadsUnsupportedValue => ReadsStructured;
 
     /// <inheritdoc/>
     public override ActionValueKind? StepValueKind => ActionValueKind.Axis2D;
@@ -142,14 +142,12 @@ public partial class MotionNode : InputStepNode
         else
         {
             if (Input == null) return Vector2.Zero;
-            v = Modify(context, run, Input.Read(context.Player), ActionValueKind.Axis2D, Input.Nature);
+            v = ReadInput(context, run, ActionValueKind.Axis2D, out _);
         }
         return new Vector2(v.X, v.Y);
     }
 
-    private bool InSector(Vector2 value)
-        => value != Vector2.Zero && Direction != Vector2.Zero
-           && Mathf.Abs(Mathf.RadToDeg(Direction.AngleTo(value))) <= SectorDegrees * 0.5f + 1e-4f;
+    private bool InSector(Vector2 value) => DirectionSector.Contains(Direction, SectorDegrees, value);
 
     private float Needed => Kind switch
     {
@@ -224,7 +222,7 @@ public partial class MotionNode : InputStepNode
     /// <inheritdoc/>
     public override string Describe()
     {
-        string what = Source == StepSource.Action ? NameOf(Action) : NameOf(Input);
+        string what = SourceName;
         string turn = Sense == TurnSense.Clockwise ? "⟳" : "⟲";
         return Kind switch
         {
@@ -263,6 +261,6 @@ public partial class MotionNode : InputStepNode
             nameof(FlickSeconds) => Kind != MotionKind.Flick,
             _ => false,
         };
-        if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, hidden);
     }
 }

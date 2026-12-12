@@ -22,34 +22,7 @@ public partial class AllOfCondition : InputCondition
     }
 
     /// <inheritdoc/>
-    public override bool Evaluate(in ConditionContext context)
-    {
-        // A cycle (this condition inside itself) never holds.
-        if (!ConditionGuard.Enter(this, context.Player, context.Action)) return false;
-        bool result;
-        try
-        {
-            result = Holds(context);
-        }
-        finally
-        {
-            if (ConditionGuard.Exit()) result = false;
-        }
-        return result;
-    }
-
-    private bool Holds(in ConditionContext context)
-    {
-        bool any = false;
-        for (int i = 0; i < Conditions.Count; i++)
-        {
-            var condition = Conditions[i];
-            if (condition == null) continue;
-            if (!condition.Evaluate(context)) return false;
-            any = true;
-        }
-        return any;
-    }
+    public override bool Evaluate(in ConditionContext context) => CompositeConditions.Evaluate(this, Conditions, context, every: true);
 
     /// <inheritdoc/>
     public override bool ReadsOtherActions => (CompositeConditions.ReadOtherActions(this, Conditions)) || BuiltInTypes.MayReadOtherActions(this);
@@ -67,6 +40,45 @@ public partial class AllOfCondition : InputCondition
 /// <summary>Shared parts of the conditions that combine others.</summary>
 internal static class CompositeConditions
 {
+    /// <summary>
+    /// Whether every condition holds (<paramref name="every"/>; an empty list never does) or any does, each asked in order
+    /// until the answer is known. A cycle (the condition inside itself) never holds.
+    /// </summary>
+    public static bool Evaluate(InputCondition self, Array<InputCondition> conditions, in ConditionContext context, bool every)
+    {
+        if (!ConditionGuard.Enter(self, context.Player, context.Action)) return false;
+        bool result;
+        try
+        {
+            result = every ? All(conditions, context) : Any(conditions, context);
+        }
+        finally
+        {
+            if (ConditionGuard.Exit()) result = false;
+        }
+        return result;
+    }
+
+    private static bool Any(Array<InputCondition> conditions, in ConditionContext context)
+    {
+        for (int i = 0; i < conditions.Count; i++)
+            if (conditions[i] != null && conditions[i].Evaluate(context)) return true;
+        return false;
+    }
+
+    private static bool All(Array<InputCondition> conditions, in ConditionContext context)
+    {
+        bool any = false;
+        for (int i = 0; i < conditions.Count; i++)
+        {
+            var condition = conditions[i];
+            if (condition == null) continue;
+            if (!condition.Evaluate(context)) return false;
+            any = true;
+        }
+        return any;
+    }
+
     // Each walk enters the condition first: a cycle stops at the repeat (it reads nothing more, adds nothing more, and
     // is described as "…").
     public static bool ReadOtherActions(InputCondition self, Array<InputCondition> conditions)

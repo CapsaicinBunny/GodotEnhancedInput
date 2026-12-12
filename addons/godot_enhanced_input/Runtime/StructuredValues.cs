@@ -229,6 +229,22 @@ public static class TrackingStates
         return position && rotation ? TrackingState.Tracked : position || rotation ? TrackingState.Partial : TrackingState.Unavailable;
     }
 
+    /// <summary>Whether position or rotation is tracked: what makes a pose, a joint or a skeleton count as tracked.</summary>
+    internal static bool IsTracked(TrackingFlags flags) => (flags & (TrackingFlags.Position | TrackingFlags.Rotation)) != 0;
+
+    /// <summary>
+    /// The flags of a pose value: its tracking, present when anything is tracked, and with <paramref name="coherent"/>
+    /// coherent, then valid and actuated when position or rotation is tracked.
+    /// </summary>
+    internal static ActionValueFlags PoseFlags(TrackingFlags tracking, bool coherent)
+    {
+        var flags = ToValueFlags(tracking);
+        if (tracking != TrackingFlags.None) flags |= ActionValueFlags.Present;
+        if (coherent) flags |= ActionValueFlags.Coherent;
+        if (coherent && IsTracked(tracking)) flags |= ActionValueFlags.Valid | ActionValueFlags.Actuated;
+        return flags;
+    }
+
     internal static TrackingFlags FromValueFlags(ActionValueFlags flags)
     {
         var tracking = TrackingFlags.None;

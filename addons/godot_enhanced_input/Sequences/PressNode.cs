@@ -151,8 +151,7 @@ public partial class PressNode : InputStepNode
                 : phase == TriggerPhase.Triggered;
         }
         if (Input == null) return false;
-        var sample = Input.Read(player);
-        return PushOf(Modify(context, run, sample, KindOf(Input, sample), Input.Nature)) >= 0.5f;
+        return PushOf(ReadInput(context, run, null, out _)) >= 0.5f;
     }
 
     // Whether the input was taken away in this step rather than let go.
@@ -252,6 +251,6 @@ public partial class PressNode : InputStepNode
             nameof(HoldSeconds) => Source == StepSource.Action ? ActionMoment != ActionStepMoment.InputHeld : Moment != PressMoment.Hold,
             _ => false,
         };
-        if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, hidden);
     }
 }

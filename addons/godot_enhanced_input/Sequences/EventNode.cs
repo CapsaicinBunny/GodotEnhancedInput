@@ -72,14 +72,6 @@ public partial class EventNode : SequenceNode, IEventEffect
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
         base._ValidateProperty(property);
-        bool hidden = property["name"].AsString() switch
-        {
-            nameof(EventName) => Kind != SequenceEventKind.Event,
-            nameof(Action) => Kind != SequenceEventKind.FireAction,
-            nameof(Haptic) or nameof(Strength) => Kind != SequenceEventKind.Haptic,
-            nameof(Variable) or nameof(Value) => Kind != SequenceEventKind.SetVariable,
-            _ => false,
-        };
-        if (hidden) property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, EventEffects.Hides(property["name"].AsString(), Kind));
     }
 }

@@ -46,7 +46,7 @@ public partial class CombineModifier : InputModifier
     [Export(PropertyHint.Range, "0,1,0.01")] public float Weight { get; set; } = 0.5f;
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => (Action != null) || BuiltInTypes.MayReadOtherActions(this);
+    public override bool ReadsOtherActions => ActionConditions.Reads(this, Action);
 
     /// <inheritdoc/>
     public override Vector4 Apply(Vector4 value, in ModifierContext context)
@@ -69,9 +69,7 @@ public partial class CombineModifier : InputModifier
                 return value == Vector4.Zero ? theirs : ActionValue.FromQuaternion(ActionValue.ToQuaternion(value) * ActionValue.ToQuaternion(theirs));
             case CombineOperation.Blend:
             {
-                float w = Mathf.Clamp(Weight, 0f, 1f);
-                if (!rotation) return value.Lerp(theirs, w);
-                return ActionValue.FromQuaternion(ActionValue.ToQuaternion(value).Slerp(ActionValue.ToQuaternion(theirs), w));
+                return ActionValue.Blend(value, theirs, Mathf.Clamp(Weight, 0f, 1f), rotation);
             }
             case CombineOperation.Strongest:
                 if (rotation) return ActionValue.MagnitudeOf(context.Kind, theirs) > ActionValue.MagnitudeOf(context.Kind, value) ? theirs : value;
@@ -87,7 +85,6 @@ public partial class CombineModifier : InputModifier
     public override void _ValidateProperty(Godot.Collections.Dictionary property)
     {
         base._ValidateProperty(property);
-        if (property["name"].AsString() == nameof(Weight) && _operation != CombineOperation.Blend)
-            property["usage"] = (int)PropertyUsageFlags.NoEditor;
+        PropertyVisibility.HideIf(property, nameof(Weight), _operation != CombineOperation.Blend);
     }
 }
