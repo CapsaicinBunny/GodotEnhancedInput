@@ -1,3 +1,4 @@
+# This is an automatically generated file
 - name: Feature reference
   href: index.md
 - name: Modifiers
@@ -92,10 +93,10 @@
     href: triggers/PressedTrigger.md
   - name: PulseTrigger
     href: triggers/PulseTrigger.md
-  - name: ReleaseVelocityTrigger
-    href: triggers/ReleaseVelocityTrigger.md
   - name: ReleasedTrigger
     href: triggers/ReleasedTrigger.md
+  - name: ReleaseVelocityTrigger
+    href: triggers/ReleaseVelocityTrigger.md
   - name: SequenceTrigger
     href: triggers/SequenceTrigger.md
   - name: TapTrigger
@@ -199,131 +200,130 @@
     href: events/ActionEvents.md
   - name: ActionSubscription
     href: events/ActionSubscription.md
+  - name: CalibrationWizard.CalibrationFinished
+    href: events/CalibrationWizard.CalibrationFinishedEventHandler.md
+  - name: CalibrationWizard.SaveRequested
+    href: events/CalibrationWizard.SaveRequestedEventHandler.md
+  - name: Canceled
+    href: events/canceled.md
+  - name: Completed
+    href: events/completed.md
+  - name: Emit a named event
+    href: events/named-event.md
+  - name: EnhancedInput.DeviceConnectionChanged
+    href: events/EnhancedInput.DeviceConnectionChangedEventHandler.md
+  - name: EnhancedInput.JoypadReconnectAmbiguous
+    href: events/EnhancedInput.JoypadReconnectAmbiguousEventHandler.md
+  - name: EnhancedInput.UnclaimedDeviceUsed
+    href: events/EnhancedInput.UnclaimedDeviceUsedEventHandler.md
+  - name: EnhancedInput.UserClosed
+    href: events/EnhancedInput.UserClosedEventHandler.md
+  - name: EnhancedInput.UserCreated
+    href: events/EnhancedInput.UserCreatedEventHandler.md
+  - name: Fire an action
+    href: events/fire-action.md
+  - name: Godot signals
+    href: events/signals.md
   - name: IEventEffect
     href: events/IEventEffect.md
   - name: InputEdges
     href: events/InputEdges.md
   - name: InputEndReason
     href: events/InputEndReason.md
-  - name: SequenceEventArgs
-    href: events/SequenceEventArgs.md
-  - name: SequenceEventKind
-    href: events/SequenceEventKind.md
-  - name: TriggerPhase
-    href: events/TriggerPhase.md
-  - name: Started
-    href: events/started.md
-  - name: Ongoing
-    href: events/ongoing.md
-  - name: Triggered
-    href: events/triggered.md
-  - name: Completed
-    href: events/completed.md
-  - name: Canceled
-    href: events/canceled.md
-  - name: Raised
-    href: events/raised.md
-  - name: Macro Step
-    href: events/macrostep.md
+  - name: InputJoinAdapter.UserJoined
+    href: events/InputJoinAdapter.UserJoinedEventHandler.md
+  - name: InputProfilerTimeline.CursorMoved
+    href: events/InputProfilerTimeline.CursorMovedEventHandler.md
+  - name: InputRebindSession.Ended
+    href: events/InputRebindSession.EndedEventHandler.md
+  - name: InputScopeView.SaveRequested
+    href: events/InputScopeView.SaveRequestedEventHandler.md
+  - name: InputScopeView.ViewChanged
+    href: events/InputScopeView.ViewChangedEventHandler.md
+  - name: InputUIAdapter.Canceled
+    href: events/InputUIAdapter.CanceledEventHandler.md
+  - name: InputUIAdapter.FocusChanged
+    href: events/InputUIAdapter.FocusChangedEventHandler.md
+  - name: InputUIAdapter.Submitted
+    href: events/InputUIAdapter.SubmittedEventHandler.md
+  - name: InputUser.ActionCanceled
+    href: events/InputUser.ActionCanceledEventHandler.md
+  - name: InputUser.ActionCompleted
+    href: events/InputUser.ActionCompletedEventHandler.md
+  - name: InputUser.ActionOngoing
+    href: events/InputUser.ActionOngoingEventHandler.md
+  - name: InputUser.ActionStarted
+    href: events/InputUser.ActionStartedEventHandler.md
+  - name: InputUser.ActionTriggered
+    href: events/InputUser.ActionTriggeredEventHandler.md
+  - name: InputUser.Closed
+    href: events/InputUser.ClosedEventHandler.md
+  - name: InputUser.ContextsChanged
+    href: events/InputUser.ContextsChangedEventHandler.md
+  - name: InputUser.DeviceLost
+    href: events/InputUser.DeviceLostEventHandler.md
+  - name: InputUser.DeviceRegained
+    href: events/InputUser.DeviceRegainedEventHandler.md
+  - name: InputUser.DevicesAvailableChanged
+    href: events/InputUser.DevicesAvailableChangedEventHandler.md
+  - name: InputUser.RouteChanged
+    href: events/InputUser.RouteChangedEventHandler.md
+  - name: InputUser.SequenceEvent
+    href: events/InputUser.SequenceEventEventHandler.md
+  - name: InputUserLayouts.LayoutChanged
+    href: events/InputUserLayouts.LayoutChangedEventHandler.md
+  - name: InputUserModes.ModeChanged
+    href: events/InputUserModes.ModeChangedEventHandler.md
+  - name: InputUserNode.ActionCanceled
+    href: events/InputUserNode.ActionCanceledEventHandler.md
+  - name: InputUserNode.ActionCompleted
+    href: events/InputUserNode.ActionCompletedEventHandler.md
+  - name: InputUserNode.ActionOngoing
+    href: events/InputUserNode.ActionOngoingEventHandler.md
+  - name: InputUserNode.ActionStarted
+    href: events/InputUserNode.ActionStartedEventHandler.md
+  - name: InputUserNode.ActionTriggered
+    href: events/InputUserNode.ActionTriggeredEventHandler.md
+  - name: InputUserNode.UserCreated
+    href: events/InputUserNode.UserCreatedEventHandler.md
+  - name: InputUserPrompts.InputDeviceChanged
+    href: events/InputUserPrompts.InputDeviceChangedEventHandler.md
+  - name: InputUserRebinding.BindingsChanged
+    href: events/InputUserRebinding.BindingsChangedEventHandler.md
+  - name: InputUserRebinding.RebindCaptureCanceled
+    href: events/InputUserRebinding.RebindCaptureCanceledEventHandler.md
+  - name: InputUserRebinding.RebindCaptured
+    href: events/InputUserRebinding.RebindCapturedEventHandler.md
+  - name: InputUserRecording.ReplayFinished
+    href: events/InputUserRecording.ReplayFinishedEventHandler.md
   - name: Macro Done
     href: events/macrodone.md
   - name: Macro Failed
     href: events/macrofailed.md
-  - name: Pressed input edge
-    href: events/pressed.md
-  - name: Released input edge
-    href: events/released.md
-  - name: Emit a named event
-    href: events/named-event.md
-  - name: Fire an action
-    href: events/fire-action.md
+  - name: Macro Step
+    href: events/macrostep.md
+  - name: Ongoing
+    href: events/ongoing.md
   - name: Play a haptic effect
     href: events/play-haptic.md
+  - name: Pressed input edge
+    href: events/pressed.md
+  - name: Raised
+    href: events/raised.md
+  - name: Released input edge
+    href: events/released.md
+  - name: SequenceEventArgs
+    href: events/SequenceEventArgs.md
+  - name: SequenceEventKind
+    href: events/SequenceEventKind.md
   - name: Set a variable
     href: events/set-variable.md
-  - name: Godot signals
-    href: events/signals.md
-    items:
-    - name: CalibrationWizard.CalibrationFinished
-      href: events/CalibrationWizard.CalibrationFinishedEventHandler.md
-    - name: CalibrationWizard.SaveRequested
-      href: events/CalibrationWizard.SaveRequestedEventHandler.md
-    - name: EnhancedInput.DeviceConnectionChanged
-      href: events/EnhancedInput.DeviceConnectionChangedEventHandler.md
-    - name: EnhancedInput.JoypadReconnectAmbiguous
-      href: events/EnhancedInput.JoypadReconnectAmbiguousEventHandler.md
-    - name: EnhancedInput.UnclaimedDeviceUsed
-      href: events/EnhancedInput.UnclaimedDeviceUsedEventHandler.md
-    - name: EnhancedInput.UserClosed
-      href: events/EnhancedInput.UserClosedEventHandler.md
-    - name: EnhancedInput.UserCreated
-      href: events/EnhancedInput.UserCreatedEventHandler.md
-    - name: InputJoinAdapter.UserJoined
-      href: events/InputJoinAdapter.UserJoinedEventHandler.md
-    - name: InputProfilerTimeline.CursorMoved
-      href: events/InputProfilerTimeline.CursorMovedEventHandler.md
-    - name: InputRebindSession.Ended
-      href: events/InputRebindSession.EndedEventHandler.md
-    - name: InputScopeView.SaveRequested
-      href: events/InputScopeView.SaveRequestedEventHandler.md
-    - name: InputScopeView.ViewChanged
-      href: events/InputScopeView.ViewChangedEventHandler.md
-    - name: InputUIAdapter.Canceled
-      href: events/InputUIAdapter.CanceledEventHandler.md
-    - name: InputUIAdapter.FocusChanged
-      href: events/InputUIAdapter.FocusChangedEventHandler.md
-    - name: InputUIAdapter.Submitted
-      href: events/InputUIAdapter.SubmittedEventHandler.md
-    - name: InputUser.ActionCanceled
-      href: events/InputUser.ActionCanceledEventHandler.md
-    - name: InputUser.ActionCompleted
-      href: events/InputUser.ActionCompletedEventHandler.md
-    - name: InputUser.ActionOngoing
-      href: events/InputUser.ActionOngoingEventHandler.md
-    - name: InputUser.ActionStarted
-      href: events/InputUser.ActionStartedEventHandler.md
-    - name: InputUser.ActionTriggered
-      href: events/InputUser.ActionTriggeredEventHandler.md
-    - name: InputUser.Closed
-      href: events/InputUser.ClosedEventHandler.md
-    - name: InputUser.ContextsChanged
-      href: events/InputUser.ContextsChangedEventHandler.md
-    - name: InputUser.DeviceLost
-      href: events/InputUser.DeviceLostEventHandler.md
-    - name: InputUser.DeviceRegained
-      href: events/InputUser.DeviceRegainedEventHandler.md
-    - name: InputUser.DevicesAvailableChanged
-      href: events/InputUser.DevicesAvailableChangedEventHandler.md
-    - name: InputUser.RouteChanged
-      href: events/InputUser.RouteChangedEventHandler.md
-    - name: InputUser.SequenceEvent
-      href: events/InputUser.SequenceEventEventHandler.md
-    - name: InputUserLayouts.LayoutChanged
-      href: events/InputUserLayouts.LayoutChangedEventHandler.md
-    - name: InputUserModes.ModeChanged
-      href: events/InputUserModes.ModeChangedEventHandler.md
-    - name: InputUserNode.ActionCanceled
-      href: events/InputUserNode.ActionCanceledEventHandler.md
-    - name: InputUserNode.ActionCompleted
-      href: events/InputUserNode.ActionCompletedEventHandler.md
-    - name: InputUserNode.ActionOngoing
-      href: events/InputUserNode.ActionOngoingEventHandler.md
-    - name: InputUserNode.ActionStarted
-      href: events/InputUserNode.ActionStartedEventHandler.md
-    - name: InputUserNode.ActionTriggered
-      href: events/InputUserNode.ActionTriggeredEventHandler.md
-    - name: InputUserNode.UserCreated
-      href: events/InputUserNode.UserCreatedEventHandler.md
-    - name: InputUserPrompts.InputDeviceChanged
-      href: events/InputUserPrompts.InputDeviceChangedEventHandler.md
-    - name: InputUserRebinding.BindingsChanged
-      href: events/InputUserRebinding.BindingsChangedEventHandler.md
-    - name: InputUserRebinding.RebindCaptureCanceled
-      href: events/InputUserRebinding.RebindCaptureCanceledEventHandler.md
-    - name: InputUserRebinding.RebindCaptured
-      href: events/InputUserRebinding.RebindCapturedEventHandler.md
-    - name: InputUserRecording.ReplayFinished
-      href: events/InputUserRecording.ReplayFinishedEventHandler.md
+  - name: Started
+    href: events/started.md
+  - name: Triggered
+    href: events/triggered.md
+  - name: TriggerPhase
+    href: events/TriggerPhase.md
 - name: Scene nodes and controls
   href: nodes/index.md
   items:
@@ -333,46 +333,30 @@
     href: nodes/AssetIdProperty.md
   - name: AssetProperty
     href: nodes/AssetProperty.md
-  - name: ConditionProperty
-    href: nodes/ConditionProperty.md
-  - name: EnhancedInputDebuggerPlugin
-    href: nodes/EnhancedInputDebuggerPlugin.md
-  - name: EnhancedInputDebuggerTab
-    href: nodes/EnhancedInputDebuggerTab.md
-  - name: EnhancedInputInspector
-    href: nodes/EnhancedInputInspector.md
-  - name: InputUIAdapter
-    href: nodes/InputUIAdapter.md
-  - name: ResourceListProperty
-    href: nodes/ResourceListProperty.md
-  - name: ResourceSlotPicker
-    href: nodes/ResourceSlotPicker.md
-  - name: ResourceSlotProperty
-    href: nodes/ResourceSlotProperty.md
-  - name: SequenceWorkspace
-    href: nodes/SequenceWorkspace.md
-  - name: TypeListPicker
-    href: nodes/TypeListPicker.md
-  - name: ValueKindProperty
-    href: nodes/ValueKindProperty.md
   - name: AxisHistoryPlot
     href: nodes/AxisHistoryPlot.md
   - name: CalibrationWizard
     href: nodes/CalibrationWizard.md
+  - name: ConditionProperty
+    href: nodes/ConditionProperty.md
+  - name: CurveView
+    href: nodes/CurveView.md
   - name: DeviceVisualizer
     href: nodes/DeviceVisualizer.md
   - name: EnhancedInput
     href: nodes/EnhancedInput.md
   - name: EnhancedInputContextNode
     href: nodes/EnhancedInputContextNode.md
+  - name: EnhancedInputDebuggerPlugin
+    href: nodes/EnhancedInputDebuggerPlugin.md
+  - name: EnhancedInputDebuggerTab
+    href: nodes/EnhancedInputDebuggerTab.md
   - name: EnhancedInputDock
     href: nodes/EnhancedInputDock.md
+  - name: EnhancedInputInspector
+    href: nodes/EnhancedInputInspector.md
   - name: EnhancedInputPlugin
     href: nodes/EnhancedInputPlugin.md
-  - name: CurveView
-    href: nodes/CurveView.md
-  - name: PropertyHelpBar
-    href: nodes/PropertyHelpBar.md
   - name: InputDebugOverlay
     href: nodes/InputDebugOverlay.md
   - name: InputJoinAdapter
@@ -385,8 +369,20 @@
     href: nodes/InputProfilerView.md
   - name: InputScopeView
     href: nodes/InputScopeView.md
+  - name: InputUIAdapter
+    href: nodes/InputUIAdapter.md
   - name: InputUserNode
     href: nodes/InputUserNode.md
+  - name: PropertyHelpBar
+    href: nodes/PropertyHelpBar.md
+  - name: ResourceListProperty
+    href: nodes/ResourceListProperty.md
+  - name: ResourceSlotPicker
+    href: nodes/ResourceSlotPicker.md
+  - name: ResourceSlotProperty
+    href: nodes/ResourceSlotProperty.md
+  - name: SequenceWorkspace
+    href: nodes/SequenceWorkspace.md
   - name: StickVisualizer
     href: nodes/StickVisualizer.md
   - name: TouchControl
@@ -395,6 +391,10 @@
     href: nodes/TouchLayoutRoot.md
   - name: TouchZone
     href: nodes/TouchZone.md
+  - name: TypeListPicker
+    href: nodes/TypeListPicker.md
+  - name: ValueKindProperty
+    href: nodes/ValueKindProperty.md
   - name: VirtualButton
     href: nodes/VirtualButton.md
   - name: VirtualJoystick
@@ -532,21 +532,21 @@
 - name: Editor workspaces
   href: editor/index.md
   items:
-  - name: "Mappings"
-    href: editor/mappings.md
-  - name: "Actions & Layouts"
+  - name: Actions & Layouts
     href: editor/actions-layouts.md
-  - name: "Problems"
-    href: editor/problems.md
-  - name: "Devices"
-    href: editor/devices.md
-  - name: "Live Input"
-    href: editor/live-input.md
-  - name: "Calibration"
+  - name: Calibration
     href: editor/calibration.md
-  - name: "Profiler"
-    href: editor/profiler.md
-  - name: "Recordings"
-    href: editor/recordings.md
-  - name: "Graph"
+  - name: Devices
+    href: editor/devices.md
+  - name: Graph
     href: editor/graph.md
+  - name: Live Input
+    href: editor/live-input.md
+  - name: Mappings
+    href: editor/mappings.md
+  - name: Problems
+    href: editor/problems.md
+  - name: Profiler
+    href: editor/profiler.md
+  - name: Recordings
+    href: editor/recordings.md

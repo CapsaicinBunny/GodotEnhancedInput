@@ -22,6 +22,21 @@ start with fresh API metadata so the reference matches that checkout.
 
 Use the Debug configuration so the API reference includes Godot's editor-only plugin and dock types.
 
+## Feature reference navigation
+
+The feature reference's side menu, `docs/reference/toc.yml`, is generated from its folders by
+[DocFxTocGenerator](https://github.com/Ellerbach/docfx-companion-tools/blob/main/src/DocFxTocGenerator/README.md)
+(restored with the other tools). After adding, renaming or removing a page under `docs/reference/`, regenerate it
+and commit the result:
+
+```shell
+dotnet DocFxTocGenerator -d docs/reference -s -r --folderRef Index --ordering FilesFirst
+```
+
+A page is listed under its folder by its first heading, in alphabetical order. Each folder links to its `index.md`.
+`docs/reference/.order` sets the order of the folders, and a folder's `.override` file can give a page a shorter
+title (`file-name;Title`, one per line). The pull-request docs check fails when the file is out of date.
+
 ## Writing examples
 
 Pair C# and GDScript examples in DocFX language tabs. Use the same scene setup, resources,

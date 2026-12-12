@@ -54,8 +54,18 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-dotnet
-      - name: Restore DocFX
+      - name: Restore DocFX and the TOC generator
         run: dotnet tool restore
+      # docs/reference/toc.yml is generated from the folder (docs/docfx-setup.md): adding, renaming or removing a page
+      # must come with the regenerated file.
+      - name: Check the feature reference's navigation is up to date
+        run: |
+          dotnet DocFxTocGenerator -d docs/reference -s -r --folderRef Index --ordering FilesFirst
+          if ! git diff --quiet -- docs/reference/toc.yml; then
+            echo "::error file=docs/reference/toc.yml::Out of date. Run: dotnet DocFxTocGenerator -d docs/reference -s -r --folderRef Index --ordering FilesFirst"
+            git diff -- docs/reference/toc.yml
+            exit 1
+          fi
       - name: Build API assembly and XML documentation
         run: >-
           dotnet build GodotEnhancedInput.csproj --configuration Debug
