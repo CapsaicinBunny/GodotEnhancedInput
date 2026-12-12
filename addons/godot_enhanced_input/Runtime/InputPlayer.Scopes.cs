@@ -138,24 +138,26 @@ internal partial class InputPlayer
     /// _driving.Dispose();   // back on foot
     /// </code>
     /// Handles are counted: when several scopes push the same context, it stays active until the last
-    /// handle is disposed (and while <see cref="AddContext(EnhancedInputMappingContext, int?, ContextOptions)"/> also holds it). Pushing a context that is
+    /// handle is disposed (and while <see cref="AddContext(EnhancedInputMappingContext, int?, ContextOptions?)"/> also holds it). Pushing a context that is
     /// already active shares it and keeps its priority and options (the handle's <see cref="ContextHandle.Conflict"/>
-    /// reports a priority or options asked for and not applied). <see cref="ForceRemoveContext"/>,
-    /// <see cref="ForceSwitchContext(EnhancedInputMappingContext, EnhancedInputMappingContext, int?, ContextOptions)"/> and
+    /// reports a priority or options asked for and not applied; options left out, null, ask for nothing, and options given
+    /// ask for exactly those, defaults included). <see cref="ForceRemoveContext"/>,
+    /// <see cref="ForceSwitchContext(EnhancedInputMappingContext, EnhancedInputMappingContext, int?, ContextOptions?)"/> and
     /// <see cref="ClearAllContexts"/> still remove it at once, for every holder. Without a priority the context's
     /// <see cref="EnhancedInputMappingContext.DefaultPriority"/> is used, as by name (an explicit 0 stays 0).
     /// </summary>
-    public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
+    public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions? options = null)
     {
         // Joining an activation keeps its priority and options: what the caller asked for explicitly and did not get
-        // is reported on the handle (a priority left out asks for nothing, nor do default options).
+        // is reported on the handle. A priority or options left out (null) ask for nothing; options given, even the
+        // defaults, ask for exactly those.
         var conflict = ContextConflict.None;
         if (FindEntry(context) is { } existing)
         {
             if (priority is { } asked && asked != existing.Priority) conflict |= ContextConflict.Priority;
-            if (!options.Equals(default(ContextOptions)) && !options.Equals(existing.Options)) conflict |= ContextConflict.Options;
+            if (options is { } wanted && !wanted.Equals(existing.Options)) conflict |= ContextConflict.Options;
         }
-        var entry = FindEntry(context) ?? AddContextCore(context, PriorityOf(context, priority), options, direct: false);
+        var entry = FindEntry(context) ?? AddContextCore(context, PriorityOf(context, priority), options ?? default, direct: false);
         if (entry == null) return new ContextHandle(this, context, null);
         entry.Handles++;
         return new ContextHandle(this, context, entry, conflict);
@@ -187,9 +189,10 @@ internal partial class InputPlayer
     /// <summary>
     /// Replaces one active context by another in a single change (no frame with both or neither).
     /// <paramref name="from"/> is removed whoever holds it, like <see cref="ForceRemoveContext"/>. Without a priority,
-    /// <paramref name="to"/> gets its <see cref="EnhancedInputMappingContext.DefaultPriority"/>.
+    /// <paramref name="to"/> gets its <see cref="EnhancedInputMappingContext.DefaultPriority"/>. With <paramref name="from"/>
+    /// and <paramref name="to"/> the same context, the activation is ended for every holder and a new one is added.
     /// </summary>
-    public void ForceSwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions options = default)
+    public void ForceSwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions? options = null)
     {
         if (from != null) ForceRemoveContext(from);
         if (to != null) AddContext(to, priority, options);

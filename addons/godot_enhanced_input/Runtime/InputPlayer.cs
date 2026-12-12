@@ -516,11 +516,11 @@ internal partial class InputPlayer : Node, ISourceReader
     /// Activates a context with a priority (higher is evaluated first; ties go to the most recently
     /// added); without one, at the context's <see cref="EnhancedInputMappingContext.DefaultPriority"/>, as
     /// activating it by name does (an explicit 0 stays 0). Adding a context that is already active updates its
-    /// priority and options. A context added this way stays active until <see cref="ForceRemoveContext"/>, even when
-    /// handles from <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/> that share it are disposed.
+    /// priority and options (without options, to the defaults). A context added this way stays active until <see cref="ForceRemoveContext"/>, even when
+    /// handles from <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/> that share it are disposed.
     /// </summary>
-    public void AddContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
-        => AddContextCore(context, PriorityOf(context, priority), options, direct: true);
+    public void AddContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions? options = null)
+        => AddContextCore(context, PriorityOf(context, priority), options ?? default, direct: true);
 
     /// <summary>The priority a context is activated at: the one given, else the context's default.</summary>
     internal static int PriorityOf(EnhancedInputMappingContext context, int? priority) => priority ?? context?.DefaultPriority ?? 0;
@@ -584,7 +584,7 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>
-    /// Deactivates a context, whoever activated it: handles from <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/> that held it
+    /// Deactivates a context, whoever activated it: handles from <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/> that held it
     /// become inactive (disposing them later does nothing). Its actions finish normally on the next
     /// tick. Returns false if it was not active.
     /// </summary>

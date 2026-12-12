@@ -306,12 +306,13 @@ public sealed partial class InputUser : IScriptActionReader
         return FindContext(key) ?? throw new ArgumentException($"No context \"{key}\" is active or in the configuration.");
     }
 
-    /// <summary>GDScript: holds a context (the resource, its id or its name) at its default priority (<see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/>).</summary>
+    /// <summary>GDScript: holds a context (the resource, its id or its name) at its default priority (<see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions?)"/>).</summary>
     public ContextHandle push_context(Variant context) => Try("push_context", () => PushContext(Context(context)));
 
     /// <summary>
-    /// GDScript: holds a context at a priority (null: its default), with options: null, or a Dictionary with
-    /// <c>ignore_held_sources_until_released</c>.
+    /// GDScript: holds a context at a priority (null: its default), with options: null asks for none, a Dictionary with
+    /// <c>ignore_held_sources_until_released</c> asks for exactly those (a key left out at its default, so <c>{}</c> asks
+    /// for the defaults and is reported as a conflict when joining an activation with other options).
     /// </summary>
     public ContextHandle push_context_at(Variant context, Variant priority, Variant options)
         => Try("push_context_at", () => PushContext(Context(context), Priority(priority), Options(options)));
@@ -327,10 +328,11 @@ public sealed partial class InputUser : IScriptActionReader
 
     private const string IgnoreHeldKey = "ignore_held_sources_until_released";
 
-    // Options from GDScript: null, or a Dictionary of known keys with bool values; anything else is an ArgumentException.
-    private static ContextOptions Options(Variant options)
+    // Options from GDScript: null (none asked for), or a Dictionary of known keys with bool values (exactly those options,
+    // a key left out at its default: {} asks for the defaults); anything else is an ArgumentException.
+    private static ContextOptions? Options(Variant options)
     {
-        if (options.VariantType == Variant.Type.Nil) return default;
+        if (options.VariantType == Variant.Type.Nil) return null;
         if (options.VariantType != Variant.Type.Dictionary)
             throw new ArgumentException($"options are null or a Dictionary; got {options.VariantType}.");
         var result = new ContextOptions();

@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace GodotEnhancedInput;
@@ -31,7 +32,7 @@ public partial class HapticEffect : Resource
     /// <summary>The heavy, slow (low-frequency) motor, 0…1.</summary>
     [Export(PropertyHint.Range, "0,1,0.01")] public float Strong { get; set; } = 0.5f;
 
-    /// <summary>Length of one pulse in seconds; 0 plays until stopped.</summary>
+    /// <summary>Length of one pulse in seconds; 0 plays until stopped. Finite: an effect with a NaN or infinite duration (this, <see cref="Attack"/>, <see cref="Release"/> or <see cref="Gap"/>) is refused when played.</summary>
     [Export(PropertyHint.Range, "0,10,0.01,or_greater,suffix:s")] public float Duration { get; set; } = 0.2f;
 
     /// <summary>Time to rise from nothing to full strength.</summary>
@@ -69,6 +70,23 @@ public partial class HapticEffect : Resource
 
     /// <summary>How this effect combines with others playing on the same device.</summary>
     [Export] public HapticBlend Blend { get; set; } = HapticBlend.Max;
+
+    // Durations are finite. NaN fails every comparison, so it would play until stopped, and an infinite one never ends:
+    // playing until stopped is asked for with Loop (or a Duration of 0), never by a duration that is not a number.
+    internal bool HasFiniteDurations => float.IsFinite(Duration) && float.IsFinite(Attack) && float.IsFinite(Release) && float.IsFinite(Gap);
+
+    /// <summary>Throws <see cref="ArgumentOutOfRangeException"/> for an effect whose durations are not all finite.</summary>
+    internal void ThrowIfDurationsNotFinite(string paramName)
+    {
+        if (!HasFiniteDurations)
+            throw new ArgumentOutOfRangeException(paramName,
+                $"A haptic effect's Duration, Attack, Release and Gap are finite seconds (got {Duration}, {Attack}, {Release}, {Gap}); use Loop to play until stopped.");
+    }
+
+    /// <summary>A rumble's length: finite seconds, a negative one as 0 (until stopped). NaN and ±∞ throw <see cref="ArgumentOutOfRangeException"/>.</summary>
+    internal static float RumbleSeconds(float seconds, string paramName)
+        => float.IsFinite(seconds) ? Mathf.Max(0f, seconds)
+            : throw new ArgumentOutOfRangeException(paramName, seconds, "A rumble lasts finite seconds (0: until stopped); NaN and infinity are not lengths.");
 
     /// <summary>Total length in seconds (0: until stopped).</summary>
     public double TotalSeconds => Duration <= 0f ? 0.0 : Duration * (Repeats + 1) + Gap * Repeats;

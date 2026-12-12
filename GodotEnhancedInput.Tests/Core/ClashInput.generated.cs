@@ -795,15 +795,15 @@ public sealed partial class ClashInput
             => Owned(User, frame).TryRead(User2, out value, out status);
 
         /// <summary>Holds the mapping context <c>main</c> (as the user's configuration has it) on the user until the hold is released.</summary>
-        public ContextHandle PushMain(int? priority = null, ContextOptions options = default)
+        public ContextHandle PushMain(int? priority = null, ContextOptions? options = null)
             => User.PushContext(FindContext(User, "ctx.main", _generated?.Main.Context), priority, options);
 
         /// <summary>Holds the mapping context <c>main context</c> (as the user's configuration has it) on the user until the hold is released.</summary>
-        public ContextHandle PushMainContext2(int? priority = null, ContextOptions options = default)
+        public ContextHandle PushMainContext2(int? priority = null, ContextOptions? options = null)
             => User.PushContext(FindContext(User, "ctx.main_context", _generated?.MainContext2.Context), priority, options);
 
         /// <summary>Holds the mapping context <c>for user</c> (as the user's configuration has it) on the user until the hold is released.</summary>
-        public ContextHandle PushForUser(int? priority = null, ContextOptions options = default)
+        public ContextHandle PushForUser(int? priority = null, ContextOptions? options = null)
             => User.PushContext(FindContext(User, "ctx.for_user", _generated?.ForUser.Context), priority, options);
     }
 
@@ -1158,17 +1158,17 @@ public sealed partial class ClashInput
 
         /// <summary>Holds the mapping context on a user until the hold is released (or the user closes).</summary>
         public ContextHandle Push(InputUser user, int? priority = null)
-            => Push(user, priority, default);
+            => Push(user, priority, null);
 
         /// <summary>Holds the mapping context with explicit activation options.</summary>
-        public ContextHandle Push(InputUser user, int? priority, ContextOptions options)
+        public ContextHandle Push(InputUser user, int? priority, ContextOptions? options)
             => Required(user).PushContext(Context, priority, options);
 
         /// <summary>Holds the mapping context on a user for the user's whole life (or until it is deactivated).</summary>
         public void Activate(InputUser user, int? priority = null) => Push(user, priority);
 
         /// <summary>Holds the mapping context for the user's lifetime with explicit activation options.</summary>
-        public void Activate(InputUser user, int? priority, ContextOptions options) => Push(user, priority, options);
+        public void Activate(InputUser user, int? priority, ContextOptions? options) => Push(user, priority, options);
 
         /// <summary>Ends the mapping context's activation on a user for every holder, whoever pushed it (forceful). False when it was not active.</summary>
         public bool ForceDeactivate(InputUser user) => Required(user).ForceRemoveContext(Context);
@@ -1187,17 +1187,17 @@ public sealed partial class ClashInput
 
         /// <summary>Holds the mapping context on a user until the hold is released (or the user closes).</summary>
         public ContextHandle Push(InputUser user, int? priority = null)
-            => Push(user, priority, default);
+            => Push(user, priority, null);
 
         /// <summary>Holds the mapping context with explicit activation options.</summary>
-        public ContextHandle Push(InputUser user, int? priority, ContextOptions options)
+        public ContextHandle Push(InputUser user, int? priority, ContextOptions? options)
             => Required(user).PushContext(Context, priority, options);
 
         /// <summary>Holds the mapping context on a user for the user's whole life (or until it is deactivated).</summary>
         public void Activate(InputUser user, int? priority = null) => Push(user, priority);
 
         /// <summary>Holds the mapping context for the user's lifetime with explicit activation options.</summary>
-        public void Activate(InputUser user, int? priority, ContextOptions options) => Push(user, priority, options);
+        public void Activate(InputUser user, int? priority, ContextOptions? options) => Push(user, priority, options);
 
         /// <summary>Ends the mapping context's activation on a user for every holder, whoever pushed it (forceful). False when it was not active.</summary>
         public bool ForceDeactivate(InputUser user) => Required(user).ForceRemoveContext(Context);
@@ -1216,17 +1216,17 @@ public sealed partial class ClashInput
 
         /// <summary>Holds the mapping context on a user until the hold is released (or the user closes).</summary>
         public ContextHandle Push(InputUser user, int? priority = null)
-            => Push(user, priority, default);
+            => Push(user, priority, null);
 
         /// <summary>Holds the mapping context with explicit activation options.</summary>
-        public ContextHandle Push(InputUser user, int? priority, ContextOptions options)
+        public ContextHandle Push(InputUser user, int? priority, ContextOptions? options)
             => Required(user).PushContext(Context, priority, options);
 
         /// <summary>Holds the mapping context on a user for the user's whole life (or until it is deactivated).</summary>
         public void Activate(InputUser user, int? priority = null) => Push(user, priority);
 
         /// <summary>Holds the mapping context for the user's lifetime with explicit activation options.</summary>
-        public void Activate(InputUser user, int? priority, ContextOptions options) => Push(user, priority, options);
+        public void Activate(InputUser user, int? priority, ContextOptions? options) => Push(user, priority, options);
 
         /// <summary>Ends the mapping context's activation on a user for every holder, whoever pushed it (forceful). False when it was not active.</summary>
         public bool ForceDeactivate(InputUser user) => Required(user).ForceRemoveContext(Context);

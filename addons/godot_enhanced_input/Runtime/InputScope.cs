@@ -88,7 +88,7 @@ public sealed partial class InputScope : RefCounted
     }
 
     /// <summary>Holds a context until the scope ends (without a priority, at the context's <see cref="EnhancedInputMappingContext.DefaultPriority"/>).</summary>
-    public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
+    public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions? options = null)
         => Live.Keep(_user != null ? _user.View().PushContext(context, priority, options) : _runtime.PushContext(context, priority, options));
 
     /// <summary>Starts an injection (<see cref="InputUser.BeginInjection(EnhancedInputAction, ActionValue)"/>) released when the scope ends.</summary>
@@ -157,7 +157,7 @@ public sealed partial class InputScope : RefCounted
     // would otherwise keep every handle it ever played until it ends.
     private HapticHandle KeepHaptic(HapticHandle handle)
     {
-        if (_active && handle != null) _items.RemoveAll(static item => item is HapticHandle { IsPlaying: false });
+        if (_active && handle != null) _items.RemoveAll(static item => item is HapticHandle { Playing: false });
         return Keep(handle);
     }
 
@@ -230,7 +230,7 @@ public sealed partial class InputScope : RefCounted
             case InputScope scope: scope.ReleaseCore(); break;
             case InjectionHandle injection: injection.End(null); break;     // released, the wrapper kept
             case VirtualControlHandle hold: hold.End(null); break;
-            case HapticHandle haptic: haptic.Stop(); break;
+            case HapticHandle haptic: haptic.End(); break;            // stopped, the wrapper kept
             case IDisposable disposable: disposable.Dispose(); break;
         }
         return false;

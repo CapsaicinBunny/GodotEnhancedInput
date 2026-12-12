@@ -288,6 +288,24 @@ public class ModifierCoverageTests
         Near(Run(new AntiDeadzoneModifier { Minimum = 0f }, new Vector3(0.3f, 0.4f, 0f)), new Vector3(0.3f, 0.4f, 0f));
     }
 
+    // W is lifted as Deadzone handles it: axially on its own, radially as part of the four-component length.
+    [Fact]
+    public void AntiDeadzone_On4D_LiftsW_LikeTheOtherComponents()
+    {
+        var axial = new AntiDeadzoneModifier { Shape = DeadzoneShape.Axial, Minimum = 0.2f };
+        Near(Run4(axial, new Vector4(0.1f, -0.5f, 0f, -0.1f), ActionValueKind.Axis4D), new Vector4(0.28f, -0.6f, 0f, -0.28f));
+        Near(Run4(axial, new Vector4(0f, 0f, 0f, 2f), ActionValueKind.Axis4D), new Vector4(0f, 0f, 0f, 1f));   // W caps at one too
+
+        var radial = new AntiDeadzoneModifier { Minimum = 0.2f };
+        Near(Run4(radial, new Vector4(0f, 0f, 0f, 0.5f), ActionValueKind.Axis4D), new Vector4(0f, 0f, 0f, 0.6f));      // W alone is lifted
+        Near(Run4(radial, new Vector4(0.3f, 0f, 0f, 0.4f), ActionValueKind.Axis4D), new Vector4(0.36f, 0f, 0f, 0.48f)); // on the 4D length
+        Run4(radial, Vector4.Zero, ActionValueKind.Axis4D).Should().Be(Vector4.Zero);
+        Near(Run4(radial, new Vector4(0.3f, 0.4f, 0f, 0f), ActionValueKind.Axis2D), new Vector4(0.36f, 0.48f, 0f, 0f));  // fewer: W stays zero
+
+        // A rotation's W is not a component to lift: X, Y and Z are lifted as before, W passes through.
+        Near(Run4(axial, new Vector4(0.1f, 0f, 0f, 0.9f), ActionValueKind.Quaternion), new Vector4(0.28f, 0f, 0f, 0.9f));
+    }
+
     [Theory]
     [InlineData(0.9f, -0.8f, 0.1f, 0.9f, 1f)]      // at Max
     [InlineData(2f, -0.8f, 0.1f, 0.9f, 1f)]        // past Max: clamped

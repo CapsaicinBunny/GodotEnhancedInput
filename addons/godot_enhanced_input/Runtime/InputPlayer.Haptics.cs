@@ -225,10 +225,11 @@ internal partial class InputPlayer
     public HapticHandle PlayHaptic(HapticEffect effect, float strength = 1f, int device = SourceKey.AnyDevice, bool loop = false)
     {
         if (effect == null) return null;
+        effect.ThrowIfDurationsNotFinite(nameof(effect));
         var handle = new HapticHandle(this, effect, device, null, HapticHandle.ClampStrength(strength), loop || effect.Loop);
         _haptics.Add(handle);
-        if (effect.Handheld && AcceptTouch && device < 0 && effect.Duration > 0f && !handle.Loop)
-            VibrateHandheld(Mathf.RoundToInt((float)(effect.TotalSeconds * 1000)), Mathf.Max(effect.Weak, effect.Strong) * handle.Strength);
+        if (effect.Handheld && AcceptTouch && device < 0 && effect.Duration > 0f && !handle.Loops)
+            VibrateHandheld(Mathf.RoundToInt((float)(effect.TotalSeconds * 1000)), Mathf.Max(effect.Weak, effect.Strong) * handle.Scale);
         UpdateHaptics(0);
         return handle;
     }
@@ -237,6 +238,7 @@ internal partial class InputPlayer
     public HapticHandle PlayHapticOn(string deviceId, HapticEffect effect, float strength = 1f, bool loop = false)
     {
         if (effect == null || string.IsNullOrEmpty(deviceId) || !OwnedCustomDevices.Contains(deviceId)) return null;
+        effect.ThrowIfDurationsNotFinite(nameof(effect));
         var handle = new HapticHandle(this, effect, SourceKey.AnyDevice, deviceId, HapticHandle.ClampStrength(strength), loop || effect.Loop);
         _haptics.Add(handle);
         UpdateHaptics(0);
@@ -245,18 +247,21 @@ internal partial class InputPlayer
 
     /// <summary>Plays an effect every time an action raises one of the given events (e.g. a click on each press).</summary>
     public ActionSubscription BindHaptic(EnhancedInputAction action, ActionEvents events, HapticEffect effect, float strength = 1f)
-        => Bind(action, events, _ => PlayHaptic(effect, strength));
+    {
+        effect?.ThrowIfDurationsNotFinite(nameof(effect));
+        return Bind(action, events, _ => PlayHaptic(effect, strength));
+    }
 
     // Ends the effect at an index (loops that end some go back to front).
     private void EndHapticAt(int index)
     {
-        _haptics[index].IsPlaying = false;
+        _haptics[index].Playing = false;
         _haptics.RemoveAt(index);
     }
 
     private void EndAllHaptics()
     {
-        foreach (var h in _haptics) h.IsPlaying = false;
+        foreach (var h in _haptics) h.Playing = false;
         _haptics.Clear();
     }
 
@@ -264,7 +269,7 @@ internal partial class InputPlayer
     public void StopHaptic(HapticHandle handle)
     {
         if (handle == null || !_haptics.Remove(handle)) return;
-        handle.IsPlaying = false;
+        handle.Playing = false;
         UpdateHaptics(0);
     }
 
@@ -274,7 +279,7 @@ internal partial class InputPlayer
         bool any = false;
         for (int i = _haptics.Count - 1; i >= 0; i--)
         {
-            if (_haptics[i].Effect != effect) continue;
+            if (_haptics[i].Played != effect) continue;
             EndHapticAt(i);
             any = true;
         }
@@ -320,18 +325,18 @@ internal partial class InputPlayer
             var h = _haptics[i];
             bool gone = h.DeviceId != null ? !OwnedCustomDevices.Contains(h.DeviceId) : h.Pad >= 0 && !MayUseJoypad(h.Pad, system);
             if (gone) { EndHapticAt(i); continue; }
-            h.Time += delta;
-            h.Intensity = h.Effect.Sample(h.Time, h.Loop, out bool done) * h.Strength * scale;
+            h.Elapsed += delta;
+            h.Intensity = h.Played.Sample(h.Elapsed, h.Loops, out bool done) * h.Scale * scale;
             if (done) { EndHapticAt(i); continue; }
-            if (h.Effect.Blend != HapticBlend.Override || h.Intensity <= 0f) continue;
-            if (h.DeviceId != null) Raise(_customTop, h.DeviceId, h.Effect.Priority);
+            if (h.Played.Blend != HapticBlend.Override || h.Intensity <= 0f) continue;
+            if (h.DeviceId != null) Raise(_customTop, h.DeviceId, h.Played.Priority);
             else
             {
                 foreach (var d in HapticJoypads(h.Pad))
-                    if (!h.Excludes(d)) Raise(_hapticTop, d, h.Effect.Priority);
+                    if (!h.Excludes(d, system)) Raise(_hapticTop, d, h.Played.Priority);
                 if (h.Pad < 0)
                     foreach (var id in OwnedCustomDevices)
-                        if (!h.Excludes(id) && DrivesCustom(id)) Raise(_customTop, id, h.Effect.Priority);
+                        if (!h.Excludes(id) && DrivesCustom(id)) Raise(_customTop, id, h.Played.Priority);
             }
         }
 
@@ -339,7 +344,7 @@ internal partial class InputPlayer
         foreach (var h in _haptics)
         {
             if (h.Intensity <= 0f) continue;
-            var e = h.Effect;
+            var e = h.Played;
             float k = h.Intensity;
             var v = new Vector4(e.Weak * k, e.Strong * k, e.TriggerLeft * k, e.TriggerRight * k);
             if (h.DeviceId != null) MixCustom(h.DeviceId, e, v);
@@ -347,7 +352,7 @@ internal partial class InputPlayer
             {
                 foreach (var d in HapticJoypads(h.Pad))
                 {
-                    if (h.Excludes(d)) continue;
+                    if (h.Excludes(d, system)) continue;
                     if (_hapticTop.TryGetValue(d, out var top) && e.Priority < top) continue;
                     var dv = SupportsTriggerRumble(d, system) ? v : new Vector4(v.X, v.Y, 0f, 0f);
                     _hapticMix[d] = _hapticMix.TryGetValue(d, out var m) ? Combine(m, dv, e.Blend) : dv;
@@ -479,6 +484,21 @@ internal partial class InputPlayer
         StopHapticOutput(() => output.StopJoypad(joypad), pad: joypad);
         if (sent.Z > 0f || sent.W > 0f)
             StopHapticOutput(() => output.StartTriggers(joypad, 0f, 0f, 0f), pad: joypad);
+    }
+
+    /// <summary>
+    /// A device left on a disconnect: the effects playing on every device of this player's leave it out from now on, so
+    /// they do not resume on it when it reconnects, under any index (the ones aimed at it end when it is released).
+    /// </summary>
+    internal void LeaveOutOfHaptics(InputDeviceInfo device)
+    {
+        if (device == null) return;
+        foreach (var h in _haptics)
+        {
+            if (h.Pad >= 0 || h.DeviceId != null) continue;
+            if (device.Kind == InputDeviceKind.Joypad) h.Exclude(device);
+            else h.Exclude(device.Id);
+        }
     }
 
     /// <inheritdoc cref="ReleaseHapticDevice(int)"/>
@@ -682,10 +702,11 @@ internal partial class InputPlayer
     /// <summary>
     /// Vibrates this player's joypads (or one of them; backend devices only when no joypad is given):
     /// <paramref name="weak"/> and <paramref name="strong"/> motors 0…1 for <paramref name="seconds"/>
-    /// (0: until stopped), scaled by the player's vibration strength setting. Mixes with playing effects.
+    /// (0: until stopped; NaN and ±∞ throw <see cref="ArgumentOutOfRangeException"/>), scaled by the player's vibration
+    /// strength setting. Mixes with playing effects.
     /// </summary>
     public HapticHandle Rumble(float weak, float strong, float seconds, int device = SourceKey.AnyDevice)
-        => PlayHaptic(HapticEffect.Constant(HapticHandle.ClampStrength(weak), HapticHandle.ClampStrength(strong), Mathf.Max(0f, seconds)), 1f, device);
+        => PlayHaptic(HapticEffect.Constant(HapticHandle.ClampStrength(weak), HapticHandle.ClampStrength(strong), HapticEffect.RumbleSeconds(seconds, nameof(seconds))), 1f, device);
 
     /// <summary>
     /// Stops vibration on one joypad, or everywhere. For one joypad: effects aimed at it stop, and effects

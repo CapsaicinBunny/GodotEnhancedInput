@@ -121,8 +121,8 @@ sealed class GodotEnhancedInput.Demo.DemoInput
 readonly struct GodotEnhancedInput.Demo.DemoInput.ForUser
   public Godot.Vector2 ReadMove()
   public Godot.Vector2 ReadMove(GodotEnhancedInput.InputFrame frame)
-  public GodotEnhancedInput.ContextHandle PushGameplay(int? priority = null, GodotEnhancedInput.ContextOptions options = null)
-  public GodotEnhancedInput.ContextHandle PushMenu(int? priority = null, GodotEnhancedInput.ContextOptions options = null)
+  public GodotEnhancedInput.ContextHandle PushGameplay(int? priority = null, GodotEnhancedInput.ContextOptions? options = null)
+  public GodotEnhancedInput.ContextHandle PushMenu(int? priority = null, GodotEnhancedInput.ContextOptions? options = null)
   public GodotEnhancedInput.EnhancedInputAction Charge { get; }
   public GodotEnhancedInput.EnhancedInputAction Dash { get; }
   public GodotEnhancedInput.EnhancedInputAction Fire { get; }
@@ -210,7 +210,7 @@ sealed class GodotEnhancedInput.Demo.DemoInput.GameplayContext
   public Godot.Vector2 ReadMove(GodotEnhancedInput.InputFrame frame)
   public Godot.Vector2 ReadMove(GodotEnhancedInput.InputUser user)
   public GodotEnhancedInput.ContextHandle Push(GodotEnhancedInput.InputUser user, int? priority = null)
-  public GodotEnhancedInput.ContextHandle Push(GodotEnhancedInput.InputUser user, int? priority, GodotEnhancedInput.ContextOptions options)
+  public GodotEnhancedInput.ContextHandle Push(GodotEnhancedInput.InputUser user, int? priority, GodotEnhancedInput.ContextOptions? options)
   public GodotEnhancedInput.EnhancedInputAction Charge { get; }
   public GodotEnhancedInput.EnhancedInputAction Dash { get; }
   public GodotEnhancedInput.EnhancedInputAction Fire { get; }
@@ -289,10 +289,10 @@ sealed class GodotEnhancedInput.Demo.DemoInput.GameplayContext
   public bool TryReadToggleTouch(GodotEnhancedInput.InputUser user, out bool value)
   public bool TryReadToggleTouch(GodotEnhancedInput.InputUser user, out bool value, out GodotEnhancedInput.ReadStatus status)
   public void Activate(GodotEnhancedInput.InputUser user, int? priority = null)
-  public void Activate(GodotEnhancedInput.InputUser user, int? priority, GodotEnhancedInput.ContextOptions options)
+  public void Activate(GodotEnhancedInput.InputUser user, int? priority, GodotEnhancedInput.ContextOptions? options)
 sealed class GodotEnhancedInput.Demo.DemoInput.MenuContext
   public GodotEnhancedInput.ContextHandle Push(GodotEnhancedInput.InputUser user, int? priority = null)
-  public GodotEnhancedInput.ContextHandle Push(GodotEnhancedInput.InputUser user, int? priority, GodotEnhancedInput.ContextOptions options)
+  public GodotEnhancedInput.ContextHandle Push(GodotEnhancedInput.InputUser user, int? priority, GodotEnhancedInput.ContextOptions? options)
   public GodotEnhancedInput.EnhancedInputAction Resume { get; }
   public GodotEnhancedInput.EnhancedInputMappingContext Context { get; }
   public bool ForceDeactivate(GodotEnhancedInput.InputUser user)
@@ -303,4 +303,4 @@ sealed class GodotEnhancedInput.Demo.DemoInput.MenuContext
   public bool TryReadResume(GodotEnhancedInput.InputUser user, out bool value)
   public bool TryReadResume(GodotEnhancedInput.InputUser user, out bool value, out GodotEnhancedInput.ReadStatus status)
   public void Activate(GodotEnhancedInput.InputUser user, int? priority = null)
-  public void Activate(GodotEnhancedInput.InputUser user, int? priority, GodotEnhancedInput.ContextOptions options)
+  public void Activate(GodotEnhancedInput.InputUser user, int? priority, GodotEnhancedInput.ContextOptions? options)
