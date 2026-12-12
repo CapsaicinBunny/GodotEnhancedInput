@@ -138,7 +138,7 @@ released or canceled), `user.SetVirtualControl(name, value)` (a held value with 
 | `TwoFingerDrag` | movement of the two fingers' midpoint, in pixels | `gesture:two_finger_drag` |
 | `Swipe` | for one tick after a quick one-finger flick: the unit direction (X or Y) | `gesture:swipe` |
 
-A swipe needs `SwipeMinDistance` (60 px) and a release speed of `SwipeMinSpeed` (400 px/s); slower
+A swipe needs a travel of 60 px and a release speed of 400 px/s; slower
 movement is a drag. Long press and double tap are ordinary triggers on a touch source:
 `touch:pressed` with a `HoldTrigger` or a `TapTrigger` with two taps. Laptop two-finger scrolling arrives as
 `mouse:wheel`.

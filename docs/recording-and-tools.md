@@ -246,7 +246,7 @@ triggers of every pad in these views ([live input capture](#live-input-capture))
 
 `user.Diagnostics.StopHardwareMonitor()` detaches it. Without a player (an editor tool), feed it events with
 `monitor.Observe(inputEvent, Time.GetTicksUsec())`. Like the profiler it is opt-in:
-`RawInputState.Observer` is null by default and costs one null check per value.
+no observer is attached by default, which costs one null check per value.
 
 ## Live input capture
 

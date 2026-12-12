@@ -837,8 +837,8 @@ public partial class EnhancedInputDock : VBoxContainer
 
     /// <summary>
     /// Asks where to save a file: a save dialog titled <paramref name="title"/> that offers <paramref name="file"/> and
-    /// the <paramref name="filters"/> (pattern and description), inside the project (<see cref="EditorFileDialog.AccessEnum.Resources"/>)
-    /// or anywhere on disk (<see cref="EditorFileDialog.AccessEnum.Filesystem"/>). <paramref name="setUp"/>, when given,
+    /// the <paramref name="filters"/> (pattern and description), inside the project (<see cref="FileDialog.AccessEnum.Resources"/>)
+    /// or anywhere on disk (<see cref="FileDialog.AccessEnum.Filesystem"/>). <paramref name="setUp"/>, when given,
     /// adds to the dialog before its filters are set and it opens. The dialog is a child of the dock while it is open,
     /// and is freed when it is cancelled or once <paramref name="onPicked"/> has run with the chosen path. It opens
     /// centred at <paramref name="size"/>, or at 800 × 500 pixels (not scaled with the editor) when none is given.
@@ -865,7 +865,7 @@ public partial class EnhancedInputDock : VBoxContainer
     }
 
     /// <summary>
-    /// Asks for a file or (<see cref="EditorFileDialog.FileModeEnum.OpenDir"/>) a folder with a dialog made by
+    /// Asks for a file or (<see cref="FileDialog.FileModeEnum.OpenDir"/>) a folder with a dialog made by
     /// <see cref="NewFileDialog"/>. The dialog is a child of the dock while it is open, and is freed when it is cancelled
     /// or once <paramref name="onPicked"/> has run with the chosen path. It opens centred at <paramref name="size"/>, or
     /// at 800 × 500 pixels (not scaled with the editor) when none is given.
@@ -879,7 +879,7 @@ public partial class EnhancedInputDock : VBoxContainer
             onPicked(path);
             dialog.QueueFree();
         }
-        if (mode == EditorFileDialog.FileModeEnum.OpenDir) dialog.DirSelected += Picked;
+        if (mode == FileDialog.FileModeEnum.OpenDir) dialog.DirSelected += Picked;
         else dialog.FileSelected += Picked;
         dialog.Canceled += dialog.QueueFree;
         AddChild(dialog);
@@ -887,7 +887,7 @@ public partial class EnhancedInputDock : VBoxContainer
     }
 
     private void NewContext()
-        => SaveDialog("New input mapping context", "new_mapping_context.tres", EditorFileDialog.AccessEnum.Resources,
+        => SaveDialog("New input mapping context", "new_mapping_context.tres", FileDialog.AccessEnum.Resources,
             new[] { ("*.tres", "Input mapping context") }, path =>
             {
                 var context = EnhancedInputMappingContext.Create(path.GetFile().GetBaseName());
@@ -900,7 +900,7 @@ public partial class EnhancedInputDock : VBoxContainer
             });
 
     private void ImportInputMap()
-        => OpenFileDialog(EditorFileDialog.FileModeEnum.OpenDir, EditorFileDialog.AccessEnum.Resources, "Import the Input Map into a folder",
+        => OpenFileDialog(FileDialog.FileModeEnum.OpenDir, FileDialog.AccessEnum.Resources, "Import the Input Map into a folder",
             System.Array.Empty<(string, string)>(), dir =>
             {
                 SetStatus(SaveImportedInputMap(dir));
@@ -953,7 +953,7 @@ public partial class EnhancedInputDock : VBoxContainer
     }
 
     private void NewAction()
-        => SaveDialog("New input action", "new_action.tres", EditorFileDialog.AccessEnum.Resources,
+        => SaveDialog("New input action", "new_action.tres", FileDialog.AccessEnum.Resources,
             new[] { ("*.tres", "Input action") }, path =>
             {
                 var action = EnhancedInputAction.Create(path.GetFile().GetBaseName(), ActionValueKind.Digital);

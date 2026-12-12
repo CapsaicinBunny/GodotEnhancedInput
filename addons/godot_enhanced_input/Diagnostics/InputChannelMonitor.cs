@@ -6,7 +6,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>Receives every value written to a <see cref="RawInputState"/> channel (see <see cref="RawInputState.Observer"/>).</summary>
+/// <summary>Receives every value written to a player's raw input channels (<see cref="InputUserDiagnostics.StartHardwareMonitor"/> attaches one).</summary>
 public interface IRawInputObserver
 {
     /// <summary>A channel was set to <paramref name="value"/> at <paramref name="usec"/> (microseconds on the state's clock).</summary>

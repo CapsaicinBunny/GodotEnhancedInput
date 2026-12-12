@@ -111,11 +111,10 @@
 
 /* ============================================================
    02. DARK THEME
-   Neutral grays layered like the Unity Editor's dark theme
-   (foundations.unity.com/fundamentals/color-palette): the app
+   Neutral grays in layers: the app
    bar darkest (#191919), then the page, panels (#242424), fields
    (#2A2A2A) and selected rows (#383838); text #D2D2D2 and
-   #EEEEEE; a Unity blue for links, AA on every surface.
+   #EEEEEE; a mid blue for links, AA on every surface.
    ============================================================ */
 
 :root[data-bs-theme="dark"] {
@@ -127,7 +126,7 @@
   --docs-surface: #242424;
   --docs-surface-secondary: #2a2a2a;
   --docs-surface-hover: #303030;
-  --docs-surface-active: #2c5d87; /* Unity's selection highlight: the chosen item in menus and filters */
+  --docs-surface-active: #2c5d87; /* selection highlight: the chosen item in menus and filters */
   --docs-popover: #2c2c2c;        /* menus sit a layer above the page */
   --docs-popover-hover: #3a3a3a;
 
@@ -186,7 +185,7 @@
   --docs-table-header: #262626;
   --docs-table-stripe: #222222;
 
-  /* Callouts: Unity's help boxes, a neutral panel with a colored edge and title */
+  /* Callouts: a neutral panel with a colored edge and title */
 
   --docs-note-bg: #222833;
   --docs-note-accent: #7baefa;

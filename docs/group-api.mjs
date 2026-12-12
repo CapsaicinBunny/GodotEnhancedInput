@@ -34,7 +34,7 @@ const categories = [
   ['runtime', /^(EnhancedInput|DeviceFilter|InputUserView|StackEntryInfo)$/],
   ['nodes', /^InputUserNodeRoute$/],
   ['devices', /^(InputUserHaptics|InputUserSensors|IAdaptiveTriggerOutput|TriggerResistance(?:Mode)?|TriggerSide|CompoundLayout|DeviceView|MotionSensor|ValueNature)$/],
-  ['tools', /^(BindingTraceStatus|CalibrationResult|CalibrationStage|CalibrationTarget|CapturedSample|DeviceReportEntry|EventArrivalStats|IssueRules|Profiled\w+|ProfilerSample|ScopeValues)$/],
+  ['tools', /^(ApiTier|ApiTierAttribute|ApiTiers|BindingTraceStatus|CalibrationResult|CalibrationStage|CalibrationTarget|CapturedSample|DeviceReportEntry|EventArrivalStats|IssueRules|Profiled\w+|ProfilerSample|ScopeValues)$/],
   ['modifiers', /^BranchCondition$/],
   ['triggers', /^ConditionCheck$/],
   ['actions', /^ValueAccumulation$/],

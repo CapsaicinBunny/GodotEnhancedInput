@@ -3,7 +3,6 @@
 Read the action's declared value kind and check sample state when input can be absent.
 
 - [ActionSnapshot](ActionSnapshot.md)
-- [ActionState](ActionState.md)
 - [ActionValue](ActionValue.md)
 - [ActionValueFlags](ActionValueFlags.md)
 - [ActionValueKind](ActionValueKind.md)

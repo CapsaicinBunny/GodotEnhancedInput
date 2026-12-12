@@ -43,6 +43,7 @@ Breaking changes made before the API freeze, from the pre-beta API review.
 - `InputUserLayouts.ResolveEffectiveBinding` (GDScript `resolve_effective_binding`): the binding fully resolved as the user reads it, the layout and then the profile, with `ResolvedBinding.IsRebound` (GDScript key `rebound`); a rebound binding has the override as its source (a copy) and no prompt glyph.
 
 ### Fixed
+- `EnhancedInputContextNode` left at its defaults (the context's priority, held sources not ignored) asks for neither, so joining an activation already in place no longer reports a priority or options conflict.
 - Releasing one side of Shift, Ctrl, Alt or Meta no longer releases the either-side key while the other side is held.
 - A NaN or infinite tick delta no longer leaves the input time NaN for good.
 - `ClearAllContexts` no longer throws when a `ContextRemoved` handler removes other contexts.

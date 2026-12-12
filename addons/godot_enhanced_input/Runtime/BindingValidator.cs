@@ -29,7 +29,7 @@ public sealed class BindingIssue
     public int BindingIndex { get; init; } = -1;
     /// <summary>The action concerned, if any.</summary>
     public EnhancedInputAction Action { get; init; }
-    /// <summary>Which check found it: a stable code (see <see cref="IssueRules"/>), the same across versions.</summary>
+    /// <summary>Which check found it: a stable code, the same across versions.</summary>
     public string Rule { get; init; } = string.Empty;
     /// <summary>The check's name, for people ("Shared rebind id").</summary>
     public string RuleTitle => IssueRules.TitleOf(Rule);

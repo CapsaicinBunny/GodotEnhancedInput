@@ -562,10 +562,10 @@ public readonly struct ActionEventArgs
     /// <summary>The action's phase this tick.</summary>
     public TriggerPhase Phase { get; }
 
-    /// <summary>See <see cref="ActionState.ElapsedSeconds"/>.</summary>
+    /// <summary>See <see cref="ActionSnapshot.ElapsedSeconds"/>.</summary>
     public double ElapsedSeconds { get; }
 
-    /// <summary>See <see cref="ActionState.TriggeredSeconds"/>.</summary>
+    /// <summary>See <see cref="ActionSnapshot.TriggeredSeconds"/>.</summary>
     public double TriggeredSeconds { get; }
 }
 

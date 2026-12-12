@@ -24,10 +24,8 @@ internal sealed partial class RawInputState
         }
     }
 
-    /// <param name="otherSide">
-    /// For the either-side channel of a sided key (Left or Right Shift, Ctrl, Alt, Meta): the side this event is not
-    /// on. Releasing one side keeps the either-side channel held while the other side is still down.
-    /// </param>
+    // otherSide: for the either-side channel of a sided key (Left or Right Shift, Ctrl, Alt, Meta), the side this event
+    // is not on. Releasing one side keeps the either-side channel held while the other side is still down.
     private bool ApplyKey(InputEventKey key, float v, KeyLocation side, KeyLocation otherSide = KeyLocation.Unspecified)
     {
         bool any = false;

@@ -144,8 +144,9 @@ public partial class EnhancedInputContextNode : Node
             Release();
         }
         if (user == null) return;
-        _handle = user.PushContext(_context, UseContextPriority ? _context.DefaultPriority : Priority,
-            new ContextOptions { IgnoreHeldSourcesUntilReleased = IgnoreHeldSourcesUntilReleased });
+        // Left at its defaults the node asks for nothing, so joining an activation already in place reports no conflict.
+        _handle = user.PushContext(_context, UseContextPriority ? null : Priority,
+            IgnoreHeldSourcesUntilReleased ? new ContextOptions { IgnoreHeldSourcesUntilReleased = true } : null);
     }
 
     private void Release()

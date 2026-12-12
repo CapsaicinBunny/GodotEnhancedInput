@@ -4,7 +4,7 @@ import { element, icon } from "../core/dom.js";
 import { SECTIONS, sitePage } from "../core/site.js";
 import { queryWords, searchProvider } from "./search-provider.js";
 
-// The search page, modelled on Unity's documentation search: a Back link and a content type
+// The search page: a Back link and a content type
 // filter beside the results; a large search box; and for each result its title, its section,
 // a Manual or API badge, a passage with the searched words marked, and where it sits in the
 // navigation. It replaces DocFX's results in #search-results, which DocFX's stylesheet shows
