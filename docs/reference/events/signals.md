@@ -23,6 +23,10 @@ Choose the signal on the object that owns the input, feature or tool. The signal
 
 - [CursorMoved](InputProfilerTimeline.CursorMovedEventHandler.md)
 
+## InputRebindSession
+
+- [Ended](InputRebindSession.EndedEventHandler.md)
+
 ## InputScopeView
 
 - [SaveRequested](InputScopeView.SaveRequestedEventHandler.md)

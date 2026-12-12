@@ -262,6 +262,8 @@
       href: events/InputJoinAdapter.UserJoinedEventHandler.md
     - name: InputProfilerTimeline.CursorMoved
       href: events/InputProfilerTimeline.CursorMovedEventHandler.md
+    - name: InputRebindSession.Ended
+      href: events/InputRebindSession.EndedEventHandler.md
     - name: InputScopeView.SaveRequested
       href: events/InputScopeView.SaveRequestedEventHandler.md
     - name: InputScopeView.ViewChanged
@@ -486,6 +488,8 @@
     href: customization/InputMode.md
   - name: InputProfile
     href: customization/InputProfile.md
+  - name: InputRebindSession
+    href: customization/InputRebindSession.md
   - name: InputUserLayouts
     href: customization/InputUserLayouts.md
   - name: InputUserModes

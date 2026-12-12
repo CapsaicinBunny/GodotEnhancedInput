@@ -6,6 +6,7 @@ Resolve effective bindings through layouts, configuration, profiles and prompt s
 - [InputGlyphs](InputGlyphs.md)
 - [InputMode](InputMode.md)
 - [InputProfile](InputProfile.md)
+- [InputRebindSession](InputRebindSession.md)
 - [InputUserLayouts](InputUserLayouts.md)
 - [InputUserModes](InputUserModes.md)
 - [InputUserProfiles](InputUserProfiles.md)

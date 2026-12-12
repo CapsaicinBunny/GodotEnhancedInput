@@ -77,6 +77,9 @@ internal sealed class UserState
     /// <summary>C# handlers of the rebinding's RebindCompleted, kept with the state the same way.</summary>
     public Action<RebindResult> RebindCompleted;
 
+    /// <summary>The user's open rebinding session, or null (one at a time).</summary>
+    public InputRebindSession RebindSession;
+
     /// <summary>A feature object: the same one while it is valid, a fresh one over this state once it was disposed.</summary>
     public T Feature<T>(Func<UserState, T> make) where T : GodotObject, IUserFeature
     {
