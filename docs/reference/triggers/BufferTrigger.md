@@ -4,6 +4,8 @@
 
 Input buffering in data: a press stays triggered for `BufferTrigger.BufferSeconds`, held or not, so an input that comes a little early is not lost — Jump pressed just before landing, an attack pressed during the previous one's recovery. A new press restarts the window. Read the action with `user.ConsumeTriggered(jump)` so one press is used once; polling `IsTriggered` sees it for the whole window. The action completes when the window ends, not on release (use another action, or `ActionState.InputValue`, to read the release).
 
+The window is about recognizing the input, not about gameplay: whether a jump pressed early may still happen is the game's rule to keep. [Trigger progress](../../triggers.md#trigger-progress) shows how much of the window is left.
+
 [API reference for BufferTrigger](xref:GodotEnhancedInput.BufferTrigger).
 
 ## Inspector settings

@@ -216,6 +216,20 @@ public partial class TriggerGroup : InputTrigger
 
     private static void Leave() => _active.RemoveAt(_active.Count - 1);
 
+    /// <summary>The triggers in a group and their memories as of the group's latest evaluation (false before the first).</summary>
+    internal static bool TryGetChildren(TriggerMemory memory, out InputTrigger[] triggers, out TriggerMemory[] memories)
+    {
+        if (memory?.Custom is GroupMemory group)
+        {
+            triggers = group.Owners;
+            memories = group.Memories;
+            return true;
+        }
+        triggers = null;
+        memories = null;
+        return false;
+    }
+
     // The memories of the triggers in a group, kept in the group's own memory: one per slot, never shared by two slots
     // (the same trigger resource can sit in two). When the slots change, each old memory goes to at most one slot holding
     // the same trigger, in order, so an inserted, removed or moved trigger keeps its own and its neighbours keep theirs.
@@ -223,6 +237,9 @@ public partial class TriggerGroup : InputTrigger
     {
         private InputTrigger[] _owners = System.Array.Empty<InputTrigger>();
         private TriggerMemory[] _memories = System.Array.Empty<TriggerMemory>();
+
+        public InputTrigger[] Owners => _owners;
+        public TriggerMemory[] Memories => _memories;
 
         public static GroupMemory Of(TriggerMemory memory)
         {
