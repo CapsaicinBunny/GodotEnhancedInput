@@ -268,7 +268,8 @@ public class ConditionCoverageTests
         var charge = Make.Action("charge");
         using var rig = new Rig().Add(Make.Context("C", Make.Bind(charge, Key.C, new HoldTrigger { HoldSeconds = 0.5f })));
         var underWay = new TimeCondition { Action = charge, MinSeconds = 0f };
-        var firing = new TimeCondition { Action = charge, Measure = TimeMeasure.Triggered, MinSeconds = 0.01f };
+        var firing = new TimeCondition { Action = charge, Measure = TimeMeasure.Triggered, MinSeconds = 0f };
+        var quick = new TimeCondition { Action = charge, Measure = TimeMeasure.Triggered, MinSeconds = 0f, MaxSeconds = 0.5f };
 
         rig.Tick();
         underWay.Evaluate(rig.Player).Should().BeFalse("idle never counts, even with no minimum");
@@ -277,11 +278,13 @@ public class ConditionCoverageTests
         rig.Press(Key.C).Tick(1, Quarter);
         rig.Player.GetPhase(charge).Should().Be(TriggerPhase.Ongoing);
         underWay.Evaluate(rig.Player).Should().BeTrue("ongoing is under way");
-        firing.Evaluate(rig.Player).Should().BeFalse("ongoing is not triggered: its triggered time is 0");
+        firing.Evaluate(rig.Player).Should().BeFalse("ongoing is not triggered, even with no minimum");
+        quick.Evaluate(rig.Player).Should().BeFalse("nor within a maximum");
 
         rig.Tick(2, Quarter);
         rig.Player.GetPhase(charge).Should().Be(TriggerPhase.Triggered);
         firing.Evaluate(rig.Player).Should().BeTrue();
+        quick.Evaluate(rig.Player).Should().BeTrue("it has fired for less than 0.5 s");
         new TimeCondition { Action = charge, Measure = TimeMeasure.Triggered, MinSeconds = 0.6f }.Evaluate(rig.Player)
             .Should().BeFalse("it has fired for less than the whole time held");
         new TimeCondition { Action = charge, MinSeconds = 0.6f }.Evaluate(rig.Player).Should().BeTrue("held 0.75 s");
@@ -531,6 +534,11 @@ public class ConditionCoverageTests
         children.Should().BeEmpty();
         nulled.ReadsOtherActions.Should().BeFalse();
         nulled.Describe().Should().Be("all of ()");
+        using var rig = new Rig();
+        nulled.Evaluate(rig.Player).Should().BeFalse("a null list holds nothing, like an empty one");
+        var nulledAny = new AnyOfCondition { Conditions = null };
+        nulledAny.Evaluate(rig.Player).Should().BeFalse();
+        nulledAny.Describe().Should().Be("any of ()");
     }
 
     [Fact]
