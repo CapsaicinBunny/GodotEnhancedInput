@@ -33,8 +33,14 @@ public sealed partial class InputTester : RefCounted
     private bool _ticking, _closeAfterTick;
 
     // The user's clock, in microseconds: starts at one second (0 means "no time" to the runtime) and moves on only by
-    // the steps ticked.
-    private ulong _clockUsec = 1_000_000;
+    // the steps ticked. It is the time ticked so far, rounded once, not a sum of rounded steps: 1/60 s steps stay in
+    // line with the user's input time however long a test runs.
+    private const ulong ClockStartUsec = 1_000_000;
+    private ulong _clockUsec = ClockStartUsec;
+    private double _tickedSeconds;
+
+    // Far beyond any test (about 3,000 years), and well inside what a microsecond clock holds.
+    private const double MaxTickedSeconds = 1e11;
 
     /// <summary>A tester with a host and user of its own, with no contexts (push them on <see cref="User"/>).</summary>
     public InputTester() : this(null) { }
@@ -99,13 +105,15 @@ public sealed partial class InputTester : RefCounted
         ArgumentOutOfRangeException.ThrowIfNegative(ticks);
         var host = Live._host;
         if (_ticking) throw new InvalidOperationException("The tester is ticking: tick it again after the callback returns.");
-        ulong stepUsec = (ulong)Math.Round(_step * 1_000_000.0);
+        if (_tickedSeconds + ticks * _step > MaxTickedSeconds)
+            throw new ArgumentOutOfRangeException(nameof(ticks), ticks, "The tester's clock would pass 10^11 seconds.");
         _ticking = true;
         try
         {
             for (int i = 0; i < ticks && !_closeAfterTick; i++)
             {
-                _clockUsec += stepUsec;
+                _tickedSeconds += _step;
+                _clockUsec = ClockStartUsec + (ulong)Math.Round(_tickedSeconds * 1_000_000.0);
                 host.Tick(_step);
                 if (_closeAfterTick || !IsInstanceValid(host)) break;
                 host.PublishFrames(InputLoop.Physics);

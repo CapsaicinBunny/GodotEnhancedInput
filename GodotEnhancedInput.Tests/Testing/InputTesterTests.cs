@@ -239,6 +239,19 @@ public sealed class InputTesterTests
     }
 
     [Fact]
+    public void TheClock_StaysInLineWithInputTime_OverALongRun()
+    {
+        using var tester = new InputTester();
+        var runtime = tester.User.State.Runtime;
+        ulong start = runtime.Clock();
+        tester.Tick(36_000);   // ten minutes at 60 Hz: rounding each 16,666.67 µs step would drift by 12 ms
+        double clockSeconds = (runtime.Clock() - start) / 1_000_000.0;
+        clockSeconds.Should().BeApproximately(tester.User.Diagnostics.InputTime, 1e-6);
+        tester.StepSeconds = 1e9;
+        Assert.Throws<ArgumentOutOfRangeException>(() => tester.Tick(1000));   // past what the clock holds
+    }
+
+    [Fact]
     public void TicksAndTimes_OutOfRange_AreRefused()
     {
         using var tester = new InputTester();
