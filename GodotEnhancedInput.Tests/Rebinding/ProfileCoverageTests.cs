@@ -227,6 +227,8 @@ public sealed class ProfileCoverageTests
         { """{ "format": -1 }""", ProfileLoadStatus.UnsupportedFormat },
         { """{ "format": 2 }""", ProfileLoadStatus.UnsupportedFormat },
         { """{ "format": 1 }""", ProfileLoadStatus.Loaded },
+        { """{ "format": 1.0 }""", ProfileLoadStatus.Loaded },
+        { """{ "format": 2.0 }""", ProfileLoadStatus.UnsupportedFormat },
     };
 
     [Theory]

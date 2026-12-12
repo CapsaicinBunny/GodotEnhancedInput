@@ -389,6 +389,7 @@ public sealed class UserRebindingCoverageTests
     }
 
     [Theory]
+    [InlineData(-5)]
     [InlineData(4)]
     [InlineData(100)]
     public void Capture_OfAPartOutsideTheSlot_DoesNotStart(int part)

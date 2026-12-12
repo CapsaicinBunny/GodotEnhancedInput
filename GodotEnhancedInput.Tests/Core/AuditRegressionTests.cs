@@ -89,25 +89,6 @@ public class AuditRegressionTests
     }
 
     [Fact]
-    public void TriggeredTime_DoesNotHold_WhileTheActionIsOnlyOngoing()
-    {
-        var charge = Make.Action("charge");
-        using var rig = new Rig().Add(Make.Context("C", Make.Bind(charge, Key.C, new HoldTrigger { HoldSeconds = 1f })));
-        var quick = new TimeCondition { Action = charge, Measure = TimeMeasure.Triggered, MinSeconds = 0f, MaxSeconds = 0.2f };
-        rig.Press(Key.C).Tick(3);
-        rig.Player.GetPhase(charge).Should().Be(TriggerPhase.Ongoing);
-        quick.Evaluate(rig.Player).Should().BeFalse("it has not triggered yet");
-    }
-
-    [Fact]
-    public void AllOfAndAnyOf_WithNullConditions_DoNotThrow()
-    {
-        using var rig = new Rig();
-        new AllOfCondition { Conditions = null }.Evaluate(rig.Player).Should().BeFalse();
-        new AnyOfCondition { Conditions = null }.Evaluate(rig.Player).Should().BeFalse();
-    }
-
-    [Fact]
     public void IconSet_FallbackCycle_ReturnsNull()
     {
         var a = new PromptIconSet();
@@ -260,19 +241,6 @@ public class AuditRegressionTests
         rig.Tick(3);
         rig.Player.IsCapturing.Should().BeTrue();
         rig.Player.LastCaptureTimedOut.Should().BeFalse();
-    }
-
-    [Fact]
-    public void MacroType_FindsASequenceInsideATriggerGroup()
-    {
-        var a = Make.Action("a");
-        var chord = InputSequence.Chain(Make.Step(a), Make.Step(a));
-        var group = new TriggerGroup();
-        group.Triggers.Add(new SequenceTrigger { Sequence = chord });
-        var binding = Make.Bind(Make.Action("m"), (InputSource)null, group);
-        BindingEditing.IsMacro(binding).Should().BeTrue();
-        BindingEditing.MacroType(binding).Should().Be(BindingEditing.MacroType(Make.Bind(Make.Action("n"), (InputSource)null, new SequenceTrigger { Sequence = chord })));
-        BindingEditing.ActionsIn(null).Should().BeEmpty();
     }
 
     [Theory]

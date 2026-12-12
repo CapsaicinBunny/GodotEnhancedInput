@@ -348,7 +348,7 @@ public class TouchCoverageTests(EngineFixture fixture)
     [Fact]
     public void Layout_ReadsWhatItCan_AndKeepsDefaultsForTheRest()
     {
-        var layout = TouchLayout.FromJson("{\"scale\": \"big\", \"rects\": {\"a\": [0.1, 0.2, 0.3, 0.4], \"short\": [1, 2, 3], \"word\": \"x\"}}");
+        var layout = TouchLayout.FromJson("{\"scale\": \"big\", \"rects\": {\"a\": [0.1, 0.2, 0.3, 0.4], \"short\": [1, 2, 3], \"word\": \"x\", \"text\": [0.1, \"a\", 0.2, 0.2], \"gap\": [0.5, 0.5, null, 0.1]}}");
         layout.Should().NotBeNull();
         layout.Scale.Should().Be(1f, "a scale that is no number is ignored");
         layout.Opacity.Should().Be(1f, "missing: the default");
