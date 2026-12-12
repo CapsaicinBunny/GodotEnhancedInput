@@ -69,9 +69,7 @@ public partial class CombineModifier : InputModifier
                 return value == Vector4.Zero ? theirs : ActionValue.FromQuaternion(ActionValue.ToQuaternion(value) * ActionValue.ToQuaternion(theirs));
             case CombineOperation.Blend:
             {
-                float w = Mathf.Clamp(Weight, 0f, 1f);
-                if (!rotation) return value.Lerp(theirs, w);
-                return ActionValue.FromQuaternion(ActionValue.ToQuaternion(value).Slerp(ActionValue.ToQuaternion(theirs), w));
+                return ActionValue.Blend(value, theirs, Mathf.Clamp(Weight, 0f, 1f), rotation);
             }
             case CombineOperation.Strongest:
                 if (rotation) return ActionValue.MagnitudeOf(context.Kind, theirs) > ActionValue.MagnitudeOf(context.Kind, value) ? theirs : value;

@@ -267,8 +267,7 @@ public partial class BranchModifier : InputModifier
             float weight = BlendWeight(context.Player);
             var otherwise = Run(Else, ref memories.Else, value, context);
             var then = Run(Then, ref memories.Then, value, context);
-            if (context.Kind != ActionValueKind.Quaternion) return otherwise.Lerp(then, weight);
-            return ActionValue.FromQuaternion(ActionValue.ToQuaternion(otherwise).Slerp(ActionValue.ToQuaternion(then), weight));
+            return ActionValue.Blend(otherwise, then, weight, context.Kind == ActionValueKind.Quaternion);
         }
         if (_condition == BranchCondition.OptionCases)
         {
