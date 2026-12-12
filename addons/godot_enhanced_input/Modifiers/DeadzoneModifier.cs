@@ -144,6 +144,7 @@ public partial class DeadzoneModifier : InputModifier
     // The adaptive deadzone, reached only through base.Apply: Apply handles the fixed one itself.
     internal override Vector3 ApplyXyz(Vector3 value, in ModifierContext context)
     {
+        value = ModifierMath.Finite(value);   // a broken reading is no reading: it never moves the learned centre
         var m = context.Memory;   // Previous4: (centre x, centre y, jitter, rest time) · Previous: last reading
         var v = new Vector2(value.X, value.Y);
         var center = new Vector2(m.Previous4.X, m.Previous4.Y);

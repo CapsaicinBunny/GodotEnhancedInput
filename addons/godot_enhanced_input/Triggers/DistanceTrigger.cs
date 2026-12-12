@@ -6,7 +6,9 @@ namespace GodotEnhancedInput;
 /// For movement values (mouse motion, touch drag, deltas): adds up how far the value has moved since it
 /// started moving and is triggered once the total reaches <see cref="Distance"/> — "drag at least 20
 /// pixels before it counts". Ongoing before that. The total starts over after
-/// <see cref="ResetSeconds"/> without movement. With <see cref="OneShot"/> it triggers once per movement.
+/// <see cref="ResetSeconds"/> without movement; a shorter pause is part of the same movement, so past the distance it
+/// stays triggered through frames with no motion (whatever the frame rate). With <see cref="OneShot"/> it triggers once
+/// per movement.
 /// </summary>
 [Tool]
 [BuiltInStage]
@@ -41,7 +43,11 @@ public partial class DistanceTrigger : InputTrigger
                 m.Flag = false;
                 return TriggerPhase.Idle;
             }
-            return m.Timer2 > 0 && !m.Flag ? TriggerPhase.Ongoing : TriggerPhase.Idle;
+            // A pause shorter than the reset time is part of the same movement: at a frame rate above the input's own
+            // rate (a 125 Hz mouse at 240 fps) every other frame has no motion, and the action must not flicker.
+            if (m.Timer2 <= 0) return TriggerPhase.Idle;
+            if (!m.Flag) return TriggerPhase.Ongoing;
+            return OneShot ? TriggerPhase.Idle : TriggerPhase.Triggered;
         }
 
         m.Timer = 0;

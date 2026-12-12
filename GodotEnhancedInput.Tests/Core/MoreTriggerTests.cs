@@ -121,8 +121,8 @@ public class MoreModifierTests
     public void Acceleration_FastMovementGainsMore()
     {
         var accel = new AccelerationModifier { Acceleration = 0.01f, Exponent = 1f, MaxGain = 3f };
-        Run(accel, new Vector3(1, 0, 0), dt: 0.1).X.Should().BeApproximately(1.1f, 1e-4f);
-        Run(accel, new Vector3(100, 0, 0), dt: 0.1).X.Should().BeApproximately(300f, 1e-3f, "capped at the maximum gain");
+        Run(accel, new Vector3(1, 0, 0), dt: 0.1, nature: ValueNature.Delta).X.Should().BeApproximately(1.1f, 1e-4f);
+        Run(accel, new Vector3(100, 0, 0), dt: 0.1, nature: ValueNature.Delta).X.Should().BeApproximately(300f, 1e-3f, "capped at the maximum gain");
     }
 
     [Fact]

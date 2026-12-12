@@ -347,7 +347,7 @@ public class ModifierCoverageTests
     [Fact]
     public void GyroCalibration_FirstTickOnlyLearns_AndAMoveBeyondStillThresholdIsNotLearned()
     {
-        var gyro = new GyroCalibrationModifier { StillThreshold = 0.05f, LearnRate = 1f };
+        var gyro = new GyroCalibrationModifier { StillThreshold = 0.05f, LearnRate = 1f, RestSeconds = 0f };
         var memory = new ModifierMemory();
         Run(gyro, new Vector3(0.02f, 0f, 0f), memory: memory).Should().Be(Vector3.Zero);
         Near(Run(gyro, new Vector3(0.5f, 0f, 0f), memory: memory), new Vector3(0.48f, 0f, 0f), 1e-6f);
@@ -432,8 +432,8 @@ public class ModifierCoverageTests
     public void Acceleration_Speed_GrowsWithTheExponent_AndNoTimePassingChangesNothing()
     {
         var squared = new AccelerationModifier { Acceleration = 0.01f, Exponent = 2f, MaxGain = 10f };
-        Run(squared, new Vector3(1f, 0f, 0f)).X.Should().BeApproximately(1.16f, 1e-5f, "4 per second, squared: 1 + 0.01 · 16");
-        Run(squared, new Vector3(1f, 0f, 0f), delta: 0).Should().Be(new Vector3(1f, 0f, 0f));
+        Run(squared, new Vector3(1f, 0f, 0f), nature: ValueNature.Delta).X.Should().BeApproximately(1.16f, 1e-5f, "4 per second, squared: 1 + 0.01 · 16");
+        Run(squared, new Vector3(1f, 0f, 0f), delta: 0, nature: ValueNature.Delta).Should().Be(new Vector3(1f, 0f, 0f));
     }
 
     [Fact]

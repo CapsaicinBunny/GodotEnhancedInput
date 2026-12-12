@@ -37,6 +37,8 @@ public partial class DifferentiateModifier : InputModifier
     public override Vector4 Apply(Vector4 value, in ModifierContext context)
     {
         var m = context.Memory;
+        // A broken sample (NaN, an infinity) is skipped: no change, and the baseline stays (as zero it would be a jump).
+        if (ModifierMath.Finite(value) != value) return Vector4.Zero;
         if (!m.HasPrevious)
         {
             m.Previous4 = value;

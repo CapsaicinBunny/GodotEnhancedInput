@@ -70,7 +70,7 @@ public class GestureTriggerTests
     [Fact]
     public void ReleaseVelocity_MotionValues_AreSpeedsAlready()
     {
-        var flingDrag = new ReleaseVelocityTrigger { MinSpeed = 4f, Measure = VelocityMeasure.Motion, ActuationThreshold = 0.01f };
+        var flingDrag = new ReleaseVelocityTrigger { MinSpeed = 4f, Measure = VelocityMeasure.Motion, ActuationThreshold = 0.01f, ReleaseGraceSeconds = 0f };
         Run(flingDrag, new Vector2(0.2f, 0), new Vector2(0.2f, 0), Vector2.Zero).Should().Equal(Ongoing, Ongoing, Triggered);
     }
 
