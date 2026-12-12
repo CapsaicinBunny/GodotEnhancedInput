@@ -343,21 +343,21 @@ public sealed class XRInputBackend : InputBackend
     {
         if (device == null || !_trackers.TryGetValue(device.Guid, out var tracker)) return null;
         var controls = new System.Collections.Generic.List<InputControlDescriptor>();
-        string P(string control) => $"@{DeviceType}:{control}";
+        string P(string control) => TrackedControls.Path(DeviceType, control);
         switch (tracker)
         {
             case XRBodyTracker:
-                controls.Add(new(P("body"), "body", "Body", ActionValueKind.Skeleton, ValueNature.Absolute, float.MinValue, float.MaxValue, false, isTracked: true, unit: "m"));
+                controls.Add(TrackedControls.Skeleton(DeviceType, "body", "Body"));
                 break;
             case XRHandTracker:
-                controls.Add(new(P("hand"), "hand", "Hand", ActionValueKind.Skeleton, ValueNature.Absolute, float.MinValue, float.MaxValue, false, isTracked: true, unit: "m"));
+                controls.Add(TrackedControls.Skeleton(DeviceType, "hand", "Hand"));
                 controls.Add(new(P("hand/pinch"), "hand/pinch", "Pinch", ActionValueKind.Axis1D, ValueNature.State, 0f, 1f));
                 controls.Add(new(P("hand/grab"), "hand/grab", "Grab", ActionValueKind.Axis1D, ValueNature.State, 0f, 1f));
                 controls.Add(new(P("hand/tracked"), "hand/tracked", "Hand Tracked", ActionValueKind.Digital, ValueNature.State, 0f, 1f, isRebindable: false));
                 foreach (var (_, name) in Joints)
                 {
-                    controls.Add(new(P($"hand/{name}/position"), $"hand/{name}/position", $"{name} position", ActionValueKind.Axis3D, ValueNature.Absolute, float.MinValue, float.MaxValue, false, isTracked: true, unit: "m"));
-                    controls.Add(new(P($"hand/{name}/orientation"), $"hand/{name}/orientation", $"{name} orientation", ActionValueKind.Quaternion, ValueNature.Absolute, -1f, 1f, false, isTracked: true));
+                    controls.Add(TrackedControls.Position(DeviceType, $"hand/{name}/position", $"{name} position"));
+                    controls.Add(TrackedControls.Orientation(DeviceType, $"hand/{name}/orientation", $"{name} orientation"));
                 }
                 break;
             case XRFaceTracker:
@@ -371,9 +371,9 @@ public sealed class XRInputBackend : InputBackend
                 controls.Add(new(P("primary"), "primary", "Thumbstick", ActionValueKind.Axis2D, ValueNature.State, -1f, 1f, isNoisy: true));
                 foreach (var pose in Poses)
                 {
-                    controls.Add(new(P($"{pose}/position"), $"{pose}/position", $"{pose} position", ActionValueKind.Axis3D, ValueNature.Absolute, float.MinValue, float.MaxValue, false, isTracked: true, unit: "m"));
-                    controls.Add(new(P($"{pose}/orientation"), $"{pose}/orientation", $"{pose} orientation", ActionValueKind.Quaternion, ValueNature.Absolute, -1f, 1f, false, isTracked: true));
-                    controls.Add(new(P($"{pose}/rotation"), $"{pose}/rotation", $"{pose} rotation", ActionValueKind.Euler, ValueNature.Absolute, -Mathf.Pi, Mathf.Pi, false, isTracked: true, unit: "rad"));
+                    controls.Add(TrackedControls.Position(DeviceType, $"{pose}/position", $"{pose} position"));
+                    controls.Add(TrackedControls.Orientation(DeviceType, $"{pose}/orientation", $"{pose} orientation"));
+                    controls.Add(TrackedControls.Rotation(DeviceType, $"{pose}/rotation", $"{pose} rotation"));
                 }
                 break;
         }
