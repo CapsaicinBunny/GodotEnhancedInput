@@ -48,7 +48,7 @@ public partial class DifferentiateModifier : InputModifier
         m.Previous4 = value;
         if (!PerSecond) return change;
 
-        if (m.Custom is not Pending pending) m.Custom = pending = new Pending();
+        var pending = m.GetCustom<Pending>();
         pending.Change += change;
         pending.Seconds += System.Math.Max(0.0, context.Delta);
         if (pending.Seconds <= 0) return pending.Rate;   // no time has passed yet: the change waits for it

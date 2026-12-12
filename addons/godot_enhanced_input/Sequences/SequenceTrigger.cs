@@ -38,7 +38,7 @@ public partial class SequenceTrigger : InputTrigger
         }
         try
         {
-            if (context.Memory.Custom is not SequenceRun run) context.Memory.Custom = run = new SequenceRun();
+            var run = context.Memory.GetCustom<SequenceRun>();
             return sequence.Step(run, new SequenceContext(context.Player, context.Action, context.Delta));
         }
         finally { ReentryGuard<InputSequence>.Leave(); }

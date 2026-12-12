@@ -79,7 +79,7 @@ public partial class ReleaseVelocityTrigger : InputTrigger
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
     {
-        if (context.Memory.Custom is not Samples s) context.Memory.Custom = s = new Samples();
+        var s = context.Memory.GetCustom<Samples>();
 
         if (actuated && !wasActuated)
         {
