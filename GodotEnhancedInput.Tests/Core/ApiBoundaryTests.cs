@@ -60,7 +60,7 @@ public class ApiBoundaryTests
         var context = Make.Context("C", Make.Bind(jump, Key.Space));
         using var rig = new Rig().Add(context);
         rig.Press(Key.Space).Tick();
-        rig.Player.RemoveContext(context);
+        rig.Player.ForceRemoveContext(context);
         rig.Tick();
         rig.Player.WasReleased(jump).Should().BeFalse("the context was removed: nobody let go");
         rig.Player.WasCanceled(jump).Should().BeTrue();
@@ -107,11 +107,11 @@ public class ApiBoundaryTests
         rig.Player.GetContextPriority(menu).Should().Be(100);
         rig.Player.AddContext(menu, 0);
         rig.Player.GetContextPriority(menu).Should().Be(0, "an explicit 0 stays 0");
-        rig.Player.RemoveContext(menu);
+        rig.Player.ForceRemoveContext(menu);
 
         var gameplay = Make.Context("gameplay");
         rig.Player.AddContext(gameplay);
-        rig.Player.SwitchContext(gameplay, menu);
+        rig.Player.ForceSwitchContext(gameplay, menu);
         rig.Player.GetContextPriority(menu).Should().Be(100);
         var scope = rig.Player.CreateScope();
         scope.PushContext(gameplay);

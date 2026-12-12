@@ -139,20 +139,38 @@ internal partial class InputPlayer
     /// </code>
     /// Handles are counted: when several scopes push the same context, it stays active until the last
     /// handle is disposed (and while <see cref="AddContext(EnhancedInputMappingContext, int?, ContextOptions)"/> also holds it). Pushing a context that is
-    /// already active shares it and keeps its priority and options. <see cref="RemoveContext"/>,
-    /// <see cref="SwitchContext(EnhancedInputMappingContext, EnhancedInputMappingContext, int?, ContextOptions)"/> and
-    /// <see cref="ClearContexts"/> still remove it at once, for every holder. Without a priority the context's
+    /// already active shares it and keeps its priority and options (the handle's <see cref="ContextHandle.Conflict"/>
+    /// reports a priority or options asked for and not applied). <see cref="ForceRemoveContext"/>,
+    /// <see cref="ForceSwitchContext(EnhancedInputMappingContext, EnhancedInputMappingContext, int?, ContextOptions)"/> and
+    /// <see cref="ClearAllContexts"/> still remove it at once, for every holder. Without a priority the context's
     /// <see cref="EnhancedInputMappingContext.DefaultPriority"/> is used, as by name (an explicit 0 stays 0).
     /// </summary>
     public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
-        => PushContextCore(context, PriorityOf(context, priority), options);
-
-    private ContextHandle PushContextCore(EnhancedInputMappingContext context, int priority, ContextOptions options)
     {
-        var entry = FindEntry(context) ?? AddContextCore(context, priority, options, direct: false);
+        // Joining an activation keeps its priority and options: what the caller asked for explicitly and did not get
+        // is reported on the handle (a priority left out asks for nothing, nor do default options).
+        var conflict = ContextConflict.None;
+        if (FindEntry(context) is { } existing)
+        {
+            if (priority is { } asked && asked != existing.Priority) conflict |= ContextConflict.Priority;
+            if (!options.Equals(default(ContextOptions)) && !options.Equals(existing.Options)) conflict |= ContextConflict.Options;
+        }
+        var entry = FindEntry(context) ?? AddContextCore(context, PriorityOf(context, priority), options, direct: false);
         if (entry == null) return new ContextHandle(this, context, null);
         entry.Handles++;
-        return new ContextHandle(this, context, entry);
+        return new ContextHandle(this, context, entry, conflict);
+    }
+
+    /// <summary>Changes an active context's priority (every holder's); false when it is not active.</summary>
+    internal bool SetContextPriority(EnhancedInputMappingContext context, int priority)
+    {
+        var entry = FindEntry(context);
+        if (entry == null) return false;
+        if (entry.Priority == priority) return true;
+        entry.Priority = priority;
+        _planDirty = true;
+        InvalidatePrompts();
+        return true;
     }
 
     /// <summary>Whether a handle's activation is still in place (its context was not removed another way).</summary>
@@ -163,17 +181,17 @@ internal partial class InputPlayer
     {
         if (activation is not ContextEntry entry || entry.Removed) return;
         if (--entry.Handles > 0 || entry.Direct) return;
-        RemoveContext(entry.Context);
+        ForceRemoveContext(entry.Context);
     }
 
     /// <summary>
     /// Replaces one active context by another in a single change (no frame with both or neither).
-    /// <paramref name="from"/> is removed whoever holds it, like <see cref="RemoveContext"/>. Without a priority,
+    /// <paramref name="from"/> is removed whoever holds it, like <see cref="ForceRemoveContext"/>. Without a priority,
     /// <paramref name="to"/> gets its <see cref="EnhancedInputMappingContext.DefaultPriority"/>.
     /// </summary>
-    public void SwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions options = default)
+    public void ForceSwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions options = default)
     {
-        if (from != null) RemoveContext(from);
+        if (from != null) ForceRemoveContext(from);
         if (to != null) AddContext(to, priority, options);
     }
 

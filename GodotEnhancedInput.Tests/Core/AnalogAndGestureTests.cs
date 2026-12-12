@@ -278,7 +278,7 @@ public class AnalogAndGestureTests
         {
             rig.Press(Key.Space).Tick(3).Release(Key.Space).Tick();
             second.Press(Key.Space).Tick(3).Release(Key.Space).Tick();
-            rig.Player.RemoveContext(context);
+            rig.Player.ForceRemoveContext(context);
             Count(rig, select, open, 30).Should().Be((0, 0), "the context went before the window ended");
             Count(second, select, open, 30).Should().Be((1, 0), "the other player's tap is its own");
         }

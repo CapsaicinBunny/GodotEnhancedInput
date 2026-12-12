@@ -57,13 +57,13 @@ public class BufferAndCooldownTests
         var gameplay = Make.Context("gameplay", Make.Bind(jump, Key.Space, new PressedTrigger()));
         using var rig = new Rig().Add(gameplay);
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
-        rig.Player.RemoveContext(gameplay);
+        rig.Player.ForceRemoveContext(gameplay);
         rig.Tick();
         rig.Player.ConsumeTriggered(jump, 1.0).Should().BeFalse("the context it came from is gone");
 
         jump.KeepBufferedWhenCanceled = true;
         rig.Add(gameplay).Press(Key.Space).Tick().Release(Key.Space).Tick();
-        rig.Player.RemoveContext(gameplay);
+        rig.Player.ForceRemoveContext(gameplay);
         rig.Tick();
         rig.Player.ConsumeTriggered(jump, 1.0).Should().BeTrue("kept on purpose");
     }

@@ -80,7 +80,7 @@ public class RebindTests
         using var s = new Setup();
         var swim = Make.Context("swim");
         swim.Add(s.Jump, InputSource.ForKey(Key.Space)).Rebindable("jump_key");
-        s.Player.RemoveContext(s.Gameplay);
+        s.Player.ForceRemoveContext(s.Gameplay);
         s.Rig.Add(swim);
 
         s.Player.Rebind("jump_key", InputSource.ForKey(Key.K));

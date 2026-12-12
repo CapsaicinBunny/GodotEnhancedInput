@@ -119,7 +119,7 @@ public class SequenceReviewTests
         var moves = Make.Context("Moves", Make.Bind(jump, Godot.Key.Space));
         using var rig = new Rig().Add(macro).Add(moves);
         rig.Press(Godot.Key.Space).Tick().Tick();
-        rig.Player.RemoveContext(moves);
+        rig.Player.ForceRemoveContext(moves);
         rig.Tick();
         rig.Player.WasTriggered(special).Should().BeFalse("its context was removed: the input was taken away, not let go");
     }

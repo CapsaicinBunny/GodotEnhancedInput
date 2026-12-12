@@ -516,7 +516,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// Activates a context with a priority (higher is evaluated first; ties go to the most recently
     /// added); without one, at the context's <see cref="EnhancedInputMappingContext.DefaultPriority"/>, as
     /// activating it by name does (an explicit 0 stays 0). Adding a context that is already active updates its
-    /// priority and options. A context added this way stays active until <see cref="RemoveContext"/>, even when
+    /// priority and options. A context added this way stays active until <see cref="ForceRemoveContext"/>, even when
     /// handles from <see cref="PushContext(EnhancedInputMappingContext, int?, ContextOptions)"/> that share it are disposed.
     /// </summary>
     public void AddContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
@@ -588,7 +588,7 @@ internal partial class InputPlayer : Node, ISourceReader
     /// become inactive (disposing them later does nothing). Its actions finish normally on the next
     /// tick. Returns false if it was not active.
     /// </summary>
-    public bool RemoveContext(EnhancedInputMappingContext context)
+    public bool ForceRemoveContext(EnhancedInputMappingContext context)
     {
         var entry = FindEntry(context);
         if (entry == null) return false;
@@ -606,9 +606,9 @@ internal partial class InputPlayer : Node, ISourceReader
     }
 
     /// <summary>Removes every context.</summary>
-    public void ClearContexts()
+    public void ClearAllContexts()
     {
-        for (int i = _entries.Count - 1; i >= 0; i--) RemoveContext(_entries[i].Context);
+        for (int i = _entries.Count - 1; i >= 0; i--) ForceRemoveContext(_entries[i].Context);
     }
 
     /// <summary>Whether a context is active.</summary>

@@ -311,7 +311,7 @@ public sealed class LatencyTests(EngineFixture fixture)
                     if (workload == "context switch every tick")
                     {
                         if ((w & 1) == 0) player.AddContext(menu, 100);
-                        else player.RemoveContext(menu);
+                        else player.ForceRemoveContext(menu);
                     }
                     if (workload == "steady motion") Feed(motion[w & 1]);
                     if (workload == "burst of 32 key events") foreach (var e in burst) Feed(e);
@@ -339,7 +339,7 @@ public sealed class LatencyTests(EngineFixture fixture)
                     if (workload == "context switch every tick")
                     {
                         if ((s & 1) == 0) player.AddContext(menu, 100);
-                        else player.RemoveContext(menu);
+                        else player.ForceRemoveContext(menu);
                     }
                     long start = Stopwatch.GetTimestamp();
                     if (workload == "steady motion") Feed(motion[s & 1]);

@@ -305,17 +305,25 @@ public sealed partial class InputUser
     }
 
     /// <summary>
-    /// GDScript: replaces a context by another in one change. <paramref name="from"/> is a <see cref="ContextHandle"/>
-    /// (its hold is released) or a context (removed for every holder). Returns the new hold.
+    /// GDScript: releases a <see cref="ContextHandle"/>'s hold and holds another context in one change (other holds
+    /// keep the old context active). Returns the new hold.
     /// </summary>
-    public ContextHandle switch_context(Variant from, Variant to)
-        => Try("switch_context", () => from.AsGodotObject() is ContextHandle handle ? SwitchContext(handle, Context(to)) : SwitchContext(Context(from), Context(to)));
+    public ContextHandle switch_context(ContextHandle from, Variant to)
+        => Try("switch_context", () => SwitchContext(from, Context(to)));
+
+    /// <summary>GDScript: ends a context's activation for every holder and holds another in one change (forceful: <see cref="ForceSwitchContext"/>). Returns the new hold.</summary>
+    public ContextHandle force_switch_context(Variant from, Variant to)
+        => Try("force_switch_context", () => ForceSwitchContext(Context(from), Context(to)));
 
     /// <summary>GDScript: ends a context's activation for every holder, whoever pushed it (forceful: release your own handle or scope to end only yours). False when it was not active.</summary>
-    public bool remove_context(Variant context) => Try("remove_context", () => RemoveContext(Context(context)));
+    public bool force_remove_context(Variant context) => Try("force_remove_context", () => ForceRemoveContext(Context(context)));
 
     /// <summary>GDScript: ends every context's activation, for every holder (forceful: release your own handles or scope to end only yours).</summary>
-    public bool clear_contexts() => Try("clear_contexts", () => { ClearContexts(); return true; });
+    public bool clear_all_contexts() => Try("clear_all_contexts", () => { ClearAllContexts(); return true; });
+
+    /// <summary>GDScript: changes an active context's shared priority, for every holder (<see cref="SetContextPriority"/>). False when it is not active.</summary>
+    public bool set_context_priority(Variant context, int priority)
+        => Try("set_context_priority", () => SetContextPriority(Context(context), priority));
 
     /// <summary>GDScript: the active contexts, highest priority first.</summary>
     public Godot.Collections.Array<EnhancedInputMappingContext> get_contexts() => new(Contexts);

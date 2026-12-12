@@ -89,8 +89,8 @@ directly, call `set_emit_action_signals(true)` to enable its action signals.
 
 Release a subscription to end that callback. `user.UnbindAll(action)` ends all
 subscriptions for that action on the user, including subscriptions held by other scopes.
-Release a context handle to end its individual hold. `user.RemoveContext(context)`
-ends every hold for that context, and `user.ClearContexts()` ends every active context
+Release a context handle to end its individual hold. `user.ForceRemoveContext(context)`
+ends every hold for that context, and `user.ClearAllContexts()` ends every active context
 on the user. Use the handle or scope when cleanup should affect only your own work.
 
 ## Lifetimes

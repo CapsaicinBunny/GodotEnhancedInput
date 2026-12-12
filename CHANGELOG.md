@@ -3,6 +3,17 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
+## [Unreleased] — Phase 7: public API cleanup before beta
+
+Breaking changes made before the API freeze, from the pre-beta API review.
+
+### Changed
+- **Breaking:** the context operations that end an activation for every holder say so in their names: `InputUser.RemoveContext` is now `ForceRemoveContext`, `ClearContexts` is `ClearAllContexts`, and `SwitchContext(context, context)` is `ForceSwitchContext`. `SwitchContext(handle, context)`, which replaces only that handle's hold, keeps its name. GDScript: `force_remove_context`, `clear_all_contexts`, `force_switch_context(from, to)`; `switch_context(handle, to)` now takes only a handle. Generated context wrappers: `Deactivate(user)` is now `ForceDeactivate(user)`.
+
+### Added
+- `ContextHandle.Conflict` (GDScript `get_conflict()`), a `ContextConflict` flags value: what a push asked for and did not get because it joined an activation already in place (an explicit priority other than the activation's, or other options). Before, a second push at another priority was silently given the first one's.
+- `InputUser.SetContextPriority(context, priority)` (GDScript `set_context_priority`): changes an active context's shared priority, for every holder.
+
 ## [1.0.0-alpha.4] — V1.0 features: trigger progress, backends, rebinding sessions, testing and menus
 
 Completes the V1.0 feature milestone except performance work (#59, planned for beta.1): trigger progress and the

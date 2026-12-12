@@ -76,7 +76,7 @@ public class ContextHandleTests
         rig.Player.AddContext(vehicle, 5);
         handle.Dispose();
         rig.Player.HasContext(vehicle).Should().BeTrue();
-        rig.Player.RemoveContext(vehicle).Should().BeTrue();
+        rig.Player.ForceRemoveContext(vehicle).Should().BeTrue();
         rig.Player.HasContext(vehicle).Should().BeFalse();
     }
 
@@ -96,7 +96,7 @@ public class ContextHandleTests
         var vehicle = Vehicle();
         using var rig = new Rig();
         var stale = rig.Player.PushContext(vehicle);
-        rig.Player.RemoveContext(vehicle);
+        rig.Player.ForceRemoveContext(vehicle);
         stale.IsActive.Should().BeFalse();
 
         var fresh = rig.Player.PushContext(vehicle);
@@ -104,7 +104,7 @@ public class ContextHandleTests
         rig.Player.HasContext(vehicle).Should().BeTrue("the stale handle belongs to the earlier activation");
         fresh.IsActive.Should().BeTrue();
 
-        rig.Player.SwitchContext(vehicle, null);
+        rig.Player.ForceSwitchContext(vehicle, null);
         fresh.IsActive.Should().BeFalse();
         fresh.Dispose();
         rig.Player.HasContext(vehicle).Should().BeFalse();

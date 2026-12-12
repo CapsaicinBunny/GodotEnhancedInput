@@ -1059,8 +1059,8 @@ public sealed partial class DemoInput
         /// <summary>Holds the mapping context for the user's lifetime with explicit activation options.</summary>
         public void Activate(InputUser user, int? priority, ContextOptions options) => Push(user, priority, options);
 
-        /// <summary>Removes the mapping context from a user, whatever holds it. False when it was not active.</summary>
-        public bool Deactivate(InputUser user) => Required(user).RemoveContext(Context);
+        /// <summary>Ends the mapping context's activation on a user for every holder, whoever pushed it (forceful). False when it was not active.</summary>
+        public bool ForceDeactivate(InputUser user) => Required(user).ForceRemoveContext(Context);
     }
 
     /// <summary>The mapping context <c>menu</c> and the actions it maps.</summary>
@@ -1114,7 +1114,7 @@ public sealed partial class DemoInput
         /// <summary>Holds the mapping context for the user's lifetime with explicit activation options.</summary>
         public void Activate(InputUser user, int? priority, ContextOptions options) => Push(user, priority, options);
 
-        /// <summary>Removes the mapping context from a user, whatever holds it. False when it was not active.</summary>
-        public bool Deactivate(InputUser user) => Required(user).RemoveContext(Context);
+        /// <summary>Ends the mapping context's activation on a user for every holder, whoever pushed it (forceful). False when it was not active.</summary>
+        public bool ForceDeactivate(InputUser user) => Required(user).ForceRemoveContext(Context);
     }
 }

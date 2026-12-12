@@ -183,8 +183,8 @@ public class PromptTests
             rig.Add(other, 5);
             rig.Player.GetPrompts(jump, InputDeviceKind.KeyboardMouse).Should().ContainSingle();
 
-            rig.Player.RemoveContext(context);
-            rig.Player.RemoveContext(other);
+            rig.Player.ForceRemoveContext(context);
+            rig.Player.ForceRemoveContext(other);
             rig.Player.GetPrompts(jump).Should().BeEmpty();
         }
     }

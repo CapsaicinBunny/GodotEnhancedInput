@@ -5,7 +5,8 @@ using Godot;
 namespace GodotEnhancedInput;
 
 // Configuration, contexts and scopes (api-proposal.md §2.3): contexts are held, holds are counted, a handle releases
-// its own hold, and RemoveContext or ClearContexts end the activation for every holder.
+// its own hold. The operations that end an activation for every holder say so in their names: ForceRemoveContext,
+// ForceSwitchContext and ClearAllContexts.
 public sealed partial class InputUser
 {
     /// <summary>Raised when the user's active contexts changed: one event for a push, a removal, a switch or a load.</summary>
@@ -42,7 +43,7 @@ public sealed partial class InputUser
         var previous = state.Configuration;
         if (previous != null && config != previous)
             foreach (var context in runtime.GetContexts())
-                if (!Contains(config, context)) runtime.RemoveContext(context);
+                if (!Contains(config, context)) runtime.ForceRemoveContext(context);
         state.Configuration = config;
         runtime.LoadConfiguration(config, activateStartupContexts: false);
         foreach (var context in startup)
@@ -113,8 +114,10 @@ public sealed partial class InputUser
 
     /// <summary>
     /// Holds a context: activates it (without a priority, at its <see cref="EnhancedInputMappingContext.DefaultPriority"/>),
-    /// or adds a hold on its activation if it is active already, keeping its priority and options. The context stays
-    /// active until every hold is released. Changes made from a callback apply for the rest of the tick.
+    /// or adds a hold on its activation if it is active already. An activation is shared, so joining one keeps its
+    /// priority and options: when the ones asked for differ, the handle's <see cref="ContextHandle.Conflict"/> says
+    /// which (<see cref="SetContextPriority"/> changes the shared priority explicitly). The context stays active until
+    /// every hold is released. Changes made from a callback apply for the rest of the tick.
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
     public ContextHandle PushContext(EnhancedInputMappingContext context, int? priority = null, ContextOptions options = default)
@@ -157,15 +160,17 @@ public sealed partial class InputUser
     }
 
     /// <summary>
-    /// Removes <paramref name="from"/> for every holder and holds <paramref name="to"/> in one change. Returns the new hold.
+    /// Ends <paramref name="from"/>'s activation for every holder, whoever pushed it, and holds <paramref name="to"/>
+    /// in one change. A forceful operation, for resets and tools: to replace only your own hold, use
+    /// <see cref="SwitchContext(ContextHandle, EnhancedInputMappingContext, int?, ContextOptions)"/>. Returns the new hold.
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
-    public ContextHandle SwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions options = default)
+    public ContextHandle ForceSwitchContext(EnhancedInputMappingContext from, EnhancedInputMappingContext to, int? priority = null, ContextOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
         var runtime = Changing();
-        bool changed = runtime.RemoveContext(from);
+        bool changed = runtime.ForceRemoveContext(from);
         changed |= !runtime.HasContext(to);
         var handle = runtime.PushContext(to, priority, options);
         if (changed) Live.RaiseContextsChanged();
@@ -178,10 +183,10 @@ public sealed partial class InputUser
     /// <see cref="ContextHandle"/> or the <see cref="InputScope"/> that keeps it.
     /// </summary>
     /// <exception cref="ArgumentNullException">No context.</exception>
-    public bool RemoveContext(EnhancedInputMappingContext context)
+    public bool ForceRemoveContext(EnhancedInputMappingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        bool removed = Changing().RemoveContext(context);
+        bool removed = Changing().ForceRemoveContext(context);
         if (removed) Live.RaiseContextsChanged();
         return removed;
     }
@@ -190,12 +195,29 @@ public sealed partial class InputUser
     /// Ends every context's activation, for every holder, whoever pushed it. A forceful operation (a reset, a return to the
     /// title screen): to end only your own holds, release their handles or the <see cref="InputScope"/> that keeps them.
     /// </summary>
-    public void ClearContexts()
+    public void ClearAllContexts()
     {
         var runtime = Changing();
         bool any = runtime.GetContexts().Count > 0;
-        runtime.ClearContexts();
+        runtime.ClearAllContexts();
         if (any) Live.RaiseContextsChanged();
+    }
+
+    /// <summary>
+    /// Changes the priority of an active context's shared activation, for every holder (the explicit way to settle a
+    /// <see cref="ContextConflict.Priority"/>). Takes effect at the next tick, like any context change. False when the
+    /// context is not active.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">No context.</exception>
+    public bool SetContextPriority(EnhancedInputMappingContext context, int priority)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var runtime = Changing();
+        if (runtime.GetContextPriority(context) is not { } current) return false;
+        if (current == priority) return true;
+        runtime.SetContextPriority(context, priority);
+        Live.RaiseContextsChanged();
+        return true;
     }
 
     /// <summary>The active contexts, highest priority first (ties: the latest first). Empty once closed (while closing, as they were).</summary>

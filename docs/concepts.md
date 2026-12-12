@@ -49,7 +49,7 @@ settings, recordings and tools refer to ids, so renaming or moving a resource br
 An **`EnhancedInputConfig`** groups a game's input in one resource: actions, contexts, the contexts
 active from the start, control schemes (`InputMode`s) with the default one, default settings, haptic
 effects, touch layouts, prompt icons and profile presets. `user.LoadConfiguration(config)` (or the
-host's `Configuration`, when it creates a user) sets up a user. Use `PushContext("vehicle")` by ID or name, or pass the context resource directly. `SwitchContext(from, to)` replaces the active context. Omitting a priority uses the context default. A configuration is optional.
+host's `Configuration`, when it creates a user) sets up a user. Use `PushContext("vehicle")` by ID or name, or pass the context resource directly. `SwitchContext(handle, to)` replaces the hold a handle has. Omitting a priority uses the context default. A configuration is optional.
 
 ## Sources
 
@@ -165,8 +165,12 @@ simply continue, and one-shots do not fire — closing a menu with Esc does not 
 
 `user.PushContext(context, priority)` activates a context and returns a handle; disposing it releases
 the context (a vehicle, a menu, a cutscene). Handles are counted: if two scopes push the same context, it
-stays active until both handles are disposed. Pushing a context that is already active shares it and keeps its priority. `RemoveContext(context)` and switching by context resource remove the old context for every holder. Those handles become inactive.
-`SwitchContext(from, to)` swaps one for another. Context changes
+stays active until both handles are disposed. Pushing a context that is already active shares it and keeps its
+priority and options; when the push asked for others, the handle's `Conflict` says which, and
+`user.SetContextPriority(context, priority)` changes the shared priority on purpose.
+`SwitchContext(handle, to)` releases one hold and takes another in one change. The operations that end an
+activation for every holder carry it in their names: `ForceRemoveContext(context)`,
+`ForceSwitchContext(from, to)` and `ClearAllContexts()`; the handles they end become inactive. Context changes
 take effect together at the next tick (or the next step, when made from a callback), so there is never
 a frame with a half-switched set.
 

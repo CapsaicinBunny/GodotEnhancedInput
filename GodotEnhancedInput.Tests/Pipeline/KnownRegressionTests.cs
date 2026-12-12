@@ -430,7 +430,7 @@ public sealed class KnownRegressionTests
         Assert.Same(own, new PromptIconSet().GetIcon(Assert.Single(rig.Player.GetPrompts(grab))));
 
         // In the other context the layout keeps it for any controller: the Quest set, and no Index glyph.
-        rig.Player.RemoveContext(game);
+        rig.Player.ForceRemoveContext(game);
         rig.Add(menu);
         var plain = Assert.Single(rig.Player.GetPrompts(grab));
         Assert.Equal(ControllerTypes.None, plain.Controllers);

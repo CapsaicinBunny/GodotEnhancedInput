@@ -63,7 +63,7 @@ internal partial class InputPlayer
     public bool DeactivateContext(string idOrName)
     {
         var context = FindContext(idOrName);
-        return context != null && RemoveContext(context);
+        return context != null && ForceRemoveContext(context);
     }
 
     /// <summary>Activates a context by id or name until the handle is disposed (null when unknown).</summary>

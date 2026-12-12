@@ -126,7 +126,7 @@ public class ModifierAuthoringTests
 
         rig.Player.AddContext(menu, 10);
         rig.Tick();
-        rig.Player.RemoveContext(menu);
+        rig.Player.ForceRemoveContext(menu);
         rig.Tick();
         rig.Player.ReadFloat(count).Should().BeInRange(1f, before - 1f, "hidden by a blocking context: the memory was reset, so counting starts over");
     }

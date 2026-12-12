@@ -140,7 +140,7 @@ public class ReviewThreeTests
         rig.Press(Key.Shift).Tick();
         rig.Player.AddContext(menu, 100);
         rig.Press(Key.Escape).Tick(3);
-        rig.Player.RemoveContext(menu);
+        rig.Player.ForceRemoveContext(menu);
         rig.Tick();
         pauses.Should().Be(0, "Esc went down while the menu hid it");
         rig.Player.IsTriggered(run).Should().BeTrue("a held action simply continues");

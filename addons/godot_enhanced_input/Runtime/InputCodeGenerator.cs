@@ -185,7 +185,7 @@ public static class InputCodeGenerator
         {
             var context = contexts[i];
             var (_, type) = contextNames[i];
-            var inner = new Names("Context", "Push", "Activate", "Deactivate", "Required", type);
+            var inner = new Names("Context", "Push", "Activate", "ForceDeactivate", "Required", type);
             var names = new List<(EnhancedInputAction Action, string Name)>();
             foreach (var action in contextActions[i]) names.Add((action, inner.Take(Identifier(action.Name))));
             var readers = new List<string>();
@@ -227,8 +227,8 @@ public static class InputCodeGenerator
             w.Line("/// <summary>Holds the mapping context for the user's lifetime with explicit activation options.</summary>");
             w.Line("public void Activate(InputUser user, int? priority, ContextOptions options) => Push(user, priority, options);");
             w.Line();
-            w.Line("/// <summary>Removes the mapping context from a user, whatever holds it. False when it was not active.</summary>");
-            w.Line("public bool Deactivate(InputUser user) => Required(user).RemoveContext(Context);");
+            w.Line("/// <summary>Ends the mapping context's activation on a user for every holder, whoever pushed it (forceful). False when it was not active.</summary>");
+            w.Line("public bool ForceDeactivate(InputUser user) => Required(user).ForceRemoveContext(Context);");
             w.Close();
         }
         w.Close();

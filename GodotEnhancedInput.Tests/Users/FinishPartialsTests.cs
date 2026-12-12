@@ -117,7 +117,7 @@ public sealed class FinishPartialsTests
             host.PublishFrames(InputLoop.Physics);
             user.Physics.WasTriggeredWithin(jump, 1.0).Should().BeTrue();
 
-            user.RemoveContext(context).Should().BeTrue();
+            user.ForceRemoveContext(context).Should().BeTrue();
             user.Physics.ConsumeTriggered(jump, 1.0).Should().BeFalse("removing the context cut the action off");
             user.PushContext(context);
             user.Physics.ConsumeTriggered(jump, 1.0).Should().BeFalse("bringing it back does not bring the press back");
