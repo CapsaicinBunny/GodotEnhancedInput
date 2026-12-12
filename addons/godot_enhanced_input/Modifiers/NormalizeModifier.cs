@@ -46,10 +46,8 @@ public partial class NormalizeModifier : InputModifier
     public override Vector3 Apply(Vector3 value, in ModifierContext context)
     {
         if (_mode != NormalizeMode.Unit) return Gate(value);
-        float length = value.Length();
-        if (length == 0f || length < MinLength) return Vector3.Zero;
-        if (OnlyIfLonger && length <= 1f) return value;
-        return value / length;
+        var unit = Unit(new Vector4(value.X, value.Y, value.Z, 0f));
+        return new Vector3(unit.X, unit.Y, unit.Z);
     }
 
     /// <inheritdoc/>
@@ -62,6 +60,12 @@ public partial class NormalizeModifier : InputModifier
             var xyz = Gate(new Vector3(value.X, value.Y, value.Z));
             return new Vector4(xyz.X, xyz.Y, xyz.Z, value.W);
         }
+        return Unit(value);
+    }
+
+    // Unit mode (a three-component value comes with W zero, which stays zero).
+    private Vector4 Unit(Vector4 value)
+    {
         float length = value.Length();
         if (length == 0f || length < MinLength) return Vector4.Zero;
         if (OnlyIfLonger && length <= 1f) return value;

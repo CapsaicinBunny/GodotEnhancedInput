@@ -292,6 +292,13 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     }
 
     /// <summary>
+    /// A stored value <paramref name="weight"/> of the way from <paramref name="from"/> to <paramref name="to"/>: along
+    /// the shortest turn for a <paramref name="rotation"/> (slerp), else component by component (lerp).
+    /// </summary>
+    internal static Vector4 Blend(Vector4 from, Vector4 to, float weight, bool rotation)
+        => rotation ? FromQuaternion(ToQuaternion(from).Slerp(ToQuaternion(to), weight)) : from.Lerp(to, weight);
+
+    /// <summary>
     /// A stored rotation with its angle multiplied by <paramref name="factor"/> (same axis). Zero and the
     /// identity stay as they are.
     /// </summary>

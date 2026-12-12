@@ -106,12 +106,8 @@ public partial class DeadzoneModifier : InputModifier
     public override Vector3 Apply(Vector3 value, in ModifierContext context)
     {
         if (_adaptive) return ApplyAdaptive(value, context);
-        float lower = LowerOf(context);
-        if (Shape == DeadzoneShape.Axial)
-            return new Vector3(Remap(value.X, lower), Remap(value.Y, lower), Remap(value.Z, lower));
-        float length = value.Length();
-        if (length <= 0f) return Vector3.Zero;
-        return value / length * Remap(length, lower);
+        var result = ApplyFixed(new Vector4(value.X, value.Y, value.Z, 0f), LowerOf(context));
+        return new Vector3(result.X, result.Y, result.Z);
     }
 
     /// <inheritdoc/>
@@ -127,6 +123,12 @@ public partial class DeadzoneModifier : InputModifier
             float remapped = Remap(angle, lower);
             return remapped == 0f ? Vector4.Zero : ActionValue.ScaleRotation(value, remapped / angle);
         }
+        return ApplyFixed(value, lower);
+    }
+
+    // The fixed (not adaptive) deadzone, axial or radial: a three-component value comes with W zero, which stays zero.
+    private Vector4 ApplyFixed(Vector4 value, float lower)
+    {
         if (Shape == DeadzoneShape.Axial)
             return new Vector4(Remap(value.X, lower), Remap(value.Y, lower), Remap(value.Z, lower), Remap(value.W, lower));
         float length = value.Length();
