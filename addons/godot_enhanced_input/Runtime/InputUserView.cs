@@ -106,13 +106,6 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
     //  GDScript: an override is null when unset
     // ------------------------------------------------------------------
 
-    private bool Change(string method, Action work)
-    {
-        if (!_a.Open(method)) return false;
-        work();
-        return true;
-    }
-
     // An override from GDScript: null clears it; another type than expected is an error and changes nothing.
     private bool Override(string method, Variant value, Variant.Type type, Action clear, Action set)
     {
@@ -121,7 +114,7 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
         else if (value.VariantType == type || (type == Variant.Type.Float && value.VariantType == Variant.Type.Int)) set();
         else
         {
-            GD.PushError($"[GodotEnhancedInput] view.{method}: expected null or a {type}, got {value.VariantType}.");
+            _a.Error(method, $"expected null or a {type}, got {value.VariantType}.");
             return false;
         }
         return true;
@@ -137,11 +130,11 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
 
     /// <summary>GDScript: sets the camera (null: the viewport's).</summary>
     [UserChange]
-    public bool set_camera(Camera3D camera) => Change("set_camera", () => Camera = camera);
+    public bool set_camera(Camera3D camera) => _a.Change("set_camera", () => Camera = camera);
 
     /// <summary>GDScript: the basis override, or null.</summary>
     [UserRead]
-    public Variant get_basis_override() => BasisOverride is { } b ? b : default;
+    public Variant get_basis_override() => BasisOverride is { } b ? (Variant)b : default(Variant);
 
     /// <summary>GDScript: sets the basis override (null: none).</summary>
     [UserChange]
@@ -149,7 +142,7 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
 
     /// <summary>GDScript: the field of view override, or null.</summary>
     [UserRead]
-    public Variant get_fov_override() => FovOverride is { } f ? f : default;
+    public Variant get_fov_override() => FovOverride is { } f ? (Variant)f : default(Variant);
 
     /// <summary>GDScript: sets the field of view override (null: none).</summary>
     [UserChange]
@@ -157,7 +150,7 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
 
     /// <summary>GDScript: the screen DPI override, or null.</summary>
     [UserRead]
-    public Variant get_screen_dpi_override() => ScreenDpiOverride is { } d ? d : default;
+    public Variant get_screen_dpi_override() => ScreenDpiOverride is { } d ? (Variant)d : default(Variant);
 
     /// <summary>GDScript: sets the screen DPI override (null: none).</summary>
     [UserChange]
@@ -169,11 +162,11 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
 
     /// <summary>GDScript: sets the viewport pointer positions are read in.</summary>
     [UserChange]
-    public bool set_pointer_viewport(Viewport viewport) => Change("set_pointer_viewport", () => PointerViewport = viewport);
+    public bool set_pointer_viewport(Viewport viewport) => _a.Change("set_pointer_viewport", () => PointerViewport = viewport);
 
     /// <summary>GDScript: the viewport size override, or null.</summary>
     [UserRead]
-    public Variant get_viewport_size_override() => ViewportSizeOverride is { } v ? v : default;
+    public Variant get_viewport_size_override() => ViewportSizeOverride is { } v ? (Variant)v : default(Variant);
 
     /// <summary>GDScript: sets the viewport size override (null: none).</summary>
     [UserChange]
@@ -181,7 +174,7 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
 
     /// <summary>GDScript: the canvas transform override, or null.</summary>
     [UserRead]
-    public Variant get_canvas_transform_override() => CanvasTransformOverride is { } t ? t : default;
+    public Variant get_canvas_transform_override() => CanvasTransformOverride is { } t ? (Variant)t : default(Variant);
 
     /// <summary>GDScript: sets the canvas transform override (null: none).</summary>
     [UserChange]
@@ -198,7 +191,7 @@ public sealed partial class InputUserView : RefCounted, IUserFeature
 
     /// <summary>GDScript: the field of view in use, or null.</summary>
     [UserRead]
-    public Variant resolve_fov() => ResolveFov() is { } f ? f : default;
+    public Variant resolve_fov() => ResolveFov() is { } f ? (Variant)f : default(Variant);
 
     /// <summary>GDScript: the viewport size in use.</summary>
     [UserRead]

@@ -3831,8 +3831,10 @@ sealed class GodotEnhancedInput.InputUserProfiles : Godot.RefCounted
 sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public .ctor()
   public Godot.Collections.Array<Godot.Collections.Dictionary> list(Godot.Variant action, int kind)
+  public Godot.Collections.Array<Godot.Collections.Dictionary> list_for(Godot.Variant action, int kind, int style)
   public Godot.Texture2D Icon(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null)
   public Godot.Texture2D icon(Godot.Variant action)
+  public Godot.Texture2D icon_for(Godot.Variant action, int kind)
   public Godot.Variant get_joypad_style_override()
   public GodotEnhancedInput.InputDeviceInfo CurrentDevice { get; }
   public GodotEnhancedInput.InputDeviceInfo get_current_device()
@@ -3866,7 +3868,9 @@ sealed class GodotEnhancedInput.InputUserPrompts : Godot.RefCounted
   public string BBCode(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null, string separator = " / ", int height = 0)
   public string Text(GodotEnhancedInput.EnhancedInputAction action, GodotEnhancedInput.InputDeviceKind? kind = null, string separator = " / ")
   public string bbcode(Godot.Variant action, int height)
+  public string bbcode_for(Godot.Variant action, int kind, string separator, int height)
   public string text(Godot.Variant action)
+  public string text_for(Godot.Variant action, int kind, string separator)
   public ulong Version { get; }
   public void Refresh()
 delegate GodotEnhancedInput.InputUserPrompts.ChangedEventHandler() -> void

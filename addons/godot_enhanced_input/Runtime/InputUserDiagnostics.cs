@@ -110,12 +110,7 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
 
     /// <summary>GDScript: starts profiling. False, with an error, on a closed user.</summary>
     [UserChange]
-    public bool start_profiling(int capacity)
-    {
-        if (!_a.Open("start_profiling")) return false;
-        StartProfiling(capacity);
-        return true;
-    }
+    public bool start_profiling(int capacity) => _a.Change("start_profiling", () => StartProfiling(capacity));
 
     /// <summary>GDScript: stops profiling and saves what it kept as JSON to <paramref name="path"/> ("" to drop it); Godot's error code.</summary>
     [UserChange]
@@ -132,26 +127,18 @@ public sealed partial class InputUserDiagnostics : RefCounted, IUserFeature
             if (file == null) return (int)FileAccess.GetOpenError();
             file.StoreString(profiler.ToJson());
         }
-        return (int)DirAccess.RenameAbsolute(temporary, path);
+        var renamed = DirAccess.RenameAbsolute(temporary, path);
+        if (renamed != Error.Ok) DirAccess.RemoveAbsolute(temporary);   // no stray .tmp beside a target it could not replace
+        return (int)renamed;
     }
 
     /// <summary>GDScript: starts the hardware monitor.</summary>
     [UserChange]
-    public bool start_hardware_monitor()
-    {
-        if (!_a.Open("start_hardware_monitor")) return false;
-        StartHardwareMonitor();
-        return true;
-    }
+    public bool start_hardware_monitor() => _a.Change("start_hardware_monitor", () => StartHardwareMonitor());
 
     /// <summary>GDScript: stops the hardware monitor.</summary>
     [UserChange]
-    public bool stop_hardware_monitor()
-    {
-        if (!_a.Open("stop_hardware_monitor")) return false;
-        StopHardwareMonitor();
-        return true;
-    }
+    public bool stop_hardware_monitor() => _a.Change("stop_hardware_monitor", () => StopHardwareMonitor());
 
     /// <summary>GDScript: how many ticks the user has run.</summary>
     [UserRead]
