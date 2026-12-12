@@ -61,7 +61,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     public ulong Version => _a.Reading?.PromptsVersion ?? 0;
 
     /// <summary>
-    /// Raises <see cref="Changed"/> at the end of the next tick, for a change the user's prompts cannot see: Godot's
+    /// Raises <see cref="Changed"/> at the end of the next tick (of this one, from a callback), for a change the user's prompts cannot see: Godot's
     /// InputMap edited, the OS keyboard layout switched, an icon set or device profile edited in place. Rebuilds no
     /// bindings (after editing a source in place, use <see cref="InputUser.RefreshBindings"/>, which also raises it).
     /// </summary>
@@ -209,7 +209,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     [UserRead]
     public long get_version() => (long)Version;
 
-    /// <summary>GDScript: raises <c>Changed</c> at the end of the next tick (see <see cref="Refresh"/>). False, with an error, on a closed user.</summary>
+    /// <summary>GDScript: raises <c>Changed</c> at the end of the next tick, or of this one from a callback (see <see cref="Refresh"/>). False, with an error, on a closed user.</summary>
     [UserChange]
     public bool refresh()
     {

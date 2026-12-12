@@ -48,7 +48,7 @@ internal partial class InputPlayer
     private int _chordEditsSeen;
 
     /// <summary>Notes an edit to a resource a chord prompt is read from (every player's prompts are signaled).</summary>
-    internal static void ChordResourceEdited() => _chordEdits++;
+    internal static void ChordResourceEdited() => System.Threading.Interlocked.Increment(ref _chordEdits);   // setters may run on a loader thread
 
     /// <summary>
     /// Notes that something a prompt is read from may have changed: the active contexts or their bindings (rebinds,
@@ -68,9 +68,10 @@ internal partial class InputPlayer
 
     private void RaisePromptsChanged()
     {
-        if (_chordEditsSeen != _chordEdits)
+        int chordEdits = System.Threading.Volatile.Read(ref _chordEdits);
+        if (_chordEditsSeen != chordEdits)
         {
-            _chordEditsSeen = _chordEdits;
+            _chordEditsSeen = chordEdits;
             _promptChanges++;
         }
         if (_promptChanges == _promptChangesRaised || CallbacksSuspended) return;
@@ -81,7 +82,11 @@ internal partial class InputPlayer
         _dispatching = true;
         try { PromptsChanged?.Invoke(); }
         catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] a PromptsChanged handler failed: {e}"); }
-        finally { _dispatching = false; }
+        finally
+        {
+            _dispatching = false;
+            PurgeInactiveSubscriptions();   // callbacks a handler unbound
+        }
         RunAfterStep();   // a routing change a handler asked for commits now
     }
 

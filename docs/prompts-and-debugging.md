@@ -77,7 +77,7 @@ changes the tick saw:
 
 Some changes are **not** seen, because the plugin does not own what changed or cannot see an edit in place.
 After one of them, call `user.Prompts.Refresh()` (GDScript `user.prompts.refresh()`): `Changed` is raised at the end
-of the next tick, and no binding is rebuilt.
+of the next tick (of this one, when called from a callback), and no binding is rebuilt.
 
 - Godot's `InputMap` edited (`InputMap.ActionAddEvent` and the like) when a binding reads an `InputMapAction`
   source: its prompt names the action's first event.
