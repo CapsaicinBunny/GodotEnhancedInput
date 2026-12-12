@@ -320,9 +320,11 @@ access included), it is converted back to a draft, with a comment saying why. Wh
 its timeline. It runs on `pull_request_target` (a write token, also for forks) and never checks out or runs the pull
 request's code. The one zizmor finding this raises is ignored in the file with that reason.
 
-Converting a pull request to a draft may not be allowed with `GITHUB_TOKEN`. If a run warns that it could not convert,
-add the `DRAFT_GUARD_TOKEN` secret: a fine-grained token with Pull requests: read and write on this repository only.
-Dependabot's pull requests run without secrets and may get a read-only token, so they can stay ready, with a warning.
+Converting a pull request to a draft may not be allowed with `GITHUB_TOKEN`. When it is refused, the pull request is
+closed instead, with a comment asking to open it again as a draft, so it is never left ready for review. To convert
+rather than close, add the `DRAFT_GUARD_TOKEN` secret: a fine-grained token with Pull requests: read and write on this
+repository only. Dependabot's pull requests run without secrets and may get a read-only token, which can neither
+convert nor close: the run then fails, so an admin sees it.
 
 ### Release gate (F2, F7, F16)
 

@@ -4,9 +4,10 @@ name: Draft guard
 # or opening it ready). GitHub has no setting for that, so a pull request opened ready, reopened ready or marked ready
 # by anyone else is converted back to a draft here, with a comment saying why. Other workflows are not affected.
 #
-# Converting needs a token allowed to do it. If a run warns that GITHUB_TOKEN was not, set the DRAFT_GUARD_TOKEN
-# secret: a fine-grained token with Pull requests: read and write on this repository only. Dependabot's pull requests
-# run without secrets and may get a read-only token: then they stay ready, with a warning in the run.
+# Converting needs a token allowed to do it. When GITHUB_TOKEN is not and the DRAFT_GUARD_TOKEN secret is not set, the
+# pull request is closed instead (with the same comment), so it is never left ready. To convert rather than close, set
+# DRAFT_GUARD_TOKEN: a fine-grained token with Pull requests: read and write on this repository only. Dependabot's pull
+# requests run without secrets and may get a read-only token, which can do neither: the run then fails, so it shows.
 #
 # pull_request_target runs this file from main with a write token, also for forks. It is safe because it never checks
 # out or runs the pull request's code: it reads the event and calls the GitHub API only.
@@ -29,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      pull-requests: write   # convert to draft, comment
+      pull-requests: write   # convert to draft or close, comment
     steps:
       - name: Who made it ready
         id: gate
@@ -67,18 +68,23 @@ jobs:
         if: steps.gate.outputs.ready != 'true'
         env:
           GH_TOKEN: ${{ secrets.DRAFT_GUARD_TOKEN || github.token }}
+          FALLBACK_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           ACTOR: ${{ steps.gate.outputs.actor }}
         run: |
-          converted=false
-          if gh pr ready "$PR" --undo; then converted=true; fi
-          if [[ "$converted" == true ]]; then
-            what="I converted it back to a draft."
-          else
-            what="Please convert it back to a draft (Still in progress? Convert to draft, under Reviewers)."
-            echo "::warning::Could not convert #$PR to a draft. Set the DRAFT_GUARD_TOKEN secret (fine-grained token, Pull requests: read and write)."
+          rule="Pull requests in this repository stay drafts until a repository admin marks them ready for review, and \`$ACTOR\` is not an admin."
+          comment() { GH_TOKEN="$FALLBACK_TOKEN" gh api "repos/$GH_REPO/issues/$PR/comments" -f body="$1" > /dev/null || echo "::warning::Could not comment on #$PR."; }
+          if gh pr ready "$PR" --undo; then
+            comment "$rule I converted it back to a draft. Keep pushing to it as usual; an admin will mark it ready."
+            exit 0
           fi
-          body="Pull requests in this repository stay drafts until a repository admin marks them ready for review (\`$ACTOR\` is not an admin). $what Push your changes as usual; an admin will mark it ready when it is ready to review."
-          gh pr comment "$PR" --body "$body" ||
-            echo "::warning::Could not comment on #$PR."
+          # Converting is refused (GITHUB_TOKEN may not do it, and DRAFT_GUARD_TOKEN is not set): close it instead, so
+          # it is never left ready. Closing works with GITHUB_TOKEN.
+          echo "::warning::Could not convert #$PR to a draft, so it is closed instead. Set the DRAFT_GUARD_TOKEN secret (fine-grained token, Pull requests: read and write) to convert instead of closing."
+          if GH_TOKEN="$FALLBACK_TOKEN" gh api -X PATCH "repos/$GH_REPO/pulls/$PR" -f state=closed > /dev/null; then
+            comment "$rule It could not be converted back to a draft, so I closed it. Please open it again as a draft (Create pull request ▾ › Create draft pull request); an admin will mark it ready."
+            exit 0
+          fi
+          echo "::error::#$PR is ready for review and could be neither converted to a draft nor closed (read-only token). An admin should convert it to a draft or close it."
+          exit 1
