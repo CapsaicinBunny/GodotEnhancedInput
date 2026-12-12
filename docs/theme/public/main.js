@@ -5,15 +5,19 @@
 //
 //   scripts/core         DOM helpers, site paths, preferences, header measurement
 //   scripts/navigation   header, version menu, sidebar and its tree, article outline
-//   scripts/api          API page enhancements: folded details, member index, parameter tables
+//   scripts/api          API pages: C#/GDScript declarations, folded details, member index, parameter tables
+//   scripts/content      article content: lists of links as tiles
 //   scripts/code         syntax highlighting and code block tools
 //   scripts/search       the search page, on DocFX's search index and worker
 
 import { enhanceCSharp, gdscript } from "./scripts/code/highlighting.js";
 import { codeTools } from "./scripts/code/code-tools.js";
 import { foldReferenceDetails } from "./scripts/api/reference-details.js";
+import { declarationTabs, useHighlighter } from "./scripts/api/declaration-tabs.js";
+import { syncDocfxTabs } from "./scripts/code/code-language.js";
 import { memberIndex } from "./scripts/api/member-index.js";
 import { parameterTables } from "./scripts/api/parameter-tables.js";
+import { linkLists } from "./scripts/content/link-lists.js";
 import { trackHeaderHeight } from "./scripts/core/layout.js";
 import { currentSection } from "./scripts/core/site.js";
 import { trackOutline } from "./scripts/navigation/article-outline.js";
@@ -31,6 +35,7 @@ export default {
   {
     hljs.registerLanguage( "gdscript", gdscript );
     hljs.addPlugin( { "after:highlightElement": enhanceCSharp } );
+    useHighlighter( hljs );
   },
   start ()
   {
@@ -47,8 +52,11 @@ export default {
     }
     versionNavigation( header?.versionSlots ).catch( error => console.warn( "Could not load documentation versions.", error ) );
     createSidebar( section, header?.toggles ?? [] ).catch( error => console.warn( "Could not load the documentation side menu.", error ) );
+    syncDocfxTabs();
     trackOutline();
+    linkLists();
     foldReferenceDetails();
+    declarationTabs();
     memberIndex();
     parameterTables();
     codeTools();

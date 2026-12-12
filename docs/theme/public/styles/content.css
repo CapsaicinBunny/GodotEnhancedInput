@@ -173,3 +173,55 @@ body > footer a[href] {
     grid-column: 1;
   }
 }
+
+/* Lists of links only (the feature reference's index pages): a grid of tiles
+   (scripts/content/link-lists.js marks them) */
+
+article ul.gei-link-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  gap: 0.625rem;
+  margin: 1.25rem 0 1.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+article ul.gei-link-grid > li {
+  margin: 0;
+}
+
+article ul.gei-link-grid > li > a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  height: 100%;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius-lg);
+  background: var(--docs-surface);
+  color: var(--docs-heading);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  transition:
+    border-color var(--docs-transition),
+    background-color var(--docs-transition),
+    color var(--docs-transition);
+}
+
+article ul.gei-link-grid > li > a::after {
+  content: "›";
+  flex: none;
+  color: var(--docs-text-muted);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+article ul.gei-link-grid > li > a:is(:hover, :focus-visible) {
+  border-color: var(--docs-accent);
+  background: var(--docs-surface-hover);
+  color: var(--docs-accent);
+  text-decoration: none;
+}

@@ -19,6 +19,13 @@
     "overwrite": [{ "files": ["*-reference.md", "api/manual-links.md"] }],
     "resource": [{ "files": ["assets/project-icon-transparent.png", "assets/editor/*.png"] }],
     "output": "_site",
+    "markdownEngineProperties": {
+      "markdigExtensions": [
+        "Abbreviations", "AutoLinks", "Citations", "DefinitionLists", "Diagrams", "EmphasisExtras", "Emojis",
+        "Figures", "Footers", "Footnotes", "Globalization", "GridTables", "ListExtras", "Mathematics",
+        "MediaLinks", "nonascii-noescape", "SmartyPants", "TaskLists"
+      ]
+    },
     "template": ["default", "modern", "theme"],
     "globalMetadata": {
       "_appTitle": "Godot Enhanced Input",

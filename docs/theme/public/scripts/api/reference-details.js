@@ -2,7 +2,8 @@
 
 import { element } from "../core/dom.js";
 
-// Folds inherited members and the C# declaration of API pages into disclosures.
+// Folds an API page's inherited members into a disclosure. (Declarations get theirs, with C# and
+// GDScript tabs, from declaration-tabs.js.)
 export function foldReferenceDetails ()
 {
   const article = document.querySelector( "article[data-uid]" );
@@ -14,12 +15,5 @@ export function foldReferenceDetails ()
     list.querySelector( ":scope > dt" )?.remove();
     list.replaceWith( details );
     details.append( list );
-  }
-  for ( const signature of article.querySelectorAll( ":scope > .codewrapper" ) )
-  {
-    const details = element( "details", "gei-api-signature" );
-    details.append( element( "summary", "", "C# declaration" ) );
-    signature.replaceWith( details );
-    details.append( signature );
   }
 }

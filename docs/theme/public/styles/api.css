@@ -121,3 +121,88 @@ article table.gei-member-table {
   display: table;
   width: 100%;
 }
+
+/* Declarations with C# and GDScript tabs (scripts/api/declaration-tabs.js) */
+
+.gei-declaration {
+  margin-block: 0.5rem 1rem;
+  overflow: hidden;
+  border: 1px solid var(--docs-border);
+  border-radius: var(--docs-radius-lg);
+  background: var(--code-background);
+}
+
+.gei-declaration-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--docs-border);
+  background: var(--docs-surface);
+}
+
+.gei-declaration-tabs {
+  display: flex;
+  margin-bottom: -1px;
+}
+
+.gei-declaration-tab {
+  padding: 0.5rem 0.8rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--docs-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  transition: color var(--docs-transition);
+}
+
+.gei-declaration-tab:hover {
+  color: var(--docs-heading);
+}
+
+.gei-declaration-tab[aria-selected="true"] {
+  border-bottom-color: var(--docs-accent);
+  color: var(--docs-accent);
+}
+
+.gei-declaration-tab:focus-visible {
+  outline: 2px solid var(--docs-accent);
+  outline-offset: -2px;
+}
+
+.gei-declaration-bar > .gei-code-button {
+  height: 1.75rem;
+  margin-inline-start: auto;
+  font-size: 0.75rem;
+}
+
+.gei-declaration-bar > .gei-code-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.gei-declaration .codewrapper {
+  margin: 0;
+}
+
+:root article .gei-declaration pre,
+:root[data-bs-theme="dark"] article .gei-declaration pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+@media print {
+  .gei-declaration-bar {
+    display: none;
+  }
+
+  .gei-declaration-panel[hidden] {
+    display: block !important;
+  }
+}

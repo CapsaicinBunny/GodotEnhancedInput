@@ -251,3 +251,25 @@
     transition: none;
   }
 }
+
+/* Task lists (- [ ] in Markdown): a checklist, the boxes for the reader to tick */
+
+article ul:has(> .task-list-item) {
+  padding-inline-start: 0.25rem;
+}
+
+article .task-list-item {
+  list-style: none;
+}
+
+article .task-list-item > input[type="checkbox"] {
+  display: inline-block;
+  margin: 0 0.55rem 0 0;
+  vertical-align: -0.15em;
+  cursor: default;
+  opacity: 1;
+}
+
+article .task-list-item > input[type="checkbox"]:hover {
+  border-color: var(--docs-border-strong);
+}

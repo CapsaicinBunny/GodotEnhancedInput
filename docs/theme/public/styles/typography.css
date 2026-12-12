@@ -128,3 +128,92 @@ article a:hover > code {
 article :is(h1, h2, h3, h4) > code {
   font-size: 0.85em;
 }
+
+/* Extended Markdown (docfx.json markdigExtensions): footnotes, definition lists,
+   figures, abbreviations, marked, inserted and deleted text, citations and
+   blockquote footers */
+
+article abbr[title] {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+
+article mark {
+  padding: 0.05em 0.25em;
+  border-radius: var(--docs-radius-sm);
+  background: var(--docs-warning-bg);
+  color: var(--docs-heading);
+}
+
+article ins {
+  background: var(--docs-tip-bg);
+  color: var(--docs-heading);
+  text-decoration-color: var(--docs-tip-accent);
+}
+
+article del {
+  color: var(--docs-text-muted);
+}
+
+article cite {
+  font-style: italic;
+}
+
+article dl:not([class]) > dt {
+  margin-top: 0.85rem;
+  color: var(--docs-heading);
+  font-weight: 600;
+}
+
+article dl:not([class]) > dd {
+  margin: 0.25rem 0 0 1.25rem;
+}
+
+article figure {
+  margin: 1.5rem 0;
+}
+
+article figure > figcaption {
+  margin-top: 0.5rem;
+  color: var(--docs-text-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+/* Markdig writes a quote's footer (^^ Someone) as a <footer> after the quote. */
+article footer {
+  margin: -0.5rem 0 1rem;
+  padding: 0 0 0 1rem;
+  border: 0;
+  color: var(--docs-text-muted);
+  font-size: 0.875rem;
+}
+
+article footer::before {
+  content: "— ";
+}
+
+article a.footnote-ref {
+  margin-inline-start: 0.1em;
+  font-size: 0.75em;
+  text-decoration: none;
+  vertical-align: super;
+}
+
+article .footnotes {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--docs-border);
+  color: var(--docs-text-secondary);
+  font-size: 0.875rem;
+}
+
+article .footnotes > hr {
+  display: none;
+}
+
+article .footnotes a.footnote-back-ref {
+  margin-inline-start: 0.35rem;
+  text-decoration: none;
+}
