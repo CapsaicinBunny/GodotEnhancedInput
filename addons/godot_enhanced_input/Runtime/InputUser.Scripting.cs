@@ -119,10 +119,10 @@ public sealed partial class InputUser
     public bool was_canceled(Variant action) => A(action, "was_canceled") is { } a && WasCanceled(a);
 
     /// <summary>GDScript: the action became triggered within the last <paramref name="seconds"/> and was not consumed.</summary>
-    public bool was_triggered_within(Variant action, double seconds) => A(action, "was_triggered_within") is { } a && WasTriggeredWithin(a, seconds);
+    public bool has_buffered_trigger(Variant action, double seconds) => A(action, "has_buffered_trigger") is { } a && HasBufferedTrigger(a, seconds);
 
-    /// <summary>GDScript: input buffering, once per activation (<see cref="ConsumeTriggered"/>).</summary>
-    public bool consume_triggered(Variant action, double within_seconds) => A(action, "consume_triggered") is { } a && ConsumeTriggered(a, within_seconds);
+    /// <summary>GDScript: input buffering, once per activation (<see cref="TryConsumeBufferedTrigger"/>).</summary>
+    public bool try_consume_buffered_trigger(Variant action, double within_seconds) => A(action, "try_consume_buffered_trigger") is { } a && TryConsumeBufferedTrigger(a, within_seconds);
 
     /// <summary>GDScript: the action's phase (0 idle, 1 ongoing, 2 triggered).</summary>
     public int get_phase(Variant action) => A(action, "get_phase") is { } a ? (int)GetPhase(a) : 0;
@@ -166,9 +166,6 @@ public sealed partial class InputUser
     public bool get_bool(Variant action) { var a = A(action, "get_bool"); return ScriptReads.Get<bool>(a, F(a), "get_bool"); }
 
     /// <summary>GDScript: <c>Read&lt;float&gt;</c>.</summary>
-    public float get_axis(Variant action) { var a = A(action, "get_axis"); return ScriptReads.Get<float>(a, F(a), "get_axis"); }
-
-    /// <summary>GDScript: <c>Read&lt;float&gt;</c> (the same as <see cref="get_axis"/>, named after the type it returns).</summary>
     public float get_float(Variant action) { var a = A(action, "get_float"); return ScriptReads.Get<float>(a, F(a), "get_float"); }
 
     /// <summary>GDScript: <c>Read&lt;int&gt;</c> (an Enum action's option index).</summary>
@@ -177,10 +174,7 @@ public sealed partial class InputUser
     /// <summary>GDScript: <c>Read&lt;string&gt;</c> (an Enum action's option id).</summary>
     public string get_option_id(Variant action) { var a = A(action, "get_option_id"); return ScriptReads.Get(a, F(a), "get_option_id", string.Empty); }
 
-    /// <summary>GDScript: <c>Read&lt;Vector2&gt;</c>.</summary>
-    public Vector2 get_vector(Variant action) { var a = A(action, "get_vector"); return ScriptReads.Get<Vector2>(a, F(a), "get_vector"); }
-
-    /// <summary>GDScript: <c>Read&lt;Vector2&gt;</c> (the same as <see cref="get_vector"/>, named like get_vector3 and get_vector4).</summary>
+    /// <summary>GDScript: <c>Read&lt;Vector2&gt;</c> (named like get_vector3 and get_vector4).</summary>
     public Vector2 get_vector2(Variant action) { var a = A(action, "get_vector2"); return ScriptReads.Get<Vector2>(a, F(a), "get_vector2"); }
 
     /// <summary>GDScript: <c>Read&lt;Vector3&gt;</c>.</summary>

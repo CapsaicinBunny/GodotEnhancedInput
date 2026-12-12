@@ -33,7 +33,7 @@ trigger resource: every binding and user sharing it sees the change.
 | `PulseTrigger` | explicit | While held: triggered on the first tick (`TriggerOnStart`), then every `IntervalSeconds`, ongoing in between; after `MaxPulses` (0 = unlimited, the start pulse counts) idle until released. With `InitialDelaySeconds` (−1: the interval) the first delayed pulse uses that delay, and later pulses use the interval. With `TriggerOnStart`, the delay follows the immediate pulse. At most one pulse per evaluation: after a long frame, `MissedPulses` **CatchUp** fires the missed ones on the following steps, **Skip** drops them (see [repeats after a long frame](#repeats-after-a-long-frame)). | `IntervalSeconds`, `TriggerOnStart`, `InitialDelaySeconds`, `MaxPulses`, `MissedPulses` |
 | `TriggerGroup` | by `GroupRole` | A set inside a set: its triggers combine as a binding's do (blockers block, implicit triggers are required), except that with `Mode` **All** every explicit trigger must fire (held long enough *and* pointing up); **Any** needs one. The group counts in its own set as `GroupRole`. See [combining triggers](#combining-triggers). | `Triggers`, `Mode`, `GroupRole` |
 | `ConditionTrigger` | by `Mode` | Asks an [`InputCondition`](conditions.md): **Require** (implicit) — the binding fires only while it holds (chords: "requires Sprint triggered"); **Block** (blocker) — quiet while it holds ("not while aiming"); **Fire** (explicit) — fires while it holds, whatever its own input. `CheckAt` **AtPress** asks once, when the binding's input goes down, and keeps the answer until release: modifier-first chords. | `Condition`, `Mode`, `CheckAt` |
-| `BufferTrigger` | explicit | Input buffering in data: a press stays triggered for `BufferSeconds`, held or not; a new press restarts it. Read it with `ConsumeTriggered` so one press is used once (see [buffering](#input-buffering)). | `BufferSeconds` |
+| `BufferTrigger` | explicit | Input buffering in data: a press stays triggered for `BufferSeconds`, held or not; a new press restarts it. Read it with `TryConsumeBufferedTrigger` so one press is used once (see [buffering](#input-buffering)). | `BufferSeconds` |
 | `CooldownTrigger` | blocker | After the action fired, it cannot fire again for `CooldownSeconds`. Shared by all the action's bindings; never cuts an activation short. `Remaining(user, action)` or [trigger progress](#trigger-progress) for a cooldown display. | `CooldownSeconds` |
 | `DirectionTrigger` | explicit | Triggered while a 2D value points into a sector (`Direction` ± `SectorDegrees`/2) and is actuated — directional attacks, 4/8-way gestures, radial menus. `Once` fires on entering the sector. Up is (0, −1). | `Direction`, `SectorDegrees`, `Once` |
 | `ReleaseVelocityTrigger` | explicit | Ongoing while actuated; on release, triggered for one tick if the value moved at least `MinSpeed` per second during the last `WindowSeconds` — throws, flings, quick swipes. The window is time, whatever the input rate: a fast move inside it counts at 60 and at 240 samples a second. `Measure`: a position (stick, pointer) or per-tick motion (mouse motion, drags). | `MinSpeed`, `WindowSeconds`, `Measure` |
@@ -197,7 +197,7 @@ it when a step's action fires out of turn (off, a stray step action is ignored).
 
 A press that comes a little early should not be lost: Jump pressed just before landing, an attack
 pressed during the previous one's recovery. Every time an action becomes triggered counts as one
-activation; `ConsumeTriggered` uses each activation once, if it happened within a window of
+activation; `TryConsumeBufferedTrigger` uses each activation once, if it happened within a window of
 **input time** (`user.Diagnostics.InputTime`, the sum of tick deltas — it pauses with the game and replays exactly):
 
 Consume a buffered Jump once and separately check whether Attack has triggered recently. The latter leaves the buffered event available.
@@ -205,30 +205,35 @@ Consume a buffered Jump once and separately check whether Attack has triggered r
 # [C#](#tab/csharp)
 
 ```csharp
-if (IsOnFloor() && user.ConsumeTriggered(jumpAction, 0.15))
+if (IsOnFloor() && user.TryConsumeBufferedTrigger(jumpAction, 0.15))
     Jump();
-if (user.WasTriggeredWithin(attack, 0.2))
+if (user.HasBufferedTrigger(attack, 0.2))
     QueueNextAttack();
 ```
 
 # [GDScript](#tab/gdscript)
 
 ```gdscript
-if is_on_floor() and user.consume_triggered(jump_action, 0.15):
+if is_on_floor() and user.try_consume_buffered_trigger(jump_action, 0.15):
     jump()
-if user.was_triggered_within(attack, 0.2):
+if user.has_buffered_trigger(attack, 0.2):
     queue_next_attack()
 ```
 
 ---
 
+`WasTriggered` is an observation of the latest tick. `HasBufferedTrigger` asks whether an unconsumed activation is
+available for buffering: the action is triggered now, or became triggered within the window, and no one consumed that
+activation; it changes nothing. `TryConsumeBufferedTrigger` changes state: it uses the activation up for the user,
+in both loops' frames.
+
 Phases and events are not changed — the release still completes the action, so a variable jump height
 read from the release keeps working. To buffer in data instead, put a `BufferTrigger` on the binding:
-the action then stays triggered for the window and `jump.ConsumeTriggered()` needs no window.
+the action then stays triggered for the window and `jump.TryConsumeBufferedTrigger()` needs no window.
 `ActionSnapshot.ActivationCount` and `LastTriggeredTime` hold the activation count and time.
 
-In `_PhysicsProcess`, read the buffer through the loop's frame: `user.Physics.ConsumeTriggered(jumpAction, 0.15)` (GDScript
-`user.physics.consume_triggered(jump_action, 0.15)`) uses only what that frame published, so a press that arrived after
+In `_PhysicsProcess`, read the buffer through the loop's frame: `user.Physics.TryConsumeBufferedTrigger(jumpAction, 0.15)` (GDScript
+`user.physics.try_consume_buffered_trigger(jump_action, 0.15)`) uses only what that frame published, so a press that arrived after
 the publication waits for the next physics step instead of being taken early. Consumption is shared: an activation
 used through a frame is used for the user and the other loop too.
 

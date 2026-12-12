@@ -34,16 +34,16 @@ public sealed class GdscriptParityTests
                 out[a + ":physics.press_count"] = user.physics.get_state(a)["press_count"]
             for a in digital:
                 out[a + ":get_bool"] = user.get_bool(a)
-                out[a + ":get_axis"] = user.get_axis(a)
+                out[a + ":get_float"] = user.get_float(a)
                 out[a + ":other.is_triggered"] = other.is_triggered(a)
                 out[a + ":other.was_pressed"] = other.was_pressed(a)
             for a in axes:
-                out[a + ":get_axis"] = user.get_axis(a)
-                out[a + ":physics.get_axis"] = user.physics.get_axis(a)
+                out[a + ":get_float"] = user.get_float(a)
+                out[a + ":physics.get_float"] = user.physics.get_float(a)
                 out[a + ":get_float"] = user.get_float(a)
                 out[a + ":physics.get_float"] = user.physics.get_float(a)
             for a in axes + planar:
-                out[a + ":get_vector"] = user.get_vector(a)
+                out[a + ":get_vector2"] = user.get_vector2(a)
                 out[a + ":get_vector2"] = user.get_vector2(a)
                 out[a + ":physics.get_vector2"] = user.physics.get_vector2(a)
                 out[a + ":get_vector3"] = user.get_vector3(a)
@@ -102,7 +102,7 @@ public sealed class GdscriptParityTests
     {
         var names = FacadeMethods();
         Assert.Contains("create_user", names);
-        Assert.DoesNotContain("get_vector", names);   // reading actions is a user's
+        Assert.DoesNotContain("get_vector2", names);   // reading actions is a user's
         var host = new EnhancedInput();
         try
         {
@@ -280,7 +280,7 @@ public sealed class GdscriptParityTests
                 Assert.Equal(pressed[f], read["jump:was_pressed"].AsBool());
                 Assert.Equal(released[f], read["jump:was_released"].AsBool());
                 Vector2[] moves = { new(1, 0), new(1, 0), new(1, -1), new(0, -1) };
-                Assert.Equal(moves[f], read["move:get_vector"].AsVector2());
+                Assert.Equal(moves[f], read["move:get_vector2"].AsVector2());
                 Assert.Equal(f == 3, read["jump:other.was_pressed"].AsBool());
                 Assert.True(f > 0 || read["head:has_value"].AsBool(), "the injected pose is read in its frame");
             }
@@ -313,17 +313,17 @@ public sealed class GdscriptParityTests
             e[n + ":physics.press_count"] = u.Physics.GetState(a).PressCount;
         }
         e["jump:get_bool"] = u.Read<bool>(all[0]);
-        e["jump:get_axis"] = u.Read<float>(all[0]);
+        e["jump:get_float"] = u.Read<float>(all[0]);
         foreach (var a in axes)
         {
-            e[a.Name + ":get_axis"] = u.Read<float>(a);
-            e[a.Name + ":physics.get_axis"] = u.Physics.Read<float>(a);
+            e[a.Name + ":get_float"] = u.Read<float>(a);
+            e[a.Name + ":physics.get_float"] = u.Physics.Read<float>(a);
             e[a.Name + ":get_float"] = u.Read<float>(a);
             e[a.Name + ":physics.get_float"] = u.Physics.Read<float>(a);
         }
         foreach (var a in axes.Concat(planar))
         {
-            e[a.Name + ":get_vector"] = u.Read<Vector2>(a);
+            e[a.Name + ":get_vector2"] = u.Read<Vector2>(a);
             e[a.Name + ":get_vector2"] = u.Read<Vector2>(a);
             e[a.Name + ":physics.get_vector2"] = u.Physics.Read<Vector2>(a);
             e[a.Name + ":get_vector3"] = u.Read<Vector3>(a);

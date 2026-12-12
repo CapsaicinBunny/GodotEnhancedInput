@@ -146,17 +146,17 @@ public sealed partial class InputFrame : RefCounted
     /// <summary>
     /// Input buffering as this frame saw it: whether the action became triggered within <paramref name="seconds"/> of
     /// input time before the publication (or was triggered at it), and that activation has not been consumed. The
-    /// consumption is the user's, shared with <see cref="InputUser.ConsumeTriggered"/> and the other loop's frame.
+    /// consumption is the user's, shared with <see cref="InputUser.TryConsumeBufferedTrigger"/> and the other loop's frame.
     /// </summary>
-    public bool WasTriggeredWithin(EnhancedInputAction action, double seconds) => Buffered(action, seconds, out _, out _);
+    public bool HasBufferedTrigger(EnhancedInputAction action, double seconds) => Buffered(action, seconds, out _, out _);
 
     /// <summary>
-    /// Input buffering, once per activation, as this frame saw it: true when <see cref="WasTriggeredWithin"/>, and that
-    /// activation is then used up for the user (both loops and <see cref="InputUser.ConsumeTriggered"/>). Only what the
+    /// Input buffering, once per activation, as this frame saw it: true when <see cref="HasBufferedTrigger"/>, and that
+    /// activation is then used up for the user (both loops and <see cref="InputUser.TryConsumeBufferedTrigger"/>). Only what the
     /// frame published is used up: an activation that came after the publication is still there for the next one, so a
     /// physics step never takes a press its frame has not shown yet. False for a closed or closing user.
     /// </summary>
-    public bool ConsumeTriggered(EnhancedInputAction action, double withinSeconds = 0.0)
+    public bool TryConsumeBufferedTrigger(EnhancedInputAction action, double withinSeconds = 0.0)
     {
         if (!Buffered(action, withinSeconds, out var state, out ulong activation) || _owner is { IsOpen: false }) return false;
         if (state.ConsumedActivation < activation) state.ConsumedActivation = activation;
@@ -209,11 +209,11 @@ public sealed partial class InputFrame : RefCounted
     /// <summary>GDScript: the action was canceled or cut off since the previous publication.</summary>
     public bool was_canceled(Variant action) => A(action, "was_canceled") is { } a && WasCanceled(a);
 
-    /// <summary>GDScript: input buffering as of the publication (<see cref="WasTriggeredWithin"/>).</summary>
-    public bool was_triggered_within(Variant action, double seconds) => A(action, "was_triggered_within") is { } a && WasTriggeredWithin(a, seconds);
+    /// <summary>GDScript: input buffering as of the publication (<see cref="HasBufferedTrigger"/>).</summary>
+    public bool has_buffered_trigger(Variant action, double seconds) => A(action, "has_buffered_trigger") is { } a && HasBufferedTrigger(a, seconds);
 
-    /// <summary>GDScript: input buffering, once per activation, as of the publication (<see cref="ConsumeTriggered"/>).</summary>
-    public bool consume_triggered(Variant action, double within_seconds) => A(action, "consume_triggered") is { } a && ConsumeTriggered(a, within_seconds);
+    /// <summary>GDScript: input buffering, once per activation, as of the publication (<see cref="TryConsumeBufferedTrigger"/>).</summary>
+    public bool try_consume_buffered_trigger(Variant action, double within_seconds) => A(action, "try_consume_buffered_trigger") is { } a && TryConsumeBufferedTrigger(a, within_seconds);
 
     /// <summary>GDScript: the action's phase at the publication (0 idle, 1 ongoing, 2 triggered).</summary>
     public int get_phase(Variant action) => A(action, "get_phase") is { } a ? (int)GetPhase(a) : 0;
@@ -225,9 +225,6 @@ public sealed partial class InputFrame : RefCounted
     public bool get_bool(Variant action) { var a = A(action, "get_bool"); return ScriptReads.Get<bool>(a, F(a), "get_bool"); }
 
     /// <summary>GDScript: <c>Read&lt;float&gt;</c> at the publication.</summary>
-    public float get_axis(Variant action) { var a = A(action, "get_axis"); return ScriptReads.Get<float>(a, F(a), "get_axis"); }
-
-    /// <summary>GDScript: <c>Read&lt;float&gt;</c> at the publication (the same as <see cref="get_axis"/>).</summary>
     public float get_float(Variant action) { var a = A(action, "get_float"); return ScriptReads.Get<float>(a, F(a), "get_float"); }
 
     /// <summary>GDScript: <c>Read&lt;int&gt;</c> at the publication.</summary>
@@ -236,10 +233,7 @@ public sealed partial class InputFrame : RefCounted
     /// <summary>GDScript: <c>Read&lt;string&gt;</c> at the publication.</summary>
     public string get_option_id(Variant action) { var a = A(action, "get_option_id"); return ScriptReads.Get(a, F(a), "get_option_id", string.Empty); }
 
-    /// <summary>GDScript: <c>Read&lt;Vector2&gt;</c> at the publication.</summary>
-    public Vector2 get_vector(Variant action) { var a = A(action, "get_vector"); return ScriptReads.Get<Vector2>(a, F(a), "get_vector"); }
-
-    /// <summary>GDScript: <c>Read&lt;Vector2&gt;</c> at the publication (the same as <see cref="get_vector"/>).</summary>
+    /// <summary>GDScript: <c>Read&lt;Vector2&gt;</c> at the publication (named like get_vector3 and get_vector4).</summary>
     public Vector2 get_vector2(Variant action) { var a = A(action, "get_vector2"); return ScriptReads.Get<Vector2>(a, F(a), "get_vector2"); }
 
     /// <summary>GDScript: <c>Read&lt;Vector3&gt;</c> at the publication.</summary>

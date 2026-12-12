@@ -53,17 +53,17 @@ public sealed partial class InputUser
 
     /// <summary>
     /// Whether the action became triggered within the last <paramref name="seconds"/> of input time, or is triggered
-    /// now, and that activation was not consumed by <see cref="ConsumeTriggered"/>.
+    /// now, and that activation was not consumed by <see cref="TryConsumeBufferedTrigger"/>.
     /// </summary>
-    public bool WasTriggeredWithin(EnhancedInputAction action, double seconds) => Reading(action)?.WasTriggeredWithin(action, seconds) ?? false;
+    public bool HasBufferedTrigger(EnhancedInputAction action, double seconds) => Reading(action)?.HasBufferedTrigger(action, seconds) ?? false;
 
     /// <summary>
     /// Input buffering: true once for each activation of the action within the last <paramref name="withinSeconds"/>
     /// (or now) that was not consumed yet. The buffer belongs to the user, not to a loop: an activation consumed in
     /// physics is gone for process too. False on a closed user.
     /// </summary>
-    public bool ConsumeTriggered(EnhancedInputAction action, double withinSeconds = 0.0)
-        => Reading(action) is { } runtime && IsOpen && runtime.ConsumeTriggered(action, withinSeconds);
+    public bool TryConsumeBufferedTrigger(EnhancedInputAction action, double withinSeconds = 0.0)
+        => Reading(action) is { } runtime && IsOpen && runtime.TryConsumeBufferedTrigger(action, withinSeconds);
 
     /// <summary>The action's phase now.</summary>
     public TriggerPhase GetPhase(EnhancedInputAction action) => Reading(action)?.GetPhase(action) ?? TriggerPhase.Idle;

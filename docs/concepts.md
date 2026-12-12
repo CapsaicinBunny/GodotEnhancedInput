@@ -225,7 +225,7 @@ user.ActionTriggered.connect(func(action):
     if action == jump:
         do_jump()
 )
-var direction := user.get_vector(move)
+var direction := user.get_vector2(move)
 var sprinting := user.is_triggered(sprint)
 var charging := user.was_started(charge)
 var finished := user.was_completed(fire)

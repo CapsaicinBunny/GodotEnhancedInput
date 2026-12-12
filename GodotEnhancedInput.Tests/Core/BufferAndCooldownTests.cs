@@ -24,34 +24,34 @@ public class BufferAndCooldownTests
     }
 
     [Fact]
-    public void ConsumeTriggered_KeepsAnEarlyPress_ForTheWindow_Once()
+    public void TryConsumeBufferedTrigger_KeepsAnEarlyPress_ForTheWindow_Once()
     {
         var (rig, jump) = JumpRig(new PressedTrigger());
         using var _ = rig;
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
         rig.TickFor(0.08);   // "landing" a little later
 
-        rig.Player.WasTriggeredWithin(jump, 0.15).Should().BeTrue();
-        rig.Player.ConsumeTriggered(jump, 0.15).Should().BeTrue();
-        rig.Player.ConsumeTriggered(jump, 0.15).Should().BeFalse("one press is used once");
+        rig.Player.HasBufferedTrigger(jump, 0.15).Should().BeTrue();
+        rig.Player.TryConsumeBufferedTrigger(jump, 0.15).Should().BeTrue();
+        rig.Player.TryConsumeBufferedTrigger(jump, 0.15).Should().BeFalse("one press is used once");
 
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
-        rig.Player.ConsumeTriggered(jump, 0.15).Should().BeTrue("a new press is a new activation");
+        rig.Player.TryConsumeBufferedTrigger(jump, 0.15).Should().BeTrue("a new press is a new activation");
     }
 
     [Fact]
-    public void ConsumeTriggered_WindowExpires()
+    public void TryConsumeBufferedTrigger_WindowExpires()
     {
         var (rig, jump) = JumpRig(new PressedTrigger());
         using var _ = rig;
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
         rig.TickFor(0.3);
-        rig.Player.ConsumeTriggered(jump, 0.15).Should().BeFalse();
+        rig.Player.TryConsumeBufferedTrigger(jump, 0.15).Should().BeFalse();
         rig.Player.GetState(jump).TriggerCount.Should().Be(1UL);
     }
 
     [Fact]
-    public void ConsumeTriggered_ForgetsPresses_ThatWereCutOff()
+    public void TryConsumeBufferedTrigger_ForgetsPresses_ThatWereCutOff()
     {
         var jump = Make.Action("jump");
         var gameplay = Make.Context("gameplay", Make.Bind(jump, Key.Space, new PressedTrigger()));
@@ -59,22 +59,22 @@ public class BufferAndCooldownTests
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
         rig.Player.ForceRemoveContext(gameplay);
         rig.Tick();
-        rig.Player.ConsumeTriggered(jump, 1.0).Should().BeFalse("the context it came from is gone");
+        rig.Player.TryConsumeBufferedTrigger(jump, 1.0).Should().BeFalse("the context it came from is gone");
 
         jump.KeepBufferedWhenCanceled = true;
         rig.Add(gameplay).Press(Key.Space).Tick().Release(Key.Space).Tick();
         rig.Player.ForceRemoveContext(gameplay);
         rig.Tick();
-        rig.Player.ConsumeTriggered(jump, 1.0).Should().BeTrue("kept on purpose");
+        rig.Player.TryConsumeBufferedTrigger(jump, 1.0).Should().BeTrue("kept on purpose");
     }
 
     [Fact]
-    public void ConsumeTriggered_DoesNotChangePhasesOrEvents()
+    public void TryConsumeBufferedTrigger_DoesNotChangePhasesOrEvents()
     {
         var (rig, jump) = JumpRig();
         using var _ = rig;
         rig.Press(Key.Space).Tick();
-        rig.Player.ConsumeTriggered(jump).Should().BeTrue("triggered now");
+        rig.Player.TryConsumeBufferedTrigger(jump).Should().BeTrue("triggered now");
         rig.Tick();
         rig.Player.IsTriggered(jump).Should().BeTrue("still held");
         rig.Release(Key.Space).Tick();
@@ -89,8 +89,8 @@ public class BufferAndCooldownTests
         rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
         rig.TickFor(0.08);
         rig.Player.IsTriggered(jump).Should().BeTrue("buffered");
-        rig.Player.ConsumeTriggered(jump).Should().BeTrue();
-        rig.Player.ConsumeTriggered(jump).Should().BeFalse();
+        rig.Player.TryConsumeBufferedTrigger(jump).Should().BeTrue();
+        rig.Player.TryConsumeBufferedTrigger(jump).Should().BeFalse();
         rig.TickFor(0.1);
         rig.Player.IsTriggered(jump).Should().BeFalse("the window ended");
     }

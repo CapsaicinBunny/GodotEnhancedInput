@@ -88,7 +88,7 @@ internal partial class InputPlayer
     /// <paramref name="withinSeconds"/> of input time (or it is triggered now) and it has not been consumed
     /// yet. A press of Jump just before landing is kept until the character can jump:
     /// <code>
-    /// if (IsOnFloor() &amp;&amp; player.ConsumeTriggered(jump, 0.15)) Jump();
+    /// if (IsOnFloor() &amp;&amp; player.TryConsumeBufferedTrigger(jump, 0.15)) Jump();
     /// </code>
     /// Phases and events are not changed (a release still completes the action), so other code reading the
     /// action is unaffected. With a <see cref="BufferTrigger"/> on the binding, the action itself stays
@@ -97,9 +97,9 @@ internal partial class InputPlayer
     /// once), which suits jump and attack buffering; it is not a queue. A cut-off (the context removed, the
     /// action disabled, focus lost…) forgets it unless <see cref="EnhancedInputAction.KeepBufferedWhenCanceled"/>.</para>
     /// </summary>
-    public bool ConsumeTriggered(EnhancedInputAction action, double withinSeconds = 0.0)
+    public bool TryConsumeBufferedTrigger(EnhancedInputAction action, double withinSeconds = 0.0)
     {
-        if (!WasTriggeredWithin(action, withinSeconds)) return false;
+        if (!HasBufferedTrigger(action, withinSeconds)) return false;
         var state = GetState(action);
         state.ConsumedActivation = state.TriggerCount;
         return true;
@@ -114,9 +114,9 @@ internal partial class InputPlayer
 
     /// <summary>
     /// Whether the action became triggered within the last <paramref name="withinSeconds"/> of input time,
-    /// or is triggered now, and that activation was not consumed by <see cref="ConsumeTriggered"/>.
+    /// or is triggered now, and that activation was not consumed by <see cref="TryConsumeBufferedTrigger"/>.
     /// </summary>
-    public bool WasTriggeredWithin(EnhancedInputAction action, double withinSeconds)
+    public bool HasBufferedTrigger(EnhancedInputAction action, double withinSeconds)
     {
         if (action == null) return false;
         var state = GetState(action);

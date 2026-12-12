@@ -8,7 +8,7 @@ the loop that is consuming the input.
 
 | Question | C# | GDScript |
 |---|---|---|
-| What is the current Move vector? | `user.Physics.Read<Vector2>(move)` | `user.physics.get_vector(move)` |
+| What is the current Move vector? | `user.Physics.Read<Vector2>(move)` | `user.physics.get_vector2(move)` |
 | Did Jump's input become pressed? | `user.Physics.WasPressed(jump)` | `user.physics.was_pressed(jump)` |
 | Is the input still held? | `user.Physics.IsInputDown(jump)` | `user.physics.is_input_down(jump)` |
 | Did the configured trigger fire? | `user.Physics.WasTriggered(jump)` | `user.physics.was_triggered(jump)` |
@@ -29,15 +29,15 @@ to keep the action snapshot from one publication. Edges are accumulated between
 publications, so a press between physics steps can still be read at the next step.
 Keeping a reference to an `InputFrame` keeps the live view. Keep the `ActionSnapshot`
 returned by `GetState(action)` when you need to retain that publication's data.
-Buffered queries such as `user.WasTriggeredWithin` and `user.ConsumeTriggered`
+Buffered queries such as `user.HasBufferedTrigger` and `user.TryConsumeBufferedTrigger`
 operate on the user's activation state shared by both loops. A frame has them too, as of its publication:
-`user.Physics.ConsumeTriggered(jump, 0.15)` in `_PhysicsProcess` uses only an activation that frame has published,
+`user.Physics.TryConsumeBufferedTrigger(jump, 0.15)` in `_PhysicsProcess` uses only an activation that frame has published,
 measured from the publication's input time, so a press made after it is left for the next step. Consuming through
 either loop's frame or through the user uses the activation up for all of them.
 
 C# uses `Read<T>(action)` with the action's value type. Use `TryRead<T>(action, out var value)`
 when a sample may be absent. Use untyped `Read(action)` for an `ActionValue`. GDScript
-has typed methods such as `get_bool`, `get_axis`, `get_vector3`, `get_rotation` and
+has typed methods such as `get_bool`, `get_float`, `get_vector3`, `get_rotation` and
 `get_pose`. Use `has_value` for presence and `get_sample` for structured sample information.
 The GDScript API also accepts an action ID or name resolved through the user's configuration
 and contexts.

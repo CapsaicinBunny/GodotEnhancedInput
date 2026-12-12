@@ -338,7 +338,7 @@ public sealed class InputUserContextTests
             user.LoadConfiguration(config);
             Assert.Equal(0, changes);
             Assert.Equal(new[] { game }, user.Contexts);
-            Assert.True(user.ConsumeTriggered(jump, 1.0), "the startup context was never removed: its buffered press stays");
+            Assert.True(user.TryConsumeBufferedTrigger(jump, 1.0), "the startup context was never removed: its buffered press stays");
 
             user.LoadConfiguration(config, activateStartupContexts: false);   // the configuration lets go of it
             Assert.Equal(1, changes);

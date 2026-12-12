@@ -90,7 +90,7 @@ See [getting started](users-getting-started.md) for scene examples in C# and GDS
 
 ## 5. GDScript bridge
 
-The autoload exposes `create_user(route, options)` and route helpers such as `window_route` and `manual_route`. Pass `null` explicitly when using default options. The user and frame expose snake_case queries. C# generic reads correspond to typed script getters such as `get_vector(action)`. See the [GDScript guide](gdscript.md).
+The autoload exposes `create_user(route, options)` and route helpers such as `window_route` and `manual_route`. Pass `null` explicitly when using default options. The user and frame expose snake_case queries. C# generic reads correspond to typed script getters such as `get_vector2(action)`. See the [GDScript guide](gdscript.md).
 
 ## 6. Optional adapters
 

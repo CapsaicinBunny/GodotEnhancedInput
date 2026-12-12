@@ -203,7 +203,7 @@ internal sealed class ActionState
 
     /// <summary>
     /// How many times the action has become triggered (entered <see cref="TriggerPhase.Triggered"/> from
-    /// another phase). Each is one activation; <see cref="InputPlayer.ConsumeTriggered"/> uses each once.
+    /// another phase). Each is one activation; <see cref="InputPlayer.TryConsumeBufferedTrigger"/> uses each once.
     /// </summary>
     public ulong TriggerCount { get => _facts.ActivationCount; internal set => _facts.ActivationCount = value; }
 
@@ -247,7 +247,7 @@ internal sealed class ActionState
     // The action's structured value as its own triggers see it (created on first use).
     internal SampleBox Box;
 
-    // The activation (TriggerCount) last used by ConsumeTriggered.
+    // The activation (TriggerCount) last used by TryConsumeBufferedTrigger.
     internal ulong ConsumedActivation;
     internal bool ToggleOn;
     internal bool TogglePressed;

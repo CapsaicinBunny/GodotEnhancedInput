@@ -6,7 +6,7 @@ namespace GodotEnhancedInput;
 /// Input buffering in data: a press stays triggered for <see cref="BufferSeconds"/>, held or not, so an
 /// input that comes a little early is not lost — Jump pressed just before landing, an attack pressed
 /// during the previous one's recovery. A new press restarts the window. Read the action with
-/// <see cref="InputPlayer.ConsumeTriggered"/> (<c>jump.ConsumeTriggered()</c>) so one press is used once;
+/// <see cref="InputPlayer.TryConsumeBufferedTrigger"/> (<c>jump.TryConsumeBufferedTrigger()</c>) so one press is used once;
 /// polling <c>IsTriggered</c> sees it for the whole window. The action completes when the window ends,
 /// not on release (use another action, or <see cref="ActionState.InputValue"/>, to read the release).
 /// </summary>

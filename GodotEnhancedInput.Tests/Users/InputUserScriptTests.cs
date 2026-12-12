@@ -36,8 +36,8 @@ public sealed class InputUserScriptTests
         func read(user) -> Dictionary:
             var state: Dictionary = user.get_state("jump")
             return {"pressed": user.was_pressed("jump"), "down": user.is_input_down("jump"), "phase": user.get_phase("jump"),
-                "move": user.get_vector("move"), "throttle": user.get_axis("throttle"), "presses": state["press_count"],
-                "has_move": user.has_value("move"), "wrong": user.get_vector("jump"), "unknown": user.was_pressed("nothing"),
+                "move": user.get_vector2("move"), "throttle": user.get_float("throttle"), "presses": state["press_count"],
+                "has_move": user.has_value("move"), "wrong": user.get_vector2("jump"), "unknown": user.was_pressed("nothing"),
                 "events": events.duplicate(), "physics": user.physics.was_pressed("jump"), "epoch": user.physics.get_epoch()}
         func after_close(user, game) -> Dictionary:
             return {"push": user.push_context(game), "inject": user.inject("jump", true), "clear": user.clear_input(),

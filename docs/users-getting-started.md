@@ -44,7 +44,7 @@ extends Node
 
 func _physics_process(_delta: float) -> void:
     var user: InputUser = input.get_user()
-    var direction := user.physics.get_vector(move)
+    var direction := user.physics.get_vector2(move)
     var jump_triggered := user.physics.was_triggered(jump)  # honours Jump's triggers
     # Pass direction and jump_triggered to your character controller.
 ```

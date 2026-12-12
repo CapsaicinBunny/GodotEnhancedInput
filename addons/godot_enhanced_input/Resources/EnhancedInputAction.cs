@@ -57,7 +57,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     [Export] public string MirrorToInputMap { get; set; } = string.Empty;
 
     /// <summary>
-    /// Input buffering (<see cref="InputPlayer.ConsumeTriggered"/>): keep a buffered press when the action is
+    /// Input buffering (<see cref="InputPlayer.TryConsumeBufferedTrigger"/>): keep a buffered press when the action is
     /// cut off (its context removed, the action disabled, focus lost…). Off by default: a cut-off forgets it.
     /// </summary>
     [Export] public bool KeepBufferedWhenCanceled { get; set; }
