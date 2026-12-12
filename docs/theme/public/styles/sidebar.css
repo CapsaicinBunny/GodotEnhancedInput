@@ -248,7 +248,7 @@ main.gei-doc-layout > .gei-sidebar {
 
 .gei-tree-leaf[aria-current="page"],
 .gei-tree-summary:has(> .gei-tree-label[aria-current="page"]) {
-  background: var(--docs-surface-secondary);
+  background: var(--docs-nav-current);
   color: var(--docs-heading);
   font-weight: 600;
 }

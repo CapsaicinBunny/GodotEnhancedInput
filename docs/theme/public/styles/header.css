@@ -301,7 +301,7 @@ body > header.gei-header {
   margin-inline-start: auto;
   padding: 0.3rem 0.75rem;
   border-radius: var(--docs-radius);
-  background: var(--docs-accent);
+  background: var(--docs-accent-strong);
   color: #fff;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -311,13 +311,8 @@ body > header.gei-header {
 }
 
 .gei-download:hover {
-  background: var(--docs-accent-hover);
+  background: var(--docs-accent-strong-hover);
   color: #fff;
-}
-
-:root[data-bs-theme="dark"] .gei-download,
-:root[data-bs-theme="dark"] .gei-download:hover {
-  color: var(--docs-background);
 }
 
 .gei-download > .bi {

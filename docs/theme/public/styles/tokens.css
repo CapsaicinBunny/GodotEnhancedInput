@@ -21,6 +21,8 @@
   --docs-surface-secondary: #eef1f5;
   --docs-surface-hover: #e9edf2;
   --docs-surface-active: #eaf2fc;
+  --docs-popover: #ffffff;
+  --docs-popover-hover: #e9edf2;
 
   /* Text */
 
@@ -40,12 +42,15 @@
   --docs-accent-hover: #174b83;
   --docs-accent-rgb: 36, 101, 170;
   --docs-accent-hover-rgb: 23, 75, 131;
+  --docs-accent-strong: #2465aa;
+  --docs-accent-strong-hover: #174b83;
 
   /* Navigation */
 
   --docs-navbar-bg: #f6f8fa;
   --docs-navbar-text: #364152;
   --docs-navbar-active: #2465aa;
+  --docs-nav-current: #e8ebef;
 
   /* Inline code */
 
@@ -106,6 +111,11 @@
 
 /* ============================================================
    02. DARK THEME
+   Neutral grays layered like the Unity Editor's dark theme
+   (foundations.unity.com/fundamentals/color-palette): the app
+   bar darkest (#191919), then the page, panels (#242424), fields
+   (#2A2A2A) and selected rows (#383838); text #D2D2D2 and
+   #EEEEEE; a Unity blue for links, AA on every surface.
    ============================================================ */
 
 :root[data-bs-theme="dark"] {
@@ -113,85 +123,90 @@
 
   /* Surfaces */
 
-  --docs-background: #111820;
-  --docs-surface: #19222d;
-  --docs-surface-secondary: #202a35;
-  --docs-surface-hover: #293542;
-  --docs-surface-active: #23374b;
+  --docs-background: #1e1e1e;
+  --docs-surface: #242424;
+  --docs-surface-secondary: #2a2a2a;
+  --docs-surface-hover: #303030;
+  --docs-surface-active: #2c5d87; /* Unity's selection highlight: the chosen item in menus and filters */
+  --docs-popover: #2c2c2c;        /* menus sit a layer above the page */
+  --docs-popover-hover: #3a3a3a;
 
   /* Text */
 
-  --docs-text: #e6edf3;
-  --docs-text-secondary: #b0bbc7;
-  --docs-text-muted: #9daab8;
-  --docs-heading: #edf3f9;
+  --docs-text: #d2d2d2;
+  --docs-text-secondary: #bdbdbd;
+  --docs-text-muted: #9e9e9e;
+  --docs-heading: #eeeeee;
 
   /* Borders */
 
-  --docs-border: #303c49;
-  --docs-border-strong: #465666;
+  --docs-border: #333333;
+  --docs-border-strong: #4d4d4d;
 
   /* Accent */
 
-  --docs-accent: #86bfff;
-  --docs-accent-hover: #b6d8ff;
-  --docs-accent-rgb: 134, 191, 255;
-  --docs-accent-hover-rgb: 182, 216, 255;
+  --docs-accent: #6699ff;
+  --docs-accent-hover: #8fb5ff;
+  --docs-accent-rgb: 102, 153, 255;
+  --docs-accent-hover-rgb: 143, 181, 255;
+  --docs-accent-strong: #2c66cc;
+  --docs-accent-strong-hover: #3a74da;
 
   /* Navigation */
 
-  --docs-navbar-bg: #19222d;
-  --docs-navbar-text: #c6d0db;
-  --docs-navbar-active: #86bfff;
+  --docs-navbar-bg: #191919;
+  --docs-navbar-text: #c8c8c8;
+  --docs-navbar-active: #6699ff;
+  --docs-nav-current: #383838;
 
   /* Inline code */
 
-  --docs-inline-bg: #263442;
-  --docs-inline-color: #c3d9ef;
+  --docs-inline-bg: #2e2e2e;
+  --docs-inline-color: #e2e2e2;
 
   /* Code blocks */
 
-  --code-background: #161e28;
-  --code-foreground: #e6edf3;
+  --code-background: #191919;
+  --code-foreground: #d4d4d4;
 
-  --code-keyword: #c792ea;
-  --code-type: #80cbc4;
-  --code-function: #82aaff;
-  --code-string: #c3e88d;
-  --code-number: #f78c6c;
-  --code-operator: #89ddff;
-  --code-comment: #8999ac;
-  --code-variable: #e6edf3;
-  --code-meta: #ffcb6b;
-  --code-property: #82aaff;
-  --code-control-flow: #f0719e;
+  --code-keyword: #c586c0;
+  --code-type: #4ec9b0;
+  --code-function: #dcdcaa;
+  --code-string: #ce9178;
+  --code-number: #b5cea8;
+  --code-operator: #d4d4d4;
+  --code-comment: #8a8a8a;
+  --code-variable: #9cdcfe;
+  --code-meta: #d7ba7d;
+  --code-property: #9cdcfe;
+  --code-control-flow: #d18ad6;
 
   /* Tables */
 
-  --docs-table-header: #202a35;
-  --docs-table-stripe: #161f29;
+  --docs-table-header: #262626;
+  --docs-table-stripe: #222222;
 
-  /* Callouts */
+  /* Callouts: Unity's help boxes, a neutral panel with a colored edge and title */
 
-  --docs-note-bg: #172a3a;
-  --docs-note-accent: #8cc7ff;
-  --docs-note-border: #2b455e;
+  --docs-note-bg: #222833;
+  --docs-note-accent: #7baefa;
+  --docs-note-border: #33435c;
 
-  --docs-tip-bg: #172b24;
-  --docs-tip-accent: #80cda0;
-  --docs-tip-border: #2b4939;
+  --docs-tip-bg: #212a24;
+  --docs-tip-accent: #7ccf9a;
+  --docs-tip-border: #2f4a39;
 
-  --docs-warning-bg: #30291d;
-  --docs-warning-accent: #f3cc79;
-  --docs-warning-border: #51442b;
+  --docs-warning-bg: #2c2820;
+  --docs-warning-accent: #f0c36d;
+  --docs-warning-border: #4d4430;
 
-  --docs-important-bg: #30222d;
-  --docs-important-accent: #ffa7bc;
-  --docs-important-border: #533445;
+  --docs-important-bg: #2c2228;
+  --docs-important-accent: #ff9fbd;
+  --docs-important-border: #4f3442;
 
-  --docs-caution-bg: #32241f;
-  --docs-caution-accent: #ffa58f;
-  --docs-caution-border: #593b32;
+  --docs-caution-bg: #2d2321;
+  --docs-caution-accent: #ff9f87;
+  --docs-caution-border: #523a33;
 }
 
 /* ============================================================
@@ -247,11 +262,11 @@
 }
 
 :root[data-bs-theme="dark"] {
-  --bs-body-bg-rgb: 17, 24, 32;
-  --bs-body-color-rgb: 230, 237, 243;
-  --bs-emphasis-color-rgb: 237, 243, 249;
-  --bs-secondary-bg-rgb: 25, 34, 45;
-  --bs-tertiary-bg-rgb: 32, 42, 53;
+  --bs-body-bg-rgb: 30, 30, 30;
+  --bs-body-color-rgb: 210, 210, 210;
+  --bs-emphasis-color-rgb: 238, 238, 238;
+  --bs-secondary-bg-rgb: 36, 36, 36;
+  --bs-tertiary-bg-rgb: 42, 42, 42;
 }
 
 /* Layout. --docs-header-height is replaced at runtime by the header's measured height. */

@@ -124,7 +124,7 @@ body[data-search] > .search-results {
   padding-inline: 1.1rem;
   border: 0;
   border-radius: var(--docs-radius);
-  background: var(--docs-accent);
+  background: var(--docs-accent-strong);
   color: #fff;
   font-size: 0.875rem;
   font-weight: 600;
@@ -132,11 +132,7 @@ body[data-search] > .search-results {
 }
 
 .gei-search-submit:hover {
-  background: var(--docs-accent-hover);
-}
-
-:root[data-bs-theme="dark"] .gei-search-submit {
-  color: var(--docs-background);
+  background: var(--docs-accent-strong-hover);
 }
 
 .gei-search-status {
