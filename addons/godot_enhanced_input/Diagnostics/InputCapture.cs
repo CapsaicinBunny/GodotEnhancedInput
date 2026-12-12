@@ -526,17 +526,17 @@ public sealed class InputCapture
             foreach (int pad in Input.GetConnectedJoypads())
             {
                 if (!Input.HasJoyMotionSensors(pad)) continue;
-                if (!Input.IsJoyMotionSensorsEnabled(pad)) Input.SetJoyMotionSensorsEnabled(pad, true);
-                RecordSensor(pad, MotionSensor.Gyroscope, Input.GetJoyGyroscope(pad), usec);
-                RecordSensor(pad, MotionSensor.Accelerometer, Input.GetJoyAccelerometer(pad), usec);
+                MotionSensorReads.Enable(pad);
+                RecordSensor(pad, MotionSensor.Gyroscope, MotionSensorReads.Joypad(pad, MotionSensor.Gyroscope), usec);
+                RecordSensor(pad, MotionSensor.Accelerometer, MotionSensorReads.Joypad(pad, MotionSensor.Accelerometer), usec);
             }
         if (joypads)
             foreach (int pad in Input.GetConnectedJoypads()) PollTouchpads(pad, usec);
         if (!handheld) return;
-        TryHandheld(MotionSensor.Gyroscope, Input.GetGyroscope(), usec);
-        TryHandheld(MotionSensor.Accelerometer, Input.GetAccelerometer(), usec);
-        TryHandheld(MotionSensor.Gravity, Input.GetGravity(), usec);
-        TryHandheld(MotionSensor.Magnetometer, Input.GetMagnetometer(), usec);
+        TryHandheld(MotionSensor.Gyroscope, usec);
+        TryHandheld(MotionSensor.Accelerometer, usec);
+        TryHandheld(MotionSensor.Gravity, usec);
+        TryHandheld(MotionSensor.Magnetometer, usec);
     }
 
     /// <summary>
@@ -562,8 +562,9 @@ public sealed class InputCapture
         }
     }
 
-    private void TryHandheld(MotionSensor sensor, Vector3 value, ulong usec)
+    private void TryHandheld(MotionSensor sensor, ulong usec)
     {
+        var value = MotionSensorReads.Handheld(sensor);
         // Desktops report zeros for sensors they do not have: only start a channel once something is there.
         if (value == Vector3.Zero && !_channels.ContainsKey("device/" + sensor.ToString().ToLowerInvariant())) return;
         RecordSensor(SourceKey.Handheld, sensor, value, usec);
