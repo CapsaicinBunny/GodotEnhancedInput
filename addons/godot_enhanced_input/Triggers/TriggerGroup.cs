@@ -214,13 +214,7 @@ public partial class TriggerGroup : InputTrigger
         public InputTrigger[] Owners => _owners;
         public TriggerMemory[] Memories => _memories;
 
-        public static GroupMemory Of(TriggerMemory memory)
-        {
-            if (memory.Custom is GroupMemory group) return group;
-            group = new GroupMemory();
-            memory.Custom = group;
-            return group;
-        }
+        public static GroupMemory Of(TriggerMemory memory) => memory.GetCustom<GroupMemory>();
 
         public TriggerMemory[] For(Array<InputTrigger> triggers, int count)
         {

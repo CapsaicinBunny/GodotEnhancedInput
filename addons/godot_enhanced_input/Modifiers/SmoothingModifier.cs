@@ -91,7 +91,7 @@ public partial class SmoothingModifier : InputModifier
 
     private static State StateOf(ModifierMemory memory)
     {
-        if (memory.Custom is not State state) memory.Custom = state = new State();
+        var state = memory.GetCustom<State>();
         return state;
     }
 

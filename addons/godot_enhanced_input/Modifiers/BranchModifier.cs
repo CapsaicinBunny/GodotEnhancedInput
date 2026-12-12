@@ -261,7 +261,7 @@ public partial class BranchModifier : InputModifier
 
     private Vector4 ApplyBranch(Vector4 value, in ModifierContext context)
     {
-        if (context.Memory.Custom is not Memories memories) context.Memory.Custom = memories = new Memories();
+        var memories = context.Memory.GetCustom<Memories>();
         if (_mix == BranchMix.Blend)
         {
             float weight = BlendWeight(context.Player);
