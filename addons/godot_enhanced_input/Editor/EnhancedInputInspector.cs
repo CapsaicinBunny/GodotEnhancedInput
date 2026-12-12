@@ -383,30 +383,10 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
             NotifyChanged(edited);
             return;
         }
-        undo.CreateAction(label);
-        undo.AddDoProperty(target, property, value);
-        undo.AddUndoProperty(target, property, target.Get(property));
-        undo.AddDoMethod(this, MethodName.NotifyChanged, edited);
-        undo.AddUndoMethod(this, MethodName.NotifyChanged, edited);
-        undo.CommitAction();
+        undo.Commit(label, u => u.SetProperty(target, property, value), this, MethodName.NotifyChanged, edited);
     }
 
-    private void Change(GodotObject target, string property, Variant value, string label)
-    {
-        var undo = _plugin?.GetUndoRedo();
-        if (undo == null)
-        {
-            target.Set(property, value);
-            NotifyChanged(target);
-            return;
-        }
-        undo.CreateAction(label);
-        undo.AddDoProperty(target, property, value);
-        undo.AddUndoProperty(target, property, target.Get(property));
-        undo.AddDoMethod(this, MethodName.NotifyChanged, target);
-        undo.AddUndoMethod(this, MethodName.NotifyChanged, target);
-        undo.CommitAction();
-    }
+    private void Change(GodotObject target, string property, Variant value, string label) => ChangeNested(target, target, property, value, label);
 
     private void NotifyChanged(GodotObject target)
     {

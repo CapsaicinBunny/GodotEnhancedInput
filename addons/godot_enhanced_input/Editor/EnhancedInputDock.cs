@@ -500,15 +500,7 @@ public partial class EnhancedInputDock : VBoxContainer
     // ------------------------------------------------------------------
 
     private void Change(string label, GodotObject target, StringName property, Variant value)
-    {
-        var undo = _plugin.GetUndoRedo();
-        undo.CreateAction(label);
-        undo.AddDoProperty(target, property, value);
-        undo.AddUndoProperty(target, property, target.Get(property));
-        undo.AddDoMethod(this, MethodName.SaveContext, _selectedPath);
-        undo.AddUndoMethod(this, MethodName.SaveContext, _selectedPath);
-        undo.CommitAction();
-    }
+        => _plugin.GetUndoRedo().Commit(label, undo => undo.SetProperty(target, property, value), this, MethodName.SaveContext, _selectedPath);
 
     private void OnActionPicked(long index)
     {
@@ -826,27 +818,14 @@ public partial class EnhancedInputDock : VBoxContainer
         var undo = _plugin.GetUndoRedo();
         string what = moving.Count == 1 ? "mapping" : $"{moving[0]?.Action?.Name ?? "unassigned"} mappings";
         undo.CreateAction(from == to ? (retarget ? $"Move {what} to {targetAction?.Name ?? "no action"}" : $"Reorder {what}") : $"Move {what} to {to.Name}");
-        undo.AddDoProperty(from, EnhancedInputMappingContext.PropertyName.Bindings, source);
-        undo.AddUndoProperty(from, EnhancedInputMappingContext.PropertyName.Bindings, from.Bindings);
-        if (from != to)
-        {
-            undo.AddDoProperty(to, EnhancedInputMappingContext.PropertyName.Bindings, dest);
-            undo.AddUndoProperty(to, EnhancedInputMappingContext.PropertyName.Bindings, to.Bindings);
-        }
+        undo.SetProperty(from, EnhancedInputMappingContext.PropertyName.Bindings, source, from.Bindings);
+        if (from != to) undo.SetProperty(to, EnhancedInputMappingContext.PropertyName.Bindings, dest, to.Bindings);
         if (retarget)
             foreach (var m in moving)
                 if (m != null && m.Action != targetAction)
-                {
-                    undo.AddDoProperty(m, ActionBinding.PropertyName.Action, targetAction);
-                    undo.AddUndoProperty(m, ActionBinding.PropertyName.Action, m.Action);
-                }
-        if (from != to)
-        {
-            undo.AddDoMethod(this, MethodName.SaveContext, toPath);
-            undo.AddUndoMethod(this, MethodName.SaveContext, toPath);
-        }
-        undo.AddDoMethod(this, MethodName.SaveContext, fromPath);
-        undo.AddUndoMethod(this, MethodName.SaveContext, fromPath);
+                    undo.SetProperty(m, ActionBinding.PropertyName.Action, targetAction, m.Action);
+        if (from != to) undo.CallAfter(this, MethodName.SaveContext, toPath);
+        undo.CallAfter(this, MethodName.SaveContext, fromPath);
 
         _selectedPath = toPath;
         _groupSelected = !joinGroup;
