@@ -3,9 +3,15 @@
 All notable changes to Godot Enhanced Input are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); 0.x releases may change the API.
 
-## [Unreleased] — Phase 7: public API cleanup before beta
+## [1.0.0-alpha.5] — Pre-beta API cleanup, audit fixes and new modifiers and triggers
 
-Breaking changes made before the API freeze, from the pre-beta API review.
+Breaking changes made before the API freeze, from the pre-beta API review (Phase 7): context operations that end every
+holder's activation are named `Force*`, haptics target an `InputDeviceInfo` and hand out `HapticHandle`s, the extension
+memory contract is the custom state, modifiers have one `Apply` signature, and every public type has an API tier
+([docs](docs/api-tiers.md)). Also from a pre-beta audit: GDScript parity for every GDScript-facing class, a round of bug
+fixes, about 1,300 more tests (2,980 in all), new modifier and trigger features, a rebind capture handle, the
+**Single Player** route preset, and sample games in [`samples/`](samples/README.md). Godot 4.8 (.NET edition) is still
+the minimum.
 
 ### Changed
 - **Breaking:** the context operations that end an activation for every holder say so in their names: `InputUser.RemoveContext` is now `ForceRemoveContext`, `ClearContexts` is `ClearAllContexts`, and `SwitchContext(context, context)` is `ForceSwitchContext`. `SwitchContext(handle, context)`, which replaces only that handle's hold, keeps its name. GDScript: `force_remove_context`, `clear_all_contexts`, `force_switch_context(from, to)`; `switch_context(handle, to)` now takes only a handle. Generated context wrappers: `Deactivate(user)` is now `ForceDeactivate(user)`.
@@ -33,6 +39,7 @@ Breaking changes made before the API freeze, from the pre-beta API review.
 - **Breaking:** `InputUserNode.Route` defaults to the new **Single Player** preset: the game window's keyboard, mouse and touch plus every pad no other route claims (`Devices`, Any Joypad by default). Before, the default was **Main Window**, which has no pads, so the getting-started gamepad bindings did nothing. Choose **Main Window** to keep the old behavior. The other values keep their numbers in saved scenes.
 
 ### Added
+- Sample games in [`samples/`](samples/README.md), written against the public API the way a project would use it, each with headless tests that play it through real engine frames: a platformer in C# and in GDScript, couch co-op with press-to-join and one menu per player, a GDScript controls screen with a rebinding session, a touch kart with virtual controls and haptics, and a brawler with a custom trigger and modifier and a recorded replay.
 - `SensitivityModifier.SettingX` and `SettingY`: separate horizontal and vertical sensitivity settings, times the main `Setting`.
 - `QuantizeModifier.StickyDegrees` (directions) and `AxisMargin` (dominant axis): the last direction or axis is kept until the stick is clearly past the border, so a stick held near a diagonal no longer flickers between two.
 - `PulseTrigger.MinIntervalSeconds` and `SpeedUpSeconds`: repeats that speed up the longer the input is held.
