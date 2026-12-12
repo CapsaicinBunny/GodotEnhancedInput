@@ -231,7 +231,7 @@ Each in a throwaway branch, expected to turn the named check red:
 | Release addon | tag push or by hand; no verification | the same triggers; publishes only after verification (F2) |
 | Weekly verification (new) | — | Mondays 05:00 UTC; by hand |
 | Clean up Actions (new) | — | by hand only |
-| Draft guard (new) | — | PR into main opened, reopened or marked ready for review (not drafts) |
+| Draft guard (new) | — | whenever CI starts for a pull request into main |
 
 **Clean up Actions** (`cleanup-actions.yml`, script `.github/scripts/Remove-ActionsRuns.ps1`) deletes finished
 workflow runs with their logs and artifacts. By default it deletes every finished run except those holding stored
@@ -315,16 +315,17 @@ Applying it is a repository setting, done by the owner:
 Every pull request starts as a draft, and only a repository admin takes it out of draft. GitHub has no setting for
 either, so `draft-guard.yml` enforces it on the pull requests themselves and changes no other workflow. When a pull
 request is opened ready, reopened ready or marked ready by someone without admin permission (collaborators with write
-access included), it is converted back to a draft, with a comment saying why. Who made it ready: the sender of
-"ready for review", the author of a pull request opened ready, and for a reopened one the last "ready for review" in
-its timeline. It runs on `pull_request_target` (a write token, also for forks) and never checks out or runs the pull
-request's code. The one zizmor finding this raises is ignored in the file with that reason.
+access included), it is converted back to a draft, with a comment saying why. Who made it ready: the last "ready for
+review" in its timeline, or the author when it was opened ready. It runs as a `workflow_run` whenever CI starts for a
+pull request (a write token from main, also for forks) and never checks out or runs the pull request's code; the one
+zizmor finding this raises is ignored in the file with that reason. It first used `pull_request_target`, which GitHub
+blocks by default in public repositories since 2 December 2026 (every run ended in "startup failure").
 
 Converting a pull request to a draft may not be allowed with `GITHUB_TOKEN`. When it is refused, the pull request is
 closed instead, with a comment asking to open it again as a draft, so it is never left ready for review. To convert
 rather than close, add the `DRAFT_GUARD_TOKEN` secret: a fine-grained token with Pull requests: read and write on this
-repository only. Dependabot's pull requests run without secrets and may get a read-only token, which can neither
-convert nor close: the run then fails, so an admin sees it.
+repository only. Dependabot's pull requests are left alone: GitHub cannot open them as drafts, and the guard gets a
+read-only token for them.
 
 ### Release gate (F2, F7, F16)
 

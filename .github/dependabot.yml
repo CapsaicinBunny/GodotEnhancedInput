@@ -5,7 +5,11 @@
 #   .github/actions/setup-godot, the .NET SDK in .github/actions/setup-dotnet): update those by hand.
 # - NuGet: the test project's packages and both lock files. Godot itself (Godot.NET.Sdk, GodotSharp, 2dog) is not
 #   updated here: moving Godot is a deliberate change that also updates setup-godot, the 2dog version and the docs.
-#   FluentAssertions stays below 8: version 8 changed to a commercial licence.
+#   FluentAssertions stays below 8: version 8 changed to a commercial licence. xunit.v3 keeps the major version 2dog.xunit
+#   is built for (2dog.xunit 4.8.0.233 needs xunit 3: with xunit 4 its bundled sources no longer build), so a new
+#   xunit major comes with the 2dog update, by hand.
+# - Minor and patch updates come as one grouped pull request; each major update gets its own, so one breaking update
+#   does not hold back the others.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -35,8 +39,11 @@ updates:
       - dependency-name: 2dog.*
       - dependency-name: FluentAssertions
         versions: [ ">= 8.0.0" ]
+      - dependency-name: xunit.v3*
+        update-types: [ "version-update:semver-major" ]
     groups:
       test-packages:
         patterns: [ "*" ]
+        update-types: [ minor, patch ]
     commit-message:
       prefix: deps
