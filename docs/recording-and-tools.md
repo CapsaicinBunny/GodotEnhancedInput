@@ -60,6 +60,64 @@ user.recording.replay_file(PATH)
 
 The file is compact JSON: one entry per tick with its time step and inputs.
 
+## Testing gameplay input
+
+`InputTester` gives a test deterministic input. It has a host of its own, ticked by hand in fixed steps
+(`StepSeconds`, 1/60 by default), and one user that receives only what the test gives it. Nothing reaches it from the
+real keyboard or pads, and nothing depends on the wall clock: the user's clock is the tester's own, moved on only by
+the steps ticked, so the same calls give the same actions, event timestamps and recordings on every run. The tester's
+host is not the main host, so nothing it does reaches Godot's InputMap (an action's `MirrorToInputMap` is ignored),
+and several testers run side by side without touching each other or the game's own host.
+
+# [C#](#tab/csharp)
+
+```csharp
+using var tester = new InputTester(config);   // the configuration's startup contexts are active
+tester.Press(Key.C).TickFor(0.6);
+Assert.True(tester.User.IsTriggered(chargeAttack));
+tester.Release(Key.C).Tap(Key.Space);
+
+var wheel = tester.AddDevice("wheel", "Test Wheel");
+tester.SetControl(wheel, "steering", -0.5f).Tick();
+```
+
+# [GDScript](#tab/gdscript)
+
+```gdscript
+var tester := InputTester.new()
+tester.load_configuration(config)
+tester.press_key(KEY_C)
+tester.tick_for(0.6)
+assert(tester.get_user().is_triggered(&"charge_attack"))
+tester.close()
+```
+
+---
+
+- **Keys, mouse and pads**: `Press` / `Release` (a `Key`, a `MouseButton`, or a `JoyButton` and a pad), `Tap(key)`,
+  `SetAxis(axis, value, pad)`, `MoveMouse(relative)` and `Feed(event)` for any other event.
+- **Virtual devices**: `AddDevice(type, name, guid)` connects one of a backend of the tester's own, `SetControl(device,
+  control, value)` sets a control (`@type:control` sources read it), `RemoveDevice(device)` unplugs it.
+- **Values**: inject them on the user (`tester.User.Inject(action, value)`), as in a game.
+- **Time**: `Tick(n)` and `TickFor(seconds)` step it. Changes made between two ticks all count from the start of the
+  next tick, so a press and release fed together are a tap; tick between them to hold. A negative count, or a time
+  that is negative, not a number or infinite, throws. Each tick stands for one rendered frame with one physics step:
+  the user's `Process` and `Physics` views are published after it.
+- `Close()` (or disposing it) frees the host; from a callback during a tick, once that tick returns. For a user of the game's own host, drive it with `user.Feed`,
+  `user.Inject` and a [recording](#recording-and-replay).
+
+### Frame captures
+
+`user.CaptureFrame()` (GDScript `user.capture_frame()`) returns an `InputFrameCapture`: an immutable copy of the whole
+frame as of the latest completed tick, with its `Tick`, `InputTime`, `Delta` and an `ActionSnapshot` per action (`GetState(action)`,
+`Actions`, `ToText()`). Later ticks never change it, and its lists are read-only. It is taken between ticks: from a
+callback during a tick, when the frame is only partly evaluated, it throws (GDScript: null and an error). With `tester.CaptureEveryTick`, the tester keeps one per tick in
+`Captures`, to assert over time or compare two runs.
+
+A capture is opt-in and allocates; the ordinary reads (`IsTriggered`, `Read`, a frame's `WasPressed`…) do not and
+need none of it. It records what the actions were and does not restore them: a game that rolls back keeps its own
+state, and replays input (a recording) to reach the same actions again.
+
 ## Inspecting and replaying captured sessions
 
 `RecordingInspector` reads a recording without playing it:
