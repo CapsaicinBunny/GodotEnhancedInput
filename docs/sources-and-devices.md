@@ -265,7 +265,9 @@ Hardware Godot does not expose as a joypad can be added with an `InputBackend`: 
 `Poll(delta)` (and `Rumble` if the device has motors), call `AddDevice(type, index, name, guid)` /
 `RemoveDevice(type, index)` when devices come and go and `SetControl(type, index, control, value)`
 when they change. Bind its controls with
-`DeviceControl` sources (`@wheel:steering`). Register it with `EnhancedInput.AddBackend`.
+`DeviceControl` sources (`@wheel:steering`). Register it with `EnhancedInput.AddBackend`. [Writing a
+backend](backends.md) is the contract: threads (`Post` for a backend's own threads), hardware timestamps, units,
+device ids, features, discovery and teardown.
 
 ### XR
 
