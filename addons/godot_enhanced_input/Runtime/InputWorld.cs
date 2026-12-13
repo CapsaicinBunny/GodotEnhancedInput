@@ -5,7 +5,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>Where a user is in its life: one way, Open → Closing → Closed (api-proposal.md §2.3).</summary>
+/// <summary>Where a user is in its life: one way, Open → Closing → Closed.</summary>
 internal enum UserLifecycle
 {
     Open,
@@ -30,8 +30,8 @@ internal sealed class UserState
     public EnhancedInput Host;
 
     /// <summary>
-    /// The user's runtime while it is open: for now a player of today's runtime, ticked by the host but not one of its
-    /// players (indices, joining and routing of players never see it). Null once the user is closed.
+    /// The user's runtime while it is open: for now a user of today's runtime, ticked by the host but not one of its
+    /// users (indices, joining and routing of users never see it). Null once the user is closed.
     /// </summary>
     public InputPlayer Runtime;
 

@@ -34,7 +34,7 @@ public struct ForceFeedback
     /// <summary>A typical self-centring wheel.</summary>
     public static ForceFeedback Centering(float spring = 0.5f, float damper = 0.2f) => new() { Spring = spring, Damper = damper };
 
-    /// <summary>Scaled by a strength (the player's vibration/force setting).</summary>
+    /// <summary>Scaled by a strength (the user's vibration/force setting).</summary>
     public ForceFeedback Scaled(float k) => new()
     {
         Constant = Constant * k, Spring = Spring * k, Damper = Damper * k, Friction = Friction * k, Center = Center, Jolt = Jolt * k,
@@ -54,7 +54,7 @@ internal partial class InputPlayer
     public string ForceFeedbackStrengthSetting { get; set; } = "force_feedback_strength";
 
     /// <summary>
-    /// Sets the force feedback of this player's wheels: backend devices it owns (through
+    /// Sets the force feedback of this user's wheels: backend devices it owns (through
     /// <see cref="InputBackend.SetForceFeedback"/>) and joypads (when <see cref="HapticsOutput"/> also
     /// implements <see cref="IForceFeedbackOutput"/>). Call it whenever the forces change (e.g. every
     /// physics step while driving); pass <see cref="ForceFeedback.None"/> to release the wheel.
@@ -92,6 +92,6 @@ internal partial class InputPlayer
         return sent;
     }
 
-    /// <summary>The player's force-feedback strength setting, 0…2.</summary>
+    /// <summary>The user's force-feedback strength setting, 0…2.</summary>
     private float ForceScale => Mathf.Clamp((float)Profile.GetSetting(ForceFeedbackStrengthSetting, 1.0), 0f, 2f);
 }

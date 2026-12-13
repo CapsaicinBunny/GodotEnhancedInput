@@ -3,8 +3,8 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// True while a player setting is on (a flag) or within a range: "precision mode on" (an accessibility option),
-/// "sensitivity at least 1.5". See <see cref="InputPlayer.GetSetting"/>.
+/// True while a user setting is on (a flag) or within a range: "precision mode on" (an accessibility option),
+/// "sensitivity at least 1.5". See <see cref="InputUserSettings.GetValue"/>.
 /// </summary>
 [Tool]
 [BuiltInStage]

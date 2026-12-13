@@ -53,9 +53,9 @@ public static class ConditionGraph
 
 /// <summary>
 /// Stops a walk through conditions from entering the same condition again while it is still inside it, for the same
-/// question: the same player and action when asking, the same list when collecting actions. It is a stack of what is
+/// question: the same user and action when asking, the same list when collecting actions. It is a stack of what is
 /// being walked, by reference, so it allocates nothing after first use. A shared condition asked again for another
-/// action (a rule reading another action whose trigger shares it) is not a repeat: the player orders actions itself.
+/// action (a rule reading another action whose trigger shares it) is not a repeat: the user orders actions itself.
 /// </summary>
 internal static class ConditionGuard
 {

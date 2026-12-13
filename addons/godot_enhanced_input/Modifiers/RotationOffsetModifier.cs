@@ -4,8 +4,8 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// Turns a quaternion by a fixed offset — for a controller's grip angle, a sensor mounted sideways, or a
-/// player's "recenter" (store the inverse of the rest pose as the offset, e.g. from a player setting).
-/// The offset is given as Euler angles in degrees, or read from three player settings when
+/// user's "recenter" (store the inverse of the rest pose as the offset, e.g. from a user setting).
+/// The offset is given as Euler angles in degrees, or read from three user settings when
 /// <see cref="SettingPrefix"/> is set ("&lt;prefix&gt;_x", "_y", "_z", in degrees).
 /// </summary>
 [Tool]
@@ -18,7 +18,7 @@ public partial class RotationOffsetModifier : InputModifier
     /// <summary>Apply the offset in the rotation's own frame (after it) instead of before it.</summary>
     [Export] public bool Local { get; set; } = true;
 
-    /// <summary>Optional player settings prefix for the offset (replaces <see cref="OffsetDegrees"/> when set).</summary>
+    /// <summary>Optional user settings prefix for the offset (replaces <see cref="OffsetDegrees"/> when set).</summary>
     [Export] public string SettingPrefix { get; set; } = string.Empty;
 
     /// <inheritdoc/>

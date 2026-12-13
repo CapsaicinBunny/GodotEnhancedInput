@@ -24,7 +24,7 @@ public enum BindingOverrideFields
     Groups = 1 << 5,
     /// <summary>The controllers it works on (<see cref="ActionBinding.Controllers"/>).</summary>
     Controllers = 1 << 6,
-    /// <summary>The slot players rebind it by (<see cref="ActionBinding.RebindId"/>): a layout can keep its rebinds apart.</summary>
+    /// <summary>The slot users rebind it by (<see cref="ActionBinding.RebindId"/>): a layout can keep its rebinds apart.</summary>
     RebindId = 1 << 7,
 }
 
@@ -65,7 +65,7 @@ public partial class BindingLayoutOverride : Resource
     /// <summary>The controllers it works on in the layout (when overridden; none: every controller).</summary>
     [Export] public ControllerFamilies Controllers { get; set; } = ControllerFamilies.None;
 
-    /// <summary>The slot players rebind it by in the layout (when overridden; empty: not rebindable there).</summary>
+    /// <summary>The slot users rebind it by in the layout (when overridden; empty: not rebindable there).</summary>
     [Export] public string RebindId { get; set; } = string.Empty;
 
     /// <summary>Whether it overrides a property.</summary>

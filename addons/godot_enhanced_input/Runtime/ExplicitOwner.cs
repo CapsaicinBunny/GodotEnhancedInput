@@ -1,6 +1,6 @@
 namespace GodotEnhancedInput;
 
-/// <summary>Who owns a structured action whose ownership is <see cref="BindingOwnership.Explicit"/> (api-proposal.md §2.6).</summary>
+/// <summary>Who owns a structured action whose ownership is <see cref="BindingOwnership.Explicit"/>.</summary>
 public enum ExplicitOwnerKind
 {
     /// <summary>No owner is selected: no binding gives the action a value, and injected input neither.</summary>

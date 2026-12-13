@@ -48,7 +48,7 @@ public sealed class InputControlDescriptor
     /// <summary>The largest value per component.</summary>
     public float Maximum { get; }
 
-    /// <summary>Whether players should be offered it when rebinding.</summary>
+    /// <summary>Whether users should be offered it when rebinding.</summary>
     public bool IsRebindable { get; }
 
     /// <summary>Whether it moves on its own (sticks at rest, sensors): capture should ignore small changes.</summary>

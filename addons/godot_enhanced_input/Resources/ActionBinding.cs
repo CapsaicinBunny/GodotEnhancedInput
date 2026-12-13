@@ -92,7 +92,7 @@ public partial class ActionBinding : Resource
 
     /// <summary>
     /// Binding groups this binding belongs to ("keyboard_mouse", "gamepad", "touch", "left_handed"…).
-    /// When the player has an active <see cref="InputControlScheme"/>, a binding with groups is evaluated only if
+    /// When the user has an active <see cref="InputControlScheme"/>, a binding with groups is evaluated only if
     /// the mode turns one of them on. Empty: always evaluated.
     /// </summary>
     [Export] public string[] Groups { get; set; } = System.Array.Empty<string>();
@@ -193,7 +193,7 @@ public partial class ActionBinding : Resource
     }
 
     /// <summary>
-    /// Makes the binding rebindable: a player's profile can replace its source under this id. Bindings
+    /// Makes the binding rebindable: a user's profile can replace its source under this id. Bindings
     /// in different contexts that share an id are rebound together. Empty: the binding is fixed.
     /// </summary>
     [ExportGroup("Rebinding")]

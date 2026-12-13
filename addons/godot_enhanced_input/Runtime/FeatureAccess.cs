@@ -4,8 +4,8 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// The one way a user's feature object reaches the user (api-proposal.md §2.3, "One lifecycle contract for every
-/// feature object"). Each feature holds one, and none implements its own lookup, lifetime checks or error handling:
+/// The one way a user's feature object reaches the user: one lifecycle contract for every
+/// feature object. Each feature holds one, and none implements its own lookup, lifetime checks or error handling:
 /// <list type="bullet">
 /// <item>A feature is a handle over the user's state, never over the runtime: keeping one past close keeps nothing
 /// alive and never reaches a later user of the same slot.</item>

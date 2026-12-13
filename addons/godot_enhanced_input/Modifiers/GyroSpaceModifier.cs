@@ -25,7 +25,7 @@ public enum GyroAimSpace
 
 /// <summary>
 /// Turns a gyroscope's angular velocity (a 3D value in the device's axes, radians per second) into aim: X the yaw rate,
-/// Y the pitch rate, Z the roll rate, in the space <see cref="Space"/> names. World and Player need the device's
+/// Y the pitch rate, Z the roll rate, in the space <see cref="Space"/> names. World and User need the device's
 /// gravity: another action (<see cref="Gravity"/>, a 3D value pointing down in the same axes — an accelerometer or a
 /// gravity sensor, best smoothed). Without a gravity reading (no action, or a zero value) it falls back to Local. Put it
 /// after <see cref="GyroCalibrationModifier"/> and before the sensitivity.
@@ -37,7 +37,7 @@ public partial class GyroSpaceModifier : InputModifier
     /// <summary>The space yaw and pitch are measured in.</summary>
     [Export] public GyroAimSpace Space { get; set; } = GyroAimSpace.Player;
 
-    /// <summary>The device's gravity (World and Player): a 3D action pointing down in the gyroscope's axes.</summary>
+    /// <summary>The device's gravity (World and User): a 3D action pointing down in the gyroscope's axes.</summary>
     [Help("World and Player: an action giving the device's gravity (pointing down, in the gyroscope's axes). Without one, Local.")]
     [Export] public EnhancedInputAction Gravity { get; set; }
 

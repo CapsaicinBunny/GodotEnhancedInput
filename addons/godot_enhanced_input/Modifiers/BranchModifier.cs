@@ -10,9 +10,9 @@ public enum BranchCondition
     ActionTriggered,
     /// <summary>Whether <see cref="BranchModifier.Action"/> (an Enum action) has the option <see cref="BranchModifier.Option"/> (its id).</summary>
     ActionOption,
-    /// <summary>Whether the player's setting <see cref="BranchModifier.Setting"/> is on (not zero).</summary>
+    /// <summary>Whether the user's setting <see cref="BranchModifier.Setting"/> is on (not zero).</summary>
     Setting,
-    /// <summary>Whether the player's active control scheme is <see cref="BranchModifier.ControlScheme"/> (its id).</summary>
+    /// <summary>Whether the user's active control scheme is <see cref="BranchModifier.ControlScheme"/> (its id).</summary>
     ControlScheme,
     /// <summary>
     /// Which option <see cref="BranchModifier.Action"/> (an Enum action) has: the <see cref="BranchModifier.Cases"/> entry for
@@ -30,7 +30,7 @@ public enum BranchMix
     Switch,
     /// <summary>
     /// Runs <see cref="BranchModifier.Then"/> and <see cref="BranchModifier.Else"/> and mixes them by a weight (0 gives Else's
-    /// result, 1 Then's): another action's strength, a fixed weight, or a player setting.
+    /// result, 1 Then's): another action's strength, a fixed weight, or a user setting.
     /// </summary>
     Blend,
 }
@@ -42,16 +42,16 @@ public enum BranchWeight
     Action,
     /// <summary><see cref="BranchModifier.Weight"/>.</summary>
     Fixed,
-    /// <summary>The player's setting <see cref="BranchModifier.Setting"/> (0…1): a slider in an options menu.</summary>
+    /// <summary>The user's setting <see cref="BranchModifier.Setting"/> (0…1): a slider in an options menu.</summary>
     Setting,
 }
 
 /// <summary>
 /// Runs one of several modifier chains as a condition holds — <see cref="Then"/> or <see cref="Else"/> by another action
-/// triggered, an Enum action on an option, a player setting on, an input mode active, any <see cref="InputCondition"/>; or one of <see cref="Cases"/> by an
+/// triggered, an Enum action on an option, a user setting on, an input mode active, any <see cref="InputCondition"/>; or one of <see cref="Cases"/> by an
 /// Enum action's option — or blends <see cref="Then"/> and <see cref="Else"/> by a weight (another action's strength, a
 /// fixed number, a setting). An empty chain passes the value through. Each chain keeps its own memory per binding and
-/// player; a chain not chosen is not run.
+/// user; a chain not chosen is not run.
 /// </summary>
 [Tool]
 [BuiltInStage]
@@ -76,7 +76,7 @@ public partial class BranchModifier : InputModifier
     [Export] public string Option { get; set; } = string.Empty;
 
     /// <summary>
-    /// The player setting that must be on (Setting condition: a yes/no setting such as "invert_look"), or that gives the
+    /// The user setting that must be on (Setting condition: a yes/no setting such as "invert_look"), or that gives the
     /// blend weight (Blend from Setting: 0…1).
     /// </summary>
     [Export] public string Setting { get; set; } = string.Empty;

@@ -40,6 +40,7 @@ load. Godot 4.8 (.NET edition) is still the minimum.
 - `ApiTiers.Of(MemberInfo)` and `ApiTiers.IsClassified(Type)`.
 
 ### Fixed
+- Public doc comments no longer link to the internal player type or cite the design proposal's section numbers, and say "user" for the user API's concept: 28 links now point at the user API that does the job (`InputUserSettings.GetValue`, `InputUserView.BasisOverride`, `InputUserLayouts.Set`…).
 - The concepts page no longer says that pushing an active context again changes its priority: it shares the activation and keeps the priority (`SetContextPriority` changes it).
 
 ## [1.0.0-alpha.5] — Pre-beta API cleanup, audit fixes and new modifiers and triggers

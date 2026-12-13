@@ -4,7 +4,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// An optional adapter (api-proposal.md §6): joining as a game policy. While it is in the tree it listens to its host's
+/// An optional adapter: joining as a game policy. While it is in the tree it listens to its host's
 /// <see cref="EnhancedInput.UnclaimedDeviceUsed"/>, and a button pressed on a joypad that no route claims or selects
 /// creates a user for that joypad (<c>InputRoute.ForDevices(device)</c>), up to <see cref="MaxUsers"/> of its users
 /// open at once. The joining press reaches no user (§2.2 rule 6), unless <see cref="ConsumeJoinPress"/> is off: then

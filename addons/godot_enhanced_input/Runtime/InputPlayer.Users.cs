@@ -41,7 +41,7 @@ internal partial class InputPlayer
     /// </summary>
     internal List<InputDeviceInfo> UserOwnedDevices;
 
-    /// <summary>A user's explicit owner: a binding address, the injected input, or none (api-proposal.md §2.6).</summary>
+    /// <summary>A user's explicit owner: a binding address, the injected input, or none.</summary>
     internal void SetExplicitOwner(EnhancedInputAction action, BindingAddress address, bool injection)
     {
         var state = GetOrCreateState(action);

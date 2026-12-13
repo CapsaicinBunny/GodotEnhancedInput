@@ -4,7 +4,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>Why a claim cannot be made (api-proposal.md §2.2 rules 1, 2 and 4).</summary>
+/// <summary>Why a claim cannot be made.</summary>
 public enum InputRouteConflictReason
 {
     /// <summary>Another user claims the device or window exclusively.</summary>

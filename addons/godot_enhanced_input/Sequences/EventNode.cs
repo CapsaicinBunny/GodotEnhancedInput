@@ -5,13 +5,13 @@ namespace GodotEnhancedInput;
 /// <summary>What an <see cref="EventNode"/> does when the sequence reaches it.</summary>
 public enum SequenceEventKind
 {
-    /// <summary>Raises a named event the game listens to (<see cref="InputPlayer.SequenceEventRaised"/>, the <c>SequenceEvent</c> signal).</summary>
+    /// <summary>Raises a named event the game listens to (<see cref="InputUser.SequenceEventRaised"/>, the <c>SequenceEvent</c> signal).</summary>
     Event,
     /// <summary>Fires another action (as if pressed for one step; it is seen on the next frame).</summary>
     FireAction,
-    /// <summary>Plays a haptic effect on the player's devices.</summary>
+    /// <summary>Plays a haptic effect on the user's devices.</summary>
     Haptic,
-    /// <summary>Sets a variable: a player setting (<see cref="EventNode.Variable"/>) that conditions and rules can read.</summary>
+    /// <summary>Sets a variable: a user setting (<see cref="EventNode.Variable"/>) that conditions and rules can read.</summary>
     SetVariable,
 }
 
@@ -42,7 +42,7 @@ public partial class EventNode : SequenceNode, IEventEffect
     [Help("How strongly to play the effect (0…1).")]
     [Export(PropertyHint.Range, "0,1,0.01")] public float Strength { get; set; } = 1f;
 
-    /// <summary>The variable to set (<see cref="SequenceEventKind.SetVariable"/>): a player setting's name.</summary>
+    /// <summary>The variable to set (<see cref="SequenceEventKind.SetVariable"/>): a user setting's name.</summary>
     [Help("The variable to set: a player setting, which Setting conditions and rules (setting(), flag()) read.")]
     [Export] public string Variable { get; set; } = string.Empty;
 

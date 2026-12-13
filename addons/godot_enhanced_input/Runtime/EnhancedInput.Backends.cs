@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// <summary>Backends: hardware Godot does not expose as joypads, with persistent device ids and runtime indices.</summary>
 public partial class EnhancedInput
 {
-    /// <summary>Adds a backend; it is polled every tick before the players.</summary>
+    /// <summary>Adds a backend; it is polled every tick before the users.</summary>
     public void AddBackend(InputBackend backend)
     {
         if (backend == null || _backends.Contains(backend)) return;

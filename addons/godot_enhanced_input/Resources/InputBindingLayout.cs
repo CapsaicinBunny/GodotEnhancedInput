@@ -44,10 +44,10 @@ public readonly struct ResolvedBinding
     /// <summary>The controllers it works on (none: every controller).</summary>
     public ControllerFamilies Controllers { get; init; }
 
-    /// <summary>The slot players rebind it by (empty: not rebindable).</summary>
+    /// <summary>The slot users rebind it by (empty: not rebindable).</summary>
     public string RebindId { get; init; }
 
-    /// <summary>Whether players can rebind it (it has a rebind id).</summary>
+    /// <summary>Whether users can rebind it (it has a rebind id).</summary>
     public bool IsRebindable => !string.IsNullOrEmpty(RebindId);
 
     /// <summary>The properties the layout itself overrides.</summary>
@@ -108,8 +108,8 @@ public sealed class LayoutIssue
 
 /// <summary>
 /// An alternate binding layout ("Southpaw", "Bumper jumper", an accessibility layout): sparse overrides of the
-/// configuration's bindings, and bindings of its own, that a player switches to with
-/// <see cref="InputPlayer.SetLayout(string)"/>. Actions and contexts are shared by every layout; a layout changes
+/// configuration's bindings, and bindings of its own, that a user switches to with
+/// <see cref="InputUserLayouts.Set(string)"/>. Actions and contexts are shared by every layout; a layout changes
 /// bindings — what they read, their modifiers and triggers (sequences included), whether they are used, their
 /// glyph, input modes, controllers and rebind slot — and the actions' own settings (their modifiers, triggers,
 /// events and how their bindings add up, <see cref="Actions"/>), never what an action is or what gameplay code
@@ -119,8 +119,8 @@ public sealed class LayoutIssue
 /// (<see cref="EnhancedInputConfig.Layouts"/>). Bindings are matched by <see cref="ActionBinding.Id"/>, which
 /// <see cref="ActionBinding.EnsureId"/> pins when a layout first overrides one.
 /// <code>
-/// player.SetLayout("southpaw");
-/// player.ResetLayout();          // back to the base bindings
+/// user.SetLayout("southpaw");
+/// user.ResetLayout();          // back to the base bindings
 /// </code>
 /// </summary>
 [Tool]
@@ -130,7 +130,7 @@ public partial class InputBindingLayout : Resource
     /// <summary>The longest chain of parents followed (a cycle stops there).</summary>
     internal const int MaxDepth = 32;
 
-    /// <summary>Stable identifier ("southpaw"): what <see cref="InputPlayer.SetLayout(string)"/> and saved settings use.</summary>
+    /// <summary>Stable identifier ("southpaw"): what <see cref="InputUserLayouts.Set(string)"/> and saved settings use.</summary>
     [Export] public string Id { get; set; } = string.Empty;
 
     /// <summary>The name shown in menus (falls back to <see cref="Id"/>).</summary>
@@ -148,10 +148,10 @@ public partial class InputBindingLayout : Resource
     /// <summary>What it changes of actions themselves (their own modifiers, triggers, events, accumulation).</summary>
     [Export] public Array<ActionLayoutOverride> Actions { get; set; } = new();
 
-    /// <summary>Goes up whenever the layout is changed through its methods (players compile it again).</summary>
+    /// <summary>Goes up whenever the layout is changed through its methods (users compile it again).</summary>
     internal int Version { get; private set; }
 
-    /// <summary>Tells players using this layout (or one inheriting from it) that it was changed in place.</summary>
+    /// <summary>Tells users using this layout (or one inheriting from it) that it was changed in place.</summary>
     public void NotifyChanged() => Version++;
 
     /// <summary>The name shown in menus.</summary>
@@ -211,7 +211,7 @@ public partial class InputBindingLayout : Resource
 
     /// <summary>
     /// Changes whenever this layout or one it inherits from changes (its version, its parent, how many
-    /// overrides it has): what a player compares to know its bindings must be compiled again.
+    /// overrides it has): what a user compares to know its bindings must be compiled again.
     /// </summary>
     internal long Signature
     {
@@ -573,7 +573,7 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>
-    /// Overrides the slot players rebind a binding by in this layout: another id keeps this layout's rebinds apart
+    /// Overrides the slot users rebind a binding by in this layout: another id keeps this layout's rebinds apart
     /// from the base's; empty makes it not rebindable here.
     /// </summary>
     public void SetRebindId(EnhancedInputMappingContext context, ActionBinding binding, string rebindId)

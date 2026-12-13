@@ -5,7 +5,7 @@ using Godot.Collections;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Something a player wants to do — "Jump", "Move", "Look" — with the shape of its value.
+/// Something a user wants to do — "Jump", "Move", "Look" — with the shape of its value.
 /// Gameplay code reads actions, never keys. Actions are compared by resource identity: two
 /// resources with the same name are two different actions.
 /// </summary>
@@ -57,7 +57,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
     [Export] public string MirrorToInputMap { get; set; } = string.Empty;
 
     /// <summary>
-    /// Input buffering (<see cref="InputPlayer.TryConsumeBufferedTrigger"/>): keep a buffered press when the action is
+    /// Input buffering (<see cref="InputUser.TryConsumeBufferedTrigger"/>): keep a buffered press when the action is
     /// cut off (its context removed, the action disabled, focus lost…). Off by default: a cut-off forgets it.
     /// </summary>
     [Export] public bool KeepBufferedWhenCanceled { get; set; }

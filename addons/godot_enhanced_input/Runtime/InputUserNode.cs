@@ -7,17 +7,17 @@ namespace GodotEnhancedInput;
 /// <summary>Where the events of an <see cref="InputUserNode"/>'s user come from.</summary>
 /// <remarks>
 /// Each value is a setup preset over the same routes (<see cref="InputRoute"/>): <see cref="SinglePlayer"/> for a game
-/// with one player, <see cref="Devices"/> (one node per player, <see cref="DeviceFilter.UnclaimedJoypads"/> or devices
+/// with one user, <see cref="Devices"/> (one node per user, <see cref="DeviceFilter.UnclaimedJoypads"/> or devices
 /// assigned in code) for local multiplayer, <see cref="ParentWindow"/> for a window or tool of its own, and
 /// <see cref="Manual"/> for AI, tests and replays. The values are stored in scenes by number: never renumber them.
 /// </remarks>
 public enum InputUserNodeRoute
 {
     /// <summary>
-    /// One player (the default): the host's window (keyboard, mouse, touch and pen) plus every pad that no other route
+    /// One user (the default): the host's window (keyboard, mouse, touch and pen) plus every pad that no other route
     /// claims or selects, the devices <see cref="InputUserNode.Devices"/> selects (<see cref="DeviceFilter.AnyJoypad"/> by
     /// default). Its filter yields to every other route's (<see cref="DeviceFilter.UnclaimedJoypads"/> included) and
-    /// conflicts with none, so a player node next to it gets its pads.
+    /// conflicts with none, so a user node next to it gets its pads.
     /// </summary>
     SinglePlayer = 4,
     /// <summary>The host's window only: keyboard, mouse and touch of the game window (<see cref="InputRoute.ForWindow"/>), no pads.</summary>
@@ -32,7 +32,7 @@ public enum InputUserNodeRoute
 
 /// <summary>
 /// How an adapter keeps a user: by its host and its <see cref="InputUserId"/>, never by a handle, since a handle may be
-/// disposed while its user stays open (api-proposal.md §2.3). <see cref="Get"/> gives the user's current valid handle,
+/// disposed while its user stays open. <see cref="Get"/> gives the user's current valid handle,
 /// or null once it closed. <see cref="IsSet"/> tells a user that closed from no user at all.
 /// </summary>
 internal readonly struct UserRef
@@ -133,7 +133,7 @@ internal sealed class UserTarget
 }
 
 /// <summary>
-/// An optional adapter (api-proposal.md §6): a node that creates an <see cref="InputUser"/> when it enters the tree and
+/// An optional adapter: a node that creates an <see cref="InputUser"/> when it enters the tree and
 /// closes it when it leaves. A single-player game puts one in its main scene and reads <see cref="User"/>; the action
 /// signals of the user are forwarded by the node. Built only on the public API: the same as
 /// <c>EnhancedInput.Instance.CreateUser(route)</c> and <see cref="InputUser.Close"/>.

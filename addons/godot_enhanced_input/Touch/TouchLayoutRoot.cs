@@ -4,10 +4,10 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Holds on-screen controls and lets players arrange them. <see cref="Apply"/> places every child
+/// Holds on-screen controls and lets users arrange them. <see cref="Apply"/> places every child
 /// <see cref="TouchControl"/> named in the <see cref="Layout"/>; <see cref="Capture"/> records the current
 /// arrangement. In <see cref="EditMode"/>, controls stop acting and can be dragged with a finger or the
-/// mouse; <see cref="Capture"/> then stores where they ended up. Save the layout per player with
+/// mouse; <see cref="Capture"/> then stores where they ended up. Save the layout per user with
 /// <see cref="TouchLayout.SaveJson"/>.
 /// </summary>
 [Tool]

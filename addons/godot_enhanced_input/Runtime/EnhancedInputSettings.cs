@@ -15,7 +15,7 @@ public static class EnhancedInputSettings
     /// <summary>The <see cref="EnhancedInputConfig"/> every user loads (empty: none).</summary>
     public const string Config = "enhanced_input/general/config";
 
-    /// <summary>When players are ticked (<see cref="TickMode"/>).</summary>
+    /// <summary>When users are ticked (<see cref="TickMode"/>).</summary>
     public const string Ticking = "enhanced_input/general/tick_mode";
 
     /// <summary>How event intake shares input with the GUI (<see cref="GuiPolicy"/>).</summary>

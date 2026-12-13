@@ -18,8 +18,8 @@ public enum PointerSpace
 /// <summary>
 /// Converts a pointer position in viewport pixels (from <see cref="SourceKind.MousePosition"/> or a
 /// touch position) into another space: normalized or centred viewport coordinates, a rect (a panel,
-/// one half of a split screen), or 2D world coordinates. The viewport is the player's
-/// <see cref="InputPlayer.PointerViewport"/> (by default its own).
+/// one half of a split screen), or 2D world coordinates. The viewport is the user's
+/// <see cref="InputUserView.PointerViewport"/> (by default its own).
 /// </summary>
 [Tool]
 [BuiltInStage]

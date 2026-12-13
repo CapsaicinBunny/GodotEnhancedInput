@@ -3,7 +3,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// Reads a motion sensor from Godot: the handheld device's (<see cref="SourceKey.Handheld"/>) or a joypad's. The player,
+/// Reads a motion sensor from Godot: the handheld device's (<see cref="SourceKey.Handheld"/>) or a joypad's. The user,
 /// the capture and the calibration session read sensors through here.
 /// </summary>
 internal static class MotionSensorReads

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace GodotEnhancedInput;
 
-/// <summary>One dispatched event of an action, as an <see cref="ActionSnapshot.EventLog"/> keeps it (api-proposal.md §2.9).</summary>
+/// <summary>One dispatched event of an action, as an <see cref="ActionSnapshot.EventLog"/> keeps it.</summary>
 public readonly struct ActionEventRecord
 {
     internal ActionEventRecord(ActionEvents @event, double time, InputEndReason? endReason, InputProvenance provenance)
@@ -30,7 +30,7 @@ public readonly struct ActionEventRecord
 }
 
 /// <summary>
-/// An immutable copy of one action's state (api-proposal.md §2.5, §2.9), made by <see cref="InputUser.GetState"/> or a
+/// An immutable copy of one action's state, made by <see cref="InputUser.GetState"/> or a
 /// frame's <see cref="InputFrame.GetState"/>. It owns its data: a retained snapshot never changes. Counts and the event
 /// log cover the latest tick for the user's own snapshot, and the frame for a frame's.
 /// </summary>

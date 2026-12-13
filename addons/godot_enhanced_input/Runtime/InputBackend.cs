@@ -35,7 +35,7 @@ public abstract class InputBackend
     /// </summary>
     public virtual void Detached() { }
 
-    /// <summary>Called every tick before the players are evaluated: read the hardware and write control values.</summary>
+    /// <summary>Called every tick before the users are evaluated: read the hardware and write control values.</summary>
     public virtual void Poll(double delta) { }
 
     // Work handed over by the backend's own threads. Posting is open only while the backend is attached, and the lock
@@ -225,9 +225,9 @@ public abstract class InputBackend
     internal void DropPosted() => EndAttachment();
 
     /// <summary>
-    /// Offered every input event the system receives, before the players see it (once per event): a backend whose
+    /// Offered every input event the system receives, before the users see it (once per event): a backend whose
     /// hardware Godot reports as events (MIDI) writes its controls here. True when the event was this backend's, so the
-    /// players do not get it.
+    /// users do not get it.
     /// </summary>
     public virtual bool HandleEvent(InputEvent @event) => false;
 

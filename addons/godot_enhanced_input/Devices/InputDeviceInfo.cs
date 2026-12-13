@@ -128,7 +128,7 @@ public sealed partial class InputDeviceInfo : RefCounted
     /// </summary>
     public string Id { get; }
 
-    /// <summary>The device family (for prompts and players' device filters).</summary>
+    /// <summary>The device kind (for prompts and users' device filters).</summary>
     public DeviceKind Kind { get; }
 
     /// <summary>Whether the device is a joypad (<see cref="Kind"/> is <see cref="DeviceKind.Joypad"/>).</summary>

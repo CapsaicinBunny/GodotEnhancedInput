@@ -3,14 +3,14 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// True while the player's last used device is of a kind — "using a controller", "on the touchscreen" — and,
+/// True while the user's last used device is of a kind — "using a controller", "on the touchscreen" — and,
 /// optionally, of a controller family ("a DualSense").
 /// </summary>
 [Tool]
 [BuiltInStage]
 public partial class DeviceCondition : InputCondition
 {
-    /// <summary>The kind of device the player must be using.</summary>
+    /// <summary>The kind of device the user must be using.</summary>
     [Help("The kind of device the player must be using (the one used last): Joypad, KeyboardMouse, Touch…")]
     [Export] public DeviceKind Kind { get; set; } = DeviceKind.Joypad;
 

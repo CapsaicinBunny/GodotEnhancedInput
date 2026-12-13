@@ -6,8 +6,8 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// A way of playing — "Keyboard &amp; mouse", "Gamepad", "Touch", "Wheel &amp; pedals", "Flight stick &amp;
 /// throttle" — described by the device kinds it needs and may use, the binding groups it turns on,
-/// and default settings (sensitivities, deadzones) for it. A player has a list of modes and one
-/// active mode; it switches automatically to the mode that fits the device the player last used,
+/// and default settings (sensitivities, deadzones) for it. A user has a list of modes and one
+/// active mode; it switches automatically to the mode that fits the device the user last used,
 /// unless the mode is locked.
 /// </summary>
 [Tool]
@@ -30,7 +30,7 @@ public partial class InputControlScheme : Resource
     [Export] public DeviceKinds RequiredDevices { get; set; }
 
     /// <summary>
-    /// Device roles that must each be present among the devices the player can use — e.g. Wheel and
+    /// Device roles that must each be present among the devices the user can use — e.g. Wheel and
     /// Pedals as two separate devices, or FlightStick and Throttle.
     /// </summary>
     [Export] public DeviceRoles RequiredRoles { get; set; }
@@ -50,7 +50,7 @@ public partial class InputControlScheme : Resource
     /// </summary>
     [Export] public string[] Groups { get; set; } = System.Array.Empty<string>();
 
-    /// <summary>Using one of these device kinds switches an unlocked player to this mode.</summary>
+    /// <summary>Using one of these device kinds switches an unlocked user to this mode.</summary>
     [Export] public DeviceKinds SwitchOn { get; set; }
 
     /// <summary>Default values of settings while this mode is active (a profile setting still wins).</summary>

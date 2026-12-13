@@ -99,7 +99,7 @@ public enum TimeMeasure
 }
 
 /// <summary>
-/// A question about the player's input that is true or false right now: is Aim held, is a gamepad in use, is the
+/// A question about the user's input that is true or false right now: is Aim held, is a gamepad in use, is the
 /// vehicle context active, has Sprint been held for half a second. Conditions are their own resources, separate from
 /// modifiers and triggers, so one condition can be shared: by a <see cref="ConditionTrigger"/> (a chord, a blocker),
 /// by a <see cref="BranchModifier"/> (a different response while aiming), and later by contexts and layers.

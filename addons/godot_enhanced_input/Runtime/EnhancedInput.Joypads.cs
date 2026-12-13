@@ -5,8 +5,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>
 /// Joypads: connection and reconnection, and identity. A pad is recognised by its serial number or its model; a user
-/// whose route claims a pad keeps it while it is missing and gets it back wherever it reconnects (api-proposal.md §2.1,
-/// §2.2 rule 5). A serial-less pad that could be the missing pad of several users is a question the game can answer.
+/// whose route claims a pad keeps it while it is missing and gets it back wherever it reconnects. A serial-less pad that could be the missing pad of several users is a question the game can answer.
 /// </summary>
 public partial class EnhancedInput
 {
