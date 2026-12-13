@@ -275,4 +275,17 @@ public class ModifierTriggerReviewTests
         At(10f).Should().Be(Ongoing);
         At(30f).Should().Be(Triggered);
     }
+
+    [Fact]
+    public void Pulse_Skip_ALongFrameEndingOnABeat_FiresTheNextPulseOneIntervalLater()
+    {
+        // 0.1 s is not exact in binary: 4 s left a remainder a hair under the interval, so the next frame pulsed again.
+        var pulse = new PulseTrigger { IntervalSeconds = 0.1f, MissedPulses = MissedPulses.Skip };
+        var memory = new TriggerMemory();
+        TriggerPhase Hold(double dt) => pulse.Evaluate(new TriggerContext(new Vector3(1f, 0f, 0f), ActionValueKind.Axis1D, dt, memory));
+        Hold(0.016).Should().Be(Triggered, "the press");
+        Hold(4.0).Should().Be(Triggered, "one pulse for the long frame, which ends on a beat");
+        Enumerable.Range(0, 6).Select(_ => Hold(0.016)).ToArray().Should().AllBeEquivalentTo(Ongoing, "the next beat is 0.1 s on");
+        Hold(0.016).Should().Be(Triggered);
+    }
 }
