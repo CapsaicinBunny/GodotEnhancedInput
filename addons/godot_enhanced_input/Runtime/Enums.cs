@@ -568,7 +568,7 @@ public enum InputEndReason
     DeviceReassigned,
     /// <summary>The binding was rebound or its modifiers or triggers changed.</summary>
     BindingChanged,
-    /// <summary>The player's input mode changed and the binding's group is no longer active.</summary>
+    /// <summary>The player's control scheme changed and the binding's group is no longer active.</summary>
     ControlSchemeChanged,
     /// <summary>Blocked by a higher context, consumed, or ignored until released.</summary>
     Blocked,

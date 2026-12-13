@@ -48,7 +48,7 @@ public enum BranchWeight
 
 /// <summary>
 /// Runs one of several modifier chains as a condition holds — <see cref="Then"/> or <see cref="Else"/> by another action
-/// triggered, an Enum action on an option, a player setting on, an input mode active, any <see cref="InputCondition"/>; or one of <see cref="Cases"/> by an
+/// triggered, an Enum action on an option, a player setting on, a control scheme active, any <see cref="InputCondition"/>; or one of <see cref="Cases"/> by an
 /// Enum action's option — or blends <see cref="Then"/> and <see cref="Else"/> by a weight (another action's strength, a
 /// fixed number, a setting). An empty chain passes the value through. Each chain keeps its own memory per binding and
 /// player; a chain not chosen is not run.

@@ -574,17 +574,17 @@ public partial class EnhancedInputDock
             return edit;
         }
 
-        // Input modes.
+        // Control schemes (the binding's groups).
         var groups = resolved.Groups ?? System.Array.Empty<string>();
-        grid.AddChild(Key("ControlSchemes", BindingOverrideFields.Groups));
-        grid.AddChild(Edit(string.Join(", ", groups), "every mode", $"The input modes {name} belongs to in {layout.Name}, comma separated (empty: every mode).", text =>
+        grid.AddChild(Key("Control schemes", BindingOverrideFields.Groups));
+        grid.AddChild(Edit(string.Join(", ", groups), "every scheme", $"The binding groups {name} belongs to in {layout.Name}, which control schemes turn on, comma separated (empty: every scheme).", text =>
         {
             var parsed = BindingEditing.ParseGroups(text);
             if (parsed.SequenceEqual(groups)) return;
-            if (local) EditAddedBinding(layout, binding, $"Set modes of {name} in {layout.Name}", ActionBinding.PropertyName.Groups, parsed);
-            else EditLayouts(layout, $"Override modes of {name} in {layout.Name}", () => { layout.SetGroups(context, binding, parsed); }, pin: binding);
+            if (local) EditAddedBinding(layout, binding, $"Set control schemes of {name} in {layout.Name}", ActionBinding.PropertyName.Groups, parsed);
+            else EditLayouts(layout, $"Override control schemes of {name} in {layout.Name}", () => { layout.SetGroups(context, binding, parsed); }, pin: binding);
         }));
-        grid.AddChild(ResetButton(BindingOverrideFields.Groups, "modes"));
+        grid.AddChild(ResetButton(BindingOverrideFields.Groups, "control schemes"));
 
         // Controllers: a check per make.
         grid.AddChild(Key("Controllers", BindingOverrideFields.Controllers));
@@ -1218,7 +1218,7 @@ public partial class EnhancedInputDock
     {
         BindingOverrideFields.Source => "input",
         BindingOverrideFields.Enabled => "on / off",
-        BindingOverrideFields.Groups => "modes",
+        BindingOverrideFields.Groups => "control schemes",
         BindingOverrideFields.RebindId => "rebind id",
         _ => field.ToString().ToLowerInvariant(),
     };
@@ -1236,7 +1236,7 @@ public partial class EnhancedInputDock
         BindingOverrideFields.Triggers => Names(binding.Triggers),
         BindingOverrideFields.Enabled => binding.Enabled ? "on" : "off",
         BindingOverrideFields.Glyph => binding.PromptGlyph == null ? "automatic" : binding.PromptGlyph.ResourcePath.GetFile() is { Length: > 0 } file ? file : "a texture",
-        BindingOverrideFields.Groups => binding.Groups is { Length: > 0 } groups ? string.Join(", ", groups) : "every mode",
+        BindingOverrideFields.Groups => binding.Groups is { Length: > 0 } groups ? string.Join(", ", groups) : "every scheme",
         BindingOverrideFields.Controllers => binding.Controllers == ControllerTypes.None ? "any controller" : ControllerTypeSets.Describe(binding.Controllers),
         BindingOverrideFields.RebindId => binding.IsRebindable ? binding.RebindId : "not rebindable",
         _ => string.Empty,

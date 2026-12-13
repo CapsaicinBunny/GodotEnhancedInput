@@ -28,11 +28,11 @@ public sealed partial class InputUserSettings : RefCounted, IUserFeature
     /// <summary>The user (its tombstone once closed).</summary>
     public InputUser User => _a.User;
 
-    /// <summary>A setting: the profile's, else the active control scheme's default, else <paramref name="fallback"/>.</summary>
+    /// <summary>A setting: the profile's, else the active control scheme's default, else the configuration's (<see cref="EnhancedInputConfig.DefaultSettings"/>), else <paramref name="fallback"/>.</summary>
     [UserRead]
     public double GetValue(string name, double fallback = 0) => _a.Reading?.GetSetting(name, fallback) ?? fallback;
 
-    /// <summary>A flag (a setting that is 0 or 1): the profile's, else the active control scheme's default, else <paramref name="fallback"/>.</summary>
+    /// <summary>A flag (a setting that is 0 or 1), looked up as <see cref="GetValue"/> does, else <paramref name="fallback"/>.</summary>
     [UserRead]
     public bool GetFlag(string name, bool fallback = false) => _a.Reading?.GetFlag(name, fallback) ?? fallback;
 
@@ -52,7 +52,7 @@ public sealed partial class InputUserSettings : RefCounted, IUserFeature
         _a.Changing().Profile.SetFlag(name, value);
     }
 
-    /// <summary>Removes a setting or flag from the user's profile, so the control scheme's default applies again. False when it had none.</summary>
+    /// <summary>Removes a setting or flag from the user's profile, so the control scheme's or configuration's default applies again. False when it had none.</summary>
     [UserChange]
     public bool Remove(string name)
     {
