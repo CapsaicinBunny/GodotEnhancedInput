@@ -419,19 +419,19 @@ public sealed class UserRebindingCoverageTests
     {
         using var s = new Setup();
         var canceled = new List<string>();
-        s.Rebinding.RebindCaptureCanceled += canceled.Add;
+        s.Rebinding.RebindCaptureCanceled += (id, reason) => canceled.Add($"{id} {reason}");
         s.Rebinding.StartCapture("jump_key");
         s.Rebinding.StartCapture("fire_key").Should().BeTrue();
-        canceled.Should().Equal("jump_key");
+        canceled.Should().Equal("jump_key Replaced");
         s.Rebinding.CaptureId.Should().Be("fire_key");
 
         s.Rebinding.StartCapture("nope").Should().BeFalse();
         s.Rebinding.CaptureId.Should().Be("fire_key", "a capture that cannot start leaves the running one alone");
-        canceled.Should().Equal("jump_key");
+        canceled.Should().Equal("jump_key Replaced");
 
         s.Rebinding.ForceCancelCapture();
         s.Rebinding.ForceCancelCapture();   // nothing running: no second signal
-        canceled.Should().Equal("jump_key", "fire_key");
+        canceled.Should().Equal("jump_key Replaced", "fire_key CanceledByCode");
     }
 
     [Theory]
@@ -453,7 +453,7 @@ public sealed class UserRebindingCoverageTests
     {
         using var s = new Setup();
         var canceled = new List<string>();
-        s.Rebinding.RebindCaptureCanceled += canceled.Add;
+        s.Rebinding.RebindCaptureCanceled += (id, reason) => { reason.Should().Be(RebindCaptureCancelReason.CancelInput); canceled.Add(id); };
         var options = new CaptureOptions { CancelKeys = new[] { Key.Backspace }, CancelJoyButtons = new[] { JoyButton.B }, ConflictPolicy = RebindConflictPolicy.Allow };
 
         s.Rebinding.StartCapture("jump_key", options);

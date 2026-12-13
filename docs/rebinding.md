@@ -109,7 +109,7 @@ capture it began.
 ```csharp
 var capture = user.Rebinding.BeginCapture("jump_key", new CaptureOptions { Joypad = false, TimeoutSeconds = 5 });
 capture.Completed += source => UpdateMenu(capture.Id, source);
-capture.Canceled += reason => ShowCanceled(capture.Id, reason);   // Canceled, TimedOut or Replaced
+capture.Canceled += reason => ShowCanceled(capture.Id, reason);   // a RebindCaptureCancelReason: TimedOut, CancelInput, ...
 ```
 
 # [GDScript](#tab/gdscript)
@@ -117,7 +117,7 @@ capture.Canceled += reason => ShowCanceled(capture.Id, reason);   // Canceled, T
 ```gdscript
 var capture = user.rebinding.begin_capture("jump_key", {"joypad": false, "timeout_seconds": 5.0}, -1)
 capture.Completed.connect(func(source): update_menu(capture.get_id(), source))
-capture.Canceled.connect(func(reason): show_canceled(capture.get_id(), reason))
+capture.Canceled.connect(func(reason): show_canceled(capture.get_id(), reason))   # GEI.RebindCaptureCancelReason.TIMED_OUT, ...
 ```
 
 ---
@@ -127,7 +127,15 @@ capture began on the same user), what it captured (`Source`, a copy) and what th
 refused by the conflict policy, and the conflicts). `Elapsed` and `Remaining` drive a countdown. `Cancel()` ends it
 and is false once it has ended, so it never cancels another screen's capture. One capture runs per user at a time.
 The user's `RebindCaptured` and `RebindCaptureCanceled` signals still report every capture, for code that watches
-all of them. `ForceCancelCapture()` ends whichever capture runs, for code that owns the whole user (a pause menu
+all of them.
+
+A capture that ends without a press says why, on both its handle's `Canceled(reason)` and the user's
+`RebindCaptureCanceled(rebindId, reason)`: a `RebindCaptureCancelReason` (`GEI.RebindCaptureCancelReason` in GDScript):
+`CancelInput` (a cancel key or button), `CanceledByCode` (`Cancel()` or `ForceCancelCapture()`), `TimedOut`, `Replaced`
+(another capture began), `SessionEnded` (the session it ran in ended), `UserClosed` (only the handle hears of that one).
+Everything a listener reads is final before any of these signals: the capture is over (`CurrentCapture` is null) and
+the handle's `Status` reads how it ended. Likewise when a press is captured: the slot, the handle's `Status`, `Source`
+and `Result` are final before the user's `RebindCaptured`, then `RebindCompleted`, then the handle's `Completed`. `ForceCancelCapture()` ends whichever capture runs, for code that owns the whole user (a pause menu
 closing every screen).
 
 The next press the player receives becomes the slot's source: a key (physical position by default),
@@ -248,7 +256,8 @@ canceled when that node leaves the tree, unless it was committed first; disposin
 itself, keeping what was done, the moment the user closes or another profile replaces the user's (`Profiles.Load`,
 `Profiles.Current = ...`). `Ended(committed)` is raised once when it ends, however it ends.
 
-However it ends, a capture still waiting for a key is canceled first (`RebindCaptureCanceled` is raised), so a key
+However it ends, a capture still waiting for a key is canceled first (`RebindCaptureCanceled` is raised, as
+`SessionEnded`; as `UserClosed` on the handle alone when the user closes), so a key
 pressed after *Back* or *Apply* changes nothing.
 
 A user has one open session at a time (`user.Rebinding.Session`), and so does a profile: users who share one

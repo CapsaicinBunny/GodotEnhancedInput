@@ -15,8 +15,8 @@ internal partial class InputPlayer
     /// </summary>
     [Signal] public delegate void RebindCapturedEventHandler(string rebindId, InputSource source);
 
-    /// <summary>Raised when a capture was canceled.</summary>
-    [Signal] public delegate void RebindCaptureCanceledEventHandler(string rebindId);
+    /// <summary>Raised when a capture ended without a press, with the reason (the capture's handle already reads how it ended).</summary>
+    [Signal] public delegate void RebindCaptureCanceledEventHandler(string rebindId, RebindCaptureCancelReason reason);
 
     /// <summary>Raised after every rebind (by code or by capture) with its full result.</summary>
     public event Action<RebindResult> RebindCompleted;
@@ -437,19 +437,21 @@ internal partial class InputPlayer
     }
 
     // The capture whose rebind is running: reported as captured once the rebind is made (or refused), before it
-    // completes, so a RebindCaptured handler reads the slot as it is now and an open session already has the step.
-    private (string Id, InputSource Source)? _capturedPending;
+    // completes, so a RebindCaptured handler reads the slot as it is now, the handle its result, and an open session
+    // already has the step.
+    private (string Id, InputSource Source, RebindCapture Handle)? _capturedPending;
 
     private void RaiseRebindCompleted(RebindResult result)
     {
-        RaiseCapturedPending();
+        RaiseCapturedPending(result);
         RebindCompleted?.Invoke(result);
     }
 
-    private void RaiseCapturedPending()
+    private void RaiseCapturedPending(RebindResult result)
     {
         if (_capturedPending is not { } captured) return;
         _capturedPending = null;
+        captured.Handle?.SetResult(result);
         EmitSignal(SignalName.RebindCaptured, captured.Id, captured.Source);
     }
 
@@ -667,7 +669,7 @@ internal partial class InputPlayer
         if (slot == null) return null;
         // A slot with no source has no parts (a lifted comparison with null would let any part through).
         if (part < -1 || part >= 0 && part >= ((slot.CurrentSource ?? slot.DefaultSource)?.GetParts().Count ?? 0)) return null;
-        if (_captureId != null) CancelCapture(RebindCaptureStatus.Replaced);
+        if (_captureId != null) CancelCapture(RebindCaptureCancelReason.Replaced);
         _captureId = id;
         _capturePart = part;
         _captureOptions = options ?? new CaptureOptions();
@@ -700,18 +702,22 @@ internal partial class InputPlayer
         return set;
     }
 
-    /// <summary>Ends a capture without changing anything.</summary>
-    public void CancelCapture() => CancelCapture(RebindCaptureStatus.Canceled);
-
-    private void CancelCapture(RebindCaptureStatus reason)
+    /// <summary>
+    /// Ends a capture without changing anything. Everything a listener reads is final before the signals: the capture
+    /// is over (<see cref="IsCapturing"/> false), its handle's status says how it ended; then
+    /// <see cref="RebindCaptureCanceled"/>, then the handle's <see cref="RebindCapture.Canceled"/>, both with the reason.
+    /// </summary>
+    public void CancelCapture(RebindCaptureCancelReason reason = RebindCaptureCancelReason.CanceledByCode)
     {
         if (_captureId == null) return;
         var id = _captureId;
         var handle = _captureHandle;
         double elapsed = _captureElapsed;
+        LastCaptureTimedOut = reason == RebindCaptureCancelReason.TimedOut;
         EndCapture();
-        EmitSignal(SignalName.RebindCaptureCanceled, id);
-        handle?.End(reason, elapsed);
+        bool ended = handle?.End(reason, elapsed) ?? false;
+        EmitSignal(SignalName.RebindCaptureCanceled, id, (int)reason);
+        if (ended) handle.RaiseCanceled(reason);
     }
 
     private void EndCapture()
@@ -731,9 +737,7 @@ internal partial class InputPlayer
         if (_captureId == null || _captureOptions == null || !(_captureOptions.TimeoutSeconds > 0)) return;
         _captureElapsed += delta;
         if (_captureElapsed < _captureOptions.TimeoutSeconds) return;
-        // Set before canceling, so RebindCaptureCanceled handlers can tell a timeout from a cancel.
-        LastCaptureTimedOut = true;
-        CancelCapture(RebindCaptureStatus.TimedOut);
+        CancelCapture(RebindCaptureCancelReason.TimedOut);
     }
 
     private static bool IsModifierKey(Key key) => key is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta;
@@ -791,7 +795,7 @@ internal partial class InputPlayer
             || @event is InputEventJoypadButton { Pressed: true } button
             && Array.IndexOf(options.CancelJoyButtons ?? Array.Empty<JoyButton>(), button.ButtonIndex) >= 0)
         {
-            CancelCapture();
+            CancelCapture(RebindCaptureCancelReason.CancelInput);
             return true;
         }
 
@@ -854,16 +858,16 @@ internal partial class InputPlayer
         var handle = _captureHandle;
         handle?.Capture(source, _captureElapsed);
         EndCapture();
-        _capturedPending = (id, source);   // raised by the rebind, between its change and RebindCompleted
-        RebindResult result;
+        _capturedPending = (id, source, handle);   // raised by the rebind, between its change and RebindCompleted
+        RebindResult result = null;
         try
         {
             result = part >= 0
                 ? RebindPart(id, part, source, options.ConflictPolicy, options.ConflictScope)
                 : Rebind(id, source, options.ConflictPolicy, options.ConflictScope);
         }
-        finally { RaiseCapturedPending(); }
-        handle?.Complete(result);
+        finally { RaiseCapturedPending(result); }
+        handle?.RaiseCompleted();
         return true;
     }
 }

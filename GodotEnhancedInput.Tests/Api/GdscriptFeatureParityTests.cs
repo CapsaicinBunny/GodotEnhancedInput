@@ -373,7 +373,7 @@ public sealed class GdscriptFeatureParityTests
         rig.Add(context).Tick();
         var rebinding = rig.User.Rebinding;
         var canceled = new List<string>();
-        rebinding.RebindCaptureCanceled += id => canceled.Add(id);
+        rebinding.RebindCaptureCanceled += (id, _) => canceled.Add(id);
         var runner = Script();
 
         var r = Run(runner, "capture", rig.User, "jump_key");

@@ -51,7 +51,7 @@ public sealed class InputUserConfigurationFeatureTests
             Assert.False(rebinding.GetSlot("jump").IsOverridden);
 
             var canceled = new List<string>();
-            rebinding.RebindCaptureCanceled += id => canceled.Add(id);
+            rebinding.RebindCaptureCanceled += (id, _) => canceled.Add(id);
             Assert.True(rebinding.StartCapture("jump"));
             Assert.True(rebinding.IsCapturing);
             Assert.Equal("jump", rebinding.CaptureId);

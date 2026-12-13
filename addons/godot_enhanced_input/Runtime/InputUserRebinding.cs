@@ -30,7 +30,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     {
         runtime.BindingsChanged += () => FeatureAccess.Signaled<InputUserRebinding>(state)?.EmitSignal(SignalName.BindingsChanged);
         runtime.RebindCaptured += (id, source) => FeatureAccess.Signaled<InputUserRebinding>(state)?.EmitSignal(SignalName.RebindCaptured, id, source);
-        runtime.RebindCaptureCanceled += id => FeatureAccess.Signaled<InputUserRebinding>(state)?.EmitSignal(SignalName.RebindCaptureCanceled, id);
+        runtime.RebindCaptureCanceled += (id, reason) => FeatureAccess.Signaled<InputUserRebinding>(state)?.EmitSignal(SignalName.RebindCaptureCanceled, id, (int)reason);
         runtime.RebindCompleted += result => { if (state.IsOpen) state.RebindCompleted?.Invoke(result); };
     }
 
@@ -44,8 +44,14 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// </summary>
     [Signal] public delegate void RebindCapturedEventHandler(string rebindId, InputSource source);
 
-    /// <summary>Raised when a capture was canceled (a cancel key, a timeout, its handle's <see cref="RebindCapture.Cancel"/>, another capture replacing it, or <see cref="ForceCancelCapture"/>).</summary>
-    [Signal] public delegate void RebindCaptureCanceledEventHandler(string rebindId);
+    /// <summary>
+    /// Raised when a capture ended without a press, with the reason: a cancel key or button, a timeout, its handle's
+    /// <see cref="RebindCapture.Cancel"/> or <see cref="ForceCancelCapture"/>, another capture replacing it, or the session
+    /// it ran in ending. The capture is already over (<see cref="CurrentCapture"/> is null, or the capture that replaced
+    /// it) and its handle's <see cref="RebindCapture.Status"/> reads how it ended; the handle's own
+    /// <see cref="RebindCapture.Canceled"/> follows. Not raised when the user closes (the handle's signal still is).
+    /// </summary>
+    [Signal] public delegate void RebindCaptureCanceledEventHandler(string rebindId, RebindCaptureCancelReason reason);
 
     /// <summary>Raised after every rebind, applied or not, with its result. Kept with the user; let go when it closes.</summary>
     public event Action<RebindResult> RebindCompleted
@@ -197,7 +203,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     /// <see cref="RebindCapture.Cancel"/> on the handle <see cref="BeginCapture"/> gave it, which never ends a newer one.
     /// </summary>
     [UserChange]
-    public void ForceCancelCapture() => _a.Changing().CancelCapture();
+    public void ForceCancelCapture() => _a.Changing().CancelCapture(RebindCaptureCancelReason.CanceledByCode);
 
     /// <summary>
     /// The capture running now (its slot, part, countdown and status), or null when none is: the same handle
