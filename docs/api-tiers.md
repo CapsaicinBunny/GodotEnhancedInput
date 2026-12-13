@@ -22,6 +22,9 @@ editor's cycle checks on `InputSource`, for example) or `[ApiTier(ApiTier.Extens
 use (`ActionValue.Shape`, `ActionValue.ToQuaternion`). Each tier's baseline lists those members under their type,
 marked "members only".
 
+What an extension may rely on beyond the types (threads, state, what happens when it throws, registration) is
+[the extension contract](extensions.md).
+
 ## Extension memory
 
 A custom trigger or modifier keeps its state through `context.Memory.GetCustom<T>()`: one class of its own, created
