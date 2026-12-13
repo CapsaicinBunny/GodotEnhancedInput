@@ -302,7 +302,7 @@ public class RawInputTests
     {
         var keys = new List<SourceKey>();
         InputSource.ForKeyAxis2D(Key.W, Key.S, Key.A, Key.D).CollectKeys(keys);
-        keys.Should().HaveCount(4);
+        keys.Should().HaveCount(4).And.BeEquivalentTo(new[] { SourceKey.ForKey(Key.W), SourceKey.ForKey(Key.S), SourceKey.ForKey(Key.A), SourceKey.ForKey(Key.D) });
         keys.Clear();
         InputSource.ForJoyStick(JoyStickSide.Right).CollectKeys(keys);
         keys.Should().BeEquivalentTo(new[] { SourceKey.ForJoyAxis(JoyAxis.RightX), SourceKey.ForJoyAxis(JoyAxis.RightY) });

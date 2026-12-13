@@ -91,14 +91,17 @@ public class InputSourcePartsTests
     }
 
     [Theory]
-    [InlineData("res://addons/godot_enhanced_input_demo/contexts/gameplay.tres")]
-    [InlineData("res://addons/godot_enhanced_input_demo/contexts/menu.tres")]
-    public void TheDemoContextsSavedByAlpha2_LoadAndSaveAsBefore(string path)
+    [InlineData("res://addons/godot_enhanced_input_demo/contexts/gameplay.tres",
+        "keys:w/s/a/d | pad:left_stick | virtual:touch_move | key:shift | pad:left_shoulder | key:space | pad:b | virtual:touch_dash"
+        + " | key:space | pad:a | virtual:touch_jump | key:e | pad:x | none | key:f | key:f | mouse:left | pad:trigger_right"
+        + " | virtual:touch_fire | key:escape | pad:start | key:f2")]
+    [InlineData("res://addons/godot_enhanced_input_demo/contexts/menu.tres", "key:escape | pad:start")]
+    public void TheDemoContextsSavedByAlpha2_LoadAndSaveAsBefore(string path, string expected)
     {
         // These files are unchanged since 1.0.0-alpha.2.
         var context = (EnhancedInputMappingContext)ResourceLoader.Load(path, null, ResourceLoader.CacheMode.IgnoreDeep);
         var sources = context.Bindings.Select(b => b?.Source).Where(s => s != null).ToList();
-        sources.Should().NotBeEmpty();
+        string.Join(" | ", sources.Select(InputSourcePath.Format)).Should().Be(expected, "the files read as they were written");
 
         var copy = Path.Combine(Path.GetTempPath(), "gei-demo-" + System.Guid.NewGuid().ToString("N") + ".tres").Replace('\\', '/');
         try

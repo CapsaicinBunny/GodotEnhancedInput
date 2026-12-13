@@ -115,7 +115,7 @@ public class RotationAndTickTests
         step.IsNormalized().Should().BeTrue();
         step.GetAxis().Normalized().Dot(Vector3.Up).Should().BeGreaterThan(0.999f, "it stays on the arc between the two");
         float angle = step.GetAngle();
-        angle.Should().BeInRange(0.2f, 1.2f);
+        angle.Should().BeApproximately(0.2f + (1.2f - 0.2f) * (1f - Mathf.Exp(-10f / 60f)), 1e-3f, "one 1/60 s step of the follow");
 
         // Same elapsed time in one big frame or many small ones ends in the same place.
         float expected = 0.2f + (1.2f - 0.2f) * (1f - Mathf.Exp(-10f * 0.25f));
