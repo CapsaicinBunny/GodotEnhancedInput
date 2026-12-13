@@ -30,8 +30,9 @@ internal enum SavedJsonStatus
 /// <item>A file of an older format is migrated step by step (format N to N+1, in place) before the reader sees it, so a
 /// reader only ever knows the current format. A file older than <see cref="Oldest"/> is refused.</item>
 /// <item>A file of a newer format is refused, not guessed at, and a save over it keeps it first (as
-/// <c>&lt;file&gt;.format&lt;N&gt;.bak</c>): running an older build never destroys what a newer one saved. A file that is not one
-/// of this format at all (damaged, say) is kept the same way, as <c>&lt;file&gt;.unreadable.bak</c>.</item>
+/// <c>&lt;file&gt;.format&lt;N&gt;.bak</c>, or <c>.format&lt;N&gt;.2.bak</c> and on when a different backup has that name): running an
+/// older build never destroys what a newer one saved. A file too old to read, or not one of this format at all
+/// (damaged, say), is kept the same way (<c>&lt;file&gt;.unreadable.bak</c> for the latter).</item>
 /// </list>
 /// Changing what a format writes means raising <see cref="Current"/> and adding the migration from the number before;
 /// the compatibility tests fail until every number from <see cref="Oldest"/> on has a migration and a fixture.
@@ -137,42 +138,68 @@ internal sealed class SavedJsonFormat
 
 
     /// <summary>
-    /// Writes <paramref name="text"/> (a file of this format) to <paramref name="path"/>. A file already there that is
-    /// newer than this version reads, or is not a readable file of this format, is kept first as
-    /// <c>&lt;path&gt;.format&lt;N&gt;.bak</c> or <c>&lt;path&gt;.unreadable.bak</c> (an existing backup is not replaced), with a
-    /// warning: saving never destroys what this version could not read.
+    /// Writes <paramref name="text"/> (a file of this format) to <paramref name="path"/>. A file already there that this
+    /// version cannot read (newer, older than <see cref="Oldest"/>, damaged, or too large to read) is kept first, with a
+    /// warning, as <c>&lt;path&gt;.format&lt;N&gt;.bak</c> or <c>&lt;path&gt;.unreadable.bak</c>; when a different backup already has
+    /// that name, the next free <c>.2.bak</c>, <c>.3.bak</c>... is used, so no earlier backup is replaced either. A file that
+    /// cannot be read or kept is not overwritten: the error is returned and nothing changes. Saving never destroys what
+    /// this version could not read.
     /// </summary>
     internal Error Write(string path, string text, bool atomic = false)
     {
-        string existing = null;
-        var found = string.IsNullOrEmpty(path) ? Error.FileNotFound : TextFiles.Read(path, out existing);
-        if (found == Error.OutOfMemory)   // too large to read: not this format's, so kept as it is
+        if (string.IsNullOrEmpty(path) || !FileAccess.FileExists(path)) return TextFiles.Write(path, text, atomic);
+        var found = TextFiles.Read(path, out string existing);
+        if (found == Error.OutOfMemory)   // too large to read: not this format's, so copied as it is
         {
-            string backup = $"{path}.unreadable.bak";
-            if (!FileAccess.FileExists(backup))
-            {
-                var copied = DirAccess.CopyAbsolute(ProjectSettings.GlobalizePath(path), ProjectSettings.GlobalizePath(backup));
-                if (copied != Error.Ok) return copied;
-            }
+            string backup = FreeBackup($"{path}.unreadable", null);
+            if (backup == null) return Error.AlreadyExists;
+            var copied = DirAccess.CopyAbsolute(ProjectSettings.GlobalizePath(path), ProjectSettings.GlobalizePath(backup));
+            if (copied != Error.Ok) return copied;
+            Warn(path, backup);
         }
-        else if (found == Error.Ok)
+        else if (found != Error.Ok) return found;   // there but unreadable (no permission, say): not overwritten blind
+        else
         {
             var status = Read(existing, out _, out int written, out _);
-            string backup = status switch
+            string stem = status switch
             {
-                SavedJsonStatus.Newer => $"{path}.format{written}.bak",
-                SavedJsonStatus.NotJson or SavedJsonStatus.NotThisFormat when existing.Trim().Length > 0 => $"{path}.unreadable.bak",
+                SavedJsonStatus.Newer or SavedJsonStatus.TooOld => $"{path}.format{written}",
+                SavedJsonStatus.NotJson or SavedJsonStatus.NotThisFormat when existing.Trim().Length > 0 => $"{path}.unreadable",
                 _ => null,
             };
-            if (backup != null && !FileAccess.FileExists(backup))
+            if (stem != null)
             {
-                var kept = TextFiles.Write(backup, existing);
-                if (kept != Error.Ok) return kept;   // nothing is overwritten that could not be kept
-                GD.PushWarning($"[GodotEnhancedInput] {path} held {Noun} this version cannot read; it was kept as {backup} before saving over it.");
+                string backup = FreeBackup(stem, existing);
+                if (backup == null) return Error.AlreadyExists;
+                if (!FileAccess.FileExists(backup))   // else that backup holds this same text already
+                {
+                    var kept = TextFiles.Write(backup, existing);
+                    if (kept != Error.Ok) return kept;   // nothing is overwritten that could not be kept
+                    Warn(path, backup);
+                }
             }
         }
         return TextFiles.Write(path, text, atomic);
     }
+
+    /// <summary>The most backups kept of one file under one name (<c>.bak</c>, <c>.2.bak</c> ... ) before a save is refused.</summary>
+    internal const int MaxBackups = 100;
+
+    // The backup to keep a file in: a backup that already holds exactly this text (nothing more to keep), or the first
+    // free name. Null when every name is taken by a different backup: the caller refuses to save rather than lose one.
+    private static string FreeBackup(string stem, string text)
+    {
+        for (int n = 1; n <= MaxBackups; n++)
+        {
+            string name = n == 1 ? $"{stem}.bak" : $"{stem}.{n.ToString(System.Globalization.CultureInfo.InvariantCulture)}.bak";
+            if (!FileAccess.FileExists(name)) return name;
+            if (text != null && TextFiles.Read(name, out string kept) == Error.Ok && kept == text) return name;
+        }
+        return null;
+    }
+
+    private void Warn(string path, string backup)
+        => GD.PushWarning($"[GodotEnhancedInput] {path} held {Noun} this version cannot read; it was kept as {backup} before saving over it.");
 
     // An object read from text is built when first read: one that repeats a key throws then (ArgumentException), not
     // when the text is parsed.

@@ -8,11 +8,19 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>
-/// A short, stable fingerprint of input setup: a resource with everything it holds (an action, a context, a whole
-/// configuration), or what a user evaluates with (its active contexts in order, with their priorities, and its
-/// profile). Two setups with the same fingerprint read input the same way; any stored property that differs anywhere in
-/// the graph changes it. Read from Godot's property list, so a property added to any resource is part of it without
-/// being listed. Not a security hash: a check that a replay, a trace or a bug report matches the setup at hand.
+/// A short, stable fingerprint of input setup data. There are two kinds:
+/// <list type="bullet">
+/// <item><see cref="Of"/>, an authored hash: a resource with everything it holds (an action, a context, a whole
+/// configuration). Any stored property that differs anywhere in the graph changes it.</item>
+/// <item><see cref="OfUser"/>, an effective setup hash: everything a user's evaluation reads that is data, namely its
+/// configuration (actions, contexts, control schemes, layouts, default settings...), its active contexts in order with
+/// their priorities, its active control scheme and layout, its profile (overrides and settings), and the device
+/// profiles that adjust raw events.</item>
+/// </list>
+/// Read from Godot's property list, so a property added to any resource is part of it without being listed. It covers
+/// data, not code or runtime state: a custom modifier or trigger whose code changed, a different plugin version, held
+/// inputs, what adaptive modifiers learned and which devices are connected do not change it. Equal fingerprints mean the
+/// same setup data, so a replay should play back the same; unequal ones mean it may not. Not a security hash.
 /// </summary>
 internal static class InputFingerprint
 {
@@ -26,21 +34,38 @@ internal static class InputFingerprint
     }
 
     /// <summary>
-    /// The fingerprint of what the user evaluates with: its active contexts in evaluation order with their priorities
-    /// (each with everything it holds), and its profile's overrides and settings.
+    /// The effective setup hash of what the user evaluates with: its configuration, its active contexts in evaluation
+    /// order with their priorities, its active control scheme and layout, its profile's overrides and settings, and the
+    /// device profiles in use (see the class summary for what it leaves out).
     /// </summary>
     internal static string OfUser(InputPlayer player)
     {
         var text = new StringBuilder();
         var seen = new Dictionary<ulong, int>();
+        // The configuration first: the contexts, scheme and layout below are usually its own, written then as a reference.
+        text.Append("configuration ");
+        WriteOrNone(player.Configuration, text, seen);
         foreach (var context in player.GetContexts())
         {
-            text.Append("context ").Append(player.GetContextPriority(context)?.ToString(CultureInfo.InvariantCulture) ?? "-").Append(' ');
+            text.Append("\ncontext ").Append(player.GetContextPriority(context)?.ToString(CultureInfo.InvariantCulture) ?? "-").Append(' ');
             Write(context, text, seen);
-            text.Append('\n');
         }
-        text.Append("profile ").Append(player.Profile?.ToJson() ?? "-");
+        text.Append("\nscheme ");
+        WriteOrNone(player.ActiveMode, text, seen);
+        text.Append("\nlayout ");
+        WriteOrNone(player.Layout, text, seen);
+        text.Append("\nprofile ").Append(player.Profile?.ToJson() ?? "-");
+        text.Append("\ndevices ");
+        var devices = EnhancedInput.Instance is { } host && GodotObject.IsInstanceValid(host) ? host.DeviceProfiles : null;
+        if (devices == null || devices.Count == 0) text.Append('-');
+        else foreach (var device in devices) { WriteOrNone(device, text, seen); text.Append(','); }
         return Hash(text.ToString());
+    }
+
+    private static void WriteOrNone(Resource resource, StringBuilder text, Dictionary<ulong, int> seen)
+    {
+        if (resource == null) text.Append('-');
+        else Write(resource, text, seen);
     }
 
     private static string Hash(string text)

@@ -107,7 +107,7 @@ public class SavedJsonFormatTests
     /// <summary>
     /// A file of a newer format than this version reads is refused, not guessed at, and a save over it keeps it (as
     /// &lt;file&gt;.format&lt;N&gt;.bak): running an older build never destroys what a newer one saved. A damaged file is kept
-    /// the same way (&lt;file&gt;.unreadable.bak).
+    /// the same way (&lt;file&gt;.unreadable.bak). Saving the same thing again adds no backup.
     /// </summary>
     [Fact]
     public void A_file_this_version_cannot_read_is_refused_and_kept_when_saved_over()
@@ -143,10 +143,82 @@ public class SavedJsonFormatTests
                     else if (System.IO.File.ReadAllText(backup) != existing) problems.Add($"{f.Name}: {backupSuffix} does not hold what was there");
                     if (entry.Load(System.IO.File.ReadAllText(path)) == null) problems.Add($"{f.Name}: the saved file does not load");
 
-                    // Saving again keeps the first backup as it is.
+                    // Saving again keeps the first backup as it is (what is there now is this version's own file).
                     entry.Save(entry.Load(current.Text), path);
                     if (System.IO.File.Exists(backup) && System.IO.File.ReadAllText(backup) != existing) problems.Add($"{f.Name}: a second save replaced {backupSuffix}");
                 }
+            }
+            finally { OS.RemoveLogger(log); }
+        }
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
+    }
+
+    /// <summary>
+    /// Review finding B4: an older build saving over newer files again and again keeps every one of them, not just the
+    /// first. A newer file is kept in a free backup when a different one has the name already; the same text is not kept
+    /// twice; a file older than the format reads is kept too; and when every backup name is taken the save is refused and
+    /// the file left as it is.
+    /// </summary>
+    [Fact]
+    public void Saving_over_newer_files_again_keeps_every_one()
+    {
+        string folder = ProjectSettings.GlobalizePath("user://gei_compat/backups");
+        System.IO.Directory.CreateDirectory(folder);
+        var problems = new List<string>();
+        foreach (var entry in SavedJsonFormats.All.Where(e => e.Load != null && e.Save != null))
+        {
+            var f = entry.Format;
+            var current = FixturesOf(f).Last(x => x.Format == f.Current);
+            string Newer(string marker)
+            {
+                var root = JsonNode.Parse(current.Text)!.AsObject();
+                root["format"] = f.Current + 1;
+                root["from_the_future"] = marker;
+                return root.ToJsonString();
+            }
+            string path = System.IO.Path.Combine(folder, f.Name + ".json");
+            string stem = $"{path}.format{f.Current + 1}";
+            void Clear() { foreach (var old in System.IO.Directory.GetFiles(folder, f.Name + ".json*")) System.IO.File.Delete(old); }
+            Error SaveOver(string existing)
+            {
+                System.IO.File.WriteAllText(path, existing);
+                return entry.Save(entry.Load(current.Text), path);
+            }
+            string Held(string file) => System.IO.File.Exists(file) ? System.IO.File.ReadAllText(file) : null;
+
+            var log = new EngineErrorLog();
+            OS.AddLogger(log);
+            try
+            {
+                Clear();
+                string first = Newer("first"), second = Newer("second");
+                SaveOver(first);
+                SaveOver(second);
+                if (Held(stem + ".bak") != first) problems.Add($"{f.Name}: the first newer file is not in {stem}.bak");
+                if (Held(stem + ".2.bak") != second) problems.Add($"{f.Name}: the second newer file was not kept (.2.bak)");
+
+                SaveOver(second);   // the same text again: kept already, no third backup
+                if (System.IO.File.Exists(stem + ".3.bak")) problems.Add($"{f.Name}: the same newer file was kept twice");
+
+                // Every name taken by a different backup: refused, and the newer file is left as it is.
+                Clear();
+                for (int n = 1; n <= SavedJsonFormat.MaxBackups; n++)
+                    System.IO.File.WriteAllText(n == 1 ? stem + ".bak" : $"{stem}.{n}.bak", Newer("kept " + n));
+                string last = Newer("last");
+                if (SaveOver(last) == Error.Ok) problems.Add($"{f.Name}: saved with every backup name taken");
+                if (Held(path) != last) problems.Add($"{f.Name}: the newer file was overwritten though it could not be kept");
+
+                // A file older than the format reads is kept the same way.
+                if (f.Oldest > 0)
+                {
+                    Clear();
+                    var old = JsonNode.Parse(current.Text)!.AsObject();
+                    old["format"] = f.Oldest - 1;
+                    string oldText = old.ToJsonString();
+                    SaveOver(oldText);
+                    if (Held($"{path}.format{f.Oldest - 1}.bak") != oldText) problems.Add($"{f.Name}: a file too old to read was not kept");
+                }
+                Clear();
             }
             finally { OS.RemoveLogger(log); }
         }

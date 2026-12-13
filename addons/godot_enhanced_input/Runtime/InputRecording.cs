@@ -166,8 +166,8 @@ public sealed class InputRecording
     public string Notes { get; set; } = string.Empty;
 
     /// <summary>
-    /// The fingerprint of the recording user's setup when recording started (its active contexts with their priorities,
-    /// and its profile; <see cref="InputFingerprint.OfUser"/>), or "" when unknown (a recording
+    /// The fingerprint of the recording user's setup when recording started (its setup data: configuration, active
+    /// contexts with their priorities, scheme, layout, profile and device profiles; <see cref="InputFingerprint.OfUser"/>), or "" when unknown (a recording
     /// saved without it). A replay into a user whose setup differs warns that it may not play back the same.
     /// </summary>
     internal string SetupFingerprint { get; set; } = string.Empty;

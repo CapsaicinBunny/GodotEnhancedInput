@@ -52,6 +52,48 @@ public class InputFingerprintTests
     }
 
     /// <summary>
+    /// Review finding B5: a user's fingerprint covers its whole setup data, not only its active contexts and profile.
+    /// Two users with the same contexts and profile differ when their configuration's layout, control scheme or default
+    /// settings differ, or when they use another scheme or layout; the same setup built twice is equal.
+    /// </summary>
+    [Fact]
+    public void A_users_fingerprint_covers_its_configuration_scheme_and_layout()
+    {
+        string Fingerprint(Action<EnhancedInputConfig> change = null, Action<InputPlayer, EnhancedInputConfig> use = null)
+        {
+            var context = Make.Context("fp", Make.Bind(Make.Action("jump"), Key.Space));
+            var keys = new InputControlScheme { Name = "keys", RequiredDevices = DeviceKinds.KeyboardMouse };
+            var pad = new InputControlScheme { Name = "pad", RequiredDevices = DeviceKinds.Joypad };
+            var layout = new InputBindingLayout { Id = "alt", DisplayName = "Alternative" };
+            var config = new EnhancedInputConfig
+            {
+                Contexts = new() { context }, StartupContexts = new() { context },
+                ControlSchemes = new() { keys, pad }, DefaultControlScheme = keys, Layouts = new() { layout },
+            };
+            config.DefaultSettings["look"] = 1.0;
+            change?.Invoke(config);
+            using var rig = new Rig();
+            rig.Player.LoadConfiguration(config);
+            rig.Player.ActiveMode = keys;
+            use?.Invoke(rig.Player, config);
+            return InputFingerprint.OfUser(rig.Player);
+        }
+
+        string plain = Fingerprint();
+        Assert.Equal(plain, Fingerprint());
+        var differ = new Dictionary<string, string>
+        {
+            ["a layout defined differently under the same id"] = Fingerprint(c => c.Layouts[0].DisplayName = "Other"),
+            ["a control scheme defined differently"] = Fingerprint(c => c.ControlSchemes[1].RequiredDevices = DeviceKinds.Touch),
+            ["another default setting"] = Fingerprint(c => c.DefaultSettings["look"] = 2.0),
+            ["another active scheme"] = Fingerprint(use: (p, c) => p.ActiveMode = c.ControlSchemes[1]),
+            ["another active layout"] = Fingerprint(use: (p, c) => p.SetLayout(c.Layouts[0])),
+        };
+        var same = differ.Where(d => d.Value == plain).Select(d => d.Key).ToList();
+        Assert.True(same.Count == 0, "Not seen by the user's fingerprint: " + string.Join(", ", same));
+    }
+
+    /// <summary>
     /// A recording keeps its user's setup fingerprint through JSON; a replay into the same setup is quiet, one into a
     /// user with another binding warns that it may not play back the same.
     /// </summary>

@@ -39,7 +39,8 @@ From 1.0.0-rc.1 on, files saved by a release keep loading in every later version
 - **JSON files** (profiles, recordings, touch layouts, profiler traces): a file of an older format is migrated when
   it is read. A file of a newer format than the running version reads is refused, never guessed at, and saving over
   it keeps it first as `<file>.format<N>.bak` (a damaged file as `<file>.unreadable.bak`), so running an older build
-  never destroys what a newer one saved. Files larger than 256 MiB are not read.
+  never destroys what a newer one saved. When a different backup already has that name, the next free `.2.bak`,
+  `.3.bak`... is used (up to 100; past that the save is refused), and a file that cannot be read is not overwritten. Files larger than 256 MiB are not read.
 - **Dropping** support for an old file format, or a property's old name, happens only in a major release, and is
   listed in the changelog.
 
