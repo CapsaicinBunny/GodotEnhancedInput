@@ -28,21 +28,8 @@ func _ready() -> void:
 	scope.on_triggered("resume", _close_pause_menu)
 	user.prompts.Changed.connect(_update_hud)
 	_update_hud()
-	# A main-window route takes the keyboard and mouse only: give this player every pad they pick up.
-	EnhancedInput.UnclaimedDeviceUsed.connect(_take_pad)
-
-
-func _exit_tree() -> void:
-	EnhancedInput.UnclaimedDeviceUsed.disconnect(_take_pad)
-
-
-func _take_pad(device: InputDeviceInfo, event: InputEvent) -> void:
-	var user: InputUser = player.get_user()
-	if user == null or not device.is_joypad():
-		return
-	user.set_route(user.get_route().with_devices([device]))
-	if event != null:
-		user.feed(event)   # the press that picked the pad up counts
+	# The user node's default route (Single Player) takes the main window and every pad no other route claims,
+	# so a pad picked up mid-game plays at once.
 
 
 func _process(_delta: float) -> void:

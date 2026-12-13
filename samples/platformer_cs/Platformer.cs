@@ -57,23 +57,8 @@ public partial class Platformer : Node2D
         scope.OnTriggered(Input.Resume, ClosePauseMenu);
         user.Prompts.Changed += UpdateHud;
         UpdateHud();
-
-        // A main-window route takes the keyboard and mouse only, and the user node cannot add "any pad" to it:
-        // give this one player every pad they pick up.
-        user.Host.UnclaimedDeviceUsed += TakePad;
-    }
-
-    public override void _ExitTree()
-    {
-        if (Player.User is { } user) user.Host.UnclaimedDeviceUsed -= TakePad;
-    }
-
-    private void TakePad(InputDeviceInfo device, InputEvent @event)
-    {
-        var user = Player.User;
-        if (user == null || !device.IsJoypad) return;
-        user.SetRoute(user.Route.WithDevices(device));
-        if (@event != null) user.Feed(@event);   // the press that picked the pad up counts
+        // The user node's default route (Single Player) takes the main window and every pad no other route claims,
+        // so a pad picked up mid-game plays at once.
     }
 
     public override void _Process(double delta)
