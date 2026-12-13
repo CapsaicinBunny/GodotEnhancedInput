@@ -41,6 +41,7 @@ public class DebugTests(EngineFixture fixture)
 
         var text = rig.Player.DescribeState(onlyActive: true);
         text.Should().Contain("jump").And.NotContain("crouch");
+        rig.Player.DescribeState().Should().Contain("crouch", "the full dump lists the idle action the filtered one hides");
         using var empty = new Rig();
         empty.Player.DescribeState().Should().Contain("(none evaluated yet)");
     }

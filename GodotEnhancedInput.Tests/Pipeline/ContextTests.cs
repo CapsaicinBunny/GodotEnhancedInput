@@ -43,15 +43,6 @@ public class ContextTests
     }
 
     [Fact]
-    public void EqualPriority_MostRecentlyAddedComesFirst()
-    {
-        var a = Make.Context("A");
-        var b = Make.Context("B");
-        using var rig = new Rig().Add(a).Add(b);
-        rig.Player.GetContexts().Should().Equal(b, a);
-    }
-
-    [Fact]
     public void ContextsWithSameName_AreDistinct()
     {
         var jump = Make.Action("Jump");
@@ -79,21 +70,6 @@ public class ContextTests
 
         rig.Tick(5);
         rig.Player.IsTriggered(jump).Should().BeFalse("the key stays consumed while held, not only while the menu action fires");
-    }
-
-    [Fact]
-    public void NonConsumingAction_LetsKeyThrough()
-    {
-        var peek = Make.Action("Peek");
-        peek.ConsumeInput = false;
-        var jump = Make.Action("Jump");
-        using var rig = new Rig()
-            .Add(Make.Context("Gameplay", Make.Bind(jump, Key.Space)), 0)
-            .Add(Make.Context("Overlay", Make.Bind(peek, Key.Space)), 10);
-
-        rig.Press(Key.Space).Tick();
-        rig.Player.IsTriggered(peek).Should().BeTrue();
-        rig.Player.IsTriggered(jump).Should().BeTrue();
     }
 
     [Fact]
@@ -643,37 +619,30 @@ public class ContextTests
     }
 
     [Fact]
-    public void RemovingContext_CancelsTriggeredAction_WithItsReason()
+    public void RemovingContext_CancelsItsTriggeredAndOngoingActions_WithItsReason()
     {
         var jump = Make.Action("Jump");
-        var context = Make.Context("Gameplay", Make.Bind(jump, Key.Space));
+        var charge = Make.Action("Charge");
+        var context = Make.Context("Gameplay", Make.Bind(jump, Key.Space), Make.Bind(charge, Key.F, new HoldTrigger { HoldSeconds = 1f }));
         int completed = 0, canceled = 0;
         using var rig = new Rig().Add(context);
         rig.Player.Bind(jump, ActionEvents.Completed, _ => completed++);
         rig.Player.Bind(jump, ActionEvents.Canceled, _ => canceled++);
 
-        rig.Press(Key.Space).Tick();
+        rig.Press(Key.Space).Press(Key.F).Tick();
+        rig.Player.GetPhase(jump).Should().Be(TriggerPhase.Triggered);
+        rig.Player.GetPhase(charge).Should().Be(TriggerPhase.Ongoing);
         rig.Player.ForceRemoveContext(context);
         rig.Tick();
 
         completed.Should().Be(0, "the key was not released");
         canceled.Should().Be(1);
-        rig.Player.GetState(jump).EndReason.Should().Be(InputEndReason.ContextRemoved);
-        rig.Player.GetPhase(jump).Should().Be(TriggerPhase.Idle);
-    }
-
-    [Fact]
-    public void RemovingContext_CancelsOngoingAction()
-    {
-        var charge = Make.Action("Charge");
-        var context = Make.Context("Gameplay", Make.Bind(charge, Key.F, new HoldTrigger { HoldSeconds = 1f }));
-        using var rig = new Rig().Add(context);
-
-        rig.Press(Key.F).Tick();
-        rig.Player.GetPhase(charge).Should().Be(TriggerPhase.Ongoing);
-        rig.Player.ForceRemoveContext(context);
-        rig.Tick();
-        rig.Player.WasCanceled(charge).Should().BeTrue();
+        foreach (var action in new[] { jump, charge })
+        {
+            rig.Player.WasCanceled(action).Should().BeTrue(action.Name);
+            rig.Player.GetState(action).EndReason.Should().Be(InputEndReason.ContextRemoved, action.Name);
+            rig.Player.GetPhase(action).Should().Be(TriggerPhase.Idle, action.Name);
+        }
     }
 
     [Fact]

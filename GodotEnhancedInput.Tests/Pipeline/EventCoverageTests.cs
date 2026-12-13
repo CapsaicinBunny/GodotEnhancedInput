@@ -230,16 +230,17 @@ public class EventCoverageTests
     }
 
     [Fact]
-    public void PollingAnUnknownAction_DoesNotGiveThePlayerAState()
+    public void PollingAnUnknownAction_AnswersIdleZero_AndDoesNotGiveThePlayerAState()
     {
         using var rig = new Rig();
-        var unknown = Make.Action("Unknown");
+        var unknown = Make.Action("Unknown", ActionValueKind.Axis2D);
 
-        rig.Player.GetValue(unknown);
-        rig.Player.GetPhase(unknown);
-        rig.Player.GetEvents(unknown);
+        rig.Player.GetValue(unknown).Should().Be(ActionValue.Zero(ActionValueKind.Axis2D), "an idle zero of the action's own kind");
+        rig.Player.GetPhase(unknown).Should().Be(TriggerPhase.Idle);
+        rig.Player.GetEvents(unknown).Should().Be(ActionEvents.None);
+        rig.Player.WasTriggered(unknown).Should().BeFalse();
         rig.Player.GetSample(unknown);
-        rig.Player.IsInputDown(unknown);
+        rig.Player.IsInputDown(unknown).Should().BeFalse();
 
         rig.Player.GetAllStates().Should().BeEmpty("reading never creates state; GetState does");
         rig.Player.GetState(unknown).Should().NotBeNull();

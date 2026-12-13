@@ -252,11 +252,11 @@ public class ReviewThreeTests
     private sealed class Output : IHapticsOutput, IAdaptiveTriggerOutput
     {
         public readonly List<string> Log = new();
-        public void StartJoypad(int device, float weak, float strong, float seconds) => Log.Add($"start {device} {weak:0.###} {strong:0.###}");
+        public void StartJoypad(int device, float weak, float strong, float seconds) => Log.Add(FormattableString.Invariant($"start {device} {weak:0.###} {strong:0.###}"));
         public void StopJoypad(int device) => Log.Add($"stop {device}");
         public void SetJoypadLight(int device, Color color) => Log.Add($"light {device}");
         public void VibrateHandheld(int milliseconds, float amplitude) { }
-        public void StartTriggers(int device, float left, float right, float seconds) => Log.Add($"triggers {device} {left:0.##} {right:0.##}");
+        public void StartTriggers(int device, float left, float right, float seconds) => Log.Add(FormattableString.Invariant($"triggers {device} {left:0.##} {right:0.##}"));
         public void SetTriggerResistance(int device, TriggerSide side, TriggerResistance r) => Log.Add($"resist {device} {side} {r.Mode}");
     }
 

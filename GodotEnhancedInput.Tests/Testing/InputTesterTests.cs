@@ -122,7 +122,9 @@ public sealed class InputTesterTests
                 return string.Join("\n---\n", tester.Captures.Select(c => c.ToText()));
             }
         }
-        Run().Should().Be(Run());
+        string first = Run();
+        first.Split("\n---\n").Should().HaveCount(37, "one capture per tick: 24 + 1 + 12").And.Contain(f => f.Contains("tester_jump"));
+        Run().Should().Be(first);
     }
 
     [Fact]

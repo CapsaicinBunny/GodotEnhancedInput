@@ -116,6 +116,11 @@ public class RobustnessTests(EngineFixture fixture)
 
         rig.Press(Key.J).Tick().Release(Key.J).Tick().Press(Key.K).Tick();
         rig.Player.GetPhase(special).Should().Be(TriggerPhase.Idle);
+
+        rig.Release(Key.K).Tick();
+        top.BlockLowerPriority = false;
+        rig.Press(Key.J).Tick().Release(Key.J).Tick().Press(Key.K).Tick();
+        rig.Player.WasTriggered(special).Should().BeTrue("the positive control: unblocked, the same presses complete it");
     }
 
     // ------------------------------------------------------------------
