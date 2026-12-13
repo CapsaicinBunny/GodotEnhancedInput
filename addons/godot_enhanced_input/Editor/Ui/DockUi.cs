@@ -142,7 +142,10 @@ internal sealed class DockUi
     public Font BoldFont => _theme != null && _theme.HasFont("bold", "EditorFonts") ? _theme.GetFont("bold", "EditorFonts") : null;
     public int BaseFontSize => _theme != null && _theme.HasFontSize("main_size", "EditorFonts") ? _theme.GetFontSize("main_size", "EditorFonts") : Px(14);
 
-    public Texture2D Icon(string name) => _theme != null && _theme.HasIcon(name, "EditorIcons") ? _theme.GetIcon(name, "EditorIcons") : null;
+    public Texture2D Icon(string name) => ThemeIcon(_theme, name);
+
+    /// <summary>An editor icon from <paramref name="theme"/>, or null when there is no theme or no icon of that name.</summary>
+    public static Texture2D ThemeIcon(Theme theme, string name) => theme != null && theme.HasIcon(name, "EditorIcons") ? theme.GetIcon(name, "EditorIcons") : null;
 
     /// <summary>A workspace or inspector title (19 px at 100 % scale).</summary>
     public Label Heading(string text)

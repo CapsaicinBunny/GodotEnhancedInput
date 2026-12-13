@@ -394,10 +394,6 @@ public partial class EnhancedInputInspector : EditorInspectorPlugin
         target.NotifyPropertyListChanged();
     }
 
-    private static Texture2D EditorIcon(string name)
-    {
-        var theme = EditorInterface.Singleton.GetEditorTheme();
-        return theme != null && theme.HasIcon(name, "EditorIcons") ? theme.GetIcon(name, "EditorIcons") : null;
-    }
+    private static Texture2D EditorIcon(string name) => DockUi.ThemeIcon(EditorInterface.Singleton.GetEditorTheme(), name);
 }
 #endif

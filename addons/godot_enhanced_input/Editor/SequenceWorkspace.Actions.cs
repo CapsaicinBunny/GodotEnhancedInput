@@ -172,12 +172,12 @@ public partial class SequenceWorkspace
     private void AddDeviceIcon(GraphNode node, InputSource source, bool macro)
     {
         string icon = macro ? "GraphEdit" : InputDeviceIcons.IconName(InputDeviceIcons.GroupOf(source));
-        var theme = EditorInterface.Singleton?.GetEditorTheme();
-        if (theme == null || !theme.HasIcon(icon, "EditorIcons")) return;
+        var texture = DockUi.ThemeIcon(EditorInterface.Singleton?.GetEditorTheme(), icon);
+        if (texture == null) return;
         var bar = node.GetTitlebarHBox();
         var picture = new TextureRect
         {
-            Texture = theme.GetIcon(icon, "EditorIcons"), StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+            Texture = texture, StretchMode = TextureRect.StretchModeEnum.KeepCentered,
             TooltipText = macro ? "A macro" : InputDeviceIcons.GroupOf(source), MouseFilter = MouseFilterEnum.Pass,
         };
         bar.AddChild(picture);

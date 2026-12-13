@@ -110,10 +110,6 @@ public partial class ResourceListProperty : EditorProperty
         return button;
     }
 
-    private static Texture2D Icon(string name)
-    {
-        var theme = EditorInterface.Singleton?.GetEditorTheme();
-        return theme != null && theme.HasIcon(name, "EditorIcons") ? theme.GetIcon(name, "EditorIcons") : null;
-    }
+    private static Texture2D Icon(string name) => DockUi.ThemeIcon(EditorInterface.Singleton?.GetEditorTheme(), name);
 }
 #endif
