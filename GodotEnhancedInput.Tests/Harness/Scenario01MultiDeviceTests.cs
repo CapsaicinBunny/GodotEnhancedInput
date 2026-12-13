@@ -20,7 +20,19 @@ public sealed class Scenario01MultiDeviceTests
     internal sealed record Plan(string Action, double PressMs, double ReleaseMs, string Device, string Trigger, double Seconds);
 
     // Hold thresholds sit off every cadence grid (integer ms, 1/fps), so no step lands on one.
-    internal static Plan[] Plans(bool timed) => new[]
+    internal static Plan[] Plans(bool timed, int active = 0) => BasePlans(timed).Concat(ActivePlans(active)).ToArray();
+
+    /// <summary>
+    /// <paramref name="count"/> synthetic actions, each on its own control of a synthetic backend device, pressed one
+    /// after another over 0.5–60.5 ms and released over 120.5–180.5 ms: all of them are active together from the last
+    /// press to the first release. Spread so that no tick at 60 fps holds more than 128 changes (the step budget is a
+    /// separate limit, not an active-action limit).
+    /// </summary>
+    internal static Plan[] ActivePlans(int count) => Enumerable.Range(0, count)
+        .Select(i => new Plan(string.Create(CultureInfo.InvariantCulture, $"syn_{i:D4}"), 0.5 + Math.Round(i * 60.0 / count, 3), 120.5 + Math.Round(i * 60.0 / count, 3), "synth0", "down", 0))
+        .ToArray();
+
+    private static Plan[] BasePlans(bool timed) => new[]
     {
         new Plan("move", 0, 100, "kbm", "down", 0),
         new Plan("look", 10, 110, "pad0", "down", 0),
@@ -30,7 +42,7 @@ public sealed class Scenario01MultiDeviceTests
         new Plan("ability", 50, 70, "pad0", timed ? "tap" : "down", 0.1),
     };
 
-    internal static WorldSpec World(bool timed, int fillers = 0, WorldIntake intake = WorldIntake.Godot)
+    internal static WorldSpec World(bool timed, int fillers = 0, WorldIntake intake = WorldIntake.Godot, int active = 0)
     {
         StageSpec[] Trigger(string action)
         {
@@ -57,10 +69,28 @@ public sealed class Scenario01MultiDeviceTests
             .Bind("fire", InputSource.ForMouseButton(MouseButton.Left), "fire_mouse", Trigger("fire"))
             .Bind("ability", InputSource.ForJoyButton(JoyButton.A), "ability_pad", Trigger("ability"));
         if (fillers > 0) b.Fillers(fillers, "gameplay");
+        if (active > 0)
+        {
+            b.BackendDevice("synth0", "synth", 0);
+            b.Spec.Users[0].Devices.Add("synth0");
+            foreach (var plan in ActivePlans(active))
+            {
+                b.Action(plan.Action);
+                b.Spec.Contexts[0].Bindings.Add(new BindingSpec { Id = plan.Action, Action = plan.Action, Source = "@synth:" + plan.Action });
+            }
+        }
         return b.Spec;
     }
 
-    internal static WorldTimeline Timeline() => new WorldTimeline()
+    internal static WorldTimeline Timeline(int active = 0)
+    {
+        var timeline = BaseTimeline();
+        foreach (var plan in ActivePlans(active))
+            timeline.At(plan.PressMs).Control("synth0", plan.Action, 1f).At(plan.ReleaseMs).Control("synth0", plan.Action, 0f);
+        return timeline;
+    }
+
+    private static WorldTimeline BaseTimeline() => new WorldTimeline()
         .At(0).Key(Key.W, true).Key(Key.D, true)
         .At(10).Axis(0, JoyAxis.RightX, 0.8f)
         .At(20).Key(Key.Space, true)
@@ -188,6 +218,33 @@ public sealed class Scenario01MultiDeviceTests
     [Theory]
     [MemberData(nameof(Scales))]
     public void WithExtraActions_NothingChanges(int fillers, bool timed) => CheckScale(fillers, timed);
+
+    /// <summary>
+    /// INV-IND-3: no cap on active actions. Scenario 01 with 1 … 256 more actions active at once (each from its own
+    /// synthetic backend control): the oracle checks every one of them, at every step, and the six original actions
+    /// must not change at all.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Scales))]
+    public void WithManyActiveActions_AllAreActiveTogether(int active, bool timed)
+    {
+        var schedule = ScheduleSpec.FixedFps(60);
+        var trace = Timeline(active).Compile(World(timed, active: active), schedule);
+        // The same trace without the synthetic actions' input (same ticks, same world).
+        var baseline = WorldRunner.Run(trace.Where((op, _) => op.Kind != TraceOpKind.BackendControl));
+        var run = WorldRunner.Run(trace, WorldInvariants.With(new Scenario01Oracle(Plans(timed, active))));
+        if (run.First != null) Assert.Fail(WorldChecks.Report(trace, $"scenario01-active{active}", run.First, t => WorldRunner.Run(t, WorldInvariants.With(new Scenario01Oracle(Plans(timed, active)))).First, shrink: false));
+        // At 100 ms every synthetic action is active.
+        var at100 = run.Log.OfKind(WorldRecordKind.Publication).First(r => r.Clock >= WorldTimeline.Usec(100));
+        Assert.Equal(active, at100.Snapshots.Count(s => s.Action.StartsWith("syn_", StringComparison.Ordinal) && s.Phase == TriggerPhase.Triggered));
+        foreach (var plan in Plans(timed))
+        {
+            var expected = baseline.Log.Projection(0, plan.Action);
+            var actual = run.Log.Projection(0, plan.Action);
+            int i = Enumerable.Range(0, Math.Max(expected.Count, actual.Count)).FirstOrDefault(k => k >= expected.Count || k >= actual.Count || expected[k] != actual[k], -1);
+            if (i >= 0) Assert.Fail($"[INV-IND-2] with {active} active actions, {plan.Action} changed at its record {i}:\n  expected: {(i < expected.Count ? expected[i] : "(nothing)")}\n  actual:   {(i < actual.Count ? actual[i] : "(nothing)")}");
+        }
+    }
 
     /// <summary>1024 extra actions (and any count in <c>GEI_SCENARIO01_FILLERS</c>), opt-in for its cost.</summary>
     [Fact(Explicit = true)]
