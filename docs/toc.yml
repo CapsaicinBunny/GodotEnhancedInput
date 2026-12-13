@@ -41,6 +41,8 @@
           href: sequences.md
         - name: Ownership and live edits
           href: ownership.md
+        - name: Time and determinism
+          href: timing.md
     - name: Player input
       href: manual.md#player-input
       items:
