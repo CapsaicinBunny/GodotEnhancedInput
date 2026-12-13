@@ -159,7 +159,7 @@ internal partial class InputPlayer
                         if (effect.Haptic != null) PlayHaptic(effect.Haptic, effect.Strength);
                         break;
                     default:
-                        SequenceEventRaised?.Invoke(args);
+                        GuardedEvents.Raise(SequenceEventRaised, args, nameof(SequenceEventRaised), this, args.Action);
                         if (OwningUser == null) EmitSignal(SignalName.SequenceEvent, args.Action, effect.EventName ?? new StringName());
                         else OwningUser.ExistingView?.EmitSignal(InputUser.SignalName.SequenceEvent, args.Action, effect.EventName ?? new StringName());
                         break;

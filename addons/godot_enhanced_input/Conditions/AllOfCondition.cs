@@ -88,7 +88,7 @@ internal static class CompositeConditions
         try
         {
             foreach (var c in conditions)
-                if (c != null && c.ReadsOtherActions) return true;
+                if (GuardedMembers.ReadsOtherActions(c)) return true;
             return false;
         }
         finally

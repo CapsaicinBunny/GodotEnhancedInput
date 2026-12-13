@@ -33,7 +33,7 @@ internal partial class InputPlayer
         var previous = CurrentDevice;
         CurrentDevice = device;
         InvalidatePrompts();
-        DeviceSwitched?.Invoke(previous, device);
+        GuardedEvents.Raise(DeviceSwitched, previous, device, nameof(DeviceSwitched), this);
     }
 
     // ------------------------------------------------------------------
@@ -86,8 +86,7 @@ internal partial class InputPlayer
         // Busy while handlers run, as for every other callback: a Close from one is finished when the tick returns to
         // the host, and a nested Tick is ignored.
         _dispatching = true;
-        try { PromptsChanged?.Invoke(); }
-        catch (System.Exception e) { ExtensionFaults.Report(ExtensionSlot.Callback, e.TargetSite?.DeclaringType, "PromptsChanged", e, this); }
+        try { GuardedEvents.Raise(PromptsChanged, nameof(PromptsChanged), this); }
         finally
         {
             _dispatching = false;

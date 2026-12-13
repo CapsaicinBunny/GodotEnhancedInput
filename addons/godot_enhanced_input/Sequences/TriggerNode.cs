@@ -122,7 +122,7 @@ public partial class TriggerNode : InputStepNode
             if (base.ReadsOtherActions) return true;   // its action or its condition
             if (Triggers != null)
                 foreach (var trigger in Triggers)
-                    if (trigger != null && trigger.ReadsOtherActions) return true;
+                    if (GuardedMembers.ReadsOtherActions(trigger)) return true;
             return false;
         }
     }

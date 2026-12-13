@@ -338,7 +338,7 @@ public sealed class InputCapture
             if (_count < _log.Length) _count++;
             LogTotal++;
         }
-        Sampled?.Invoke(channel, value, usec);
+        GuardedEvents.Raise(Sampled, channel, value, usec, nameof(Sampled));
         return channel;
     }
 

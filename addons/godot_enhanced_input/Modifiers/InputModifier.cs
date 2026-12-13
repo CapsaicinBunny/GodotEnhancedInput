@@ -223,8 +223,36 @@ public abstract partial class InputModifier : Resource
     /// support, and <see cref="BindingValidator"/> reports it.
     /// </summary>
     public bool SupportsValueKind(ActionValueKind kind)
-        => ValueFields.IsStructured(kind) ? (ValueFields.ResolveSet(kind, SupportedFieldsFor(kind)) & ValueFields.Of(kind)) != ValueField.None
-            : (SupportedFieldsFor(kind) & ValueField.Primary) != ValueField.None;
+        => ValueFields.IsStructured(kind) ? (ValueFields.ResolveSet(kind, GuardedFieldsFor(kind)) & ValueFields.Of(kind)) != ValueField.None
+            : (GuardedFieldsFor(kind) & ValueField.Primary) != ValueField.None;
+
+    // SupportedFieldsFor, read where the runtime decides whether the modifier runs: one that throws is a fault of the
+    // modifier (reported, and its action gives no input, as for a throwing Apply), never a modifier quietly skipped
+    // while raw input goes past it.
+    [IgnoreMember]
+    private ValueField GuardedFieldsFor(ActionValueKind kind)
+    {
+        try { return SupportedFieldsFor(kind); }
+        catch (Exception e)
+        {
+            FaultCount++;
+            ExtensionFaults.Report(ExtensionSlot.Modifier, this, nameof(SupportedFieldsFor), e);
+            return ValueField.Primary | ValueField.Lane1 | ValueField.Lane2 | ValueField.Lane3;
+        }
+    }
+
+    // TreatsAsRotation, read when a structured field is handed over: one that throws is a fault, as above.
+    [IgnoreMember]
+    internal bool GuardedTreatsAsRotation(ValueField field)
+    {
+        try { return TreatsAsRotation(field); }
+        catch (Exception e)
+        {
+            FaultCount++;
+            ExtensionFaults.Report(ExtensionSlot.Modifier, this, nameof(TreatsAsRotation), e);
+            return false;
+        }
+    }
 
     /// <summary>
     /// Whether this modifier changes a field of a kind (<see cref="ValueField.Primary"/> resolved to the kind's first field).
@@ -236,7 +264,7 @@ public abstract partial class InputModifier : Resource
         if (!ValueFields.IsStructured(kind))
             return (field == ValueField.Primary || field == ValueField.None) && SupportsValueKind(kind);
         var resolved = ValueFields.Resolve(kind, field);
-        return ValueFields.Has(kind, resolved) && (ValueFields.ResolveSet(kind, SupportedFieldsFor(kind)) & resolved) == resolved;
+        return ValueFields.Has(kind, resolved) && (ValueFields.ResolveSet(kind, GuardedFieldsFor(kind)) & resolved) == resolved;
     }
 
     /// <summary>
@@ -330,7 +358,15 @@ public abstract partial class InputModifier : Resource
             context.Memory?.Reset();   // switched on again, it starts from a fresh memory
             return value;
         }
-        try { return Apply(value, context); }
+        try
+        {
+            var result = Apply(value, context);
+            if (float.IsFinite(result.X) && float.IsFinite(result.Y) && float.IsFinite(result.Z) && float.IsFinite(result.W)) return result;
+            // A NaN or an infinity is no reading at all: a fault like a throw, so it is reported and fails closed
+            // instead of reaching the game (or a later modifier) as a value. Thrown here so the fault names the code
+            // that returned it, and a built-in modifier's is the plugin's own bug.
+            throw new NotFiniteNumberException($"{GetType().Name}.Apply returned {result}, which is not a finite value.");
+        }
         catch (Exception e)
         {
             FaultCount++;

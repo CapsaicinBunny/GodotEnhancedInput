@@ -376,9 +376,9 @@ public partial class InputSequence : Resource
     {
         get
         {
-            if (CancelWhen != null && CancelWhen.ReadsOtherActions) return true;
+            if (GuardedMembers.ReadsOtherActions(CancelWhen)) return true;
             foreach (var node in Nodes)
-                if (node != null && node.ReadsOtherActions) return true;
+                if (GuardedMembers.ReadsOtherActions(node)) return true;
             return false;
         }
     }
@@ -502,7 +502,12 @@ public partial class InputSequence : Resource
             var node = _nodeList[index];
             var progress = run.NodeAt(index, node.Parts);
             progress.Elapsed += context.Delta;
-            if (run.Started && node.HasWindow && node.MaxSeconds > 0f && progress.Elapsed > node.MaxSeconds + Epsilon)
+            if (!GuardedMembers.TryHasWindow(node, context, out bool hasWindow))
+            {
+                run.Faulted = true;   // reported: the run starts over (Step)
+                return TriggerPhase.Idle;
+            }
+            if (run.Started && hasWindow && node.MaxSeconds > 0f && progress.Elapsed > node.MaxSeconds + Epsilon)
             {
                 timedOut = node.Id;
                 run.Frontier.RemoveAt(i--);
@@ -510,7 +515,7 @@ public partial class InputSequence : Resource
             }
             bool allowed = node.Only == null || node.Only.IsMet(conditions);
             var result = UpdateNode(run, node, context, progress);   // always updated, so a press is fresh when the guard opens
-            bool inWindow = !run.Started || !node.HasWindow || progress.Elapsed + Epsilon >= node.MinSeconds;
+            bool inWindow = !run.Started || !hasWindow || progress.Elapsed + Epsilon >= node.MinSeconds;
             if (result == NodeResult.Done && allowed && inWindow && done < 0) done = index;
         }
 
@@ -668,7 +673,7 @@ public partial class InputSequence : Resource
             {
                 // Only now, when something happened out of turn: what the nodes waited for read.
                 run.WaitedActions.Clear();
-                for (int f = 0; f < run.Frontier.Count; f++) _nodeList[run.Frontier[f]].CollectActions(run.WaitedActions);
+                for (int f = 0; f < run.Frontier.Count; f++) GuardedMembers.CollectActions(_nodeList[run.Frontier[f]], run.WaitedActions);
                 gathered = true;
             }
             if (run.WaitedActions.Contains(((PressNode)_nodeList[i]).Action)) continue;

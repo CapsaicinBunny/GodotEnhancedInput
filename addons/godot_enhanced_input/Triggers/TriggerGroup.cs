@@ -120,7 +120,7 @@ public partial class TriggerGroup : InputTrigger
                 var triggers = Triggers;
                 if (triggers != null)
                     foreach (var trigger in triggers)
-                        if (trigger != null && trigger.ReadsOtherActions) return true;
+                        if (GuardedMembers.ReadsOtherActions(trigger)) return true;
                 return false;
             }
             finally { Leave(); }

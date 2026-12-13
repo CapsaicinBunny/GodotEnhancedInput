@@ -196,3 +196,150 @@ public static class ExtensionFaults
 
     private static bool IsClosure(Type type) => type.Name.StartsWith("<>", StringComparison.Ordinal);
 }
+
+/// <summary>
+/// The members of an extension the plugin reads outside the stage's own isolated call (<see cref="InputTrigger.Role"/>,
+/// <c>ReadsOtherActions</c>): each is read here, so a member that throws is a fault of its slot, never an exception out of a
+/// tick or a context change. What stands in for it fails closed: a trigger with no role blocks its set, and a stage that
+/// cannot say what it reads is taken to read other actions (its action is evaluated at every step).
+/// </summary>
+internal static class GuardedMembers
+{
+    internal static bool ReadsOtherActions(InputTrigger trigger)
+    {
+        if (trigger == null) return false;
+        try { return trigger.ReadsOtherActions; }
+        catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Trigger, trigger, nameof(InputTrigger.ReadsOtherActions), e); return true; }
+    }
+
+    internal static bool ReadsOtherActions(InputModifier modifier)
+    {
+        if (modifier == null) return false;
+        try { return modifier.ReadsOtherActions; }
+        catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Modifier, modifier, nameof(InputModifier.ReadsOtherActions), e); return true; }
+    }
+
+    internal static bool ReadsOtherActions(InputCondition condition)
+    {
+        if (condition == null) return false;
+        try { return condition.ReadsOtherActions; }
+        catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Condition, condition, nameof(InputCondition.ReadsOtherActions), e); return true; }
+    }
+
+    internal static bool ReadsOtherActions(SequenceNode node)
+    {
+        if (node == null) return false;
+        try { return node.ReadsOtherActions; }
+        catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.SequenceNode, node, nameof(SequenceNode.ReadsOtherActions), e); return true; }
+    }
+
+    /// <summary>Whether the trigger reads one field of a structured value, or false (reported) when that threw.</summary>
+    internal static bool TrySupportsFieldTargeting(InputTrigger trigger, InputPlayer player, EnhancedInputAction action, out bool targets)
+    {
+        try { targets = trigger.SupportsFieldTargeting; return true; }
+        catch (Exception e)
+        {
+            ExtensionFaults.Report(ExtensionSlot.Trigger, trigger, nameof(InputTrigger.SupportsFieldTargeting), e, player, action);
+            targets = false;
+            return false;
+        }
+    }
+
+    /// <summary>Whether a sequence node has a time window, or false (reported) when that threw: the run starts over.</summary>
+    internal static bool TryHasWindow(SequenceNode node, in SequenceContext context, out bool hasWindow)
+    {
+        try { hasWindow = node.HasWindow; return true; }
+        catch (Exception e)
+        {
+            ExtensionFaults.Report(ExtensionSlot.SequenceNode, node, nameof(SequenceNode.HasWindow), e, context.Player, context.Action);
+            hasWindow = false;
+            return false;
+        }
+    }
+
+    /// <summary>The actions a node waits for, added to <paramref name="into"/>; a node that throws adds none (reported).</summary>
+    internal static void CollectActions(SequenceNode node, System.Collections.Generic.List<EnhancedInputAction> into)
+    {
+        if (node == null) return;
+        try { node.CollectActions(into); }
+        catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.SequenceNode, node, nameof(SequenceNode.CollectActions), e); }
+    }
+
+    /// <summary>The trigger's role, or false (reported) when reading it threw: the caller fails its set closed.</summary>
+    internal static bool TryRole(InputTrigger trigger, InputPlayer player, EnhancedInputAction action, out TriggerRole role)
+    {
+        try { role = trigger.Role; return true; }
+        catch (Exception e)
+        {
+            ExtensionFaults.Report(ExtensionSlot.Trigger, trigger, nameof(InputTrigger.Role), e, player, action);
+            role = TriggerRole.Blocker;
+            return false;
+        }
+    }
+}
+
+/// <summary>
+/// Raises a C# event of the plugin one handler at a time: a handler that throws is reported as a
+/// <see cref="ExtensionSlot.Callback"/> fault and skipped, and the handlers after it still run, so game code that throws
+/// never ends a tick, loses the input that raised the event or keeps the plugin's own handlers from running.
+/// </summary>
+internal static class GuardedEvents
+{
+    internal static void Raise(Action handlers, string member, InputPlayer player = null)
+    {
+        if (handlers == null) return;
+        if (handlers.HasSingleTarget)
+        {
+            try { handlers(); }
+            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Callback, handlers, member, e, player); }
+            return;
+        }
+        foreach (var handler in Delegate.EnumerateInvocationList(handlers))
+        {
+            try { handler(); }
+            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Callback, handler, member, e, player); }
+        }
+    }
+
+    internal static void Raise<T>(Action<T> handlers, T arg, string member, InputPlayer player = null, EnhancedInputAction action = null)
+    {
+        if (handlers == null) return;
+        if (handlers.HasSingleTarget)
+        {
+            try { handlers(arg); }
+            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Callback, handlers, member, e, player, action); }
+            return;
+        }
+        foreach (var handler in Delegate.EnumerateInvocationList(handlers))
+        {
+            try { handler(arg); }
+            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Callback, handler, member, e, player, action); }
+        }
+    }
+
+    internal static void Raise<T1, T2>(Action<T1, T2> handlers, T1 first, T2 second, string member, InputPlayer player = null)
+    {
+        if (handlers == null) return;
+        if (handlers.HasSingleTarget)
+        {
+            try { handlers(first, second); }
+            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Callback, handlers, member, e, player); }
+            return;
+        }
+        foreach (var handler in Delegate.EnumerateInvocationList(handlers))
+        {
+            try { handler(first, second); }
+            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Callback, handler, member, e, player); }
+        }
+    }
+
+    internal static void Raise<T1, T2, T3>(Action<T1, T2, T3> handlers, T1 first, T2 second, T3 third, string member)
+    {
+        if (handlers == null) return;
+        foreach (var handler in Delegate.EnumerateInvocationList(handlers))
+        {
+            try { handler(first, second, third); }
+            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Callback, handler, member, e); }
+        }
+    }
+}

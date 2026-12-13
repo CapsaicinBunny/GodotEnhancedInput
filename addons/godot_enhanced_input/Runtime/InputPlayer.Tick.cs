@@ -808,7 +808,7 @@ internal partial class InputPlayer
     {
         if (triggers == null) return false;
         for (int i = 0; i < triggers.Count; i++)
-            if (triggers[i] is TriggerGroup || (triggers[i] != null && triggers[i].ReadsOtherActions)) return true;
+            if (triggers[i] is TriggerGroup || GuardedMembers.ReadsOtherActions(triggers[i])) return true;
         return false;
     }
 
@@ -817,7 +817,7 @@ internal partial class InputPlayer
     {
         if (modifiers == null) return false;
         for (int i = 0; i < modifiers.Count; i++)
-            if (modifiers[i] != null && modifiers[i].Enabled && modifiers[i].ReadsOtherActions) return true;
+            if (modifiers[i] != null && modifiers[i].Enabled && GuardedMembers.ReadsOtherActions(modifiers[i])) return true;
         return false;
     }
 
@@ -1526,8 +1526,7 @@ internal partial class InputPlayer
 
         if (ActionEventRaised != null && !CallbacksSuspended)
         {
-            try { ActionEventRaised(args); }
-            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Callback, ActionEventRaised, nameof(ActionEventRaised), e, this, action); }
+            GuardedEvents.Raise(ActionEventRaised, args, nameof(ActionEventRaised), this, action);
         }
 
         var signal = ActionSignals.Of(flag) ?? SignalName.ActionCanceled;
@@ -1651,7 +1650,7 @@ internal sealed class ReadCollector
             Known = false;
             return;
         }
-        if (trigger == null || !trigger.ReadsOtherActions) return;
+        if (trigger == null || !GuardedMembers.ReadsOtherActions(trigger)) return;
         var type = trigger.GetType();
         if (type == typeof(SequenceTrigger)) Sequence(((SequenceTrigger)trigger).Sequence);
         else if (type == typeof(ConditionTrigger)) Condition(((ConditionTrigger)trigger).Condition);
@@ -1661,7 +1660,7 @@ internal sealed class ReadCollector
 
     public void Modifier(InputModifier modifier)
     {
-        if (modifier == null || !modifier.Enabled || !modifier.ReadsOtherActions) return;
+        if (modifier == null || !modifier.Enabled || !GuardedMembers.ReadsOtherActions(modifier)) return;
         var type = modifier.GetType();
         if (type == typeof(CombineModifier)) Actions.Add(((CombineModifier)modifier).Action);
         else if (type == typeof(LatchModifier)) Actions.Add(((LatchModifier)modifier).Action);
@@ -1682,7 +1681,7 @@ internal sealed class ReadCollector
     public void Condition(InputCondition condition)
     {
         if (condition == null || !_visiting.Add(condition)) return;
-        if (!condition.ReadsOtherActions) return;
+        if (!GuardedMembers.ReadsOtherActions(condition)) return;
         if (!KnownConditions.Contains(condition.GetType()))
         {
             Known = false;   // code (Predicate), or a condition of the project's own

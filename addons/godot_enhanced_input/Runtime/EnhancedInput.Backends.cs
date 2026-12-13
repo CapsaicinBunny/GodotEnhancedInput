@@ -341,7 +341,7 @@ public partial class EnhancedInput
             foreach (var state in targets) CutOff(state, device, InputEndReason.Cleared);
         }
         try { backend.ReportCurrentState(); }
-        catch (Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed to report its state: {e}"); }
+        catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Backend, backend, nameof(InputBackend.ReportCurrentState), e); }
     }
 
     [IgnoreMember]

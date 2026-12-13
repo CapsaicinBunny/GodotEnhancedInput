@@ -508,7 +508,7 @@ internal partial class InputPlayer
     {
         var kind = value.Kind;
         var v = value.GetField(field);
-        if (modifier.TreatsAsRotation(field))
+        if (modifier.GuardedTreatsAsRotation(field))
         {
             // A rotation lane of all zero is no rotation (not reported), not the identity: rotation modifiers leave it so.
             if ((field == ValueField.Rotation || kind == ActionValueKind.Custom) && v == Vector4.Zero) return value;

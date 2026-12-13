@@ -39,7 +39,7 @@ public sealed class InputProfile
     private void InvokeChanged()
     {
         ChangedFirst?.Invoke();
-        _changed?.Invoke();
+        GuardedEvents.Raise(_changed, nameof(Changed));
     }
 
     /// <summary>

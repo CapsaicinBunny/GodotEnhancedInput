@@ -458,7 +458,7 @@ internal partial class InputPlayer
     private void RaiseRebindCompleted(RebindResult result)
     {
         RaiseCapturedPending(result);
-        RebindCompleted?.Invoke(result);
+        GuardedEvents.Raise(RebindCompleted, result, nameof(RebindCompleted), this);
     }
 
     private void RaiseCapturedPending(RebindResult result)

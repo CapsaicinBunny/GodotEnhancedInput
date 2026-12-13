@@ -614,7 +614,7 @@ internal sealed partial class RawInputState
         }
         _present.Clear();
         _fed.Clear();
-        CutOff?.Invoke(null, reason);
+        GuardedEvents.Raise(CutOff, null, reason, nameof(CutOff));
         _wheel = Vector2.Zero;
         _gestureFingers.Clear();
         _gestureTracks.Clear();

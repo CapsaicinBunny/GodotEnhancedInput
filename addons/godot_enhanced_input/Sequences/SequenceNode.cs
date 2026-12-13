@@ -146,7 +146,7 @@ public abstract partial class SequenceNode : Resource
     internal virtual int Parts => 0;
 
     /// <summary>True when the node reads other actions.</summary>
-    public virtual bool ReadsOtherActions => Only != null && Only.ReadsOtherActions;
+    public virtual bool ReadsOtherActions => GuardedMembers.ReadsOtherActions(Only);
 
     /// <summary>Adds the actions the node reads.</summary>
     public virtual void CollectActions(List<EnhancedInputAction> into) => Only?.CollectActions(into);

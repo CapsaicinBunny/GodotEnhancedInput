@@ -39,7 +39,7 @@ public partial class NotCondition : InputCondition
         {
             if (BuiltInTypes.MayReadOtherActions(this)) return true;   // a project's subclass: what it reads is not known
             if (Condition == null || !ConditionGuard.Enter(this, ConditionGuard.Reads)) return false;
-            try { return Condition.ReadsOtherActions; }
+            try { return GuardedMembers.ReadsOtherActions(Condition); }
             finally { ConditionGuard.Exit(); }
         }
     }

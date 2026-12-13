@@ -30,7 +30,7 @@ public partial class ModifierNode : SequenceNode
     public override NodeResult Update(in SequenceContext context, NodeRun run) => NodeResult.Waiting;
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => Modifier != null && Modifier.ReadsOtherActions;
+    public override bool ReadsOtherActions => GuardedMembers.ReadsOtherActions(Modifier);
 
     /// <inheritdoc/>
     public override void CollectActions(List<EnhancedInputAction> into) { }

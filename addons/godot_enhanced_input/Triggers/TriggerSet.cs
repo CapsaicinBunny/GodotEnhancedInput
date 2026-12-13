@@ -116,7 +116,14 @@ internal static class TriggerSet
                 Skip(memories, phases, i);
                 continue;
             }
-            var input = box == null ? value : trigger.SupportsFieldTargeting ? box.Value.GetField(trigger.Field) : box.Value.Raw;
+            bool targets = false;
+            if (box != null && !GuardedMembers.TrySupportsFieldTargeting(trigger, player, action, out targets))
+            {
+                memories[i].Reset();
+                reduction.Add(TriggerRole.Blocker, TriggerPhase.Triggered);   // a trigger that threw: the set fails closed
+                continue;
+            }
+            var input = box == null ? value : targets ? box.Value.GetField(trigger.Field) : box.Value.Raw;
             var phase = trigger.Evaluate(new TriggerContext(input, kind, delta, player, memories[i], action, box, pairedTapDistance));
             if (phases != null) phases[i] = phase;
             if (memories[i].Faulted)
@@ -125,7 +132,12 @@ internal static class TriggerSet
                 reduction.Add(TriggerRole.Blocker, TriggerPhase.Triggered);   // a trigger that threw: the set fails closed
                 continue;
             }
-            reduction.Add(trigger.Role, phase);
+            if (!GuardedMembers.TryRole(trigger, player, action, out var role))
+            {
+                reduction.Add(TriggerRole.Blocker, TriggerPhase.Triggered);   // a trigger whose role threw: the set fails closed
+                continue;
+            }
+            reduction.Add(role, phase);
         }
         return reduction;
     }

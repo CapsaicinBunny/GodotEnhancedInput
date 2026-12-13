@@ -99,6 +99,11 @@ internal sealed class SavedJsonFormat
             problem = $"not {Noun} (a key is repeated)";
             return SavedJsonStatus.NotThisFormat;
         }
+        if (!HasReadableText(obj))
+        {
+            problem = "not JSON: a key or string holds a broken escape (a lone UTF-16 surrogate)";
+            return SavedJsonStatus.NotJson;
+        }
         if (RequiredKey != null && !obj.ContainsKey(RequiredKey))
         {
             problem = $"not {Noun} (no \"{RequiredKey}\")";
@@ -207,6 +212,33 @@ internal sealed class SavedJsonFormat
     {
         try { _ = json.Count; return true; }
         catch (ArgumentException) { return false; }
+        catch (InvalidOperationException) { return false; }   // a key that is not text (HasReadableText)
+    }
+
+    // Every key and string of a parsed file, read once: the parser accepts an escape of half a UTF-16 pair ("\ud800"),
+    // and reading it later throws (InvalidOperationException). Checked here, it is a damaged file rather than an
+    // exception out of a reader. An object that repeats a key is left to the reader, which skips that entry.
+    internal static bool HasReadableText(JsonNode node)
+    {
+        switch (node)
+        {
+            case JsonObject obj:
+                try { _ = obj.Count; }
+                catch (ArgumentException) { return true; }
+                catch (InvalidOperationException) { return false; }
+                foreach (var pair in obj)
+                    if (!HasReadableText(pair.Value)) return false;
+                return true;
+            case JsonArray array:
+                foreach (var item in array)
+                    if (!HasReadableText(item)) return false;
+                return true;
+            case JsonValue value when value.GetValueKind() == System.Text.Json.JsonValueKind.String:
+                try { _ = value.GetValue<string>(); return true; }
+                catch (InvalidOperationException) { return false; }
+            default:
+                return true;
+        }
     }
 }
 

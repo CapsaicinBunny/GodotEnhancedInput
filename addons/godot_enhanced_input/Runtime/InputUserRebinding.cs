@@ -31,7 +31,7 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
         runtime.BindingsChanged += () => FeatureAccess.Signaled<InputUserRebinding>(state)?.EmitSignal(SignalName.BindingsChanged);
         runtime.RebindCaptured += (id, source) => FeatureAccess.Signaled<InputUserRebinding>(state)?.EmitSignal(SignalName.RebindCaptured, id, source);
         runtime.RebindCaptureCanceled += (id, reason) => FeatureAccess.Signaled<InputUserRebinding>(state)?.EmitSignal(SignalName.RebindCaptureCanceled, id, (int)reason);
-        runtime.RebindCompleted += result => { if (state.IsOpen) state.RebindCompleted?.Invoke(result); };
+        runtime.RebindCompleted += result => { if (state.IsOpen) GuardedEvents.Raise(state.RebindCompleted, result, nameof(InputUserRebinding.RebindCompleted), runtime); };
     }
 
     /// <summary>Raised when the user's bindings changed: a rebind, a reset, a profile loaded.</summary>

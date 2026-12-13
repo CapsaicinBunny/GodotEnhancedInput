@@ -410,7 +410,7 @@ public sealed class InputProfiler
         _ring[_head] = frame;
         _head = (_head + 1) % Capacity;
         if (_count < Capacity) _count++;
-        FrameRecorded?.Invoke(frame);
+        GuardedEvents.Raise(FrameRecorded, frame, nameof(FrameRecorded));
     }
 
     /// <summary>Names of every action seen in the recorded ticks, sorted.</summary>

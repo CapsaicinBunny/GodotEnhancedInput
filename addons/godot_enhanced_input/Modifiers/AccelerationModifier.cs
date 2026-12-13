@@ -66,7 +66,7 @@ public partial class AccelerationModifier : InputModifier
             float held = memory.Previous.X - RampDelay;
             if (held <= 0f) return value;
             float ramp = RampTime <= 0f ? 1f : Mathf.Min(1f, held / RampTime);
-            return value * (1f + (MaxGain - 1f) * ramp);
+            return value * FiniteGain(1f + (MaxGain - 1f) * ramp);
         }
         float speed;
         if (context.Nature == ValueNature.Delta)
@@ -78,8 +78,12 @@ public partial class AccelerationModifier : InputModifier
         // A held value (a stick, a trigger) already is a rate: its length is the speed, at any frame rate.
         else speed = value.Length();
         float gain = Mathf.Min(1f + Acceleration * Mathf.Pow(speed, Exponent), MaxGain);
-        return value * gain;
+        return value * FiniteGain(gain);
     }
+
+    // A setting that is not a finite number (an infinite MaxGain or Acceleration set from code) gives no acceleration
+    // rather than an infinite value.
+    private static float FiniteGain(float gain) => float.IsFinite(gain) ? gain : 1f;
 
     /// <inheritdoc/>
     public override void _ValidateProperty(Godot.Collections.Dictionary property)

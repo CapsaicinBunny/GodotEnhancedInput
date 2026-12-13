@@ -237,15 +237,28 @@ public static class InputExtensions
         if (!SemanticVersion.TryParse(version, out var v)) return false;
         fits = true;
         if (string.IsNullOrWhiteSpace(range)) return true;
-        foreach (var part in range.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        var parts = range.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        bool preReleaseAllowed = !v.IsPreRelease;
+        for (int i = 0; i < parts.Length; i++)
         {
+            var part = parts[i];
+            // ">= 1.0.0": an operator written apart from its version.
+            if (part is ">=" or "<=" or ">" or "<" or "=")
+            {
+                if (i + 1 >= parts.Length) { fits = false; return false; }
+                part += parts[++i];
+            }
             string op = part.StartsWith(">=", StringComparison.Ordinal) || part.StartsWith("<=", StringComparison.Ordinal) ? part[..2]
                 : part[0] is '>' or '<' or '=' ? part[..1] : string.Empty;
             if (!SemanticVersion.TryParse(part[op.Length..], out var bound)) { fits = false; return false; }
             int c = v.CompareTo(bound);
             bool holds = op switch { ">=" => c >= 0, "<=" => c <= 0, ">" => c > 0, "<" => c < 0, _ => c == 0 };
             fits &= holds;
+            if (v.IsPreRelease && bound.IsPreRelease && v.SameRelease(bound)) preReleaseAllowed = true;
         }
+        // A pre-release is in a range only when the range names a pre-release of that same version: "<2.0.0" means the
+        // 1.x line, so a 2.0.0 pre-release (which may already break 1.x) is not in ">=1.0.0 <2.0.0".
+        fits &= preReleaseAllowed;
         return true;
     }
 
@@ -254,13 +267,17 @@ public static class InputExtensions
     private readonly struct SemanticVersion : IComparable<SemanticVersion>
     {
         private static readonly Regex Pattern = new(
-            @"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$",
+            @"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$",
             RegexOptions.CultureInvariant);
 
         private readonly int _major, _minor, _patch;
         private readonly string[] _pre;
 
         private SemanticVersion(int major, int minor, int patch, string[] pre) { _major = major; _minor = minor; _patch = patch; _pre = pre; }
+
+        public bool IsPreRelease => _pre is { Length: > 0 };
+
+        public bool SameRelease(SemanticVersion other) => _major == other._major && _minor == other._minor && _patch == other._patch;
 
         public static bool TryParse(string text, out SemanticVersion version)
         {
@@ -285,12 +302,20 @@ public static class InputExtensions
             if (a.Length == 0 || b.Length == 0) return b.Length.CompareTo(a.Length);   // a release is above its pre-releases
             for (int i = 0; i < a.Length && i < b.Length; i++)
             {
-                bool an = long.TryParse(a[i], NumberStyles.None, CultureInfo.InvariantCulture, out long ai);
-                bool bn = long.TryParse(b[i], NumberStyles.None, CultureInfo.InvariantCulture, out long bi);
-                c = an && bn ? ai.CompareTo(bi) : an ? -1 : bn ? 1 : string.CompareOrdinal(a[i], b[i]);
+                // Numeric identifiers (no leading zeros) compare as numbers of any size: by length, then digit by digit.
+                bool an = IsNumeric(a[i]);
+                bool bn = IsNumeric(b[i]);
+                c = an && bn ? (a[i].Length != b[i].Length ? a[i].Length.CompareTo(b[i].Length) : string.CompareOrdinal(a[i], b[i]))
+                    : an ? -1 : bn ? 1 : string.CompareOrdinal(a[i], b[i]);
                 if (c != 0) return c;
             }
             return a.Length.CompareTo(b.Length);
+        }
+
+        private static bool IsNumeric(string identifier)
+        {
+            foreach (char ch in identifier) if (ch is < '0' or > '9') return false;
+            return identifier.Length > 0;
         }
     }
 }

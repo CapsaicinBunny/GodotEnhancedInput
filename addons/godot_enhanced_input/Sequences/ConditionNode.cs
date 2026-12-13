@@ -17,7 +17,7 @@ public partial class ConditionNode : SequenceNode
         => Condition != null && Condition.IsMet(new ConditionContext(context.Player, context.Action, context.Delta)) ? NodeResult.Done : NodeResult.Waiting;
 
     /// <inheritdoc/>
-    public override bool ReadsOtherActions => (Condition != null && Condition.ReadsOtherActions) || base.ReadsOtherActions;
+    public override bool ReadsOtherActions => GuardedMembers.ReadsOtherActions(Condition) || base.ReadsOtherActions;
 
     /// <inheritdoc/>
     public override void CollectActions(List<EnhancedInputAction> into)

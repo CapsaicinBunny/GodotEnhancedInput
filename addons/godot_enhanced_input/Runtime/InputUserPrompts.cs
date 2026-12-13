@@ -30,7 +30,7 @@ public sealed partial class InputUserPrompts : RefCounted, IUserFeature
     {
         runtime.InputDeviceChanged += (kind, joypad)
             => FeatureAccess.Signaled<InputUserPrompts>(state)?.EmitSignal(SignalName.InputDeviceChanged, (int)kind, joypad);
-        runtime.DeviceSwitched += (from, to) => { if (state.IsOpen) state.DeviceSwitched?.Invoke(from, to); };
+        runtime.DeviceSwitched += (from, to) => { if (state.IsOpen) GuardedEvents.Raise(state.DeviceSwitched, from, to, nameof(InputUserPrompts.DeviceSwitched), runtime); };
         runtime.PromptsChanged += ()
             => FeatureAccess.Signaled<InputUserPrompts>(state)?.EmitSignal(SignalName.Changed);
     }
