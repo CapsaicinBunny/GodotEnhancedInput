@@ -246,8 +246,12 @@ public sealed class Scenario01MultiDeviceTests
         }
     }
 
-    /// <summary>1024 extra actions (and any count in <c>GEI_SCENARIO01_FILLERS</c>), opt-in for its cost.</summary>
-    [Fact(Explicit = true)]
+    /// <summary>
+    /// 1024 extra actions (or the count in <c>GEI_SCENARIO01_FILLERS</c>). In the default run: it costs about a second.
+    /// (Active actions stop at 256 in <see cref="WithManyActiveActions_AllAreActiveTogether"/>: 1024 presses spread
+    /// over 60 ms put more than 128 changes in one 60 fps tick, which the step budget defers by design.)
+    /// </summary>
+    [Fact]
     public void WithManyExtraActions_NothingChanges()
     {
         int n = int.TryParse(System.Environment.GetEnvironmentVariable("GEI_SCENARIO01_FILLERS"), out int v) ? v : 1024;
