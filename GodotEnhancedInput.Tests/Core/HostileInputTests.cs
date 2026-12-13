@@ -27,6 +27,8 @@ public sealed class HostileInputTests
         ["InputSourceJson.FromJson"] = new(t => InputSourceJson.FromJson(ParseOrNull(t), out _), SourceSeed, _ => { }),
         ["InputSourcePath.ParseOrNull"] = new(InputSourcePath.ParseOrNull, () => "axis2d(key:w, key:s, key:a, key:d)", _ => { }),
         ["BindingEditing.TryParsePath"] = new(t => BindingEditing.TryParsePath(t, out _), () => "key:ctrl + key:s", _ => { }),
+        ["BindingEditing.ParseGroups"] = new(t => BindingEditing.ParseGroups(t), () => "keyboard, gamepad", _ => { }),
+        ["ControllerDetection.FromXRProfile"] = new(t => ControllerDetection.FromXRProfile(t), () => "/interaction_profiles/valve/index_controller", _ => { }),
     };
 
     // Public entry points that are not for untrusted text, and why.
@@ -41,7 +43,20 @@ public sealed class HostileInputTests
         ["InputGlyphs.LoadGlyph"] = "loads a texture the game ships, through Godot's resource loader; not for untrusted paths",
     };
 
-    private static readonly string[] LoaderNames = { "FromJson", "Load", "LoadJson", "Parse", "ParseOrNull", "TryParsePath", "FrameFromJson", "Read", "LoadGlyph" };
+    // A loader is found by what it looks like, not by a list of names: a public static method that takes text (or a
+    // parsed JSON node) first and whose name says it reads (From..., Load..., Parse..., Read..., Import..., Deserialize...,
+    // and their Try... forms, which may return a bool with the value in an out parameter).
+    private static readonly string[] LoaderPrefixes = { "From", "Load", "Parse", "Read", "Import", "Deserialize", "Decode" };
+
+    private static bool LooksLikeALoader(MethodInfo m)
+    {
+        string name = m.Name.StartsWith("Try", System.StringComparison.Ordinal) ? m.Name[3..] : m.Name;
+        if (!LoaderPrefixes.Any(prefix => name.StartsWith(prefix, System.StringComparison.Ordinal)) && !name.Contains("FromJson", System.StringComparison.Ordinal)) return false;
+        if (m.GetParameters() is not { Length: > 0 } p) return false;
+        if (p[0].ParameterType != typeof(string) && !typeof(JsonNode).IsAssignableFrom(p[0].ParameterType)) return false;
+        if (m.ReturnType == typeof(void) || m.ReturnType == typeof(string)) return false;
+        return m.ReturnType != typeof(bool) || p.Any(x => x.IsOut);
+    }
 
     [Fact]
     public void EveryLoader_IsInTheHostileCorpus()
@@ -49,15 +64,32 @@ public sealed class HostileInputTests
         var found = typeof(InputProfile).Assembly.GetExportedTypes()
             .Where(t => ApiTiers.Of(t) != ApiTier.Unsupported)
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
-            .Where(m => LoaderNames.Contains(m.Name) && m.GetParameters() is { Length: > 0 } p
-                        && (p[0].ParameterType == typeof(string) || typeof(JsonNode).IsAssignableFrom(p[0].ParameterType))
-                        && m.ReturnType != typeof(void) && m.ReturnType != typeof(bool) && m.ReturnType != typeof(string))
+            .Where(LooksLikeALoader)
             .Select(m => $"{m.DeclaringType.Name}.{m.Name}")
             .ToHashSet();
         var covered = Loaders.Keys.Concat(NotLoaders.Keys).ToHashSet();
         Assert.True(found.SetEquals(covered),
             "Every public loader needs a hostile corpus entry in HostileInputTests (or a reason in NotLoaders).\n" +
             $"Missing: {string.Join(", ", found.Except(covered))}\nStale: {string.Join(", ", covered.Except(found))}");
+    }
+
+    // Every saved format with a public reader, by its name in SavedJsonFormats.All, and its loader here.
+    private static readonly Dictionary<string, string> SavedFormatLoaders = new()
+    {
+        ["profile"] = "InputProfile.FromJson",
+        ["recording"] = "InputRecording.FromJson",
+        ["touch_layout"] = "TouchLayout.FromJson",
+        ["profiler_trace"] = "InputProfiler.FromJson",
+    };
+
+    [Fact]
+    public void EverySavedFormatWithAReader_IsInTheHostileCorpus()
+    {
+        var readable = SavedJsonFormats.All.Where(e => e.Load != null).Select(e => e.Format.Name).ToHashSet();
+        Assert.True(readable.SetEquals(SavedFormatLoaders.Keys),
+            "Every saved format with a reader (SavedJsonFormats.All) needs its loader in SavedFormatLoaders and in the hostile corpus.\n" +
+            $"Missing: {string.Join(", ", readable.Except(SavedFormatLoaders.Keys))}\nStale: {string.Join(", ", SavedFormatLoaders.Keys.Except(readable))}");
+        Assert.All(SavedFormatLoaders.Values, loader => Assert.True(Loaders.ContainsKey(loader), $"{loader} is not in Loaders"));
     }
 
     public static IEnumerable<object[]> LoaderCases => Loaders.Keys.Select(k => new object[] { k });
@@ -177,6 +209,11 @@ public sealed class HostileInputTests
         yield return "axis1d(" + string.Concat(Enumerable.Repeat("axis1d(", 20_000)) + "key:a" + new string(')', 20_001);
         yield return string.Join(" + ", Enumerable.Repeat("key:a", 50_000));
         yield return "key:" + new string('a', 100_000);
+        // Each key and string of the file, one at a time, as half of a UTF-16 pair: JSON that parses, but whose text
+        // cannot be read.
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(seed, "\"(?:[^\"\\\\]|\\\\.)*\""))
+            yield return seed[..m.Index] + "\"\\ud800\"" + seed[(m.Index + m.Length)..];
+        yield return "{\"format\": 1, \"\\udfff\": 1}";
         if (ParseOrNull(seed) is JsonObject root)
         {
             // Every array of the file made enormous (oversized collections), and every object given thousands of keys.
