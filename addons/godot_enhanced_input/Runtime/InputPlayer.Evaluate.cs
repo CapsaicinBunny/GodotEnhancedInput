@@ -96,6 +96,7 @@ internal partial class InputPlayer : IChannelMask
             var input = Vector4.Zero;
             var bindingPhase = TriggerPhase.Idle;
             bool triggerlessNonZero = false;
+            bool resumedHeld = false;   // a binding shown again with its input held (held all along: see PrimeResumed)
             bool anyEvaluated = false;
             bool allEvaluated = true, allNeutral = true;
             InputEndReason? cut = null;
@@ -178,6 +179,7 @@ internal partial class InputPlayer : IChannelMask
                     if (kind == ActionValueKind.Euler) value = ActionValue.Shape(kind, value);
                     raw = Accumulate(kind, raw, value, mode);
                     memory.Held = !ActionValue.IsZeroOf(kind, value);   // after its modifiers: a stick inside its deadzone gives nothing
+                    resumedHeld |= resumed && memory.Held;
                     allNeutral &= !memory.Held;
 
                     bool fires;
@@ -285,8 +287,9 @@ internal partial class InputPlayer : IChannelMask
                 TriggerPhase finalPhase;
                 if (state.TriggersHidden)
                 {
+                    // Only input that was hidden counts as held all along: a press injected now is a press.
                     state.TriggersHidden = false;
-                    PrimeResumed(actionTriggers, state.TriggerMemories, ActionValue.MagnitudeOf(kind, value));
+                    if (resumedHeld) PrimeResumed(actionTriggers, state.TriggerMemories, ActionValue.MagnitudeOf(kind, value));
                 }
                 if (HasEnabledTriggers(actionTriggers))
                 {

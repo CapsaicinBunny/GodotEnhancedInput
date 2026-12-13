@@ -192,6 +192,14 @@ public class RuntimeCoreRegressionTests
         bool fired = false;
         for (int i = 0; i < 5; i++) fired |= rig.Tick().Player.WasTriggered(jump);
         fired.Should().BeFalse("Space was held all along, as for a Pressed trigger on the binding");
+
+        // Input that was never hidden is no input held all along: a press injected as the action comes back is a press.
+        rig.Release(Key.Space).Tick();
+        rig.Player.SetActionEnabled(jump, false);
+        rig.Tick();
+        rig.Player.SetActionEnabled(jump, true);
+        rig.Player.InjectInput(jump, true);
+        rig.Tick().Player.WasTriggered(jump).Should().BeTrue();
     }
 
     [Fact]
