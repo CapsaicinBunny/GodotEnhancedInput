@@ -687,7 +687,7 @@ public enum ValueField
 public enum BindingOwnership
 {
     /// <summary>
-    /// The kind's own default (<see cref="EnhancedInputAction.DefaultOwnershipFor"/>): <see cref="WhilePresent"/> for
+    /// The kind's own default: <see cref="WhilePresent"/> for
     /// poses, touch contacts, pens, skeletons and custom values; <see cref="WhileActuated"/> for rays.
     /// </summary>
     Default,

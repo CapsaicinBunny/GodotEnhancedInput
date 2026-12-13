@@ -52,7 +52,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
 
     /// <summary>
     /// The name of a Godot InputMap action to press while this action is triggered (with its strength), so
-    /// addons and code that read <c>Input.IsActionPressed</c> keep working; empty: none. See <see cref="InputMapBridge"/>.
+    /// addons and code that read <c>Input.IsActionPressed</c> keep working; empty: none.
     /// </summary>
     [Export] public string MirrorToInputMap { get; set; } = string.Empty;
 
@@ -90,7 +90,7 @@ public partial class EnhancedInputAction : EnhancedInputResource
 
     /// <summary>
     /// Structured kinds (not enums): which binding gives the value when several have one (<see cref="BindingOwnership"/>).
-    /// <see cref="BindingOwnership.Default"/> follows the kind (<see cref="DefaultOwnershipFor"/>).
+    /// <see cref="BindingOwnership.Default"/> follows the kind.
     /// </summary>
     [Export] public BindingOwnership Ownership { get; set; } = BindingOwnership.Default;
 

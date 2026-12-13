@@ -376,7 +376,7 @@ public readonly struct ActionPrompt
     /// <summary>The source's own name, without a chord.</summary>
     public string SourceText { get; }
 
-    /// <summary>The prompt of the action the binding is chorded with (see <see cref="ConditionTrigger.RequiredAction"/>), or empty.</summary>
+    /// <summary>The prompt of the action the binding is chorded with (see <see cref="ConditionTrigger"/>), or empty.</summary>
     public string ChordText { get; }
 
     /// <summary>The action the prompt is for.</summary>
@@ -403,7 +403,7 @@ public readonly struct ActionPrompt
 
     /// <summary>
     /// The controllers the binding is limited to, as the player's layout has them in <see cref="Context"/>
-    /// (<see cref="InputUserLayouts.GetEffectiveControllers"/>); an XR mapping's glyphs are drawn for them. A prompt built by
+    /// (<see cref="ResolvedBinding.Controllers"/>); an XR mapping's glyphs are drawn for them. A prompt built by
     /// hand starts with the binding's own <see cref="ActionBinding.Controllers"/>.
     /// </summary>
     public ControllerTypes Controllers { get; internal init; }
