@@ -37,13 +37,27 @@ internal static class TextFiles
         return moved;
     }
 
-    /// <summary>The whole file as text: <see cref="Error.FileNotFound"/> when it does not exist, the open error when it cannot be read.</summary>
+    /// <summary>
+    /// The largest file read (256 MiB): every saved format is read whole, so a larger file (damaged, or not one of the
+    /// plugin's) is refused rather than read into memory. An hour-long recording of busy input is a few tens of MiB.
+    /// </summary>
+    internal const long MaxReadBytes = 256L * 1024 * 1024;
+
+    /// <summary>
+    /// The whole file as text: <see cref="Error.FileNotFound"/> when it does not exist, the open error when it cannot be
+    /// read, <see cref="Error.OutOfMemory"/> (with a warning) when it is larger than <see cref="MaxReadBytes"/>.
+    /// </summary>
     internal static Error Read(string path, out string text)
     {
         text = null;
         if (!FileAccess.FileExists(path)) return Error.FileNotFound;
         using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
         if (file == null) return FileAccess.GetOpenError();
+        if (file.GetLength() > MaxReadBytes)
+        {
+            GD.PushWarning($"[GodotEnhancedInput] {path} is {file.GetLength()} bytes, more than the {MaxReadBytes} read; it was not read.");
+            return Error.OutOfMemory;
+        }
         text = file.GetAsText();
         return Error.Ok;
     }

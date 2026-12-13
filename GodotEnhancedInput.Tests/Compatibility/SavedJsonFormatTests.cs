@@ -201,4 +201,33 @@ public class SavedJsonFormatTests
         Assert.Equal(SavedJsonStatus.NotJson, format.Read("{", out _, out _, out _));
         Assert.Equal(SavedJsonStatus.NotJson, format.Read(null, out _, out _, out _));
     }
+
+    /// <summary>A recorded tick with a negative delta is read as a tick in which no time passed, with a warning.</summary>
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("-1e300")]
+    public void A_negative_tick_delta_is_read_as_zero(string delta)
+    {
+        var recording = InputRecording.FromJson($"{{\"format\": 3, \"ticks\": [{{\"dt\": 0.5}}, {{\"dt\": {delta}}}, {{\"dt\": 0.25}}]}}");
+        Assert.NotNull(recording);
+        Assert.Equal(new[] { 0.5, 0.0, 0.25 }, recording.Ticks.Select(t => t.Delta));
+    }
+
+    /// <summary>A file larger than <see cref="TextFiles.MaxReadBytes"/> is not read into memory.</summary>
+    [Fact]
+    public void A_file_too_large_to_be_a_saved_file_is_not_read()
+    {
+        string path = ProjectSettings.GlobalizePath("user://gei_compat/huge.json");
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+        try
+        {
+            using (var file = System.IO.File.Create(path)) file.SetLength(TextFiles.MaxReadBytes + 1);   // sparse: no disk used
+            Assert.Equal(Error.OutOfMemory, TextFiles.Read(path, out var text));
+            Assert.Null(text);
+            InputProfile.Load(path, null, out var status);
+            Assert.Equal(ProfileLoadStatus.Unreadable, status);
+            Assert.Null(InputRecording.Load(path));
+        }
+        finally { System.IO.File.Delete(path); }
+    }
 }

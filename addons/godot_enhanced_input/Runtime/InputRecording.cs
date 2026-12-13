@@ -270,7 +270,15 @@ public sealed class InputRecording
             foreach (var t in ticks)
             {
                 if (t is not JsonObject tickNode) continue;
-                var tick = new RecordedTick { Delta = JsonIO.FiniteDouble(tickNode["dt"]) ?? 0.0 };
+                // A tick's delta is a finite time of zero or more; a negative one is malformed: the tick is kept (the
+                // ticks after it stay where they were), with no time passing in it.
+                double delta = JsonIO.FiniteDouble(tickNode["dt"]) ?? 0.0;
+                if (delta < 0)
+                {
+                    if (skipped++ == 0) GD.PushWarning($"[GodotEnhancedInput] A recorded tick had a negative delta ({delta}); it was read as 0.");
+                    delta = 0;
+                }
+                var tick = new RecordedTick { Delta = delta };
                 if (tickNode["in"] is JsonArray inputs)
                     foreach (var i in inputs)
                     {

@@ -144,7 +144,18 @@ internal sealed class SavedJsonFormat
     /// </summary>
     internal Error Write(string path, string text, bool atomic = false)
     {
-        if (!string.IsNullOrEmpty(path) && TextFiles.Read(path, out var existing) == Error.Ok)
+        string existing = null;
+        var found = string.IsNullOrEmpty(path) ? Error.FileNotFound : TextFiles.Read(path, out existing);
+        if (found == Error.OutOfMemory)   // too large to read: not this format's, so kept as it is
+        {
+            string backup = $"{path}.unreadable.bak";
+            if (!FileAccess.FileExists(backup))
+            {
+                var copied = DirAccess.CopyAbsolute(ProjectSettings.GlobalizePath(path), ProjectSettings.GlobalizePath(backup));
+                if (copied != Error.Ok) return copied;
+            }
+        }
+        else if (found == Error.Ok)
         {
             var status = Read(existing, out _, out int written, out _);
             string backup = status switch
