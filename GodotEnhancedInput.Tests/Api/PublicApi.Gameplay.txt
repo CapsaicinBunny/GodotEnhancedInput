@@ -1397,7 +1397,7 @@ sealed class GodotEnhancedInput.InputFrame : Godot.RefCounted
   public GodotEnhancedInput.InputUser get_user()
   public GodotEnhancedInput.TriggerPhase GetPhase(GodotEnhancedInput.EnhancedInputAction action)
   public T Read<T>(GodotEnhancedInput.EnhancedInputAction action)
-  public bool HasBufferedTrigger(GodotEnhancedInput.EnhancedInputAction action, double withinSeconds = 0)
+  public bool HasBufferedTrigger(GodotEnhancedInput.EnhancedInputAction action, double withinSeconds)
   public bool IsInputDown(GodotEnhancedInput.EnhancedInputAction action)
   public bool IsTriggered(GodotEnhancedInput.EnhancedInputAction action)
   public bool TryConsumeBufferedTrigger(GodotEnhancedInput.EnhancedInputAction action, double withinSeconds = 0)
@@ -2075,7 +2075,7 @@ sealed class GodotEnhancedInput.InputUser : Godot.RefCounted
   public bool EmitActionSignals { get; set; }
   public bool Feed(Godot.InputEvent event, GodotEnhancedInput.IntakeStage stage = 0)
   public bool ForceRemoveContext(GodotEnhancedInput.EnhancedInputMappingContext context)
-  public bool HasBufferedTrigger(GodotEnhancedInput.EnhancedInputAction action, double withinSeconds = 0)
+  public bool HasBufferedTrigger(GodotEnhancedInput.EnhancedInputAction action, double withinSeconds)
   public bool HasDevices { get; }
   public bool IsActionEnabled(GodotEnhancedInput.EnhancedInputAction action)
   public bool IsInputDown(GodotEnhancedInput.EnhancedInputAction action)

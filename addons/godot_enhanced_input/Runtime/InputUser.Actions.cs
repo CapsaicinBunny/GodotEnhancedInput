@@ -55,7 +55,7 @@ public sealed partial class InputUser
     /// Whether the action became triggered within the last <paramref name="withinSeconds"/> of input time, or is triggered
     /// now, and that activation was not consumed by <see cref="TryConsumeBufferedTrigger"/>.
     /// </summary>
-    public bool HasBufferedTrigger(EnhancedInputAction action, double withinSeconds = 0.0) => Reading(action)?.HasBufferedTrigger(action, withinSeconds) ?? false;
+    public bool HasBufferedTrigger(EnhancedInputAction action, double withinSeconds) => Reading(action)?.HasBufferedTrigger(action, withinSeconds) ?? false;
 
     /// <summary>
     /// Input buffering: true once for each activation of the action within the last <paramref name="withinSeconds"/>

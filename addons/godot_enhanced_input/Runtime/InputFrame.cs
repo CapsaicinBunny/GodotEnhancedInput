@@ -164,7 +164,7 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     /// input time before the publication (or was triggered at it), and that activation has not been consumed. The
     /// consumption is the user's, shared with <see cref="InputUser.TryConsumeBufferedTrigger"/> and the other loop's frame.
     /// </summary>
-    public bool HasBufferedTrigger(EnhancedInputAction action, double withinSeconds = 0.0) => Buffered(action, withinSeconds, out _, out _);
+    public bool HasBufferedTrigger(EnhancedInputAction action, double withinSeconds) => Buffered(action, withinSeconds, out _, out _);
 
     /// <summary>
     /// Input buffering, once per activation, as this frame saw it: true when <see cref="HasBufferedTrigger"/>, and that
