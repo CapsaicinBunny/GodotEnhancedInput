@@ -105,7 +105,7 @@ public partial class ActionEvent : Resource, IEventEffect
     [Export] public float Value { get; set; } = 1f;
 
     /// <inheritdoc/>
-    public StringName EventName => Name;
+    StringName IEventEffect.EventName => Name;
 
     /// <summary>An event.</summary>
     public static ActionEvent Named(string name, ActionEventMoment when = ActionEventMoment.Raised) => new() { Name = new StringName(name), When = when };

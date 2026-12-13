@@ -183,7 +183,7 @@ internal partial class InputPlayer
         var resolved = ResolveBinding(binding, context);
         if (binding == null) return resolved;
         var source = EffectiveSource(resolved, out bool rebound);
-        return rebound ? resolved with { Source = HandOut(source, true), PromptGlyph = null, IsRebound = true } : resolved;
+        return rebound ? resolved with { Source = HandOut(source, true), AuthoredSource = resolved.Source, PromptGlyph = null, IsRebound = true } : resolved;
     }
 
     /// <summary>

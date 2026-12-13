@@ -197,7 +197,7 @@ public sealed partial class InputDeviceInfo : RefCounted
     public override string ToString() => $"{Id} ({Kind}, {Role}{(IsDeviceConnected ? "" : ", disconnected")})";
 
     /// <summary>Guesses the role of a joypad from its name.</summary>
-    public static DeviceRole GuessJoypadRole(string name)
+    internal static DeviceRole GuessJoypadRole(string name)
     {
         var n = (name ?? string.Empty).ToLowerInvariant();
         if (n.Contains("pedal")) return DeviceRole.Pedals;

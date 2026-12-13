@@ -1,6 +1,6 @@
 # SequenceNode
 
-A node of an `InputSequence`: an input to wait for, a motion, a wait, a condition, an event, or the start or end. Each node is reached when one before it is done, and is done itself within its window (`SequenceNode.MinSeconds` to `SequenceNode.MaxSeconds` after it was reached) while `SequenceNode.Only` holds. Nodes keep no state: a player's progress is in its `SequenceRun`.
+A node of an `InputSequence`: an input to wait for, a motion, a wait, a condition, an event, or the start or end. Each node is reached when one before it is done, and is done itself within its window (`SequenceNode.MinSeconds` to `SequenceNode.MaxSeconds` after it was reached) while `SequenceNode.Only` holds. Nodes keep no state: a player's progress is kept per run (`NodeRun`, with `GetCustom<T>()` for a custom node's own state).
 
 [API reference for SequenceNode](xref:GodotEnhancedInput.SequenceNode).
 

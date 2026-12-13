@@ -26,13 +26,13 @@ public partial class TriggerNode : InputStepNode
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <inheritdoc/>
-    protected override StepSource GetSource() => Source;
+    private protected override StepSource GetSource() => Source;
 
     /// <inheritdoc/>
-    protected override InputSource GetInput() => Input;
+    private protected override InputSource GetInput() => Input;
 
     /// <inheritdoc/>
-    protected override EnhancedInputAction GetAction() => Action;
+    private protected override EnhancedInputAction GetAction() => Action;
 
     /// <summary>
     /// The triggers, combined as on a binding: the step is done when the explicit ones are satisfied (any of them; with
@@ -50,10 +50,10 @@ public partial class TriggerNode : InputStepNode
     }
 
     /// <inheritdoc/>
-    public override bool ReadsUnsupportedValue => ReadsStructured;
+    internal override bool ReadsUnsupportedValue => ReadsStructured;
 
     /// <inheritdoc/>
-    public override ActionValueKind? StepValueKind => Source == StepSource.Action ? Action?.ValueKind : Input == null ? null : KindOf(Input);
+    internal override ActionValueKind? StepValueKind => Source == StepSource.Action ? Action?.ValueKind : Input == null ? null : KindOf(Input);
 
     /// <inheritdoc/>
     internal override bool StepKindFromSamples => Source != StepSource.Action && Input != null && Input.Axes == null;

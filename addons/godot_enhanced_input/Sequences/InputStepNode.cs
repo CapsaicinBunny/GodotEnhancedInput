@@ -22,14 +22,17 @@ public abstract partial class InputStepNode : SequenceNode
     private const string InputProperty = "Input";
     private const string ActionProperty = "Action";
 
+    // Only the built-in steps derive from it.
+    private protected InputStepNode() { }
+
     /// <summary>What the step reads (its exported <c>Source</c>).</summary>
-    protected abstract StepSource GetSource();
+    private protected abstract StepSource GetSource();
 
     /// <summary>The input it reads with <see cref="StepSource.Input"/> (its exported <c>Input</c>).</summary>
-    protected abstract InputSource GetInput();
+    private protected abstract InputSource GetInput();
 
     /// <summary>The action it reads with <see cref="StepSource.Action"/> (its exported <c>Action</c>).</summary>
-    protected abstract EnhancedInputAction GetAction();
+    private protected abstract EnhancedInputAction GetAction();
 
     /// <summary>Whether what the step reads (its action or its input, by source) has a structured value.</summary>
     private protected bool ReadsStructured => GetSource() == StepSource.Action ? IsStructured(GetAction()) : IsStructured(GetInput());
@@ -50,7 +53,7 @@ public abstract partial class InputStepNode : SequenceNode
     }
 
     /// <inheritdoc/>
-    public override bool TakesValue => true;
+    internal override bool TakesValue => true;
 
     /// <inheritdoc/>
     public override bool ReadsOtherActions => (GetSource() == StepSource.Action && GetAction() != null) || base.ReadsOtherActions;

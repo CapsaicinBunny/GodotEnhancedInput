@@ -116,7 +116,7 @@ public sealed class MidiInputBackend : InputBackend
     /// A pitch-bend message's position, −1…1 (0 at rest): its 14-bit value (8192 at rest) as one number when it is over 127,
     /// else from its two 7-bit halves (low in <paramref name="pitch"/>, high in <paramref name="velocity"/>).
     /// </summary>
-    public static float PitchBend(int pitch, int velocity)
+    internal static float PitchBend(int pitch, int velocity)
     {
         int value = pitch > 127 ? pitch : (velocity << 7) | pitch;
         return Mathf.Clamp((value - 8192) / 8192f, -1f, 1f);

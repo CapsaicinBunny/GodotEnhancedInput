@@ -167,22 +167,6 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     public IReadOnlyList<EnhancedInputMappingContext> GetKnownContexts() => _a.Reading?.GetKnownContexts() ?? new List<EnhancedInputMappingContext>();
 
     /// <summary>
-    /// The source a binding reads for the user in <paramref name="context"/>: its rebind, else the layout's, else its own.
-    /// A rebind is a copy of the profile's override (change it through <see cref="Rebind"/>); a source the game authored,
-    /// the layout's or the binding's, is that resource itself. See also <see cref="InputUserLayouts.ResolveEffectiveBinding"/>.
-    /// </summary>
-    [UserRead]
-    public InputSource GetEffectiveSource(ActionBinding binding, EnhancedInputMappingContext context)
-    {
-        ArgumentNullException.ThrowIfNull(binding);
-        ArgumentNullException.ThrowIfNull(context);
-        if (_a.Reading is not { } runtime) return binding.Source;
-        // A profile's override is the profile's: a copy, so a change goes through SetOverride (or a rebind) and is seen.
-        var source = runtime.GetEffectiveSource(binding, context, out bool fromProfile);
-        return InputPlayer.HandOut(source, fromProfile);
-    }
-
-    /// <summary>
     /// Turns the user's next qualifying press into a slot's (or one part's) source, and returns the capture's handle:
     /// how it stands, what it captured, and its own <see cref="RebindCapture.Completed"/> and
     /// <see cref="RebindCapture.Canceled"/> signals. Null when the slot or part is unknown. A capture already running
@@ -214,17 +198,11 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     [UserChange]
     public void ForceCancelCapture() => _a.Changing().CancelCapture();
 
-    /// <summary>Whether a capture is running.</summary>
-    public bool IsCapturing => _a.Reading?.IsCapturing ?? false;
-
-    /// <summary>The slot a running capture is for, or null.</summary>
-    public string CaptureId => _a.Reading?.CaptureId;
-
-    /// <summary>The part a running capture is for, or −1 (the whole slot).</summary>
-    public int CapturePart => _a.Reading?.CapturePart ?? -1;
-
-    /// <summary>Whether the last capture ended because it timed out.</summary>
-    public bool LastCaptureTimedOut => _a.Reading?.LastCaptureTimedOut ?? false;
+    /// <summary>
+    /// The capture running now (its slot, part, countdown and status), or null when none is: the same handle
+    /// <see cref="BeginCapture"/> returned to whoever began it.
+    /// </summary>
+    public RebindCapture CurrentCapture => _a.Reading?.RunningCapture;
 
     // ------------------------------------------------------------------
     //  GDScript: a source is an InputSource, its text path ("key:space"), or null to clear; a policy and a scope
@@ -366,11 +344,6 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     [UserRead]
     public Godot.Collections.Array<EnhancedInputMappingContext> get_known_contexts() => new(GetKnownContexts());
 
-    /// <summary>GDScript: the source a binding reads in a context.</summary>
-    [UserRead]
-    public InputSource get_effective_source(ActionBinding binding, Variant context)
-        => _a.Binding(binding, context, "get_effective_source", out var c) ? GetEffectiveSource(binding, c) : null;
-
     /// <summary>
     /// GDScript: <see cref="BeginCapture"/>: captures the next press for a slot (<paramref name="part"/> −1: the whole slot) and returns the capture's handle. Options: null (the
     /// defaults), or a Dictionary with any of <see cref="CaptureOptions"/>' settings: keyboard, mouse, joypad, any_joypad,
@@ -476,19 +449,17 @@ public sealed partial class InputUserRebinding : RefCounted, IUserFeature
     [UserChange]
     public bool force_cancel_capture() => _a.Change("force_cancel_capture", ForceCancelCapture);
 
-    /// <summary>GDScript: whether a capture is running.</summary>
+    /// <summary>GDScript: the capture running now, or null.</summary>
     [UserRead]
-    public bool is_capturing() => IsCapturing;
+    public RebindCapture get_current_capture() => CurrentCapture;
 
-    /// <summary>GDScript: the slot a running capture is for, or "".</summary>
-    [UserRead]
-    public string get_capture_id() => CaptureId ?? string.Empty;
-
-    /// <summary>GDScript: the part a running capture is for, or −1.</summary>
-    [UserRead]
-    public int get_capture_part() => CapturePart;
-
-    /// <summary>GDScript: whether the last capture timed out.</summary>
-    [UserRead]
-    public bool get_last_capture_timed_out() => LastCaptureTimedOut;
+    // The capture state read piece by piece, for the tests (CurrentCapture is the public form).
+    internal bool IsCapturing => _a.Reading?.IsCapturing ?? false;
+    internal string CaptureId => _a.Reading?.CaptureId;
+    internal int CapturePart => _a.Reading?.CapturePart ?? -1;
+    internal bool LastCaptureTimedOut => _a.Reading?.LastCaptureTimedOut ?? false;
+    internal bool is_capturing() => IsCapturing;
+    internal string get_capture_id() => CaptureId ?? string.Empty;
+    internal int get_capture_part() => CapturePart;
+    internal bool get_last_capture_timed_out() => LastCaptureTimedOut;
 }

@@ -255,10 +255,10 @@ public partial class InputSource : Resource
     [Export] public string ControlName { get; set; } = string.Empty;
 
     /// <summary>The joypad button read, honouring <see cref="RawIndex"/>.</summary>
-    public JoyButton EffectiveJoyButton => RawIndex >= 0 ? (JoyButton)RawIndex : JoyButton;
+    internal JoyButton EffectiveJoyButton => RawIndex >= 0 ? (JoyButton)RawIndex : JoyButton;
 
     /// <summary>The joypad axis read, honouring <see cref="RawIndex"/>.</summary>
-    public JoyAxis EffectiveJoyAxis => RawIndex >= 0 ? (JoyAxis)RawIndex : JoyAxis;
+    internal JoyAxis EffectiveJoyAxis => RawIndex >= 0 ? (JoyAxis)RawIndex : JoyAxis;
 
     private int MotionDevice => MotionOfHandheld ? SourceKey.Handheld : Device;
 
@@ -457,8 +457,7 @@ public partial class InputSource : Resource
     private static Vector4 V4(float x, float y, float z) => new(x, y, z, 0f);
 
     /// <summary>Reads the source's value (up to four components) through a reader.</summary>
-    [ApiTier(ApiTier.Extension)]
-    public Vector4 Read(ISourceReader reader)
+    internal Vector4 Read(ISourceReader reader)
     {
         switch (_kind)
         {
@@ -541,8 +540,7 @@ public partial class InputSource : Resource
     }
 
     /// <summary>Adds every raw channel this source reads to <paramref name="keys"/>.</summary>
-    [ApiTier(ApiTier.Extension)]
-    public void CollectKeys(List<SourceKey> keys) => CollectKeys(keys, 0);
+    internal void CollectKeys(List<SourceKey> keys) => CollectKeys(keys, 0);
 
     private void CollectKeys(List<SourceKey> keys, int depth)
     {

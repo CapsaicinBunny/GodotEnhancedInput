@@ -95,10 +95,10 @@ public partial class HapticEffect : Resource
     /// The intensity (0…1) at <paramref name="time"/> seconds after the start; <paramref name="done"/>
     /// becomes true once the effect is over.
     /// </summary>
-    public float Sample(double time, out bool done) => Sample(time, Loop, out done);
+    internal float Sample(double time, out bool done) => Sample(time, Loop, out done);
 
     /// <summary>The intensity at a time, looping when <paramref name="loop"/> is set.</summary>
-    public float Sample(double time, bool loop, out bool done)
+    internal float Sample(double time, bool loop, out bool done)
     {
         done = false;
         if (time < 0) return 0f;

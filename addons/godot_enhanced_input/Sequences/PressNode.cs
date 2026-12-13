@@ -68,13 +68,13 @@ public partial class PressNode : InputStepNode
     [Export] public EnhancedInputAction Action { get; set; }
 
     /// <inheritdoc/>
-    protected override StepSource GetSource() => Source;
+    private protected override StepSource GetSource() => Source;
 
     /// <inheritdoc/>
-    protected override InputSource GetInput() => Input;
+    private protected override InputSource GetInput() => Input;
 
     /// <inheritdoc/>
-    protected override EnhancedInputAction GetAction() => Action;
+    private protected override EnhancedInputAction GetAction() => Action;
 
     /// <summary>Which moment of the input counts (<see cref="StepSource.Input"/>).</summary>
     [Help("Press: it goes down. Release: it is let go. Hold: it is held for Hold Seconds.")]
@@ -107,7 +107,7 @@ public partial class PressNode : InputStepNode
     /// The action's events this step waits for: one for the event moments (Started, Triggered, Completed, Canceled),
     /// <see cref="AnyOfEvents"/> for Any Of; none for a step on an input or on an action's input.
     /// </summary>
-    public ActionEvents WaitsForEvents => Source != StepSource.Action ? ActionEvents.None : ActionMoment switch
+    internal ActionEvents WaitsForEvents => Source != StepSource.Action ? ActionEvents.None : ActionMoment switch
     {
         ActionStepMoment.Started => ActionEvents.Started,
         ActionStepMoment.Triggered => ActionEvents.Triggered,
@@ -129,10 +129,10 @@ public partial class PressNode : InputStepNode
         => IsEventStep && (player.GetEventsThisTick(Action) & WaitsForEvents) != 0;
 
     /// <inheritdoc/>
-    public override bool ReadsUnsupportedValue => Source == StepSource.Input && IsStructured(Input);
+    internal override bool ReadsUnsupportedValue => Source == StepSource.Input && IsStructured(Input);
 
     /// <inheritdoc/>
-    public override ActionValueKind? StepValueKind => Source == StepSource.Input && Input != null ? KindOf(Input) : null;
+    internal override ActionValueKind? StepValueKind => Source == StepSource.Input && Input != null ? KindOf(Input) : null;
 
     /// <inheritdoc/>
     internal override bool StepKindFromSamples => Source == StepSource.Input && Input != null && Input.Axes == null;

@@ -43,13 +43,13 @@ public partial class DeviceProfile : Resource
     [Export] public string[] Serials { get; set; } = System.Array.Empty<string>();
 
     /// <summary>Whether the profile is for single units (see <see cref="Serials"/>).</summary>
-    public bool IsForUnits => Serials != null && Serials.Length > 0;
+    internal bool IsForUnits => Serials != null && Serials.Length > 0;
 
     /// <summary>
     /// Whether the profile describes this device: a unit profile matches its serial numbers only; any other
     /// matches the name or GUID.
     /// </summary>
-    public bool Matches(string name, string guid, string serial)
+    internal bool Matches(string name, string guid, string serial)
     {
         if (!IsForUnits) return Matches(name, guid);
         if (string.IsNullOrEmpty(serial)) return false;
@@ -59,13 +59,13 @@ public partial class DeviceProfile : Resource
     }
 
     /// <summary>A joypad's serial number, or an empty string when it reports none (many drivers do not).</summary>
-    public static string SerialOf(int joypad)
+    internal static string SerialOf(int joypad)
     {
         return JoypadFacts.IsConnected(joypad) ? JoypadFacts.Read(joypad).Serial : string.Empty;
     }
 
     /// <summary>The profile for a device: a unit profile matching its serial first, then one matching its name or GUID.</summary>
-    public static DeviceProfile Find(System.Collections.Generic.IEnumerable<DeviceProfile> profiles, string name, string guid, string serial)
+    internal static DeviceProfile Find(System.Collections.Generic.IEnumerable<DeviceProfile> profiles, string name, string guid, string serial)
     {
         DeviceProfile model = null;
         foreach (var profile in profiles)
@@ -81,7 +81,7 @@ public partial class DeviceProfile : Resource
     }
 
     /// <summary>Whether the profile describes a joypad with this name and GUID.</summary>
-    public bool Matches(string name, string guid)
+    internal bool Matches(string name, string guid)
     {
         if (!string.IsNullOrEmpty(guid))
             foreach (var g in Guids)
@@ -93,7 +93,7 @@ public partial class DeviceProfile : Resource
     }
 
     /// <summary>Applies this profile's calibration and inversion to one axis reading.</summary>
-    public float AdjustAxis(int axis, float value)
+    internal float AdjustAxis(int axis, float value)
     {
         if (AxisCalibration.TryGetValue(axis, out var c)) value = CalibrationModifier.Map(value, c.X, c.Y, c.Z);
         if (System.Array.IndexOf(InvertedAxes, axis) >= 0) value = -value;

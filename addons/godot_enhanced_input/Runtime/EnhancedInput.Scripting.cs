@@ -57,9 +57,11 @@ public partial class EnhancedInput
     public Godot.Collections.Array<int> get_connected_joypads() => new(ConnectedJoypads);
 
     /// <summary>GDScript: how many stuck keys or buttons the host has released (<see cref="StuckInputReleased"/>).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public int get_stuck_input_released() => StuckInputReleased;
 
     /// <summary>GDScript: every open user's state as text, plus the host's settings (<see cref="DescribeState"/>).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public string describe_state(bool only_active) => DescribeState(only_active);
 
     /// <summary>
@@ -99,6 +101,7 @@ public partial class EnhancedInput
     /// for tests and tools; Godot's own pads are followed without it. <c>""</c> for a GUID, serial or name not known (a
     /// connected pad's are then read from Godot). False, with an error, for a negative index.
     /// </summary>
+    [ApiTier(ApiTier.Extension)]
     public bool notify_joypad_connection(int device, bool connected, string guid, string serial, string name)
     {
         if (device < 0)
@@ -115,6 +118,7 @@ public partial class EnhancedInput
     /// a bool, a number, a Vector2, Vector3 or Vector4, or a Quaternion (as x, y, z, w). False, with an error, for no
     /// device type or control name, a negative index or another value.
     /// </summary>
+    [ApiTier(ApiTier.Extension)]
     public bool set_device_control(string device_type, int index, string control, Variant value)
     {
         if (!DeviceArguments("set_device_control", device_type, index, control)) return false;
@@ -133,6 +137,7 @@ public partial class EnhancedInput
     /// <c>angular_velocity</c>, <c>tracking</c>; missing keys are neutral; <c>"present": false</c> or no tracking clears
     /// it). False, with an error, for no device type or pose name, a negative index or a key of the wrong type.
     /// </summary>
+    [ApiTier(ApiTier.Extension)]
     public bool set_device_pose(string device_type, int index, string pose_name, Godot.Collections.Dictionary pose)
     {
         if (!DeviceArguments("set_device_pose", device_type, index, pose_name)) return false;

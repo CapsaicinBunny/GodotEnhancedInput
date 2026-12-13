@@ -23,7 +23,7 @@ public partial class DirectionTrigger : InputTrigger
     [Export] public bool Once { get; set; }
 
     /// <summary>Whether a 2D vector lies in the sector (length is not checked).</summary>
-    public bool InSector(Vector2 value) => DirectionSector.Contains(Direction, SectorDegrees, value);
+    internal bool InSector(Vector2 value) => DirectionSector.Contains(Direction, SectorDegrees, value);
 
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)

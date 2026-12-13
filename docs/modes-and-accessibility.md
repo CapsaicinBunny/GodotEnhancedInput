@@ -19,7 +19,7 @@ Create Keyboard and Gamepad `InputControlScheme` resources. Set the appropriate 
 | `SettingDefaults` | setting values for this scheme when the profile has none (e.g. a higher `sensitivity` for sticks) |
 
 `user.ControlSchemes.RequiredDevicesAvailable(scheme)` checks all three against the devices the player can use
-right now — connected, and its own or unowned (`user.ControlSchemes.GetUsableDevices()`); a scheme whose
+right now — connected, and its own or unowned (`user.GetUsableDevices()`); a scheme whose
 requirements are not met is never chosen automatically.
 
 With `user.ControlSchemes.AutoSwitch` (on by default) the player switches to the first scheme whose `SwitchOn` lists

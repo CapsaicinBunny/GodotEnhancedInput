@@ -54,7 +54,7 @@ public partial class EventNode : SequenceNode, IEventEffect
     public static EventNode Named(string name) => new() { EventName = new StringName(name) };
 
     /// <inheritdoc/>
-    public override bool IsInstant => true;
+    internal override bool IsInstant => true;
 
     /// <inheritdoc/>
     public override NodeResult Update(in SequenceContext context, NodeRun run) => NodeResult.Done;

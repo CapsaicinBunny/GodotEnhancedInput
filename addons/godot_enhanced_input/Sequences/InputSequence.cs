@@ -87,7 +87,7 @@ public partial class InputSequence : Resource
     [Export] public bool RestartWithLatePress { get; set; }
 
     /// <summary>Called after each step a user takes in this sequence, with the user (null for a run made by a tool).</summary>
-    public event Action<InputUser, SequenceRun> Stepped;
+    internal event Action<InputUser, SequenceRun> Stepped;
 
     // The same, with the runtime: the editor's test view runs a sequence on a runtime of its own.
     internal event Action<InputPlayer, SequenceRun> SteppedOnRuntime;
@@ -377,6 +377,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>The actions the sequence reads.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public void CollectActions(List<EnhancedInputAction> into)
     {
         CancelWhen?.CollectActions(into);
@@ -403,6 +404,7 @@ public partial class InputSequence : Resource
     }
 
     /// <summary>The raw inputs the sequence's steps read (keys, buttons, sticks), those of macros nested in it included.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public void CollectInputs(List<InputSource> into) => CollectInputs(into, new HashSet<InputSequence>());
 
     internal void CollectInputs(List<InputSource> into, HashSet<InputSequence> visiting)

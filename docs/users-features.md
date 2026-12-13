@@ -41,10 +41,8 @@ var save_result := user.profiles.save("")
 ---
 
 Layout overrides apply to a context and binding together. Pass both to
-`user.Layouts.ResolveEffectiveBinding(binding, context)` (the binding as the user
-reads it, rebind applied) or `user.Rebinding.GetEffectiveSource(binding, context)`
-when showing effective bindings; `user.Layouts.ResolveBinding(binding, context)`
-is the layout's binding before the user's rebinds. Use a shared rebind ID when the same setting should change bindings in
+`user.Layouts.Resolve(context, binding)` when showing the binding as the user reads it
+(rebind applied: its `Source`; `LayoutSource` is the layout's, before the user's rebinds). Use a shared rebind ID when the same setting should change bindings in
 several contexts. See [binding layouts](layouts.md) for the resource model.
 
 ## Choose the feature for the job
@@ -54,7 +52,7 @@ several contexts. See [binding layouts](layouts.md) for the resource model.
 | Choose a binding layout | `user.Layouts.Set(idOrName)`, `user.Layouts.UseBase()` |
 | Set a user preference or accessibility option | `user.Settings.SetValue(name, value)`, `user.Settings.SetHoldToToggle(action, enabled)` |
 | Show device-aware text and glyphs | `user.Prompts.Text(action)`, `user.Prompts.Icon(action)` |
-| Save, load and export profiles | `user.Profiles.Save()`, `user.Profiles.Load()`, `user.Profiles.Export(path)` |
+| Save, load and export profiles | `user.Profiles.Save()`, `user.Profiles.Load()`, `user.Profiles.Save(path)` |
 | Inspect live action state | `user.GetAllStates()`, `user.Diagnostics.DescribeState()` |
 | Profile a problem | `user.Diagnostics.StartProfiling()`, `user.Diagnostics.StopProfiling()` |
 | Record and replay input | `user.Recording.Start()`, `user.Recording.Stop()`, `user.Recording.StartReplay(recording)` |

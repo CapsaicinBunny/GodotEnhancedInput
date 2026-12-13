@@ -220,7 +220,7 @@ public readonly struct PenSample
 }
 
 /// <summary>Helpers for <see cref="TrackingFlags"/>.</summary>
-public static class TrackingStates
+internal static class TrackingStates
 {
     /// <summary>Tracked, partial or unavailable.</summary>
     public static TrackingState Of(TrackingFlags flags)
@@ -273,7 +273,7 @@ public static class TrackingStates
 public static class ValueFields
 {
     /// <summary>The value kinds grouped by what they are, for pickers (discrete, numerical, rotation, spatial, contact, tracking and devices).</summary>
-    public static readonly (string Group, ActionValueKind[] Kinds)[] Groups =
+    internal static readonly (string Group, ActionValueKind[] Kinds)[] Groups =
     {
         ("Discrete", new[] { ActionValueKind.Digital, ActionValueKind.Integer, ActionValueKind.Enum }),
         ("Numerical", new[] { ActionValueKind.Axis1D, ActionValueKind.Axis2D, ActionValueKind.Axis3D, ActionValueKind.Axis4D }),

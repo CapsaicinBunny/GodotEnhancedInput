@@ -74,7 +74,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     }
 
     /// <summary>Goes up whenever the bindings are known to have changed.</summary>
-    public int Version { get; private set; }
+    internal int Version { get; private set; }
 
     /// <summary>Tells players using this context that its bindings changed in place.</summary>
     public void NotifyBindingsChanged() => Version++;

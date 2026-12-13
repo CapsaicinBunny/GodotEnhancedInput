@@ -14,8 +14,6 @@ Choose the node that represents each graph step. Each page explains what the ste
 - [SequenceBuilder](SequenceBuilder.md)
 - [SequenceLink](SequenceLink.md)
 - [SequenceNode](SequenceNode.md)
-- [SequenceRun](SequenceRun.md)
-- [SequenceStages](SequenceStages.md)
 - [StartNode](StartNode.md)
 - [TriggerNode](TriggerNode.md)
 - [WaitNode](WaitNode.md)

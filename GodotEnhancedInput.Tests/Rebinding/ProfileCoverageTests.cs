@@ -520,10 +520,10 @@ public sealed class ProfileCoverageTests
             s.Profiles.ApplyPreset(null).Should().Be(ProfileLoadStatus.InvalidName);
             s.Profiles.ApplyPreset("").Should().Be(ProfileLoadStatus.InvalidName);
             s.Profiles.ApplyPreset("right-handed").Should().NotBe(ProfileLoadStatus.Loaded, "no such preset or file");
-            s.Profiles.ImportPreset(s.PathOf("missing.json")).Should().Be(ProfileLoadStatus.Missing);
-            s.Profiles.ImportPreset(s.Write("bad.json", "nope"), replace: true).Should().Be(ProfileLoadStatus.NotAProfile);
-            s.Profiles.ImportPreset(null).Should().Be(ProfileLoadStatus.InvalidName, "a blank path, as ApplyPreset(null) and GDScript's import_preset(\"\")");
-            s.Profiles.ImportPreset("").Should().Be(ProfileLoadStatus.InvalidName);
+            s.Profiles.ApplyPreset(s.PathOf("missing.json")).Should().Be(ProfileLoadStatus.Missing);
+            s.Profiles.ApplyPreset(s.Write("bad.json", "nope"), replace: true).Should().Be(ProfileLoadStatus.NotAProfile);
+            s.Profiles.ApplyPreset(null).Should().Be(ProfileLoadStatus.InvalidName, "a blank path, as ApplyPreset(null) and GDScript's apply_preset(\"\")");
+            s.Profiles.ApplyPreset("").Should().Be(ProfileLoadStatus.InvalidName);
             s.Bound("jump_key").Should().Be(Key.Kp0, "a preset that does not load changes nothing, even with replace");
             s.Changes.Should().Be(0);
             s.Profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.None, "presets are not loads of the user's profile");
@@ -545,7 +545,7 @@ public sealed class ProfileCoverageTests
         using var s = new UserSetup();
         s.User.Rebinding.Clear("fire_key");
         var path = s.PathOf("sub/dir/export.json");
-        s.Profiles.Export(path).Should().Be(Error.Ok, "missing folders are made");
+        s.Profiles.Save(path).Should().Be(Error.Ok, "missing folders are made");
         File.Exists(path).Should().BeTrue();
 
         var other = s.Host.CreateUser(InputRoute.Manual());
@@ -583,10 +583,10 @@ public sealed class ProfileCoverageTests
         p.list().Should().BeEmpty();
 
         var exported = s.PathOf("exp.json");
-        p.export(exported).Should().Be((int)Error.Ok);
-        p.import_preset(exported, true).Should().Be((int)ProfileLoadStatus.Loaded);
+        p.save(exported).Should().Be((int)Error.Ok);
+        p.apply_preset(exported, true).Should().Be((int)ProfileLoadStatus.Loaded);
         p.apply_preset("nothing-like-it", false).Should().NotBe((int)ProfileLoadStatus.Loaded);
-        p.import_preset(s.PathOf("none.json"), false).Should().Be((int)ProfileLoadStatus.Missing);
+        p.apply_preset(s.PathOf("none.json"), false).Should().Be((int)ProfileLoadStatus.Missing);
     }
 
     [Fact]
@@ -611,18 +611,18 @@ public sealed class ProfileCoverageTests
         Assert.Throws<ObjectDisposedException>(() => p.SaveAs("x"));
         Assert.Throws<ObjectDisposedException>(() => p.LoadNamed("x"));
         Assert.Throws<ObjectDisposedException>(() => p.Delete("x"));
-        Assert.Throws<ObjectDisposedException>(() => p.ImportPreset("x"));
         Assert.Throws<ObjectDisposedException>(() => p.ApplyPreset("x"));
-        Assert.Throws<ObjectDisposedException>(() => p.Export("x"));
+        Assert.Throws<ObjectDisposedException>(() => p.ApplyPreset("x"));
+        Assert.Throws<ObjectDisposedException>(() => p.Save("x"));
         Assert.Throws<ObjectDisposedException>(() => p.Current = new InputProfile());
 
         p.save("").Should().Be((int)Error.Unavailable);
         p.save_as("x").Should().Be((int)Error.Unavailable);
-        p.export("x").Should().Be((int)Error.Unavailable);
+        p.save("x").Should().Be((int)Error.Unavailable);
         p.load("").Should().Be((int)ProfileLoadStatus.None);
         p.load_named("x").Should().Be((int)ProfileLoadStatus.None);
         p.delete("x").Should().Be((int)Error.Unavailable);
-        p.import_preset("x", false).Should().Be((int)ProfileLoadStatus.None);
+        p.apply_preset("x", false).Should().Be((int)ProfileLoadStatus.None);
         p.apply_preset("x", false).Should().Be((int)ProfileLoadStatus.None);
         p.get_id().Should().BeEmpty();
         p.list().Should().BeEmpty();

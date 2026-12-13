@@ -131,23 +131,25 @@ public static class InputGlyphs
     /// Whether a glyph file is there: the file itself (in the editor) or its imported texture (in exported games, which
     /// leave the source files out).
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public static bool GlyphExists(string path)
         => !string.IsNullOrEmpty(path) && (FileAccess.FileExists(path) || ResourceLoader.Exists(path));
 
     /// <summary>The suffix of a glyph's outlined variant.</summary>
-    public const string OutlineSuffix = "_outline";
+    internal const string OutlineSuffix = "_outline";
 
     /// <summary>The file of a glyph given as <c>family/name</c>.</summary>
-    public static string PathOf(string glyph) => $"{Folder}/{glyph}.svg";
+    internal static string PathOf(string glyph) => $"{Folder}/{glyph}.svg";
 
     /// <summary>The glyph (<c>family/name</c>) of a glyph file in <see cref="Folder"/>, or null for any other file.</summary>
-    public static string NameOf(string path)
+    internal static string NameOf(string path)
     {
         if (string.IsNullOrEmpty(path) || !path.StartsWith(Folder + "/") || !path.EndsWith(".svg")) return null;
         return path.Substring(Folder.Length + 1, path.Length - Folder.Length - 1 - ".svg".Length);
     }
 
     /// <summary>The glyph families that ship (<c>keyboard_mouse</c>, <c>xbox</c>, <c>playstation</c>…), sorted.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public static List<string> GetFamilies()
     {
         if (!DirAccess.DirExistsAbsolute(Folder)) return new List<string>();
@@ -157,6 +159,7 @@ public static class InputGlyphs
     }
 
     /// <summary>The glyphs of one family, as <c>family/name</c>, sorted.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public static List<string> GetGlyphsIn(string family)
     {
         var glyphs = new List<string>();
@@ -199,7 +202,7 @@ public static class InputGlyphs
     private static readonly Regex SvgHeight = new("<svg[^>]*?\\sheight=\"([0-9.]+)\"", RegexOptions.Compiled);
 
     /// <summary>Most strips <see cref="RenderStrip(IReadOnlyList{string}, int, GlyphTone, Color, int, string)"/> keeps; past it, the cache starts over.</summary>
-    public const int MaxCachedStrips = 2048;
+    internal const int MaxCachedStrips = 2048;
 
     /// <summary>Forgets every drawn strip, so the next ones are drawn from the files again (after a custom image changed).</summary>
     public static void ClearCache() => StripCache.Clear();
@@ -342,16 +345,17 @@ public static class InputGlyphs
     /// The file of a binding's <see cref="ActionBinding.PromptFlair"/>, or null when it has none or it has no file of its
     /// own (an embedded flair is still drawn by <see cref="RenderStrip(ActionBinding, JoypadStyle, int, GlyphTone, Color, bool)"/>).
     /// </summary>
-    public static string FlairPathOf(ActionBinding binding)
+    internal static string FlairPathOf(ActionBinding binding)
         => HasFile(binding?.PromptFlair) ? binding.PromptFlair.ResourcePath : null;
 
     /// <summary>The family the flairs are in.</summary>
-    public const string FlairFamily = "flairs";
+    internal const string FlairFamily = "flairs";
 
     /// <summary>
     /// The flairs that ship (<c>flairs/flair_…</c>: arrows, progress circles, numbers, badges, the disabled sign), sorted —
     /// overlays drawn over a glyph. The family's controller pictures are glyphs, not flairs.
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public static List<string> GetFlairs()
     {
         var flairs = GetGlyphsIn(FlairFamily);
@@ -531,7 +535,7 @@ public static class InputGlyphs
     }
 
     /// <summary>The key-cap glyph of a key (by its key code; physical keys show their US position).</summary>
-    public static string KeyGlyph(Key key)
+    internal static string KeyGlyph(Key key)
     {
         if (key >= Key.A && key <= Key.Z) return Keyboard + "keyboard_" + key.ToString().ToLowerInvariant();
         if (key >= Key.Key0 && key <= Key.Key9) return Keyboard + "keyboard_" + (key - Key.Key0);
@@ -663,7 +667,7 @@ public static class InputGlyphs
     private static readonly string[] PoseParts = { "/position", "/orientation", "/rotation", "/linear_velocity", "/angular_velocity" };
 
     /// <summary>The glyph of a mouse button (wheel directions included).</summary>
-    public static string MouseGlyph(MouseButton button)
+    internal static string MouseGlyph(MouseButton button)
     {
         string name = button switch
         {

@@ -15,8 +15,16 @@ public readonly struct ResolvedBinding
     /// <summary>The binding.</summary>
     public ActionBinding Binding { get; init; }
 
-    /// <summary>What it reads.</summary>
+    /// <summary>What it reads (for a rebound binding, the profile's override).</summary>
     public InputSource Source { get; init; }
+
+    /// <summary>
+    /// What the layout (or the base binding) gives it to read, before the profile: the source a reset goes back to. The
+    /// same as <see cref="Source"/> unless the binding is rebound.
+    /// </summary>
+    public InputSource LayoutSource => IsRebound ? AuthoredSource : Source;
+
+    internal InputSource AuthoredSource { get; init; }
 
     /// <summary>Its modifier chain.</summary>
     public Array<InputModifier> Modifiers { get; init; }
@@ -54,8 +62,8 @@ public readonly struct ResolvedBinding
     /// <summary>
     /// Whether the user's profile rebinds it: <see cref="Source"/> is then the profile's override (a copy; null for a
     /// cleared slot) and <see cref="PromptGlyph"/> null (a rebound input shows its own glyph). Only a fully resolved
-    /// binding (<see cref="InputUserLayouts.ResolveEffectiveBinding"/>) can be rebound; a layout's resolution
-    /// (<see cref="InputUserLayouts.ResolveBinding"/>) comes before the profile and never is.
+    /// binding (<see cref="InputUserLayouts.Resolve"/>) can be rebound; a layout's own resolution
+    /// (<see cref="InputBindingLayout.Resolve(EnhancedInputMappingContext, ActionBinding)"/>) comes before the profile and never is.
     /// </summary>
     public bool IsRebound { get; init; }
 
@@ -120,7 +128,7 @@ public sealed class LayoutIssue
 public partial class InputBindingLayout : Resource
 {
     /// <summary>The longest chain of parents followed (a cycle stops there).</summary>
-    public const int MaxDepth = 32;
+    internal const int MaxDepth = 32;
 
     /// <summary>Stable identifier ("southpaw"): what <see cref="InputUserLayouts.Set(string)"/> and saved settings use.</summary>
     [Export] public string Id { get; set; } = string.Empty;
@@ -141,7 +149,7 @@ public partial class InputBindingLayout : Resource
     [Export] public Array<ActionLayoutOverride> Actions { get; set; } = new();
 
     /// <summary>Goes up whenever the layout is changed through its methods (players compile it again).</summary>
-    public int Version { get; private set; }
+    internal int Version { get; private set; }
 
     /// <summary>Tells players using this layout (or one inheriting from it) that it was changed in place.</summary>
     public void NotifyChanged() => Version++;
@@ -157,7 +165,7 @@ public partial class InputBindingLayout : Resource
     // ------------------------------------------------------------------
 
     /// <summary>This layout, then its parent, its parent's parent… (stops at a cycle or after <see cref="MaxDepth"/>).</summary>
-    public List<InputBindingLayout> Chain()
+    internal List<InputBindingLayout> Chain()
     {
         var chain = new List<InputBindingLayout>();
         for (var layout = this; layout != null && chain.Count < MaxDepth && !chain.Contains(layout); layout = layout.Parent) chain.Add(layout);
@@ -165,7 +173,7 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>Whether following the parents comes back to a layout already passed (however long the way).</summary>
-    public bool HasCycle
+    internal bool HasCycle
     {
         get
         {
@@ -180,7 +188,7 @@ public partial class InputBindingLayout : Resource
     /// Whether the parents, without a cycle, go further than <see cref="MaxDepth"/> layouts: inheritance stops there, so
     /// the layouts beyond it are not used.
     /// </summary>
-    public bool IsTooDeep
+    internal bool IsTooDeep
     {
         get
         {
@@ -193,6 +201,7 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>Whether this layout inherits (directly or not) from another.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public bool InheritsFrom(InputBindingLayout other)
     {
         if (other == null) return false;
@@ -204,7 +213,7 @@ public partial class InputBindingLayout : Resource
     /// Changes whenever this layout or one it inherits from changes (its version, its parent, how many
     /// overrides it has): what a player compares to know its bindings must be compiled again.
     /// </summary>
-    public long Signature
+    internal long Signature
     {
         get
         {
@@ -231,7 +240,7 @@ public partial class InputBindingLayout : Resource
     // ------------------------------------------------------------------
 
     /// <summary>The overrides of a context (null when the layout does not change it).</summary>
-    public ContextLayoutOverride ForContext(EnhancedInputMappingContext context)
+    internal ContextLayoutOverride ForContext(EnhancedInputMappingContext context)
     {
         if (context == null) return null;
         foreach (var o in Overrides)
@@ -382,6 +391,7 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>How many bindings this layout itself changes or adds (inherited changes are not counted).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public int OverrideCount
     {
         get
@@ -405,7 +415,7 @@ public partial class InputBindingLayout : Resource
     // ------------------------------------------------------------------
 
     /// <summary>The overrides of a context, made when <paramref name="create"/> and missing.</summary>
-    public ContextLayoutOverride ContextOverride(EnhancedInputMappingContext context, bool create)
+    internal ContextLayoutOverride ContextOverride(EnhancedInputMappingContext context, bool create)
     {
         var found = ForContext(context);
         if (found != null || !create || context == null) return found;
@@ -420,7 +430,7 @@ public partial class InputBindingLayout : Resource
     /// may pin the binding's id. If that would change a shared id, call <see cref="PinId"/> with the full layout scope first.
     /// </summary>
     /// <exception cref="InvalidOperationException">Creating the override would change a shared binding id.</exception>
-    public BindingLayoutOverride GetOverride(EnhancedInputMappingContext context, ActionBinding binding, bool create)
+    internal BindingLayoutOverride GetOverride(EnhancedInputMappingContext context, ActionBinding binding, bool create)
     {
         if (binding == null) return null;
         if (create) PinId(context, binding, null);
@@ -442,6 +452,7 @@ public partial class InputBindingLayout : Resource
     /// Returns the id. A null scope is allowed only when the shared id does not need to change.
     /// </summary>
     /// <exception cref="InvalidOperationException">Changing a shared id requires an explicit layout scope.</exception>
+    [ApiTier(ApiTier.Tooling)]
     public static string PinId(EnhancedInputMappingContext context, ActionBinding binding, IEnumerable<InputBindingLayout> layouts)
         => PinId(context, binding, layouts, null);
 
@@ -449,6 +460,7 @@ public partial class InputBindingLayout : Resource
     /// Pins the id while preserving layout overrides in every context that holds the same binding resource.
     /// Supply all contexts that can hold the binding, including those of other configurations.
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public static string PinId(EnhancedInputMappingContext context, ActionBinding binding, IEnumerable<InputBindingLayout> layouts,
         IEnumerable<EnhancedInputMappingContext> contexts)
     {
@@ -570,7 +582,7 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>This layout's override of an action, made when <paramref name="create"/> and missing.</summary>
-    public ActionLayoutOverride GetActionOverride(EnhancedInputAction action, bool create)
+    internal ActionLayoutOverride GetActionOverride(EnhancedInputAction action, bool create)
     {
         var found = FindActionOverride(action);
         if (found != null || !create || action == null) return found;
@@ -733,6 +745,7 @@ public partial class InputBindingLayout : Resource
     /// configuration, overrides of contexts or bindings that no longer exist, bindings an override cannot tell
     /// apart (two in a context with the same id), and added bindings without an action.
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public static List<LayoutIssue> Validate(EnhancedInputConfig config)
     {
         var issues = new List<LayoutIssue>();
@@ -907,6 +920,7 @@ public partial class InputBindingLayout : Resource
     /// Checks for shared ids. When repair is needed, call the overload with the other layouts that use these contexts.
     /// </summary>
     /// <exception cref="InvalidOperationException">Shared ids require repair with an explicit layout scope.</exception>
+    [ApiTier(ApiTier.Tooling)]
     public static List<string> SeparateSharedIds(EnhancedInputConfig config) => SeparateSharedIds(config, null);
 
     /// <summary>
@@ -914,10 +928,12 @@ public partial class InputBindingLayout : Resource
     /// overrides in the config and in <paramref name="otherLayouts"/>, including inherited layouts. Pass an empty
     /// sequence when no other config uses these contexts. Returns what changed. The caller saves the contexts and configs.
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public static List<string> SeparateSharedIds(EnhancedInputConfig config, IEnumerable<InputBindingLayout> otherLayouts)
         => SeparateSharedIds(config, otherLayouts, null);
 
     /// <summary>Separates shared ids, including overrides of the same binding resource in the supplied contexts.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public static List<string> SeparateSharedIds(EnhancedInputConfig config, IEnumerable<InputBindingLayout> otherLayouts,
         IEnumerable<EnhancedInputMappingContext> otherContexts)
     {
@@ -987,6 +1003,7 @@ public partial class InputBindingLayout : Resource
     }
 
     /// <summary>The issues about one binding in a layout (and those about the binding itself, such as a shared id).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public static List<LayoutIssue> IssuesOf(IEnumerable<LayoutIssue> issues, InputBindingLayout layout, EnhancedInputMappingContext context, ActionBinding binding)
     {
         var found = new List<LayoutIssue>();

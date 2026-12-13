@@ -45,7 +45,7 @@ public partial class EnhancedInput
     private double _joypadCheckTimer;
 
     /// <summary>The joypad indices connected now (cached; refreshed on connection changes and checked every few seconds).</summary>
-    public List<int> ConnectedJoypads
+    internal List<int> ConnectedJoypads
     {
         get
         {
@@ -101,7 +101,7 @@ public partial class EnhancedInput
     /// The device a raw channel belongs to: a joypad (by index), the keyboard and mouse, touch, the pen, or a
     /// backend device. Null when the channel names no device (an "any pad" channel, a virtual control).
     /// </summary>
-    public InputDeviceInfo GetDeviceForChannel(SourceKey channel)
+    internal InputDeviceInfo GetDeviceForChannel(SourceKey channel)
     {
         EnsureBuiltinDevices();
         if (channel.IsKeyboardMouse) return GetDevice("keyboard_mouse");

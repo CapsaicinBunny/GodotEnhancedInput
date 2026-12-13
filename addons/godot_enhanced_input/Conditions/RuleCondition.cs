@@ -32,7 +32,7 @@ public partial class RuleCondition : InputCondition
     private static readonly Godot.Collections.Array NoInputs = new();
 
     /// <summary>How deeply a rule may be asked inside itself (through other actions) before it answers false.</summary>
-    public const int MaxNesting = 8;
+    internal const int MaxNesting = 8;
 
     private string _rule = "held(\"aim\")";
     private Expression _expression;
@@ -73,6 +73,7 @@ public partial class RuleCondition : InputCondition
     }
 
     /// <summary>The action ids or names the rule asks about (for ordering and the validator).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public IReadOnlyList<string> ActionNames
     {
         get
@@ -88,6 +89,7 @@ public partial class RuleCondition : InputCondition
     }
 
     /// <summary>Whether the rule names an action other than by a literal string (such a call reads nothing).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public bool HasDynamicActionNames => DynamicCall.IsMatch(_rule);
 
     private void Parse()

@@ -183,10 +183,12 @@ public partial class EnhancedInput
     /// Writes a control value of a backend device (by its runtime index) and routes it to the users whose
     /// <see cref="InputRoute"/> claims the device; when none does, it reaches no user (see <see cref="UnclaimedDeviceUsed"/>).
     /// </summary>
+    [ApiTier(ApiTier.Extension)]
     public void SetDeviceControl(string deviceType, int index, string control, Vector3 value)
         => SetDeviceControl(deviceType, index, control, Lanes.Of(value));
 
     /// <summary>Sets a control of a backend device (up to four components, e.g. a rotation as x, y, z, w).</summary>
+    [ApiTier(ApiTier.Extension)]
     public void SetDeviceControl(string deviceType, int index, string control, Vector4 value)
         => RouteDeviceControl(deviceType, index, control, value, tracked: false, clear: false);
 
@@ -221,6 +223,7 @@ public partial class EnhancedInput
     /// Commits a whole pose of a backend device (by its runtime index) as one sample (see
     /// <see cref="InputBackend.SetPose"/>) and routes it like a control. A pose with no tracking clears it.
     /// </summary>
+    [ApiTier(ApiTier.Extension)]
     public void SetDevicePose(string deviceType, int index, string poseName, in InputPose pose)
     {
         if (HasUsers) RouteDevicePose(GetCustomDevice(deviceType, index), deviceType, index, poseName, pose);
@@ -241,6 +244,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>Commits a whole skeleton of a backend device (by its runtime index) as one sample (see <see cref="InputBackend.SetSkeleton"/>).</summary>
+    [ApiTier(ApiTier.Extension)]
     public void SetDeviceSkeleton(string deviceType, int index, string name, InputSkeleton skeleton)
         => RouteDeviceSkeleton(deviceType, index, name, skeleton);
 
@@ -258,6 +262,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>Commits a custom value of a backend device's control (by runtime index) as one sample (see <see cref="InputBackend.SetCustom"/>).</summary>
+    [ApiTier(ApiTier.Extension)]
     public void SetDeviceCustom(string deviceType, int index, string control, in ActionValue sample)
         => RouteDeviceCustom(deviceType, index, control, sample);
 

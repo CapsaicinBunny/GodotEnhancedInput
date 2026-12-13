@@ -41,6 +41,7 @@ public sealed partial class InputUser
     public InputUserRecording Recording => Live?.Feature(static s => new InputUserRecording(s));
 
     /// <summary>The user's diagnostics: it observes, never steers (module "Profiler &amp; debug").</summary>
+    [ApiTier(ApiTier.Tooling)]
     public InputUserDiagnostics Diagnostics => Live?.Feature(static s => new InputUserDiagnostics(s));
 
     /// <summary>Wires a new user's runtime to its feature objects' signals (raised on the feature handle a script holds).</summary>
@@ -87,5 +88,6 @@ public sealed partial class InputUser
     public InputUserRecording recording => Recording;
 
     /// <summary>GDScript: the diagnostics (<see cref="Diagnostics"/>).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public InputUserDiagnostics diagnostics => Diagnostics;
 }

@@ -58,7 +58,7 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     /// <summary>The folder of the user's named profiles.</summary>
     public string Folder => _a.Reading?.ProfileFolder ?? string.Empty;
 
-    /// <summary>Saves the profile as JSON (null: <see cref="DefaultPath"/>); a write never leaves a half-written file.</summary>
+    /// <summary>Saves the profile as JSON to <paramref name="path"/> (null: <see cref="DefaultPath"/>), also to share it or back it up; a write never leaves a half-written file.</summary>
     [UserChange]
     public Error Save(string path = null) => _a.Changing().SaveProfile(path);
 
@@ -96,27 +96,18 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     [UserChange]
     public Error Delete(string name) => _a.Changing().DeleteProfile(name);
 
-    /// <summary>
-    /// Merges a preset file into the profile (or replaces it) and says how reading it went; anything but Loaded changes
-    /// nothing. A blank path (empty or only white space) is <see cref="ProfileLoadStatus.InvalidName"/> (as for <see cref="ApplyPreset"/>).
-    /// </summary>
-    [UserChange]
-    public ProfileLoadStatus ImportPreset(string path, bool replace = false) => _a.Changing().ImportPreset(path, replace);
-
     /// <summary>The presets the configuration offers.</summary>
     [UserRead]
     public IReadOnlyList<string> GetPresets() => _a.Reading?.GetPresets() ?? new List<string>();
 
     /// <summary>
-    /// Applies a preset by name or path, as one change; <see cref="ProfileLoadStatus.Missing"/> when there is none, and
+    /// Applies a preset (a profile file to merge into this one, or with <paramref name="replace"/> to replace it) by the
+    /// name the configuration lists it under (<see cref="GetPresets"/>) or by path, as one change; anything but Loaded
+    /// changes nothing; <see cref="ProfileLoadStatus.Missing"/> when there is none, and
     /// <see cref="ProfileLoadStatus.InvalidName"/> for a blank name (empty or only white space, as for a named profile).
     /// </summary>
     [UserChange]
     public ProfileLoadStatus ApplyPreset(string nameOrPath, bool replace = false) => _a.Changing().ApplyPreset(nameOrPath, replace);
-
-    /// <summary>Writes the profile to a file elsewhere (a share, a backup); <see cref="Error.InvalidParameter"/> for a blank path.</summary>
-    [UserChange]
-    public Error Export(string path) => _a.Changing().ExportProfile(path);
 
     // ------------------------------------------------------------------
     //  GDScript: a path of "" means the default
@@ -176,10 +167,6 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
     [UserChange]
     public int delete(string name) => (int)_a.Answer("delete", () => Delete(name), Error.Unavailable);
 
-    /// <summary>GDScript: merges (or with <paramref name="replace"/>, replaces) from a preset file; a <see cref="ProfileLoadStatus"/>.</summary>
-    [UserChange]
-    public int import_preset(string path, bool replace) => NamedLoad("import_preset", path, "preset path", () => ImportPreset(path, replace));
-
     /// <summary>GDScript: the presets offered.</summary>
     [UserRead]
     public string[] get_presets() => new List<string>(GetPresets()).ToArray();
@@ -195,10 +182,4 @@ public sealed partial class InputUserProfiles : RefCounted, IUserFeature
         => !_a.Open(method) ? (int)ProfileLoadStatus.None
         : !_a.NotBlank(method, name, what) ? (int)ProfileLoadStatus.InvalidName
         : (int)_a.Answer(method, load, ProfileLoadStatus.None);
-
-    /// <summary>GDScript: writes the profile elsewhere; the error code (ERR_INVALID_PARAMETER, with an error, for "" or only white space).</summary>
-    [UserChange]
-    public int export(string path)
-        => !_a.Open("export") ? (int)Error.Unavailable
-           : _a.NotBlank("export", path, "path") ? (int)_a.Answer("export", () => Export(path), Error.Unavailable) : (int)Error.InvalidParameter;
 }

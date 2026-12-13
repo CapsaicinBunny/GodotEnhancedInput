@@ -16,7 +16,7 @@ public partial class FieldMaskModifier : InputModifier
     public ValueField Fields { get; set; } = ValueField.Rotation;
 
     /// <summary>The value with <see cref="Fields"/> dropped (fields the kind does not have are ignored).</summary>
-    public ActionValue ApplyTo(ActionValue value)
+    internal ActionValue ApplyTo(ActionValue value)
     {
         if (!Enabled || Fields == ValueField.None) return value;
         var kind = value.Kind;

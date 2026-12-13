@@ -5,7 +5,7 @@ using Godot;
 namespace GodotEnhancedInput;
 
 /// <summary>Decides whether one exact raw channel (with its device or finger) is hidden from the reader.</summary>
-public interface IChannelMask
+internal interface IChannelMask
 {
     /// <summary>True when the channel must read as zero.</summary>
     bool IsMasked(in SourceKey exactKey);
