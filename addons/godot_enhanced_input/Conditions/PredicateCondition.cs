@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// (<c>scope.held("aim")</c>, <c>scope.value("brake")</c>…; <c>scope.user()</c> is the user).
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Rules and code", "Code decides (C# or a GDScript callable).")]
 public partial class PredicateCondition : InputCondition
 {
     /// <summary>The C# function (wins over <see cref="Callable"/>).</summary>

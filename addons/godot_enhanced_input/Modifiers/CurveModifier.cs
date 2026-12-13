@@ -19,7 +19,7 @@ public enum CurveShape
 /// diagonals a per-axis curve would bend.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Response curves", "A response curve per component or on the length: drawn (Bezier, pieces) or a power curve.")]
 public partial class CurveModifier : InputModifier
 {
     private CurveShape _shape = CurveShape.Custom;

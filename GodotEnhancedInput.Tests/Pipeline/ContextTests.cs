@@ -470,8 +470,17 @@ public class ContextTests
     {
         var stages = typeof(InputTrigger).Assembly.GetTypes().Where(t => !t.IsAbstract && t.Namespace == "GodotEnhancedInput" &&
             (typeof(InputTrigger).IsAssignableFrom(t) || typeof(InputModifier).IsAssignableFrom(t) || typeof(InputCondition).IsAssignableFrom(t))).ToList();
-        Assert.Equal(66, stages.Count);   // 21 triggers, 29 modifiers, 16 conditions: update when one is added
+        // The generated table (tools/BindingGenerator, from [BuiltInStage]) holds exactly the plugin's stages, sequence steps too.
+        var steps = typeof(SequenceNode).Assembly.GetTypes().Where(t => !t.IsAbstract && t.Namespace == "GodotEnhancedInput" && typeof(SequenceNode).IsAssignableFrom(t));
+        Assert.Equal(stages.Concat(steps).OrderBy(t => t.Name).ToList(), BuiltInStages.All.Select(s => s.Type).OrderBy(t => t.Name).ToList());
         foreach (var type in stages) Assert.True(BuiltInTypes.Contains(type), $"{type.FullName} lacks [BuiltInStage]");
+        foreach (var stage in BuiltInStages.All)
+        {
+            Assert.Contains(stage.Category, StackEntryInfo.CategoriesFor(stage.Type));
+            Assert.NotEqual(StackEntryInfo.OwnCategory, stage.Category);
+            Assert.Equal(stage.Category, StackEntryInfo.CategoryOf(stage.Type));
+            Assert.Equal(stage.Summary, StackEntryInfo.SummaryOf(stage.Type));
+        }
         Assert.False(BuiltInTypes.Contains(typeof(GodotEnhancedInput.ProjectTriggerInPluginNamespace)), "a project's stage in the plugin's namespace is the project's");
         Assert.True(new GodotEnhancedInput.ProjectTriggerInPluginNamespace().ReadsOtherActions);
         Assert.False(BuiltInTypes.Contains(typeof(ExternalHoldTrigger)), "a subclass of a built-in is the project's");

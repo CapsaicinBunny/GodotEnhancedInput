@@ -10,7 +10,7 @@ namespace GodotEnhancedInput;
 /// (<see cref="ByDeltaTime"/>: a rate into a per-tick amount).
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Scale and sensitivity", "Multiplies each component; can also scale by screen DPI, camera FOV or delta time.")]
 public partial class ScaleModifier : InputModifier
 {
     private bool _byScreenDpi, _byFieldOfView, _byDeltaTime;

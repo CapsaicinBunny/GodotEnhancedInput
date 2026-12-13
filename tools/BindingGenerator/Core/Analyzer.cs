@@ -176,7 +176,8 @@ internal sealed class Analyzer
                 var list = Merge(methods.GetValueOrDefault(t) ?? new List<ScriptMethod>())
                     .Select(m => MemberTier(t, m) is { } own && own != tier ? m with { Tier = own } : m).ToList();
                 return new TypeEntry(t.Name, t.BaseType?.Name ?? "", BaseChain(t),
-                    members[t].Select(m => m.Entry).OrderBy(m => m.Member, StringComparer.Ordinal).ToList(), list) { Tier = tier };
+                    members[t].Select(m => m.Entry).OrderBy(m => m.Member, StringComparer.Ordinal).ToList(), list)
+                { Tier = tier };
             })
             .OrderBy(t => t.Name, StringComparer.Ordinal)
             .ToList();

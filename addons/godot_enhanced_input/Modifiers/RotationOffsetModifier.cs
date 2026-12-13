@@ -9,7 +9,7 @@ namespace GodotEnhancedInput;
 /// <see cref="SettingPrefix"/> is set ("&lt;prefix&gt;_x", "_y", "_z", in degrees).
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Rotation", "Turns a rotation by a fixed offset (a grip angle, recentring).")]
 public partial class RotationOffsetModifier : InputModifier
 {
     /// <summary>The offset as Euler angles in degrees (YXZ order).</summary>

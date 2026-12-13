@@ -27,7 +27,7 @@ public enum LatchMode
 /// had when another action began (held while it is triggered). Memory is kept per binding and user.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Other actions and logic", "Keeps the last non-zero value, the recent peak, or a sample while held.")]
 public partial class LatchModifier : InputModifier
 {
     private LatchMode _mode = LatchMode.LastNonZero;

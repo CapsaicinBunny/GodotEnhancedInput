@@ -26,7 +26,7 @@ public enum SwizzleOrder
 /// picks all four (<see cref="Components"/>).
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Axes and space", "Reorders or swaps the axes (puts a key's X on Y).")]
 public partial class SwizzleModifier : InputModifier
 {
     /// <summary>The new order of the components.</summary>

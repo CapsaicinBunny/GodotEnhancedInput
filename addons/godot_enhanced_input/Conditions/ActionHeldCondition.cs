@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// action that only fires on the press is still held afterwards). "Aim is held", "LB is held".
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Other actions", "Another action's input is held (Aim is held).")]
 public partial class ActionHeldCondition : InputCondition
 {
     /// <summary>The action whose input must be held.</summary>

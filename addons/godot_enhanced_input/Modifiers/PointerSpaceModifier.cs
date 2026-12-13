@@ -22,7 +22,7 @@ public enum PointerSpace
 /// <see cref="InputUserView.PointerViewport"/> (by default its own).
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Axes and space", "A pointer position in another space: normalized, a rect, the 2D world.")]
 public partial class PointerSpaceModifier : InputModifier
 {
     private PointerSpace _space = PointerSpace.ViewportNormalized;

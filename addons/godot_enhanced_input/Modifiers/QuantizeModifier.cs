@@ -22,7 +22,7 @@ public enum QuantizeMode
 /// direction or axis near a border, so a stick held near a diagonal does not flicker between two.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Response curves", "Snaps to steps or to a few directions (only near them, if set), or keeps the strongest axis.")]
 public partial class QuantizeModifier : InputModifier
 {
     private QuantizeMode _mode = QuantizeMode.Steps;

@@ -31,7 +31,7 @@ public enum GyroAimSpace
 /// after <see cref="GyroCalibrationModifier"/> and before the sensitivity.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Rotation", "Gyro aiming: a gyroscope's turning as yaw and pitch, in the pad's, the player's or the world's space.")]
 public partial class GyroSpaceModifier : InputModifier
 {
     /// <summary>The space yaw and pitch are measured in.</summary>

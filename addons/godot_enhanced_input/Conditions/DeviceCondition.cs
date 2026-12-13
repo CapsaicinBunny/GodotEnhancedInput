@@ -7,7 +7,7 @@ namespace GodotEnhancedInput;
 /// optionally, of a controller family ("a DualSense").
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Player", "The device in use (a controller, a PlayStation controller).")]
 public partial class DeviceCondition : InputCondition
 {
     /// <summary>The kind of device the user must be using.</summary>

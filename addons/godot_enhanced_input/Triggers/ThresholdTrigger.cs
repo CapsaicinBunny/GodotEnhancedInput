@@ -26,7 +26,7 @@ public enum CrossingDirection
 /// at <c>Threshold - Band / 2</c>.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Press and release", "When the value crosses a threshold (rising, falling, both), or while it is above: no flicker.")]
 public partial class ThresholdTrigger : InputTrigger
 {
     /// <summary>The magnitude to cross.</summary>

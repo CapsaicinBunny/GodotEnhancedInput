@@ -1,0 +1,461 @@
+{
+  "$comment": "Written by tools/BindingGenerator from the [BuiltInStage] attributes. Do not edit.",
+  "stages": [
+    {
+      "type": "AccelerationModifier",
+      "kind": "Modifier",
+      "category": "Scale and sensitivity",
+      "summary": "Faster movement amplified more, or turning speeds up while a stick is held at its edge."
+    },
+    {
+      "type": "AntiDeadzoneModifier",
+      "kind": "Modifier",
+      "category": "Deadzones and calibration",
+      "summary": "Lifts small values, to cancel a deadzone applied later."
+    },
+    {
+      "type": "BranchModifier",
+      "kind": "Modifier",
+      "category": "Other actions and logic",
+      "summary": "Runs a chain by a condition or an option (one per case), or blends two by a weight."
+    },
+    {
+      "type": "CalibrationModifier",
+      "kind": "Modifier",
+      "category": "Deadzones and calibration",
+      "summary": "Corrects an axis that does not read −1…1 around its centre."
+    },
+    {
+      "type": "ClampModifier",
+      "kind": "Modifier",
+      "category": "Response curves",
+      "summary": "Keeps each component between a lowest and a highest value."
+    },
+    {
+      "type": "CombineModifier",
+      "kind": "Modifier",
+      "category": "Other actions and logic",
+      "summary": "With another action: scaled, offset, blended, the stronger, gated or blocked."
+    },
+    {
+      "type": "CurveModifier",
+      "kind": "Modifier",
+      "category": "Response curves",
+      "summary": "A response curve per component or on the length: drawn (Bezier, pieces) or a power curve."
+    },
+    {
+      "type": "DeadzoneModifier",
+      "kind": "Modifier",
+      "category": "Deadzones and calibration",
+      "summary": "Ignores small values and rescales the rest; can learn a drifting stick's rest point."
+    },
+    {
+      "type": "DifferentiateModifier",
+      "kind": "Modifier",
+      "category": "Position and movement",
+      "summary": "Absolute to relative: how much the value changed since the last tick."
+    },
+    {
+      "type": "FieldMaskModifier",
+      "kind": "Modifier",
+      "category": "Axes and space",
+      "summary": "Drops fields of a pose, ray, touch or pen sample (rotation, pressure…)."
+    },
+    {
+      "type": "GyroCalibrationModifier",
+      "kind": "Modifier",
+      "category": "Deadzones and calibration",
+      "summary": "Removes gyroscope drift while the device is still."
+    },
+    {
+      "type": "GyroSpaceModifier",
+      "kind": "Modifier",
+      "category": "Rotation",
+      "summary": "Gyro aiming: a gyroscope's turning as yaw and pitch, in the pad's, the player's or the world's space."
+    },
+    {
+      "type": "HysteresisModifier",
+      "kind": "Modifier",
+      "category": "Deadzones and calibration",
+      "summary": "Holds the output until the input moves past a band: no jitter."
+    },
+    {
+      "type": "IntegrateModifier",
+      "kind": "Modifier",
+      "category": "Position and movement",
+      "summary": "Relative to absolute: adds the value up into a position."
+    },
+    {
+      "type": "LatchModifier",
+      "kind": "Modifier",
+      "category": "Other actions and logic",
+      "summary": "Keeps the last non-zero value, the recent peak, or a sample while held."
+    },
+    {
+      "type": "NegateModifier",
+      "kind": "Modifier",
+      "category": "Scale and sensitivity",
+      "summary": "Flips the sign of chosen components: invert X or Y (inverts a rotation)."
+    },
+    {
+      "type": "NormalizeModifier",
+      "kind": "Modifier",
+      "category": "Response curves",
+      "summary": "Scales to length 1 (diagonals not faster), or turns a round stick gate square or back."
+    },
+    {
+      "type": "PointerSpaceModifier",
+      "kind": "Modifier",
+      "category": "Axes and space",
+      "summary": "A pointer position in another space: normalized, a rect, the 2D world."
+    },
+    {
+      "type": "QuantizeModifier",
+      "kind": "Modifier",
+      "category": "Response curves",
+      "summary": "Snaps to steps or to a few directions (only near them, if set), or keeps the strongest axis."
+    },
+    {
+      "type": "RemapModifier",
+      "kind": "Modifier",
+      "category": "Response curves",
+      "summary": "Maps each component from one range to another."
+    },
+    {
+      "type": "RotationConvertModifier",
+      "kind": "Modifier",
+      "category": "Rotation",
+      "summary": "Converts between Euler angles, quaternions and rotation vectors."
+    },
+    {
+      "type": "RotationOffsetModifier",
+      "kind": "Modifier",
+      "category": "Rotation",
+      "summary": "Turns a rotation by a fixed offset (a grip angle, recentring)."
+    },
+    {
+      "type": "ScaleModifier",
+      "kind": "Modifier",
+      "category": "Scale and sensitivity",
+      "summary": "Multiplies each component; can also scale by screen DPI, camera FOV or delta time."
+    },
+    {
+      "type": "SensitivityModifier",
+      "kind": "Modifier",
+      "category": "Scale and sensitivity",
+      "summary": "Scales by the player's sensitivity setting; can invert X or Y."
+    },
+    {
+      "type": "SmoothingModifier",
+      "kind": "Modifier",
+      "category": "Smoothing",
+      "summary": "Average, median, low-pass, rate limit, high-pass or adaptive (1€); rotations too; can predict."
+    },
+    {
+      "type": "SpringDamperModifier",
+      "kind": "Modifier",
+      "category": "Smoothing",
+      "summary": "Follows the input like a mass on a spring."
+    },
+    {
+      "type": "SwizzleModifier",
+      "kind": "Modifier",
+      "category": "Axes and space",
+      "summary": "Reorders or swaps the axes (puts a key's X on Y)."
+    },
+    {
+      "type": "ViewRelativeModifier",
+      "kind": "Modifier",
+      "category": "Axes and space",
+      "summary": "Turns a direction with the camera or a node: forward is away from it."
+    },
+    {
+      "type": "WorldAxesModifier",
+      "kind": "Modifier",
+      "category": "Axes and space",
+      "summary": "Places a 2D input on a 3D plane (the ground, or upright)."
+    },
+    {
+      "type": "BufferTrigger",
+      "kind": "Trigger",
+      "category": "Timing",
+      "summary": "Keeps a press for a moment, so an early press is not lost."
+    },
+    {
+      "type": "ChangedTrigger",
+      "kind": "Trigger",
+      "category": "Press and release",
+      "summary": "Every tick the value changes, its return to zero too."
+    },
+    {
+      "type": "ConditionTrigger",
+      "kind": "Trigger",
+      "category": "Other actions and conditions",
+      "summary": "Requires, blocks on or fires by a condition: chords, \"not while aiming\", \"only with a gamepad\"."
+    },
+    {
+      "type": "CooldownTrigger",
+      "kind": "Trigger",
+      "category": "Timing",
+      "summary": "Cannot fire again for a while after it fired."
+    },
+    {
+      "type": "DirectionTrigger",
+      "kind": "Trigger",
+      "category": "Motion and pointing",
+      "summary": "While a 2D value points into a sector (up-attack, 8-way)."
+    },
+    {
+      "type": "DistanceTrigger",
+      "kind": "Trigger",
+      "category": "Motion and pointing",
+      "summary": "Once movement adds up to a distance (drag 20 px first)."
+    },
+    {
+      "type": "DownTrigger",
+      "kind": "Trigger",
+      "category": "Press and release",
+      "summary": "While actuated."
+    },
+    {
+      "type": "DwellTrigger",
+      "kind": "Trigger",
+      "category": "Motion and pointing",
+      "summary": "Holding still on a spot selects it (eye gaze, head pointers)."
+    },
+    {
+      "type": "FlickTrigger",
+      "kind": "Trigger",
+      "category": "Motion and pointing",
+      "summary": "A stick pushed from rest to full travel quickly."
+    },
+    {
+      "type": "HoldTrigger",
+      "kind": "Trigger",
+      "category": "Timing",
+      "summary": "After being held for a time, once or every tick; or on release, a charge."
+    },
+    {
+      "type": "IdleTrigger",
+      "kind": "Trigger",
+      "category": "Timing",
+      "summary": "After no input for a time: away from keyboard, attract mode, recentring."
+    },
+    {
+      "type": "PressedTrigger",
+      "kind": "Trigger",
+      "category": "Press and release",
+      "summary": "Once, when pressed."
+    },
+    {
+      "type": "PulseTrigger",
+      "kind": "Trigger",
+      "category": "Timing",
+      "summary": "In pulses while held; with a first delay, repeats like a key in a text field."
+    },
+    {
+      "type": "ReleaseVelocityTrigger",
+      "kind": "Trigger",
+      "category": "Motion and pointing",
+      "summary": "On release, if it was moving fast (a throw, a fling)."
+    },
+    {
+      "type": "ReleasedTrigger",
+      "kind": "Trigger",
+      "category": "Press and release",
+      "summary": "Once, when released."
+    },
+    {
+      "type": "SequenceTrigger",
+      "kind": "Trigger",
+      "category": "Other actions and conditions",
+      "summary": "A macro or combo: a graph of presses, chords, stick motions, waits and events, edited in the Graph tab."
+    },
+    {
+      "type": "ShakeTrigger",
+      "kind": "Trigger",
+      "category": "Motion and pointing",
+      "summary": "A value swung back and forth a few times quickly: a shaken pad, a waggled stick."
+    },
+    {
+      "type": "TapTrigger",
+      "kind": "Trigger",
+      "category": "Timing",
+      "summary": "On a quick release; a double tap or more; mashing."
+    },
+    {
+      "type": "ThresholdTrigger",
+      "kind": "Trigger",
+      "category": "Press and release",
+      "summary": "When the value crosses a threshold (rising, falling, both), or while it is above: no flicker."
+    },
+    {
+      "type": "ToggleTrigger",
+      "kind": "Trigger",
+      "category": "Press and release",
+      "summary": "Each press turns it on or off (toggle crouch, toggle aim)."
+    },
+    {
+      "type": "TriggerGroup",
+      "kind": "Trigger",
+      "category": "Other actions and conditions",
+      "summary": "Combines triggers: All (held long enough and pointing up) or Any (a hold or a double tap)."
+    },
+    {
+      "type": "ActionEventCondition",
+      "kind": "Condition",
+      "category": "Other actions",
+      "summary": "Another action starts, triggers, completes or is canceled at this very step (the moment Block triggers)."
+    },
+    {
+      "type": "ActionHeldCondition",
+      "kind": "Condition",
+      "category": "Other actions",
+      "summary": "Another action's input is held (Aim is held)."
+    },
+    {
+      "type": "ActionStatusCondition",
+      "kind": "Condition",
+      "category": "Other actions",
+      "summary": "Another action's reading: present, tracked, a pen hovering, a skeleton's joint tracked."
+    },
+    {
+      "type": "ActionTriggeredCondition",
+      "kind": "Condition",
+      "category": "Other actions",
+      "summary": "Another action is triggered (Sprint activated)."
+    },
+    {
+      "type": "ActionValueCondition",
+      "kind": "Condition",
+      "category": "Other actions",
+      "summary": "Another action's value, or one field of it, is above, below or between levels (Brake above 50 %, touch pressure above 0.75)."
+    },
+    {
+      "type": "AllOfCondition",
+      "kind": "Condition",
+      "category": "Combine",
+      "summary": "Every condition holds."
+    },
+    {
+      "type": "AnyOfCondition",
+      "kind": "Condition",
+      "category": "Combine",
+      "summary": "At least one condition holds."
+    },
+    {
+      "type": "ContextCondition",
+      "kind": "Condition",
+      "category": "Player",
+      "summary": "A mapping context is active (the vehicle context)."
+    },
+    {
+      "type": "ControlSchemeCondition",
+      "kind": "Condition",
+      "category": "Player",
+      "summary": "The control scheme or input mode (keyboard and mouse)."
+    },
+    {
+      "type": "DeviceCondition",
+      "kind": "Condition",
+      "category": "Player",
+      "summary": "The device in use (a controller, a PlayStation controller)."
+    },
+    {
+      "type": "NotCondition",
+      "kind": "Condition",
+      "category": "Combine",
+      "summary": "The condition does not hold."
+    },
+    {
+      "type": "OptionCondition",
+      "kind": "Condition",
+      "category": "Other actions",
+      "summary": "An Enum action has an option (fire mode is burst)."
+    },
+    {
+      "type": "PredicateCondition",
+      "kind": "Condition",
+      "category": "Rules and code",
+      "summary": "Code decides (C# or a GDScript callable)."
+    },
+    {
+      "type": "RuleCondition",
+      "kind": "Condition",
+      "category": "Rules and code",
+      "summary": "A logic rule typed as an expression: held(\"aim\") and value(\"brake\") > 0.5."
+    },
+    {
+      "type": "SettingCondition",
+      "kind": "Condition",
+      "category": "Player",
+      "summary": "A player setting or flag (precision mode on)."
+    },
+    {
+      "type": "TimeCondition",
+      "kind": "Condition",
+      "category": "Other actions",
+      "summary": "An action held, triggered or idle for a time (held longer than 500 ms)."
+    },
+    {
+      "type": "ChordNode",
+      "kind": "SequenceNode",
+      "category": "Inputs",
+      "summary": "Several inputs pressed together, in any order, within a window."
+    },
+    {
+      "type": "ConditionNode",
+      "kind": "SequenceNode",
+      "category": "Logic",
+      "summary": "Wait until a condition holds."
+    },
+    {
+      "type": "EndNode",
+      "kind": "SequenceNode",
+      "category": "Events",
+      "summary": "Done: the macro's action fires."
+    },
+    {
+      "type": "EventNode",
+      "kind": "SequenceNode",
+      "category": "Events",
+      "summary": "Raise a named event, fire an action, or play a haptic effect."
+    },
+    {
+      "type": "ModifierNode",
+      "kind": "SequenceNode",
+      "category": "Inputs",
+      "summary": "A modifier wired into a step's value: a deadzone, an inverted axis, a scale."
+    },
+    {
+      "type": "MotionNode",
+      "kind": "SequenceNode",
+      "category": "Motion",
+      "summary": "A stick motion: direction, quarter or half circle, rotation, flick, charge."
+    },
+    {
+      "type": "PressNode",
+      "kind": "SequenceNode",
+      "category": "Inputs",
+      "summary": "A key, button or action: pressed, let go, or held for a time."
+    },
+    {
+      "type": "StartNode",
+      "kind": "SequenceNode",
+      "category": "Events",
+      "summary": "Where the sequence begins."
+    },
+    {
+      "type": "TriggerNode",
+      "kind": "SequenceNode",
+      "category": "Inputs",
+      "summary": "Any trigger as a step: hold, tap, double-tap, pulse, threshold, flick…"
+    },
+    {
+      "type": "WaitNode",
+      "kind": "SequenceNode",
+      "category": "Timing",
+      "summary": "Wait a time before the next step can count."
+    }
+  ]
+}

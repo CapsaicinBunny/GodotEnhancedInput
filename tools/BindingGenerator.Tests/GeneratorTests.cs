@@ -146,6 +146,36 @@ public sealed class GeneratorTests
         Assert.Contains("SB021", Codes(r));
     }
 
+    private const string Stages = """
+        [assembly: ScriptApi(typeof(Holder))]
+        public partial class Holder : RefCounted { }
+        internal sealed class BuiltInStageAttribute : System.Attribute { public BuiltInStageAttribute(string category, string summary) { } }
+        public abstract partial class InputModifier : Resource { }
+        public abstract partial class InputTrigger : Resource { }
+        public abstract partial class InputCondition : Resource { }
+        public abstract partial class SequenceNode : Resource { }
+        """;
+
+    [Fact]
+    public void BuiltInStages_AreWrittenAsAStaticTable_AndAnUnmarkedOneFails()
+    {
+        var r = Run(Header + Stages + """
+            [BuiltInStage("Timing", "Fires after a \"hold\".")] public partial class HoldTrigger : InputTrigger { }
+            [BuiltInStage("Smoothing", "Averages.")] public partial class SmoothModifier : InputModifier { }
+            public abstract partial class HalfTrigger : InputTrigger { }
+            """);
+        Assert.Equal("", Codes(r));
+        var table = r.Files["addons/x/Generated/BuiltInStages.g.cs"];
+        Assert.Contains("new(typeof(SmoothModifier), StageKind.Modifier, \"Smoothing\", \"Averages.\"),", table);
+        Assert.Contains("new(typeof(HoldTrigger), StageKind.Trigger, \"Timing\", \"Fires after a \\\"hold\\\".\"),", table);
+        Assert.True(table.IndexOf("SmoothModifier", StringComparison.Ordinal) < table.IndexOf("HoldTrigger", StringComparison.Ordinal));
+        Assert.Contains("\"kind\": \"Trigger\"", r.Files["docs/metadata/stages.json"]);
+
+        Assert.Equal("ST001", Codes(Run(Header + Stages + "public partial class NewTrigger : InputTrigger { }")));
+        Assert.Equal("ST002", Codes(Run(Header + Stages + "[BuiltInStage(\"\", \"x\")] public partial class NewTrigger : InputTrigger { }")));
+        Assert.Equal("ST004", Codes(Run(Header + Stages + "[BuiltInStage(\"a\", \"b\")] public partial class NotAStage : Resource { }")));
+    }
+
     [Fact]
     public void AHandWrittenForwarder_IsRecognized_AndOneDoingMore_IsCustom()
     {

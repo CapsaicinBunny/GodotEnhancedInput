@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// changed" callback also hears the stop. The actuation threshold is not used.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Press and release", "Every tick the value changes, its return to zero too.")]
 public partial class ChangedTrigger : InputTrigger
 {
     /// <summary>Smallest change per component that counts.</summary>

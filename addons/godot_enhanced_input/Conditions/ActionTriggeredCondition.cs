@@ -8,7 +8,7 @@ namespace GodotEnhancedInput;
 /// waits for (see <see cref="ConditionTrigger"/>).
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Other actions", "Another action is triggered (Sprint activated).")]
 public partial class ActionTriggeredCondition : InputCondition
 {
     /// <summary>The action that must be triggered.</summary>

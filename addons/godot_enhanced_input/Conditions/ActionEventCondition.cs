@@ -12,7 +12,7 @@ namespace GodotEnhancedInput;
 /// in the later steps of the frame it fired in, with no new event there.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Other actions", "Another action starts, triggers, completes or is canceled at this very step (the moment Block triggers).")]
 public partial class ActionEventCondition : InputCondition
 {
     /// <summary>The action whose events are watched.</summary>

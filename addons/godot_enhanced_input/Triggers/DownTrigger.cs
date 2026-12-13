@@ -4,7 +4,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>Triggered on every tick the value is actuated.</summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Press and release", "While actuated.")]
 public partial class DownTrigger : InputTrigger
 {
     /// <inheritdoc/>

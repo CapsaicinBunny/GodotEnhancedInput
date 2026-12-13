@@ -10,7 +10,7 @@ namespace GodotEnhancedInput;
 /// <see cref="ActionValueKind.Quaternion"/> value it lifts X, Y and Z and leaves W as it is.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Deadzones and calibration", "Lifts small values, to cancel a deadzone applied later.")]
 public partial class AntiDeadzoneModifier : InputModifier
 {
     /// <summary>Per component (axial) or on the vector's length (radial).</summary>

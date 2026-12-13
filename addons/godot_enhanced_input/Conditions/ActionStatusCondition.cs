@@ -39,7 +39,7 @@ public enum ActionStatus
 /// Touchscreen/Fingers, compared the same way.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Other actions", "Another action's reading: present, tracked, a pen hovering, a skeleton's joint tracked.")]
 public partial class ActionStatusCondition : InputCondition
 {
     private ActionStatus _status = ActionStatus.Present;

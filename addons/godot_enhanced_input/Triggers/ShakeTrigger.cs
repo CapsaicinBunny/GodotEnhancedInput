@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// tick when the last one comes, then it needs all its swings again. Swings older than the window drop out.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Motion and pointing", "A value swung back and forth a few times quickly: a shaken pad, a waggled stick.")]
 public partial class ShakeTrigger : InputTrigger
 {
     /// <summary>How many swings make a shake (the first push counts as one).</summary>

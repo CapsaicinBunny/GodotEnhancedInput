@@ -35,7 +35,7 @@ public enum SmoothingMode
 /// estimated velocity, making up for the lag smoothing adds (values, not rotations). Memory is kept per binding and user.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Smoothing", "Average, median, low-pass, rate limit, high-pass or adaptive (1€); rotations too; can predict.")]
 public partial class SmoothingModifier : InputModifier
 {
     private SmoothingMode _mode = SmoothingMode.Average;

@@ -20,7 +20,7 @@ namespace GodotEnhancedInput;
 /// and kept, so no level overwrites another's.</para>
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Rules and code", "A logic rule typed as an expression: held(\"aim\") and value(\"brake\") > 0.5.")]
 public partial class RuleCondition : InputCondition
 {
     // The functions whose first argument names an action.

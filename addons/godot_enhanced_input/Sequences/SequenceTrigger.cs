@@ -9,7 +9,7 @@ namespace GodotEnhancedInput;
 /// step, so presses within one frame are seen in order.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Other actions and conditions", "A macro or combo: a graph of presses, chords, stick motions, waits and events, edited in the Graph tab.")]
 public partial class SequenceTrigger : InputTrigger
 {
     /// <summary>The sequence.</summary>

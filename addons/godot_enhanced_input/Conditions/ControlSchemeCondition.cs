@@ -7,7 +7,7 @@ namespace GodotEnhancedInput;
 /// <see cref="InputControlScheme"/> is active (a configuration's control schemes become the user's control schemes).
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Player", "The control scheme or input mode (keyboard and mouse).")]
 public partial class ControlSchemeCondition : InputCondition
 {
     /// <summary>The control scheme's id or name.</summary>

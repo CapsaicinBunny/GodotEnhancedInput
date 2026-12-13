@@ -26,6 +26,7 @@ internal static class Generator
             diagnostics.AddRange(target.Validate(model, analyzer));
             foreach (var (path, text) in target.Emit(model)) files[path] = text;
         }
+        StageCatalog.Emit(StageCatalog.Read(source, diagnostics), addonRelative, files);
         return new GeneratorResult(model, diagnostics, files, addonRelative);
     }
 

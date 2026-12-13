@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// action it scales the rotation's angle (by the setting times <c>Scale.X</c>), as <see cref="ScaleModifier"/> does.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Scale and sensitivity", "Scales by the player's sensitivity setting; can invert X or Y.")]
 public partial class SensitivityModifier : InputModifier
 {
     /// <summary>Setting holding the multiplier (1 when not set).</summary>

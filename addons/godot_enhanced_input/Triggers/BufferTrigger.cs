@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// not on release (use another action, or <see cref="ActionSnapshot.IsInputDown"/>, to read the release).
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Timing", "Keeps a press for a moment, so an early press is not lost.")]
 public partial class BufferTrigger : InputTrigger
 {
     /// <summary>How long a press stays available.</summary>

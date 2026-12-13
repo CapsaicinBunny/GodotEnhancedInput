@@ -36,7 +36,7 @@ public enum ConditionCheck
 /// binding's value, write your own <see cref="InputTrigger"/>.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Other actions and conditions", "Requires, blocks on or fires by a condition: chords, \"not while aiming\", \"only with a gamepad\".")]
 public partial class ConditionTrigger : InputTrigger
 {
     /// <summary>The condition (empty: never holds).</summary>

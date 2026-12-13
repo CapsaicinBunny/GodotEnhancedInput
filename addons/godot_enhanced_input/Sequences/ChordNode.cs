@@ -9,6 +9,7 @@ namespace GodotEnhancedInput;
 /// "A + B", "LB + RB + X". Each must be a fresh press after the node is reached.
 /// </summary>
 [Tool]
+[BuiltInStage("Inputs", "Several inputs pressed together, in any order, within a window.")]
 public partial class ChordNode : SequenceNode
 {
     /// <summary>The inputs (keys, buttons, axes).</summary>

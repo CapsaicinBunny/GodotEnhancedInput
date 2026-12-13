@@ -30,7 +30,7 @@ public enum DeadzoneShape
 /// </para>
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Deadzones and calibration", "Ignores small values and rescales the rest; can learn a drifting stick's rest point.")]
 public partial class DeadzoneModifier : InputModifier
 {
     private bool _adaptive;

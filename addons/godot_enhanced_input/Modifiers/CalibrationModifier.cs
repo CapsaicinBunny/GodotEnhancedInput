@@ -9,7 +9,7 @@ namespace GodotEnhancedInput;
 /// (e.g. in a calibration screen) and store them, or let a <see cref="DeviceProfile"/> provide them.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Deadzones and calibration", "Corrects an axis that does not read −1…1 around its centre.")]
 public partial class CalibrationModifier : InputModifier
 {
     /// <summary>Measured reading at full negative travel, per component.</summary>

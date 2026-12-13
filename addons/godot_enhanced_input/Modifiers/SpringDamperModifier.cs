@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// towards the input of that step. All four components follow their own spring.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Smoothing", "Follows the input like a mass on a spring.")]
 public partial class SpringDamperModifier : InputModifier
 {
     /// <summary>The spring's natural frequency in hertz: higher follows faster.</summary>

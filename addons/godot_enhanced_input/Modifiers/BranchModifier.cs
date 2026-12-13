@@ -54,7 +54,7 @@ public enum BranchWeight
 /// user; a chain not chosen is not run.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Other actions and logic", "Runs a chain by a condition or an option (one per case), or blends two by a weight.")]
 public partial class BranchModifier : InputModifier
 {
     private BranchCondition _condition = BranchCondition.ActionTriggered;

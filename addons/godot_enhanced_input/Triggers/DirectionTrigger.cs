@@ -10,7 +10,7 @@ namespace GodotEnhancedInput;
 /// (0, −1), right is (1, 0).
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Motion and pointing", "While a 2D value points into a sector (up-attack, 8-way).")]
 public partial class DirectionTrigger : InputTrigger
 {
     /// <summary>The sector's centre direction (need not be normalized).</summary>

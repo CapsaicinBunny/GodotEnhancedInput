@@ -11,6 +11,7 @@ namespace GodotEnhancedInput;
 /// does not fire a press.
 /// </summary>
 [Tool]
+[BuiltInStage("Inputs", "Any trigger as a step: hold, tap, double-tap, pulse, threshold, flick…")]
 public partial class TriggerNode : InputStepNode
 {
     /// <summary>What is read.</summary>

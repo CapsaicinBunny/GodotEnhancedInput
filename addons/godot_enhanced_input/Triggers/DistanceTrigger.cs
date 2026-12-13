@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// per movement. A sample that is not a finite number (NaN, an infinity) counts as no movement.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Motion and pointing", "Once movement adds up to a distance (drag 20 px first).")]
 public partial class DistanceTrigger : InputTrigger
 {
     /// <summary>How far the movement must add up to.</summary>

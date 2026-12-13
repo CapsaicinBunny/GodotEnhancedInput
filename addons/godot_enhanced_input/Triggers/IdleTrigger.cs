@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// starts it over. The time scales with the user's "hold_time_scale" setting.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Timing", "After no input for a time: away from keyboard, attract mode, recentring.")]
 public partial class IdleTrigger : InputTrigger
 {
     /// <summary>How long the value must stay at rest.</summary>

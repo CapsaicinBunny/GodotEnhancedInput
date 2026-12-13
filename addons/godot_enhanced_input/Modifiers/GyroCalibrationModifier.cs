@@ -15,7 +15,7 @@ namespace GodotEnhancedInput;
 /// </para>
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Deadzones and calibration", "Removes gyroscope drift while the device is still.")]
 public partial class GyroCalibrationModifier : InputModifier
 {
     /// <summary>Readings within this distance of the bias (per component) count as still.</summary>

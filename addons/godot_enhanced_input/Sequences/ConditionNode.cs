@@ -5,6 +5,7 @@ namespace GodotEnhancedInput;
 
 /// <summary>Waits until a condition holds ("until Aim is held", "until on the ground"), within its window.</summary>
 [Tool]
+[BuiltInStage("Logic", "Wait until a condition holds.")]
 public partial class ConditionNode : SequenceNode
 {
     /// <summary>The condition to wait for.</summary>

@@ -10,7 +10,7 @@ namespace GodotEnhancedInput;
 /// while there is no input.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Position and movement", "Relative to absolute: adds the value up into a position.")]
 public partial class IntegrateModifier : InputModifier
 {
     /// <summary>Lowest accumulated value per component.</summary>

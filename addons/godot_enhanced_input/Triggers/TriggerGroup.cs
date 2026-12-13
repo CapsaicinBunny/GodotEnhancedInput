@@ -32,7 +32,7 @@ public enum TriggerGroupMode
 /// </para>
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Other actions and conditions", "Combines triggers: All (held long enough and pointing up) or Any (a hold or a double tap).")]
 public partial class TriggerGroup : InputTrigger
 {
     // The groups being evaluated or walked on this thread (ReentryGuard): meeting one again is a cycle, cut at once.

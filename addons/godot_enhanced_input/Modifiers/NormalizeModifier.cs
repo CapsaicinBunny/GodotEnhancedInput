@@ -23,7 +23,7 @@ public enum NormalizeMode
 /// to a square, or a square one to a circle.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Response curves", "Scales to length 1 (diagonals not faster), or turns a round stick gate square or back.")]
 public partial class NormalizeModifier : InputModifier
 {
     private NormalizeMode _mode = NormalizeMode.Unit;

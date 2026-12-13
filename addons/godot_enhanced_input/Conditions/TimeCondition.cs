@@ -11,7 +11,7 @@ namespace GodotEnhancedInput;
 /// game and replay exactly.
 /// </summary>
 [Tool]
-[BuiltInStage]
+[BuiltInStage("Other actions", "An action held, triggered or idle for a time (held longer than 500 ms).")]
 public partial class TimeCondition : InputCondition
 {
     /// <summary>The action whose time is measured (empty: the action asking).</summary>
