@@ -37,8 +37,10 @@ public enum ExtensionSlot
 /// </summary>
 public sealed class ExtensionFault
 {
-    internal ExtensionFault(ExtensionSlot slot, Type extensionType, string member, Exception exception, InputUserId user, string action)
+    internal ExtensionFault(ExtensionSlot slot, Type extensionType, string member, Exception exception, InputUserId user, string action,
+        bool isInternal = false)
     {
+        IsInternal = isInternal;
         Slot = slot;
         ExtensionType = extensionType;
         Member = member ?? string.Empty;
@@ -65,9 +67,16 @@ public sealed class ExtensionFault
     /// <summary>The id of the action being evaluated, or empty.</summary>
     public string Action { get; }
 
+    /// <summary>
+    /// True when the code that threw is the plugin's own (a built-in modifier, trigger, backend or output, not a class
+    /// or handler of yours): a bug in the plugin, isolated the same way, logged as one, and thrown instead under
+    /// <see cref="ExtensionFaults.ThrowInternalFaults"/>.
+    /// </summary>
+    public bool IsInternal { get; }
+
     /// <inheritdoc/>
     public override string ToString()
-        => $"{Slot} {ExtensionType?.FullName ?? "?"}.{Member}{(Action.Length > 0 ? $" (action {Action})" : "")}: {Exception?.GetType().Name}: {Exception?.Message}";
+        => $"{(IsInternal ? "internal " : "")}{Slot} {ExtensionType?.FullName ?? "?"}.{Member}{(Action.Length > 0 ? $" (action {Action})" : "")}: {Exception?.GetType().Name}: {Exception?.Message}";
 }
 
 /// <summary>
@@ -90,6 +99,14 @@ public static class ExtensionFaults
     private static readonly Queue<ExtensionFault> RecentQueue = new();
     private static readonly HashSet<(ExtensionSlot, Type, string)> Logged = new();
     private static long _count;
+
+    /// <summary>
+    /// Strict mode for tests and debugging: a fault of the plugin's own code (<see cref="ExtensionFault.IsInternal"/>)
+    /// is recorded and then thrown out of the call that caught it, with its original stack, instead of being isolated, so
+    /// a bug in the plugin fails the test that hit it rather than quietly turning input off. Faults of third-party code
+    /// are isolated either way. Off by default: a shipped game reports the bug and keeps running.
+    /// </summary>
+    public static bool ThrowInternalFaults { get; set; }
 
     /// <summary>Raised for every fault, after it is recorded. A handler that throws is ignored.</summary>
     public static event Action<ExtensionFault> Raised;
@@ -120,7 +137,12 @@ public static class ExtensionFaults
             ? exception?.TargetSite?.DeclaringType ?? (extension as Delegate)?.Method.DeclaringType
             : extension.GetType());
         var user = player?.OwningUser?.Id ?? default;
-        var fault = new ExtensionFault(slot, type, member, exception, user, action?.Id.ToString());
+        // A bug of the plugin's own: the code that threw is the plugin's AND the slot holds the plugin's own object. A
+        // built-in wrapper around third-party code (the eye-tracker backend around a tracker) is not, and neither is a
+        // game's callback that called into the plugin and got an exception back.
+        var holder = extension switch { Type t => t, Delegate del => del.Method.DeclaringType, null => null, _ => extension.GetType() };
+        bool isInternal = holder?.Assembly == PluginAssembly && ThrowerAssembly(exception) == PluginAssembly;
+        var fault = new ExtensionFault(slot, type, member, exception, user, action?.Id.ToString(), isInternal);
         bool log;
         lock (Gate)
         {
@@ -130,7 +152,9 @@ public static class ExtensionFaults
             log = Logged.Add((slot, type, member ?? string.Empty));
         }
         if (log)
-            GD.PushError($"[GodotEnhancedInput] {fault} — isolated; reported once (ExtensionFaults). {exception}");
+            GD.PushError(isInternal
+                ? $"[GodotEnhancedInput] INTERNAL ERROR, a bug in the plugin (please report it): {fault} — isolated; reported once (ExtensionFaults). {exception}"
+                : $"[GodotEnhancedInput] {fault} — isolated; reported once (ExtensionFaults). {exception}");
         var handlers = Raised;
         if (handlers != null)
         {
@@ -140,7 +164,34 @@ public static class ExtensionFaults
                 catch (Exception) { /* a fault handler must not become a fault of its own */ }
             }
         }
+        if (isInternal && ThrowInternalFaults && exception != null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception).Throw();
         return fault;
+    }
+
+    private static readonly System.Reflection.Assembly PluginAssembly = typeof(ExtensionFaults).Assembly;
+
+    // The assembly of the innermost frame that is not the .NET or Godot runtime: whose code threw (a
+    // KeyNotFoundException thrown by a dictionary counts against the code that looked the key up).
+    private static System.Reflection.Assembly ThrowerAssembly(Exception exception)
+    {
+        if (exception == null) return null;
+        var frames = new System.Diagnostics.StackTrace(exception, false).GetFrames();
+        foreach (var frame in frames)
+        {
+            var assembly = frame.GetMethod()?.DeclaringType?.Assembly;
+            if (assembly == null || IsRuntime(assembly)) continue;
+            return assembly;
+        }
+        return exception.TargetSite?.DeclaringType?.Assembly;
+    }
+
+    private static bool IsRuntime(System.Reflection.Assembly assembly)
+    {
+        var name = assembly.GetName().Name ?? string.Empty;
+        return name == "System.Private.CoreLib" || name == "mscorlib" || name == "netstandard"
+            || name.StartsWith("System.", StringComparison.Ordinal) || name.StartsWith("Microsoft.", StringComparison.Ordinal)
+            || name == "GodotSharp" || name.StartsWith("GodotSharp", StringComparison.Ordinal);
     }
 
     private static bool IsClosure(Type type) => type.Name.StartsWith("<>", StringComparison.Ordinal);

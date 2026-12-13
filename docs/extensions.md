@@ -51,7 +51,7 @@ and the fault is reported once:
 
 | Slot | What happens when it throws |
 | --- | --- |
-| Modifier | Its output is zero for that call and its memory starts afresh. |
+| Modifier | Its binding (or, for an action's own modifier, the action) gives no input that tick: the rest of the chain is skipped, a structured value is no reading at all (not a zeroed one that still says tracked or touching), and the modifier's, the binding's and its triggers' memories start afresh. Input it was giving is taken away, never released: the action is canceled with `InputEndReason.ExtensionFault`, so a release trigger, a charge released or a later modifier cannot turn the fault into input. |
 | Trigger | The set it is in (the binding's or the action's triggers) does not fire that tick, whatever its role; its memory starts afresh. An action that was firing ends. |
 | Condition | It reads as not met, and so does every condition around it (a `NotCondition` of it is not met either). A `ConditionTrigger` holding it fails its set closed in every mode, Block included. |
 | Sequence node | The run starts over and the sequence does not fire that step. |
@@ -68,6 +68,22 @@ exception on to the game.
 `ExtensionFault` with its `Slot`, `ExtensionType`, `Member`, `Exception`, `User` and `Action`), and `Raised` for every
 one. Each distinct fault (slot, type and member) is logged once with `GD.PushError` until `ExtensionFaults.Clear()`,
 so a stage that throws every frame does not flood the log. In a test, assert that `ExtensionFaults.Count` stayed zero.
+
+### The plugin's own bugs
+
+The same catch would also hide a bug in the plugin itself, so a fault is marked `ExtensionFault.IsInternal` when the
+code that threw is the plugin's own and so is the object in the slot (a built-in modifier, trigger or backend). A
+built-in wrapper around your code (the eye-tracker backend around your tracker) is not internal, and neither is your
+callback that called into the plugin and got an exception back. An internal fault is logged as an internal error to
+report, and recovered from the same way.
+
+`ExtensionFaults.ThrowInternalFaults = true` is the strict mode for tests and debugging: an internal fault is recorded,
+then thrown out of the call that caught it with its original stack, so it fails the test that hit it instead of passing
+as input quietly turned off. Third-party faults are isolated either way. It is off by default, so a shipped game
+reports the bug and keeps running. The plugin's own test suite runs with it on.
+
+Exceptions outside the extension slots (the evaluator itself) are not caught as faults at all: a user whose tick throws
+does not stop the other users from ticking, and `EnhancedInput.Tick` throws the exception once every user has ticked.
 
 `ExtensionContractTests` proves the table: for every extension point it puts an implementation whose every member
 throws in its slot, next to a working action of the same user and a second user, and checks that ticking never throws,
@@ -99,7 +115,17 @@ Ranges are comparators separated by spaces, all of which must hold: `>=1.0.0 <2.
 Versions follow semantic versioning 2.0: pre-releases order before their release
 (`1.0.0-alpha.6 < 1.0.0-beta.1 < 1.0.0`), so a range of `>=1.0.0` does not accept a pre-release of 1.0.
 `InputExtensions.PluginVersion` is this plugin's version; a test keeps it equal to `plugin.cfg`.
-`InputExtensions.Registered` and `Find(id)` list what registered.
+`InputExtensions.Registered` and `Find(id)` list what registered. The registry keeps its own copy of the
+`InputExtensionInfo` it was given, taken before checking it: changing the dependency dictionary afterwards changes
+nothing, and the copy it hands out cannot be changed.
+
+`Unregister(id, out reason)` is refused while another registered extension depends on that one, so every registered
+extension's dependencies always stay registered and within range: unregister the dependents first.
+`InputExtensionsTests` checks that rule after every step of a random register and unregister sequence.
+
+The registry is code only: there is no manifest file. An extension's metadata lives in the code that registers it, so
+it cannot drift from a second copy; a manifest is worth adding only if extensions are ever discovered without running
+their code.
 
 ## Compatibility
 

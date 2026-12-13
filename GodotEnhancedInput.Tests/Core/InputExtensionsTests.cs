@@ -54,7 +54,8 @@ public sealed class InputExtensionsTests
 
             Assert.Equal(ExtensionRegistration.Registered, InputExtensions.Register(new InputExtensionInfo("com.example.base", "1.0.0")));
             Assert.Equal(ExtensionRegistration.MissingDependency, InputExtensions.Register(needsBase));   // 1.0.0 is below the range
-            Assert.True(InputExtensions.Unregister("com.example.base"));
+            Assert.True(InputExtensions.Unregister("com.example.base", out reason));
+            Assert.Empty(reason);
             var base11 = new InputExtensionInfo("com.example.base", "1.1.0")
             {
                 Name = "Base", RequiresPlugin = ">=1.0.0-alpha.1 <2.0.0", Capabilities = ExtensionCapabilities.Backend | ExtensionCapabilities.Haptics,
@@ -62,7 +63,9 @@ public sealed class InputExtensionsTests
             Assert.Equal(ExtensionRegistration.Registered, InputExtensions.Register(base11));
             Assert.Equal(ExtensionRegistration.DuplicateId, InputExtensions.Register(new InputExtensionInfo("com.example.base", "1.2.0")));
             Assert.Equal(ExtensionRegistration.Registered, InputExtensions.Register(needsBase));
-            Assert.Same(base11, InputExtensions.Find("com.example.base"));
+            var found = InputExtensions.Find("com.example.base");
+            Assert.Equal((base11.Id, base11.Version, base11.Name, base11.RequiresPlugin, base11.Capabilities),
+                (found.Id, found.Version, found.Name, found.RequiresPlugin, found.Capabilities));
             Assert.Equal(new[] { "com.example.base", "com.example.addon" },
                 InputExtensions.Registered.Where(e => e.Id.StartsWith("com.example.", System.StringComparison.Ordinal)).Select(e => e.Id));
         }
@@ -70,6 +73,81 @@ public sealed class InputExtensionsTests
         {
             InputExtensions.Unregister("com.example.addon");
             InputExtensions.Unregister("com.example.base");
+        }
+    }
+
+    [Fact]
+    public void Unregister_IsRefused_WhileAnotherRegisteredExtensionDependsOnIt()
+    {
+        try
+        {
+            Assert.Equal(ExtensionRegistration.Registered, InputExtensions.Register(new InputExtensionInfo("com.example.dep_b", "1.0.0")));
+            Assert.Equal(ExtensionRegistration.Registered, InputExtensions.Register(new InputExtensionInfo("com.example.dep_a", "1.0.0")
+            { Dependencies = new Dictionary<string, string> { ["com.example.dep_b"] = ">=1.0.0" } }));
+
+            Assert.False(InputExtensions.Unregister("com.example.dep_b", out var reason));
+            Assert.Contains("com.example.dep_a", reason);
+            Assert.NotNull(InputExtensions.Find("com.example.dep_b"));   // still registered: A's dependency holds
+
+            Assert.True(InputExtensions.Unregister("com.example.dep_a"));
+            Assert.True(InputExtensions.Unregister("com.example.dep_b"));
+            Assert.False(InputExtensions.Unregister("com.example.dep_b", out reason));
+            Assert.Contains("not registered", reason);
+        }
+        finally
+        {
+            InputExtensions.Unregister("com.example.dep_a");
+            InputExtensions.Unregister("com.example.dep_b");
+        }
+    }
+
+    // Every registered extension's dependencies are registered and within range, whatever order things happened in.
+    [Fact]
+    public void RegisteredExtensions_AlwaysHaveTheirDependencies_AfterAnyRegisterAndUnregisterOrder()
+    {
+        string[] ids = { "com.example.inv_a", "com.example.inv_b", "com.example.inv_c" };
+        InputExtensionInfo Info(int i) => new(ids[i], "1.0.0")
+        {
+            Dependencies = i == 0 ? new Dictionary<string, string>() : new Dictionary<string, string> { [ids[i - 1]] = ">=1.0.0" },
+        };
+        var random = new System.Random(97);
+        try
+        {
+            for (int step = 0; step < 500; step++)
+            {
+                int i = random.Next(ids.Length);
+                if (random.Next(2) == 0) InputExtensions.Register(Info(i));
+                else InputExtensions.Unregister(ids[i]);
+                foreach (var e in InputExtensions.Registered)
+                    foreach (var dependency in e.Dependencies)
+                    {
+                        var registered = InputExtensions.Find(dependency.Key);
+                        Assert.True(registered != null && InputExtensions.Satisfies(registered.Version, dependency.Value),
+                            $"step {step}: {e.Id} is registered but its dependency {dependency.Key} {dependency.Value} is not");
+                    }
+            }
+        }
+        finally
+        {
+            foreach (var id in ids.Reverse()) InputExtensions.Unregister(id);
+        }
+    }
+
+    [Fact]
+    public void Register_KeepsItsOwnCopy_SoChangingTheDictionaryAfterwardsChangesNothing()
+    {
+        var dependencies = new Dictionary<string, string>();
+        try
+        {
+            Assert.Equal(ExtensionRegistration.Registered, InputExtensions.Register(new InputExtensionInfo("com.example.copy", "1.0.0") { Dependencies = dependencies }));
+            dependencies["com.example.never_registered"] = ">=1.0.0";   // would make the registered extension invalid
+            var registered = InputExtensions.Find("com.example.copy");
+            Assert.Empty(registered.Dependencies);
+            Assert.Throws<System.NotSupportedException>(() => ((IDictionary<string, string>)registered.Dependencies).Add("com.example.x", "1.0.0"));
+        }
+        finally
+        {
+            InputExtensions.Unregister("com.example.copy");
         }
     }
 }

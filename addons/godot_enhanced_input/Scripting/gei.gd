@@ -223,6 +223,7 @@ enum EndReason {
 	SYSTEM_CANCELED = 13,
 	TAKEN_OVER = 14,
 	LAYOUT_CHANGED = 15,
+	EXTENSION_FAULT = 16,
 }
 
 ## Flags: combine with |.

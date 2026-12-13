@@ -94,10 +94,27 @@ internal partial class InputPlayer
                 for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
                     bindingTracked = Raw.IsTracked(compiled.Keys[k]);
 
+                long faults = InputModifier.FaultCount;
                 var value = ApplyFieldModifiers(compiled.Modifiers, memory.Modifiers, input, compiled.Source?.Nature ?? ValueNature.State,
                     bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
+                bool faulted = InputModifier.FaultCount != faults;
                 TriggerPhase phase;
-                if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
+                if (faulted)
+                {
+                    // A modifier threw: no reading at all (a zeroed field would still say tracked or touching), taken
+                    // away rather than let go, so nothing fires on a release.
+                    value = ActionValue.Zero(kind);
+                    memory.Reset();
+                    memory.Structured?.Reset();
+                    memory.ActuatedSince = 0;
+                    if (state.Phase != TriggerPhase.Idle)
+                    {
+                        bindingCut ??= InputEndReason.ExtensionFault;
+                        if (isOwner) ownerCut ??= InputEndReason.ExtensionFault;
+                    }
+                    phase = TriggerPhase.Idle;
+                }
+                else if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
                 {
                     var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
                     memory.Box ??= new SampleBox();
@@ -262,8 +279,17 @@ internal partial class InputPlayer
             if (cut.HasValue && !chosenValue.IsActuated) state.ResetMemories();
             if (trace != null) trace.Combined = chosenValue.Raw;
             // A terminal contact sample is the last value as it was given, the action's modifiers already applied.
+            long actionFaults = InputModifier.FaultCount;
             var value = terminal ?? ApplyFieldModifiers(actionModifiers, state.ModifierMemories, chosenValue, ValueNature.State,
                 trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null);
+            bool actionFaulted = InputModifier.FaultCount != actionFaults;
+            if (actionFaulted)
+            {
+                // One of the action's own modifiers threw: no reading, taken away rather than let go.
+                value = ActionValue.Zero(kind);
+                state.ResetMemories();
+                if (state.Phase != TriggerPhase.Idle) cut ??= InputEndReason.ExtensionFault;
+            }
 
             TriggerPhase finalPhase;
             if (state.TriggersHidden)
@@ -287,6 +313,7 @@ internal partial class InputPlayer
                 finalPhase = bindingPhase;
             }
             if (action.Evaluation == ActionEvaluation.Tracked) finalPhase = tracked ? TriggerPhase.Triggered : TriggerPhase.Idle;
+            if (actionFaulted) finalPhase = TriggerPhase.Idle;
 
             bool latched = LatchToFrameEnd(state, list, ref finalPhase, cut, evaluatedThisFrame);
             if (latched) value = state.Value;
@@ -454,8 +481,10 @@ internal partial class InputPlayer
                 TraceModifier(stages, modifier, value.Raw, field, skipped: true);
                 continue;
             }
+            long faults = InputModifier.FaultCount;
             value = ApplyFieldModifier(modifier, memories[i], value, field, nature);
             TraceModifier(stages, modifier, value.Raw, field);
+            if (InputModifier.FaultCount != faults) return ActionValue.Zero(value.Kind);   // no reading: the rest cannot revive it
         }
         return value;
     }

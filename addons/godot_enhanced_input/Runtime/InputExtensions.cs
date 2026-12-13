@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -122,9 +123,15 @@ public static class InputExtensions
     /// </summary>
     /// <param name="info">The extension.</param>
     /// <param name="reason">Why it was refused, for people (empty when registered).</param>
+    /// <remarks>
+    /// The registry keeps its own copy of <paramref name="info"/>, taken before it is checked: changing the dictionary
+    /// passed as <see cref="InputExtensionInfo.Dependencies"/> afterwards changes nothing, and <see cref="Registered"/>
+    /// and <see cref="Find"/> hand out that copy, whose dependencies cannot be changed.
+    /// </remarks>
     public static ExtensionRegistration Register(InputExtensionInfo info, out string reason)
     {
         ArgumentNullException.ThrowIfNull(info);
+        info = Copy(info);
         reason = string.Empty;
         if (!IdPattern.IsMatch(info.Id))
         {
@@ -148,7 +155,7 @@ public static class InputExtensions
         }
         lock (Gate)
         {
-            foreach (var pair in info.Dependencies ?? new Dictionary<string, string>())
+            foreach (var pair in info.Dependencies)
             {
                 var dependency = List.FirstOrDefault(e => e.Id == pair.Key);
                 if (!TrySatisfies(dependency?.Version ?? "0.0.0", pair.Value, out bool ok))
@@ -177,11 +184,41 @@ public static class InputExtensions
     /// <inheritdoc cref="Register(InputExtensionInfo, out string)"/>
     public static ExtensionRegistration Register(InputExtensionInfo info) => Register(info, out _);
 
-    /// <summary>Removes an extension; false when none has that id.</summary>
-    public static bool Unregister(string id)
+    /// <summary>
+    /// Removes an extension. Refused (false) while another registered extension depends on it, so every registered
+    /// extension's dependencies stay registered and within range: unregister the dependents first. False too when none
+    /// has that id.
+    /// </summary>
+    /// <param name="id">The extension's id.</param>
+    /// <param name="reason">Why it was refused, for people (empty when removed).</param>
+    public static bool Unregister(string id, out string reason)
     {
-        lock (Gate) return List.RemoveAll(e => e.Id == id) > 0;
+        lock (Gate)
+        {
+            var dependents = List.Where(e => e.Dependencies.ContainsKey(id ?? string.Empty)).Select(e => e.Id).ToArray();
+            if (dependents.Length > 0)
+            {
+                reason = $"{id} cannot be unregistered while {string.Join(", ", dependents)} depend{(dependents.Length == 1 ? "s" : "")} on it (unregister {(dependents.Length == 1 ? "it" : "them")} first).";
+                return false;
+            }
+            bool removed = List.RemoveAll(e => e.Id == id) > 0;
+            reason = removed ? string.Empty : $"{id} is not registered.";
+            return removed;
+        }
     }
+
+    /// <inheritdoc cref="Unregister(string, out string)"/>
+    public static bool Unregister(string id) => Unregister(id, out _);
+
+    // The registry's own copy: the dependencies in a dictionary nobody else holds, behind a read-only wrapper.
+    private static InputExtensionInfo Copy(InputExtensionInfo info) => new(info.Id, info.Version)
+    {
+        Name = info.Name ?? string.Empty,
+        RequiresPlugin = info.RequiresPlugin ?? string.Empty,
+        Capabilities = info.Capabilities,
+        Dependencies = new ReadOnlyDictionary<string, string>(
+            (info.Dependencies ?? new Dictionary<string, string>()).ToDictionary(p => p.Key, p => p.Value ?? string.Empty, StringComparer.Ordinal)),
+    };
 
     /// <summary>
     /// Whether <paramref name="version"/> is within <paramref name="range"/>: comparators (=, &gt;, &gt;=, &lt;, &lt;=, or a

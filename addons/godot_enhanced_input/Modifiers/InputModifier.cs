@@ -305,8 +305,11 @@ public abstract partial class InputModifier : Resource
     /// modifier from code — another modifier's chain, a tool, a test; override Apply, not this, to write one.
     /// </summary>
     /// <remarks>
-    /// A modifier that throws gives zero (no input) for that call and its memory starts afresh; the exception is reported
-    /// to <see cref="ExtensionFaults"/> and never reaches the caller (docs/extensions.md, "Faults").
+    /// A modifier that throws gives zero for that call and its memory starts afresh; the exception is reported to
+    /// <see cref="ExtensionFaults"/> and never reaches the caller. In a binding's or an action's chain the fault goes
+    /// further: the rest of the chain is skipped and the input is taken away (cut off with
+    /// <see cref="InputEndReason.ExtensionFault"/>, never released), so no release trigger or later modifier can turn
+    /// the fault into input (docs/extensions.md, "Faults").
     /// </remarks>
     public Vector4 Run(Vector4 value, in ModifierContext context)
     {
@@ -314,11 +317,17 @@ public abstract partial class InputModifier : Resource
         try { return Apply(value, context); }
         catch (Exception e)
         {
+            FaultCount++;
             ExtensionFaults.Report(ExtensionSlot.Modifier, this, nameof(Apply), e, context.Player);
             context.Memory?.Reset();
             return Vector4.Zero;
         }
     }
+
+    // How many modifier calls threw on this thread, ever: a chain compares it before and after to see a fault anywhere
+    // inside it (nested chains, branches, macro steps included).
+    [ThreadStatic] private static long _faultCount;
+    internal static long FaultCount { get => _faultCount; private set => _faultCount = value; }
 
     /// <summary>Applies this modifier to a three-component value if it is enabled (W is zero going in and dropped coming out).</summary>
     public Vector3 Run(Vector3 value, in ModifierContext context)

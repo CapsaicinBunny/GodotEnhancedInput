@@ -61,12 +61,14 @@ sealed class GodotEnhancedInput.ExtensionFault
   public GodotEnhancedInput.InputUserId User { get; }
   public System.Exception Exception { get; }
   public System.Type ExtensionType { get; }
+  public bool IsInternal { get; }
   public override string ToString()
   public string Action { get; }
   public string Member { get; }
 static class GodotEnhancedInput.ExtensionFaults
   public const int RecentCapacity = 32
   public static System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ExtensionFault> Recent { get; }
+  public static bool ThrowInternalFaults { get; set; }
   public static event System.Action<GodotEnhancedInput.ExtensionFault> Raised
   public static long Count { get; }
   public static void Clear()
@@ -203,6 +205,7 @@ static class GodotEnhancedInput.InputExtensions
   public static System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.InputExtensionInfo> Registered { get; }
   public static bool Satisfies(string version, string range)
   public static bool Unregister(string id)
+  public static bool Unregister(string id, out string reason)
 abstract class GodotEnhancedInput.InputModifier : Godot.Resource
   protected .ctor()
   protected virtual GodotEnhancedInput.ValueField StructuredFields { get; }

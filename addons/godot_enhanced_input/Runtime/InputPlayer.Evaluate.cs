@@ -174,8 +174,17 @@ internal partial class InputPlayer : IChannelMask
                     var shaped = ActionValue.Shape(kind, value);
                     input = Accumulate(kind, input, shaped, mode);
                     if (kind != ActionValueKind.Euler) value = shaped;
+                    long faults = InputModifier.FaultCount;
                     value = ApplyModifiers(compiled.Modifiers, memory.Modifiers, value, kind, source?.Nature ?? ValueNature.State,
                         bindingTrace != null && compiled.Modifiers.Length != 0 ? bindingTrace.Modifiers : null);
+                    bool faulted = InputModifier.FaultCount != faults;
+                    if (faulted)
+                    {
+                        // A modifier threw: no input, and taken away rather than let go, so nothing fires on a release.
+                        value = Vector4.Zero;
+                        memory.Reset();
+                        if (state.Phase != TriggerPhase.Idle) cut ??= InputEndReason.ExtensionFault;
+                    }
                     if (kind == ActionValueKind.Euler) value = ActionValue.Shape(kind, value);
                     raw = Accumulate(kind, raw, value, mode);
                     memory.Held = !ActionValue.IsZeroOf(kind, value);   // after its modifiers: a stick inside its deadzone gives nothing
@@ -184,7 +193,12 @@ internal partial class InputPlayer : IChannelMask
 
                     bool fires;
                     if (resumed && compiled.HasTriggers) PrimeResumed(compiled.Triggers, memory.Triggers, kind, value);
-                    if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
+                    if (faulted)
+                    {
+                        fires = false;
+                        if (bindingTrace != null) bindingTrace.Phase = TriggerPhase.Idle;
+                    }
+                    else if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
                     {
                         var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
                         var phase = TriggerSet.Evaluate(compiled.Triggers, memory.Triggers, value, kind, _delta, this, action, phases, compiled.PairedTapDistance);
@@ -283,8 +297,17 @@ internal partial class InputPlayer : IChannelMask
                 // What the combined value is: the nature of the bindings that gave it (an idle alternate binding does
                 // not turn motion into held state), else of every binding evaluated. Mixed natures count as held state.
                 if (trace != null) trace.Combined = firing;
+                long actionFaults = InputModifier.FaultCount;
                 var value = Trim(kind, ApplyModifiers(actionModifiers, state.ModifierMemories, firing, kind, firingNature ?? nature ?? ValueNature.State,
                     trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null));
+                bool actionFaulted = InputModifier.FaultCount != actionFaults;
+                if (actionFaulted)
+                {
+                    // One of the action's own modifiers threw: no input, taken away rather than let go (see the bindings').
+                    value = Vector4.Zero;
+                    state.ResetMemories();
+                    if (state.Phase != TriggerPhase.Idle) cut ??= InputEndReason.ExtensionFault;
+                }
                 // Whole numbers are rounded (and limited) after the action's modifiers, the way the action says.
                 if (kind == ActionValueKind.Integer) value = new Vector4(action.ToInteger(value.X), 0f, 0f, 0f);
                 TriggerPhase finalPhase;
@@ -321,6 +344,12 @@ internal partial class InputPlayer : IChannelMask
                     state.TogglePressed = pressed;
                     finalPhase = state.ToggleOn ? TriggerPhase.Triggered : TriggerPhase.Idle;
                     value = state.ToggleOn ? state.ToggleValue : Vector4.Zero;
+                }
+                if (actionFaulted)
+                {
+                    finalPhase = TriggerPhase.Idle;
+                    state.ToggleOn = false;
+                    value = Vector4.Zero;
                 }
                 bool latched = LatchToFrameEnd(state, list, ref finalPhase, cut, evaluatedThisFrame);
                 if (latched) value = state.ValueRaw;
@@ -719,8 +748,10 @@ internal partial class InputPlayer : IChannelMask
                 TraceModifier(stages, modifier, value, skipped: true);
                 continue;
             }
+            long faults = InputModifier.FaultCount;
             value = modifier.Run(value, ModifierEvaluation(kind, memories[i], nature));
             TraceModifier(stages, modifier, value);
+            if (InputModifier.FaultCount != faults) return Vector4.Zero;   // the rest of the chain cannot turn a fault into input
         }
         return value;
     }
