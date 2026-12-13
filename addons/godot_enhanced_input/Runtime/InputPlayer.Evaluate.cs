@@ -161,7 +161,8 @@ internal partial class InputPlayer : IChannelMask
                         bindingTrace.RawValue = value;
                         trace.Bindings.Add(bindingTrace);
                     }
-                    if (memory.Suppressed) memory.Resume(held: value != Vector4.Zero);
+                    bool resumed = memory.Suppressed;   // its triggers are primed once its modifiers ran (PrimeResumed)
+                    memory.Suppressed = false;
                     bool bindingTracked = false;
                     for (int k = 0; k < compiled.Keys.Length && !bindingTracked; k++)
                         bindingTracked = Raw.IsTracked(compiled.Keys[k]);
@@ -180,6 +181,7 @@ internal partial class InputPlayer : IChannelMask
                     allNeutral &= !memory.Held;
 
                     bool fires;
+                    if (resumed && compiled.HasTriggers) PrimeResumed(compiled.Triggers, memory.Triggers, ActionValue.MagnitudeOf(kind, value));
                     if (compiled.HasTriggers && HasEnabledTriggers(compiled.Triggers))
                     {
                         var phases = bindingTrace == null ? null : TracePhases(compiled.Triggers.Length);
@@ -281,6 +283,11 @@ internal partial class InputPlayer : IChannelMask
                 // Whole numbers are rounded (and limited) after the action's modifiers, the way the action says.
                 if (kind == ActionValueKind.Integer) value = new Vector4(action.ToInteger(value.X), 0f, 0f, 0f);
                 TriggerPhase finalPhase;
+                if (state.TriggersHidden)
+                {
+                    state.TriggersHidden = false;
+                    PrimeResumed(actionTriggers, state.TriggerMemories, ActionValue.MagnitudeOf(kind, value));
+                }
                 if (HasEnabledTriggers(actionTriggers))
                 {
                     var phases = trace == null ? null : TracePhases(actionTriggers.Count);
@@ -496,6 +503,8 @@ internal partial class InputPlayer : IChannelMask
             : list != null && list.Count > 0 ? InputEndReason.Blocked
             : state.HadBindings ? _planChangeReason
             : null);   // only injected input drove it: its end is a genuine release
+        // Bindings there but hidden (or the action off): the input may be held all along, as for a hidden binding.
+        state.TriggersHidden = disabled || silenced || (list != null && list.Count > 0);
         state.HadBindings = false;
         if (!state.ValueContentEquals(none)) state.LastChangeTime = StepClock;
         state.Advance(TriggerPhase.Idle, none, _delta, none, _tick, why);
@@ -555,6 +564,27 @@ internal partial class InputPlayer : IChannelMask
             }
         }
         return false;
+    }
+
+    /// <summary>
+    /// Triggers evaluated again after their binding (or every binding of their action) was hidden, their memories reset:
+    /// the input held now was held all along, so each starts as actuated where the value it sees now actuates it, by its
+    /// own threshold. A held key does not look freshly pressed (closing a menu with Esc does not also press "pause"), and
+    /// a value resting below a trigger's threshold is not taken for a release.
+    /// </summary>
+    private static void PrimeResumed(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, float magnitude)
+    {
+        if (triggers == null || memories == null) return;
+        for (int i = 0; i < triggers.Count && i < memories.Count; i++)
+            if (triggers[i] is { } trigger && memories[i] is { } memory) memory.WasActuated = trigger.IsActuated(magnitude);
+    }
+
+    /// <summary>As <see cref="PrimeResumed(IList{InputTrigger}, IReadOnlyList{TriggerMemory}, float)"/> for a structured sample, actuated by its flags.</summary>
+    private static void PrimeResumed(IList<InputTrigger> triggers, IReadOnlyList<TriggerMemory> memories, bool actuated)
+    {
+        if (triggers == null || memories == null) return;
+        for (int i = 0; i < triggers.Count && i < memories.Count; i++)
+            if (triggers[i] != null && memories[i] is { } memory) memory.WasActuated = actuated;
     }
 
     private static bool HasTriggers(IList<InputTrigger> triggers)

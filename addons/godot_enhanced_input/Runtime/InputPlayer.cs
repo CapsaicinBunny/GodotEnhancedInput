@@ -239,6 +239,8 @@ internal partial class InputPlayer : Node, ISourceReader
         /// The binding is evaluated again after being hidden. If its input is held now, it was held all
         /// along: its triggers start as already actuated, so a held key does not look freshly pressed
         /// (closing a menu with Esc does not also press "pause"), while held actions simply continue.
+        /// Structured bindings (actuated by their flags); a numeric binding's triggers are primed by
+        /// <see cref="PrimeResumed"/>, each by its own threshold.
         /// </summary>
         public void Resume(bool held)
         {

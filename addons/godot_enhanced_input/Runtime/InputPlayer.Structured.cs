@@ -259,6 +259,11 @@ internal partial class InputPlayer
                 trace != null && (actionModifiers?.Count ?? 0) != 0 ? trace.Modifiers : null);
 
             TriggerPhase finalPhase;
+            if (state.TriggersHidden)
+            {
+                state.TriggersHidden = false;
+                PrimeResumed(actionTriggers, state.TriggerMemories, value.IsActuated);
+            }
             if (HasEnabledTriggers(actionTriggers))
             {
                 var phases = trace == null ? null : TracePhases(actionTriggers.Count);
