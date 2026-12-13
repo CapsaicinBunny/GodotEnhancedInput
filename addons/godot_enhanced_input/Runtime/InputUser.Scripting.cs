@@ -422,7 +422,7 @@ public sealed partial class InputUser : IScriptActionReader
         {
             var a = A(action, "on");
             if (a == null) return null;
-            if (ScriptReads.Events(events) is not { } flags || flags == ActionEvents.None || (flags & ~ActionEvents.All) != 0)
+            if (ScriptReads.Events(events) is not { } flags || flags == ActionEvents.None)
             {
                 GD.PushError($"[GodotEnhancedInput] on: events must be a name (started, ongoing, triggered, completed, canceled), an array of names, or flags; got {events}.");
                 return null;
