@@ -36,7 +36,7 @@ load. Godot 4.8 (.NET edition) is still the minimum.
 - Moved to the Tooling tier (still public, may change in a minor version): `EnhancedInput.DescribeState`, `StuckInputReleased`; `InputUser.Diagnostics`; `DeadzoneModifier.CurrentDeadzone`, `LearnedCenter`, `Reset`; `InputRecording.Ticks`, `ReplayInto`, and `RecordedInput`, `RecordedTick`, `RecordedInputKind`; `DeviceCatalog`, `DeviceModel`, `DeviceGroup`; layout validation and id tools (`Validate`, `IssuesOf`, `SeparateSharedIds`, `PinId`, `InheritsFrom`, `OverrideCount`); the glyph browser (`GetFamilies`, `GetFlairs`, `GetGlyphsIn`, `GlyphExists`); `RuleCondition.ActionNames`, `HasDynamicActionNames`; `InputSequence.CollectActions`, `CollectInputs`; `EnhancedInputAction.IntentionalIssues`. Moved to Extension: `EnhancedInput.NotifyJoypadConnection` and `SetDevice…`, and `ActionValue`'s raw constructors (`ActionValue.From` is the gameplay way to build one). `SourceKey` and `RawKind` are Gameplay (events hand them out).
 
 ### Added
-- GDScript `InputScope.play_haptic_on(device, effect, strength, loop)`, matching C# `PlayHapticOn`.
+- GDScript `InputScope.play_haptic_on(device, effect, strength, loop)`, the form of C# `InputScope.PlayHaptic(device, effect, strength, loop)` (its final generated name is decided with the binding generator).
 - `GEI`, a GDScript class of named values for every enum the GDScript API takes or returns (`GEI.ConflictPolicy.SWAP`, `GEI.TriggerPhase.TRIGGERED`), written from the C# enums by a test so it cannot drift ([docs](docs/gdscript.md)).
 - `ApiTiers.Of(MemberInfo)` and `ApiTiers.IsClassified(Type)`.
 
