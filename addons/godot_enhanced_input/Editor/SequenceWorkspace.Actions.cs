@@ -1223,16 +1223,7 @@ public partial class SequenceWorkspace
         else Host?.EditContext(item.Path, label, Fill);
     }
 
-    private FormContext FormFor(GraphItem item) => new()
-    {
-        Ui = Ui,
-        Actions = () => Host?.SequenceActions() ?? Array.Empty<EnhancedInputAction>(),
-        Contexts = () => Host?.SequenceContexts().Select(c => c.Context).ToList() ?? new List<EnhancedInputMappingContext>(),
-        Set = (target, property, value, label) => SetOn(item, target, property, value, label),
-        Listen = Listen,
-        OpenTypeList = (anchor, baseType, picked) => EnhancedInputInspector.OpenTypeList(anchor, baseType, EnhancedInputInspector.ConcreteTypes(baseType), picked),
-        Inspect = resource => Host?.InspectResource(resource),
-    };
+    private FormContext FormFor(GraphItem item) => NewForm((target, property, value, label) => SetOn(item, target, property, value, label));
 
     // Adds a modifier (right after `after`'s place in the chain) or a trigger to the chain an item belongs to.
     private void AddToChain(GraphItem item, Type type, int modifierAt)

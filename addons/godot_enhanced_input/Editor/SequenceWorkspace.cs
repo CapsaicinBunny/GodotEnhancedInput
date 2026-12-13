@@ -758,15 +758,19 @@ public partial class SequenceWorkspace : VBoxContainer
         BuildForm();
     }
 
-    private FormContext Form => new()
+    private FormContext Form => NewForm((target, property, value, label) => EditMacro(label, u =>
+    {
+        u.SetProperty(target, property, value);
+    }));
+
+    // The settings forms' context: the host's actions and contexts, Listen, the type list and the Inspector. `set` makes
+    // each change, undoably.
+    private FormContext NewForm(Action<GodotObject, StringName, Variant, string> set) => new()
     {
         Ui = Ui,
         Actions = () => Host?.SequenceActions() ?? Array.Empty<EnhancedInputAction>(),
         Contexts = () => Host?.SequenceContexts().Select(c => c.Context).ToList() ?? new List<EnhancedInputMappingContext>(),
-        Set = (target, property, value, label) => EditMacro(label, u =>
-        {
-            u.SetProperty(target, property, value);
-        }),
+        Set = set,
         Listen = Listen,
         OpenTypeList = (anchor, baseType, picked) => EnhancedInputInspector.OpenTypeList(anchor, baseType, EnhancedInputInspector.ConcreteTypes(baseType), picked),
         Inspect = resource => Host?.InspectResource(resource),
