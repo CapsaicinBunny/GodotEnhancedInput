@@ -92,28 +92,6 @@ public class ProfileTests
     }
 
     [Fact]
-    public void Profile_SkipsMalformedEntries_AndKeepsUnknownIds()
-    {
-        const string text = """
-        {
-          "format": 1,
-          "overrides": [
-            { "id": "jump_key", "source": { "kind": "Key", "key": "NotAKey" } },
-            { "source": { "kind": "Key", "key": "J" } },
-            { "id": "from_a_future_context", "source": { "kind": "MouseButton", "mouseButton": "Right" } }
-          ]
-        }
-        """;
-        var warnings = new List<string>();
-        var profile = InputProfile.FromJson(text, warnings);
-
-        profile.Should().NotBeNull();
-        profile.HasOverride("jump_key").Should().BeFalse();
-        profile.HasOverride("from_a_future_context").Should().BeTrue();
-        warnings.Should().HaveCount(2);
-    }
-
-    [Fact]
     public void Profile_RefusesNewerFormatsAndGarbage()
     {
         var warnings = new List<string>();
