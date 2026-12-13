@@ -53,7 +53,7 @@ public sealed class RuntimeLifecycleTests(EngineFixture fixture)
                 host.RemoveBackend(backend);
                 Assert.False(original.IsDeviceConnected);
                 Assert.Null(original.Backend);
-                Assert.Null(backend.System);
+                Assert.Null(backend.Host);
             }
 
             Assert.Empty(host.Backends);

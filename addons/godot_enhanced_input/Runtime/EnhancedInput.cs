@@ -152,7 +152,7 @@ public partial class EnhancedInput : Node
             {
                 try { backend.Detached(); }
                 catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed to detach: {e}"); }
-                backend.System = null;
+                backend.Host = null;
             }
             _backends.Clear();
             return;

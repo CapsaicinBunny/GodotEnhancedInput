@@ -52,10 +52,10 @@ public sealed partial class InputUser
     public bool WasCanceled(EnhancedInputAction action) => Reading(action)?.WasCanceled(action) ?? false;
 
     /// <summary>
-    /// Whether the action became triggered within the last <paramref name="seconds"/> of input time, or is triggered
+    /// Whether the action became triggered within the last <paramref name="withinSeconds"/> of input time, or is triggered
     /// now, and that activation was not consumed by <see cref="TryConsumeBufferedTrigger"/>.
     /// </summary>
-    public bool HasBufferedTrigger(EnhancedInputAction action, double seconds) => Reading(action)?.HasBufferedTrigger(action, seconds) ?? false;
+    public bool HasBufferedTrigger(EnhancedInputAction action, double withinSeconds = 0.0) => Reading(action)?.HasBufferedTrigger(action, withinSeconds) ?? false;
 
     /// <summary>
     /// Input buffering: true once for each activation of the action within the last <paramref name="withinSeconds"/>

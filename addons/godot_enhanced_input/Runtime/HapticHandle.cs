@@ -89,7 +89,7 @@ public sealed partial class HapticHandle : RefCounted
     internal static float ClampStrength(float strength) => float.IsNaN(strength) ? 0f : Mathf.Clamp(strength, 0f, 1f);
 
     /// <summary>Whether it repeats until stopped.</summary>
-    public bool Loop => Live.Loops;
+    public bool IsLooping => Live.Loops;
 
     /// <summary>Seconds since it started.</summary>
     public double Time => Live.Elapsed;
@@ -141,7 +141,7 @@ public sealed partial class HapticHandle : RefCounted
     public InputDeviceInfo get_device() => Device;
 
     /// <summary>GDScript: whether it repeats until stopped.</summary>
-    public bool is_looping() => Loop;
+    public bool is_looping() => IsLooping;
 
     /// <summary>GDScript: seconds since it started.</summary>
     public double get_time() => Time;

@@ -320,7 +320,7 @@ public class DeviceTests
         InputSourcePath.Parse("pad:south").JoyButton.Should().Be(JoyButton.A);
         InputSourcePath.Parse("PAD:Left_Shoulder").JoyButton.Should().Be(JoyButton.LeftShoulder);
         InputSourcePath.Parse("pad:rt").JoyAxis.Should().Be(JoyAxis.TriggerRight);
-        InputSourcePath.TryParse("banana").Should().BeNull();
-        InputSourcePath.TryParse("key:not_a_key").Should().BeNull();
+        InputSourcePath.ParseOrNull("banana").Should().BeNull();
+        InputSourcePath.ParseOrNull("key:not_a_key").Should().BeNull();
     }
 }

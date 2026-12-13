@@ -66,7 +66,7 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
 
     /// <summary>Whether the active control scheme allows a binding (its groups as the user's layout has them in <paramref name="context"/>).</summary>
     [UserRead]
-    public bool IsBindingActive(ActionBinding binding, EnhancedInputMappingContext context)
+    public bool IsBindingActive(EnhancedInputMappingContext context, ActionBinding binding)
     {
         ArgumentNullException.ThrowIfNull(binding);
         ArgumentNullException.ThrowIfNull(context);
@@ -134,8 +134,8 @@ public sealed partial class InputUserControlSchemes : RefCounted, IUserFeature
 
     /// <summary>GDScript: whether the active control scheme allows a binding in a context (the resource, its id or its name).</summary>
     [UserRead]
-    public bool is_binding_active(ActionBinding binding, Variant context)
-        => _a.Binding(binding, context, "is_binding_active", out var c) && IsBindingActive(binding, c);
+    public bool is_binding_active(Variant context, ActionBinding binding)
+        => _a.Binding(binding, context, "is_binding_active", out var c) && IsBindingActive(c, binding);
 
     /// <summary>GDScript: the devices the user owns.</summary>
     [UserRead]

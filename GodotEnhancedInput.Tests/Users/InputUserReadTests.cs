@@ -86,8 +86,8 @@ public sealed class InputUserReadTests
             Assert.True(user.IsInputDown(jump));
             Assert.Equal(TriggerPhase.Triggered, user.GetPhase(jump));
             Assert.True(user.HasBufferedTrigger(jump, 0.1));
-            Assert.True(user.TryConsumeBufferedTrigger(jump));
-            Assert.False(user.TryConsumeBufferedTrigger(jump), "an activation is consumed once");
+            Assert.True(user.TryConsumeBufferedTrigger(jump, 0));
+            Assert.False(user.TryConsumeBufferedTrigger(jump, 0), "an activation is consumed once");
 
             host.Tick(Rig.Dt);
             Assert.False(user.WasPressed(jump), "an edge is for its tick");
@@ -197,7 +197,7 @@ public sealed class InputUserReadTests
             Assert.False(user.IsInputDown(jump));
             Assert.Equal(Vector2.Zero, user.Read<Vector2>(move));
             Assert.False(user.TryRead<Vector2>(move, out _));
-            Assert.False(user.TryConsumeBufferedTrigger(jump));
+            Assert.False(user.TryConsumeBufferedTrigger(jump, 0));
             Assert.Empty(user.Contexts);
             Assert.Empty(user.GetAllStates());
             Assert.Equal(0, user.GetState(jump).PressCount);

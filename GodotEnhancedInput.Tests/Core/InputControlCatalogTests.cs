@@ -14,7 +14,7 @@ public class InputControlCatalogTests
         entries.Should().HaveCountGreaterThan(150);
         foreach (var entry in entries)
         {
-            var source = InputSourcePath.TryParse(entry.Path);
+            var source = InputSourcePath.ParseOrNull(entry.Path);
             source.Should().NotBeNull($"{entry} should parse");
             InputSourcePath.Format(source).Should().Be(entry.Path, $"{entry} should round-trip");
             entry.Label.Should().NotBeNullOrWhiteSpace();

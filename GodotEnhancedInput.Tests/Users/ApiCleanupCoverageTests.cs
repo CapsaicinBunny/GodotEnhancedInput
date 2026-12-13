@@ -310,7 +310,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
             var looping = scope.PlayHaptic(HapticEffect.Constant(0.5f, 0.5f, 1f), 0.7f, loop: true);
             var shortOne = scope.PlayHaptic(HapticEffect.Constant(0.5f, 0.5f, 0.1f));
             var onPad = scope.PlayHaptic(host.GetJoypadDevice(0), HapticEffect.Constant(0.5f, 0.5f, 1f), loop: true);
-            looping.Loop.Should().BeTrue();
+            looping.IsLooping.Should().BeTrue();
             looping.Strength.Should().Be(0.7f);
             onPad.Device.Should().BeSameAs(host.GetJoypadDevice(0));
             host.Tick(0.25);

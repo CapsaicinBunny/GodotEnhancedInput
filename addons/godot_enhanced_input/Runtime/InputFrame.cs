@@ -160,11 +160,11 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Input buffering as this frame saw it: whether the action became triggered within <paramref name="seconds"/> of
+    /// Input buffering as this frame saw it: whether the action became triggered within <paramref name="withinSeconds"/> of
     /// input time before the publication (or was triggered at it), and that activation has not been consumed. The
     /// consumption is the user's, shared with <see cref="InputUser.TryConsumeBufferedTrigger"/> and the other loop's frame.
     /// </summary>
-    public bool HasBufferedTrigger(EnhancedInputAction action, double seconds) => Buffered(action, seconds, out _, out _);
+    public bool HasBufferedTrigger(EnhancedInputAction action, double withinSeconds = 0.0) => Buffered(action, withinSeconds, out _, out _);
 
     /// <summary>
     /// Input buffering, once per activation, as this frame saw it: true when <see cref="HasBufferedTrigger"/>, and that
@@ -226,7 +226,7 @@ public sealed partial class InputFrame : RefCounted, IScriptActionReader
     public bool was_canceled(Variant action) => ScriptActionReads.WasCanceled(this, action);
 
     /// <summary>GDScript: input buffering as of the publication (<see cref="HasBufferedTrigger"/>).</summary>
-    public bool has_buffered_trigger(Variant action, double seconds) => ScriptActionReads.HasBufferedTrigger(this, action, seconds);
+    public bool has_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.HasBufferedTrigger(this, action, within_seconds);
 
     /// <summary>GDScript: input buffering, once per activation, as of the publication (<see cref="TryConsumeBufferedTrigger"/>).</summary>
     public bool try_consume_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.TryConsumeBufferedTrigger(this, action, within_seconds);

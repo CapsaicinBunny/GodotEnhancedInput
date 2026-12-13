@@ -186,7 +186,7 @@ public partial class EnhancedInputDock
         // A path typed into the search that the list does not have.
         if (searching)
         {
-            var typed = InputSourcePath.TryParse(search.Trim());
+            var typed = InputSourcePath.ParseOrNull(search.Trim());
             string path = typed == null ? null : InputSourcePath.Format(typed);
             if (path != null && !_pickerEntries.Any(e => string.Equals(e.Path, path, StringComparison.OrdinalIgnoreCase)))
             {
@@ -384,13 +384,13 @@ public partial class EnhancedInputDock
         if (LayoutPick.Active)
         {
             // Chosen for a layout override: the input goes there, the mapping is not touched.
-            var picked = InputSourcePath.TryParse(path);
+            var picked = InputSourcePath.ParseOrNull(path);
             if (picked == null) return;
             LayoutPick.Deliver(picked);
             _picker.Hide();
             return;
         }
-        var source = InputSourcePath.TryParse(path);
+        var source = InputSourcePath.ParseOrNull(path);
         var binding = SelectedBinding();
         if (source == null || binding == null) return;
 

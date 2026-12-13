@@ -12,8 +12,8 @@ public partial class EnhancedInput
     public void AddBackend(InputBackend backend)
     {
         if (backend == null || _backends.Contains(backend)) return;
-        if (backend.System != null) throw new InvalidOperationException("The backend is already attached to an input host.");
-        backend.System = this;
+        if (backend.Host != null) throw new InvalidOperationException("The backend is already attached to an input host.");
+        backend.Host = this;
         _backends.Add(backend);
         backend.OpenPosts();
         try { backend.Attached(); }
@@ -56,7 +56,7 @@ public partial class EnhancedInput
             try { backend.Detached(); }
             finally
             {
-                backend.System = null;
+                backend.Host = null;
                 backend.DropPosted();
             }
         }

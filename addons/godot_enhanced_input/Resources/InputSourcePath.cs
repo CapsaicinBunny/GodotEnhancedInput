@@ -42,8 +42,8 @@ public static class InputSourcePath
         return ParseExpression(text.Trim());
     }
 
-    /// <summary>Parses a path, or returns null.</summary>
-    public static InputSource TryParse(string text)
+    /// <summary>Parses a path, or returns null when it is not one.</summary>
+    public static InputSource ParseOrNull(string text)
     {
         try { return Parse(text); }
         catch (FormatException) { return null; }

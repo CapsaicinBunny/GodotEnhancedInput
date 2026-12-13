@@ -142,7 +142,7 @@ public partial class EnhancedInputDock
         foreach (var (presetId, _, _, path) in CompoundPresets)
         {
             if (presetId != id) continue;
-            var source = BindingEditing.KeepSettings(InputSourcePath.TryParse(path), binding.Source);
+            var source = BindingEditing.KeepSettings(InputSourcePath.ParseOrNull(path), binding.Source);
             if (source != null) AssignParts("Assign input", binding, layout, source);
         }
     }
