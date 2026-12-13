@@ -138,8 +138,8 @@ public sealed class InputUserConfigurationFeatureTests
             host.AddBackend(gloves);
             var grip = EnhancedInputAction.Custom("grip");
             grip.Ownership = BindingOwnership.Explicit;
-            var left = Make.Bind(grip, InputSourcePath.Parse("@glove0:bends"));
-            var right = Make.Bind(grip, InputSourcePath.Parse("@glove1:bends"));
+            var left = Make.Bind(grip, InputSourcePath.Parse("@glove[0]:bends"));
+            var right = Make.Bind(grip, InputSourcePath.Parse("@glove[1]:bends"));
             left.Id = "left";
             right.Id = "right";
             var hands = Make.Context("hands", left, right);
@@ -189,7 +189,7 @@ public sealed class InputUserConfigurationFeatureTests
             host.AddBackend(gloves);
             var grip = EnhancedInputAction.Custom("grip");
             grip.Ownership = BindingOwnership.Explicit;
-            var shared = Make.Bind(grip, InputSourcePath.Parse("@glove0:bends"));
+            var shared = Make.Bind(grip, InputSourcePath.Parse("@glove[0]:bends"));
             shared.Id = "shared";
             var tools = Make.Context("tools", shared);
             var menu = Make.Context("menu", shared);
@@ -227,7 +227,7 @@ public sealed class InputUserConfigurationFeatureTests
             grip.Ownership = BindingOwnership.Explicit;
             var hands = Make.Context("hands");
             var layout = new InputBindingLayout { Id = "left_handed" };
-            var added = Make.Bind(grip, InputSourcePath.Parse("@glove0:bends"));
+            var added = Make.Bind(grip, InputSourcePath.Parse("@glove[0]:bends"));
             added.Id = "grip_left";
             layout.AddBinding(hands, added);
             var config = new EnhancedInputConfig();

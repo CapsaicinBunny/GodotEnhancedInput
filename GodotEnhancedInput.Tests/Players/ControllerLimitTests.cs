@@ -83,7 +83,7 @@ public class ControllerLimitTests
         stick.Controllers = ControllerBrands.Xbox;
         var composite = Make.Bind(steer, InputSourcePath.Parse("axis1d(pad:dpad_left, pad:dpad_right)"));
         composite.Controllers = ControllerBrands.Xbox;
-        var explicitPad = Make.Bind(second, InputSourcePath.Parse("pad0:b"));
+        var explicitPad = Make.Bind(second, InputSourcePath.Parse("pad[0]:b"));
         explicitPad.Controllers = ControllerBrands.Xbox;
         player.AddContext(Make.Context("C", stick, composite, explicitPad));
 

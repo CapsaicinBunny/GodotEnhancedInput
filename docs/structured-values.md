@@ -9,15 +9,15 @@ Nine value kinds cover them:
 |---|---|---|
 | `Integer` | A whole number | `touch:count`, `pad:touchpad/fingers`, a virtual control |
 | `Enum` | One of the action's named options | buttons that select options, a rotary selector |
-| `Pose2D` | Position and heading in 2D, with velocities | `pose2d(position, heading)` |
-| `Pose3D` | Tracked position and rotation, velocities and tracking state | `pose(@xr:aim)`, `pose(@eye:head)` |
-| `Ray3D` | Origin and unit direction | `ray(@xr:aim)`, `ray(mouse:position)` |
-| `TouchContact` | One finger: position, delta, velocity, pressure, phase | `touch:contact`, `touch2:contact` |
+| `Pose2D` | Position and heading in 2D, with velocities | `pose2d(<position>, <heading>)` |
+| `Pose3D` | Tracked position and rotation, velocities and tracking state | `pose(@xr:aim/*)`, `pose(@eye:head/*)` |
+| `Ray3D` | Origin and unit direction | `ray(@xr:aim/*)`, `ray(mouse:position)` |
+| `TouchContact` | One finger: position, delta, velocity, pressure, phase | `touch:contact`, `touch[2]:contact` |
 | `PenSample` | Position, delta, pressure, tilt, eraser | `pen:sample` |
 | `Skeleton` | A tracked hand or body: every joint, as one snapshot | `@xr:hand`, `@xr:body`, a backend's `SetSkeleton` |
 | `Custom` | A third-party device's own record, with four numeric lanes and its own flags | a backend's `SetCustom` |
 
-Create Hand, Point, Finger and Gear in the Inspector. Bind them to `pose(@xr:grip)`, `ray(@xr:aim)` or `ray(mouse:position)`, `touch:contact`, and the appropriate D-pad selectors. Set Gear's default option ID to `neutral`. Both scripts read those resources after binding them to the active context. C# returns typed values; GDScript returns dictionaries for the structured values.
+Create Hand, Point, Finger and Gear in the Inspector. Bind them to `pose(@xr:grip/*)`, `ray(@xr:aim/*)` or `ray(mouse:position)`, `touch:contact`, and the appropriate D-pad selectors. Set Gear's default option ID to `neutral`. Both scripts read those resources after binding them to the active context. C# returns typed values; GDScript returns dictionaries for the structured values.
 
 # [C#](#tab/csharp)
 
@@ -97,7 +97,7 @@ owner's tracking is the action's (`ActionSnapshot.IsTracked`): another binding s
 owner losing tracking (`TrackingLost`). When the owner changes hands, the new owner continues the activation;
 when it is gone with nothing to take over, the activation ends with the old owner's reason.
 
-**Poses and rays read every part from one device.** `pose(@xr:aim)` expands to
+**Poses and rays read every part from one device.** `pose(@xr:aim/*)` expands to
 `@xr:aim/position`, `/orientation`, `/linear_velocity` and `/angular_velocity`; with two controllers the
 reading picks one (the one it already follows while it has a position, else the first one that has one) and
 reads all parts from it — never the left controller's rotation with the right one's position. **Partial
@@ -140,7 +140,7 @@ Use `user.Read<T>(action)` for typed reads or `TryRead<T>` when a value may be u
 — or **Canceled** when the system takes the touch away (an incoming call, a system gesture).
 
 - On any finger, `ContactSelection` decides which: `LockedUntilRelease` (default: the first finger down,
-  kept until it lifts), `First` (down longest) or `Latest`. `touch2:contact` follows finger 2. With `Latest`,
+  kept until it lifts), `First` (down longest) or `Latest`. `touch[2]:contact` follows finger 2. With `Latest`,
   a newer finger takes over a finger still down: the followed contact first ends as **Canceled** (reason
   `TakenOver`: it was not lifted, so release-type triggers do not fire), and the newer one begins in the next frame.
 - A contact that began in a frame reads as Began until the frame ends, so code that polls once per frame
@@ -163,8 +163,8 @@ is 0 with its events.
 
 ## Rays
 
-A ray is an origin and a unit direction. `ray(origin, direction)` takes a direction, or an orientation
-(the ray points along its −Z, Godot's forward); `ray(@xr:aim)` is the aim pose's ray. `ray(mouse:position)`
+A ray is an origin and a unit direction. `ray(<origin>, <direction>)` takes a direction, or an orientation
+(the ray points along its −Z, Godot's forward); `ray(@xr:aim/*)` is the aim pose's ray. `ray(mouse:position)`
 and `ray(touch:position)` project the pointer through the player's view camera **once per tick**; the
 projected ray is recorded, so a replay uses the rays that were seen even if the camera has moved since
 (`user.View.PointerRayProjector` replaces the camera for tests and custom views). Hit testing stays in
@@ -173,7 +173,7 @@ the game.
 A ray is **valid** (and actuated) only with both an origin and a direction. A direction alone — a
 three-degrees-of-freedom pointer with no position, or a single orientation bound to a ray action — is a partial
 ray: present, with `RotationTracked` but not `PositionTracked`, `InputRay.HasDirection` true and `HasOrigin`
-false, and its origin zero only as a placeholder, never a ray from (0, 0, 0). Bind `ray(origin, direction)` to
+false, and its origin zero only as a placeholder, never a ray from (0, 0, 0). Bind `ray(<origin>, <direction>)` to
 give it an origin of your choosing (the head, say).
 
 ## Skeletons
@@ -217,7 +217,7 @@ for joint in user.get_skeleton(hand).get("joints", []):
   to that one object. Ticks allocate nothing; building a snapshot does (about 1.8 KB for a hand, 5 KB for a
   body), so commit only when the joints changed (`Builder.SameAs(last)` — the XR backend does).
 - **One hand per action.** With "any device", the action follows one tracker while it is there (the
-  lowest-numbered one first); bind `@xr0:hand` and `@xr1:hand` (or the trackers by index) for each hand.
+  lowest-numbered one first); bind `@xr[0]:hand` and `@xr[1]:hand` (or the trackers by index) for each hand.
 - Losing tracking (`ClearSkeleton`, an untracked skeleton) cancels the action with `TrackingLost`.
 - Your own rigs: `SkeletonLayout.Create("glove", joints, parents, root)`; layouts are found by name, which is
   how recordings refer to them.

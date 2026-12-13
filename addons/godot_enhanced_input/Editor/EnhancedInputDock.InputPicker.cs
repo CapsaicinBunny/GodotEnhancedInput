@@ -9,7 +9,7 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// Choosing an input from a list. The ▾ button next to the mapping's Input opens every input
 /// <see cref="InputControlCatalog"/> knows, grouped by device, with a search field and Listen at the top; a path
-/// typed into the search that the list lacks (<c>pad2:a</c>, <c>key:ctrl + key:s</c>) is offered too. The parts of
+/// typed into the search that the list lacks (<c>pad[2]:a</c>, <c>key:ctrl + key:s</c>) is offered too. The parts of
 /// the action's control type (<see cref="CompoundLayout"/>: −X, +X… for axes, pitch, yaw and roll for rotations, a
 /// pose's or ray's fields) show under the Input row: each part opens the same list, limited to inputs that fit it, or
 /// listens for one. <b>Choose each part from the list</b> in the Compound menu picks them one after another.
@@ -188,7 +188,7 @@ public partial class EnhancedInputDock
         {
             var typed = InputSourcePath.ParseOrNull(search.Trim());
             string path = typed == null ? null : InputSourcePath.Format(typed);
-            if (path != null && !_pickerEntries.Any(e => string.Equals(e.Path, path, StringComparison.OrdinalIgnoreCase)))
+            if (path != null && !_pickerEntries.Any(e => string.Equals(e.Path, path, StringComparison.Ordinal)))
             {
                 var use = _pickerTree.CreateItem(root);
                 use.SetText(0, $"Use {path}");
@@ -227,7 +227,7 @@ public partial class EnhancedInputDock
             // Its parts start folded (open while searching); the arrow opens them, a click chooses the control.
             item.Collapsed = !searching;
             // The current input, where the mapping's controllers put it (a PlayStation mapping under PlayStation).
-            if (current != null && string.Equals(entry.Path, current, StringComparison.OrdinalIgnoreCase)
+            if (current != null && string.Equals(entry.Path, current, StringComparison.Ordinal)
                 && (partsOnly || LayoutPick.Active || entry.Controllers == (SelectedBinding()?.Controllers ?? ControllerFamilies.None)))
             {
                 chosen ??= item;   // marked wherever it sits; the list opens on the first
@@ -238,7 +238,7 @@ public partial class EnhancedInputDock
         if (root.GetChildCount() == 0)
         {
             var nothing = _pickerTree.CreateItem(root);
-            nothing.SetText(0, "Nothing matches. Type a path, like pad2:a or key:ctrl + key:s.");
+            nothing.SetText(0, "Nothing matches. Type a path, like pad[2]:a or key:ctrl + key:s.");
             nothing.SetCustomColor(0, _ui.Muted);
             nothing.SetSelectable(0, false);
             nothing.SetSelectable(1, false);

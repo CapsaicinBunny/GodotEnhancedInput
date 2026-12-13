@@ -141,6 +141,8 @@ public static class BindingValidator
                 Add(IssueSeverity.Error, IssueRules.SourceCycle, $"The input contains itself through its parts ({DescribeCycle(sourceCycle)}): it reads nothing.");
             else if (binding.Source?.CompositeDepth is int depth && depth > InputSource.MaxCompositeDepth)
                 Add(IssueSeverity.Error, IssueRules.SourceTooDeep, $"The input nests composites {depth} deep: players read {InputSource.MaxCompositeDepth}, so its deepest parts are never read (and it cannot be saved in a profile).");
+            else if (InputSource.WhyInvalid(binding.Source) is { } invalid)
+                Add(IssueSeverity.Error, IssueRules.InvalidSource, $"The input is not one: {invalid}.");
             if ((binding.Source == null || binding.Source.Kind == SourceKind.None) && !FiresWithoutInput(binding.Triggers))
                 Add(binding.IsRebindable ? IssueSeverity.Info : IssueSeverity.Warning, IssueRules.NoInput,
                     binding.IsRebindable ? "No default input (left for the player to choose)." : "The binding has no input.");
@@ -274,7 +276,7 @@ public static class BindingValidator
                 add(IssueSeverity.Warning, IssueRules.NoRecord, $"{Describe(source)} carries no record: a {kind} action gets its {(kind == ActionValueKind.Skeleton ? "skeleton" : "record")} from a backend control (SetSkeleton / SetCustom).");
                 break;
             case ActionValueKind.Pose3D or ActionValueKind.Pose2D or ActionValueKind.Ray3D when button:
-                add(IssueSeverity.Error, IssueRules.WrongSource, $"{Describe(source)} cannot give a {kind}: bind a tracked pose (pose(@xr:aim)), a ray (ray(@xr:aim), ray(mouse:position)) or virtual controls.");
+                add(IssueSeverity.Error, IssueRules.WrongSource, $"{Describe(source)} cannot give a {kind}: bind a tracked pose (pose(@xr:aim/*)), a ray (ray(@xr:aim/*), ray(mouse:position)) or virtual controls.");
                 break;
             case ActionValueKind.TouchContact when !(source.Kind == SourceKind.Touch && source.TouchChannel == TouchChannel.Contact):
                 add(IssueSeverity.Warning, IssueRules.PositionOnly, $"{Describe(source)} only gives a position: contact phases, pressure and the finger come from touch:contact.");
@@ -1150,6 +1152,12 @@ internal static class IssueRules
 
     /// <summary>A composite input nests composites deeper than <see cref="InputSource.MaxCompositeDepth"/>.</summary>
     public const string SourceTooDeep = "source-too-deep";
+
+    /// <summary>
+    /// An input that is not one (a sentinel joypad button or axis, a side on a key that has none, a composite whose part
+    /// count does not fit its mode…): it has no source path (<see cref="InputSourcePath"/>).
+    /// </summary>
+    public const string InvalidSource = "invalid-source";
     public const string ModifierCycle = "modifier-cycle";
     public const string SequenceNestedCycle = "sequence-nested-cycle";
     public const string ActionReadCycle = "action-read-cycle";
@@ -1225,6 +1233,7 @@ internal static class IssueRules
         [StatusKindMismatch] = "Status the action's kind never has",
         [SourceCycle] = "Input holds itself",
         [SourceTooDeep] = "Input nested too deep",
+        [InvalidSource] = "Input is not an input",
         [ModifierCycle] = "Branch holds itself",
         [SequenceNestedCycle] = "Macro holds itself",
         [ActionReadCycle] = "Actions read each other",

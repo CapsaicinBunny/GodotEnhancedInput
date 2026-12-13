@@ -123,14 +123,17 @@ public static class BindingEditing
     public static string PathOf(InputSource source) => source == null ? "none" : InputSourcePath.Format(source);
 
     /// <summary>
-    /// Settings a source path does not spell out (the opposing-input rules), carried from the source a
-    /// typed path replaces, so retyping a path keeps them.
+    /// Settings a source path does not spell out (the opposing-input rules, a contact's selection and release window, a
+    /// pose's Allow Mixed Devices), carried from the source a typed path replaces, so retyping a path keeps them.
     /// </summary>
     public static InputSource KeepSettings(InputSource parsed, InputSource previous)
     {
         if (parsed == null || previous == null) return parsed;
         parsed.Opposing = previous.Opposing;
         parsed.OpposingVertical = previous.OpposingVertical;
+        parsed.ContactSelection = previous.ContactSelection;
+        parsed.ReleaseVelocityWindow = previous.ReleaseVelocityWindow;
+        parsed.AllowMixedDevices = previous.AllowMixedDevices;
         return parsed;
     }
 

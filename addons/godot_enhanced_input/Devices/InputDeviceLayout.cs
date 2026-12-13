@@ -89,16 +89,19 @@ public sealed class InputDeviceLayout
     /// <summary>Its controls.</summary>
     public IReadOnlyList<InputControlDescriptor> Controls => _controls;
 
-    /// <summary>A control by name or path (any spelling of it: "pad:lt" finds "pad:trigger_left"), or null.</summary>
+    /// <summary>
+    /// A control by name (any case) or path (any spelling of it: "pad:lt" finds "pad:trigger_left"; a backend's device
+    /// type and control names keep their case), or null.
+    /// </summary>
     public InputControlDescriptor FindControl(string nameOrPath)
     {
         foreach (var c in _controls)
-            if (string.Equals(c.Name, nameOrPath, StringComparison.OrdinalIgnoreCase) || string.Equals(c.Path, nameOrPath, StringComparison.OrdinalIgnoreCase)) return c;
+            if (string.Equals(c.Name, nameOrPath, StringComparison.OrdinalIgnoreCase) || string.Equals(c.Path, nameOrPath, StringComparison.Ordinal)) return c;
         var source = nameOrPath != null && nameOrPath.Contains(':') ? InputSourcePath.ParseOrNull(nameOrPath) : null;
         if (source == null) return null;
         string canonical = InputSourcePath.Format(source);
         foreach (var c in _controls)
-            if (string.Equals(c.Path, canonical, StringComparison.OrdinalIgnoreCase)) return c;
+            if (string.Equals(c.Path, canonical, StringComparison.Ordinal)) return c;
         return null;
     }
 

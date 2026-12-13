@@ -24,7 +24,7 @@ set in the Inspector (source paths do not spell it out).
 
 ## Fused orientation
 
-`pad:orientation` (or `pad0:orientation`) and `device:orientation` read an orientation as a quaternion,
+`pad:orientation` (or `pad[0]:orientation`) and `device:orientation` read an orientation as a quaternion,
 fused by the player each tick from the gyroscope and the accelerometer (pads) or gravity sensor (phones
 and tablets): the gyroscope turns it, and gravity slowly pulls its tilt back so it does not drift
 (`user.Sensors.OrientationGravityRate`, 1 per second by default; 0 = gyroscope only). It starts level with
@@ -45,17 +45,17 @@ gravity (pointing to the ground at rest).
 | `MouseScreenMotion` | unscaled mouse movement summed over the tick, for captured aim independent of viewport stretch | `mouse:screen_motion` | delta |
 | `MousePosition` | pointer position in viewport pixels | `mouse:position` | absolute |
 | `MouseWheel` | scrolling summed over the tick (notches and trackpad two-finger pans), down/right positive | `mouse:wheel` | delta |
-| `JoyButton` | a joypad button by name or by raw index | `pad:a`, `pad2:south`, `pad:button12` | state |
+| `JoyButton` | a joypad button by name or by raw index | `pad:a`, `pad[2]:south`, `pad:button12` | state |
 | `JoyAxis` | an axis, a half axis, or an axis by raw index | `pad:left_x`, `pad:left_y-`, `pad:axis7+` | state |
 | `JoyStick` | both axes of a stick, read from one pad together | `pad:left_stick` | state |
 | `Motion` | a motion sensor of a pad or of the handheld device: accelerometer, gyroscope, gravity, magnetometer | `pad:gyroscope`, `device:gravity` | state |
-| `JoyTouchpad` | a pad's touchpad (DualShock 4, DualSense…; Godot 4.8, on Windows, Linux, macOS and iOS): the first or second finger's position (0…1 from the top-left, 0 while lifted), its pressure, how many fingers touch it. The touchpad's click stays a button (`pad:touchpad`) | `pad:touchpad/position`, `pad0:touchpad/second_position`, `pad:touchpad/fingers` | position absolute, others state |
-| `Touch` | a finger: pressed, position or drag | `touch:pressed`, `touch1:drag` | per channel |
+| `JoyTouchpad` | a pad's touchpad (DualShock 4, DualSense…; Godot 4.8, on Windows, Linux, macOS and iOS): the first or second finger's position (0…1 from the top-left, 0 while lifted), its pressure, how many fingers touch it. The touchpad's click stays a button (`pad:touchpad`) | `pad:touchpad/position`, `pad[0]:touchpad/second_position`, `pad:touchpad/fingers` | position absolute, others state |
+| `Touch` | a finger: pressed, position or drag | `touch:pressed`, `touch[1]:drag` | per channel |
 | `Gesture` | pinch, twist, two-finger drag or swipe (see [touch](players-and-touch.md#gestures)) | `gesture:pinch` | delta |
 | `Pen` | pen pressure, tilt or eraser | `pen:pressure`, `pen:tilt` | state |
 | `InputMapAction` | an action of Godot's InputMap | `inputmap:jump` | state |
 | `Virtual` | a named value set from code or an on-screen control | `virtual:touch_move` | state |
-| `DeviceControl` | a control of a device from a backend (wheels, XR, custom hardware) | `@wheel:steering`, `@xr1:trigger` | state |
+| `DeviceControl` | a control of a device from a backend (wheels, XR, custom hardware) | `@wheel:steering`, `@xr[1]:trigger` | state |
 | `Composite` | other sources combined (below) | `key:ctrl + key:s`, `mouse:left \| pad:rt`, `axis1d(pad:lt, pad:rt)` | from its parts |
 | `None` | nothing — e.g. a binding that only carries a macro (a Sequence trigger) | `none` | — |
 
@@ -97,18 +97,18 @@ such a modifier on each binding when two inputs of different natures must be tre
 | `Ray` | origin, direction or orientation — or one pointer position | a ray (a pointer is projected through the view camera) |
 
 Skeletons and custom values ride on one backend control (the XR backend commits skeletons when its `Skeletons`
-is on): `@xr:hand`, `@xr:body`, `skeleton(@xr1:hand)`, or
+is on): `@xr:hand`, `@xr:body`, `skeleton(@xr[1]:hand)`, or
 your backend's `SetSkeleton` / `SetCustom` controls (see [structured values](structured-values.md#skeletons)).
 
 Text forms: `axis3d(key:a, key:d, key:q, key:e, key:w, key:s)`, `axis4d(…)` with eight parts, `none` for a
-part not set (`axis2d(key:w, none, key:a, key:d)`), `pose(@xr:aim)` (the pose's parts), `pose(a, b, c, d)`,
-`pose2d(p, h)`, `ray(@xr:aim)`, `ray(mouse:position)`. The X, Z and W pairs follow `Opposing` and Y follows
+part not set (`axis2d(key:w, none, key:a, key:d)`), `pose(@xr:aim/*)` (the pose's parts), `pose(<position>, <orientation>, <linear velocity>, <angular velocity>)`,
+`pose2d(<position>, <heading>)`, `ray(@xr:aim/*)`, `ray(mouse:position)`. The X, Z and W pairs follow `Opposing` and Y follows
 `OpposingVertical` when both of a pair are held.
 
 `CompoundLayout.For(kind)` gives the parts an action of a control type is built from (−X, +X… for axes; pitch,
 yaw and roll for `Euler` and `Quaternion`; a pose's or ray's fields), with their names and which way each pushes;
 `Place(source, out left)` puts an input's parts in those slots and `Build(parts)` makes the input from them —
-for rebinding menus that label each part. Touch and pens also read whole samples: `touch:contact`, `touch2:contact`,
+for rebinding menus that label each part. Touch and pens also read whole samples: `touch:contact`, `touch[2]:contact`,
 `touch:count` (fingers down) and `pen:sample` — see [structured values](structured-values.md).
 
 Use `key:ctrl + key:s` for Save. For gas and brake, use an Axis1D composite with the left trigger as its negative part and the right trigger as its positive part. Enter the sources on the mapping resources. In C#, the equivalent builders are `InputSource.WithModifiers` and `InputSource.Composite`.
@@ -232,7 +232,7 @@ Set both bindings' source to `pad:a`. Set Jump's controller filter to PlayStatio
   controllers, lists its prompt while an Index is in use, and draws the Index glyphs (`InputGlyphs.GetGlyphNames`
   with the mapping's controllers).
 - While the mapping is read, pads of other types are skipped: sticks, composites and parts too, and an
-  explicit `pad1:a` reads nothing when pad 1 is another make. Keys, mouse, touch and other devices are not
+  explicit `pad[1]:a` reads nothing when pad 1 is another make. Keys, mouse, touch and other devices are not
   affected (the validator notes a limit on an input that reads no pad).
 - Its prompts are listed only for the pad in use (or the style asked for, or `JoypadStyleOverride`); with no
   pad known yet, each limited mapping is listed in its own family's style.
@@ -327,7 +327,7 @@ Register a `MidiInputBackend` through `EnhancedInput.Instance.AddBackend` in the
 | `pressure` | the channel's pressure (aftertouch), 0…1 |
 | `program` | the last program (preset) chosen, 0…127 |
 
-Each reads any channel; `ch1/…` to `ch16/…` read one (`@midi:ch10/note/38` is a General MIDI snare). `@midi1:` is
+Each reads any channel; `ch1/…` to `ch16/…` read one (`@midi:ch10/note/38` is a General MIDI snare). `@midi[1]:` is
 the second MIDI input. Prompts name them as musicians do ("C4", "Sustain Pedal", "Snare (ch 10)"), and the input
 list has them under **MIDI**: notes by octave, controllers, the drums of channel 10, pitch bend, pressure and
 program. MIDI events reach the backend before the players (`InputBackend.HandleEvent`), and are recorded and

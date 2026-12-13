@@ -16,10 +16,10 @@ public class TouchpadTests
         position.Device.Should().Be(SourceKey.AnyDevice);
         InputSourcePath.Format(position).Should().Be("pad:touchpad/position");
 
-        var second = InputSourcePath.Parse("pad1:touchpad/second_position");
+        var second = InputSourcePath.Parse("pad[1]:touchpad/second_position");
         second.Device.Should().Be(1);
         second.TouchpadChannel.Should().Be(TouchpadChannel.SecondPosition);
-        InputSourcePath.Format(second).Should().Be("pad1:touchpad/second_position");
+        InputSourcePath.Format(second).Should().Be("pad[1]:touchpad/second_position");
 
         var fingers = InputSourcePath.Parse("pad:touchpad1/fingers");
         fingers.TouchpadIndex.Should().Be(1);
@@ -38,7 +38,7 @@ public class TouchpadTests
         var press = Make.Action("press", ActionValueKind.Axis1D);
         using var rig = new Rig().Add(Make.Context("C",
             Make.Bind(swipe, InputSourcePath.Parse("pad:touchpad/position")),
-            Make.Bind(press, InputSourcePath.Parse("pad0:touchpad/pressure"))));
+            Make.Bind(press, InputSourcePath.Parse("pad[0]:touchpad/pressure"))));
         rig.Player.PollMotionSensors = false;   // fed by hand, as a replay would
         rig.Player.Raw.Set(SourceKey.ForTouchpad(TouchpadChannel.Position, 0), new Vector4(0.25f, 0.75f, 0f, 0f));
         rig.Player.Raw.Set(SourceKey.ForTouchpad(TouchpadChannel.Pressure, 0), new Vector4(0.6f, 0f, 0f, 0f));
@@ -71,7 +71,7 @@ public class TouchpadTests
         RecordingInspector.Describe(read).Should().Contain("Touchpad");
 
         var swipe = Make.Action("swipe", ActionValueKind.Axis2D);
-        using var rig = new Rig().Add(Make.Context("C", Make.Bind(swipe, InputSourcePath.Parse("pad0:touchpad/position"))));
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(swipe, InputSourcePath.Parse("pad[0]:touchpad/position"))));
         rig.Player.StartReplay(back);
         rig.Player.Tick(0);
         var raw = rig.Player.Raw.GetCurrent(SourceKey.ForTouchpad(TouchpadChannel.Position, 0));
