@@ -49,7 +49,24 @@ public static class InputSourcePath
         catch (FormatException) { return null; }
     }
 
+    /// <summary>
+    /// How deep a path may nest before it is refused (a <see cref="FormatException"/>): far past what users read
+    /// (<see cref="InputSource.MaxCompositeDepth"/>, which the validator reports), so only a hostile or broken path is
+    /// refused, and never by overflowing the stack.
+    /// </summary>
+    internal const int MaxParseDepth = 64;
+
+    [ThreadStatic] private static int _depth;
+
     private static InputSource ParseExpression(string text)
+    {
+        if (_depth >= MaxParseDepth) throw new FormatException($"the path nests deeper than {MaxParseDepth} levels");
+        _depth++;
+        try { return ParseExpressionCore(text); }
+        finally { _depth--; }
+    }
+
+    private static InputSource ParseExpressionCore(string text)
     {
         var anyOf = SplitTopLevel(text, '|');
         if (anyOf.Count > 1) return InputSource.Composite(CompositeMode.AnyOf, anyOf.ConvertAll(ParseExpression).ToArray());
