@@ -137,4 +137,29 @@ public class EvaluateMutationTests
         rig.Player.GetState(jump).EndReason.Should().Be(InputEndReason.Blocked);
         rig.Player.TryConsumeBufferedTrigger(jump, 1.0).Should().Be(keep);
     }
+
+    // Kills: Accumulate for rotations keeping the smaller rotation (Strongest), and composing them in reverse order (Sum).
+    [Theory]
+    [InlineData(ValueAccumulation.Strongest, false)]
+    [InlineData(ValueAccumulation.Strongest, true)]
+    [InlineData(ValueAccumulation.Sum, false)]
+    [InlineData(ValueAccumulation.Sum, true)]
+    public void TwoRotationBindings_GiveTheLargerRotation_OrComposeInTheirOrder(ValueAccumulation mode, bool largerFirst)
+    {
+        var aim = EnhancedInputAction.Rotation("aim");
+        aim.Accumulation = mode;
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(aim, InputSource.ForVirtual("first")), Make.Bind(aim, InputSource.ForVirtual("second"))));
+        var smaller = new Quaternion(Vector3.Up, Mathf.DegToRad(30f));
+        var larger = new Quaternion(Vector3.Right, Mathf.DegToRad(90f));
+        var (first, second) = largerFirst ? (larger, smaller) : (smaller, larger);
+        rig.Player.SetVirtualControl("first", first);
+        rig.Player.SetVirtualControl("second", second);
+        rig.Tick();
+
+        var expected = mode == ValueAccumulation.Sum ? first * second : larger;
+        var value = rig.Player.GetValue(aim).AsQuaternion();
+        Mathf.Abs(value.Dot(expected)).Should().BeGreaterThan(0.9999f, $"{value} should be {expected}");
+        if (mode == ValueAccumulation.Sum)
+            Mathf.Abs(value.Dot(second * first)).Should().BeLessThan(0.99f, "the other order is another rotation");
+    }
 }
