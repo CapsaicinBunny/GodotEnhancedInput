@@ -236,7 +236,7 @@ public sealed class RecordingPlayback
     public InputUser User => _user.Get();
     /// <summary>The recording.</summary>
     public InputRecording Recording { get; }
-    /// <summary>Playback speed for <see cref="Update"/> (1 = as recorded).</summary>
+    /// <summary>Playback speed for <see cref="Update"/> (1 = as recorded; a negative or non-finite one plays nothing).</summary>
     public double Speed { get; set; } = 1.0;
     /// <summary>Whether <see cref="Update"/> advances the replay.</summary>
     public bool IsPlaying { get; private set; }
@@ -317,7 +317,10 @@ public sealed class RecordingPlayback
     public void Update(double delta)
     {
         if (!IsPlaying || Recording == null) return;
-        _carry += Math.Max(0.0, delta) * Speed;
+        // A time that is no finite number (NaN, infinity, or zero times an infinite speed) counts as none: carried, it
+        // would play the whole recording at once and every later call again.
+        double advance = delta * Speed;
+        if (double.IsFinite(advance) && advance > 0) _carry += advance;
         int guard = 0;
         while (!IsFinished && guard++ < 1000)
         {
