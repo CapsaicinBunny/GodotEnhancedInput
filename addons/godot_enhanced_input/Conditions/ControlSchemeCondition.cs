@@ -10,7 +10,7 @@ namespace GodotEnhancedInput;
 [BuiltInStage]
 public partial class ControlSchemeCondition : InputCondition
 {
-    /// <summary>The control scheme's (input mode's) id or name.</summary>
+    /// <summary>The control scheme's id or name.</summary>
     [Help("The control scheme (input mode) that must be active, by id or name: \"gamepad\", \"keyboard_mouse\".")]
     [Export] public string Scheme { get; set; } = string.Empty;
 

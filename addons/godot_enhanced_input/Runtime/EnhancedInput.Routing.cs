@@ -556,7 +556,7 @@ public partial class EnhancedInput
 
     /// <summary>
     /// Tells a user's runtime which connected pads and backend devices reach it now (claimed or selected), so what the
-    /// runtime does per device — haptics, force feedback, sensors, a mode's required devices — follows the route, and an
+    /// runtime does per device — haptics, force feedback, sensors, a control scheme's required devices — follows the route, and an
     /// effect on a device the user lost ends (api-proposal.md §2.3: outputs stop through the world's ownership of the
     /// device). Routing itself does not read these: events reach a user by its route.
     /// </summary>
