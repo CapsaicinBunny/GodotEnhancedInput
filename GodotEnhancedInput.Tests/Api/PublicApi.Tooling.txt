@@ -741,6 +741,7 @@ enum GodotEnhancedInput.InputDiagnosticCode : int
   Layout = 1067
   InvalidSource = 1068
   DeltaTimeOnPosition = 1069
+  NestingTooDeep = 1070
   UnknownAction = 2001
   UnknownContext = 2002
   Closed = 2003
