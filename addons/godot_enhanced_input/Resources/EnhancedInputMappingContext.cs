@@ -107,6 +107,7 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
     private Variant? _sharedLists;
 
     /// <summary>The binding list as a Variant, kept while the list is the same, so users hash it each tick without allocating.</summary>
+    [IgnoreMember]
     internal Variant ItemsVariant
     {
         get
@@ -116,8 +117,11 @@ public partial class EnhancedInputMappingContext : EnhancedInputResource
         }
     }
 
+    [IgnoreMember]
     private Array<ActionBinding> _itemsOf;
+    [IgnoreMember]
     private Variant _itemsVariant;
+    [IgnoreMember]
     private int _sharedListsVersion = -1, _sharedListsHash, _sharedListsShared = -1;
 
     /// <summary>Tells users using this context that its bindings changed in place.</summary>

@@ -484,6 +484,14 @@
       "summary": "An input's path is not a valid source (it does not parse or does not round-trip), so it reads nothing"
     },
     {
+      "code": "GEI1069",
+      "number": 1069,
+      "name": "DeltaTimeOnPosition",
+      "rule": "delta-time-on-position",
+      "title": "Delta time on a position",
+      "summary": "A modifier that multiplies by the frame time or sums over time (Scale by delta time, Integrate) reads a position: the result depends on the frame rate"
+    },
+    {
       "code": "GEI2001",
       "number": 2001,
       "name": "UnknownAction",

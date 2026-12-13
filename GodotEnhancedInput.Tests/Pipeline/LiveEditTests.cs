@@ -72,7 +72,7 @@ public class LiveEditTests
     // ---- the input both runtimes read ---------------------------------------------------------------------------
 
     private static InputEvent KeyEv(Key key, bool down) => Rig.KeyEvent(key, down);
-    private static InputEvent PadButton(JoyButton button, bool down, int device = 0) => new InputEventJoypadButton { Device = device, ButtonIndex = button, Pressed = down, Pressure = down ? 1f : 0f };
+    private static InputEvent PadButton(JoyButton button, bool down, int device = 0) => new InputEventJoypadButton { Device = device, ButtonIndex = button, Pressed = down };
     private static InputEvent PadAxis(JoyAxis axis, float value) => new InputEventJoypadMotion { Device = 0, Axis = axis, AxisValue = value };
     private static InputEvent Mouse(MouseButton button, bool down) => new InputEventMouseButton { ButtonIndex = button, Pressed = down, ButtonMask = down ? (MouseButtonMask)(1 << ((int)button - 1)) : 0 };
 

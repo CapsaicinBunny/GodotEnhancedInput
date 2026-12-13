@@ -77,7 +77,7 @@ public class SupportedWorkloadTests
                 user.PushContext(Make.Context($"user{u}", bindings));
                 users.Add(user);
             }
-            users[31].Feed(new InputEventJoypadButton { Device = 31, ButtonIndex = JoyButton.B, Pressed = true, Pressure = 1f });
+            users[31].Feed(new InputEventJoypadButton { Device = 31, ButtonIndex = JoyButton.B, Pressed = true });
             double seconds = TimeOneTick(() => host.Tick(Rig.Dt));
             users[31].IsTriggered(actions[1]).Should().BeTrue();
             users[0].IsTriggered(actions[1]).Should().BeFalse();

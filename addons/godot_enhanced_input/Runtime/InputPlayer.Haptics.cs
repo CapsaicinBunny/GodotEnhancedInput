@@ -679,6 +679,7 @@ internal partial class InputPlayer
         _appliedForceScale = ForceScale;
     }
 
+    [IgnoreMember]
     private void ReapplyPersistentOutputsCore()
     {
         float vibration = VibrationScale, force = ForceScale;

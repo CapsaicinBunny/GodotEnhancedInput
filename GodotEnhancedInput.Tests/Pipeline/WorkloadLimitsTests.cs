@@ -44,7 +44,7 @@ public class WorkloadLimitsTests
             for (int i = 0; i < 133; i++)
             {
                 down = !down;
-                rig.Player.FeedEvent(new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.A, Pressed = down, Pressure = down ? 1f : 0f });
+                rig.Player.FeedEvent(new InputEventJoypadButton { Device = 0, ButtonIndex = JoyButton.A, Pressed = down });
             }
             rig.Tick();
         }

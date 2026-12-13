@@ -142,6 +142,8 @@ internal static partial class IssueRules
     public const string Layout = "layout";
     /// <summary>An input's path is not a valid source (it does not parse or does not round-trip), so it reads nothing (GEI1068).</summary>
     public const string InvalidSource = "invalid-source";
+    /// <summary>A modifier that multiplies by the frame time or sums over time (Scale by delta time, Integrate) reads a position: the result depends on the frame rate (GEI1069).</summary>
+    public const string DeltaTimeOnPosition = "delta-time-on-position";
 }
 
 public static partial class InputDiagnosticCodes
@@ -217,6 +219,7 @@ public static partial class InputDiagnosticCodes
         (InputDiagnosticCode.SettingOutOfRange, "setting-out-of-range", "Setting out of range"),
         (InputDiagnosticCode.Layout, "layout", "Binding layout"),
         (InputDiagnosticCode.InvalidSource, "invalid-source", "Input is not an input"),
+        (InputDiagnosticCode.DeltaTimeOnPosition, "delta-time-on-position", "Delta time on a position"),
         (InputDiagnosticCode.UnknownAction, "unknown-action", "Unknown action"),
         (InputDiagnosticCode.UnknownContext, "unknown-context", "Unknown mapping context"),
         (InputDiagnosticCode.Closed, "closed", "Used after closing"),

@@ -740,6 +740,7 @@ enum GodotEnhancedInput.InputDiagnosticCode : int
   SettingOutOfRange = 1066
   Layout = 1067
   InvalidSource = 1068
+  DeltaTimeOnPosition = 1069
   UnknownAction = 2001
   UnknownContext = 2002
   Closed = 2003

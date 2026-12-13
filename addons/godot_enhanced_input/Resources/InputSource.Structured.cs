@@ -68,6 +68,7 @@ public partial class InputSource
     /// first finger down until it is lifted, so a drag never changes hands half-way.
     /// </summary>
     [Export] public ContactSelection ContactSelection { get => _contactSelection; set => Edit(ref _contactSelection, value); }
+    [IgnoreMember]
     private ContactSelection _contactSelection = ContactSelection.LockedUntilRelease;
 
     /// <summary>
@@ -76,6 +77,7 @@ public partial class InputSource
     /// longer ends with zero velocity. A Canceled contact always ends with zero velocity and delta.
     /// </summary>
     [Export(PropertyHint.Range, "0,1,0.01,suffix:s")] public float ReleaseVelocityWindow { get => _releaseVelocityWindow; set => Edit(ref _releaseVelocityWindow, value); }
+    [IgnoreMember]
     private float _releaseVelocityWindow = 0.1f;
 
     /// <summary>
@@ -86,6 +88,7 @@ public partial class InputSource
     /// once per reading, and parts naming different devices make the reading invalid.
     /// </summary>
     [Export] public bool AllowMixedDevices { get => _allowMixedDevices; set => Edit(ref _allowMixedDevices, value); }
+    [IgnoreMember]
     private bool _allowMixedDevices;
 
     /// <summary>True for the composites that build structured samples (poses, rays).</summary>

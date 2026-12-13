@@ -23,6 +23,7 @@ public partial class ActionBinding : Resource
         }
     }
 
+    [IgnoreMember]
     private EnhancedInputAction _action;
 
     /// <summary>
@@ -112,6 +113,7 @@ public partial class ActionBinding : Resource
         }
     }
 
+    [IgnoreMember]
     private InputSource _source;
 
     /// <summary>
@@ -133,6 +135,7 @@ public partial class ActionBinding : Resource
         }
     }
 
+    [IgnoreMember]
     private Array<InputModifier> _modifiers = new();
 
     /// <summary>
@@ -154,19 +157,24 @@ public partial class ActionBinding : Resource
         }
     }
 
+    [IgnoreMember]
     private Array<InputTrigger> _triggers = new();
 
     // The lists without marking them handed out (the runtime's own reads).
+    [IgnoreMember]
     internal Array<InputModifier> ModifierList => _modifiers;
+    [IgnoreMember]
     internal Array<InputTrigger> TriggerList => _triggers;
 
     /// <summary>
     /// Whether the lists were handed out through their getters: Godot arrays can then change through any alias, so a
     /// runtime using this binding compares them with what it compiled at every tick.
     /// </summary>
+    [IgnoreMember]
     internal bool ListsShared { get; private set; }
 
     // The first time: runtimes using the binding start watching its lists (nothing is compiled again for it).
+    [IgnoreMember]
     private void ShareLists()
     {
         if (ListsShared) return;
@@ -195,6 +203,7 @@ public partial class ActionBinding : Resource
         }
     }
 
+    [IgnoreMember]
     private string[] _groups = System.Array.Empty<string>();
 
     /// <summary>
@@ -215,6 +224,7 @@ public partial class ActionBinding : Resource
         }
     }
 
+    [IgnoreMember]
     private ControllerFamilies _controllers = ControllerFamilies.None;
 
     /// <summary>
