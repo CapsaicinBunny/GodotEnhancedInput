@@ -855,7 +855,6 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node
   public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_device_users(GodotEnhancedInput.InputDeviceInfo device)
   public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_reconnect_candidates(GodotEnhancedInput.InputDeviceInfo device)
   public Godot.Collections.Array<GodotEnhancedInput.InputUser> get_users()
-  public Godot.Collections.Array<int> get_connected_joypads()
   public GodotEnhancedInput.EnhancedInputAction FindAction(string idOrName)
   public GodotEnhancedInput.EnhancedInputAction find_action(Godot.Variant action)
   public GodotEnhancedInput.EnhancedInputConfig Configuration { get; set; }

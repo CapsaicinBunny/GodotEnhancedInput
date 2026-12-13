@@ -23,7 +23,6 @@ public sealed class GdscriptHostParityTests
                 "no_pad": host.get_joypad_device(57),
                 "custom": host.get_custom_device("pedals", 0),
                 "no_custom": host.get_custom_device("", 0),
-                "joypads": host.get_connected_joypads(),
                 "stuck": host.get_stuck_input_released(),
                 "state": host.describe_state(false),
                 "active_state": host.describe_state(true),
@@ -113,7 +112,6 @@ public sealed class GdscriptHostParityTests
             Assert.Null(read["no_pad"].AsGodotObject());
             Assert.Same(host.GetCustomDevice("pedals", 0), read["custom"].AsGodotObject());
             Assert.Null(read["no_custom"].AsGodotObject());
-            Assert.Equal(host.ConnectedJoypads, read["joypads"].AsGodotArray().Select(v => v.AsInt32()));
             Assert.Equal(host.StuckInputReleased, read["stuck"].AsInt32());
             Assert.Equal(host.DescribeState(false), read["state"].AsString());
             Assert.Equal(host.DescribeState(true), read["active_state"].AsString());
