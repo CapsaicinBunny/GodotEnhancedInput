@@ -124,7 +124,8 @@ public partial class TouchLayoutRoot : Control
         var controls = Controls();
         for (int i = controls.Count - 1; i >= 0; i--)
         {
-            if (!controls[i].GetGlobalRect().HasPoint(position)) continue;
+            // A hidden control (TouchscreenOnly on a desktop, hidden by the game) is not there to pick up.
+            if (!controls[i].IsVisibleInTree() || !controls[i].GetGlobalRect().HasPoint(position)) continue;
             _dragging = controls[i];
             _dragPointer = pointer;
             return true;
