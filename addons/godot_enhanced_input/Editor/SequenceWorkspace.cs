@@ -501,11 +501,19 @@ public partial class SequenceWorkspace : VBoxContainer
         if (!modifiersOnly)
         {
             types.AddRange(EnhancedInputInspector.ConcreteTypes(typeof(SequenceNode)).Where(t => t != typeof(StartNode) && t != typeof(TriggerNode) && t != typeof(ModifierNode)));
-            types.AddRange(BindingEditing.TriggerTypes.Where(t => t != typeof(SequenceTrigger)));
+            types.AddRange(StepTriggerTypes);
         }
         types.AddRange(BindingEditing.ModifierTypes);
         return types;
     }
+
+    // The triggers a step can wait for: every trigger but a sequence (a macro holds no macro).
+    private static IEnumerable<Type> StepTriggerTypes => BindingEditing.TriggerTypes.Where(t => t != typeof(SequenceTrigger));
+
+    // The step a picked type adds: a trigger becomes a trigger step, any other type is a step itself.
+    private static SequenceNode NewStep(Type type) => typeof(InputTrigger).IsAssignableFrom(type)
+        ? new TriggerNode { Triggers = { (InputTrigger)Activator.CreateInstance(type) } }
+        : (SequenceNode)Activator.CreateInstance(type);
 
     private static string AddCategoryOf(Type type)
     {
@@ -556,16 +564,20 @@ public partial class SequenceWorkspace : VBoxContainer
                 AddModifier((InputModifier)Activator.CreateInstance(type), place, step is { TakesValue: true } ? step.Id : -1, -1);
                 return;
             }
-            var node = typeof(InputTrigger).IsAssignableFrom(type)
-                ? new TriggerNode { Triggers = { (InputTrigger)Activator.CreateInstance(type) } }
-                : (SequenceNode)Activator.CreateInstance(type);
-            AddStep(node, place, linkFrom);
+            AddStep(NewStep(type), place, linkFrom);
         }
         const string title = "Add a step (what the player does next, a wait, a condition, an event), a trigger as a step, or a modifier for the selected step's value.";
         var types = AddableTypes(false);
         var categories = AddCategories(false);
-        if (screen.HasValue) Picker.OpenAt(screen.Value, GetWindow(), title, types, categories, Ui.Accent, Picked, AddCategoryOf);
-        else Picker.Open(anchor ?? _graph, title, types, categories, Ui.Accent, Picked, AddCategoryOf);
+        OpenAddList(screen, anchor ?? _graph, title, types, categories, Picked);
+    }
+
+    // Opens the Add list at a point on the screen when there is one (a right-click, a connection dropped in empty
+    // space), else under `anchor`.
+    private void OpenAddList(Vector2? screen, Control anchor, string title, IReadOnlyList<Type> types, IReadOnlyList<string> categories, Action<Type> picked)
+    {
+        if (screen.HasValue) Picker.OpenAt(screen.Value, GetWindow(), title, types, categories, Ui.Accent, picked, AddCategoryOf);
+        else Picker.Open(anchor, title, types, categories, Ui.Accent, picked, AddCategoryOf);
     }
 
     // A modifier for a value port: wired into the step (or modifier) at `into`, or fed by the modifier `feedFrom`.
@@ -811,7 +823,7 @@ public partial class SequenceWorkspace : VBoxContainer
             change = ui.Button("Change…", () =>
             {
                 bool trigger = node is TriggerNode;
-                var types = trigger ? BindingEditing.TriggerTypes.Where(t => t != typeof(SequenceTrigger)).ToList() : BindingEditing.ModifierTypes.ToList();
+                var types = trigger ? StepTriggerTypes.ToList() : BindingEditing.ModifierTypes.ToList();
                 Picker.Open(change, trigger ? "Pick the trigger this step waits for." : "Pick the modifier.", types,
                     trigger ? StackEntryInfo.TriggerCategories : StackEntryInfo.ModifierCategories, trigger ? ui.Trigger : ui.Modifier, type =>
                     {

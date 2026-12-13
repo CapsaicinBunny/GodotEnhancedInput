@@ -749,7 +749,7 @@ public partial class SequenceWorkspace
     }
 
     private void PickStepTrigger(Control anchor, GraphItem item, TriggerNode step)
-        => Picker.Open(anchor, "Add a trigger to this step: it is done when they fire.", BindingEditing.TriggerTypes.Where(t => t != typeof(SequenceTrigger)).ToList(),
+        => Picker.Open(anchor, "Add a trigger to this step: it is done when they fire.", StepTriggerTypes.ToList(),
             StackEntryInfo.TriggerCategories, Ui.Trigger, type =>
             {
                 var made = (InputTrigger)Activator.CreateInstance(type);
@@ -860,15 +860,13 @@ public partial class SequenceWorkspace
     {
         var types = EnhancedInputInspector.ConcreteTypes(typeof(SequenceNode))
             .Where(t => t != typeof(StartNode) && t != typeof(EndNode) && t != typeof(TriggerNode) && t != typeof(ModifierNode)).ToList();
-        types.AddRange(BindingEditing.TriggerTypes.Where(t => t != typeof(SequenceTrigger)));
+        types.AddRange(StepTriggerTypes);
         var categories = new List<string>(StackEntryInfo.SequenceNodeCategories);
         categories.AddRange(StackEntryInfo.TriggerCategories.Select(c => "Triggers: " + c));
         Picker.Open(anchor, alternativeTo >= 0 ? "Add an alternative: either this or the step beside it, the first done wins." : "Add a step: it comes after the others.",
             types, categories, Ui.Trigger, type =>
             {
-                SequenceNode made = typeof(InputTrigger).IsAssignableFrom(type)
-                    ? new TriggerNode { Triggers = { (InputTrigger)Activator.CreateInstance(type) } }
-                    : (SequenceNode)Activator.CreateInstance(type);
+                var made = NewStep(type);
                 made.Id = 0;
                 _selectAfterBuild = made;
                 AddStepTo(item, made, alternativeTo);
@@ -1251,8 +1249,7 @@ public partial class SequenceWorkspace
         if (triggers) categories.AddRange(StackEntryInfo.TriggerCategories.Select(c => "Triggers: " + c));
         string title = modifiers && triggers ? "Add a modifier (changes the value) or a trigger (decides when it fires)." : modifiers ? "Add a modifier." : "Add a trigger.";
         void Picked(Type type) => AddToChain(item, type, modifierAt);
-        if (screen.HasValue) Picker.OpenAt(screen.Value, GetWindow(), title, types, categories, Ui.Accent, Picked, AddCategoryOf);
-        else Picker.Open(anchor, title, types, categories, Ui.Accent, Picked, AddCategoryOf);
+        OpenAddList(screen, anchor, title, types, categories, Picked);
     }
 
     private void OnActionDelete(Godot.Collections.Array<StringName> names)
@@ -1459,7 +1456,7 @@ public partial class SequenceWorkspace
                 {
                     var row = ui.Row(6);
                     Button change = null;
-                    change = ui.Button("Change…", () => Picker.Open(change, "Pick another trigger.", BindingEditing.TriggerTypes.Where(t => t != typeof(SequenceTrigger)).ToList(),
+                    change = ui.Button("Change…", () => Picker.Open(change, "Pick another trigger.", StepTriggerTypes.ToList(),
                         StackEntryInfo.TriggerCategories, ui.Trigger, type =>
                         {
                             var made = (InputTrigger)Activator.CreateInstance(type);
