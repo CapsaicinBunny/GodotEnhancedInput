@@ -67,7 +67,7 @@ public partial class InputPipelineView : VBoxContainer
         {
             double delay = frame.InputToActionUsec();
             Stage("Tick", string.Create(CultureInfo.InvariantCulture,
-                $"#{frame.Tick} · {frame.Events.Count} event(s) · {frame.Steps} step(s){(frame.ProcessUsec > 0 ? $" · processed in {frame.ProcessUsec:0} µs" : "")}{(delay > 0 ? $" · input-to-action up to {delay / 1000.0:0.##} ms" : "")}"),
+                $"#{frame.Tick} · {frame.Events.Count} event(s) · {frame.Steps} step(s){(frame.ProcessUsec > 0 ? " · processed in " + frame.ProcessUsec.ToString("0", CultureInfo.InvariantCulture) + " µs" : "")}{(delay > 0 ? " · input-to-action up to " + (delay / 1000.0).ToString("0.##", CultureInfo.InvariantCulture) + " ms" : "")}"),
                 string.Create(CultureInfo.InvariantCulture, $"{a.TimeInTick * 1000.0:0.##} ms in"), new Color(1, 1, 1, 0.6f));
         }
     }
