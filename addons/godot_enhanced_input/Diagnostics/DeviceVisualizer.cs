@@ -329,12 +329,17 @@ public partial class DeviceVisualizer : Control
         DrawString(_font, new Vector2(left, at.Y), text, align, width, _fontSize, color);
     }
 
+    // Text centred on a point (its middle, not its baseline, at the point).
+    [IgnoreMember]
+    private void CentredLabel(Vector2 centre, string text, Color color, float width)
+        => Label(centre + new Vector2(0, _fontSize * 0.36f), text, color, HorizontalAlignment.Center, width);
+
     [IgnoreMember]
     private void Button(Vector2 center, float radius, bool pressed, string label = null)
     {
         DrawCircle(center, radius, pressed ? Lit : Off);
         DrawArc(center, radius, 0, Mathf.Tau, 24, Edge, 1.2f, true);
-        if (!string.IsNullOrEmpty(label)) Label(center + new Vector2(0, _fontSize * 0.36f), label, pressed ? Colors.Black : Text, HorizontalAlignment.Center, radius * 4);
+        if (!string.IsNullOrEmpty(label)) CentredLabel(center, label, pressed ? Colors.Black : Text, radius * 4);
     }
 
     [IgnoreMember]
@@ -342,7 +347,16 @@ public partial class DeviceVisualizer : Control
     {
         DrawRect(rect, pressed ? Lit : Off);
         DrawRect(rect, Edge, false, 1.2f);
-        if (!string.IsNullOrEmpty(label)) Label(rect.GetCenter() + new Vector2(0, _fontSize * 0.36f), label, pressed ? Colors.Black : Text, HorizontalAlignment.Center, Mathf.Max(rect.Size.X, 60));
+        if (!string.IsNullOrEmpty(label)) CentredLabel(rect.GetCenter(), label, pressed ? Colors.Black : Text, Mathf.Max(rect.Size.X, 60));
+    }
+
+    // A device's screen: a dark panel, named.
+    [IgnoreMember]
+    private void Screen(Rect2 screen)
+    {
+        DrawRect(screen, Off);
+        DrawRect(screen, Edge, false, 1f);
+        CentredLabel(screen.GetCenter(), "Screen", Muted, screen.Size.X);
     }
 
     [IgnoreMember]
@@ -530,8 +544,7 @@ public partial class DeviceVisualizer : Control
     private void FaceButton(Vector2 center, float radius, JoyButton button, JoypadStyle style)
     {
         bool pressed = Pressed(button);
-        DrawCircle(center, radius, pressed ? Lit : Off);
-        DrawArc(center, radius, 0, Mathf.Tau, 24, Edge, 1.2f, true);
+        Button(center, radius, pressed);
         float s = radius * 0.5f;
         if (style == JoypadStyle.PlayStation)
         {
@@ -559,7 +572,7 @@ public partial class DeviceVisualizer : Control
         }
         string label = InputPrompts.JoyButtonName(button, style);
         if (label.Length > 2) label = label.Substring(0, 1);
-        Label(center + new Vector2(0, _fontSize * 0.36f), label, pressed ? Colors.Black : Text, HorizontalAlignment.Center, radius * 3);
+        CentredLabel(center, label, pressed ? Colors.Black : Text, radius * 3);
     }
 
     /// <summary>The prompt style the device is labelled in: the connected pad's, else the model's.</summary>
@@ -657,9 +670,7 @@ public partial class DeviceVisualizer : Control
         Shell(body, L(0.08f));
         // The screen.
         var screen = new Rect2(P(0.27f, 0.1f), new Vector2(L(0.46f), L(0.3f)));
-        DrawRect(screen, Off);
-        DrawRect(screen, Edge, false, 1f);
-        Label(screen.GetCenter() + new Vector2(0, _fontSize * 0.36f), "Screen", Muted, HorizontalAlignment.Center, screen.Size.X);
+        Screen(screen);
         // Shoulders.
         Box(new Rect2(P(0.06f, 0.02f), new Vector2(L(0.14f), L(0.035f))), Pressed(JoyButton.LeftShoulder), InputPrompts.JoyButtonName(JoyButton.LeftShoulder, style));
         Box(new Rect2(P(0.8f, 0.02f), new Vector2(L(0.14f), L(0.035f))), Pressed(JoyButton.RightShoulder), InputPrompts.JoyButtonName(JoyButton.RightShoulder, style));
@@ -684,9 +695,7 @@ public partial class DeviceVisualizer : Control
         var body = new Rect2(P(0.12f, 0.03f), new Vector2(L(0.5f), L(0.56f)));
         Shell(body, L(0.05f));
         var screen = new Rect2(P(0.16f, 0.07f), new Vector2(L(0.42f), L(0.24f)));
-        DrawRect(screen, Off);
-        DrawRect(screen, Edge, false, 1f);
-        Label(screen.GetCenter() + new Vector2(0, _fontSize * 0.36f), "Screen", Muted, HorizontalAlignment.Center, screen.Size.X);
+        Screen(screen);
         Dpad(P(0.24f, 0.45f), L(0.035f), L(0.03f));
         Button(P(0.44f, 0.47f), L(0.028f), Pressed(JoyButton.B), "B");
         Button(P(0.53f, 0.42f), L(0.028f), Pressed(JoyButton.A), "A");
@@ -784,8 +793,7 @@ public partial class DeviceVisualizer : Control
         Fit(1.0f, 0.62f);
         // The stick: axes 0 and 1.
         var square = new Rect2(P(0.04f, 0.04f), new Vector2(L(0.4f), L(0.4f)));
-        DrawRect(square, Off);
-        DrawRect(square, Edge, false, 1.2f);
+        Box(square, false);
         DrawLine(new Vector2(square.GetCenter().X, square.Position.Y), new Vector2(square.GetCenter().X, square.End.Y), new Color(Edge, 0.35f));
         DrawLine(new Vector2(square.Position.X, square.GetCenter().Y), new Vector2(square.End.X, square.GetCenter().Y), new Color(Edge, 0.35f));
         var v = new Vector2(Axis(0), Axis(1));
@@ -896,13 +904,12 @@ public partial class DeviceVisualizer : Control
         float aspect = screen.Y == 0 ? 0.6f : (float)screen.Y / screen.X;
         Fit(1.0f, aspect + 0.08f);
         var rect = new Rect2(P(0f, 0f), new Vector2(L(1f), L(aspect)));
-        DrawRect(rect, Off);
-        DrawRect(rect, Edge, false, 1.2f);
+        Box(rect, false);
         foreach (var (index, position) in _touches)
         {
             var at = rect.Position + new Vector2(position.X / Mathf.Max(1, screen.X), position.Y / Mathf.Max(1, screen.Y)) * rect.Size;
             DrawCircle(at, L(0.03f), new Color(Lit, 0.8f));
-            Label(at + new Vector2(0, _fontSize * 0.36f), index.ToString(CultureInfo.InvariantCulture), Colors.Black, HorizontalAlignment.Center, 30);
+            CentredLabel(at, index.ToString(CultureInfo.InvariantCulture), Colors.Black, 30);
         }
         Label(P(0.5f, aspect + 0.06f), _touches.Count == 0 ? "No fingers on the screen" : $"{_touches.Count} finger(s)", Text, HorizontalAlignment.Center, L(1f));
     }
