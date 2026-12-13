@@ -62,6 +62,9 @@ Elsewhere they rebuild the same plan.
   (the context's `Bindings`, a binding's `Modifiers` or `Triggers`) are compared once a tick, at its start, so one made
   from a callback during a tick takes effect at the next tick. Adding or removing a context binding from a callback is
   still seen before the next input event of the same tick.
+- The cost of that check: about 1 µs a tick per 100 bindings whose lists were handed out (Godot gives no cheaper way to
+  see an array change). A binding built from a saved resource and never read through `Modifiers` or `Triggers` costs
+  nothing.
 
 To cover a new resource type, add it to the test's `Subjects`. To cover a new kind of property value, add a case to
 `EditsFor`.

@@ -458,7 +458,7 @@ internal partial class InputPlayer
             entry.PlanVersion = context.Version;
             int count = bindings.Count;
             entry.PlanCount = count;
-            if (!ReferenceEquals(entry.ItemsOf, bindings)) { entry.ItemsOf = bindings; entry.ItemsVariant = bindings; }
+            entry.ItemsVariant = context.ItemsVariant;
             entry.PlanHash = context.BindingList.Shared ? GD.Hash(entry.ItemsVariant) : 0;
             entry.WatchedLists = context.SharedListsOf(entry.PlanHash);
             entry.WatchedHash = entry.WatchedLists == null ? 0 : GD.Hash(entry.WatchedLists.Value);

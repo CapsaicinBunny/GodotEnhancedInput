@@ -140,7 +140,6 @@ internal partial class InputPlayer : Node, ISourceReader
         public int PlanCount = -1;
         public int PlanHash;   // GD.Hash of the binding list (element identity and order), when it was handed out
         public Variant? WatchedLists;   // the context's handed-out binding lists (EnhancedInputMappingContext.SharedListsOf)
-        public Godot.Collections.Array<ActionBinding> ItemsOf;   // the binding list ItemsVariant wraps
         public Variant ItemsVariant;
         public int WatchedHash;
 
