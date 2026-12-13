@@ -65,10 +65,11 @@ public enum ApiTier
     Unsupported,
 }
 
-/// <summary>Puts public types in an <see cref="ApiTier"/> other than <see cref="ApiTier.Gameplay"/>. Read it with <see cref="ApiTiers.Of"/>.</summary>
+/// <summary>Puts public types, or one member, in an <see cref="ApiTier"/>. Read it with <see cref="ApiTiers.Of(System.Type)"/>.</summary>
 /// <remarks>
-/// On the assembly it lists types. On a member (a method, property, field, constructor or event) it puts that member in
-/// <paramref name="tier"/> apart from the rest of its type, for helpers a tool or an extension needs on a gameplay type.
+/// On the assembly it lists types (every tier is such a list, Gameplay included). On a member (a method, property,
+/// field, constructor or event) it puts that member in its <see cref="Tier"/> apart from the rest of its type, for
+/// helpers a tool or an extension needs on a gameplay type.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Constructor | AttributeTargets.Method | AttributeTargets.Property
                 | AttributeTargets.Field | AttributeTargets.Event, AllowMultiple = true)]
