@@ -76,11 +76,15 @@ internal sealed class FeatureAccess
     /// <summary>GDScript: reports a refused call as "[GodotEnhancedInput] settings.set_flag: reason".</summary>
     public void Error(string method, string reason) => GD.PushError($"[GodotEnhancedInput] {_script}.{method}: {reason}");
 
+    /// <summary>GDScript: reports a refused call with its stable code (<see cref="InputDiagnosticCodes.Reported"/>).</summary>
+    public void Error(InputDiagnosticCode code, string method, string reason, string subject = null)
+        => InputDiagnosticCodes.Error(code, $"{_script}.{method}", reason, action: subject);
+
     /// <summary>GDScript: whether a change may go ahead; an error when the user is not open.</summary>
     public bool Open(string method)
     {
         if (Live is { IsOpen: true }) return true;
-        Error(method, "the user is not open.");
+        Error(InputDiagnosticCode.Closed, method, "the user is not open.");
         return false;
     }
 
@@ -136,7 +140,7 @@ internal sealed class FeatureAccess
     public bool Binding(ActionBinding binding, Variant context, string method, out EnhancedInputMappingContext resolved)
     {
         resolved = Context(context, method);
-        if (binding == null) Error(method, "no binding.");
+        if (binding == null) Error(InputDiagnosticCode.InvalidArgument, method, "no binding.");
         return binding != null && resolved != null;
     }
 
@@ -223,15 +227,15 @@ internal sealed class FeatureAccess
         if (context.VariantType == Variant.Type.Object)
         {
             if (context.AsGodotObject() is EnhancedInputMappingContext resource) return resource;
-            Error(method, "expected a mapping context, its id or its name.");
+            Error(InputDiagnosticCode.InvalidArgument, method, "expected a mapping context, its id or its name.");
             return null;
         }
         try
         {
             if (state?.View().FindContext(context.AsString()) is { } found) return found;
-            Error(method, $"no context \"{context.AsString()}\".");
+            Error(InputDiagnosticCode.UnknownContext, method, $"no context \"{context.AsString()}\".", context.AsString());
         }
-        catch (ArgumentException e) { Error(method, e.Message); }
+        catch (ArgumentException e) { Error(InputDiagnosticCode.UnknownContext, method, e.Message, context.AsString()); }
         return null;
     }
 }

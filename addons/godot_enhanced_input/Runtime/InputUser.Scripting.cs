@@ -34,7 +34,7 @@ public sealed partial class InputUser : IScriptActionReader
     {
         if (!IsOpen)
         {
-            GD.PushError($"[GodotEnhancedInput] {method} on {this}: the user is not open.");
+            InputDiagnosticCodes.Error(InputDiagnosticCode.Closed, $"{method} on {this}", "the user is not open.", this);
             return null;
         }
         try
@@ -193,7 +193,7 @@ public sealed partial class InputUser : IScriptActionReader
     private bool Open(string method)
     {
         if (IsOpen) return true;
-        GD.PushError($"[GodotEnhancedInput] {method} on {this}: the user is not open.");
+        InputDiagnosticCodes.Error(InputDiagnosticCode.Closed, $"{method} on {this}", "the user is not open.", this);
         return false;
     }
 
@@ -205,7 +205,8 @@ public sealed partial class InputUser : IScriptActionReader
         try { return work(); }
         catch (Exception e) when (UserChanges.IsCallerError(e))
         {
-            GD.PushError($"[GodotEnhancedInput] {method} on {this}: {e.Message}");
+            InputDiagnosticCodes.Error(e is ArgumentException ? InputDiagnosticCode.InvalidArgument : InputDiagnosticCode.InvalidState,
+                $"{method} on {this}", e.Message, this);
             return failed;
         }
     }

@@ -35,6 +35,12 @@ public sealed class BindingIssue
     /// <summary>The check's name, for people ("Shared rebind id").</summary>
     public string RuleTitle => IssueRules.TitleOf(Rule);
 
+    /// <summary>The check's stable code (<see cref="InputDiagnosticCode.SharedRebindId"/>); None for a rule this version does not know.</summary>
+    public InputDiagnosticCode Code => InputDiagnosticCodes.OfRule(Rule);
+
+    /// <summary>The code as tools show it ("GEI1006"; see <see cref="InputDiagnosticCodes.Text"/>).</summary>
+    public string CodeText => InputDiagnosticCodes.Text(Code);
+
     /// <summary>
     /// What within the binding or action the issue is about, when one rule can find several there ("modifier 2",
     /// "trigger 1 step 3", the other action an input also drives); empty otherwise.
@@ -1079,162 +1085,15 @@ public static class BindingValidator
 /// The stable codes of <see cref="BindingValidator"/>'s checks (<see cref="BindingIssue.Rule"/>) and their names.
 /// Codes never change; marks of intentional issues refer to them.
 /// </summary>
-internal static class IssueRules
+// The rule ids (constants named like their InputDiagnosticCode) are generated from InputDiagnosticCode's
+// [DiagnosticInfo] (Generated/InputDiagnosticCodes.g.cs).
+internal static partial class IssueRules
 {
-#pragma warning disable CS1591   // each is named by its title below
-    public const string EmptyContext = "empty-context";
-    public const string EmptySlot = "empty-slot";
-    public const string NoAction = "no-action";
-    public const string NoInput = "no-input";
-    public const string FewerAxes = "fewer-axes";
-    public const string SharedRebindId = "shared-rebind-id";
-    public const string DuplicateInput = "duplicate-input";
-    public const string InputDrivesTwoActions = "input-drives-two-actions";
-    public const string UnnamedAction = "unnamed-action";
-    public const string DuplicateActionName = "duplicate-action-name";
-    public const string WrongSource = "wrong-source";
-    public const string NoRecord = "no-record";
-    public const string PositionOnly = "position-only";
-    public const string NoOption = "no-option";
-    public const string UnknownOption = "unknown-option";
-    public const string MixedDevices = "mixed-devices";
-    public const string AccumulationIgnored = "accumulation-ignored";
-    public const string NoOptions = "no-options";
-    public const string OptionWithoutId = "option-without-id";
-    public const string DuplicateOptionId = "duplicate-option-id";
-    public const string UnknownDefaultOption = "unknown-default-option";
-    public const string IntegerRangeSwapped = "integer-range-swapped";
-    public const string UnsupportedModifier = "unsupported-modifier";
-    public const string MissingTriggerField = "missing-trigger-field";
-    public const string UnboundTriggerAction = "unbound-trigger-action";
-    public const string ControllersWithoutPad = "controllers-without-pad";
-    public const string MissingModifierAction = "missing-modifier-action";
-    public const string UnboundModifierAction = "unbound-modifier-action";
-    public const string DeltaTimeOnMixedInputs = "delta-time-on-mixed-inputs";
-    public const string MissingCondition = "missing-condition";
-    public const string IncompleteCondition = "incomplete-condition";
-    public const string UnboundConditionAction = "unbound-condition-action";
-    public const string SelfCondition = "self-condition";
-    public const string ReleaseWindowTooShort = "release-window-too-short";
-    public const string TapOfAnyLength = "tap-of-any-length";
-    public const string InvalidRule = "invalid-rule";
-    public const string MissingSequence = "missing-sequence";
-    public const string SequenceNoEnd = "sequence-no-end";
-    public const string SequenceUnreachableNode = "sequence-unreachable-node";
-    public const string SequenceMissingInput = "sequence-missing-input";
-    public const string SequenceEmptyEvent = "sequence-empty-event";
-    public const string SequenceWindowSwapped = "sequence-window-swapped";
-    public const string SequenceDuplicateId = "sequence-duplicate-id";
-    public const string SequenceDanglingLink = "sequence-dangling-link";
-    public const string SequenceInstantCycle = "sequence-instant-cycle";
-    public const string SequenceValueCycle = "sequence-value-cycle";
-    public const string SequenceStructuredValue = "sequence-structured-value";
-    public const string ActionEventLoop = "action-event-loop";
-    public const string SequenceDeadEnd = "sequence-dead-end";
-    public const string SequenceModifierKind = "sequence-modifier-kind";
-    public const string SequenceChordDuplicate = "sequence-chord-duplicate";
-    public const string SequenceAmbiguousAlternatives = "sequence-ambiguous-alternatives";
-    public const string SequenceNoSteps = "sequence-no-steps";
-    public const string SequenceNoEvents = "sequence-no-events";
-    public const string ConditionNoEvents = "condition-no-events";
-    public const string ConditionCycle = "condition-cycle";
-
-    /// <summary>A trigger group holds itself, directly or through others: it stays idle.</summary>
-    public const string TriggerGroupCycle = "trigger-group-cycle";
-
-    /// <summary>A trigger group has no enabled trigger: it acts as an empty set (a blocker group never blocks).</summary>
-    public const string EmptyTriggerGroup = "empty-trigger-group";
-    public const string DynamicRuleAction = "rule-dynamic-action";
-    public const string StatusKindMismatch = "condition-status-kind";
-    public const string SourceCycle = "source-cycle";
-
-    /// <summary>A composite input nests composites deeper than <see cref="InputSource.MaxCompositeDepth"/>.</summary>
-    public const string SourceTooDeep = "source-too-deep";
-    public const string ModifierCycle = "modifier-cycle";
-    public const string SequenceNestedCycle = "sequence-nested-cycle";
-    public const string ActionReadCycle = "action-read-cycle";
-
-    /// <summary>A modifier's or trigger's setting is outside the range it works in (it does something else than it says).</summary>
-    public const string SettingOutOfRange = "setting-out-of-range";
-    /// <summary>A problem in a config's binding layouts (<see cref="InputBindingLayout.Validate"/>): its Subject is the layout's id.</summary>
-    public const string Layout = "layout";
-#pragma warning restore CS1591
-
-    private static readonly Dictionary<string, string> Titles = new()
-    {
-        [Layout] = "Binding layout",
-        [EmptyContext] = "Empty mapping context",
-        [EmptySlot] = "Empty slot",
-        [NoAction] = "Mapping without an action",
-        [NoInput] = "Missing physical input",
-        [FewerAxes] = "Fewer axes than the action",
-        [SharedRebindId] = "Shared rebind id",
-        [DuplicateInput] = "Input mapped twice",
-        [InputDrivesTwoActions] = "Input drives two actions",
-        [UnnamedAction] = "Unnamed action",
-        [DuplicateActionName] = "Duplicate action name",
-        [WrongSource] = "Input cannot give this value",
-        [NoRecord] = "Input carries no record",
-        [PositionOnly] = "Position only",
-        [NoOption] = "No option selected",
-        [UnknownOption] = "Unknown option",
-        [MixedDevices] = "Parts on different devices",
-        [AccumulationIgnored] = "Accumulation ignored",
-        [NoOptions] = "Enum without options",
-        [OptionWithoutId] = "Option without an id",
-        [DuplicateOptionId] = "Duplicate option id",
-        [UnknownDefaultOption] = "Unknown default option",
-        [IntegerRangeSwapped] = "Integer range swapped",
-        [UnsupportedModifier] = "Modifier cannot apply",
-        [MissingTriggerField] = "Trigger field missing",
-        [UnboundTriggerAction] = "Trigger action not mapped",
-        [ControllersWithoutPad] = "Controller limit on non-pad input",
-        [MissingModifierAction] = "Modifier without its action",
-        [UnboundModifierAction] = "Modifier action not mapped",
-        [DeltaTimeOnMixedInputs] = "Delta time on mixed inputs",
-        [MissingCondition] = "Missing condition",
-        [IncompleteCondition] = "Condition not filled in",
-        [UnboundConditionAction] = "Condition action not mapped",
-        [SelfCondition] = "Condition reads its own action",
-        [ReleaseWindowTooShort] = "Release window shorter than the hold",
-        [TapOfAnyLength] = "Single tap of any length",
-        [InvalidRule] = "Rule does not parse",
-        [MissingSequence] = "Sequence trigger without a sequence",
-        [SequenceNoEnd] = "Sequence never ends",
-        [SequenceUnreachableNode] = "Sequence step never reached",
-        [SequenceMissingInput] = "Sequence step without its input",
-        [SequenceEmptyEvent] = "Sequence marker without its event",
-        [SequenceWindowSwapped] = "Sequence step window swapped",
-        [SequenceDuplicateId] = "Sequence nodes share an id",
-        [SequenceDanglingLink] = "Sequence link to a missing node",
-        [SequenceInstantCycle] = "Sequence loops without waiting",
-        [SequenceValueCycle] = "Sequence modifiers wired in a loop",
-        [SequenceStructuredValue] = "Sequence step reads a structured value",
-        [ActionEventLoop] = "Action event fires its action again",
-        [SequenceDeadEnd] = "Sequence branch never reaches the end",
-        [SequenceModifierKind] = "Modifier cannot apply to the step",
-        [SequenceChordDuplicate] = "Chord presses one input twice",
-        [SequenceAmbiguousAlternatives] = "Sequence alternatives wait for the same thing",
-        [SequenceNoSteps] = "Sequence has no step to wait for",
-        [SequenceNoEvents] = "Sequence step waits for no event",
-        [ConditionNoEvents] = "Condition waits for no event",
-        [ConditionCycle] = "Condition holds itself",
-        [TriggerGroupCycle] = "Trigger group holds itself",
-        [EmptyTriggerGroup] = "Trigger group with no enabled trigger",
-        [DynamicRuleAction] = "Rule names an action at run time",
-        [StatusKindMismatch] = "Status the action's kind never has",
-        [SourceCycle] = "Input holds itself",
-        [SourceTooDeep] = "Input nested too deep",
-        [ModifierCycle] = "Branch holds itself",
-        [SequenceNestedCycle] = "Macro holds itself",
-        [ActionReadCycle] = "Actions read each other",
-        [SettingOutOfRange] = "Setting out of range",
-    };
-
     /// <summary>A rule's name for people; the code itself for a rule this version does not know.</summary>
-    public static string TitleOf(string rule) => rule != null && Titles.TryGetValue(rule, out var title) ? title : rule ?? string.Empty;
+    public static string TitleOf(string rule) => InputDiagnosticCodes.OfRule(rule) is var code && code != InputDiagnosticCode.None
+        ? InputDiagnosticCodes.Title(code) : rule ?? string.Empty;
 
-    /// <summary>Every rule code.</summary>
-    public static IEnumerable<string> All => Titles.Keys;
+    /// <summary>Every rule id of the validator (the 1000s codes).</summary>
+    public static IEnumerable<string> All => InputDiagnosticCodes.Validation.Select(InputDiagnosticCodes.Rule);
 }
 

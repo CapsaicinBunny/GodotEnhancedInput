@@ -1,0 +1,519 @@
+{
+  "$comment": "Written by tools/BindingGenerator from InputDiagnosticCode. Do not edit. A code never changes its number or rule.",
+  "codes": [
+    {
+      "code": "GEI1001",
+      "number": 1001,
+      "name": "EmptyContext",
+      "rule": "empty-context",
+      "title": "Empty mapping context"
+    },
+    {
+      "code": "GEI1002",
+      "number": 1002,
+      "name": "EmptySlot",
+      "rule": "empty-slot",
+      "title": "Empty slot"
+    },
+    {
+      "code": "GEI1003",
+      "number": 1003,
+      "name": "NoAction",
+      "rule": "no-action",
+      "title": "Mapping without an action"
+    },
+    {
+      "code": "GEI1004",
+      "number": 1004,
+      "name": "NoInput",
+      "rule": "no-input",
+      "title": "Missing physical input"
+    },
+    {
+      "code": "GEI1005",
+      "number": 1005,
+      "name": "FewerAxes",
+      "rule": "fewer-axes",
+      "title": "Fewer axes than the action"
+    },
+    {
+      "code": "GEI1006",
+      "number": 1006,
+      "name": "SharedRebindId",
+      "rule": "shared-rebind-id",
+      "title": "Shared rebind id"
+    },
+    {
+      "code": "GEI1007",
+      "number": 1007,
+      "name": "DuplicateInput",
+      "rule": "duplicate-input",
+      "title": "Input mapped twice"
+    },
+    {
+      "code": "GEI1008",
+      "number": 1008,
+      "name": "InputDrivesTwoActions",
+      "rule": "input-drives-two-actions",
+      "title": "Input drives two actions"
+    },
+    {
+      "code": "GEI1009",
+      "number": 1009,
+      "name": "UnnamedAction",
+      "rule": "unnamed-action",
+      "title": "Unnamed action"
+    },
+    {
+      "code": "GEI1010",
+      "number": 1010,
+      "name": "DuplicateActionName",
+      "rule": "duplicate-action-name",
+      "title": "Duplicate action name"
+    },
+    {
+      "code": "GEI1011",
+      "number": 1011,
+      "name": "WrongSource",
+      "rule": "wrong-source",
+      "title": "Input cannot give this value"
+    },
+    {
+      "code": "GEI1012",
+      "number": 1012,
+      "name": "NoRecord",
+      "rule": "no-record",
+      "title": "Input carries no record"
+    },
+    {
+      "code": "GEI1013",
+      "number": 1013,
+      "name": "PositionOnly",
+      "rule": "position-only",
+      "title": "Position only"
+    },
+    {
+      "code": "GEI1014",
+      "number": 1014,
+      "name": "NoOption",
+      "rule": "no-option",
+      "title": "No option selected"
+    },
+    {
+      "code": "GEI1015",
+      "number": 1015,
+      "name": "UnknownOption",
+      "rule": "unknown-option",
+      "title": "Unknown option"
+    },
+    {
+      "code": "GEI1016",
+      "number": 1016,
+      "name": "MixedDevices",
+      "rule": "mixed-devices",
+      "title": "Parts on different devices"
+    },
+    {
+      "code": "GEI1017",
+      "number": 1017,
+      "name": "AccumulationIgnored",
+      "rule": "accumulation-ignored",
+      "title": "Accumulation ignored"
+    },
+    {
+      "code": "GEI1018",
+      "number": 1018,
+      "name": "NoOptions",
+      "rule": "no-options",
+      "title": "Enum without options"
+    },
+    {
+      "code": "GEI1019",
+      "number": 1019,
+      "name": "OptionWithoutId",
+      "rule": "option-without-id",
+      "title": "Option without an id"
+    },
+    {
+      "code": "GEI1020",
+      "number": 1020,
+      "name": "DuplicateOptionId",
+      "rule": "duplicate-option-id",
+      "title": "Duplicate option id"
+    },
+    {
+      "code": "GEI1021",
+      "number": 1021,
+      "name": "UnknownDefaultOption",
+      "rule": "unknown-default-option",
+      "title": "Unknown default option"
+    },
+    {
+      "code": "GEI1022",
+      "number": 1022,
+      "name": "IntegerRangeSwapped",
+      "rule": "integer-range-swapped",
+      "title": "Integer range swapped"
+    },
+    {
+      "code": "GEI1023",
+      "number": 1023,
+      "name": "UnsupportedModifier",
+      "rule": "unsupported-modifier",
+      "title": "Modifier cannot apply"
+    },
+    {
+      "code": "GEI1024",
+      "number": 1024,
+      "name": "MissingTriggerField",
+      "rule": "missing-trigger-field",
+      "title": "Trigger field missing"
+    },
+    {
+      "code": "GEI1025",
+      "number": 1025,
+      "name": "UnboundTriggerAction",
+      "rule": "unbound-trigger-action",
+      "title": "Trigger action not mapped"
+    },
+    {
+      "code": "GEI1026",
+      "number": 1026,
+      "name": "ControllersWithoutPad",
+      "rule": "controllers-without-pad",
+      "title": "Controller limit on non-pad input"
+    },
+    {
+      "code": "GEI1027",
+      "number": 1027,
+      "name": "MissingModifierAction",
+      "rule": "missing-modifier-action",
+      "title": "Modifier without its action"
+    },
+    {
+      "code": "GEI1028",
+      "number": 1028,
+      "name": "UnboundModifierAction",
+      "rule": "unbound-modifier-action",
+      "title": "Modifier action not mapped"
+    },
+    {
+      "code": "GEI1029",
+      "number": 1029,
+      "name": "DeltaTimeOnMixedInputs",
+      "rule": "delta-time-on-mixed-inputs",
+      "title": "Delta time on mixed inputs"
+    },
+    {
+      "code": "GEI1030",
+      "number": 1030,
+      "name": "MissingCondition",
+      "rule": "missing-condition",
+      "title": "Missing condition"
+    },
+    {
+      "code": "GEI1031",
+      "number": 1031,
+      "name": "IncompleteCondition",
+      "rule": "incomplete-condition",
+      "title": "Condition not filled in"
+    },
+    {
+      "code": "GEI1032",
+      "number": 1032,
+      "name": "UnboundConditionAction",
+      "rule": "unbound-condition-action",
+      "title": "Condition action not mapped"
+    },
+    {
+      "code": "GEI1033",
+      "number": 1033,
+      "name": "SelfCondition",
+      "rule": "self-condition",
+      "title": "Condition reads its own action"
+    },
+    {
+      "code": "GEI1034",
+      "number": 1034,
+      "name": "ReleaseWindowTooShort",
+      "rule": "release-window-too-short",
+      "title": "Release window shorter than the hold"
+    },
+    {
+      "code": "GEI1035",
+      "number": 1035,
+      "name": "TapOfAnyLength",
+      "rule": "tap-of-any-length",
+      "title": "Single tap of any length"
+    },
+    {
+      "code": "GEI1036",
+      "number": 1036,
+      "name": "InvalidRule",
+      "rule": "invalid-rule",
+      "title": "Rule does not parse"
+    },
+    {
+      "code": "GEI1037",
+      "number": 1037,
+      "name": "MissingSequence",
+      "rule": "missing-sequence",
+      "title": "Sequence trigger without a sequence"
+    },
+    {
+      "code": "GEI1038",
+      "number": 1038,
+      "name": "SequenceNoEnd",
+      "rule": "sequence-no-end",
+      "title": "Sequence never ends"
+    },
+    {
+      "code": "GEI1039",
+      "number": 1039,
+      "name": "SequenceUnreachableNode",
+      "rule": "sequence-unreachable-node",
+      "title": "Sequence step never reached"
+    },
+    {
+      "code": "GEI1040",
+      "number": 1040,
+      "name": "SequenceMissingInput",
+      "rule": "sequence-missing-input",
+      "title": "Sequence step without its input"
+    },
+    {
+      "code": "GEI1041",
+      "number": 1041,
+      "name": "SequenceEmptyEvent",
+      "rule": "sequence-empty-event",
+      "title": "Sequence marker without its event"
+    },
+    {
+      "code": "GEI1042",
+      "number": 1042,
+      "name": "SequenceWindowSwapped",
+      "rule": "sequence-window-swapped",
+      "title": "Sequence step window swapped"
+    },
+    {
+      "code": "GEI1043",
+      "number": 1043,
+      "name": "SequenceDuplicateId",
+      "rule": "sequence-duplicate-id",
+      "title": "Sequence nodes share an id"
+    },
+    {
+      "code": "GEI1044",
+      "number": 1044,
+      "name": "SequenceDanglingLink",
+      "rule": "sequence-dangling-link",
+      "title": "Sequence link to a missing node"
+    },
+    {
+      "code": "GEI1045",
+      "number": 1045,
+      "name": "SequenceInstantCycle",
+      "rule": "sequence-instant-cycle",
+      "title": "Sequence loops without waiting"
+    },
+    {
+      "code": "GEI1046",
+      "number": 1046,
+      "name": "SequenceValueCycle",
+      "rule": "sequence-value-cycle",
+      "title": "Sequence modifiers wired in a loop"
+    },
+    {
+      "code": "GEI1047",
+      "number": 1047,
+      "name": "SequenceStructuredValue",
+      "rule": "sequence-structured-value",
+      "title": "Sequence step reads a structured value"
+    },
+    {
+      "code": "GEI1048",
+      "number": 1048,
+      "name": "ActionEventLoop",
+      "rule": "action-event-loop",
+      "title": "Action event fires its action again"
+    },
+    {
+      "code": "GEI1049",
+      "number": 1049,
+      "name": "SequenceDeadEnd",
+      "rule": "sequence-dead-end",
+      "title": "Sequence branch never reaches the end"
+    },
+    {
+      "code": "GEI1050",
+      "number": 1050,
+      "name": "SequenceModifierKind",
+      "rule": "sequence-modifier-kind",
+      "title": "Modifier cannot apply to the step"
+    },
+    {
+      "code": "GEI1051",
+      "number": 1051,
+      "name": "SequenceChordDuplicate",
+      "rule": "sequence-chord-duplicate",
+      "title": "Chord presses one input twice"
+    },
+    {
+      "code": "GEI1052",
+      "number": 1052,
+      "name": "SequenceAmbiguousAlternatives",
+      "rule": "sequence-ambiguous-alternatives",
+      "title": "Sequence alternatives wait for the same thing"
+    },
+    {
+      "code": "GEI1053",
+      "number": 1053,
+      "name": "SequenceNoSteps",
+      "rule": "sequence-no-steps",
+      "title": "Sequence has no step to wait for"
+    },
+    {
+      "code": "GEI1054",
+      "number": 1054,
+      "name": "SequenceNoEvents",
+      "rule": "sequence-no-events",
+      "title": "Sequence step waits for no event"
+    },
+    {
+      "code": "GEI1055",
+      "number": 1055,
+      "name": "ConditionNoEvents",
+      "rule": "condition-no-events",
+      "title": "Condition waits for no event"
+    },
+    {
+      "code": "GEI1056",
+      "number": 1056,
+      "name": "ConditionCycle",
+      "rule": "condition-cycle",
+      "title": "Condition holds itself"
+    },
+    {
+      "code": "GEI1057",
+      "number": 1057,
+      "name": "TriggerGroupCycle",
+      "rule": "trigger-group-cycle",
+      "title": "Trigger group holds itself",
+      "summary": "A trigger group holds itself, directly or through others: it stays idle"
+    },
+    {
+      "code": "GEI1058",
+      "number": 1058,
+      "name": "EmptyTriggerGroup",
+      "rule": "empty-trigger-group",
+      "title": "Trigger group with no enabled trigger",
+      "summary": "A trigger group has no enabled trigger: it acts as an empty set (a blocker group never blocks)"
+    },
+    {
+      "code": "GEI1059",
+      "number": 1059,
+      "name": "DynamicRuleAction",
+      "rule": "rule-dynamic-action",
+      "title": "Rule names an action at run time"
+    },
+    {
+      "code": "GEI1060",
+      "number": 1060,
+      "name": "StatusKindMismatch",
+      "rule": "condition-status-kind",
+      "title": "Status the action's kind never has"
+    },
+    {
+      "code": "GEI1061",
+      "number": 1061,
+      "name": "SourceCycle",
+      "rule": "source-cycle",
+      "title": "Input holds itself"
+    },
+    {
+      "code": "GEI1062",
+      "number": 1062,
+      "name": "SourceTooDeep",
+      "rule": "source-too-deep",
+      "title": "Input nested too deep",
+      "summary": "A composite input nests composites deeper than MaxCompositeDepth"
+    },
+    {
+      "code": "GEI1063",
+      "number": 1063,
+      "name": "ModifierCycle",
+      "rule": "modifier-cycle",
+      "title": "Branch holds itself"
+    },
+    {
+      "code": "GEI1064",
+      "number": 1064,
+      "name": "SequenceNestedCycle",
+      "rule": "sequence-nested-cycle",
+      "title": "Macro holds itself"
+    },
+    {
+      "code": "GEI1065",
+      "number": 1065,
+      "name": "ActionReadCycle",
+      "rule": "action-read-cycle",
+      "title": "Actions read each other"
+    },
+    {
+      "code": "GEI1066",
+      "number": 1066,
+      "name": "SettingOutOfRange",
+      "rule": "setting-out-of-range",
+      "title": "Setting out of range",
+      "summary": "A modifier's or trigger's setting is outside the range it works in (it does something else than it says)"
+    },
+    {
+      "code": "GEI1067",
+      "number": 1067,
+      "name": "Layout",
+      "rule": "layout",
+      "title": "Binding layout",
+      "summary": "A problem in a config's binding layouts (EnhancedInputConfig)): its Subject is the layout's id"
+    },
+    {
+      "code": "GEI2001",
+      "number": 2001,
+      "name": "UnknownAction",
+      "rule": "unknown-action",
+      "title": "Unknown action",
+      "summary": "A script named an action that is not in the user's configuration (by resource, id or name)"
+    },
+    {
+      "code": "GEI2002",
+      "number": 2002,
+      "name": "UnknownContext",
+      "rule": "unknown-context",
+      "title": "Unknown mapping context",
+      "summary": "A script named a mapping context that is not in the user's configuration"
+    },
+    {
+      "code": "GEI2003",
+      "number": 2003,
+      "name": "Closed",
+      "rule": "closed",
+      "title": "Used after closing",
+      "summary": "A call on a user, feature or handle that has closed: nothing changed"
+    },
+    {
+      "code": "GEI2004",
+      "number": 2004,
+      "name": "InvalidArgument",
+      "rule": "invalid-argument",
+      "title": "Invalid argument",
+      "summary": "A call's argument was refused (null, out of range, the wrong kind): nothing changed"
+    },
+    {
+      "code": "GEI2005",
+      "number": 2005,
+      "name": "InvalidState",
+      "rule": "invalid-state",
+      "title": "Not allowed now",
+      "summary": "A call is not allowed in the object's current state (a change during a tick, a second capture): nothing changed"
+    }
+  ]
+}

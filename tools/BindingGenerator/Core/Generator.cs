@@ -27,6 +27,7 @@ internal static class Generator
             foreach (var (path, text) in target.Emit(model)) files[path] = text;
         }
         StageCatalog.Emit(StageCatalog.Read(source, diagnostics), addonRelative, files);
+        DiagnosticCatalog.Emit(DiagnosticCatalog.Read(source, diagnostics), addonRelative, files);
         return new GeneratorResult(model, diagnostics, files, addonRelative);
     }
 

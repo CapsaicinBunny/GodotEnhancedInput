@@ -176,6 +176,40 @@ public sealed class GeneratorTests
         Assert.Equal("ST004", Codes(Run(Header + Stages + "[BuiltInStage(\"a\", \"b\")] public partial class NotAStage : Resource { }")));
     }
 
+    private const string Codes0 = """
+        [assembly: ScriptApi(typeof(Holder))]
+        public partial class Holder : RefCounted { }
+        internal sealed class DiagnosticInfoAttribute : System.Attribute { public DiagnosticInfoAttribute(string rule, string title) { } }
+        """;
+
+    [Fact]
+    public void DiagnosticCodes_AreWrittenAsATable_AndMustBeUnique()
+    {
+        var r = Run(Header + Codes0 + """
+            public enum InputDiagnosticCode
+            {
+                [DiagnosticInfo("", "Unknown problem")] None = 0,
+                /// <summary>Two bindings share a rebind id.</summary>
+                [DiagnosticInfo("shared-rebind-id", "Shared rebind id")] SharedRebindId = 1006,
+                [DiagnosticInfo("unknown-action", "Unknown action")] UnknownAction = 2001,
+            }
+            """);
+        Assert.Equal("", Codes(r));
+        var table = r.Files["addons/x/Generated/InputDiagnosticCodes.g.cs"];
+        Assert.Contains("public const string SharedRebindId = \"shared-rebind-id\";", table);
+        Assert.DoesNotContain("const string UnknownAction", table);   // only the validator's rules are rule constants
+        Assert.Contains("(InputDiagnosticCode.UnknownAction, \"unknown-action\", \"Unknown action\"),", table);
+        var json = r.Files["docs/metadata/diagnostics.json"];
+        Assert.Contains("\"code\": \"GEI1006\"", json);
+        Assert.Contains("\"summary\": \"Two bindings share a rebind id\"", json);
+
+        Assert.Equal("DG002", Codes(Run(Header + Codes0 + """
+            public enum InputDiagnosticCode { [DiagnosticInfo("a", "A")] A = 1001, [DiagnosticInfo("b", "B")] B = 1001 }
+            """)));
+        Assert.Equal("DG001", Codes(Run(Header + Codes0 + "public enum InputDiagnosticCode { A = 1001 }")));
+        Assert.Equal("DG003", Codes(Run(Header + Codes0 + "public enum InputDiagnosticCode { [DiagnosticInfo(\"a\", \"A\")] A = 5 }")));
+    }
+
     [Fact]
     public void AHandWrittenForwarder_IsRecognized_AndOneDoingMore_IsCustom()
     {
