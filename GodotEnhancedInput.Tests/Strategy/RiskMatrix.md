@@ -399,9 +399,126 @@ Further S3 gaps beyond the top 15:
   - promoted tests are still in `SuspectedBugs/` with "opt-in" comments (`StagesSuspectedBugTests.cs:8-12`)
 - **design.md:** duplicate IDs (AMB-24), and 21 of the 543 test references it names do not exist.
 
+## Top 15 at a glance
+
+"Basis" says how the gap's central claim was established: **verified** means I read the cited test or source, or a
+grep over the whole test tree came back empty; **inferred** means it rests on script counts or test names.
+
+| Rank | Gap | Sev | Owner scenarios | Mutation targets | Basis |
+|---|---|---|---|---|---|
+| 1 | G1 Whole active set under concurrency and scale | S1 | 01, 03, 04, 12 | ignore every 3rd action; limit active actions to 32 | verified (`SupportedWorkloadTests.cs:45-86` asserts 1–2 actions); "no other test" inferred |
+| 2 | G4 Releases from several devices on one action | S1 | 02, 09, 30 | drop releases from secondary devices; ignore device disconnect | verified (`MixedDeviceActionsTests.cs:14-50`); the rest inferred |
+| 3 | G5 Stale user handles after slot reuse | S1 | 32, 33 | reuse stale user handle | verified (`InputUserLifecycleTests.cs:60-83`, `UserRoutingCoverageTests.cs:62-84`) |
+| 4 | G2 Frame-rate and boundary timing | S1 | 23, 25, 26, timing matrix | inclusive↔exclusive timing comparison | verified (grep: no test names `TimeEpsilon`; no `Tick` at 1/120, 1/144 or 1/240); 96% at 60 fps inferred |
+| 5 | G3 Evidence mostly through the standalone player | S1 | 14, 23–29 | callbacks in wrong order (publication side) | inferred (script counts); `TimingContractTests.cs:157-195` verified |
+| 6 | G6 Subsystems never mutation-tested | S1 | 24, 27, 31, 43, 48 | ignore device disconnect; skip invalidation after rebind | verified (mutation-FINDINGS kill table: 211 of 299 not run, at the earlier base e6740a6) |
+| 7 | G7 One user's internal fault stopping other users | S1 | 27, 42 | — (none of the brief's targets; needs its own mutant: stop the user loop on the first throw) | verified (grep: the only test that turns strict mode off, `ExtensionFaultClassificationTests.cs:50`, calls `ExtensionFaults.Report` directly and ticks no user) |
+| 8 | G8 Backend starvation | S1 | 49 | — (needs its own mutant: serve one backend's queue to exhaustion first) | inferred |
+| 9 | G10 Dispatch order across actions and subscribers | S2 | 01, 07, 08, 40 | callbacks in wrong order; dispatch Started twice | per-action order verified via mutation-FINDINGS (P02, P05 killed by `EventTests.Bind_ReceivesEachRequestedEvent_InOrder`); cross-action absence inferred |
+| 10 | G9 Features combined (pause, block, transfer, focus with timed triggers) | S2 | 16, 17, 18, 22, 24, 34, 35, 36, 37 | remove a cancellation reason | inferred |
+| 11 | G12 Per-user memory of built-in stages | S2 | 19, 27 | share modifier state between users | verified for custom stages (`CustomStageSafetyTests.cs:129-185`); built-in absence inferred |
+| 12 | G11 Trace harness: one scenario, four properties | S2 | all; 01, 08, 13, 21, 27 | all of them indirectly | verified (`TraceScenarios.cs:30-33`, `TraceProperties.cs:131-235`; `Harness/Regressions` does not exist) |
+| 13 | G13 Long context-change sequences | S2 | 13, 15, 20, 21, 22 | reverse context priority | inferred |
+| 14 | G14 Rebind, profile and layout changes under use | S2 | 17, 18, 38, 45, 47 | skip invalidation after rebind | verified (E01 killed by `RebindTests.RebindWhileHeld_*`, the only SA case); the rest inferred |
+| 15 | G15 Odd timing and device sequences through the host | S3 | 06, 07, 10, 11, 46 | ignore same-tick releases (host path) | inferred |
+
+G3 ranks below G1, G4, G5 and G2 because it says where evidence is thin, not that a behavior is wrong: it is the
+multiplier on every SA-rated row. G7 and G8 are S1 by consequence (input lost for other players) but rest on
+weaker evidence of absence.
+
+Further gaps outside the top 15, numbered so the scenario index can cite them:
+
+| Gap | Sev | What | Invariants | Owner | Basis |
+|---|---|---|---|---|---|
+| G16 | S3 | Five-step vector composition (W, S, release W, D, release S) checked step by step | INV-MSRC-8 | 05 | inferred |
+| G17 | S3 | A→B→C→A cycles, through actions and through custom triggers | INV-CB-7, AMB-13 | 39 | inferred |
+| G18 | S3 | NaN, infinity or extreme values from a custom modifier, through the host | INV-DEV-11, INV-ISO-5 | 41 | inferred |
+| G19 | S3 | GDScript whole-scenario equivalence (same trace, both surfaces, compare every step) | INV-GD-1 | — (brief "API equivalence") | verified that `GdscriptParityTests.cs:216-276` is per call |
+| G20 | S3 | Long-session clock precision | INV-TIME-14 | timing matrix | inferred |
+| G21 | S2/S3 | Retained resources across repeated setup and teardown | INV-RES-9 | 21, 47 | inferred |
+| G22 | S3 | Touch regions, multitouch and split-screen through the host; XR poses with partial tracking | INV-ISO-4 | 28, 29 | not checked |
+
+## Mutation targets from the brief
+
+None of these was run. "Likely" is my reading of the assertions that exist, not a result.
+
+| Target | Closest existing evidence | Expected outcome today | Gap |
+|---|---|---|---|
+| Ignore every 3rd action | Layouts with three or more actions exist (demo, scenario resources), but few tests assert the third action's state | killed only incidentally, if at all (inferred) | G1 |
+| Drop releases from secondary devices | `TwoInputsOneActionTests` (2), `ApiBoundaryTests.LettingGoOfOneOfTwoHeldKeys_*` (same device) | likely killed for the second pad of a pair; survives for mouse and virtual sources (inferred) | G4 |
+| Reverse context priority | E03 (`>` to `>=` on the block rank) killed by 9 tests; a full reversal was not run | likely killed (inferred, `ContextTests`, `ConsumptionWhileActuatedTests` order two contexts) | G13 for long sequences |
+| Limit active actions to 32 | `SupportedWorkloadTests` asserts 1–2 of 10,000 actions (verified) | likely survives (inferred) | G1 |
+| Dispatch Started twice | `EventTests.Bind_ReceivesEachRequestedEvent_InOrder`, `TraceProperties.LegalTransitions` | likely killed (inferred: P05, the opposite mutant, was killed by the same test) | G10 |
+| Ignore same-tick releases | `RawInputTests.TapWithinOneTick_*`, `RobustnessTests.TwoPressesBetweenTicks_*` (SA) | likely killed on SA; the host intake path is unproven | G15 |
+| Share modifier state between users | `CustomStageSafetyTests.cs:129-185` (custom stages only) | survives for built-in smoothing, integrate and trigger memory (inferred) | G12 |
+| Skip invalidation after rebind | E01 killed by 5 tests (verified in mutation-FINDINGS); rebinding lane (17) not run | killed for the held-rebind path; other rebind paths unknown | G14, G6 |
+| Use previous-step dependency | `ReviewSixTests.AModifierReadingAnotherAction_SeesItAsOfThisStep_*` | likely killed for one ordering pair (inferred) | G10 |
+| Ignore device disconnect | `ReconnectTests`, `DeviceRuntimeTests`, `CorrectnessTests.ReleaseTrigger_DoesNotFire_WhenThePadDisconnects_*`; devices lane (22) not run | likely killed for one held button (inferred) | G4, G6 |
+| Reuse stale user handle | `InputUserLifecycleTests.cs:60-83` compares ids only (verified) | likely survives | G5 |
+| Inclusive↔exclusive timing comparison | Threshold tests at round multiples of 1/60, `TimeEpsilon` untested (verified by grep) | likely survives at the hold and tap boundaries (inferred) | G2 |
+| Remove a cancellation reason | E04 and E24 (reason swaps) killed (verified in mutation-FINDINGS) | killed for Paused, Blocked and Released; `LayoutChanged`, `DeviceLost`, `FocusLost` and `BindingChanged` not checked here | G9 |
+| Callbacks in wrong order | P02 and P05 killed per action; nothing orders actions or subscribers | survives across actions and subscribers (inferred; the order is undocumented, AMB-7) | G10 |
+
+## Owner scenario index
+
+The gaps each owner scenario falls under. "Partly covered" names the strongest existing test.
+
+| Scenario | Gaps | Note |
+|---|---|---|
+| 01 Simultaneous multi-device | G1, G10, G2, G3 | no expected-active set per step anywhere (inferred) |
+| 02 Many-to-one | G4 | |
+| 03 One key, 100 actions | G1 | |
+| 04 32 sources, 128 actions | G1, G4 | |
+| 05 Vector composition | G16 | `CompoundLayoutTests`, `ProcessingTests` for short orders |
+| 06 Press/release twice in one tick | G15 | SA only |
+| 07 Identical timestamps | G15, G10 | none |
+| 08 Reversed registration order | G10, G11 | none (needs a metamorphic transform) |
+| 09 Analog takeover | G4 | `DeviceRuntimeTests.Switching_*` (weak) |
+| 10 Threshold oscillation | G15 | none |
+| 11 OS key repeat 60 s | G15 | one echo event |
+| 12 Mixed value kinds at once | G1 | each kind tested alone |
+| 13 Five-context sandwich | G13 | none |
+| 14 Partial consumption | G3 | `ConsumptionWhileActuatedTests` (SA, strong, inferred) |
+| 15 Equal priorities | G13 | |
+| 16 Held key across a context switch | G9 | one menu case |
+| 17 Live rebind while held | G9, G14 | `RebindTests.RebindWhileHeld_*` (SA) |
+| 18 Hold replaced by tap mid-activation | G9, G14 | none |
+| 19 16 users, one resource | G12 | custom stages only, 2 users |
+| 20 Context change in a callback | G13 | `ContextCoverageTests.cs:307-360` (one change) |
+| 21 Thousands of context ops while held | G13, G11, G21 | none |
+| 22 Disable/enable during input | G9, G13, G14 | single features |
+| 23 FPS | G3, G2 | |
+| 24 Racing | G6, G4, G9 | haptics and devices lanes not run |
+| 25 Flight | G3, G2, G1 | |
+| 26 Fighting | G2 | no ±1 ms boundary tests |
+| 27 Four-player local | G12, G5, G7, G11, G3 | |
+| 28 Mobile | G22, G3 | not checked |
+| 29 XR | G22, G3 | not checked |
+| 30 Pad unplugged, all held | G4 | one held button |
+| 31 New pad reuses an old id | G6 | devices lane not run |
+| 32 Delete user in own callback | G5 | `InputUserLifecycleTests.cs:170-215` (pins undocumented timing) |
+| 33 Create after delete | G5 | |
+| 34 Transfer a held device | G9 | `InputRouteTests.TransferDevice_*` (plain press) |
+| 35 Focus lost between taps | G9 | none |
+| 36 Alt-tab while held | G9 | `RobustnessTests.FocusLoss_*` (final) |
+| 37 Pause in a timed sequence | G9 | none |
+| 38 Bindings edited in dispatch | G14 | `LiveEditTests` (3) |
+| 39 Dependency cycle | G17 | one-step cycles only |
+| 40 Callback re-fires its action | G10 | `ReviewSixTests.AFireActionEvent_*` (strong, inferred) |
+| 41 Custom modifier NaN | G18 | |
+| 42 Custom trigger throws | G7 | `ExtensionFaultClassificationTests` (no host) |
+| 43 Replay with live devices | G6 | `ReplayGuaranteeTests` (final) |
+| 44 Injection handles in any order | — | `InjectionOwnershipTests` (42, strong, inferred) |
+| 45 Bad profile mid-game | G14 | `ProfileTests`, `HostileInputTests` (not under held input) |
+| 46 Duplicate presses, missing releases | G15 | none (AMB-23) |
+| 47 Layout save/load under input | G14, G21 | none |
+| 48 Disconnect during looping haptics | G6 | `HapticHandleLifetimeTests.ADisconnect_*` (2) |
+| 49 Backend starvation | G8 | none |
+
 ## Not checked
 
-- I did not run the suite or any mutant.
+- I did not run the suite or any mutant. Mutation outcomes quoted here come from mutation-FINDINGS, run at e6740a6
+  (an earlier base, draft PR 90), not at 5b41b670.
 - Ratings marked "inferred" come from names and script counts, not from reading the body.
 - I did not open the GDScript-side tests under `Api/` beyond `GdscriptParityTests.cs:216-276`.
 - Rows marked "unknown" were not looked into: INV-ISO-4, INV-TIME-10, INV-CB-8, INV-PUB-7.

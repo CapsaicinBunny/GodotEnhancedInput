@@ -17,6 +17,11 @@ some IDs twice: SRC-1 to SRC-4, TRG-1 and MOD-1 appear in §3.2, §3.4 or §3.5 
 with their section, for example "design.md §3.12 SRC-2". Quotes are short and verbatim. "Owner NN" refers to the
 owner's scenario list in the brief.
 
+**How far to trust the statuses.** DOC rows are verified: I read the cited doc section and the quote is copied
+from it. DOC-IMPLIED rows are inferred by me from the cited rules. UNDOC rows are verified only where a test is
+named with `file:line`; the others come from earlier auditors' findings files and were not re-read. The docs not
+re-read for this page are named in the rows that need them (for example modifiers.md under AMB-21).
+
 ## 1. Action independence (INV-IND)
 
 | ID | Invariant | Source | Status |
