@@ -443,3 +443,5 @@ jobs:
             fi
             cat summary.md
           } >> "$GITHUB_STEP_SUMMARY"
+          # Also in the log, for reading the results without the web page.
+          cat summary.md
