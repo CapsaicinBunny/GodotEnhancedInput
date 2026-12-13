@@ -53,7 +53,9 @@ public readonly struct ResolvedBinding
     // and cannot change the authored one.
     internal ResolvedBinding Snapshot() => this with
     {
-        Modifiers = ReadOnlyCopy.Of(ModifierList), Triggers = ReadOnlyCopy.Of(TriggerList), Groups = ReadOnlyCopy.Of(GroupList),
+        Modifiers = ReadOnlyCopy.Of(ModifierList),
+        Triggers = ReadOnlyCopy.Of(TriggerList),
+        Groups = ReadOnlyCopy.Of(GroupList),
     };
 
     /// <summary>Whether it is used.</summary>

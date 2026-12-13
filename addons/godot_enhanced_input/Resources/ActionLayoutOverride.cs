@@ -98,7 +98,9 @@ public readonly struct ResolvedAction
     // These settings as a public read hands them out: each list copied once, now.
     internal ResolvedAction Snapshot() => this with
     {
-        Modifiers = ReadOnlyCopy.Of(ModifierList), Triggers = ReadOnlyCopy.Of(TriggerList), Events = ReadOnlyCopy.Of(EventList),
+        Modifiers = ReadOnlyCopy.Of(ModifierList),
+        Triggers = ReadOnlyCopy.Of(TriggerList),
+        Events = ReadOnlyCopy.Of(EventList),
     };
 
     /// <summary>How its bindings add up.</summary>
