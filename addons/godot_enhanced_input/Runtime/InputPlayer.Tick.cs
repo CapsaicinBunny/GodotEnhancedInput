@@ -1035,14 +1035,14 @@ internal partial class InputPlayer
                 if (CallbacksSuspended) return;
                 if (!subscription.Active || (subscription.EventMask & flag) == 0) continue;
                 try { subscription.Callback(args); }
-                catch (Exception e) { GD.PushError($"[GodotEnhancedInput] {action} {flag} callback threw: {e}"); }
+                catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Callback, subscription.Callback, $"{flag} callback", e, this, action); }
             }
         }
 
         if (ActionEventRaised != null && !CallbacksSuspended)
         {
             try { ActionEventRaised(args); }
-            catch (Exception e) { GD.PushError($"[GodotEnhancedInput] ActionEventRaised handler threw: {e}"); }
+            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Callback, ActionEventRaised, nameof(ActionEventRaised), e, this, action); }
         }
 
         var signal = ActionSignals.Of(flag) ?? SignalName.ActionCanceled;

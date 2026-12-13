@@ -161,7 +161,7 @@ internal partial class InputPlayer
                         break;
                 }
             }
-            catch (Exception e) { GD.PushError($"[GodotEnhancedInput] Event {effect.EventName} threw: {e}"); }
+            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.EventEffect, effect, "event", e, this); }
         }
         _sequenceMarkers.Clear();
     }

@@ -380,9 +380,13 @@ internal partial class InputPlayer
             // Compared with what was last transmitted, so a slow ramp is sent once it has moved enough.
             if (known && !refresh && !Changed(sent, v)) continue;
             _hapticSent[pair.Key] = v;   // the driver can apply a command before reporting failure
-            output.StartJoypad(pair.Key, Mathf.Clamp(v.X, 0f, 1f), Mathf.Clamp(v.Y, 0f, 1f), hold);
-            if ((v.Z > 0f || v.W > 0f || sent.Z > 0f || sent.W > 0f) && _hapticSent.ContainsKey(pair.Key))
-                output.StartTriggers(pair.Key, Mathf.Clamp(v.Z, 0f, 1f), Mathf.Clamp(v.W, 0f, 1f), hold);
+            try
+            {
+                output.StartJoypad(pair.Key, Mathf.Clamp(v.X, 0f, 1f), Mathf.Clamp(v.Y, 0f, 1f), hold);
+                if ((v.Z > 0f || v.W > 0f || sent.Z > 0f || sent.W > 0f) && _hapticSent.ContainsKey(pair.Key))
+                    output.StartTriggers(pair.Key, Mathf.Clamp(v.Z, 0f, 1f), Mathf.Clamp(v.W, 0f, 1f), hold);
+            }
+            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Output, output, nameof(IHapticsOutput.StartJoypad), e, this); }   // still sent: stopped when it ends
             if (!ReferenceEquals(output, HapticsOutput)) break;
         }
         _hapticStops.Clear();
@@ -405,7 +409,8 @@ internal partial class InputPlayer
             var info = system.GetDevice(pair.Key);
             if (info?.Backend is not { } backend || !info.IsDeviceConnected) continue;
             _customSent[pair.Key] = pair.Value;
-            backend.Rumble(info, pair.Value.X, pair.Value.Y, hold, pair.Value.Z);
+            try { backend.Rumble(info, pair.Value.X, pair.Value.Y, hold, pair.Value.Z); }
+            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Output, backend, nameof(InputBackend.Rumble), e, this); }   // still sent: stopped when it ends
         }
         _customStops.Clear();
         foreach (var id in _customSent.Keys)
@@ -595,7 +600,7 @@ internal partial class InputPlayer
         try { release(); return true; }
         catch (Exception error)
         {
-            GD.PushError($"[GodotEnhancedInput] Failed to release haptic output: {error}");
+            ExtensionFaults.Report(ExtensionSlot.Output, release.Target, "stop", error);   // retried (pending stops)
             return false;
         }
     }
@@ -648,6 +653,14 @@ internal partial class InputPlayer
 
     /// <summary>When the player's vibration or force-feedback strength changes, persistent outputs follow at once.</summary>
     private void ReapplyPersistentOutputs()
+    {
+        try { ReapplyPersistentOutputsCore(); }
+        catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Output, HapticsOutput, nameof(ReapplyPersistentOutputs), e, this); }
+        _appliedVibrationScale = VibrationScale;
+        _appliedForceScale = ForceScale;
+    }
+
+    private void ReapplyPersistentOutputsCore()
     {
         float vibration = VibrationScale, force = ForceScale;
         if (vibration != _appliedVibrationScale && _appliedVibrationScale >= 0f && HapticsOutput is IAdaptiveTriggerOutput triggers)
@@ -757,7 +770,8 @@ internal partial class InputPlayer
             if (!DrivesJoypad(d, system)) continue;
             var info = system?.GetJoypadDevice(d);
             if (info != null && (!info.IsDeviceConnected || !(info.HasLight || (info.HardwareFeatures & ControllerFeatures.Light) != 0))) continue;
-            output.SetJoypadLight(d, color);
+            try { output.SetJoypadLight(d, color); }
+            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Output, output, nameof(IHapticsOutput.SetJoypadLight), e, this); continue; }
             sent++;
         }
         return sent;
@@ -795,7 +809,8 @@ internal partial class InputPlayer
             _triggerResistance[d] = side == TriggerSide.Left ? (scaled, current.Right) : (current.Left, scaled);
             _requestedResistance.TryGetValue(d, out var requested);
             _requestedResistance[d] = side == TriggerSide.Left ? (resistance, requested.Right) : (requested.Left, resistance);
-            output.SetTriggerResistance(d, side, scaled);
+            try { output.SetTriggerResistance(d, side, scaled); }
+            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Output, output, nameof(IAdaptiveTriggerOutput.SetTriggerResistance), e, this); continue; }
             sent++;
         }
         return sent;
@@ -809,7 +824,8 @@ internal partial class InputPlayer
         if (scale <= 0f) return false;
         // −1 is the platform's default strength; scale only when a strength is given or the setting lowers it.
         float a = amplitude < 0f ? (scale < 1f ? scale : -1f) : Mathf.Clamp(amplitude * scale, 0f, 1f);
-        output.VibrateHandheld(milliseconds, a);
+        try { output.VibrateHandheld(milliseconds, a); }
+        catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Output, output, nameof(IHapticsOutput.VibrateHandheld), e, this); return false; }
         return true;
     }
 }

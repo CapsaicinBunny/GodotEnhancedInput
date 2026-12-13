@@ -65,7 +65,7 @@ public static class CustomPayloads
         }
         catch (Exception e)
         {
-            GD.PushWarning($"[GodotEnhancedInput] Reading a custom payload of type \"{typeId}\" failed; the entry is skipped. {e}");
+            ExtensionFaults.Report(ExtensionSlot.Payload, reader, "reader of " + typeId, e);   // the entry is skipped
             return null;
         }
     }
@@ -74,11 +74,18 @@ public static class CustomPayloads
     //  Payloads in JSON (recordings, profiler)
     // ------------------------------------------------------------------
 
+    // A custom payload as JSON; null (left out, reported) when its own code throws.
+    private static JsonNode WriteCustom(ICustomInputPayload custom)
+    {
+        try { return new JsonObject { ["type"] = custom.TypeId, ["data"] = custom.ToJson() }; }
+        catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Payload, custom, nameof(ICustomInputPayload.ToJson), e); return null; }
+    }
+
     /// <summary>A value's payload as JSON: a skeleton or a custom record (null when there is none or it cannot be written).</summary>
     internal static JsonNode Write(object payload) => payload switch
     {
         InputSkeleton skeleton => new JsonObject { ["skeleton"] = skeleton.ToJson() },
-        ICustomInputPayload custom => new JsonObject { ["type"] = custom.TypeId, ["data"] = custom.ToJson() },
+        ICustomInputPayload custom => WriteCustom(custom),
         _ => null,
     };
 

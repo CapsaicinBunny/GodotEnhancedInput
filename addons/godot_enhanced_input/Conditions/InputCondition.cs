@@ -110,7 +110,39 @@ public enum TimeMeasure
 public abstract partial class InputCondition : Resource
 {
     /// <summary>Whether the condition holds.</summary>
+    /// <remarks>
+    /// The plugin asks through <see cref="IsMet"/>: a condition that throws there reads as not met, and so does every
+    /// condition around it (a <see cref="NotCondition"/> of it is not met either); the exception goes to
+    /// <see cref="ExtensionFaults"/> (docs/extensions.md, "Faults").
+    /// </remarks>
     public abstract bool Evaluate(in ConditionContext context);
+
+    [ThreadStatic] private static int _depth;
+    [ThreadStatic] private static bool _faulted;
+
+    /// <summary>
+    /// <see cref="Evaluate(in ConditionContext)"/> as the plugin calls it: a throw makes the outermost condition being
+    /// asked false (fails closed through Not, AllOf and AnyOf alike) and is reported, never passed on.
+    /// </summary>
+    internal bool IsMet(in ConditionContext context)
+    {
+        bool outermost = _depth == 0;
+        if (outermost) _faulted = false;
+        _depth++;
+        bool result;
+        try { result = Evaluate(context); }
+        catch (Exception e)
+        {
+            ExtensionFaults.Report(ExtensionSlot.Condition, this, nameof(Evaluate), e, context.Player, context.Action);
+            _faulted = true;
+            result = false;
+        }
+        finally { _depth--; }
+        if (!outermost) return result && !_faulted;
+        bool faulted = _faulted;
+        _faulted = false;
+        return result && !faulted;
+    }
 
     /// <summary>
     /// Whether the condition holds for a user now (and the action asking, if any): other actions as of the user's last
@@ -120,7 +152,7 @@ public abstract partial class InputCondition : Resource
     public bool Evaluate(InputUser user, EnhancedInputAction action = null)
         => Evaluate(new ConditionContext(InputUser.OpenRuntime(user), action));
 
-    internal bool Evaluate(InputPlayer player, EnhancedInputAction action = null) => Evaluate(new ConditionContext(player, action));
+    internal bool Evaluate(InputPlayer player, EnhancedInputAction action = null) => IsMet(new ConditionContext(player, action));
 
     /// <summary>
     /// True for conditions that read other actions: whoever holds them (a trigger, a modifier) is evaluated at the steps

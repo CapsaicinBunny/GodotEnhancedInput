@@ -44,6 +44,31 @@ class GodotEnhancedInput.EnhancedInput : Godot.Node  // members only
   public void SetDeviceCustom(string deviceType, int index, string control, in GodotEnhancedInput.ActionValue sample)
   public void SetDevicePose(string deviceType, int index, string poseName, in GodotEnhancedInput.InputPose pose)
   public void SetDeviceSkeleton(string deviceType, int index, string name, GodotEnhancedInput.InputSkeleton skeleton)
+sealed class GodotEnhancedInput.ExtensionFault
+  public GodotEnhancedInput.ExtensionSlot Slot { get; }
+  public GodotEnhancedInput.InputUserId User { get; }
+  public System.Exception Exception { get; }
+  public System.Type ExtensionType { get; }
+  public override string ToString()
+  public string Action { get; }
+  public string Member { get; }
+static class GodotEnhancedInput.ExtensionFaults
+  public const int RecentCapacity = 32
+  public static System.Collections.Generic.IReadOnlyList<GodotEnhancedInput.ExtensionFault> Recent { get; }
+  public static event System.Action<GodotEnhancedInput.ExtensionFault> Raised
+  public static long Count { get; }
+  public static void Clear()
+enum GodotEnhancedInput.ExtensionSlot : int
+  Modifier = 0
+  Trigger = 1
+  Condition = 2
+  SequenceNode = 3
+  EventEffect = 4
+  Backend = 5
+  Output = 6
+  Payload = 7
+  Observer = 8
+  Callback = 9
 sealed class GodotEnhancedInput.GodotHapticsOutput : GodotEnhancedInput.IHapticsOutput
   public .ctor()
   public void SetJoypadLight(int device, Godot.Color color)

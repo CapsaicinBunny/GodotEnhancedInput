@@ -23,7 +23,7 @@ public partial class NotCondition : InputCondition
         bool result;
         try
         {
-            result = !Condition.Evaluate(context);
+            result = !Condition.IsMet(context);
         }
         finally
         {

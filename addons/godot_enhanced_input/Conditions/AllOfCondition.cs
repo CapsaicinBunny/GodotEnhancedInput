@@ -63,7 +63,7 @@ internal static class CompositeConditions
     private static bool Any(Array<InputCondition> conditions, in ConditionContext context)
     {
         for (int i = 0; i < conditions.Count; i++)
-            if (conditions[i] != null && conditions[i].Evaluate(context)) return true;
+            if (conditions[i] != null && conditions[i].IsMet(context)) return true;
         return false;
     }
 
@@ -74,7 +74,7 @@ internal static class CompositeConditions
         {
             var condition = conditions[i];
             if (condition == null) continue;
-            if (!condition.Evaluate(context)) return false;
+            if (!condition.IsMet(context)) return false;
             any = true;
         }
         return any;

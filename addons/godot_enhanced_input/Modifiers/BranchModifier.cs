@@ -216,7 +216,7 @@ public partial class BranchModifier : InputModifier
             BranchCondition.ActionOption => Action != null && player.ReadOptionId(Action) == Option,
             BranchCondition.Setting => !string.IsNullOrEmpty(Setting) && player.GetSetting(Setting, 0) != 0,
             BranchCondition.ControlScheme => player.ActiveMode is { } mode && mode.Id == ControlScheme,
-            BranchCondition.Condition => When != null && When.Evaluate(new ConditionContext(player)),
+            BranchCondition.Condition => When != null && When.IsMet(new ConditionContext(player)),
             _ => CaseIndex(player) >= 0,
         };
     }

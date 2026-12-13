@@ -107,12 +107,12 @@ public partial class ConditionTrigger : InputTrigger
         if (CheckAt == ConditionCheck.AtPress)
         {
             if (!actuated) context.Memory.Flag = false;
-            else if (!wasActuated) context.Memory.Flag = condition.Evaluate(new ConditionContext(context.Player, context.Action, context.Delta));
+            else if (!wasActuated) context.Memory.Flag = condition.IsMet(new ConditionContext(context.Player, context.Action, context.Delta));
             holds = context.Memory.Flag;
         }
         else
         {
-            holds = condition.Evaluate(new ConditionContext(context.Player, context.Action, context.Delta));
+            holds = condition.IsMet(new ConditionContext(context.Player, context.Action, context.Delta));
         }
         return holds ? TriggerPhase.Triggered : TriggerPhase.Idle;
     }

@@ -81,7 +81,7 @@ internal partial class InputPlayer
         // the host, and a nested Tick is ignored.
         _dispatching = true;
         try { PromptsChanged?.Invoke(); }
-        catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] a PromptsChanged handler failed: {e}"); }
+        catch (System.Exception e) { ExtensionFaults.Report(ExtensionSlot.Callback, e.TargetSite?.DeclaringType, "PromptsChanged", e, this); }
         finally
         {
             _dispatching = false;

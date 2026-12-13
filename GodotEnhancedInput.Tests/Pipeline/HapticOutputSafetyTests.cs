@@ -39,7 +39,9 @@ public sealed class HapticOutputSafetyTests
             var runtime = WithPad(host);
             var output = new Sink { FailStart = true };
             runtime.HapticsOutput = output;
-            Assert.Throws<InvalidOperationException>(() => runtime.SetForceFeedback(new ForceFeedback { Spring = 0.5f }));
+            ExtensionFaults.Clear();
+            Assert.Equal(0, runtime.SetForceFeedback(new ForceFeedback { Spring = 0.5f }));   // isolated: not counted as sent
+            Assert.Contains(ExtensionFaults.Recent, f => f.Slot == ExtensionSlot.Output && f.Exception is InvalidOperationException);
             Assert.Equal(0.5f, output.Spring);
 
             host.Free();

@@ -122,6 +122,9 @@ internal sealed class SequenceRun
     /// <summary>Whether the run has been set up for the sequence's current shape.</summary>
     public int ShapeVersion = -1;
 
+    /// <summary>A node threw during this step (reported): the run starts over when the step ends.</summary>
+    internal bool Faulted;
+
     // The sequence the run was set up for: every sequence's shape version starts at the same numbers, so the version
     // alone cannot tell a run of another sequence (a Sequence trigger given a different Sequence) from its own.
     internal InputSequence ShapeOwner;

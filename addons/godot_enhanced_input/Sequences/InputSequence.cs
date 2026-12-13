@@ -422,9 +422,38 @@ public partial class InputSequence : Resource
     {
         EnsureIndexed();
         var phase = StepCore(run, context);
+        if (run.Faulted)
+        {
+            // A node of its own threw (reported): the run starts over, as for a new shape; the sequence does not fire.
+            run.Faulted = false;
+            run.ShapeVersion = -1;
+            phase = TriggerPhase.Idle;
+        }
         SteppedOnRuntime?.Invoke(context.Player, run);
         Stepped?.Invoke(context.User, run);
         return phase;
+    }
+
+    // A node that throws is reported and marks the run: Step then starts it over (a half-updated frontier is never kept).
+    private static NodeResult UpdateNode(SequenceRun run, SequenceNode node, in SequenceContext context, NodeRun progress)
+    {
+        try { return node.Update(context, progress); }
+        catch (Exception e)
+        {
+            ExtensionFaults.Report(ExtensionSlot.SequenceNode, node, nameof(SequenceNode.Update), e, context.Player, context.Action);
+            run.Faulted = true;
+            return NodeResult.Waiting;
+        }
+    }
+
+    private static void EnterNode(SequenceRun run, SequenceNode node, in SequenceContext context, NodeRun progress)
+    {
+        try { node.Enter(context, progress); }
+        catch (Exception e)
+        {
+            ExtensionFaults.Report(ExtensionSlot.SequenceNode, node, nameof(SequenceNode.Enter), e, context.Player, context.Action);
+            run.Faulted = true;
+        }
     }
 
     private TriggerPhase StepCore(SequenceRun run, in SequenceContext context)
@@ -450,7 +479,7 @@ public partial class InputSequence : Resource
         else run.Watched = false;
         // Cancel When ends a run under way, and keeps one from starting while it holds (the steps still watch their
         // inputs, so a press made meanwhile is not taken as fresh later).
-        bool canceled = CancelWhen != null && CancelWhen.Evaluate(conditions);
+        bool canceled = CancelWhen != null && CancelWhen.IsMet(conditions);
         if (tolerant && !canceled) RememberEarlyEvents(run, conditions);
         else run.AgesKept = false;   // re-open with an empty buffer, even if there was no active run to break
         if (canceled && run.Started)
@@ -472,8 +501,8 @@ public partial class InputSequence : Resource
                 run.Frontier.RemoveAt(i--);
                 continue;
             }
-            bool allowed = node.Only == null || node.Only.Evaluate(conditions);
-            var result = node.Update(context, progress);   // always updated, so a press is fresh when the guard opens
+            bool allowed = node.Only == null || node.Only.IsMet(conditions);
+            var result = UpdateNode(run, node, context, progress);   // always updated, so a press is fresh when the guard opens
             bool inWindow = !run.Started || !node.HasWindow || progress.Elapsed + Epsilon >= node.MinSeconds;
             if (result == NodeResult.Done && allowed && inWindow && done < 0) done = index;
         }
@@ -509,7 +538,7 @@ public partial class InputSequence : Resource
         {
             int index = run.Frontier[i];
             if (!run.Happened[index]) continue;
-            if (_nodeList[index].Only is { } only && !only.Evaluate(conditions)) continue;
+            if (_nodeList[index].Only is { } only && !only.IsMet(conditions)) continue;
             run.Started = true;
             RunMarkers(run, index, context);
             return Pass(run, index, context, conditions, early) ? TriggerPhase.Triggered : TriggerPhase.Ongoing;
@@ -589,7 +618,7 @@ public partial class InputSequence : Resource
         for (int i = 0; i < _nodeCount; i++)
         {
             run.Ages[i] += conditions.Delta;
-            if (run.Happened[i] && _nodeList[i] is { MinSeconds: <= 0f } step && (step.Only?.Evaluate(conditions) ?? true))
+            if (run.Happened[i] && _nodeList[i] is { MinSeconds: <= 0f } step && (step.Only?.IsMet(conditions) ?? true))
                 run.Ages[i] = 0.0;
         }
     }
@@ -612,7 +641,7 @@ public partial class InputSequence : Resource
             int index = run.Frontier[i];
             if (_nodeList[index] is not PressNode { IsEventStep: true } step || step.MinSeconds > 0f) continue;
             if (run.Ages[index] > ToleranceSeconds + Epsilon) continue;
-            if (step.Only != null && !step.Only.Evaluate(conditions)) continue;
+            if (step.Only != null && !step.Only.IsMet(conditions)) continue;
             return index;
         }
         return -1;
@@ -729,7 +758,7 @@ public partial class InputSequence : Resource
                     for (int m = 0; m < progress.Memories.Length; m++) progress.Memories[m] ??= new ModifierMemory();
                 }
                 for (int m = 0; m < progress.Chain.Length; m++) progress.Memories[m].Reset();
-                node.Enter(context, progress);
+                EnterNode(run, node, context, progress);
                 run.Frontier.Add(index);
                 run.FrontierEntry.Add(p);
             }

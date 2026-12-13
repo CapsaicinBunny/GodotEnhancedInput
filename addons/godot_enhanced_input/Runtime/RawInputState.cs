@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Godot;
@@ -201,7 +202,11 @@ internal sealed partial class RawInputState
         _present.Add(key);
         SetSampleMetadata(key, preserveSequence: false);
         var observer = Observer;
-        if (observer != null) observer.OnChannelSet(key, value, Clock());
+        if (observer != null)
+        {
+            try { observer.OnChannelSet(key, value, Clock()); }
+            catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Observer, observer, nameof(IRawInputObserver.OnChannelSet), e); }
+        }
         // A present backend control already registered its device. A route or backend removal
         // clears presence before it can remove the device from the index.
         if (key.Device >= 0 && key.IsPerDevice && (key.Kind != RawKind.DeviceControl || !presentBefore ||

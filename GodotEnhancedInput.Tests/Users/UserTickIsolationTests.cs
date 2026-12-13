@@ -1,8 +1,9 @@
+using System.Linq;
 using Godot;
 
 namespace GodotEnhancedInput.Tests.Users;
 
-/// <summary>A user whose own trigger or modifier throws in a tick does not keep the other users from ticking.</summary>
+/// <summary>A user whose own trigger or modifier throws in a tick does not keep anyone from ticking: the fault is isolated (ExtensionFaults).</summary>
 [Collection("Godot")]
 public sealed class UserTickIsolationTests
 {
@@ -12,7 +13,7 @@ public sealed class UserTickIsolationTests
     }
 
     [Fact]
-    public void AThrowingTriggerOfOneUser_LetsTheOthersTick_AndIsThrownAfterwards()
+    public void AThrowingTriggerOfOneUser_LetsTheOthersTick_AndIsReported()
     {
         var host = new EnhancedInput { TickMode = TickMode.Manual };
         try
@@ -29,11 +30,20 @@ public sealed class UserTickIsolationTests
             second.Feed(Rig.KeyEvent(Key.Space, true));
             third.Feed(Rig.KeyEvent(Key.Space, true));
 
-            Assert.Throws<StageFailed>(() => host.Tick(Rig.Dt));
+            ExtensionFaults.Clear();
+            host.Tick(Rig.Dt);
+            Assert.False(first.WasTriggered(broken), "the throwing trigger fails closed");
+            Assert.NotEmpty(ExtensionFaults.Recent);   // once per evaluation of the binding (a tick may evaluate it at several steps)
+            Assert.All(ExtensionFaults.Recent, fault =>
+            {
+                Assert.IsType<StageFailed>(fault.Exception);
+                Assert.Equal(ExtensionSlot.Trigger, fault.Slot);
+                Assert.Equal(first.Id, fault.User);
+            });
             Assert.True(second.WasTriggered(jump), "the second user ticked");
             Assert.True(third.WasTriggered(jump), "the third user ticked");
         }
-        finally { host.Free(); }
+        finally { host.Free(); ExtensionFaults.Clear(); }
     }
 
     [Fact]
@@ -55,11 +65,12 @@ public sealed class UserTickIsolationTests
             third.PushContext(Make.Context("c", Make.Bind(jump, Key.Space)));
             third.Feed(Rig.KeyEvent(Key.Space, true));
 
-            var thrown = Assert.Throws<System.AggregateException>(() => host.Tick(Rig.Dt));
-            Assert.Equal(2, thrown.InnerExceptions.Count);
-            Assert.All(thrown.InnerExceptions, e => Assert.IsType<StageFailed>(e));
+            ExtensionFaults.Clear();
+            host.Tick(Rig.Dt);
+            Assert.All(ExtensionFaults.Recent, f => Assert.IsType<StageFailed>(f.Exception));
+            Assert.Equal(new[] { first.Id, second.Id }, ExtensionFaults.Recent.Select(f => f.User).Distinct().OrderBy(id => id == first.Id ? 0 : 1).ToArray());
             Assert.True(third.WasTriggered(jump), "the third user ticked");
         }
-        finally { host.Free(); }
+        finally { host.Free(); ExtensionFaults.Clear(); }
     }
 }

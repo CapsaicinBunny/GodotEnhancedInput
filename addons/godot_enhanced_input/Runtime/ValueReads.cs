@@ -346,8 +346,16 @@ internal static class ScriptValues
         var payload = value.AsCustom<ICustomInputPayload>();
         data["type"] = payload?.TypeId ?? string.Empty;
         data["lanes"] = new Godot.Collections.Array { value.Raw, value.Lane1, value.Lane2, value.Lane3 };
-        data["payload"] = payload != null ? payload.ToVariant() : default;
+        data["payload"] = PayloadVariant(payload);
         return data;
+    }
+
+    // A custom payload for GDScript; nil (reported) when its own code throws.
+    private static Variant PayloadVariant(ICustomInputPayload payload)
+    {
+        if (payload == null) return default;
+        try { return payload.ToVariant(); }
+        catch (System.Exception e) { ExtensionFaults.Report(ExtensionSlot.Payload, payload, nameof(ICustomInputPayload.ToVariant), e); return default; }
     }
 
     /// <summary>A snapshot: phase, value, edges, events, counts and the ordered event log.</summary>

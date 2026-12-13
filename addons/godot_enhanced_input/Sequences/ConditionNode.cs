@@ -13,7 +13,7 @@ public partial class ConditionNode : SequenceNode
 
     /// <inheritdoc/>
     public override NodeResult Update(in SequenceContext context, NodeRun run)
-        => Condition != null && Condition.Evaluate(new ConditionContext(context.Player, context.Action, context.Delta)) ? NodeResult.Done : NodeResult.Waiting;
+        => Condition != null && Condition.IsMet(new ConditionContext(context.Player, context.Action, context.Delta)) ? NodeResult.Done : NodeResult.Waiting;
 
     /// <inheritdoc/>
     public override bool ReadsOtherActions => (Condition != null && Condition.ReadsOtherActions) || base.ReadsOtherActions;

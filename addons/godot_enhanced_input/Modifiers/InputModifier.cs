@@ -304,13 +304,27 @@ public abstract partial class InputModifier : Resource
     /// Applies this modifier if it is <see cref="Enabled"/> (otherwise the value as it is). Call this, not Apply, to run a
     /// modifier from code — another modifier's chain, a tool, a test; override Apply, not this, to write one.
     /// </summary>
-    public Vector4 Run(Vector4 value, in ModifierContext context) => Enabled ? Apply(value, context) : value;
+    /// <remarks>
+    /// A modifier that throws gives zero (no input) for that call and its memory starts afresh; the exception is reported
+    /// to <see cref="ExtensionFaults"/> and never reaches the caller (docs/extensions.md, "Faults").
+    /// </remarks>
+    public Vector4 Run(Vector4 value, in ModifierContext context)
+    {
+        if (!Enabled) return value;
+        try { return Apply(value, context); }
+        catch (Exception e)
+        {
+            ExtensionFaults.Report(ExtensionSlot.Modifier, this, nameof(Apply), e, context.Player);
+            context.Memory?.Reset();
+            return Vector4.Zero;
+        }
+    }
 
     /// <summary>Applies this modifier to a three-component value if it is enabled (W is zero going in and dropped coming out).</summary>
     public Vector3 Run(Vector3 value, in ModifierContext context)
     {
         if (!Enabled) return value;
-        var result = Apply(new Vector4(value.X, value.Y, value.Z, 0f), context);
+        var result = Run(new Vector4(value.X, value.Y, value.Z, 0f), context);
         return new Vector3(result.X, result.Y, result.Z);
     }
 }
