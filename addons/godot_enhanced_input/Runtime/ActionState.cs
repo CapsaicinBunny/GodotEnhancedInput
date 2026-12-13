@@ -249,6 +249,9 @@ internal sealed class ActionState
 
     // The activation (TriggerCount) last used by TryConsumeBufferedTrigger.
     internal ulong ConsumedActivation;
+
+    // The player tick the action last became triggered on (a one-shot of this frame stays triggered to its end).
+    internal ulong TriggeredTick;
     internal bool ToggleOn;
     internal bool TogglePressed;
     internal Vector4 ToggleValue;

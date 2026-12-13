@@ -275,7 +275,7 @@ internal partial class InputPlayer
             }
             if (action.Evaluation == ActionEvaluation.Tracked) finalPhase = tracked ? TriggerPhase.Triggered : TriggerPhase.Idle;
 
-            bool latched = LatchToFrameEnd(state, ref finalPhase, cut, evaluatedThisFrame);
+            bool latched = LatchToFrameEnd(state, list, ref finalPhase, cut, evaluatedThisFrame);
             if (latched) value = state.Value;
             state.InputValue = chosenInput;
             if (!state.ValueContentEquals(value)) state.LastChangeTime = StepClock;
