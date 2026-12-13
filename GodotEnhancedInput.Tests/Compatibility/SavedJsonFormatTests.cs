@@ -22,7 +22,7 @@ public class SavedJsonFormatTests
         var found = new List<(string, string, int)>();
         foreach (var version in ReleasedCompatibilityTests.VersionNames())
         {
-            string file = System.IO.Path.Combine(ReleasedCompatibilityTests.FixturesFolder, version, "json", format.Name + ".json");
+            string file = System.IO.Path.Combine(ReleasedCompatibilityTests.FolderOf(version), "json", format.Name + ".json");
             if (System.IO.File.Exists(file)) found.Add((version, System.IO.File.ReadAllText(file), FormatOf(System.IO.File.ReadAllText(file))));
         }
         if (System.IO.Directory.Exists(FormatFixtures))
@@ -79,7 +79,7 @@ public class SavedJsonFormatTests
         int seen = 0;
         foreach (var entry in SavedJsonFormats.All.Where(e => e.Load != null))
         {
-            string file = System.IO.Path.Combine(ReleasedCompatibilityTests.FixturesFolder, version, "json", entry.Format.Name + ".json");
+            string file = System.IO.Path.Combine(ReleasedCompatibilityTests.FolderOf(version), "json", entry.Format.Name + ".json");
             if (!System.IO.File.Exists(file)) continue;
             seen++;
             string text = System.IO.File.ReadAllText(file);

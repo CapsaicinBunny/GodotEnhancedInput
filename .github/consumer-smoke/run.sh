@@ -17,9 +17,10 @@ rm -rf "$project"
 mkdir -p "$project"
 cp "$here/project.godot" "$here/smoke.tscn" "$here/smoke.gd" "$here/export_presets.cfg" "$project/"
 # The resources the newest captured release saved at run time (scripts by path), loaded by smoke.gd.
-fixtures=$(ls -d "$repo"/GodotEnhancedInput.Tests/Compatibility/Fixtures/*/ | sort -V | tail -1)
+# None before 1.0.0-rc.1, the first release whose files are kept compatible.
 mkdir -p "$project/fixtures"
-cp "$fixtures"resources/*.tres "$project/fixtures/"
+fixtures=$(find "$repo/GodotEnhancedInput.Tests/Compatibility/Fixtures" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+if [[ -n "$fixtures" ]]; then cp "$fixtures"/resources/*.tres "$project/fixtures/"; fi
 cp "$here/CsSmoke.cs.template" "$project/CsSmoke.cs"
 sdk=$(sed -nE 's/.*Sdk="Godot\.NET\.Sdk\/([^"]+)".*/\1/p' "$repo/GodotEnhancedInput.csproj" | sed -n 1p)
 sed "s/GODOT_SDK_VERSION/$sdk/" "$here/ConsumerSmoke.csproj.template" > "$project/ConsumerSmoke.csproj"

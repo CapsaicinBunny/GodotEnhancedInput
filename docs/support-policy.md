@@ -25,12 +25,12 @@ platforms = linux, windows, macos
 - **Platforms**: every test runs on the platforms listed, in CI (macOS on every push to a ready pull request).
 - **Exported games**: each release, and main every week, installs the packaged add-on in a fresh project, exports it
   as a Linux release game and runs the C# and GDScript smoke tests in the exported game, loading the resources the
-  last captured release saved (`.github/consumer-smoke/run.sh`). Mobile and web exports are not tested in CI; see
+  last captured release saved (from rc.1 on) (`.github/consumer-smoke/run.sh`). Mobile and web exports are not tested in CI; see
   [platforms and hardware](platforms-and-hardware.md).
 
 ## Files saved by earlier releases
 
-From 1.0.0-alpha.4 on, files saved by a released version keep loading in every later version:
+From 1.0.0-rc.1 on, files saved by a release keep loading in every later version:
 
 - **Resources and scenes** (actions, contexts, configurations, modifiers, triggers, layouts, sequences, touch
   controls...): every stored property keeps its name, or a renamed property is still read under its old name; a
@@ -59,4 +59,6 @@ When a change fails those tests:
 
 At each release, capture that release's fixtures (`tools/compat/capture-fixtures.sh v<version>`) and commit them.
 
-Versions before 1.0.0-alpha.4 are not covered: they predate the saved formats above and are not captured.
+Files saved by pre-releases (alphas and betas) are not kept compatible: a pre-release may change any saved format
+without a migration. Until rc.1 is captured, the same tests run on files the current code saves, so a property that
+does not load back, or a JSON format that does not write back the same, still fails.

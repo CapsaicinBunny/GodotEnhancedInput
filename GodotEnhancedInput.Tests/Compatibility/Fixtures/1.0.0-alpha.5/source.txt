@@ -1,4 +1,0 @@
-version: 1.0.0-alpha.5
-ref: deb5536
-commit: deb553624271054e7bd26f867c85dbd538d73747
-note: 1.0.0-alpha.5 was never tagged; captured from main at the commit whose plugin.cfg says 1.0.0-alpha.5

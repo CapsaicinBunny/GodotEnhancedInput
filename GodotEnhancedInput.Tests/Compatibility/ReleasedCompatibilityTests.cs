@@ -25,15 +25,37 @@ public partial class ReleasedCompatibilityTests
     /// <summary>Every captured version, oldest first.</summary>
     public static TheoryData<string> Versions() => new(VersionNames());
 
+    /// <summary>
+    /// The name that stands for the code under test: its fixtures are captured into a temporary folder on first use,
+    /// so every check below also runs on what the current code saves (a property that does not load back, a JSON
+    /// format that does not write back the same) before any release is captured.
+    /// </summary>
+    internal const string Current = "current";
+
+    /// <summary>Every captured release, oldest first, then <see cref="Current"/>.</summary>
     internal static List<string> VersionNames()
     {
-        var names = System.IO.Directory.GetDirectories(FixturesFolder).Select(System.IO.Path.GetFileName).ToList();
+        var names = System.IO.Directory.Exists(FixturesFolder)
+            ? System.IO.Directory.GetDirectories(FixturesFolder).Select(System.IO.Path.GetFileName).ToList()
+            : new List<string>();
         names.Sort(StringComparer.Ordinal);
+        names.Add(Current);
         return names;
     }
 
+    private static readonly Lazy<string> CurrentFolder = new(() =>
+    {
+        string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"gei-current-fixtures-{System.Environment.ProcessId}");
+        if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, recursive: true);
+        FixtureCapture.CaptureInto(folder);
+        return folder;
+    });
+
+    /// <summary>The folder holding a version's fixtures.</summary>
+    internal static string FolderOf(string version) => version == Current ? CurrentFolder.Value : System.IO.Path.Combine(FixturesFolder, version);
+
     private static List<SavedSchema.SavedType> ReleasedSchema(string version)
-        => SavedSchema.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(FixturesFolder, version, "schema.txt")));
+        => SavedSchema.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(FolderOf(version), "schema.txt")));
 
     private static Dictionary<string, SavedSchema.SavedType> CurrentSchema()
         => SavedSchema.Read().ToDictionary(t => t.Name);
@@ -223,7 +245,7 @@ public partial class ReleasedCompatibilityTests
 
     private static void LoadEvery(string version, bool byUid)
     {
-        string folder = System.IO.Path.Combine(FixturesFolder, version);
+        string folder = FolderOf(version);
         var schema = ReleasedSchema(version).ToDictionary(t => t.Script);
         var expected = ReadValues(System.IO.Path.Combine(folder, "values.txt"));
         string scratch = $"user://gei_compat/{version}/{(byUid ? "uid" : "path")}";

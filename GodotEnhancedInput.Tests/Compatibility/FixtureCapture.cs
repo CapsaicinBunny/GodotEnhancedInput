@@ -23,7 +23,12 @@ public class FixtureCapture
     public void Capture()
     {
         string folder = System.Environment.GetEnvironmentVariable("GEI_CAPTURE_DIR");
-        if (string.IsNullOrEmpty(folder)) return;
+        if (!string.IsNullOrEmpty(folder)) CaptureInto(folder);
+    }
+
+    /// <summary>Writes the fixtures of the code it runs in into <paramref name="folder"/> (an absolute path).</summary>
+    internal static void CaptureInto(string folder)
+    {
         System.IO.Directory.CreateDirectory(folder);
         System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "schema.txt"), SavedSchema.Write(SavedSchema.Read()));
 

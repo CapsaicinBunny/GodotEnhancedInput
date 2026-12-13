@@ -19,8 +19,7 @@ func _ready() -> void:
 			_finish(false, "the released file %s does not load" % file)
 			return
 	if fixtures == 0:
-		_finish(false, "no released files in res://fixtures")
-		return
+		print("GEI_CONSUMER_SMOKE gdscript: no released files to load yet (they start at 1.0.0-rc.1)")
 	var context = load("user://gei_smoke_context.tres")
 	if context == null:
 		_finish(false, "cannot load the context the C# half saved")

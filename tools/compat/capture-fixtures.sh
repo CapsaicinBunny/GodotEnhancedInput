@@ -3,7 +3,7 @@
 #
 #   tools/compat/capture-fixtures.sh <git ref> [<name>]
 #
-# Checks <git ref> (a release tag, say v1.0.0-alpha.4) out into a temporary worktree, copies the capture code
+# Checks <git ref> (a release tag, say v1.0.0-rc.1) out into a temporary worktree, copies the capture code
 # (GodotEnhancedInput.Tests/Compatibility/SavedSchema.cs and FixtureCapture.cs) from this checkout into it, builds that
 # version's test project, runs FixtureCapture.Capture there, and writes the result to
 # GodotEnhancedInput.Tests/Compatibility/Fixtures/<name> (the ref without a leading "v" by default). Commit the folder:
