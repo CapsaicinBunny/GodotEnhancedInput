@@ -13,7 +13,9 @@ limit is missing from the table below, or when the table states a different valu
 |---|---|---|
 | `RawInputState.MaxQueuedChanges` | 256 | Changes waiting on one channel (one key, axis or button of one device). Past it, each new change replaces the newest waiting one. The channel keeps its latest value, so a flood ends in the state it ended in. Cut-offs (a release forced by a disconnect, say) are never replaced. The count of replaced changes is kept for diagnostics. |
 | `InputPlayer.MaxStepsPerTick` | 128 | Event steps one tick evaluates, one per change that has to be seen on its own. The rest wait for the next tick. Together with the limit above, a stream faster than the tick rate (an 8 kHz device at 60 ticks a second) falls behind by a few ticks at most, not more every tick. |
-| `InputBackend.MaxPendingPosts` | 65,536 | Actions a backend's threads posted that wait for the next poll (a backend can override it). Past it, `Post` returns false and `RefusedPosts` counts the refusal; the host warns once. `PostLatest` replaces a waiting post with the same key and never counts. **A backend must check the result:** a refused release is lost. See "Known gaps" below. |
+| `InputBackend.MaxPendingPosts` | 65,536 | Actions a backend's threads posted that wait for the next poll (a backend can override it). Past it, `Post` returns false and `RefusedPosts` counts the refusal; `PostLatest` replaces a waiting post with the same key and never counts. A refused post may have been a release, so at the next poll the host ends every input of that backend's devices (`InputEndReason.Cleared`; their haptics stop too), warns, and calls the backend's `ReportCurrentState()` to write what is held now. Nothing stays held: a backend that does not override it leaves its controls released until they change. |
+| `InputRecording.DefaultMaxTicks` | 216,000 | Ticks a recording keeps while it is made: an hour at 60 ticks a second (`recording.MaxTicks`, 0 for no limit). Past it the recording keeps what it has and records nothing more: `ReachedLimit` turns true, the user warns once, and it stays the recording until stopped. |
+| `InputRecording.DefaultMaxInputs` | 2,000,000 | Recorded inputs (events, control changes, injections) a recording keeps (`recording.MaxInputs`). Past it, the same as above. |
 | `FrameData.MaxPendingEvents` | 256 | Events of one action that a published frame keeps when nobody reads them (a host ticked by hand, out of the tree). The oldest are dropped (`ActionSnapshot.DroppedEventCount`); counts stay exact. |
 | `InputSource.MaxCompositeDepth` | 8 | How deep composite sources nest. Deeper parts are never read, and the validator reports an error (`SourceTooDeep`). A source that contains itself reads nothing. |
 | `InputBindingLayout.MaxDepth` | 32 | The longest chain of parent layouts followed. A longer chain, or a cycle, stops there. |
@@ -24,14 +26,18 @@ limit is missing from the table below, or when the table states a different valu
 
 Callbacks that tick again from inside a tick are ignored and counted (`ReentrantTicksIgnored`), with a warning once.
 
-## Known gaps
+## Supported workload
 
-These are not limited yet. Each one is a decision still open, not a guarantee:
+No count is refused: actions, bindings, contexts, users and devices have no limit, because refusing one would break a
+game at a size nobody tested. Instead these sizes are supported, and `SupportedWorkloadTests` checks that at each one
+input still works and a tick stays under a coarse half-second bound (it catches a quadratic path, not slowness; the
+benchmarks measure the real cost):
 
-- **A refused backend post can leave a button held.** The host cannot tell a press from a release in an opaque posted
-  action. Options: have the host release every control of a backend that had posts refused, and let it report its
-  state again. Or turn `Post` into typed calls that can be coalesced per control.
-- **Recordings have no size limit.** A recording keeps every tick in memory until it stops. Options: a tick limit that
-  stops the recording (with a reason), or one that keeps only the latest ticks.
-- **Actions, bindings, users and devices have no count limit.** Their cost grows with their number. Benchmarks measure
-  it (see the runtime architecture page), but no count is refused.
+| Workload | Size |
+|---|---|
+| Actions in one context, all bound | 10,000 |
+| Local users, each with its own context | 32 |
+| Active bindings per user | 1,000 (32,000 in all) |
+| Devices from one backend | 256 |
+
+Past these sizes input still works, but the cost has not been measured: run the benchmarks at your size.

@@ -52,6 +52,37 @@ public class WorkloadLimitsTests
     }
 
     [Fact]
+    public void ARecording_StopsGrowingAtItsLimit_AndKeepsWhatItHas()
+    {
+        var jump = Make.Action("jump");
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, Key.Space)));
+        var recording = rig.Player.StartRecording();
+        recording.MaxTicks.Should().Be(InputRecording.DefaultMaxTicks);
+        recording.MaxTicks = 10;
+        for (int i = 0; i < 30; i++) rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
+        recording.Ticks.Count.Should().Be(10);
+        recording.ReachedLimit.Should().BeTrue();
+        rig.Player.IsRecording.Should().BeTrue("it stays the recording until stopped");
+        rig.Player.StopRecording().Should().BeSameAs(recording);
+    }
+
+    [Fact]
+    public void ARecording_StopsGrowingAtItsInputLimit()
+    {
+        var jump = Make.Action("jump");
+        using var rig = new Rig().Add(Make.Context("C", Make.Bind(jump, Key.Space)));
+        var recording = rig.Player.StartRecording();
+        recording.MaxInputs = 100;
+        for (int i = 0; i < 20; i++)
+        {
+            for (int k = 0; k < 10; k++) rig.Press(Key.Space).Release(Key.Space);
+            rig.Tick();
+        }
+        recording.Ticks.Sum(t => t.Inputs.Count).Should().BeLessThanOrEqualTo(100);
+        recording.ReachedLimit.Should().BeTrue();
+    }
+
+    [Fact]
     public void ThePage_StatesEveryLimit_WithTheValueTheCodeUses()
     {
         string page = System.IO.File.ReadAllText(System.IO.Path.Combine(RepoRoot(), "docs", "limits.md"));
@@ -60,7 +91,7 @@ public class WorkloadLimitsTests
         var expected = new Dictionary<string, long>();
         foreach (var type in typeof(InputPlayer).Assembly.GetTypes())
             foreach (var field in type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                if (field.IsLiteral && !field.IsPrivate && field.Name.StartsWith("Max", System.StringComparison.Ordinal) && field.FieldType == typeof(int)
+                if (field.IsLiteral && !field.IsPrivate && (field.Name.StartsWith("Max", System.StringComparison.Ordinal) || field.Name.StartsWith("DefaultMax", System.StringComparison.Ordinal)) && field.FieldType == typeof(int)
                     && type.Namespace == "GodotEnhancedInput" && !type.Name.Contains('<'))
                     expected[$"{type.Name}.{field.Name}"] = (int)field.GetRawConstantValue();
         expected["InputBackend.MaxPendingPosts"] = 65_536;   // a virtual property, not a constant: its default

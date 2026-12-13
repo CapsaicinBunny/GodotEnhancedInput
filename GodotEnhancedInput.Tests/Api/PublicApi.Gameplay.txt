@@ -1597,8 +1597,13 @@ sealed class GodotEnhancedInput.InputRecording
   public Godot.Error Save(string path)
   public System.Collections.Generic.Dictionary<int, GodotEnhancedInput.ControllerFamily> Pads { get; }
   public System.Collections.Generic.Dictionary<int, GodotEnhancedInput.ControllerFamily> XRControllers { get; }
+  public bool ReachedLimit { get; }
+  public const int DefaultMaxInputs = 2000000
+  public const int DefaultMaxTicks = 216000
   public const int FormatVersion = 3
   public double Duration { get; }
+  public int MaxInputs { get; set; }
+  public int MaxTicks { get; set; }
   public static GodotEnhancedInput.InputRecording FromJson(string text)
   public static GodotEnhancedInput.InputRecording Load(string path)
   public string Notes { get; set; }

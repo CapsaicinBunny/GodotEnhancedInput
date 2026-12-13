@@ -318,6 +318,22 @@ public partial class EnhancedInput
 
     private readonly List<InputBackend> _pollingBackends = new();
 
+    // Posts were refused (MaxPendingPosts): one may have been a release, and an opaque posted action cannot say. Every
+    // input of the backend's devices ends, so nothing stays held, and the backend is asked to report what is held now.
+    private void RecoverFromRefusedPosts(InputBackend backend)
+    {
+        GD.PushWarning($"[GodotEnhancedInput] backend {backend.Name}: posts were refused (MaxPendingPosts), so its devices' input was released; it reports its state again.");
+        foreach (var device in _devices.ToArray())
+        {
+            if (device.Backend != backend || !device.IsDeviceConnected) continue;
+            var targets = new List<UserState>();
+            if (HasUsers) DeviceTargets(device, targets);
+            foreach (var state in targets) CutOff(state, device, InputEndReason.Cleared);
+        }
+        try { backend.ReportCurrentState(); }
+        catch (Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed to report its state: {e}"); }
+    }
+
     private void PollBackends(double delta)
     {
         if (_backends.Count == 0 || _pollingBackends.Count > 0) return;
@@ -329,6 +345,13 @@ public partial class EnhancedInput
                 if (!_backends.Contains(backend)) continue;
                 backend.RunPosted();   // what its own threads handed over, on this thread, just before it polls
                 if (!_backends.Contains(backend)) continue;
+                long refused = backend.RefusedPostCount;
+                if (refused != backend.RefusedPostsHandled)
+                {
+                    backend.RefusedPostsHandled = refused;
+                    RecoverFromRefusedPosts(backend);
+                    if (!_backends.Contains(backend)) continue;
+                }
                 try { backend.Poll(delta); }
                 catch (Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed: {e}"); }
             }

@@ -38,6 +38,28 @@ public abstract class InputBackend
     /// <summary>Called every tick before the users are evaluated: read the hardware and write control values.</summary>
     public virtual void Poll(double delta) { }
 
+    /// <summary>
+    /// Called on the main thread, before <see cref="Poll"/>, after <see cref="MaxPendingPosts"/> refused posts. A refused
+    /// post may have been a release, so the host has already ended every input of this backend's devices
+    /// (<see cref="InputEndReason.Cleared"/>), and they read as released: nothing stays held. Write every control's
+    /// current value here (or in the next <see cref="Poll"/>) so what is still held is pressed again. The default does
+    /// nothing, which leaves held controls released until they change.
+    /// </summary>
+    [ApiTier(ApiTier.Extension)]
+    public virtual void ReportCurrentState() { }
+
+    // The refused posts the host has dealt with (main thread only).
+    internal long RefusedPostsHandled;
+
+    // Refused posts so far in this attachment (any thread).
+    internal long RefusedPostCount
+    {
+        get
+        {
+            lock (_postLock) return _refusedPosts;
+        }
+    }
+
     // Work handed over by the backend's own threads. Posting is open only while the backend is attached, and the lock
     // makes opening, posting and dropping one at a time: a thread that posts just as the backend is removed either gets
     // in before the drop (and is dropped with the rest) or finds posting closed. Each attachment is its own object
@@ -170,6 +192,7 @@ public abstract class InputBackend
             _warnedBacklog = false;
             _warnedRefused = false;
             _refusedPosts = 0;
+            RefusedPostsHandled = 0;
         }
     }
 
