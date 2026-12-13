@@ -91,16 +91,16 @@ public enum ControllerFeatures
 public static class ControllerDetection
 {
     /// <summary>USB vendor id of Sony.</summary>
-    public const int VendorSony = 0x054C;
+    internal const int VendorSony = 0x054C;
     /// <summary>USB vendor id of Microsoft.</summary>
-    public const int VendorMicrosoft = 0x045E;
+    internal const int VendorMicrosoft = 0x045E;
     /// <summary>USB vendor id of Nintendo.</summary>
-    public const int VendorNintendo = 0x057E;
+    internal const int VendorNintendo = 0x057E;
     /// <summary>USB vendor id of Valve.</summary>
-    public const int VendorValve = 0x28DE;
+    internal const int VendorValve = 0x28DE;
 
     /// <summary>Reads a connected joypad's USB vendor and product ids (0 when the platform does not say).</summary>
-    public static (int Vendor, int Product) ReadIds(int device)
+    internal static (int Vendor, int Product) ReadIds(int device)
     {
         var facts = JoypadFacts.Read(device);
         return (facts.Vendor, facts.Product);
@@ -133,7 +133,7 @@ public static class ControllerDetection
     /// The family of a pad from its USB vendor and product ids alone, or <see cref="ControllerFamily.Unknown"/>
     /// when the ids are not in the table. Cable and Bluetooth variants of one pad map to the same family.
     /// </summary>
-    public static ControllerFamily FromIds(int vendor, int product) => vendor switch
+    internal static ControllerFamily FromIds(int vendor, int product) => vendor switch
     {
         VendorValve => product switch
         {
@@ -174,7 +174,7 @@ public static class ControllerDetection
     /// digits: bus, name checksum, vendor, 0, product, 0, version, driver). False when the GUID does
     /// not carry ids (other formats, or devices that report none).
     /// </summary>
-    public static bool TryParseGuid(string guid, out int bus, out int vendor, out int product)
+    internal static bool TryParseGuid(string guid, out int bus, out int vendor, out int product)
     {
         bus = vendor = product = 0;
         if (guid == null || guid.Length != 32) return false;
@@ -193,7 +193,7 @@ public static class ControllerDetection
     /// (so a DualSense or an Xbox Series pad is the same model on a cable and over Bluetooth), else
     /// "vendor:product", else the GUID itself. Pads of one model without serial numbers cannot be told apart.
     /// </summary>
-    public static string ModelKey(string guid, int vendor, int product)
+    internal static string ModelKey(string guid, int vendor, int product)
     {
         if (vendor == 0 && !TryParseGuid(guid, out _, out vendor, out product)) return guid ?? string.Empty;
         var family = FromIds(vendor, product);

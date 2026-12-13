@@ -34,19 +34,19 @@ public partial class EnhancedInputDock
     private void ShowLimit(ActionBinding binding)
     {
         if (_limitRow == null) return;
-        var set = binding?.Controllers ?? ControllerTypes.None;
-        _limitRow.Visible = set != ControllerTypes.None;
-        if (set == ControllerTypes.None) return;
-        _limitText.Text = $"{ControllerTypeSets.Describe(set)} controllers only";
-        _limitText.TooltipText = $"This mapping reads only {ControllerTypeSets.Describe(set)} pads, and its prompts show only for them: another make's "
+        var set = binding?.Controllers ?? ControllerFamilies.None;
+        _limitRow.Visible = set != ControllerFamilies.None;
+        if (set == ControllerFamilies.None) return;
+        _limitText.Text = $"{ControllerBrands.Describe(set)} controllers only";
+        _limitText.TooltipText = $"This mapping reads only {ControllerBrands.Describe(set)} pads, and its prompts show only for them: another make's "
                                  + "mapping can put a different action on the same button. Set by choosing the input under that make in the input list.";
     }
 
     private void ClearControllers()
     {
         var binding = SelectedBinding();
-        if (binding == null || binding.Controllers == ControllerTypes.None) return;
-        Change("Set mapping controllers", binding, ActionBinding.PropertyName.Controllers, (int)ControllerTypes.None);
+        if (binding == null || binding.Controllers == ControllerFamilies.None) return;
+        Change("Set mapping controllers", binding, ActionBinding.PropertyName.Controllers, (int)ControllerFamilies.None);
         SetStatus($"{binding.Action?.Name ?? "binding"}: any controller");
     }
 
@@ -55,15 +55,15 @@ public partial class EnhancedInputDock
     {
         var preview = GlyphStyle();
         if (preview == null) return null;
-        return ControllerTypeSets.StyleOf(binding?.Controllers ?? ControllerTypes.None) ?? preview;
+        return ControllerBrands.StyleOf(binding?.Controllers ?? ControllerFamilies.None) ?? preview;
     }
 
     /// <summary>The mapping tree's tag for a mapping limited to some controllers ("PlayStation"), or null.</summary>
     private static string ControllersTag(ActionBinding binding)
     {
-        var set = binding?.Controllers ?? ControllerTypes.None;
-        if (set == ControllerTypes.None) return null;
-        string text = ControllerTypeSets.Describe(set);
+        var set = binding?.Controllers ?? ControllerFamilies.None;
+        if (set == ControllerFamilies.None) return null;
+        string text = ControllerBrands.Describe(set);
         if (text.Length <= 24) return text;
         var names = text.Split(", ");
         return $"{names[0]} +{names.Length - 1}";   // "Xbox +3": the full list is in the inspector
@@ -75,10 +75,10 @@ public partial class EnhancedInputDock
     /// </summary>
     private string ListenNote(ActionBinding binding, InputEvent @event)
     {
-        if (binding == null || binding.Controllers == ControllerTypes.None || @event is not (InputEventJoypadButton or InputEventJoypadMotion)) return string.Empty;
+        if (binding == null || binding.Controllers == ControllerFamilies.None || @event is not (InputEventJoypadButton or InputEventJoypadMotion)) return string.Empty;
         var family = ControllerDetection.Detect(@event.Device);
-        if (ControllerTypeSets.Allows(binding.Controllers, family)) return string.Empty;
-        return $"  ·  pressed on a {ControllerDetection.DisplayName(family)}: taken by position for {ControllerTypeSets.Describe(binding.Controllers)}";
+        if (ControllerBrands.Allows(binding.Controllers, family)) return string.Empty;
+        return $"  ·  pressed on a {ControllerDetection.DisplayName(family)}: taken by position for {ControllerBrands.Describe(binding.Controllers)}";
     }
 }
 #endif

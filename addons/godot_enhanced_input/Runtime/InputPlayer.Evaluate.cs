@@ -434,7 +434,7 @@ internal partial class InputPlayer : IChannelMask
     private void EndBindingRead()
     {
         _readEntry = null;
-        _readControllers = ControllerTypes.None;
+        _readControllers = ControllerFamilies.None;
         _readKeys = null;
     }
 
@@ -645,7 +645,7 @@ internal partial class InputPlayer : IChannelMask
         {
             var limited = _limitedConsumption[i];
             if (limited.Rank >= entry.Rank || (limited.Key != key && limited.Key != wildcard)) continue;
-            if (ControllerTypeSets.Allows(limited.Controllers, ControllerFamilyOf(key))) return limited.Rank;
+            if (ControllerBrands.Allows(limited.Controllers, ControllerFamilyOf(key))) return limited.Rank;
         }
         return -1;
     }
@@ -656,7 +656,7 @@ internal partial class InputPlayer : IChannelMask
     private ControllerFamily ControllerFamilyOf(in SourceKey key) => key.IsJoypad ? PadFamily(key.Device) : XRFamily(key.Device);
 
     /// <summary>A channel consumed by a mapping limited to some controllers.</summary>
-    private readonly record struct LimitedConsumption(SourceKey Key, int Rank, ControllerTypes Controllers);
+    private readonly record struct LimitedConsumption(SourceKey Key, int Rank, ControllerFamilies Controllers);
 
     /// <summary>
     /// Runs a modifier chain on a numeric value, in order, skipping the modifiers that do not support the action's kind
@@ -729,9 +729,9 @@ internal partial class InputPlayer : IChannelMask
     /// </summary>
     private bool OtherController(in SourceKey key)
     {
-        if (_readControllers == ControllerTypes.None || key.Device < 0) return false;
-        if (key.IsJoypad) return !ControllerTypeSets.Allows(_readControllers, PadFamily(key.Device));
-        if (IsXRKey(key)) return !ControllerTypeSets.Allows(_readControllers, XRFamily(key.Device));
+        if (_readControllers == ControllerFamilies.None || key.Device < 0) return false;
+        if (key.IsJoypad) return !ControllerBrands.Allows(_readControllers, PadFamily(key.Device));
+        if (IsXRKey(key)) return !ControllerBrands.Allows(_readControllers, XRFamily(key.Device));
         return false;
     }
 

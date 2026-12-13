@@ -1,4 +1,7 @@
 readonly struct GodotEnhancedInput.ActionValue : System.IEquatable<GodotEnhancedInput.ActionValue>  // members only
+  public .ctor(GodotEnhancedInput.ActionValueKind kind, Godot.Vector3 raw)
+  public .ctor(GodotEnhancedInput.ActionValueKind kind, Godot.Vector4 raw)
+  public .ctor(GodotEnhancedInput.ActionValueKind kind, Godot.Vector4 raw, Godot.Vector4 lane1, Godot.Vector4 lane2, Godot.Vector4 lane3, GodotEnhancedInput.ActionValueFlags flags, GodotEnhancedInput.ContactPhase phase = 0, GodotEnhancedInput.InputSampleInfo sample = null, object payload = null)
   public static Godot.Quaternion ToQuaternion(Godot.Vector4 raw)
   public static Godot.Vector3 Shape(GodotEnhancedInput.ActionValueKind kind, Godot.Vector3 raw)
   public static Godot.Vector4 FromQuaternion(Godot.Quaternion q)
@@ -30,6 +33,17 @@ static class GodotEnhancedInput.CustomPayloads
   public static bool IsRegistered(string typeId)
   public static bool Unregister(string typeId)
   public static void Register(string typeId, System.Func<System.Text.Json.Nodes.JsonNode, GodotEnhancedInput.ICustomInputPayload> reader)
+class GodotEnhancedInput.EnhancedInput : Godot.Node  // members only
+  public bool notify_joypad_connection(int device, bool connected, string guid, string serial, string name)
+  public bool set_device_control(string device_type, int index, string control, Godot.Variant value)
+  public bool set_device_pose(string device_type, int index, string pose_name, Godot.Collections.Dictionary pose)
+  public void NotifyJoypadConnection(int device, bool connected, string guid = null)
+  public void NotifyJoypadConnection(int device, bool connected, string guid, string serial, string name)
+  public void SetDeviceControl(string deviceType, int index, string control, Godot.Vector3 value)
+  public void SetDeviceControl(string deviceType, int index, string control, Godot.Vector4 value)
+  public void SetDeviceCustom(string deviceType, int index, string control, in GodotEnhancedInput.ActionValue sample)
+  public void SetDevicePose(string deviceType, int index, string poseName, in GodotEnhancedInput.InputPose pose)
+  public void SetDeviceSkeleton(string deviceType, int index, string name, GodotEnhancedInput.InputSkeleton skeleton)
 sealed class GodotEnhancedInput.GodotHapticsOutput : GodotEnhancedInput.IHapticsOutput
   public .ctor()
   public void SetJoypadLight(int device, Godot.Color color)
@@ -38,8 +52,6 @@ sealed class GodotEnhancedInput.GodotHapticsOutput : GodotEnhancedInput.IHaptics
   public void VibrateHandheld(int milliseconds, float amplitude)
 interface GodotEnhancedInput.IAdaptiveTriggerOutput
   public void SetTriggerResistance(int device, GodotEnhancedInput.TriggerSide side, GodotEnhancedInput.TriggerResistance resistance)
-interface GodotEnhancedInput.IChannelMask
-  public bool IsMasked(in GodotEnhancedInput.SourceKey exactKey)
 interface GodotEnhancedInput.ICustomInputPayload
   public Godot.Variant ToVariant()
   public System.Text.Json.Nodes.JsonNode ToJson()
@@ -66,18 +78,6 @@ interface GodotEnhancedInput.IHapticsOutput
   public void StartJoypad(int device, float weak, float strong, float seconds)
   public void StopJoypad(int device)
   public void VibrateHandheld(int milliseconds, float amplitude)
-interface GodotEnhancedInput.ISourceReader
-  public Godot.Vector2 ReadStick(Godot.JoyAxis x, Godot.JoyAxis y, int device)
-  public Godot.Vector4 Read(in GodotEnhancedInput.SourceKey key)
-  public default System.Collections.Generic.IReadOnlyList<int> DevicesWith(GodotEnhancedInput.RawKind kind)
-  public default bool IsPresent(in GodotEnhancedInput.SourceKey key)
-  public default bool IsTracked(in GodotEnhancedInput.SourceKey key)
-  public default bool WasCanceled(in GodotEnhancedInput.SourceKey key, out GodotEnhancedInput.InputEndReason reason)
-  public default object PayloadOf(in GodotEnhancedInput.SourceKey key)
-  public default uint SequenceOf(in GodotEnhancedInput.SourceKey key)
-  public default ulong Frame { get; }
-  public default ulong PressOrder(in GodotEnhancedInput.SourceKey key)
-  public default ulong StampOf(in GodotEnhancedInput.SourceKey key)
 abstract class GodotEnhancedInput.InputBackend
   protected .ctor()
   protected GodotEnhancedInput.BackendAttachment Attachment { get; }
@@ -106,7 +106,7 @@ abstract class GodotEnhancedInput.InputBackend
   protected void SetTrackedControl(string deviceType, int index, string control, Godot.Quaternion value)
   protected void SetTrackedControl(string deviceType, int index, string control, Godot.Vector3 value)
   protected void SetTrackedControl(string deviceType, int index, string control, Godot.Vector4 value)
-  public GodotEnhancedInput.EnhancedInput System { get; }
+  public GodotEnhancedInput.EnhancedInput Host { get; }
   public abstract string Name { get; }
   public virtual GodotEnhancedInput.InputDeviceLayout DescribeDevice(GodotEnhancedInput.InputDeviceInfo device)
   public virtual bool HandleEvent(Godot.InputEvent event)
@@ -157,10 +157,6 @@ abstract class GodotEnhancedInput.InputModifier : Godot.Resource
   public virtual bool ReadsOtherActions { get; }
   public virtual bool TreatsAsRotation(GodotEnhancedInput.ValueField field)
   public virtual bool WorksOnRotations { get; }
-class GodotEnhancedInput.InputSource : Godot.Resource  // members only
-  public Godot.Vector4 Read(GodotEnhancedInput.ISourceReader reader)
-  public GodotEnhancedInput.ActionValue ReadSample(GodotEnhancedInput.ISourceReader reader, GodotEnhancedInput.ActionValueKind kind, GodotEnhancedInput.StructuredReadMemory memory)
-  public void CollectKeys(System.Collections.Generic.List<GodotEnhancedInput.SourceKey> keys)
 abstract class GodotEnhancedInput.InputTrigger : Godot.Resource
   protected .ctor()
   protected abstract GodotEnhancedInput.TriggerPhase Update(in GodotEnhancedInput.TriggerContext context, bool actuated, bool wasActuated)
@@ -200,7 +196,6 @@ readonly struct GodotEnhancedInput.ModifierContext
   public double GetSetting(string name, double fallback = 0)
 sealed class GodotEnhancedInput.ModifierMemory
   public .ctor()
-  public GodotEnhancedInput.ModifierMemory Copy()
   public T GetCustom<T>() where T : class, new()
   public bool TryGetCustom<T>(out T state) where T : class
   public void Reset()
@@ -209,49 +204,11 @@ enum GodotEnhancedInput.NodeResult : int
   Done = 1
 sealed class GodotEnhancedInput.NodeRun
   public .ctor()
-  public GodotEnhancedInput.ModifierMemory[] Memories
-  public GodotEnhancedInput.ModifierNode[] Chain
-  public GodotEnhancedInput.TriggerMemory[] TriggerMemories
+  public T GetCustom<T>() where T : class, new()
   public bool Armed
-  public bool HasLast
-  public bool WasDown
+  public bool TryGetCustom<T>(out T state) where T : class
   public double Elapsed
-  public double LastAngle
-  public double Peak
-  public double Swept
   public double Timer
-  public double[] PartTimes
-  public readonly System.Collections.Generic.List<int> Markers
-  public void Fresh()
-  public void Reset(int parts)
-enum GodotEnhancedInput.RawKind : int
-  PhysicalKey = 0
-  LogicalKey = 1
-  KeyLabel = 2
-  MouseButton = 3
-  MouseMotion = 4
-  MousePosition = 5
-  JoyButton = 6
-  JoyAxis = 7
-  InputMapAction = 8
-  Virtual = 9
-  TouchPressed = 10
-  TouchPosition = 11
-  TouchDrag = 12
-  MouseWheel = 13
-  Gesture = 14
-  PenPressure = 15
-  PenTilt = 16
-  PenEraser = 17
-  Motion = 18
-  DeviceControl = 19
-  JoyTouchpad = 20
-  TouchPressure = 21
-  TouchVelocity = 22
-  TouchCount = 23
-  PointerRayOrigin = 24
-  PointerRayDirection = 25
-  MouseScreenMotion = 26
 readonly struct GodotEnhancedInput.SequenceContext
   public .ctor(GodotEnhancedInput.EnhancedInputAction action, double delta)
   public GodotEnhancedInput.ActionEvents GetEvents(GodotEnhancedInput.EnhancedInputAction action)
@@ -267,11 +224,6 @@ readonly struct GodotEnhancedInput.SequenceContext
 abstract class GodotEnhancedInput.SequenceNode : Godot.Resource
   protected .ctor()
   protected static Godot.Vector4 Modify(in GodotEnhancedInput.SequenceContext context, GodotEnhancedInput.NodeRun run, Godot.Vector4 value, GodotEnhancedInput.ActionValueKind kind, GodotEnhancedInput.ValueNature nature = 0)
-  protected static GodotEnhancedInput.ActionValueKind KindOf(GodotEnhancedInput.InputSource source)
-  protected static GodotEnhancedInput.ActionValueKind KindOf(GodotEnhancedInput.InputSource source, Godot.Vector4 sample)
-  protected static bool IsStructured(GodotEnhancedInput.EnhancedInputAction action)
-  protected static bool IsStructured(GodotEnhancedInput.InputSource source)
-  protected static float PushOf(Godot.Vector4 value)
   protected static string NameOf(GodotEnhancedInput.EnhancedInputAction action)
   protected static string NameOf(GodotEnhancedInput.InputSource source)
   public Godot.Vector2 GraphPosition { get; set; }
@@ -282,55 +234,10 @@ abstract class GodotEnhancedInput.SequenceNode : Godot.Resource
   public float MinSeconds { get; set; }
   public int Id { get; set; }
   public override void _ValidateProperty(Godot.Collections.Dictionary property)
-  public virtual GodotEnhancedInput.ActionValueKind? StepValueKind { get; }
   public virtual bool HasWindow { get; }
-  public virtual bool IsInstant { get; }
-  public virtual bool IsStep { get; }
   public virtual bool ReadsOtherActions { get; }
-  public virtual bool ReadsUnsupportedValue { get; }
-  public virtual bool TakesValue { get; }
-  public virtual int Parts { get; }
   public virtual void CollectActions(System.Collections.Generic.List<GodotEnhancedInput.EnhancedInputAction> into)
   public virtual void Enter(in GodotEnhancedInput.SequenceContext context, GodotEnhancedInput.NodeRun run)
-readonly record struct GodotEnhancedInput.SourceKey : System.IEquatable<GodotEnhancedInput.SourceKey>
-  public .ctor(GodotEnhancedInput.RawKind Kind, long Code, int Device, string Name)
-  public Godot.Key KeyCode { get; }
-  public Godot.KeyLocation KeySide { get; }
-  public GodotEnhancedInput.RawKind Kind { get; init; }
-  public GodotEnhancedInput.SourceKey WithSide(Godot.KeyLocation side)
-  public GodotEnhancedInput.SourceKey WithoutDevice()
-  public GodotEnhancedInput.SourceKey WithoutSide()
-  public bool IsJoypad { get; }
-  public bool IsKey { get; }
-  public bool IsPerDevice { get; }
-  public bool IsTouch { get; }
-  public const int AnyDevice = -1
-  public const int Handheld = -2
-  public int Device { get; init; }
-  public long Code { get; init; }
-  public override string ToString()
-  public static GodotEnhancedInput.SourceKey ForDeviceControl(string deviceType, string control, int device = -1)
-  public static GodotEnhancedInput.SourceKey ForGesture(GodotEnhancedInput.GestureChannel channel)
-  public static GodotEnhancedInput.SourceKey ForInputMapAction(string action)
-  public static GodotEnhancedInput.SourceKey ForJoyAxis(Godot.JoyAxis axis, int device = -1)
-  public static GodotEnhancedInput.SourceKey ForJoyButton(Godot.JoyButton button, int device = -1)
-  public static GodotEnhancedInput.SourceKey ForKey(Godot.Key key, GodotEnhancedInput.KeyMatch match = 0, Godot.KeyLocation side = 0)
-  public static GodotEnhancedInput.SourceKey ForMotion(GodotEnhancedInput.MotionSensor sensor, int device = -2)
-  public static GodotEnhancedInput.SourceKey ForMouseButton(Godot.MouseButton button)
-  public static GodotEnhancedInput.SourceKey ForPen(GodotEnhancedInput.PenChannel channel)
-  public static GodotEnhancedInput.SourceKey ForPointerRay(bool direction, long pointer = 0)
-  public static GodotEnhancedInput.SourceKey ForTouch(GodotEnhancedInput.TouchChannel channel, int finger = -1)
-  public static GodotEnhancedInput.SourceKey ForTouchpad(GodotEnhancedInput.TouchpadChannel channel, int device = -1, int touchpad = 0)
-  public static GodotEnhancedInput.SourceKey ForVirtual(string name)
-  public static GodotEnhancedInput.SourceKey MouseMotion { get; }
-  public static GodotEnhancedInput.SourceKey MousePosition { get; }
-  public static GodotEnhancedInput.SourceKey MouseScreenMotion { get; }
-  public static GodotEnhancedInput.SourceKey MouseWheel { get; }
-  public string Name { get; init; }
-sealed class GodotEnhancedInput.StructuredReadMemory
-  public .ctor()
-  public string Incoherence { get; }
-  public void Reset()
 readonly struct GodotEnhancedInput.TriggerContext
   public .ctor(Godot.Vector3 value, GodotEnhancedInput.ActionValueKind kind, double delta, GodotEnhancedInput.TriggerMemory memory)
   public .ctor(Godot.Vector4 value, GodotEnhancedInput.ActionValueKind kind, double delta, GodotEnhancedInput.TriggerMemory memory, GodotEnhancedInput.EnhancedInputAction action = null)

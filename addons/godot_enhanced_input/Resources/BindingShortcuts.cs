@@ -121,7 +121,7 @@ public partial class ActionBinding
     public ActionBinding Released() => With(new ReleasedTrigger());
 
     /// <summary>Fires after the input is held for <paramref name="seconds"/> (<see cref="HoldTrigger"/>).</summary>
-    public ActionBinding Hold(float seconds = 0.5f, bool once = false) => With(new HoldTrigger { HoldSeconds = seconds, OneShot = once });
+    public ActionBinding Hold(float seconds = 0.5f, bool oneShot = false) => With(new HoldTrigger { HoldSeconds = seconds, OneShot = oneShot });
 
     /// <summary>
     /// Fires on a release within <paramref name="seconds"/> of the press (<see cref="TapTrigger"/>); with

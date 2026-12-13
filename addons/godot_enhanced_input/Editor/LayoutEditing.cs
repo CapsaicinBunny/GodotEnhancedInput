@@ -92,7 +92,7 @@ internal static class LayoutSnapshot
             actions.Add(new Dictionary
             {
                 ["o"] = a, ["id"] = a.ActionId, ["fields"] = (int)a.Fields, ["accumulation"] = (int)a.Accumulation,
-                ["modifiers"] = new Array<InputModifier>(a.Modifiers), ["triggers"] = new Array<InputTrigger>(a.Triggers), ["events"] = new Array<ActionEvent>(a.Events),
+                ["modifiers"] = new Array<InputModifier>(a.Modifiers), ["triggers"] = new Array<InputTrigger>(a.Triggers), ["events"] = new Array<ActionEventEffect>(a.Events),
             });
         }
         return new Dictionary
@@ -129,7 +129,7 @@ internal static class LayoutSnapshot
                 o.Enabled = d["enabled"].AsBool();
                 o.PromptGlyph = d["glyph"].As<Texture2D>();
                 if (d.ContainsKey("groups")) o.Groups = d["groups"].AsStringArray();
-                if (d.ContainsKey("controllers")) o.Controllers = (ControllerTypes)d["controllers"].AsInt32();
+                if (d.ContainsKey("controllers")) o.Controllers = (ControllerFamilies)d["controllers"].AsInt32();
                 if (d.ContainsKey("rebind")) o.RebindId = d["rebind"].AsString();
                 bindings.Add(o);
             }
@@ -149,7 +149,7 @@ internal static class LayoutSnapshot
                 a.Accumulation = (ValueAccumulation)d["accumulation"].AsInt32();
                 a.Modifiers = new Array<InputModifier>(d["modifiers"].AsGodotArray<InputModifier>());
                 a.Triggers = new Array<InputTrigger>(d["triggers"].AsGodotArray<InputTrigger>());
-                a.Events = new Array<ActionEvent>(d["events"].AsGodotArray<ActionEvent>());
+                a.Events = new Array<ActionEventEffect>(d["events"].AsGodotArray<ActionEventEffect>());
                 actions.Add(a);
             }
         layout.Actions = actions;

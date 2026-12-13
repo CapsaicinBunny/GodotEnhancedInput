@@ -18,7 +18,7 @@ namespace GodotEnhancedInput;
 /// <item>Only the action's state is set (<c>Input.ActionPress</c>); no events are sent.</item>
 /// </list>
 /// </summary>
-public static class InputMapBridge
+internal static class InputMapBridge
 {
     private sealed class Entry
     {

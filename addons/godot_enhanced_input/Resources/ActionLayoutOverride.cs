@@ -43,19 +43,19 @@ public partial class ActionLayoutOverride : Resource
     [Export] public Array<InputTrigger> Triggers { get; set; } = new();
 
     /// <summary>The action's events in the layout (when overridden).</summary>
-    [Export] public Array<ActionEvent> Events { get; set; } = new();
+    [Export] public Array<ActionEventEffect> Events { get; set; } = new();
 
     /// <summary>How the action's bindings add up in the layout (when overridden).</summary>
     [Export] public ValueAccumulation Accumulation { get; set; } = ValueAccumulation.Strongest;
 
     /// <summary>Whether it is about an action.</summary>
-    public bool IsFor(EnhancedInputAction action) => action != null && action.Matches(ActionId);
+    internal bool IsFor(EnhancedInputAction action) => action != null && action.Matches(ActionId);
 
     /// <summary>Whether it overrides a setting.</summary>
-    public bool Overrides(ActionOverrideFields field) => (Fields & field) != 0;
+    internal bool Overrides(ActionOverrideFields field) => (Fields & field) != 0;
 
     /// <summary>Whether it overrides nothing (and can be removed).</summary>
-    public bool IsEmpty => Fields == ActionOverrideFields.None;
+    internal bool IsEmpty => Fields == ActionOverrideFields.None;
 
     /// <inheritdoc/>
     public override string ToString() => $"{ActionId}: {Fields}";
@@ -74,7 +74,7 @@ public readonly struct ResolvedAction
     public Array<InputTrigger> Triggers { get; init; }
 
     /// <summary>Its events.</summary>
-    public Array<ActionEvent> Events { get; init; }
+    public Array<ActionEventEffect> Events { get; init; }
 
     /// <summary>How its bindings add up.</summary>
     public ValueAccumulation Accumulation { get; init; }

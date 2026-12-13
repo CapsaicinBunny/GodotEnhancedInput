@@ -26,7 +26,7 @@ internal partial class InputPlayer
         if (AcceptActionEvents) devices.Add("InputEventAction");
         text.Append("  devices: ").Append(string.Join(", ", devices));
         text.Append(CultureInfo.CurrentCulture, $"  | last: {LastDeviceKind}");
-        if (LastDeviceKind == InputDeviceKind.Joypad) text.Append(CultureInfo.CurrentCulture, $" {LastJoypad} ({JoypadStyle})");
+        if (LastDeviceKind == DeviceKind.Joypad) text.Append(CultureInfo.CurrentCulture, $" {LastJoypad} ({JoypadStyle})");
         text.AppendLine();
 
         var entries = new List<ContextEntry>(_entries);

@@ -119,7 +119,7 @@ public partial class EnhancedInputDock
                         if (added != null && In(added)) return config;
                 }
                 foreach (var a in layout.Actions)
-                    if (a != null && (a == part || a.Modifiers.Contains(part as InputModifier) || a.Triggers.Contains(part as InputTrigger) || a.Events.Contains(part as ActionEvent)))
+                    if (a != null && (a == part || a.Modifiers.Contains(part as InputModifier) || a.Triggers.Contains(part as InputTrigger) || a.Events.Contains(part as ActionEventEffect)))
                         return config;
             }
         return null;
@@ -175,11 +175,11 @@ public partial class EnhancedInputDock
         var row = _ui.Row(8);
         var devices = new OptionButton { Name = LayoutDeviceName, FitToLongestItem = false, TooltipText = "Show the inputs of one kind of device." };
         devices.AddItem("All inputs", -1);
-        devices.AddItem("Keyboard & mouse", (int)InputDeviceKind.KeyboardMouse);
-        devices.AddItem("Gamepad", (int)InputDeviceKind.Joypad);
-        devices.AddItem("Touch", (int)InputDeviceKind.Touch);
-        devices.AddItem("Pen", (int)InputDeviceKind.Pen);
-        devices.AddItem("Other", (int)InputDeviceKind.Other);
+        devices.AddItem("Keyboard & mouse", (int)DeviceKind.KeyboardMouse);
+        devices.AddItem("Gamepad", (int)DeviceKind.Joypad);
+        devices.AddItem("Touch", (int)DeviceKind.Touch);
+        devices.AddItem("Pen", (int)DeviceKind.Pen);
+        devices.AddItem("Other", (int)DeviceKind.Other);
         devices.ItemSelected += _ => RebuildActions();
         row.AddChild(devices);
         var changed = new CheckBox { Name = LayoutChangedOnlyName, Text = "Overridden only", TooltipText = "Show only the actions the editing layout changes (overrides, disables or adds bindings of)." };
@@ -237,9 +237,9 @@ public partial class EnhancedInputDock
         var filter = Named<OptionButton>(LayoutDeviceName);
         if (filter == null || filter.Selected <= 0) return true;
         if (source == null || source.Kind == SourceKind.None) return false;
-        var kind = (InputDeviceKind)filter.GetItemId(filter.Selected);
+        var kind = (DeviceKind)filter.GetItemId(filter.Selected);
         var actual = InputPrompts.DeviceKindOf(source);
-        return kind == InputDeviceKind.Other ? actual is InputDeviceKind.Other or InputDeviceKind.Custom : actual == kind;
+        return kind == DeviceKind.Other ? actual is DeviceKind.Other or DeviceKind.Custom : actual == kind;
     }
 
     private static string InputName(InputSource source) => source == null || source.Kind == SourceKind.None ? "none" : InputPrompts.GetName(source);
@@ -590,15 +590,15 @@ public partial class EnhancedInputDock
         grid.AddChild(Key("Controllers", BindingOverrideFields.Controllers));
         var controllers = new MenuButton
         {
-            Text = resolved.Controllers == ControllerTypes.None ? "Any controller" : ControllerTypeSets.Describe(resolved.Controllers),
+            Text = resolved.Controllers == ControllerFamilies.None ? "Any controller" : ControllerBrands.Describe(resolved.Controllers),
             Flat = false, ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = HorizontalAlignment.Left,
             TooltipText = $"The controllers {name} works on in {layout.Name} (any controller: not limited).",
         };
         var popup = controllers.GetPopup();
         popup.HideOnCheckableItemSelection = false;
         popup.AddRadioCheckItem("Any controller", 0);
-        popup.SetItemChecked(0, resolved.Controllers == ControllerTypes.None);
-        var families = ControllerTypeSets.Families;
+        popup.SetItemChecked(0, resolved.Controllers == ControllerFamilies.None);
+        var families = ControllerBrands.Brands;
         for (int f = 0; f < families.Count; f++)
         {
             popup.AddCheckItem(families[f].Name, f + 1);
@@ -606,7 +606,7 @@ public partial class EnhancedInputDock
         }
         popup.IdPressed += id =>
         {
-            var set = id == 0 ? ControllerTypes.None
+            var set = id == 0 ? ControllerFamilies.None
                 : (resolved.Controllers & families[(int)id - 1].Set) != 0 ? resolved.Controllers & ~families[(int)id - 1].Set
                 : resolved.Controllers | families[(int)id - 1].Set;
             if (set == resolved.Controllers) return;
@@ -1237,7 +1237,7 @@ public partial class EnhancedInputDock
         BindingOverrideFields.Enabled => binding.Enabled ? "on" : "off",
         BindingOverrideFields.Glyph => binding.PromptGlyph == null ? "automatic" : binding.PromptGlyph.ResourcePath.GetFile() is { Length: > 0 } file ? file : "a texture",
         BindingOverrideFields.Groups => binding.Groups is { Length: > 0 } groups ? string.Join(", ", groups) : "every mode",
-        BindingOverrideFields.Controllers => binding.Controllers == ControllerTypes.None ? "any controller" : ControllerTypeSets.Describe(binding.Controllers),
+        BindingOverrideFields.Controllers => binding.Controllers == ControllerFamilies.None ? "any controller" : ControllerBrands.Describe(binding.Controllers),
         BindingOverrideFields.RebindId => binding.IsRebindable ? binding.RebindId : "not rebindable",
         _ => string.Empty,
     };

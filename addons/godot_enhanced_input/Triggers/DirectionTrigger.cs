@@ -5,7 +5,7 @@ namespace GodotEnhancedInput;
 /// <summary>
 /// Triggered while a 2D value (a stick, a swipe, movement) points into a sector: within
 /// <see cref="SectorDegrees"/> of <see cref="Direction"/> and at least <see cref="InputTrigger.ActuationThreshold"/>
-/// long — up-attacks, down-throws, a radial menu slice, 8-way gestures. With <see cref="Once"/>, it fires
+/// long — up-attacks, down-throws, a radial menu slice, 8-way gestures. With <see cref="OneShot"/>, it fires
 /// for one tick when the value enters the sector. Directions follow Godot's screen convention: up is
 /// (0, −1), right is (1, 0).
 /// </summary>
@@ -20,10 +20,10 @@ public partial class DirectionTrigger : InputTrigger
     [Export(PropertyHint.Range, "1,360,1,suffix:°")] public float SectorDegrees { get; set; } = 90f;
 
     /// <summary>Fire for one tick on entering the sector, instead of every tick inside it.</summary>
-    [Export] public bool Once { get; set; }
+    [Export] public bool OneShot { get; set; }
 
     /// <summary>Whether a 2D vector lies in the sector (length is not checked).</summary>
-    public bool InSector(Vector2 value) => DirectionSector.Contains(Direction, SectorDegrees, value);
+    internal bool InSector(Vector2 value) => DirectionSector.Contains(Direction, SectorDegrees, value);
 
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
@@ -33,6 +33,15 @@ public partial class DirectionTrigger : InputTrigger
         bool entered = inside && !m.Flag;
         m.Flag = inside;
         if (!inside) return TriggerPhase.Idle;
-        return !Once || entered ? TriggerPhase.Triggered : TriggerPhase.Ongoing;
+        return !OneShot || entered ? TriggerPhase.Triggered : TriggerPhase.Ongoing;
+    }
+
+    // A trigger saved before 1.0.0-alpha.6 names OneShot "Once".
+    /// <inheritdoc/>
+    public override bool _Set(StringName property, Variant value)
+    {
+        if (property != "Once") return base._Set(property, value);
+        OneShot = value.AsBool();
+        return true;
     }
 }

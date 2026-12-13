@@ -113,8 +113,6 @@
     href: triggers/ToggleTrigger.md
   - name: TriggerProgress
     href: triggers/TriggerProgress.md
-  - name: TriggerSet
-    href: triggers/TriggerSet.md
 - name: Conditions
   href: conditions/index.md
   items:
@@ -181,10 +179,6 @@
     href: sequences/SequenceLink.md
   - name: SequenceNode
     href: sequences/SequenceNode.md
-  - name: SequenceRun
-    href: sequences/SequenceRun.md
-  - name: SequenceStages
-    href: sequences/SequenceStages.md
   - name: StartNode
     href: sequences/StartNode.md
   - name: TriggerNode
@@ -194,8 +188,8 @@
 - name: Events and transitions
   href: events/index.md
   items:
-  - name: ActionEvent
-    href: events/ActionEvent.md
+  - name: ActionEventEffect
+    href: events/ActionEventEffect.md
   - name: ActionEventArgs
     href: events/ActionEventArgs.md
   - name: ActionEventMoment

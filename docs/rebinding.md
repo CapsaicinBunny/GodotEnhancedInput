@@ -158,8 +158,8 @@ user.rebinding.BindingsChanged.connect(func(): user.profiles.save(""))
 
 ---
 
-`user.Profiles.Save(path)` / `user.Profiles.Load(path)` accept any path. `Save`, `SaveAs`, `Export` and `Delete`
-return Godot's `Error`; `Load`, `LoadNamed`, `ImportPreset` and `ApplyPreset` return a `ProfileLoadStatus` (`Loaded`,
+`user.Profiles.Save(path)` / `user.Profiles.Load(path)` accept any path. `Save`, `SaveAs` and `Delete`
+return Godot's `Error`; `Load`, `LoadNamed` and `ApplyPreset` return a `ProfileLoadStatus` (`Loaded`,
 or why the current profile was kept: `Missing` on a first run, `Unreadable`, `NotAProfile`, `UnsupportedFormat`,
 `InvalidName`), the same values in GDScript as integers. `InputProfile.ToJson()` /
 `InputProfile.FromJson(text, warnings)` work with strings (cloud saves, settings files). A file
@@ -191,7 +191,7 @@ Each player has its own profile (`user.Profiles.Current`, never null). Assign a 
 to switch presets.
 
 A profile owns its overrides. `SetOverride` stores a copy of the source it is given, and everything that hands one
-out gives a copy: `TryGetOverride`, a slot's `CurrentSource`, `GetEffectiveSource`, `Layouts.ResolveEffectiveBinding`,
+out gives a copy: `TryGetOverride`, a slot's `CurrentSource`, `Layouts.Resolve`,
 the sources of `FindConflicts` and of a `RebindResult`'s conflicts, and a prompt's `Source` (`Prompts.List`). Changing
 one changes nothing until it is stored again with `SetOverride` or a rebind, which raises `Changed` and rebuilds the
 bindings. A source the game authored (a binding's, a layout's) is handed out as it is: it is the game's own resource. Users that are given the same
@@ -268,7 +268,7 @@ half-finished rebind must not drive the player.
 | `Filter` | a function that accepts or ignores each captured source (e.g. "triggers only") |
 | `WaitForRelease` (on) | inputs already held — and sticks off-centre — when the capture starts are ignored until released, so the button that opened the prompt is not captured |
 | `AllowChords` | holding Ctrl and pressing S binds "Ctrl + S"; a modifier released alone binds itself |
-| `TimeoutSeconds` | give up after this long without a usable press (counted in ticks); `LastCaptureTimedOut` tells a timeout from a cancel |
+| `TimeoutSeconds` | give up after this long without a usable press (counted in ticks); the capture's `Status` (`TimedOut`) tells a timeout from a cancel |
 
 A slot whose mappings are all limited to some controllers (`ActionBinding.Controllers`: a PlayStation slot) takes
 only those pads' input: another make's press is ignored, and keys and mouse are taken as usual.
@@ -298,7 +298,7 @@ var capture := user.rebinding.begin_capture("move", null, 2)
 ---
 
 `InputSource.GetParts()` lists the parts in order (for a four-key source: up, down, left, right);
-`CapturePart` reports the part being captured. To label them in a menu, `CompoundLayout.Of(source)` names each
+The capture handle's `Part` reports the part being captured. To label them in a menu, `CompoundLayout.Of(source)` names each
 part (`Slots[i].Name`: "−X (left)") and where the source keeps it (`Stored`).
 
 ## Named profiles and presets
@@ -315,8 +315,8 @@ user.Profiles.SaveAs("left-handed");
 var names = user.Profiles.List();
 user.Profiles.LoadNamed("left-handed");
 user.Profiles.Delete("couch");
-user.Profiles.Export("user://shared/my_layout.json");
-user.Profiles.ImportPreset("res://input/presets/southpaw.json", replace: false);
+user.Profiles.Save("user://shared/my_layout.json");     // share or back up
+user.Profiles.ApplyPreset("res://input/presets/southpaw.json", replace: false);
 ```
 
 # [GDScript](#tab/gdscript)
@@ -326,13 +326,13 @@ user.profiles.save_as("left-handed")
 var names := user.profiles.list()
 user.profiles.load_named("left-handed")
 user.profiles.delete("couch")
-user.profiles.export("user://shared/my_layout.json")
-user.profiles.import_preset("res://input/presets/southpaw.json", false)
+user.profiles.save("user://shared/my_layout.json")     # share or back up
+user.profiles.apply_preset("res://input/presets/southpaw.json", false)
 ```
 
 ---
 
-Profiles hold player settings as well as rebinding choices ([modes and accessibility](modes-and-accessibility.md)).
+Profiles hold player settings as well as rebinding choices ([control schemes and accessibility](modes-and-accessibility.md)).
 Several changes made inside `user.Profiles.Current.Batch(() => { … })` raise `BindingsChanged` once.
 
 Files are written to a temporary file first and then moved over the old one, so a crash or power

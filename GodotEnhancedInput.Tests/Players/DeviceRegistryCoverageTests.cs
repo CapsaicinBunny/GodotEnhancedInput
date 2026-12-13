@@ -124,7 +124,7 @@ public class DeviceRegistryCoverageTests
             pad.HardwareFeatures.Should().HaveFlag(ControllerFeatures.AdaptiveTriggers);
             pad.ModelKey.Should().Be("054c/PlayStation5");
             pad.Role.Should().Be(DeviceRole.Gamepad);
-            pad.Kind.Should().Be(InputDeviceKind.Joypad);
+            pad.Kind.Should().Be(DeviceKind.Joypad);
             pad.IsJoypad.Should().BeTrue();
             pad.Layout.FindControl("pad:touchpad").Should().NotBeNull("a DualSense's layout has its touchpad");
         }
@@ -197,8 +197,8 @@ public class DeviceRegistryCoverageTests
             host.Devices.Count(d => d.Id == "keyboard_mouse").Should().Be(1);
             host.Devices.Count(d => d.Id == "keyboard_mouse").Should().Be(1, "asking again adds nothing");
             var keyboard = host.GetDevice("keyboard_mouse");
-            (keyboard.Kind, keyboard.Role, keyboard.Index).Should().Be((InputDeviceKind.KeyboardMouse, DeviceRole.KeyboardMouse, -1));
-            (host.GetDevice("pen").Kind, host.GetDevice("pen").Role).Should().Be((InputDeviceKind.Pen, DeviceRole.Pen));
+            (keyboard.Kind, keyboard.Role, keyboard.Index).Should().Be((DeviceKind.KeyboardMouse, DeviceRole.KeyboardMouse, -1));
+            (host.GetDevice("pen").Kind, host.GetDevice("pen").Role).Should().Be((DeviceKind.Pen, DeviceRole.Pen));
             host.GetDevice("touch").Role.Should().Be(DeviceRole.Touchscreen);
             host.GetDevice("no_such_device").Should().BeNull();
             host.GetDevice(null).Should().BeNull();

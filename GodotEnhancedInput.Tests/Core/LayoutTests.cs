@@ -318,9 +318,9 @@ public class LayoutTests
         using var rig = Load(config);
         var player = rig.Player;
 
-        player.GetPrompts(jump, InputDeviceKind.KeyboardMouse).Should().ContainSingle().Which.LayoutSetsGlyph.Should().BeFalse("the base sets no glyph");
+        player.GetPrompts(jump, DeviceKind.KeyboardMouse).Should().ContainSingle().Which.LayoutSetsGlyph.Should().BeFalse("the base sets no glyph");
         player.SetLayout("southpaw");
-        var prompt = player.GetPrompts(jump, InputDeviceKind.KeyboardMouse).Should().ContainSingle().Subject;
+        var prompt = player.GetPrompts(jump, DeviceKind.KeyboardMouse).Should().ContainSingle().Subject;
         prompt.Source.Describe().Should().Be(InputSource.ForKey(Key.J).Describe());
         prompt.LayoutSetsGlyph.Should().BeTrue();
         prompt.LayoutGlyph.Should().BeSameAs(glyph);
@@ -407,14 +407,14 @@ public class LayoutTests
         jumpKey.Rebindable("jump", "Jump");
         var junior = new InputBindingLayout { Id = "junior" };
         junior.SetGroups(gameplay, jumpKey, new[] { "pad" });
-        junior.SetControllers(gameplay, jumpKey, ControllerTypes.DualSense);
+        junior.SetControllers(gameplay, jumpKey, ControllerFamilies.PlayStation5);
         junior.SetRebindId(gameplay, jumpKey, "jump_junior");
         config.Layouts.Add(junior);
 
         var resolved = junior.Resolve(gameplay, jumpKey);
         resolved.Overridden.Should().Be(BindingOverrideFields.Groups | BindingOverrideFields.Controllers | BindingOverrideFields.RebindId);
         resolved.Groups.Should().Equal("pad");
-        resolved.Controllers.Should().Be(ControllerTypes.DualSense);
+        resolved.Controllers.Should().Be(ControllerFamilies.PlayStation5);
         resolved.RebindId.Should().Be("jump_junior");
         new InputBindingLayout { Id = "child", Parent = junior }.Resolve(gameplay, jumpKey).Inherited.Should().Be(resolved.Overridden, "a child inherits them");
         jumpKey.Groups.Should().BeEmpty("the base binding is never changed");
@@ -424,7 +424,7 @@ public class LayoutTests
         var player = rig.Player;
         player.SetLayout("junior");
         player.GetEffectiveGroups(jumpKey).Should().Equal("pad");
-        player.GetEffectiveControllers(jumpKey).Should().Be(ControllerTypes.DualSense);
+        player.GetEffectiveControllers(jumpKey).Should().Be(ControllerFamilies.PlayStation5);
         player.GetRebindSlot("jump_junior").Should().NotBeNull("the layout rebinds it by its own slot");
         player.GetRebindSlot("jump").Should().BeNull("so the base's rebinds stay apart");
         player.Rebind("jump_junior", InputSource.ForKey(Key.L)).Applied.Should().BeTrue();
@@ -450,7 +450,7 @@ public class LayoutTests
         var easy = new InputBindingLayout { Id = "easy" };
         easy.SetActionTriggers(jump, new InputTrigger[] { new HoldTrigger { HoldSeconds = 0.3f } });
         easy.SetActionAccumulation(throttle, ValueAccumulation.Sum);
-        easy.SetActionEvents(jump, new[] { ActionEvent.Named("jump_held") });
+        easy.SetActionEvents(jump, new[] { ActionEventEffect.Named("jump_held") });
         config.Layouts.Add(easy);
 
         easy.ResolveAction(jump).Overridden.Should().Be(ActionOverrideFields.Triggers | ActionOverrideFields.Events);
@@ -490,7 +490,7 @@ public class LayoutTests
         var before = LayoutSnapshot.Capture(config);
 
         southpaw.SetGroups(gameplay, jumpKey, new[] { "pad" });
-        southpaw.SetControllers(gameplay, jumpKey, ControllerTypes.SwitchPro);
+        southpaw.SetControllers(gameplay, jumpKey, ControllerFamilies.SwitchPro);
         southpaw.SetRebindId(gameplay, jumpKey, "jump_southpaw");
         southpaw.SetActionAccumulation(jump, ValueAccumulation.Sum);
         southpaw.SetActionTriggers(jump, new InputTrigger[] { new HoldTrigger() });
@@ -503,7 +503,7 @@ public class LayoutTests
         LayoutSnapshot.Restore(config, after);
         var resolved = southpaw.Resolve(gameplay, jumpKey);
         resolved.Groups.Should().Equal("pad");
-        resolved.Controllers.Should().Be(ControllerTypes.SwitchPro);
+        resolved.Controllers.Should().Be(ControllerFamilies.SwitchPro);
         resolved.RebindId.Should().Be("jump_southpaw");
         var action = southpaw.ResolveAction(jump);
         action.Accumulation.Should().Be(ValueAccumulation.Sum);

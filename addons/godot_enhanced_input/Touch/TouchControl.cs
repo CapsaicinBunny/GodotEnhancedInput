@@ -335,8 +335,11 @@ public abstract partial class TouchControl : Control
     //  GDScript
     // ------------------------------------------------------------------
 
-    /// <summary>GDScript: the open user the control writes to now, or null.</summary>
-    public InputUser get_user() => TargetUser;
+    /// <summary>GDScript: the user set in code (<see cref="User"/>), or null.</summary>
+    public InputUser get_user() => User;
+
+    /// <summary>GDScript: the open user the node uses now (<see cref="TargetUser"/>: <see cref="User"/>, else the user node's), or null.</summary>
+    public InputUser get_target_user() => TargetUser;
 
     /// <summary>GDScript: sets the user to write to (null: the <see cref="UserNode"/>'s).</summary>
     public void set_user(InputUser user) => User = user;

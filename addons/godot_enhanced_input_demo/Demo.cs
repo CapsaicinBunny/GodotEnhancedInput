@@ -107,7 +107,7 @@ public partial class Demo : Node2D
         AddChild(new InputDebugOverlay { Host = _system });
     }
 
-    private void OnInputDeviceChanged(InputDeviceKind kind, int joypad) => UpdateHelp();
+    private void OnInputDeviceChanged(DeviceKind kind, int joypad) => UpdateHelp();
 
     private void UpdateHelp()
     {
@@ -233,7 +233,7 @@ public partial class Demo : Node2D
             var id = slot.Id;
             var button = new Button
             {
-                Text = _player.Rebinding.CaptureId == id ? "press an input…  (Esc cancels)" : (slot.CurrentSource?.Describe() ?? "—") + (slot.IsOverridden ? "  *" : ""),
+                Text = _player.Rebinding.CurrentCapture?.Id == id ? "press an input…  (Esc cancels)" : (slot.CurrentSource?.Describe() ?? "—") + (slot.IsOverridden ? "  *" : ""),
                 CustomMinimumSize = new Vector2(240, 0),
             };
             button.Pressed += () => StartRebind(id);
@@ -274,7 +274,7 @@ public partial class Demo : Node2D
             float progress = 0f;
             if (charge.Phase == TriggerPhase.Ongoing && charge.Provenance.Binding != null)
             {
-                var hold = input.Layouts.GetEffectiveTriggers(charge.Provenance.Binding, charge.Provenance.Context)?.OfType<HoldTrigger>().FirstOrDefault();
+                var hold = input.Layouts.Resolve(charge.Provenance.Context, charge.Provenance.Binding).Triggers?.OfType<HoldTrigger>().FirstOrDefault();
                 double duration = (hold?.HoldSeconds ?? 0f) * input.Settings.GetValue(InputTrigger.HoldTimeScaleSetting, 1.0);
                 if (duration > 0) progress = Mathf.Clamp((float)(charge.ElapsedSeconds / duration), 0f, 1f);
             }

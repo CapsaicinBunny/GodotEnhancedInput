@@ -838,7 +838,7 @@ public sealed class CalibrationResult
     public override string ToString()
     {
         var text = new StringBuilder();
-        text.Append(CultureInfo.CurrentCulture, $"{Target} ({(Device == SourceKey.Handheld ? "this device" : $"device {Device}")}");
+        text.Append(CultureInfo.InvariantCulture, $"{Target} ({(Device == SourceKey.Handheld ? "this device" : $"device {Device}")}");
         if (Axes.Length > 0) text.Append(", axes ").Append(string.Join("/", Axes));
         text.Append("): ");
         if (Target == CalibrationTarget.Gyroscope)

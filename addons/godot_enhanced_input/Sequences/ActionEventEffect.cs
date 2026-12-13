@@ -2,7 +2,7 @@ using Godot;
 
 namespace GodotEnhancedInput;
 
-/// <summary>When an <see cref="ActionEvent"/> runs.</summary>
+/// <summary>When an <see cref="ActionEventEffect"/> runs.</summary>
 public enum ActionEventMoment
 {
     /// <summary>When a macro step raises it by name (an <see cref="EventNode"/> naming it).</summary>
@@ -23,7 +23,7 @@ public enum ActionEventMoment
     MacroFailed,
 }
 
-/// <summary>What an event does: an <see cref="EventNode"/> in a macro, or an <see cref="ActionEvent"/> on an action.</summary>
+/// <summary>What an event does: an <see cref="EventNode"/> in a macro, or an <see cref="ActionEventEffect"/> on an action.</summary>
 public interface IEventEffect
 {
     /// <summary>What it does.</summary>
@@ -48,7 +48,7 @@ public interface IEventEffect
     float Value { get; }
 }
 
-/// <summary>Shared parts of the <see cref="IEventEffect"/>s (<see cref="EventNode"/> and <see cref="ActionEvent"/>).</summary>
+/// <summary>Shared parts of the <see cref="IEventEffect"/>s (<see cref="EventNode"/> and <see cref="ActionEventEffect"/>).</summary>
 internal static class EventEffects
 {
     /// <summary>Whether the Inspector hides an effect's property for a kind (the ones only another kind uses).</summary>
@@ -70,7 +70,7 @@ internal static class EventEffects
 /// </summary>
 [Tool]
 [Icon("res://addons/godot_enhanced_input/Icons/InputTrigger.svg")]
-public partial class ActionEvent : Resource, IEventEffect
+public partial class ActionEventEffect : Resource, IEventEffect
 {
     /// <summary>The event's name: what the game receives, and what macro steps raise it by.</summary>
     [Help("The event's name: what your game's SequenceEvent handler receives, and what a macro's Event step names to raise it.")]
@@ -105,10 +105,10 @@ public partial class ActionEvent : Resource, IEventEffect
     [Export] public float Value { get; set; } = 1f;
 
     /// <inheritdoc/>
-    public StringName EventName => Name;
+    StringName IEventEffect.EventName => Name;
 
     /// <summary>An event.</summary>
-    public static ActionEvent Named(string name, ActionEventMoment when = ActionEventMoment.Raised) => new() { Name = new StringName(name), When = when };
+    public static ActionEventEffect Named(string name, ActionEventMoment when = ActionEventMoment.Raised) => new() { Name = new StringName(name), When = when };
 
     /// <summary>The event in a few words ("move_left · when a macro fails · event").</summary>
     public string Describe()

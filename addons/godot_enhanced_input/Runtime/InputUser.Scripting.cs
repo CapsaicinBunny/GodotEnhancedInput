@@ -141,7 +141,7 @@ public sealed partial class InputUser : IScriptActionReader
     public bool was_canceled(Variant action) => ScriptActionReads.WasCanceled(this, action);
 
     /// <summary>GDScript: the action became triggered within the last <paramref name="seconds"/> and was not consumed.</summary>
-    public bool has_buffered_trigger(Variant action, double seconds) => ScriptActionReads.HasBufferedTrigger(this, action, seconds);
+    public bool has_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.HasBufferedTrigger(this, action, within_seconds);
 
     /// <summary>GDScript: input buffering, once per activation (<see cref="TryConsumeBufferedTrigger"/>).</summary>
     public bool try_consume_buffered_trigger(Variant action, double within_seconds) => ScriptActionReads.TryConsumeBufferedTrigger(this, action, within_seconds);

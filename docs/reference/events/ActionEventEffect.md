@@ -1,10 +1,10 @@
-# ActionEvent
+# ActionEventEffect
 
-![Godot Inspector showing the ActionEvent settings](../../assets/editor/ActionEvent.png)
+![Godot Inspector showing the ActionEventEffect settings](../../assets/editor/ActionEventEffect.png)
 
 An event of an action, shared by all its bindings: it runs at a moment of the action (started, triggered, completed, canceled), of one of its macros (a step done, performed to the end, broken), or when a macro step raises it by name. It raises a named event the game listens to (`InputUser.SequenceEventRaised`, with why and where), fires another action, plays a haptic effect, or sets a variable (a player setting).
 
-[API reference for ActionEvent](xref:GodotEnhancedInput.ActionEvent).
+[API reference for ActionEventEffect](xref:GodotEnhancedInput.ActionEventEffect).
 
 ## Inspector settings
 

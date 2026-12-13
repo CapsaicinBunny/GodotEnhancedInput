@@ -108,13 +108,13 @@ public abstract partial class SequenceNode : Resource
     [Export] public InputCondition Only { get; set; }
 
     /// <summary>True for nodes that are done as soon as they are reached (start, events, end).</summary>
-    public virtual bool IsInstant => false;
+    internal virtual bool IsInstant => false;
 
     /// <summary>False for nodes that are not steps of the sequence (modifier nodes, which only change a step's value).</summary>
-    public virtual bool IsStep => true;
+    internal virtual bool IsStep => true;
 
     /// <summary>True for steps that read a value and take modifier nodes wired into it.</summary>
-    public virtual bool TakesValue => false;
+    internal virtual bool TakesValue => false;
 
     /// <summary>True for nodes with their own timing, which have no window.</summary>
     public virtual bool HasWindow => !IsInstant;
@@ -124,19 +124,19 @@ public abstract partial class SequenceNode : Resource
     /// run triggers, modifiers and motions on plain numbers, which would lose its fields, flags and sample. Such a step
     /// never counts, and the validator reports it (<c>sequence-structured-value</c>).
     /// </summary>
-    public virtual bool ReadsUnsupportedValue => false;
+    internal virtual bool ReadsUnsupportedValue => false;
 
     /// <summary>Whether an action's values are structured (steps can wait for its input and events, not read its value).</summary>
-    protected static bool IsStructured(EnhancedInputAction action) => action != null && ValueFields.IsStructured(action.ValueKind);
+    private protected static bool IsStructured(EnhancedInputAction action) => action != null && ValueFields.IsStructured(action.ValueKind);
 
     /// <summary>Whether an input gives a structured sample (a pose or ray composite) rather than numbers.</summary>
-    protected static bool IsStructured(InputSource source) => source != null && source.IsSampleComposite;
+    private protected static bool IsStructured(InputSource source) => source != null && source.IsSampleComposite;
 
     /// <summary>The kind of value the step runs its wired modifiers on, or null when it runs none.</summary>
-    public virtual ActionValueKind? StepValueKind => null;
+    internal virtual ActionValueKind? StepValueKind => null;
 
     /// <summary>How many parts the node tracks (chords).</summary>
-    public virtual int Parts => 0;
+    internal virtual int Parts => 0;
 
     /// <summary>True when the node reads other actions.</summary>
     public virtual bool ReadsOtherActions => Only != null && Only.ReadsOtherActions;
@@ -193,13 +193,13 @@ public abstract partial class SequenceNode : Resource
     /// The kind of value an input gives, as the input says (<see cref="InputSource.Axes"/>: a button one axis, a stick
     /// two…); for an input that does not say (a virtual or device control), the widest kind, as the editor shows it.
     /// </summary>
-    protected static ActionValueKind KindOf(InputSource source) => ValueKinds.AxisKind(source?.Axes ?? 4);
+    private protected static ActionValueKind KindOf(InputSource source) => ValueKinds.AxisKind(source?.Axes ?? 4);
 
     /// <summary>
     /// The kind of value an input gives at this sample: what the input says, else what the sample holds (its last
     /// non-zero axis), so a virtual control set to a number is never handed to modifiers as four axes.
     /// </summary>
-    protected static ActionValueKind KindOf(InputSource source, Vector4 sample) => ValueKinds.AxisKind(source?.Axes ?? AxesOf(sample));
+    private protected static ActionValueKind KindOf(InputSource source, Vector4 sample) => ValueKinds.AxisKind(source?.Axes ?? AxesOf(sample));
 
     private static int AxesOf(Vector4 sample) => sample.W != 0f ? 4 : sample.Z != 0f ? 3 : sample.Y != 0f ? 2 : 1;
 
@@ -207,7 +207,7 @@ public abstract partial class SequenceNode : Resource
     internal virtual bool StepKindFromSamples => false;
 
     /// <summary>How strongly a raw value is pushed: a button's press, a stick's length.</summary>
-    protected static float PushOf(Vector4 value) => Mathf.Max(new Vector2(value.X, value.Y).Length(), Mathf.Max(Mathf.Abs(value.Z), Mathf.Abs(value.W)));
+    private protected static float PushOf(Vector4 value) => Mathf.Max(new Vector2(value.X, value.Y).Length(), Mathf.Max(Mathf.Abs(value.Z), Mathf.Abs(value.W)));
 
     /// <summary>The name of an input for summaries.</summary>
     protected static string NameOf(InputSource source) => source == null || source.Kind == SourceKind.None ? "(no input)" : InputSourcePath.Format(source);

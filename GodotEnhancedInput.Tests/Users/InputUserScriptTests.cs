@@ -286,7 +286,7 @@ public sealed class InputUserScriptTests
             var out := {}
             user.settings.set_value("sensitivity", 2.5)
             out["setting"] = user.settings.get_value("sensitivity", 1.0)
-            out["export"] = user.profiles.export(path)
+            out["export"] = user.profiles.save(path)
             out["removed"] = user.settings.remove("sensitivity")
             out["after_remove"] = user.settings.get_value("sensitivity", 1.0)
             out["load"] = user.profiles.load(path)

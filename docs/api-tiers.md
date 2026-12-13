@@ -7,7 +7,7 @@ what changing it means.
 | Tier | What is in it | Promise |
 | --- | --- | --- |
 | **Gameplay** | The host, users, frames, actions, contexts, routes, resources, built-in modifiers, triggers, conditions and sequence nodes, scene nodes | Stable from v1.0: a breaking change waits for a major version |
-| **Extension** | What custom code builds on: `InputModifier`, `InputTrigger`, `InputCondition`, `SequenceNode` and their contexts and memories, `InputBackend`, `ISourceReader`, the haptics output interfaces, custom payloads | Stable from v1.0, like gameplay |
+| **Extension** | What custom code builds on: `InputModifier`, `InputTrigger`, `InputCondition`, `SequenceNode` and their contexts and memories, `InputBackend` and `BackendAttachment`, the haptics output interfaces, custom payloads | Stable from v1.0, like gameplay |
 | **Tooling** | Editor integration, validation, code generation, import, diagnostics and profiling | May change in a minor version |
 | **Unsupported** | The demo and anything public only for Godot | No promise |
 

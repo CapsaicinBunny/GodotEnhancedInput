@@ -88,9 +88,9 @@ public sealed class GdscriptFeatureParityTests
             out["id_alt"] = l.get_id()
             out["set_null"] = l.set_layout(null)
             out["id_null"] = l.get_id()
-            out["resolve_no_binding"] = l.resolve_binding(null, context)
-            out["resolve_no_context"] = l.resolve_binding(binding, "no_such_context")
-            out["groups_no_binding"] = l.get_effective_groups(null, context)
+            out["resolve_no_binding"] = l.resolve(context, null)
+            out["resolve_no_context"] = l.resolve("no_such_context", binding)
+            out["action_unknown"] = l.resolve_action("no_such_action")
             return out
 
         func modes(user) -> Dictionary:
@@ -157,8 +157,6 @@ public sealed class GdscriptFeatureParityTests
         func profiles(user) -> Dictionary:
             var p = user.profiles
             return {
-                "export_empty": p.export(""),
-                "import_empty": p.import_preset("", false),
                 "apply_empty": p.apply_preset("", false),
                 "load_named_bad": p.load_named("../x"),
             }
@@ -204,17 +202,16 @@ public sealed class GdscriptFeatureParityTests
             ]
 
         func closed_statuses(user) -> Array:
-            return [user.profiles.load(""), user.profiles.load_named("a"), user.profiles.import_preset("a", false),
-                user.profiles.apply_preset("a", false)]
+            return [user.profiles.load(""), user.profiles.load_named("a"), user.profiles.apply_preset("a", false)]
 
         func closed_codes(user) -> Array:
-            return [user.profiles.save(""), user.profiles.delete("a"), user.profiles.save_as("a"), user.profiles.export("user://x.json"),
+            return [user.profiles.save(""), user.profiles.delete("a"), user.profiles.save_as("a"), user.profiles.save("user://x.json"),
                 user.recording.stop(""), user.diagnostics.stop_profiling("")]
 
         # Reads on a closed user answer idle.
         func closed_reads(user, action, context, binding) -> Dictionary:
             return {
-                "layout_id": user.layouts.get_id(), "resolve_source": user.layouts.resolve_binding(binding, context)["source"],
+                "layout_id": user.layouts.get_id(), "resolve_source": user.layouts.resolve(context, binding)["source"],
                 "text": user.prompts.text_for(action, 1, " / "), "list": user.prompts.list_for(action, 1, -1).size(),
                 "style_override": user.prompts.get_joypad_style_override(), "version": user.prompts.get_version(),
                 "active": user.control_schemes.get_active(), "setting": user.settings.get_value("s", 4.0),
@@ -248,18 +245,18 @@ public sealed class GdscriptFeatureParityTests
         var prompts = rig.User.Prompts;
         var r = Run(Script(), "prompts", rig.User, jump);
 
-        Assert.Equal(prompts.Text(jump, InputDeviceKind.KeyboardMouse, " | "), r["text_kbm"].AsString());
+        Assert.Equal(prompts.Text(jump, DeviceKind.KeyboardMouse, " | "), r["text_kbm"].AsString());
         Assert.Contains(" | ", r["text_kbm"].AsString());   // two keys, the separator given
-        Assert.Equal(prompts.Text(jump, InputDeviceKind.Joypad, " + "), r["text_pad"].AsString());
+        Assert.Equal(prompts.Text(jump, DeviceKind.Joypad, " + "), r["text_pad"].AsString());
         Assert.NotEqual("", r["text_pad"].AsString());
         Assert.Equal(prompts.Text(jump), r["text_last"].AsString());
         Assert.Equal(r["text_short"].AsString(), r["text_last"].AsString());
-        Assert.Same(prompts.Icon(jump, InputDeviceKind.KeyboardMouse), r["icon_kbm"].AsGodotObject());
-        Assert.Equal(prompts.BBCode(jump, InputDeviceKind.Joypad, " + ", 16), r["bbcode_pad"].AsString());
+        Assert.Same(prompts.Icon(jump, DeviceKind.KeyboardMouse), r["icon_kbm"].AsGodotObject());
+        Assert.Equal(prompts.BBCode(jump, DeviceKind.Joypad, " + ", 16), r["bbcode_pad"].AsString());
         Assert.Equal(prompts.BBCode(jump, null, " / ", 16), r["bbcode_short"].AsString());
-        Assert.Equal(prompts.List(jump, InputDeviceKind.Joypad, JoypadStyle.PlayStation).Select(p => p.Text),
+        Assert.Equal(prompts.List(jump, DeviceKind.Joypad, JoypadStyle.PlayStation).Select(p => p.Text),
             r["list_ps"].AsGodotArray().Select(v => v.AsString()));
-        Assert.Equal(prompts.List(jump, InputDeviceKind.KeyboardMouse).Count, r["list_size"].AsInt32());
+        Assert.Equal(prompts.List(jump, DeviceKind.KeyboardMouse).Count, r["list_size"].AsInt32());
 
         Assert.Equal("", r["bad_kind_text"].AsString());
         Assert.Null(r["bad_kind_icon"].AsGodotObject());
@@ -335,16 +332,16 @@ public sealed class GdscriptFeatureParityTests
         Assert.Equal("", r["id_null"].AsString());
         Assert.Equal(Variant.Type.Nil, r["resolve_no_binding"].VariantType);
         Assert.Equal(Variant.Type.Nil, r["resolve_no_context"].VariantType);
-        Assert.Empty(r["groups_no_binding"].AsStringArray());
+        Assert.Equal(Variant.Type.Nil, r["action_unknown"].VariantType);
 
         user.Layouts.Set("alt");
-        Assert.Equal(Key.J, user.Layouts.ResolveBinding(binding, context).Source.Key);
+        Assert.Equal(Key.J, user.Layouts.Resolve(context, binding).Source.Key);
         user.Close();
         // Closed: the base binding, as the class says, in C# and in GDScript.
-        var closed = user.Layouts.ResolveBinding(binding, context);
+        var closed = user.Layouts.Resolve(context, binding);
         Assert.Same(binding, closed.Binding);
         Assert.Same(binding.Source, closed.Source);
-        Assert.Same(jump.Modifiers, user.Layouts.GetEffectiveActionSettings(jump).Modifiers);
+        Assert.Same(jump.Modifiers, user.Layouts.ResolveAction(jump).Modifiers);
         var reads = Run(runner, "closed_reads", user, jump, context, binding);
         Assert.Same(binding.Source, reads["resolve_source"].AsGodotObject());
     }
@@ -443,8 +440,6 @@ public sealed class GdscriptFeatureParityTests
         rig.Add(context).Tick();
         var runner = Script();
         var p = Run(runner, "profiles", rig.User);
-        Assert.Equal((int)Error.InvalidParameter, p["export_empty"].AsInt32());
-        Assert.Equal((int)ProfileLoadStatus.InvalidName, p["import_empty"].AsInt32());
         Assert.Equal((int)ProfileLoadStatus.InvalidName, p["apply_empty"].AsInt32());
         Assert.Equal((int)ProfileLoadStatus.InvalidName, p["load_named_bad"].AsInt32());
         Assert.Equal(ProfileLoadStatus.InvalidName, rig.User.Profiles.LastLoadStatus);
@@ -530,7 +525,7 @@ public sealed class GdscriptFeatureParityTests
         Assert.False(user.Ownership.select_injection(jump));
         Assert.Null(user.Rebinding.begin_session(null));
         Assert.False(user.Haptics.set_force_feedback(new Godot.Collections.Dictionary { ["spring"] = 1 }));
-        Assert.Equal((int)Error.Unavailable, user.Profiles.export(""));
+        Assert.Equal((int)Error.Unavailable, user.Profiles.save(""));
         Assert.All(features, f => Assert.Equal(user.Id, Assert.IsType<InputUser>(f.Call("get_user").AsGodotObject()).Id));
     }
 }

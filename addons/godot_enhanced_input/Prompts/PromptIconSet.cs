@@ -72,5 +72,5 @@ public partial class PromptIconSet : Resource
     }
 
     /// <summary>Plain text in BBCode: square brackets are escaped.</summary>
-    public static string Escape(string text) => (text ?? string.Empty).Replace("[", "[lb]");
+    internal static string Escape(string text) => (text ?? string.Empty).Replace("[", "[lb]");
 }

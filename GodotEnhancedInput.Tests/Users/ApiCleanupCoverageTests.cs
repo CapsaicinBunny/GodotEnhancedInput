@@ -310,7 +310,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
             var looping = scope.PlayHaptic(HapticEffect.Constant(0.5f, 0.5f, 1f), 0.7f, loop: true);
             var shortOne = scope.PlayHaptic(HapticEffect.Constant(0.5f, 0.5f, 0.1f));
             var onPad = scope.PlayHaptic(host.GetJoypadDevice(0), HapticEffect.Constant(0.5f, 0.5f, 1f), loop: true);
-            looping.Loop.Should().BeTrue();
+            looping.IsLooping.Should().BeTrue();
             looping.Strength.Should().Be(0.7f);
             onPad.Device.Should().BeSameAs(host.GetJoypadDevice(0));
             host.Tick(0.25);
@@ -531,8 +531,8 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
 
         s.Profiles.ApplyPreset("garbage").Should().Be(ProfileLoadStatus.NotAProfile, "a preset found by name, that is no profile");
         s.Profiles.ApplyPreset("future").Should().Be(ProfileLoadStatus.UnsupportedFormat);
-        s.Profiles.ImportPreset(future).Should().Be(ProfileLoadStatus.UnsupportedFormat);
-        s.Profiles.ImportPreset(garbage).Should().Be(ProfileLoadStatus.NotAProfile);
+        s.Profiles.ApplyPreset(future).Should().Be(ProfileLoadStatus.UnsupportedFormat);
+        s.Profiles.ApplyPreset(garbage).Should().Be(ProfileLoadStatus.NotAProfile);
         s.Profiles.ApplyPreset("absent").Should().Be(ProfileLoadStatus.Missing, "neither a preset's name nor a file");
         s.Profiles.Current.HasSetting("zoom").Should().BeFalse();
 
@@ -540,7 +540,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
         s.Profiles.Current.GetSetting("zoom").Should().Be(2);
         s.Profiles.LastLoadStatus.Should().Be(ProfileLoadStatus.None, "presets are not loads of the user's profile");
         s.Profiles.apply_preset("future", false).Should().Be((int)ProfileLoadStatus.UnsupportedFormat);
-        s.Profiles.import_preset(garbage, true).Should().Be((int)ProfileLoadStatus.NotAProfile);
+        s.Profiles.apply_preset(garbage, true).Should().Be((int)ProfileLoadStatus.NotAProfile);
         s.Profiles.Current.GetSetting("zoom").Should().Be(2, "a replace that does not load keeps the profile");
     }
 
@@ -574,7 +574,7 @@ public sealed class ApiCleanupCoverageTests(EngineFixture fixture)
         ApiTiers.Of(typeof(InputUserLayouts.LayoutChangedEventHandler)).Should().Be(ApiTier.Gameplay, "a nested type is in its outer type's tier");
         ApiTiers.Of(typeof(InputModifier)).Should().Be(ApiTier.Extension);
         ApiTiers.Of(typeof(TriggerMemory)).Should().Be(ApiTier.Extension);
-        ApiTiers.Of(typeof(SourceKey)).Should().Be(ApiTier.Extension, "a listed struct");
+        ApiTiers.Of(typeof(InputControlDescriptor)).Should().Be(ApiTier.Extension, "a listed type");
         ApiTiers.Of(typeof(ApiTiers)).Should().Be(ApiTier.Tooling, "the classification itself is tooling");
         ApiTiers.Of(typeof(EnhancedInputPlugin)).Should().Be(ApiTier.Tooling, "the editor plugin's script");
         ApiTiers.Of(typeof(EnhancedInputDock)).Should().Be(ApiTier.Tooling, "a script under the editor folder");

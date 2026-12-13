@@ -414,7 +414,7 @@ internal partial class InputPlayer
 
     private void PairPointerTaps()
     {
-        Dictionary<(ContextEntry, SourceKey, ControllerTypes, float, float, float, float, bool), float> distances = null;
+        Dictionary<(ContextEntry, SourceKey, ControllerFamilies, float, float, float, float, bool), float> distances = null;
         foreach (var binding in _plan)
         {
             if (!SimplePointerTap(binding, out var tap) || tap.Taps != 2 || tap.Exclusive) continue;
@@ -457,7 +457,7 @@ internal partial class InputPlayer
         return found;
     }
 
-    private static (ContextEntry, SourceKey, ControllerTypes, float, float, float, float, bool) TapPairKey(CompiledBinding binding, TapTrigger tap)
+    private static (ContextEntry, SourceKey, ControllerFamilies, float, float, float, float, bool) TapPairKey(CompiledBinding binding, TapTrigger tap)
         => (binding.Entry, binding.Keys[0], binding.Controllers, tap.TapSeconds, tap.GapSeconds,
             tap.ActuationThreshold, tap.ReleaseThreshold, binding.Action.TriggerWhenPaused);
 
@@ -752,7 +752,7 @@ internal partial class InputPlayer
             foreach (var channel in binding.Keys)
             {
                 var key = Raw.PhysicalOf(channel);
-                if (binding.Controllers != ControllerTypes.None && IsControllerKey(key))
+                if (binding.Controllers != ControllerFamilies.None && IsControllerKey(key))
                     _limitedConsumption.Add(new LimitedConsumption(key, binding.Entry.Rank, binding.Controllers));
                 else
                     _consumedBy.TryAdd(key, binding.Entry.Rank);

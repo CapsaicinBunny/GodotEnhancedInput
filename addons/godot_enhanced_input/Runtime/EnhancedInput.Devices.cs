@@ -45,7 +45,7 @@ public partial class EnhancedInput
     private double _joypadCheckTimer;
 
     /// <summary>The joypad indices connected now (cached; refreshed on connection changes and checked every few seconds).</summary>
-    public List<int> ConnectedJoypads
+    internal List<int> ConnectedJoypads
     {
         get
         {
@@ -66,9 +66,9 @@ public partial class EnhancedInput
     {
         if (_builtinDevicesAdded) return;
         _builtinDevicesAdded = true;
-        _devices.Add(new InputDeviceInfo("keyboard_mouse", InputDeviceKind.KeyboardMouse, -1, "Keyboard and mouse") { Role = DeviceRole.KeyboardMouse });
-        _devices.Add(new InputDeviceInfo("touch", InputDeviceKind.Touch, -1, "Touchscreen") { Role = DeviceRole.Touchscreen, IsDeviceConnected = DisplayServer.IsTouchscreenAvailable() });
-        _devices.Add(new InputDeviceInfo("pen", InputDeviceKind.Pen, -1, "Pen") { Role = DeviceRole.Pen });
+        _devices.Add(new InputDeviceInfo("keyboard_mouse", DeviceKind.KeyboardMouse, -1, "Keyboard and mouse") { Role = DeviceRole.KeyboardMouse });
+        _devices.Add(new InputDeviceInfo("touch", DeviceKind.Touch, -1, "Touchscreen") { Role = DeviceRole.Touchscreen, IsDeviceConnected = DisplayServer.IsTouchscreenAvailable() });
+        _devices.Add(new InputDeviceInfo("pen", DeviceKind.Pen, -1, "Pen") { Role = DeviceRole.Pen });
         foreach (var index in Input.GetConnectedJoypads())
         {
             _godotJoypads.Add(index);
@@ -91,7 +91,7 @@ public partial class EnhancedInput
         EnsureBuiltinDevices();
         InputDeviceInfo found = null;
         foreach (var device in _devices)
-            if (device.Kind == InputDeviceKind.Joypad && device.Index == index && (found == null || device.IsDeviceConnected)) found = device;
+            if (device.Kind == DeviceKind.Joypad && device.Index == index && (found == null || device.IsDeviceConnected)) found = device;
         return found;
     }
 
@@ -101,7 +101,7 @@ public partial class EnhancedInput
     /// The device a raw channel belongs to: a joypad (by index), the keyboard and mouse, touch, the pen, or a
     /// backend device. Null when the channel names no device (an "any pad" channel, a virtual control).
     /// </summary>
-    public InputDeviceInfo GetDeviceForChannel(SourceKey channel)
+    internal InputDeviceInfo GetDeviceForChannel(SourceKey channel)
     {
         EnsureBuiltinDevices();
         if (channel.IsKeyboardMouse) return GetDevice("keyboard_mouse");

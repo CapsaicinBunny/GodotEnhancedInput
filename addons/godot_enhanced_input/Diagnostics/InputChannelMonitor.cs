@@ -140,7 +140,7 @@ public sealed class ControlStatistics
     public override string ToString()
     {
         var text = new StringBuilder(Name);
-        text.Append(CultureInfo.CurrentCulture, $": {Samples} values, {SampleRate:0.#}/s measured");
+        text.Append(CultureInfo.InvariantCulture, $": {Samples} values, {SampleRate:0.#}/s measured");
         if (IsAnalog && Samples > 0)
         {
             text.Append(CultureInfo.CurrentCulture, $", range x {Fmt.Num(Min.X, Fmt.Brief)}…{Fmt.Num(Max.X, Fmt.Brief)}");
@@ -224,11 +224,11 @@ public sealed class InputChannelMonitor : IRawInputObserver
             if (filter != null && !filter(s)) continue;
             if (!s.IsAnalog || s.Key.Kind == RawKind.Motion) continue;   // sensors are judged by the gyroscope bias step of calibration
             if (s.RestSamples >= 10 && s.Drift > DriftThreshold)
-                findings.Add(string.Create(CultureInfo.CurrentCulture, $"{s.Name} drifts: rests at {s.RestMean.X:0.###}, {s.RestMean.Y:0.###} (offset {s.Drift:0.###}); calibrate it or raise its deadzone."));
+                findings.Add(string.Create(CultureInfo.InvariantCulture, $"{s.Name} drifts: rests at {s.RestMean.X:0.###}, {s.RestMean.Y:0.###} (offset {s.Drift:0.###}); calibrate it or raise its deadzone."));
             if (s.RestSamples >= 10 && s.Noise > NoiseThreshold)
-                findings.Add(string.Create(CultureInfo.CurrentCulture, $"{s.Name} is noisy at rest (±{s.Noise:0.###}); a deadzone of at least {Mathf.Min(0.5f, s.Drift + s.Noise * 4f):0.##} hides it."));
+                findings.Add(string.Create(CultureInfo.InvariantCulture, $"{s.Name} is noisy at rest (±{s.Noise:0.###}); a deadzone of at least {Mathf.Min(0.5f, s.Drift + s.Noise * 4f):0.##} hides it."));
             if (s.Key.Kind == RawKind.JoyAxis && s.Samples >= 20 && s.Max.X < 0.95f && s.Min.X > -0.95f && s.Max.X - s.Min.X > 0.3f)
-                findings.Add(string.Create(CultureInfo.CurrentCulture, $"{s.Name} only reached {s.Min.X:0.##}…{s.Max.X:0.##}: move it to its ends, or calibrate its range."));
+                findings.Add(string.Create(CultureInfo.InvariantCulture, $"{s.Name} only reached {s.Min.X:0.##}…{s.Max.X:0.##}: move it to its ends, or calibrate its range."));
         }
         return findings;
     }

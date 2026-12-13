@@ -311,6 +311,15 @@ public sealed partial class InputScope : RefCounted
         return null;
     }
 
+    /// <summary>GDScript: plays an effect on one device of the user's until it finishes or the scope ends (<see cref="PlayHaptic(InputDeviceInfo, HapticEffect, float, bool)"/>); null when the device is skipped, and with an error for no device or no effect.</summary>
+    public HapticHandle play_haptic_on(InputDeviceInfo device, HapticEffect effect, float strength, bool loop)
+    {
+        if (ForUser("play_haptic_on", default) is not { } user) return null;
+        if (effect != null) return KeepHaptic(user.Haptics.play_on(device, effect, strength, loop));
+        GD.PushError("[GodotEnhancedInput] play_haptic_on: no effect.");
+        return null;
+    }
+
     /// <summary>
     /// GDScript: keeps a handle in the scope (<see cref="Keep{T}"/>): a context hold, a subscription, an injection or
     /// virtual control handle, or another scope, released with it (at once when the scope has ended). Returns the

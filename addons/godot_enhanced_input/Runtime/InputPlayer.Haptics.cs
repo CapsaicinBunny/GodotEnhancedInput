@@ -496,7 +496,7 @@ internal partial class InputPlayer
         foreach (var h in _haptics)
         {
             if (h.Pad >= 0 || h.DeviceId != null) continue;
-            if (device.Kind == InputDeviceKind.Joypad) h.Exclude(device);
+            if (device.Kind == DeviceKind.Joypad) h.Exclude(device);
             else h.Exclude(device.Id);
         }
     }
@@ -505,7 +505,7 @@ internal partial class InputPlayer
     internal void ReleaseHapticDevice(InputDeviceInfo device)
     {
         if (device == null) return;
-        if (device.Kind == InputDeviceKind.Joypad) { ReleaseHapticDevice(device.Index); return; }
+        if (device.Kind == DeviceKind.Joypad) { ReleaseHapticDevice(device.Index); return; }
         ReleaseCustomOutputs(device);
         RetryDepartingHapticStops(-1, device);
     }

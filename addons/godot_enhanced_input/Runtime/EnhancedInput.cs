@@ -77,6 +77,7 @@ public partial class EnhancedInput : Node
     [Export] public bool ReleaseStuckInput { get; set; } = true;
 
     /// <summary>How many stuck keys or buttons <see cref="ReleaseStuckInput"/> has released (diagnostics).</summary>
+    [ApiTier(ApiTier.Tooling)]
     public int StuckInputReleased { get; private set; }
 
     /// <summary>How often the device registry is checked against Godot's list of connected pads (seconds).</summary>
@@ -152,7 +153,7 @@ public partial class EnhancedInput : Node
             {
                 try { backend.Detached(); }
                 catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed to detach: {e}"); }
-                backend.System = null;
+                backend.Host = null;
             }
             _backends.Clear();
             return;
@@ -254,6 +255,7 @@ public partial class EnhancedInput : Node
     }
 
     /// <summary>Every open user's <see cref="InputUserDiagnostics.DescribeState"/>, plus the host's settings.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public string DescribeState(bool onlyActive = false)
     {
         var text = new System.Text.StringBuilder();

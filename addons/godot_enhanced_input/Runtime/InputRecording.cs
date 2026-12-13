@@ -159,6 +159,7 @@ public sealed class RecordedTick
 public sealed class InputRecording
 {
     /// <summary>The recorded ticks, in order.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public List<RecordedTick> Ticks { get; } = new();
 
     /// <summary>Free-form notes (build, level, seed…).</summary>
@@ -200,6 +201,7 @@ public sealed class InputRecording
     /// </summary>
     /// <exception cref="ArgumentNullException">No user.</exception>
     /// <exception cref="ObjectDisposedException">The user is closing or closed.</exception>
+    [ApiTier(ApiTier.Tooling)]
     public void ReplayInto(InputUser user)
     {
         ArgumentNullException.ThrowIfNull(user);

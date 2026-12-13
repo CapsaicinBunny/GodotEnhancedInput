@@ -80,7 +80,7 @@ public partial class ConditionTrigger : InputTrigger
     /// <see cref="ActionTriggeredCondition"/> or <see cref="ActionHeldCondition"/> (prompts show it in front: "Shift + Space").
     /// Null otherwise.
     /// </summary>
-    public EnhancedInputAction RequiredAction => Role != TriggerRole.Implicit ? null : Condition switch
+    internal EnhancedInputAction RequiredAction => Role != TriggerRole.Implicit ? null : Condition switch
     {
         ActionTriggeredCondition triggered => triggered.Action,
         ActionHeldCondition held => held.Action,

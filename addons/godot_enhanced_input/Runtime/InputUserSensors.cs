@@ -50,7 +50,7 @@ public sealed partial class InputUserSensors : RefCounted, IUserFeature
 
     /// <summary>Whether the user may read a joypad (its route gives it).</summary>
     [UserRead]
-    public bool MayUseJoypad(int device) => _a.Reading is { } runtime && runtime.MayUseJoypad(device, _a.State.Host);
+    internal bool MayUseJoypad(int device) => _a.Reading is { } runtime && runtime.MayUseJoypad(device, _a.State.Host);
 
     // ------------------------------------------------------------------
     //  GDScript
@@ -86,5 +86,5 @@ public sealed partial class InputUserSensors : RefCounted, IUserFeature
 
     /// <summary>GDScript: whether the user may read a joypad.</summary>
     [UserRead]
-    public bool may_use_joypad(int device) => MayUseJoypad(device);
+    internal bool may_use_joypad(int device) => MayUseJoypad(device);
 }

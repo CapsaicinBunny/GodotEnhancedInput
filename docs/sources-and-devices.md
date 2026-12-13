@@ -157,7 +157,7 @@ from Bluetooth to a cable — which changes its GUID, and for some Xbox pads its
 the same pad. Identical pads without serials get ids ending in `#2`, `#3`…
 
 Claims are kept by identity: a route claims a device record, connected or missing, and `user.GetOwnedDevices()`
-(the same as `user.ControlSchemes.GetOwnedDevices()`) lists what reaches a user; `user.GetUsableDevices()` adds devices shared
+lists what reaches a user; `user.GetUsableDevices()` adds devices shared
 with it. Which devices a user has is the route's business; `user.ControlSchemes` decides which input mode those devices put the
 user in, and `user.Ownership` is about something else: which binding owns a structured action. A claim follows the pad, not the index: a pad that comes back returns to the user whose
 route claims it, under whatever index it gets (`PreviousIndex` shows where it was), and the user raises
@@ -219,13 +219,14 @@ A `pad:` input reads any pad: `pad:a` is the bottom face button of an Xbox pad, 
 alike. To give each make its own mapping (an Xbox profile and a PlayStation profile that put different
 actions on the same button), limit the mapping with `ActionBinding.Controllers`:
 
-Set both bindings' source to `pad:a`. Set Jump's controller filter to PlayStation and Dodge's to Xbox. The filters correspond to `ControllerTypeSets.PlayStation` and `ControllerTypeSets.Xbox` in C#.
+Set both bindings' source to `pad:a`. Set Jump's controller filter to PlayStation and Dodge's to Xbox. The filters correspond to `ControllerBrands.PlayStation` and `ControllerBrands.Xbox` in C#.
 
-- `ControllerTypes` has one flag per recognised model (`DualSense`, `DualShock4`, `XboxSeries`, `SwitchPro`,
-  `JoyConLeft`, `SteamDeck`…), `SteamInput` for Steam Input's virtual pad and `OtherPads` for the rest; `None`
-  (the default) is any controller. `ControllerTypeSets.Xbox`, `PlayStation`, `Nintendo` and `Steam` are the
-  families (Xbox includes the Steam Input pad, which presents itself as one).
-- XR controllers are kinds too: `MetaTouch`, `ValveIndex`, `ViveController`, `MixedReality` (`ControllerTypeSets.XR`).
+- `ControllerFamilies` is a set of `ControllerFamily` values, one flag per recognised controller with the same
+  name (`PlayStation5`, `PlayStation4`, `XboxSeries`, `SwitchPro`, `JoyConLeft`, `SteamDeck`…), `SteamVirtual` for
+  Steam Input's virtual pad and `Generic` for the rest; `None` (the default) is any controller.
+  `ControllerBrands.Xbox`, `PlayStation`, `Nintendo` and `Steam` are every controller of one brand (Xbox includes
+  the Steam Input pad, which presents itself as one).
+- XR controllers have flags too: `MetaTouch`, `ValveIndex`, `ViveController`, `MixedReality` (`ControllerBrands.XR`).
   The XR backend tells them by their OpenXR interaction profile (`ControllerDetection.FromXRProfile`, kept up to date
   when the runtime switches controllers), so an `@xr:` mapping limited to a Valve Index reads only Index
   controllers, lists its prompt while an Index is in use, and draws the Index glyphs (`InputGlyphs.GetGlyphNames`

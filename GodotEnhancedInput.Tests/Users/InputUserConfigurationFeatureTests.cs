@@ -37,7 +37,7 @@ public sealed class InputUserConfigurationFeatureTests
             Assert.Equal(new[] { result }, results);
             Assert.Equal(1, changed);   // one rebind is one change
             Assert.True(rebinding.GetSlot("jump").IsOverridden);
-            Assert.Equal(Key.J, rebinding.GetEffectiveSource(binding, user.Contexts[0]).Key);
+            Assert.Equal(Key.J, user.Layouts.Resolve(user.Contexts[0], binding).Source.Key);
 
             user.Feed(Rig.KeyEvent(Key.Space, true));
             host.Tick(Rig.Dt);

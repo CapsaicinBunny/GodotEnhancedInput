@@ -82,7 +82,7 @@ public static class InputGlyphs
     }
 
     // A source's glyph files for a mapping limited to some controllers (an XR control draws that controller's glyphs).
-    private static List<string> GetGlyphPaths(InputSource source, JoypadStyle style, ControllerTypes controllers, bool outline)
+    private static List<string> GetGlyphPaths(InputSource source, JoypadStyle style, ControllerFamilies controllers, bool outline)
     {
         var before = _xr;
         _xr = controllers;
@@ -99,13 +99,13 @@ public static class InputGlyphs
     }
 
     // The XR controllers the glyphs being looked up are for (a mapping's ActionBinding.Controllers); see DeviceControlGlyph.
-    [System.ThreadStatic] private static ControllerTypes _xr;
+    [System.ThreadStatic] private static ControllerFamilies _xr;
 
     /// <summary>
     /// As <see cref="GetGlyphNames(InputSource, JoypadStyle)"/> for a mapping limited to <paramref name="controllers"/>: an XR
     /// control is drawn with that controller's glyphs (a Valve Index's buttons from the Index family).
     /// </summary>
-    public static List<string> GetGlyphNames(InputSource source, JoypadStyle style, ControllerTypes controllers)
+    public static List<string> GetGlyphNames(InputSource source, JoypadStyle style, ControllerFamilies controllers)
     {
         var before = _xr;
         _xr = controllers;
@@ -114,7 +114,7 @@ public static class InputGlyphs
     }
 
     /// <summary>As <see cref="FamilyOf(InputSource, JoypadStyle)"/> for a mapping limited to <paramref name="controllers"/>.</summary>
-    public static string FamilyOf(InputSource source, JoypadStyle style, ControllerTypes controllers)
+    public static string FamilyOf(InputSource source, JoypadStyle style, ControllerFamilies controllers)
     {
         var before = _xr;
         _xr = controllers;
@@ -133,23 +133,25 @@ public static class InputGlyphs
     /// Whether a glyph file is there: the file itself (in the editor) or its imported texture (in exported games, which
     /// leave the source files out).
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public static bool GlyphExists(string path)
         => !string.IsNullOrEmpty(path) && (FileAccess.FileExists(path) || ResourceLoader.Exists(path));
 
     /// <summary>The suffix of a glyph's outlined variant.</summary>
-    public const string OutlineSuffix = "_outline";
+    internal const string OutlineSuffix = "_outline";
 
     /// <summary>The file of a glyph given as <c>family/name</c>.</summary>
-    public static string PathOf(string glyph) => $"{Folder}/{glyph}.svg";
+    internal static string PathOf(string glyph) => $"{Folder}/{glyph}.svg";
 
     /// <summary>The glyph (<c>family/name</c>) of a glyph file in <see cref="Folder"/>, or null for any other file.</summary>
-    public static string NameOf(string path)
+    internal static string NameOf(string path)
     {
         if (string.IsNullOrEmpty(path) || !path.StartsWith(Folder + "/", StringComparison.Ordinal) || !path.EndsWith(".svg", StringComparison.Ordinal)) return null;
         return path.Substring(Folder.Length + 1, path.Length - Folder.Length - 1 - ".svg".Length);
     }
 
     /// <summary>The glyph families that ship (<c>keyboard_mouse</c>, <c>xbox</c>, <c>playstation</c>…), sorted.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public static List<string> GetFamilies()
     {
         if (!DirAccess.DirExistsAbsolute(Folder)) return new List<string>();
@@ -159,6 +161,7 @@ public static class InputGlyphs
     }
 
     /// <summary>The glyphs of one family, as <c>family/name</c>, sorted.</summary>
+    [ApiTier(ApiTier.Tooling)]
     public static List<string> GetGlyphsIn(string family)
     {
         var glyphs = new List<string>();
@@ -201,7 +204,7 @@ public static class InputGlyphs
     private static readonly Regex SvgHeight = new("<svg[^>]*?\\sheight=\"([0-9.]+)\"", RegexOptions.Compiled);
 
     /// <summary>Most strips <see cref="RenderStrip(IReadOnlyList{string}, int, GlyphTone, Color, int, string)"/> keeps; past it, the cache starts over.</summary>
-    public const int MaxCachedStrips = 2048;
+    internal const int MaxCachedStrips = 2048;
 
     /// <summary>Forgets every drawn strip, so the next ones are drawn from the files again (after a custom image changed).</summary>
     public static void ClearCache() => StripCache.Clear();
@@ -319,7 +322,7 @@ public static class InputGlyphs
 
     // A mapping's strip for the controllers it is limited to: its own glyph (unless rebound to another source), else the
     // source's glyphs; its tint and flair.
-    private static ImageTexture RenderMapping(ActionBinding binding, ControllerTypes controllers, InputSource reboundTo, JoypadStyle style, int height, GlyphTone tone, Color tint, bool outline)
+    private static ImageTexture RenderMapping(ActionBinding binding, ControllerFamilies controllers, InputSource reboundTo, JoypadStyle style, int height, GlyphTone tone, Color tint, bool outline)
     {
         var before = _xr;
         _xr = controllers;
@@ -344,16 +347,17 @@ public static class InputGlyphs
     /// The file of a binding's <see cref="ActionBinding.PromptFlair"/>, or null when it has none or it has no file of its
     /// own (an embedded flair is still drawn by <see cref="RenderStrip(ActionBinding, JoypadStyle, int, GlyphTone, Color, bool)"/>).
     /// </summary>
-    public static string FlairPathOf(ActionBinding binding)
+    internal static string FlairPathOf(ActionBinding binding)
         => HasFile(binding?.PromptFlair) ? binding.PromptFlair.ResourcePath : null;
 
     /// <summary>The family the flairs are in.</summary>
-    public const string FlairFamily = "flairs";
+    internal const string FlairFamily = "flairs";
 
     /// <summary>
     /// The flairs that ship (<c>flairs/flair_…</c>: arrows, progress circles, numbers, badges, the disabled sign), sorted —
     /// overlays drawn over a glyph. The family's controller pictures are glyphs, not flairs.
     /// </summary>
+    [ApiTier(ApiTier.Tooling)]
     public static List<string> GetFlairs()
     {
         var flairs = GetGlyphsIn(FlairFamily);
@@ -533,7 +537,7 @@ public static class InputGlyphs
     }
 
     /// <summary>The key-cap glyph of a key (by its key code; physical keys show their US position).</summary>
-    public static string KeyGlyph(Key key)
+    internal static string KeyGlyph(Key key)
     {
         if (key >= Key.A && key <= Key.Z) return Keyboard + "keyboard_" + key.ToString().ToLowerInvariant();
         if (key >= Key.Key0 && key <= Key.Key9) return Keyboard + "keyboard_" + (key - Key.Key0);
@@ -599,7 +603,7 @@ public static class InputGlyphs
     /// <c>grip</c>, <c>primary</c>, <c>ax_button</c>…), show the Meta Quest set (right hand: XR does not say which);
     /// XR poses (<c>aim/position</c>…) the controller. Null for anything else.
     /// </summary>
-    public static string DeviceControlGlyph(string deviceType, string control) => DeviceControlGlyph(deviceType, control, ControllerTypes.None);
+    public static string DeviceControlGlyph(string deviceType, string control) => DeviceControlGlyph(deviceType, control, ControllerFamilies.None);
 
     /// <summary>
     /// As <see cref="DeviceControlGlyph(string, string)"/> for a mapping limited to <paramref name="controllers"/>: a Valve
@@ -607,11 +611,11 @@ public static class InputGlyphs
     /// Reality controller's trackpad from the Index trackpad (they have no glyphs of their own); the rest, and any other
     /// mapping, from the Meta Quest glyphs.
     /// </summary>
-    public static string DeviceControlGlyph(string deviceType, string control, ControllerTypes controllers)
+    public static string DeviceControlGlyph(string deviceType, string control, ControllerFamilies controllers)
     {
         if (deviceType != "xr" || string.IsNullOrEmpty(control)) return null;
-        var xr = controllers & ControllerTypeSets.XR;
-        if (xr == ControllerTypes.ValveIndex)
+        var xr = controllers & ControllerBrands.XR;
+        if (xr == ControllerFamilies.ValveIndex)
         {
             switch (control)
             {
@@ -625,7 +629,7 @@ public static class InputGlyphs
                 case "menu_button" or "select_button": return Index + "index_button";
             }
         }
-        else if (xr == ControllerTypes.ViveController)
+        else if (xr == ControllerFamilies.ViveController)
         {
             switch (control)
             {
@@ -633,7 +637,7 @@ public static class InputGlyphs
                 case "primary_click": return Index + "index_track_press";
             }
         }
-        else if (xr == ControllerTypes.MixedReality)
+        else if (xr == ControllerFamilies.MixedReality)
         {
             switch (control)
             {
@@ -665,7 +669,7 @@ public static class InputGlyphs
     private static readonly string[] PoseParts = { "/position", "/orientation", "/rotation", "/linear_velocity", "/angular_velocity" };
 
     /// <summary>The glyph of a mouse button (wheel directions included).</summary>
-    public static string MouseGlyph(MouseButton button)
+    internal static string MouseGlyph(MouseButton button)
     {
         string name = button switch
         {

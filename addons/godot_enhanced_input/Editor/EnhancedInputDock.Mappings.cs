@@ -263,7 +263,7 @@ public partial class EnhancedInputDock
                     var binding = bindings[i];
                     var item = _bindings.CreateItem(group);
                     // Named as its controllers name it ("Cross" for a PlayStation mapping), else by position ("South").
-                    var ownStyle = ControllerTypeSets.StyleOf(binding?.Controllers ?? ControllerTypes.None) ?? JoypadStyle.Generic;
+                    var ownStyle = ControllerBrands.StyleOf(binding?.Controllers ?? ControllerFamilies.None) ?? JoypadStyle.Generic;
                     bool macro = BindingEditing.IsMacro(binding);
                     item.SetText(0, macro ? BindingEditing.MacroType(binding) : binding?.Source == null ? "(no input)" : InputPrompts.GetName(binding.Source, ownStyle));
                     item.SetCustomColor(0, _ui.Muted);
@@ -272,7 +272,7 @@ public partial class EnhancedInputDock
                     item.SetCustomDrawCallback(1, pathDraw);
                     item.SetTooltipText(1, binding?.Source == null ? "no input" : InputPrompts.GetName(binding.Source, ownStyle));
                     // A mapping for one make of controller shows that make's glyphs, whatever the preview's family.
-                    var strip = GlyphStripFor(binding, glyphStyle == null ? null : ControllerTypeSets.StyleOf(binding?.Controllers ?? ControllerTypes.None) ?? glyphStyle, GlyphHeight);
+                    var strip = GlyphStripFor(binding, glyphStyle == null ? null : ControllerBrands.StyleOf(binding?.Controllers ?? ControllerFamilies.None) ?? glyphStyle, GlyphHeight);
                     if (strip != null) _rowStrips[item] = strip;
                     item.CustomMinimumHeight = Math.Max(_ui.Px(28), (strip?.GetHeight() ?? 0) + _ui.Px(8));
                     item.SetCellMode(2, TreeItem.TreeCellMode.Custom);
@@ -614,7 +614,7 @@ public partial class EnhancedInputDock
 
     private static string Format(Variant value) => value.VariantType switch
     {
-        Variant.Type.Float => value.AsSingle().ToString("0.###", System.Globalization.CultureInfo.CurrentCulture),
+        Variant.Type.Float => value.AsSingle().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
         Variant.Type.Object => value.AsGodotObject() switch
         {
             EnhancedInputAction a => a.Name,

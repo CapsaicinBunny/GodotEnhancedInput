@@ -7,7 +7,7 @@ namespace GodotEnhancedInput;
 /// Per binding, per player memory of a structured reading: the device or finger it follows, whether that
 /// finger was down at the previous reading, and the part keys it resolved. Sources hold no state; this does.
 /// </summary>
-public sealed class StructuredReadMemory
+internal sealed class StructuredReadMemory
 {
     /// <summary>The device index or finger the reading follows (−1: none yet).</summary>
     internal int Locked = -1;
@@ -115,8 +115,7 @@ public partial class InputSource
     /// result carries its fields, flags (presence, validity, actuation, tracking, coherence), contact phase and
     /// sample information; <paramref name="memory"/> keeps the device or finger followed between readings.
     /// </summary>
-    [ApiTier(ApiTier.Extension)]
-    public ActionValue ReadSample(ISourceReader reader, ActionValueKind kind, StructuredReadMemory memory)
+    internal ActionValue ReadSample(ISourceReader reader, ActionValueKind kind, StructuredReadMemory memory)
     {
         memory ??= new StructuredReadMemory();
         switch (kind)

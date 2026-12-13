@@ -88,10 +88,10 @@ public sealed class OverrideHandOutTests
         Vandalise(fromProfile);
         ShouldBeUntouched(s.Profile, "fire_key", before, "TryGetOverride hands out a copy");
 
-        var effective = s.User.Rebinding.GetEffectiveSource(s.FireKey, s.Game);
+        var effective = s.User.Layouts.Resolve(s.Game, s.FireKey).Source;
         Json(effective).Should().Be(before.Json);
         Vandalise(effective);
-        ShouldBeUntouched(s.Profile, "fire_key", before, "GetEffectiveSource hands out a copy");
+        ShouldBeUntouched(s.Profile, "fire_key", before, "Resolve's source is a copy");
 
         var slot = s.User.Rebinding.GetSlot("fire_key");
         slot.IsOverridden.Should().BeTrue();
@@ -107,18 +107,18 @@ public sealed class OverrideHandOutTests
         Vandalise(conflict.Source);
         ShouldBeUntouched(s.Profile, "fire_key", before, "FindConflicts hands out a copy");
 
-        var prompt = s.User.Prompts.List(s.Fire, InputDeviceKind.KeyboardMouse).Should().ContainSingle().Which;
+        var prompt = s.User.Prompts.List(s.Fire, DeviceKind.KeyboardMouse).Should().ContainSingle().Which;
         Json(prompt.Source).Should().Be(before.Json);
         var text = prompt.Text;
         Vandalise(prompt.Source);
         ShouldBeUntouched(s.Profile, "fire_key", before, "Prompts.List hands out a copy");
-        s.User.Prompts.Text(s.Fire, InputDeviceKind.KeyboardMouse).Should().Be(text, "the user's prompts still read the stored override");
+        s.User.Prompts.Text(s.Fire, DeviceKind.KeyboardMouse).Should().Be(text, "the user's prompts still read the stored override");
 
-        var resolved = s.User.Layouts.ResolveEffectiveBinding(s.FireKey, s.Game);
+        var resolved = s.User.Layouts.Resolve(s.Game, s.FireKey);
         resolved.IsRebound.Should().BeTrue();
         Json(resolved.Source).Should().Be(before.Json);
         Vandalise(resolved.Source);
-        ShouldBeUntouched(s.Profile, "fire_key", before, "ResolveEffectiveBinding hands out a copy");
+        ShouldBeUntouched(s.Profile, "fire_key", before, "Resolve hands out a copy");
 
         // A rebind that meets the override: its conflicts, and the result's sources, are copies too.
         var result = s.User.Rebinding.Rebind("jump_key", CtrlJ(), RebindConflictPolicy.Allow);
@@ -138,7 +138,7 @@ public sealed class OverrideHandOutTests
 
         changes.Should().Be(2, "only the two rebinds changed the profile");
         s.Rig.Tick();
-        s.User.Rebinding.GetEffectiveSource(s.FireKey, s.Game).Should().Match<InputSource>(x => Json(x) == before.Json, "the binding still reads Ctrl + J");
+        s.User.Layouts.Resolve(s.Game, s.FireKey).Source.Should().Match<InputSource>(x => Json(x) == before.Json, "the binding still reads Ctrl + J");
     }
 
     [Fact]
@@ -154,16 +154,16 @@ public sealed class OverrideHandOutTests
         ShouldBeUntouched(s.Profile, "fire_key", before, "get_slots");
         Vandalise(r.get_slot("fire_key")["current_source"].As<InputSource>());
         ShouldBeUntouched(s.Profile, "fire_key", before, "get_slot");
-        Vandalise(r.get_effective_source(s.FireKey, s.Game));
-        ShouldBeUntouched(s.Profile, "fire_key", before, "get_effective_source");
+        Vandalise(s.User.Layouts.resolve(s.Game, s.FireKey)["source"].As<InputSource>());
+        ShouldBeUntouched(s.Profile, "fire_key", before, "resolve's source");
         var conflicts = r.find_conflicts("jump_key", CtrlJ(), (int)ConflictScope.SameContext);
         conflicts.Count.Should().Be(1);
         Vandalise(conflicts[0]["source"].As<InputSource>());
         ShouldBeUntouched(s.Profile, "fire_key", before, "find_conflicts");
-        var resolved = s.User.Layouts.resolve_effective_binding(s.FireKey, s.Game);
-        resolved["rebound"].AsBool().Should().BeTrue();
+        var resolved = s.User.Layouts.resolve(s.Game, s.FireKey);
+        resolved["is_rebound"].AsBool().Should().BeTrue();
         Vandalise(resolved["source"].As<InputSource>());
-        ShouldBeUntouched(s.Profile, "fire_key", before, "resolve_effective_binding");
+        ShouldBeUntouched(s.Profile, "fire_key", before, "resolve");
         var result = r.rebind("jump_key", CtrlJ(), (int)RebindConflictPolicy.Allow, (int)ConflictScope.SameContext);
         Vandalise(result["conflicts"].AsGodotArray()[0].AsGodotDictionary()["source"].As<InputSource>());
         ShouldBeUntouched(s.Profile, "fire_key", before, "rebind's conflicts");
@@ -173,59 +173,59 @@ public sealed class OverrideHandOutTests
     public void AuthoredSources_AreHandedOutAsTheyAre_SoAReadWithoutARebindCopiesNothing()
     {
         using var s = new Setup();
-        s.User.Rebinding.GetEffectiveSource(s.JumpKey, s.Game).Should().BeSameAs(s.JumpKey.Source, "the game's own resource");
+        s.User.Layouts.Resolve(s.Game, s.JumpKey).Source.Should().BeSameAs(s.JumpKey.Source, "the game's own resource");
         s.User.Rebinding.GetSlot("jump_key").CurrentSource.Should().BeSameAs(s.JumpKey.Source);
-        s.User.Prompts.List(s.Jump, InputDeviceKind.KeyboardMouse).Should().ContainSingle()
+        s.User.Prompts.List(s.Jump, DeviceKind.KeyboardMouse).Should().ContainSingle()
             .Which.Source.Should().BeSameAs(s.JumpKey.Source, "a binding's own glyph is found by its source");
         s.User.Rebinding.FindConflicts("fire_key", InputSource.ForKey(Key.Space)).Should().ContainSingle()
             .Which.Source.Should().BeSameAs(s.JumpKey.Source);
-        var resolved = s.User.Layouts.ResolveEffectiveBinding(s.JumpKey, s.Game);
+        var resolved = s.User.Layouts.Resolve(s.Game, s.JumpKey);
         resolved.IsRebound.Should().BeFalse();
         resolved.Source.Should().BeSameAs(s.JumpKey.Source);
     }
 
     [Fact]
-    public void ResolveEffectiveBinding_AppliesTheProfileOverResolveBinding()
+    public void Resolve_AppliesTheProfileOverTheLayout_AndKeepsTheLayoutSource()
     {
         using var s = new Setup();
         var glyph = new PlaceholderTexture2D();
         s.FireKey.PromptGlyph = glyph;
         var layouts = s.User.Layouts;
 
-        var plain = layouts.ResolveEffectiveBinding(s.FireKey, s.Game);
+        var plain = layouts.Resolve(s.Game, s.FireKey);
         plain.IsRebound.Should().BeFalse();
         plain.IsChanged.Should().BeFalse();
         plain.PromptGlyph.Should().BeSameAs(glyph);
-        plain.Source.Should().BeSameAs(layouts.ResolveBinding(s.FireKey, s.Game).Source);
+        plain.LayoutSource.Should().BeSameAs(plain.Source);
 
         s.User.Rebinding.Rebind("fire_key", InputSource.ForKey(Key.G));
-        var authored = layouts.ResolveBinding(s.FireKey, s.Game);
-        authored.IsRebound.Should().BeFalse("the layout's resolution comes before the profile");
-        authored.Source.Key.Should().Be(Key.F);
+        var authored = InputBindingLayout.Resolve(null, s.Game, s.FireKey);
+        authored.IsRebound.Should().BeFalse("a layout's own resolution comes before the profile");
         authored.PromptGlyph.Should().BeSameAs(glyph);
-        var rebound = layouts.ResolveEffectiveBinding(s.FireKey, s.Game);
+        var rebound = layouts.Resolve(s.Game, s.FireKey);
         rebound.IsRebound.Should().BeTrue();
         rebound.IsChanged.Should().BeTrue();
         rebound.Source.Key.Should().Be(Key.G);
+        rebound.LayoutSource.Key.Should().Be(Key.F, "what a reset goes back to");
         rebound.PromptGlyph.Should().BeNull("a rebound input shows its own glyph");
         rebound.RebindId.Should().Be("fire_key");
         rebound.Enabled.Should().BeTrue();
-        var data = layouts.resolve_effective_binding(s.FireKey, s.Game);
+        var data = layouts.resolve(s.Game, s.FireKey);
         data["source"].As<InputSource>().Key.Should().Be(Key.G);
-        data["rebound"].AsBool().Should().BeTrue();
-        layouts.resolve_binding(s.FireKey, s.Game)["rebound"].AsBool().Should().BeFalse();
+        data["is_rebound"].AsBool().Should().BeTrue();
+        data["layout_source"].As<InputSource>().Key.Should().Be(Key.F);
 
         s.User.Rebinding.Clear("fire_key");
-        var cleared = layouts.ResolveEffectiveBinding(s.FireKey, s.Game);
+        var cleared = layouts.Resolve(s.Game, s.FireKey);
         cleared.IsRebound.Should().BeTrue("a cleared slot is the profile's too");
         cleared.Source.Should().BeNull();
 
-        Assert.Throws<ArgumentNullException>(() => layouts.ResolveEffectiveBinding(null, s.Game));
-        Assert.Throws<ArgumentNullException>(() => layouts.ResolveEffectiveBinding(s.FireKey, null));
-        layouts.resolve_effective_binding(null, s.Game).Should().BeNull();
+        Assert.Throws<ArgumentNullException>(() => layouts.Resolve(s.Game, null));
+        Assert.Throws<ArgumentNullException>(() => layouts.Resolve(null, s.FireKey));
+        layouts.resolve(s.Game, null).Should().BeNull();
 
         s.User.Close();
-        var closed = layouts.ResolveEffectiveBinding(s.FireKey, s.Game);
+        var closed = layouts.Resolve(s.Game, s.FireKey);
         closed.IsRebound.Should().BeFalse("a closed user reads the base binding");
         closed.Source.Should().BeSameAs(s.FireKey.Source);
     }
@@ -239,24 +239,19 @@ public sealed class OverrideHandOutTests
         var profile = p.Current;
         foreach (var blank in new[] { "", " ", "\t ", "\n" })
         {
-            p.ImportPreset(blank).Should().Be(ProfileLoadStatus.InvalidName, $"ImportPreset(\"{blank}\")");
             p.ApplyPreset(blank).Should().Be(ProfileLoadStatus.InvalidName, $"ApplyPreset(\"{blank}\")");
             p.LoadNamed(blank).Should().Be(ProfileLoadStatus.InvalidName);
             p.Load(blank).Should().Be(ProfileLoadStatus.InvalidName, "a blank path is no file, as Save refuses it");
             p.LastLoadStatus.Should().Be(ProfileLoadStatus.InvalidName);
             p.Save(blank).Should().Be(Error.InvalidParameter);
-            p.Export(blank).Should().Be(Error.InvalidParameter);
             p.SaveAs(blank).Should().Be(Error.InvalidParameter);
             profile.Save(blank).Should().Be(Error.InvalidParameter);
             InputProfile.Load(blank).Should().BeNull();
             if (blank.Length == 0) continue;   // "" is the default path in GDScript's load and save
-            p.import_preset(blank, false).Should().Be((int)ProfileLoadStatus.InvalidName);
             p.apply_preset(blank, true).Should().Be((int)ProfileLoadStatus.InvalidName);
             p.load(blank).Should().Be((int)ProfileLoadStatus.InvalidName);
             p.save(blank).Should().Be((int)Error.InvalidParameter);
-            p.export(blank).Should().Be((int)Error.InvalidParameter);
         }
-        p.import_preset("", false).Should().Be((int)ProfileLoadStatus.InvalidName);
         p.apply_preset("", false).Should().Be((int)ProfileLoadStatus.InvalidName);
         p.Current.Should().BeSameAs(profile, "nothing was loaded");
         s.User.Rebinding.GetSlot("jump_key").CurrentSource.Key.Should().Be(Key.K, "nor applied");

@@ -51,6 +51,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     public object Payload { get; }
 
     /// <summary>A value of a kind from four components, stored as given.</summary>
+    [ApiTier(ApiTier.Extension)]
     public ActionValue(ActionValueKind kind, Vector4 raw)
     {
         Kind = kind;
@@ -63,6 +64,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     }
 
     /// <summary>A value with every part given (structured kinds; tools, tests and injection).</summary>
+    [ApiTier(ApiTier.Extension)]
     public ActionValue(ActionValueKind kind, Vector4 raw, Vector4 lane1, Vector4 lane2, Vector4 lane3,
         ActionValueFlags flags, ContactPhase phase = ContactPhase.None, InputSampleInfo sample = default, object payload = null)
     {
@@ -78,6 +80,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     }
 
     /// <summary>A value of a kind from three components.</summary>
+    [ApiTier(ApiTier.Extension)]
     public ActionValue(ActionValueKind kind, Vector3 raw) : this(kind, new Vector4(raw.X, raw.Y, raw.Z, 0f)) { }
 
     /// <summary>A quaternion value.</summary>
@@ -425,7 +428,7 @@ public readonly struct ActionValue : IEquatable<ActionValue>
     }
 
     /// <summary>An enum action's option index (0 is a real option; see <see cref="IsPresent"/>).</summary>
-    public int AsOptionIndex() => AsInt();
+    internal int AsOptionIndex() => AsInt();
 
     /// <summary>
     /// The value as a 3D pose: a 3D pose as it is, a 2D pose lifted onto the XY plane (its heading a rotation around Z),

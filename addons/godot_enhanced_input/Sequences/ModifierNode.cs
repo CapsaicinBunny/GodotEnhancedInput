@@ -19,7 +19,7 @@ public partial class ModifierNode : SequenceNode
     public static ModifierNode Of(InputModifier modifier) => new() { Modifier = modifier };
 
     /// <inheritdoc/>
-    public override bool IsStep => false;
+    internal override bool IsStep => false;
 
     /// <inheritdoc/>
     public override bool HasWindow => false;

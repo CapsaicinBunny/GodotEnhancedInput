@@ -298,7 +298,7 @@ public class ApiTests(EngineFixture fixture)
 
         foreach (var layout in new[] { full, InputDeviceLayout.KeyboardMouse, InputDeviceLayout.Touch, InputDeviceLayout.Pen })
             foreach (var control in layout.Controls)
-                InputSourcePath.TryParse(control.Path).Should().NotBeNull($"{layout.Name}: {control.Path} must bind");
+                InputSourcePath.ParseOrNull(control.Path).Should().NotBeNull($"{layout.Name}: {control.Path} must bind");
 
         var system = new EnhancedInput { TickMode = TickMode.Manual };
         try

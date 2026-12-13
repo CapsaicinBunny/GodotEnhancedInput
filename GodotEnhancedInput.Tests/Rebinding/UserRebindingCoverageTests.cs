@@ -78,8 +78,8 @@ public sealed class UserRebindingCoverageTests
         using var s = new Setup();
         Assert.Throws<ArgumentNullException>(() => s.Rebinding.RegisterContext(null));
         Assert.Throws<ArgumentNullException>(() => s.Rebinding.UnregisterContext(null));
-        Assert.Throws<ArgumentNullException>(() => s.Rebinding.GetEffectiveSource(null, s.Game));
-        Assert.Throws<ArgumentNullException>(() => s.Rebinding.GetEffectiveSource(s.JumpKey, null));
+        Assert.Throws<ArgumentNullException>(() => s.User.Layouts.Resolve(s.Game, null).Source);
+        Assert.Throws<ArgumentNullException>(() => s.User.Layouts.Resolve(null, s.JumpKey).Source);
         s.Rebinding.FindConflicts("jump_key", null).Should().BeEmpty("no source conflicts with nothing");
         s.Rebinding.FindConflicts("jump_key", InputSource.Nothing()).Should().BeEmpty();
         s.Rebinding.Reset(null).Should().BeFalse();
@@ -129,7 +129,7 @@ public sealed class UserRebindingCoverageTests
         s.Results.Should().Equal(result);
         s.Rebinding.GetSlot("jump_key").IsOverridden.Should().BeTrue();
         s.Rebinding.GetSlot("jump_key").ToString().Should().Be("jump_key: Key J *");
-        s.Rebinding.GetEffectiveSource(s.JumpKey, s.Game).Key.Should().Be(Key.J);
+        s.User.Layouts.Resolve(s.Game, s.JumpKey).Source.Key.Should().Be(Key.J);
 
         var source = InputSource.ForKey(Key.K);
         s.Rebinding.Rebind("jump_key", source);
@@ -211,7 +211,7 @@ public sealed class UserRebindingCoverageTests
         result.ChangedSlots.Should().BeEmpty();
         result.Conflicts.Should().ContainSingle().Which.RebindId.Should().BeNull();
         s.Current("jump_key").Key.Should().Be(Key.Escape);
-        s.User.Rebinding.GetEffectiveSource(s.PauseKey, s.Game).Key.Should().Be(Key.Escape, "a fixed binding is never changed");
+        s.User.Layouts.Resolve(s.Game, s.PauseKey).Source.Key.Should().Be(Key.Escape, "a fixed binding is never changed");
         s.Changes.Should().Be(1);
     }
 
@@ -259,7 +259,7 @@ public sealed class UserRebindingCoverageTests
         var onFixed = s.Rebinding.Rebind("jump_key", InputSource.ForKey(Key.Escape), RebindConflictPolicy.ClearOthers);
         onFixed.ChangedSlots.Should().BeEmpty();
         onFixed.Conflicts.Should().ContainSingle().Which.Binding.Should().BeSameAs(s.PauseKey);
-        s.Rebinding.GetEffectiveSource(s.PauseKey, s.Game).Key.Should().Be(Key.Escape);
+        s.User.Layouts.Resolve(s.Game, s.PauseKey).Source.Key.Should().Be(Key.Escape);
     }
 
     [Fact]
@@ -734,10 +734,10 @@ public sealed class UserRebindingCoverageTests
         r.register_context(default).Should().BeFalse();
         r.unregister_context(12).Should().BeFalse();
 
-        r.get_effective_source(s.JumpKey, "game").Key.Should().Be(Key.Space);
-        r.get_effective_source(s.JumpKey, s.Game).Key.Should().Be(Key.Space);
-        r.get_effective_source(null, s.Game).Should().BeNull();
-        r.get_effective_source(s.JumpKey, "nowhere").Should().BeNull();
+        ResolvedSource(s.User.Layouts.resolve("game", s.JumpKey)).Key.Should().Be(Key.Space);
+        ResolvedSource(s.User.Layouts.resolve(s.Game, s.JumpKey)).Key.Should().Be(Key.Space);
+        ResolvedSource(s.User.Layouts.resolve(s.Game, null)).Should().BeNull();
+        ResolvedSource(s.User.Layouts.resolve("nowhere", s.JumpKey)).Should().BeNull();
     }
 
     [Fact]
@@ -786,9 +786,11 @@ public sealed class UserRebindingCoverageTests
         r.get_slot("jump_key").Should().BeNull();
         r.get_known_contexts().Should().BeEmpty();
         r.get_capture_id().Should().BeEmpty();
-        r.get_effective_source(s.JumpKey, "game").Should().BeNull("a closed user knows no context by that name");
-        r.get_effective_source(s.JumpKey, s.Game).Should().BeSameAs(s.JumpKey.Source, "the binding's own source, as in C#");
-        r.GetEffectiveSource(s.JumpKey, s.Game).Should().BeSameAs(s.JumpKey.Source, "C#: the binding's own source");
+        ResolvedSource(s.User.Layouts.resolve("game", s.JumpKey)).Should().BeNull("a closed user knows no context by that name");
+        ResolvedSource(s.User.Layouts.resolve(s.Game, s.JumpKey)).Should().BeSameAs(s.JumpKey.Source, "the binding's own source, as in C#");
+        s.User.Layouts.Resolve(s.Game, s.JumpKey).Source.Should().BeSameAs(s.JumpKey.Source, "C#: the binding's own source");
         Assert.Throws<ObjectDisposedException>(() => r.RebindCompleted += _ => { });
     }
+
+    private static InputSource ResolvedSource(Godot.Collections.Dictionary resolved) => resolved?["source"].As<InputSource>();
 }

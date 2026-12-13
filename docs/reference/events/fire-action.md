@@ -8,4 +8,4 @@ another action should cause a distinct game action.
 Test the sending and receiving actions separately, then confirm their event
 order in the profiler timeline.
 
-[Effect kinds API](xref:GodotEnhancedInput.SequenceEventKind) · [ActionEvent](ActionEvent.md) · [EventNode](../sequences/EventNode.md)
+[Effect kinds API](xref:GodotEnhancedInput.SequenceEventKind) · [ActionEventEffect](ActionEventEffect.md) · [EventNode](../sequences/EventNode.md)

@@ -40,7 +40,7 @@ public sealed class GdscriptMemberParityTests
         ["InputTester.Release"] = new[] { "release_key", "release_mouse", "release_button" },
         ["InputTester.Tap"] = new[] { "tap_key" },
         ["InputScope.Keep"] = new[] { "keep" },
-        ["HapticHandle.Loop"] = new[] { "is_looping" },
+        ["HapticHandle.IsLooping"] = new[] { "is_looping" },
         ["EnhancedInput.GetUser"] = new[] { "get_user" },           // by the id's string form
         ["EnhancedInput.FeedEvent"] = new[] { "feed_event" },
         ["InputRoute.ForDevices"] = new[] { "device_route" },       // on the host: GDScript calls no C# statics
@@ -69,12 +69,10 @@ public sealed class GdscriptMemberParityTests
         ["EnhancedInput.Instance"] = "static; GDScript uses the autoload by name",
         ["EnhancedInput.AddBackend"] = "InputBackend is a plain C# class", ["EnhancedInput.RemoveBackend"] = "InputBackend is a plain C# class",
         ["EnhancedInput.Backends"] = "InputBackend is a plain C# class",
-        ["EnhancedInput.GetDeviceForChannel"] = "SourceKey is a C# struct",
         ["EnhancedInput.SetDeviceSkeleton"] = "skeletons come from C#, as for inject",
         ["EnhancedInput.SetDeviceCustom"] = "custom payloads come from C#, as for inject",
         ["InputDeviceInfo.Backend"] = "InputBackend is a plain C# class",
         ["InputDeviceInfo.Layout"] = "InputDeviceLayout is a plain C# class",
-        ["InputDeviceInfo.GuessJoypadRole"] = "a static name heuristic; get_role() gives the device's answer",
         ["InputUserView.PointerRayProjector"] = "a C# delegate; GDScript sets the camera (set_camera) or the overrides",
         ["InputUserProfiles.Current"] = "InputProfile is a plain C# object; GDScript saves, loads and applies profiles by path or name",
         ["InputUserHaptics.Output"] = "IHapticsOutput is a C# interface (tests and tools capture output in C#)",

@@ -12,8 +12,8 @@ public partial class EnhancedInput
     public void AddBackend(InputBackend backend)
     {
         if (backend == null || _backends.Contains(backend)) return;
-        if (backend.System != null) throw new InvalidOperationException("The backend is already attached to an input host.");
-        backend.System = this;
+        if (backend.Host != null) throw new InvalidOperationException("The backend is already attached to an input host.");
+        backend.Host = this;
         _backends.Add(backend);
         backend.OpenPosts();
         try { backend.Attached(); }
@@ -56,7 +56,7 @@ public partial class EnhancedInput
             try { backend.Detached(); }
             finally
             {
-                backend.System = null;
+                backend.Host = null;
                 backend.DropPosted();
             }
         }
@@ -72,7 +72,7 @@ public partial class EnhancedInput
     {
         InputDeviceInfo found = null;
         foreach (var d in _devices)
-            if (d.Kind == InputDeviceKind.Custom && d.Index == index && deviceType.SequenceEqual(d.DeviceType) && (found == null || d.IsDeviceConnected)) found = d;
+            if (d.Kind == DeviceKind.Custom && d.Index == index && deviceType.SequenceEqual(d.DeviceType) && (found == null || d.IsDeviceConnected)) found = d;
         return found;
     }
 
@@ -82,7 +82,7 @@ public partial class EnhancedInput
     private bool CustomIndexTaken(string deviceType, int index, InputDeviceInfo except)
     {
         foreach (var d in _devices)
-            if (d != except && d.Kind == InputDeviceKind.Custom && d.IsDeviceConnected && d.DeviceType == deviceType && d.Index == index) return true;
+            if (d != except && d.Kind == DeviceKind.Custom && d.IsDeviceConnected && d.DeviceType == deviceType && d.Index == index) return true;
         return false;
     }
 
@@ -121,7 +121,7 @@ public partial class EnhancedInput
 
         if (device == null)
         {
-            device = new InputDeviceInfo(id, InputDeviceKind.Custom, runtime, name) { DeviceType = deviceType };
+            device = new InputDeviceInfo(id, DeviceKind.Custom, runtime, name) { DeviceType = deviceType };
             _devices.Add(device);
         }
         device.Index = runtime;
@@ -183,10 +183,12 @@ public partial class EnhancedInput
     /// Writes a control value of a backend device (by its runtime index) and routes it to the users whose
     /// <see cref="InputRoute"/> claims the device; when none does, it reaches no user (see <see cref="UnclaimedDeviceUsed"/>).
     /// </summary>
+    [ApiTier(ApiTier.Extension)]
     public void SetDeviceControl(string deviceType, int index, string control, Vector3 value)
         => SetDeviceControl(deviceType, index, control, Lanes.Of(value));
 
     /// <summary>Sets a control of a backend device (up to four components, e.g. a rotation as x, y, z, w).</summary>
+    [ApiTier(ApiTier.Extension)]
     public void SetDeviceControl(string deviceType, int index, string control, Vector4 value)
         => RouteDeviceControl(deviceType, index, control, value, tracked: false, clear: false);
 
@@ -221,6 +223,7 @@ public partial class EnhancedInput
     /// Commits a whole pose of a backend device (by its runtime index) as one sample (see
     /// <see cref="InputBackend.SetPose"/>) and routes it like a control. A pose with no tracking clears it.
     /// </summary>
+    [ApiTier(ApiTier.Extension)]
     public void SetDevicePose(string deviceType, int index, string poseName, in InputPose pose)
     {
         if (HasUsers) RouteDevicePose(GetCustomDevice(deviceType, index), deviceType, index, poseName, pose);
@@ -241,6 +244,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>Commits a whole skeleton of a backend device (by its runtime index) as one sample (see <see cref="InputBackend.SetSkeleton"/>).</summary>
+    [ApiTier(ApiTier.Extension)]
     public void SetDeviceSkeleton(string deviceType, int index, string name, InputSkeleton skeleton)
         => RouteDeviceSkeleton(deviceType, index, name, skeleton);
 
@@ -258,6 +262,7 @@ public partial class EnhancedInput
     }
 
     /// <summary>Commits a custom value of a backend device's control (by runtime index) as one sample (see <see cref="InputBackend.SetCustom"/>).</summary>
+    [ApiTier(ApiTier.Extension)]
     public void SetDeviceCustom(string deviceType, int index, string control, in ActionValue sample)
         => RouteDeviceCustom(deviceType, index, control, sample);
 

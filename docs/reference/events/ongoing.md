@@ -4,4 +4,4 @@ Evaluation is tracking an activation without satisfying the trigger. Ongoing can
 
 Use it to update a hold indicator. Verify it progresses while held.
 
-[API enum](xref:GodotEnhancedInput.ActionEvents) · [Action event settings](ActionEvent.md) · [Reading action state](../../users-actions.md)
+[API enum](xref:GodotEnhancedInput.ActionEvents) · [Action event settings](ActionEventEffect.md) · [Reading action state](../../users-actions.md)
