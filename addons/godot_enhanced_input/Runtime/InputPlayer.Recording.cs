@@ -240,7 +240,29 @@ internal partial class InputPlayer
             Raw.MarkTracked(key);
             Raw.Set(key, value);
         }
-        else if (Raw.IsPresent(key)) Raw.Cancel(key, InputEndReason.TrackingLost);
+        else CutTrackingLost(key);
+    }
+
+    // An untracked part, skeleton or custom value: what its channel held ends as lost.
+    private void CutTrackingLost(in SourceKey key)
+    {
+        if (Raw.IsPresent(key)) Raw.Cancel(key, InputEndReason.TrackingLost);
+    }
+
+    // A skeleton or custom commit: its record and value on the channel as one sample with one sequence.
+    private void CommitPayload(in SourceKey key, uint sequence, object payload, Vector4 value)
+    {
+        Raw.BeginSample(sequence);
+        try
+        {
+            Raw.MarkTracked(key);
+            Raw.SetPayload(key, payload);
+            Raw.Set(key, value);
+        }
+        finally
+        {
+            Raw.EndSample();
+        }
     }
 
     [IgnoreMember]
@@ -274,22 +296,8 @@ internal partial class InputPlayer
     private void ApplySkeleton(string deviceType, int device, string name, InputSkeleton skeleton, uint sequence)
     {
         var key = PayloadKey(deviceType, name, device);
-        if (skeleton == null || !skeleton.IsTracked)
-        {
-            if (Raw.IsPresent(key)) Raw.Cancel(key, InputEndReason.TrackingLost);
-            return;
-        }
-        Raw.BeginSample(sequence);
-        try
-        {
-            Raw.MarkTracked(key);
-            Raw.SetPayload(key, skeleton);
-            Raw.Set(key, V4(skeleton.Root.Position));
-        }
-        finally
-        {
-            Raw.EndSample();
-        }
+        if (skeleton == null || !skeleton.IsTracked) CutTrackingLost(key);
+        else CommitPayload(key, sequence, skeleton, V4(skeleton.Root.Position));
     }
 
     /// <summary>
@@ -312,22 +320,8 @@ internal partial class InputPlayer
     private void ApplyCustom(string deviceType, int device, string control, in ActionValue sample, uint sequence)
     {
         var key = PayloadKey(deviceType, control, device);
-        if ((sample.Flags & ActionValueFlags.Present) == 0)
-        {
-            if (Raw.IsPresent(key)) Raw.Cancel(key, InputEndReason.TrackingLost);
-            return;
-        }
-        Raw.BeginSample(sequence);
-        try
-        {
-            Raw.MarkTracked(key);
-            Raw.SetPayload(key, new CustomCommit(sample));
-            Raw.Set(key, sample.Raw);
-        }
-        finally
-        {
-            Raw.EndSample();
-        }
+        if ((sample.Flags & ActionValueFlags.Present) == 0) CutTrackingLost(key);
+        else CommitPayload(key, sequence, new CustomCommit(sample), sample.Raw);
     }
 
     /// <summary>A backend device control lost its value (tracking lost): cut off, recorded like other cut-offs.</summary>
