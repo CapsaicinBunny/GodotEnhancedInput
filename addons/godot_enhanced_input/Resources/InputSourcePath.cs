@@ -104,7 +104,12 @@ public static class InputSourcePath
         return null;
     }
 
-    private const int MaxNesting = 64;   // parentheses and composites, so a hostile path cannot overflow the stack
+    /// <summary>
+    /// How deep a path may nest (parentheses and composites) before it is refused (a <see cref="FormatException"/>):
+    /// far past what users read (<see cref="InputSource.MaxCompositeDepth"/>, which the validator reports), so only a
+    /// hostile or broken path is refused, and never by overflowing the stack.
+    /// </summary>
+    internal const int MaxParseDepth = 64;
 
     private sealed class Parser
     {
@@ -149,7 +154,7 @@ public static class InputSourcePath
 
         private InputSource ParseExpression()
         {
-            if (++_nesting > MaxNesting) throw Error($"nested more than {MaxNesting} deep");
+            if (++_nesting > MaxParseDepth) throw Error($"nested more than {MaxParseDepth} deep");
             try
             {
                 var parts = new List<InputSource> { ParseTerm() };
@@ -201,7 +206,7 @@ public static class InputSourcePath
         {
             if (name != "skeleton" && Array.FindIndex(Functions, f => f.Name == name) < 0)
                 throw Error($"'{name}(' is not a source path: no composite is called {name} (anyof, withmodifiers, axis1d to axis4d, pose, pose2d, ray, skeleton)");
-            if (++_nesting > MaxNesting) throw Error($"nested more than {MaxNesting} deep");
+            if (++_nesting > MaxParseDepth) throw Error($"nested more than {MaxParseDepth} deep");
             try
             {
                 var parts = new List<InputSource>();

@@ -12,8 +12,8 @@ one it must keep.
 | When | What the host does |
 |---|---|
 | `EnhancedInput.AddBackend(backend)` | sets `backend.Host` and calls `Attached()`. If `Attached` throws, the backend is removed again (its devices disconnected) and the exception is rethrown. A backend belongs to one host at a time. |
-| Every host tick | before any user is ticked: runs what the backend [posted](#threads), then calls `Poll(delta)`. An exception from `Poll` is reported with `GD.PushError`; the other backends are still polled, and this one is polled again next tick. A backend may remove itself from `Poll`. |
-| Every input event | `HandleEvent(event)`, once per event, before the users see it. Return true when the event was the backend's own (MIDI): the users then do not get it. |
+| Every host tick | before any user is ticked: runs what the backend [posted](#threads), then calls `Poll(delta)`. An exception from `Poll` is reported to `ExtensionFaults` ([faults](extensions.md#faults)); the other backends are still polled, and this one is polled again next tick. A backend may remove itself from `Poll`. |
+| Every input event | `HandleEvent(event)`, once per event, before the users see it. Return true when the event was the backend's own (MIDI): the users then do not get it. An exception counts as false: the event goes on. |
 | Haptics | `Rumble(device, weak, strong, seconds)`, `Rumble(..., frequency)` and `SetForceFeedback(device, force)` for its devices, when the user that owns the device plays them. |
 | `EnhancedInput.RemoveBackend(backend)` | disconnects each of its devices (actions reading them end), forgets its indices, calls `Detached()`, clears `System` and drops what it posted and the host has not run yet. Freeing the host does the same, after stopping force feedback on its devices. |
 

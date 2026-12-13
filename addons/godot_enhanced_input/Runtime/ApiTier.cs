@@ -20,7 +20,11 @@ using Godot;
     typeof(GodotEnhancedInput.IHapticsOutput), typeof(GodotEnhancedInput.IAdaptiveTriggerOutput),
     typeof(GodotEnhancedInput.IForceFeedbackOutput), typeof(GodotEnhancedInput.GodotHapticsOutput),
     typeof(GodotEnhancedInput.IEyeTracker), typeof(GodotEnhancedInput.ICustomInputPayload), typeof(GodotEnhancedInput.CustomPayloads),
-    typeof(GodotEnhancedInput.InputControlDescriptor))]
+    typeof(GodotEnhancedInput.InputControlDescriptor),
+    // The extension contract itself: faults caught from extensions (docs/extensions.md).
+    typeof(GodotEnhancedInput.ExtensionSlot), typeof(GodotEnhancedInput.ExtensionFault), typeof(GodotEnhancedInput.ExtensionFaults),
+    typeof(GodotEnhancedInput.InputExtensions), typeof(GodotEnhancedInput.InputExtensionInfo), typeof(GodotEnhancedInput.ExtensionCapabilities),
+    typeof(GodotEnhancedInput.ExtensionRegistration))]
 [assembly: GodotEnhancedInput.ApiTier(GodotEnhancedInput.ApiTier.Tooling,
     // The classification itself, validation, code generation, import and catalogues for tools.
     typeof(GodotEnhancedInput.ApiTier), typeof(GodotEnhancedInput.ApiTierAttribute), typeof(GodotEnhancedInput.ApiTiers),

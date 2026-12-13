@@ -179,7 +179,7 @@ public partial class EnhancedInput : Node
             foreach (var backend in _backends.ToArray())
             {
                 try { backend.Detached(); }
-                catch (System.Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed to detach: {e}"); }
+                catch (System.Exception e) { ExtensionFaults.Report(ExtensionSlot.Backend, backend, nameof(InputBackend.Detached), e); }
                 backend.Host = null;
             }
             _backends.Clear();
@@ -276,7 +276,12 @@ public partial class EnhancedInput : Node
         // Events a backend turns into its own controls (MIDI): once, before any user sees them.
         if (stage != IntakeStage.Unhandled)
             foreach (var backend in _backends)
-                if (backend.HandleEvent(@event)) return false;
+            {
+                bool taken;
+                try { taken = backend.HandleEvent(@event); }
+                catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Backend, backend, nameof(InputBackend.HandleEvent), e); taken = false; }   // the event goes on
+                if (taken) return false;
+            }
         @event = ApplyDeviceProfile(@event);
         // A pad whose owner is still being asked (ResolveJoypadReconnect) gives nobody anything yet.
         if (@event is InputEventJoypadButton or InputEventJoypadMotion && IsJoypadReconnectPending(@event.Device)) return false;

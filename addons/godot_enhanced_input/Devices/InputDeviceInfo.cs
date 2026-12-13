@@ -101,9 +101,16 @@ public sealed partial class InputDeviceInfo : RefCounted
         DeviceKind.KeyboardMouse => InputDeviceLayout.KeyboardMouse,
         DeviceKind.Touch => InputDeviceLayout.Touch,
         DeviceKind.Pen => InputDeviceLayout.Pen,
-        DeviceKind.Custom => Backend?.DescribeDevice(this),
+        DeviceKind.Custom => DescribeCustom(),
         _ => null,
     };
+
+    // A backend's description: null (unknown) when it throws.
+    private InputDeviceLayout DescribeCustom()
+    {
+        try { return Backend?.DescribeDevice(this); }
+        catch (System.Exception e) { ExtensionFaults.Report(ExtensionSlot.Backend, Backend, nameof(InputBackend.DescribeDevice), e); return null; }
+    }
 
     /// <summary>How many times the device has (re)connected.</summary>
     public int ConnectionCount { get; internal set; }

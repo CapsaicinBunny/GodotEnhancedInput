@@ -316,22 +316,44 @@ public abstract partial class InputModifier : Resource
     /// not Apply, to run a modifier from code — another modifier's chain, a tool, a test; override Apply, not this, to
     /// write one.
     /// </summary>
+    /// <remarks>
+    /// A modifier that throws gives zero for that call and its memory starts afresh; the exception is reported to
+    /// <see cref="ExtensionFaults"/> and never reaches the caller. In a binding's or an action's chain the fault goes
+    /// further: the rest of the chain is skipped and the input is taken away (cut off with
+    /// <see cref="InputEndReason.ExtensionFault"/>, never released), so no release trigger or later modifier can turn
+    /// the fault into input (docs/extensions.md, "Faults").
+    /// </remarks>
     public Vector4 Run(Vector4 value, in ModifierContext context)
     {
-        if (Enabled) return Apply(value, context);
-        context.Memory.Reset();
-        return value;
+        if (!Enabled)
+        {
+            context.Memory?.Reset();   // switched on again, it starts from a fresh memory
+            return value;
+        }
+        try { return Apply(value, context); }
+        catch (Exception e)
+        {
+            FaultCount++;
+            ExtensionFaults.Report(ExtensionSlot.Modifier, this, nameof(Apply), e, context.Player);
+            context.Memory?.Reset();
+            return Vector4.Zero;
+        }
     }
+
+    // How many modifier calls threw on this thread, ever: a chain compares it before and after to see a fault anywhere
+    // inside it (nested chains, branches, macro steps included).
+    [ThreadStatic] private static long _faultCount;
+    internal static long FaultCount { get => _faultCount; private set => _faultCount = value; }
 
     /// <summary>Applies this modifier to a three-component value if it is enabled (W is zero going in and dropped coming out); as <see cref="Run(Vector4, in ModifierContext)"/> otherwise.</summary>
     public Vector3 Run(Vector3 value, in ModifierContext context)
     {
         if (!Enabled)
         {
-            context.Memory.Reset();
+            context.Memory?.Reset();
             return value;
         }
-        var result = Apply(new Vector4(value.X, value.Y, value.Z, 0f), context);
+        var result = Run(new Vector4(value.X, value.Y, value.Z, 0f), context);
         return new Vector3(result.X, result.Y, result.Z);
     }
 }

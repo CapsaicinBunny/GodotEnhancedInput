@@ -592,6 +592,11 @@ public enum InputEndReason
     TakenOver,
     /// <summary>The user switched binding layouts and the binding changed or is disabled in the new one (<see cref="InputUserLayouts.Set(string)"/>).</summary>
     LayoutChanged,
+    /// <summary>
+    /// A modifier of the binding or the action threw (a fault of a third-party extension, reported to
+    /// <see cref="ExtensionFaults"/>): the input is taken away, never released (docs/extensions.md, "Faults").
+    /// </summary>
+    ExtensionFault,
 }
 
 /// <summary>

@@ -1,0 +1,331 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Text;
+using System.Text.Json.Nodes;
+using Godot;
+
+namespace GodotEnhancedInput.Tests;
+
+/// <summary>
+/// The trusted-input boundary (SECURITY.md): every loader that reads text a player or a stranger could have written gets
+/// a shared hostile corpus and a field-by-field mutation of a valid file, and must return a value or a clean "no" (null,
+/// a status, an error) without throwing, in bounded time, with no non-finite number in what it returns. A new public
+/// loader fails <see cref="EveryLoader_IsInTheHostileCorpus"/> until it is added here.
+/// </summary>
+[Collection("Godot")]
+public sealed class HostileInputTests
+{
+    private sealed record Loader(System.Func<string, object> Read, System.Func<string> Seed, System.Action<object> Check, System.Func<string, object> LoadFile = null);
+
+    // Every loader of untrusted text, by "Type.Method", with a valid file to mutate and the invariants of what it returns.
+    private static readonly Dictionary<string, Loader> Loaders = new()
+    {
+        ["InputProfile.FromJson"] = new(t => InputProfile.FromJson(t, new List<string>()), ProfileSeed, CheckProfile, p => InputProfile.Load(p)),
+        ["InputRecording.FromJson"] = new(InputRecording.FromJson, RecordingSeed, CheckRecording, InputRecording.Load),
+        ["TouchLayout.FromJson"] = new(TouchLayout.FromJson, LayoutSeed, CheckLayout, TouchLayout.LoadJson),
+        ["InputProfiler.FromJson"] = new(t => InputProfiler.FromJson(t), () => new InputProfiler().ToJson(), _ => { }),
+        ["InputSourceJson.FromJson"] = new(t => InputSourceJson.FromJson(ParseOrNull(t), out _), SourceSeed, _ => { }),
+        ["InputSourcePath.ParseOrNull"] = new(InputSourcePath.ParseOrNull, () => "axis2d(key:w, key:s, key:a, key:d)", _ => { }),
+        ["BindingEditing.TryParsePath"] = new(t => BindingEditing.TryParsePath(t, out _), () => "key:ctrl + key:s", _ => { }),
+    };
+
+    // Public entry points that are not for untrusted text, and why.
+    private static readonly Dictionary<string, string> NotLoaders = new()
+    {
+        ["InputSourcePath.Parse"] = "throws FormatException by contract; ParseOrNull is the entry point for untrusted text",
+        ["InputProfile.Load"] = "reads a file, then InputProfile.FromJson (covered through LoadFile)",
+        ["InputRecording.Load"] = "reads a file, then InputRecording.FromJson (covered through LoadFile)",
+        ["TouchLayout.LoadJson"] = "reads a file, then TouchLayout.FromJson (covered through LoadFile)",
+        ["InputProfiler.FrameFromJson"] = "one frame of a trace, read by InputProfiler.FromJson",
+        ["CustomPayloads.Read"] = "hands the data to the extension's own reader (ExtensionContractTests covers a throwing one)",
+        ["InputGlyphs.LoadGlyph"] = "loads a texture the game ships, through Godot's resource loader; not for untrusted paths",
+    };
+
+    private static readonly string[] LoaderNames = { "FromJson", "Load", "LoadJson", "Parse", "ParseOrNull", "TryParsePath", "FrameFromJson", "Read", "LoadGlyph" };
+
+    [Fact]
+    public void EveryLoader_IsInTheHostileCorpus()
+    {
+        var found = typeof(InputProfile).Assembly.GetExportedTypes()
+            .Where(t => ApiTiers.Of(t) != ApiTier.Unsupported)
+            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(m => LoaderNames.Contains(m.Name) && m.GetParameters() is { Length: > 0 } p
+                        && (p[0].ParameterType == typeof(string) || typeof(JsonNode).IsAssignableFrom(p[0].ParameterType))
+                        && m.ReturnType != typeof(void) && m.ReturnType != typeof(bool) && m.ReturnType != typeof(string))
+            .Select(m => $"{m.DeclaringType.Name}.{m.Name}")
+            .ToHashSet();
+        var covered = Loaders.Keys.Concat(NotLoaders.Keys).ToHashSet();
+        Assert.True(found.SetEquals(covered),
+            "Every public loader needs a hostile corpus entry in HostileInputTests (or a reason in NotLoaders).\n" +
+            $"Missing: {string.Join(", ", found.Except(covered))}\nStale: {string.Join(", ", covered.Except(found))}");
+    }
+
+    public static IEnumerable<object[]> LoaderCases => Loaders.Keys.Select(k => new object[] { k });
+
+    [Theory]
+    [MemberData(nameof(LoaderCases))]
+    public void TheHostileCorpus_IsRefusedCleanly(string loader)
+    {
+        var l = Loaders[loader];
+        var problems = new List<string>();
+        foreach (var text in Corpus(l.Seed())) Feed(loader, l, text, problems);
+        AssertNone(problems);
+    }
+
+    [Theory]
+    [MemberData(nameof(LoaderCases))]
+    public void EveryFieldOfAValidFile_MutatedToHostileValues_IsReadCleanly(string loader)
+    {
+        var l = Loaders[loader];
+        var seed = l.Seed();
+        Assert.NotNull(l.Read(seed));   // the seed itself is valid
+        if (ParseOrNull(seed) is not { } root) return;   // a path, not JSON
+        var problems = new List<string>();
+        foreach (var mutated in Mutations(root)) Feed(loader, l, mutated, problems);
+        AssertNone(problems);
+    }
+
+    [Theory]
+    [MemberData(nameof(LoaderCases))]
+    public void TheHostileCorpus_ReadFromAFile_IsRefusedCleanly(string loader)
+    {
+        var l = Loaders[loader];
+        if (l.LoadFile == null) return;
+        const string path = "user://gei_hostile_input.json";
+        try
+        {
+            Assert.Null(l.LoadFile("user://gei_no_such_file.json"));
+            var problems = new List<string>();
+            foreach (var text in Corpus(l.Seed()).Take(24))
+            {
+                using (var file = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write)) file.StoreString(text ?? "");
+                Feed(loader + " (file)", () => l.LoadFile(path), l.Check, text, problems);
+            }
+            AssertNone(problems);
+        }
+        finally { DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(path)); }
+    }
+
+    private static void Feed(string loader, Loader l, string text, List<string> problems)
+        => Feed(loader, () => l.Read(text), l.Check, text, problems);
+
+    // Reads once: a throw, a read over the time bound, or a result that breaks the format's invariants is a problem.
+    private static void Feed(string loader, System.Func<object> read, System.Action<object> check, string text, List<string> problems)
+    {
+        var clock = Stopwatch.StartNew();
+        object result;
+        try { result = read(); }
+        catch (System.Exception e)
+        {
+            problems.Add($"{loader} threw {e.GetType().Name} ({e.Message}) for: {Excerpt(text)}");
+            return;
+        }
+        if (clock.Elapsed.TotalSeconds > 10) problems.Add($"{loader} took {clock.Elapsed.TotalSeconds:0.0}s for: {Excerpt(text)}");
+        if (result == null) return;
+        try { check(result); }
+        catch (System.Exception e) { problems.Add($"{loader} returned a broken value ({e.Message.Split('\n')[0]}) for: {Excerpt(text)}"); }
+    }
+
+    private static void AssertNone(List<string> problems)
+        => Assert.True(problems.Count == 0, $"{problems.Count} hostile inputs were not refused cleanly:\n" + string.Join("\n", problems.Take(25)));
+
+    private static string Excerpt(string text) => text == null ? "null" : text.Length <= 160 ? text : text[..160] + $"… ({text.Length} chars)";
+
+    private static JsonNode ParseOrNull(string text)
+    {
+        try { return text == null ? null : JsonNode.Parse(text); }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
+
+    // ------------------------------------------------------------------
+    //  The corpus
+    // ------------------------------------------------------------------
+
+    private static IEnumerable<string> Corpus(string seed)
+    {
+        yield return null;
+        yield return "";
+        yield return "   ";
+        yield return "null";
+        yield return "true";
+        yield return "0";
+        yield return "-1e400";
+        yield return "\"text\"";
+        yield return "[]";
+        yield return "{}";
+        yield return "{";
+        yield return "}{";
+        yield return "\u0000\u0001\u0002";
+        yield return "﻿" + seed;                         // a byte-order mark
+        yield return seed[..(seed.Length / 2)];              // cut off half-way
+        yield return seed + seed;                            // two documents
+        yield return seed.Replace("1", "NaN", System.StringComparison.Ordinal);
+        yield return seed.Replace("0", "Infinity", System.StringComparison.Ordinal);
+        yield return "{\"format\": 99999}";
+        yield return "{\"format\": -1}";
+        yield return "{\"format\": 1e308}";
+        yield return "{\"format\": \"1\"}";
+        yield return "{\"format\": 1, \"format\": 2}";       // a repeated key
+        yield return new string('[', 100_000) + new string(']', 100_000);   // nested past any depth limit
+        yield return new string('{', 1) + string.Concat(Enumerable.Repeat("\"a\":{", 5_000)) + new string('}', 5_001);
+        yield return "\"" + new string('x', 4_000_000) + "\"";              // a long string
+        yield return "axis1d(" + string.Concat(Enumerable.Repeat("axis1d(", 20_000)) + "key:a" + new string(')', 20_001);
+        yield return string.Join(" + ", Enumerable.Repeat("key:a", 50_000));
+        yield return "key:" + new string('a', 100_000);
+        if (ParseOrNull(seed) is JsonObject root)
+        {
+            // Every array of the file made enormous (oversized collections), and every object given thousands of keys.
+            foreach (var big in Oversized(root)) yield return big;
+        }
+    }
+
+    private static IEnumerable<string> Oversized(JsonObject root)
+    {
+        foreach (var (path, node) in Walk(root))
+        {
+            if (node is JsonArray array && array.Count > 0)
+            {
+                var copy = root.DeepClone();
+                var target = (JsonArray)At(copy, path);
+                var first = target[0]?.DeepClone();
+                target.Clear();
+                for (int i = 0; i < 200_000; i++) target.Add(first?.DeepClone());
+                yield return copy.ToJsonString();
+            }
+        }
+        var wide = (JsonObject)root.DeepClone();
+        for (int i = 0; i < 100_000; i++) wide[$"k{i}"] = i;
+        yield return wide.ToJsonString();
+    }
+
+    // Each field of the file replaced, one at a time, with each hostile value, and each object field removed.
+    private static IEnumerable<string> Mutations(JsonNode root)
+    {
+        var hostile = new System.Func<JsonNode>[]
+        {
+            () => null, () => JsonValue.Create("x"), () => JsonValue.Create(""), () => JsonValue.Create(-1), () => JsonValue.Create(1e300),
+            () => JsonValue.Create(-1e300), () => JsonValue.Create(2147483648L), () => JsonValue.Create(true), () => new JsonArray(),
+            () => new JsonObject(), () => new JsonArray(1, "x", null), () => JsonValue.Create(new string('z', 10_000)),
+        };
+        foreach (var (path, _) in Walk(root))
+        {
+            if (path.Count == 0) continue;
+            foreach (var make in hostile)
+            {
+                var copy = root.DeepClone();
+                Set(copy, path, make());
+                yield return copy.ToJsonString();
+            }
+            if (path[^1] is string)
+            {
+                var copy = root.DeepClone();
+                ((JsonObject)At(copy, path.Take(path.Count - 1).ToList())).Remove((string)path[^1]);
+                yield return copy.ToJsonString();
+            }
+        }
+    }
+
+    private static IEnumerable<(List<object> Path, JsonNode Node)> Walk(JsonNode node, List<object> path = null)
+    {
+        path ??= new List<object>();
+        yield return (path, node);
+        switch (node)
+        {
+            case JsonObject o:
+                foreach (var pair in o.ToList())
+                    foreach (var inner in Walk(pair.Value, new List<object>(path) { pair.Key })) yield return inner;
+                break;
+            case JsonArray a:
+                for (int i = 0; i < a.Count; i++)
+                    foreach (var inner in Walk(a[i], new List<object>(path) { i })) yield return inner;
+                break;
+        }
+    }
+
+    private static JsonNode At(JsonNode root, List<object> path)
+    {
+        var node = root;
+        foreach (var step in path) node = step is string key ? node[key] : node[(int)step];
+        return node;
+    }
+
+    private static void Set(JsonNode root, List<object> path, JsonNode value)
+    {
+        var parent = At(root, path.Take(path.Count - 1).ToList());
+        if (path[^1] is string key) parent[key] = value;
+        else parent[(int)path[^1]] = value;
+    }
+
+    // ------------------------------------------------------------------
+    //  Valid files, and what a loaded one must hold
+    // ------------------------------------------------------------------
+
+    private static string ProfileSeed()
+    {
+        var profile = new InputProfile();
+        profile.SetOverride("jump", InputSource.ForKey(Key.J));
+        profile.SetOverride("move", InputSource.Composite(CompositeMode.Axis2D,
+            InputSource.ForKey(Key.W), InputSource.ForKey(Key.S), InputSource.ForKey(Key.A), InputSource.ForKey(Key.D)));
+        profile.SetSetting("look_sensitivity", 1.5);
+        profile.SetFlag("invert_y", true);
+        return profile.ToJson();
+    }
+
+    private static void CheckProfile(object loaded)
+    {
+        var profile = (InputProfile)loaded;
+        foreach (var name in profile.SettingNames) Assert.True(double.IsFinite(profile.GetSetting(name)), $"setting {name} is finite");
+    }
+
+    private static string RecordingSeed()
+    {
+        var recording = new InputRecording { Notes = "seed" };
+        var tick = new RecordedTick { Delta = 0.02 };
+        tick.Inputs.Add(new RecordedInput { Kind = RecordedInputKind.Event, Event = new InputEventKey { PhysicalKeycode = Key.A, Keycode = Key.A, Pressed = true } });
+        tick.Inputs.Add(new RecordedInput { Kind = RecordedInputKind.Event, Event = new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 0.5f, Device = 1 } });
+        tick.Inputs.Add(new RecordedInput { Kind = RecordedInputKind.DeviceControl, Name = "trigger", Device = 3, Value = new Vector4(0.5f, 0, 0, 0) });
+        tick.Inputs.Add(new RecordedInput
+        {
+            Kind = RecordedInputKind.Pose, Name = "grip", Device = 1, Value = new Vector4(1, 2, 3, 0), Lane1 = new Vector4(0, 0, 0, 1),
+            Flags = (int)(TrackingFlags.Position | TrackingFlags.Rotation), Sequence = 7,
+        });
+        tick.Inputs.Add(new RecordedInput { Kind = RecordedInputKind.Cancel, ChannelKind = RawKind.PhysicalKey, Code = (long)Key.A, Device = 0, Reason = InputEndReason.FocusLost });
+        recording.Ticks.Add(tick);
+        recording.Ticks.Add(new RecordedTick { Delta = 0.016 });
+        return recording.ToJson();
+    }
+
+    private static void CheckRecording(object loaded)
+    {
+        var recording = (InputRecording)loaded;
+        foreach (var tick in recording.Ticks)
+        {
+            Assert.True(double.IsFinite(tick.Delta) && tick.Delta >= 0, $"a tick's delta is finite and not negative ({tick.Delta})");
+            foreach (var input in tick.Inputs)
+                Assert.True(Finite(input.Value) && Finite(input.Lane1), $"a recorded value is finite ({input.Value}, {input.Lane1})");
+        }
+    }
+
+    private static string LayoutSeed()
+    {
+        var layout = new TouchLayout { Scale = 1.25f, Opacity = 0.8f };
+        layout.Rects["stick"] = new Rect2(10, 20, 200, 200);
+        layout.Rects["fire"] = new Rect2(900, 500, 120, 120);
+        return layout.ToJson();
+    }
+
+    private static void CheckLayout(object loaded)
+    {
+        var layout = (TouchLayout)loaded;
+        Assert.True(float.IsFinite(layout.Scale) && float.IsFinite(layout.Opacity));
+        foreach (var rect in layout.Rects.Values)
+            Assert.True(float.IsFinite(rect.Position.X) && float.IsFinite(rect.Position.Y) && float.IsFinite(rect.Size.X) && float.IsFinite(rect.Size.Y),
+                $"a rect is finite ({rect})");
+    }
+
+    private static string SourceSeed()
+        => InputSourceJson.ToJson(InputSource.Composite(CompositeMode.Axis2D,
+            InputSource.ForKey(Key.W), InputSource.ForKey(Key.S), InputSource.ForKey(Key.A), InputSource.ForKey(Key.D))).ToJsonString();
+
+    private static bool Finite(Vector4 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z) && float.IsFinite(v.W);
+}

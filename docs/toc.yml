@@ -29,6 +29,8 @@
           href: sources-and-devices.md
         - name: Writing a backend
           href: backends.md
+        - name: The extension contract
+          href: extensions.md
         - name: Structured values
           href: structured-values.md
         - name: Modifiers
@@ -82,5 +84,11 @@
       href: api-proposal.md
     - name: API compatibility tiers
       href: api-tiers.md
+    - name: Design notes
+      items:
+        - name: Rollback state restoration (v1.1+)
+          href: design-notes/rollback-restoration.md
+        - name: Configuration transactions (v1.1+)
+          href: design-notes/configuration-transactions.md
     - name: Runtime architecture
       href: architecture.md

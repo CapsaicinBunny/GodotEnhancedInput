@@ -220,7 +220,7 @@ public abstract class InputBackend
             {
                 if (Host == null || attachment == null || !attachment.IsActive) break;   // removed by a posted action
                 try { entry.Write(); }
-                catch (Exception e) { GD.PushError($"[GodotEnhancedInput] backend {Name}: a posted action failed: {e}"); }
+                catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Backend, this, "posted action", e); }
             }
         }
         finally

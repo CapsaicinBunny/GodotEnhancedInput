@@ -119,6 +119,12 @@ internal static class TriggerSet
             var input = box == null ? value : trigger.SupportsFieldTargeting ? box.Value.GetField(trigger.Field) : box.Value.Raw;
             var phase = trigger.Evaluate(new TriggerContext(input, kind, delta, player, memories[i], action, box, pairedTapDistance));
             if (phases != null) phases[i] = phase;
+            if (memories[i].Faulted)
+            {
+                memories[i].Faulted = false;
+                reduction.Add(TriggerRole.Blocker, TriggerPhase.Triggered);   // a trigger that threw: the set fails closed
+                continue;
+            }
             reduction.Add(trigger.Role, phase);
         }
         return reduction;

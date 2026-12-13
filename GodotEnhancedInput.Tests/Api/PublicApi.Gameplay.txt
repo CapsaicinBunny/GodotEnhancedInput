@@ -1362,6 +1362,7 @@ enum GodotEnhancedInput.InputEndReason : int
   SystemCanceled = 13
   TakenOver = 14
   LayoutChanged = 15
+  ExtensionFault = 16
 class GodotEnhancedInput.InputEnumOption : Godot.Resource
   public .ctor()
   public override string ToString()

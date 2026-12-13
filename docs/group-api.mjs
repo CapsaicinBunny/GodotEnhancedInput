@@ -32,6 +32,7 @@ const groups = new Map([
 
 const categories = [
   ['runtime', /^(EnhancedInput|DeviceFilter|InputUserView|StackEntryInfo)$/],
+  ['runtime', /^(ExtensionSlot|ExtensionFaults?|InputExtensions?|InputExtensionInfo|ExtensionCapabilities|ExtensionRegistration)$/],
   ['nodes', /^InputUserNodeRoute$/],
   ['devices', /^(InputUserHaptics|InputUserSensors|IAdaptiveTriggerOutput|TriggerResistance(?:Mode)?|TriggerSide|CompoundLayout|DeviceView|MotionSensor|ValueNature)$/],
   ['tools', /^(ApiTier|ApiTierAttribute|ApiTiers|BindingTraceStatus|CalibrationResult|CalibrationStage|CalibrationTarget|CapturedSample|DeviceReportEntry|EventArrivalStats|IssueRules|Profiled\w+|ProfilerSample|ScopeValues)$/],

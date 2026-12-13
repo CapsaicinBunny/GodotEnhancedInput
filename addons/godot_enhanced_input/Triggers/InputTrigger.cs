@@ -47,6 +47,9 @@ public sealed class TriggerMemory
     /// <summary>The custom state (<see cref="GetCustom{T}"/>).</summary>
     internal object Custom;
 
+    /// <summary>The trigger threw on its last evaluation (read and cleared by the set evaluating it: it then does not fire).</summary>
+    internal bool Faulted;
+
     /// <summary>
     /// This memory's custom state as a <typeparamref name="T"/>, created the first time (and again after a
     /// <see cref="Reset"/>, which drops it). Keep a trigger's own state in one class and read it with this, as a
@@ -344,14 +347,24 @@ public abstract partial class InputTrigger : Resource
     internal virtual void CollectInputs(System.Collections.Generic.List<InputSource> into, System.Collections.Generic.HashSet<InputSequence> visiting) { }
 
     /// <summary>
-    /// Evaluates this trigger for one tick. Keeps the memory's record of whether the value was actuated and
+    /// Evaluates this trigger for one tick. A trigger that throws reports <see cref="TriggerPhase.Idle"/>, its memory starts
+    /// afresh and the set it is in does not fire that tick; the exception goes to <see cref="ExtensionFaults"/>. Keeps the memory's record of whether the value was actuated and
     /// <see cref="TriggerMemory.LastPhase"/> up to date around <see cref="Update"/>.
     /// </summary>
     public TriggerPhase Evaluate(in TriggerContext context)
     {
         // Structured values are actuated by their own flags (a contact down, a pose tracked), never by a magnitude.
         bool actuated = context.IsStructured ? context.Sample.IsActuated : IsActuated(context.Magnitude, context.Memory.WasActuated);
-        var phase = Update(context, actuated, context.Memory.WasActuated);
+        TriggerPhase phase;
+        try { phase = Update(context, actuated, context.Memory.WasActuated); }
+        catch (Exception e)
+        {
+            // Fails closed: the memory starts afresh and the set it is in does not fire this tick (TriggerSet.Reduce).
+            ExtensionFaults.Report(ExtensionSlot.Trigger, this, nameof(Update), e, context.Player, context.Action);
+            context.Memory.Reset();
+            context.Memory.Faulted = true;
+            return TriggerPhase.Idle;
+        }
         context.Memory.WasActuated = actuated;
         context.Memory.LastPhase = phase;
         return phase;

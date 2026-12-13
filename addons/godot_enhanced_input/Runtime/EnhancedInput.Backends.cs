@@ -364,7 +364,7 @@ public partial class EnhancedInput
                     if (!_backends.Contains(backend)) continue;
                 }
                 try { backend.Poll(delta); }
-                catch (Exception e) { GD.PushError($"[GodotEnhancedInput] backend {backend.Name} failed: {e}"); }
+                catch (Exception e) { ExtensionFaults.Report(ExtensionSlot.Backend, backend, nameof(InputBackend.Poll), e); }
             }
         }
         finally { _pollingBackends.Clear(); }
