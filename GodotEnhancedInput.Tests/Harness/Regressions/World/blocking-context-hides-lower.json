@@ -1,0 +1,101 @@
+{
+  "Version": 1,
+  "Scenario": "world",
+  "Users": 2,
+  "Note": "shrunk from 69 to 2 operations (INV-CTX-8); mixed at fixed 144 fps",
+  "World": {
+    "Name": "mixed",
+    "Devices": [
+      {
+        "Id": "kb"
+      },
+      {
+        "Id": "mouse",
+        "Kind": "Mouse"
+      },
+      {
+        "Id": "pad0",
+        "Kind": "Pad"
+      },
+      {
+        "Id": "pad1",
+        "Kind": "Pad",
+        "Index": 1
+      },
+      {
+        "Id": "wheel0",
+        "Kind": "Backend",
+        "Type": "wheel"
+      }
+    ],
+    "Users": [
+      {
+        "Name": "P1",
+        "Window": true,
+        "Devices": [
+          "pad0"
+        ],
+        "Startup": [
+          {
+            "Context": "gameplay"
+          }
+        ]
+      },
+      {
+        "Name": "P2",
+        "Devices": [
+          "pad1",
+          "wheel0"
+        ],
+        "Startup": [
+          {
+            "Context": "gameplay"
+          },
+          {
+            "Context": "vehicle",
+            "Priority": 5
+          }
+        ]
+      }
+    ],
+    "Actions": [
+      {
+        "Name": "jump"
+      }
+    ],
+    "Contexts": [
+      {
+        "Name": "gameplay",
+        "Bindings": [
+          {
+            "Id": "jump_pad",
+            "Action": "jump",
+            "Source": "pad:a"
+          }
+        ]
+      },
+      {
+        "Name": "vehicle",
+        "Priority": 5,
+        "Block": true,
+        "Bindings": []
+      }
+    ]
+  },
+  "Schedule": {
+    "Fps": 144
+  },
+  "Ops": [
+    {
+      "Kind": "JoyButton",
+      "At": 1012000,
+      "Device": 1,
+      "Pressed": true
+    },
+    {
+      "Kind": "Tick",
+      "At": 1013889,
+      "Delta": 0.013888999999999999
+    }
+  ]
+}
