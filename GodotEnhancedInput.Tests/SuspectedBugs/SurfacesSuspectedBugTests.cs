@@ -156,4 +156,137 @@ public sealed class SurfacesSuspectedBugTests
             host.Free();
         }
     }
+
+    // InputEndReason.ControlSchemeChanged: "The player's input mode changed and the binding's group is no longer
+    // active." Rebinding (MAP-7, BindingChanged) and layouts (LAY-5, LayoutChanged) end a held binding they take away
+    // without a release. Expected: a held key whose binding a control-scheme switch takes out of the plan ends the same
+    // way: Canceled, no release counted, EndReason ControlSchemeChanged. Actual: when the action keeps another binding
+    // in the new scheme (the usual "G on the keyboard, X on the pad"), the key's binding just stops being evaluated, the
+    // value falls to zero and that is taken as a release: ReleaseCount 1, the action Completed with EndReason Released
+    // (code that acts on Completed acts although the key is still held). Only an action left with no binding at all
+    // ends with ControlSchemeChanged (ReplayGuaranteeTests pins that case). A ReleasedTrigger on the key's binding does
+    // not fire (its binding is out of the plan). Auto-switching does this whenever a player touches the other device.
+    [Fact(Explicit = true)]
+    public void ASchemeSwitch_UnderAHeldKey_IsNotARelease()
+    {
+        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+        try
+        {
+            var keyboard = InputControlScheme.Create("suspect keyboard", DeviceKinds.KeyboardMouse, new[] { "kbm" }, DeviceKinds.KeyboardMouse);
+            var pad = InputControlScheme.Create("suspect pad", DeviceKinds.Joypad, new[] { "pad" }, DeviceKinds.Joypad);
+            var aim = Make.Action("suspect_aim");
+            var context = Make.Context("suspect_schemes");
+            context.Add(aim, InputSource.ForKey(Key.G)).InGroups("kbm");
+            context.Add(aim, InputSource.ForJoyButton(JoyButton.X)).InGroups("pad");
+            var user = host.CreateUser(InputRoute.Manual());
+            user.PushContext(context);
+            user.State.Runtime.ControlSchemes.Add(keyboard);
+            user.State.Runtime.ControlSchemes.Add(pad);
+            user.ControlSchemes.Lock(keyboard);
+            user.Feed(Rig.KeyEvent(Key.G, true));
+            host.Tick(Rig.Dt);
+            host.Tick(Rig.Dt);
+            user.ControlSchemes.Lock(pad);   // G is still held
+            host.Tick(Rig.Dt);
+            var state = user.GetState(aim);
+            $"completed {user.WasCompleted(aim)}, canceled {user.WasCanceled(aim)}, releases {state.ReleaseCount}, end {state.EndReason}"
+                .Should().Be("completed False, canceled True, releases 0, end ControlSchemeChanged", "G was never released");
+        }
+        finally { host.Free(); }
+    }
+
+    // docs/concepts.md, Injected input: injections "work whether or not the action is in an active context — useful
+    // for AI, replays, tutorials"; docs/recording-and-tools.md: a recording replays "so the same action values, phases
+    // and events happen on the same ticks". Expected: an injection into an action that is in none of the user's
+    // contexts replays like any other input. Actual: the recording stores the action's id, and the replay looks it up
+    // with the runtime's FindAction, which only knows actions of pushed contexts (or ones it already holds a state
+    // for); the replaying user never saw the action, so InputPlayer.Play drops the injection silently.
+    [Fact(Explicit = true)]
+    public void AnInjectionIntoAnActionInNoContext_Replays()
+    {
+        var host = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+        try
+        {
+            var ai = Make.Action("suspect_ai_steer", ActionValueKind.Axis1D);
+            var source = host.CreateUser(InputRoute.Manual());
+            source.Recording.Start();
+            source.Inject(ai, 0.5f);
+            host.Tick(Rig.Dt);
+            var recording = source.Recording.Stop();
+            source.Read(ai).AsFloat().Should().Be(0.5f, "live, the injection works without a context");
+
+            var replay = host.CreateUser(InputRoute.Manual());
+            recording.ReplayInto(replay);
+            replay.Read(ai).AsFloat().Should().Be(0.5f);
+        }
+        finally { host.Free(); }
+    }
+
+    // docs/recording-and-tools.md: a recording replays "so the same action values, phases and events happen on the
+    // same ticks", and InputRecording.Pads keeps each pad's kind "so a replay limits mappings to controllers as the
+    // session did, whatever pads are connected then". Expected: control schemes that auto-switch on the device used
+    // switch the same way in a replay, whatever pads the replaying host has (a replay user, a CI run, a bug report
+    // replayed on a desktop without the pad). Actual: InputPlayer.SwitchModeFor asks RequiredDevicesAvailable of the
+    // live host; replayed on a host with no pad, the recorded pad presses never switch to the pad scheme, the keyboard
+    // binding stays in the plan, and every tick from the switch on differs. (With a pad connected on the replay host
+    // it matches: ReplayGuaranteeTests.AutoSwitchedSchemes_ReplayIdentically_WhenTheReplayHostHasThePadsTheSchemesNeed.)
+    [Fact(Explicit = true)]
+    public void AutoSwitchedSchemes_ReplayTheSame_WithoutThePadOnTheReplayHost()
+    {
+        var keyboard = InputControlScheme.Create("suspect auto keyboard", DeviceKinds.KeyboardMouse, new[] { "kbm" }, DeviceKinds.KeyboardMouse);
+        var pad = InputControlScheme.Create("suspect auto pad", DeviceKinds.Joypad, new[] { "pad" }, DeviceKinds.Joypad);
+        var aim = Make.Action("suspect_auto_aim");
+        var context = Make.Context("suspect_auto");
+        context.Add(aim, InputSource.ForKey(Key.H)).InGroups("kbm");
+        context.Add(aim, InputSource.ForJoyButton(JoyButton.X)).InGroups("pad");
+        var window = new Window { Visible = false };
+        ((SceneTree)Engine.GetMainLoop()).Root.AddChild(window);
+
+        // A window route (the keyboard the keyboard scheme needs) that takes any pad (the pad scheme's).
+        InputUser NewUser(EnhancedInput host)
+        {
+            var user = host.CreateUser(InputRoute.ForWindow(window).WithDevices(DeviceFilter.AnyJoypad));
+            user.PushContext(context);
+            user.State.Runtime.ControlSchemes.Add(keyboard);
+            user.State.Runtime.ControlSchemes.Add(pad);
+            return user;
+        }
+
+        string Print(InputUser user)
+        {
+            var state = user.GetState(aim);
+            return $"{user.ControlSchemes.Active?.Name} {state.Phase} {state.EndReason} p/r {state.PressCount}/{state.ReleaseCount} n {state.StartedCount}/{state.CompletedCount}/{state.CanceledCount}";
+        }
+
+        try
+        {
+            var recordHost = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+            InputRecording recording;
+            string live;
+            try
+            {
+                recordHost.NotifyJoypadConnection(0, true, "030000005e040000120b000000000000", null, "Suspect Pad");
+                var user = NewUser(recordHost);
+                user.Recording.Start();
+                user.Feed(Rig.KeyEvent(Key.H, true));
+                recordHost.Tick(Rig.Dt);
+                user.Feed(new InputEventJoypadButton { ButtonIndex = JoyButton.X, Pressed = true, Device = 0 });
+                recordHost.Tick(Rig.Dt);
+                live = Print(user);
+                recording = user.Recording.Stop();
+            }
+            finally { recordHost.Free(); }
+            live.Should().StartWith("suspect auto pad ", "precondition: live, the pad press switched the scheme");
+
+            var replayHost = new EnhancedInput { IsMainHost = false, TickMode = TickMode.Manual };
+            try
+            {
+                var user = NewUser(replayHost);   // no pad on this host
+                recording.ReplayInto(user);
+                Print(user).Should().Be(live);
+            }
+            finally { replayHost.Free(); }
+        }
+        finally { window.Free(); }
+    }
 }
