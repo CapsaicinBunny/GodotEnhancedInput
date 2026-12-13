@@ -116,7 +116,7 @@ public partial class ReleasedCompatibilityTests
         foreach (var type in ReleasedSchema(version))
         {
             if (!Godot.FileAccess.FileExists(type.Script) || ResourceLoader.Load<Script>(type.Script) is not CSharpScript)
-                problems.Add($"{type.Name}: {type.Script} no longer loads (keep a script at the old path, as Resources/InputMode.cs does)");
+                problems.Add($"{type.Name}: {type.Script} no longer loads (keep a script at the old path)");
             if (!string.IsNullOrEmpty(type.Uid) && !uids.ContainsKey(type.Uid))
                 problems.Add($"{type.Name}: its uid {type.Uid} is no longer any script's (keep the old .cs.uid beside the renamed script)");
         }

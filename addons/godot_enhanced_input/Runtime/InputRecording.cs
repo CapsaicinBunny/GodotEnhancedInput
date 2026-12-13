@@ -167,8 +167,8 @@ public sealed class InputRecording
 
     /// <summary>
     /// The fingerprint of the recording user's setup when recording started (its active contexts with their priorities,
-    /// and its profile; <see cref="InputFingerprint.OfUser"/>), or "" when unknown (a recording made before
-    /// 1.0.0-alpha.6). A replay into a user whose setup differs warns that it may not play back the same.
+    /// and its profile; <see cref="InputFingerprint.OfUser"/>), or "" when unknown (a recording
+    /// saved without it). A replay into a user whose setup differs warns that it may not play back the same.
     /// </summary>
     internal string SetupFingerprint { get; set; } = string.Empty;
 
@@ -463,7 +463,7 @@ public sealed class InputRecording
     }
 
     private static InputEndReason ReasonOf(JsonObject node)
-        => JsonIO.EndReasonOr(node["why"], InputEndReason.Cleared);   // "ModeChanged" too, its name before 1.0.0-alpha.6
+        => JsonIO.EnumOr(node["why"], InputEndReason.Cleared);
 
     private static RecordedInput ReadInputCore(JsonObject node)
     {

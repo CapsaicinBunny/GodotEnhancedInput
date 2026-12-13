@@ -39,13 +39,4 @@ public partial class DirectionTrigger : InputTrigger
         if (!inside) return TriggerPhase.Idle;
         return !OneShot || entered ? TriggerPhase.Triggered : TriggerPhase.Ongoing;
     }
-
-    // A trigger saved before 1.0.0-alpha.6 names OneShot "Once".
-    /// <inheritdoc/>
-    public override bool _Set(StringName property, Variant value)
-    {
-        if (property != "Once") return base._Set(property, value);
-        OneShot = value.AsBool();
-        return true;
-    }
 }
