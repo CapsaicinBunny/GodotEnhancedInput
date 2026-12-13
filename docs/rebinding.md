@@ -80,9 +80,24 @@ only store what differs.
 
 ### Conflicts
 
-Before changing anything, `Rebind` looks for other bindings whose current source reads any of the
-same input channels (`user.Rebinding.FindConflicts` does the same without changing anything). Opposite
-halves of one joypad axis do not conflict.
+Before changing anything, `Rebind` (and `RebindPart`, and a capture) looks for other bindings whose current
+source conflicts with the new one (`user.Rebinding.FindConflicts` does the same without changing anything). Two
+sources conflict when they are the same input, or when one press fires both. A chord ("Ctrl + S",
+`CompositeMode.WithModifiers`) is its main input, its last part, held with its modifiers, the other parts:
+
+| Bound | Given | Conflict | Why |
+|---|---|---|---|
+| Ctrl | Ctrl + S | no | Ctrl is only the chord's modifier; pressing S with Ctrl held is another press |
+| Ctrl + S | Shift + S | no | the modifiers differ: neither press fires the other |
+| S | Ctrl + S | yes | in one context every binding whose inputs are held fires, so Ctrl + S fires S too |
+| Ctrl + S | Ctrl + Shift + S | yes | Ctrl + Shift + S fires Ctrl + S too |
+| Ctrl + Shift | Shift + Ctrl | yes | the same keys in another order |
+| W/S/A/D | Ctrl + S | yes | a composite conflicts where one of its parts does |
+
+Plain sources conflict when they read one of the same input channels; opposite halves of one joypad axis do not.
+Across contexts, an action that consumes its input (`ConsumeInput`) in a higher-priority context hides every
+input its bindings read from the contexts below while it is active, a chord's modifiers included: Ctrl + S there
+hides Ctrl and S here. `AllContexts` reports what the table says, not what consumption hides.
 
 | `ConflictScope` | Looks in |
 |---|---|

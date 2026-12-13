@@ -317,8 +317,11 @@ internal partial class InputPlayer
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Bindings, other than those of slot <paramref name="id"/>, whose current source reads any input
-    /// <paramref name="source"/> reads. Rebindable bindings are reported once per id.
+    /// Bindings, other than those of slot <paramref name="id"/>, whose current source conflicts with
+    /// <paramref name="source"/>: the same input, or one press that fires both. A chord's main input is its last part:
+    /// S and Ctrl + S conflict (pressing Ctrl + S fires S too), and so do Ctrl + S and Ctrl + Shift + S; Ctrl alone and
+    /// Ctrl + S do not (Ctrl is only the chord's modifier), nor do Ctrl + S and Shift + S. Rebindable bindings are
+    /// reported once per id.
     /// </summary>
     public List<RebindConflict> FindConflicts(string id, InputSource source, ConflictScope scope = ConflictScope.SameContext)
     {
@@ -341,7 +344,7 @@ internal partial class InputPlayer
             bool rebindable = !string.IsNullOrEmpty(rebindId);
             if (rebindable && (rebindId == id || reportedIds.Contains(rebindId))) continue;
             var current = GetEffectiveSource(binding, context, out bool fromProfile);
-            if (current == null || !current.Overlaps(source)) continue;
+            if (!InputSource.Conflicts(current, source)) continue;
             if (rebindable) reportedIds.Add(rebindId);
             // A conflict leaves the runtime (FindConflicts, RebindResult.Conflicts): a profile's override as a copy.
             conflicts.Add(new RebindConflict(context, binding, HandOut(current, fromProfile), rebindId));
@@ -417,7 +420,7 @@ internal partial class InputPlayer
 
     // What a swap leaves the other slot: the input given back in place of the part of its source that the new input
     // takes (a four-key composite keeps its other keys), or in place of its whole source when that has no parts, no
-    // part overlaps, or what is given back has parts of its own.
+    // part conflicts with it, or what is given back has parts of its own.
     private static InputSource SwappedInto(InputSource target, InputSource taken, InputSource givenBack)
     {
         if (target == null || target.Kind is not (SourceKind.KeyAxis1D or SourceKind.KeyAxis2D or SourceKind.Composite)
@@ -425,7 +428,7 @@ internal partial class InputPlayer
             return givenBack;
         var parts = target.GetParts();
         for (int i = 0; i < parts.Count; i++)
-            if (parts[i] != null && parts[i].Overlaps(taken)) return target.WithPart(i, givenBack);
+            if (InputSource.Conflicts(parts[i], taken)) return target.WithPart(i, givenBack);
         return givenBack;
     }
 
