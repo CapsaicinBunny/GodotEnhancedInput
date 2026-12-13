@@ -146,7 +146,7 @@ internal sealed class GDScriptTarget : IScriptTarget
         text.Append("## policy, and compare GEI.TriggerPhase.TRIGGERED with what get_phase returns. Written from the C# enums by\n");
         text.Append("## GdscriptConstantsTests (GEI_WRITE_API=1): do not edit by hand.\n");
         text.Append("class_name GEI\nextends Object\n");
-        foreach (var e in model.Enums.OrderBy(e => e.ScriptName, StringComparer.Ordinal))
+        foreach (var e in model.Enums) // in the order ScriptBindings.cs lists them, the same order as GdscriptConstantsTests
         {
             text.Append('\n');
             if (e.Flags) text.Append("## Flags: combine with |.\n");

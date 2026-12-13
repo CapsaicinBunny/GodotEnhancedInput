@@ -40,9 +40,9 @@ internal static class Naming
     /// <summary>A property's setter: set_ and its snake_case name.</summary>
     public static string Setter(string property) => "set_" + Snake(property);
 
-    /// <summary>PascalCase to UPPER_SNAKE_CASE for enum members: ClearOthers → CLEAR_OTHERS, Axis2D → AXIS_2D.</summary>
+    /// <summary>PascalCase to UPPER_SNAKE_CASE for enum members: ClearOthers → CLEAR_OTHERS, Axis2D → AXIS_2D, PlayStation5Edge → PLAY_STATION_5_EDGE.</summary>
     public static string Constant(string name)
-        => System.Text.RegularExpressions.Regex.Replace(name, "(?<=[a-z])(?=[A-Z0-9])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Z])(?=[0-9])", "_")
+        => System.Text.RegularExpressions.Regex.Replace(name, "(?<=[a-z])(?=[A-Z0-9])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Z])(?=[0-9])|(?<=[0-9])(?=[A-Z][a-z])", "_")
             .ToUpperInvariant();
 
     /// <summary>Whether a name is a script method name (snake_case: starts with a lowercase letter).</summary>

@@ -778,7 +778,7 @@
           "name": "get_family",
           "parameters": [],
           "returns": "int",
-          "returnsEnum": "ControllerFamily",
+          "returnsEnum": "GEI.ControllerFamily",
           "binding": "hand-written",
           "member": "Family"
         },
@@ -786,7 +786,7 @@
           "name": "get_features",
           "parameters": [],
           "returns": "int",
-          "returnsEnum": "ControllerFeatures",
+          "returnsEnum": "GEI.ControllerFeatures",
           "binding": "hand-written",
           "member": "Features"
         },
@@ -801,7 +801,7 @@
           "name": "get_hardware_features",
           "parameters": [],
           "returns": "int",
-          "returnsEnum": "ControllerFeatures",
+          "returnsEnum": "GEI.ControllerFeatures",
           "binding": "hand-written",
           "member": "HardwareFeatures"
         },
@@ -866,7 +866,7 @@
           "name": "get_role",
           "parameters": [],
           "returns": "int",
-          "returnsEnum": "DeviceRole",
+          "returnsEnum": "GEI.DeviceRole",
           "binding": "hand-written",
           "member": "Role"
         },
@@ -1695,7 +1695,7 @@
           "name": "get_reason",
           "parameters": [],
           "returns": "int",
-          "returnsEnum": "InputRouteConflictReason",
+          "returnsEnum": "GEI.RouteConflictReason",
           "binding": "hand-written",
           "member": "Reason"
         },

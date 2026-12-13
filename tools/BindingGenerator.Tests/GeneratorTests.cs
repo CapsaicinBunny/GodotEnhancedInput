@@ -250,7 +250,9 @@ public sealed class GeneratorTests
         var gd = r.Files["addons/x/Scripting/gei.gd"];
         Assert.Contains("## Flags: combine with |.\nenum Events {\n\tNONE = 0,\n\tSTARTED = 1,\n\tKEYBOARD_MOUSE = 2,\n}\n", gd);
         Assert.Contains("enum Phase {\n\tIDLE = 0,\n\tONGOING = 1,\n\tTRIGGERED = 2,\n}\n", gd);
-        Assert.True(gd.IndexOf("enum Events", StringComparison.Ordinal) < gd.IndexOf("enum Phase", StringComparison.Ordinal));
+        // In the order the attributes list them, not sorted.
+        Assert.True(gd.IndexOf("enum Phase", StringComparison.Ordinal) < gd.IndexOf("enum Events", StringComparison.Ordinal));
+        Assert.Equal("PLAY_STATION_5_EDGE", Naming.Constant("PlayStation5Edge"));
     }
 
     [Fact]
