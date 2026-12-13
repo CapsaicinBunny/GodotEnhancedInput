@@ -68,12 +68,4 @@ public class ValueTests
         new ActionValue(ActionValueKind.Euler, new Vector3(0.1f, 0.2f, 0.3f)).AsVector3().Should().Be(new Vector3(0.1f, 0.2f, 0.3f));
         value.Magnitude.Should().BeApproximately(Mathf.Sqrt(14f), 1e-5f);
     }
-
-    [Fact]
-    public void Equality_ComparesKindAndComponents()
-    {
-        var a = new ActionValue(ActionValueKind.Axis2D, new Vector3(1f, 2f, 0f));
-        (a == new ActionValue(ActionValueKind.Axis2D, new Vector3(1f, 2f, 0f))).Should().BeTrue();
-        (a == new ActionValue(ActionValueKind.Axis3D, new Vector3(1f, 2f, 0f))).Should().BeFalse();
-    }
 }

@@ -27,12 +27,12 @@ public class ContextHandleTests
         rig.Player.IsTriggered(honk).Should().BeTrue();
 
         first.Release();
+        first.IsActive.Should().BeFalse();
+        second.IsActive.Should().BeTrue();
         first.Dispose();   // already released: must not take the second handle's hold with it
         rig.Tick();
         rig.Player.HasContext(vehicle).Should().BeTrue("the second handle still holds it");
         rig.Player.IsTriggered(honk).Should().BeTrue("the context still maps the held key");
-        first.IsActive.Should().BeFalse();
-        second.IsActive.Should().BeTrue();
 
         second.Dispose();
         rig.Tick();

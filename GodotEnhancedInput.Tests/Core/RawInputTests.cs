@@ -66,45 +66,29 @@ public class RawInputTests
         Assert.Equal(key, restored);
     }
 
-    [Fact]
-    public void Key_MatchesPhysicalKeycode_ByDefault()
+    [Theory]
+    [InlineData(KeyMatch.Physical)]
+    [InlineData(KeyMatch.Logical)]
+    [InlineData(KeyMatch.Label)]
+    public void Key_MatchesOnlyTheFieldItsModeNames(KeyMatch match)
     {
-        var (rig, action) = Single(InputSource.ForKey(Key.W));
-        using (rig)
+        // One event where only the mode's field is W, then one where every other field is W and the mode's is not.
+        InputEventKey Event(bool modeFieldIsW, bool pressed)
         {
-            // A layout where the W position produces "Z": physical W, logical Z.
-            rig.Player.FeedEvent(new InputEventKey { PhysicalKeycode = Key.W, Keycode = Key.Z, Pressed = true });
-            rig.Tick();
-            rig.Player.IsTriggered(action).Should().BeTrue();
-
-            rig.Player.FeedEvent(new InputEventKey { PhysicalKeycode = Key.W, Keycode = Key.Z, Pressed = false });
-            rig.Player.FeedEvent(new InputEventKey { PhysicalKeycode = Key.Q, Keycode = Key.W, Pressed = true });
-            rig.Tick();
-            rig.Player.IsTriggered(action).Should().BeFalse("only the physical position counts");
+            Key Field(KeyMatch m) => (m == match) == modeFieldIsW ? Key.W : Key.Q;
+            return new InputEventKey { PhysicalKeycode = Field(KeyMatch.Physical), Keycode = Field(KeyMatch.Logical), KeyLabel = Field(KeyMatch.Label), Pressed = pressed };
         }
-    }
-
-    [Fact]
-    public void Key_LogicalMode_MatchesKeycode()
-    {
-        var (rig, action) = Single(InputSource.ForKey(Key.W, KeyMatch.Logical));
+        var (rig, action) = Single(InputSource.ForKey(Key.W, match));
         using (rig)
         {
-            rig.Player.FeedEvent(new InputEventKey { PhysicalKeycode = Key.Q, Keycode = Key.W, Pressed = true });
+            rig.Player.FeedEvent(Event(modeFieldIsW: true, pressed: true));
             rig.Tick();
             rig.Player.IsTriggered(action).Should().BeTrue();
-        }
-    }
 
-    [Fact]
-    public void Key_LabelMode_MatchesKeyLabel()
-    {
-        var (rig, action) = Single(InputSource.ForKey(Key.A, KeyMatch.Label));
-        using (rig)
-        {
-            rig.Player.FeedEvent(new InputEventKey { PhysicalKeycode = Key.Q, KeyLabel = Key.A, Pressed = true });
+            rig.Player.FeedEvent(Event(modeFieldIsW: true, pressed: false));
+            rig.Player.FeedEvent(Event(modeFieldIsW: false, pressed: true));
             rig.Tick();
-            rig.Player.IsTriggered(action).Should().BeTrue();
+            rig.Player.IsTriggered(action).Should().BeFalse($"only the {match} key counts");
         }
     }
 
@@ -117,6 +101,8 @@ public class RawInputTests
             rig.Player.FeedEvent(Rig.KeyEvent(Key.Space, true, echo: true));
             rig.Tick();
             rig.Player.IsTriggered(action).Should().BeFalse();
+            rig.Press(Key.Space).Tick();
+            rig.Player.IsTriggered(action).Should().BeTrue("the same press without the echo flag is read");
         }
     }
 
@@ -224,6 +210,10 @@ public class RawInputTests
         rig.Tick();
         rig.Player.GetValue(left).AsFloat().Should().BeApproximately(0.6f, 1e-6f);
         rig.Player.GetValue(right).AsFloat().Should().Be(0f);
+        rig.Player.FeedEvent(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 0.4f });
+        rig.Tick();
+        rig.Player.GetValue(right).AsFloat().Should().BeApproximately(0.4f, 1e-6f);
+        rig.Player.GetValue(left).AsFloat().Should().Be(0f);
     }
 
     [Fact]
