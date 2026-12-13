@@ -51,15 +51,24 @@ and the fault is reported once:
 
 | Slot | What happens when it throws |
 | --- | --- |
-| Modifier | Its binding (or, for an action's own modifier, the action) gives no input that tick: the rest of the chain is skipped, a structured value is no reading at all (not a zeroed one that still says tracked or touching), and the modifier's, the binding's and its triggers' memories start afresh. Input it was giving is taken away, never released: the action is canceled with `InputEndReason.ExtensionFault`, so a release trigger, a charge released or a later modifier cannot turn the fault into input. |
-| Trigger | The set it is in (the binding's or the action's triggers) does not fire that tick, whatever its role; its memory starts afresh. An action that was firing ends. |
+| Modifier | `Apply` throws or returns a value that is not a finite number (NaN, an infinity), or `SupportedFieldsFor` or `TreatsAsRotation` throws. Its binding (or, for an action's own modifier, the action) gives no input that tick: the rest of the chain is skipped, a structured value is no reading at all (not a zeroed one that still says tracked or touching), and the modifier's, the binding's and its triggers' memories start afresh. Input it was giving is taken away, never released: the action is canceled with `InputEndReason.ExtensionFault`, so a release trigger, a charge released or a later modifier cannot turn the fault into input. |
+| Trigger | `Update`, `Role` or `SupportsFieldTargeting` throws: the set it is in (the binding's or the action's triggers) does not fire that tick, whatever its role; its memory starts afresh. An action that was firing ends. |
 | Condition | It reads as not met, and so does every condition around it (a `NotCondition` of it is not met either). A `ConditionTrigger` holding it fails its set closed in every mode, Block included. |
-| Sequence node | The run starts over and the sequence does not fire that step. |
-| Backend | That call is skipped: a poll is tried again next tick, an event goes on to the users, an unknown layout reads as null, a posted action is dropped. `Attached` is the exception: `AddBackend` removes the backend again and rethrows, since the game asked for it. |
+| Sequence node | `Enter`, `Update` or `HasWindow` throws: the run starts over and the sequence does not fire that step. |
+| Backend | That call is skipped: a poll is tried again next tick, an event goes on to the users, an unknown layout reads as null, a posted action is dropped, a `Detached` or `ReportCurrentState` that throws is reported and the backend is removed or recovered all the same. `Attached` is the exception: `AddBackend` removes the backend again and rethrows, since the game asked for it. |
 | Output | That command is skipped; a stop that fails is retried until the device goes away. Commands already sent are stopped when they end. |
 | Payload | It is left out of what is written (recordings, GDScript reads); a reader that throws skips the entry. |
 | Observer | The observation is skipped; input is not affected. |
-| Callback | An action callback or C# event handler that throws is skipped; the others still run. |
+| Callback | An action callback or C# event handler that throws is skipped; the handlers after it still run, and the input that raised the event still counts. Every public C# event of the plugin is raised this way (`CallbackIsolationTests` checks each one). |
+
+A stage's `ReadsOtherActions` (and a condition's or node's) that throws is reported, and the stage is taken to read
+other actions: its action is evaluated at every step. A backend's `Name` and `Namespace` are its identity and must
+not throw: they are read when it registers devices and in log text.
+
+`ExtensionContractTests` puts a stage whose every overridable member throws in each slot, and
+`EveryAllThrowingStage_OverridesEveryOverridableMember` fails when the plugin adds a virtual member that stage does
+not throw from, so a new member a third party can override is isolated or named with a reason. `EverySlot_IsReachedByAScenario`
+fails when a slot has no scenario that faults in it.
 
 Calls the game makes itself on an extension (`TryGetProgress` through `GetTriggerProgress`, `Describe`) pass the
 exception on to the game.
@@ -111,11 +120,15 @@ Register from the extension's own startup code (an autoload's `_EnterTree`, a mo
 or range is malformed (`InvalidVersion`), this plugin's version is outside `RequiresPlugin` (`IncompatiblePlugin`), a
 dependency is missing or outside its range (`MissingDependency`), or the id is taken (`DuplicateId`).
 
-Ranges are comparators separated by spaces, all of which must hold: `>=1.0.0 <2.0.0`, `>1.0.0-beta.1`, `=1.2.3`.
-Versions follow semantic versioning 2.0: pre-releases order before their release
-(`1.0.0-alpha.6 < 1.0.0-beta.1 < 1.0.0`), so a range of `>=1.0.0` does not accept a pre-release of 1.0.
+Ranges are comparators separated by spaces, all of which must hold: `>=1.0.0 <2.0.0`, `>1.0.0-beta.1`, `=1.2.3`
+(an operator may stand apart from its version: `>= 1.0.0`). Versions follow semantic versioning 2.0: pre-releases
+order before their release (`1.0.0-alpha.6 < 1.0.0-beta.1 < 1.0.0`), and a pre-release is in a range only when one
+of the range's comparators names a pre-release of that same version. So `>=1.0.0` does not accept a pre-release of
+1.0, `>=1.0.0 <2.0.0` does not accept a 2.0.0 pre-release, and an extension that works with this alpha says
+`>=1.0.0-alpha.6 <2.0.0`.
 `InputExtensions.PluginVersion` is this plugin's version; a test keeps it equal to `plugin.cfg`.
-`InputExtensions.Registered` and `Find(id)` list what registered. The registry keeps its own copy of the
+`InputExtensions.Registered` and `Find(id)` list what registered, and a `DiagnosticsReport` names them with the faults
+caught. The registry keeps its own copy of the
 `InputExtensionInfo` it was given, taken before checking it: changing the dependency dictionary afterwards changes
 nothing, and the copy it hands out cannot be changed.
 

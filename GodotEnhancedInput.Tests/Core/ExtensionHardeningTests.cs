@@ -323,31 +323,31 @@ public sealed class ExtensionHardeningTests
             .ToArray();
         var problems = new List<string>();
         foreach (var prop in props)
-        foreach (double bad in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity, 1e30, -1e30 })
-        {
-            foreach (var kind in new[] { ActionValueKind.Digital, ActionValueKind.Axis2D })
+            foreach (double bad in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity, 1e30, -1e30 })
             {
-                var stageObj = (Resource)System.Activator.CreateInstance(type);
-                try { prop.SetValue(stageObj, prop.PropertyType == typeof(float) ? (object)(float)bad : bad); }
-                catch (System.Reflection.TargetInvocationException) { continue; }   // a setter that refuses it is fine
-                var action = Make.Action($"p_st_{stage}_{prop.Name}_{kind}".ToLowerInvariant(), kind);
-                var source = kind == ActionValueKind.Digital ? InputSource.ForKey(Key.Space) : InputSource.ForVirtual("v2");
-                using var rig = new UserRig();
-                try
+                foreach (var kind in new[] { ActionValueKind.Digital, ActionValueKind.Axis2D })
                 {
-                    ExtensionFaults.Clear();
-                    rig.Add(Make.Context("C", Make.Bind(action, source, stageObj)));
-                    if (kind == ActionValueKind.Digital) rig.User.Feed(Rig.KeyEvent(Key.Space, true));
-                    else rig.User.SetVirtualControl("v2", new Vector2(0.5f, -0.5f));
-                    rig.Tick(5);
-                    var raw = rig.User.Read(action).Raw;
-                    if (!(float.IsFinite(raw.X) && float.IsFinite(raw.Y))) problems.Add($"{prop.Name}={bad} {kind}: reads {raw}");
-                    if (ExtensionFaults.Recent.Any(f => f.IsInternal)) problems.Add($"{prop.Name}={bad} {kind}: internal fault {ExtensionFaults.Recent.First(f => f.IsInternal)}");
+                    var stageObj = (Resource)System.Activator.CreateInstance(type);
+                    try { prop.SetValue(stageObj, prop.PropertyType == typeof(float) ? (object)(float)bad : bad); }
+                    catch (System.Reflection.TargetInvocationException) { continue; }   // a setter that refuses it is fine
+                    var action = Make.Action($"p_st_{stage}_{prop.Name}_{kind}".ToLowerInvariant(), kind);
+                    var source = kind == ActionValueKind.Digital ? InputSource.ForKey(Key.Space) : InputSource.ForVirtual("v2");
+                    using var rig = new UserRig();
+                    try
+                    {
+                        ExtensionFaults.Clear();
+                        rig.Add(Make.Context("C", Make.Bind(action, source, stageObj)));
+                        if (kind == ActionValueKind.Digital) rig.User.Feed(Rig.KeyEvent(Key.Space, true));
+                        else rig.User.SetVirtualControl("v2", new Vector2(0.5f, -0.5f));
+                        rig.Tick(5);
+                        var raw = rig.User.Read(action).Raw;
+                        if (!(float.IsFinite(raw.X) && float.IsFinite(raw.Y))) problems.Add($"{prop.Name}={bad} {kind}: reads {raw}");
+                        if (ExtensionFaults.Recent.Any(f => f.IsInternal)) problems.Add($"{prop.Name}={bad} {kind}: internal fault {ExtensionFaults.Recent.First(f => f.IsInternal)}");
+                    }
+                    catch (System.Exception e) { problems.Add($"{prop.Name}={bad} {kind}: {e.GetType().Name}: {e.Message}"); }
+                    finally { ExtensionFaults.Clear(); }
                 }
-                catch (System.Exception e) { problems.Add($"{prop.Name}={bad} {kind}: {e.GetType().Name}: {e.Message}"); }
-                finally { ExtensionFaults.Clear(); }
             }
-        }
         Assert.True(problems.Count == 0, string.Join("\n", problems.Distinct().Take(12)));
     }
 
@@ -373,5 +373,31 @@ public sealed class ExtensionHardeningTests
             Try("TouchLayout.LoadJson", () => TouchLayout.LoadJson(path));
         }
         Assert.True(problems.Count == 0, string.Join("\n", problems));
+    }
+
+    [Fact]
+    public void ADiagnosticsReport_NamesTheRegisteredExtensions_AndTheFaultsCaught()
+    {
+        ExtensionFaults.Clear();
+        var info = new InputExtensionInfo("com.example.reported", "1.2.0") { Name = "Reported", Capabilities = ExtensionCapabilities.Backend };
+        Assert.Equal(ExtensionRegistration.Registered, InputExtensions.Register(info));
+        try
+        {
+            ExtensionFaults.Report(ExtensionSlot.Modifier, new HostileModifier(), "Apply", new HostileExtensionException("Apply"));
+            var report = DiagnosticsReport.Capture(null);
+            Assert.Contains(report.Extensions, e => e.Id == "com.example.reported");
+            Assert.Equal(1, report.FaultCount);
+            Assert.Contains("com.example.reported", report.ToText(), System.StringComparison.Ordinal);
+            Assert.Contains("HostileModifier", report.ToText(), System.StringComparison.Ordinal);
+            var json = System.Text.Json.Nodes.JsonNode.Parse(report.ToJson());
+            Assert.Equal("com.example.reported", (string)json["extensions"][0]["id"]);
+            Assert.Equal(1, (long)json["extension_faults"]["count"]);
+            Assert.Equal("Modifier", (string)json["extension_faults"]["recent"][0]["slot"]);
+        }
+        finally
+        {
+            InputExtensions.Unregister("com.example.reported");
+            ExtensionFaults.Clear();
+        }
     }
 }

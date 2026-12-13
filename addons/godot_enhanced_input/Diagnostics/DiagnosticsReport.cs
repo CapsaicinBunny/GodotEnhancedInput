@@ -107,6 +107,12 @@ public sealed class DiagnosticsReport
     public List<CalibrationResult> Calibrations { get; } = new();
     /// <summary>Event arrival counts to include (from <see cref="InputProfiler.Arrivals"/>).</summary>
     public List<EventArrivalStats> Arrivals { get; } = new();
+    /// <summary>The registered third-party extensions (<see cref="InputExtensions.Registered"/>), so a bug report names them.</summary>
+    public List<InputExtensionInfo> Extensions { get; } = new();
+    /// <summary>How many extension faults were caught (<see cref="ExtensionFaults.Count"/>).</summary>
+    public long FaultCount { get; set; }
+    /// <summary>The last extension faults caught (<see cref="ExtensionFaults.Recent"/>), oldest first.</summary>
+    public List<ExtensionFault> Faults { get; } = new();
 
     /// <summary>
     /// Describes a host: its devices and users (and, when they have one, each user's hardware monitor and profiler
@@ -118,6 +124,9 @@ public sealed class DiagnosticsReport
         system ??= EnhancedInput.Instance;
         var report = new DiagnosticsReport { IncludeSerials = includeSerials };
         report.FillEnvironment();
+        report.Extensions.AddRange(InputExtensions.Registered);
+        report.FaultCount = ExtensionFaults.Count;
+        report.Faults.AddRange(ExtensionFaults.Recent);
         if (system == null || !GodotObject.IsInstanceValid(system))
         {
             report.AddKeyboardMouse();
@@ -283,6 +292,19 @@ public sealed class DiagnosticsReport
                 foreach (var (context, priority) in u.Contexts) text.AppendLine(CultureInfo.CurrentCulture, $"    context {context} (priority {priority})");
             }
         }
+        if (Extensions.Count > 0)
+        {
+            text.AppendLine();
+            text.AppendLine(CultureInfo.CurrentCulture, $"Extensions ({Extensions.Count}):");
+            foreach (var e in Extensions)
+                text.AppendLine(CultureInfo.CurrentCulture, $"  {e}{(e.RequiresPlugin.Length > 0 ? $", needs {e.RequiresPlugin}" : "")}{(e.Capabilities != ExtensionCapabilities.None ? $", adds {e.Capabilities}" : "")}");
+        }
+        if (FaultCount > 0)
+        {
+            text.AppendLine();
+            text.AppendLine(CultureInfo.CurrentCulture, $"Extension faults: {FaultCount} caught{(Faults.Count > 0 ? $", the last {Faults.Count}:" : "")}");
+            foreach (var f in Faults) text.AppendLine(CultureInfo.CurrentCulture, $"  {f}");
+        }
         if (Arrivals.Count > 0)
         {
             text.AppendLine();
@@ -361,6 +383,28 @@ public sealed class DiagnosticsReport
             ["format"] = SavedJsonFormats.DiagnosticsReportJson.Current, ["created"] = Created, ["engine"] = Engine, ["os"] = OperatingSystem, ["plugin"] = PluginVersion,
             ["notes"] = Notes, ["devices"] = devices, ["users"] = users,
         };
+        if (Extensions.Count > 0)
+        {
+            var extensions = new JsonArray();
+            foreach (var e in Extensions)
+                extensions.Add(new JsonObject
+                {
+                    ["id"] = e.Id, ["version"] = e.Version, ["name"] = e.Name, ["requires_plugin"] = e.RequiresPlugin,
+                    ["capabilities"] = e.Capabilities.ToString(),
+                });
+            root["extensions"] = extensions;
+        }
+        if (FaultCount > 0)
+        {
+            var recent = new JsonArray();
+            foreach (var f in Faults)
+                recent.Add(new JsonObject
+                {
+                    ["slot"] = f.Slot.ToString(), ["type"] = f.ExtensionType?.FullName, ["member"] = f.Member, ["action"] = f.Action,
+                    ["internal"] = f.IsInternal, ["exception"] = f.Exception?.GetType().FullName, ["message"] = f.Exception?.Message,
+                });
+            root["extension_faults"] = new JsonObject { ["count"] = FaultCount, ["recent"] = recent };
+        }
         if (Arrivals.Count > 0)
         {
             var arrivals = new JsonArray();

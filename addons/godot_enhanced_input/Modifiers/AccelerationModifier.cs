@@ -83,6 +83,7 @@ public partial class AccelerationModifier : InputModifier
 
     // A setting that is not a finite number (an infinite MaxGain or Acceleration set from code) gives no acceleration
     // rather than an infinite value.
+    [IgnoreMember]
     private static float FiniteGain(float gain) => float.IsFinite(gain) ? gain : 1f;
 
     /// <inheritdoc/>

@@ -464,9 +464,12 @@ sealed class GodotEnhancedInput.DiagnosticsReport
   public System.Collections.Generic.List<GodotEnhancedInput.CalibrationResult> Calibrations { get; }
   public System.Collections.Generic.List<GodotEnhancedInput.DeviceReportEntry> Devices { get; }
   public System.Collections.Generic.List<GodotEnhancedInput.EventArrivalStats> Arrivals { get; }
+  public System.Collections.Generic.List<GodotEnhancedInput.ExtensionFault> Faults { get; }
+  public System.Collections.Generic.List<GodotEnhancedInput.InputExtensionInfo> Extensions { get; }
   public System.Collections.Generic.List<GodotEnhancedInput.UserReportEntry> Users { get; }
   public bool IncludeControls { get; set; }
   public bool IncludeSerials { get; set; }
+  public long FaultCount { get; set; }
   public override string ToString()
   public static GodotEnhancedInput.DeviceReportEntry FromInfo(GodotEnhancedInput.InputDeviceInfo info, bool includeSerials = false)
   public static GodotEnhancedInput.DeviceReportEntry JoypadEntry(int device, bool includeSerials = false)

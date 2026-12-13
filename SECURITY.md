@@ -38,8 +38,8 @@ part of the game.
 For every input marked safe, the plugin guarantees:
 
 - **No code runs.** The formats are JSON read field by field; nothing names a type to instantiate or a script to load.
-- **No exception escapes.** A malformed file, a wrong type, a missing field, a repeated key, `NaN` or a number too
-  large for its field gives a clean refusal (null, a status such as `ProfileLoadStatus`, or an `Error`) or skips the
+- **No exception escapes.** A malformed file, a wrong type, a missing field, a repeated key, text that cannot be read
+  (an escaped half of a UTF-16 pair, `"\ud800"`), `NaN` or a number too large for its field gives a clean refusal (null, a status such as `ProfileLoadStatus`, or an `Error`) or skips the
   broken entry with a warning. A file of a newer format is refused, not misread.
 - **No non-finite numbers.** What loads holds no `NaN` or infinity, and no negative recorded time step.
 - **Bounded work.** Nesting is limited (source paths 64 levels, composite sources as users read them, JSON by the
@@ -70,9 +70,12 @@ resistance stay until stopped, which the events above do.
 
 These tests run on every CI build; each fails when a new extension point, loader or output is added without coverage:
 
-- `ExtensionContractTests`: an extension that throws from every member, in every extension slot, never stops input,
-  fails closed and is reported.
-- `HostileInputTests`: every loader of untrusted text gets a hostile corpus (empty, truncated, wrong types, huge
+- `ExtensionContractTests`: an extension that throws from every member it can override, in every extension slot,
+  never stops input, fails closed and is reported; a new overridable member or slot without a scenario fails it.
+- `CallbackIsolationTests`: a throwing handler on every public C# event is skipped and reported, and the handlers
+  after it still run; a new event without a scenario fails it.
+- `HostileInputTests`: every loader of untrusted text (found by its shape, and every saved format with a reader) gets
+  a hostile corpus (empty, truncated, wrong types, huge
   numbers, deep nesting, enormous collections, repeated keys, newer formats) and every field of a valid file replaced
   with hostile values, from memory and from disk.
 - `OutputCleanupContractTests`: every output kind against every way its device, user or host can go, also with a stop

@@ -410,7 +410,9 @@ feedback goes through the player (`user.Haptics.SetForceFeedback`) to a backend 
 (name, kind, role, family and prompt style, USB ids, GUID, hardware and usable features, rumble, light,
 motion sensors, owner, profile, and every control of its layout with value kind, nature, range and unit);
 players with their contexts and priorities; and, when attached, hardware statistics and findings,
-calibration results and measured event arrival rates.
+calibration results and measured event arrival rates. It also names the registered extensions
+(`InputExtensions.Registered`) and the extension faults caught (`ExtensionFaults.Count` and the last ones), so a
+report of a problem caused by a third-party extension says which one.
 
 Use **Diagnostics Report** to capture the current devices and optional hardware statistics, add notes, and export the report. C# tools can create the same report with `DiagnosticsReport.Capture`, assign `Notes` and `Hardware`, and call `Save` or `ToText`.
 
