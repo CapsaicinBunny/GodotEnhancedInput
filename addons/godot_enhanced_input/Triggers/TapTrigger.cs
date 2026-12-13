@@ -63,8 +63,8 @@ public partial class TapTrigger : InputTrigger
         double tap = TapSeconds <= 0f ? 0.0 : Scaled(context, TapSeconds, TapTimeScaleSetting);
         if (Taps <= 1 && !Exclusive)
         {
-            // How long the press has lasted, of the longest tap.
-            progress = new TriggerProgress(m.WasActuated ? m.Timer : 0.0, tap, 0, 1);
+            // How long the press has lasted, of the longest tap (none for one held since before the binding was shown).
+            progress = new TriggerProgress(m.WasActuated && !m.Flag ? m.Timer : 0.0, tap, 0, 1);
             return true;
         }
         int taps = System.Math.Max(1, Taps);
@@ -75,22 +75,31 @@ public partial class TapTrigger : InputTrigger
         return true;
     }
 
+    // Held all along while the binding was hidden: its release is no tap. A single tap marks it in Flag (a multi-tap's
+    // Flag, "pressing a candidate tap", stays clear for it already).
+    internal override void PrimeHeld(TriggerMemory memory, Vector4 value, float magnitude)
+    {
+        if (Taps <= 1 && !Exclusive) memory.Flag = IsActuated(magnitude);
+    }
+
     /// <inheritdoc/>
     protected override TriggerPhase Update(in TriggerContext context, bool actuated, bool wasActuated)
         => Taps <= 1 && !Exclusive ? UpdateSingle(context, actuated, wasActuated) : UpdateMulti(context, actuated, wasActuated);
 
     private TriggerPhase UpdateSingle(in TriggerContext context, bool actuated, bool wasActuated)
     {
-        var memory = context.Memory;
+        var memory = context.Memory;   // Timer: press length · Flag: held since before the binding was shown
         double tap = TapWindow(context);
         if (actuated)
         {
+            if (memory.Flag) return TriggerPhase.Idle;
             memory.Timer += context.Delta;
             return memory.Timer <= tap + TimeEpsilon ? TriggerPhase.Ongoing : TriggerPhase.Idle;
         }
 
-        bool fire = wasActuated && memory.Timer <= tap + TimeEpsilon;
+        bool fire = wasActuated && !memory.Flag && memory.Timer <= tap + TimeEpsilon;
         memory.Timer = 0;
+        memory.Flag = false;
         return fire ? TriggerPhase.Triggered : TriggerPhase.Idle;
     }
 

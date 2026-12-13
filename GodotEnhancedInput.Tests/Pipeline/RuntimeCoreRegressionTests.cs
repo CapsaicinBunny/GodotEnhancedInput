@@ -265,4 +265,35 @@ public class RuntimeCoreRegressionTests
         FiresWhenShownAgain(new ThresholdTrigger { Threshold = 0.5f, Direction = CrossingDirection.WhileAbove }, ActionValueKind.Axis1D,
             InputSource.ForJoyAxis(JoyAxis.TriggerLeft), pulled).Should().BeTrue("While Above fires for as long as it is above");
     }
+
+    // A key held while a menu that reads it hides the binding, the menu closed, then the key held a little and let go:
+    // whether the action ever triggered after the menu closed.
+    private static bool FiresAfterKeyHeldAllAlong(InputTrigger trigger, int heldTicks = 3)
+    {
+        var act = Make.Action("Act");
+        var menuAction = Make.Action("MenuAction");
+        using var rig = new Rig().Add(Make.Context("Game", Make.Bind(act, Key.Space, trigger)), 0).Add(Make.Context("Menu", Make.Bind(menuAction, Key.Space)), 10);
+        rig.Press(Key.Space).TickFor(1.0);
+        rig.Player.ForceRemoveContext(rig.Player.GetContexts().Single(c => c.Name == "Menu"));
+        bool fired = false;
+        for (int i = 0; i < heldTicks; i++) fired |= rig.Tick().Player.WasTriggered(act);
+        rig.Release(Key.Space);
+        for (int i = 0; i < 3; i++) fired |= rig.Tick().Player.WasTriggered(act);
+        return fired;
+    }
+
+    [Fact]
+    public void TriggersWithAnEdgeOfTheirOwn_DoNotTakeAKeyHeldAllAlong_ForAFreshPress()
+    {
+        FiresAfterKeyHeldAllAlong(new TapTrigger { TapSeconds = 0.2f }).Should().BeFalse("the key was held a second before: letting it go is no tap");
+        FiresAfterKeyHeldAllAlong(new TapTrigger { TapSeconds = 0.2f, Taps = 2 }).Should().BeFalse();
+        FiresAfterKeyHeldAllAlong(new ToggleTrigger()).Should().BeFalse("no press: the toggle stays off");
+        FiresAfterKeyHeldAllAlong(new BufferTrigger { BufferSeconds = 0.2f }).Should().BeFalse("no press to buffer");
+        FiresAfterKeyHeldAllAlong(new ConditionTrigger { CheckAt = ConditionCheck.AtPress, Condition = new PredicateCondition { Evaluator = _ => true } }).Should().BeFalse("no press to check the condition at");
+        // Pressed afresh after the menu, they fire as before.
+        var act = Make.Action("Act");
+        using var rig = new Rig().Add(Make.Context("Game", Make.Bind(act, Key.Space, new TapTrigger { TapSeconds = 0.2f })));
+        rig.Press(Key.Space).Tick().Release(Key.Space).Tick();
+        rig.Player.WasTriggered(act).Should().BeTrue();
+    }
 }
