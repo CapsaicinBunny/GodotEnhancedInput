@@ -10,7 +10,7 @@ namespace GodotEnhancedInput.Tests.Core;
 /// binding and per user, never in the resource), reads of other actions (this step's result, whatever the binding
 /// order; a cycle sees the last evaluation and never recurses), the Canceled and Completed ends a custom phase leads to,
 /// cut-offs (context removed, trigger or action disabled) dropping the custom state, a stage that throws, and a stage
-/// that changes contexts or closes its own user from inside its callback. Where the docs say nothing (exceptions, a
+/// that changes contexts or closes its own or another user from inside its callback. Where the docs say nothing (exceptions, a
 /// cycle's lasting latch) the tests pin what happens, and docs/… is silent on it: see the audit findings.
 /// </summary>
 [Collection("Godot")]
@@ -416,6 +416,27 @@ public sealed class CustomStageSafetyTests
         rig.User.GetPhase(charge).Should().Be(TriggerPhase.Ongoing, "the key is still down");
     }
 
+    [Fact]
+    public void DisablingACustomModifier_MidHold_PassesTheValueThrough_AndReEnablingResumesItsMemory()
+    {
+        // Pinned as it is (undocumented asymmetry): a disabled trigger's memory is cleared (the test above), a disabled
+        // modifier's is kept. ModifierMemory's remarks list when it is reset, and a disabled modifier is not among them,
+        // so a stateful modifier switched back on resumes from the state it had when it was switched off.
+        var aim = Make.Action("css_disable_modifier", ActionValueKind.Axis1D);
+        var modifier = new TallyModifier();
+        using var rig = new UserRig().Add(Make.Context("css_disable_modifier", Make.Bind(aim, InputSource.ForVirtual("css_disable_modifier"), modifier)));
+        rig.User.SetVirtualControl("css_disable_modifier", 1f);
+        rig.Tick(3);
+        float before = rig.User.Read<float>(aim);
+        before.Should().BeGreaterThan(1f, "the tally has run more than once");
+        modifier.Enabled = false;
+        rig.Tick();
+        rig.User.Read<float>(aim).Should().BeApproximately(1f, 1e-6f, "a disabled modifier passes the value through");
+        modifier.Enabled = true;
+        rig.Tick();
+        rig.User.Read<float>(aim).Should().BeApproximately(before + 1f, 1e-6f, "its memory was kept while it was disabled");
+    }
+
     // ------------------------------------------------------------------
     //  A stage that throws (undocumented: the exception escapes the tick to its caller)
     // ------------------------------------------------------------------
@@ -557,6 +578,48 @@ public sealed class CustomStageSafetyTests
         rig.User.Contexts.Should().Contain(added);
         rig.User.IsTriggered(extra).Should().BeTrue("the pushed context's binding reads the held key at the frame's step, in the same tick");
         rig.User.IsTriggered(fire).Should().BeTrue();
+    }
+
+    [Fact]
+    public void ReleasingOrClosingAnotherUser_FromInsideAStage_CutsItOff_AndTheHostsLoopGoesOn()
+    {
+        // The other user is ticked after the one whose stage runs, so the host's loop meets the change in the same frame.
+        var host = Host();
+        try
+        {
+            var fire = Make.Action("css_inside_other");
+            var trigger = new HookTrigger();
+            var acting = host.CreateUser(InputRoute.Manual());
+            var other = host.CreateUser(InputRoute.Manual());
+            acting.PushContext(Make.Context("css_inside_other", Make.Bind(fire, Key.F, trigger)));
+            var otherHold = other.PushContext(Make.Context("css_inside_other_b", Make.Bind(fire, Key.F)));
+            var log = Record(other, fire);
+            host.Tick(Rig.Dt);
+            other.Feed(Rig.KeyEvent(Key.F, true));
+            host.Tick(Rig.Dt);
+            other.IsTriggered(fire).Should().BeTrue();
+
+            trigger.Hook = actuated =>
+            {
+                if (actuated && otherHold.IsActive) otherHold.Release();
+            };
+            acting.Feed(Rig.KeyEvent(Key.F, true));
+            var tick = () => host.Tick(Rig.Dt);
+            tick.Should().NotThrow();
+            log.Should().Equal("Started", "Triggered", "Canceled:ContextRemoved");
+            other.GetPhase(fire).Should().Be(TriggerPhase.Idle);
+
+            trigger.Hook = actuated =>
+            {
+                if (actuated && other.IsOpen) other.Close();
+            };
+            tick.Should().NotThrow("closing a user the loop has not reached yet in this frame");
+            other.IsOpen.Should().BeFalse();
+            host.Users.Should().ContainSingle().Which.Should().Be(acting);
+            tick.Should().NotThrow();
+            acting.IsTriggered(fire).Should().BeTrue();
+        }
+        finally { host.Free(); }
     }
 
     [Fact]
