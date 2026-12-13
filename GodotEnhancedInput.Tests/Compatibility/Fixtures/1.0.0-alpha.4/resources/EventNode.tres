@@ -3,9 +3,11 @@
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/ActionEvent.cs" id="1"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputEnumOption.cs" id="2"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs" id="3"]
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/EventNode.cs" id="4"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Devices/HapticEffect.cs" id="4"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Conditions/ActionEventCondition.cs" id="5"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/EventNode.cs" id="6"]
 
-[sub_resource type="Resource" id="Resource_668nk"]
+[sub_resource type="Resource" id="Resource_r2ycm"]
 script = ExtResource("3")
 IntegerMaximum = 10
 IntegerMinimum = 0
@@ -31,14 +33,37 @@ FormerIds = PackedStringArray()
 Id = ""
 Name = ""
 
-[resource]
+[sub_resource type="Resource" id="Resource_bopbc"]
 script = ExtResource("4")
+Blend = 0
+Priority = 0
+Loop = false
+Handheld = true
+TriggerRight = 0.0
+TriggerLeft = 0.0
+Frequency = 0.0
+Gap = 0.1
+Repeats = 0
+Release = 0.0
+Attack = 0.0
+Duration = 0.2
+Strong = 0.5
+Weak = 0.5
+
+[sub_resource type="Resource" id="Resource_g2nkl"]
+script = ExtResource("5")
+Events = 4
+
+[resource]
+script = ExtResource("6")
 Value = 1.25
 Variable = "fx_variable"
 Strength = 0.75
-Action = SubResource("Resource_668nk")
+Haptic = SubResource("Resource_bopbc")
+Action = SubResource("Resource_r2ycm")
 EventName = &"fx_eventname"
 Kind = 3
+Only = SubResource("Resource_g2nkl")
 MaxSeconds = 0.25
 MinSeconds = 0.25
 GraphPosition = Vector2(1.5, -2)

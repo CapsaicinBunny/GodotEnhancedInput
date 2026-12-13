@@ -96,6 +96,7 @@ internal static class SavedSchema
                 Variant.Type.Array or Variant.Type.Dictionary => hint == PropertyHint.TypeString || hint == PropertyHint.ArrayType || hint == PropertyHint.DictionaryType ? ElementClass(hintString) : "",
                 _ => "",
             };
+            if (HeldType(type, (string)info["name"]) is { } held) holds = held.Name;   // the C# class, where Godot only says "Resource"
             props.Add(new SavedProperty((string)info["name"], kind, holds ?? "", flags, values));
         }
         props.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
@@ -147,6 +148,25 @@ internal static class SavedSchema
         int slash = head.IndexOf('/');
         if (slash >= 0) head = head[..slash];
         return int.TryParse(head, out int t) ? ((Variant.Type)t).ToString() : head;
+    }
+
+    /// <summary>
+    /// The class a C# property holds: its type for a resource or node property, the element type for an
+    /// Array&lt;T&gt;, the value type for a Dictionary&lt;K, V&gt;; null for anything else or a property C# does not declare.
+    /// </summary>
+    internal static Type HeldType(Type owner, string property)
+    {
+        var info = owner.GetProperty(property, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        if (info == null) return null;
+        var t = info.PropertyType;
+        if (typeof(GodotObject).IsAssignableFrom(t)) return t;
+        if (t.IsGenericType && t.Namespace == "Godot.Collections")
+        {
+            var args = t.GetGenericArguments();
+            var held = args[^1];
+            return typeof(GodotObject).IsAssignableFrom(held) ? held : null;
+        }
+        return null;
     }
 
     /// <summary>The uid in the script's .uid file, or "" when it has none.</summary>

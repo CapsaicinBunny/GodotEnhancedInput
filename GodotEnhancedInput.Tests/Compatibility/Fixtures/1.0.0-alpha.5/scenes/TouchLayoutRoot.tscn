@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Touch/TouchLayoutRoot.cs" id="1"]
 
-[node name="" type="Control" unique_id=1473324800]
+[node name="" type="Control" unique_id=1722403761]
 layout_mode = 3
 anchors_preset = 0
 mouse_filter = 2

@@ -5,6 +5,15 @@
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs" id="3"]
 
 [sub_resource type="Resource" id="Resource_2bxjx"]
+script = ExtResource("1")
+Value = 1.0
+Variable = ""
+Strength = 1.0
+Kind = 0
+When = 0
+Name = &"event"
+
+[sub_resource type="Resource" id="Resource_oey6d"]
 script = ExtResource("2")
 DisplayName = ""
 Id = ""
@@ -18,10 +27,10 @@ IntegerRounding = 3
 InvalidOption = 2
 DefaultOptionId = "fx_defaultoptionid"
 Selection = 2
-Options = Array[ExtResource("2")]([SubResource("Resource_2bxjx")])
+Options = Array[ExtResource("2")]([SubResource("Resource_oey6d")])
 IntentionalIssues = PackedStringArray("fx_a", "fx_b")
 Description = "fx_description"
-Events = Array[ExtResource("1")]([])
+Events = Array[ExtResource("1")]([SubResource("Resource_2bxjx")])
 TriggerWhenPaused = true
 ConsumeInput = false
 Ownership = 6

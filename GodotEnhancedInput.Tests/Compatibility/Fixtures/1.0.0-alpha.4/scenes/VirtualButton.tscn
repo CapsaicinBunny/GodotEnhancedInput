@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Touch/VirtualButton.cs" id="1"]
 
-[node name="" type="Control" unique_id=652741322]
+[node name="" type="Control" unique_id=779556342]
 custom_minimum_size = Vector2(72, 72)
 layout_mode = 3
 anchors_preset = 0

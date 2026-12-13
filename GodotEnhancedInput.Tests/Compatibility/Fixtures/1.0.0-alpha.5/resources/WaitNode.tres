@@ -1,10 +1,16 @@
 [gd_resource type="Resource" format=3]
 
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/WaitNode.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Conditions/ActionEventCondition.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/WaitNode.cs" id="2"]
+
+[sub_resource type="Resource" id="Resource_qblpq"]
+script = ExtResource("1")
+Events = 4
 
 [resource]
-script = ExtResource("1")
+script = ExtResource("2")
 Seconds = 1.25
+Only = SubResource("Resource_qblpq")
 MaxSeconds = 0.25
 MinSeconds = 0.25
 GraphPosition = Vector2(1.5, -2)

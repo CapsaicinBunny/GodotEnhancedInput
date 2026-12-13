@@ -6,9 +6,10 @@
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/BranchCase.cs" id="4"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/InputModifier.cs" id="5"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/AccelerationModifier.cs" id="6"]
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/BranchModifier.cs" id="7"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Conditions/ActionEventCondition.cs" id="7"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/BranchModifier.cs" id="8"]
 
-[sub_resource type="Resource" id="Resource_byxtj"]
+[sub_resource type="Resource" id="Resource_wmc75"]
 script = ExtResource("3")
 IntegerMaximum = 10
 IntegerMinimum = 0
@@ -34,7 +35,12 @@ FormerIds = PackedStringArray()
 Id = ""
 Name = ""
 
-[sub_resource type="Resource" id="Resource_wmc75"]
+[sub_resource type="Resource" id="Resource_rd2qq"]
+script = ExtResource("4")
+Modifiers = Array[ExtResource("5")]([])
+Option = ""
+
+[sub_resource type="Resource" id="Resource_oy54q"]
 script = ExtResource("6")
 RampTime = 0.5
 RampDelay = 0.15
@@ -46,7 +52,7 @@ Mode = 0
 Field = 1
 Enabled = true
 
-[sub_resource type="Resource" id="Resource_rd2qq"]
+[sub_resource type="Resource" id="Resource_6157g"]
 script = ExtResource("6")
 RampTime = 0.5
 RampDelay = 0.15
@@ -57,19 +63,24 @@ Acceleration = 0.001
 Mode = 0
 Field = 1
 Enabled = true
+
+[sub_resource type="Resource" id="Resource_b7dp0"]
+script = ExtResource("7")
+Events = 4
 
 [resource]
-script = ExtResource("7")
-Else = Array[ExtResource("5")]([SubResource("Resource_wmc75")])
-Cases = Array[ExtResource("4")]([])
-Then = Array[ExtResource("5")]([SubResource("Resource_rd2qq")])
+script = ExtResource("8")
+Else = Array[ExtResource("5")]([SubResource("Resource_oy54q")])
+Cases = Array[ExtResource("4")]([SubResource("Resource_rd2qq")])
+Then = Array[ExtResource("5")]([SubResource("Resource_6157g")])
 Weight = 0.75
 WeightFrom = 2
 Mix = 1
+When = SubResource("Resource_b7dp0")
 InputMode = "fx_inputmode"
 Setting = "fx_setting"
 Option = "fx_option"
-Action = SubResource("Resource_byxtj")
+Action = SubResource("Resource_wmc75")
 Condition = 5
 Field = 3
 Enabled = false

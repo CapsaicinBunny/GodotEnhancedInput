@@ -1,9 +1,10 @@
 [gd_resource type="Resource" format=3]
 
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/AccelerationModifier.cs" id="1"]
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/ModifierNode.cs" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Conditions/ActionEventCondition.cs" id="2"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/ModifierNode.cs" id="3"]
 
-[sub_resource type="Resource" id="Resource_hv3mi"]
+[sub_resource type="Resource" id="Resource_l68w3"]
 script = ExtResource("1")
 RampTime = 0.5
 RampDelay = 0.15
@@ -15,9 +16,14 @@ Mode = 0
 Field = 1
 Enabled = true
 
-[resource]
+[sub_resource type="Resource" id="Resource_jrrbg"]
 script = ExtResource("2")
-Modifier = SubResource("Resource_hv3mi")
+Events = 4
+
+[resource]
+script = ExtResource("3")
+Modifier = SubResource("Resource_l68w3")
+Only = SubResource("Resource_jrrbg")
 MaxSeconds = 0.25
 MinSeconds = 0.25
 GraphPosition = Vector2(1.5, -2)

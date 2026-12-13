@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Diagnostics/DeviceVisualizer.cs" id="1"]
 
-[node name="" type="Control" unique_id=788032002]
+[node name="" type="Control" unique_id=695788769]
 custom_minimum_size = Vector2(380, 250)
 clip_contents = true
 layout_mode = 3

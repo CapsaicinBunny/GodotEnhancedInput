@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Touch/VirtualJoystick.cs" id="1"]
 
-[node name="" type="Control" unique_id=14575074]
+[node name="" type="Control" unique_id=1182218433]
 custom_minimum_size = Vector2(160, 160)
 layout_mode = 3
 anchors_preset = 0

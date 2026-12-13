@@ -297,7 +297,9 @@ public partial class ReleasedCompatibilityTests
                 if (SavedSchemaChanges.DroppedProperties.ContainsKey((typeName, property))) continue;
                 string name = SavedSchemaChanges.CurrentProperty(typeName, property);
                 string want = RenameTypesIn(value);
+                // A stand-in at a renamed class's old path counts as the new class (it is one).
                 if (!now.TryGetValue(name, out var got)) problems.Add($"{typeName}.{name}: not stored any more");
+                else if (RenameTypesIn(got) == want) continue;
                 else if (got != want) problems.Add($"{typeName}.{name}: saved {want}, loaded {got}");
             }
         }

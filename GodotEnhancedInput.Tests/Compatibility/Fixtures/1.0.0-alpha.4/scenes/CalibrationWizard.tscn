@@ -1,8 +1,9 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Diagnostics/CalibrationWizard.cs" id="1"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Devices/DeviceProfile.cs" id="2"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fnrq2"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0rloy"]
 content_margin_left = 16.0
 content_margin_top = 14.0
 content_margin_right = 16.0
@@ -18,11 +19,23 @@ corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
-[node name="" type="PanelContainer" unique_id=1462575346]
-theme_override_styles/panel = SubResource("StyleBoxFlat_fnrq2")
+[sub_resource type="Resource" id="Resource_drtq3"]
+script = ExtResource("2")
+Serials = PackedStringArray()
+InvertedAxes = PackedInt32Array()
+AxisCalibration = Dictionary[int, Vector3]({})
+AxisNames = Dictionary[int, String]({})
+ButtonNames = Dictionary[int, String]({})
+DisplayName = ""
+Role = 4
+Guids = PackedStringArray()
+NameContains = PackedStringArray()
+
+[node name="" type="PanelContainer" unique_id=478856801]
+theme_override_styles/panel = SubResource("StyleBoxFlat_0rloy")
 script = ExtResource("1")
 AutoApply = false
-Profile = null
+Profile = SubResource("Resource_drtq3")
 RestSeconds = 1.75
 Axes = PackedInt32Array(2, 5)
 Device = 3

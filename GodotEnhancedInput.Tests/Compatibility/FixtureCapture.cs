@@ -99,14 +99,15 @@ public class FixtureCapture
         foreach (var info in SavedSchema.StoredProperties(obj))
         {
             string name = (string)info["name"];
-            var value = ValueFor(obj.Get(name), (Variant.Type)(int)info["type"], (PropertyHint)(int)info["hint"], (string)info["hint_string"], name);
+            var value = ValueFor(obj.Get(name), (Variant.Type)(int)info["type"], (PropertyHint)(int)info["hint"], (string)info["hint_string"], name,
+                                 SavedSchema.HeldType(obj.GetType(), name));
             if (value.VariantType == Variant.Type.Nil) continue;
             try { obj.Set(name, value); }
             catch (Exception e) { Console.WriteLine($"[FixtureCapture] {obj.GetType().Name}.{name} kept its default: {e.Message}"); }
         }
     }
 
-    private static Variant ValueFor(Variant current, Variant.Type type, PropertyHint hint, string hintString, string name)
+    private static Variant ValueFor(Variant current, Variant.Type type, PropertyHint hint, string hintString, string name, Type held)
     {
         switch (type)
         {
@@ -142,14 +143,19 @@ public class FixtureCapture
             case Variant.Type.PackedInt32Array: return new[] { 2, 5 };
             case Variant.Type.PackedVector2Array: return new[] { new Vector2(0, 0.25f), new Vector2(1, 0.75f) };
             case Variant.Type.Object:
-                return hint == PropertyHint.ResourceType && Instance(hintString) is { } made ? made : default;
+                return held != null ? (Variant)Instance(held) : hint == PropertyHint.ResourceType && Instance(hintString) is { } made ? made : default;
             case Variant.Type.Array:
             {
                 if (hint != PropertyHint.TypeString && hint != PropertyHint.ArrayType) return default;
                 var array = current.AsGodotArray().Duplicate();
                 int colon = hintString.LastIndexOf(':');
                 string element = colon >= 0 ? hintString[(colon + 1)..] : hintString;
-                if (element.Length > 0 && Instance(element) is { } item) array.Add(item);
+                if (held != null)
+                {
+                    if (Instance(held) is not { } typed) return default;
+                    array.Add(typed);
+                }
+                else if (element.Length > 0 && Instance(element) is { } item) array.Add(item);
                 else if (hintString.StartsWith("4", StringComparison.Ordinal)) array.Add("fx_item");
                 else return default;
                 return array;
@@ -168,6 +174,15 @@ public class FixtureCapture
         if (wanted >= min && wanted <= max) return wanted;
         if (otherwise >= min && otherwise <= max) return otherwise;
         return (min + max) / 2;
+    }
+
+    // A new resource of the C# class: the class itself when a saved type, else its first saved subclass by name.
+    private static Resource Instance(Type type)
+    {
+        if (!typeof(Resource).IsAssignableFrom(type)) return null;
+        foreach (var saved in SavedSchema.SavedTypes())
+            if (type.IsAssignableFrom(saved)) return (Resource)Activator.CreateInstance(saved);
+        return type.Assembly == typeof(Resource).Assembly && !type.IsAbstract && type.GetConstructor(Type.EmptyTypes) != null ? Instance(type.Name) : null;
     }
 
     // A new resource of the named class: a concrete class of the plugin that is or derives from it (the first by

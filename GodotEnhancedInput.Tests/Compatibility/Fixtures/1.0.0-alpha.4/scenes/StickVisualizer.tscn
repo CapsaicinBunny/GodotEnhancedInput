@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Diagnostics/StickVisualizer.cs" id="1"]
 
-[node name="" type="Control" unique_id=231352571]
+[node name="" type="Control" unique_id=969312344]
 custom_minimum_size = Vector2(220, 300)
 clip_contents = true
 layout_mode = 3

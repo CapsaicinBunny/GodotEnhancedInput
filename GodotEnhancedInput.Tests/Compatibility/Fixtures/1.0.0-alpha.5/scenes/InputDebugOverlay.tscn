@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Debug/InputDebugOverlay.cs" id="1"]
 
-[node name="" type="CanvasLayer" unique_id=1635545300]
+[node name="" type="CanvasLayer" unique_id=1261536292]
 layer = 100
 script = ExtResource("1")
 FontSize = 15

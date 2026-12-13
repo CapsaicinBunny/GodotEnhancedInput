@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Diagnostics/InputScopeView.cs" id="1"]
 
-[node name="" type="VBoxContainer" unique_id=147458083]
+[node name="" type="VBoxContainer" unique_id=1132408188]
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 10

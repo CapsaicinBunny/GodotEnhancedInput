@@ -5,10 +5,12 @@
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs" id="3"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/InputModifier.cs" id="4"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Modifiers/AccelerationModifier.cs" id="5"]
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/InputTrigger.cs" id="6"]
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/ActionBinding.cs" id="7"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputSource.cs" id="6"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/InputTrigger.cs" id="7"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Triggers/BufferTrigger.cs" id="8"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/ActionBinding.cs" id="9"]
 
-[sub_resource type="Resource" id="Resource_vouoi"]
+[sub_resource type="Resource" id="Resource_e5mdn"]
 script = ExtResource("3")
 IntegerMaximum = 10
 IntegerMinimum = 0
@@ -34,7 +36,7 @@ FormerIds = PackedStringArray()
 Id = ""
 Name = ""
 
-[sub_resource type="Resource" id="Resource_3tcwp"]
+[sub_resource type="Resource" id="Resource_67uuv"]
 script = ExtResource("5")
 RampTime = 0.5
 RampDelay = 0.15
@@ -46,8 +48,52 @@ Mode = 0
 Field = 1
 Enabled = true
 
+[sub_resource type="Resource" id="Resource_anyjd"]
+script = ExtResource("6")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 0
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 1
+
+[sub_resource type="Resource" id="Resource_ym0gd"]
+script = ExtResource("8")
+BufferSeconds = 0.15
+Field = 1
+ReleaseThreshold = 0.0
+ActuationThreshold = 0.5
+Enabled = true
+
 [resource]
-script = ExtResource("7")
+script = ExtResource("9")
 RebindFormerIds = PackedStringArray("fx_a", "fx_b")
 RebindCategory = "fx_rebindcategory"
 RebindDisplayName = "fx_rebinddisplayname"
@@ -57,7 +103,8 @@ PromptTint = Color(0.2, 0.4, 0.6, 0.8)
 PromptGlyphsByFamily = Dictionary[String, Texture2D]({})
 Controllers = 3
 Groups = PackedStringArray("fx_a", "fx_b")
-Triggers = Array[ExtResource("6")]([])
-Modifiers = Array[ExtResource("4")]([SubResource("Resource_3tcwp")])
+Triggers = Array[ExtResource("7")]([SubResource("Resource_ym0gd")])
+Modifiers = Array[ExtResource("4")]([SubResource("Resource_67uuv")])
+Source = SubResource("Resource_anyjd")
 Id = "fx_id"
-Action = SubResource("Resource_vouoi")
+Action = SubResource("Resource_e5mdn")

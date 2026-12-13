@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Diagnostics/AxisHistoryPlot.cs" id="1"]
 
-[node name="" type="Control" unique_id=841496721]
+[node name="" type="Control" unique_id=2051648859]
 custom_minimum_size = Vector2(280, 150)
 clip_contents = true
 layout_mode = 3

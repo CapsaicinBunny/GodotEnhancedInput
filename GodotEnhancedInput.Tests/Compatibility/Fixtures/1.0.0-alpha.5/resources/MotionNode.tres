@@ -3,9 +3,11 @@
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/ActionEvent.cs" id="1"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputEnumOption.cs" id="2"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs" id="3"]
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/MotionNode.cs" id="4"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputSource.cs" id="4"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Conditions/ActionEventCondition.cs" id="5"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Sequences/MotionNode.cs" id="6"]
 
-[sub_resource type="Resource" id="Resource_ko1ap"]
+[sub_resource type="Resource" id="Resource_gu6c6"]
 script = ExtResource("3")
 IntegerMaximum = 10
 IntegerMinimum = 0
@@ -31,8 +33,48 @@ FormerIds = PackedStringArray()
 Id = ""
 Name = ""
 
-[resource]
+[sub_resource type="Resource" id="Resource_ndbxo"]
 script = ExtResource("4")
+AllowMixedDevices = false
+ReleaseVelocityWindow = 0.1
+ContactSelection = 0
+ControlName = ""
+GestureChannel = 0
+DeviceType = ""
+CompositeMode = 2
+MotionOfHandheld = true
+MotionSensor = 1
+TouchpadIndex = 0
+TouchpadChannel = 0
+PenChannel = 0
+RawIndex = -1
+TouchIndex = -1
+TouchChannel = 0
+VirtualName = ""
+InputMapAction = ""
+Device = -1
+JoyStick = 0
+AxisRange = 0
+JoyAxis = 0
+JoyButton = 0
+MouseButton = 1
+DownKey = 83
+UpKey = 87
+NegativeKey = 65
+PositiveKey = 68
+KeySide = 0
+Key = 0
+OpposingVertical = 0
+Opposing = 0
+KeyMatch = 0
+Kind = 1
+
+[sub_resource type="Resource" id="Resource_sg4xj"]
+script = ExtResource("5")
+Events = 4
+
+[resource]
+script = ExtResource("6")
 FlickTowardsDirection = true
 FlickRadius = 0.65
 FlickRestRadius = 0.5
@@ -46,8 +88,10 @@ Sense = 1
 SectorDegrees = 45.25
 Direction = Vector2(1.5, -2)
 Kind = 5
-Action = SubResource("Resource_ko1ap")
+Action = SubResource("Resource_gu6c6")
+Input = SubResource("Resource_ndbxo")
 Source = 1
+Only = SubResource("Resource_sg4xj")
 MaxSeconds = 0.25
 MinSeconds = 0.25
 GraphPosition = Vector2(1.5, -2)

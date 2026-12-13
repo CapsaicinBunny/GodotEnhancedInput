@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Touch/TouchZone.cs" id="1"]
 
-[node name="" type="Control" unique_id=1349410621]
+[node name="" type="Control" unique_id=1957225296]
 layout_mode = 3
 anchors_preset = 0
 script = ExtResource("1")

@@ -166,6 +166,13 @@ public sealed class InputRecording
     public string Notes { get; set; } = string.Empty;
 
     /// <summary>
+    /// The fingerprint of the recording user's setup when recording started (its active contexts with their priorities,
+    /// and its profile; <see cref="InputFingerprint.OfUser"/>), or "" when unknown (a recording made before
+    /// 1.0.0-alpha.6). A replay into a user whose setup differs warns that it may not play back the same.
+    /// </summary>
+    internal string SetupFingerprint { get; set; } = string.Empty;
+
+    /// <summary>
     /// The kind of each joypad (by index) while recording, so a replay limits mappings to controllers as the session
     /// did (see <see cref="ActionBinding.Controllers"/>), whatever pads are connected then.
     /// </summary>
@@ -235,6 +242,8 @@ public sealed class InputRecording
             ticks.Add(t);
         }
         var root = new JsonObject { ["format"] = FormatVersion, ["notes"] = Notes, ["ticks"] = ticks };
+        // Optional, and ignored by a version that does not know it: no new format number.
+        if (!string.IsNullOrEmpty(SetupFingerprint)) root["setup"] = SetupFingerprint;
         if (Pads.Count > 0) root["pads"] = JsonIO.EnumMap(Pads);
         if (XRControllers.Count > 0) root["xr"] = JsonIO.EnumMap(XRControllers);
         return root.ToJsonString(JsonIO.Compact);
@@ -264,6 +273,7 @@ public sealed class InputRecording
                 return null;
             }
             var recording = new InputRecording { Notes = (string)root["notes"] ?? string.Empty };
+            if (root["setup"] is JsonValue setup && setup.TryGetValue(out string fingerprint)) recording.SetupFingerprint = fingerprint;
             JsonIO.ReadEnumMap(root["pads"], recording.Pads);
             JsonIO.ReadEnumMap(root["xr"], recording.XRControllers);
             int skipped = 0;

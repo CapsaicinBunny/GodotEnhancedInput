@@ -5,15 +5,16 @@
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputEnumOption.cs" id="3"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputMappingContext.cs" id="4"]
 [ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/ActionBinding.cs" id="5"]
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Devices/HapticEffect.cs" id="6"]
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputBindingLayout.cs" id="7"]
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/ActionLayoutOverride.cs" id="8"]
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/ContextLayoutOverride.cs" id="9"]
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputMode.cs" id="10"]
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Touch/TouchLayout.cs" id="11"]
-[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputConfig.cs" id="12"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputMode.cs" id="6"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Devices/HapticEffect.cs" id="7"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/InputBindingLayout.cs" id="8"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/ActionLayoutOverride.cs" id="9"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/ContextLayoutOverride.cs" id="10"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Prompts/PromptIconSet.cs" id="11"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Touch/TouchLayout.cs" id="12"]
+[ext_resource type="Script" path="res://addons/godot_enhanced_input/Resources/EnhancedInputConfig.cs" id="13"]
 
-[sub_resource type="Resource" id="Resource_ni8m1"]
+[sub_resource type="Resource" id="Resource_dsoav"]
 script = ExtResource("1")
 IntegerMaximum = 10
 IntegerMinimum = 0
@@ -39,7 +40,7 @@ FormerIds = PackedStringArray()
 Id = ""
 Name = ""
 
-[sub_resource type="Resource" id="Resource_dsoav"]
+[sub_resource type="Resource" id="Resource_vxyvs"]
 script = ExtResource("4")
 IntentionalIssues = PackedStringArray()
 Description = ""
@@ -50,15 +51,60 @@ FormerIds = PackedStringArray()
 Id = ""
 Name = ""
 
-[sub_resource type="Resource" id="Resource_vxyvs"]
+[sub_resource type="Resource" id="Resource_4k8r6"]
+script = ExtResource("6")
+SettingDefaults = Dictionary[String, float]({})
+SwitchOn = 0
+Groups = PackedStringArray()
+OptionalDevices = 0
+RequiredFeatures = 0
+RequiredRoles = 0
+RequiredDevices = 0
+Id = ""
+Name = ""
+
+[sub_resource type="Resource" id="Resource_vkdgx"]
 script = ExtResource("7")
-Actions = Array[ExtResource("8")]([])
-Overrides = Array[ExtResource("9")]([])
+Blend = 0
+Priority = 0
+Loop = false
+Handheld = true
+TriggerRight = 0.0
+TriggerLeft = 0.0
+Frequency = 0.0
+Gap = 0.1
+Repeats = 0
+Release = 0.0
+Attack = 0.0
+Duration = 0.2
+Strong = 0.5
+Weak = 0.5
+
+[sub_resource type="Resource" id="Resource_flaxs"]
+script = ExtResource("8")
+Actions = Array[ExtResource("9")]([])
+Overrides = Array[ExtResource("10")]([])
 Description = ""
 DisplayName = ""
 Id = ""
 
-[sub_resource type="Resource" id="Resource_4k8r6"]
+[sub_resource type="Resource" id="Resource_5fj2n"]
+script = ExtResource("6")
+SettingDefaults = Dictionary[String, float]({})
+SwitchOn = 0
+Groups = PackedStringArray()
+OptionalDevices = 0
+RequiredFeatures = 0
+RequiredRoles = 0
+RequiredDevices = 0
+Id = ""
+Name = ""
+
+[sub_resource type="Resource" id="Resource_d76i2"]
+script = ExtResource("11")
+Icons = Dictionary[String, Texture2D]({})
+
+[sub_resource type="Resource" id="Resource_0hs5p"]
 script = ExtResource("4")
 IntentionalIssues = PackedStringArray()
 Description = ""
@@ -69,17 +115,25 @@ FormerIds = PackedStringArray()
 Id = ""
 Name = ""
 
-[resource]
+[sub_resource type="Resource" id="Resource_ffihj"]
 script = ExtResource("12")
+Opacity = 1.0
+Scale = 1.0
+Rects = Dictionary[String, Rect2]({})
+
+[resource]
+script = ExtResource("13")
 Description = "fx_description"
 ProfilePresets = PackedStringArray("fx_a", "fx_b")
-Layouts = Array[ExtResource("7")]([SubResource("Resource_vxyvs")])
-TouchLayouts = Array[ExtResource("11")]([])
-HapticEffects = Array[ExtResource("6")]([])
+Layouts = Array[ExtResource("8")]([SubResource("Resource_flaxs")])
+PromptIcons = SubResource("Resource_d76i2")
+TouchLayouts = Array[ExtResource("12")]([SubResource("Resource_ffihj")])
+HapticEffects = Array[ExtResource("7")]([SubResource("Resource_vkdgx")])
 DefaultSettings = Dictionary[String, float]({})
-Modes = Array[ExtResource("10")]([])
-StartupContexts = Array[ExtResource("4")]([SubResource("Resource_4k8r6")])
-Contexts = Array[ExtResource("4")]([SubResource("Resource_dsoav")])
-Actions = Array[ExtResource("1")]([SubResource("Resource_ni8m1")])
+DefaultMode = SubResource("Resource_4k8r6")
+Modes = Array[ExtResource("6")]([SubResource("Resource_5fj2n")])
+StartupContexts = Array[ExtResource("4")]([SubResource("Resource_0hs5p")])
+Contexts = Array[ExtResource("4")]([SubResource("Resource_vxyvs")])
+Actions = Array[ExtResource("1")]([SubResource("Resource_dsoav")])
 Name = "fx_name"
 Id = "fx_id"

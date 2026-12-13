@@ -13,7 +13,7 @@ resource ActionBinding res://addons/godot_enhanced_input/Resources/ActionBinding
   Controllers Int flags 0=None 1=Xbox360 2=XboxOne 4=XboxSeries 8=XboxElite 16=DualShock3 32=DualShock4 64=DualSense 128=DualSenseEdge 256=SwitchPro 512=JoyConPair 1024=JoyConLeft 2048=JoyConRight 4096=NintendoOther 8192=SteamDeck 16384=SteamController 32768=SteamInput 65536=OtherPads 131072=ViveController 262144=ValveIndex 524288=MetaTouch 1048576=MixedReality
   Groups PackedStringArray
   Id String
-  Modifiers Array holds Resource
+  Modifiers Array holds InputModifier
   OptionId String
   PromptFlair Object holds Texture2D
   PromptGlyph Object holds Texture2D
@@ -23,11 +23,11 @@ resource ActionBinding res://addons/godot_enhanced_input/Resources/ActionBinding
   RebindDisplayName String
   RebindFormerIds PackedStringArray
   RebindId String
-  Source Object holds Resource
-  Triggers Array holds Resource
+  Source Object holds InputSource
+  Triggers Array holds InputTrigger
 resource ActionEvent res://addons/godot_enhanced_input/Sequences/ActionEvent.cs uid://dvnqblr3jgdxr
   Action Object holds EnhancedInputAction
-  Haptic Object holds Resource
+  Haptic Object holds HapticEffect
   Kind Int enum 0=Event 1=FireAction 2=Haptic 3=SetVariable
   Name StringName
   Strength Float
@@ -42,10 +42,10 @@ resource ActionHeldCondition res://addons/godot_enhanced_input/Conditions/Action
 resource ActionLayoutOverride res://addons/godot_enhanced_input/Resources/ActionLayoutOverride.cs uid://pwkhmtxt4dxa
   Accumulation Int enum 0=Strongest 1=Sum
   ActionId String
-  Events Array holds Resource
+  Events Array holds ActionEvent
   Fields Int flags 0=None 1=Modifiers 2=Triggers 4=Events 8=Accumulation
-  Modifiers Array holds Resource
-  Triggers Array holds Resource
+  Modifiers Array holds InputModifier
+  Triggers Array holds InputTrigger
 resource ActionStatusCondition res://addons/godot_enhanced_input/Conditions/ActionStatusCondition.cs uid://c6y6yr5r7v42d
   Action Object holds EnhancedInputAction
   Joint String
@@ -60,14 +60,14 @@ resource ActionValueCondition res://addons/godot_enhanced_input/Conditions/Actio
   Level Float
   UpperLevel Float
 resource AllOfCondition res://addons/godot_enhanced_input/Conditions/AllOfCondition.cs uid://bouif56ysorqt
-  Conditions Array holds Resource
+  Conditions Array holds InputCondition
 resource AntiDeadzoneModifier res://addons/godot_enhanced_input/Modifiers/AntiDeadzoneModifier.cs uid://17qhrjsxqpwp
   Enabled Bool
   Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3
   Minimum Float
   Shape Int enum 0=Axial 1=Radial
 resource AnyOfCondition res://addons/godot_enhanced_input/Conditions/AnyOfCondition.cs uid://wwgbnkyqfmnr
-  Conditions Array holds Resource
+  Conditions Array holds InputCondition
 node AxisHistoryPlot res://addons/godot_enhanced_input/Diagnostics/AxisHistoryPlot.cs uid://bhnramw71vlhw
   AutoRange Bool
   CorrectedColor Color
@@ -91,29 +91,29 @@ resource BindingLayoutOverride res://addons/godot_enhanced_input/Resources/Bindi
   Enabled Bool
   Fields Int flags 0=None 1=Source 2=Modifiers 4=Triggers 8=Enabled 16=Glyph 32=Groups 64=Controllers 128=RebindId
   Groups PackedStringArray
-  Modifiers Array holds Resource
+  Modifiers Array holds InputModifier
   PromptGlyph Object holds Texture2D
   RebindId String
-  Source Object holds Resource
-  Triggers Array holds Resource
+  Source Object holds InputSource
+  Triggers Array holds InputTrigger
 resource BranchCase res://addons/godot_enhanced_input/Modifiers/BranchCase.cs uid://c3ba3spiil6sm
-  Modifiers Array holds Resource
+  Modifiers Array holds InputModifier
   Option String
 resource BranchModifier res://addons/godot_enhanced_input/Modifiers/BranchModifier.cs uid://dhjd5pxy7vqe
   Action Object holds EnhancedInputAction
-  Cases Array holds Resource
+  Cases Array holds BranchCase
   Condition Int enum 0=ActionTriggered 1=ActionOption 2=Setting 3=InputMode 4=OptionCases 5=Condition
-  Else Array holds Resource
+  Else Array holds InputModifier
   Enabled Bool
   Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3
   InputMode String
   Mix Int enum 0=Switch 1=Blend
   Option String
   Setting String
-  Then Array holds Resource
+  Then Array holds InputModifier
   Weight Float
   WeightFrom Int enum 0=Action 1=Fixed 2=Setting
-  When Object holds Resource
+  When Object holds InputCondition
 resource BufferTrigger res://addons/godot_enhanced_input/Triggers/BufferTrigger.cs uid://cpkksl5d2cv5n
   ActuationThreshold Float
   BufferSeconds Float
@@ -130,7 +130,7 @@ node CalibrationWizard res://addons/godot_enhanced_input/Diagnostics/Calibration
   AutoApply Bool
   Axes PackedInt32Array
   Device Int
-  Profile Object holds Resource
+  Profile Object holds DeviceProfile
   RestSeconds Float
   Target Int enum 0=Stick 1=Trigger 2=Wheel 3=Pedal 4=Gyroscope 5=Axis 6=Accelerometer 7=Magnetometer 8=PenPressure 9=Touchpad
 resource ChangedTrigger res://addons/godot_enhanced_input/Triggers/ChangedTrigger.cs uid://b1l1ene01bssl
@@ -143,10 +143,10 @@ resource ChordNode res://addons/godot_enhanced_input/Sequences/ChordNode.cs uid:
   Actions Array holds EnhancedInputAction
   GraphPosition Vector2
   Id Int
-  Inputs Array holds Resource
+  Inputs Array holds InputSource
   MaxSeconds Float
   MinSeconds Float
-  Only Object holds Resource
+  Only Object holds InputCondition
   WindowSeconds Float
 resource ClampModifier res://addons/godot_enhanced_input/Modifiers/ClampModifier.cs uid://dypgxu7g8xvxn
   Enabled Bool
@@ -160,16 +160,16 @@ resource CombineModifier res://addons/godot_enhanced_input/Modifiers/CombineModi
   Operation Int enum 0=Multiply 1=Add 2=Blend 3=Strongest 4=Gate 5=Block
   Weight Float
 resource ConditionNode res://addons/godot_enhanced_input/Sequences/ConditionNode.cs uid://dhm7nwfyy7ejk
-  Condition Object holds Resource
+  Condition Object holds InputCondition
   GraphPosition Vector2
   Id Int
   MaxSeconds Float
   MinSeconds Float
-  Only Object holds Resource
+  Only Object holds InputCondition
 resource ConditionTrigger res://addons/godot_enhanced_input/Triggers/ConditionTrigger.cs uid://bkk7g4jq2a80r
   ActuationThreshold Float
   CheckAt Int enum 0=Always 1=AtPress
-  Condition Object holds Resource
+  Condition Object holds InputCondition
   Enabled Bool
   Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3
   Mode Int enum 0=Require 1=Block 2=Fire
@@ -178,7 +178,7 @@ resource ContextCondition res://addons/godot_enhanced_input/Conditions/ContextCo
   Context Object holds EnhancedInputMappingContext
   ContextId String
 resource ContextLayoutOverride res://addons/godot_enhanced_input/Resources/ContextLayoutOverride.cs uid://cftewtno1legv
-  Added Array holds Resource
+  Added Array holds ActionBinding
   Bindings Array holds BindingLayoutOverride
   ContextId String
 resource ControlSchemeCondition res://addons/godot_enhanced_input/Conditions/ControlSchemeCondition.cs uid://dce5qat2qnium
@@ -271,7 +271,7 @@ resource EndNode res://addons/godot_enhanced_input/Sequences/EndNode.cs uid://ds
   Id Int
   MaxSeconds Float
   MinSeconds Float
-  Only Object holds Resource
+  Only Object holds InputCondition
 resource EnhancedInputAction res://addons/godot_enhanced_input/Resources/EnhancedInputAction.cs uid://cii7yxmlttapg
   Accumulation Int enum 0=Strongest 1=Sum
   ClampInteger Bool
@@ -280,7 +280,7 @@ resource EnhancedInputAction res://addons/godot_enhanced_input/Resources/Enhance
   Description String
   DisplayName String
   Evaluation Int enum 0=Continuous 1=OnChange 2=EventDriven 3=PassThrough 4=Tracked
-  Events Array holds Resource
+  Events Array holds ActionEvent
   FormerIds PackedStringArray
   Id String
   IntegerMaximum Int
@@ -299,18 +299,18 @@ resource EnhancedInputAction res://addons/godot_enhanced_input/Resources/Enhance
 resource EnhancedInputConfig res://addons/godot_enhanced_input/Resources/EnhancedInputConfig.cs uid://wh3veyngllpj
   Actions Array holds EnhancedInputAction
   Contexts Array holds EnhancedInputMappingContext
-  DefaultMode Object holds Resource
+  DefaultMode Object holds InputMode
   DefaultSettings Dictionary holds String
   Description String
-  HapticEffects Array holds Resource
+  HapticEffects Array holds HapticEffect
   Id String
   Layouts Array holds InputBindingLayout
-  Modes Array holds Resource
+  Modes Array holds InputMode
   Name String
   ProfilePresets PackedStringArray
-  PromptIcons Object holds Resource
+  PromptIcons Object holds PromptIconSet
   StartupContexts Array holds EnhancedInputMappingContext
-  TouchLayouts Array holds Resource
+  TouchLayouts Array holds TouchLayout
 node EnhancedInputContextNode res://addons/godot_enhanced_input/Runtime/EnhancedInputContextNode.cs uid://c2hrcfjcwhq0s
   Active Bool
   Context Object holds EnhancedInputMappingContext
@@ -320,7 +320,7 @@ node EnhancedInputContextNode res://addons/godot_enhanced_input/Runtime/Enhanced
   UseContextPriority Bool
   UserNode NodePath
 resource EnhancedInputMappingContext res://addons/godot_enhanced_input/Resources/EnhancedInputMappingContext.cs uid://dhx6nm02j5k0w
-  Bindings Array holds Resource
+  Bindings Array holds ActionBinding
   BlockLowerPriority Bool
   DefaultPriority Int
   Description String
@@ -332,12 +332,12 @@ resource EventNode res://addons/godot_enhanced_input/Sequences/EventNode.cs uid:
   Action Object holds EnhancedInputAction
   EventName StringName
   GraphPosition Vector2
-  Haptic Object holds Resource
+  Haptic Object holds HapticEffect
   Id Int
   Kind Int enum 0=Event 1=FireAction 2=Haptic 3=SetVariable
   MaxSeconds Float
   MinSeconds Float
-  Only Object holds Resource
+  Only Object holds InputCondition
   Strength Float
   Value Float
   Variable String
@@ -433,13 +433,13 @@ node InputScopeView res://addons/godot_enhanced_input/Diagnostics/InputScopeView
   ShowStatistics Bool
   Values Int enum 0=Raw 1=Calibrated 2=Both
 resource InputSequence res://addons/godot_enhanced_input/Sequences/InputSequence.cs uid://cw5g3q7cvlvoy
-  CancelWhen Object holds Resource
-  Links Array holds Resource
-  Nodes Array holds Resource
+  CancelWhen Object holds InputCondition
+  Links Array holds SequenceLink
+  Nodes Array holds SequenceNode
   RestartWithLatePress Bool
   StrictOrder Bool
   ToleranceSeconds Float
-  ValueLinks Array holds Resource
+  ValueLinks Array holds SequenceLink
 resource InputSource res://addons/godot_enhanced_input/Resources/InputSource.cs uid://b2xr30ivy03xb
   AllowMixedDevices Bool
   AxisRange Int enum 0=Full 1=Positive 2=Negative
@@ -518,8 +518,8 @@ resource ModifierNode res://addons/godot_enhanced_input/Sequences/ModifierNode.c
   Id Int
   MaxSeconds Float
   MinSeconds Float
-  Modifier Object holds Resource
-  Only Object holds Resource
+  Modifier Object holds InputModifier
+  Only Object holds InputCondition
 resource MotionNode res://addons/godot_enhanced_input/Sequences/MotionNode.cs uid://dekejs3ltsaod
   Action Object holds EnhancedInputAction
   ChargeSeconds Float
@@ -531,13 +531,13 @@ resource MotionNode res://addons/godot_enhanced_input/Sequences/MotionNode.cs ui
   FlickTowardsDirection Bool
   GraphPosition Vector2
   Id Int
-  Input Object holds Resource
+  Input Object holds InputSource
   Kind Int enum 0=Direction 1=QuarterCircle 2=HalfCircle 3=Rotation 4=Flick 5=Charge
   MaxJumpDegrees Float
   MaxSeconds Float
   MinRadius Float
   MinSeconds Float
-  Only Object holds Resource
+  Only Object holds InputCondition
   ReverseToleranceDegrees Float
   SectorDegrees Float
   Sense Int enum 0=Clockwise 1=CounterClockwise
@@ -556,7 +556,7 @@ resource NormalizeModifier res://addons/godot_enhanced_input/Modifiers/Normalize
   Mode Int enum 0=Unit 1=CircleToSquare 2=SquareToCircle
   OnlyIfLonger Bool
 resource NotCondition res://addons/godot_enhanced_input/Conditions/NotCondition.cs uid://ccyx62dt5j0si
-  Condition Object holds Resource
+  Condition Object holds InputCondition
 resource OptionCondition res://addons/godot_enhanced_input/Conditions/OptionCondition.cs uid://ccej26ionyihk
   Action Object holds EnhancedInputAction
   Option String
@@ -575,11 +575,11 @@ resource PressNode res://addons/godot_enhanced_input/Sequences/PressNode.cs uid:
   GraphPosition Vector2
   HoldSeconds Float
   Id Int
-  Input Object holds Resource
+  Input Object holds InputSource
   MaxSeconds Float
   MinSeconds Float
   Moment Int enum 0=Press 1=Release 2=Hold
-  Only Object holds Resource
+  Only Object holds InputCondition
   Source Int enum 0=Input 1=Action
 resource PressedTrigger res://addons/godot_enhanced_input/Triggers/PressedTrigger.cs uid://ooe3lmigcdky
   ActuationThreshold Float
@@ -587,7 +587,7 @@ resource PressedTrigger res://addons/godot_enhanced_input/Triggers/PressedTrigge
   Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3
   ReleaseThreshold Float
 resource PromptIconSet res://addons/godot_enhanced_input/Prompts/PromptIconSet.cs uid://6sbqnwk1rg17
-  Fallback Object holds Resource
+  Fallback Object holds PromptIconSet
   Icons Dictionary holds Texture2D
 resource PulseTrigger res://addons/godot_enhanced_input/Triggers/PulseTrigger.cs uid://dd820hmipnxkk
   ActuationThreshold Float
@@ -666,7 +666,7 @@ resource SequenceTrigger res://addons/godot_enhanced_input/Sequences/SequenceTri
   Enabled Bool
   Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3
   ReleaseThreshold Float
-  Sequence Object holds Resource
+  Sequence Object holds InputSequence
 resource SettingCondition res://addons/godot_enhanced_input/Conditions/SettingCondition.cs uid://bfxbbqaove620
   Comparison Int enum 0=Above 1=Below 2=Between 3=Outside
   Level Float
@@ -693,7 +693,7 @@ resource StartNode res://addons/godot_enhanced_input/Sequences/StartNode.cs uid:
   Id Int
   MaxSeconds Float
   MinSeconds Float
-  Only Object holds Resource
+  Only Object holds InputCondition
 node StickVisualizer res://addons/godot_enhanced_input/Diagnostics/StickVisualizer.cs uid://d1d0q36j1b4
   CircleColor Color
   CircleWidth Float
@@ -776,17 +776,17 @@ resource TriggerGroup res://addons/godot_enhanced_input/Triggers/TriggerGroup.cs
   GroupRole Int enum 0=Explicit 1=Implicit 2=Blocker
   Mode Int enum 0=All 1=Any
   ReleaseThreshold Float
-  Triggers Array holds Resource
+  Triggers Array holds InputTrigger
 resource TriggerNode res://addons/godot_enhanced_input/Sequences/TriggerNode.cs uid://dxju3dm4rsb5e
   Action Object holds EnhancedInputAction
   GraphPosition Vector2
   Id Int
-  Input Object holds Resource
+  Input Object holds InputSource
   MaxSeconds Float
   MinSeconds Float
-  Only Object holds Resource
+  Only Object holds InputCondition
   Source Int enum 0=Input 1=Action
-  Triggers Array holds Resource
+  Triggers Array holds InputTrigger
 resource ViewRelativeModifier res://addons/godot_enhanced_input/Modifiers/ViewRelativeModifier.cs uid://dyw0csmfxhxh1
   Enabled Bool
   Field Int flags 0=None 1=Primary 2=Position 4=Rotation 8=Direction 16=Origin 32=Velocity 64=AngularVelocity 128=Delta 256=Pressure 512=Tilt 1024=Heading 2048=Lane1 4096=Lane2 8192=Lane3
@@ -815,7 +815,7 @@ resource WaitNode res://addons/godot_enhanced_input/Sequences/WaitNode.cs uid://
   Id Int
   MaxSeconds Float
   MinSeconds Float
-  Only Object holds Resource
+  Only Object holds InputCondition
   Seconds Float
 resource WorldAxesModifier res://addons/godot_enhanced_input/Modifiers/WorldAxesModifier.cs uid://b6gi182pi1huc
   Enabled Bool
