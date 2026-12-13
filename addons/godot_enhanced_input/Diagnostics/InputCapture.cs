@@ -327,7 +327,7 @@ public sealed class InputCapture
     public CaptureChannel Record(string device, string control, CaptureKind kind, int components, string unit, Vector3 value, ulong usec)
     {
         if (!Enabled) return null;
-        string id = device + "/" + control;
+        string id = ChannelId(device, control);
         if (!_channels.TryGetValue(id, out var channel)) _channels[id] = channel = new CaptureChannel(id, device, control, kind, components, unit);
         channel.Add(value, usec);
         if (_startUsec == 0 || usec < _startUsec) _startUsec = usec;
@@ -427,8 +427,8 @@ public sealed class InputCapture
     public bool RecordSensor(int device, MotionSensor sensor, Vector3 value, ulong usec)
     {
         string dev = device == SourceKey.Handheld ? "device" : Pad(device);
-        string control = sensor.ToString().ToLowerInvariant();
-        if (_channels.TryGetValue(dev + "/" + control, out var existing) && existing.Count > 0 && existing.Last == value) return false;
+        string control = SensorControl(sensor);
+        if (Unchanged(dev, control, value)) return false;
         string unit = sensor switch
         {
             MotionSensor.Gyroscope => "rad/s",
@@ -504,10 +504,18 @@ public sealed class InputCapture
     /// <summary>Records a polled value only when it changed (or is the channel's first).</summary>
     private void RecordChanged(string device, string control, CaptureKind kind, int components, string unit, Vector3 value, ulong usec)
     {
-        // A channel emptied by ResetStatistics records its next reading, even an unchanged one.
-        if (_channels.TryGetValue(device + "/" + control, out var channel) && channel.Count > 0 && channel.Last == value) return;
+        if (Unchanged(device, control, value)) return;
         Record(device, control, kind, components, unit, value, usec);
     }
+
+    // Whether the channel's latest reading is this value. A channel emptied by ResetStatistics records its next
+    // reading, even an unchanged one.
+    private bool Unchanged(string device, string control, Vector3 value)
+        => _channels.TryGetValue(ChannelId(device, control), out var channel) && channel.Count > 0 && channel.Last == value;
+
+    private static string ChannelId(string device, string control) => device + "/" + control;
+
+    private static string SensorControl(MotionSensor sensor) => sensor.ToString().ToLowerInvariant();
 
     /// <summary>
     /// Polls motion sensors once (call every frame): the gyroscope and accelerometer of every connected pad
@@ -561,7 +569,7 @@ public sealed class InputCapture
     {
         var value = MotionSensorReads.Handheld(sensor);
         // Desktops report zeros for sensors they do not have: only start a channel once something is there.
-        if (value == Vector3.Zero && !_channels.ContainsKey("device/" + sensor.ToString().ToLowerInvariant())) return;
+        if (value == Vector3.Zero && !_channels.ContainsKey(ChannelId("device", SensorControl(sensor)))) return;
         RecordSensor(SourceKey.Handheld, sensor, value, usec);
     }
 
