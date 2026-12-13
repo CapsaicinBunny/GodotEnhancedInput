@@ -468,7 +468,8 @@ public partial class InputUIAdapter : Node
 
     private void OnNavigate(ActionEventArgs e)
     {
-        var v = e.Value.AsVector2();
+        // Navigate takes a 2D or 3D action (Accepts): its first two axes, read raw (AsVector2 refuses a 3D value).
+        var v = new Vector2(e.Value.Raw.X, e.Value.Raw.Y);
         if (v == Vector2.Zero) return;
         var side = Mathf.Abs(v.X) > Mathf.Abs(v.Y) ? (v.X > 0 ? Side.Right : Side.Left) : (v.Y > 0 ? Side.Bottom : Side.Top);
         MoveFocus(side);
@@ -544,7 +545,8 @@ public partial class InputUIAdapter : Node
             return;
         }
         var value = _bound.Read(_scroll);
-        var v = value.Kind == ActionValueKind.Axis1D ? new Vector2(0f, value.AsFloat()) : value.AsVector2();
+        // An axis scrolls vertically; a 2D or 3D action by its first two axes (read raw: AsVector2 refuses a 3D value).
+        var v = value.Kind == ActionValueKind.Axis1D ? new Vector2(0f, value.Raw.X) : new Vector2(value.Raw.X, value.Raw.Y);
         var container = v == Vector2.Zero ? null : ScrollContainerFor(Focused);
         if (container != _scrolling || container == null) _scrollCarry = Vector2.Zero;
         _scrolling = container;
